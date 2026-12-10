@@ -1954,6 +1954,57 @@ fn a_safari_main_window_asked_while_its_item_is_shown_is_made_at_the_items_addre
     assert_eq!(urls, [json!("https://1.example/a"), Value::Null, Value::Null, json!("about:blank")]);
 }
 
+#[test]
+fn a_safari_window_made_ready_at_the_start_for_the_web_item_a_window_waits_on_is_made_at_its_address() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().push("s-default".into());
+    world.profiles.borrow_mut().push("s-other".into());
+    let web = |profile: Value, url: &str| json!({ "target": { "kind": "web", "browser": "safari", "profile": profile }, "url": url, "title": "" });
+    item(&lib, "w1", web(Value::Null, "https://1.example/a"));
+    item(&lib, "w2", web(Value::Null, "file:///x"));
+    item(&lib, "w3", web(json!("s-other"), "https://3.example/c"));
+    let asked = std::cell::RefCell::new(Vec::new());
+    let mut answer = |c: &Command| match c {
+        Command::Ask { kind, payload, .. } if kind == "newWindow" => {
+            asked.borrow_mut().push(Value::Object(payload.clone()));
+            json!({ "result": { "windowId": 90 + asked.borrow().len() as i64, "state": "normal" } })
+        }
+        c => usual(c),
+    };
+    let call = |n: i64| json!({ "type": "call", "id": n, "flow": "requestWindow", "args": { "profile": "s-default", "role": "main" } });
+    let c = s.core();
+    c.edit(Field::PreparingProfile, |st| st.preparing_profile = Some("s-default".into()));
+    c.edit(Field::PreparingWindow, |st| st.preparing_window = Some(1));
+    // Waited on: its address. Then: an address that isn't http(s); another profile's item; no item waited on; the start
+    // not waiting (the launcher's preparation).
+    c.edit(Field::Start, |st| st.start.waiting = true);
+    let mut ask = |n: i64, requested: Option<&str>, waiting: bool| {
+        c.edit(Field::Start, |st| st.start.waiting = waiting);
+        c.set_requested(1, requested);
+        pump(&s, &world, s.input(&call(n)), &mut answer);
+    };
+    ask(3, Some("w1"), true);
+    ask(4, Some("w2"), true);
+    ask(5, Some("w3"), true);
+    ask(6, None, true);
+    ask(7, None, false);
+    let urls: Vec<Value> = asked.borrow().iter().map(|a| a.get("url").cloned().unwrap_or(Value::Null)).collect();
+    assert_eq!(
+        urls,
+        [
+            json!("https://1.example/a"),
+            json!("about:blank"),
+            json!("about:blank"),
+            json!("about:blank"),
+            json!("about:blank")
+        ]
+    );
+    assert!(
+        asked.borrow().iter().all(|a| a.get("fullscreen") == Some(&json!(false))),
+        "made ready as a normal window, as before"
+    );
+}
+
 // ---- a new tab a hosted item's page opens (target=_blank, window.open, a middle click: feat/new-tab-items) ----
 
 /// Two Edge items `t-a1`, `t-a2` of space `sp`, `t-a2` right below `t-a1` in the sidebar (newest at the top: a lower place),

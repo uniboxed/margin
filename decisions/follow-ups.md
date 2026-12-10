@@ -36,4 +36,14 @@ Things to revisit. Remove an item once it's done.
   WebKit (Feedback Assistant or bugs.webkit.org) with the measuring page, about 46 MB kept per transition at 1512 × 982
   that nothing a page does frees. When a fixed WebKit ships, the cover could go back to a view transition (its frame over
   the picture again). Also measure Chromium's own (Margin for Windows still uses view transitions for the switch).
-- **Safari at launch** (decisions/2026-12-10-quick-safari-start.md): the first page still waits ~3 s for Safari to start and its extension to link. Starting Safari earlier (as Margin's process starts, before its window) or keeping it running between Margin runs could save part of that.
+- **Safari at launch** (decisions/2026-12-10-quick-safari-start.md, decisions/2026-12-10-prepared-window-at-the-page.md):
+  the first page still waits ~3 s for Safari to start and its extension to link, most of it Safari's own checks of
+  every installed extension's code signature (1.8 s with a 500 MB one installed) and its extension background starting
+  at background priority. Starting Safari before Margin's window, keeping it running between Margin runs, asking people
+  to turn extensions off and a picture of the page in its place were each ruled out (Tirth, 2026-12-10); Safari's
+  no-restore launch flags measured no gain. What's left: a way into Safari's start that none of those need.
+- **Safari not listed at its prepare** (decisions/2026-12-10-prepared-window-at-the-page.md): once in three launches
+  on 2026-12-10 (18:51:30), the launch's preparation found no running Safari 3.5 s after Margin started it (its copies
+  had linked), asked LaunchServices to start it again, was refused ("couldn't be started with no Dock icon") and gave
+  up the preparation, so the page came by the slower show (~3 s later). Why `NSRunningApplication` didn't list it then
+  isn't known; a Safari Margin started (`launched`) could be reused by its pid when the list is empty.

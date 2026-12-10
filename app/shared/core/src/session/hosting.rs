@@ -410,7 +410,12 @@ impl Core {
         // sight a blank page.)
         let preparing = self.read(|s| s.preparing_profile.as_deref() == Some(p));
         let mut payload = if preparing {
-            object(json!({ "fullscreen": false, "url": "about:blank" }))
+            // (Made ready at the start for the web item a Margin window waits on (`resume_last`'s gate): at that item's
+            // address, so its show takes the window's one tab (background/hosted.ts `showIn`) and its page loads while the
+            // window goes into full screen out of sight, never a blank page first swapped for a tab made then (the real
+            // screen, 2026-12-10: 0.4 s of that show's 1.3 s). Else a blank page, as before.)
+            let url = self.waited_item_url(p, role).unwrap_or_else(|| "about:blank".into());
+            object(json!({ "fullscreen": false, "url": url }))
         } else {
             object(json!({ "fullscreen": role != Role::Main }))
         };
@@ -568,6 +573,20 @@ impl Core {
             .filter(|t| made_popup && !t.is_empty())
             .map(|t| t.chars().take(512).collect());
         Some(MadeWindow { id: m.window_id, bounds: m.bounds, mark, popup: made_popup, title })
+    }
+
+    /// The address of the web item of profile `p` that the Margin window being made ready waits on at the start (its
+    /// requested item while the start waits for the browser): Safari's main window only, http(s) addresses only.
+    fn waited_item_url(&self, p: &str, role: Role) -> Option<String> {
+        if role != Role::Main || self.browser_of(p) != "safari" || !self.start(|st| st.waiting) {
+            return None;
+        }
+        let item = self.read(|s| s.preparing_window).and_then(|w| self.requested_in(w))?;
+        let Some(Target::Web { profile, .. }) = self.target_of(&item) else { return None };
+        if self.resolve(profile.as_deref()) != p {
+            return None;
+        }
+        self.item_url(&item).filter(|u| u.to_lowercase().starts_with("http"))
     }
 
     /// A window a profile's copy made for Margin, closed by that copy (by the copy's id). True: the copy asked Safari,
