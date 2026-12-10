@@ -341,6 +341,22 @@ test('dedicated Settings shows its controls without start-page sections in every
   assert.ok(vm.settingsForm?.fields.length);
 });
 
+// A space switch to a space with another theme (2026-12-10, Tirth): its Settings waits for that theme (`themeComing`,
+// ui/runtime.ts), the card bare meanwhile, never drawn first in the theme before.
+test('Settings in a space switched to waits for that space\'s theme, never drawn in the theme before', () => {
+  const settingsOf = (ui: UiState) => buildViewModel({ state: smallState(), ui: { windowId: W, appWindow: true, launcherPage: true, settingsPage: true, settingsNav: true, ...ui },
+    platform: PLATFORM, settings: {} } as Parameters<typeof buildViewModel>[0]);
+  const waiting = settingsOf({ themeComing: true });
+  assert.equal(waiting.launcher?.settingsPage, false, 'not drawn in the theme before');
+  assert.equal(waiting.settingsTab, null);
+  assert.equal(waiting.settingsForm, null);
+  assert.equal(waiting.launcher?.settingsOpen, false);
+  assert.equal(waiting.launcher?.hasPins, false, 'the card bare');
+  const drawn = settingsOf({});
+  assert.equal(drawn.launcher?.settingsPage, true, 'its theme drawn: as ever');
+  assert.ok(drawn.settingsTab && drawn.settingsForm?.fields.length);
+});
+
 // Margin.app's app items (app/shared/library/library.ts: `target: { kind: 'app', bundleId }`, address app://<bundle id>):
 // each row's icon the installed app's, from the app's list (the state's `apps`, ui/host-app.ts), by bundle id.
 test('app items: the installed app\'s icon wherever a row or tile shows one; no icon: its name\'s letter; web items as before', () => {

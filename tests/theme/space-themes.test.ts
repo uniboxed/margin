@@ -70,3 +70,58 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
     });
   }
 }
+
+// A space switch to a space with another theme (2026-12-10, Tirth): its Settings never drawn in the theme before, the
+// card bare until its own theme is drawn. As the switch is asked, before the state shows the space (a slide asks as it
+// sets off): the page area shows that space's item from then. A space's theme changed in place: Settings stays.
+for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`Settings in a space switched to waits for its own theme, never drawn in the theme before, ${engineName}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      const errors: string[] = [];
+      page.on('pageerror', (e) => errors.push(e.message));
+      await page.route('**/*', (route) => route.abort());
+      await page.setContent('<!doctype html><html><body></body></html>');
+      await page.addScriptTag({ content: script });
+      assert.equal((await page.evaluate((pkg) => T.loadBuiltin(pkg, 'pixel'), themeForPage(PIXEL))).ok, true);
+      await page.evaluate(() => {
+        Object.assign(window, { __appTheme: 'pixel', __drawing: false });
+        T.mountRuntime({ container: 'document', width: 1280, height: 800, appWindow: true, themeComing: true, replies: { setSpace: true },
+          platform: { browser: 'safari', os: 'mac', features: { spaceThemes: true } } as any });
+      });
+      const setThemes = (themes: Record<string, string>) => page.evaluate((t) => {
+        const r = (window as any).__rt;
+        r.host.setState({ ...r.host.getState(), spaces: r.host.getState().spaces.map((s: any) => (t[s.id] ? { ...s, theme: t[s.id] } : s)) });
+      }, themes);
+      await setThemes({ personal: 'pixel', work: 'material', studio: 'pixel' });
+      await page.evaluate(() => T.rtSetUi({ settingsPage: true }));
+      const settings = () => page.evaluate(() => { const vm = (window as any).__rt.runtime.vm; return { space: vm.space.id, page: vm.launcher?.settingsPage === true, tab: vm.settingsTab != null }; });
+      assert.deepEqual(await settings(), { space: 'personal', page: true, tab: true }, 'its own theme drawn');
+
+      // Asked for, before the state shows it: the page area's space already.
+      // (The slide in: the space left still drawn in the sidebar, the one asked for already in the page area.)
+      await page.evaluate(() => (window as any).__rt.runtime.dispatch('space.switch', 'work'));
+      assert.deepEqual(await settings(), { space: 'personal', page: false, tab: false }, 'Material, its own, still to come: not drawn in Pixel');
+      await page.waitForFunction(() => (window as any).__rt.runtime.vm.space.id === 'work');
+      assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'the slide in: still not');
+      // The app's word: Material is its theme, being drawn. Then drawn (here: no new runtime, as for a swap given up).
+      await page.evaluate(() => { Object.assign(window, { __appTheme: 'material', __drawing: true }); T.rtSetUi({}); });
+      assert.equal((await settings()).page, false, 'while it is drawn');
+      await page.evaluate(() => { Object.assign(window, { __drawing: false }); (window as any).__rt.runtime.render(); });
+      assert.deepEqual(await settings(), { space: 'work', page: true, tab: true }, 'no theme to come');
+
+      // A space with the theme drawn (this runtime's theme is Pixel: its space, as the app says Pixel again): as ever.
+      await page.evaluate(() => { Object.assign(window, { __appTheme: 'pixel' }); (window as any).__rt.runtime.dispatch('space.switch', 'studio'); });
+      assert.equal((await settings()).page, true, 'the slide in: Settings as ever');
+      await page.waitForFunction(() => (window as any).__rt.runtime.vm.space.id === 'studio');
+      assert.deepEqual(await settings(), { space: 'studio', page: true, tab: true }, 'the theme drawn is its own');
+      // Its theme changed in place (Settings' Theme of this space): Settings stays while the new one comes.
+      await setThemes({ studio: 'material' });
+      assert.deepEqual(await settings(), { space: 'studio', page: true, tab: true }, 'the space the theme is drawn for');
+      assert.deepEqual(errors, []);
+    } finally {
+      await browser.close();
+    }
+  });
+}

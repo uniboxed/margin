@@ -151,8 +151,13 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onPanel, materials }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onPanel, materials, themeComing }: {
   host: Host,
+  /**
+   * Whether a space's own theme (its id) is still to be drawn here: the host's last one isn't it, or one is being drawn
+   * (host/overlay.ts). None (a theme previewed, a host with one theme): never.
+   * */
+  themeComing?: (id: string) => boolean,
   theme: LoadedTheme,
   container: ShadowRoot | Document,
   ui?: Partial<UiState>,
@@ -298,6 +303,32 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const themeInfo = Object.freeze({ id: theme.manifest?.id ?? theme.id, name: theme.manifest?.name ?? '', settings: theme.manifest?.settings ?? {}, layout: theme.manifest?.layout ?? {} });
   // Whether the theme draws the Settings page's categories (set once its template is compiled, below).
   let drawsSettingsNav = false;
+  // A space switch's theme to come (UiState `themeComing`): another space shown than the one this theme is drawn for
+  // (`themeSpace`: the one shown as it's first drawn, then each one shown not waiting), with a theme of its own still to
+  // be drawn. A space with none of its own (the profile's, or the app's next down) never waits: which one the app draws
+  // for it isn't known here.
+  let themeSpace: string | null = null;
+  let waiting = false;
+  // The space last asked of the app for this window, until it's the one shown: a slide asks as it sets off, keeping the
+  // space left shown meanwhile (holdSpace), and the app shows the item of the one asked for in the page area before the
+  // state says so. (A request that failed: none.)
+  let spaceAsked: string | null = null;
+  function askedSpace(payload: Record<string, any>, request: Promise<unknown>) {
+    const id = payload?.spaceId;
+    if (typeof id !== 'string' || (payload.windowId != null && payload.windowId !== windowId())) return;
+    spaceAsked = id;
+    // (Drawn again once the ask is out, if it changes what waits: the page area's item may come before any state.)
+    queueMicrotask(() => { if (!destroyed && spaceAsked === id && waitsFor(viewState(host.getState()), id) !== waiting) render(); });
+    const failed = () => { if (!destroyed && spaceAsked === id) { spaceAsked = null; render(); } };
+    request.then((result) => { if (result === undefined) failed(); }, failed);
+  }
+  function waitsFor(state: HostState, id: string | null): boolean {
+    if (!themeComing || !id || themeSpace == null || id === themeSpace) return false;
+    const features = (host.platform as any)?.features;
+    if (!spaceThemesOn(features)) return false;
+    const own = state?.spaces?.find((s: { id: string }) => s.id === id)?.theme;
+    return typeof own === 'string' && themeChoices(features).some((c) => c.id === own) && themeComing(own);
+  }
   // The UI state with what the host knows (its window, tab and mode).
   const fullUi = () => ({
     ...ui,
@@ -323,6 +354,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     settingsNav: drawsSettingsNav,
     // The active theme, for Settings' "Settings of …" (ui/settings-form.ts): its id, name and theme.json settings.
     theme: themeInfo,
+    themeComing: waiting,
     justShown: (firstRender || Date.now() - lastShownAt < JUST_SHOWN_MS) && switchAskedAt <= lastShownAt,
     front,
   });
@@ -561,6 +593,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const state = viewState(raw);
     const prev = vm;
     vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
+    // (The page area's space: the one asked for, till it's shown; else the one shown.)
+    const shownSpace = typeof vm.space?.id === 'string' ? vm.space.id : null;
+    if (spaceAsked && (spaceAsked === shownSpace || !state?.spaces?.some((sp: { id: string }) => sp.id === spaceAsked))) spaceAsked = null;
+    const pageSpace = spaceAsked ?? shownSpace;
+    const waits = waitsFor(state, pageSpace);
+    if (!waits && pageSpace) themeSpace = pageSpace;
+    if (waits !== waiting) {
+      waiting = waits;
+      vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
+    }
     // Nothing changed (the same model): nothing to draw. Rows that came or went: the others slide to their places.
     if (vm !== drawn) {
       const moving = motion.before(drawn, vm);
@@ -977,6 +1019,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (SWITCH_REQUESTS.has(type) || opensNewTab(type, payload)) behaviors.scroll?.flush();
     if (SWITCH_REQUESTS.has(type)) switchAskedAt = Date.now();
     const request = host.send(type, payload);
+    if (type === 'setSpace') askedSpace(payload, request);
     const state = (host.getState() as any);
     const target = type === 'activateTab' ? payload.tabId
       : type === 'openPin' && state ? V.pinTabId(state, payload.pinId, payload.windowId ?? windowId())
@@ -998,6 +1041,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return request;
   }
 
+  // A space asked of the app (`askedSpace`: the page area's item comes before the state).
+  function sendSpace(payload: Record<string, any>) {
+    const request = host.send('setSpace', payload);
+    askedSpace(payload, request);
+    return request;
+  }
+
   // A space asked for (its chip pressed or clicked, a swipe): the window
   // switches to it, and the UI shows it at once, from the top of its list
   // (sidebar.js askSpace, switchSpace). Its own space with no switch away
@@ -1009,11 +1059,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!state) return null;
     const own = ownTab() ?? frontTab();
     const shownSpace = vm?.space?.id;
-    if (!pending.space && state.tabSpace?.[own] === spaceId && ui.switchingTo == null && shownSpace === spaceId) return asked ?? host.send('setSpace', payload);
+    if (!pending.space && state.tabSpace?.[own] === spaceId && ui.switchingTo == null && shownSpace === spaceId) return asked ?? sendSpace(payload);
     behaviors.scroll?.reset();
     pending.hold = null;
     switchAskedAt = Date.now();
-    const request = asked ?? host.send('setSpace', payload);
+    const request = asked ?? sendSpace(payload);
     const selection = { spaceId, since: Date.now(), windowId: windowId() };
     pending.space = selection;
     // A failed request rolls back only its own selection; an older answer
