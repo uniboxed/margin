@@ -184,8 +184,60 @@ export type HostedWindowFrame = { role: 'main' | 'pane' | 'card', box: { left: n
 export type HitStyle = {
   pointerEvents: string, visibility: string, position?: string, overflowX?: string, overflowY?: string, contain?: string,
   transform?: string, translate?: string, rotate?: string, scale?: string, perspective?: string, filter?: string,
-  backdropFilter?: string, containerType?: string, willChange?: string,
+  backdropFilter?: string, containerType?: string, willChange?: string, clipPath?: string,
 };
+
+/**
+ * The box a computed `clip-path` leaves of an element drawn at `r` (its border box on screen, `w` × `h` its own size
+ * before transforms), or null where it can't be told (none, `path()`, `url()`, a shape reaching past its box): what of
+ * the element and of everything inside it, positioned or not, can be drawn at all. Its shape's bounds, read against the
+ * border box (as `clip-path`'s default reference box; another box read as that one); `inset()`'s negative edges reach
+ * out past it (a swipe's `--m-swipe-bleed`, ui/behaviors/swipe.ts).
+ */
+export function clipPathBox(value: string | undefined, r: { left: number, top: number, width: number, height: number }, w = r.width, h = r.height): { left: number, top: number, right: number, bottom: number } | null {
+  const m = /^\s*(inset|rect|xywh|polygon|circle|ellipse)\(([^()]*)\)/.exec(value ?? '');
+  if (!m || !(w > 0) || !(h > 0)) return null;
+  const sx = r.width / w, sy = r.height / h;
+  // A length (px or %, of the width or the height); NaN: not one.
+  const len = (t: string | undefined, of: number) => !t ? NaN : /^-?[\d.]+(e-?\d+)?%$/.test(t) ? parseFloat(t) / 100 * of : /^-?[\d.]+(e-?\d+)?(px)?$/.test(t) ? parseFloat(t) : NaN;
+  const words = (s: string) => s.trim().split(/\s+/).filter(Boolean);
+  // The shape's bounds in the element's own pixels, onto the screen.
+  const out = (left: number, top: number, right: number, bottom: number) => [left, top, right, bottom].every(Number.isFinite)
+    ? { left: r.left + left * sx, top: r.top + top * sy, right: r.left + right * sx, bottom: r.top + bottom * sy } : null;
+  const args = m[2].split(/\s+round\s+/)[0];
+  if (m[1] === 'inset') {
+    const v = words(args);
+    const [t, rt = t, b = t, l = rt] = v;
+    return out(len(l, w), len(t, h), w - len(rt, w), h - len(b, h));
+  }
+  if (m[1] === 'rect') {
+    const [t, rt, b, l] = words(args);
+    const edge = (x: string | undefined, of: number, auto: number) => (x === 'auto' ? auto : len(x, of));
+    return out(edge(l, w, 0), edge(t, h, 0), edge(rt, w, w), edge(b, h, h));
+  }
+  if (m[1] === 'xywh') {
+    const [x, y, ww, hh] = words(args);
+    const left = len(x, w), top = len(y, h);
+    return out(left, top, left + len(ww, w), top + len(hh, h));
+  }
+  if (m[1] === 'polygon') {
+    const pts = args.replace(/^\s*(nonzero|evenodd)\s*,/, '').split(',').map((p) => words(p)).map(([x, y]) => [len(x, w), len(y, h)]);
+    if (!pts.length || pts.some(([x, y]) => !Number.isFinite(x) || !Number.isFinite(y))) return null;
+    return out(Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1])));
+  }
+  // circle(<r> at <x> <y>), ellipse(<rx> <ry> at <x> <y>): a radius given (px, %), else `closest-side` (the default:
+  // never past the box); `farthest-side` may reach past it: not told.
+  const [size, at] = args.split(/\bat\b/);
+  const pos = words(at ?? '');
+  const keyword = (t: string | undefined, of: number) => (t === undefined || t === 'center' ? of / 2 : t === 'left' || t === 'top' ? 0 : t === 'right' || t === 'bottom' ? of : len(t, of));
+  const cx = keyword(pos[0], w), cy = keyword(pos[1], h);
+  const radii = words(size);
+  if (radii.some((t) => t === 'farthest-side' || t === 'farthest-corner')) return null;
+  if (radii.every((t) => t === 'closest-side' || t === 'closest-corner') && radii.length) return out(0, 0, w, h);
+  if (!radii.length) return out(0, 0, w, h);
+  const rx = len(radii[0], m[1] === 'circle' ? Math.hypot(w, h) / Math.SQRT2 : w), ry = m[1] === 'circle' ? rx : len(radii[1], h);
+  return out(cx - rx, cy - ry, cx + rx, cy + ry);
+}
 
 /**
  * What the theme draws over the page slot that takes the pointer: the boxes
@@ -199,7 +251,9 @@ export type HitStyle = {
  * swipe under the page area, clipped by the sidebar, is nothing there
  * (2026-11-20: its rows counted, over 64 of them, and Margin.app covered the
  * hosted page with its own card and the sidebar's shadow for the whole
- * swipe). Boxes inside another are left out. `all`: more than `limit`
+ * swipe). A `clip-path` clips all inside it, positioned or not (`clipPathBox`): a swipe whose rows reach the
+ * sidebar's edges (`--m-swipe-bleed`: Pixel's, Neubrutalism's) is cut by one, and its rows slid under the page
+ * counted there shaded the hosted page with Margin.app's catch fill (2026-12-10, Tirth). Boxes inside another are left out. `all`: more than `limit`
  * (the app then takes the whole window, never letting the page miss one).
  * `keepEqual`: of nested boxes with the same bounds (Arcadia's palette layer and its backdrop, over the whole
  * window) the first is kept, and what's inside it goes (Margin's own window: its palette takes the pointer).
@@ -233,25 +287,36 @@ export function hitRects(root: Element, slot: { left: number, top: number, right
   // the clip it gets (`mine`), and those its children get (`flow`, `abs`, `fixed`). Plain fields, no closures: one of
   // these per element with children (2026-12-08: thousands of rows, each allocating six closures, a fifth of the
   // walk's time with the JIT off).
+  // Its `clip-path`'s box (null: none, or one not told): it clips the element itself and all inside it.
+  const shapeClip = (el: Element, st: HitStyle): Clip => {
+    const v = st.clipPath;
+    if (!v || v === 'none') return null;
+    const r = el.getBoundingClientRect();
+    const own = el as Partial<HTMLElement>;
+    const c = clipPathBox(v, r, own.offsetWidth || r.width, own.offsetHeight || r.height);
+    return c ? box(c.left, c.top, c.right, c.bottom) : null;
+  };
   const unset = undefined;
   class At implements Clips {
     private readonly el: Element; private readonly up: Clips;
-    private s?: HitStyle; private m?: Clip; private f?: Clip; private a?: Clip; private x?: Clip; private h?: boolean;
+    private s?: HitStyle; private m?: Clip; private f?: Clip; private a?: Clip; private x?: Clip; private h?: boolean; private c?: Clip;
     constructor(el: Element, up: Clips) { this.el = el; this.up = up; }
     st(): HitStyle { return this.s ??= getStyle(this.el); }
+    // (Its own clip-path: on it, and on everything inside it however positioned.)
+    private shape(): Clip { return this.c !== unset ? this.c : (this.c = shapeClip(this.el, this.st())); }
     mine(): Clip {
       if (this.m !== unset) return this.m;
       const p = this.st().position;
-      return this.m = p === 'absolute' ? this.up.abs() : p === 'fixed' ? this.up.fixed() : this.up.flow();
+      return this.m = meet(p === 'absolute' ? this.up.abs() : p === 'fixed' ? this.up.fixed() : this.up.flow(), this.shape());
     }
     private holds(): boolean { return this.h ??= holdsFixed(this.st()); }
     flow(): Clip { return this.f !== unset ? this.f : (this.f = meet(this.mine(), ownClip(this.el, this.st()))); }
     abs(): Clip {
       if (this.a !== unset) return this.a;
       const p = this.st().position;
-      return this.a = this.holds() || (!!p && p !== 'static') ? this.flow() : this.up.abs();
+      return this.a = this.holds() || (!!p && p !== 'static') ? this.flow() : meet(this.up.abs(), this.shape());
     }
-    fixed(): Clip { return this.x !== unset ? this.x : (this.x = this.holds() ? this.flow() : this.up.fixed()); }
+    fixed(): Clip { return this.x !== unset ? this.x : (this.x = this.holds() ? this.flow() : meet(this.up.fixed(), this.shape())); }
   }
   const none: Clips = { flow: () => null, abs: () => null, fixed: () => null };
   const found: Box[] = [];
