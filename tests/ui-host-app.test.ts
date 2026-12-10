@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applyChanges, chromeRects, cornerFill, createAppHost, hitRects, modeOf, sidebarFixed, splitShadows, type HitStyle } from '../app/shared/ui/host-app.ts';
+import { applyChanges, chromeRects, clipPathBox, cornerFill, createAppHost, hitRects, modeOf, sidebarFixed, splitShadows, type HitStyle } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { APP_FILES, BUILTIN_THEMES, buildApp, builtinThemeFile } from '../scripts/build.ts';
@@ -931,6 +931,22 @@ test('hitRects: a box counts only as far as the ancestors that clip it show it, 
   assert.deepEqual(hits(slid({ overflowX: 'hidden', overflowY: 'auto' })), { rects: [], all: false });
   assert.deepEqual(hits(slid({ contain: 'paint' })), { rects: [], all: false });
   assert.deepEqual(hits(slid({})), { rects: [], all: true }, 'nothing clips: every row over the page counts');
+  // A swipe whose rows reach the sidebar's edges (Pixel's, Neubrutalism's `--m-swipe-bleed`: ui/behaviors/swipe.ts)
+  // clips with a clip-path past its box, not overflow: its rows slid under the page are nothing there either
+  // (2026-12-10: they counted, and Margin.app's catch fill shaded the hosted page in their shape for the whole swipe).
+  // The space's head and its list each slide (two parts), one row of each 18 px into the page.
+  const bled = (shape: string) => hits([el('div', [0, 0, 246, 800], { clipPath: shape, pointerEvents: 'none' }, [
+    el('div', [150, 160, 246, 30], { transform: 'matrix(1, 0, 0, 1, 134, 0)' }),
+    el('div', [150, 200, 246, 600], { transform: 'matrix(1, 0, 0, 1, 134, 0)', pointerEvents: 'none', position: 'relative' }, [
+      el('div', [150, 240, 246, 28]), el('div', [150, 300, 246, 28], { position: 'absolute' }),
+    ]),
+  ])]);
+  assert.deepEqual(bled('inset(0px -14px 0px -16px)'), { rects: [], all: false }, 'cut at the bleed, short of the page');
+  assert.deepEqual(bled('inset(0px -32px 0px -16px)'), { rects: [[150, 160, 128, 30], [150, 240, 128, 28], [150, 300, 128, 28]], all: false }, 'as far as the bleed shows them');
+  assert.deepEqual(bled('none'), { rects: [[150, 160, 246, 30], [150, 240, 246, 28], [150, 300, 246, 28]], all: false }, 'no clip: as they are');
+  assert.deepEqual(bled('path("M0 0H10V10Z")'), { rects: [[150, 160, 246, 30], [150, 240, 246, 28], [150, 300, 246, 28]], all: false }, 'a shape not told: as they are');
+  // A fixed box inside a clip-path is clipped too (overflow wouldn't clip it).
+  assert.deepEqual(hits([el('div', [0, 0, 260, 800], { clipPath: 'inset(0px)', pointerEvents: 'none' }, [el('div', [200, 100, 200, 50], { position: 'fixed' })])]), { rects: [], all: false });
   // Boxes are reported as far as they're shown (not cut to the slot); a clipping box over the slot that passes the
   // pointer through, as the sidebars around the page do not, so only what's inside it shows here.
   const through: Partial<HitStyle> = { pointerEvents: 'none' };
@@ -1310,4 +1326,22 @@ test("the app host in Margin's own window: the quiet loader's fills (`pageQuiet`
   const over = createAppHost({ hello: hello(), post: b.post });
   over.receive({ type: 'pageQuiet', after: 1, fills: [{ item: 't-a', color: '#1a2b3c' }] });
   assert.equal(over.pageQuiet, null);
+});
+
+test('clipPathBox: the box a clip-path leaves, read against the border box', () => {
+  const r = { left: 100, top: 50, width: 200, height: 100 };
+  assert.deepEqual(clipPathBox('inset(0px -18px 0px -16px)', r), { left: 84, top: 50, right: 318, bottom: 150 });
+  assert.deepEqual(clipPathBox('inset(10px)', r), { left: 110, top: 60, right: 290, bottom: 140 });
+  assert.deepEqual(clipPathBox('inset(10% 5px round 4px)', r), { left: 105, top: 60, right: 295, bottom: 140 });
+  assert.deepEqual(clipPathBox('rect(0px auto 50px 20px)', r), { left: 120, top: 50, right: 300, bottom: 100 });
+  assert.deepEqual(clipPathBox('xywh(10px 20px 50% 30px)', r), { left: 110, top: 70, right: 210, bottom: 100 });
+  assert.deepEqual(clipPathBox('polygon(0px 2px, 50% 0px, 100% 100%)', r), { left: 100, top: 50, right: 300, bottom: 150 });
+  assert.deepEqual(clipPathBox('polygon(-10px 0px, 50% -20px, 100% 100%)', r), { left: 90, top: 30, right: 300, bottom: 150 });
+  assert.deepEqual(clipPathBox('circle(10px at 20px 30px)', r), { left: 110, top: 70, right: 130, bottom: 90 });
+  assert.deepEqual(clipPathBox('circle(at center)', r), { left: 100, top: 50, right: 300, bottom: 150 });
+  assert.deepEqual(clipPathBox('ellipse(20px 10px at 50% 50%)', r), { left: 180, top: 90, right: 220, bottom: 110 });
+  // Scaled by a transform: its own size against the box on screen.
+  assert.deepEqual(clipPathBox('inset(0px -10px)', r, 100, 50), { left: 80, top: 50, right: 320, bottom: 150 });
+  for (const v of ['none', '', 'path("M0 0H1V1Z")', 'url(#c)', 'circle(farthest-side)', 'polygon(calc(100% - 2px) 0px, 0px 0px)', 'inset(1em)'])
+    assert.equal(clipPathBox(v, r), null, v);
 });
