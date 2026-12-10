@@ -624,7 +624,8 @@ fn a_window_closed_full_screen_and_focused_by_its_copy() {
     assert_eq!(kind, "setWindowState");
     assert_eq!(
         Value::Object(payload.clone()),
-        json!({ "windowId": 90, "state": "fullscreen", "notAfter": 1_800_000_002_000_i64, "land": false, "focused": true })
+        json!({ "windowId": 90, "state": "fullscreen", "land": false, "focused": true }),
+        "into full screen: no notAfter (a slow copy still does it)"
     );
     assert_eq!(
         s.done().last().map(String::as_str),

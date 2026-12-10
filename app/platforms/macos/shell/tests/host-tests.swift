@@ -1272,6 +1272,7 @@ final class FakeHostWorld: HostSystem {
     // ---- the freeze, outside opens ----
     func freeze() -> Bool { if fail.contains("freeze") { return false }; onFreeze?(); freezes += 1; frozen = true; frozenSince = clock; return true }
     func reveal() { onReveal?(); reveals += 1; frozen = false; if let s = frozenSince { frozenFor.append(clock - s) }; frozenSince = nil }
+    var freezeLive: Bool { frozen }
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool { listeners[pid] = heard; return true }
     func stopWatchingOpens(pid: pid_t) { listeners[pid] = nil }
     func openFromOutside(_ pid: pid_t) {
@@ -1600,6 +1601,7 @@ final class FakeSafariCopy {
     var exitWorks = true // …and out of it when asked (false: the copy answers, Safari's window stays as it is)
     var ignoresEntries = 0 // this many asks into full screen answered and not done (Safari mid-change), then done
     var busyAsks = 0 // this many asks not taken by the copy (busy with another call for the window), then taken
+    var answersAfter = 0.0 // its asks into full screen read this late (Safari's extension slow under load), then done
     var closes = true // the copy closes a window when asked
     var bounds: CGRect? = CGRect(x: 100, y: 100, width: 800, height: 600) // as its `windows` list has a new window
     var windowFrame: CGRect? // where Safari opens it (none: at `bounds`)
@@ -1609,7 +1611,10 @@ final class FakeSafariCopy {
     func wire(_ e: HostEngine) {
         e.requestSafariWindow = { [unowned self] p in self.request(p) }
         e.closeSafariWindow = { [unowned self] _, id in self.close(id) }
-        e.safariFullScreen = { [unowned self] _, id, on in self.fullScreen(id, on) }
+        e.safariFullScreen = { [unowned self] _, id, on in
+            if on, self.answersAfter > 0 { await self.world.sleep(self.answersAfter) }
+            return self.fullScreen(id, on)
+        }
     }
     func request(_ profile: String?) -> HostSafariWindow? {
         asked.append(profile)
@@ -3169,6 +3174,40 @@ func hostTests() {
         let page3 = CGRect(x: 300, y: 41, width: 1204, height: 933)
         let again = hostRun { await e.pageRectChanged(placed(page3)) }
         check("host: … and placed at the next change of the page area, once its exit shows", again == true && e.shown == safari && w.bounds(window: mine) == page3 && w.inMargin == [mine] && clean(w), "\(String(describing: w.bounds(window: mine)))")
+    }
+    do {
+        // A slow copy (Safari's extension late under load, 2026-12-10): its full-screen ask read 9 s late, past the 6 s
+        // wait: the wait goes on while it's unanswered and the window is placed; Margin's screen held by its picture from
+        // before the ask to after it, let go with Margin's Space current.
+        let (w, e, _) = world()
+        e.options.earlyFullScreen = false
+        let safariPid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let copy = FakeSafariCopy(w) { safariPid }
+        copy.wire(e)
+        copy.answersAfter = 9
+        e.screenCover = { on in w.calls.append("screenCover \(on)"); return true }
+        let r = open(e, .safariWindow(nil))
+        let mine = copy.windowOf[7914] ?? 0
+        check("host: a Safari copy that reads its full-screen ask 9 s late: waited for past the 6 s, placed, never closed and opened again",
+              r == .shown(HostTarget.safariWindow(nil).id, placed: true) && w.inMargin == [mine] && w.wins[mine]?.fullScreen == true && copy.fullScreens == ["7914 on"]
+              && !w.calls.contains { $0.hasPrefix("copy close") }, "\(String(describing: r)) \(copy.fullScreens) \(w.calls.filter { $0.hasPrefix("copy") })")
+        check("host: … Margin's screen held by its picture from before the ask until it's over, with Margin's Space current then",
+              at(w, "screenCover true") >= 0 && at(w, "screenCover true") < at(w, "copy fullScreen 7914 true") && at(w, "copy fullScreen 7914 true") < at(w, "screenCover false")
+              && w.calls.filter { $0.hasPrefix("screenCover") } == ["screenCover true", "screenCover false"] && w.current == FakeHostWorld.marginSpace, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        // A copy that never answers its full-screen ask (not read within 30 s): given up then, said why.
+        let (w, e, _) = world()
+        e.options.earlyFullScreen = false
+        let safariPid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let copy = FakeSafariCopy(w) { safariPid }
+        copy.wire(e)
+        copy.answersAfter = 45
+        let r = open(e, .safariWindow(nil))
+        check("host: a Safari copy that doesn't answer its full-screen ask within 30 s: the open given up then, said why",
+              r == .failed(.fullScreen, "its copy didn't answer its full-screen ask within 30 s"), "\(String(describing: r))")
+        hostRun { await e.quitAll() }
     }
     do {
         // The copy busy with another call for the window as the exit is asked (its last ask still pending): asked again.

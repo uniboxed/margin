@@ -588,7 +588,10 @@ impl Core {
             window_id,
             state: if on { State::Fullscreen } else { State::Normal },
             focused: on,
-            not_after: Some((self.ports.wall() + 2.0) * 1000.0),
+            // (Into full screen with no `notAfter`: read late by a slow copy it's still done, the engine watching for its
+            // Space as long as it's unanswered (HostEngine `copyFullScreenMax`). Refused as 966 ms late, the window was
+            // closed and opened again: seen moving twice, 2026-12-10. Out of it, never past 2 s.)
+            not_after: if on { None } else { Some((self.ports.wall() + 2.0) * 1000.0) },
             land: false,
         };
         // (A request the copy's checks refuse goes as Swift built it then: no payload.)

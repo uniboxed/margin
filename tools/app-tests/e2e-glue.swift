@@ -196,6 +196,7 @@ final class GlueHostWorld: HostSystem {
   func destroyPrivateSpace(_ space: UInt64) -> Bool { privates.remove(space) != nil }
   func freeze() -> Bool { false }
   func reveal() {}
+  var freezeLive: Bool { false }
   func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool { true }
   func stopWatchingOpens(pid: pid_t) {}
   var inMargin: [Int] { wins.keys.filter { wins[$0]?.priv == nil && wins[$0]?.spaces == [Self.marginSpace] }.sorted() }

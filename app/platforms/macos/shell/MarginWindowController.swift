@@ -2753,6 +2753,18 @@ final class MarginWindows {
     var onFrontApp: ((pid_t?) -> Void)?
     private(set) var keptActive: Set<pid_t> = []
     private var paneSceneTold: PaneClickScene?
+    // Margin's screen held over a hosted window's full-screen ask (ScreenCover.swift, HostEngine `screenCover`): over the
+    // window of Margin's on the active Space. Whether it's up.
+    private let screenCoverPanel = ScreenCover()
+    func screenCover(_ on: Bool) -> Bool {
+        guard on else {
+            screenCoverPanel.hide()
+            return false
+        }
+        guard !options.harness, let c = controllers.first(where: { $0.window.isOnActiveSpace && $0.window.isVisible }) else { return false }
+        return screenCoverPanel.show(over: c.window) { Diagnostics.note("Margin's window \(c.id): \($0)") }
+    }
+
     func keptActiveChanged(_ pids: Set<pid_t>) {
         guard pids != keptActive else { return }
         keptActive = pids
