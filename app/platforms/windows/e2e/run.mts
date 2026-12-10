@@ -327,7 +327,15 @@ async function minimizedCardInEachTheme() {
       } finally { s.close(); }
     }
   } finally {
-    if (typeof before === 'string') await send('updateSettings', { patch: { theme: before } });
+    if (typeof before === 'string') {
+      await send('updateSettings', { patch: { theme: before } });
+      // (Drawn, its switch over, before the card's button is pressed: pressed while the theme was swapped, the button
+      // found was gone before its box was read, 2026-12-10.)
+      await until(`${before} drawn again`, async () => {
+        const st = JSON.parse(await inPage('JSON.stringify(window.marginApp.stats())'));
+        return st?.themeDrawn === before && st.swapsPending === 0 ? true : undefined;
+      }, 10);
+    }
   }
   console.log(`  # the minimized card in each theme: ${said.join('; ') || 'none drawn right'}`);
   must(failed.length === 0, failed.join('\n'));

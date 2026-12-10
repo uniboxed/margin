@@ -517,6 +517,109 @@ func hostedScenario() async {
       } else {
         check("Pixel's package beside the app's page (dist/webkit/themes/pixel)", false, themes.path)
       }
+      // ---- a swipe begun while a theme is on its way (2026-12-09, Tirth: swiping fast back and forth, it slowed down and
+      // stopped between spaces): the theme gives way, its runtime (the swipe's) kept, drawn once the swipe has landed ----
+      do {
+        // (A swipe as the sidebar marks its own, `m-swiping` on its part: ui/behaviors/swipe.ts. Removed: it has landed.)
+        func landed() async { _ = await js(c.webView, "for (const el of document.querySelectorAll('.m-swiping')) el.classList.remove('m-swiping'); return true") }
+        // ([swaps given way, themes read and let go, swaps drawn, the document's fonts]; -1 where unread.)
+        func counts() async -> [Int] {
+          let read = (await js(c.webView, "const s = marginApp.stats(); return [s.themesDeferred, s.themesReadUnused, s.themeSwaps.length, document.fonts.size]") as? [Any] ?? []).map { ($0 as? NSNumber)?.intValue ?? -1 }
+          return (0..<4).map { $0 < read.count ? read[$0] : -1 }
+        }
+        // The swipe begins as the theme before's picture goes up (the app asked for its cover).
+        let a0 = await counts()
+        let coversA = c.cover.shows
+        let gaveA = (try? await c.webView.callAsyncJavaScript("""
+          const handler = window.webkit.messageHandlers.margin, own = handler.postMessage;
+          for (const el of document.querySelectorAll('[class]')) if (el.matches('.nb, .pixel, .arcadia')) el.dataset.e2eKept = '1';
+          handler.postMessage = function (m) {
+            if (m && m.op === 'cover' && m.step === 'show') document.querySelector('[m-swipe="spaces"]')?.classList.add('m-swiping');
+            return own.apply(this, arguments);
+          };
+          try {
+            marginApp.receive(theme);
+            const from = performance.now();
+            while (marginApp.stats().themesDeferred <= before) {
+              if (performance.now() - from > deadline) return false;
+              await new Promise((r) => setTimeout(r, 5));
+            }
+            return true;
+          } finally { handler.postMessage = own; }
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "before": a0[0], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
+        let keptA = await js(c.webView, "return !document.querySelector('.arcadia') && !!document.querySelector('[data-e2e-kept]') && !!document.querySelector('.m-swiping')") as? Bool
+        let pictureGoneA = await until(2, { !c.cover.isUp })
+        let a1 = await counts()
+        check("a swipe begun as the theme before's picture went up: the new theme not drawn, the sidebar swiped kept, the picture gone",
+              gaveA && keptA == true && pictureGoneA && a1[2] == a0[2] && a1[1] == a0[1] && a1[2] >= 0,
+              "gave \(gaveA) kept \(String(describing: keptA)) gone \(pictureGoneA) counts \(a0) → \(a1) covers \(c.cover.shows - coversA)")
+        await landed()
+        let drawnA = await waitJS(c.webView, "return !!document.querySelector('.arcadia') && marginApp.stats().themeSwaps.length > \(a0[2])")
+        _ = await until(2, { !c.cover.isUp })
+        let lastA = (await swaps()).last
+        check("… then, the swipe landed, drawn as ever (pictured again, its card moved)", drawnA && lastA?["id"] as? String == "arcadia" && lastA?["picture"] as? String == "cover",
+              "\(String(describing: lastA))")
+        // The swipe begins while the theme is read (its sheet made): read, then let go, its fonts with it.
+        let b0 = await counts()
+        let gaveB = (try? await c.webView.callAsyncJavaScript("""
+          const proto = CSSStyleSheet.prototype, own = proto.replaceSync;
+          document.querySelector('.arcadia').dataset.e2eKept = '1';
+          proto.replaceSync = function (text) {
+            if (String(text).length > 2000) document.querySelector('[m-swipe="spaces"]')?.classList.add('m-swiping');
+            return own.apply(this, arguments);
+          };
+          try {
+            marginApp.receive(theme);
+            const from = performance.now();
+            while (marginApp.stats().themesReadUnused <= before) {
+              if (performance.now() - from > deadline) return false;
+              await new Promise((r) => setTimeout(r, 5));
+            }
+            return true;
+          } finally { proto.replaceSync = own; }
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": b0[1], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
+        let keptB = await js(c.webView, "return !document.querySelector('.nb') && document.querySelector('.arcadia')?.dataset.e2eKept === '1' && !!document.querySelector('.m-swiping')") as? Bool
+        _ = await until(2, { !c.cover.isUp })
+        let b1 = await counts()
+        check("a swipe begun while the new theme was read: not drawn, the sidebar swiped kept, the theme's fonts let go with it",
+              gaveB && keptB == true && b1[2] == b0[2] && b1[3] == b0[3] && b1[3] >= 0 && !c.cover.isUp,
+              "gave \(gaveB) kept \(String(describing: keptB)) counts \(b0) → \(b1) up \(c.cover.isUp)")
+        await landed()
+        let drawnB = await waitJS(c.webView, "return !!document.querySelector('.nb') && !document.querySelector('.arcadia') && marginApp.stats().themeSwaps.at(-1)?.id === 'neubrutalism'")
+        _ = await until(2, { !c.cover.isUp })
+        let lastB = (await swaps()).last
+        check("… then, the swipe landed, drawn as ever", drawnB, "\(String(describing: lastB))")
+        // The swipe begins while the new theme's card moves (the theme before pictured over the window for its circle):
+        // the motion at its end at once, the picture gone, so the fingers move the sidebar drawn.
+        let c0 = await counts()
+        let endedMs = (try? await c.webView.callAsyncJavaScript("""
+          marginApp.receive(theme);
+          const from = performance.now();
+          while (!(document.querySelector('.arcadia') && marginApp.stats().themeSwaps.length === before)) {
+            if (performance.now() - from > deadline) return -1;
+            await new Promise((r) => setTimeout(r, 2));
+          }
+          const t = performance.now();
+          document.querySelector('[m-swipe="spaces"]').classList.add('m-swiping');
+          window.dispatchEvent(new WheelEvent('wheel', { deltaX: 12 }));
+          while (marginApp.stats().themeSwaps.length === before) {
+            if (performance.now() - t > deadline) return -2;
+            await new Promise((r) => setTimeout(r, 2));
+          }
+          return Math.round(performance.now() - t);
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "before": c0[2], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? NSNumber
+        let gone = await until(1, { !c.cover.isUp })
+        let lastC = (await swaps()).last
+        await landed()
+        let ms = endedMs?.intValue ?? -3
+        check("a swipe begun while the new theme's card moved: its motion over at once, the picture gone", ms >= 0 && gone && lastC?["id"] as? String == "arcadia",
+              "\(ms) ms up \(c.cover.isUp) \(String(describing: lastC))")
+        motion("… over well before its circle's own end (\(ms) ms, under 300)", ms >= 0 && ms < 300, "\(ms) ms")
+        // (The theme before the next part's: Neubrutalism, as it was.)
+        await send(["type": "theme", "theme": neo])
+        _ = await waitJS(c.webView, "return !!document.querySelector('.nb') && marginApp.stats().themeSwaps.at(-1)?.id === 'neubrutalism'")
+        _ = await until(2, { !c.cover.isUp })
+      }
       // ---- a theme come while the hosted window is on its way (a switch parks the one shown, then shows the next:
       // 2026-12-09, the circle alone): it waits for the window, at most 300 ms, and its card moves ----
       do {

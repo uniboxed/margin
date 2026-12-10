@@ -45,6 +45,7 @@ protocol DevHookWorld: AnyObject {
     func devKey(_ name: String) -> String?
     func devSidebar(width: Int) -> String? // the front window's sidebar that wide, as a drag that ends there; nil if begun
     func devDrag(dx: Int, frames: Int, done: @escaping (String) -> Void) -> String? // a drag of its handle in the page; nil if begun
+    func devSwipe(plan: String, done: @escaping (String) -> Void) -> String? // two-finger swipes over its sidebar in the page; nil if begun
     func devFront() -> String // how the front window is in front, its page card and its hole, in one line
     func devPicture(watch seconds: Double?, done: @escaping (String) -> Void) // the page area in Margin's own window's picture
     func devPage(_ what: String, row: String?, done: @escaping (String) -> Void) // `field`, `spot` or a `row` of the front window's page, in one line
@@ -130,6 +131,14 @@ final class DevHooks {
                 guard parts.count == 2, (-400...400).contains(parts[0]), (1...600).contains(parts[1]) else { return refuse("not a drag (dx,frames)") }
                 if let why = world.devDrag(dx: parts[0], frames: parts[1], done: { [weak self] line in self?.say("dev hook: drag: \(line) \(asked)") }) { return refuse(why) }
                 return say("dev hook: host drag \(parts[0]),\(parts[1]) \(asked)")
+            }
+            if let plan = fields["swipe"] {
+                // (`L`/`R` a swipe toward the next or the previous space, `l`/`r` a quick flick, `w<ms>` the time from a lift
+                // to the next touch, comma-separated.)
+                let steps = plan.split(separator: ",")
+                guard !steps.isEmpty, steps.count <= 24, steps.allSatisfy({ $0 == "L" || $0 == "R" || $0 == "l" || $0 == "r" || ($0.first == "w" && Int($0.dropFirst()).map { (0...5000).contains($0) } == true) }) else { return refuse("not a swipe plan (L, R, l, r, w<ms>)") }
+                if let why = world.devSwipe(plan: plan, done: { [weak self] line in self?.say("dev hook: swipe: \(line) \(asked)") }) { return refuse(why) }
+                return say("dev hook: host swipe \(plan) \(asked)")
             }
             if fields["say"] == "front" { return say("dev hook: front: \(world.devFront()) \(asked)") }
             // A theme action in the front window's page (the on-screen checks of the preview card and split view): `ui` its name,
@@ -248,6 +257,12 @@ extension Shell: DevHookWorld {
     func devDrag(dx: Int, frames: Int, done: @escaping (String) -> Void) -> String? {
         guard let w = marginWindows?.front else { return "no Margin window" }
         w.devDrag(dx: dx, frames: frames, done: done)
+        return nil
+    }
+
+    func devSwipe(plan: String, done: @escaping (String) -> Void) -> String? {
+        guard let w = marginWindows?.front else { return "no Margin window" }
+        w.devSwipe(plan: plan, done: done)
         return nil
     }
 
@@ -407,6 +422,89 @@ extension MarginWindowController {
             return 'dragged ' + frames + ' frames in ' + Math.round(performance.now() - t0) + ' ms';
             """
         webView.callAsyncJavaScript(script, arguments: ["dx": dx, "frames": frames], in: nil, in: .page) { result in
+            guard case .success(let value) = result, let text = value as? String else { return done("no answer from the page") }
+            done(text)
+        }
+    }
+
+    // Two-finger swipes over its sidebar as the trackpad hands them to the page: the phases Margin.app tells (its
+    // `wheelPhase`: touch, lift, momentum) and the wheel events WebKit dispatches, one a display frame
+    // (requestAnimationFrame), each swipe 10 moves (a flick, `l`/`r`: 5), its lift, then its momentum until the next step's
+    // touch (a wait after it: the time from the lift to that touch) or for a second. Said: the space shown after each
+    // step, the one shown at the end, the spaces the page asked the app for (when), and each gap between the page's
+    // frames over 50 ms (when it began, how long, and whether the page's own timers ran meanwhile: `t<ticks>/<longest>`).
+    // Nothing is posted to the system (no event reaches another app).
+    func devSwipe(plan: String, done: @escaping (String) -> Void) {
+        let script = """
+            const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+            const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+            const phase = (p) => window.marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: p }));
+            const short = (id) => String(id ?? '?').split(':').map((p) => p.slice(0, 8)).join(':');
+            const space = () => { try { const st = JSON.parse(String(window.marginApp?.devState?.() ?? '{}')); return short(st.spaceId) + '/' + (st.theme ?? '?'); } catch { return '?'; } };
+            const at = () => {
+              const el = document.querySelector('[m-swipe="spaces"]');
+              if (!el) return null;
+              const r = el.getBoundingClientRect();
+              return { x: r.left + r.width / 2, y: r.top + r.height * 0.6 };
+            };
+            const wheel = (p, dx) => {
+              const target = document.elementFromPoint(p.x, p.y) || document.body;
+              target.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, composed: true, deltaX: dx, deltaY: 0, deltaMode: 0, clientX: p.x, clientY: p.y }));
+            };
+            const t0 = performance.now();
+            const out = [];
+            // The spaces asked for meanwhile.
+            const bridge = window.webkit?.messageHandlers?.margin;
+            const own = bridge?.postMessage;
+            const asked = [];
+            if (own) bridge.postMessage = function (m) {
+              if (m?.op === 'send' && m.type === 'setSpace') asked.push(short(m.payload?.spaceId) + '@' + Math.round(performance.now() - t0));
+              return own.apply(this, arguments);
+            };
+            // The page's frames meanwhile, and its timers.
+            const gaps = [];
+            let watching = true, lastFrame = performance.now(), ticks = 0, longest = 0, lastTick = performance.now();
+            const ticker = setInterval(() => { const n = performance.now(); longest = Math.max(longest, n - lastTick); lastTick = n; ticks++; }, 5);
+            const watch = (now) => {
+              if (now - lastFrame > 50) gaps.push(Math.round(lastFrame - t0) + '+' + Math.round(now - lastFrame) + '(t' + ticks + '/' + Math.round(longest) + ')');
+              ticks = 0; longest = 0; lastFrame = now;
+              if (watching) requestAnimationFrame(watch);
+            };
+            requestAnimationFrame(watch);
+            try {
+              const steps = plan.split(',');
+              for (let n = 0; n < steps.length; n++) {
+                const step = steps[n];
+                if (step[0] === 'w') continue;
+                const p = at();
+                if (!p) { out.push('no sidebar'); break; }
+                const sign = step.toUpperCase() === 'L' ? 1 : -1;
+                const moves = step === step.toUpperCase() ? 10 : 5;
+                const next = steps[n + 1]?.[0] === 'w' ? Number(steps[n + 1].slice(1)) : steps[n + 1] ? 0 : Infinity;
+                phase('mayBegin'); phase('began');
+                for (let i = 0; i < moves; i++) { await frame(); wheel(at() || p, sign * (moves === 10 ? 14 + i * 3 : 30 + i * 6)); }
+                await frame();
+                phase('ended');
+                const lift = performance.now();
+                let v = sign * 40;
+                phase('momentum');
+                for (let i = 0; i < 60 && performance.now() - lift < next; i++) { await frame(); wheel(at() || p, v); v *= 0.93; }
+                if (Number.isFinite(next)) { const left = next - (performance.now() - lift); if (left > 0) await wait(left); }
+                phase('momentumEnd');
+                out.push(step + '@' + Math.round(performance.now() - t0) + ':' + space());
+              }
+              await wait(1500);
+              out.push('then:' + space());
+            } finally {
+              if (own) bridge.postMessage = own;
+              watching = false;
+              clearInterval(ticker);
+            }
+            out.push('asked: ' + (asked.join(' ') || 'none'));
+            out.push('gaps: ' + (gaps.join(' ') || 'none'));
+            return out.join(' ');
+            """
+        webView.callAsyncJavaScript(script, arguments: ["plan": plan], in: nil, in: .page) { result in
             guard case .success(let value) = result, let text = value as? String else { return done("no answer from the page") }
             done(text)
         }

@@ -55,6 +55,12 @@ export function createMaterials(ask: (on: boolean) => Promise<unknown>, known: (
         return await read();
       } finally { reading = false; }
     },
+    /** A theme read but not drawn (a swap given way: app/shared/host/overlay.ts mount): as the theme still drawn asks
+     *  (`wants`) again. The panel's want stays dropped, as the read left it. */
+    restore(wants: boolean): Promise<void> {
+      theme = wants;
+      return follow();
+    },
     /** Edit Theme Color's panel: they're wanted while it's open; resolves once the page has the answer. */
     panel(on: boolean): Promise<void> {
       panel = on;
