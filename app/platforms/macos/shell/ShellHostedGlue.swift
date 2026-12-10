@@ -181,6 +181,7 @@ extension Shell {
         host.onKeysHeld = { [weak session] id, bundle, keys in session?.keysHeld(id, bundle: bundle, keys) }
         // (All panes active: the apps kept active, for the pane click tap.)
         host.onKeptActive = { [weak self] pids in self?.marginWindows?.keptActiveChanged(pids) }
+        host.screenCover = { [weak self] on in self?.marginWindows?.screenCover(on) ?? false }
         let before = host.onEvent
         // (A notification of a hosted app's: the shell's read now, then fast for a while: the hosting core's schedule.)
         host.onWake = { [weak self] in self?.soon() }

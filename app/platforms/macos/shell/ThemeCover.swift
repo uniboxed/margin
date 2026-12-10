@@ -151,6 +151,12 @@ final class ThemeCover {
     private typealias WindowImage = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
     private static let windowImage: WindowImage? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage").map { unsafeBitCast($0, to: WindowImage.self) }
 
+    // The window server's picture of a window of Margin's as on screen, whole, at its backing scale (ScreenCover's).
+    static func wholePicture(of window: NSWindow) -> CGImage? {
+        guard window.windowNumber > 0, let windowImage else { return nil }
+        return windowImage(.null, 8, UInt32(window.windowNumber), 1 | 8)?.takeRetainedValue()
+    }
+
     // The window server's picture of the web view's window as on screen, at its backing scale, cut to the web view's
     // frame in it (its see-through parts kept). Nil: none, or not the window's size (WebKit's snapshot instead).
     static func windowPicture(of webView: WKWebView) -> CGImage? {

@@ -134,6 +134,11 @@ final class HostEngine {
         var windowWait = HostCore.wait("windowWait", 12.0) // its first window (Safari restoring windows can take a while)
         var fullScreenWait = 6.0
         var fullScreenAskAgain = 4.0 // a Safari copy's full screen asked once more if no Space came by then (as the kit did)
+        // A copy's full-screen ask not answered yet keeps the wait going past `fullScreenWait` (Safari's extension, slow
+        // under load, may read it many seconds late: 2026-12-10, 3.4 s, then refused as late), up to this from the wait's
+        // start; answered, its Space has `fullScreenSettle` more to come.
+        var copyFullScreenMax = 30.0
+        var fullScreenSettle = 3.0
         // An app's full-screen ask with nothing to show for it this long after (no new full-screen Space of its app, its
         // AXFullScreen not on): refused. Asked again once the proper way (on its Desktop, its app in front), then failed.
         var fullScreenRefusal = 1.5
@@ -546,6 +551,11 @@ final class HostEngine {
     // Told the window of a new app brought into Margin's Space only to be read, or made ready out of sight (not shown
     // yet: Margin's window is in front of it and opaque meanwhile, so it's never seen), nil once that's over.
     var cover: ((Int?) -> Void)?
+    // Told before a hosted window's full-screen ask (true) and once it's over (false), under the freeze: Margin's screen
+    // held as it is by a picture of it over every Space (MarginWindowController `screenCover`), as macOS shows the
+    // window's Desktop for the ask and slides to its new Space. The freeze covers that only ~1.7 s; a slow Safari showed
+    // the Desktop with a small window on it, then the slide (Tirth, 2026-12-10). Returns whether it's up.
+    var screenCover: ((Bool) -> Bool)?
     // Told a normal window of the hosted app shown that's on screen in Margin's Space, reaches outside the page area and
     // came while nothing was being opened (its Settings or second document, dragged over the sidebar): Margin's window
     // lets it in front until it's gone (nil). See `lookForOthers`.
@@ -4963,12 +4973,27 @@ final class HostEngine {
         let copy = viaCopy(host)
         // Through the copy, its answer comes once Safari says the window is in full screen (up to 3 s): asked beside
         // the wait, so macOS's jump to the new Space is undone as soon as the window server shows the Space.
-        final class Ask { var answer: Bool? }
+        final class Ask { var answer: Bool?; var at: Double? }
         var ask: Ask?
         func askCopy() {
             let a = Ask()
             ask = a
-            Task { a.answer = await self.setFullScreen(host, true) }
+            Task {
+                let answer = await self.setFullScreen(host, true)
+                a.at = self.sys.now()
+                a.answer = answer
+            }
+        }
+        // Margin's screen held by its picture from here to the end of the entry (`screenCover`), let go under the freeze
+        // with Margin's Space current again (its window's Desktop left current by a failed ask: Margin's again).
+        let covered = !quitting && screenCover?(true) == true
+        defer {
+            if covered {
+                let f = holdFreeze()
+                if let d = sys.desktop(onDisplayOf: marginSpace), sys.currentSpace(onDisplayOf: marginSpace) == d, sys.setCurrentSpace(marginSpace) { jumps += 1 }
+                _ = screenCover?(false)
+                releaseFreeze(f)
+            }
         }
         // Already in full screen in a Space of its own by the window server (a window that came up so: `take`): nothing
         // to ask, and Accessibility may not read it there (that Space isn't current): the window server's word is enough.
@@ -5084,7 +5109,16 @@ final class HostEngine {
         var progress = false, retried = false, refused = false
         var desk: UInt64? // (the Desktop its window was on for the ask again)
         var space: UInt64?
-        let came = await wait(options.fullScreenWait) {
+        // (Through the copy: on past `fullScreenWait` while its ask isn't answered, then `fullScreenSettle` after its
+        // answer, never past `copyFullScreenMax`.)
+        let waitFrom = sys.now()
+        let until = { () -> Double in
+            let base = waitFrom + self.options.fullScreenWait
+            guard copy, let a = ask else { return base }
+            guard let at = a.at else { return max(base, min(self.sys.now() + 1, waitFrom + self.options.copyFullScreenMax)) }
+            return min(max(base, at + self.options.fullScreenSettle), waitFrom + self.options.copyFullScreenMax)
+        }
+        let came = await waitUntil(until) {
             space = ownSpace()
             if let s = space {
                 self.undoJump(to: s)
@@ -5124,6 +5158,7 @@ final class HostEngine {
         guard came, !refused, let space else {
             if copy, ask?.answer == false { return .failed("its copy didn't ask Safari for full screen (setWindowState)") }
             if refused { return .failed("refused: no full-screen Space of its own within \(String(format: "%.1f", options.fullScreenRefusal)) s of the ask, nor of the ask again from its Desktop with its app in front") }
+            if copy, ask?.at == nil { return .failed("its copy didn't answer its full-screen ask within \(Int(options.copyFullScreenMax)) s") }
             return .failed("no full-screen Space of its own within \(Int(options.fullScreenWait)) s")
         }
         host.fullScreenSpace = space
@@ -8453,6 +8488,14 @@ final class HostEngine {
         while true {
             if await done() { return true }
             if sys.now() >= until { return false }
+            await sys.sleep(every ?? options.every)
+        }
+    }
+    // As `wait`, its end read again at each look (a wait that goes on while what it waits for is still on its way).
+    private func waitUntil(_ until: () -> Double, every: Double? = nil, _ done: () async -> Bool) async -> Bool {
+        while true {
+            if await done() { return true }
+            if sys.now() >= until() { return false }
             await sys.sleep(every ?? options.every)
         }
     }
