@@ -166,7 +166,8 @@ fn the_engines_notices_go_to_the_window_hosting_or_being_prepared_or_in_front() 
     assert_eq!(notice(&s, "hosted")["window"], Value::Null, "what it shows: only the window hosting");
     assert_eq!(notice(&s, "coverDrawn")["window"], Value::Null, "a first open's cover: only the window hosting's");
     set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
-    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "drawn", "coverDrawn", "cover", "others"] {
+    for kind in ["hosted", "hostedTile", "hostedWindows", "minimum", "front", "drawn", "coverDrawn", "cover", "others"]
+    {
         assert_eq!(notice(&s, kind)["window"], json!(1), "{kind}: the window hosting first");
     }
     assert_eq!(notice(&s, "nonsense")["window"], Value::Null);
