@@ -191,15 +191,15 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await ev(() => T.rtRefused()), []);
       });
 
-      await t.test('the page\'s box: docked beside the 252 px sidebar, 16 px gutters, no radius; the width setting; hidden, peek, no frame', async () => {
+      await t.test('the page\'s box: docked beside the 252 px sidebar, a 16 px gutter at its left, 8 px round it, no radius; the width setting; hidden, peek, no frame', async () => {
         await mount();
-        assert.deepEqual(await layout(), { left: 286, top: 8, right: 16, bottom: 16, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, '16 + 252 + 18; 8 above');
+        assert.deepEqual(await layout(), { left: 286, top: 8, right: 8, bottom: 8, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, '16 + 252 + 18; 8 above, at its right and below');
         await mount({ settings: { themes: { pixel: { sidebarWidth: '300px' } } } });
         assert.equal((await layout())!.left, 334);
         await mount({ settings: { themes: { pixel: { sidebarWidth: '520px' } } } });
         assert.equal((await layout())!.left, 286, 'out of range: the default');
         await mount({ settings: { sidebarPinnedOpen: false } });
-        assert.deepEqual(await layout(), { left: 16, top: 8, right: 16, bottom: 16, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, 'hidden: the gutter round it, half of it above');
+        assert.deepEqual(await layout(), { left: 16, top: 8, right: 8, bottom: 8, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, 'hidden: the gutter at its left, half of it round the rest');
         assert.equal(await count('.peek-zone'), 1);
         assert.equal(await ev(() => T.rtVisible('.peek-zone')), true);
         await ev(() => T.rtSetUi({ sidebar: 'peek' }));
@@ -213,6 +213,7 @@ for (const [name, engine] of ENGINES) {
         await mount({ mode: 'windowed' });
         assert.equal((await layout())!.left, 286, 'windowed: the same box');
         assert.equal((await layout())!.top, 16, '… with the whole gutter above it (the window\'s corners and controls)');
+        assert.deepEqual([(await layout())!.right, (await layout())!.bottom], [16, 16], '… and round it');
       });
 
       await t.test('the page loading ("Runner"): a 7 x 6 sprite on the card\'s top edge, in a lane of at most 220 px centred on the card, moved by transform; nothing when nothing loads', async () => {
@@ -258,16 +259,21 @@ for (const [name, engine] of ENGINES) {
           const bad = [];
           for (let y = l.top; y < 900 - l.bottom; y += 7) for (let x = l.left; x < 1440 - l.right; x += 7) if (shot.at(x, y) !== '#ff00ff') bad.push([x, y, shot.at(x, y)]);
           assert.deepEqual(bad.slice(0, 5), [], `${JSON.stringify(settings)}: the page shows through everywhere in its box`);
-          // Just outside: the ground above and at its left, a hard stepped shadow (2 px, then 4 px) at its bottom right.
+          // Just outside: a lighter 2 px edge above and at its left (its lift: the ink at 30% on the ground), the corner
+          // between them left out, the ground past it; a hard stepped shadow (2 px, then 4 px) at its bottom right.
           const r = 1440 - l.right, b = 900 - l.bottom;
-          assert.equal(shot.at(l.left + 40, l.top - 2), '#f3eee2', 'the ground above');
-          assert.equal(shot.at(l.left - 2, l.top + 40), '#f3eee2', 'the ground at its left');
+          const lift = (c: string) => { const [rr, gg, bb] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.abs(rr - 183) <= 3 && Math.abs(gg - 177) <= 3 && Math.abs(bb - 177) <= 3; };
+          assert.ok(lift(shot.at(l.left + 40, l.top - 1)), `its lift above: ${shot.at(l.left + 40, l.top - 1)}`);
+          assert.ok(lift(shot.at(l.left - 2, l.top + 40)), `its lift at its left: ${shot.at(l.left - 2, l.top + 40)}`);
+          assert.equal(shot.at(l.left - 1, l.top - 1), '#f3eee2', 'the corner between them: the ground');
+          assert.equal(shot.at(l.left + 40, l.top - 3), '#f3eee2', 'the ground above');
+          assert.equal(shot.at(l.left - 3, l.top + 40), '#f3eee2', 'the ground at its left');
           assert.equal(shot.at(l.left + 40, b + 1), '#2b2340', 'the shadow under it');
           assert.equal(shot.at(r + 1, l.top + 40), '#2b2340', 'the shadow at its right');
           assert.equal(shot.at(r + 3, l.top + 5), '#2b2340', 'the shadow\'s second step');
           assert.equal(shot.at(r + 3, l.top + 3), '#f3eee2', 'its stepped corner: the ground');
           assert.equal(shot.at(l.left + 1, b + 1), '#f3eee2', 'its other stepped corner: the ground');
-          assert.equal(shot.at(1440 - 6, 450), '#f3eee2', 'the ground in the gutter');
+          assert.equal(shot.at(1440 - 2, 450), '#f3eee2', 'the ground in the gutter');
         }
       });
 
@@ -331,13 +337,13 @@ for (const [name, engine] of ENGINES) {
         const slot = await layout();
         const notice = (await ev(() => T.rtRect('.notice')))!;
         assert.ok(notice.left >= slot.left && notice.bottom <= 900 - slot.bottom, 'over the page');
-        assert.equal(slot.right, 16, 'a notice moves nothing');
+        assert.equal(slot.right, 8, 'a notice moves nothing');
         await ev(() => T.rtSetUi({ notice: null }));
         await ev(() => T.rtSetUi({ prompt: { id: 'app', title: 'Install Margin.app', text: 'Margin needs its app on the Mac.', actions: [{ id: 'later', label: 'Later' }, { id: 'ok', label: 'Install', primary: true }] } }));
         assert.deepEqual(await text('.prompt-title, .prompt-text, .prompt button'), ['Install Margin.app', 'Margin needs its app on the Mac.', 'Later', 'Install']);
         assert.equal(await ev(() => T.rtComputed('.prompt-title', 'color')), 'rgb(43, 35, 64)');
         assert.match((await ev(() => T.rtComputed('.prompt-title', 'font-family')))!, /Press Start 2P/, 'a small label in the display font');
-        assert.equal((await ev(() => T.rtLayouts())).at(-1)!.right, 16, 'a prompt moves nothing either');
+        assert.equal((await ev(() => T.rtLayouts())).at(-1)!.right, 8, 'a prompt moves nothing either');
         await ev(() => T.rtDispatch('prompt.close'));
         assert.equal(await count('.prompt'), 0);
         assert.deepEqual(await ev(() => T.rtRefused()), []);
