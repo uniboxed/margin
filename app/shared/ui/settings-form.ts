@@ -13,7 +13,7 @@ import * as shortcuts from '../../../extension/shared/shortcuts.ts';
 import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
 import { siteList } from '../../../extension/shared/sleep.ts';
 import { PACKAGE_THEMES, PACKAGE_THEME_NAMES, USER_THEME_ID } from './themes/packages.ts';
-import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH, SHARED_SIDEBAR_WIDTH } from './theme-schema.ts';
+import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH } from './theme-schema.ts';
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
 import { TRANSITION_NAMES, TRANSITION_SETTINGS, transitionSetting } from './space-transitions.ts';
@@ -569,8 +569,9 @@ export function storeWords(msg: { key?: string, ok?: boolean, message?: unknown,
 /** The active theme's own settings (`theme`: the runtime's loaded theme: id, name, its theme.json settings), under "Settings of “Name”". */
 function themeOwnFields(s: Record<string, any>, theme: { id: string; name: string; settings: Record<string, any>; layout?: Record<string, any> } | null) {
   const out: SettingsField[] = [];
-  const specs = theme?.settings && typeof theme.settings === 'object' ? Object.entries(theme.settings) : [];
-  // Margin's own width setting (m-resize drags it) is shown as the theme's too.
+  // (Not the sidebar's width: its edge sets it, dragged (ui/behaviors/resize.ts), and Settings has no field for it:
+  // Tirth, 2026-12-10. A theme with no other setting: no group.)
+  const specs = theme?.settings && typeof theme.settings === 'object' ? Object.entries(theme.settings).filter(([key]) => key !== SIDEBAR_WIDTH) : [];
   if (!theme || !specs.length) return out;
   out.push(field({ id: 'themeSettings', kind: 'group', label: `Settings of “${themeText(theme.name, 40) || theme.id}”` }));
   // (Its own as saved, Margin's one sidebar width over them: theme-schema.ts themeOwnSettings.)
@@ -608,10 +609,6 @@ export function saveThemeField(f: SettingsField, value: any, theme: { id: string
   if (spec.type === 'length') v = `${String(value).trim()}${/[a-z%]+$/.exec(String(spec.default))?.[0] ?? 'px'}`;
   if (spec.type === 'choice') v = spec.choices?.find((c: unknown) => String(c) === String(value));
   if (!settingValueOk(spec, v)) return null;
-  // The sidebar's width: Margin's one, every theme's (theme-schema.ts themeOwnSettings), in px.
-  if (key === SIDEBAR_WIDTH && (spec.type === 'number' || /^-?\d+(\.\d+)?px$/.test(String(v)))) {
-    return { type: ('updateSettings' as const), payload: { patch: { [SHARED_SIDEBAR_WIDTH]: parseFloat(String(v)) } } };
-  }
   return { type: ('updateThemeSettings' as const), payload: { themeId: theme.id, patch: { [key]: v } } };
 }
 

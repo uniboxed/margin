@@ -158,8 +158,8 @@ const typeOk = (want: string | readonly string[], v: unknown) => ([] as string[]
 /**
  * Margin's one sidebar width (Tirth, 2026-12-09: a space with another theme keeps the sidebar as wide as the space
  * before it): `settings.sharedSidebarWidth`, in px (not `settings.sidebarWidth`: that's the key from before themes,
- * taken into Arcadia's own and dropped by extension/shared/model.ts normalizeState), the width a sidebar was last dragged to (ui/behaviors/resize.ts) or set in
- * a theme's Settings, in any theme. Laid over a theme's own saved settings (`settings.themes[id]`) for a theme whose
+ * taken into Arcadia's own and dropped by extension/shared/model.ts normalizeState), the width a sidebar was last dragged to (ui/behaviors/resize.ts), in any
+ * theme (Settings has no field for it). Laid over a theme's own saved settings (`settings.themes[id]`) for a theme whose
  * `sidebarWidth` setting exists, as close as that theme allows (its setting's and layout's min and max), in the
  * setting's own type (a number, or px for a length); a theme without the setting, or none set yet: its own as saved.
  */
