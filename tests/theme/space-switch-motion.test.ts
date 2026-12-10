@@ -33,6 +33,8 @@ ${RULES}
 .new .page{border:4px solid rgb(${INK});box-shadow:8px 8px 0 rgb(${INK}),0 0 0 100vmax rgb(${NEW_FILL});transition:box-shadow .3s}
 .new .card-edge{box-shadow:none}
 </style><body><main><div class="page"></div><div class="card-edge"></div></main></body>`;
+// The theme root's own ground cleared from the card in between (render.ts CARD_CUT_CSS, the base sheet every theme has).
+const CARD_CUT = /export const CARD_CUT_CSS = '([^']*)'/.exec(readFileSync(new URL('../../app/shared/ui/render.ts', import.meta.url), 'utf8'))![1];
 const SLOW = 'html[m-theme-motion]::view-transition-new(root),html[m-theme-motion]::view-transition-old(root){animation-duration:4s!important}';
 
 async function pixels(page: Page, points: [number, number][]): Promise<number[][]> {
@@ -353,15 +355,17 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
 html,body{margin:0;background:transparent}
 ${RULES}
 .page,.slot,.side,.wide{position:absolute;box-sizing:border-box}
-.page{left:300px;top:120px;width:500px;height:300px;border-radius:10px;box-shadow:0 0 0 100vmax rgb(${OLD_FILL})}
-.slot{left:306px;top:126px;width:488px;height:288px;background:rgb(${CANVAS});padding:0;transition:left .5s}
+.page{left:300px;top:120px;width:500px;height:300px;border-radius:22px;box-shadow:0 0 0 100vmax rgb(${OLD_FILL})}
+.slot{left:306px;top:126px;width:488px;height:288px;background:rgb(${CANVAS});padding:0;transition:left .5s;border-radius:16px}
+${CARD_CUT}
+body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;width:40px;height:40px;background:rgb(255,0,255);z-index:9}
 .slot b{display:block;width:40px;height:40px;background:rgb(${INK})}
 .side{left:0;top:0;width:290px;height:600px;background:rgb(0,128,0)}
 .wide{left:0;top:0;right:0;bottom:0;pointer-events:none}
 .kid{position:absolute;left:0;top:0;width:40px;height:40px;background:rgb(${INK})}
 .float{position:absolute;left:250px;top:200px;width:100px;height:50px;background:rgb(0,0,255)}
 .new .page{left:240px;top:80px;width:620px;height:400px;border-radius:4px;box-shadow:0 0 0 100vmax rgb(${NEW_FILL})}
-.new .slot{left:246px;top:86px;width:608px;height:388px}
+.new .slot{left:246px;top:86px;width:608px;height:388px;border-radius:0}
 .new .side{width:230px}
 </style><body><main><div class="side"></div><div class="page"></div><div class="slot"><b></b></div><div class="wide"></div></main></body>`);
       await page.addScriptTag({ content: SCRIPT });
@@ -377,7 +381,7 @@ ${RULES}
           w.log = []; w.frames = []; w.grow = null; w.under = null;
           w.run = w.motion.moveCard(window, document.querySelector('.page'), {
             draw: async () => w.draw(),
-            frame: (look: any, p: number) => w.frames.push([p, look.box.left, w.box('.slot'), w.box('.side'), w.box('.wide')]),
+            frame: (look: any, p: number) => { const s = document.querySelector('.slot'); w.frames.push([p, look.box.left, w.box('.slot'), w.box('.side'), w.box('.wide'), look.radii[0], s && getComputedStyle(s).borderTopLeftRadius]); },
           }, {
             show: async () => true,
             cut: (box: any) => { w.log.push(['cut', box && [box.left, box.top, box.width, box.height]]); },
@@ -398,6 +402,9 @@ ${RULES}
       assert.equal(held.cls, 'new', 'the new theme drawn');
       assert.deepEqual(held.cut, [300, 120, 500, 300], 'cut at the old card');
       assert.deepEqual(held.slot, [306, 126, 488, 288], 'the new page at the old card, its own 6 px in');
+      // (Its corners the old card's, less its inset, not the new theme's square ones from the start: Tirth, 2026-12-10,
+      // Material's rounded page in Pixel's square card, black between the two.)
+      assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.slot')!).borderTopLeftRadius), '16px', 'its corners the old card\'s, less its inset');
       assert.deepEqual(held.mark.slice(0, 2), [306, 126], 'its left edge where the cut shows it');
       assert.deepEqual(held.side, [0, 0, 230, 600], 'the sidebar as the new theme draws it (not in the card)');
       assert.deepEqual(held.wide, [0, 0, 1100, 600], 'a layer bigger than the card as it is');
@@ -410,8 +417,9 @@ ${RULES}
       const frames = await page.evaluate(() => (globalThis as any).frames);
       const moving = frames.filter(([p]: number[]) => p > 0 && p < 1);
       assert.ok(moving.length >= 2, `frames in between: ${moving.length}`);
-      for (const [p, left, slot, side] of frames) {
+      for (const [p, left, slot, side, , radius, corner] of frames) {
         assert.ok(Math.abs(slot[0] - (left + 6)) < 0.02, `p ${p}: the page 6 px in from the card's left (${left}): ${slot}`);
+        assert.ok(Math.abs(parseFloat(corner) - Math.max(0, radius - 6)) < 0.02, `p ${p}: its corner the card in between's (${radius}) less its inset: ${corner}`);
         assert.deepEqual(side, [0, 0, 230, 600], `p ${p}: the sidebar not moved`);
       }
       assert.deepEqual(frames.at(-1)[2], [246, 86, 608, 388], 'at the new card at the end, its own 6 px in');
@@ -423,8 +431,16 @@ ${RULES}
       assert.equal(await page.evaluate(() => (globalThis as any).begin('cloth')), true);
       await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
       assert.deepEqual(await page.evaluate(() => (globalThis as any).box('.slot')), [246, 86, 608, 388], 'the smaller new page at the bigger old card');
+      // (The new theme's own ground, drawn by its root outside its own card only, not drawn in the card in between: Tirth,
+      // 2026-12-10, Pixel's dots over the left of the page before the card had moved.)
+      const [ground] = await pixels(page, [[270, 220]]);
+      assert.ok(!close(ground, [255, 0, 255], 40), `the root's ground not drawn in the card in between: ${ground}`);
       const done = await page.evaluate(async () => { const w = globalThis as any; w.run.finish(); w.under(false); w.grow(false); await w.run.done; return { slot: w.box('.slot'), style: document.querySelector('.slot')!.getAttribute('style') }; });
       assert.deepEqual(done, { slot: [306, 126, 488, 288], style: null });
+      const [groundAfter] = await pixels(page, [[270, 220]]);
+      const mainAfter = await page.evaluate(() => [document.querySelector('main')!.getAttribute('style'), document.querySelector('main')!.hasAttribute('m-card-moving')]);
+      assert.ok(close(groundAfter, [255, 0, 255], 40), `drawn again at the end, outside its card: ${groundAfter}`);
+      assert.deepEqual(mainAfter, [null, false], 'nothing of ours left on the root');
 
       // ---- a hosted window's card (nothing of Margin's in it), the new card to the right of the old one: the new sidebar
       // cleared from the card in between, drawn as it is outside it; nothing of ours left after ----
