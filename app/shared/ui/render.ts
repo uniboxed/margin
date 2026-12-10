@@ -35,7 +35,12 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 // Margin's own rules, under the theme's. The page slot never paints and
 // never takes clicks: the browser's page is there.
+/** A switch's card motion (space-switch-motion.ts `followCard`): the theme root's own ::before and ::after (a ground
+ *  drawn over its whole window, cut at its own card only) cleared from the card in between, as its other parts are: the
+ *  clip path each is given, in its own box. Nothing at rest. */
+export const CARD_CUT_CSS = '[m-card-moving]::before{clip-path:var(--m-card-cut-before,none)!important}[m-card-moving]::after{clip-path:var(--m-card-cut-after,none)!important}';
 const BASE_CSS = `
+${CARD_CUT_CSS}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
 m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}

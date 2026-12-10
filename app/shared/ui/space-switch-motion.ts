@@ -322,7 +322,7 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
   const win = card.ownerDocument.defaultView;
   const c = look.box;
   const area = Math.max(0, c.width) * Math.max(0, c.height);
-  const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'transition'];
+  const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'border-radius', 'transition'];
   type Follower = { el: HTMLElement, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
   type Cleared = { el: HTMLElement, attr: boolean, had: readonly [string, string], rest: Box, keep: boolean, last: string };
   const list: Follower[] = [];
@@ -348,6 +348,15 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
     if (!follows) { clear(false); continue; }
     list.push({ el: h, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
   }
+  // What the card's parent draws itself in its ::before and ::after: a theme's ground over its whole window, cut out at
+  // its own new card only (Pixel's and Neubrutalism's dots, Liquid Glass's lights). Cleared from the card in between as
+  // its other parts are (render.ts CARD_CUT_CSS: the clip path each is given, in its own box), or it's drawn over what's
+  // in the card while the card is elsewhere than the new one (Tirth, 2026-12-10: Material to Pixel, Pixel's dots over the
+  // left of the page before the card had moved).
+  const host = card.parentElement;
+  const hostHad = host ? { attr: host.hasAttribute('style'), vars: (['before', 'after'] as const).map((p) => [`--m-card-cut-${p}`, host.style.getPropertyValue(`--m-card-cut-${p}`), host.style.getPropertyPriority(`--m-card-cut-${p}`)] as const) } : null;
+  const pseudos = host && win ? (['before', 'after'] as const).map((p) => ({ name: `--m-card-cut-${p}`, at: pseudoBox(win, host, `::${p}`), last: '' })) : [];
+  host?.setAttribute('m-card-moving', '');
   const put = (el: HTMLElement, [p, v, prio]: readonly [string, string, string]) => { if (v) el.style.setProperty(p, v, prio); else el.style.removeProperty(p); };
   return {
     count: list.length,
@@ -359,7 +368,11 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
         const top = f.at[1] + (box.top + ot - r.top);
         const right = f.at[2] + ((r.left + r.width) - (box.left + box.width - or));
         const bottom = f.at[3] + ((r.top + r.height) - (box.top + box.height - ob));
-        const key = `${round2(left)} ${round2(top)} ${round2(right)} ${round2(bottom)}`;
+        // (Its corners the card in between's, less its inset at each: they change as the card does, never the new
+        // theme's from the start. Before, Material's 16 px from the first frame in a card still Pixel's square one: what
+        // was between the two corners was nothing, black, until the card had moved (Tirth, 2026-12-10).)
+        const corner = [Math.max(ol, ot), Math.max(or, ot), Math.max(or, ob), Math.max(ol, ob)].map((inset, i) => round2(Math.max(0, (radii[i] ?? 0) - Math.max(0, inset))));
+        const key = `${round2(left)} ${round2(top)} ${round2(right)} ${round2(bottom)} ${corner.join(' ')}`;
         if (key === f.last) continue;
         f.last = key;
         const s = f.el.style;
@@ -371,6 +384,7 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
         s.setProperty('bottom', `${round2(bottom)}px`, 'important');
         s.setProperty('width', 'auto', 'important');
         s.setProperty('height', 'auto', 'important');
+        s.setProperty('border-radius', corner.map((v) => `${v}px`).join(' '), 'important');
       }
       // The rest of the theme cleared from the card in between: only the card's own (a hosted window, the page in it)
       // shows there. (Its sidebar was drawn in the card's place while that was where the old card was: Neubrutalism's
@@ -381,6 +395,14 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
         k.last = path;
         k.el.style.setProperty('clip-path', path, 'important');
       }
+      if (host) {
+        for (const q of pseudos) {
+          const path = holePath(box, radii, q.at);
+          if (path === q.last) continue;
+          q.last = path;
+          host.style.setProperty(q.name, path);
+        }
+      }
     },
     undo() {
       // (Its place back with no transition, read so it's taken, then its own transition.)
@@ -388,12 +410,36 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
       for (const f of list) void win?.getComputedStyle(f.el).left;
       for (const f of list) for (const h of f.had) if (h[0] === 'transition') put(f.el, h);
       for (const k of cleared) put(k.el, ['clip-path', ...k.had]);
+      if (host && hostHad) {
+        host.removeAttribute('m-card-moving');
+        for (const v of hostHad.vars) put(host, v);
+        if (!hostHad.attr && host.getAttribute('style') === '') host.removeAttribute('style');
+        pseudos.length = 0;
+      }
       // (No style attribute before: none after, not an empty one.)
       for (const f of [...list, ...cleared]) if (!f.attr && f.el.getAttribute('style') === '') f.el.removeAttribute('style');
       list.length = 0;
       cleared.length = 0;
     },
   };
+}
+/** Where an element's ::before or ::after (`which`) is in the viewport, as its own box for `holePath`: positioned
+ *  (absolute: from the nearest positioned one of it and its ancestors, or the viewport; fixed: from the viewport) at its
+ *  left and top, else at the element's content box. Its size as computed (0 where it's none). */
+export function pseudoBox(win: Window, el: Element, which: '::before' | '::after'): Box {
+  const cs = win.getComputedStyle(el, which);
+  const num = (v: string) => { const n = parseFloat(v); return Number.isFinite(n) ? n : 0; };
+  const size = { width: num(cs.width), height: num(cs.height) };
+  if (cs.position === 'fixed') return { left: num(cs.left), top: num(cs.top), ...size };
+  if (cs.position === 'absolute') {
+    let cb: Element | null = el;
+    while (cb && win.getComputedStyle(cb).position === 'static') cb = cb.parentElement;
+    const o = cb ? cb.getBoundingClientRect() : { left: 0, top: 0 };
+    const inner = cb ? [cb.clientLeft, cb.clientTop] : [0, 0];
+    return { left: o.left + inner[0] + num(cs.left), top: o.top + inner[1] + num(cs.top), ...size };
+  }
+  const r = el.getBoundingClientRect(), e = win.getComputedStyle(el);
+  return { left: r.left + el.clientLeft + num(e.paddingLeft), top: r.top + el.clientTop + num(e.paddingTop), ...size };
 }
 /** A clip path, in an element's own box (`at`, where it is in the viewport), of everything but a box with its corners
  *  (top left, clockwise): the element drawn everywhere else, its shadows' reach included. With `keep`, its own box is
