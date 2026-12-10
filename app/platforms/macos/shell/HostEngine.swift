@@ -5124,12 +5124,15 @@ final class HostEngine {
             guard let at = a.at else { return max(base, min(self.sys.now() + 1, waitFrom + self.options.copyFullScreenMax)) }
             return min(max(base, at + self.options.fullScreenSettle), waitFrom + self.options.copyFullScreenMax)
         }
-        let came = await waitUntil(until) {
+        let came = await waitUntil(until, every: covered ? options.memberEvery : nil) {
+            // (Under the screen cover, the screen kept frozen the whole wait, taken again each time the freezer's watchdog
+            // lets go (each look; the cover shown meanwhile, the same picture): macOS's zoom into its new Space is drawn
+            // over every window, the cover too, and its Space is listed only once the zoom is over (2026-12-10: ~0.5 s of
+            // it seen after a slow copy's ask). Never past the wait: a Margin that stopped looking is revealed by the
+            // watchdog as before.)
+            if covered { if !frozen { frozen = self.holdFreeze() } else { self.freezeAgain() } }
             space = ownSpace()
             if let s = space {
-                // (Its Space listed as macOS's zoom into it begins: under the freeze from here, the zoom drawn over every
-                // window, the screen cover too, never seen (2026-12-10: ~0.4 s of it after a slow copy's ask).)
-                if !frozen { frozen = self.holdFreeze() } else { self.freezeAgain() }
                 self.undoJump(to: s)
                 if copy { return true }
                 let full = await self.sys.isFullScreen(pid: host.pid, window: host.window)
