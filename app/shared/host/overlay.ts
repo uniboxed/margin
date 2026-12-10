@@ -39,7 +39,7 @@ import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { circleAt, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
-import { pickTransition, transitionSetting } from '../ui/space-transitions.ts';
+import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
 const bridge = pickBridge(globalThis);
@@ -754,7 +754,7 @@ function chooseTransition() {
 const appCover: Cover = {
   // (The Mac's answer: true, up; "none", no picture now (never a view transition then). Margin for Windows': false.)
   show: () => post('cover', { step: 'show' }).then((up) => {
-    if (up === true && !coverWarm && transitionSetting(transitionChosen()) !== 'circle') { coverWarm = true; void post('cover', { step: 'warm' }).catch(() => {}); }
+    if (up === true && !coverWarm && usesEffects(transitionChosen())) { coverWarm = true; void post('cover', { step: 'warm' }).catch(() => {}); }
     return up === true ? true : up === 'none' ? 'none' : false;
   }, () => 'none' as const),
   cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
