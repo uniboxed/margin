@@ -644,8 +644,9 @@ fn a_window_closed_full_screen_and_focused_by_its_copy() {
     assert_eq!(kinds(&seen), ["ask setWindowState", "reply"]);
     let Some(Command::Reply { value, .. }) = seen.last() else { panic!() };
     assert_eq!(value, &json!(true), "finished: Safari asked");
-    let out = s
-        .input(&json!({ "type": "call", "id": 6, "flow": "safariFullScreen", "args": { "windowId": 90, "on": false } }));
+    let out = s.input(
+        &json!({ "type": "call", "id": 6, "flow": "safariFullScreen", "args": { "windowId": 90, "on": false } }),
+    );
     let seen = pump(&s, &world, out, &mut |c| match c {
         Command::Ask { .. } => json!({ "error": "not linked" }),
         c => usual(c),
