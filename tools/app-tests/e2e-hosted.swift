@@ -571,18 +571,23 @@ func hostedScenario() async {
           try {
             marginApp.receive(theme);
             const from = performance.now();
-            while (marginApp.stats().themesReadUnused <= before) {
+            // (Given way to: read in the swap, then let go (`themesReadUnused`), or read already as the cover went up and kept
+            // for once the swipe has landed (`themesDeferred`, overlay.ts readEarly).)
+            for (;;) {
+              const s = marginApp.stats();
+              if (s.themesReadUnused > before || s.themesDeferred > deferredBefore) return true;
               if (performance.now() - from > deadline) return false;
               await new Promise((r) => setTimeout(r, 5));
             }
-            return true;
           } finally { proto.replaceSync = own; }
-          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": b0[1], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": b0[1], "deferredBefore": b0[0], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? Bool == true
         let keptB = await js(c.webView, "return !document.querySelector('.nb') && document.querySelector('.arcadia')?.dataset.e2eKept === '1' && !!document.querySelector('.m-swiping')") as? Bool
         _ = await until(2, { !c.cover.isUp })
         let b1 = await counts()
-        check("a swipe begun while the new theme was read: not drawn, the sidebar swiped kept, the theme's fonts let go with it",
-              gaveB && keptB == true && b1[2] == b0[2] && b1[3] == b0[3] && b1[3] >= 0 && !c.cover.isUp,
+        // (Its fonts let go with a read let go; a read kept keeps them for the theme to come.)
+        let letGoB = b1[1] > b0[1]
+        check("a swipe begun while the new theme was read: not drawn, the sidebar swiped kept, a read let go taking the theme's fonts with it",
+              gaveB && keptB == true && b1[2] == b0[2] && (!letGoB || b1[3] == b0[3]) && b1[3] >= 0 && !c.cover.isUp,
               "gave \(gaveB) kept \(String(describing: keptB)) counts \(b0) → \(b1) up \(c.cover.isUp)")
         await landed()
         let drawnB = await waitJS(c.webView, "return !!document.querySelector('.nb') && !document.querySelector('.arcadia') && marginApp.stats().themeSwaps.at(-1)?.id === 'neubrutalism'")

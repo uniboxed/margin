@@ -521,7 +521,8 @@ function readEarly(pkg: any) {
 /** The theme to come read now (none: nothing to read, or read already). */
 function startEarly() {
   const e = early;
-  if (!e || e.read) return;
+  // (Not while a swipe is coming: the read would take one of its frames. Read by the swap's `mount` once it has landed.)
+  if (!e || e.read || swipeComing()) return;
   let files: ReturnType<typeof filesOf>;
   try { files = filesOf(e.pkg); } catch { early = null; return; }
   e.read = loadTheme({ manifest: e.pkg.manifest, html: e.pkg.html, css: e.pkg.css, files }, { document, settings: ownSettings(e.pkg) });
