@@ -193,13 +193,13 @@ for (const [name, engine] of ENGINES) {
 
       await t.test('the page\'s box: docked beside the 252 px sidebar, a 16 px gutter at its left, 8 px round it, no radius; the width setting; hidden, peek, no frame', async () => {
         await mount();
-        assert.deepEqual(await layout(), { left: 286, top: 8, right: 8, bottom: 8, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, '16 + 252 + 18; 8 above, at its right and below');
+        assert.deepEqual(await layout(), { left: 286, top: 8, right: 10, bottom: 10, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, '16 + 252 + 18; 8 above, 10 at its right and below: 6 px of ground past its edge and its shadow each side');
         await mount({ settings: { themes: { pixel: { sidebarWidth: '300px' } } } });
         assert.equal((await layout())!.left, 334);
         await mount({ settings: { themes: { pixel: { sidebarWidth: '520px' } } } });
         assert.equal((await layout())!.left, 286, 'out of range: the default');
         await mount({ settings: { sidebarPinnedOpen: false } });
-        assert.deepEqual(await layout(), { left: 16, top: 8, right: 8, bottom: 8, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, 'hidden: the gutter at its left, half of it round the rest');
+        assert.deepEqual(await layout(), { left: 16, top: 8, right: 10, bottom: 10, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' }, 'hidden: the gutter at its left, half of it round the rest');
         assert.equal(await count('.peek-zone'), 1);
         assert.equal(await ev(() => T.rtVisible('.peek-zone')), true);
         await ev(() => T.rtSetUi({ sidebar: 'peek' }));
@@ -213,7 +213,7 @@ for (const [name, engine] of ENGINES) {
         await mount({ mode: 'windowed' });
         assert.equal((await layout())!.left, 286, 'windowed: the same box');
         assert.equal((await layout())!.top, 16, '… with the whole gutter above it (the window\'s corners and controls)');
-        assert.deepEqual([(await layout())!.right, (await layout())!.bottom], [16, 16], '… and round it');
+        assert.deepEqual([(await layout())!.right, (await layout())!.bottom], [18, 18], '… and 2 px more round it');
       });
 
       await t.test('the page loading ("Runner"): a 7 x 6 sprite on the card\'s top edge, in a lane of at most 220 px centred on the card, moved by transform; nothing when nothing loads', async () => {
@@ -337,13 +337,13 @@ for (const [name, engine] of ENGINES) {
         const slot = await layout();
         const notice = (await ev(() => T.rtRect('.notice')))!;
         assert.ok(notice.left >= slot.left && notice.bottom <= 900 - slot.bottom, 'over the page');
-        assert.equal(slot.right, 8, 'a notice moves nothing');
+        assert.equal(slot.right, 10, 'a notice moves nothing');
         await ev(() => T.rtSetUi({ notice: null }));
         await ev(() => T.rtSetUi({ prompt: { id: 'app', title: 'Install Margin.app', text: 'Margin needs its app on the Mac.', actions: [{ id: 'later', label: 'Later' }, { id: 'ok', label: 'Install', primary: true }] } }));
         assert.deepEqual(await text('.prompt-title, .prompt-text, .prompt button'), ['Install Margin.app', 'Margin needs its app on the Mac.', 'Later', 'Install']);
         assert.equal(await ev(() => T.rtComputed('.prompt-title', 'color')), 'rgb(43, 35, 64)');
         assert.match((await ev(() => T.rtComputed('.prompt-title', 'font-family')))!, /Press Start 2P/, 'a small label in the display font');
-        assert.equal((await ev(() => T.rtLayouts())).at(-1)!.right, 8, 'a prompt moves nothing either');
+        assert.equal((await ev(() => T.rtLayouts())).at(-1)!.right, 10, 'a prompt moves nothing either');
         await ev(() => T.rtDispatch('prompt.close'));
         assert.equal(await count('.prompt'), 0);
         assert.deepEqual(await ev(() => T.rtRefused()), []);

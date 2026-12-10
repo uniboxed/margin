@@ -45,9 +45,9 @@
   /* Above the card only: half the gutter (the page gets the height; the runner, the page's loader, lives in it), never
      more than the gutter (0 with "keep the frame" off); the whole gutter in a window (below). */
   --frame-top: min(var(--gutter), 8px);
-  /* Right of the card and below it: as above it (Tirth, 2026-12-10: the whole gutter before), the whole gutter in a
-     window; 0 with "keep the frame" off. */
-  --frame: var(--frame-top);
+  /* Right of the card and below it: as much ground showing past its stepped shadow (4 px) as above its lighter top edge
+     (2 px), so 2 px more than above it (Tirth, 2026-12-10: the whole gutter before); 0 with "keep the frame" off. */
+  --frame: calc(var(--frame-top) + min(var(--frame-top), 2px));
   /* Where the sidebar's toolbar starts: a little higher than the gutter, whatever the card does. */
   --side-top: max(var(--frame-top), 12px);
   --gap: 18px;

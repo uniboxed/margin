@@ -17,8 +17,9 @@
 
   --gutter: 10px;
   --frame: var(--gutter); /* the gutter around the page card (0 with "keep the frame" off) */
-  /* Above the card: the frame, as at its right and bottom (Tirth, 2026-12-10: a hair before; 0 with it off). */
-  --frame-top: var(--frame);
+  /* Above the card: as much as shows past its offset shadow at its right and bottom (the frame less the shadow's 4 px:
+     Tirth, 2026-12-10; a hair before), 0 with the frame off; the whole frame in a window (below). */
+  --frame-top: max(0px, var(--frame) - 4px);
   /* Where the sidebar's toolbar starts: a little down from the top, as before, whatever the card does. */
   --side-top: max(var(--frame-top), 8px);
   --edge: 2px; /* the page card's border, whole pixels: engines draw (and Margin measures) a border rounded, the slots placed over the page (loader, launcher, covers) use this value */

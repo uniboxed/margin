@@ -10,7 +10,6 @@ using namespace metal;
 struct U { float2 size; float2 origin; float2 notch; float t; float seed; float scale; float cell; int cols; int rows; float inner; };
 struct MeshV { float4 p; float2 uv; float2 pad; };
 struct ShardV { float2 pos; float2 centroid; float4 rnd; float4 bary; };
-struct Sprite { float4 rect; float4 color; float solid; float3 pad; };
 
 constexpr sampler smp(filter::linear, address::clamp_to_zero);
 
@@ -167,17 +166,6 @@ fragment float4 f_mesh(MOut in [[stage_in]], texture2d<float> tex [[texture(0)]]
   float4 c = tex.sample(smp, in.uv);
   c.rgb = min(c.rgb * in.shade, float3(c.a));
   return c;
-}
-
-// ---- sprites: the cloth's hand and sleeve ----
-struct POut { float4 pos [[position]]; float2 uv; };
-vertex POut v_sprite(uint vid [[vertex_id]], constant U& u [[buffer(0)]], constant Sprite& s [[buffer(1)]]) {
-  float2 corner = float2((vid == 1 || vid == 4 || vid == 5) ? 1.0 : 0.0, (vid == 2 || vid == 3 || vid == 5) ? 1.0 : 0.0);
-  POut o; o.pos = clipOf(s.rect.xy + corner * s.rect.zw, u); o.pos.z = 0.0; o.uv = corner; return o;
-}
-fragment float4 f_sprite(POut in [[stage_in]], constant Sprite& s [[buffer(1)]], texture2d<float> art [[texture(1)]]) {
-  if (s.solid > 0.5) return float4(s.color.rgb * s.color.a, s.color.a);
-  return art.sample(smp, in.uv);
 }
 """#
 }
