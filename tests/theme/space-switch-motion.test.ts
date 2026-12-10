@@ -342,4 +342,89 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await browser.close();
     }
   });
+
+  test(`a page of Margin's own in the card laid out with it while it moves, in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 600 } });
+      // (The card as before; a page of Margin's own in it, 6 px in, its text at its left edge; a sidebar beside it and a
+      // layer bigger than the card, neither inside it: not moved. The new card bigger on every side.)
+      await page.setContent(`<!doctype html><style>
+html,body{margin:0;background:transparent}
+${RULES}
+.page,.slot,.side,.wide{position:absolute;box-sizing:border-box}
+.page{left:300px;top:120px;width:500px;height:300px;border-radius:10px;box-shadow:0 0 0 100vmax rgb(${OLD_FILL})}
+.slot{left:306px;top:126px;width:488px;height:288px;background:rgb(${CANVAS});padding:0;transition:left .5s}
+.slot b{display:block;width:40px;height:40px;background:rgb(${INK})}
+.side{left:0;top:0;width:290px;height:600px}
+.wide{left:0;top:0;right:0;bottom:0;pointer-events:none}
+.new .page{left:240px;top:80px;width:620px;height:400px;border-radius:4px;box-shadow:0 0 0 100vmax rgb(${NEW_FILL})}
+.new .slot{left:246px;top:86px;width:608px;height:388px}
+.new .side{width:230px}
+</style><body><main><div class="side"></div><div class="page"></div><div class="slot"><b></b></div><div class="wide"></div></main></body>`);
+      await page.addScriptTag({ content: SCRIPT });
+      await page.evaluate(() => {
+        const w = globalThis as any;
+        w.box = (sel: string) => { const r = document.querySelector(sel)!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 100) / 100); };
+        w.draw = async () => {
+          document.querySelector('main')!.innerHTML = '<div class="side"></div><div class="page"></div><div class="slot"><b></b></div><div class="wide"></div>';
+          document.body.className = document.body.className === 'new' ? '' : 'new';
+          return document.querySelector('.page');
+        };
+        w.begin = (style: string) => {
+          w.log = []; w.frames = []; w.grow = null; w.under = null;
+          w.run = w.motion.moveCard(window, document.querySelector('.page'), {
+            draw: async () => w.draw(),
+            frame: (look: any, p: number) => w.frames.push([p, look.box.left, w.box('.slot'), w.box('.side'), w.box('.wide')]),
+          }, {
+            show: async () => true,
+            cut: (box: any) => { w.log.push(['cut', box && [box.left, box.top, box.width, box.height]]); },
+            pick: () => style,
+            underway: () => new Promise<boolean>((r) => { w.under = r; }),
+            reveal: () => new Promise<boolean>((r) => { w.grow = r; }),
+            end: () => { w.log.push(['end']); },
+          });
+          return !!w.run;
+        };
+      });
+
+      // ---- the picture taken apart: until it's under way, the new page laid out at the old card (6 px in), where the
+      // picture is cut, its left edge in the cut, not under the picture ----
+      assert.equal(await page.evaluate(() => (globalThis as any).begin('cloth')), true);
+      await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
+      const held = await page.evaluate(() => { const w = globalThis as any; return { slot: w.box('.slot'), mark: w.box('.slot b'), side: w.box('.side'), wide: w.box('.wide'), cut: w.log.filter((s: any[]) => s[0] === 'cut').at(-1)[1], cls: document.body.className }; });
+      assert.equal(held.cls, 'new', 'the new theme drawn');
+      assert.deepEqual(held.cut, [300, 120, 500, 300], 'cut at the old card');
+      assert.deepEqual(held.slot, [306, 126, 488, 288], 'the new page at the old card, its own 6 px in');
+      assert.deepEqual(held.mark.slice(0, 2), [306, 126], 'its left edge where the cut shows it');
+      assert.deepEqual(held.side, [0, 0, 230, 600], 'the sidebar as the new theme draws it (not in the card)');
+      assert.deepEqual(held.wide, [0, 0, 1100, 600], 'a layer bigger than the card as it is');
+      const pix = await pixels(page, [[310, 130], [303, 200]]);
+      assert.ok(close(pix[0], INK), `its mark drawn in the cut: ${pix[0]}`);
+
+      // ---- under way: the page with the card each frame, its insets kept, at the new card at the end ----
+      await page.evaluate(() => (globalThis as any).under(true));
+      await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1), null, { timeout: 5000 });
+      const frames = await page.evaluate(() => (globalThis as any).frames);
+      const moving = frames.filter(([p]: number[]) => p > 0 && p < 1);
+      assert.ok(moving.length >= 2, `frames in between: ${moving.length}`);
+      for (const [p, left, slot, side] of frames) {
+        assert.ok(Math.abs(slot[0] - (left + 6)) < 0.02, `p ${p}: the page 6 px in from the card's left (${left}): ${slot}`);
+        assert.deepEqual(side, [0, 0, 230, 600], `p ${p}: the sidebar not moved`);
+      }
+      assert.deepEqual(frames.at(-1)[2], [246, 86, 608, 388], 'at the new card at the end, its own 6 px in');
+      await page.evaluate(() => (globalThis as any).grow(true));
+      const after = await page.evaluate(async () => { const w = globalThis as any; await w.run.done; const s = document.querySelector('.slot') as HTMLElement; return { slot: w.box('.slot'), style: s.getAttribute('style'), transition: getComputedStyle(s).transitionProperty }; });
+      assert.deepEqual(after, { slot: [246, 86, 608, 388], style: null, transition: 'left' }, 'as the theme draws it again, nothing of ours left');
+
+      // ---- the other way (the new card smaller): from the old card in, its insets kept; finished at once: at its end ----
+      assert.equal(await page.evaluate(() => (globalThis as any).begin('cloth')), true);
+      await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
+      assert.deepEqual(await page.evaluate(() => (globalThis as any).box('.slot')), [246, 86, 608, 388], 'the smaller new page at the bigger old card');
+      const done = await page.evaluate(async () => { const w = globalThis as any; w.run.finish(); w.under(false); w.grow(false); await w.run.done; return { slot: w.box('.slot'), style: document.querySelector('.slot')!.getAttribute('style') }; });
+      assert.deepEqual(done, { slot: [306, 126, 488, 288], style: null });
+    } finally {
+      await browser.close();
+    }
+  });
 }
