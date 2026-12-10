@@ -6,11 +6,9 @@
 // - cloth: a sheet a hand from the camera (the notch, else the top's middle) pinches and pulls up into it;
 // - shatter: glass cracking from the card, its shards falling;
 // - burn: paper burning away from the card, its edge glowing;
-// - melt: running down off the window;
-// - genie: sucked up into the camera, as macOS minimizes a window into the Dock;
-// - curl: peeled off from the bottom right corner, as a page turned;
-// - pixels: in blocks that grow, then go one by one;
 // - ripple: a drop's rings running out from the card, the picture dissolving behind them.
+// (Melt, genie, page curl and pixels removed 2026-12-10, Tirth; ThemeCover's own fade and none (off) added beside the
+// circle.)
 // A mechanism only, as ThemeCover is: which one and when, the page's. Its cost while it runs: the picture as a texture
 // (~24 MB at 1512 × 982) and its layer's two drawables, all let go of as it ends; the GPU's work a few hundred
 // thousand vertices a frame at most (snap's). Nothing where Metal isn't there: the circle then.
@@ -20,7 +18,7 @@ import QuartzCore
 import simd
 
 enum CoverStyle: String, CaseIterable {
-    case snap, cloth, shatter, burn, melt, genie, curl, pixels, ripple
+    case snap, cloth, shatter, burn, ripple
 
     // How long each takes (s): long enough to see what it is, never so long a switch feels slow.
     var seconds: Double {
@@ -29,10 +27,6 @@ enum CoverStyle: String, CaseIterable {
         case .cloth: return 1.75
         case .shatter: return 1.45
         case .burn: return 1.5
-        case .melt: return 1.35
-        case .genie: return 0.85
-        case .curl: return 1.15
-        case .pixels: return 1.05
         case .ripple: return 1.2
         }
     }
@@ -40,20 +34,15 @@ enum CoverStyle: String, CaseIterable {
     // When (0 to 1 of `seconds`) about half the picture has come apart, the page's card moves then (ThemeCover
     // `whenUnderway`): after the effect has visibly started, its move (0.32 s) over well before the effect ends. Read
     // off each effect's own frames (a 1440 × 900 window's picture with a sidebar and the card cut out, the share of it
-    // changed at each 0.05, the least of 12 runs: each run's seed is its own, and snap's and melt's differ most): snap
-    // 74% at 0.25, the cloth 79% at 0.3 (its hand comes first), shatter 56% at 0.3, burn 53% at 0.55, melt 50% at 0.25,
-    // genie 50% at 0.2, curl 37% at 0.6 (it holds, then peels fast; later leaves too little time), pixels 58% at 0.45,
-    // ripple 60% at 0.5. The app's checks hold each to it (tests/theme-cover-tests.swift).
+    // changed at each 0.05, the least of 12 runs: each run's seed is its own, and snap's differs most): snap
+    // 74% at 0.25, the cloth 79% at 0.3 (its hand comes first), shatter 56% at 0.3, burn 53% at 0.55, ripple 60% at
+    // 0.5. The app's checks hold each to it (tests/theme-cover-tests.swift).
     var movesFrom: Double {
         switch self {
         case .snap: return 0.25
         case .cloth: return 0.3
         case .shatter: return 0.3
         case .burn: return 0.55
-        case .melt: return 0.25
-        case .genie: return 0.2
-        case .curl: return 0.6
-        case .pixels: return 0.45
         case .ripple: return 0.5
         }
     }
@@ -73,7 +62,7 @@ struct CoverUniforms {
     var inner: Float
 }
 
-// A vertex of a mesh (cloth, genie): its place (x, y in points, z toward the viewer, its shade) and its picture's spot.
+// A vertex of a mesh (the cloth's): its place (x, y in points, z toward the viewer, its shade) and its picture's spot.
 struct CoverMeshVertex {
     var p: SIMD4<Float>
     var uv: SIMD2<Float>
@@ -161,8 +150,6 @@ final class CoverEffect: NSObject {
     // The style's own parts, made once: its mesh, its shards, its cloth and hand.
     private func prepare() {
         switch style {
-        case .genie:
-            mesh = gpu.grid(cols: 24, rows: 72, size: size)
         case .cloth:
             let sim = CoverCloth(size: size, notch: notch)
             cloth = sim
@@ -295,7 +282,7 @@ final class CoverEffect: NSObject {
         encoder.setFragmentTexture(picture, index: 0)
         var ok = true
         switch style {
-        case .burn, .melt, .ripple, .pixels, .curl:
+        case .burn, .ripple:
             guard let pipe = gpu.pipeline("f_\(style.rawValue)", vertex: "v_full") else { ok = false; break }
             encoder.setRenderPipelineState(pipe)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
@@ -308,11 +295,6 @@ final class CoverEffect: NSObject {
             encoder.setRenderPipelineState(pipe)
             encoder.setVertexBuffer(shards.buffer, offset: 0, index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: shards.count)
-        case .genie:
-            guard let pipe = gpu.pipeline("f_mesh", vertex: "v_genie"), let mesh else { ok = false; break }
-            encoder.setRenderPipelineState(pipe)
-            encoder.setVertexBuffer(mesh.vertices, offset: 0, index: 1)
-            encoder.drawIndexedPrimitives(type: .triangle, indexCount: mesh.count, indexType: .uint32, indexBuffer: mesh.indices, indexBufferOffset: 0)
         case .cloth:
             guard let pipe = gpu.pipeline("f_mesh", vertex: "v_cloth", depth: true), let mesh, let cloth, let sprite = gpu.pipeline("f_sprite", vertex: "v_sprite", depth: true) else { ok = false; break }
             cloth.write(into: mesh.vertices)
@@ -576,10 +558,9 @@ final class CoverGPU {
     func warm() {
         for style in CoverStyle.allCases {
             switch style {
-            case .burn, .melt, .ripple, .pixels, .curl: _ = pipeline("f_\(style.rawValue)", vertex: "v_full")
+            case .burn, .ripple: _ = pipeline("f_\(style.rawValue)", vertex: "v_full")
             case .snap: _ = pipeline("f_dust", vertex: "v_dust")
             case .shatter: _ = pipeline("f_shard", vertex: "v_shard")
-            case .genie: _ = pipeline("f_mesh", vertex: "v_genie")
             case .cloth: _ = pipeline("f_mesh", vertex: "v_cloth", depth: true); _ = pipeline("f_sprite", vertex: "v_sprite", depth: true)
             }
         }

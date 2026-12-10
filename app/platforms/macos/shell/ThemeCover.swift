@@ -9,8 +9,8 @@
 // - `reveal` (a circle's centre, its radii from and to, a time; a `style`): the picture gone in a circle growing from
 //   there, once what the page drew under it is on screen (WebKit's next presentation update); with a style of
 //   CoverEffects.swift's (Settings › Appearance, "Space transition"), taken apart that way instead, from the same
-//   centre (the card's), cut out at the card as the picture is (never over the card), the circle where Metal can't. Answered
-//   when it has gone.
+//   centre (the card's), cut out at the card as the picture is (never over the card), the circle where Metal can't;
+//   `fade`: faded out, ease in and out; `off`: gone at once. Answered when it has gone.
 // - `warm`: the effects' shaders made now (the page asks once a style other than the circle is chosen), so the first
 //   switch doesn't wait for them.
 // - `end`: the picture gone (after the page's next presentation update: what it drew last is on screen first).
@@ -123,6 +123,7 @@ final class ThemeCover {
         holder.frame = view.bounds
         holder.mask = nil
         holder.isHidden = false
+        holder.opacity = 1
         picture.frame = view.bounds
         picture.mask = nil
         picture.contentsScale = webView.window?.backingScaleFactor ?? 2
@@ -226,6 +227,39 @@ final class ThemeCover {
             self.holder.isHidden = true
             self.tellUnderway(true)
             if let done = self.revealDone { self.revealDone = nil; done(true) }
+            return
+        }
+        // (Off: the picture gone at once, the new theme as it's drawn; the page's card still moves to its new place.)
+        if style == "off" {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            self.holder.isHidden = true
+            CATransaction.commit()
+            self.tellUnderway(true)
+            if let done = self.revealDone { self.revealDone = nil; done(true) }
+            return
+        }
+        // (Ease-in/out: the picture faded out over `ms`, ease in and out, still cut out at the card as it moves: never
+        // over it.)
+        if style == "fade" {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 1
+            fade.toValue = 0
+            fade.duration = max(0, ms) / 1000
+            fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            self.holder.opacity = 0
+            CATransaction.setCompletionBlock { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, mine == self.number, let done = self.revealDone else { return }
+                    self.revealDone = nil
+                    done(true)
+                }
+            }
+            self.holder.add(fade, forKey: "fade")
+            CATransaction.commit()
+            self.tellUnderway(true)
             return
         }
         if let style, let kind = CoverStyle(rawValue: style), self.runEffect(kind, x: x, y: y, inner: r0, in: view, mine: mine) { return }
@@ -355,6 +389,8 @@ final class ThemeCover {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         circleMask.removeAllAnimations()
+        holder.removeAnimation(forKey: "fade")
+        holder.opacity = 1
         holder.isHidden = false
         holder.mask = nil
         picture.mask = nil

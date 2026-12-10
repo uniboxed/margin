@@ -164,7 +164,7 @@ test('the Settings page\'s categories (Tirth, 2026-11-20): Appearance, Tabs, Bro
 test('Space transition (Settings › Appearance): offered where Margin.app takes the old theme apart (the Mac\'s window), with a Preview; one not known shown as the circle; saved as chosen', () => {
   const mac = byId(settingsFields({ spaceTransition: 'cloth' }, { ...SAFARI, spaceTransitions: true }));
   assert.equal(mac.spaceTransition.kind, 'choice');
-  assert.deepEqual(mac.spaceTransition.options.map((o) => o.id), ['circle', 'snap', 'cloth', 'shatter', 'burn', 'melt', 'genie', 'curl', 'pixels', 'ripple', 'shuffle']);
+  assert.deepEqual(mac.spaceTransition.options.map((o) => o.id), ['circle', 'fade', 'off', 'snap', 'cloth', 'shatter', 'burn', 'ripple', 'shuffle']);
   assert.equal(mac.spaceTransition.options.find((o) => o.selected)?.id, 'cloth');
   assert.equal(mac.previewTransition.kind, 'button');
   assert.deepEqual([categoryOf('spaceTransition'), categoryOf('previewTransition')], ['appearance', 'appearance']);

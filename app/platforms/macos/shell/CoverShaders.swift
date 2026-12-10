@@ -26,9 +26,8 @@ static float4 clipOf(float2 p, constant U& u) { return float4(p.x / u.size.x * 2
 static float farFrom(float2 o, float2 s) { return max(max(length(o), length(o - float2(s.x, 0))), max(length(o - float2(0, s.y)), length(o - s))); }
 // How far out a point is from the card (0 at its edge, about: the biggest circle in it, `inner`), 1 at the farthest corner.
 static float outFrom(float2 p, constant U& u) { float far = farFrom(u.origin, u.size); return clamp((length(p - u.origin) - u.inner) / max(1.0, far - u.inner), 0.0, 1.0); }
-static float4 over(float4 top, float4 under) { return top + under * (1.0 - top.a); }
 
-// ---- a full-window triangle (burn, melt, ripple, pixels, curl) ----
+// ---- a full-window triangle (burn, ripple) ----
 struct FOut { float4 pos [[position]]; float2 uv; };
 vertex FOut v_full(uint vid [[vertex_id]]) {
   float2 q = float2((vid << 1) & 2, vid & 2);
@@ -57,25 +56,6 @@ fragment float4 f_burn(FOut in [[stage_in]], constant U& u [[buffer(0)]], textur
   return float4(rgb, c.a);
 }
 
-// Running down: each column its own speed (a few narrow drips faster), stretched as it goes, darker at its top.
-fragment float4 f_melt(FOut in [[stage_in]], constant U& u [[buffer(0)]], texture2d<float> tex [[texture(0)]]) {
-  float2 uv = in.uv;
-  float col = vnoise(float2(uv.x * 13.0 + u.seed, 0.5));
-  float drip = pow(vnoise(float2(uv.x * 64.0 + u.seed * 3.0, 1.7)), 3.0);
-  float speed = 0.5 + 0.6 * col + 0.9 * drip;
-  float delay = 0.22 * (1.0 - col);
-  float s = clamp((u.t - delay) / (1.0 - delay), 0.0, 1.0);
-  float off = s * s * (1.05 + 0.65 * speed);
-  float y = (uv.y - off) / (1.0 + 0.5 * off * speed);
-  if (y < 0.0) return float4(0);
-  float wob = sin(uv.y * 40.0 + u.t * 9.0 + u.seed) * 0.0015 * off;
-  float4 c = tex.sample(smp, float2(uv.x + wob, y));
-  float wet = (1.0 - smoothstep(0.0, 0.05, y)) * smoothstep(0.0, 0.04, off);
-  c.rgb *= 1.0 - 0.3 * wet;
-  c.rgb += float3(0.18) * c.a * wet * (1.0 - smoothstep(0.0, 0.015, y));
-  return c;
-}
-
 // A drop at the card: rings running out, the picture bent by them and dissolving behind them, their crests catching light.
 fragment float4 f_ripple(FOut in [[stage_in]], constant U& u [[buffer(0)]], texture2d<float> tex [[texture(0)]]) {
   float2 p = in.uv * u.size;
@@ -92,70 +72,6 @@ fragment float4 f_ripple(FOut in [[stage_in]], constant U& u [[buffer(0)]], text
   float a = smoothstep(0.0, 0.06, x);
   c.rgb += float3(pow(max(0.0, wave), 6.0) * 0.4 * amp / 16.0) * c.a;
   return c * a;
-}
-
-// Pixels: the picture in blocks growing to 32 points, then each block shrinking away, from the card out.
-fragment float4 f_pixels(FOut in [[stage_in]], constant U& u [[buffer(0)]], texture2d<float> tex [[texture(0)]]) {
-  float2 p = in.uv * u.size;
-  float t = u.t;
-  float grow = smoothstep(0.0, 0.45, t);
-  float b = max(1.0 / u.scale, 32.0 * grow * grow);
-  if (b <= 1.0 / u.scale + 0.001) return tex.sample(smp, in.uv);
-  float2 id = floor(p / b);
-  float4 c = tex.sample(smp, (id + 0.5) * b / u.size);
-  float2 fid = floor(p / 32.0);
-  float2 local = fract(p / 32.0) - 0.5;
-  float dn = outFrom((fid + 0.5) * 32.0, u);
-  float go = 0.45 + 0.42 * (0.55 * hash12(fid + u.seed) + 0.45 * dn);
-  float k = 1.0 - smoothstep(go, go + 0.12, t);
-  if (t >= 0.45 && (abs(local.x) > 0.5 * k || abs(local.y) > 0.5 * k)) return float4(0);
-  return c;
-}
-
-// The paper of the page at its own place s0 along the peel (its texture there; nothing past the window's edges).
-static float4 curlAt(texture2d<float> tex, float2 q, float2 n, float s, float s0, float2 size) {
-  float2 q0 = q + n * (s0 - s);
-  if (q0.x < 0.0 || q0.y < 0.0 || q0.x > size.x || q0.y > size.y) return float4(0);
-  return tex.sample(smp, q0 / size);
-}
-
-// A page peeled off from the bottom right corner: rolled over a cylinder whose axis runs across, then folded back flat;
-// its back pale paper, a soft shadow on what's under.
-fragment float4 f_curl(FOut in [[stage_in]], constant U& u [[buffer(0)]], texture2d<float> tex [[texture(0)]]) {
-  float2 q = in.uv * u.size;
-  float2 n = normalize(u.size);
-  float smax = dot(u.size, n);
-  float r = 0.075 * max(u.size.x, u.size.y);
-  float t = u.t;
-  float e = t * t * (3.0 - 2.0 * t);
-  float L = mix(smax + 1.0, -3.14159 * r * 0.5 - 0.04 * smax, e);
-  float s = dot(q, n);
-  float d = s - L;
-  float4 paper = float4(0.95, 0.95, 0.96, 1.0);
-  float4 outc = d < 0.0 ? curlAt(tex, q, n, s, s, u.size) : float4(0);
-  if (d < 0.0) outc.rgb *= 1.0 - 0.18 * (1.0 - smoothstep(0.0, r * 0.8, -d)) * smoothstep(0.0, 0.04, e);
-  if (d >= 0.0 && d <= r) {
-    float th1 = asin(d / r);
-    float4 front = curlAt(tex, q, n, s, L + r * th1, u.size);
-    front.rgb *= 0.78 + 0.22 * cos(th1);
-    outc = over(front, outc);
-    float th2 = 3.14159 - th1;
-    float4 back = curlAt(tex, q, n, s, L + r * th2, u.size);
-    back = float4(mix(back.rgb, paper.rgb * back.a, 0.8), back.a);
-    back.rgb *= 0.72 + 0.28 * sin(th2);
-    outc = over(back, outc);
-  }
-  if (d < 0.0) {
-    float4 flap = curlAt(tex, q, n, s, L + 3.14159 * r - d, u.size);
-    flap = float4(mix(flap.rgb, paper.rgb * flap.a, 0.8), flap.a);
-    flap.rgb *= 0.9;
-    outc = over(flap, outc);
-  }
-  if (d > 0.0) {
-    float sh = 0.28 * exp(-max(0.0, d - r) / (r * 0.6)) * (1.0 - smoothstep(0.85, 1.0, t));
-    outc = over(outc, float4(0, 0, 0, sh));
-  }
-  return outc;
 }
 
 // ---- snap: the picture in 3-point cells, each blown off as dust, left to right in blotches ----
@@ -238,21 +154,8 @@ fragment float4 f_shard(SOut in [[stage_in]], texture2d<float> tex [[texture(0)]
   return c * in.alpha;
 }
 
-// ---- meshes: genie (into the camera) and cloth ----
+// ---- the cloth's mesh ----
 struct MOut { float4 pos [[position]]; float2 uv; float shade; };
-vertex MOut v_genie(uint vid [[vertex_id]], constant U& u [[buffer(0)]], const device MeshV* vs [[buffer(1)]]) {
-  float2 rest = vs[vid].uv * u.size;
-  float t = u.t;
-  float squeeze = smoothstep(0.0, 0.42, t);
-  float slide = smoothstep(0.28, 1.0, t);
-  float y = rest.y - slide * slide * (u.size.y + 60.0);
-  float f = 1.0 - smoothstep(-40.0, u.size.y * 0.9, y);
-  f = f * f * (3.0 - 2.0 * f);
-  float neck = 36.0;
-  float target = u.notch.x + (rest.x - u.size.x * 0.5) * (neck / u.size.x);
-  float x = mix(rest.x, target, f * squeeze);
-  MOut o; o.pos = clipOf(float2(x, y), u); o.uv = vs[vid].uv; o.shade = 1.0 - 0.22 * f * squeeze; return o;
-}
 vertex MOut v_cloth(uint vid [[vertex_id]], constant U& u [[buffer(0)]], const device MeshV* vs [[buffer(1)]]) {
   MeshV v = vs[vid];
   // (Nearer as it stands out of the window: a little bigger, about the window's middle.)
