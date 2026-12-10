@@ -311,31 +311,47 @@ export function quietCard(el: HTMLElement, look: CardLook): () => void {
  *  to Arcadia and back), they were drawn at the new card from the start, under a picture cut at the card in between.
  *  The new card's part past the old one stayed hidden until the picture had gone (Settings' left edge cut off); the
  *  other way, the old card's page showed beside the new one. The card itself isn't moved: its box is the page's place,
- *  which the app is told each frame. */
+ *  which the app is told each frame. The card's other siblings (the sidebar, the card itself with its fill shadow) are
+ *  clipped out of the card in between meanwhile, Margin's own floating parts (`OVER_CARD`) excepted: only what's in the
+ *  card shows there, never the new sidebar where the old card still is. */
 export const FOLLOW_INSET = 40;
-export function followCard(card: HTMLElement, look: CardLook): { readonly count: number, move(box: Box): void, undo(): void } {
+/** Margin's own parts of a theme that float over the card and stay whole while it moves (never cleared from it): its
+ *  menus, notices, prompts, editor, toasts, preview, picker, palette, window controls. */
+const OVER_CARD = 'm-menu,m-picker,m-palette,m-notice,m-prompt,m-editor,m-toast,m-preview,m-window-controls,m-drag-region,m-page-picture,m-page-slow,m-page-restore,.palette-layer';
+export function followCard(card: HTMLElement, look: CardLook): { readonly count: number, move(box: Box, radii?: number[]): void, undo(): void } {
   const win = card.ownerDocument.defaultView;
   const c = look.box;
   const area = Math.max(0, c.width) * Math.max(0, c.height);
   const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'transition'];
   type Follower = { el: HTMLElement, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
+  type Cleared = { el: HTMLElement, attr: boolean, had: readonly [string, string], rest: Box, keep: boolean, last: string };
   const list: Follower[] = [];
+  const cleared: Cleared[] = [];
   for (const el of card.parentElement?.children ?? []) {
-    if (el === card || !win || !('style' in el)) continue;
-    const cs = win.getComputedStyle(el);
-    if (cs.position !== 'absolute' && cs.position !== 'fixed') continue;
-    const r = el.getBoundingClientRect();
-    const off = [r.left - c.left, r.top - c.top, c.left + c.width - r.right, c.top + c.height - r.bottom];
-    if (off.some((o) => o < -0.5 || o > FOLLOW_INSET) || r.width * r.height < area / 2) continue;
-    const at = [cs.left, cs.top, cs.right, cs.bottom].map((v) => parseFloat(v));
-    if (!at.every(Number.isFinite)) continue;
+    if (!win || !('style' in el)) continue;
     const h = el as HTMLElement;
+    const r = el.getBoundingClientRect();
+    const clear = (keep: boolean) => {
+      // (Not drawn: nothing to clear. Over the card by its nature (an open menu, the palette): left whole. Over the new
+      // card where it is (a sidebar peeking over the page, a toast): left whole, it's drawn there anyway.)
+      if (r.width <= 0 || r.height <= 0 || el.matches(OVER_CARD) || el.querySelector('[m-input="palette"]')) return;
+      if (!keep && Math.min(r.right, c.left + c.width) - Math.max(r.left, c.left) > 0.5 && Math.min(r.bottom, c.top + c.height) - Math.max(r.top, c.top) > 0.5) return;
+      cleared.push({ el: h, attr: h.hasAttribute('style'), had: [h.style.getPropertyValue('clip-path'), h.style.getPropertyPriority('clip-path')] as const, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, keep, last: '' });
+    };
+    // (The card itself: its fill (a shadow past its edges) cleared, what's in its own box kept.)
+    if (el === card) { clear(true); continue; }
+    const cs = win.getComputedStyle(el);
+    const off = [r.left - c.left, r.top - c.top, c.left + c.width - r.right, c.top + c.height - r.bottom];
+    const at = [cs.left, cs.top, cs.right, cs.bottom].map((v) => parseFloat(v));
+    const follows = (cs.position === 'absolute' || cs.position === 'fixed') && !off.some((o) => o < -0.5 || o > FOLLOW_INSET)
+      && r.width * r.height >= area / 2 && at.every(Number.isFinite);
+    if (!follows) { clear(false); continue; }
     list.push({ el: h, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
   }
   const put = (el: HTMLElement, [p, v, prio]: readonly [string, string, string]) => { if (v) el.style.setProperty(p, v, prio); else el.style.removeProperty(p); };
   return {
     count: list.length,
-    move(box: Box) {
+    move(box: Box, radii: number[] = [0, 0, 0, 0]) {
       for (const f of list) {
         const [ol, ot, or, ob] = f.off, r = f.rest;
         // (Where it goes: the card in between, its insets kept; its insets from where it is, in its own containing block.)
@@ -356,17 +372,43 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
         s.setProperty('width', 'auto', 'important');
         s.setProperty('height', 'auto', 'important');
       }
+      // The rest of the theme cleared from the card in between: only the card's own (a hosted window, the page in it)
+      // shows there. (Its sidebar was drawn in the card's place while that was where the old card was: Neubrutalism's
+      // fields over the hosted window's edge, 2026-12-09.)
+      for (const k of cleared) {
+        const path = holePath(box, radii, k.rest, k.keep);
+        if (path === k.last) continue;
+        k.last = path;
+        k.el.style.setProperty('clip-path', path, 'important');
+      }
     },
     undo() {
       // (Its place back with no transition, read so it's taken, then its own transition.)
       for (const f of list) for (const h of f.had) if (h[0] !== 'transition') put(f.el, h);
       for (const f of list) void win?.getComputedStyle(f.el).left;
       for (const f of list) for (const h of f.had) if (h[0] === 'transition') put(f.el, h);
+      for (const k of cleared) put(k.el, ['clip-path', ...k.had]);
       // (No style attribute before: none after, not an empty one.)
-      for (const f of list) if (!f.attr && f.el.getAttribute('style') === '') f.el.removeAttribute('style');
+      for (const f of [...list, ...cleared]) if (!f.attr && f.el.getAttribute('style') === '') f.el.removeAttribute('style');
       list.length = 0;
+      cleared.length = 0;
     },
   };
+}
+/** A clip path, in an element's own box (`at`, where it is in the viewport), of everything but a box with its corners
+ *  (top left, clockwise): the element drawn everywhere else, its shadows' reach included. With `keep`, its own box is
+ *  drawn even inside that box (the card's fill cleared, not what's in it). (Nonzero: the outside and its own box wound
+ *  one way, the box the other.) */
+export function holePath(box: Box, radii: number[], at: Box, keep = false): string {
+  const far = 1e5;
+  const x = round2(box.left - at.left), y = round2(box.top - at.top), w = round2(Math.max(0, box.width)), h = round2(Math.max(0, box.height));
+  const lim = Math.min(w, h) / 2;
+  const [tl, tr, br, bl] = [0, 1, 2, 3].map((i) => round2(Math.min(lim, Math.max(0, radii[i] ?? 0))));
+  // (Round the box the other way from the outside, its corners' arcs swept that way too.)
+  const arc = (r: number, ex: number, ey: number) => (r > 0 ? `A${r} ${r} 0 0 0 ${round2(ex)} ${round2(ey)}` : `L${round2(ex)} ${round2(ey)}`);
+  const hole = `M${round2(x + tl)} ${y}${arc(tl, x, y + tl)}L${x} ${round2(y + h - bl)}${arc(bl, x + bl, y + h)}L${round2(x + w - br)} ${round2(y + h)}${arc(br, x + w, y + h - br)}L${round2(x + w)} ${round2(y + tr)}${arc(tr, x + w - tr, y)}Z`;
+  const own = keep ? `M0 0H${round2(at.width)}V${round2(at.height)}H0Z` : '';
+  return `path(nonzero, "M${-far} ${-far}H${far}V${far}H${-far}Z${hole}${own}")`;
 }
 
 /** The frame's id and name: overlay.html's rules for the view transition name it. */
@@ -558,7 +600,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   let transition: any = null;
   const say = (look: CardLook, p: number) => {
     drawFrame(frame, look);
-    follow?.move(look.box);
+    follow?.move(look.box, look.radii);
     if (picture === 'cover') cover?.cut(coverBox(look));
     else if (picture === 'transition') {
       const path = cutAt(look, viewport());
