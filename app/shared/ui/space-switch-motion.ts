@@ -302,6 +302,73 @@ export function quietCard(el: HTMLElement, look: CardLook): () => void {
   };
 }
 
+/** What the new theme draws in its card besides the card itself: Margin's own pages there (the launcher's and Settings'
+ *  slot, the page loader, a theme's layer over the page, the quiet loader, the restore note). Those are elements beside
+ *  the card, positioned (absolute or fixed), inside its box (each edge at most `FOLLOW_INSET` in from the card's), at
+ *  least half its size. Each frame of the motion (`move`), one is laid out at the card in between, its own insets from
+ *  the card kept, as a hosted window is resized with the card. At the end (`undo`) it's as the theme draws it again
+ *  (the card's own box by then: nothing moves). Before (2026-12-09, Tirth's recording, Settings shown, Neubrutalism
+ *  to Arcadia and back), they were drawn at the new card from the start, under a picture cut at the card in between.
+ *  The new card's part past the old one stayed hidden until the picture had gone (Settings' left edge cut off); the
+ *  other way, the old card's page showed beside the new one. The card itself isn't moved: its box is the page's place,
+ *  which the app is told each frame. */
+export const FOLLOW_INSET = 40;
+export function followCard(card: HTMLElement, look: CardLook): { readonly count: number, move(box: Box): void, undo(): void } {
+  const win = card.ownerDocument.defaultView;
+  const c = look.box;
+  const area = Math.max(0, c.width) * Math.max(0, c.height);
+  const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'transition'];
+  type Follower = { el: HTMLElement, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
+  const list: Follower[] = [];
+  for (const el of card.parentElement?.children ?? []) {
+    if (el === card || !win || !('style' in el)) continue;
+    const cs = win.getComputedStyle(el);
+    if (cs.position !== 'absolute' && cs.position !== 'fixed') continue;
+    const r = el.getBoundingClientRect();
+    const off = [r.left - c.left, r.top - c.top, c.left + c.width - r.right, c.top + c.height - r.bottom];
+    if (off.some((o) => o < -0.5 || o > FOLLOW_INSET) || r.width * r.height < area / 2) continue;
+    const at = [cs.left, cs.top, cs.right, cs.bottom].map((v) => parseFloat(v));
+    if (!at.every(Number.isFinite)) continue;
+    const h = el as HTMLElement;
+    list.push({ el: h, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
+  }
+  const put = (el: HTMLElement, [p, v, prio]: readonly [string, string, string]) => { if (v) el.style.setProperty(p, v, prio); else el.style.removeProperty(p); };
+  return {
+    count: list.length,
+    move(box: Box) {
+      for (const f of list) {
+        const [ol, ot, or, ob] = f.off, r = f.rest;
+        // (Where it goes: the card in between, its insets kept; its insets from where it is, in its own containing block.)
+        const left = f.at[0] + (box.left + ol - r.left);
+        const top = f.at[1] + (box.top + ot - r.top);
+        const right = f.at[2] + ((r.left + r.width) - (box.left + box.width - or));
+        const bottom = f.at[3] + ((r.top + r.height) - (box.top + box.height - ob));
+        const key = `${round2(left)} ${round2(top)} ${round2(right)} ${round2(bottom)}`;
+        if (key === f.last) continue;
+        f.last = key;
+        const s = f.el.style;
+        // (A theme's own transition of its place: none, or it would lag behind the card.)
+        s.setProperty('transition', 'none', 'important');
+        s.setProperty('left', `${round2(left)}px`, 'important');
+        s.setProperty('top', `${round2(top)}px`, 'important');
+        s.setProperty('right', `${round2(right)}px`, 'important');
+        s.setProperty('bottom', `${round2(bottom)}px`, 'important');
+        s.setProperty('width', 'auto', 'important');
+        s.setProperty('height', 'auto', 'important');
+      }
+    },
+    undo() {
+      // (Its place back with no transition, read so it's taken, then its own transition.)
+      for (const f of list) for (const h of f.had) if (h[0] !== 'transition') put(f.el, h);
+      for (const f of list) void win?.getComputedStyle(f.el).left;
+      for (const f of list) for (const h of f.had) if (h[0] === 'transition') put(f.el, h);
+      // (No style attribute before: none after, not an empty one.)
+      for (const f of list) if (!f.attr && f.el.getAttribute('style') === '') f.el.removeAttribute('style');
+      list.length = 0;
+    },
+  };
+}
+
 /** The frame's id and name: overlay.html's rules for the view transition name it. */
 export const FRAME_ID = 'm-theme-card';
 
@@ -484,11 +551,14 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   let frames = 0;
   let drawnMs = 0;
   let cut: Animation | null = null;
+  // Margin's own pages in the new card, laid out at the card in between each frame (`followCard`).
+  let follow: ReturnType<typeof followCard> | null = null;
   // How the old theme is pictured: the app's cover, the view transition, or (neither came) not at all.
   let picture: 'cover' | 'transition' | 'none' = 'none';
   let transition: any = null;
   const say = (look: CardLook, p: number) => {
     drawFrame(frame, look);
+    follow?.move(look.box);
     if (picture === 'cover') cover?.cut(coverBox(look));
     else if (picture === 'transition') {
       const path = cutAt(look, viewport());
@@ -523,6 +593,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     }
     to = next;
     parts.forEach((el, i) => { const l = looks[i]; if (l) undoNew.push(quietCard(el, l)); });
+    follow = followCard(card, next);
     circle = centre(next.box);
     if (picture === 'transition') circleAt(html, from.box, next.box, viewport());
     say(from, 0);
@@ -591,6 +662,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     } finally {
       (cut as Animation | null)?.cancel();
       frame.remove();
+      (follow as ReturnType<typeof followCard> | null)?.undo();
       for (const undo of undoNew) undo();
       // (Read again: set in the steps above.)
       if ((picture as string) === 'cover') cover?.end();

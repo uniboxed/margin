@@ -585,11 +585,12 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false }
 // Another theme from the app while one is drawn (2026-11-20, Tirth: a theme per space; Settings' Theme, a space's menu
 // or editor): drawn once a space swipe has landed (the space is asked for at the lift, its settle still sliding in the
 // theme it started in), then with its motion (Tirth, 2026-12-08; before, 2026-11-20: none), ui/space-switch-motion.ts:
-// - hosting one window (`movingSwap`): the page card goes from the old theme's place, size, corners, border and shadow
-//   to the new one's, the hosted window following it each frame (the sidebar drag's live follow), while the rest of the
-//   window turns into the new theme in a circle growing from the new card's centre;
-// - else (no hosted window, a split's or a card's several; the card not readable): the circle alone (`heldSwap`), the
-//   new theme drawn whole in it.
+// - hosting one window or none (`movingSwap`): the page card goes from the old theme's place, size, corners, border and
+//   shadow to the new one's, the hosted window following it each frame (the sidebar drag's live follow), a page of
+//   Margin's own in it laid out with it (space-switch-motion.ts `followCard`), while the rest of the window turns into
+//   the new theme in a circle growing from the new card's centre;
+// - else (a split's or a card's several windows; the card not readable): the circle alone (`heldSwap`), the new theme
+//   drawn whole in it.
 // Without the motion (reduced motion, the page not on screen, no view transitions; `marginApp.setMotion(false)`) and
 // with the circle alone: a page area bigger than the one before (Arcadia's 1264×933 after Neubrutalism's 1190×911), the
 // theme before stays on screen (its picture: the app's cover, `appCover`, or else the document's view transition,
@@ -750,8 +751,11 @@ async function swapTheme(pkg: any) {
     if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
   }
   const page = runtime?.view.pageEl;
-  // (One hosted window, the page drawn whole: the card moves. A split's panes, or a card's window too: the circle alone.)
-  const card = hostedBox != null && !hostedBoxes.length && !host?.layout?.panes && page instanceof HTMLElement;
+  // (One hosted window, or none (a page of Margin's own in the card, Settings', the launcher's, the loader), the page
+  // drawn whole: the card moves, what's in it laid out with it each frame. Before, a page of Margin's own took the
+  // circle alone, the new one drawn at its card from the start: its part past the old card hidden until the picture
+  // had gone, 2026-12-09, Tirth. A split's panes, or a card's window too: the circle alone.)
+  const card = (hostedBox != null || !!host?.appWindow) && !hostedBoxes.length && !host?.layout?.panes && page instanceof HTMLElement;
   return card ? movingSwap(pkg, page) : heldSwap(pkg, true);
 }
 function skipped(pkg: any, why: 'superseded' | 'drawn') {
