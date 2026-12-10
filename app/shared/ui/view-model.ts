@@ -112,6 +112,13 @@ export type UiState = {
   gesture?: { kind: 'pull' | 'swipe', state: 'pulling' | 'armed' | 'done' | 'leaving', progress?: number, direction?: number } | null,
   theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null,
   /**
+   * Another space shown than the theme drawn is for, its own theme on its way (a space switch's, drawn once it's read:
+   * ui/runtime.ts): Margin's own pages in the card (Settings) wait for it, the card bare meanwhile, rather than drawn
+   * first in the theme before (2026-12-10, Tirth: Settings shown in the space before's theme, then in its own once the
+   * switch's motion was over).
+   * */
+  themeComing?: boolean,
+  /**
    * Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): a swipe past the first space or the sidebar's box
    * button opens it; `section` the rail's one shown (LIBRARY_SECTIONS), `query` its search field's text.
    * */
@@ -922,21 +929,24 @@ function fresh(input: ViewModelInput): ViewModel {
   // with nothing in it (2026-11-27, Tirth: no new-tab page, Arc's palette over the page): no field, pins or archive,
   // only its Settings page.
   let launcher: ViewModel['launcher'] = null;
-  const bare = !!ui.appWindow && !ui.settingsPage;
+  const themeComing = !!ui.themeComing;
+  const settingsPage = !!ui.settingsPage && !themeComing;
+  const settingsOpen = !!ui.settingsOpen && !themeComing;
+  const bare = !!ui.appWindow && !settingsPage;
   if (ui.inNewTab || ui.launcherPage) {
     const tiles = pinned.flatMap((p) => (p.isFolder ? p.pins : [p as PinRow]));
     const all = ui.launcher?.allArchived;
     const shown = all ? archive : archive.slice(0, LAUNCHER_ARCHIVE);
     launcher = {
       pins: bare ? [] : tiles,
-      hasPins: !bare && !ui.settingsPage && tiles.length > 0,
+      hasPins: !bare && !settingsPage && tiles.length > 0,
       archive: bare ? [] : shown,
-      hasArchive: !bare && !ui.settingsPage && archive.length > 0,
+      hasArchive: !bare && !settingsPage && archive.length > 0,
       emptyArchive: archive.length === 0,
       more: archive.length > LAUNCHER_ARCHIVE,
       moreLabel: all ? 'Show fewer' : `Show all ${archive.length}`,
-      settingsOpen: !!ui.settingsOpen || !!ui.settingsPage,
-      settingsPage: !!ui.settingsPage, canSearch: !bare && !ui.settingsPage,
+      settingsOpen: settingsOpen || settingsPage,
+      settingsPage, canSearch: !bare && !settingsPage,
       hasSettings: !ui.appWindow,
     };
   }
@@ -947,7 +957,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const offered = settingsCategoriesOffered(input.platform?.features);
   const named = categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
-  if (launcher && ui.settingsPage) {
+  if (launcher && settingsPage) {
     const categories = offered.map((c) => ({
       id: c.id, label: c.label, help: c.help, selected: c.id === category,
       isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isKeyboard: c.id === 'keyboard',
@@ -957,12 +967,12 @@ function fresh(input: ViewModelInput): ViewModel {
   // Its Settings form, open (ui/settings-form.ts): on the Settings page of a theme that draws its categories, the
   // category shown's fields only.
   let settingsForm: ViewModel['settingsForm'] = null;
-  if (launcher && (ui.settingsOpen || ui.settingsPage)) {
+  if (launcher && (settingsOpen || settingsPage)) {
     // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
     const shownSpace = state.spaces.find((s) => s.id === space.id) ?? null;
     const spaceTheme = shownSpace && spaceThemesOn(input.platform?.features) ? spaceThemeId(shownSpace, state.settings, input.platform?.features) : null;
     const all = settingsFields(state.settings, input.platform?.features ?? {}, { os: input.platform?.os, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
-    const fields = ui.settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
+    const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
     settingsForm = { fields, hasFields: fields.length > 0 };
   }
 

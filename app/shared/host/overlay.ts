@@ -551,6 +551,9 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   theme = loaded;
   runtime = createRuntime({
     host, theme, container: document, ui: keep, onWarn: (message) => log('warn', message),
+    // A space's own theme still to come: the app's last isn't it (it sends one as it changes, after the state that
+    // shows it), or one is being drawn. Not while a theme is previewed: the app's isn't the one drawn.
+    ...(previewing ? {} : { themeComing: (id: string) => pendingTheme?.id !== id || swapsPending > 0 }),
     // A switch asked for here that didn't happen: why, as a notice (its request's error).
     onSwitchFailed: () => { notices.switchFailed(host?.takeFailure()?.error); },
     // Each chain of switches (keys pressed fast, a click during them) as it ends, in Margin.app's log:
@@ -1243,7 +1246,8 @@ function onMessage(msg: any) {
       moving?.finish();
       if (host?.getState()) {
         swapsPending++;
-        mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; });
+        // (Each swap over: drawn again, so a page waiting for a theme that turned out drawn already isn't left waiting.)
+        mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; if (!swapsPending) runtime?.render(); });
       }
       return;
     case 'command':

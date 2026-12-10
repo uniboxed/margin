@@ -389,7 +389,7 @@ const withRuntime = Object.assign(T, {
 
   // `replies`: what the host answers a request of each type with (values);
   // `settings`: the stored settings changed first.
-  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, materials = null, pictures = false, keepPhases = false, prepare = null }: {
+  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, materials = null, pictures = false, keepPhases = false, prepare = null, themeComing = false }: {
     width?: number, height?: number, container?: 'shadow' | 'document', closed?: boolean,
     platform?: { browser: string, os: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, unknown> }, replies?: Record<string, unknown>,
     settings?: Record<string, unknown> | null, mode?: 'fullscreen' | 'windowed' | 'inpage', inNewTab?: boolean,
@@ -415,6 +415,9 @@ const withRuntime = Object.assign(T, {
     // The stored state changed before the runtime is made (its first frame drawn from it, as Margin.app's page draws a
     // theme anew with its state there already: a space's background, say).
     prepare?: ((mock: MockState) => void) | null,
+    // Margin.app's page drawing each space's theme (host/overlay.ts `themeComing`): the theme it sent last is the page's
+    // `__appTheme`, one being drawn while `__drawing` is set.
+    themeComing?: boolean,
   } = {}) {
     (T as typeof T & { unmountRuntime(): void }).unmountRuntime(); // (added with these steps)
     if (!keepPhases) Object.assign(wheelPhases(document), { known: false, fingers: false, momentum: false });
@@ -469,6 +472,7 @@ const withRuntime = Object.assign(T, {
       host, theme: rt.theme as LoadedTheme, container: target, onWarn: (m) => rt.warnings!.push(m),
       openPalette: (options, by) => { rt.paletteOpens.push([by, options.newTab]); rt.runtime!.openPalette(options); },
       ...(materials == null ? {} : { materials: (on: boolean) => { rt.materials.push(on); return new Promise<void>((done) => setTimeout(done, materials)); } }),
+      ...(themeComing ? { themeComing: (id: string) => { const w = window as unknown as { __appTheme?: string, __drawing?: boolean }; return w.__appTheme !== id || !!w.__drawing; } } : {}),
     });
     Object.assign(rt, { runtime, host, mock, el, target });
     if (hosted) runtime.view.rootElement()?.toggleAttribute('m-sidebar-fixed', sidebarFixed(host as { pageOutside?: boolean }));
