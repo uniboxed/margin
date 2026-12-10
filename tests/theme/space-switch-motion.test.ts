@@ -356,8 +356,10 @@ ${RULES}
 .page{left:300px;top:120px;width:500px;height:300px;border-radius:10px;box-shadow:0 0 0 100vmax rgb(${OLD_FILL})}
 .slot{left:306px;top:126px;width:488px;height:288px;background:rgb(${CANVAS});padding:0;transition:left .5s}
 .slot b{display:block;width:40px;height:40px;background:rgb(${INK})}
-.side{left:0;top:0;width:290px;height:600px}
+.side{left:0;top:0;width:290px;height:600px;background:rgb(0,128,0)}
 .wide{left:0;top:0;right:0;bottom:0;pointer-events:none}
+.kid{position:absolute;left:0;top:0;width:40px;height:40px;background:rgb(${INK})}
+.float{position:absolute;left:250px;top:200px;width:100px;height:50px;background:rgb(0,0,255)}
 .new .page{left:240px;top:80px;width:620px;height:400px;border-radius:4px;box-shadow:0 0 0 100vmax rgb(${NEW_FILL})}
 .new .slot{left:246px;top:86px;width:608px;height:388px}
 .new .side{width:230px}
@@ -365,7 +367,7 @@ ${RULES}
       await page.addScriptTag({ content: SCRIPT });
       await page.evaluate(() => {
         const w = globalThis as any;
-        w.box = (sel: string) => { const r = document.querySelector(sel)!.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 100) / 100); };
+        w.box = (sel: string) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map((v) => Math.round(v * 100) / 100); };
         w.draw = async () => {
           document.querySelector('main')!.innerHTML = '<div class="side"></div><div class="page"></div><div class="slot"><b></b></div><div class="wide"></div>';
           document.body.className = document.body.className === 'new' ? '' : 'new';
@@ -423,6 +425,34 @@ ${RULES}
       assert.deepEqual(await page.evaluate(() => (globalThis as any).box('.slot')), [246, 86, 608, 388], 'the smaller new page at the bigger old card');
       const done = await page.evaluate(async () => { const w = globalThis as any; w.run.finish(); w.under(false); w.grow(false); await w.run.done; return { slot: w.box('.slot'), style: document.querySelector('.slot')!.getAttribute('style') }; });
       assert.deepEqual(done, { slot: [306, 126, 488, 288], style: null });
+
+      // ---- a hosted window's card (nothing of Margin's in it), the new card to the right of the old one: the new sidebar
+      // cleared from the card in between, drawn as it is outside it; nothing of ours left after ----
+      await page.evaluate(() => {
+        const w = globalThis as any;
+        document.body.className = 'new';
+        document.querySelector('main')!.innerHTML = '<div class="side"></div><div class="page"></div>';
+        // (The new card with something of its own in it, and a part floating over it: neither cleared.)
+        w.draw = async () => { document.querySelector('main')!.innerHTML = '<div class="side"></div><div class="page"><i class="kid"></i></div><div class="float"></div>'; document.body.className = ''; return document.querySelector('.page'); };
+      });
+      assert.equal(await page.evaluate(() => (globalThis as any).begin('cloth')), true);
+      await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
+      const GREEN = [0, 128, 0];
+      const [inCard] = await pixels(page, [[265, 300]]);
+      assert.ok(!close(inCard, GREEN, 40), `the new sidebar not drawn in the card in between (the old card's place): ${inCard}`);
+      // (Outside it the old picture still covers it: there, it's there to be hit, so drawn.)
+      const hits = await page.evaluate(() => [[265, 300], [265, 40], [150, 300]].map(([x, y]) => document.elementsFromPoint(x, y).some((e) => e.classList.contains('side'))));
+      assert.deepEqual(hits, [false, true, true], 'the sidebar cleared from the card in between only');
+      const [fill] = await pixels(page, [[265, 450]]);
+      assert.ok(!close(fill, OLD_FILL, 40) && !close(fill, NEW_FILL, 40), `the new card's fill not drawn in the card in between either: ${fill}`);
+      const kept = await page.evaluate(() => [[310, 130, 'kid'], [265, 225, 'float']].map(([x, y, c]) => document.elementsFromPoint(x as number, y as number).some((e) => e.classList.contains(c as string))));
+      assert.deepEqual(kept, [true, true], 'what\'s in the new card and what floats over it left whole');
+      await page.evaluate(() => (globalThis as any).under(true));
+      await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1), null, { timeout: 5000 });
+      const landed = await page.evaluate(() => document.elementsFromPoint(265, 300).some((e) => e.classList.contains('side')));
+      assert.equal(landed, true, 'at the new card: the sidebar whole again');
+      const cleanSide = await page.evaluate(async () => { const w = globalThis as any; w.grow(true); await w.run.done; return [document.querySelector('.side')!.getAttribute('style'), (document.querySelector('.page') as HTMLElement).style.clipPath]; });
+      assert.deepEqual(cleanSide, [null, ''], 'nothing of ours left');
     } finally {
       await browser.close();
     }
