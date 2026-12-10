@@ -100,6 +100,21 @@ for (const theme of THEMES) {
       // light and dark change, read mid-way otherwise.)
       const still = (sel: string | null) => page.waitForFunction((sel) => !(sel ? document.querySelector(sel) : null)?.getAnimations().some((a) => a.playState === 'running'), sel, { timeout: scaled(3000) });
       const groundNow = async () => { await still('.page'); return rgba((await read()).ground); };
+      // What the docked sidebar draws of its own (itself and what holds it, up to the root): a fill there lies over the
+      // card's spread, the ground, painted twice where the ground is see-through (a slide to or from a background), the
+      // sidebar a different colour from the card's other edges (Tirth, 2026-12-10, Material). Each one drawing, named.
+      const ownFill = () => ev((side) => {
+        const root = (window as any).__rt.runtime.view.rootElement() as HTMLElement;
+        const out: string[] = [];
+        for (let el = document.querySelector(side) as HTMLElement | null; el && el !== root; el = el.parentElement) {
+          const cs = getComputedStyle(el);
+          // (Its alpha: `rgba(r, g, b, a)`, or `… / a)` as an engine writes color-mix's; none written: opaque.)
+          const c = cs.backgroundColor.trim();
+          const a = c === 'transparent' ? '0' : /\/\s*([\d.]+%?)\s*\)$/.exec(c)?.[1] ?? /^rgba\((?:[^,]+,){3}\s*([\d.]+)\s*\)$/.exec(c)?.[1] ?? '1';
+          if ((a.endsWith('%') ? parseFloat(a) / 100 : parseFloat(a)) > 0 || cs.backgroundImage !== 'none') out.push(`${el.tagName.toLowerCase()}.${el.className}: ${cs.backgroundColor} ${cs.backgroundImage}`);
+        }
+        return out;
+      }, theme.side);
       const panelNow = async () => { await still(theme.float); return rgba((await read()).panel!); };
       const mount = async (settings: unknown = null) => {
         await ev((s) => T.mountRuntime({ width: 1000, height: 640, container: 'document', mode: 'fullscreen', settings: s as any, replies: { setSpace: { shown: null } } }), settings);
@@ -145,6 +160,7 @@ for (const theme of THEMES) {
         await ev((s) => T.rtChange('setBackground', s, { colors: ['#2a6f97'], intensity: 0.6, texture: 'grain', amount: 0.5, appearance: 'dark' }), next);
         at = await hold(0.2);
         assert.ok(at.bg, `its background drawn ${JSON.stringify(at)}`);
+        if (!theme.panel) assert.deepEqual(await ownFill(), [], 'beside the page, the sidebar draws no fill over the ground going to a background');
         const alpha = (await rgba(at.ground))[3] / 255;
         assert.ok(Math.abs(alpha - (1 - parseFloat(at.p))) < 0.03, `the ground ${alpha} of the way there at ${at.p}`);
         await letGo(front);
@@ -155,6 +171,7 @@ for (const theme of THEMES) {
         await page.waitForFunction(() => T.rtBackground().sets.length === 1, null, { timeout: scaled(3000) });
         at = await hold(0.2);
         const over = await rgba(at.ground);
+        if (!theme.panel) assert.deepEqual(await ownFill(), [], 'beside the page, the sidebar draws no fill over the ground coming from a background');
         // (Its colour as stored, times its alpha: read back at a low alpha one stored level is 255 / alpha apart.)
         const premul = (c: number[], a: number) => c.slice(0, 3).map((v) => v * a / 255);
         const offAt = Math.max(...premul(over, over[3]).map((v, i) => Math.abs(v - premul(defaultLanded, over[3])[i])));

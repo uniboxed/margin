@@ -369,6 +369,11 @@ final class PageCore {
         return margin_page_frame(page, Int64(window), &out) ? CGRect(out) : nil
     }
     func setFollowing(_ on: Bool) -> Bool { margin_page_set_following(page, on) }
+    // Its window's bounds read in the follow, each placing (nil: unread): the hole where the window is, never ahead.
+    func setFollowFrame(_ frame: CGRect?) {
+        guard var f = frame?.raw else { return margin_page_set_follow_frame(page, nil) }
+        margin_page_set_follow_frame(page, &f)
+    }
 
     // ---- the page card's state ----
 

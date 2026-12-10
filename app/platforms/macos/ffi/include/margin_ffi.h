@@ -764,6 +764,7 @@ uint8_t *margin_page_ground_holes_message(const MarginPage *page, size_t *out_le
 bool margin_page_set_visible(MarginPage *page, const MarginShown *list, size_t len); // true: more than their rects changed
 void margin_page_set_frames(MarginPage *page, const MarginFrame *list, size_t len);
 bool margin_page_set_following(MarginPage *page, bool on);
+void margin_page_set_follow_frame(MarginPage *page, const MarginRect *frame); // its window's bounds read in the follow; NULL: unread (the page area)
 void margin_page_settle(MarginPage *page, double now, MarginSettled *out);
 void margin_page_grace_over(MarginPage *page, MarginSettled *out);
 void margin_page_place_hole(MarginPage *page, MarginRect content, MarginHolePlaced *out);

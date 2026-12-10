@@ -1234,6 +1234,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         owner?.paneSceneChanged()
     }
     private func placeHole() -> Bool {
+        // (A follow: the hosted window's bounds read again at each placing, the hole where it is, a frame or more behind
+        // the page's card as it takes each rect; the ground in the gap, never the backdrop. The model's bounds: no wait
+        // for this process's transaction, issue #14.)
+        if followingPage { core.setFollowFrame(hosted.flatMap { hostedBounds($0) }) }
         let out = core.placeHole(content: contentFrame)
         let fill = out.fill.map { NSColor($0) } ?? .windowBackgroundColor
         switch out.ground {
