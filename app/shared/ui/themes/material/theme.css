@@ -1883,7 +1883,10 @@
 /* (Its own rules over this space's, a background's too.) */
 .m3[m-space-blend-appearance] .page, .m3[m-background][m-space-blend-appearance] .page { box-shadow: 0 0 0 100vmax var(--ground-now); }
 .m3[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
-.m3[m-space-blend-appearance]:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar { background: var(--ground-now); }
+/* The docked drawer draws no fill of its own meanwhile: the page card's spread is the ground under it as around the
+   card, so both are one colour. (Its own --ground-now over the spread's painted it twice, see-through as it is going
+   to or from a background: the drawer darker than the card's top, right and bottom edges, 2026-12-10.) */
+.m3[m-space-blend-appearance]:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 .m3[m-space-blend-appearance]:not([m-background]):not([m-space-blend-background]):is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { background: var(--float-now); }
 /* Out over the page while a space slides in to or from one with a background: Margin's copy of the background lies over
    the drawer's own fill (under its content), so the fill that changes with the slide is painted over that copy. */

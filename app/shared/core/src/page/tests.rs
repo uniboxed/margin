@@ -200,6 +200,41 @@ fn one_hosts_hole() {
 }
 
 #[test]
+fn a_followed_windows_hole_is_where_its_window_is_read_each_frame_never_ahead_of_it() {
+    // A switch into Material (2026-12-10): its page area grows left 34 pt as the card moves, Safari's window a frame or
+    // more behind it; the hole the page area, what was between the card's edge and the window was the backdrop, dark.
+    let mut p = hosting();
+    p.set_hosted(Some(42));
+    p.set_hosted_frame(Some(PAGE));
+    p.settle(1.0);
+    p.set_following(true);
+    // Its frame not read in the follow (a platform that reads none): the page area, as before.
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(PAGE));
+    // Read behind the card: the hole is where the window is, the ground in the theme's colour in the gap.
+    let behind = Rect::new(282.0, 8.0, 1222.0, 966.0);
+    p.set_follow_frame(Some(behind));
+    assert_eq!(p.place_hole(C).ground, Ground::One);
+    assert_eq!(p.hole(), Some(behind));
+    assert_eq!(p.ground_hole().radii, [0.0, 10.0, 10.0, 0.0], "its left corners the window's (square), not the card's");
+    assert!(p.backdrop_ground(), "short of the page area: the page's colour behind it too");
+    // Ahead of the card (a page area shrinking): the page area, the window cut there.
+    p.set_follow_frame(Some(Rect::new(200.0, 8.0, 1304.0, 966.0)));
+    p.place_hole(C);
+    assert_eq!((p.hole(), p.ground_hole().radii), (Some(PAGE), [10.0; 4]));
+    // The follow over: its frame read then is the hole's, never one read in the follow.
+    p.set_follow_frame(Some(behind));
+    p.set_following(false);
+    p.set_hosted_frame(Some(PAGE));
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(PAGE));
+    // A new follow begins with none read yet: the page area, not the last follow's.
+    p.set_following(true);
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(PAGE));
+}
+
+#[test]
 fn a_window_mode_windows_hole_has_its_own_rounded_corners_and_the_page_is_told_the_holes() {
     let mut p = hosting();
     p.set_hosted(Some(42));

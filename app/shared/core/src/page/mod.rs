@@ -256,6 +256,8 @@ pub struct Page {
     visible: Vec<Shown>,
     frames: Vec<(i64, Rect)>,
     following: bool,
+    /// The hosted window's bounds read in this follow (`set_follow_frame`; none: none read, the page area then).
+    follow_frame: Option<Rect>,
     hole: Option<Rect>,
     holes: Vec<Rect>,
     pane_holes: Vec<PaneHole>,
@@ -343,6 +345,7 @@ impl Page {
             visible: Vec::new(),
             frames: Vec::new(),
             following: false,
+            follow_frame: None,
             hole: None,
             holes: Vec::new(),
             pane_holes: Vec::new(),
@@ -903,13 +906,25 @@ impl Page {
         self.frames.extend(frames);
     }
 
-    /// `followsPage`: the hosted window follows a drag live (the hole is the page area meanwhile). False: no change.
+    /// `followsPage`: the hosted window follows a drag live (the hole is the page area meanwhile, where its window is
+    /// read to be: `set_follow_frame`). False: no change.
     pub fn set_following(&mut self, on: bool) -> bool {
         if on == self.following {
             return false;
         }
         self.following = on;
+        self.follow_frame = None;
         true
+    }
+
+    /// The hosted window's bounds as the window server reads them in a follow, each time the holes are placed (None:
+    /// unread): the hole is the page area where the window is, never ahead of it. The window takes each frame's rect a
+    /// frame or more after the page draws it (a switch into Material: its page area 34 pt wider, Safari's window
+    /// ~50 ms a step behind the card's edge, 2026-12-10); what was between the two was Margin's backdrop, dark. Now it's
+    /// the ground, the theme's colour (and a space's background, the page told the hole). A platform that reads none
+    /// keeps the page area. Forgotten as a follow begins or ends.
+    pub fn set_follow_frame(&mut self, frame: Option<Rect>) {
+        self.follow_frame = frame.filter(|_| self.following);
     }
 
     // ---- the page card's state ----
@@ -1033,7 +1048,11 @@ impl Page {
                 let bounds = if self.hosted.is_some() && self.hosted == self.closed {
                     None
                 } else if self.hosted.is_some() {
-                    Some(if self.following { page } else { self.hosted_frame.unwrap_or(page) })
+                    Some(if self.following {
+                        self.follow_frame.unwrap_or(page)
+                    } else {
+                        self.hosted_frame.unwrap_or(page)
+                    })
                 } else if self.grace_until.is_some() && self.closed.is_none() {
                     self.hole
                 } else {

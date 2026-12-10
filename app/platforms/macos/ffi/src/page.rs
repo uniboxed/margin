@@ -1287,6 +1287,19 @@ pub unsafe extern "C" fn margin_page_set_hosted_frame(page: *mut MarginPage, fra
     p.page.set_hosted_frame(unsafe { frame.as_ref() }.map(|f| (*f).into()));
 }
 
+/// The hosted window's bounds read in a follow, each time its holes are placed (core page `set_follow_frame`; null:
+/// unread, the page area).
+///
+/// # Safety
+/// `page` null or a live page; `frame` null or readable.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_follow_frame(page: *mut MarginPage, frame: *const MarginRect) {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return };
+    // SAFETY: the contract above.
+    p.page.set_follow_frame(unsafe { frame.as_ref() }.map(|f| (*f).into()));
+}
+
 /// The hosted window's own corners (core page `set_hosted_corners`: top-left, top-right, bottom-right, bottom-left; null:
 /// unread, square).
 ///
