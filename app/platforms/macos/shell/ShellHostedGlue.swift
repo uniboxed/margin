@@ -166,6 +166,7 @@ extension Shell {
         host.safariPageLayout = { [weak session] profile, id, whole, below, within in await session?.safariPageLayout(profile, id, whole: whole, below: below, within: within) }
         host.safariLinked = { [weak session] profile in await session?.safariLinked(profile) ?? false }
         host.loading = { [weak session] id in session?.loading(id) }
+        host.coverDrawn = { [weak session] in await session?.coverDrawn() }
         host.hostedTile = { [weak session] on in session?.hostedTile(on) }
         host.hostedWindow = { [weak session] number in session?.hosted(number) }
         host.hostedClosed = { [weak session] number in session?.hostedClosed(number) }

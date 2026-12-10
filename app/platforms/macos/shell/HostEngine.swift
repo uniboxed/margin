@@ -541,6 +541,8 @@ final class HostEngine {
     // Told when a slow step starts for a host (its first open, its placing again: Margin's page area shows a loading
     // animation for it) and when it's over (nil).
     var loading: ((HostID?) -> Void)?
+    // The page area's cover, just said (`loading`), on the screen: returns once it is (none: at once).
+    var coverDrawn: (() async -> Void)?
     // Told the window of a new app brought into Margin's Space only to be read, or made ready out of sight (not shown
     // yet: Margin's window is in front of it and opaque meanwhile, so it's never seen), nil once that's over.
     var cover: ((Int?) -> Void)?
@@ -3357,6 +3359,10 @@ final class HostEngine {
         defer { say(loading: nil) }
         var previous: Host?
         if let was = before(id) {
+            // (Its cover on the screen first, not only committed: the window server takes the window away at once, while
+            // Margin's commit reaches the screen a frame later; between them, a frame of the page area see-through, the
+            // backdrop's grey, as a switch began, 2026-12-09.)
+            await coverDrawn?()
             let t0 = sys.now()
             let parked = await retire(was) // (a window-mode one as it is: its frame is given back only with it)
             guard parked else { return fail(id, .park, "the one shown before (\(was.id)) couldn't leave Margin's Space") }
