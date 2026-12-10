@@ -45,6 +45,9 @@
   /* Above the card only: half the gutter (the page gets the height; the runner, the page's loader, lives in it), never
      more than the gutter (0 with "keep the frame" off); the whole gutter in a window (below). */
   --frame-top: min(var(--gutter), 8px);
+  /* Right of the card and below it: as above it (Tirth, 2026-12-10: the whole gutter before), the whole gutter in a
+     window; 0 with "keep the frame" off. */
+  --frame: var(--frame-top);
   /* Where the sidebar's toolbar starts: a little higher than the gutter, whatever the card does. */
   --side-top: max(var(--frame-top), 12px);
   --gap: 18px;
@@ -55,7 +58,7 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  padding: var(--frame-top) var(--gutter) var(--gutter);
+  padding: var(--frame-top) var(--frame) var(--frame) var(--gutter);
   display: flex;
   gap: var(--gap);
   overflow: hidden;
@@ -122,13 +125,13 @@
   background-size: 16px 16px;
   -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: 0 0, var(--page-left) var(--frame-top);
-  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--gutter) + 4px) calc(100% - var(--frame-top) - var(--gutter) + 4px);
+  -webkit-mask-position: 0 0, calc(var(--page-left) - 2px) calc(var(--frame-top) - 2px);
+  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
   -webkit-mask-composite: xor;
   mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   mask-repeat: no-repeat;
-  mask-position: 0 0, var(--page-left) var(--frame-top);
-  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--gutter) + 4px) calc(100% - var(--frame-top) - var(--gutter) + 4px);
+  mask-position: 0 0, calc(var(--page-left) - 2px) calc(var(--frame-top) - 2px);
+  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
   mask-composite: exclude;
 }
 .pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --page-left: var(--gutter); }
@@ -287,9 +290,10 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .chip.on { transform: translateY(-3px); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .25), inset 2px 2px 0 rgba(255, 255, 255, .35); }
 .chip:focus-visible { box-shadow: inset 0 0 0 2px var(--chip-ink), inset 0 0 0 4px #fff; }
 
-/* The page: the browser's page goes in its box. A hard stepped shadow at its bottom right and the ground round it are
-   its shadows, outside the box. */
-.page { flex: 1; min-width: 0; position: relative; z-index: 0; box-shadow: 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow), 0 0 0 100vmax var(--ground); }
+/* The page: the browser's page goes in its box. A hard stepped shadow at its bottom right, a lighter 2 px edge at its
+   top and left (its lift, as Arcadia's card has one all round: Tirth, 2026-12-10; the corner between them left out, a
+   pixel notch) and the ground round it are its shadows, outside the box (`--card`). */
+.page { --card: 0 -2px 0 color-mix(in srgb, var(--shadow) 30%, transparent), -2px 0 0 color-mix(in srgb, var(--shadow) 30%, transparent), 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow); flex: 1; min-width: 0; position: relative; z-index: 0; box-shadow: var(--card), 0 0 0 100vmax var(--ground); }
 /* A space's background (Margin draws it under the theme: the themes README, "A space's background"; the root has
    m-background while one shows, m-appearance its light or dark). It is the ground: the card keeps its stepped shadow,
    not the ground round it, the dots give way, and the ground's colour (a drag's ghost, the page's picture, the start)
@@ -297,7 +301,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
    background's appearance. */
 .pixel[m-background] { --ground: var(--m-bg); }
 .pixel[m-background]::before { display: none; }
-.pixel[m-background] .page { box-shadow: 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow); }
+.pixel[m-background] .page { box-shadow: var(--card); }
 .pixel[m-background][m-appearance="light"] :is(.sidebar, .page-loader, .load-bar) {
   --panel: #ffffff; --panel-ink: #2b2340; --panel-muted: #6b6380; --well: #ece5d6; --line: #2b2340; --edge: #2b2340; --shadow: #2b2340;
   --on-edge: inset 0 0 0 2px #2b2340, inset 0 -4px 0 rgba(43, 35, 64, .12); --green: #008751; --blue: #2f6fdb; --red: #c42039; --on-red: #ffffff; --focus: #2f6fdb;
@@ -376,8 +380,8 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel .page-loader {
   position: absolute;
   top: var(--frame-top);
-  right: var(--gutter);
-  bottom: var(--gutter);
+  right: var(--frame);
+  bottom: var(--frame);
   left: var(--page-left);
   z-index: 2;
   display: grid;
@@ -444,7 +448,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 /* The page loading ("Runner"): a tiny sprite, 7 x 6 pixels of one CSS px (box-shadow pixels on a 1 px box: its body
    in the space's colour, its legs in the edge's), runs back and forth in steps along a 220 px lane centred over the
    card, its feet on the card's top edge; its legs swap every 0.12 s. Moved by transform only, and only while loading. */
-.load-bar { position: absolute; top: 0; left: var(--page-left); right: var(--gutter); width: min(220px, 100% - var(--page-left) - var(--gutter)); height: var(--frame-top); margin: 0 auto; z-index: 4; pointer-events: none; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .2s steps(2), visibility 0s linear .2s; }
+.load-bar { position: absolute; top: 0; left: var(--page-left); right: var(--frame); width: min(220px, 100% - var(--page-left) - var(--frame)); height: var(--frame-top); margin: 0 auto; z-index: 4; pointer-events: none; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .2s steps(2), visibility 0s linear .2s; }
 .load-bar.on { opacity: 1; visibility: visible; transition: opacity .2s steps(2); }
 .runner { position: absolute; left: 2px; bottom: 5px; /* (its feet, the 6th row, on the lane's bottom: the card's top edge) */ width: 1px; height: 1px; box-shadow: 1px 0px var(--accent), 5px 0px var(--accent), 0px 1px var(--accent), 1px 1px var(--accent), 2px 1px var(--accent), 3px 1px var(--accent), 4px 1px var(--accent), 5px 1px var(--accent), 6px 1px var(--accent), 0px 2px var(--accent), 2px 2px var(--accent), 4px 2px var(--accent), 6px 2px var(--accent), 0px 3px var(--accent), 1px 3px var(--accent), 2px 3px var(--accent), 3px 3px var(--accent), 4px 3px var(--accent), 5px 3px var(--accent), 6px 3px var(--accent), 1px 4px var(--accent), 5px 4px var(--accent); }
 .runner::before, .runner::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
@@ -461,7 +465,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .load-bar { width: min(220px, 100%); height: 6px; }
 
 /* Over the page, under a peeking sidebar: the gestures' badges. */
-.page-over { position: absolute; top: var(--frame-top); right: var(--gutter); bottom: var(--gutter); left: var(--page-left); z-index: 4; pointer-events: none; overflow: hidden; }
+.page-over { position: absolute; top: var(--frame-top); right: var(--frame); bottom: var(--frame); left: var(--page-left); z-index: 4; pointer-events: none; overflow: hidden; }
 .page-over * { pointer-events: none; }
 /* --g: how far the fingers have gone, eased every frame by Margin.app (--gesture-live), snapped to the 3 px grid here,
    so the badge steps in with them like a sprite; its meter fills in four blocks. Armed: the accent, with a two-frame
@@ -624,7 +628,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .palette-row.disabled > :not(.cursor) { opacity: .45; }
 
 /* Notices and prompts (Margin's words): a notched text box with a hard shadow and a ▼ in its corner. */
-.notice { position: absolute; left: calc(var(--page-left) + 20px); bottom: calc(var(--gutter) + 20px); z-index: 14; max-width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; background: var(--panel); color: var(--panel-ink); line-height: 1.4; }
+.notice { position: absolute; left: calc(var(--page-left) + 20px); bottom: calc(var(--frame) + 20px); z-index: 14; max-width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; background: var(--panel); color: var(--panel-ink); line-height: 1.4; }
 .notice-actions, .prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .prompt-actions { justify-content: flex-end; }
 .more { position: absolute; right: 10px; bottom: 8px; width: 7px; height: 4px; color: var(--accent); }
@@ -662,7 +666,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel m-chrome-buttons { flex-wrap: wrap; gap: 8px; padding-top: 6px; }
 
 /* Margin's new-tab page: a title screen in the page card, and Settings. */
-.launcher-slot { position: absolute; top: var(--frame-top); right: var(--gutter); bottom: var(--gutter); left: var(--page-left); overflow: hidden; z-index: 2; }
+.launcher-slot { position: absolute; top: var(--frame-top); right: var(--frame); bottom: var(--frame); left: var(--page-left); overflow: hidden; z-index: 2; }
 
 .launcher { height: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 14vh 32px 48px; background-color: var(--ground); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; color: var(--ink); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .launcher > * { width: min(600px, 100%); flex: none; }
@@ -957,10 +961,10 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
    each two, in the page's place while a split is shown (m-split="row" side by side, "column" stacked). The gap is the
    divider (--m-split-gap); its grip lights on hover and focus and while dragged ([m-dragging]); the focused pane
    ([m-focused]) has a ring in the gap around it. Nothing here moves a pane: Margin lays them out.
-   Each pane is a card of its own, as the page card is alone: its stepped shadow at its bottom right; square, so
+   Each pane is a card of its own, as the page card is alone: its edge and stepped shadow (`--card`); square, so
    nothing to mask. None with the frame off, as the card. */
 .pixel { --m-split-gap: 12px; }
-.pixel m-pane { box-shadow: 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow); --m-pane-ground: var(--ground); }
+.pixel m-pane { box-shadow: var(--card); --m-pane-ground: var(--ground); }
 .pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) m-pane:not([m-focused]) { box-shadow: none; }
 .pixel m-divider { background: var(--ground); }
 .pixel m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 36px; transform: translate(-50%, -50%); background: repeating-linear-gradient(to bottom, var(--muted) 0 2px, transparent 2px 6px); transition: opacity var(--step); }
@@ -1061,7 +1065,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 }
 .pixel[m-background][m-space-blend-background] { --ground-now: transparent; --dots-now: transparent; }
 /* (Its own rules over this space's, a background's too: the card's spread back while the ground comes in.) */
-.pixel[m-space-blend-appearance] .page, .pixel[m-background][m-space-blend-appearance] .page { box-shadow: 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow), 0 0 0 100vmax var(--ground-now); }
+.pixel[m-space-blend-appearance] .page, .pixel[m-background][m-space-blend-appearance] .page { box-shadow: var(--card), 0 0 0 100vmax var(--ground-now); }
 .pixel[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
 .pixel[m-space-blend-appearance]::before { display: block; background-image: radial-gradient(var(--dots-now) 1px, transparent 1px); }
 .pixel[m-space-blend-appearance]:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"])::before { display: none; }

@@ -17,9 +17,8 @@
 
   --gutter: 10px;
   --frame: var(--gutter); /* the gutter around the page card (0 with "keep the frame" off) */
-  /* Above the card only: a hair (the page gets the height; the page's loader is a stretch of the card's top border, it
-     needs no strip of its own), never more than the frame (0 with it off); the old gutter in a window (below). */
-  --frame-top: min(var(--frame), 2px);
+  /* Above the card: the frame, as at its right and bottom (Tirth, 2026-12-10: a hair before; 0 with it off). */
+  --frame-top: var(--frame);
   /* Where the sidebar's toolbar starts: a little down from the top, as before, whatever the card does. */
   --side-top: max(var(--frame-top), 8px);
   --edge: 2px; /* the page card's border, whole pixels: engines draw (and Margin measures) a border rounded, the slots placed over the page (loader, launcher, covers) use this value */
