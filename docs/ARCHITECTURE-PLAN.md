@@ -25,7 +25,7 @@ would need it written again.
 | An app's other windows | One main window fills the pane. Real extra windows (compose, documents) become items under the app. Panels and sheets float over the page area. Helper windows (like Weather's) are ignored by the layout. |
 | Across spaces | Any app can be in several spaces. Its one window is shown in whichever Margin window is in focus; the others show it faded. |
 | Permissions | Accessibility only, no Screen Recording. A faded app is drawn as a themed card (icon and name). A faded browser tab uses the browser's own tab capture, which needs no permission. |
-| Relaunch | Each Margin window reopens on its space and starts only the item it showed; everything else starts on first pick. Exception: the default browser chosen in Margin always starts with Margin. A "Getting you started" loader shows until it's ready, so ⌘T and a search work at once. |
+| Relaunch | Each Margin window reopens on its space and starts only the item it showed; everything else starts on first pick. Exception: the default browser chosen in Margin always starts with Margin. A web item shown last waits behind its own loader in the page area until it's ready (no start screen since 2026-12-10), so the sidebar, ⌘T and a search work at once. |
 | Migration | Step by step. Margin stays usable and installable after every step. |
 | Screen tests | Tirth's Mac while he's away (the rules as now), plus the test app taught every quirk found. |
 

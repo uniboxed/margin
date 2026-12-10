@@ -92,6 +92,8 @@ protocol HostedEngine: AnyObject {
     // once it's closed.
     func hideWoken(bundleId: String)
     func stopHidingWoken(bundleId: String)
+    // The windows a Safari Margin started orders in at its start no longer parked as they come (its copy linked).
+    func stopHidingStartup(bundleId: String)
     func releaseWoken(bundleId: String)
     // The windows the presses have opened so far (each parked out of sight as it's listed, looked for now): the press's
     // evidence that it took. And whether the app runs at all (nil: not known, a stand-in).
@@ -255,6 +257,7 @@ extension HostedEngine {
     // (A stand-in that doesn't play them: nothing started or prepared, nothing hidden.)
     func hideWoken(bundleId: String) {}
     func stopHidingWoken(bundleId: String) {}
+    func stopHidingStartup(bundleId: String) {}
     func releaseWoken(bundleId: String) {}
     func wokenWindows(bundleId: String) -> Int { 0 }
     func wokenParked(bundleId: String) -> [Int] { [] }
@@ -499,6 +502,7 @@ final class HostedSession {
     struct Options {
         var firstCopiesPace = 10.0 // a Safari with no copy linked yet: its own copies' turn before its menu is pressed for a profile
         var pressPace = 2.0 // Safari's menu pressed again after this (times the presses so far) while no window came of one
+        var wakeFrontWait = 0.5 // Safari active before a press: Margin made the active app first, waited for this at most
         var wakePresses = 4 // ...this many presses at most, each opening nothing: given up
         var linkSayEvery = 5.0 // a profile's copy still not linked: said this often
         var fullScreenWait = 6.0 // Margin's window into full screen
@@ -546,6 +550,8 @@ final class HostedSession {
     // Whether Margin is the active app, and making it so again (a browser's window made ready may take the focus).
     var marginActive: () -> Bool = { false }
     var activateMargin: () -> Void = {}
+    // Whether Safari is the active app (one of its windows shown, the keys in it).
+    var safariActive: () -> Bool = { false }
 
     // Each Margin window's item shown; each item with a page; each Safari profile's hosted window (the copy's id).
     // (The core's, core/session/state.rs: read again only when its revision changed, written as the difference, both
@@ -1550,6 +1556,8 @@ final class HostedSession {
     /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks
     /// that copy once for its stored set to import, when it's never been imported (margin-core session/copy_set.rs).
     func linkChanged(profile: String, browser: String? = nil) {
+        // (A Safari copy linked: what Safari orders in from now may be asked of it, never parked as its start's.)
+        if links.linkEpoch(of: profile) != nil { engine.stopHidingStartup(bundleId: safariIdentifier) }
         var input: JSONObject = ["type": "linked", "profile": profile]
         if let browser { input["browser"] = browser }
         drive(core.input(input))

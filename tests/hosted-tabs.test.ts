@@ -49,6 +49,32 @@ test('hostShow: a window Margin made: a new tab at the item\'s address, in front
   }
 });
 
+// (A window Margin asked for at the item's page (`newWindow { url }`: a profile's main window, never Safari's start page
+// first, which showed for a frame as the app opened its hole, 2026-12-10): its one tab is the item's, whatever its
+// address reads while it loads; asked for another item meanwhile: replaced, as a blank one is.)
+test('hostShow: a window made at the item\'s page: its one tab taken, nothing made or closed; another item\'s: replaced', async () => {
+  for (const now of ['https://a.example/', '', 'about:blank']) {
+    const f = fakeTabs([{ id: 1, windowId: 9, url: now, active: true }]);
+    const h = createHostedTabs(() => f.api);
+    h.madeAtPage(9, 'https://a.example/');
+    assert.deepEqual(await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 1, created: true }, now);
+    assert.deepEqual(f.calls, [], `nothing made, closed or switched (${now})`);
+    assert.equal(h.tags().get('t-aaaa'), 1);
+  }
+  const f = fakeTabs([{ id: 1, windowId: 9, url: 'https://a.example/', active: true }]);
+  const h = createHostedTabs(() => f.api);
+  h.madeAtPage(9, 'https://a.example/');
+  assert.deepEqual(await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }), { tabId: 100, created: true });
+  assert.deepEqual(f.calls, ['create 9 https://b.example/', 'remove 1'], 'made first, the page it was made at closed after');
+  // (Forgotten at its first show: a window not made at a page keeps a tab of the person's.)
+  const g = fakeTabs([{ id: 1, windowId: 9, url: 'https://a.example/', active: true }]);
+  const k = createHostedTabs(() => g.api);
+  k.madeAtPage(9, 'https://a.example/');
+  await k.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  await k.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
+  assert.deepEqual(g.calls, ['create 9 https://b.example/'], 'the second item a tab of its own; the first\'s kept');
+});
+
 test('hostShow: a window Margin made: a blank item keeps its new-tab page (blank either way); a tab Safari won\'t make: the page sent there', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const h = createHostedTabs(() => f.api);

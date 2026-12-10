@@ -1914,6 +1914,46 @@ fn an_items_window_asked_as_a_popup_around_its_item_its_type_and_title_in_the_re
     assert_eq!(asked.borrow()[1].get("windowType"), None);
 }
 
+// A Safari profile's main window asked while one of its items is being shown: made at that item's address, never
+// Safari's start page first (it showed for a frame as the hole opened, 2026-12-10); with none being shown, or one that
+// isn't a web page, as before; one made ready out of sight a blank page.
+#[test]
+fn a_safari_main_window_asked_while_its_item_is_shown_is_made_at_the_items_address() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().push("s-default".into());
+    item(
+        &lib,
+        "w1",
+        json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "https://1.example/a", "title": "" }),
+    );
+    item(
+        &lib,
+        "w2",
+        json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "file:///x", "title": "" }),
+    );
+    let asked = std::cell::RefCell::new(Vec::new());
+    let mut answer = |c: &Command| match c {
+        Command::Ask { kind, payload, .. } if kind == "newWindow" => {
+            asked.borrow_mut().push(Value::Object(payload.clone()));
+            json!({ "result": { "windowId": 90 + asked.borrow().len() as i64, "state": "normal" } })
+        }
+        c => usual(c),
+    };
+    let id = s.core().web_target("s-default", Role::Main).id();
+    let call = |n: i64| json!({ "type": "call", "id": n, "flow": "requestWindow", "args": { "profile": "s-default", "role": "main" } });
+    s.core().edit(Field::Showing, |st| st.showing.insert(id.clone(), "w1".into()));
+    pump(&s, &world, s.input(&call(3)), &mut answer);
+    s.core().edit(Field::Showing, |st| st.showing.insert(id.clone(), "w2".into()));
+    pump(&s, &world, s.input(&call(4)), &mut answer);
+    s.core().edit(Field::Showing, |st| st.showing.remove(&id));
+    pump(&s, &world, s.input(&call(5)), &mut answer);
+    s.core().edit(Field::Showing, |st| st.showing.insert(id.clone(), "w1".into()));
+    s.core().edit(Field::PreparingProfile, |st| st.preparing_profile = Some("s-default".into()));
+    pump(&s, &world, s.input(&call(6)), &mut answer);
+    let urls: Vec<Value> = asked.borrow().iter().map(|a| a.get("url").cloned().unwrap_or(Value::Null)).collect();
+    assert_eq!(urls, [json!("https://1.example/a"), Value::Null, Value::Null, json!("about:blank")]);
+}
+
 // ---- a new tab a hosted item's page opens (target=_blank, window.open, a middle click: feat/new-tab-items) ----
 
 /// Two Edge items `t-a1`, `t-a2` of space `sp`, `t-a2` right below `t-a1` in the sidebar (newest at the top: a lower place),

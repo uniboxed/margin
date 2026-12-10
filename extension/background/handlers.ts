@@ -286,13 +286,18 @@ export const handlers = {
     if (!win && sender?.app && typeof itemId === 'string' && itemId.length <= 80) {
       win = await hostedTabs.windowAround(itemId, (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]), full);
     }
+    let atPage = false;
     if (win) { /* made around its tab */ } else try {
       win = await api.windows.create({ ...props, ...(full ? { state: 'fullscreen' } : {}) });
+      atPage = page;
     } catch {
-      win = await api.windows.create(props).catch(() => null) // a browser that won't make it full screen at once
-        ?? await api.windows.create({ focused: true }); // (or won't take the blank address)
+      win = await api.windows.create(props).catch(() => null); // a browser that won't make it full screen at once
+      atPage = page && !!win;
+      win ??= await api.windows.create({ focused: true }); // (or won't take the blank address)
     }
     if (!win) return null;
+    // (Made at the page asked for: its first show there takes its tab, never makes another: hosted.ts `showIn`.)
+    if (atPage && win.id != null) hostedTabs.madeAtPage(win.id, url as string);
     if (forApp && win.id != null) {
       hostedTabs.madeForApp(win.id);
       appLink.hosting();
