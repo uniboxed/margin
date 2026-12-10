@@ -391,12 +391,12 @@ extension MarginWindowController {
     // over once the page has said its layout at that width (0.6 s at most).
     func devResize(to width: Int) -> String? {
         let before = layout?.left
-        owner?.onSidebarResizing?(self, true, false)
+        owner?.onSidebarResizing?(self, true, false, nil)
         ask("updateSettings", ["patch": ["sharedSidebarWidth": width]])
         let started = Date()
         func finish() {
             if layout?.left == before, Date().timeIntervalSince(started) < 0.6 { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { finish() } }
-            self.owner?.onSidebarResizing?(self, false, false)
+            self.owner?.onSidebarResizing?(self, false, false, nil)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { finish() }
         return nil

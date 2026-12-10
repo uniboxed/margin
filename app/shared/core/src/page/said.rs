@@ -37,8 +37,10 @@ pub enum Said {
     Want,
     /// The window's own full screen toggled (`window.fullscreen`).
     FullScreen,
-    /// The sidebar's edge (or a split's divider) dragged, or let go.
-    Resizing { on: bool, divider: bool },
+    /// The sidebar's edge (or a split's divider) dragged, or let go. `keep`: the page area's size (page points) the
+    /// hosted window keeps while it follows, only its place following each frame (a theme switch's card motion: the
+    /// motion's largest page area, so its window is never resized frame by frame); None: it follows the page area.
+    Resizing { on: bool, divider: bool, keep: Option<(f64, f64)> },
     /// The trackpad's tick: its alignment (a detent, a step), or a level's change (`level`: Edit Theme Color's texture,
     /// M2.9 step 6).
     Haptic { level: bool },
@@ -65,6 +67,13 @@ pub fn rect(v: &Value) -> Option<Rect> {
         width: n[2],
         height: n[3],
     })
+}
+
+/// A follow's size kept (`{ width, height }`, page points, each finite and above zero); None: none (it follows).
+fn keep(v: Option<&Value>) -> Option<(f64, f64)> {
+    let o = v?.as_object()?;
+    let (w, h) = (json::num(o.get("width"))?, json::num(o.get("height"))?);
+    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some((w, h))
 }
 
 /// A list of rects as Swift's `as? [[Any]]` cast it (every element a list, or none at all), each one `rect`'s.
@@ -165,7 +174,12 @@ impl Page {
                 match name {
                     "window.fullscreen" => Said::FullScreen,
                     "sidebar.resizing" | "split.resizing" => {
-                        Said::Resizing { on: flag(arg.and_then(|a| a.get("on"))), divider: name == "split.resizing" }
+                        let on = flag(arg.and_then(|a| a.get("on")));
+                        Said::Resizing {
+                            on,
+                            divider: name == "split.resizing",
+                            keep: keep(arg.and_then(|a| a.get("keep"))),
+                        }
                     }
                     "haptic.alignment" => Said::Haptic { level: false },
                     "haptic.level" => Said::Haptic { level: true },
@@ -247,11 +261,28 @@ mod tests {
         assert_eq!(said(&mut p, "perform", json!({ "name": "haptic.level", "arg": 1 })), Said::Haptic { level: true });
         assert_eq!(
             said(&mut p, "perform", json!({ "name": "split.resizing", "arg": { "on": true } })),
-            Said::Resizing { on: true, divider: true }
+            Said::Resizing { on: true, divider: true, keep: None }
+        );
+        assert_eq!(
+            said(
+                &mut p,
+                "perform",
+                json!({ "name": "sidebar.resizing", "arg": { "on": true, "keep": { "width": 900.5, "height": 700 } } })
+            ),
+            Said::Resizing { on: true, divider: false, keep: Some((900.5, 700.0)) }
+        );
+        assert_eq!(
+            said(
+                &mut p,
+                "perform",
+                json!({ "name": "sidebar.resizing", "arg": { "on": true, "keep": { "width": 0, "height": 700 } } })
+            ),
+            Said::Resizing { on: true, divider: false, keep: None },
+            "a size kept is above zero"
         );
         assert_eq!(
             said(&mut p, "perform", json!({ "name": "sidebar.resizing" })),
-            Said::Resizing { on: false, divider: false }
+            Said::Resizing { on: false, divider: false, keep: None }
         );
         assert_eq!(said(&mut p, "perform", json!({ "name": "" })), Said::None);
         assert_eq!(

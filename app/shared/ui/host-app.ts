@@ -1088,10 +1088,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // window's placing until it's over (app/platforms/macos/shell/HostedSession.swift sidebarResizing).
         case 'sidebar.resizing':
         // A split's divider dragged, or let go (behaviors/split.ts): the same, every pane's window following its rect.
-        case 'split.resizing':
+        case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
-          void post('perform', { name, arg: { on: arg.on } }).catch(() => {});
+          // (A theme switch's card motion: the page area's size its window keeps meanwhile, moved only: overlay.ts movingSwap.)
+          const keep = arg.on && arg.keep && Number.isFinite(arg.keep.width) && Number.isFinite(arg.keep.height) && arg.keep.width > 0 && arg.keep.height > 0
+            ? { width: arg.keep.width, height: arg.keep.height } : null;
+          void post('perform', { name, arg: keep ? { on: arg.on, keep } : { on: arg.on } }).catch(() => {});
           return true;
+        }
         // A space swipe's detent (behaviors/swipe.ts, Arc's feel): the trackpad's alignment tick, as Arc gives it; Edit
         // Theme Color's detents too, and its texture a level's change (ui/picker/feedback.ts).
         case 'haptic.alignment':

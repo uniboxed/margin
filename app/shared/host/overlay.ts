@@ -38,7 +38,7 @@ import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
-import { circleAt, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
+import { circleAt, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
@@ -1020,8 +1020,9 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       // (A page of Margin's own in the card (Settings, the launcher, a loader), no window of an app's: the new theme's
       // ground drawn whole under it while the card grows into its new place, never nothing (runtime.ts ownGround).)
       if (!app.pageHosted && hostedBox == null && runtime?.ownGround(true, newFills?.find((f) => typeof f === 'string') ?? null)) grounded.by = runtime;
-      // The hosted window follows the card's layouts from here, as a drag of the sidebar's edge.
-      following = app.perform('sidebar.resizing', { on: true }) === true;
+      // The hosted window follows the card's layouts from here, as a drag of the sidebar's edge, at the motion's largest
+      // page area's size all the while: moved with the card each frame, never resized frame by frame (`keptSize`).
+      following = app.perform('sidebar.resizing', { on: true, keep: keptSize(before, g) }) === true;
       return true;
     },
     async unmoved() {

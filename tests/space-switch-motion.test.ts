@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  CARD_MS, REVEAL_MS, cardProgress, cutAt, holeOf, isFill, lookOf, mixColor, mixLayout, mixLook, mixShadows, parseColor,
+  CARD_MS, REVEAL_MS, cardProgress, cutAt, holeOf, isFill, keptSize, lookOf, mixColor, mixLayout, mixLook, mixShadows, parseColor,
   parseShadows, revealCircle, sharedCard, shadowText, type CardLook, type MotionLayout,
 } from '../app/shared/ui/space-switch-motion.ts';
 
@@ -121,6 +121,21 @@ test('the card\'s parts as one look: the card\'s box and fill, the first border 
 const layout = (l: number, t: number, r: number, b: number, radius: number): MotionLayout => ({
   insets: { left: l, top: t, right: r, bottom: b }, radius, radii: [radius, radius, radius, radius],
   outer: { left: l - 1, top: t - 1, right: r - 1, bottom: b - 1, radius: radius + 1 }, container: { width: 1512, height: 982 },
+});
+
+test('the size the hosted window keeps while the card moves: the larger page area each way, never smaller than any frame\'s', () => {
+  // (Pixel's card to Material's (seen 2026-12-10): it grows, left 280 → 246, right 10 → 3.)
+  const a = layout(280, 41, 10, 8, 10), b = layout(246, 38, 3, 8, 16);
+  assert.deepEqual(keptSize(a, b), { width: 1512 - 246 - 3, height: 982 - 38 - 8 });
+  assert.deepEqual(keptSize(b, a), keptSize(a, b), 'the same either way');
+  // (Wider one way, taller the other: each the larger.)
+  const c = layout(200, 60, 10, 30, 0);
+  assert.deepEqual(keptSize(a, c), { width: 1512 - 200 - 10, height: 982 - 41 - 8 });
+  for (let t = 0; t <= 1; t += 0.05) {
+    const m = mixLayout(a, c, t), k = keptSize(a, c)!;
+    assert.ok(holeOf(m).width <= k.width + 1e-9 && holeOf(m).height <= k.height + 1e-9, `the card at ${t} within it`);
+  }
+  assert.equal(keptSize(layout(2000, 0, 0, 0, 0), layout(1600, 0, 0, 0, 0)), null, 'no page area either way: none');
 });
 
 test('the layout said in between: each inset and corner part way, the window\'s size the new one\'s; its hole the page area', () => {

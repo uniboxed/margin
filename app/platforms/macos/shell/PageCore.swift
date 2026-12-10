@@ -87,7 +87,7 @@ final class PageCore {
         case chrome(controls: CGRect?, drags: [CGRect])
         case focus(Bool, was: Bool) // a field of Margin's wants the keys (kept by the core), and whether one did before
         case counts(spaces: Int, items: Int)
-        case resizing(on: Bool, divider: Bool)
+        case resizing(on: Bool, divider: Bool, keep: CGSize?) // keep: the size its follow keeps (a theme switch's card motion)
         case ask(String, JSONObject)
         case log(warn: Bool, String)
         case drawn(Int) // its page drew its layout pushes up to this number (kept by the core: page/drawn.rs)
@@ -121,7 +121,7 @@ final class PageCore {
         case 7: return .counts(spaces: Int(out.a), items: Int(out.b))
         case 8: return .want
         case 9: return .fullScreen
-        case 10: return .resizing(on: out.flag, divider: out.flag2)
+        case 10: return .resizing(on: out.flag, divider: out.flag2, keep: rect?.size)
         case 11: return .haptic(level: out.flag)
         case 13:
             let o = text.flatMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? JSONObject } ?? [:]

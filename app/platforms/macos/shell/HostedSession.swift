@@ -1788,9 +1788,12 @@ final class HostedSession {
 
     // A change of a Margin window's sidebar's width began (a drag of its edge or a split's divider: the page says so at
     // the first change of the width), or is over (its last layout reported first: ui/behaviors/resize.ts): the core's.
-    func sidebarResizing(_ window: HostedWindow, _ on: Bool, divider: Bool = false) {
+    // `keep`: the page area's size its follow keeps, only its place following (a theme switch's card motion).
+    func sidebarResizing(_ window: HostedWindow, _ on: Bool, divider: Bool = false, keep: CGSize? = nil) {
         hold(window)
-        drive(core.input(["type": "sidebarResizing", "window": window.id, "on": on, "divider": divider]))
+        var input: JSONObject = ["type": "sidebarResizing", "window": window.id, "on": on, "divider": divider]
+        if let keep { input["keep"] = ["width": keep.width, "height": keep.height] }
+        drive(core.input(input))
     }
 
     // A drag's line in the log: what's dragged (a split's divider, the sidebar's edge) and how many hosted windows follow

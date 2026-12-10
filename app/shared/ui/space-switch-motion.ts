@@ -174,6 +174,20 @@ export function mixLook(a: CardLook, b: CardLook, t: number): CardLook {
   };
 }
 
+/**
+ * The page area's size the hosted window keeps while the card moves from `a`'s to `b`'s: the larger of the two, each
+ * way (the app moves it with the card each frame, never resizing it: a browser lays its page out again at each resize,
+ * the page moved in steps then, its content shifting and its scroll bar shown each time; 2026-12-10, Tirth). Never
+ * smaller than the card at any frame (the card between the two stays within the larger, as the spring never
+ * overshoots), what's past the card covered by Margin's own window. Null: a page area that isn't one.
+ */
+export function keptSize(a: MotionLayout, b: MotionLayout): { width: number, height: number } | null {
+  const size = (l: MotionLayout) => ({ width: l.container.width - l.insets.left - l.insets.right, height: l.container.height - l.insets.top - l.insets.bottom });
+  const x = size(a), y = size(b);
+  const width = Math.max(x.width, y.width), height = Math.max(x.height, y.height);
+  return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? { width, height } : null;
+}
+
 /** The layout between two (the container the new one's: the window doesn't change in a switch). */
 export function mixLayout(a: MotionLayout, b: MotionLayout, t: number): MotionLayout {
   const edges = (x: Edges, y: Edges): Edges => ({ left: round2(lerp(x.left, y.left, t)), top: round2(lerp(x.top, y.top, t)), right: round2(lerp(x.right, y.right, t)), bottom: round2(lerp(x.bottom, y.bottom, t)) });
