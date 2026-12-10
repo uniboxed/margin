@@ -1309,6 +1309,8 @@ final class HostEngine {
             if self.marginSpace > 0, let r = self.sys.reserved(space: self.marginSpace), !r.isZero { _ = self.sys.reserve(.zero, space: self.marginSpace) }
             await self.destroyLeftSpaces()
             for bundle in self.woken.keys.sorted() { self.releaseWoken(bundleId: bundle) }
+            // (The private Spaces the windows Safari ordered in at its start were parked in: gone with Margin.)
+            for bundle in self.startup.keys.sorted() { if let space = self.startup.removeValue(forKey: bundle)?.space { self.retirePrivate(space) } }
             await self.destroyRetired(all: true)
             self.checkOrphans("at quit")
             self.checkListed("at quit")
@@ -1341,6 +1343,25 @@ final class HostEngine {
     private struct Woken { var pid: pid_t; var known: Set<Int>; var until: Double; var space: UInt64?; var parked: [Int] = []; var budget = 0; var seen = 0 }
     private var woken: [String: Woken] = [:]
     var wakeHideFor = 10.0
+    // The windows a Safari Margin started orders in before Margin asks it for one (the ones it restored from its last
+    // session, its own start-up window), parked out of sight the moment the window server lists them, as the woken ones
+    // are: never seen. They stood in Margin's Space, the current one, over the page area until its copy linked and
+    // closed them (2026-12-10 16:06:17, launch with Contacts shown: Safari's restored "Work" window over Contacts for
+    // ~1.7 s). From its launch until Margin asks it for a window (`stopHidingStartup`, before every window ask), its copy
+    // first linked, or `startupHideFor` at most; each still closed by its copy as before (SafariWaker's sweep), the
+    // private Space they're in retired once they're all gone. The woken ones are the woken's (looked at first).
+    private var startup: [String: Woken] = [:]
+    var startupHideFor = 30.0
+    func hideStartup(bundleId: String, pid: pid_t) {
+        startup[bundleId] = Woken(pid: pid, known: [], until: sys.now() + startupHideFor, space: nil, budget: 64)
+        Diagnostics.note("host: \(bundleId): the windows it orders in before Margin asks it for one parked out of sight as they come (pid \(pid))")
+    }
+    func stopHidingStartup(bundleId: String) {
+        guard startup[bundleId].map({ $0.budget > 0 && sys.now() <= $0.until }) == true else { return }
+        parkWoken()
+        startup[bundleId]?.budget = 0
+        Diagnostics.note("host: \(bundleId): its windows no longer parked as they come (\(startup[bundleId]?.parked.count ?? 0) parked)")
+    }
     func hideWoken(bundleId: String) {
         guard let app = sys.running(bundleId: bundleId).first else { return }
         let known = Set((serverList(pid: app.pid) ?? []).map(\.number))
@@ -1393,6 +1414,8 @@ final class HostEngine {
         return spaces.intersection(listed)
     }
     private func parkWoken() {
+        // (The windows a Safari Margin started orders in at its start too, woken ones or none: `parkStartup`.)
+        defer { parkStartup() }
         guard !woken.isEmpty, !quitting, !quickOnItsWay else { return }
         for bundle in woken.keys.sorted() {
             guard var w = woken[bundle] else { continue }
@@ -1415,6 +1438,44 @@ final class HostEngine {
                 for s in was where s != marginSpace && sys.spaceType(s) == ManagedSpace.fullScreenType { dropWokenSpace(s, pid: w.pid, bundle: bundle, leaving: win.number) }
             }
             woken[bundle] = w
+        }
+    }
+
+    // The startup windows' look (`startup`): after the woken ones', never one the woken took or knew of at a press.
+    private func parkStartup() {
+        guard !startup.isEmpty, !quitting, !quickOnItsWay else { return }
+        for bundle in startup.keys.sorted() {
+            guard var w = startup[bundle] else { continue }
+            if sys.now() > w.until { w.budget = 0 }
+            // (Its app gone: its windows with it, their private Space retired.)
+            guard sys.processRuns(pid: w.pid) else { if let space = w.space { retirePrivate(space) }; startup[bundle] = nil; continue }
+            if w.budget == 0 {
+                // (No more taken: its private Space retired once every one parked in it is gone.)
+                if w.parked.allSatisfy({ sys.bounds(window: $0) == nil }) {
+                    if let space = w.space { retirePrivate(space) }
+                    startup[bundle] = nil
+                } else {
+                    startup[bundle] = w
+                }
+                continue
+            }
+            let byWoken = woken[bundle].map { $0.known.union($0.parked) } ?? []
+            for win in serverList(pid: w.pid) ?? [] where w.budget > 0 && !w.known.contains(win.number) && !byWoken.contains(win.number) && win.layer == 0 && win.bounds.width >= 100 && win.bounds.height >= 100
+                && !isHosted(window: win.number) && !quickWindows.contains(win.number) {
+                let was = sys.spaces(window: win.number) ?? []
+                guard !was.isEmpty else { continue } // (not ordered in yet: looked at again)
+                w.known.insert(win.number)
+                if w.space == nil { w.space = sys.createPrivateSpace() }
+                guard let space = w.space, sys.move(window: win.number, to: space) else {
+                    Diagnostics.warn("host: \(bundle): the window \(win.number) it ordered in at its start couldn't be parked out of sight")
+                    continue
+                }
+                w.parked.append(win.number)
+                w.budget -= 1
+                Diagnostics.note("host: \(bundle): the window \(win.number) it ordered in at its start (restored, or its own) parked out of sight (it was in \(was.contains(marginSpace) ? "Margin's Space" : "a user Space"))")
+                for s in was where s != marginSpace && sys.spaceType(s) == ManagedSpace.fullScreenType { dropWokenSpace(s, pid: w.pid, bundle: bundle, leaving: win.number) }
+            }
+            startup[bundle] = w
         }
     }
 
@@ -3115,6 +3176,7 @@ final class HostEngine {
     // seen: its own Space, not current, destroyed; its staying in Margin's Space checked). A failure after this says
     // loading again (giveUp, fallBack). Never for a window made ready out of sight (`preparing`: covered, then parked).
     private func revealNow(_ host: Host) {
+        parkWoken() // (a window ordered in meanwhile, the poll held off by this operation: out of sight before the hole opens)
         // (Not Safari's: its own sidebar is hidden after this point, `settleSidebar`; revealed then, as before.)
         // (Whether: the core's, host/evidence.rs `reveal_now`; its place read only when the rest allows it.)
         let early = options.revealEarly, later = isSafari(host), already = revealed == host.id
@@ -3480,7 +3542,12 @@ final class HostEngine {
             // window's placing, which takes its new Space by the early path (reserved for its rect, its tile moved into
             // Margin's Space, that Space destroyed) and lets the freeze go as soon as that Space is gone. Margin's Space
             // is kept current meanwhile: macOS's switch undone at once (a Space the person went to is left alone).
-            let born = role != .main && !preparing
+            // A profile's main window asked while Safari is in front (one of its windows shown, in full screen): Safari
+            // may make it in full screen too, in a Space of its own, and macOS slid to that Space as the window came,
+            // its page over the whole screen for ~0.5 s before Margin took it (2026-12-10, the real screen: p464's
+            // window asked over p646's, "none on a Space shown" 0.5 s into the ask). Held as a card's is, whichever
+            // way it comes: frozen from the ask, Margin's Space kept current, a Space of its own taken by the early path.
+            let born = (role != .main || sys.frontApp() == app.pid) && !preparing
             let bornBefore: Set<UInt64>? = born ? sys.fullScreenSpaceOwners().map { Set($0.keys) } : nil
             let bornFrozen = born && holdFreeze()
             // Out of sight: Margin's Space kept current while Safari makes its window (asked focused, Safari comes to the
@@ -3492,6 +3559,8 @@ final class HostEngine {
                 if born, bornBefore?.contains(now) == true || sys.spaceType(now) == ManagedSpace.desktopType { return } // (the person's)
                 if sys.setCurrentSpace(marginSpace) { undone += 1 }
             }
+            // (The window asked for now is Margin's own: never parked as one Safari ordered in at its start.)
+            stopHidingStartup(bundleId: bundle)
             // (A card's or a pane's window: asked for in its role, kept apart from the profile's main one.)
             let ask: ((String?) async -> HostSafariWindow?)? = role == .main ? requestSafariWindow : requestRoleWindow.map { r in { await r($0, role) } }
             guard let request = ask, let asked = await request(profile) else {
@@ -4302,6 +4371,7 @@ final class HostEngine {
                 guard let pid, let app = live.first(where: { $0.pid == pid }) else { core.launchEnd(run); return done(.failed(.noProcess)) }
                 launched[app.pid] = app
                 saveMarker()
+                if bundle == options.safariBundle { hideStartup(bundleId: bundle, pid: app.pid) }
                 return done(.launched(app))
             case "failed":
                 switch step["why"] as? String {
@@ -5048,8 +5118,15 @@ final class HostEngine {
         host.bornBefore = nil
         let listed = before ?? Set(sys.listedFullScreenSpaces() ?? [])
         var axBefore: Bool? // its AXFullScreen right before the last ask (true after false: macOS took the ask)
+        var ours: UInt64? // the Desktop made current for the ask (`frontBeforeAsk`): not the person's
         if copy {
-            if ownSpace() == nil { askCopy() }
+            if ownSpace() == nil {
+                if let (desk, how) = await frontBeforeAsk(host, covered: covered) {
+                    ours = desk
+                    Diagnostics.note("host: \(host.id): before its copy's ask, under the screen cover: \(how)")
+                }
+                askCopy()
+            }
         } else if had != nil {
             before = nil // (its Space is the slow path's to read)
         } else {
@@ -5071,7 +5148,7 @@ final class HostEngine {
         lateAsk = (asked, listed)
         if let before {
             let t = sys.now()
-            switch await early(host, before: before, refused: { copy && ask?.answer == false }, switched: born && host.bornSwitched) {
+            switch await early(host, before: before, refused: { copy && ask?.answer == false }, switched: born && host.bornSwitched, ours: ours) {
             case .placed(let how):
                 Diagnostics.note("host: \(host.id): full screen by the early path in \(ms(since: t)) ms (\(born ? "born in full screen, " : "")\(how)), \(frozen ? "under the freeze" : "the freeze not taken")")
                 return .member(how)
@@ -5220,6 +5297,25 @@ final class HostEngine {
     // Desktop never current, refused; window mode. macOS makes that Desktop current as its app becomes the front one, but
     // never for an app in front already (Notes again, 22:33:47, refused the same way): made current here then, once its
     // app's activation is seen (macOS's own switch, to wherever its app's window is, comes first).
+    // Through the copy, under the screen cover, its window on the Desktop of Margin's display: its app in front and that
+    // Desktop current before the ask, as the ask again does. The copy's ask is focused: with Safari the active app
+    // already (one of its windows shown), that focus switched the display to the window's Desktop as the ask came, and
+    // macOS dropped the full screen mid-way. No Space of its own came until the ask again with Safari in front 4 s
+    // later: every first open of a profile's window took ~5 s (2026-12-10, the real screen: its ask at 47.09, Safari in
+    // front at 47.25, nothing; asked again at 50.91, its Space at 51.5). Never while a window is made ready out of sight
+    // (Margin's own item shown meanwhile keeps the keys) nor with no cover (the Desktop would be seen). Its Desktop when that is current after it; nil: not done.
+    private func frontBeforeAsk(_ host: Host, covered: Bool) async -> (UInt64?, String)? {
+        guard covered, !preparing, !quitting, let d = sys.desktop(onDisplayOf: marginSpace), sys.spaces(window: host.window) == [d] else { return nil }
+        let t0 = sys.now()
+        _ = await front(host)
+        let fronted = await wait(options.askAgainFrontWait, every: options.memberEvery) { self.sys.frontApp() == host.pid }
+        var current = sys.currentSpace(onDisplayOf: marginSpace) == d
+        if !current, sys.setCurrentSpace(d) {
+            current = await wait(options.askAgainFrontWait, every: options.memberEvery) { self.sys.currentSpace(onDisplayOf: self.marginSpace) == d }
+        }
+        return (current ? d : nil, "\(fronted ? "its app in front" : "its app not in front within \(Int(options.askAgainFrontWait * 1000)) ms"), \(current ? "its Desktop current" : "its Desktop not current") in \(ms(since: t0)) ms")
+    }
+
     private func askAgainProperly(_ host: Host) async -> (UInt64?, Bool?) {
         if freezeHolds > 0 { sys.reveal(); _ = sys.freeze() }
         let t0 = sys.now()
@@ -5269,7 +5365,7 @@ final class HostEngine {
     // window born in full screen, nothing asked here): none waited for. A card's or a pane's freeze is
     // let go as soon as its own Space is gone (nothing of macOS's change can show after that; its window is under its
     // own loader until its layout is done), not after the settle.
-    private func early(_ host: Host, before: Set<UInt64>, refused: () -> Bool, switched already: Bool = false) async -> Early {
+    private func early(_ host: Host, before: Set<UInt64>, refused: () -> Bool, switched already: Bool = false, ours: UInt64? = nil) async -> Early {
         guard var edges = HostLayout.plan(entryFitted(host)) else { return .slow("no plan for its page area (\(entryFitted(host).text))") }
         // (Live resize: its tile moved into Margin's Space in place of the window alone, below.)
         let tiling = await tilesReady(for: host)
@@ -5288,10 +5384,14 @@ final class HostEngine {
         func inOwn(_ s: UInt64) -> Bool { sys.spaces(window: host.window)?.contains(s) == true }
         // Margin's Space kept current: a Space made current that wasn't listed before the ask (macOS's switch to the new
         // one) is undone at once. A Space the person went to meanwhile (a full-screen one listed before, any Desktop) is
-        // left alone, and is the one gone back to when macOS's switch takes them from it.
+        // left alone, and is the one gone back to when macOS's switch takes them from it. The Desktop Margin made current
+        // for the ask (`ours`, under the screen cover) isn't the person's: left current until macOS switches, then
+        // Margin's Space gone back to, never that Desktop: going back there, the Dock showed on it until the cover went
+        // and then slid away over Margin's window as Margin's Space was made current (2026-12-10, the real screen).
         var home = marginSpace
         func keepCurrent() {
             guard let now = sys.currentSpace(onDisplayOf: marginSpace) else { return }
+            if let ours, now == ours { return }
             if now == marginSpace || before.contains(now) || sys.spaceType(now) == ManagedSpace.desktopType { home = now; return }
             if !switched { switched = true; mark("macOS's switch undone") }
             if sys.setCurrentSpace(home) { jumps += 1 }

@@ -214,6 +214,15 @@ final class SafariWaker {
                 }
                 presses += 1
                 pressedAt = t
+                // (Safari the active app, one of its windows shown in full screen: the window its menu opens came in full
+                // screen too, in a Space of its own, which macOS slid to; destroyed as the window was parked, that Space
+                // left the display black for 1.6 s, Margin's windows off screen until one was placed again (2026-12-10, the
+                // real screen). Margin made the active app first: the window comes as a window, parked as it's listed.)
+                if session.safariActive() {
+                    session.activateMargin()
+                    let left = await session.wait(options.wakeFrontWait) { !self.session.safariActive() }
+                    note("a Safari profile with no window: Margin made the active app before Safari's menu is pressed\(left ? "" : " (Safari still active after \(Int(options.wakeFrontWait * 1000)) ms)")")
+                }
                 // (The window it opens is parked out of sight as soon as it's listed: it opens in the current Space, Margin's,
                 // and would show through the page area over what's shown.)
                 engine.hideWoken(bundleId: safariIdentifier)
@@ -233,7 +242,11 @@ final class SafariWaker {
         }
         note("a Safari profile linked in \(secs(since: started)) s\(presses == 0 ? "" : " (\(presses) press\(presses == 1 ? "" : "es") of Safari's menu)")")
         if wokenByMenu[p] != nil {
-            _ = await session.wait(1.5) { !self.links.windowIds(of: p).isEmpty }
+            // (Its windows listed by its copy, or the window it listed at its link already being closed by the poll's
+            // sweep (a Safari Margin started: the press's window taken for one it restored, closed all the same). That
+            // wait ran its whole 1.5 s on every profile woken in a Safari Margin started: its list empty by then, the
+            // window closed (2026-12-10, the real screen: linked at 21.52, its window asked at 23.10).)
+            _ = await session.wait(1.5) { !self.links.windowIds(of: p).isEmpty || self.closingRestored[p]?.isEmpty == false }
             await closeRestored(p) // (before the windows at the link are taken for the press's)
             wokenByMenu[p] = links.windowIds(of: p)
             wokenAtLink[p] = Set(links.windowIds(of: p))

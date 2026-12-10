@@ -117,6 +117,7 @@ final class LateHostEngine: HostedEngine {
     }
     func hideWoken(bundleId: String) { resolve()?.hideWoken(bundleId: bundleId) }
     func stopHidingWoken(bundleId: String) { resolve()?.stopHidingWoken(bundleId: bundleId) }
+    func stopHidingStartup(bundleId: String) { resolve()?.stopHidingStartup(bundleId: bundleId) }
     func releaseWoken(bundleId: String) { resolve()?.releaseWoken(bundleId: bundleId) }
     func wokenWindows(bundleId: String) -> Int { resolve()?.wokenWindows(bundleId: bundleId) ?? 0 }
     func wokenParked(bundleId: String) -> [Int] { resolve()?.wokenParked(bundleId: bundleId) ?? [] }
@@ -239,6 +240,7 @@ extension Shell {
         }
         session.marginActive = { NSApp.isActive }
         session.activateMargin = { NSApp.activate() }
+        session.safariActive = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == safariIdentifier }
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }
         openLink = { [weak session] url, facts, then in session?.openLink(url, windowId: nil, front: facts.front, area: facts.area, then: then) }

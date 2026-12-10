@@ -4,17 +4,18 @@
 //! flows.
 //!
 //! The state machine: `waiting` → `preparing` (`prepare_browser` began) → `done` (prepared, given up for a reason, or
-//! not possible). Beside it the start screen: shown with a window's last item gated on it (`resume_last`) → held up
-//! (after `startupWait`, or at once when the browser's extension didn't link) → retried (its limit anew; the
-//! preparation run again only if it was given up) or skipped → gone, then the last item shown if nothing else was
-//! picked meanwhile. Nothing of Margin's usable while it's up (`Session::start_screen`, read per key press).
+//! not possible). Beside it a window's last item, a web item, gated on it (`resume_last`): behind its own loader in the
+//! page area, Margin usable meanwhile; held up (after `startupWait`) its loader says Safari is slow; the gate ends as
+//! the browser is ready or another item is picked, then the last item shown if nothing else was picked meanwhile.
+//! (Until 2026-12-10 a start screen covered the whole window meanwhile, with Try again and Continue without Safari;
+//! Tirth: "we shouldn't show the full screen loader". Its state stays, never shown: `StartScreen::shown`.)
 
 use serde_json::{Value, json};
 
 use super::exec::begin;
 use super::hosting::HostTarget;
 use super::target::Target;
-use super::{Core, Field, SAFARI_BUNDLE, choice};
+use super::{Core, Field, choice};
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::json;
@@ -254,12 +255,14 @@ impl Core {
             let why = failure.clone().unwrap_or_else(|| STARTUP_SLOW.into());
             if self.start(|st| st.stuck.as_ref() != Some(&why)) {
                 self.set_start(|st| st.stuck = Some(why.clone()));
-                self.ports.set_startup_stuck(w, Some(&why));
+                // (Its item's loader says Safari is slow, as a show's slow copy does: Margin usable meanwhile, no
+                // start screen to say it on since 2026-12-10.)
+                self.ports.set_copy_slow(w, true);
                 let what = match failure {
                     None => format!("the default browser not ready within {} s", whole(limit)),
                     Some(_) => "its extension didn't link".into(),
                 };
-                self.note(format!("the start screen held up: {what}: Try again or Continue without Safari"));
+                self.note(format!("the start held up: {what}: its loader says Safari is slow"));
             }
             let retries = self.start(|st| st.retries);
             self.held_up(retries, &moved).await;
@@ -272,7 +275,7 @@ impl Core {
         }
         if self.start(|st| st.stuck.is_some()) {
             self.set_start(|st| st.stuck = None);
-            self.ports.set_startup_stuck(w, None);
+            self.ports.set_copy_slow(w, false);
         }
         self.start_screen_released();
     }
@@ -314,7 +317,8 @@ impl Core {
     }
 
     /// The first Margin window opened in a run (as it's made, before its page loads): the item it showed last shown
-    /// again behind the loader from its first frame, the start screen first while the default browser gets ready.
+    /// again behind the loader from its first frame; a web item's waits behind its own loader, in the page area, while
+    /// the default browser gets ready (no start screen over the window since 2026-12-10, Tirth).
     pub(crate) fn resume_last(&self, w: i64) {
         if self.read(|s| s.resumed) || self.hosting().is_some() || self.ports.engine_shown().is_some() {
             return;
@@ -354,15 +358,17 @@ impl Core {
             self.set_requested(w, Some(item));
         }
         self.ports.window_set_hosting(w, true);
-        if gate {
-            self.set_start(|st| {
-                st.waiting = true;
-                st.shown = true;
-            });
-            self.showing(w, Some(STARTUP_LABEL), Some(SAFARI_BUNDLE), Pace::Slow);
-            let then =
-                last.as_ref().map(|(i, _, _)| format!(", then the item it showed last ({i})")).unwrap_or_default();
-            self.note(format!("Margin's window {w}: \"{STARTUP_LABEL}\" while the default browser starts{then}"));
+        if gate && let Some((item, target, name)) = &last {
+            // (No start screen over the whole window (Tirth, 2026-12-10: "we shouldn't show the full screen loader"):
+            // Margin's window as it is, its sidebar usable at once, the web item's own loader in its page area while
+            // the default browser gets ready behind it; another item picked meanwhile ends the wait.)
+            self.set_start(|st| st.waiting = true);
+            if !self.resume_cover(w, item) {
+                self.showing(w, Some(name), loader_app(target), Pace::Slow);
+            }
+            self.note(format!(
+                "Margin's window {w}: the item it showed last ({item}) behind its loader while the default browser gets ready"
+            ));
         } else if let Some((item, target, name)) = &last {
             // (A split's: its panes' own loaders, the split drawn from its first frame: screen.rs `resume_cover`.)
             if !self.resume_cover(w, item) {

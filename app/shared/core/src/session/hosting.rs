@@ -421,6 +421,19 @@ impl Core {
         {
             payload.insert("url".into(), json!(url));
         }
+        // (A profile's main window asked while one of its items is being shown (not one made ready out of sight): made
+        // at that item's address, never Safari's start page first, which showed for a frame as the hole opened before
+        // the item's tab replaced it, its address field keeping Safari's toolbar down (2026-12-10, the real screen).
+        // The copy's first show there takes that tab: background/hosted.ts `showIn`.)
+        if safari && !preparing && role == Role::Main {
+            let id = self.web_target(p, Role::Main).id();
+            let showing = self.read(|s| s.showing.get(&id).cloned());
+            if let Some(url) =
+                showing.and_then(|item| self.item_url(&item)).filter(|u| u.to_lowercase().starts_with("http"))
+            {
+                payload.insert("url".into(), json!(url));
+            }
+        }
         if let Role::Pane(_) = role {
             let key = (p.to_string(), role);
             let (address, item) = {

@@ -491,86 +491,76 @@ fn docs() -> Value {
     json!({ "kind": "web", "browser": "safari", "profile": null })
 }
 
-/// The start screen up over window 1 with a web item last (`n`, "Docs"); the preparation not over.
+/// Window 1 opened with a web item last (`n`, "Docs"), waiting for the default browser behind its own loader (no
+/// start screen over the window since 2026-12-10); the preparation not over.
 fn start_screen(wait: f64) -> (Session, Rc<World>, Out) {
     let (s, world, lib) = session();
     selected(&lib, "n", docs(), "Docs");
     set(&s, json!({ "safariWindows": { "put": [["s-default", "main", 90]] } }));
     input(&s, json!({ "type": "options", "options": { "startupWait": wait } }));
     let out = input(&s, json!({ "type": "windowOpened", "window": 1 }));
-    assert!(s.start_screen());
+    assert!(!s.start_screen(), "Margin usable: no start screen");
+    assert!(waiting(&s), "the item shown last waits for the browser");
     let a = acts(&world);
-    assert_eq!(named(&a, "setShowing"), [json!(["setShowing", 1, STARTUP_LABEL, SAFARI_BUNDLE, "slow"])]);
+    assert_eq!(named(&a, "setShowing"), [json!(["setShowing", 1, "Docs", SAFARI_BUNDLE, "slow"])]);
     assert_eq!(
         s.done(),
-        [
-            "Margin's window 1: \"Getting you started\" while the default browser starts, then the item it showed last (n)"
-        ]
+        ["Margin's window 1: the item it showed last (n) behind its loader while the default browser gets ready"]
     );
     (s, world, out)
 }
 
-#[test]
-fn the_start_screen_held_up_past_its_limit_retried_and_skipped() {
-    let (s, world, out) = start_screen(0.1);
-    // Its limit (3 looks), then said with the two choices; then held as long as it takes.
-    pump(&s, &world, out, 3, &mut usual);
-    assert_eq!(s.core().read(|st| st.start.stuck.clone()).as_deref(), Some(STARTUP_SLOW));
-    assert_eq!(named(&acts(&world), "setStartupStuck"), [json!(["setStartupStuck", 1, STARTUP_SLOW])]);
-    assert_eq!(
-        s.done()[1],
-        "the start screen held up: the default browser not ready within 0 s: Try again or Continue without Safari"
-    );
-    // Try again (still preparing): its words gone, its limit anew, then said again.
-    let out = input(&s, json!({ "type": "startupRetry" }));
-    assert_eq!(s.done()[2], "the start screen: Try again (1)");
-    pump(&s, &world, out, 6, &mut usual);
-    assert_eq!(
-        named(&acts(&world), "setStartupStuck"),
-        [json!(["setStartupStuck", 1, null]), json!(["setStartupStuck", 1, STARTUP_SLOW])]
-    );
-    // Continue without Safari: the start screen gone, the item shown last shown.
-    let out = input(&s, json!({ "type": "startupSkip" }));
-    let seen = pump(&s, &world, out, 3, &mut shows(&world));
-    assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
-    assert!(!s.start_screen());
-    assert_eq!(s.core().shown_in(1).as_deref(), Some("n"));
-    let tail = s.done()[3..].to_vec();
-    assert_eq!(
-        tail[..3],
-        [
-            "the start screen held up: the default browser not ready within 0 s: Try again or Continue without Safari",
-            "the start screen: Continue without Safari",
-            "the start screen left before the default browser was ready (Continue without Safari): the browser when it's ready"
-        ]
-    );
-    let a = acts(&world);
-    assert_eq!(named(&a, "setStartupStuck"), [json!(["setStartupStuck", 1, null])]);
-    assert_eq!(named(&a, "setShowing")[0], json!(["setShowing", 1, "Docs", SAFARI_BUNDLE, "slow"]));
-    // Gone: its choices do nothing.
-    input(&s, json!({ "type": "startupRetry" }));
-    input(&s, json!({ "type": "startupSkip" }));
-    assert_eq!(s.core().read(|st| st.start.retries), 1);
+/// The item shown last waits for the default browser (`resume_last`'s gate).
+fn waiting(s: &Session) -> bool {
+    s.core().read(|st| st.start.waiting)
 }
 
 #[test]
-fn the_start_screen_lifts_by_itself_once_the_browser_is_ready() {
+fn a_launch_waiting_for_the_browser_past_its_limit_says_safari_is_slow_on_its_loader() {
+    let (s, world, out) = start_screen(0.1);
+    // Its limit (3 looks), then its loader says Safari is slow; held as long as it takes, Margin usable meanwhile.
+    pump(&s, &world, out, 3, &mut usual);
+    assert_eq!(s.core().read(|st| st.start.stuck.clone()).as_deref(), Some(STARTUP_SLOW));
+    let a = acts(&world);
+    assert_eq!(named(&a, "setCopySlow"), [json!(["setCopySlow", 1, true])]);
+    assert!(named(&a, "setStartupStuck").is_empty(), "no start screen to say it on");
+    assert_eq!(
+        s.done()[1],
+        "the start held up: the default browser not ready within 0 s: its loader says Safari is slow"
+    );
+    assert!(!s.start_screen() && waiting(&s));
+    // The start screen's choices do nothing: there's none.
+    input(&s, json!({ "type": "startupRetry" }));
+    input(&s, json!({ "type": "startupSkip" }));
+    assert_eq!(s.core().read(|st| (st.start.retries, st.start.skipped)), (0, false));
+    assert!(waiting(&s));
+    // The browser ready: its loader's words gone, the item shown last shown.
+    let out = input(&s, json!({ "type": "preparationOver" }));
+    let seen = pump(&s, &world, out, 3, &mut shows(&world));
+    assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
+    assert!(!waiting(&s));
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("n"));
+    assert_eq!(named(&acts(&world), "setCopySlow")[0], json!(["setCopySlow", 1, false]));
+}
+
+#[test]
+fn the_wait_ends_by_itself_once_the_browser_is_ready() {
     let (s, world, out) = start_screen(0.1);
     pump(&s, &world, out, 3, &mut usual);
     let out = input(&s, json!({ "type": "preparationOver" }));
     let seen = pump(&s, &world, out, 3, &mut shows(&world));
     assert_eq!(kinds(&seen), ["engine open", "ask hostShow"]);
-    assert!(!s.start_screen());
+    assert!(!waiting(&s));
     assert_eq!(
-        named(&acts(&world), "setStartupStuck"),
-        [json!(["setStartupStuck", 1, STARTUP_SLOW]), json!(["setStartupStuck", 1, null])]
+        named(&acts(&world), "setCopySlow")[..2],
+        [json!(["setCopySlow", 1, true]), json!(["setCopySlow", 1, false])]
     );
-    // Another item picked meanwhile: the start screen goes, the last one never shown.
+    // Another item picked meanwhile: the wait ends, the last one never shown.
     let (s, world, out) = start_screen(600.0);
     pump(&s, &world, out, 2, &mut usual);
     set(&s, json!({ "requested": { "put": [[1, "other"]] } }));
     let seen = pump(&s, &world, s.tick(0.0), 3, &mut usual);
-    assert!(seen.is_empty() && !s.start_screen() && s.core().resuming().is_none());
+    assert!(seen.is_empty() && !waiting(&s) && s.core().resuming().is_none());
     assert_eq!(named(&acts(&world), "setShowing"), [json!(["setShowing", 1, null, null, "usual"])]);
 }
 
@@ -642,31 +632,24 @@ fn the_browser_made_ready_its_four_steps() {
 }
 
 #[test]
-fn its_extension_never_linked_said_on_the_start_screen_then_try_again() {
+fn its_extension_never_linked_at_launch_the_item_shown_last_left_to_its_own_show() {
+    // (No start screen to say it on: the preparation given up, said in the log; the item shown last goes to its own
+    // show, which waits for its profile's link as any show does.)
     let (s, world, out) = start_screen(600.0);
     world.out_of_sight.set(true);
-    let linked = Cell::new(false);
     let mut on = shows(&world);
     let mut answers = |c: &Command| match c {
-        Command::Waker { op, .. } if op == "ensureLinked" => json!({ "linked": linked.get() }),
+        Command::Waker { op, .. } if op == "ensureLinked" => json!({ "linked": false }),
         c => on(c),
     };
     pump(&s, &world, out, 2, &mut answers);
-    let seen = pump(&s, &world, prepare(&s, Value::Null), 4, &mut answers);
-    assert_eq!(kinds(&seen), ["engine start", "waker ensureLinked", "waker closeWoken", "reply"]);
-    assert_eq!(s.core().read(|st| st.start.failure.clone()).as_deref(), Some(STARTUP_NO_LINK));
+    let seen = pump(&s, &world, prepare(&s, Value::Null), 6, &mut answers);
+    assert_eq!(kinds(&seen[..4]), ["engine start", "waker ensureLinked", "waker closeWoken", "reply"]);
+    assert_eq!(s.core().read(|st| st.start.failure.clone()), None, "no start screen to say it on");
     assert!(s.done().contains(&"browser not prepared: its extension didn't link".to_string()));
-    pump(&s, &world, s.tick(0.0), 2, &mut answers);
-    assert_eq!(named(&acts(&world), "setStartupStuck"), [json!(["setStartupStuck", 1, STARTUP_NO_LINK])]);
-    assert!(s.done().contains(
-        &"the start screen held up: its extension didn't link: Try again or Continue without Safari".to_string()
-    ));
-    // Try again with it on: the preparation run again, prepared, the start screen lifted, the item shown.
-    linked.set(true);
-    let seen = pump(&s, &world, input(&s, json!({ "type": "startupRetry" })), 10, &mut answers);
-    assert_eq!(kinds(&seen), ["engine start", "waker ensureLinked", "engine prepare", "engine open", "ask hostShow"]);
-    assert!(!s.start_screen());
-    assert_eq!(s.core().shown_in(1).as_deref(), Some("n"));
+    assert!(named(&acts(&world), "setStartupStuck").is_empty());
+    assert!(!waiting(&s), "the wait over: its own show next");
+    assert!(kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
 }
 
 #[test]
@@ -733,7 +716,7 @@ fn the_start_screen_read_typed_and_the_waker_look_for_the_preparation() {
     set(&s, json!({ "requested": { "put": [[1, "x"]] } }));
     assert!(!s.prepare_wanted(), "something asked for");
     let (s, world2, _out) = start_screen(600.0);
-    assert!(s.start_screen() && s.prepare_wanted(), "the last item waiting for it counts as nothing");
+    assert!(!s.start_screen() && s.prepare_wanted(), "the last item waiting for it counts as nothing");
     *world2.shown.borrow_mut() = Some("app:x".into());
     assert!(!s.prepare_wanted(), "something shown");
     let _ = world;
@@ -763,7 +746,7 @@ fn held_up_it_rechecks_only_on_events() {
         pump(&s, &world, out, 3, &mut shows(&world));
         assert_eq!(s.core().read(|st| st.start.stuck.clone()).as_deref(), Some(STARTUP_SLOW));
         let idle = s.tick(0.0);
-        assert!(!idle.ready && idle.deadline.is_none(), "{event}: nothing wakes while it's up and idle");
+        assert!(!idle.ready && idle.deadline.is_none(), "{event}: nothing wakes while it's held and idle");
         let out = match event {
             "skip" => input(&s, json!({ "type": "startupSkip" })),
             "retry" => input(&s, json!({ "type": "startupRetry" })),
@@ -779,14 +762,17 @@ fn held_up_it_rechecks_only_on_events() {
             ),
             _ => input(&s, json!({ "type": "windowClosed", "window": 1 })),
         };
-        assert!(event == "edit" || out.ready || !out.start.is_empty(), "{event}: re-checked");
+        assert!(
+            event == "edit" || event == "skip" || event == "retry" || out.ready || !out.start.is_empty(),
+            "{event}: re-checked"
+        );
         pump(&s, &world, out, 0, &mut shows(&world));
-        let held = s.start_screen();
+        let held = waiting(&s);
         let stuck = s.core().read(|st| st.start.stuck.clone());
         match event {
-            // (Try again: its words gone, its limit anew: a deadline again, no look past it.)
-            "retry" => assert!(held && stuck.is_none() && s.tick(0.0).deadline.is_some(), "{event}"),
-            _ => assert!(!held && stuck.is_none(), "{event}: the start screen gone at once"),
+            // (The start screen's choices: none shown, nothing done; still held.)
+            "skip" | "retry" => assert!(held && stuck.is_some(), "{event}"),
+            _ => assert!(!held && stuck.is_none(), "{event}: the wait over at once"),
         }
     }
 }
@@ -857,7 +843,7 @@ fn a_web_item_shown_last_its_own_profile_made_ready_and_waited_for_not_the_space
     let web = json!({ "kind": "web", "browser": "safari", "profile": "s-p" });
     put(&lib, "tabs", "w", json!({ "spaceId": "s1", "selected": true, "lastUsed": 5, "title": "P", "target": web }));
     let out = input(&s, json!({ "type": "windowOpened", "window": 1 }));
-    assert!(s.start_screen(), "it needs its profile: waited for");
+    assert!(waiting(&s) && !s.start_screen(), "it needs its profile: waited for, behind its own loader");
     pump(&s, &world, out, 2, &mut usual);
     let seen: Vec<Command> = pump(&s, &world, prepare(&s, Value::Null), 10, &mut usual)
         .into_iter()
@@ -872,7 +858,7 @@ fn a_web_item_shown_last_its_own_profile_made_ready_and_waited_for_not_the_space
     );
     let Command::Engine { args, .. } = &seen[2] else { panic!() };
     assert_eq!(args["target"], json!({ "kind": "safari", "profile": "s-p", "role": "main" }));
-    assert!(!s.start_screen(), "lifted once its profile was made ready");
+    assert!(!waiting(&s), "over once its profile was made ready");
 }
 
 #[test]

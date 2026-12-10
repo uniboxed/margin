@@ -641,7 +641,7 @@ func preparedBrowserTests(_ library: Library) {
               && lines.contains { $0.contains("its window made ready once nothing is") } && !lines.contains { $0.contains("browser not prepared") }, "\(lines.filter { $0.contains("prepared") || $0.contains("made ready") })")
         hostRun { await r.engine.quitAll() }
     }
-    // ---- the start screen (2026-11-19): the extension never links: said at once; Try again once it's on: prepared ----
+    // ---- the start (since 2026-12-10, no start screen): the extension never links: the item shown last left to its own show ----
     do {
         let r = rig()
         r.links.profiles = []
@@ -656,35 +656,17 @@ func preparedBrowserTests(_ library: Library) {
         library.store([["collection": "tabs", "id": "t-waits", "value": waits]], at: 9e12)
         defer { library.store([["collection": "tabs", "id": "t-waits", "deleted": true]], at: 9e12 + 1) }
         r.session.resumeLast(r.window)
-        let screen = r.session.startupShown
+        let screen = r.session.startupShown, first = r.window.slowShowings
         _ = prepare(r)
         func spin(_ done: () -> Bool) -> Bool {
             let until = Date().addingTimeInterval(5)
             while !done(), Date() < until { hostRun { await r.session.idle() }; RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
             return done()
         }
-        let said = spin { r.window.stuck != nil }
-        check("start screen: the browser's extension never links: said at once (not after the limit), what to check, Try again and Continue without Safari; nothing shown",
-              screen && said && r.window.stuck == HostedSession.startupNoLink && r.engine.shown == nil && r.session.startupShown, "\(String(describing: r.window.stuck))")
-        // (Tirth, 2026-11-23: held up, it re-checks only on events: the preparation given up, nothing wakes.)
-        // (Twice: a timer armed before this, its Task not begun yet (a slow machine's: GitHub's virtual Mac, 2026-12-03),
-        // reads `sleep` as it begins, so the first round may count its one look; the second round counts what wakes now.)
-        var looks = 0
-        r.session.sleep = { _ in looks += 1; await Task.yield() }
-        for _ in 0..<10 { hostRun { await r.session.idle() }; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
-        let early = looks
-        looks = 0
-        for _ in 0..<10 { hostRun { await r.session.idle() }; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
-        check("start screen: held up with nothing under way: nothing wakes (no look, no timer)", looks == 0 && early <= 1 && r.session.armedAt == nil && r.session.startupShown,
-              "\(early) looks then \(looks), armed \(String(describing: r.session.armedAt))")
-        r.session.sleep = { _ in await Task.yield() }
-        r.links.notInMenu = []
-        r.links.profiles = ["s-default"] // (the person turned the extension on)
-        r.session.startupRetry()
-        let ready = spin { !r.session.startupShown }
-        check("start screen: Try again with the extension on: the preparation run again, prepared, the start screen lifted",
-              ready && r.window.stuck == nil && r.engine.hosts[safari] != nil && r.links.asked.contains { $0.type == "newWindow" } && Array(r.window.stucks) == [HostedSession.startupNoLink, nil],
-              "\(r.window.stucks) \(String(describing: r.engine.hosts[safari]?.phase)) \(r.session.done.suffix(4))")
+        let over = spin { r.session.done.contains { $0.contains("browser not prepared") } && r.session.resuming == nil }
+        check("start: the browser's extension never links: no start screen (its item's own loader from the first frame), the preparation given up, said; its item left to its own show",
+              !screen && first == ["Waits"] && over && r.window.stuck == nil && r.window.stucks.isEmpty && !r.session.startupShown,
+              "\(first) \(r.window.stucks) \(r.session.done.suffix(4))")
         hostRun { await r.engine.quitAll() }
     }
     // ---- a profile with no window, woken through Safari's menu for the preparation (2026-11-17 14:05) ----
@@ -741,6 +723,32 @@ func preparedBrowserTests(_ library: Library) {
               lines.filter { $0.contains("it opened only to wake a profile parked out of sight") }.count == 1, "\(lines.filter { $0.contains("wake") })")
         hostRun { await r.engine.quitAll() }
         check("wake: quit: nothing of it left", r.w.privates.isEmpty && r.w.listsMarginOnly, "\(r.w.privates)")
+    }
+    do {
+        // (2026-12-10, the real screen: Safari active, one of its windows shown in full screen: the window its menu opened
+        // came in full screen in a Space of its own, macOS slid to it, the display left black once it was destroyed.)
+        // Safari active before the press: Margin made the active app first, then the menu pressed; not active: as before.
+        let (r, _) = wakeRig()
+        var order: [String] = []
+        var active = true
+        r.session.safariActive = { active }
+        r.session.activateMargin = { order.append("activate"); active = false }
+        let opened = r.links.onMenuOpen
+        r.links.onMenuOpen = { p in order.append("press"); opened?(p) }
+        let lines = prepare(r)
+        check("wake: Safari active before Safari's menu is pressed: Margin made the active app first, said; then pressed once",
+              order == ["activate", "press"] && lines.contains { $0.contains("Margin made the active app before Safari's menu is pressed") && !$0.contains("still active") },
+              "\(order) \(lines.filter { $0.contains("active") })")
+        hostRun { await r.engine.quitAll() }
+        let (k, _) = wakeRig()
+        var calls: [String] = []
+        k.session.safariActive = { false }
+        k.session.activateMargin = { calls.append("activate") }
+        let pressed = k.links.onMenuOpen
+        k.links.onMenuOpen = { p in calls.append("press"); pressed?(p) }
+        _ = prepare(k)
+        check("wake: Safari not active: its menu pressed as before, Margin's activation not touched", calls == ["press"], "\(calls)")
+        hostRun { await k.engine.quitAll() }
     }
     do {
         // Woken, and Margin's own window made for it: the woken window closed as before; never parked once Margin asked
@@ -1705,8 +1713,8 @@ func hostedResumeTests() {
               && session.resuming == nil && window.showing == nil && !session.startupShown, "first \(first) all \(window.slowShowings) shown \(String(describing: engine.shown))")
         run { await engine.quitAll() }
     }
-    // (The start screen, Tirth 2026-11-19, for a web item last: held until the browser is ready; past its limit, what's
-    // wrong said with Try again and Continue without Safari, never the item shown on its own.)
+    // (A web item last: held until the browser is ready, behind its own loader (no start screen since 2026-12-10, Tirth: "we
+    // shouldn't show the full screen loader"); past its limit, its loader says Safari is slow, Margin usable meanwhile.)
     let lastPage = library.items().first { $0.value["url"] as? String == "https://last.example/" }?.id ?? ""
     if lastPage.isEmpty { check("start: the web page is an item", false) }
     _ = library.perform("activateTab", ["windowId": 1, "tabId": lastPage])
@@ -1728,30 +1736,22 @@ func hostedResumeTests() {
         window.isFullScreen = true
         session.resumeLast(window)
         // (The preparation never says it's over.)
-        let held = spin(run) { window.stuck != nil }
-        check("start: a web item last, its browser not ready within its limit: the start screen held up, saying so; the item NOT shown on its own, nothing usable",
-              held && window.stuck == HostedSession.startupSlow && engine.shown == nil && session.startupShown && window.slowShowings == [HostedSession.startupLabel],
-              "\(String(describing: window.stuck)) \(String(describing: engine.shown)) \(window.slowShowings)")
-        // (Tirth, 2026-11-23: held up, it re-checks only on events: no looks, nothing wakes while it's up and idle.)
+        let held = spin(run) { window.copySlows == [true] }
+        check("start: a web item last, its browser not ready within its limit: its own loader says Safari is slow; no start screen, Margin usable; the item NOT shown on its own",
+              held && window.stuck == nil && engine.shown == nil && !session.startupShown && window.slowShowings == ["Last page"],
+              "\(window.copySlows) \(String(describing: engine.shown)) \(window.slowShowings)")
+        // (Tirth, 2026-11-23: held up, it re-checks only on events: no looks, nothing wakes while it's idle.)
         var looks = 0
         let sleep = session.sleep
         session.sleep = { looks += 1; await sleep($0) }
         for _ in 0..<10 { run {}; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
-        check("start: held up and idle: nothing wakes (no look, no timer) while it's up", looks == 0 && window.stuck == HostedSession.startupSlow && session.startupShown,
-              "\(looks) looks")
+        check("start: held up and idle: nothing wakes (no look, no timer)", looks == 0 && window.copySlows == [true], "\(looks) looks")
         session.sleep = sleep
-        let pushedBefore = window.stucks.count
-        session.startupRetry()
-        let again = spin(run) { window.stucks.count >= pushedBefore + 2 }
-        check("start: Try again (still preparing): the words gone, its limit anew, then said again", again && Array(window.stucks.suffix(2)) == [nil, HostedSession.startupSlow]
-              && session.startupRetries == 1 && engine.shown == nil, "\(window.stucks)")
-        session.startupSkip()
-        let skipped = spin(run) { engine.shown == safariHost && session.resuming == nil }
-        check("start: Continue without Safari: the start screen gone, the item shown last shown", skipped && !session.startupShown && window.stuck == nil && session.resuming == nil
-              && window.slowShowings.last == "Last page" && session.shown[1] == lastPage, "\(String(describing: engine.shown)) \(window.slowShowings) \(window.stucks)")
+        // (The start screen's choices: there's none; they do nothing.)
         session.startupRetry()
         session.startupSkip()
-        check("start: the start screen gone: its choices do nothing", session.startupRetries == 1)
+        run {}
+        check("start: no start screen: its choices do nothing", session.startupRetries == 0 && engine.shown == nil && session.resuming != nil)
         run { await engine.quitAll() }
     }
     do {
@@ -1760,11 +1760,11 @@ func hostedResumeTests() {
         session.options.startupWait = 0.05
         window.isFullScreen = true
         session.resumeLast(window)
-        _ = spin(run) { window.stuck != nil }
+        _ = spin(run) { window.copySlows == [true] }
         session.preparationOver()
         let ready = spin(run) { engine.shown == safariHost && session.resuming == nil }
-        check("start: held up, then the browser ready after all: the start screen lifts by itself, the item shown", ready && window.stuck == nil && !session.startupShown
-              && window.stucks == [HostedSession.startupSlow, nil] && session.shown[1] == lastPage, "\(window.stucks)")
+        check("start: held up, then the browser ready after all: its loader's words gone, the item shown", ready && !session.startupShown
+              && window.copySlows.prefix(2) == [true, false] && window.stucks.isEmpty && session.shown[1] == lastPage, "\(window.copySlows)")
         run { await engine.quitAll() }
     }
     do {

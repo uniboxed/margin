@@ -5976,6 +5976,39 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await e.quitAll() }
     }
 
+    // ---- The windows a Safari Margin started orders in at its start (restored ones), with no window woken: parked out of
+    // sight as they come, until Margin asks it for one; Margin's own never parked (the real Mac, 2026-12-10: Safari's
+    // restored window over Contacts until its copy linked, the parking never run with nothing woken) ----
+    do {
+        let (w, e, _) = world()
+        let (lines, done) = listen()
+        _ = open(e, calculator) // (something shown: the page area a hole over it)
+        let sp = w.start("com.apple.Safari", policy: .accessory, windows: 0)
+        let spaces = w.privates.count
+        e.hideStartup(bundleId: "com.apple.Safari", pid: sp)
+        func newWindow() -> Int {
+            let n = w.nextWindow
+            w.nextWindow += 1
+            w.wins[n] = FakeHostWorld.Win(pid: sp, spaces: [w.current])
+            w.apps[sp]?.windows.append(n)
+            return n
+        }
+        let restored = newWindow()
+        e.poll()
+        check("startup: a window Safari restored as Margin started it, in Margin's Space: parked out of sight at the next look (nothing woken), said once",
+              w.wins[restored]?.priv != nil && said(lines, "it ordered in at its start (restored, or its own) parked out of sight") == 1,
+              "\(String(describing: w.wins[restored])) \(lines.all.filter { $0.contains("start") })")
+        e.stopHidingStartup(bundleId: "com.apple.Safari")
+        let asked = newWindow() // (the one Margin asks of it: its own)
+        e.poll()
+        check("startup: once Margin asks Safari for a window, a new one is never parked", w.wins[asked]?.priv == nil, "\(String(describing: w.wins[asked]))")
+        w.closeWindow(restored) // (closed by its copy: the sweep)
+        e.poll()
+        check("startup: the parked one closed: its private Space retired", w.privates.count == spaces, "\(w.privates)")
+        done()
+        hostRun { await e.quitAll() }
+    }
+
     // ---- A quick window made while a wake's window is due: never taken for it (the real Mac, 2026-12-05 15:55) ----
     do {
         let (w, e, _) = world()

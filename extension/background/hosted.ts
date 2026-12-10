@@ -198,6 +198,12 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // The windows the app has shown items in (its hosted windows of this profile: main, a card, a split's panes; docs/
   // PEEK-SPLIT.md §1): a tab of an item in one of them, asked for in another, is moved there, never made again.
   const shownIn = new Set<number>();
+  // The address each window Margin.app asked for at a page was made at (`newWindow { url }`: a profile's main window
+  // opened at the page of the item being shown, never Safari's start page first, which showed for a frame as the app
+  // opened its hole, before the item's tab replaced it: the real screen, 2026-12-10). Its lone tab, untagged, is the
+  // item's at the window's first show when the item is at that address (nothing made, nothing to replace), else
+  // replaced as a blank one is. Forgotten at that first show.
+  const madeAt = new Map<number, string>();
   // Where this copy last showed each item: its tab and that window (a show's end; a tab attached to another window
   // since: that one, `tabAttached`). Only a hint for the next show in the same window, which then brings the tab to
   // the front with its one Safari call and takes it only if Safari's answer has it there (`showIn`); the tag
@@ -372,6 +378,13 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     },
     /** A window made for the app (its `newWindow`): hosted from now on, until it closes. */
     madeForApp(windowId: number) { if (Number.isInteger(windowId)) made.add(windowId); },
+    /** A window Margin.app asked for made at a page (`newWindow { url }`): its first show there takes its tab when the
+     * item is at that address (`showIn`). The newest WINDOWS_LISTED kept. */
+    madeAtPage(windowId: number, url: string) {
+      if (!Number.isInteger(windowId) || typeof url !== 'string') return;
+      madeAt.set(windowId, url);
+      if (madeAt.size > WINDOWS_LISTED) madeAt.delete(madeAt.keys().next().value!);
+    },
     /** Whether the app hosts `windowId`: made for it, or an item (or the card) shown in it. */
     isHosted: (windowId: number) => made.has(windowId) || shownIn.has(windowId) || cards.has(windowId),
     /** Whether `windowId` is the card's window (the preview card's, Margin.app's `hostShow` with `role: 'card'`). */
@@ -444,20 +457,29 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       let tab: Tab | null = found?.windowId === win ? found : await moveHere(found, win, tabsNow);
       const moved = tab != null && tab !== found;
       if (found && !tab) byItem.delete(itemId);
-      // (Moved into a window Margin made that had only its first page (a blank page, the new-tab page): that page goes,
-      // the moved tab alone there, the keys in its page: docs/PEEK-SPLIT.md §4.)
+      const first = madeAt.get(win);
+      madeAt.delete(win);
+      // (Moved into a window Margin made that had only its first page (a blank page, the new-tab page, the page it was
+      // made at): that page goes, the moved tab alone there, the keys in its page: docs/PEEK-SPLIT.md §4.)
       if (moved && tab?.id != null) {
         const movedId = tab.id;
         const rest = (await tabsNow().query({ windowId: win }).catch(() => [] as Tab[])).filter((t) => t.id != null && t.id !== movedId);
-        const blank = (t: Tab) => isNewTabPage(t.url || t.pendingUrl) || !(t.url || t.pendingUrl) || t.url === 'about:blank';
+        const blank = (t: Tab) => first != null || isNewTabPage(t.url || t.pendingUrl) || !(t.url || t.pendingUrl) || t.url === 'about:blank';
         if (rest.length === 1 && !tagged(rest[0].id!) && blank(rest[0])) await tabsNow().remove(rest[0].id!).catch(() => {});
       }
       let created = false;
       shownIn.add(win);
       if (!tab) {
         const list = await tabsNow().query({ windowId: win });
-        tab = list.find((t) => t.id != null && !tagged(t.id) && plain(t.url || t.pendingUrl) === plain(url)) ?? null;
-        const lone = list.length === 1 && list[0].id != null && !tagged(list[0].id) && (isNewTabPage(list[0].url || list[0].pendingUrl) || !(list[0].url || list[0].pendingUrl) || list[0].url === 'about:blank') ? list[0] : null;
+        const alone = list.length === 1 && list[0].id != null && !tagged(list[0].id) ? list[0] : null;
+        // (The window made at this item's address: its one tab is the item's, whatever Safari says its address is
+        // while it's still loading.)
+        if (alone && first != null && plain(first) === plain(url)) {
+          tab = alone;
+          created = true;
+        }
+        tab ??= list.find((t) => t.id != null && !tagged(t.id) && plain(t.url || t.pendingUrl) === plain(url)) ?? null;
+        const lone = alone && (first != null || isNewTabPage(alone.url || alone.pendingUrl) || !(alone.url || alone.pendingUrl) || alone.url === 'about:blank') ? alone : null;
         if (!tab && lone) {
           if (/^about:blank$/i.test(url)) tab = await tabsNow().update(lone.id!, { url, active: true });
           else {
