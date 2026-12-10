@@ -512,6 +512,68 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (b.ground?.dark !== dark) b.ground = { dark, value: otherGround(b.id, dark) };
     return b.ground.value;
   }
+  // A space's ground drawn whole, uncut at the page card (`groundWhole`), where nothing else would be drawn there but
+  // Margin.app's hole (black) or its loader's colour (Tirth, 2026-12-10: Pixel to Material, Settings shown):
+  // - the page waiting for its space's own theme (`themeComing`), no app's window in it: that theme's ground in the card
+  //   meanwhile (`otherGround`), not an empty card, till that theme is drawn (this runtime goes then);
+  // - this theme's card moving to its place in a switch with a page of Margin's own in it (`ownGround`, app/shared/host/
+  //   overlay.ts movingSwap): the page area the theme leaves for the page is its new card's, bigger than the card in
+  //   between as it grows, its own ground there (ui/theme-grounds.ts; an imported theme's: the colour round its card's
+  //   corners, `fallback`).
+  // Either way the space's own background (a colour, a picture) when it has one. Margin.app's holes said meanwhile
+  // (`holesSaid`) are kept, and cut again as it ends.
+  let whole: { spaceId: string, why: 'wait' | 'own' } | null = null;
+  let holesSaid: readonly PageBox[] | null = null;
+  function groundWhole(at: { spaceId: string, why: 'wait' | 'own' } | null, groundOf: (raw: any, appearance: 'light' | 'dark') => ThemeGround | null = () => null): boolean {
+    if (destroyed) return false;
+    if (!at) {
+      if (!whole) return false;
+      whole = null;
+      background.blend(null, 0);
+      background.holes(holesSaid);
+      return true;
+    }
+    const raw = host.getState()?.spaces?.find((sp: any) => sp?.id === at.spaceId);
+    const space = vm?.space?.id === at.spaceId ? vm.space : spaceView(at.spaceId)?.space ?? null;
+    if (!raw || !space) return false;
+    whole = at;
+    background.holes([]);
+    const shown = backgroundShown(space);
+    const dark = systemDark();
+    const own = drawsBackground(shown);
+    const ground = own ? null : groundOf(raw, appearanceOf(shown, dark));
+    if (!own && !ground) { background.blend(null, 0); return true; }
+    background.blend({
+      spaceId: at.spaceId, background: shown,
+      systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
+      picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
+      ground,
+    }, 1);
+    return true;
+  }
+  function ownGround(on: boolean, fallback: string | null = null): boolean {
+    if (!on) return whole?.why === 'own' ? groundWhole(null) : false;
+    const id = vm?.space?.id;
+    if (typeof id !== 'string') return false;
+    return groundWhole({ spaceId: id, why: 'own' }, (raw, appearance) => knowsGround(themeInfo.id)
+      ? themeGround(themeInfo.id, typeof raw.color === 'string' ? raw.color : null, appearance)
+      : fallback && checkCssValue(fallback) ? { color: fallback, texture: null, lights: null, vars: {} } : null);
+  }
+  // (Drawn as the page area waits, or not: each render.)
+  function followWait(id: string | null) {
+    if (whole?.why === 'own') return;
+    const next = id && !(host as { pageHosted?: boolean }).pageHosted ? id : null;
+    // (The same one still drawn: nothing to do. Let go meanwhile (a swipe's slide, `blendSpace`): drawn again.)
+    if ((whole?.spaceId ?? null) === next && (!next || background.sliding())) return;
+    if (!next) { groundWhole(null); return; }
+    // (A theme whose ground isn't known here (an imported one): the colour this one's card would have had there.)
+    const card = (): ThemeGround | null => {
+      const root = view.rootElement() as HTMLElement | null;
+      const c = root ? loaderColor(root) : 'Canvas';
+      return c !== 'Canvas' && checkCssValue(c) ? { color: c, texture: null, lights: null, vars: {} } : null;
+    };
+    groundWhole({ spaceId: next, why: 'wait' }, (_raw, appearance) => otherGround(next, appearance === 'dark') ?? card());
+  }
   // The space a swipe landed on, still drawn on another theme's ground (`otherGround`) until that theme is drawn (this
   // runtime goes then: app/shared/host/overlay.ts swapTheme), or another space is asked for; null: none.
   let held: string | null = null;
@@ -612,6 +674,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     followPage();
     followBackground();
+    followWait(waits ? pageSpace : null);
     followToast();
     if (vm.ready) firstRender = false;
     for (const b of list) b.afterRender?.(vm, prev);
@@ -1197,7 +1260,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'space.switch':
         // A click's or a key's switch slides the space in as Arc's does, where the theme moves its space (its swipe's
         // feel): the slide asks for the space and switches as it lands (ui/behaviors/swipe.ts slideTo). Else at once.
-        if (behaviors.swipe?.slideTo?.(arg)) return true;
+        // (Not to a space whose own theme is still to be drawn: the theme's switch is its motion, and its page (Settings)
+        // waits for it, so it starts at once rather than once the slide is in: Tirth, 2026-12-10, "shouldn't setting be
+        // able to show up instantly".)
+        if (!waitsFor(viewState(host.getState()), typeof arg === 'string' ? arg : null) && behaviors.swipe?.slideTo?.(arg)) return true;
         // (A switch while a settle is still coming in: its own switch at the end dropped, this one drawn at once.)
         behaviors.swipe?.cancelSettle?.();
         // (The swipe's or slide's own switch as it lands: the request its settle sent, not another.)
@@ -1663,7 +1729,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return color === 'Canvas' ? null : color;
     },
     /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
-    groundHoles: (list: readonly PageBox[] | null) => background.holes(list),
+    groundHoles(list: readonly PageBox[] | null) { holesSaid = list; if (!whole) background.holes(list); },
+    ownGround,
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
     /** Edit Theme Color open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */

@@ -8,6 +8,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, NEO, PIXEL, GLASS, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { themeGround } from '../../app/shared/ui/theme-grounds.ts';
 declare const T: Harness;
 const script = harnessScript();
 const themes = [['arcadia', ARCADIA], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS], ['material', MATERIAL]] as const;
@@ -99,17 +100,47 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       const settings = () => page.evaluate(() => { const vm = (window as any).__rt.runtime.vm; return { space: vm.space.id, page: vm.launcher?.settingsPage === true, tab: vm.settingsTab != null }; });
       assert.deepEqual(await settings(), { space: 'personal', page: true, tab: true }, 'its own theme drawn');
 
+      // (Margin.app's hole in its ground where the page card is, as it says it (`groundHoles`).)
+      await page.evaluate(() => (window as any).__rt.runtime.groundHoles([{ left: 300, top: 8, width: 972, height: 784, radii: [10, 10, 10, 10] }]));
       // Asked for, before the state shows it: the page area's space already.
-      // (The slide in: the space left still drawn in the sidebar, the one asked for already in the page area.)
       await page.evaluate(() => (window as any).__rt.runtime.dispatch('space.switch', 'work'));
-      assert.deepEqual(await settings(), { space: 'personal', page: false, tab: false }, 'Material, its own, still to come: not drawn in Pixel');
+      assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'Material, its own, still to come: not drawn in Pixel, no slide first');
+      // (A click's switch to a space whose theme is to come: no slide first (the theme's switch is its motion), and the
+      // card meanwhile none of Pixel's (no launcher) but Material's own ground, the layer whole: never black (Margin.app's
+      // hole) nor the theme before's empty card (Tirth, 2026-12-10).)
+      const ground = () => page.evaluate(() => {
+        const rt = (window as any).__rt.runtime;
+        const d = T.rtBackground();
+        return { launcher: rt.vm.launcher != null, shown: d.shown, cut: (d.clip.match(/M/g) ?? []).length, colors: JSON.stringify(d.sets) };
+      });
+      const waiting = await ground();
+      assert.equal(waiting.launcher, false, 'no card of the theme before');
+      assert.equal(waiting.shown, true, 'a ground drawn');
+      assert.equal(waiting.cut, 1, `the layer whole, the card not cut out: ${JSON.stringify(waiting)}`);
+      // (Material's own ground for that space (ui/theme-grounds.ts), its colour as the page resolves it.)
+      const [color, dark] = await page.evaluate(() => {
+        const work = (window as any).__rt.host.getState().spaces.find((sp: any) => sp.id === 'work');
+        return [typeof work.color === 'string' ? work.color : null, matchMedia('(prefers-color-scheme: dark)').matches] as const;
+      });
+      const want = await page.evaluate((css) => {
+        const el = document.createElement('i');
+        el.style.background = css;
+        document.body.append(el);
+        const out = getComputedStyle(el).backgroundColor;
+        el.remove();
+        return out;
+      }, themeGround('material', color, dark ? 'dark' : 'light')!.color);
+      assert.ok(waiting.colors.includes(`"underlay":"${want}"`), `Material's ground ${want}: ${waiting.colors}`);
       await page.waitForFunction(() => (window as any).__rt.runtime.vm.space.id === 'work');
-      assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'the slide in: still not');
+      assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'shown: still not');
       // The app's word: Material is its theme, being drawn. Then drawn (here: no new runtime, as for a swap given up).
       await page.evaluate(() => { Object.assign(window, { __appTheme: 'material', __drawing: true }); T.rtSetUi({}); });
       assert.equal((await settings()).page, false, 'while it is drawn');
       await page.evaluate(() => { Object.assign(window, { __drawing: false }); (window as any).__rt.runtime.render(); });
       assert.deepEqual(await settings(), { space: 'work', page: true, tab: true }, 'no theme to come');
+      const after = await ground();
+      assert.equal(after.launcher, true, 'its card again');
+      assert.ok(!after.shown || after.cut === 2, `the ground gone, or the card cut out again: ${JSON.stringify(after)}`);
 
       // A space with the theme drawn (this runtime's theme is Pixel: its space, as the app says Pixel again): as ever.
       await page.evaluate(() => { Object.assign(window, { __appTheme: 'pixel' }); (window as any).__rt.runtime.dispatch('space.switch', 'studio'); });

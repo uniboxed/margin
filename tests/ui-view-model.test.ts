@@ -342,16 +342,15 @@ test('dedicated Settings shows its controls without start-page sections in every
 });
 
 // A space switch to a space with another theme (2026-12-10, Tirth): its Settings waits for that theme (`themeComing`,
-// ui/runtime.ts), the card bare meanwhile, never drawn first in the theme before.
+// ui/runtime.ts), never drawn first in the theme before, nor that theme's card with nothing in it (the ground of the theme
+// to come is drawn there meanwhile: ui/runtime.ts groundWhole).
 test('Settings in a space switched to waits for that space\'s theme, never drawn in the theme before', () => {
   const settingsOf = (ui: UiState) => buildViewModel({ state: smallState(), ui: { windowId: W, appWindow: true, launcherPage: true, settingsPage: true, settingsNav: true, ...ui },
     platform: PLATFORM, settings: {} } as Parameters<typeof buildViewModel>[0]);
   const waiting = settingsOf({ themeComing: true });
-  assert.equal(waiting.launcher?.settingsPage, false, 'not drawn in the theme before');
+  assert.equal(waiting.launcher, null, 'no card of the theme before');
   assert.equal(waiting.settingsTab, null);
   assert.equal(waiting.settingsForm, null);
-  assert.equal(waiting.launcher?.settingsOpen, false);
-  assert.equal(waiting.launcher?.hasPins, false, 'the card bare');
   const drawn = settingsOf({});
   assert.equal(drawn.launcher?.settingsPage, true, 'its theme drawn: as ever');
   assert.ok(drawn.settingsTab && drawn.settingsForm?.fields.length);
