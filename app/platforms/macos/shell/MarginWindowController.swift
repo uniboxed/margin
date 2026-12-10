@@ -690,6 +690,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (How many times the page area's cover was committed at once for an open: the tests' count.)
     private(set) var coverCommits = 0
 
+    // The cover (no hole) on the screen, not only committed: two of the display's frames after the commit (the one it's
+    // drawn into, the one that shows it), at most `coverFramesCap`. At once with a hole, in the harness (no screen) or
+    // while the window isn't seen (no frames come then: nothing to show).
+    static let coverFramesCap: TimeInterval = 0.1
+    func coverOnScreen() async {
+        guard hole == nil, !options.harness, panel.occlusionState.contains(.visible), let view = panel.contentView else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            FrameWait.after(2, in: view, cap: Self.coverFramesCap) { done.resume() }
+        }
+    }
+
     // An item being shown by the session and not ready yet (its name; nil: it is, or it failed), at the pace the session
     // says (the core's page decides the grace from it): usual, what's drawn stays for the loader's grace and the loader
     // comes only if it isn't ready by then; quick (a switch to an item whose host is open), the switch grace; slow
@@ -2879,3 +2890,40 @@ struct FullScreenRetry {
 
     mutating func entered() { looks = 0; forwards = 0 }
 }
+
+// `frames` of the display's frames from now in `view`'s window (its display link), then `done`, once; at most `cap`.
+@MainActor final class FrameWait: NSObject {
+    private var link: CADisplayLink?
+    private var left: Int
+    private var done: (() -> Void)?
+    private static var waiting: Set<FrameWait> = [] // (kept until done)
+
+    static func after(_ frames: Int, in view: NSView, cap: TimeInterval, _ done: @escaping () -> Void) {
+        let w = FrameWait(frames: frames, done: done)
+        waiting.insert(w)
+        let link = view.displayLink(target: w, selector: #selector(tick(_:)))
+        link.add(to: .main, forMode: .common)
+        w.link = link
+        DispatchQueue.main.asyncAfter(deadline: .now() + cap) { [weak w] in w?.finish() }
+    }
+
+    private init(frames: Int, done: @escaping () -> Void) {
+        left = frames
+        self.done = done
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        left -= 1
+        if left <= 0 { finish() }
+    }
+
+    private func finish() {
+        link?.invalidate()
+        link = nil
+        Self.waiting.remove(self)
+        let d = done
+        done = nil
+        d?()
+    }
+}
+

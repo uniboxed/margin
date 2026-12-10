@@ -343,6 +343,7 @@ protocol HostedWindow: AnyObject {
     // core's page `hosted_closed`). Said before the window stops being the one hosted.
     func closeHole(of number: Int)
     func setHostedTile(_ on: Bool) // that window in a tile of Margin's Space (its page area may pass the window's edge)
+    func coverOnScreen() async // its page area's cover (`setLoading`) on the screen, not only committed: returns once it is
     func hostedMoved() // that window was placed again, or kept where it was: its bounds read again
     func followsPage(_ on: Bool) // the hosted window follows a drag live: the hole is the page area as it is meanwhile
     // The one shown's own minimum width (nil: none): the sidebar's edge stops where the page area would be narrower
@@ -412,6 +413,11 @@ protocol HostedWindow: AnyObject {
     // switch's freeze waits until `drawnThrough` it (HostEngine `untilDrawn`).
     func layoutMark() -> Int?
     func drawnThrough(_ mark: Int) -> Bool
+}
+
+// (A window with no screen of its own, the tests': its cover there at once.)
+extension HostedWindow {
+    func coverOnScreen() async {}
 }
 
 extension HostedWindow {
@@ -1358,6 +1364,12 @@ final class HostedSession {
         return (int(r?["window"]).flatMap { window($0) }, r?["refreshPanes"] as? Bool == true)
     }
     private func noticeWindow(_ kind: String) -> HostedWindow? { notice(kind).window }
+
+    // A first open's cover on the screen before the window shown before leaves (HostEngine `coverDrawn`).
+    func coverDrawn() async {
+        guard let w = noticeWindow("coverDrawn") else { return }
+        await w.coverOnScreen()
+    }
 
     // The engine's host shown (its window), or none: the hosting Margin window is in front of it, its page area the hole.
     func hosted(_ number: Int?) {

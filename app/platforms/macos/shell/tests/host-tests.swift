@@ -1722,6 +1722,24 @@ func hostTests() {
         return s
     }
 
+    // ---- a first open while another is shown: the page area's cover on the screen before that one leaves (2026-12-09:
+    // the window server took it away a frame before Margin's cover reached the screen, the backdrop's grey between) ----
+    do {
+        let (w, e, _) = world()
+        _ = open(e, textEdit)
+        let edit = window(w, "com.apple.TextEdit")
+        var waits = 0
+        e.coverDrawn = { waits += 1; w.calls.append("coverDrawn") }
+        _ = open(e, notes)
+        let wait = at(w, "coverDrawn")
+        let leaves = w.calls.firstIndex { $0.hasPrefix("move \(edit) ") && $0 != "move \(edit) \(FakeHostWorld.marginSpace)" } ?? -1
+        check("a first open while another is shown: its cover waited for on the screen once, before the one shown before left Margin's Space",
+              e.shown == notes.id && waits == 1 && wait >= 0 && leaves > wait, "\(String(describing: e.shown)) \(waits) \(wait) \(leaves) \(w.calls)")
+        _ = open(e, textEdit)
+        check("… one opened before shown again: no wait (not a first open)", e.shown == textEdit.id && waits == 1, "\(String(describing: e.shown)) \(waits)")
+        hostRun { await e.quitAll() }
+    }
+
     // ---- the first open: launch → window → full screen in its own Space → reserved to the page area → a member of
     // Margin's Space → its own Space destroyed → in front ----
     do {

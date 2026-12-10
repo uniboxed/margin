@@ -95,15 +95,16 @@ impl Core {
     }
 
     /// Which Margin window an engine notice goes to (None: none, dropped): what it shows and whether it's in front
-    /// (`hosted`, `hostedTile`, `hostedWindows`, `minimum`, `front`) to the window hosting; a window not shown yet to
+    /// (`hosted`, `hostedTile`, `hostedWindows`, `minimum`, `front`, `drawn`, `coverDrawn`) to the window hosting; a window not shown yet to
     /// cover (`cover`) to the window hosting or being prepared; another app's window let in front and a hosted app's
     /// notes (`others`, `routeChanged`) to that window, else the one in front.
     pub(crate) fn notice_window(&self, kind: &str) -> Option<i64> {
         let hosting = self.hosting();
         let preparing = self.read(|s| s.preparing_window);
         match kind {
-            // (`drawn`: whose page a switch's freeze waits for, HostEngine `untilDrawn`: the window told the holes.)
-            "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" | "drawn" => hosting,
+            // (`drawn`: whose page a switch's freeze waits for, HostEngine `untilDrawn`: the window told the holes;
+            // `coverDrawn`: whose cover a first open waits to be on the screen, HostEngine `coverDrawn`.)
+            "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" | "drawn" | "coverDrawn" => hosting,
             // (Margin's keys while hosting, and the rows its numbered keys count: app_keys.rs `key_window`.)
             "keys" => self.key_window(),
             "cover" => hosting.or(preparing),
