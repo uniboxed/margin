@@ -145,6 +145,7 @@ final class HostEngine {
         // ...its app's activation for that ask again (AXFrontmost: it activates itself) seen at most this long after, its
         // Desktop then made current if macOS hasn't (the real Mac, 2026-12-07 22:33:36: Notes front 58 ms after its ask).
         var askAgainFrontWait = 0.5
+        var wakeAwayWait = 1.2 // a press made on the Desktop (`pressAway`): its window waited for this at most (the freeze's own watchdog is ~1.7 s)
         // The early path (under the freeze, as the slow one): its new Space listed and reserved at once, so macOS lays the
         // window out at the page area itself; moved in only once macOS has brought the window into that Space (~525 ms
         // after the ask on the real Mac) and switched to it (undone at once; `earlySwitchWait` after the window came
@@ -1389,6 +1390,53 @@ final class HostEngine {
         parkWoken()
         return woken[bundleId]?.seen ?? 0
     }
+    // The menu's press that opens a window only to wake a profile (`press`, after `hideWoken`), made on the Desktop of
+    // Margin's display when one of its app's windows is hosted in full screen: there, in Margin's Space, the window came
+    // as a window, parked as it was listed, and its app took it into full screen ~250 ms later, in a Space of its own
+    // (Margin's Space holds that app's tiles): macOS slid there, and that Space taken down under it left the display on
+    // the Desktop until the page was placed again, ~2.5 s (2026-12-10 20:33:34, the real screen: Safari's Start Page, then
+    // the Desktop, over a pick in Contacts' space; 19:44:33 the same over a swipe). On the Desktop it's a window and stays
+    // one, as for a copy's ask (`frontBeforeAsk`). Under the freeze: that Desktop current, the press, its window waited for
+    // and parked (`wakeAwayWait` at most), Margin's Space current again. Not in the engine's queue: an open there may be
+    // waiting for this very link (`safariLinked`); the poll held off meanwhile, as by an operation. Returns the press's.
+    private var pressingAway = 0
+    func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool {
+        guard !quitting, marginSpace > 0, let pid = woken[bundleId]?.pid,
+              hosts.values.contains(where: { $0.pid == pid && $0.mode == .fullScreen && $0.phase != .preparing }),
+              sys.currentSpace(onDisplayOf: marginSpace) == marginSpace, let desk = sys.desktop(onDisplayOf: marginSpace), desk != marginSpace
+        else { return press() }
+        guard holdFreeze() else { return press() }
+        pressingAway += 1
+        let t0 = sys.now()
+        let seen = woken[bundleId]?.seen ?? 0
+        var away = false
+        if sys.setCurrentSpace(desk) { away = await wait(options.askAgainFrontWait, every: options.memberEvery) { self.sys.currentSpace(onDisplayOf: self.marginSpace) == desk } }
+        let awayIn = ms(since: t0)
+        let t1 = sys.now()
+        let pressed = press()
+        var came = false
+        if pressed, away {
+            came = await wait(options.wakeAwayWait, every: options.memberEvery) {
+                self.parkWoken()
+                return (self.woken[bundleId]?.seen ?? 0) > seen
+            }
+        }
+        let cameIn = ms(since: t1)
+        // (Let go once the Dock the Desktop brought is gone from the screen too, as it is in a full-screen Space: let go on
+        // the current Space's read alone, its slide out was seen for ~70 ms (2026-12-10 20:45:25, the real screen).)
+        let dock = sys.running(bundleId: "com.apple.dock").first?.pid
+        func dockShown() -> Bool { dock.map { pid in self.sys.onScreenWindows()?.contains { $0.pid == pid } == true } ?? false }
+        if sys.currentSpace(onDisplayOf: marginSpace) != marginSpace { _ = sys.setCurrentSpace(marginSpace) }
+        let back = await wait(options.askAgainFrontWait, every: options.memberEvery) { self.sys.currentSpace(onDisplayOf: self.marginSpace) == self.marginSpace && !dockShown() }
+        pressingAway -= 1
+        releaseFreeze(true)
+        let how = !away ? "its Desktop not current within \(Int(options.askAgainFrontWait * 1000)) ms: pressed where it was"
+            : !pressed ? "its Desktop current in \(awayIn) ms, the menu not pressed"
+            : came ? "its Desktop current in \(awayIn) ms, its window listed and parked \(cameIn) ms after the press"
+            : "its Desktop current in \(awayIn) ms, no window within \(Int(options.wakeAwayWait * 1000)) ms of the press (parked when it comes)"
+        Diagnostics.note("host: \(bundleId): a profile woken with one of its windows hosted in full screen: its menu pressed on the Desktop under the freeze (\(how)), Margin's Space current again\(back ? "" : " NOT seen"), \(ms(since: t0)) ms in all")
+        return pressed
+    }
     // Whether an app of this bundle runs. LaunchServices' list can leave out an app that runs on (2026-11-25 12:49:44: the
     // Safari Margin had started 5 s before missing from it at one look while its process ran on for 39 s; the session took
     // it for quit and gave up its preparation, so the next pick of a Safari tab waited 14 s for a link and Safari was
@@ -1420,7 +1468,10 @@ final class HostEngine {
         for bundle in woken.keys.sorted() {
             guard var w = woken[bundle] else { continue }
             if sys.now() > w.until { w.budget = 0 }
-            guard w.budget > 0, sys.processRuns(pid: w.pid) else { woken[bundle] = w; continue }
+            guard sys.processRuns(pid: w.pid) else { woken[bundle] = w; continue }
+            // (Its windows parked so far kept parked, its budget spent or not.)
+            keepParked(w, bundle: bundle, what: "it opened only to wake a profile")
+            guard w.budget > 0 else { woken[bundle] = w; continue }
             for win in serverList(pid: w.pid) ?? [] where w.budget > 0 && !w.known.contains(win.number) && win.layer == 0 && win.bounds.width >= 100 && win.bounds.height >= 100 && !isHosted(window: win.number)
                 && !quickWindows.contains(win.number) {
                 let was = sys.spaces(window: win.number) ?? []
@@ -1441,6 +1492,27 @@ final class HostEngine {
         }
     }
 
+    // A window parked so that its app took into full screen afterwards, out of the private Space into a Space of its own
+    // (2026-12-10 19:44:33, the real screen: a woken window parked as it was listed, Safari's full screen of it under way,
+    // in its own Space with its toolbar 250 ms later; macOS slid the display there and back, Margin's window off it, and
+    // the window shown then was taken for one off screen and placed again, ~1 s of a swipe). Back into its private Space
+    // at once, that Space dropped as a woken window's first one is (`dropWokenSpace`: destroyed before macOS switches to
+    // it, or Margin's Space shown again).
+    private func keepParked(_ w: Woken, bundle: String, what: String) {
+        guard let space = w.space else { return }
+        for n in w.parked {
+            guard let now = sys.spaces(window: n), !now.contains(space) else { continue }
+            let full = now.filter { $0 != marginSpace && sys.spaceType($0) == ManagedSpace.fullScreenType }
+            guard !full.isEmpty else { continue }
+            guard sys.move(window: n, to: space) else {
+                Diagnostics.warn("host: \(bundle): the window \(n) \(what) went into full screen and couldn't be parked again")
+                continue
+            }
+            Diagnostics.note("host: \(bundle): the window \(n) \(what) went into full screen in a Space of its own after it was parked: parked again")
+            for s in full { dropWokenSpace(s, pid: w.pid, bundle: bundle, leaving: n) }
+        }
+    }
+
     // The startup windows' look (`startup`): after the woken ones', never one the woken took or knew of at a press.
     private func parkStartup() {
         guard !startup.isEmpty, !quitting, !quickOnItsWay else { return }
@@ -1449,6 +1521,7 @@ final class HostEngine {
             if sys.now() > w.until { w.budget = 0 }
             // (Its app gone: its windows with it, their private Space retired.)
             guard sys.processRuns(pid: w.pid) else { if let space = w.space { retirePrivate(space) }; startup[bundle] = nil; continue }
+            keepParked(w, bundle: bundle, what: "it ordered in at its start")
             if w.budget == 0 {
                 // (No more taken: its private Space retired once every one parked in it is gone.)
                 if w.parked.allSatisfy({ sys.bounds(window: $0) == nil }) {
@@ -1516,7 +1589,7 @@ final class HostEngine {
         // (A window out to a private Space and back (`outAndBack`, not always under `serial`): read mid-way it's "in no
         // Space", a stray brought back and placed alone (2026-11-22: a split's pane, the split gone). Held off as by an
         // operation.)
-        if busy || movingOutAndBack > 0 {
+        if busy || movingOutAndBack > 0 || pressingAway > 0 {
             if let since = pollHeldSince {
                 if since >= 0, sys.now() - since > 1 { Diagnostics.note("host: poll held off by an operation for over \(ms(since: since)) ms"); pollHeldSince = -1 }
             } else { pollHeldSince = sys.now() }
@@ -3547,7 +3620,11 @@ final class HostEngine {
             // its page over the whole screen for ~0.5 s before Margin took it (2026-12-10, the real screen: p464's
             // window asked over p646's, "none on a Space shown" 0.5 s into the ask). Held as a card's is, whichever
             // way it comes: frozen from the ask, Margin's Space kept current, a Space of its own taken by the early path.
-            let born = (role != .main || sys.frontApp() == app.pid) && !preparing
+            // Not only with Safari in front: one of its windows hosted in full screen is enough (2026-12-10 19:44:41, the
+            // real screen: a search's window asked with Contacts in front came up in a Space of its own, and macOS slid
+            // to it for ~0.1 s, Margin's window off the display).
+            let fullScreenHosted = hosts.values.contains { $0.pid == app.pid && $0.mode == .fullScreen && $0.phase != .preparing }
+            let born = (role != .main || sys.frontApp() == app.pid || fullScreenHosted) && !preparing
             let bornBefore: Set<UInt64>? = born ? sys.fullScreenSpaceOwners().map { Set($0.keys) } : nil
             let bornFrozen = born && holdFreeze()
             // Out of sight: Margin's Space kept current while Safari makes its window (asked focused, Safari comes to the
@@ -4319,6 +4396,13 @@ final class HostEngine {
         while true {
             let listed = sys.running(bundleId: bundle)
             live = listed.filter { sys.processRuns(pid: $0.pid) }
+            // (LaunchServices' list can leave out an app that runs on, as `appRuns` says: an instance Margin started counts
+            // while its process is there. The launch's preparation found no Safari 3.5 s after Margin started it (its copies
+            // linked), asked for another, was refused ("couldn't be started with no Dock icon") and was given up: the page
+            // came ~3 s later by the slower show (2026-12-10 18:51:30, the real screen).)
+            if listed.isEmpty, let mine = launched.values.first(where: { $0.bundleId == bundle && sys.processRuns(pid: $0.pid) }) {
+                live = [mine]
+            }
             // (An instance whose process ended still listed (NSWorkspace, its exit's notice not handled yet): LaunchServices
             // refuses a launch of the app until it isn't, its answer given later (the real Mac, 2026-12-07 20:13:21:
             // Calculator quit to be opened again with no Dock icon, its launch 21 ms on refused, the open failed 10 s

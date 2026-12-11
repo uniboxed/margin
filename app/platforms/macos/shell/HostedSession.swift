@@ -98,6 +98,9 @@ protocol HostedEngine: AnyObject {
     // The windows the presses have opened so far (each parked out of sight as it's listed, looked for now): the press's
     // evidence that it took. And whether the app runs at all (nil: not known, a stand-in).
     func wokenWindows(bundleId: String) -> Int
+    // The menu's press for such a window (`press`, after `hideWoken`): made on the Desktop of Margin's display, under the
+    // freeze, when the window would come into full screen in Margin's Space (HostEngine `pressAway`). Returns the press's.
+    func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool
     // Those windows parked out of sight and still open (their private Space is kept until there are none).
     func wokenParked(bundleId: String) -> [Int]
     func appRuns(bundleId: String) -> Bool?
@@ -260,6 +263,7 @@ extension HostedEngine {
     func stopHidingStartup(bundleId: String) {}
     func releaseWoken(bundleId: String) {}
     func wokenWindows(bundleId: String) -> Int { 0 }
+    func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool { press() }
     func wokenParked(bundleId: String) -> [Int] { [] }
     func appRuns(bundleId: String) -> Bool? { nil }
     func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { nil }
