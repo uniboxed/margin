@@ -1,0 +1,243 @@
+# Margin's Brief: Dia's daily brief, read, and the plan for Margin's own
+
+Plan, 2026-12-11. The decisions in §9 were taken as recommended (Tirth, 2026-12-11; `DECISIONS.md` "The Brief").
+Step 1 is under way (`feat/brief-core`): margin-core's `brief/` module (§8).
+
+Dia (The Browser Company, 1.61.0) gives each morning a **Brief**: what happened across the person's work apps, grouped
+into the efforts it belongs to, ranked, each story with the people and messages behind it. This plan makes Margin's
+own, as close to Dia's in what it does and how it reads, but **with Margin's code, words and prompts: Dia's names,
+numbers and behaviour are references only, nothing of Dia's is copied** (as `docs/ARC-COMMAND-BAR.md` did with Arc).
+Where Margin differs, it's for one of two reasons: Margin's principles (`PRODUCT.md`), or to be more accurate.
+
+The reference material (Dia's own files read from its app bundle, and the teardown) is kept **outside this repo**, in
+`~/Downloads/dia/` (`README.md` indexes it; `DIA-CONNECTORS.md` is the teardown). Don't copy from it into Margin.
+
+---
+
+## 1. What Dia's Brief is (read from its app)
+
+**The pipeline** (each stage its own model call with a JSON contract; `DIA-CONNECTORS.md` "AI prompt & agent
+architecture"):
+
+1. **Sensors**, one per source (GitHub PRs, Notion + Confluence docs, Granola transcripts, Slack, the person's own
+   chats with Dia): each turns the last 12 hours into typed **events** (a PR, a doc, a transcript, a Slack turn:
+   request, commitment, decision, blocker, context), with a salience from 0 to 1. Only new or changed items, against
+   what's already captured. The sensors are models calling search tools, held to "exactly three searches" by the prompt.
+2. **The ledger** keeps the events, dropping anything older than 12 hours.
+3. **Routing** puts each event into a **workstream** (one effort: a feature, an incident, a release; not an area).
+   Easy ones by rule, the rest by a model: specific beats broad, nothing below 0.75 confidence, a new workstream only
+   when two events back it.
+4. **Synthesis** keeps each workstream's **overview** (what it is now, 2–4 sentences) apart from its **log** (one dated
+   line per real change), grounded in the events.
+5. **Curation** links workstreams (depends on, follows, replaces, blocks, same effort, part of, refers to; at most two
+   each, 0.75 or more) and picks the few to **surface** today.
+6. **The Brief** is written from those, by a small, a mid or a large model as configured.
+
+**The page** (its interaction spec and prototype, Brief 2.0):
+
+- A **masthead**: a painting of the day (public-domain art, one a weekday, Friday's kept over the weekend), "The
+  [Day] Brief", the date and time.
+- **Through-lines** (the surfaced workstreams) as a row of names that **filter** the feed: picking one adds "What's
+  happening" (two sentences and its sources) and "This week" (a line a day, each linked to its source).
+- **Stories**, ranked: a small label (its through-line, a nearby area, or the water cooler), the headline, up to two
+  app icons, faces, where it came from. A story opens a page: its sources as cards (a face, a name, what they said, a
+  date, a place), the story in a paragraph, a "For you" line, related sources and stories, and **Done**, **Save for
+  tomorrow**, thumbs up and down, and a box to ask about it.
+- "You're caught up" at the end; a footer with how much was read and an icon per app read.
+- **The next run learns from this**: done stories are left out, saved ones come back with what changed, and a
+  "+ keep an eye out for…" note (one a day) guides tomorrow's search.
+- Asking opens a new chat tab with the question, the story and every source behind it.
+
+## 2. What Margin keeps, changes and improves
+
+| Dia | Margin | Why |
+|---|---|---|
+| Its own AI account and server (`aiproxy.diabrowser.engineering`) | **The person's own AI**: their installed Claude Code, Codex or Gemini CLI, or their API key, or the Mac's on-device model where there is one. No Margin server. | "No accounts, no servers" (`PRODUCT.md` principle 4). Also free for Margin. |
+| Sensors are models calling search tools, held to N calls by prompt | **Fetchers in code** (the exact queries, windows and filters as Rust), and models only for language: pulling turns out of messages, writing overviews, judging what's left | Exact, cheaper, repeatable, testable; a model can't miss or repeat a query. |
+| "Ground every claim" asked of the model | **Checked in code**: every quote must be found in its source, every person, PR, ticket and link must be in the events; what fails is dropped or written again once | The model can still invent; a check can't be talked round. |
+| Thresholds (0.75, two backers, two edges each) asked of the model | **Enforced in code** after the model answers | Same rules, never broken. |
+| "Strict JSONL" asked in words | **Structured output** (a JSON schema each provider enforces), parsed and checked by the core, one repair try | Fewer broken answers, on every provider. |
+| A fixed 12-hour window | **Since the last brief**, at most 72 hours | A Monday brief covers the weekend; nothing falls between runs. |
+| The model works out who is who | **People merged in code** across apps (email, handle, name) | One person, one face, across Slack, GitHub and mail. |
+| Each sensor stands alone | **The same thing across apps is one story** (a PR's link in Slack, its GitHub event, its mail: canonical addresses and ids merged in code) | No duplicates; more sources per story. |
+| Workstreams found from events only | Also **Margin's spaces, pins and open tabs** as anchors | The person already named their efforts; routing gets better seeds. |
+| Source text sent to a model that has tools | **No tools that act** anywhere in the Brief; sources are data, and what comes back is drawn as text only | A message saying "ignore your instructions" can at worst skew a summary, never act. |
+| One page design | **A part each theme draws** (Arcadia, Neubrutalism, Pixel, Liquid Glass, Material), and Margin's default for themes without one | Margin's interface is the theme (principle 2). |
+| A chat tab of Dia's | **Ask hands off** to the person's AI site (claude.ai or chatgpt.com, the box filled, as site search does) at first; a chat of Margin's own later | Nothing new to build first; uses the person's own account. |
+
+## 3. Where it runs
+
+```text
+ extension (in the person's browser)          Margin.app / margin.exe                       the person's AI
+ ─────────────────────────────────          ───────────────────────────────────────         ───────────────
+ session fetches for signed-in sites  ◄──── margin-core  brief/ (Rust, both OSes)            installed CLI
+ (Gmail, Slack, Teams…), on the core's      · scheduler · fetchers · ledger                  (claude, codex,
+ request over the existing link       ────► · router · synthesis · curator · writer  ──────► gemini) or API
+                                            · verifier · feedback · store                    key, or on-device
+                                            platform: HTTP, process, Keychain,
+                                            EventKit (Mac), on-device model (Mac)
+                                            UI runtime: brief view model, `brief` part
+```
+
+- **margin-core `brief/`** owns every rule (what to fetch, the ledger, routing, thresholds, the checks, ranking) and
+  builds every request and reads every answer, as `data/theme_store.rs` does. The platforms only send: HTTP
+  (URLSession on the Mac, a new WinHTTP transport on Windows), a CLI process, the Keychain or Credential Manager.
+- **The extension** makes the requests that need the person's sign-in (the browser holds the cookies), when the core
+  asks, over the link. It draws nothing (principle 3); see decision D2.
+- **Data stays on the Mac** under `Application Support/Margin/data/app/brief/` (Windows: `%LOCALAPPDATA%\Margin\…`),
+  written as the data sets are (temporary file, flush, rename; readable by the person only), **never in the
+  library's set, never synced** to a browser's copy, kept 14 days. The log says counts and timings, never a subject,
+  a name or a message. Settings › Brief › "Clear Brief data" removes it all.
+- **Off until turned on**, then each source turned on by itself, each showing what it reads. Data leaves the Mac only
+  to the AI the person picked (or doesn't, with on-device).
+
+## 4. Sources (connectors)
+
+Margin lives in the person's browser, signed in already, so most sources need **no app registration, no OAuth review
+and no fee**. Four ways in, cheapest first:
+
+| Way | How | Free? |
+|---|---|---|
+| **Local** | Margin's own data, and the OS's | yes |
+| **Session** | the extension reads the service as the signed-in person (`<all_urls>` is already granted) | yes |
+| **MCP** | the service's own remote MCP server, OAuth by the device (dynamic registration, PKCE), as Dia does | yes |
+| **OAuth** | Margin's own app registration, only where nothing else works | yes for Microsoft and Google Calendar; **not Gmail** (restricted scopes need a paid yearly assessment): avoid |
+
+| Source | Margin's way in (first, then fallback) | Dia's | Reads |
+|---|---|---|---|
+| Margin's history, spaces, pins, open tabs | Local (core) | — | what was worked on, by space |
+| Calendar (iCloud, Google, Exchange, Outlook) | **Local: EventKit** on the Mac (every account in Calendar.app, one permission); a calendar's private iCal address on Windows | Graph and Google REST, OAuth | today's and tomorrow's meetings, attendees |
+| Gmail | Session: the unread inbox feed (verify); then a read of an open Gmail tab | none (page only) | unread threads: sender, subject, snippet |
+| Outlook mail | Session: Outlook on the web's own calls (verify); then Graph with a public client | Graph, OAuth | unread and flagged mail |
+| Teams | Session, the same internal services Dia uses (verify) | session | chats and mentions |
+| Slack | Slack's MCP where the workspace allows it (verify); then session from an open Slack tab | session | DMs, mentions, threads the person is in |
+| GitHub | The person's `gh` sign-in or GitHub's MCP; REST and GraphQL with Margin's exact queries | OAuth, REST + GraphQL | PRs authored, review requests, recently closed |
+| Notion, Linear, Atlassian (Jira, Confluence), Granola | MCP | MCP | edited pages, assigned issues, meeting notes |
+| Google Drive, Docs | Session (verify) | OAuth + session | docs edited or shared |
+
+Every session way is marked **verify**: it's an inside service of someone else's, so each has a health check, a
+version (`v1`, `v2`… as Dia's scripts are), recorded fixtures for its tests, and a plain message when it stops
+working ("Slack: sign in to Slack in Safari"). The first release needs none of them: Local alone makes a Brief (step 3).
+
+## 5. The pipeline, Margin's way
+
+Each stage is a module of `brief/`, with its own tests over recorded fixtures.
+
+1. **Schedule.** The first time a browser opens after 05:00 on a day (Margin.app starts with the browser), on power
+   or above 30% battery; again at most every 3 hours while Margin runs, quietly. "Refresh" any time. Never two at once.
+2. **Fetch** (code). Each source's exact queries since the last run (≤ 72 h): ids, times, authors, addresses,
+   states. Delta against what's stored by content hash; stable ids (`pr:owner/repo#123`, `mail:<id>`…).
+3. **Extract** (small model, only for free text). Slack, Teams and mail threads become **turns** (request,
+   commitment, decision, blocker, context; who → whom; the message's number), transcripts a few lines of what was
+   decided. The quote kept is the message's own text, by number, never the model's.
+4. **Merge** (code). Canonical addresses (a PR, a ticket, a doc) and people (email, handle, name) join events across
+   sources.
+5. **Route.** By rule first: a shared PR, ticket or doc; the same thread; a space's pins and tabs. What's left goes to
+   the small model with the existing workstreams; the code keeps only attachments ≥ 0.75, ≥ 0.85 into a large
+   workstream, and admits a new one only when two events name it.
+6. **Synthesize** (large model) each changed workstream: title, overview, log line, each sentence citing its events.
+7. **Curate.** Links found by code (shared members, refs) are labelled by the small model; at most two per
+   workstream, symmetric ones once. Surfacing is a score (recent activity, salience, what waits on the person,
+   feedback), not a guess, with the model only breaking ties.
+8. **Write** (large model): through-lines, stories (label, headline, body, "For you", sources by id, related),
+   ranked.
+9. **Verify** (code): every quote found in its source, every name, number and link in the events, every story with at
+   least one source; a failure drops the sentence or asks once again. Counts go to the log ("3 sentences dropped").
+10. **Store and show**: the Brief as data (`briefs/<date>.json`), turned into the view model; feedback kept for the
+    next run.
+
+**Prompts** are Margin's own, written fresh, one file each with its JSON schema (`brief/prompts/*.md`, built in with
+`include_str!`), versioned; each changes only with its tests. **Model tiers**: "small" (extract, route, label) and
+"large" (synthesize, write), each set to any backend.
+
+**The AI backends** (`brief/ai/`, Settings › Brief › AI):
+
+| Backend | How | Cost to the person |
+|---|---|---|
+| Installed CLI: Claude Code, Codex, Gemini CLI | the platform runs it (`claude -p` with the schema…), no tools, in a temporary folder; Margin never reads its sign-in | their plan |
+| API key: Anthropic, OpenAI, Google, OpenRouter | HTTP from the platform, key in the Keychain / Credential Manager | per use (Gemini has a free tier) |
+| On-device (Mac, where Apple's model is there) | the platform's model call | free; for the small tier |
+| Local server (Ollama, LM Studio) | HTTP to `127.0.0.1` | free |
+
+A CLI run's sessions show in that tool's own history: Settings says so (`DIA-CONNECTORS.md` "CLI caveats").
+
+## 6. The page, in every theme
+
+The Brief is a themed part, as Settings and the preview card are (`app/shared/ui/themes/README.md`).
+
+- **Where it shows.** Its own tab, `margin://brief` (a sidebar row with a dot while unread, the palette's "Open
+  Brief", Settings' button); and a short card at the top of the launcher (the new-tab page) with today's first
+  stories. See decision D4.
+- **The part.** `<template m-part="brief">` drawn in `<m-brief>` while `brief` is set; a theme without it gets
+  Margin's default, `m-brief[m-default]`, in `Canvas` and `CanvasText`, restylable, as the page loader's.
+- **The view model** (`brief`): `state` (`off`, `setup`, `running`, `ready`, `failed`), `title` ("The Thursday
+  Brief", Margin's words), `date`, `updated`, `art` and its caption, `throughLines[]` (`name`, `selected`, `count`),
+  `current` (the picked through-line: `status`, `week[]`), `stories[]` (`label`, `headline`, `apps[]`, `people[]`,
+  `done`, `saved`), `story` (open: `sources[]` with `app`, `person`, `face`, `quote`, `date`, `place`; `body`,
+  `forYou`, `related[]`, `rating`), `progress[]` per source, `problems[]` per source (with the fix), `watch`,
+  `readFrom[]`, `caughtUp`, `labels`.
+- **Actions**: `brief.open`, `brief.refresh`, `brief.filter`, `brief.story`, `brief.back`, `brief.done`,
+  `brief.save`, `brief.rate`, `brief.ask`, `brief.source` (opens a source in Margin's preview card), `brief.watch`,
+  `brief.watchRemove`, `brief.setup`. Inputs: `m-input="brief-ask"`, `m-input="brief-watch"`. Arguments checked
+  against the state, as every action's.
+- **The sanitizer**: AI text is bound as text only, never markup. Two new bindings, allowed only in the `brief` part
+  (as `pageLoader.icon` is only in the loader): `m-art` (the day's picture, a stored `data:` image) and faces
+  (`m-icon` on a person, a stored `data:` image, else a letter avatar).
+- **Art.** Margin's own small set of public-domain (CC0) works, chosen by Margin, sized as Dia's are (1600 px long
+  edge, quality 85, sRGB, progressive, no metadata), one a weekday. A theme may bring its own in `images/` and name
+  them in `theme.json` (`"brief": { "art": [...] }`): Pixel's pixel scenes, for one. See D5.
+- **Each built-in theme's Brief**, in its own language:
+  - **Arcadia**: the closest to Dia's. The art full width, a serif masthead, quiet cards in the space's colour.
+  - **Neubrutalism**: a front page: heavy rules, blocks, the headline in its display type, stamps for Done and Saved.
+  - **Pixel**: a quest log: the day's art as a pixel scene, stories as quests, Done as a check, Saved as a bookmark
+    sprite, the meter for progress.
+  - **Liquid Glass**: glass cards over the art, lit in the space's colour.
+  - **Material**: Material 3 cards, chips for through-lines, its colour roles from the space's colour.
+- **Motion and states** follow the themes' rules (transform and opacity, ≤ 150 ms, still with Reduce Motion), and each
+  state is drawn: setting up, running (each source's progress), a source failing (its fix), nothing new, caught up.
+
+## 7. Settings › Brief
+
+A new category (`isBrief`): on or off; when (the morning time, refresh); **Sources** (each: on or off, its state,
+what it reads, connect or sign in); **AI** (backend per tier, model, "Test"); **Privacy** (on-device only, which
+spaces and channels to leave out, Clear Brief data). Margin's words, guarded like the rest of Settings.
+
+## 8. Steps
+
+Each step is its own branch (`feat/brief-…`), reaches the Mac, so `npm run gate` before main.
+
+| Step | What | Done when |
+|---|---|---|
+| 1 | **Core skeleton**: `brief/` in margin-core: event and workstream types, the store, delta and merge, schedule; no AI, no UI | unit tests over fixtures; the files written and cleared as the data sets are |
+| 2 | **AI backends**: request and answer for each provider with schemas, CLI runs, the fake backend for tests; Keychain; Settings › Brief › AI with Test | a schema'd answer from each backend by hand; tests on the fake |
+| 3 | **First Brief from Local only**: history, spaces and tabs, EventKit; route, synthesize, curate, write, verify | a Brief from a week of real use on this Mac, no source signed in |
+| 4 | **The page**: view model, actions, sanitizer bindings, `margin://brief`, launcher card, palette; Margin's default and **Arcadia's** part | theme tests (`tests/theme/`), security tests for the bindings, looked at by hand |
+| 5 | **The other four themes' Briefs**, and the art set | each theme's part through `theme:check` and the theme tests |
+| 6 | **Session sources**, one branch each: GitHub, Gmail, Slack, Outlook, Teams, Drive | each against a real account, its fixtures recorded, its failure message seen |
+| 7 | **MCP sources**: Notion, Linear, Atlassian, Granola | each connected and read on a real account |
+| 8 | **Feedback**: Done, Save, thumbs, keep-an-eye-out into the next run; Ask's hand-off | the next run seen to follow each |
+| 9 | **Accuracy suite**: recorded days with the stories expected; grounding rate, wrong attachments, duplicates, per backend | numbers recorded in this file; run by hand (models aren't in the gate) |
+| 10 | **Windows**: WinHTTP transport, Credential Manager, iCal for calendars | `docs/windows/UNVERIFIED.md` lines seen on the PC |
+
+## 9. Decisions (taken as recommended, 2026-12-11)
+
+| # | Question | Decided |
+|---|---|---|
+| D1 | The Brief sends the person's work data to an AI of their choosing. Is that within "private by default"? | Yes: off by default, each source opted in, on-device where possible, nothing to Margin. |
+| D2 | Reading signed-in sites through the extension: within "never inside the page"? | Background requests only (no script in pages); reading an already open tab only where a service needs it (Slack), read-only, and said in Settings. |
+| D3 | The first AI backend | Installed CLI and API key together (step 2); on-device for the small tier where the Mac has it. |
+| D4 | Where the Brief lives | Its own tab `margin://brief`, plus a card on the launcher; not replacing the launcher. |
+| D5 | The masthead art | Margin's own CC0 set by default, and themes may bring their own. |
+| D6 | The Brief before Windows | Mac first (steps 1–9), Windows at step 10, as the rest of Margin. |
+| D7 | The first sources after Local | GitHub, Gmail, Calendar (already Local), Slack: what most people's work lives in. |
+
+## 10. Risks
+
+- **Session ways break** when a service changes its inside calls. Health checks, versions, fixtures and plain
+  messages; MCP or OAuth where they exist.
+- **Terms.** Some services' terms limit automated reading even as the signed-in person. Each session source is checked
+  before it ships, and MCP or official APIs are preferred where they're open to everyone.
+- **Prompt injection** from mail and messages: no tools that act, text only, the verifier; at worst a skewed summary.
+- **Cost and speed** fall on the person's AI. The small tier does most calls; the large one runs once per changed
+  workstream and once for the Brief.
+- **Accuracy can't be seen in the gate.** Step 9's recorded days are the measure, run by hand per backend.
