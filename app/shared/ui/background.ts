@@ -14,10 +14,12 @@
 // document, never this. Whether it shows and its cut are set from inside too (a rule after the pin): an !important
 // rule of the shadow tree's beats the host's own attribute, so the attribute can't carry them.
 //
-// What themes read: Margin's own style sheet (`sheet`, adopted with the theme's) sets `--m-bg`, `--m-fg`, `--m-fg-2`,
-// `--m-accent`, `--m-hover` and `--m-selected` on the container while a background shows (none otherwise), every value
-// a plain colour ui/sanitize.ts checkCssValue passes; ui/runtime.ts puts `m-background` and `m-appearance` on the
-// theme's root.
+// What themes read: `--m-bg`, `--m-fg`, `--m-fg-2`, `--m-accent`, `--m-hover` and `--m-selected`, set on the container
+// (the document's root element, or a shadow root's host) while a background shows (none otherwise), every value a plain
+// colour ui/sanitize.ts checkCssValue passes; ui/runtime.ts puts `m-background` and `m-appearance` on the theme's root.
+// Set in its style, never in a style sheet: a sheet's rules changed, WebKit works out every sheet's rules again (the
+// theme's whole sheet), 5-16 ms at each space switch (2026-12-11, timed, as a swipe settled); a property set changes
+// only what inherits it.
 //
 // A change of space with a background to another with one cross-fades (0.3 s; at once with reduced motion); the same
 // space redrawn (an edit, a drag in the picker) changes in place. To or from none it's at once (the theme's own ground
@@ -178,11 +180,10 @@ function boxPath(box: PageBox): string {
   return `M${n(x + tl)} ${n(y)}H${n(x + bw - tr)}${arc(tr, x + bw, y + tr)}V${n(y + bh - br)}${arc(br, x + bw - br, y + bh)}H${n(x + bl)}${arc(bl, x, y + bh - bl)}V${n(y + tl)}${arc(tl, x + tl, y)}Z`;
 }
 
-/** The variables' style sheet text: one rule on the container, each value checked again (as theme settings are). */
-export function backgroundCss(vars: Record<string, string> | null): string {
-  if (!vars) return '';
-  const decls = Object.entries(vars).filter(([k, v]) => /^--m-[a-z0-9-]+$/.test(k) && checkCssValue(v)).map(([k, v]) => `${k}:${v}`);
-  return decls.length ? `:host,:root{${decls.join(';')}}` : '';
+/** The variables set on the container: Margin's names only, each value checked again (as theme settings are). */
+export function backgroundVars(vars: Record<string, string> | null): [string, string][] {
+  if (!vars) return [];
+  return Object.entries(vars).filter(([k, v]) => /^--m-[a-z0-9-]+$/.test(k) && checkCssValue(v));
 }
 
 export type SpaceBackgroundLayer = ReturnType<typeof createBackground>;
@@ -193,7 +194,15 @@ export function createBackground({ doc, container, onChange }: {
   onChange?: () => void,
 }) {
   const win = doc.defaultView!; // (a page that draws a theme has a window)
-  const sheet = new win.CSSStyleSheet();
+  // The element the variables are set on, and those set (each changed only where it differs).
+  const varsOn = (container.nodeType === 9 ? doc.documentElement : (container as ShadowRoot).host) as HTMLElement;
+  let varsSet = new Map<string, string>();
+  function writeVars(list: [string, string][]) {
+    const next = new Map(list);
+    for (const k of varsSet.keys()) if (!next.has(k)) varsOn.style.removeProperty(k);
+    for (const [k, v] of next) if (varsSet.get(k) !== v) varsOn.style.setProperty(k, v);
+    varsSet = next;
+  }
   const position = container.nodeType === 9 ? 'absolute' : 'fixed';
   const host = doc.createElement(TAG);
   host.setAttribute('aria-hidden', 'true');
@@ -220,7 +229,6 @@ export function createBackground({ doc, container, onChange }: {
   let shownId: string | null = null;
   // The space the last `update` was for, a background or none (`shownId`: only one with a background).
   let updatedId: string | null = null;
-  let css = '';
   let box: PageBox | null = null;
   // Margin.app's holes (`holes`): where its hosted windows show through; the layer cut there only, so the page card's
   // empty parts show the background too. Null: none said (a browser's page, or before the first): the page card cut out.
@@ -418,8 +426,6 @@ export function createBackground({ doc, container, onChange }: {
   }
 
   return {
-    /** Margin's variables (none while no background shows), for the view's sheets. */
-    sheet,
     /**
      * The space shown and its background: drawn (or hidden: none, the theme's own). The appearance it's drawn in, or
      * null with none.
@@ -440,7 +446,7 @@ export function createBackground({ doc, container, onChange }: {
         shownId = null;
         lastKey = '';
         show(!!preview);
-        if (css) { css = ''; sheet.replaceSync(''); }
+        writeVars([]);
         return null;
       }
       const at = lookFor(input, bg);
@@ -477,8 +483,7 @@ export function createBackground({ doc, container, onChange }: {
       look = next;
       revision++;
       shownId = input.spaceId;
-      const text = backgroundCss(next.vars);
-      if (text !== css) { css = text; sheet.replaceSync(text); }
+      writeVars(backgroundVars(next.vars));
       clip();
       show(true);
       return appearance;
@@ -667,7 +672,7 @@ export function createBackground({ doc, container, onChange }: {
         ? { in: typeof float.el.className === 'string' ? float.el.className : '', left: float.frame.style.left, top: float.frame.style.top, width: float.frame.style.width, height: float.frame.style.height, sets: read(float.frame) }
         : null;
       const box = host.getBoundingClientRect();
-      return { shown: host.isConnected && computed.display !== 'none', clip: computed.clipPath, position: computed.position, box: [box.left, box.top, box.width, box.height], sets: read(shadow), css, picture: pictureUrl, pictureState: pictureUrl ? pictures.get(pictureUrl)?.state ?? null : null, float: floated };
+      return { shown: host.isConnected && computed.display !== 'none', clip: computed.clipPath, position: computed.position, box: [box.left, box.top, box.width, box.height], sets: read(shadow), css: [...varsSet].map(([k, v]) => `${k}:${v}`).join(';'), picture: pictureUrl, pictureState: pictureUrl ? pictures.get(pictureUrl)?.state ?? null : null, float: floated };
     },
     destroy() {
       gone = true;
@@ -680,7 +685,7 @@ export function createBackground({ doc, container, onChange }: {
       for (const [el, card] of cardGrounds) letGoCard(el, card);
       cardGrounds.clear();
       look = null;
-      sheet.replaceSync('');
+      writeVars([]);
     },
   };
 }
