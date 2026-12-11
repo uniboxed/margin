@@ -429,6 +429,124 @@ for (const [name, engine] of ENGINES) {
         ],
       });
 
+      // The sidebar on the right (Settings › Appearance › Sidebar position, ui/sidebar-side.ts): the layout turned round,
+      // what's in the panel as it is. Every box read on the left first, then on the right: each the other mirrored.
+      await t.test('the sidebar on the right: the panel at the window\'s right edge, the page card and what lies over it mirrored, the lights right of the card', async (st) => {
+        const W = 1440;
+        type Box = { left: number, right: number, top: number, width: number };
+        const mirrored = (a: Box, b: Box, what: string) =>
+          assert.ok(Math.abs(b.left - (W - a.left - a.width)) <= 1 && Math.abs(b.width - a.width) <= 1, `${what}: ${a.left}+${a.width} on the left, ${b.left}+${b.width} on the right`);
+        const lights = () => ev(() => {
+          const root = (window as typeof window & { __rt: HarnessRt }).__rt.target.querySelector('.lg')!;
+          const cs = getComputedStyle(root, '::before');
+          return { left: cs.left, right: cs.right, width: cs.width, transform: cs.transform, mask: cs.maskImage || cs.getPropertyValue('-webkit-mask-image') };
+        });
+        // (The launcher's slot has no box till it shows: its insets read instead, below.)
+        const over = ['.page', 'm-page-loader', '.page-over', '.load-bar'];
+        const insets = (s: string) => ev((x) => [T.rtComputed(x, 'left'), T.rtComputed(x, 'right')], s);
+        const boxes = async () => Object.fromEntries(await Promise.all(['.panel', '.resizer', ...over].map(async (s) => [s, await rect(s)] as const))) as Record<string, Box>;
+        const sideOf = () => ev(() => (window as typeof window & { __rt: HarnessRt }).__rt.target.querySelector('.lg')!.getAttribute('data-side'));
+        const shotIn = async () => {
+          await ev(() => { document.documentElement.style.background = '#ff00ff'; document.body.style.background = '#ff00ff'; });
+          await page.mouse.move(700, 450);
+          await page.evaluate(() => T.rtFrames(2));
+          const s = decodePng(await page.screenshot());
+          await ev(() => { document.documentElement.style.background = ''; document.body.style.background = ''; });
+          return s;
+        };
+
+        await st.test('docked', async () => {
+          await mount({ container: 'document' });
+          assert.equal(await sideOf(), 'left', 'the left, as today');
+          const left = await layout();
+          const lb = await boxes();
+          const leftLights = await lights();
+          const leftShot = await shotIn();
+          const launcher = await insets('m-launcher');
+          await mount({ container: 'document', settings: { sidebarSide: 'right' } });
+          assert.equal(await sideOf(), 'right');
+          const right = await layout();
+          assert.deepEqual(right, { ...left, left: left.right, right: left.left }, 'the page\'s box mirrored: 9 on the left, 8 + 264 + 8 + 1 on the right');
+          const rb = await boxes();
+          assert.deepEqual([rb['.panel'].left, rb['.panel'].top, rb['.panel'].width], [W - 8 - 264, 8, 264], 'the panel 8 px in from the window\'s right edge');
+          for (const s of ['.panel', ...over]) mirrored(lb[s], rb[s], s);
+          assert.deepEqual(await insets('m-launcher'), [launcher[1], launcher[0]], 'the launcher\'s slot');
+          // The grabber in the gap on the panel's left (Margin turns the drag round: ui/behaviors/resize.ts).
+          assert.ok(rb['.resizer'].right <= rb['.panel'].left && rb['.resizer'].left >= rb['.panel'].left - 8, `the grabber in the gap left of the panel (${rb['.resizer'].left}–${rb['.resizer'].right})`);
+          mirrored(lb['.resizer'], rb['.resizer'], '.resizer');
+          // The toggle's icon turned round (its divider on the panel's side); a row reads from its left as ever.
+          assert.equal(await computed('.sidebar-toggle .ico', 'transform'), 'matrix(-1, 0, 0, 1, 0, 0)');
+          const tab = await rect('.today .tab'), title = await rect('.today .tab .title');
+          assert.ok(title.left - tab.left < 40, 'a row\'s icon and title from its left, as on the left');
+          // The lights: as wide as the room right of the card, at the window's right edge, turned round (radial
+          // positions and the fade toward the card), as Margin draws another theme's there (ui/background.ts).
+          const rightLights = await lights();
+          assert.deepEqual([leftLights.left, leftLights.width, leftLights.transform], ['0px', '280px', 'none'], 'on the left as today');
+          assert.deepEqual([rightLights.right, rightLights.width, rightLights.transform, rightLights.mask], ['0px', '280px', 'matrix(-1, 0, 0, 1, 0, 0)', leftLights.mask]);
+          // … and the next space's, coming in over them while a space slides in (its own layer, the same place).
+          const blend = await ev(() => {
+            const root = (window as typeof window & { __rt: HarnessRt }).__rt.target.querySelector('.lg') as HTMLElement;
+            root.setAttribute('m-space-blend-appearance', 'light');
+            root.style.setProperty('--m-space-blend', '.5');
+            const cs = getComputedStyle(root, '::after');
+            const read = { left: cs.left, width: cs.width, transform: cs.transform, opacity: cs.opacity };
+            root.removeAttribute('m-space-blend-appearance');
+            root.style.removeProperty('--m-space-blend');
+            return read;
+          });
+          assert.deepEqual(blend, { left: `${W - 280}px`, width: '280px', transform: 'matrix(-1, 0, 0, 1, 0, 0)', opacity: '0.5' }, 'the next space\'s lights where these are');
+          const rightShot = await shotIn();
+          // Above, below and beside the panel (nothing there but the ground and its lights): each pixel the left's mirrored.
+          const off: unknown[] = [];
+          const check = (x: number, y: number) => { if (!near(rightShot(W - 1 - x, y), leftShot(x, y), 4)) off.push([x, y, leftShot(x, y), rightShot(W - 1 - x, y)]); };
+          for (const y of [2, 450, 897]) for (let x = 0; x < 280; x += 9) if (y !== 450 || x < 8 || x > 272) check(x, y);
+          for (let y = 30; y < 870; y += 41) for (const x of [2, 275]) check(x, y);
+          assert.deepEqual(off.slice(0, 4), [], 'the ground beside the panel the left\'s mirrored');
+          assert.ok(!near(rightShot(W - 3, 3), rightShot(3, 3), 6), `lit at the panel's corner, flat at the far one (${rightShot(W - 3, 3)} / ${rightShot(3, 3)})`);
+          const bad = [];
+          for (let y = right.top + 30; y < 900 - right.bottom - 30; y += 37) for (let x = right.left + 30; x < W - right.right - 30; x += 37) if (!near(rightShot(x, y), PAGE, 0)) bad.push([x, y]);
+          assert.deepEqual(bad.slice(0, 3), [], 'the page shows through its whole box');
+          // Over the panel: a notice at its foot, the space editor.
+          await ev(() => T.rtSetUi({ notice: { id: 'n', text: 'That tab is no longer open.', actions: [{ id: 'go', label: 'OK', primary: true }] } }));
+          const notice = await rect('.notice');
+          assert.ok(notice.left >= rb['.panel'].left && Math.abs(notice.right - (W - 8 - 10)) <= 1, `the notice over the panel's foot (${notice.left}–${notice.right})`);
+          await ev(() => T.rtSetUi({ notice: null }));
+          await ev(() => T.rtDispatch('space.edit', 'personal'));
+          const editor = await rect('.editor');
+          assert.ok(Math.abs(editor.right - (W - 8 - 10)) <= 1, `the space editor from the panel's inside right edge, as from its left on the left (${editor.left}–${editor.right})`);
+          await ev(() => T.rtDispatch('editor.cancel'));
+        });
+
+        await st.test('hidden and peeking', async () => {
+          await mount({ settings: { sidebarPinnedOpen: false } });
+          const left = await layout();
+          const lb = await boxes();
+          await mount({ settings: { sidebarPinnedOpen: false, sidebarSide: 'right' } });
+          assert.deepEqual(await layout(), left, 'hidden: the page area as on the left (the frame all round)');
+          const rb = await boxes();
+          for (const s of over) mirrored(lb[s], rb[s], s);
+          await page.waitForFunction(() => T.rtStill('.sidebar'), null, { timeout: scaled(2000) });
+          const away = await rect('.sidebar');
+          assert.ok(away.left >= W, `hidden off the window's right edge (${away.left})`);
+          assert.equal(await computed('.sidebar', 'visibility'), 'hidden');
+          const zone = await rect('.peek-zone');
+          assert.ok(zone.right === W && zone.width >= 10 && zone.width <= 24, `the peek's zone along the right edge (${zone.left}–${zone.right})`);
+          // The pointer at the right edge brings it out (Margin turns m-peek="left" round: ui/behaviors/peek.ts).
+          await page.mouse.move(700, 450);
+          await page.mouse.move(W - 3, 450, { steps: 4 });
+          await page.waitForFunction(() => T.rtVmFull().sidebar === 'peek', null, { timeout: scaled(3000) });
+          await page.waitForFunction(() => T.rtStill('.sidebar'), null, { timeout: scaled(2000) });
+          const out = await rect('.sidebar');
+          assert.deepEqual([out.left, out.top, out.width], [W - 8 - 264, 8, 264], 'out over the page from the right edge');
+          assert.equal((await ev(() => T.rtLayouts())).at(-1)!.left, 9, 'peek moves nothing');
+          await page.mouse.move(700, 450, { steps: 2 });
+          await page.waitForFunction(() => T.rtVmFull().sidebar === 'hidden', null, { timeout: scaled(3000) });
+          // "Keep the frame" off: the whole window, as on the left.
+          await mount({ settings: { sidebarPinnedOpen: false, frameWhenHidden: false, sidebarSide: 'right' } });
+          assert.deepEqual(await layout(), { ...left, left: 0, top: 0, right: 0, bottom: 0, radius: 0 });
+        });
+      });
+
       await t.test('no request was made, no error thrown', () => {
         assert.deepEqual(seen.requests, []);
         assert.deepEqual(seen.errors, []);

@@ -1,4 +1,4 @@
-<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-style:--space-color="{{space.color}}">
+<div class="arcadia" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-class:framed="{{window.frameWhenHidden}}" m-class:loading="{{tab.loading}}" m-class:newtab="{{launcher}}" m-class:library-open="{{library.open}}" m-class:library-wide="{{library.wide}}" m-class:creating="{{newSpace}}" m-style:--space-color="{{space.color}}">
 
   <!-- Rows carry their ids as data-* (for the tests that drive the sidebar).
        The page card: the browser's page goes in its box (Margin's <m-page>).
@@ -15,7 +15,8 @@
        card: before the sidebar, so the sidebar out over the page lies over it as over any page. -->
   <m-launcher class="launcher-slot"></m-launcher>
 
-  <!-- The hover zone at the left edge that brings a hidden sidebar out (m-peek). -->
+  <!-- The hover zone at the sidebar's edge that brings a hidden sidebar out (m-peek: written for the left; Margin turns
+       it round with the sidebar on the right, the zone placed there in theme.css). -->
   <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
 
   <aside class="margin-sidebar" aria-label="Margin" m-swipe="spaces" m-ground="float">
@@ -289,7 +290,8 @@
       </button>
     </footer>
 
-    <!-- Resize handle: the sidebar's right edge (160–500 px, the sidebarWidth setting). -->
+    <!-- Resize handle: the sidebar's edge by the page, its right (its left with the sidebar on the right) (160–500 px,
+         the sidebarWidth setting). -->
     <div class="resizer" m-resize="sidebar" title="Drag to resize · double-click to reset" aria-hidden="true"></div>
   </aside>
 

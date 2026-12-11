@@ -61,8 +61,8 @@ export function installResize(rt: Rt) {
     if (!warned) { warned = true; rt.warn(`m-resize="sidebar": the theme has no ${SETTING} setting`); }
     return false;
   };
-  // Which way a drag grows it: toward the page.
-  const sign = () => (theme.manifest?.layout?.reveal === 'right' ? -1 : 1);
+  // Which way a drag grows it: toward the page (the sidebar on the right: leftward; ui/sidebar-side.ts).
+  const sign = () => (rt.vm?.window.side === 'right' ? -1 : 1);
   // The page area's width now, in Margin's px, from the host's last layout (null: none reported).
   const pageWidth = () => {
     const g = rt.host?.layout;

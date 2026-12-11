@@ -8,6 +8,7 @@
 // The same settings as the form before Margin 2 (themes/arcadia/newtab.js),
 // less keep-ready and the warm-up (gone in Margin 2 Phase 2 step 8) and the switch
 // log (development diagnostics). Pure: runs in Node.
+import { SIDES, sidebarSide, themeSides } from './sidebar-side.ts';
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
 import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
@@ -165,6 +166,19 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   list.push(field({ id: 'theme', kind: 'choice', label: spaced ? 'Theme of this space' : 'Theme', help: spaced ? 'Each space has its own theme. New spaces start with the theme of the space they’re made from.' : '', options: options.map((o) => ({ ...o, selected: o.id === theme })), value: theme, status: status.theme?.text ?? '', error: !!status.theme?.error }));
   list.push(...importFields(f, status, imported));
   list.push(...storeFields(f, status));
+  // Which side the sidebar is on (ui/sidebar-side.ts): the theme drawn now draws it on those it names in its theme.json;
+  // a theme that draws one side only keeps it there, the choice kept for the themes that draw both.
+  const sides = themeSides(ui.theme?.layout);
+  const sideChosen = s.sidebarSide === 'right' ? 'right' : 'left';
+  const sideShown = sidebarSide(ui.theme?.layout, sideChosen);
+  list.push(field({
+    id: 'sidebarSide', kind: 'choice', label: 'Sidebar position',
+    help: sides.length > 1 || !ui.theme ? 'Which side of the window the sidebar is on. When it’s hidden, it comes out from that edge.'
+      : `“${themeText(ui.theme.name, 40) || ui.theme.id}” draws its sidebar on the ${sideShown} only.`,
+    disabled: !!ui.theme && sides.length < 2,
+    value: sideShown,
+    options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
+  }));
   // Edit Theme Color's ticks (M2.9 step 6, ui/picker/feedback.ts): haptics only where Margin.app plays them (`haptics`:
   // its own window, on the Mac), a click anywhere.
   const feedbackChoices = FEEDBACK_SETTINGS.filter((v) => v !== 'haptics' || f.haptics);

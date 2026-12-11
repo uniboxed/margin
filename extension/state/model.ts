@@ -23,6 +23,8 @@ const LEGACY_SHORTCUTS = Object.freeze({
 const DEFAULT_SETTINGS = Object.freeze({
   sidebarPinnedOpen: false,
   frameWhenHidden: true, // the sidebar hidden: Margin's frame around the page, the page inside it at its sides
+  // Which side the sidebar is on (Settings › Appearance), where the theme draws it there (app/shared/ui/sidebar-side.ts).
+  sidebarSide: 'left' as 'left' | 'right',
   archiveAfterHours: 12,
   // Tabs not used for this many hours are put to sleep to free their memory
   // (background/sleep.ts; 0: never), except on these sites (hostnames, each

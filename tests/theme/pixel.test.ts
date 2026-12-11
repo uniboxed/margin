@@ -13,6 +13,7 @@
 // feedback.test.ts and behaviors.test.ts with the other themes.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { elapse } from '../support/wait.ts';
 import { inflateSync } from 'node:zlib';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
@@ -274,6 +275,112 @@ for (const [name, engine] of ENGINES) {
           assert.equal(shot.at(r + 3, l.top + 3), '#f3eee2', 'its stepped corner: the ground');
           assert.equal(shot.at(l.left + 1, b + 1), '#f3eee2', 'its other stepped corner: the ground');
           assert.equal(shot.at(1440 - 2, 450), '#f3eee2', 'the ground in the gutter');
+        }
+      });
+
+      // Settings › Appearance › Sidebar position (ui/sidebar-side.ts): Pixel draws its sidebar on the right too. Only
+      // the layout turns: the page's box mirrored, the sidebar's edges (its peek zone, its handle, its gutter) with it;
+      // the card's lift and stepped shadow keep their light; the rows read as on the left.
+      await t.test('the sidebar on the right: the page\'s box mirrored; hidden, peek and its zone, the handle, no frame, windowed, the new-tab page', async () => {
+        const right = (settings = {}, o = {}) => mount({ settings: { sidebarSide: 'right', ...settings }, ...o });
+        const box = { top: 8, bottom: 10, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' };
+        await mount();
+        assert.equal(await ev(() => T.rtAttr('.pixel', 'data-side')), 'left', 'the left by default');
+        await right();
+        assert.equal(await ev(() => T.rtAttr('.pixel', 'data-side')), 'right');
+        assert.deepEqual(await layout(), { ...box, left: 10, right: 286 }, 'the docked box mirrored: 16 + 252 + 18 at its right, the frame at its left');
+        const side = (await ev(() => T.rtRect('.sidebar')))!;
+        assert.deepEqual([side.left, side.right, side.width], [1440 - 16 - 252, 1440 - 16, 252], 'the sidebar at the right, the gutter past it');
+        const handle = (await ev(() => T.rtRect('.resizer')))!;
+        assert.ok(handle.right <= side.left && handle.left >= 1440 - 286, `the handle in the gap at the sidebar's left (${handle.left}–${handle.right})`);
+        assert.equal(Math.round(handle.left + handle.width / 2), side.left - 9, 'in the gap\'s middle');
+        assert.equal(await ev(() => T.rtComputed('.side-toggle .pix', 'transform')), 'matrix(-1, 0, 0, 1, 0, 0)', 'the toggle\'s picture turned round: its panel at the right');
+        assert.equal((await ev(() => T.rtComputed('.column', '--m-swipe-bleed')))!.trim(), '18px 16px', 'a slide shows out to the page card at its left and the window\'s edge at its right');
+        assert.equal(await ev(() => T.rtComputed('.tab .cursor', 'left')), '5px', 'the rows read as on the left: the ▶ before each');
+        // The runner's lane centred on the card.
+        await ev(() => T.rtLoading(true));
+        await page.waitForFunction(() => T.rtVisible('.load-bar'));
+        const [lane, card] = await ev(() => [T.rtRect('.load-bar')!, T.rtRect('.page')!]);
+        assert.ok(Math.abs(lane.x - card.x) <= 0.5 && lane.bottom === card.top, `the runner's lane centred on the card (${lane.x} on ${card.x})`);
+        await ev(() => T.rtLoading(false));
+        await right({ themes: { pixel: { sidebarWidth: '300px' } } });
+        assert.equal((await layout())!.right, 334, 'the width setting');
+        // Dragging the handle toward the page (leftward) widens it.
+        await right();
+        await layout();
+        const h = (await ev(() => T.rtBox('.resizer')))!;
+        await ev(() => T.rtSentClear());
+        await page.mouse.move(h.x, h.y);
+        await page.mouse.down();
+        await page.mouse.move(h.x - 20, h.y, { steps: 2 });
+        await page.mouse.move(h.x - 40, h.y, { steps: 3 });
+        await page.mouse.up();
+        assert.deepEqual((await ev(() => T.rtSent())).filter(([k]) => k === 'updateSettings').at(-1), ['updateSettings', { patch: { sharedSidebarWidth: 292 } }], 'dragged 40 px left: 40 px wider');
+        // Hidden: the box mirrored, the zone at the right edge; peek: out from the right, moving nothing.
+        await right({ sidebarPinnedOpen: false });
+        assert.deepEqual(await layout(), { ...box, left: 10, right: 16 }, 'hidden: the gutter at its right, the frame at its left');
+        assert.equal((await ev(() => T.rtRect('.sidebar')))!.width, 0);
+        const zone = (await ev(() => T.rtRect('.peek-zone')))!;
+        assert.ok(zone.width > 0 && zone.right === 1440 && zone.left === 1440 - zone.width, `the peek zone at the right edge (${zone.left}–${zone.right})`);
+        await page.mouse.move(700, 450);
+        await page.mouse.move(1437, 450, { steps: 4 });
+        await page.waitForFunction(() => T.rtVmFull().sidebar === 'peek');
+        await page.evaluate(() => T.rtFrames(2));
+        assert.equal((await ev(() => T.rtLayouts())).at(-1)!.right, 16, 'out over the page, the sidebar moves nothing');
+        const out = (await ev(() => T.rtRect('.sidebar')))!;
+        assert.deepEqual([out.right, out.top, out.width], [1440 - 14, 14, 252], 'a floating card 14 px from the right edge');
+        await page.mouse.move(1300, 450, { steps: 4 });
+        await elapse(450, 'past the peek\'s leave delay: it must stay out while the pointer is over it');
+        assert.equal((await ev(() => T.rtVmFull())).sidebar, 'peek', 'still out while the pointer is over it');
+        await page.mouse.move(400, 450);
+        await right({ sidebarPinnedOpen: false, frameWhenHidden: false });
+        assert.deepEqual(await layout(), { ...box, top: 0, bottom: 0, left: 0, right: 0 }, '"keep the frame" off: the whole window');
+        await right({}, { mode: 'windowed' });
+        assert.deepEqual(await layout(), { ...box, mode: 'windowed', top: 16, bottom: 18, left: 18, right: 286 }, 'windowed: mirrored too');
+        // Over the page: a notice in the card's corner by the sidebar.
+        await ev(() => T.rtSetUi({ notice: { id: 'fs', text: 'Margin works in full screen.', actions: [{ id: 'no', label: 'Not now' }] } }));
+        const notice = (await ev(() => T.rtRect('.notice')))!;
+        assert.equal(notice.right, 1440 - 286 - 20, 'a notice 20 px in from the card\'s right');
+        await ev(() => T.rtSetUi({ notice: null }));
+        // The new-tab page beside it.
+        await right({}, { inNewTab: true, mode: 'inpage' });
+        assert.equal((await layout())!.right, 286, 'the new-tab page: beside the sidebar, which stays');
+        const [launcher, nav] = await ev(() => [T.rtRect('.launcher-slot')!, T.rtRect('.sidebar')!]);
+        assert.ok(launcher.right <= nav.left && launcher.left === 10, `the launcher in the card's place (${launcher.left}–${launcher.right})`);
+      });
+
+      await t.test('the sidebar on the right, on screen: the dots cut out exactly at the card, its lift and stepped shadow kept, the page clear', async () => {
+        for (const settings of [{}, { sidebarPinnedOpen: false }]) {
+          await mount({ container: 'document', settings: { sidebarSide: 'right', ...settings } });
+          const l = await layout();
+          await ev(() => { document.body.style.background = '#ff00ff'; });
+          await page.mouse.move(700, 450);
+          await page.evaluate(() => T.rtFrames(2));
+          const shot = decodePng(await page.screenshot());
+          const what = JSON.stringify(settings);
+          const bad = [];
+          for (let y = l.top; y < 900 - l.bottom; y += 7) for (let x = l.left; x < 1440 - l.right; x += 7) if (shot.at(x, y) !== '#ff00ff') bad.push([x, y, shot.at(x, y)]);
+          assert.deepEqual(bad.slice(0, 5), [], `${what}: the page shows through everywhere in its box`);
+          const r = 1440 - l.right, b = 900 - l.bottom;
+          const lift = (c: string) => { const [rr, gg, bb] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.abs(rr - 183) <= 3 && Math.abs(gg - 177) <= 3 && Math.abs(bb - 177) <= 3; };
+          assert.ok(lift(shot.at(l.left + 40, l.top - 1)), `${what}: its lift above: ${shot.at(l.left + 40, l.top - 1)}`);
+          assert.ok(lift(shot.at(l.left - 2, l.top + 40)), `${what}: its lift at its left: ${shot.at(l.left - 2, l.top + 40)}`);
+          assert.equal(shot.at(l.left + 40, b + 1), '#2b2340', 'the shadow under it');
+          assert.equal(shot.at(r + 1, l.top + 40), '#2b2340', 'the shadow at its right');
+          assert.equal(shot.at(r + 3, l.top + 5), '#2b2340', 'the shadow\'s second step');
+          assert.equal(shot.at(r + 3, l.top + 3), '#f3eee2', 'its stepped corner: the ground');
+          // The dots (a 16 px grid): cut out from the card's lift to past its shadow, no more and no less. The columns
+          // they're drawn in, beside the card: the nearest each side right up to the cut's edges.
+          const dotted = (c: string) => c !== '#f3eee2' && c !== '#ff00ff' && c !== '#2b2340' && !lift(c);
+          const cols: number[] = [];
+          for (let x = 0; x < 1440; x++) for (let y = l.top + 40; y < l.top + 72; y++) if (dotted(shot.at(x, y))) { cols.push(x); break; }
+          const before = cols.filter((x) => x < l.left - 2), inside = cols.filter((x) => x >= l.left - 2 && x < r + 4), after = cols.filter((x) => x >= r + 4);
+          assert.deepEqual(inside, [], `${what}: no dots on the card, its lift or its shadow`);
+          assert.ok(before.length && Math.max(...before) >= l.left - 2 - 16, `${what}: dots in the frame at the card's left, up to its lift (${before})`);
+          assert.ok(after.length && Math.min(...after) < r + 4 + 16, `${what}: dots from just past its shadow (${after.slice(0, 4)})`);
+          // (The grid's own columns: none missing right of the cut, so it ends where the shadow does.)
+          const grid = (x: number) => cols.includes(x) || cols.includes(x - 1) || cols.includes(x + 1);
+          for (let x = 8 + 16 * Math.ceil((r + 6 - 8) / 16); x < 1440 - 8; x += 16) assert.ok(grid(x), `${what}: the dots' column at ${x}`);
         }
       });
 

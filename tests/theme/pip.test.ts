@@ -202,6 +202,9 @@ for (const [name, engine] of ENGINES) {
       await page.evaluate(() => { const pip = (window as any).pip; pip.pinch('ended', 2, null); });
       await settled((b) => b.w === 400 && b.x === SECOND.left + SECOND.width - PIP.inset - 400);
       assert.deepEqual((await state()).rest, { corner: 'br', tucked: null });
+      // (Its new size said to its page once the pinch's motion is over: a frame or more after its box, later on a slow
+      // runner; waited for here so it isn't counted with the buttons below.)
+      await page.waitForFunction(() => (window as any).performed.some((p: any) => p[0] === 'pip.size' && p[1]?.width >= 400));
 
       // The pointer over it, as the app says (WebKit's :hover follows nothing in a panel that isn't key): its buttons show.
       await page.evaluate(() => (window as any).pip.hoverAt(20, 20));

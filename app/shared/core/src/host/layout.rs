@@ -147,8 +147,9 @@ pub fn within(frame: &Rect, area: &Rect) -> Rect {
 }
 
 /// Where a window that can't be smaller than `min` goes for a page area: the page area itself when it's at least
-/// that big; else that minimum (within the area), its right edge and top the page area's, what's wider lying under
-/// Margin's sidebar. Never a size the window can't take: a tile narrower than its window's minimum makes the app
+/// that big; else that minimum (within the area), its top the page area's and its edge away from Margin's sidebar the
+/// page area's, what's wider lying under the sidebar (`sidebar_right`: the side with more of the area beside the page,
+/// the sidebar on the left or the right, Settings › Appearance). Never a size the window can't take: a tile narrower than its window's minimum makes the app
 /// leave it (2026-11-18: Weather, minimum 1048 wide, into a full-screen Space of its own 24 ms after its tile was sent
 /// 1046 wide).
 pub fn fit(page: &Rect, min: Option<Size>, area: &Rect) -> Rect {
@@ -158,7 +159,18 @@ pub fn fit(page: &Rect, min: Option<Size>, area: &Rect) -> Rect {
     }
     let width = page.width.max(min.width.ceil().min(area.width));
     let height = page.height.max(min.height.ceil().min(area.max_y() - page.min_y()));
-    Rect::new((page.max_x() - width).max(area.min_x()), page.min_y(), width, height)
+    let x = if sidebar_right(page, area) {
+        page.min_x().min(area.max_x() - width)
+    } else {
+        (page.max_x() - width).max(area.min_x())
+    };
+    Rect::new(x, page.min_y(), width, height)
+}
+
+/// Whether Margin's sidebar is right of a page area: more of the area beside the page on its right than on its left
+/// (the sidebar's side, Settings › Appearance; hidden, the frame's sides alike: the left, as before).
+pub fn sidebar_right(page: &Rect, area: &Rect) -> bool {
+    area.max_x() - page.max_x() > page.min_x() - area.min_x() + 0.5
 }
 
 /// A split pane's window frame when the pane is narrower (or, stacked, lower) than its window can be
@@ -614,6 +626,15 @@ mod tests {
         assert_eq!(fit(&page, Some(Size::new(1600.2, 640.0)), &p.area), Rect::new(0.0, 41.0, 1512.0, 933.0));
         // Taller: down to the area's bottom at most.
         assert_eq!(fit(&page, Some(Size::new(900.0, 2000.0)), &p.area).height, 941.0);
+        // The sidebar on the right (more of the area right of the page): the left edge the page's, what's wider under
+        // the sidebar; wider than the area, the area's width from its left still.
+        let right = Rect::new(8.0, 41.0, 1000.0, 933.0);
+        assert!(sidebar_right(&right, &p.area) && !sidebar_right(&page, &p.area));
+        assert_eq!(fit(&right, Some(Size::new(1048.0, 640.0)), &p.area), Rect::new(8.0, 41.0, 1048.0, 933.0));
+        assert_eq!(fit(&right, Some(Size::new(1600.2, 640.0)), &p.area), Rect::new(0.0, 41.0, 1512.0, 933.0));
+        // Hidden (the frame's sides alike): as before, the right edge the page's.
+        let even = Rect::new(8.0, 41.0, 1496.0, 933.0);
+        assert!(!sidebar_right(&even, &p.area));
     }
 
     #[test]

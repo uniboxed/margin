@@ -355,8 +355,14 @@ export function createBackground({ doc, container, onChange }: {
     for (const el of [pic, wash]) { el.style.background = 'none'; el.style.opacity = '0'; }
     colors.style.background = g.lights ?? 'none';
     colors.style.opacity = g.lights ? '1' : '0';
-    colors.style.right = 'auto';
-    colors.style.width = `${Math.max(0, Math.round(box?.left ?? 0))}px`;
+    // (The sidebar on the right, more of the window right of the card than left of it: the lights there, as the theme
+    // draws them on its sidebar's side, turned round, ui/sidebar-side.ts.)
+    const width = size.width || (doc.defaultView?.innerWidth ?? 0);
+    const right = !!box && width - (box.left + box.width) > box.left + 0.5;
+    colors.style.left = right ? 'auto' : '';
+    colors.style.right = right ? '0' : 'auto';
+    colors.style.transform = right ? 'scaleX(-1)' : '';
+    colors.style.width = `${Math.max(0, Math.round(right ? width - (box!.left + box!.width) : box?.left ?? 0))}px`;
     const mask = g.lights ? 'linear-gradient(to right, #000 0, #000 62%, transparent 100%)' : '';
     colors.style.setProperty('-webkit-mask-image', mask);
     colors.style.setProperty('mask-image', mask);
@@ -501,7 +507,7 @@ export function createBackground({ doc, container, onChange }: {
       if (!input || (!bg && !ground) || input.spaceId === shownId) { dropPreview(); return null; }
       // (Another theme's ground: drawn as it is, its key what it's drawn from and where the page card's edge is.)
       const at = bg ? lookFor(input, bg) : {
-        key: JSON.stringify(['ground', input.spaceId, ground, Math.round(box?.left ?? 0)]),
+        key: JSON.stringify(['ground', input.spaceId, ground, Math.round(box?.left ?? 0), Math.round((box?.left ?? 0) + (box?.width ?? 0))]),
         draw: () => null,
       };
       if (!preview || preview.spaceId !== input.spaceId || preview.ground !== !!ground) {

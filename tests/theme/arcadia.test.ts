@@ -23,7 +23,7 @@ import type { Harness, HarnessRt } from './harness.ts';
 import { clipPathBox, hitRects } from '../../app/shared/ui/host-app.ts';
 import { switchEasing } from '../../extension/shared/space-swipe.ts';
 import { frames } from '../support/frames.ts';
-import { SLOW, scaled, until, untilOr } from '../support/wait.ts';
+import { SLOW, scaled, until, untilOr, elapse } from '../support/wait.ts';
 import { motion } from '../support/motion.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
@@ -545,6 +545,7 @@ for (const [name, engine] of ENGINES) {
         const f = await form();
         assert.deepEqual(f.select, [
           ['arcadia', ['Arcadia', 'Neubrutalism', 'Pixel', 'Liquid Glass', 'Material']],
+          ['left', ['Left', 'Right']],
           // (Edit Theme Color's ticks: a browser's page plays no haptics, so no Haptics only.)
           ['auto', ['Automatic: a click', 'A click', 'Off']],
           ['global', ['Global across Spaces', 'Per browser profile']],
@@ -647,6 +648,106 @@ for (const [name, engine] of ENGINES) {
             assert.match(c.edge ?? '', /inset/, 'the tile outlined');
           }],
         ],
+      });
+
+      // Settings › Appearance › Sidebar position (ui/sidebar-side.ts): Arcadia draws its sidebar on the right too, its
+      // layout mirrored (nothing in it turned round); the left as it always was.
+      await t.test('the sidebar on the right: docked, hidden (in the frame or not) and out over the page, the left\'s layout mirrored; its zone and resize handle by the page; the command bar centred; the Library in from the right', async () => {
+        const W = 1280, H = 800;
+        const mount = (o: Record<string, unknown>) => page.evaluate((o) => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', container: 'document', ...o } as any), o);
+        const box = (s: string) => page.evaluate((s) => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width }; }, s);
+        const still = () => page.waitForFunction(() => [...document.querySelectorAll('.margin-sidebar, .library')].every((el) => el.getAnimations().length === 0));
+        const side = () => page.evaluate(() => document.querySelector('.arcadia')!.getAttribute('data-side'));
+        const near1 = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} vs ${b}`);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        try {
+          // Docked: the left's insets swapped; the sidebar at the window's right edge, the page's box at its left.
+          await mount({});
+          assert.equal(await side(), 'left', 'the left by default');
+          const left = (await layout())!;
+          await mount({ settings: { sidebarSide: 'right' } });
+          assert.equal(await side(), 'right');
+          const right = (await layout())!;
+          assert.deepEqual(right, { ...left, left: left.right, right: left.left }, 'the page card mirrored: its left inset the left\'s right and back');
+          const sidebar = (await box('.margin-sidebar'))!;
+          assert.deepEqual([sidebar.right, sidebar.width], [W, 260], 'the sidebar at the window\'s right edge');
+          const pageBox = (await box('m-page'))!;
+          near1(pageBox.left, left.right, 'the page\'s box: its left the left\'s right inset');
+          near1(W - pageBox.right, left.left, 'its right the left\'s left inset');
+          // The resize handle straddles its left edge (the page's side), its pill just inside it.
+          const resizer = (await box('.resizer'))!;
+          assert.deepEqual([resizer.left, resizer.right], [sidebar.left - 4, sidebar.left + 8], 'the resize handle on the sidebar\'s left edge');
+          assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.resizer')!, '::after').left), '6px', 'its pill 2 px in from the page');
+          // A wider sidebar: the page beside it, on the left.
+          await mount({ settings: { sidebarSide: 'right', themes: { arcadia: { sidebarWidth: 330 } } } });
+          assert.deepEqual([(await layout())!.left, (await layout())!.right], [8, 330]);
+
+          // The command bar: its layer beside the sidebar (on the left), the panel centred on the window.
+          await mount({ settings: { sidebarSide: 'right' } });
+          await page.evaluate(() => T.rtDispatch('palette.open'));
+          await page.waitForFunction(() => !!document.querySelector('.palette'));
+          const layer = (await box('.palette-layer'))!;
+          assert.deepEqual([layer.left, layer.right], [0, W - 260], 'the layer up to the sidebar');
+          const bar = (await box('.palette'))!;
+          near1((bar.left + bar.right) / 2, W / 2, 'the panel centred on the window');
+          await page.evaluate(() => T.rtDispatch('palette.close'));
+
+          // Hidden in the frame: the page as on the left; the hover zone at the right edge, the sidebar off past it.
+          await mount({ settings: { sidebarPinnedOpen: false } });
+          const hiddenLeft = (await layout())!;
+          await mount({ settings: { sidebarSide: 'right', sidebarPinnedOpen: false } });
+          assert.deepEqual(await layout(), hiddenLeft, 'the page in the frame, as on the left');
+          const zone = (await box('.peek-zone'))!;
+          assert.ok(zone.width > 0 && zone.right === W, `the hover zone at the right edge (${JSON.stringify(zone)})`);
+          await still();
+          const off = (await box('.margin-sidebar'))!;
+          assert.ok(off.left >= W, `hidden: off past the right edge (${off.left})`);
+          // Out over the page: from the right edge, in the card's frame.
+          await page.mouse.move(2, 400);
+          await elapse(50, 'the left edge must bring nothing out');
+          assert.equal(await page.evaluate(() => T.rtVm().sidebar), 'hidden', 'the left edge brings nothing out');
+          await page.mouse.move(W - 1, 400);
+          await page.waitForFunction(() => T.rtVm().sidebar === 'peek');
+          await still();
+          const out = (await box('.margin-sidebar'))!;
+          assert.deepEqual([out.right, out.top, out.bottom, out.width], [W - hiddenLeft.right, hiddenLeft.top, H - hiddenLeft.bottom, 260], 'out over the page from the right edge, in the card\'s frame');
+          assert.deepEqual(await layout(), hiddenLeft, 'moving nothing');
+          await page.evaluate(() => T.rtSetUi({ sidebar: null }));
+          await page.mouse.move(640, 400);
+          // No frame: the whole window, as on the left.
+          await mount({ settings: { sidebarSide: 'right', sidebarPinnedOpen: false, frameWhenHidden: false } });
+          assert.deepEqual([(await layout())!.left, (await layout())!.right, (await layout())!.radius], [0, 0, 0], 'no frame: the whole window');
+
+          // The Library: in from the right (half way: half of it in), the page beside it at the left, room made.
+          await mount({ mode: 'windowed', settings: { sidebarSide: 'right' } });
+          await page.evaluate(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); T.rtDispatch('library.open'); });
+          await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open);
+          await still();
+          const lib = (await box('.library'))!;
+          assert.deepEqual([lib.right, lib.width], [W, 417], 'open: at the window\'s right edge');
+          assert.deepEqual([(await layout())!.left, (await layout())!.right], [8, 417], 'the page beside it, room made');
+          assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.margin-sidebar')!).transform), 'matrix(0.9, 0, 0, 0.9, -27, 0)', 'the space under it drifted left');
+          const rail = (await box('.lib-rail'))!;
+          assert.deepEqual([rail.right, (await box('.lib-main'))!.right], [W - 8, W - 112], 'its rail at the right, the section beside it');
+          await page.evaluate(() => { const r = document.querySelector('.arcadia') as HTMLElement; r.setAttribute('m-library-swipe', ''); r.style.setProperty('--m-library-progress', '0.5'); });
+          near1((await box('.library'))!.left, W - 417 / 2, 'half way in: half of it in from the right');
+          await page.evaluate(() => { const r = document.querySelector('.arcadia') as HTMLElement; r.removeAttribute('m-library-swipe'); r.style.removeProperty('--m-library-progress'); T.rtDispatch('library.close'); });
+          await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open);
+          // Margin's own window (m-page-slides): the page slides left past the window's edge, its width kept.
+          await mount({ mode: 'windowed', settings: { sidebarSide: 'right' } });
+          const before = (await layout())!;
+          await page.evaluate(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); r.setAttribute('m-page-slides', ''); T.rtDispatch('library.open'); });
+          await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open);
+          await page.waitForFunction(() => (T.rtLayouts().at(-1)?.right ?? 0) === 417);
+          const slid = (await layout())!;
+          assert.deepEqual([slid.right, slid.left, W - slid.left - slid.right], [417, before.left - (417 - 260), W - before.left - before.right], 'slid left past the edge, as wide as before');
+          await page.evaluate(() => T.rtDispatch('library.close'));
+          await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open);
+        } finally {
+          await page.evaluate(() => { const r = document.querySelector('.arcadia'); r?.removeAttribute('m-page-state'); r?.removeAttribute('m-page-slides'); });
+          await page.emulateMedia({ reducedMotion: 'no-preference' });
+          await page.mouse.move(640, 400);
+        }
       });
 
       await t.test('no request was made, no error thrown', () => {
@@ -1865,6 +1966,49 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtWheelPhase('ended'));
         await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: scaled(1000) });
         await ev(() => T.rtDispatch('newSpace.cancel'));
+      });
+
+      await t.test('the sidebar on the right: the ends swapped, the Library past the last space coming in from the right with the fingers, the pull past the first at the sidebar\'s left edge', async () => {
+        await fresh();
+        await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, sidebarSide: 'right' } }; rt.host.setState(rt.mock.state); });
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.side === 'right', null, { timeout: scaled(2000) });
+        const ids = await ev(() => (window as any).__rt.mock.state.spaces.map((s: any) => s.id) as string[]);
+        const width = (await rect('.margin-sidebar'))!.width;
+        // Past the first space (the fingers going right): no Library; on past it, the pull, its light at the left edge.
+        assert.equal((await ends()).space, ids[0]);
+        await ev(() => T.rtWheelPhase('began'));
+        await ev(() => T.rtTrackpadRun('.space-title .title', Array(36).fill(-20)));
+        let pulled!: Awaited<ReturnType<typeof ends>>;
+        await untilOr(async () => { pulled = await ends(); return pulled.pull && pulled.armed; }, { timeout: 3000 });
+        assert.deepEqual([pulled.swipe, pulled.pull, pulled.armed], [false, true, true], 'the pull, armed: no Library that way');
+        const sb = (await rect('.margin-sidebar'))!, glow = (await rect('.pull-glow'))!;
+        assert.ok(glow.left < sb.left + 84 && glow.right <= sb.left + 84, `its light at the sidebar's left edge (${glow.left}–${glow.right}, the sidebar from ${sb.left})`);
+        await ev(() => T.rtWheelPhase('ended'));
+        await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: scaled(1000) });
+        await ev(() => T.rtDispatch('newSpace.cancel'));
+        await page.waitForFunction(() => !(window as any).__rt.runtime.vm.newSpace, null, { timeout: scaled(1000) });
+        // The last space: past it (the fingers going left), the Library, in from the window's right edge as far as they go.
+        await ev((id) => T.rtDispatch('space.switch', id), ids.at(-1)!);
+        await page.waitForFunction((id) => (window as any).__rt.runtime.vm.space.id === id && !document.querySelector('.margin-sidebar')!.classList.contains('m-settling'), ids.at(-1)!, { timeout: scaled(3000) });
+        await away();
+        await ev(() => T.rtWheelPhase('began'));
+        await ev(() => T.rtTrackpadRun('.space-title .title', Array(8).fill(20)));
+        let held!: Awaited<ReturnType<typeof ends>>;
+        await untilOr(async () => { held = await ends(); return Math.abs(parseFloat(held.progress) - 80 / width) < 0.002; }, { timeout: 3000, interval: 25 });
+        assert.equal(held.swipe, true, 'the Library coming in');
+        assert.equal(held.offset, '0px', 'nothing of the space moves with the fingers');
+        const lib = (await rect('.library'))!;
+        assert.ok(Math.abs(lib.left - (1280 - 417 * parseFloat(held.progress))) < 1, `sliding in from the right (its left edge at ${lib.left})`);
+        await ev(() => T.rtTrackpadRun('.space-title .title', Array(12).fill(20)));
+        await ev(() => T.rtWheelPhase('ended'));
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open, null, { timeout: scaled(2000) });
+        assert.equal((await ends()).space, ids.at(-1), 'no switch of space');
+        // Back: the fingers going right, over the Library.
+        await ev(() => T.rtWheelPhase('began'));
+        await ev(() => T.rtTrackpadRun('.library .lib-main', Array(24).fill(-20)));
+        await ev(() => T.rtWheelPhase('ended'));
+        await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open && !document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'), null, { timeout: scaled(2000) });
+        assert.equal((await ends()).space, ids.at(-1), 'closed, the same space');
       });
 
       await t.test('Margin.app\'s window: the palette\'s View Archive (the core\'s command) opens the Library at its Archive', async () => {

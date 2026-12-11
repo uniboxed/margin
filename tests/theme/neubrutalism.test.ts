@@ -12,6 +12,7 @@
 // `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { elapse } from '../support/wait.ts';
 import { inflateSync } from 'node:zlib';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
@@ -327,6 +328,110 @@ for (const [name, engine] of ENGINES) {
             assert.equal(shot.at(l.left - 1, l.top + 60), INK, 'and at its left');
           }
         }
+      });
+
+      await t.test('the sidebar on the right (Settings › Appearance › Sidebar position): the left\'s layout mirrored, docked, hidden, peeking, windowed and beside the launcher', async () => {
+        type Box = { left: number, right: number, top: number, bottom: number, width: number };
+        type Way = { settings?: Record<string, unknown>, mode?: string, inNewTab?: boolean, peek?: boolean };
+        const parts = ['.sidebar', 'm-page', '.resizer', '.peek-zone', '.load-bar', '.page-over', 'm-page-loader', 'm-launcher'];
+        const measure = async (side: 'left' | 'right', o: Way) => {
+          await mount({ mode: o.mode, inNewTab: o.inNewTab, settings: { ...o.settings, sidebarSide: side } });
+          if (o.peek) { await ev(() => T.rtSetUi({ sidebar: 'peek' })); await page.evaluate(() => T.rtFrames(2)); }
+          const l = await layout();
+          const boxes = await ev((ss) => ss.map((s) => (T.rtCount(s) ? T.rtRect(s) : null)), parts);
+          return { l, boxes: boxes as (Box | null)[], side: await ev(() => T.rtAttr('.nb', 'data-side')) };
+        };
+        const states: [string, Way][] = [
+          ['docked', {}], ['hidden', { settings: { sidebarPinnedOpen: false } }], ['peeking', { settings: { sidebarPinnedOpen: false }, peek: true }],
+          ['hidden, no frame', { settings: { sidebarPinnedOpen: false, frameWhenHidden: false } }],
+          ['peeking, no frame', { settings: { sidebarPinnedOpen: false, frameWhenHidden: false }, peek: true }],
+          ['windowed', { mode: 'windowed' }], ['beside the launcher', { inNewTab: true }],
+        ];
+        for (const [what, o] of states) {
+          const a = await measure('left', o);
+          const b = await measure('right', o);
+          assert.deepEqual([a.side, b.side], ['left', 'right'], `${what}: the root says its side`);
+          assert.deepEqual([b.l.left, b.l.right, b.l.top, b.l.bottom, b.l.radius], [a.l.right, a.l.left, a.l.top, a.l.bottom, a.l.radius], `${what}: the page's box mirrored (${JSON.stringify([a.l, b.l])})`);
+          parts.forEach((s, i) => {
+            const [p, q] = [a.boxes[i], b.boxes[i]];
+            assert.equal(!p || !p.width, !q || !q.width, `${what}: ${s} drawn on both sides or neither`);
+            if (!p || !q || !p.width) return;
+            const ok = Math.abs(q.left - (1440 - p.right)) <= 1 && Math.abs(q.right - (1440 - p.left)) <= 1 && Math.abs(q.top - p.top) <= 1 && Math.abs(q.bottom - p.bottom) <= 1;
+            assert.ok(ok, `${what}: ${s} mirrored (left ${JSON.stringify(p)}, right ${JSON.stringify(q)})`);
+          });
+        }
+        // Docked: the sidebar at the right frame, the card at the left one, the handle in the gutter on the sidebar's left edge.
+        await mount({ settings: { sidebarSide: 'right' } });
+        assert.deepEqual(await layout(), { width: 1440, height: 900, windowId: 1, mode: 'fullscreen', left: 12, top: 8, right: 278, bottom: 12, radius: 12 });
+        const [side, card, handle] = await ev(() => [T.rtRect('.sidebar')!, T.rtRect('m-page')!, T.rtRect('.resizer')!]);
+        assert.deepEqual([side.left, side.right, card.left, card.right], [1174, 1430, 10, 1164]);
+        assert.ok(handle.left > card.right && handle.right <= side.left, `the handle between the card and the sidebar (${JSON.stringify([card, handle, side])})`);
+        // The toggle's icon turned round (its divider toward the sidebar); a row's insides as on the left.
+        assert.equal(await computed('.side-toggle .ico', 'transform'), 'matrix(-1, 0, 0, 1, 0, 0)');
+        const row = (await ev(() => T.rtRect('.today .tab')))!;
+        const icon = (await ev(() => T.rtRect('.today .tab .fav')))!;
+        assert.ok(icon.left - row.left < 20, 'a row\'s icon still at its left');
+        // Dragged toward the page (leftward), the handle widens the sidebar.
+        await ev(() => T.rtSentClear());
+        await page.mouse.move(handle.x, handle.y);
+        await page.mouse.down();
+        await page.mouse.move(handle.x - 20, handle.y, { steps: 2 });
+        await page.mouse.move(handle.x - 50, handle.y, { steps: 3 });
+        await page.mouse.up();
+        assert.deepEqual((await ev(() => T.rtSent())).filter(([k]) => k === 'updateSettings').at(-1), ['updateSettings', { patch: { sharedSidebarWidth: 306 } }]);
+        // Hidden: the pointer at the right edge brings it out, at the left edge nothing.
+        await mount({ container: 'document', settings: { sidebarSide: 'right', sidebarPinnedOpen: false } });
+        await layout();
+        const zone = (await ev(() => T.rtRect('.peek-zone')))!;
+        assert.equal(zone.right, 1440, 'the zone at the right edge');
+        await page.mouse.move(700, 450);
+        await page.mouse.move(2, 450);
+        await elapse(150, 'the hover zone\'s delay: the left edge must bring nothing out');
+        assert.equal((await ev(() => T.rtVmFull())).sidebar, 'hidden', 'the left edge: nothing');
+        await page.mouse.move(1438, 450);
+        await page.waitForFunction(() => T.rtVmFull().sidebar === 'peek');
+        const out = (await ev(() => T.rtRect('.sidebar')))!;
+        assert.deepEqual([out.right, out.top], [1430, 10], 'out from the right, floating in from the edge');
+        await page.mouse.move(700, 450);
+      });
+
+      await t.test('the sidebar on the right: the ground\'s dots never over the card, everywhere else as on the left (light and dark)', async () => {
+        for (const scheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme: scheme });
+          for (const sidebarSide of ['left', 'right']) {
+            for (const settings of [{}, { sidebarPinnedOpen: false }]) {
+              await mount({ container: 'document', settings: { ...settings, sidebarSide } });
+              const l = await layout();
+              await ev((c) => {
+                document.body.style.background = c;
+                // (The sidebar's contents out of sight, its ground left: what's under them is the dots' to draw.)
+                if (!document.getElementById('no-rows')) document.head.insertAdjacentHTML('beforeend', '<style id="no-rows">.sidebar > * { visibility: hidden !important; }</style>');
+              }, PAGE);
+              await page.mouse.move(700, 450);
+              await page.evaluate(() => T.rtFrames(2));
+              const shot = decodePng(await page.screenshot());
+              const card = (await ev(() => T.rtRect('m-page')))!;
+              const what = `${scheme}, ${sidebarSide}, ${JSON.stringify(settings)}`;
+              const over = [];
+              const bare = [];
+              let dots = 0;
+              // Each dot's centre (an 18 px grid from the window's corner) against the ground between dots.
+              for (let cy = 9; cy < 900; cy += 18) {
+                for (let cx = 9; cx < 1440; cx += 18) {
+                  const inCard = cx >= l.left + 14 && cx < 1440 - l.right - 14 && cy >= l.top + 14 && cy < 900 - l.bottom - 14;
+                  const nearCard = cx >= card.left && cx < card.right + 6 && cy >= card.top && cy < card.bottom + 6; // (its hard shadow: 4 px, 5 in dark)
+                  if (inCard && shot.at(cx, cy) !== PAGE) over.push([cx, cy, shot.at(cx, cy)]);
+                  if (!nearCard) { dots++; if (shot.at(cx, cy) === shot.at(cx - 9, cy - 9)) bare.push([cx, cy, shot.at(cx, cy)]); }
+                }
+              }
+              assert.deepEqual(over.slice(0, 5), [], `${what}: no dot over the card`);
+              assert.ok(dots > 20, `${what}: ground to check (${dots})`);
+              assert.deepEqual(bare.slice(0, 5), [], `${what}: a dot everywhere on the ground (${bare.length} of ${dots} missing)`);
+            }
+          }
+          await ev(() => document.getElementById('no-rows')?.remove());
+        }
+        await page.emulateMedia({ colorScheme: null });
       });
 
       await t.test('two looks, the boards\': Soft brutal in light system mode, Night ink in dark', async () => {

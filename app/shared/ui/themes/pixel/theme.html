@@ -1,4 +1,4 @@
-<div class="pixel" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-class:framed="{{window.frameWhenHidden}}" m-class:newtab="{{launcher}}" m-style:--space="{{space.color}}">
+<div class="pixel" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-class:framed="{{window.frameWhenHidden}}" m-class:newtab="{{launcher}}" m-style:--space="{{space.color}}">
 
   <!-- Pixel: an 8-bit game, calm, light ("Paper arcade") and dark ("Quiet
        night"). A dotted ground with the sidebar straight on it, notched
@@ -22,7 +22,7 @@
       </div>
 
       <div class="toolbar">
-        <button class="btn hl press tool" aria-label="Toggle sidebar" m-attr:aria-pressed="{{window.sidebarOpen}}" m-action="sidebar.toggle">
+        <button class="btn hl press tool side-toggle" aria-label="Toggle sidebar" m-attr:aria-pressed="{{window.sidebarOpen}}" m-action="sidebar.toggle">
           <svg class="pix wide" viewBox="0 0 8 7" aria-hidden="true"><path d="M0 0h8v1H0zM0 6h8v1H0zM0 1h1v5H0zM7 1h1v5H7zM3 1h1v5H3z"></path></svg>
         </button>
         <div class="grow"></div>

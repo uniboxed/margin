@@ -101,6 +101,9 @@ export const THEME_SCHEMA = Object.freeze({
       check: 'layout',
       properties: {
         reveal: { enum: EDGES },
+        // The sides it draws its sidebar on (Settings › Appearance: Sidebar position; ui/sidebar-side.ts): its
+        // template's own (`reveal`'s) and, with `[data-side]` rules, the other.
+        sides: { type: 'array', items: { enum: ['left', 'right'] }, maxItems: 2, uniqueItems: true },
         sidebarMin: { type: 'number', minimum: 0, maximum: 2000 },
         sidebarMax: { type: 'number', minimum: 0, maximum: 2000 },
         sidebarDefault: { type: 'number', minimum: 0, maximum: 2000 },

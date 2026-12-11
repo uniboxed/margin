@@ -37,7 +37,8 @@ test('Liquid Glass asks for the system\'s materials; no other built-in theme doe
   assert.equal(clean.manifest.systemMaterials, true);
   assert.equal(wantsSystemMaterials(t.manifest), true);
   for (const id of PACKAGE_THEMES.filter((x) => x !== 'liquid-glass')) {
-    assert.equal(wantsSystemMaterials(readTheme(GLASS.replace('liquid-glass', id)).manifest), false, id);
+    // (Its own folder swapped: a checkout's path may name liquid-glass too.)
+    assert.equal(wantsSystemMaterials(readTheme(GLASS.replace(/liquid-glass([\\/])$/, `${id}$1`)).manifest), false, id);
   }
 });
 

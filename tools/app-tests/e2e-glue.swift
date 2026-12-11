@@ -746,9 +746,10 @@ func glueScenario() async {
     fake.tell(["do": "send", "id": "S", "msg": ["k": "push", "windowId": 90, "msg": ["type": "media", "sources": none]]])
     _ = await until(3) { fake.all("sent").count >= sentBefore + 3 }
     let gone = await waitJS(c.webView, "return !document.querySelector('.mini-player')")
-    // (The copy's pushes only: the library's own state may come too, an item's last use written as its sound stops,
-    // auto-archive's: session/archive.rs.)
-    let passed = c.pushed.suffix(c.pushes - before).filter { !$0.contains(#""type":"state""#) }
+    // (The copy's pushes only, the kinds sent here: the session's own may come too, the library's state (an item's last
+    // use written as its sound stops, auto-archive's: session/archive.rs) and a page's pageQuiet as the items in front
+    // above settle; counting those failed this now and then on a busy runner.)
+    let passed = c.pushed.suffix(c.pushes - before).filter { $0.contains(#""type":"media""#) || $0.contains(#""type":"peekOpen""#) }
     check("mini player: gone once the copy has no sources; a push not passed on, or for the person's own window, never reaches the page",
           gone && passed.count == 1 && passed.first.map { $0.contains(#""type":"media""#) && $0.contains(#""sources":[]"#) } == true, "\(passed) sent \(fake.all("sent").count - sentBefore)")
   }

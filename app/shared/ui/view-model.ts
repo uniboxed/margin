@@ -45,6 +45,7 @@ export type WindowMode = 'fullscreen' | 'windowed' | 'inpage';
 export type SidebarState = 'open' | 'hidden' | 'peek';
 export type UiState = {
   windowId?: number | null,
+  sidebarSide?: 'left' | 'right',
   tabId?: number | null,
   mode?: WindowMode,
   focused?: boolean,
@@ -341,7 +342,7 @@ export type ViewModel = {
   ready: boolean,
   window: {
     id: number | null, mode: WindowMode, focused: boolean, sidebar: SidebarState,
-    sidebarOpen: boolean, peek: boolean, pinnedOpen: boolean, pageOutside: boolean, frameWhenHidden: boolean,
+    sidebarOpen: boolean, peek: boolean, pinnedOpen: boolean, pageOutside: boolean, frameWhenHidden: boolean, side: 'left' | 'right',
   },
   space: SpaceView,
   spaces: SpaceChip[],
@@ -563,6 +564,8 @@ function fresh(input: ViewModelInput): ViewModel {
     pageOutside: !!ui.pageOutside,
     // The sidebar hidden: Margin's frame stays around the page (a setting).
     frameWhenHidden: state?.settings?.frameWhenHidden !== false,
+    // Which side the sidebar is on (the runtime's: the person's choice where the theme draws it there; ui/sidebar-side.ts).
+    side: ui.sidebarSide === 'right' ? 'right' as const : 'left' as const,
   };
   const paletteUi = ui.palette ?? {};
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;
