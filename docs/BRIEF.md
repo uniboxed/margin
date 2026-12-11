@@ -1,6 +1,6 @@
 # Margin's Brief: Dia's daily brief, read, and the plan for Margin's own
 
-Plan, 2026-12-11. The decisions in §9 were taken as recommended (Tirth, 2026-12-11; `DECISIONS.md` "The Brief").
+Plan, 2026-12-11. The decisions in §9 were taken as recommended (Tirth, 2026-12-11; `decisions/2026-12-11-brief-core-data-and-rules.md`).
 Step 1 is under way (`feat/brief-core`): margin-core's `brief/` module (§8).
 
 Dia (The Browser Company, 1.61.0) gives each morning a **Brief**: what happened across the person's work apps, grouped
