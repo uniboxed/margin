@@ -161,6 +161,23 @@ export function installSwipe(rt: Rt) {
     if (p?.made.has(id)) { const m = p.made.get(id)!; p.made.delete(id); return m; }
     return render(id);
   }
+  // Ahead, while nothing goes on: after the sidebar is drawn, once that frame is on screen and no swipe, slide or other
+  // gesture is under way, the two spaces beside the one shown are made, so the touch finds them ready (made at the
+  // touch, they took the page 11-25 ms then: 2026-12-11, Tirth: "sure", to making them while Margin is idle). Asked
+  // once however many drawings come before that frame; nothing made again while they're still good (`prepare`). A theme
+  // with no space swipe (no `m-swipe="spaces"`): nothing.
+  let aheadFrame = 0;
+  function prepareAhead() {
+    if (aheadFrame || swiping) return;
+    aheadFrame = requestAnimationFrame(() => {
+      rt.later(() => {
+        aheadFrame = 0;
+        if (swiping || Date.now() < holdUntil || rt.busy(api)) return;
+        if (!view.rootElement()?.querySelector('[m-swipe="spaces"]')) return;
+        prepareNeighbours();
+      }, 0);
+    });
+  }
   // Before a swipe (the fingers down, none under way): the two spaces beside the one shown.
   function prepareNeighbours() {
     const spaces = rt.vm?.spaces ?? [];
@@ -886,9 +903,9 @@ export function installSwipe(rt: Rt) {
     busy: () => swiping != null && !swiping.settling,
     /** Moving or settling (or just switched space by a swipe). */
     active: () => swiping != null || Date.now() < holdUntil,
-    destroy() { clearTimeout(endTimer); finish(); endWide(); },
+    destroy() { clearTimeout(endTimer); cancelAnimationFrame(aheadFrame); finish(); endWide(); },
     /** The space switched to after a settle is drawn: the copy beside it goes, the offset with it. */
-    afterRender(vm: ViewModel) { if (swiping?.dispatched && vm?.space?.id === swiping.target) finish(); },
+    afterRender(vm: ViewModel) { if (swiping?.dispatched && vm?.space?.id === swiping.target) finish(); prepareAhead(); },
   };
   return api;
 }
