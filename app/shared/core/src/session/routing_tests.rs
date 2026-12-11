@@ -396,6 +396,15 @@ fn the_uis_requests_routed() {
         );
     }
     assert_eq!(ui(&s, "theme.other", json!({}))["route"], json!("perform"), "only those five");
+    // Settings › Brief: the shell's, for the window that asked (docs/BRIEF.md §5).
+    for name in ["brief.ai.open", "brief.ai.set", "brief.ai.ask", "brief.ai.forget", "brief.ai.test"] {
+        assert_eq!(
+            ui(&s, name, json!({ "windowId": 3, "tier": "small" })),
+            json!({ "route": "brief", "name": name, "payload": { "windowId": 3, "tier": "small" }, "window": 3 }),
+            "{name}"
+        );
+    }
+    assert_eq!(ui(&s, "brief.other", json!({}))["route"], json!("perform"), "only those");
     // The command bar's New Window: the platform's, a Margin window of its own as ⌘N makes it; a pick learned and
     // Settings' clear: the library object's (library/learned.rs), as they came.
     assert_eq!(

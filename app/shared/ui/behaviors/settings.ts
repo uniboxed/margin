@@ -12,6 +12,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
 import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
+import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -82,6 +83,13 @@ export function installSettings(rt: Rt) {
 
   function save(el: Element, value: string | boolean) {
     const f = fieldOf(el);
+    // Settings › Brief: a tier's AI chosen, Margin.app's to keep (it may ask for a model's name first: ShellBrief.swift).
+    if (f?.id.startsWith(BRIEF_CHOOSE)) {
+      const ask = briefRequest(f.id, String(value));
+      const ok = !!ask && rt.host.perform?.(ask.name, ask.arg) === true;
+      if (!ok) sync();
+      return ok;
+    }
     // Theme, with a space shown: that space's theme (each space has its own, 2026-11-20; ui/space-theme.ts), checked as
     // any action against the themes Margin has. Without one: the profile's, as before.
     const spaceId = rt.vm?.space?.id;
@@ -150,8 +158,16 @@ export function installSettings(rt: Rt) {
     rt.host.perform?.('theme.store.open');
   }
 
+  // Settings › Brief drawn for the first time (Margin.app's word on it not had yet): asked for.
+  let briefAsked = false;
+  function askBrief() {
+    if (briefAsked || !rt.vm?.settingsForm?.fields.some((x) => x.id === 'briefAiLoading')) return;
+    briefAsked = true;
+    rt.host.perform?.('brief.ai.open');
+  }
+
   return {
-    afterRender() { sync(); askStore(); },
+    afterRender() { sync(); askStore(); askBrief(); },
     /** A button of the form (settings.run). */
     run(id: string) {
       const f = rt.vm?.settingsForm?.fields.find((x) => x.id === id && x.isButton);
@@ -181,6 +197,14 @@ export function installSettings(rt: Rt) {
       if (id.startsWith(STORE_TRY) && f) {
         status(id, 'Downloading it…');
         return rt.host.perform?.('theme.store.try', { id: id.slice(STORE_TRY.length) }) === true;
+      }
+      // Settings › Brief (Margin.app on the Mac): a model, port or key asked for in the app's own prompt, a key removed,
+      // a tier's AI tested (its line says what came of it).
+      if (f && isBriefField(id)) {
+        const ask = briefRequest(id);
+        if (!ask) return false;
+        if (id.startsWith(BRIEF_TEST)) status(id, 'Asking it…');
+        return rt.host.perform?.(ask.name, ask.arg) === true;
       }
       // A space transition's preview (Margin.app on the Mac): the one chosen played over this window as it is.
       if (id === 'previewTransition' && f) {

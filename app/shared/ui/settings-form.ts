@@ -18,6 +18,7 @@ import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH } from './theme-schema.
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
 import { TRANSITION_NAMES, TRANSITION_SETTINGS, transitionSetting } from './space-transitions.ts';
+import { briefFields, isBriefField } from './brief-settings.ts';
 
 /**
  * A field of the form. `kind` and one `is…` flag (a theme's m-if tests
@@ -179,6 +180,8 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     value: sideShown,
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
   }));
+  // The Brief's AI (Margin.app on the Mac: ui/brief-settings.ts), in its own category.
+  list.push(...briefFields(f.briefAi, status, field));
   // Edit Theme Color's ticks (M2.9 step 6, ui/picker/feedback.ts): haptics only where Margin.app plays them (`haptics`:
   // its own window, on the Mac), a click anywhere.
   const feedbackChoices = FEEDBACK_SETTINGS.filter((v) => v !== 'haptics' || f.haptics);
@@ -376,6 +379,8 @@ export const SETTINGS_CATEGORIES = Object.freeze([
   { id: 'browsing', label: 'Browsing', help: 'Searches, gestures and pages.' },
   // Margin.app on the Mac only (`features.appDock`): view-model.ts leaves it out elsewhere.
   { id: 'apps', label: 'Apps', help: 'Apps Margin opens in its window, and its split views.' },
+  // Margin.app on the Mac only (`features.briefAi`, ui/brief-settings.ts): view-model.ts leaves it out elsewhere.
+  { id: 'brief', label: 'Brief', help: 'Where the Brief’s AI answers come from.' },
   { id: 'keyboard', label: 'Keyboard', help: 'Shortcuts for Margin’s sidebar, tabs and spaces.' },
 ] as const);
 export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
@@ -392,6 +397,7 @@ export function categoryOf(id: string): SettingsCategory {
   if (TABS_FIELDS.has(id)) return 'tabs';
   if (BROWSING_FIELDS.has(id)) return 'browsing';
   if (APPS_FIELDS.has(id)) return 'apps';
+  if (isBriefField(id)) return 'brief';
   if (KEYBOARD_FIELDS.has(id)) return 'keyboard';
   if (id === AIR_TRAFFIC_GROUP || id === AIR_TRAFFIC_NONE || id.startsWith(AIR_TRAFFIC_TOGGLE) || id.startsWith(AIR_TRAFFIC_REMOVE)) return 'browsing';
   return 'appearance';

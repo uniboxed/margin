@@ -30,6 +30,7 @@ import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
+import { briefKey } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
@@ -1389,6 +1390,10 @@ function onMessage(msg: any) {
     // A Settings button's line from the app host's own work (Clear history…'s: ui/host-app.ts), its key one it says.
     case 'settingsStatus':
       if (msg.key === 'clearHistory') themeStatus(msg.key, String(msg.text ?? '').slice(0, 100), msg.error === true);
+      return;
+    // Settings › Brief (ShellBrief.swift): a choice refused, a key kept or removed, a Test's answer, on its own line.
+    case 'briefAiResult':
+      if (briefKey(msg.key)) themeStatus(msg.key, String(msg.message ?? '').slice(0, 300) || null, msg.ok !== true);
       return;
     case 'themeStoreBusy':
       if (storeKey(msg.key)) themeStatus(msg.key, String(msg.text ?? '').slice(0, 100));

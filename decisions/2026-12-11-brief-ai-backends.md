@@ -46,3 +46,12 @@ docs/BRIEF.md §5, step 2. margin-core's `brief/ai/` makes every call and reads 
   about 2.5 s); Claude Code was found and run, and its ended sign-in came back as "Claude Code isn't signed in: run
   claude in Terminal to sign in (…)". The keychain's save, replace, refusal of an empty or multi-line key, read and
   remove were run with a throwaway account. The unit checks never ask an AI and never touch the keychain.
+- **Settings › Brief:** a category of its own, in Margin.app's window on the Mac only (`features.briefAi`;
+  ui/brief-settings.ts), each theme drawing its icon. A choice per tier ("Quick work", "Writing the Brief"; "Not
+  chosen" at first), the model line under it, Choose the model…, Choose the port… (a local server), and Test, whose
+  line says what came of it in the provider's words. Keys, for the providers chosen or with one kept: Add, Replace,
+  Remove. Every request the page makes carries ids only (`brief.ai.*`, the core's `brief` route to ShellBrief.swift):
+  a model's name, a port and a key are typed in Margin.app's own prompt (a key in a secure field), so a key never
+  passes through a page. Choosing OpenRouter or a local server asks for the model first; cancelled, nothing changes.
+  Whether a key is kept is read from its Keychain item's attributes, never the key itself. Windows' window offers no
+  Brief settings yet (its route answers nothing).

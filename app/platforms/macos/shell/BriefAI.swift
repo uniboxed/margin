@@ -75,7 +75,14 @@ enum BriefKeys {
         return key.isEmpty ? nil : key
     }
 
-    nonisolated static func has(_ account: String) -> Bool { read(account) != nil }
+    // Whether one is kept, its attributes only: the key itself isn't read (nor any access to it asked for).
+    nonisolated static func has(_ account: String) -> Bool {
+        var q = query(account)
+        q[kSecReturnAttributes as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess
+    }
 
     // Kept in the login keychain, on this Mac only (never synced): Margin.app isn't signed with a keychain group, so the
     // data-protection keychain isn't open to it.

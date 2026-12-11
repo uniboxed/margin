@@ -71,6 +71,7 @@ import { capabilities } from '../../../extension/shared/capabilities.ts';
 import { deviceOf } from './picker/feedback.ts';
 import { USER_THEME_ID } from './themes/packages.ts';
 import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, clearedText } from './settings-form.ts';
+import { briefArg, briefState } from './brief-settings.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 
 // The engine as the app names it: `{ id, name }` (short words), else null.
@@ -693,6 +694,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The theme store (docs/THEME-STORE.md §4): Settings' Themes, in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
   (platform.features as any).themeStore = appWindow ? {} : false;
+  // Settings › Brief (docs/BRIEF.md §5): Margin.app's own window on the Mac (its app runs the AI chosen): what it was
+  // last told (`briefAi`), `{}` until then (Settings asks when Brief is drawn).
+  (platform.features as any).briefAi = appWindow && platform.os === 'mac' ? {} : false;
   // A theme per space (2026-11-20): Margin.app's own window draws each space's (its app picks the package by the space
   // the window shows); a browser's overlay draws its profile's, so it doesn't offer them (ui/space-theme.ts).
   (platform.features as any).spaceThemes = appWindow;
@@ -1123,6 +1127,18 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!appWindow || typeof arg?.id !== 'string' || !USER_THEME_ID.test(arg.id)) return false;
           void post('perform', { name, arg: { id: arg.id } }).catch(() => {});
           return true;
+        // Settings › Brief (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
+        // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
+        case 'brief.ai.open':
+        case 'brief.ai.set':
+        case 'brief.ai.ask':
+        case 'brief.ai.forget':
+        case 'brief.ai.test': {
+          const checked = (platform.features as any).briefAi ? briefArg(name, arg) : null;
+          if (!checked) return false;
+          void post('perform', { name, arg: checked }).catch(() => {});
+          return true;
+        }
         // The start screen's choices while Margin's start is held up (HostedSession.swift startupRetry, startupSkip).
         case 'startup.retry':
         case 'startup.skip':
@@ -1381,6 +1397,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           emit();
           return onMessage(msg);
         }
+        case 'briefAi':
+          // Settings › Brief as Margin.app says it (ShellBrief.swift): its AIs, each tier's choice, which keys it keeps.
+          if (!(platform.features as any).briefAi) return;
+          (platform.features as any).briefAi = briefState(msg);
+          rebuild();
+          return emit();
         case 'windows': {
           if (!Array.isArray(msg.list)) return;
           const page = pageKey();

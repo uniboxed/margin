@@ -261,6 +261,7 @@ extension Shell {
         Diagnostics.note("Margin's window: the library's \(library.spaces().count) space(s), \(library.items().count) item(s); hosting \(host == nil ? "off (no host engine)" : "on")")
         let source = LibraryWindowSource(library: library, session: session, profileSource: profiles)
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
+        source.onBrief = { [weak self] name, payload, window in self?.briefAsked(name, payload, window: window) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
         source.onNewWindow = { [weak self] in self?.marginWindows?.open() }
         return source

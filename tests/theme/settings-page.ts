@@ -59,6 +59,24 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 
+  // Settings › Brief (Margin.app's own window on the Mac, docs/BRIEF.md §5): its category, with the theme's icon; each
+  // tier's choice; a chosen one's model, Test and key buttons, drawn with the theme's own inputs.
+  const brief = { ...PLATFORM, features: { ...PLATFORM.features, briefAi: {
+    loaded: true, onDevice: true, keys: { anthropic: false },
+    backends: [{ id: 'codex', label: 'Codex', key: false, needsModel: false, small: '', large: '' }, { id: 'anthropic', label: 'Anthropic API', key: true, needsModel: false, small: 'claude-haiku-5-5', large: 'claude-opus-5-5' }],
+    settings: { small: { backend: 'anthropic', model: '', port: null }, large: null },
+  } } };
+  await ev((p) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', appWindow: true, platform: p }), brief);
+  await ev(() => T.rtSetUi({ settingsPage: true }));
+  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Brief', 'Keyboard']);
+  assert.equal(await count('.settings-category .category-icon svg'), 5, 'Brief with its icon too');
+  await page.click('.settings-category[data-category="brief"]');
+  assert.deepEqual(await text('.pane-title'), ['Brief']);
+  assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
+  assert.deepEqual(await text('.settings-form .setting-group'), ['AI', 'Keys']);
+  assert.deepEqual(await ev(() => T.rtRefused()), []);
+  await ev(() => T.unmountRuntime());
+
   // Over a browser (the new-tab page's #settings): the same page; its launcher still has Settings under the field.
   await ev((p) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'inpage', inNewTab: true, platform: p }), PLATFORM);
   assert.equal(await count('.launcher [aria-expanded]'), 1, 'the launcher\'s Settings button');

@@ -335,7 +335,7 @@ export type SettingsFormView = { fields: import('./settings-form.ts').SettingsFi
  * categories for a sidebar (`is…`: which one, for a theme's icon), the one shown (`current`) beside them, its fields
  * in `settingsForm`. Every word is Margin's.
  */
-export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isThemes: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isKeyboard: boolean };
+export type SettingsCategoryView = { id: string, label: string, help: string, selected: boolean, isAppearance: boolean, isThemes: boolean, isTabs: boolean, isBrowsing: boolean, isApps: boolean, isBrief: boolean, isKeyboard: boolean };
 export type SettingsTabView = { title: string, categories: SettingsCategoryView[], current: SettingsCategoryView };
 export type ViewModel = {
   version: number,
@@ -959,14 +959,14 @@ function fresh(input: ViewModelInput): ViewModel {
   // Settings as its own page: its categories, the one shown.
   let settingsTab: ViewModel['settingsTab'] = null;
   // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
-  // `features.appDock` on the Mac.)
+  // `features.appDock` on the Mac; Brief only in Margin.app's window on the Mac: `features.briefAi`.)
   const offered = settingsCategoriesOffered(input.platform?.features);
   const named = categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
   if (launcher && settingsPage) {
     const categories = offered.map((c) => ({
       id: c.id, label: c.label, help: c.help, selected: c.id === category,
-      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isKeyboard: c.id === 'keyboard',
+      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
     }));
     settingsTab = { title: 'Settings', categories, current: categories.find((c) => c.selected)! };
   }
@@ -1280,7 +1280,7 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
 /** The Settings categories this platform's Settings draws (Themes where Margin.app has its store, Apps with its Dock
  *  setting), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
-  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!features?.themeStore) && (c.id !== 'apps' || !!features?.appDock));
+  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!features?.themeStore) && (c.id !== 'apps' || !!features?.appDock) && (c.id !== 'brief' || !!features?.briefAi));
 }
 
 /**

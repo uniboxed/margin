@@ -1921,6 +1921,8 @@ final class LibraryWindowSource: MarginWindowSource {
     // A theme imported or linked (the core's `theme` route, docs/THEME-STORE.md §1): the shell's (ShellThemes.swift
     // `themeAsked`), with the window that asked.
     var onTheme: ((String, JSONObject, Int?) -> Void)?
+    // Settings › Brief (the core's `brief` route, docs/BRIEF.md §5): the shell's (ShellBrief.swift), with the window that asked.
+    var onBrief: ((String, JSONObject, Int?) -> Void)?
     // The engine's suggestions to ask for (the core's `suggest` route's `fetch`): the shell's (ShellHostedGlue.swift
     // `fetchSuggestions`).
     var onSuggest: ((JSONObject) -> Void)?
@@ -1975,6 +1977,9 @@ final class LibraryWindowSource: MarginWindowSource {
             return profileSource.perform(reply["kind"] as? String ?? type, reply["payload"] as? JSONObject ?? [:])
         case "theme":
             onTheme?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
+            return nil
+        case "brief":
+            onBrief?(reply["name"] as? String ?? type, reply["payload"] as? JSONObject ?? [:], int(reply["window"]))
             return nil
         case "suggest":
             if let fetch = reply["fetch"] as? JSONObject { onSuggest?(fetch) }

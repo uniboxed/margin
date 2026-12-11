@@ -1,0 +1,153 @@
+// Settings › Brief (app/shared/ui/brief-settings.ts, docs/BRIEF.md §5): its fields from what Margin.app says, what each
+// asks of the app (ids only: a key is typed in the app's own prompt, never in a page), the app host passing only that
+// on, in Margin.app's own window on the Mac only, and its category drawn only there.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { briefArg, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
+import { settingsFields, fieldsIn, categoryOf } from '../app/shared/ui/settings-form.ts';
+import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
+import { createAppHost } from '../app/shared/ui/host-app.ts';
+import { smallState, W } from './ui/fixtures.ts';
+import { tick } from './support/wait.ts';
+
+// As ShellBrief.swift says it (margin-ffi's brief_ai.rs `backends`, `settings`).
+const BACKENDS = [
+  { id: 'claude-code', label: 'Claude Code', key: null, needsModel: false, small: null, large: null },
+  { id: 'codex', label: 'Codex', key: null, needsModel: false, small: null, large: null },
+  { id: 'anthropic', label: 'Anthropic API', key: 'anthropic', needsModel: false, small: 'claude-haiku-5-5', large: 'claude-opus-5-5' },
+  { id: 'openrouter', label: 'OpenRouter', key: 'openrouter', needsModel: true, small: null, large: null },
+  { id: 'local', label: 'A server on this Mac (Ollama, LM Studio)', key: null, needsModel: true, small: null, large: null },
+  { id: 'on-device', label: 'On this Mac', key: null, needsModel: false, small: null, large: null },
+];
+const said = (settings: Record<string, unknown>, keys: Record<string, boolean> = {}, onDevice = true) => ({ type: 'briefAi', backends: BACKENDS, settings, keys, onDevice });
+const ids = (fields: { id: string }[]) => fields.map((f) => f.id);
+const fieldsOf = (briefAi: unknown, status = {}) => fieldsIn(settingsFields({}, { briefAi }, { status }), 'brief');
+
+test('Settings › Brief: nothing heard yet, it says it asks; nothing offered, no fields', () => {
+  assert.deepEqual(ids(fieldsOf({})), ['briefAiGroup', 'briefAiAbout', 'briefAiLoading']);
+  assert.deepEqual(ids(fieldsOf(false)), []);
+  assert.deepEqual(ids(fieldsOf(undefined)), []);
+});
+
+test('Settings › Brief: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
+  const none = fieldsOf(briefState(said({ small: null, large: null })));
+  assert.deepEqual(ids(none), ['briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  const small = none.find((f) => f.id === 'briefAi:small')!;
+  assert.equal(small.value, 'none');
+  assert.deepEqual(small.options.map((o) => o.id), ['none', ...BACKENDS.map((b) => b.id)]);
+  assert.equal(small.label, 'Quick work');
+
+  const st = briefState(said({ small: { backend: 'anthropic' }, large: { backend: 'local', model: 'qwen3:32b', port: 1234 } }));
+  const fields = fieldsOf(st);
+  assert.deepEqual(ids(fields), ['briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
+    'briefAi:large', 'briefAiModel:large', 'briefAiPort:large', 'briefAiTest:large', 'briefAiKeys', 'briefAiKey:anthropic']);
+  const f = (id: string) => fields.find((x) => x.id === id)!;
+  assert.equal(f('briefAi:small').status, 'Model: claude-haiku-5-5, the default.');
+  assert.equal(f('briefAi:large').status, 'Model: qwen3:32b. On port 1234.');
+  assert.equal(none.find((x) => x.id === 'briefAi:large')!.status, 'Putting your day together and writing it: a few long asks.', 'not chosen: what the tier does');
+  assert.equal(f('briefAiTest:small').status, 'Add your Anthropic API key below first.');
+  assert.equal(f('briefAiKey:anthropic').label, 'Add your Anthropic API key…');
+  assert.ok(fields.every((x) => categoryOf(x.id) === 'brief'));
+
+  // A key kept: Replace and Remove; one kept for a provider no tier uses is still shown (to remove it).
+  const kept = fieldsOf(briefState(said({ small: { backend: 'anthropic' }, large: null }, { anthropic: true, openrouter: true })));
+  assert.deepEqual(ids(kept).slice(-5), ['briefAiKeys', 'briefAiKey:anthropic', 'briefAiForget:anthropic', 'briefAiKey:openrouter', 'briefAiForget:openrouter']);
+  assert.equal(kept.find((x) => x.id === 'briefAiKey:anthropic')!.label, 'Replace your Anthropic API key…');
+  assert.equal(kept.find((x) => x.id === 'briefAiKey:anthropic')!.status, 'Kept in your Keychain, on this Mac only.');
+  assert.match(kept.find((x) => x.id === 'briefAiTest:small')!.status, /^Asks it one short question/);
+
+  // On this Mac: no model to choose; offered only where the Mac has it (unless it's the one chosen).
+  const apple = fieldsOf(briefState(said({ small: { backend: 'on-device' }, large: null }, {}, false)));
+  assert.deepEqual(ids(apple).slice(2), ['briefAi:small', 'briefAiTest:small', 'briefAi:large']);
+  assert.ok(apple.find((x) => x.id === 'briefAi:small')!.options.some((o) => o.id === 'on-device'));
+  assert.ok(!apple.find((x) => x.id === 'briefAi:large')!.options.some((o) => o.id === 'on-device'));
+
+  // A Test's answer, on its line.
+  const tested = fieldsOf(st, { 'briefAiTest:small': { text: 'Anthropic API didn’t accept the key.', error: true } });
+  assert.deepEqual([tested.find((x) => x.id === 'briefAiTest:small')!.status, tested.find((x) => x.id === 'briefAiTest:small')!.error], ['Anthropic API didn’t accept the key.', true]);
+});
+
+test('Settings › Brief: what the app says is checked; read twice, the same', () => {
+  const odd = briefState({
+    backends: [...BACKENDS, { id: '../x', label: 'bad' }, { id: 'evil', label: 'Ev‮il'.repeat(30), key: 'evil', small: 'a b' }],
+    settings: { small: { backend: 'nope' }, large: { backend: 'codex', model: 'bad model', port: 99999 }, extra: { backend: 'codex' } },
+    keys: { anthropic: 'yes', evil: true }, onDevice: 'true',
+  });
+  assert.deepEqual(odd.backends.map((b) => b.id), [...BACKENDS.map((b) => b.id), 'evil']);
+  const evil = odd.backends.at(-1)!;
+  assert.ok(evil.label.length <= 60 && !evil.label.includes('‮') && evil.small === '');
+  assert.deepEqual(odd.settings, { small: null, large: { backend: 'codex', model: '', port: null } });
+  assert.deepEqual(odd.keys, { anthropic: false, openrouter: false, evil: true });
+  assert.equal(odd.onDevice, false);
+  assert.deepEqual(briefState(odd), odd, 'kept as checked, read again the same');
+  assert.equal(modelLine(odd.backends[0], { backend: 'claude-code', model: '', port: null }, 'large'), 'Claude Code’s own model, with your sign-in on this Mac.');
+  assert.equal(modelLine(odd.backends[3], { backend: 'openrouter', model: '', port: null }, 'small'), 'Choose the model to use.');
+});
+
+test('Settings › Brief: what each field asks of the app, ids only', () => {
+  assert.deepEqual(briefRequest('briefAi:small', 'codex'), { name: 'brief.ai.set', arg: { tier: 'small', backend: 'codex' } });
+  assert.deepEqual(briefRequest('briefAi:large', 'none'), { name: 'brief.ai.set', arg: { tier: 'large', backend: null } });
+  assert.equal(briefRequest('briefAi:medium', 'codex'), null);
+  assert.equal(briefRequest('briefAi:small', 'Codex!'), null);
+  assert.deepEqual(briefRequest('briefAiModel:small'), { name: 'brief.ai.ask', arg: { tier: 'small', what: 'model' } });
+  assert.deepEqual(briefRequest('briefAiPort:large'), { name: 'brief.ai.ask', arg: { tier: 'large', what: 'port' } });
+  assert.deepEqual(briefRequest('briefAiTest:large'), { name: 'brief.ai.test', arg: { tier: 'large' } });
+  assert.deepEqual(briefRequest('briefAiKey:anthropic'), { name: 'brief.ai.ask', arg: { backend: 'anthropic', what: 'key' } });
+  assert.deepEqual(briefRequest('briefAiForget:anthropic'), { name: 'brief.ai.forget', arg: { backend: 'anthropic' } });
+  assert.equal(briefRequest('briefAiKey:../x'), null);
+  assert.ok(isBriefField('briefAiTest:small') && !isBriefField('theme'));
+  assert.ok(briefKey('briefAiTest:small') && briefKey('briefAiKey:anthropic') && briefKey('briefAi:large') && !briefKey('briefAiForget:x') && !briefKey('storeTry:dusk') && !briefKey('briefAiKey:../x'));
+  // What may go to the app: never a key or a model's name typed in a page.
+  assert.deepEqual(briefArg('brief.ai.ask', { backend: 'anthropic', what: 'key', key: 'sk-secret' }), { backend: 'anthropic', what: 'key' });
+  assert.deepEqual(briefArg('brief.ai.set', { tier: 'small', backend: 'openrouter', model: 'x' }), { tier: 'small', backend: 'openrouter' });
+  assert.equal(briefArg('brief.ai.set', { tier: 'small' }), null);
+  assert.equal(briefArg('brief.ai.ask', { tier: 'small', what: 'url' }), null);
+  assert.equal(briefArg('brief.ai.other', {}), null);
+});
+
+test('the Settings page: Brief is a category only in Margin.app\'s own window on the Mac', () => {
+  const state = smallState();
+  const vm = (ui: UiState, features: Record<string, unknown>) => buildViewModel({ state, ui: { windowId: W, launcherPage: true, settingsPage: true, settingsNav: true, ...ui }, platform: { browser: 'safari', os: 'mac', features } });
+  const app = vm({ settingsCategory: 'brief' }, { briefAi: briefState(said({ small: null, large: null })) });
+  assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'brief', 'keyboard']);
+  assert.equal(app.settingsTab!.current.id, 'brief');
+  assert.ok(app.settingsTab!.current.isBrief);
+  assert.deepEqual(ids(app.settingsForm!.fields), ['briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  const safari = vm({ settingsCategory: 'brief' }, { briefAi: false });
+  assert.ok(!safari.settingsTab!.categories.some((c) => c.id === 'brief'));
+  assert.equal(safari.settingsTab!.current.id, 'appearance');
+});
+
+test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, checked; what the app says kept', async () => {
+  const posts: Record<string, any>[] = [];
+  const got: any[] = [];
+  const hello = { windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen', host: 'app-window', platform: { browser: 'safari', os: 'mac', app: true }, state: null, windows: [], theme: null, themes: [] };
+  const host = createAppHost({ hello, post: async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return null; }, onMessage: (m) => got.push(m) });
+  const told = (): any => (host.platform.features as any).briefAi;
+  assert.deepEqual(told(), {}, 'offered, nothing told yet');
+  assert.equal(host.perform('brief.ai.open'), true);
+  assert.equal(host.perform('brief.ai.set', { tier: 'small', backend: 'anthropic' }), true);
+  assert.equal(host.perform('brief.ai.ask', { backend: 'anthropic', what: 'key', key: 'sk-not-sent' }), true);
+  assert.equal(host.perform('brief.ai.test', { tier: 'huge' }), false);
+  assert.equal(host.perform('brief.ai.forget', { backend: '../x' }), false);
+  await tick();
+  assert.deepEqual(posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]), [
+    ['brief.ai.open', {}], ['brief.ai.set', { tier: 'small', backend: 'anthropic' }], ['brief.ai.ask', { backend: 'anthropic', what: 'key' }],
+  ]);
+  assert.ok(!JSON.stringify(posts).includes('sk-not-sent'), 'a key never goes from the page');
+  host.receive(said({ small: { backend: 'anthropic' }, large: null }, { anthropic: true }));
+  assert.equal(told().settings.small.backend, 'anthropic');
+  assert.equal(told().keys.anthropic, true);
+  host.receive({ type: 'briefAiResult', key: 'briefAiTest:small', ok: true, message: 'It answered.' });
+  assert.equal(got.at(-1).type, 'briefAiResult', 'the overlay puts it on its line');
+  host.destroy();
+  // A browser's overlay, or Margin's window on Windows: no Brief settings.
+  for (const other of [{ ...hello, host: undefined }, { ...hello, platform: { ...hello.platform, os: 'windows' } }]) {
+    const h = createAppHost({ hello: other, post: async () => null });
+    assert.equal((h.platform.features as any).briefAi, false);
+    assert.equal(h.perform('brief.ai.open'), false);
+    h.receive(said({ small: { backend: 'codex' }, large: null }));
+    assert.equal((h.platform.features as any).briefAi, false);
+    h.destroy();
+  }
+});

@@ -62,6 +62,58 @@ func briefAITests() {
     let missing = wait { await BriefRunner.perform(["kind": "cli", "program": "nope", "args": []]) }
     check("brief ai: a tool that isn't there: said so", missing?["why"] as? String == "not-installed")
 
+    // Settings › Brief (ShellBrief.swift): the app's prompts and the Keychain stood in.
+    var answers: [String?] = []
+    var prompts: [(title: String, secure: Bool)] = []
+    var kept: [String: String] = [:]
+    var replies: [JSONObject] = []
+    let settings = BriefSettings(ai: BriefAI(root: tmp.appendingPathComponent("settings"), perform: codex),
+                                 prompt: { title, _, _, _, secure, then in prompts.append((title, secure)); then(answers.isEmpty ? nil : answers.removeFirst()) },
+                                 keys: ({ kept[$0] != nil }, { kept[$0] = $1; return true }, { kept[$0] = nil }), onDevice: { false })
+    let ask = { (name: String, arg: JSONObject) in settings.perform(name, arg) { replies.append($0) } }
+    func last(_ type: String) -> JSONObject? { replies.last { $0["type"] as? String == type } }
+    func tier(_ t: String) -> JSONObject? { (last("briefAi")?["settings"] as? JSONObject)?[t] as? JSONObject }
+    ask("brief.ai.open", [:])
+    check("brief settings: what Settings shows: every backend, nothing chosen", (last("briefAi")?["backends"] as? [JSONObject])?.count == 8 && tier("small") == nil && last("briefAi")?["onDevice"] as? Bool == false)
+    ask("brief.ai.set", ["tier": "small", "backend": "openrouter"])
+    check("brief settings: one that needs a model asks for it; cancelled, nothing chosen", prompts.count == 1 && !prompts[0].secure && tier("small") == nil)
+    answers = ["anthropic/claude-haiku-5-5"]
+    ask("brief.ai.set", ["tier": "small", "backend": "openrouter"])
+    check("…named, kept", tier("small")?["model"] as? String == "anthropic/claude-haiku-5-5", "\(tier("small") ?? [:])")
+    answers = ["not a model!"]
+    ask("brief.ai.ask", ["tier": "small", "what": "model"])
+    check("brief settings: a model's name that isn't one: refused, said on its line, the old one kept",
+          last("briefAiResult")?["ok"] as? Bool == false && tier("small")?["model"] as? String == "anthropic/claude-haiku-5-5", "\(replies.suffix(2))")
+    ask("brief.ai.set", ["tier": "small", "backend": "openrouter"])
+    check("brief settings: the same backend again keeps its model, nothing asked", tier("small")?["model"] as? String == "anthropic/claude-haiku-5-5" && prompts.count == 3)
+    answers = ["  sk-or-test-not-a-real-key  "]
+    ask("brief.ai.ask", ["backend": "openrouter", "what": "key"])
+    check("brief settings: a key typed in a secure prompt, kept, never in what goes back to the page",
+          prompts.last?.secure == true && kept["openrouter"] != nil && (last("briefAi")?["keys"] as? JSONObject)?["openrouter"] as? Bool == true
+          && !replies.contains { (jsonString($0) ?? "").contains("sk-or-test") }, "\(kept)")
+    ask("brief.ai.forget", ["backend": "openrouter"])
+    check("brief settings: a key removed", kept["openrouter"] == nil && (last("briefAi")?["keys"] as? JSONObject)?["openrouter"] as? Bool == false)
+    answers = ["qwen3:32b"]
+    ask("brief.ai.set", ["tier": "large", "backend": "local"])
+    check("brief settings: a server on this Mac: its model asked for, its port the usual one", tier("large")?["model"] as? String == "qwen3:32b" && tier("large")?["port"] == nil, "\(tier("large") ?? [:])")
+    answers = ["70000"]
+    ask("brief.ai.ask", ["tier": "large", "what": "port"])
+    check("brief settings: a port that isn't one: refused", last("briefAiResult")?["ok"] as? Bool == false && tier("large")?["port"] == nil, "\(tier("large") ?? [:])")
+    answers = ["1234"]
+    ask("brief.ai.ask", ["tier": "large", "what": "port"])
+    check("…one that is: kept", tier("large")?["port"] as? Int == 1234, "\(tier("large") ?? [:])")
+    ask("brief.ai.set", ["tier": "large", "backend": NSNull()])
+    check("brief settings: chosen no more", tier("large") == nil)
+    ask("brief.ai.set", ["tier": "small", "backend": "codex"])
+    let before = replies.count
+    ask("brief.ai.test", ["tier": "small"])
+    let end = Date().addingTimeInterval(10)
+    while replies.count == before, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+    check("brief settings: Test's answer on its line", last("briefAiResult")?["key"] as? String == "briefAiTest:small" && last("briefAiResult")?["ok"] as? Bool == true, "\(replies.suffix(1))")
+    ask("brief.ai.ask", ["backend": "codex", "what": "key"])
+    ask("brief.ai.set", ["tier": "huge", "backend": "codex"])
+    check("brief settings: a key for one that takes none, a tier that isn't one: nothing", prompts.allSatisfy { !$0.title.contains("Codex") } && replies.count == before + 1)
+
     // By hand only (MARGIN_BRIEF_AI_LIVE=codex,claude-code,on-device): Settings' Test against the real backends named,
     // through the real runner. Never in CI: it asks the person's own AI.
     let live = (ProcessInfo.processInfo.environment["MARGIN_BRIEF_AI_LIVE"] ?? "").split(separator: ",").map(String.init)
