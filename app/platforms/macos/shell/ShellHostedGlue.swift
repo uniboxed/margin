@@ -121,6 +121,10 @@ final class LateHostEngine: HostedEngine {
     func releaseWoken(bundleId: String) { resolve()?.releaseWoken(bundleId: bundleId) }
     func wokenWindows(bundleId: String) -> Int { resolve()?.wokenWindows(bundleId: bundleId) ?? 0 }
     func wokenParked(bundleId: String) -> [Int] { resolve()?.wokenParked(bundleId: bundleId) ?? [] }
+    func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool {
+        guard let engine = resolve() else { return press() }
+        return await engine.pressAway(bundleId: bundleId, press)
+    }
     func appRuns(bundleId: String) -> Bool? { resolve()?.appRuns(bundleId: bundleId) }
     var quitting: Bool { resolve()?.quitting ?? false }
     func dragging(_ on: Bool) -> Bool { resolve()?.dragging(on) ?? false }
@@ -239,7 +243,13 @@ extension Shell {
             StartTrace.mark("the search engine read")
         }
         session.marginActive = { NSApp.isActive }
-        session.activateMargin = { NSApp.activate() }
+        // (AppKit's own activation is refused while Safari is the active app (macOS's cooperative activation: 2026-12-10
+        // 20:20:59, "Safari still active after 500 ms", the woken window then came up in full screen): Margin made the
+        // window server's front process too, as a click on its window would (`makeMarginFront`, the menu bar's way).)
+        session.activateMargin = { [weak self] in
+            NSApp.activate()
+            if let host = self?.host, host.marginWindow != 0 { _ = host.makeMarginFront(window: host.marginWindow) }
+        }
         session.safariActive = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == safariIdentifier }
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }

@@ -20,6 +20,7 @@ func splitRealUseTests() {
     splitRealUseDragTests()
     splitRealUseGlueTests()
     splitRoomTests()
+    bornBehindAnotherAppTests()
 }
 
 // Which panes leave a split laid out without room (HostedSession.noRoom): each pane Arc's 220 pt at least, all within
@@ -397,4 +398,86 @@ private func splitRealUseGlueTests() {
     check("split real use 6: …and a show of main's profile's item laid out alone while a split is up (showsAlone false, never the stand-in's true)",
           late.showsAlone(textEdit.id) == false && e.showsAlone(textEdit.id) == false)
     check("split real use 6: the divider's drag line with two following", HostedSession.dragLine(divider: true, window: 1, following: true, followers) == "a split's divider dragged in Margin's window 1: 2 hosted windows follow it live")
+}
+
+// A second profile's first window asked while another app Margin hosts is in front (2026-12-10 19:44:41, the real screen:
+// a search in a space with Contacts shown, its profile's window asked): Safari made it in full screen, in a Space of its
+// own, as one of its windows (parked) was in full screen, and macOS slid the display there for ~0.1 s. Held as one asked
+// with Safari in front is: frozen from the ask, macOS's switch never seen, its Space taken by the early path.
+private func bornBehindAnotherAppTests() {
+    let echo = Diagnostics.echo
+    var lines: [String] = []
+    Diagnostics.echo = { lines.append($0) }
+    defer { Diagnostics.echo = echo }
+    let dataRoot = tempFolder("born-behind")
+    defer { try? FileManager.default.removeItem(at: dataRoot) }
+    let library = Library.open(dataRoot: dataRoot, background: false)
+    var n = 0
+    library.randomIds = { (0..<4).map { _ in n += 1; return "bb\(n)x" } }
+    let w = FakeHostWorld()
+    w.tilesOn = true
+    w.staged = true
+    let engine = HostEngine(system: w, marker: nil, pid: 1)
+    engine.options.privateRetire = 0
+    let links = FakeHostedLinks()
+    let session = HostedSession(library: library, engine: engine, links: links)
+    session.sleep = { _ in await Task.yield() }
+    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
+    session.window = { id in id == nil || id == 1 ? window : nil }
+    session.appName = { $0 == "com.apple.TextEdit" ? "TextEdit" : nil }
+    engine.requestSafariWindow = { await session.requestSafariWindow($0) }
+    engine.requestRoleWindow = { await session.requestSafariWindow($0, role: $1) }
+    engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
+    engine.safariFullScreen = { await session.safariFullScreen($0, $1, $2) }
+    engine.safariFocus = { await session.safariFocus($0, $1) }
+    engine.safariLinked = { await session.safariLinked($0) }
+    engine.onEvent = { session.hostEvent($0) }
+    engine.hostedWindow = { session.hosted($0) }
+    engine.hostedWindows = { session.hostedWindows($0) }
+    engine.loading = { session.loading($0) }
+    var copyWindows: [Int: Int] = [:]
+    // Safari's new window: in full screen in a Space of its own whenever a window of it is in full screen anywhere (parked
+    // ones too), as the real one did; else on the Desktop.
+    links.onNewWindow = { id, payload in
+        guard let pid = w.running(bundleId: "com.apple.Safari").first?.pid else { return }
+        let n = w.nextWindow
+        w.nextWindow += 1
+        w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
+        w.apps[pid]?.windows.append(n)
+        let anyFull = w.wins.contains { $0.key != n && $0.value.pid == pid && $0.value.fullScreen }
+        if payload["fullscreen"] as? Bool == true || anyFull { w.bornFullScreen(n, switchAfter: 0.3); w.serverFrom[n] = w.clock + 0.4 }
+        w.raised.insert(n, at: 0)
+        copyWindows[id] = n
+    }
+    links.onSetWindowState = { id, on in
+        guard let n = copyWindows[id], let pid = w.wins[n]?.pid else { return }
+        w.applyFullScreen(pid: pid, window: n, on)
+    }
+    links.onCloseWindow = { id in if let n = copyWindows.removeValue(forKey: id) { w.closeWindow(n) } }
+    func run(_ body: @escaping () async -> Void) { hostRun { await body(); await session.idle() } }
+    let made = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
+    let home = (made.result as? JSONObject)?["spaceId"] as? String ?? ""
+    links.profiles = ["s-default", "s-work"]
+    run { _ = library.perform("newTab", ["windowId": 1, "url": "https://a.example/"]) }
+    let a = library.items(space: home).first { $0.value["url"] as? String == "https://a.example/" }?.id ?? ""
+    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": a]) }
+    run { session.openApp("com.apple.TextEdit", windowId: 1) }
+    let edit = w.running(bundleId: "com.apple.TextEdit").first?.pid ?? 0
+    let safari = w.running(bundleId: "com.apple.Safari").first?.pid ?? 0
+    let first = HostTarget.safariWindow("s-default").id, work = HostTarget.safariWindow("s-work").id
+    check("born behind another app: set up: a web page's window in full screen (parked), TextEdit shown and in front",
+          engine.hosts[first]?.phase == .parked && engine.shown == HostTarget.app("com.apple.TextEdit").id && w.frontApp() == edit && edit != safari && safari != 0,
+          "\(String(describing: engine.hosts[first]?.phase)) \(String(describing: engine.shown)) front \(String(describing: w.frontApp()))")
+    let added = library.perform("addItem", ["windowId": 1, "url": "https://w.example/", "front": true, "target": ItemTarget.web(browser: "safari", profile: "s-work").json])
+    let c = (added.result as? JSONObject)?["tabId"] as? String ?? ""
+    let switches = w.switchesSeen
+    lines = []
+    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": c]) }
+    check("born behind another app: the second profile's window born in full screen, asked under the freeze from its ask",
+          lines.contains { $0.contains("host: \(work) opened") && $0.contains("under the freeze from its ask") }, "\(lines.filter { $0.contains(work.raw) }.prefix(6))")
+    check("born behind another app: macOS's switch to its Space never seen, Margin's Space current",
+          w.switchesSeen == switches && w.current == FakeHostWorld.marginSpace && !w.frozen, "\(w.switchesSeen - switches) switch(es) seen, current \(w.current)")
+    check("born behind another app: its Space taken by the early path, the item shown",
+          lines.contains { $0.contains("host: \(work): full screen by the early path") && $0.contains("born in full screen") } && session.shown[1] == c && engine.shown == work,
+          "\(String(describing: session.shown[1])) \(String(describing: engine.shown)) \(lines.filter { $0.contains(work.raw) }.suffix(6))")
 }

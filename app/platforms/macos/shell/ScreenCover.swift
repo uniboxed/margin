@@ -22,7 +22,7 @@ final class ScreenCover {
         if panel != nil { return true }
         let t0 = CACurrentMediaTime()
         guard let (picture, count) = ScreenCover.picture(over: window) else { say("screen cover: no picture of Margin's windows"); return false }
-        guard ScreenCover.opaque(picture) else { say("screen cover: Margin's \(count) window(s) see-through where they're seen (a hosted window shown): none"); return false }
+        guard ScreenCover.opaque(picture) else { say("screen cover: Margin's \(count) window(s) see-through where they're seen (a hosted window shown): none (its picture in \(Int((CACurrentMediaTime() - t0) * 1000)) ms)"); return false }
         let frame = window.screen?.frame ?? window.frame
         let p = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))

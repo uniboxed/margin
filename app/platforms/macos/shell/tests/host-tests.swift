@@ -6112,6 +6112,115 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await e.quitAll() }
     }
     do {
+        // Parked as it was listed, then taken into full screen by its app afterwards, out of the private Space into a Space
+        // of its own (2026-12-10 19:44:33: macOS slid there and back, the window shown then placed again): parked again at
+        // the next look, that Space destroyed before macOS switches to it; one showing already: Margin's Space shown again.
+        let (w, e, _) = world()
+        let (lines, done) = listen()
+        _ = open(e, calculator)
+        let sp = w.start("com.apple.Safari", policy: .accessory, windows: 1)
+        // (The look the session makes while it waits for the profile's link (`wokenWindows`), as the poll's own is: a poll
+        // here is held off by the corrections the one before queued.)
+        func look() { _ = e.wokenWindows(bundleId: "com.apple.Safari") }
+        func woken() -> Int {
+            e.hideWoken(bundleId: "com.apple.Safari")
+            let n = w.nextWindow
+            w.nextWindow += 1
+            w.wins[n] = FakeHostWorld.Win(pid: sp, spaces: [w.current])
+            w.apps[sp]?.windows.append(n)
+            e.poll()
+            _ = hostRun { await e.activateShown(at: nil); return true }
+            return n
+        }
+        func intoFullScreen(_ n: Int, _ space: UInt64) {
+            w.tiles[space] = [space + 1]
+            w.owner[space] = sp
+            w.wins[n]?.priv = nil
+            w.wins[n]?.spaces = [space]
+            w.landing[n] = nil // (its park's move landed long ago)
+        }
+        let first = woken()
+        let parkedFirst = w.wins[first]?.priv != nil
+        let a: UInt64 = 7794
+        intoFullScreen(first, a)
+        look()
+        check("woken: taken into full screen after it was parked: parked again, its Space destroyed as it left, the display never moved, said",
+              parkedFirst && w.wins[first]?.priv != nil && w.calls.contains("destroy \(a)") && w.tiles[a] == nil && w.current == FakeHostWorld.marginSpace
+              && said(lines, "went into full screen in a Space of its own after it was parked: parked again") == 1, "\(w.calls.suffix(6))")
+        let second = woken()
+        let b: UInt64 = 7804
+        intoFullScreen(second, b)
+        w.current = b // (macOS already switched to it)
+        look()
+        let backFirst = w.current == FakeHostWorld.marginSpace && w.tiles[b] != nil
+        e.poll()
+        _ = hostRun { await e.activateShown(at: nil); return true }
+        check("woken: taken into full screen after it was parked, its Space showing already: parked again, Margin's Space shown again at once, the Space destroyed after",
+              w.wins[second]?.priv != nil && backFirst && w.tiles[b] == nil && said(lines, "was showing: Margin's Space shown again") == 1, "\(w.calls.suffix(8))")
+        let calls = w.calls.count
+        look()
+        check("woken: one parked again stays parked: nothing more done at the next look", w.wins[first]?.priv != nil && w.wins[second]?.priv != nil
+              && !w.calls[calls...].contains { $0.hasPrefix("move \(first) ") || $0.hasPrefix("move \(second) ") || $0.hasPrefix("destroy") }, "\(w.calls[calls...])")
+        done()
+        hostRun { await e.quitAll() }
+    }
+    do {
+        // A profile woken with one of its app's windows hosted in full screen: its menu pressed on the Desktop under the
+        // freeze (in Margin's Space, which holds that app's tiles, the window it opened went into full screen in a Space of
+        // its own and macOS slid there: 2026-12-10 20:33:34). The Desktop current at the press, the window parked as it's
+        // listed, Margin's Space current again before the screen is revealed; none hosted so: pressed where it is.
+        let (w, e, _) = world()
+        let (lines, done) = listen()
+        let sp = w.start("com.apple.Safari", policy: .accessory, windows: 1)
+        var at: UInt64?
+        func woken() -> Int {
+            let n = w.nextWindow
+            w.nextWindow += 1
+            w.wins[n] = FakeHostWorld.Win(pid: sp, spaces: [w.current])
+            w.apps[sp]?.windows.append(n)
+            return n
+        }
+        e.hideWoken(bundleId: "com.apple.Safari")
+        var plainWindow = 0
+        let plain = hostRun { await e.pressAway(bundleId: "com.apple.Safari") { at = w.current; plainWindow = woken(); return true } }
+        _ = e.wokenWindows(bundleId: "com.apple.Safari")
+        check("woken, none of its app's windows hosted in full screen: pressed where it is, never on the Desktop, no freeze, its window parked as before",
+              plain == true && at == FakeHostWorld.marginSpace && w.freezes == 0 && w.wins[plainWindow]?.priv != nil && said(lines, "its menu pressed on the Desktop") == 0, "\(w.calls.suffix(6))")
+        _ = open(e, HostTarget.app("com.apple.Safari"))
+        let freezes = w.freezes
+        e.hideWoken(bundleId: "com.apple.Safari")
+        var made = 0
+        let pressed = hostRun { await e.pressAway(bundleId: "com.apple.Safari") { at = w.current; made = woken(); return true } }
+        check("woken, one of its app's windows hosted in full screen: pressed on the Desktop under the freeze, its window parked as it was listed, Margin's Space current again before the reveal",
+              pressed == true && at == FakeHostWorld.desktop && w.wins[made]?.priv != nil && w.current == FakeHostWorld.marginSpace
+              && w.freezes == freezes + 1 && !w.frozen && said(lines, "its window listed and parked") == 1, "\(w.calls.suffix(8)) \(lines.all.suffix(3))")
+        e.hideWoken(bundleId: "com.apple.Safari")
+        let nothing = hostRun { await e.pressAway(bundleId: "com.apple.Safari") { at = w.current; return true } }
+        check("woken, a press that opened nothing within the wait: Margin's Space current again all the same, revealed",
+              nothing == true && at == FakeHostWorld.desktop && w.current == FakeHostWorld.marginSpace && !w.frozen && said(lines, "no window within") == 1, "\(lines.all.suffix(3))")
+        let refused = hostRun { await e.pressAway(bundleId: "com.apple.Safari") { false } }
+        check("woken, a press refused: said so, Margin's Space current again, revealed",
+              refused == false && w.current == FakeHostWorld.marginSpace && !w.frozen && said(lines, "the menu not pressed") == 1, "\(lines.all.suffix(3))")
+        done()
+        hostRun { await e.quitAll() }
+    }
+    do {
+        // A Safari Margin started missing from LaunchServices' list when it's made ready again (the launch's preparation,
+        // 2026-12-10 18:51:30: another asked for, refused, the preparation given up): the one Margin started used, never a
+        // second launch.
+        let (w, e, _) = world()
+        let started = hostRun { await e.start(bundleId: "com.apple.Safari") }
+        let pid = started??.pid ?? 0
+        let launches = w.calls.filter { $0 == "launch com.apple.Safari" }.count
+        w.lsGone.insert(pid)
+        let again = hostRun { await e.start(bundleId: "com.apple.Safari") }
+        check("a Safari Margin started, missing from LaunchServices' list while its process runs: made ready again, it's used, never launched again",
+              pid != 0 && launches == 1 && again??.pid == pid && w.calls.filter { $0 == "launch com.apple.Safari" }.count == 1,
+              "pid \(pid) again \(String(describing: again??.pid)) \(w.calls.filter { $0.hasPrefix("launch") })")
+        w.lsGone.remove(pid)
+        hostRun { await e.quitAll() }
+    }
+    do {
         // A Safari Margin started, left out of LaunchServices' list at one look while its process runs on (2026-11-25
         // 12:49:44): it still runs (the session's wait for its profile's link mustn't take it for quit); once its process
         // is gone, it doesn't.

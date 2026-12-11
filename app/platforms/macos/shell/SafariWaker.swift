@@ -224,9 +224,14 @@ final class SafariWaker {
                     note("a Safari profile with no window: Margin made the active app before Safari's menu is pressed\(left ? "" : " (Safari still active after \(Int(options.wakeFrontWait * 1000)) ms)")")
                 }
                 // (The window it opens is parked out of sight as soon as it's listed: it opens in the current Space, Margin's,
-                // and would show through the page area over what's shown.)
+                // and would show through the page area over what's shown. With one of Safari's windows hosted in full
+                // screen, pressed on the Desktop under the freeze instead: in Margin's Space Safari took it into full screen
+                // in a Space of its own, and macOS slid there (HostEngine `pressAway`).)
                 engine.hideWoken(bundleId: safariIdentifier)
-                if links.openProfileWindow(p, pressed: { [weak self] ok in if !ok { self?.unopenable.insert(p) } }) {
+                let pressedNow = await engine.pressAway(bundleId: safariIdentifier) {
+                    self.links.openProfileWindow(p, pressed: { [weak self] ok in if !ok { self?.unopenable.insert(p) } })
+                }
+                if pressedNow {
                     note("a Safari profile with no window: one opened from Safari's menu so its copy links (press \(presses)\(presses > 1 ? ": no window came of the one before" : ""))")
                     if wokenByMenu[p] == nil { wokenByMenu[p] = [] }
                 } else {
