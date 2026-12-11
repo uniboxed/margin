@@ -481,6 +481,11 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       assert.deepEqual(hits, [false, true, true], 'the sidebar cleared from the card in between only');
       const [fill] = await pixels(page, [[265, 450]]);
       assert.ok(!close(fill, OLD_FILL, 40) && !close(fill, NEW_FILL, 40), `the new card's fill not drawn in the card in between either: ${fill}`);
+      // (Nor in its own box's corners, outside its rounded ones (22 px), where its fill is drawn too: those stood in the
+      // card in between as the new card's corners, over the page, until it had moved. Tirth, 2026-12-11: Arcadia to
+      // Liquid Glass, "border radius coming through".)
+      const wedges = await pixels(page, [[301, 419], [799, 419], [799, 121]]);
+      for (const w of wedges) assert.ok(!close(w, OLD_FILL, 40) && !close(w, NEW_FILL, 40), `the new card's fill not drawn in its corners in the card in between: ${w}`);
       const kept = await page.evaluate(() => [[310, 130, 'kid'], [265, 225, 'float']].map(([x, y, c]) => document.elementsFromPoint(x as number, y as number).some((e) => e.classList.contains(c as string))));
       assert.deepEqual(kept, [true, true], 'what\'s in the new card and what floats over it left whole');
       await page.evaluate(() => (globalThis as any).under(true));

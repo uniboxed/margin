@@ -366,28 +366,32 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
   const area = Math.max(0, c.width) * Math.max(0, c.height);
   const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'border-radius', 'transition'];
   type Follower = { el: HTMLElement, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
-  type Cleared = { el: HTMLElement, attr: boolean, had: readonly [string, string], rest: Box, keep: boolean, last: string };
+  type Cleared = { el: HTMLElement, attr: boolean, had: readonly [string, string], rest: Box, own: number[] | null, last: string };
   const list: Follower[] = [];
   const cleared: Cleared[] = [];
   for (const el of card.parentElement?.children ?? []) {
     if (!win || !('style' in el)) continue;
     const h = el as HTMLElement;
     const r = el.getBoundingClientRect();
-    const clear = (keep: boolean) => {
+    // (`own`: the corners of its own shape, drawn even inside the card in between; null: none of it kept there.)
+    const clear = (own: number[] | null) => {
       // (Not drawn: nothing to clear. Over the card by its nature (an open menu, the palette): left whole. Over the new
       // card where it is (a sidebar peeking over the page, a toast): left whole, it's drawn there anyway.)
       if (r.width <= 0 || r.height <= 0 || el.matches(OVER_CARD) || el.querySelector('[m-input="palette"]')) return;
-      if (!keep && Math.min(r.right, c.left + c.width) - Math.max(r.left, c.left) > 0.5 && Math.min(r.bottom, c.top + c.height) - Math.max(r.top, c.top) > 0.5) return;
-      cleared.push({ el: h, attr: h.hasAttribute('style'), had: [h.style.getPropertyValue('clip-path'), h.style.getPropertyPriority('clip-path')] as const, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, keep, last: '' });
+      if (!own && Math.min(r.right, c.left + c.width) - Math.max(r.left, c.left) > 0.5 && Math.min(r.bottom, c.top + c.height) - Math.max(r.top, c.top) > 0.5) return;
+      cleared.push({ el: h, attr: h.hasAttribute('style'), had: [h.style.getPropertyValue('clip-path'), h.style.getPropertyPriority('clip-path')] as const, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, own, last: '' });
     };
-    // (The card itself: its fill (a shadow past its edges) cleared, what's in its own box kept.)
-    if (el === card) { clear(true); continue; }
+    // (The card itself: its fill (a shadow past its edges) cleared, what's in its own rounded shape kept. Not its
+    // square box: a theme's ground is that fill (every built-in theme's, `0 0 0 100vmax`), drawn in the box's corners
+    // outside its rounded ones too, and those stood inside the card in between as the new card's corners, over the
+    // page, until the card had moved (2026-12-11, Tirth: Arcadia to Liquid Glass, "border radius coming through").)
+    if (el === card) { clear(look.radii); continue; }
     const cs = win.getComputedStyle(el);
     const off = [r.left - c.left, r.top - c.top, c.left + c.width - r.right, c.top + c.height - r.bottom];
     const at = [cs.left, cs.top, cs.right, cs.bottom].map((v) => parseFloat(v));
     const follows = (cs.position === 'absolute' || cs.position === 'fixed') && !off.some((o) => o < -0.5 || o > FOLLOW_INSET)
       && r.width * r.height >= area / 2 && at.every(Number.isFinite);
-    if (!follows) { clear(false); continue; }
+    if (!follows) { clear(null); continue; }
     list.push({ el: h, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
   }
   // What the card's parent draws itself in its ::before and ::after: a theme's ground over its whole window, cut out at
@@ -432,7 +436,7 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
       // shows there. (Its sidebar was drawn in the card's place while that was where the old card was: Neubrutalism's
       // fields over the hosted window's edge, 2026-12-09.)
       for (const k of cleared) {
-        const path = holePath(box, radii, k.rest, k.keep);
+        const path = holePath(box, radii, k.rest, k.own);
         if (path === k.last) continue;
         k.last = path;
         k.el.style.setProperty('clip-path', path, 'important');
@@ -484,10 +488,11 @@ export function pseudoBox(win: Window, el: Element, which: '::before' | '::after
   return { left: r.left + el.clientLeft + num(e.paddingLeft), top: r.top + el.clientTop + num(e.paddingTop), ...size };
 }
 /** A clip path, in an element's own box (`at`, where it is in the viewport), of everything but a box with its corners
- *  (top left, clockwise): the element drawn everywhere else, its shadows' reach included. With `keep`, its own box is
- *  drawn even inside that box (the card's fill cleared, not what's in it). (Nonzero: the outside and its own box wound
+ *  (top left, clockwise): the element drawn everywhere else, its shadows' reach included. With `own` (its own corners,
+ *  top left, clockwise), its own rounded shape is drawn even inside that box (the card's fill cleared, not what's in
+ *  it); never its box's corners outside those, where its fill is drawn. (Nonzero: the outside and its own shape wound
  *  one way, the box the other.) */
-export function holePath(box: Box, radii: number[], at: Box, keep = false): string {
+export function holePath(box: Box, radii: number[], at: Box, own: number[] | null = null): string {
   const far = 1e5;
   const x = round2(box.left - at.left), y = round2(box.top - at.top), w = round2(Math.max(0, box.width)), h = round2(Math.max(0, box.height));
   const lim = Math.min(w, h) / 2;
@@ -495,8 +500,16 @@ export function holePath(box: Box, radii: number[], at: Box, keep = false): stri
   // (Round the box the other way from the outside, its corners' arcs swept that way too.)
   const arc = (r: number, ex: number, ey: number) => (r > 0 ? `A${r} ${r} 0 0 0 ${round2(ex)} ${round2(ey)}` : `L${round2(ex)} ${round2(ey)}`);
   const hole = `M${round2(x + tl)} ${y}${arc(tl, x, y + tl)}L${x} ${round2(y + h - bl)}${arc(bl, x + bl, y + h)}L${round2(x + w - br)} ${round2(y + h)}${arc(br, x + w, y + h - br)}L${round2(x + w)} ${round2(y + tr)}${arc(tr, x + w - tr, y)}Z`;
-  const own = keep ? `M0 0H${round2(at.width)}V${round2(at.height)}H0Z` : '';
-  return `path(nonzero, "M${-far} ${-far}H${far}V${far}H${-far}Z${hole}${own}")`;
+  return `path(nonzero, "M${-far} ${-far}H${far}V${far}H${-far}Z${hole}${own ? shape(at.width, at.height, own) : ''}")`;
+}
+/** A w × h box from 0 0 with its corners (top left, clockwise; each at most half its shorter side, as CSS draws them),
+ *  wound as the outside is in `holePath` (its arcs swept that way). */
+function shape(width: number, height: number, radii: number[]): string {
+  const w = round2(Math.max(0, width)), h = round2(Math.max(0, height));
+  const lim = Math.min(w, h) / 2;
+  const [tl, tr, br, bl] = [0, 1, 2, 3].map((i) => round2(Math.min(lim, Math.max(0, radii[i] ?? 0))));
+  const arc = (r: number, ex: number, ey: number) => (r > 0 ? `A${r} ${r} 0 0 1 ${round2(ex)} ${round2(ey)}` : `L${round2(ex)} ${round2(ey)}`);
+  return `M${tl} 0H${round2(w - tr)}${arc(tr, w, tr)}V${round2(h - br)}${arc(br, round2(w - br), h)}H${bl}${arc(bl, 0, round2(h - bl))}V${tl}${arc(tl, tl, 0)}Z`;
 }
 
 /** The frame's id and name: overlay.html's rules for the view transition name it. */
