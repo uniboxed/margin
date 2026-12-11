@@ -767,6 +767,9 @@ Classes and variables Margin sets for you to style:
   `m-pull`, `--m-pull` (px drawn) and `--m-pull-progress` (0 to 1 of 24 px), `m-pull-armed` past 24 px; let go armed,
   Create a Space opens at once; `m-pull-leaving` for 160 ms after (let your "+" go). While Create a Space is open, mark
   its part `data-swipe-pane`: a swipe toward the previous space moves it, the space beside it, and takes it away;
+  with the sidebar on the right (`window.side`), the ends swap so the Library comes in from its side with the fingers:
+  the Library past the last space, the pull and Create a Space past the first (draw the pull at the sidebar's left
+  edge, `--m-pull` growing as the fingers move right);
 - `--m-space-blend` and `--m-space-blend-color` (the root, while another space slides in: a swipe, or a click's or
   key's slide with Arc's feel): how far it has come as drawn (0 to 1, every frame, on the slide's own curve) and its
   colour, for a ground that changes with the slide as Arc's does; `--m-space-blend-color` is unset for a space with no
