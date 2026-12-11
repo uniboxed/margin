@@ -72,15 +72,19 @@ export const swipeTimes = { heldMaxMs: 2000 };
 // heard it took that momentum for a swipe and slid on to the next space (2026-12-08, Tirth: "when I swipe one time it
 // slowly swipe 2 spaces ahead/behind"). Heard by the document's own listener, added before any runtime's (each
 // runtime's sees them already told).
-type Phases = { known: boolean, fingers: boolean, momentum: boolean };
+type Phases = { known: boolean, fingers: boolean, momentum: boolean, said: { at: number, phase: string }[] };
 const documentPhases = new WeakMap<Document, Phases>();
 export function wheelPhases(doc: Document): Phases {
   let phases = documentPhases.get(doc);
   if (phases) return phases;
-  const own: Phases = { known: false, fingers: false, momentum: false };
+  const own: Phases = { known: false, fingers: false, momentum: false, said: [] };
   documentPhases.set(doc, own);
   doc.addEventListener('m-wheel-phase', (e) => {
     const phase = (e as CustomEvent).detail?.phase;
+    const told = (e as CustomEvent).detail?.at;
+    const last = own.said[own.said.length - 1]?.at ?? -Infinity;
+    own.said.push({ at: Math.max(last, typeof told === 'number' && Number.isFinite(told) ? told : performance.now()), phase: String(phase) });
+    if (own.said.length > 32) own.said.shift();
     own.known = true;
     if (phase === 'mayBegin' || phase === 'began') { own.fingers = true; own.momentum = false; }
     else if (phase === 'momentum') own.momentum = true;
@@ -89,6 +93,27 @@ export function wheelPhases(doc: Document): Phases {
   });
   return own;
 }
+// Where the trackpad's gesture was at `t` (a wheel event's own time, `timeStamp`, the page's clock): the fingers down
+// (`mayBegin`, `began`), lifted (`ended`, `cancelled`, no momentum yet), its momentum under way, or over (`idle`); null:
+// no phase ever told. By the phases' own times (the app's, `at`), so a wheel event WebKit hands on after a phase told
+// later is placed where it happened: the page busy as a swipe begins, its moves came merged after the lift's message,
+// and were taken for its momentum and dropped (2026-12-11, traced: one back-to-back swipe in three sprang back).
+// (A touch's own move is the wheel event of the very event it's told with: its time taken a little early, TOUCH_SLACK_MS,
+// so that move is the touch's, never one before it.)
+const TOUCH_SLACK_MS = 2;
+const touchPhase = (phase: string) => phase === 'mayBegin' || phase === 'began';
+const saidAt = (s: { at: number, phase: string }) => (touchPhase(s.phase) ? s.at - TOUCH_SLACK_MS : s.at);
+export function phaseAt(p: Phases, t: number): 'fingers' | 'lifted' | 'momentum' | 'idle' | null {
+  if (!p.known) return null;
+  for (let i = p.said.length - 1; i >= 0; i--) {
+    const s = p.said[i];
+    if (saidAt(s) > t) continue;
+    return s.phase === 'mayBegin' || s.phase === 'began' ? 'fingers' : s.phase === 'momentum' ? 'momentum' : s.phase === 'momentumEnd' ? 'idle' : 'lifted';
+  }
+  return p.fingers ? 'fingers' : p.momentum ? 'momentum' : 'idle';
+}
+/** A touch told after `from` and by `to` (both the page's clock). */
+const touchedBetween = (p: Phases, from: number, to: number) => p.said.some((s) => touchPhase(s.phase) && saidAt(s) > from && saidAt(s) <= to);
 
 export function installSwipe(rt: Rt) {
   const { view, doc, container } = rt;
@@ -106,10 +131,11 @@ export function installSwipe(rt: Rt) {
     endsArc: boolean, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean,
     // (A click's or a key's slide, `slideTo`: not a swipe's, its switch not told as one: `switched`.)
     slid: boolean } | null = null;
-  // The trackpad's phases (the document's, `wheelPhases`), and a touch since the last wheel event here (the next one
-  // starts a new gesture; fingers already down as this runtime begins: its first is a new one, never seen here).
+  // The trackpad's phases (the document's, `wheelPhases`), and when the last wheel event here happened: a touch since,
+  // the next one starts a new gesture (fingers already down as this runtime begins: its first is a new one, never seen
+  // here).
   const phases = wheelPhases(doc);
-  let touched = phases.fingers;
+  let lastWheel = phases.fingers ? -Infinity : performance.now();
   // The page moved by a slide of ours (the Library's, into Spaces or out), told to the host once for all of them:
   // `sidebar.resizing` on as the first starts moving it, off as the last is over. Each slide said its own before, and
   // the host keeps one: two at once (a trackpad swipe begun during Spaces' slide), the first over turned the live follow
@@ -454,18 +480,20 @@ export function installSwipe(rt: Rt) {
   // Arc's speed; `overrun`: the offset momentum added before it was told apart (Arc's feel takes it back out);
   // `cancelled`: the trackpad cancelled the gesture.
   // `precise`: a trackpad's gesture, its touch told: no notch rule (MIN_EVENTS), as Arc has none.
-  function release({ offset, speed, events, time, lifted, overrun = 0, cancelled = false, precise = false }: { offset: number, speed: number, events: number, time?: number, lifted?: number, overrun?: number, cancelled?: boolean, precise?: boolean }) {
+  function release({ offset, speed, events, time, lifted, overrun = 0, cancelled = false, precise = false, told = null }: { offset: number, speed: number, events: number, time?: number, lifted?: number, overrun?: number, cancelled?: boolean, precise?: boolean, told?: { offset: number, velocity: number | null, n: number } | null }) {
     const s = swiping;
     if (!s || s.settling) return;
     cancelAnimationFrame(s.frame);
+    // (The app saw more of the gesture's moves than came here: its sum and its speed instead.)
+    const fuller = !!told && told.n > events - s.base.events;
     if (s.arc) {
       const at = lifted ?? time ?? performance.now();
-      const raw = s.origin + (offset - overrun - s.base.offset) * s.scale;
-      const velocity = tracker.velocity(at, ARC.VELOCITY_MS) * 1000 * s.scale; // px/s of the sidebar
+      const raw = s.origin + (fuller ? told!.offset : offset - overrun - s.base.offset) * s.scale;
+      const velocity = (told?.velocity ?? tracker.velocity(at, ARC.VELOCITY_MS)) * 1000 * s.scale; // px/s of the sidebar
       // (A caught settle's gesture: no notch rule, it was a swipe already.)
       return settleTo(s, settleArc({ offset: raw, velocity, width: s.width, events: s.caught || precise ? Infinity : events - s.base.events, cancelled, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, velocity);
     }
-    settleTo(s, settle({ offset: offset - s.base.offset, speed, events: precise ? Infinity : events - s.base.events, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
+    settleTo(s, settle({ offset: fuller ? told!.offset : offset - s.base.offset, speed: told?.velocity ?? speed, events: precise || fuller ? Infinity : events - s.base.events, width: s.width, has: (d) => !!s.neighbours[d] }) as -1 | 0 | 1, 0);
   }
 
   // Arc's or Dia's settle as the theme plays it: its time and curve (`--m-swipe-settle`, e.g. `250ms linear(…)`; none:
@@ -688,35 +716,65 @@ export function installSwipe(rt: Rt) {
     const phase = e.detail?.phase;
     if (phase === 'mayBegin' || phase === 'began') {
       // (A touch that comes after the gesture's first events, which were already tracked: the same gesture.)
-      touched = !tracker.tracking(performance.now());
       if (swiping?.settling && swiping.arc) catchSettle();
       // (The spaces either side drawn now, while the fingers are still: the first move only places them.)
       if (swiping?.caught) { ghost(swiping, '-1'); ghost(swiping, '1'); } else if (!swiping) prepareNeighbours();
     } else if (phase === 'ended' || phase === 'cancelled') {
-      const at = performance.now();
+      // (When the fingers lifted: the app's own time of it, as the wheel events' are; else as it's told. And their moves
+      // as the app saw them, when it says.)
+      const told = e.detail?.at;
+      lift = { at: typeof told === 'number' && Number.isFinite(told) ? told : performance.now(), cancelled: phase === 'cancelled', moves: e.detail?.moves ?? null };
       // (The lift can be told before the last of its moves is drawn here: let go a frame later, as of the lift.)
-      requestAnimationFrame(() => {
-        const s = swiping;
-        if (!s || s.settling) return;
-        const r = tracker.lift(at);
-        if (r.phase !== 'release') {
-          // (A caught settle and no swipe of it: settled again from where it's held.)
-          if (s.caught) { clearTimeout(endTimer); settleAgain(s); }
-          return;
-        }
-        clearTimeout(endTimer);
-        release({ ...r, cancelled: phase === 'cancelled' });
-      });
+      requestAnimationFrame(letGoAtLift);
     }
   });
+  // The fingers' last lift (`at`, the page's clock), and their moves since their touch as Margin.app saw them (null:
+  // not told): WebKit merges a busy page's wheel events and hands them on after a lift told meanwhile, so a short flick's
+  // came here as one or two, or after the lift. Its swipe decided from the app's (its sideways sum, and its speed over
+  // its last ARC.VELOCITY_MS, Arc's) when the page saw fewer of its moves than the app did (2026-12-11, traced: one
+  // back-to-back swipe in three sprang back, its speed read as 0 from a single merged event).
+  let lift: { at: number, cancelled: boolean, moves: { dx: number, dy: number, n: number, up: number, tail: [number, number][] } | null } | null = null;
+  function toldMoves(l: NonNullable<typeof lift>) {
+    const m = l.moves;
+    if (!m || m.n < 1 || Math.abs(m.dx) < Math.abs(m.dy)) return null;
+    const run = m.tail.filter(([t]) => t <= m.up && t >= m.up - ARC.VELOCITY_MS);
+    const first = run[0], last = run[run.length - 1];
+    // (Offset px/ms, signed as the swipe's: its wheel deltaX taken away.)
+    const velocity = run.length >= 2 && last[0] > first[0] ? -(last[1] - first[1]) / (last[0] - first[0]) : null;
+    return { offset: -m.dx, velocity, n: m.n };
+  }
+  // Let go as of the lift: the swipe tracked (its moves as the app saw them where the page saw fewer), or a caught
+  // settle's gesture the app saw move though none of its moves came here yet; else a caught settle settled again.
+  function letGoAtLift() {
+    const s = swiping, l = lift;
+    if (!s || s.settling || !l) return;
+    const r = tracker.lift(l.at);
+    const told = toldMoves(l);
+    if (r.phase !== 'release') {
+      if (!s.caught) return;
+      clearTimeout(endTimer);
+      // (A caught settle's gesture, sideways as the app saw it: from where it's held.)
+      if (told) return release({ offset: s.base.offset, speed: 0, events: s.base.events, time: l.at, cancelled: l.cancelled, told });
+      return settleAgain(s);
+    }
+    clearTimeout(endTimer);
+    release({ ...r, cancelled: l.cancelled, told });
+  }
 
   rt.listen(container, 'wheel', (e: WheelEvent) => {
     const hit = view.behaviorAt(e.target, 'm-swipe', 'spaces');
     const el = ((hit?.el ?? swiping?.el ?? null) as HTMLElement | null);
     if (!el) return;
     const vm = rt.vm;
-    // The momentum after a lift (the trackpad's phases): never a swipe's input; a swipe's keeps the list still.
-    if (phases.known && phases.momentum && !phases.fingers) {
+    // Where the gesture was as this event happened (its own time; one from an engine whose time isn't the page's clock:
+    // as it comes).
+    const now = performance.now();
+    const t = e.timeStamp > now - 1000 && e.timeStamp <= now + 1 ? e.timeStamp : now;
+    const at = phaseAt(phases, t);
+    // After a lift (the trackpad's phases), its momentum or anything before it: never a swipe's input (one taken for a
+    // new gesture's start was never let go, and the next swipe's own was let go as it: sprang back, 2026-12-11, traced);
+    // a swipe's keeps the list still.
+    if (at === 'momentum' || at === 'lifted') {
       if (tracker.isSwipe() && e.cancelable) e.preventDefault(); // (its whole momentum: it isn't fed to the tracker)
       return;
     }
@@ -724,12 +782,15 @@ export function installSwipe(rt: Rt) {
     const ends = vm?.spaces.length === 1 && getComputedStyle(el).getPropertyValue('--m-swipe-ends').trim() === 'arc';
     const usable = !!vm?.ready && (vm.spaces.length > 1 || ends) && vm.window.sidebar !== 'hidden' && !rt.busy(api) && !!hit && !scrollsSideways(e, el);
     // (Phases known: a touch starts a new gesture, fingers still down continue it however long they rested.)
-    const fresh = phases.known ? (touched ? true : phases.fingers ? false : undefined) : undefined;
-    touched = false;
+    const fresh = phases.known ? (touchedBetween(phases, lastWheel, t) ? true : at === 'fingers' ? false : undefined) : undefined;
+    lastWheel = Math.max(lastWheel, t);
     // (The fingers down on a trackpad, told: decided as Arc's, its first move, and no notch rule at its release.)
-    const result = tracker.wheel({ deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, mouse: mouseWheel(e), time: e.timeStamp, usable, fresh, decay: !phases.known, precise: phases.known && phases.fingers });
+    const result = tracker.wheel({ deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, mouse: mouseWheel(e), time: e.timeStamp, usable, fresh, decay: !phases.known, precise: phases.known && at === 'fingers' });
     if (tracker.swiping(e.timeStamp) && e.cancelable) e.preventDefault(); // not the list, not the browser's back/forward
     if (swiping?.settling) return; // its momentum is still that gesture
+    // (A move from before the lift come after it: tracked, and let go as of the lift once it's placed, never held for the
+    // fingers' rest, HELD_MAX_MS.)
+    if (result.phase === 'tracking' && at === 'fingers' && lift && lift.at > t && !touchedBetween(phases, t, lift.at)) requestAnimationFrame(letGoAtLift);
     if (result.phase === 'tracking') {
       clearTimeout(endTimer);
       if (!swiping || swiping.rebase) {
@@ -749,6 +810,10 @@ export function installSwipe(rt: Rt) {
         else if (swiping && !swiping.settling) { if (swiping.caught) settleAgain(swiping); else release({ offset: swiping.base.offset, speed: 0, events: swiping.base.events }); }
       }, phases.known ? swipeTimes.heldMaxMs : SWIPE.GAP_MS + 20);
     } else if (result.phase === 'release') {
+      // (A touch's first move letting go a gesture still tracked: one before the settle it caught, let go already at
+      // its own lift. Never this swipe's: it's held, its own gesture tracked from its next move. Handed to it, it sprang
+      // back with that one's distance, 0: 2026-12-11, traced, five back-to-back swipes in 69.)
+      if (fresh === true && swiping?.rebase && !swiping.settling) return;
       clearTimeout(endTimer);
       release(result);
     }

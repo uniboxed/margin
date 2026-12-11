@@ -662,6 +662,26 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
 // at once, the window bigger than it a moment, under the theme's frame. The first theme, the same theme again, or no
 // picture to hold it with (no cover, no view transitions): drawn as before, at once.
 const SWIPE_WAIT_MS = 4000;
+// A trackpad phase's own time on this page's clock (performance.now()), from the app's (`up`, the event's, and `now`,
+// as it was told, both on the system's clock): the two clocks' difference is the least ever seen of (when a message
+// comes here - when it was told), a message's way here never quicker than it takes, and the clocks keeping step. (The
+// least of the last few only, a run of swipes keeping the page busy, every one of them came late: each touch placed
+// 10-30 ms after it happened, its first move taken for one before it, 2026-12-11, traced.) Learnt again if every one of
+// the last few is half a second over it (a Mac woken from sleep: its clocks' difference may change). Undefined: not
+// told (Margin for Windows, the tests), its phase placed as it comes.
+let phaseOffset = Infinity;
+const phaseRecent: number[] = [];
+function phaseTime(up: unknown, now: unknown): number | undefined {
+  if (typeof up !== 'number' || typeof now !== 'number' || !Number.isFinite(up) || !Number.isFinite(now)) return undefined;
+  const here = performance.now();
+  const sample = here - now;
+  phaseRecent.push(sample);
+  if (phaseRecent.length > 12) phaseRecent.shift();
+  if (sample < phaseOffset) phaseOffset = sample;
+  else if (phaseRecent.length === 12 && Math.min(...phaseRecent) - phaseOffset > 500) phaseOffset = Math.min(...phaseRecent);
+  const at = up + phaseOffset;
+  return at > here ? here : at < here - 5000 ? undefined : at;
+}
 const HOSTED_WAIT_MS = 300;
 // The person's fingers moving on the trackpad over Margin's UI (the app's `wheelPhase`: `began`, its scroll under way,
 // not lifted yet), and when that was last said: a swipe of theirs may be about to begin, a theme isn't drawn meanwhile
@@ -1576,6 +1596,7 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     // swipe.ts), which web pages' wheel events don't tell.
     if (msg?.type === 'wheelPhase') {
       const phase = ['mayBegin', 'began', 'ended', 'cancelled', 'momentum', 'momentumEnd'].includes(msg.phase) ? msg.phase : null;
+      const at = phaseTime(msg.up, msg.now);
       if (phase === 'began') {
         touchedAt = performance.now();
         fingersMoving = true;
@@ -1597,7 +1618,10 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
         momentumOn = false;
         fingersSaidAt = performance.now();
       }
-      if (phase) document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase } }));
+      // (A lift's: the fingers' moves as the app saw them, their times on its clock, `up` the lift's.)
+      const moves = typeof msg.dx === 'number' && typeof msg.n === 'number' && Array.isArray(msg.tail)
+        ? { dx: msg.dx, dy: Number(msg.dy) || 0, n: msg.n, up: Number(msg.up), tail: msg.tail.filter((p: unknown) => Array.isArray(p) && p.length === 2).map((p: number[]) => [Number(p[0]), Number(p[1])] as [number, number]) } : undefined;
+      if (phase) document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase, at, moves } }));
       return;
     }
     // The device a gesture over Margin's UI comes from (MarginWindowController.tellPointer): Edit Theme Color's ticks
