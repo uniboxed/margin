@@ -2232,10 +2232,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         push(#"{"type":"profiles","profiles":"# + json + "}")
     }
     private(set) var wheelPhasesSaid: [String] = [] // (the tests read them; the last 20)
-    func wheelPhase(_ name: String) {
+    // With the event's own time (`at`, seconds since the system started, as NSEvent's `timestamp`) and the time it's told
+    // (`now`, the same clock): the page places the phase among its wheel events by when it happened, never by when the
+    // message came. Told as the event comes, WebKit's wheel events can come after it: the page busy at a swipe's start,
+    // WebKit holds the moves back and hands them on merged after it, and a lift told first took the swipe's moves for
+    // its momentum (2026-12-11, Tirth: back-to-back swipes springing back).
+    // A lift's (`ended`, `cancelled`) with the fingers' moves since their touch as the page's wheel events would have
+    // them (`moves`: -scrollingDeltaX, as WebKit's deltaX): their sums, their count and their last 150 ms (when, and how
+    // far by then), the page's swipe deciding from them when its own came merged (WebKit merges a busy page's wheel
+    // events: a short flick's few, merged into one, gave no speed and sprang back).
+    func wheelPhase(_ name: String, at: TimeInterval? = nil, moves: WheelMoves? = nil) {
         wheelPhasesSaid.append(name)
         if wheelPhasesSaid.count > 20 { wheelPhasesSaid.removeFirst(wheelPhasesSaid.count - 20) }
-        push(#"{"type":"wheelPhase","phase":"\#(name)"}"#)
+        if let at {
+            let now = ProcessInfo.processInfo.systemUptime
+            let told = moves.map { m in #","dx":\#(String(format: "%.2f", m.dx)),"dy":\#(String(format: "%.2f", m.dy)),"n":\#(m.count),"tail":[\#(m.tail.map { String(format: "[%.3f,%.2f]", $0.at * 1000, $0.dx) }.joined(separator: ","))]"# } ?? ""
+            push(#"{"type":"wheelPhase","phase":"\#(name)","up":\#(String(format: "%.3f", at * 1000)),"now":\#(String(format: "%.3f", now * 1000))\#(told)}"#)
+        } else {
+            push(#"{"type":"wheelPhase","phase":"\#(name)"}"#)
+        }
     }
     // The trackpad's tick, at once (NSHapticFeedbackManager, .now): its alignment for a space swipe's detent
     // (ui/behaviors/swipe.ts, Arc's feel, as Arc does it), a split's snap and Edit Theme Color's detents; a level's
@@ -2580,12 +2595,17 @@ final class MarginWindows {
     // The trackpad's phases over a window's UI (its panel): told to its page as they change (`wheelPhase`), for the
     // space swipe, which a web page's wheel events don't tell. Never consumed: the event goes on to the web view as is.
     private var wheelPhases: Any?
+    private var wheelMoves = WheelMoves()
     private func startWheelPhases() {
         guard wheelPhases == nil else { return }
         wheelPhases = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
-            guard let self, event.hasPreciseScrollingDeltas, let c = self.controllers.first(where: { $0.panel === event.window }),
-                  let name = MarginWindowController.wheelPhaseName(phase: event.phase, momentum: event.momentumPhase) else { return event }
-            c.wheelPhase(name)
+            guard let self, event.hasPreciseScrollingDeltas, let c = self.controllers.first(where: { $0.panel === event.window }) else { return event }
+            if event.phase.contains(.mayBegin) || event.phase.contains(.began) { self.wheelMoves = WheelMoves() }
+            if event.momentumPhase.isEmpty, event.phase.contains(.began) || event.phase.contains(.changed) {
+                self.wheelMoves.add(at: event.timestamp, dx: -Double(event.scrollingDeltaX), dy: -Double(event.scrollingDeltaY))
+            }
+            guard let name = MarginWindowController.wheelPhaseName(phase: event.phase, momentum: event.momentumPhase) else { return event }
+            c.wheelPhase(name, at: event.timestamp, moves: name == "ended" || name == "cancelled" ? self.wheelMoves : nil)
             return event
         }
     }
@@ -2951,3 +2971,16 @@ struct FullScreenRetry {
     }
 }
 
+// The fingers' moves over Margin's UI since their touch (`MarginWindowController.wheelPhase`): sums, count, and the last
+// 150 ms of them (when, in seconds since the system started, and the sideways sum by then).
+struct WheelMoves {
+    var dx = 0.0, dy = 0.0, count = 0
+    var tail: [(at: TimeInterval, dx: Double)] = []
+    mutating func add(at: TimeInterval, dx: Double, dy: Double) {
+        self.dx += dx
+        self.dy += dy
+        count += 1
+        tail.append((at, self.dx))
+        while let first = tail.first, at - first.at > 0.15 { tail.removeFirst() }
+    }
+}
