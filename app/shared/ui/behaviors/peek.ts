@@ -19,6 +19,7 @@
 // the in-page host's shadow root; the browser's page area under the app's
 // window), the host hands its positions in (runtime.pointer, pointerLeft).
 import type { Rt } from '../runtime.ts';
+import { edgeOn } from '../sidebar-side.ts';
 import type { ViewModel } from '../view-model.ts';
 import * as V from '../../../../extension/shared/view.ts';
 
@@ -43,7 +44,8 @@ export function installPeek(rt: Rt) {
   const zonePx = () => (zone ??= V.revealZone({ outerWidth: win.outerWidth, outerHeight: win.outerHeight, screenWidth: win.screen?.width ?? 0, screenHeight: win.screen?.height ?? 0 }));
   rt.listen(win, 'resize', () => { zone = null; });
   const hidden = () => rt.vm?.window.sidebar === 'hidden';
-  const edges = () => view.marked('m-peek').map((el) => view.behaviorOf(el)!.attrs['m-peek']); // (marked: each has its behaviors)
+  // (marked: each has its behaviors. Each as it is with the sidebar on its side: ui/sidebar-side.ts.)
+  const edges = () => view.marked('m-peek').map((el) => edgeOn(view.behaviorOf(el)!.attrs['m-peek'], rt.themeInfo.layout, rt.vm?.window.side ?? 'left'));
   const size = () => {
     if (container.nodeType === 9) return { width: win.innerWidth, height: win.innerHeight };
     const r = (container as ShadowRoot).host.getBoundingClientRect();

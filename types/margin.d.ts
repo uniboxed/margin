@@ -177,6 +177,8 @@ export interface Settings {
   autoPeekPins?: boolean;
   /** Edit Theme Color's ticks (M2.9 step 6): haptics on a trackpad (Margin.app), a click, or nothing. */
   pickerFeedback?: 'auto' | 'haptics' | 'sound' | 'off';
+  /** Which side Margin's sidebar is on, where the theme draws it there (app/shared/ui/sidebar-side.ts; default left). */
+  sidebarSide?: 'left' | 'right';
   spaceTransition?: 'circle' | 'snap' | 'cloth' | 'shatter' | 'burn' | 'melt' | 'genie' | 'curl' | 'pixels' | 'ripple' | 'shuffle';
   theme: string; // app/shared/ui/themes/index.ts
   themes: Record<string, Record<string, unknown>>; // each theme's own settings

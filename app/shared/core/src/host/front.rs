@@ -160,8 +160,14 @@ impl Others {
     }
 }
 
-/// Margin's sidebar: the display's area left of the page area (none narrower than `SIDEBAR_LEAST`: hidden).
+/// Margin's sidebar: the display's area beside the page area on the sidebar's side (`layout::sidebar_right`: left or
+/// right, Settings › Appearance; none narrower than `SIDEBAR_LEAST`: hidden).
 pub fn sidebar(p: &Placement) -> Option<Rect> {
+    if crate::host::layout::sidebar_right(&p.page, &p.area) {
+        let width = p.area.max_x() - p.page.max_x();
+        return (width >= SIDEBAR_LEAST && p.area.height > 0.0)
+            .then(|| Rect::new(p.page.max_x(), p.area.min_y(), width, p.area.height));
+    }
     let width = p.page.min_x() - p.area.min_x();
     (width >= SIDEBAR_LEAST && p.area.height > 0.0)
         .then(|| Rect::new(p.area.min_x(), p.area.min_y(), width, p.area.height))
@@ -357,6 +363,11 @@ mod tests {
         assert_eq!(sidebar(&narrow(39.99)), None);
         assert_eq!(sidebar(&Placement { area: Rect::new(0.0, 0.0, 1512.0, 0.0), ..p }), None, "no height");
         assert_eq!(sidebar(&Placement::ZERO), None);
+        // On the right (Settings › Appearance): the area right of the page area.
+        let right = Placement { page: Rect::new(0.0, 0.0, 1252.0, 982.0), ..p };
+        assert_eq!(sidebar(&right), Some(Rect::new(1252.0, 0.0, 260.0, 982.0)));
+        assert!(covers_sidebar(&Rect::new(1252.0, 0.0, 260.0, 982.0), &right, 0.25));
+        assert!(!covers_sidebar(&Rect::new(0.0, 0.0, 260.0, 982.0), &right, 0.25), "the left is the page's there");
         // A quarter of 260×982, exactly: covered; a hair less: not.
         let quarter = 260.0 * 982.0 * 0.25;
         assert!(covers_sidebar(&Rect::new(0.0, 0.0, 65.0, 982.0), &p, 0.25), "{quarter}: at the share");

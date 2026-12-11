@@ -41,6 +41,7 @@ import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.
 import { nextSplitPane } from '../ui/behaviors/split.ts';
 import { circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
+import { edgeOn } from '../ui/sidebar-side.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
 const bridge = pickBridge(globalThis);
@@ -382,7 +383,9 @@ let lastWant = '';
 function reportWant() {
   const vm = runtime?.vm;
   if (!vm) return;
-  const edges = runtime?.view.marked('m-peek').map((el) => runtime?.view.behaviorOf(el)?.attrs?.['m-peek']).filter((e) => typeof e === 'string') ?? [];
+  // (Each as it is with the sidebar on its side: ui/sidebar-side.ts.)
+  const edges = runtime?.view.marked('m-peek').map((el) => runtime?.view.behaviorOf(el)?.attrs?.['m-peek']).filter((e) => typeof e === 'string')
+    .map((e) => edgeOn(e, runtime?.themeInfo?.layout, vm.window.side)) ?? [];
   const mode = vm.window.sidebar === 'peek' ? 'all' : vm.window.sidebar === 'hidden' && edges.length ? 'edges' : 'none';
   const want = { mode, edges: [...new Set(edges)].sort(), zone: REVEAL_ZONE_MAX };
   const key = JSON.stringify(want);

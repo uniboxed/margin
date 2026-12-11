@@ -28,7 +28,7 @@ const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [
 test('Settings covers today\'s form: theme, search engine, archive, sleep, never-sleep sites, gestures, frame, the ⌘T hint, shortcuts; Wake all where sleeping tabs are discarded', () => {
   const fields = settingsFields({ theme: 'arcadia', archiveAfterHours: 12, sleepAfterHours: 4, neverSleepSites: ['mail.example.com'] }, SAFARI);
   assert.deepEqual(fields.map((f) => `${f.id}:${f.kind}`), [
-    'theme:choice', 'pickerFeedback:choice', 'engine:info', 'favoritesScope:choice', 'archiveAfterHours:number', 'sleepAfterHours:number', 'neverSleepSites:list',
+    'theme:choice', 'sidebarSide:choice', 'pickerFeedback:choice', 'engine:info', 'favoritesScope:choice', 'archiveAfterHours:number', 'sleepAfterHours:number', 'neverSleepSites:list',
     'blockGestures:toggle', 'swipeNavigation:toggle', 'pullToRefresh:toggle', 'frameWhenHidden:toggle', 'autoPeekPins:toggle', 'newTabHint:toggle',
     'shortcuts:group', 'sidebarShortcut:shortcut', 'nextTab:shortcut', 'prevTab:shortcut', 'nextSpace:shortcut', 'prevSpace:shortcut',
     'appShortcuts:group', 'focusAddress:shortcut', 'copyUrl:shortcut', 'togglePin:shortcut', 'reopenArchived:shortcut', 'littleArc:shortcut', 'addSplit:shortcut', 'spaceDigits:shortcut', 'itemDigits:shortcut', 'paneFocus:shortcut', 'paneMove:shortcut', 'resetShortcuts:button',
@@ -143,7 +143,7 @@ test('the Settings page\'s categories (Tirth, 2026-11-20): Appearance, Tabs, Bro
   const theme = { id: 'arcadia', name: 'Arcadia', settings: { sidebarWidth: { type: 'number', label: 'Sidebar width', default: 260, min: 160, max: 500 } } };
   const all = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, marginFullscreen: true, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] }, { theme });
   const ids = (category: Parameters<typeof fieldsIn>[1]) => fieldsIn(all, category).map((f) => f.id);
-  assert.deepEqual(ids('appearance'), ['theme', 'themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', 'userTheme:mine', 'removeTheme:mine', 'pickerFeedback'], 'no sidebar width (its edge sets it), and no group for a theme with nothing else');
+  assert.deepEqual(ids('appearance'), ['theme', 'themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', 'userTheme:mine', 'removeTheme:mine', 'sidebarSide', 'pickerFeedback'], 'no sidebar width (its edge sets it), and no group for a theme with nothing else');
   // A theme loaded unpacked (docs/THEME-STORE.md §1): said so, with Unlink before Remove.
   const linked = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, marginFullscreen: true, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0', linked: true }] }, { theme });
   const appearance = fieldsIn(linked, 'appearance');
@@ -203,7 +203,7 @@ test('the Settings page in the view model: its categories and the one shown; the
   assert.equal(page.settingsTab!.title, 'Settings');
   assert.deepEqual(page.settingsTab!.categories.map((c) => [c.id, c.selected]), [['appearance', true], ['tabs', false], ['browsing', false], ['keyboard', false]]);
   assert.equal(page.settingsTab!.current.id, 'appearance');
-  assert.deepEqual(page.settingsForm!.fields.map((f) => f.id), ['theme', 'pickerFeedback']);
+  assert.deepEqual(page.settingsForm!.fields.map((f) => f.id), ['theme', 'sidebarSide', 'pickerFeedback']);
   const keys = vm({ launcherPage: true, settingsPage: true, settingsNav: true, settingsCategory: 'keyboard' });
   assert.equal(keys.settingsTab!.current.label, 'Keyboard');
   assert.ok(keys.settingsTab!.categories.find((c) => c.id === 'keyboard')!.isKeyboard);
