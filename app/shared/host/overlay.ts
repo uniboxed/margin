@@ -668,6 +668,8 @@ const HOSTED_WAIT_MS = 300;
 // (`swipeComing`). Fingers only resting (`mayBegin`, no scroll): held for only after a swipe (`swipeRun`).
 let fingersMoving = false;
 let fingersSaidAt = 0;
+/** When the fingers last began to move (`began`): a swipe's touch. */
+let touchedAt = -Infinity;
 // After a swipe's lift: its momentum still coming (`momentum` till `momentumEnd`), or the fingers down again
 // (`mayBegin`, before they move): the next swipe of a run through several spaces may begin. A theme drawn then took the
 // page 100-280 ms as that swipe began, and was given up for it (2026-12-11, Tirth: it "gets stuck when I swipe multiple
@@ -676,12 +678,13 @@ let momentumOn = false;
 let fingersResting = false;
 // The last space a swipe asked for or switched to (ui/behaviors/swipe.ts tells it: `m-swipe-switch`), and when.
 let swipedTo: { spaceId: string, at: number } | null = null;
-// (Told again as the swipe lands (its settle's own switch): kept from when it was first told, the lift, so the momentum's
-// hold runs from there, never restarted by the landing: 2026-12-11, measured ~1 s past the lift, not 0.5 s.)
+// (Told again as the swipe lands (its settle's own switch), no touch since: kept from when it was first told, the lift, so
+// the momentum's hold runs from there, never restarted by the landing: 2026-12-11, measured ~1 s past the lift, not
+// 0.5 s. A touch since (`touchedAt`): another swipe's, from now.)
 document.addEventListener('m-swipe-switch', (e) => {
   const id = (e as CustomEvent).detail?.spaceId;
   if (typeof id !== 'string') { swipedTo = null; return; }
-  if (swipedTo?.spaceId === id && performance.now() - swipedTo.at < 1000) return; // (a landing comes 0.25-0.5 s after its lift)
+  if (swipedTo?.spaceId === id && touchedAt <= swipedTo.at && performance.now() - swipedTo.at < 1000) return; // (a landing: 0.25-0.5 s after its lift)
   swipedTo = { spaceId: id, at: performance.now() };
 });
 /** The space shown in this window now (as the sidebar draws it). */
@@ -1574,6 +1577,7 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
     if (msg?.type === 'wheelPhase') {
       const phase = ['mayBegin', 'began', 'ended', 'cancelled', 'momentum', 'momentumEnd'].includes(msg.phase) ? msg.phase : null;
       if (phase === 'began') {
+        touchedAt = performance.now();
         fingersMoving = true;
         fingersResting = false;
         momentumOn = false;
