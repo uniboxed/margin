@@ -100,6 +100,18 @@ final class CoverEffect: NSObject {
     private var mesh: (vertices: MTLBuffer, indices: MTLBuffer, count: Int)?
     private var shards: (buffer: MTLBuffer, count: Int)?
     private var cloth: CoverCloth?
+    // The cloth's sheet worked out off the main thread (`simQueue`), a frame ahead of what's drawn: each frame draws the
+    // last vertices worked out (`vertexBuffers[ready]`, three taken in turn: the GPU may still read the one before), then
+    // asks for this frame's into the next. One not done yet by the next frame (`inFlight`): never waited for, the last
+    // drawn again, its time kept for the next (`owedDt`). Worked out on the main thread, its sheet took about a third of
+    // it while the cloth played (2026-12-11, `sample`: CoverCloth.step 1-4 ms a frame at 120 Hz), the main thread that
+    // also moves the hosted window after the card each frame.
+    private var vertexBuffers: [MTLBuffer] = []
+    private var ready = 0
+    private var inFlight: Int?
+    private var owedDt: Double = 0
+    private let simQueue = DispatchQueue(label: "com.unibox.margin.cover-cloth", qos: .userInteractive)
+    private let simGroup = DispatchGroup()
     private var ticked = false
     private let haptic: () -> Void
     private(set) var frames = 0
@@ -146,6 +158,10 @@ final class CoverEffect: NSObject {
             let sim = CoverCloth(size: size, notch: notch)
             cloth = sim
             mesh = gpu.grid(cols: sim.cols - 1, rows: sim.rows - 1, size: size)
+            if let mesh {
+                vertexBuffers = [mesh.vertices] + (0..<2).compactMap { _ in gpu.device.makeBuffer(length: mesh.vertices.length, options: .storageModeShared) }
+                sim.write(into: mesh.vertices)
+            }
             depth = gpu.depthTexture(width: picture.width, height: picture.height)
         case .shatter:
             shards = gpu.shards(size: size, seed: seed)
@@ -185,14 +201,25 @@ final class CoverEffect: NSObject {
         let dt = min(1.0 / 30, max(1.0 / 240, now - last))
         last = now
         let t = min(1, clock.elapsed(at: now) / style.seconds)
-        cloth?.step(t: t, dt: dt, duration: style.seconds)
+        // (The sheet asked for before, if it's done: drawn this frame; else the last one again.)
+        if let next = inFlight, simGroup.wait(timeout: .now()) == .success { ready = next; inFlight = nil }
         if !ticked, haptics(at: t) { ticked = true; haptic() }
         if t >= style.movesFrom, let told = underway { underway = nil; told() }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         _ = draw(t: Float(t))
         CATransaction.commit()
-        if t >= 1 { finish(true) }
+        if t >= 1 { return finish(true) }
+        owedDt += dt
+        if let cloth, vertexBuffers.count > 1, inFlight == nil {
+            let next = (ready + 1) % vertexBuffers.count, target = vertexBuffers[next], seconds = style.seconds
+            let dt = min(1.0 / 30, owedDt)
+            owedDt = 0
+            inFlight = next
+            simGroup.enter()
+            let group = simGroup, job = ClothJob(cloth: cloth, target: target)
+            simQueue.async { job.cloth.step(t: t, dt: dt, duration: seconds); job.cloth.write(into: job.target); group.leave() }
+        }
     }
 
     // The moment one plays a tick on the trackpad: the cloth's pinch, the snap of fingers, glass cracking.
@@ -229,10 +256,12 @@ final class CoverEffect: NSObject {
     // A frame at `t` off screen, as a picture (the tests'; the cloth run on to `t` at 60 frames a second first).
     func snapshot(at t: Double) -> CGImage? {
         if let cloth {
+            if let next = inFlight { simGroup.wait(); ready = next; inFlight = nil }
             while cloth.time < t - 1e-9 {
                 let next = min(t, cloth.time + 1.0 / 60 / style.seconds)
                 cloth.step(t: next, dt: 1.0 / 60, duration: style.seconds)
             }
+            if !vertexBuffers.isEmpty { cloth.write(into: vertexBuffers[ready]) }
         }
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: picture.width, height: picture.height, mipmapped: false)
         d.usage = [.renderTarget, .shaderRead]
@@ -287,17 +316,19 @@ final class CoverEffect: NSObject {
             encoder.setVertexBuffer(shards.buffer, offset: 0, index: 1)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: shards.count)
         case .cloth:
-            guard let pipe = gpu.pipeline("f_mesh", vertex: "v_cloth", depth: true), let mesh, let cloth else { ok = false; break }
-            cloth.write(into: mesh.vertices)
+            guard let pipe = gpu.pipeline("f_mesh", vertex: "v_cloth", depth: true), let mesh, mesh.count > 0, ready < vertexBuffers.count else { ok = false; break }
             encoder.setRenderPipelineState(pipe)
             encoder.setDepthStencilState(gpu.depthState)
-            encoder.setVertexBuffer(mesh.vertices, offset: 0, index: 1)
+            encoder.setVertexBuffer(vertexBuffers[ready], offset: 0, index: 1)
             encoder.drawIndexedPrimitives(type: .triangle, indexCount: mesh.count, indexType: .uint32, indexBuffer: mesh.indices, indexBufferOffset: 0)
         }
         encoder.endEncoding()
         return ok
     }
 }
+
+// A frame's sheet handed to `simQueue`: its buffer the one no frame draws till the job is done.
+nonisolated struct ClothJob: @unchecked Sendable { let cloth: CoverCloth; let target: MTLBuffer }
 
 // ---- the cloth: a sheet over the window, pinched from the camera and pulled up into it ----
 
@@ -306,8 +337,8 @@ final class CoverEffect: NSObject {
 // drawn from how much, `write`). The pinch (`handAt`, nothing drawn there: the hand that held it removed 2026-12-10,
 // Tirth): down from the camera to the sheet's top middle, a pinch, then up into the camera, faster and faster, the sheet
 // after it; near the top it's drawn in toward the camera.
-@MainActor
-final class CoverCloth {
+// (Worked on by one thread at a time: the main thread's frame waits for the job it handed off before it reads it again.)
+nonisolated final class CoverCloth: @unchecked Sendable {
     static let downUntil = 0.2, pinchAt = 0.22, pullFrom = 0.28
     let cols = 40, rows = 27
     private let size: CGSize
@@ -318,7 +349,7 @@ final class CoverCloth {
     private var pinned: [Bool]
     private var grabbed: [Int] = []
     private var grabOffsets: [SIMD2<Float>] = []
-    private let links: [(Int, Int, Float)]
+    private let linkA: [Int32], linkB: [Int32], linkLen: [Float]
     private let grab: SIMD2<Float>
     private(set) var handAt: SIMD2<Float>
     private var t: Double = 0
@@ -352,7 +383,9 @@ final class CoverCloth {
                 }
             }
         }
-        links = l
+        linkA = l.map { Int32($0.0) }
+        linkB = l.map { Int32($0.1) }
+        linkLen = l.map { $0.2 }
         grab = SIMD2(Float(notch.x), min(h * 0.12, 70))
         handAt = SIMD2(Float(notch.x), -CoverCloth.startAbove)
     }
@@ -411,22 +444,40 @@ final class CoverCloth {
                 prev[k] = pos[k]
                 pos[k] = p
             }
-            for _ in 0..<14 {
-                for (a, b, len) in links {
-                    let d = pos[b] - pos[a]
-                    let dist = simd_length(d)
-                    guard dist > len, dist > 0 else { continue }
-                    // (The top edge let go where the pull stretches it hard: the peel.)
-                    if pinned[a] && dist > len * 1.35 { pinned[a] = false }
-                    if pinned[b] && dist > len * 1.35 { pinned[b] = false }
-                    let fa: Float = pinned[a] ? 0 : 1, fb: Float = pinned[b] ? 0 : 1
-                    let total = fa + fb
-                    guard total > 0 else { continue }
-                    let corr = d * ((dist - len) / dist / total)
-                    pos[a] += corr * fa
-                    pos[b] -= corr * fb
+            // (The links' pass, on the arrays' own storage: no copy, no bounds check per link; the same sums in the same
+            // order as before, so the same sheet.)
+            let hand = handAt
+            pos.withUnsafeMutableBufferPointer { p in
+                pinned.withUnsafeMutableBufferPointer { pin in
+                    linkA.withUnsafeBufferPointer { la in
+                        linkB.withUnsafeBufferPointer { lb in
+                            linkLen.withUnsafeBufferPointer { ll in
+                                grabbed.withUnsafeBufferPointer { g in
+                                    grabOffsets.withUnsafeBufferPointer { go in
+                                        let n = ll.count
+                                        for _ in 0..<14 {
+                                            for i in 0..<n {
+                                                let a = Int(la[i]), b = Int(lb[i]), len = ll[i]
+                                                let d = p[b] - p[a]
+                                                let dist = simd_length(d)
+                                                guard dist > len, dist > 0 else { continue }
+                                                if pin[a] && dist > len * 1.35 { pin[a] = false }
+                                                if pin[b] && dist > len * 1.35 { pin[b] = false }
+                                                let fa: Float = pin[a] ? 0 : 1, fb: Float = pin[b] ? 0 : 1
+                                                let total = fa + fb
+                                                guard total > 0 else { continue }
+                                                let corr = d * ((dist - len) / dist / total)
+                                                p[a] += corr * fa
+                                                p[b] -= corr * fb
+                                            }
+                                            for k in 0..<g.count { p[g[k]] = hand + go[k] * (1 - 0.8 * gather) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-                for (n, k) in grabbed.enumerated() { pos[k] = handAt + grabOffsets[n] * (1 - 0.8 * gather) }
             }
         }
     }
