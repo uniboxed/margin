@@ -2394,7 +2394,8 @@ final class HostEngine {
                 // (Its full-screen window's own toolbar is the app's: never parked, moved or reordered.)
                 // (Any of its app's hosts' own: a card's or a pane's toolbar is its own, as main's is.)
                 guard !sameApp.contains(where: { $0 === host ? ownToolbar(w, of: host, mine: mine) : ownToolbar(w, of: $0, mine: app.windows[$0.window]) }) else { continue }
-                s.strips.append(HostOther(number: w.number, place: w.place, onScreen: w.onScreen))
+                // (The toolbar of another window of its app's, one Margin doesn't host: its own, the core never parks it.)
+                s.strips.append(HostOther(number: w.number, place: w.place, onScreen: w.onScreen, toolbarOf: toolbarWindow(of: w, in: app)))
             case .own:
                 // (The person's own window: the core puts one in Margin's Space back on its Desktop, `putAway`.)
                 s.ownWindows.append(HostOther(number: w.number, place: w.place, onScreen: w.onScreen, home: w.home))
@@ -2416,6 +2417,19 @@ final class HostEngine {
     // 149558 parked as a strip took the window out of Margin's Space each time, 3 times within 5 s, again and again): one
     // seen as its toolbar stays so, and a new one is when Accessibility reads its window full screen. Margin taking its
     // window out of full screen forgets them (one left by a backed-out full screen is a strip).
+    // The window of its app a strip is the full-screen toolbar of, when it's one Margin doesn't host (a hosted one's is
+    // `ownToolbar`'s): in a full-screen Space, exactly that window's Spaces, and at its top edge (the core's
+    // `toolbar_of`), that window neither a strip nor transient. Nil: none (a toolbar left behind by a backed-out full screen: parked). Safari's
+    // window of a profile Margin doesn't host, made in a full-screen Space of its own (the real Mac, 2026-12-11 08:22):
+    // its toolbar parked as a strip, the window lost its Space and the display was left on a Space that was gone.
+    private func toolbarWindow(of w: HostModelWindow, in app: HostModelApp) -> Int? {
+        guard w.place == .fullScreen, let spaces = w.spaces, !spaces.isEmpty else { return nil }
+        return app.windows.values.sorted { $0.number < $1.number }.first { o in
+            o.number != w.number && o.kind != .strip && o.kind != .transient && o.spaces == spaces
+                && WindowKinds.toolbarOf(w.bounds, window: o.bounds)
+        }?.number
+    }
+
     private func ownToolbar(_ w: HostModelWindow, of host: Host, mine: HostModelWindow?) -> Bool {
         guard let mine, let spaces = mine.spaces, !spaces.isEmpty, w.spaces == spaces else { return false }
         if host.toolbars.contains(w.number) { return true }
