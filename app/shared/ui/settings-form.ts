@@ -8,7 +8,7 @@
 // The same settings as the form before Margin 2 (themes/arcadia/newtab.js),
 // less keep-ready and the warm-up (gone in Margin 2 Phase 2 step 8) and the switch
 // log (development diagnostics). Pure: runs in Node.
-import { SIDES, sidebarSide, themeSides } from './sidebar-side.ts';
+import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
 import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
@@ -166,15 +166,19 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   list.push(field({ id: 'theme', kind: 'choice', label: spaced ? 'Theme of this space' : 'Theme', help: spaced ? 'Each space has its own theme. New spaces start with the theme of the space they’re made from.' : '', options: options.map((o) => ({ ...o, selected: o.id === theme })), value: theme, status: status.theme?.text ?? '', error: !!status.theme?.error }));
   list.push(...importFields(f, status, imported));
   list.push(...storeFields(f, status));
-  // Which side the sidebar is on (ui/sidebar-side.ts): the theme drawn now draws it on those it names in its theme.json;
-  // a theme that draws one side only keeps it there, the choice kept for the themes that draw both.
+  // Which side the sidebar is on (ui/sidebar-side.ts), for every theme; a theme can have its own over it (in its
+  // settings, below: themeSideField). The theme drawn now draws it on those it names in its theme.json; one that draws
+  // one side only keeps it there, the choice kept for the themes that draw both.
   const sides = themeSides(ui.theme?.layout);
   const sideChosen = s.sidebarSide === 'right' ? 'right' : 'left';
-  const sideShown = sidebarSide(ui.theme?.layout, sideChosen);
+  const sideShown = sides.length > 1 || !ui.theme ? sideChosen : sidebarSide(ui.theme?.layout, sideChosen);
+  const name = ui.theme ? themeText(ui.theme.name, 40) || ui.theme.id : '';
+  const own = ui.theme && sides.length > 1 ? ownChoice(s, ui.theme.id) : null;
   list.push(field({
     id: 'sidebarSide', kind: 'choice', label: 'Sidebar position',
-    help: sides.length > 1 || !ui.theme ? 'Which side of the window the sidebar is on. When it’s hidden, it comes out from that edge.'
-      : `“${themeText(ui.theme.name, 40) || ui.theme.id}” draws its sidebar on the ${sideShown} only.`,
+    help: ui.theme && sides.length < 2 ? `“${name}” draws its sidebar on the ${sideShown} only.`
+      : own ? `For every theme. “${name}” has its own: on the ${own} (in its settings below).`
+      : 'For every theme (a theme can have its own, in its settings). When the sidebar’s hidden, it comes out from that edge.',
     disabled: !!ui.theme && sides.length < 2,
     value: sideShown,
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
@@ -449,6 +453,10 @@ export function userThemeList(list: unknown) {
 }
 
 const SETTING_PREFIX = 'themeSetting:';
+// A theme's own sidebar side (themeSideField): `sidebarSideOf:<theme id>`, the value `all` following the one for every
+// theme.
+const SIDE_OF_PREFIX = 'sidebarSideOf:';
+const SIDE_ALL = 'all';
 const REMOVE_PREFIX = 'removeTheme:';
 /** Unlink “Name” (a theme loaded unpacked: its folder followed no more). */
 export const UNLINK_PREFIX = 'unlinkTheme:';
@@ -586,8 +594,10 @@ function themeOwnFields(s: Record<string, any>, theme: { id: string; name: strin
   // (Not the sidebar's width: its edge sets it, dragged (ui/behaviors/resize.ts), and Settings has no field for it:
   // Tirth, 2026-12-10. A theme with no other setting: no group.)
   const specs = theme?.settings && typeof theme.settings === 'object' ? Object.entries(theme.settings).filter(([key]) => key !== SIDEBAR_WIDTH) : [];
-  if (!theme || !specs.length) return out;
+  const side = theme ? themeSideField(s, theme) : null;
+  if (!theme || (!specs.length && !side)) return out;
   out.push(field({ id: 'themeSettings', kind: 'group', label: `Settings of “${themeText(theme.name, 40) || theme.id}”` }));
+  if (side) out.push(side);
   // (Its own as saved, Margin's one sidebar width over them: theme-schema.ts themeOwnSettings.)
   const saved = themeOwnSettings(s, theme, theme.id) ?? {};
   for (const [key, spec] of specs.slice(0, 32)) {
@@ -607,6 +617,21 @@ function themeOwnFields(s: Record<string, any>, theme: { id: string; name: strin
     }
   }
   return out;
+}
+
+/** The theme's own sidebar side, over the one for every theme (Margin's, not the theme's: `settings.sidebarSides`, by
+ *  its id): only for a theme that draws both sides. */
+function themeSideField(s: Record<string, any>, theme: { id: string; layout?: Record<string, any> }) {
+  if (themeSides(theme.layout as any).length < 2) return null;
+  const all = s.sidebarSide === 'right' ? 'right' : 'left';
+  const value = ownChoice(s, theme.id) ?? SIDE_ALL;
+  const labels: Record<string, string> = { [SIDE_ALL]: `Same as every theme (${all === 'left' ? 'Left' : 'Right'})`, left: 'Left', right: 'Right' };
+  return field({
+    id: `${SIDE_OF_PREFIX}${theme.id}`, kind: 'choice', label: 'Sidebar position',
+    help: 'Only for this theme, over Appearance’s Sidebar position.',
+    value,
+    options: [SIDE_ALL, ...SIDES].map((id) => ({ id, label: labels[id], selected: id === value })),
+  });
 }
 
 /**
@@ -654,6 +679,16 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
   if (f.kind === 'toggle' && f.id.startsWith(AIR_TRAFFIC_TOGGLE)) {
     const ruleId = f.id.slice(AIR_TRAFFIC_TOGGLE.length);
     return typeof value === 'boolean' && RULE_ID.test(ruleId) ? { type: 'toggleAirTrafficRule' as const, payload: { ruleId, enabled: value } } : null;
+  }
+  // A theme's own sidebar side: Margin's map of them by theme id, that theme's set or taken out (`all`).
+  if (f.kind === 'choice' && f.id.startsWith(SIDE_OF_PREFIX)) {
+    const themeId = f.id.slice(SIDE_OF_PREFIX.length);
+    if (!themeId || themeId.length > 60 || value === f.value || !f.options.some((o) => o.id === value)) return null;
+    const map = settings?.sidebarSides && typeof settings.sidebarSides === 'object' ? settings.sidebarSides as Record<string, unknown> : {};
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(map)) if (k !== themeId && (v === 'left' || v === 'right')) next[k] = v;
+    if (value !== SIDE_ALL) next[themeId] = value;
+    return patch({ sidebarSides: next });
   }
   switch (f.kind) {
     case 'number': {

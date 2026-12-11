@@ -549,6 +549,8 @@ for (const [name, engine] of ENGINES) {
           // (Edit Theme Color's ticks: a browser's page plays no haptics, so no Haptics only.)
           ['auto', ['Automatic: a click', 'A click', 'Off']],
           ['global', ['Global across Spaces', 'Per browser profile']],
+          // (Its own settings, after Margin's: its own Sidebar position, over every theme's.)
+          ['all', ['Same as every theme (Left)', 'Left', 'Right']],
         ]);
         assert.equal(f.numbers.length, 2, 'Margin\'s two (no sidebar width: its edge sets it)');
         assert.equal(f.toggles.length, 6);

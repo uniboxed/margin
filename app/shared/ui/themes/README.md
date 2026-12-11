@@ -802,8 +802,9 @@ Classes and variables Margin sets for you to style:
 
 ## The sidebar on the left or the right
 
-People choose which side of the window the sidebar is on (Settings › Appearance › Sidebar position; the left by
-default). Write your template for one side, the one `layout.reveal` names (left, unless it's `right`), and list the
+People choose which side of the window the sidebar is on (Settings › Appearance › Sidebar position, for every theme;
+the left by default), and can give your theme its own side over that one (its Sidebar position, which Margin adds to
+your theme's settings when you draw both sides). Write your template for one side, the one `layout.reveal` names (left, unless it's `right`), and list the
 sides you draw in `layout.sides`. With one side only, the choice is greyed out while your theme is on screen, with a
 note that it draws that side only; your theme is never asked for a side it doesn't draw.
 
