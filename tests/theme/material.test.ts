@@ -68,6 +68,78 @@ for (const [name, engine] of ENGINES) {
         await ev(() => T.unmountRuntime());
       });
 
+      // Settings › Appearance: Sidebar position (ui/sidebar-side.ts). On the right, the layout mirrored as a whole: the
+      // drawer at the window's right edge, the page card left of it with its insets swapped; hidden, the frame alone
+      // and the drawer past the right edge, its hover zone there; out over the page from the right; resized by its left
+      // edge. The left as it always was.
+      await t.test('the sidebar on the right: the whole layout mirrored, docked, hidden and out over the page', async () => {
+        const W = 1440;
+        const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 1, `${what}: ${a} vs ${b}`);
+        const sidebarNow = () => ev(() => (window as any).__rt.runtime.vm.window.sidebar as string);
+        const settle = () => page.waitForFunction(() => document.querySelector('.margin-sidebar')!.getAnimations().length === 0);
+        const insets = async () => { await page.waitForFunction(() => T.rtLayouts().length > 0); return (await ev(() => T.rtLayouts())).at(-1)!; };
+        const drawn = async (side: 'left' | 'right', pinned: boolean) => {
+          await mount({ settings: { sidebarSide: side, sidebarPinnedOpen: pinned } });
+          await settle();
+          assert.deepEqual(await ev(() => [(window as any).__rt.runtime.vm.window.side, document.querySelector('.m3')!.getAttribute('data-side')]), [side, side]);
+          return { page: await rect('m-page'), sidebar: await rect('.margin-sidebar'), insets: await insets() };
+        };
+
+        // Docked.
+        const left = await drawn('left', true);
+        assert.deepEqual([left.sidebar.left, left.sidebar.width, left.insets.left, left.insets.right, left.insets.top, left.insets.bottom], [0, 280, 280, 8, 8, 8], 'the left as it was');
+        const leftResizer = await rect('.resizer');
+        const right = await drawn('right', true);
+        assert.deepEqual([right.sidebar.right, right.sidebar.width], [W, 280], 'at the window\'s right edge');
+        for (const k of ['top', 'bottom'] as const) near(right.insets[k], left.insets[k], k);
+        near(right.insets.left, left.insets.right, 'the card\'s left inset: the left layout\'s right one');
+        near(right.insets.right, left.insets.left, 'its right inset: the left layout\'s left one');
+        near(right.page.left, W - left.page.right, '<m-page> mirrored (its left)');
+        near(right.page.right, W - left.page.left, '<m-page> mirrored (its right)');
+        assert.equal(right.insets.radius, left.insets.radius, 'its corners');
+        const resizer = await rect('.resizer');
+        near(resizer.left, W - leftResizer.right, 'the resize edge: the sidebar\'s left one');
+        assert.ok(resizer.left < right.sidebar.left && resizer.right > right.sidebar.left, 'straddling the edge to the page');
+        // Dragged leftward: wider, the card narrower by as much, saved.
+        await page.mouse.move(resizer.x, resizer.y);
+        await page.mouse.down();
+        await page.mouse.move(resizer.x - 40, resizer.y, { steps: 4 });
+        await page.waitForFunction(() => T.rtLayouts().at(-1)!.right === 320, null, { timeout: 5000 });
+        await page.mouse.up();
+        assert.deepEqual((await ev(() => T.rtSent())).filter(([k]) => k === 'updateSettings').at(-1)?.[1], { patch: { sharedSidebarWidth: 320 } });
+        assert.deepEqual([(await rect('.margin-sidebar')).left, (await rect('.margin-sidebar')).right], [W - 320, W], 'grown from its left edge');
+        assert.equal(await computed('.margin-sidebar .toggle-icon', 'transform'), 'matrix(-1, 0, 0, 1, 0, 0)', 'the toggle\'s panel at its right');
+        assert.equal(await computed('.margin-sidebar .top', 'direction'), 'ltr', 'its rows read left to right');
+
+        // Hidden: the frame alone around the page (the same both sides), the drawer past the right edge.
+        const hiddenLeft = await drawn('left', false);
+        const hiddenRight = await drawn('right', false);
+        for (const k of ['left', 'right', 'top', 'bottom'] as const) near(hiddenRight.insets[k], hiddenLeft.insets[k], `hidden: the ${k} inset`);
+        assert.equal(hiddenRight.insets.left, 8);
+        assert.ok(hiddenRight.sidebar.left >= W, `hidden: off-screen right (${hiddenRight.sidebar.left})`);
+        const zone = await rect('.peek-zone');
+        assert.ok(zone.width > 0 && zone.right === W, `the hover zone at the right edge: ${JSON.stringify(zone)}`);
+
+        // Out over the page: from the right, the pointer at the right edge (over the zone; and handed in by the host).
+        await page.mouse.move(W - 1, 450);
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'peek');
+        await settle();
+        const out = await rect('.margin-sidebar');
+        assert.deepEqual([out.right, out.width, out.top], [W - 8, 280, 8], 'out over the page in the frame, at the right');
+        assert.equal((await insets()).right, 8, 'moving nothing');
+        await page.mouse.move(700, 450);
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.sidebar === 'hidden', null, { timeout: 5000 });
+        await settle();
+        assert.ok((await rect('.margin-sidebar')).left >= W, 'back past the right edge');
+        await ev(() => T.rtPointer(2, 450));
+        assert.equal(await sidebarNow(), 'hidden', 'not from the left edge');
+        await ev((x) => T.rtPointer(x, 450), W - 1);
+        assert.equal(await sidebarNow(), 'peek', 'from the right edge, handed in');
+        await ev(() => T.rtSetUi({ sidebar: null }));
+        await ev(() => T.unmountRuntime());
+        await page.mouse.move(700, 450);
+      });
+
       await t.test('the command bar: a search view with Material\'s extra-large corner; a dialog\'s 28 px corner', async () => {
         await mount();
         await ev(() => T.rtSetUi({ palette: { open: true, query: '', selected: 0 } }));

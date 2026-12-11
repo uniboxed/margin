@@ -260,7 +260,7 @@
 .page, .card-edge, .launcher-slot, .page-loader {
   position: absolute;
   top: var(--card-inset);
-  right: var(--card-inset);
+  right: var(--card-right, var(--card-inset));
   bottom: var(--card-inset);
   left: var(--card-left);
   border-radius: var(--card-radius);
@@ -787,6 +787,22 @@
 .resizer:hover::after, .resizer.m-resizing::after { opacity: 0.22; }
 .m3.m-resizing { cursor: col-resize; }
 .m3:is([data-sidebar="hidden"], [data-sidebar="peek"]) .resizer { display: none; }
+
+/* ---- The sidebar on the right (Settings › Appearance: Sidebar position; window.side, ui/sidebar-side.ts) ----
+   The layout mirrored as a whole: docked at the window's right edge with the page card left of it (the frame's 8 px
+   at the window's left), hidden out past the right edge and its hover zone there, its resize edge its left one. Inside
+   it everything as on the left: rows read left to right. */
+.m3[data-side="right"]:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) { --card-left: var(--card-inset); --card-right: var(--width); }
+.m3[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.m3[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { left: auto; right: 8px; transform: translateX(calc(100% + 16px)); }
+.m3[data-side="right"][data-sidebar="peek"] .margin-sidebar { transform: none; }
+.m3[data-side="right"] .peek-zone { left: auto; right: 0; }
+.m3[data-side="right"] .resizer { right: auto; left: -4px; }
+.m3[data-side="right"] .resizer::after { right: auto; left: 6px; }
+/* The toggle's picture: the panel at its right. */
+.m3[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
+/* Toasts at the page's top corner away from the sidebar. */
+.m3[data-side="right"] .toast-slot { right: auto; left: 16px; }
 
 /* ---- Right-click menus (Margin's <m-menu>, the "menu" part) ----------------- */
 
