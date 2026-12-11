@@ -545,6 +545,7 @@ for (const [name, engine] of ENGINES) {
         const f = await form();
         assert.deepEqual(f.select, [
           ['arcadia', ['Arcadia', 'Neubrutalism', 'Pixel', 'Liquid Glass', 'Material']],
+          ['left', ['Left', 'Right']],
           // (Edit Theme Color's ticks: a browser's page plays no haptics, so no Haptics only.)
           ['auto', ['Automatic: a click', 'A click', 'Off']],
           ['global', ['Global across Spaces', 'Per browser profile']],
