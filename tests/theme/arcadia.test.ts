@@ -1968,6 +1968,49 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtDispatch('newSpace.cancel'));
       });
 
+      await t.test('the sidebar on the right: the ends swapped, the Library past the last space coming in from the right with the fingers, the pull past the first at the sidebar\'s left edge', async () => {
+        await fresh();
+        await ev(() => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, sidebarSide: 'right' } }; rt.host.setState(rt.mock.state); });
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.window.side === 'right', null, { timeout: scaled(2000) });
+        const ids = await ev(() => (window as any).__rt.mock.state.spaces.map((s: any) => s.id) as string[]);
+        const width = (await rect('.margin-sidebar'))!.width;
+        // Past the first space (the fingers going right): no Library; on past it, the pull, its light at the left edge.
+        assert.equal((await ends()).space, ids[0]);
+        await ev(() => T.rtWheelPhase('began'));
+        await ev(() => T.rtTrackpadRun('.space-title .title', Array(36).fill(-20)));
+        let pulled!: Awaited<ReturnType<typeof ends>>;
+        await untilOr(async () => { pulled = await ends(); return pulled.pull && pulled.armed; }, { timeout: 3000 });
+        assert.deepEqual([pulled.swipe, pulled.pull, pulled.armed], [false, true, true], 'the pull, armed: no Library that way');
+        const sb = (await rect('.margin-sidebar'))!, glow = (await rect('.pull-glow'))!;
+        assert.ok(glow.left < sb.left + 84 && glow.right <= sb.left + 84, `its light at the sidebar's left edge (${glow.left}–${glow.right}, the sidebar from ${sb.left})`);
+        await ev(() => T.rtWheelPhase('ended'));
+        await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: scaled(1000) });
+        await ev(() => T.rtDispatch('newSpace.cancel'));
+        await page.waitForFunction(() => !(window as any).__rt.runtime.vm.newSpace, null, { timeout: scaled(1000) });
+        // The last space: past it (the fingers going left), the Library, in from the window's right edge as far as they go.
+        await ev((id) => T.rtDispatch('space.switch', id), ids.at(-1)!);
+        await page.waitForFunction((id) => (window as any).__rt.runtime.vm.space.id === id && !document.querySelector('.margin-sidebar')!.classList.contains('m-settling'), ids.at(-1)!, { timeout: scaled(3000) });
+        await away();
+        await ev(() => T.rtWheelPhase('began'));
+        await ev(() => T.rtTrackpadRun('.space-title .title', Array(8).fill(20)));
+        let held!: Awaited<ReturnType<typeof ends>>;
+        await untilOr(async () => { held = await ends(); return Math.abs(parseFloat(held.progress) - 80 / width) < 0.002; }, { timeout: 3000, interval: 25 });
+        assert.equal(held.swipe, true, 'the Library coming in');
+        assert.equal(held.offset, '0px', 'nothing of the space moves with the fingers');
+        const lib = (await rect('.library'))!;
+        assert.ok(Math.abs(lib.left - (1280 - 417 * parseFloat(held.progress))) < 1, `sliding in from the right (its left edge at ${lib.left})`);
+        await ev(() => T.rtTrackpadRun('.space-title .title', Array(12).fill(20)));
+        await ev(() => T.rtWheelPhase('ended'));
+        await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open, null, { timeout: scaled(2000) });
+        assert.equal((await ends()).space, ids.at(-1), 'no switch of space');
+        // Back: the fingers going right, over the Library.
+        await ev(() => T.rtWheelPhase('began'));
+        await ev(() => T.rtTrackpadRun('.library .lib-main', Array(24).fill(-20)));
+        await ev(() => T.rtWheelPhase('ended'));
+        await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open && !document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'), null, { timeout: scaled(2000) });
+        assert.equal((await ends()).space, ids.at(-1), 'closed, the same space');
+      });
+
       await t.test('Margin.app\'s window: the palette\'s View Archive (the core\'s command) opens the Library at its Archive', async () => {
         await fresh({ appWindow: true });
         // (The core's commands, as Margin.app's window's state has them: tests/fixtures/commands.json.)

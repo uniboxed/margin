@@ -2604,9 +2604,9 @@ a.lc-row:hover { background: var(--hover); }
    drag round itself: ui/sidebar-side.ts); the resize handle on its left edge; the command bar's layer beside it, the
    panel still centred on the window; the sidebar toggle's drawing mirrored (its divider by the page); the notice and
    the toasts at the page's top corner. The Library comes in from the right, the sidebar drifting left and the page
-   sliding left past the window's edge (or making room), its rail at the right and the section beside it. (The pull past
-   the last space stays at the sidebar's right edge: it follows the swipe, which goes in the spaces' order, not the
-   side's.) */
+   sliding left past the window's edge (or making room), its rail at the right and the section beside it. The ends of
+   the spaces swap with it (ui/behaviors/swipe.ts libEnd): the Library past the last space, so it comes in with the
+   fingers; the pull past the first, its light and "+" at the sidebar's left edge. */
 .arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--card-left); }
 .arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--card-shift)); right: var(--card-left); }
 .arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
@@ -2627,3 +2627,7 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)) scale(calc(1 - 0.1 * var(--lib-p))); }
 .arcadia[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
 .arcadia[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 7px rgba(0, 0, 0, 0.18); }
+.arcadia[data-side="right"] .pull-glow { right: auto; left: 0; background: radial-gradient(83px 52% at 0% 50%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0)); transform: translateX(calc(-83px + min(83px, var(--m-pull, 0px) * 5.2))); }
+.arcadia[data-side="right"] .pull-button { right: auto; left: -15px; transform: translateX(min(28px, var(--m-pull, 0px) * 1.65)); }
+.arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-glow { transform: translateX(-83px); }
+.arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(-30px); }
