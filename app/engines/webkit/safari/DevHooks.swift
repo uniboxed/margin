@@ -453,6 +453,7 @@ extension MarginWindowController {
             };
             const t0 = performance.now();
             const out = [];
+            const iv = [];
             // The spaces asked for meanwhile.
             const bridge = window.webkit?.messageHandlers?.margin;
             const own = bridge?.postMessage;
@@ -466,6 +467,7 @@ extension MarginWindowController {
             let watching = true, lastFrame = performance.now(), ticks = 0, longest = 0, lastTick = performance.now();
             const ticker = setInterval(() => { const n = performance.now(); longest = Math.max(longest, n - lastTick); lastTick = n; ticks++; }, 5);
             const watch = (now) => {
+              if (now - lastFrame > 22) iv.push(Math.round(lastFrame - t0) + '+' + Math.round(now - lastFrame));
               if (now - lastFrame > 50) gaps.push(Math.round(lastFrame - t0) + '+' + Math.round(now - lastFrame) + '(t' + ticks + '/' + Math.round(longest) + ')');
               ticks = 0; longest = 0; lastFrame = now;
               if (watching) requestAnimationFrame(watch);
@@ -502,6 +504,7 @@ extension MarginWindowController {
             }
             out.push('asked: ' + (asked.join(' ') || 'none'));
             out.push('gaps: ' + (gaps.join(' ') || 'none'));
+            out.push('frames>22: ' + (iv.join(' ') || 'none'));
             return out.join(' ');
             """
         webView.callAsyncJavaScript(script, arguments: ["plan": plan], in: nil, in: .page) { result in
