@@ -199,8 +199,9 @@ impl Closing {
                 | CloseStep::Home
                 | CloseStep::HomeBeforeQuit
                 | CloseStep::OutOfSight
-                | CloseStep::ToNormal
+                | CloseStep::ToNormal { .. }
                 | CloseStep::ToDesktop(_)
+                | CloseStep::LeftParked
                 | CloseStep::ReleaseOthers => {}
             }
         }

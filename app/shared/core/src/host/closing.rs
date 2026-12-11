@@ -28,8 +28,10 @@
 //!    with it open), pressed (retried `close_press` when it was just brought), gone within `close`.
 //! 4. Not closed: a window-mode one and the person's go home. Where it goes before the quit (its Desktop, or out of
 //!    sight while Margin waits), read whether it's in Margin's place then.
-//! 5. A copy's window: a normal window, closed by its copy (not: on the Desktop meanwhile). A browser window not
-//!    Margin's to close: left to the person on the Desktop.
+//! 5. A copy's window: a normal window, closed by its copy (not: on the Desktop meanwhile). At Margin's quit both
+//!    where it's parked, under the freeze (its exit from full screen is drawn over the Desktop); not closed then, left
+//!    there for its Safari's exit (`LeftParked`). A browser
+//!    window not Margin's to close: left to the person on the Desktop.
 //! 6. Its app's other windows released (no other host shares it), then its app asked to quit by the close's kind:
 //!    Margin's quit asks once, a row's close asks and watches in the background, a failed open waits for it within
 //!    `quit` (`QuitRun`: not gone then, its window on the Desktop from a private place, and the host failed `quit`).
@@ -39,11 +41,12 @@
 //! `quit_held` at most; every host closed at once,
 //! the one shown first then the others by id (each its own `CloseRun`, interleaved: never one run for all); the
 //! shell's own leftovers; the apps a row's close asked that didn't quit taken back; every app Margin started not asked
-//! yet asked, in pid order; the shell's finish.
+//! yet asked, in pid order; the apps that still run with a window out of sight (`QuitAllFacts::parked`) waited for
+//! `quit` at most, those still running then having those windows put on the Desktop; the shell's finish.
 
 use super::close::{
-    self, BeforeQuit, Exit, Facts, GiveBack, before_quit, before_quit_asks, close_first_asks, copy_window_to_desktop,
-    home_after, left_to_the_person,
+    self, BeforeQuit, Exit, Facts, GiveBack, before_quit, before_quit_asks, close_first_asks, copy_close_in_place,
+    copy_window_left_parked, copy_window_to_desktop, home_after, left_to_the_person,
 };
 
 /// The waits a close reads (the shell's options).
@@ -210,11 +213,17 @@ pub enum CloseStep {
     HomeBeforeQuit,
     /// Waiting for its app, its window in Margin's place: out of sight until its quit is done.
     OutOfSight,
-    /// A copy's window back to a normal window.
-    ToNormal,
+    /// A copy's window back to a normal window (`in_place`: where it's parked, never onto the Desktop first: close.rs
+    /// `copy_close_in_place`).
+    ToNormal {
+        in_place: bool,
+    },
     /// Its copy closes it; give whether it confirmed.
     CloseByCopy,
     ToDesktop(ToDesktop),
+    /// Margin's quit: its copy didn't close it; left where it's parked, out of sight, for its Safari's exit to take
+    /// (close.rs `copy_window_left_parked`): the shell keeps its private Space for `QuitAllRun`'s wait.
+    LeftParked,
     /// Its app's leftovers and strips Margin parked released (onto its Desktop).
     ReleaseOthers,
     /// Margin's quit: its app asked to quit once, never waited for.
@@ -427,7 +436,7 @@ impl CloseRun {
                 },
                 Phase::Freeze => {
                     self.phase = Phase::GiveBack;
-                    if close::freeze(h) {
+                    if close::freeze(h) || close::quit_exit_freeze(self.exit, h) {
                         return CloseStep::Freeze;
                     }
                 }
@@ -558,7 +567,7 @@ impl CloseRun {
                 Phase::Copy => {
                     if h.copy_window {
                         self.phase = Phase::CopyClose;
-                        return CloseStep::ToNormal;
+                        return CloseStep::ToNormal { in_place: copy_close_in_place(self.exit) };
                     }
                     self.phase = Phase::Release;
                     if left_to_the_person(&Facts { shares_app: self.shares, ..*h }) {
@@ -570,6 +579,9 @@ impl CloseRun {
                     self.phase = Phase::Release;
                     if copy_window_to_desktop(closed, self.quits, self.exit, h) {
                         return CloseStep::ToDesktop(ToDesktop::CopyNotClosed);
+                    }
+                    if copy_window_left_parked(closed, self.exit, h) {
+                        return CloseStep::LeftParked;
                     }
                 }
                 Phase::Release => {
@@ -737,6 +749,10 @@ pub struct QuitAllFacts {
     pub asked: Vec<i64>,
     /// A row's close still going on in the background (its window out of sight already, `Detach`).
     pub closing: bool,
+    /// The apps Margin started, asked to quit, that still run with a window this quit left out of sight (a copy's
+    /// window its copy didn't close: `CloseStep::LeftParked`; a window opened only to wake a profile or ordered in at
+    /// its start, still parked): waited for (`QuitAllStep::Wait`), their windows going with them.
+    pub parked: Vec<i64>,
 }
 
 /// What the shell does now for Margin's quit.
@@ -759,17 +775,27 @@ pub enum QuitAllStep {
     TakeBackOverdue,
     /// Ask these apps Margin started to quit, once each, in pid order.
     AskQuit(Vec<i64>),
+    /// These apps still run `quit` after they were asked, a window of theirs out of sight (`QuitAllFacts::parked`):
+    /// those windows onto the Desktop, the person's (an app that doesn't quit is asking something), never left in a
+    /// private Space Margin's going takes down.
+    ParkedToDesktop(Vec<i64>),
     /// The shell's own finish (the marker saved, said). The run is over.
     Finish,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum QuitAllPhase {
-    Hold { until: Option<f64> },
+    Hold {
+        until: Option<f64>,
+    },
     Close,
     Tidy,
     TakeBack,
     Ask,
+    /// The apps with a window out of sight waited for until `until` (`quit` after the asks).
+    Parked {
+        until: Option<f64>,
+    },
     Finish,
     Done,
 }
@@ -779,12 +805,21 @@ enum QuitAllPhase {
 pub struct QuitAllRun {
     quit_held: f64,
     every: f64,
+    /// The apps with a window left out of sight: their exit waited for this long after they were asked.
+    quit: f64,
     phase: QuitAllPhase,
 }
 
 impl QuitAllRun {
     pub fn new(quit_held: f64, every: f64) -> Self {
-        QuitAllRun { quit_held, every, phase: QuitAllPhase::Hold { until: None } }
+        QuitAllRun { quit_held, every, quit: 0.0, phase: QuitAllPhase::Hold { until: None } }
+    }
+
+    /// The wait for an app with a window left out of sight (`QuitAllFacts::parked`); none (0): those windows onto the
+    /// Desktop at once.
+    pub fn with_quit(mut self, quit: f64) -> Self {
+        self.quit = quit;
+        self
     }
 
     pub fn is_done(&self) -> bool {
@@ -818,7 +853,7 @@ impl QuitAllRun {
                     return QuitAllStep::TakeBackOverdue;
                 }
                 QuitAllPhase::Ask => {
-                    self.phase = QuitAllPhase::Finish;
+                    self.phase = QuitAllPhase::Parked { until: None };
                     // (An app asked already by its window's close isn't asked again: one polite quit each.)
                     let mut pids: Vec<i64> = f.launched.iter().copied().filter(|p| !f.asked.contains(p)).collect();
                     pids.sort_unstable();
@@ -826,6 +861,22 @@ impl QuitAllRun {
                     if !pids.is_empty() {
                         return QuitAllStep::AskQuit(pids);
                     }
+                }
+                QuitAllPhase::Parked { until } => {
+                    // (Nothing out of sight, or all of it gone with its app: no wait at all.)
+                    if f.parked.is_empty() {
+                        self.phase = QuitAllPhase::Finish;
+                        continue;
+                    }
+                    let cap = *until.get_or_insert(f.now + self.quit);
+                    if f.now >= cap {
+                        self.phase = QuitAllPhase::Finish;
+                        let mut pids = f.parked.clone();
+                        pids.sort_unstable();
+                        pids.dedup();
+                        return QuitAllStep::ParkedToDesktop(pids);
+                    }
+                    return QuitAllStep::Wait { until: cap, every: self.every };
                 }
                 QuitAllPhase::Finish | QuitAllPhase::Done => {
                     self.phase = QuitAllPhase::Done;

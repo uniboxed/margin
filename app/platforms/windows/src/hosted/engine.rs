@@ -1983,6 +1983,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                 asked: p.asked.clone(),
                 // (Windows' closes are pumped to their end before the quit's run: none in the background.)
                 closing: false,
+                // (No window is left out of sight for an app's exit here: no copy's windows, no private places.)
+                parked: Vec::new(),
             };
             match run.next(&f) {
                 QuitAllStep::Wait { until, .. } => {
@@ -2011,6 +2013,8 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
                         self.parts.line(format!("host: pid {pid} (started by Margin) asked to quit"));
                     }
                 }
+                // (Never with `parked` empty, as here.)
+                QuitAllStep::ParkedToDesktop(_) => {}
                 QuitAllStep::Finish => return None,
             }
         }

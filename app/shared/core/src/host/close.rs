@@ -117,6 +117,14 @@ pub fn freeze(f: &Facts) -> bool {
     !f.covered && ((f.shown && f.window_mode) || (f.window_mode && f.frame_changed) || (f.member && !f.via_copy))
 }
 
+/// At Margin's quit, a copy's window: under the freeze from before its exit from full screen to its close. Leaving full
+/// screen where it's parked, Safari's window is drawn over the display's Desktop at the display's size from the ask to
+/// its close (2026-12-10 23:32:05, the window server: each listed on screen from its ask to its close; the real screen:
+/// Safari's pages over another app for ~0.6 s). Not once it's covered.
+pub fn quit_exit_freeze(exit: Exit, f: &Facts) -> bool {
+    exit == Exit::AtQuit && f.copy_window && !f.covered
+}
+
 /// Whether its window, brought where its close button is pressed and pressed, would be seen: under the freeze from its
 /// start to its end. Not once it's covered.
 pub fn press_freeze(f: &Facts) -> bool {
@@ -193,9 +201,28 @@ pub fn before_quit(exit: Exit, in_margin: bool, f: &Facts) -> BeforeQuit {
 }
 
 /// A copy's window its copy didn't close: on the Desktop meanwhile (closed later), unless Margin waits for its
-/// Safari's quit; only from a private Space.
+/// Safari's quit, or Margin's quit keeps it out of sight for its Safari's exit (`copy_window_left_parked`); only from
+/// a private Space.
 pub fn copy_window_to_desktop(closed: bool, quits: bool, exit: Exit, f: &Facts) -> bool {
-    !closed && (!quits || exit != Exit::Waited) && f.private_space
+    !closed && (!quits || exit != Exit::Waited) && f.private_space && !copy_window_left_parked(closed, exit, f)
+}
+
+/// At Margin's quit, a copy's window is made a normal window and closed by its copy where it's parked (a private
+/// Space), never on the Desktop first: the Desktop may be the one on screen (Margin quit from another Space, or as
+/// its own Space goes), and the window showed there over the person's work while it left full screen and closed
+/// (2026-12-10 22:50:16, the real screen: Safari's page over another app for ~0.7 s). Its copy closes a normal window
+/// in a private Space as it closes a woken one there.
+pub fn copy_close_in_place(exit: Exit) -> bool {
+    exit == Exit::AtQuit
+}
+
+/// At Margin's quit, a copy's window its copy didn't close (its copy stalled: 2026-12-10 21:06:23, 6 s unanswered,
+/// the quit held that long), its Safari one Margin started (asked to quit by this quit): left where it's parked, out
+/// of sight; the quit waits for that Safari's exit, which takes the window with it (closing.rs `QuitAllRun`), and only
+/// a Safari still running then has it put on the Desktop. Never left parked when Margin goes first: macOS drops a
+/// window out of a private Space whose maker is gone, onto the screen.
+pub fn copy_window_left_parked(closed: bool, exit: Exit, f: &Facts) -> bool {
+    !closed && exit == Exit::AtQuit && f.copy_window && f.launched_by_margin && f.private_space
 }
 
 /// A Safari window not made by a copy for Margin (one Margin made, or a Safari another host shares): not Margin's to

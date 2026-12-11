@@ -397,6 +397,9 @@ pub enum Request {
     QuitAllBegin {
         quit_held: f64,
         every: f64,
+        /// The wait for an app with a window left out of sight (closing.rs `QuitAllRun::with_quit`).
+        #[serde(default)]
+        quit: f64,
     },
     #[serde(rename_all = "camelCase")]
     QuitAllNext {
@@ -414,6 +417,9 @@ pub enum Request {
         /// A row's close still going on in the background (closing.rs `QuitAllFacts::closing`).
         #[serde(default)]
         closing: bool,
+        /// The apps still running with a window this quit left out of sight (closing.rs `QuitAllFacts::parked`).
+        #[serde(default)]
+        parked: Vec<i64>,
     },
     /// How far a window slides so its sheet stays inside the page area (sheet.rs `sheet_shift`); `dx` null: inside.
     SheetShift {
@@ -718,9 +724,10 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
         S::Home => plain("home"),
         S::HomeBeforeQuit => plain("homeBeforeQuit"),
         S::OutOfSight => plain("outOfSight"),
-        S::ToNormal => plain("toNormal"),
+        S::ToNormal { in_place } => json!({ "step": "toNormal", "inPlace": in_place }),
         S::CloseByCopy => plain("closeByCopy"),
         S::ToDesktop(why) => json!({ "step": "toDesktop", "why": why.name() }),
+        S::LeftParked => plain("leftParked"),
         S::ReleaseOthers => plain("releaseOthers"),
         S::AskQuit => plain("askQuit"),
         S::AskQuitWatched => plain("askQuitWatched"),
@@ -1409,15 +1416,15 @@ impl HostCore {
                     QuitStep::End(end) => quit_end_json(end),
                 }
             }
-            Request::QuitAllBegin { quit_held, every } => {
+            Request::QuitAllBegin { quit_held, every, quit } => {
                 self.next_run += 1;
-                self.quit_alls.insert(self.next_run, super::closing::QuitAllRun::new(quit_held, every));
+                self.quit_alls.insert(self.next_run, super::closing::QuitAllRun::new(quit_held, every).with_quit(quit));
                 json!({ "run": self.next_run })
             }
-            Request::QuitAllNext { run, now, ahead_over, shown, hosts, launched, asked, closing } => {
+            Request::QuitAllNext { run, now, ahead_over, shown, hosts, launched, asked, closing, parked } => {
                 use super::closing::{QuitAllFacts, QuitAllStep};
                 let Some(r) = self.quit_alls.get_mut(&run) else { return json!({ "error": "no such run" }) };
-                let step = r.next(&QuitAllFacts { now, ahead_over, shown, hosts, launched, asked, closing });
+                let step = r.next(&QuitAllFacts { now, ahead_over, shown, hosts, launched, asked, closing, parked });
                 if r.is_done() {
                     self.quit_alls.remove(&run);
                 }
@@ -1428,6 +1435,7 @@ impl HostCore {
                     QuitAllStep::Tidy => json!({ "step": "tidy" }),
                     QuitAllStep::TakeBackOverdue => json!({ "step": "takeBackOverdue" }),
                     QuitAllStep::AskQuit(pids) => json!({ "step": "askQuit", "pids": pids }),
+                    QuitAllStep::ParkedToDesktop(pids) => json!({ "step": "parkedToDesktop", "pids": pids }),
                     QuitAllStep::Finish => json!({ "step": "finish" }),
                 }
             }

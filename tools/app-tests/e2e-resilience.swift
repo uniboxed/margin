@@ -194,10 +194,14 @@ func resilienceScenario() async {
   let quitLines = Array(session.done.dropFirst(quitMark))
   check("Margin's quit with its copy stalled: over within the engine's quitWait (\(String(format: "%.1f", quitTook)) s of \(wait) s, not the link's 40 s)",
         ended && quitTook <= wait + 2, "\(quitLines)")
-  // (The engine keeps it in its marker, closed by its poll or the next launch; here the Safari Margin started quits with
-  // Margin, its windows with it, so the marker's entry goes after.)
-  check("… its Safari window's close unanswered, said, and kept in the engine's marker to close later",
-        quitLines.contains("at quit: closeWindow for s-default unanswered after quitWait (\(String(format: "%.1f", wait)) s): left in the marker")
+  // (Its first request at the quit left unread `quitUnreadWait`: the copy taken for stalled, said, and nothing more
+  // asked of it, its window's close among them (decisions/2026-12-10-quit-out-of-sight.md). The engine keeps the window
+  // in its marker, closed by its poll or the next launch; here the Safari Margin started quits with Margin, its windows
+  // with it, so the marker's entry goes after.)
+  check("… its copy taken for stalled once its request went unread, said; its Safari window's close not asked, kept in the engine's marker to close later",
+        quitLines.contains { $0.hasPrefix("at quit: ") && $0.contains(" for s-default unread by its copy for ") && $0.hasSuffix("(stalled): given up, nothing more asked of it at this quit") }
+          && quitLines.contains("at quit: closeWindow for s-default not asked (its copy stalled at this quit): left in the marker")
+          && !quitLines.contains { $0.contains("unanswered after quitWait") }
           && engineLines.contains { $0.contains("Margin asked for wasn't closed") && $0.contains("kept in the marker, closed later") },
         "\(quitLines) \(engineLines.filter { $0.contains("marker") })")
   print(String(format: "  timings: the resilience scenario %.1f s", Date().timeIntervalSince(started)))

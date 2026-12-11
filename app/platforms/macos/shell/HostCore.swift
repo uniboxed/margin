@@ -1168,12 +1168,14 @@ nonisolated extension HostCore {
     }
     // Margin's quit (core host/closing.rs `QuitAllRun`): held by the operation under way `quitHeld` at most, every host
     // closed at once in the core's order, then the apps not asked yet asked.
-    func quitAllBegin(quitHeld: Double, every: Double) -> UInt64 {
-        (call(["type": "quitAllBegin", "quitHeld": quitHeld, "every": every])["run"] as? NSNumber)?.uint64Value ?? 0
+    func quitAllBegin(quitHeld: Double, every: Double, quit: Double = 0) -> UInt64 {
+        (call(["type": "quitAllBegin", "quitHeld": quitHeld, "every": every, "quit": quit])["run"] as? NSNumber)?.uint64Value ?? 0
     }
-    func quitAllNext(_ run: UInt64, now: Double, aheadOver: Bool, shown: HostID?, hosts: [HostID], launched: [pid_t], asked: [pid_t], closing: Bool = false) -> [String: Any] {
+    func quitAllNext(_ run: UInt64, now: Double, aheadOver: Bool, shown: HostID?, hosts: [HostID], launched: [pid_t], asked: [pid_t], closing: Bool = false,
+                     parked: [pid_t] = []) -> [String: Any] {
         call(["type": "quitAllNext", "run": run, "now": now, "aheadOver": aheadOver, "shown": shown.map { $0.raw as Any } ?? NSNull(),
-              "hosts": hosts.map(\.raw), "launched": launched.map(Int.init), "asked": asked.map(Int.init), "closing": closing])
+              "hosts": hosts.map(\.raw), "launched": launched.map(Int.init), "asked": asked.map(Int.init), "closing": closing,
+              "parked": parked.map(Int.init)])
     }
     // An app said to have quit (core host/gone.rs): kept (its process runs; `say` the first time while it's ours), or
     // quit with its hosts forgotten unless an operation is under way (`forget`).

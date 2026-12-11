@@ -1370,8 +1370,10 @@ fn at_quit_a_close_not_acked_yet_is_answered_when_its_copy_reads_it() {
 }
 
 #[test]
-fn at_quit_a_copy_not_reading_holds_the_quit_no_longer_than_quit_wait() {
-    // (A stalled copy: no ack, no tock. Nothing ends its close but the engine's own bound, quitWait after the quit.)
+fn at_quit_a_copy_not_reading_is_given_up_once_its_request_went_unread_a_second_and_asked_nothing_more() {
+    // (A stalled copy: no ack, no tock. 2026-12-10 21:06:23: one starved of time read nothing for ~4 s and the quit
+    // waited the whole quitWait (6 s). Unread `quitUnreadWait` (1 s) at the quit: given up then; its windows go with
+    // its Safari's exit.)
     let (s, world, _) = session();
     world.profiles.borrow_mut().push("s-default".into());
     world.now.set(10.0);
@@ -1383,23 +1385,72 @@ fn at_quit_a_copy_not_reading_holds_the_quit_no_longer_than_quit_wait() {
     let out = s
         .input(&json!({ "type": "call", "id": 3, "flow": "closeWindow", "args": { "profile": null, "windowId": 91 } }));
     let (_, asked) = pump_holding(&s, &world, out, 0, &mut held);
-    world.slow.borrow_mut().insert("s-default".into(), 1.0);
-    world.now.set(11.0);
+    // (Unread for 0.2 s as Margin quits: not given up yet.)
+    world.slow.borrow_mut().insert("s-default".into(), 0.2);
+    world.now.set(10.2);
     let out = s.input(&json!({ "type": "quitting" }));
     assert!(pump_holding(&s, &world, out, 0, &mut held).0.is_empty(), "not given up as the quit comes");
-    world.now.set(16.9);
-    assert!(s.tick(16.9).start.is_empty(), "nor before quitWait");
-    world.now.set(17.0);
-    let seen = pump(&s, &world, s.tick(17.0), &mut usual);
+    world.slow.borrow_mut().insert("s-default".into(), 0.9);
+    world.now.set(10.9);
+    let at = s.tick(10.9);
+    assert!(at.start.is_empty(), "nor before it went unread a second");
+    assert_eq!(at.deadline, Some(11.0), "its bound: a second after it was sent, unread");
+    world.slow.borrow_mut().insert("s-default".into(), 1.0);
+    world.now.set(11.0);
+    let seen = pump(&s, &world, s.tick(11.0), &mut usual);
     assert_eq!(kinds(&seen), ["cancel", "reply"], "{seen:?}");
     assert_eq!(seen[0], Command::Cancel { profile: "s-default".into(), id: asked[0].0 });
     let Some(Command::Reply { value, .. }) = seen.last() else { panic!() };
     assert_eq!(value, &json!(false), "not confirmed closed: the engine keeps it in its marker");
-    // One asked once Margin quits, of that copy still stalled: asked (it may read it), given up at the same bound.
+    assert!(
+        s.done().contains(
+            &"at quit: closeWindow for s-default unread by its copy for 1.0 s (stalled): left in the marker, nothing more asked of it at this quit".into()
+        ),
+        "{:?}",
+        s.done()
+    );
+    // One asked later in the quit, of that copy found stalled: not asked at all, answered at once.
+    world.slow.borrow_mut().remove("s-default");
     let out = s
         .input(&json!({ "type": "call", "id": 4, "flow": "closeWindow", "args": { "profile": null, "windowId": 92 } }));
     let (seen, _) = pump_holding(&s, &world, out, 0, &mut held);
-    assert_eq!(kinds(&seen), ["ask closeWindow", "cancel", "reply"], "{seen:?}");
+    assert_eq!(kinds(&seen), ["reply"], "{seen:?}");
+    assert_eq!(world.now.get(), 11.0, "no wait");
+}
+
+#[test]
+fn at_quit_a_copy_that_reads_its_request_late_is_waited_for_anew() {
+    // (Unread nearly a second, then read: its bound moves to quitWait after the quit began; its answer taken.)
+    let (s, world, _) = session();
+    world.profiles.borrow_mut().push("s-default".into());
+    world.now.set(10.0);
+    s.input(&json!({ "type": "options", "options": { "quitWait": 6 } }));
+    let mut held = |c: &Command| match c {
+        Command::Ask { .. } => None,
+        c => Some(usual(c)),
+    };
+    let out = s
+        .input(&json!({ "type": "call", "id": 3, "flow": "closeWindow", "args": { "profile": null, "windowId": 91 } }));
+    let (_, asked) = pump_holding(&s, &world, out, 0, &mut held);
+    world.slow.borrow_mut().insert("s-default".into(), 0.5);
+    world.now.set(10.5);
+    let out = s.input(&json!({ "type": "quitting" }));
+    assert!(pump_holding(&s, &world, out, 0, &mut held).0.is_empty());
+    // Read at 10.9 (acked: not slow any more).
+    world.slow.borrow_mut().remove("s-default");
+    world.now.set(10.9);
+    let out = s.input(&json!({ "type": "linked", "profile": "s-default" }));
+    assert!(pump_holding(&s, &world, out, 0, &mut held).0.is_empty());
+    world.now.set(11.0);
+    let at = s.tick(11.0);
+    assert!(at.start.is_empty(), "read: not given up at its old bound");
+    world.now.set(16.4);
+    assert!(s.tick(16.4).start.is_empty(), "waited for until quitWait after the quit began");
+    let answer = usual(&asked[0].1);
+    let seen = pump(&s, &world, s.answer(asked[0].0, answer), &mut usual);
+    let Some(Command::Reply { value, .. }) = seen.last() else { panic!("{seen:?}") };
+    assert_eq!(value, &json!(true), "closed by its copy: {:?}", s.done());
+    assert!(!s.done().iter().any(|l| l.contains("given up") || l.contains("stalled")), "{:?}", s.done());
 }
 
 #[test]

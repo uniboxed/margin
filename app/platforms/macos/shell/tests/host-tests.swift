@@ -1591,8 +1591,8 @@ final class FakeSafariCopy {
     var asked: [String?] = []
     var closed: [Int] = []
     var fullScreens: [String] = [] // "<id> on|off"
-    var closesOnlyNormal = false // Safari closes only a normal window (on a Desktop, not full screen), as seen at quit 2026-11-15
-    var closedAs: [String] = [] // each window as it was asked to close: "normal", "parked" or "full screen"
+    var closesOnlyNormal = false // Safari closes only a normal window (not full screen), as seen at quit 2026-11-15; one parked in a private Space too (2026-12-10: the woken windows, closed there by their copy)
+    var closedAs: [String] = [] // each window as it was asked to close: "normal", "normal, parked" or "full screen"
     var windowOf: [Int: Int] = [:] // the copy's id → the window server's number
     var nextId = 7914
     var makesWindow = true // Safari makes the window it's asked for
@@ -1636,9 +1636,9 @@ final class FakeSafariCopy {
         world.calls.append("copy close \(id)")
         guard closes else { return false }
         if let n = windowOf[id], let w = world.wins[n] {
-            let state = w.priv != nil ? "parked" : w.fullScreen ? "full screen" : "normal"
+            let state = w.fullScreen ? "full screen" : w.priv != nil ? "normal, parked" : "normal"
             closedAs.append(state)
-            if closesOnlyNormal, state != "normal" { return true } // (asked; Safari doesn't)
+            if closesOnlyNormal, w.fullScreen { return true } // (asked; Safari doesn't)
         }
         if let n = windowOf.removeValue(forKey: id) { world.closeWindow(n) }
         return true
@@ -2869,8 +2869,8 @@ func hostTests() {
               "\(copy.closed) \(copy.closedAs) \(e.leftSafariWindows)")
         let parkAt = w.calls.firstIndex { $0.hasPrefix("move \(mine) ") && !$0.hasSuffix(" \(FakeHostWorld.desktop)") } ?? 99
         let normalAt = at(w, "copy fullScreen 7914 false"), closeAt = at(w, "copy close 7914")
-        check("host: quit: the shown Safari window parked first (its exit unseen), put normal by its copy there, onto the Desktop, then closed as a normal window",
-              parkAt < normalAt && normalAt < at(w, "move \(mine) \(FakeHostWorld.desktop)") && at(w, "move \(mine) \(FakeHostWorld.desktop)") < closeAt && copy.closedAs == ["normal"], "\(w.calls) \(copy.closedAs)")
+        check("host: quit: the shown Safari window parked first (its exit unseen), put normal by its copy there and closed there, never on the Desktop (out of sight throughout)",
+              parkAt < normalAt && normalAt < closeAt && at(w, "move \(mine) \(FakeHostWorld.desktop)") == -1 && copy.closedAs == ["normal, parked"] && w.destroyedWithWindows == 0, "\(w.calls) \(copy.closedAs)")
     }
     do {
         // Safari's asked-for window opened, a normal window, in a full-screen Space of Safari's own (a woken window's, current
@@ -3772,9 +3772,80 @@ func hostTests() {
         _ = open(e, textEdit) // Safari's window parked
         check("host: (Safari's window parked, still full screen)", w.wins[mine]?.priv != nil && w.wins[mine]?.fullScreen == true && e.hosts[HostTarget.safariWindow(nil).id]?.phase == .parked)
         hostRun { await e.quitAll() }
-        check("host: quit: a parked Safari window out of full screen by its copy in its private Space, onto the Desktop, then closed as a normal window", copy.closedAs == ["normal"] && w.wins[mine] == nil && e.leftSafariWindows.isEmpty && w.privates.isEmpty && clean(w),
-              "\(copy.closedAs) \(e.leftSafariWindows)")
+        check("host: quit: a parked Safari window out of full screen by its copy in its private Space, closed there as a normal window, never on the Desktop", copy.closedAs == ["normal, parked"] && w.wins[mine] == nil
+              && e.leftSafariWindows.isEmpty && w.privates.isEmpty && clean(w) && at(w, "move \(mine) \(FakeHostWorld.desktop)") == -1, "\(copy.closedAs) \(e.leftSafariWindows) \(w.calls)")
         check("host: quit: Safari (not Margin's) left running, the app Margin started quit", w.apps[safariPid] != nil && w.running(bundleId: "com.apple.TextEdit").isEmpty)
+    }
+    do {
+        // Margin's quit, Safari the person's, its copy not closing the window (stalled): on the Desktop, theirs, closed
+        // later by its copy (as before: their Safari isn't quit, so nothing takes it away).
+        let (w, e, _) = world()
+        let safariPid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let copy = FakeSafariCopy(w) { safariPid }
+        copy.wire(e)
+        _ = open(e, .safariWindow(nil))
+        let mine = copy.windowOf[7914] ?? 0
+        _ = open(e, textEdit)
+        copy.closes = false
+        hostRun { await e.quitAll() }
+        check("host: quit: the person's Safari, its window not closed by its copy: on the Desktop, kept to close later", w.spaces(window: mine) == [FakeHostWorld.desktop] && e.leftSafariWindows.count == 1
+              && w.apps[safariPid] != nil && w.privates.isEmpty && clean(w), "\(mine) \(String(describing: w.wins[mine])) \(w.privates) \(w.destroyedWithWindows) \(e.leftSafariWindows) lists:\(w.listsMarginOnly)")
+    }
+    // ---- quit: a Safari Margin started whose copy doesn't close its window: left out of sight for its quit ----
+    do {
+        let (w, e, _) = world()
+        var lines: [String] = []
+        Diagnostics.echo = { lines.append($0) }
+        defer { Diagnostics.echo = nil }
+        let copy = FakeSafariCopy(w) { w.running(bundleId: "com.apple.Safari").first?.pid }
+        copy.wire(e)
+        w.launchWindows = 0 // (Safari starts with no window of its own: only Margin's is parked)
+        _ = open(e, .safariWindow("Work"))
+        let started = pid(w, "com.apple.Safari")
+        let mine = copy.windowOf[7914] ?? 0
+        _ = open(e, textEdit) // (Safari's window parked, full screen)
+        copy.closes = false // (its copy stalled)
+        w.quitsAfter["com.apple.Safari"] = 1.0 // (Safari's exit takes a second once asked)
+        w.calls = []
+        let t0 = w.clock
+        hostRun { await e.quitAll() }
+        check("host: quit: a Safari Margin started, its copy not closing its window: left parked, never on the Desktop, its exit waited for, taking the window with it",
+              w.apps[started] == nil && w.wins[mine] == nil && at(w, "move \(mine) \(FakeHostWorld.desktop)") == -1 && w.privates.isEmpty && clean(w)
+              && w.clock - t0 >= 1.0 && w.clock - t0 < 2.0 && lines.contains { $0.contains("left out of sight for its Safari's quit") }, "\(w.clock - t0) \(w.calls)")
+        check("host: … out of full screen by its copy where it's parked (closed later only if its Safari ran on)", copy.fullScreens.last == "7914 off" && copy.closed.first == 7914, "\(copy.fullScreens) \(copy.closed)")
+    }
+    do {
+        // …that Safari not quitting (asking something): its window on the Desktop `quitWait` after its ask, the person's.
+        let (w, e, _) = world()
+        let copy = FakeSafariCopy(w) { w.running(bundleId: "com.apple.Safari").first?.pid }
+        copy.wire(e)
+        w.launchWindows = 0 // (Safari starts with no window of its own: only Margin's is parked)
+        _ = open(e, .safariWindow("Work"))
+        let started = pid(w, "com.apple.Safari")
+        let mine = copy.windowOf[7914] ?? 0
+        _ = open(e, textEdit)
+        copy.closes = false
+        w.apps[started]?.refusesQuit = true
+        let t0 = w.clock
+        hostRun { await e.quitAll() }
+        check("host: quit: … a Safari that doesn't quit: its window on the Desktop after quitWait, never dropped with its private Space",
+              w.apps[started] != nil && w.spaces(window: mine) == [FakeHostWorld.desktop] && w.privates.isEmpty && clean(w)
+              && w.clock - t0 >= e.options.quitWait && w.clock - t0 < e.options.quitWait + 1, "\(w.clock - t0) \(String(describing: w.wins[mine]))")
+    }
+    do {
+        // …its copy closing it: no wait at all (the quit as quick as before).
+        let (w, e, _) = world()
+        let copy = FakeSafariCopy(w) { w.running(bundleId: "com.apple.Safari").first?.pid }
+        copy.wire(e)
+        w.launchWindows = 0 // (Safari starts with no window of its own: only Margin's is parked)
+        _ = open(e, .safariWindow("Work"))
+        let mine = copy.windowOf[7914] ?? 0
+        _ = open(e, textEdit)
+        w.quitsAfter["com.apple.Safari"] = 1.0
+        let t0 = w.clock
+        hostRun { await e.quitAll() }
+        check("host: quit: a Safari Margin started, its window closed by its copy where it's parked: its exit not waited for",
+              w.wins[mine] == nil && copy.closedAs == ["normal, parked"] && w.clock - t0 < 1.0 && w.privates.isEmpty && clean(w), "\(w.clock - t0) \(copy.closedAs)")
     }
 
     // ---- Mission Control over a whole session: Margin's Space only, but for a moment at each first open or placing ----
