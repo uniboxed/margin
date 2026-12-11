@@ -419,6 +419,14 @@ impl Core {
             self.ports.follows_page(w, follows);
             let (follow, visible) = self.ports.live_followers();
             self.note(layout::drag_line(divider, w, following, follow, visible));
+            // (A size kept: taken at once, the page area where it is, before anything moves (a theme switch's card
+            // waits for it, overlay.ts movingSwap `settle`): its page area unchanged, no frame of the page's would say
+            // it, and it was taken with the first moved frame, the page drawn a frame or two later than its window's new
+            // size, its window's background showing inside the card's edge meanwhile: 2026-12-11. Not under a covered
+            // route's band, whose strip off the size kept isn't known here: its first frame as before.)
+            if following && keep.is_some() && self.ports.pane_band(w).is_none() {
+                self.page_rect_changed(w, &Frame::Ports);
+            }
             return;
         }
         if self.resizing.get() != Some(w) {

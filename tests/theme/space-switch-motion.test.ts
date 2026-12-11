@@ -290,6 +290,26 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const cut = await page.evaluate(async () => { const w = globalThis as any; w.run.finish(); w.under(false); w.grow(false); const out = await w.run.done; return { ended: w.log.some((s: any[]) => s[0] === 'end'), last: w.frames.at(-1)?.[0], moved: out.moved }; });
       assert.deepEqual(cut, { ended: true, last: 1, moved: true });
 
+      // ---- the card waits at its first frame for what its page asks (`settle`: the hosted window at the size it keeps
+      // while the card moves, drawn at it), no circle meanwhile; then as above. A settle that fails holds nothing ----
+      await page.evaluate(() => (globalThis as any).begin(true, {
+        settle: () => { const w = globalThis as any; w.log.push(['settle']); return new Promise<void>((r) => { w.settled = r; }); },
+      }));
+      await page.waitForFunction(() => (globalThis as any).settled, null, { timeout: 5000 });
+      await elapse(await page.evaluate(() => (globalThis as any).motion.CARD_MS + 150), 'nothing moves while it settles');
+      const settling = await page.evaluate(() => {
+        const w = globalThis as any;
+        return { steps: w.log.map((s: any[]) => s[0]).filter((s: string) => s !== 'cut'), moved: w.frames.filter(([p]: number[]) => p > 0).length, first: w.frames.map(([p]: number[]) => p) };
+      });
+      assert.deepEqual(settling, { steps: ['show', 'draw', 'settle'], moved: 0, first: [0] }, 'its first frame only, the circle not begun');
+      await page.evaluate(() => { const w = globalThis as any; w.settled(); w.settled = null; });
+      await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1) && (globalThis as any).grow, null, { timeout: 5000 });
+      const settled = await page.evaluate(async () => { const w = globalThis as any; w.grow(true); const out = await w.run.done; return { moved: out.moved, reveal: w.log.map((s: any[]) => s[0]).indexOf('reveal') > w.log.map((s: any[]) => s[0]).indexOf('settle') }; });
+      assert.deepEqual(settled, { moved: true, reveal: true });
+      await page.evaluate(() => (globalThis as any).begin(true, { settle: () => Promise.reject(new Error('gone')) }));
+      await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1) && (globalThis as any).grow, null, { timeout: 5000 });
+      assert.equal(await page.evaluate(async () => { const w = globalThis as any; w.grow(true); return (await w.run.done).moved; }), true);
+
       // ---- finished at once while it moves (another switch, the window resized): the cover ended at once ----
       await page.evaluate(() => (globalThis as any).begin(true));
       await page.waitForFunction(() => (globalThis as any).log.some((s: any[]) => s[0] === 'reveal'), null, { timeout: 5000 });
