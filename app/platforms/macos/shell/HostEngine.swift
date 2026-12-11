@@ -5082,9 +5082,13 @@ final class HostEngine {
     // current), it's read with its own Space current for a moment, under the freeze. (state, the window is Safari's main one)
     private func settleSidebar(_ host: Host) async -> (HostSidebar, Bool) {
         func here() async -> (HostSidebar, Bool)? {
+            let start = sys.now()
             guard let main = await sys.mainWindow(pid: host.pid) else { return nil }
             guard main == host.window else { return (.unknown, false) }
-            return (await hideSidebar(host), true)
+            let menu = sys.now()
+            let sidebar = await hideSidebar(host)
+            Diagnostics.note("host: \(host.id): sidebar check: main window \(Int(((menu - start) * 1000).rounded())) ms, menu \(ms(since: menu)) ms")
+            return (sidebar, true)
         }
         if let read = await here() {
             if !read.1 { Diagnostics.note("host: \(host.id): its window isn't Safari's main window: its sidebar is left as it is") }

@@ -127,6 +127,34 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   for (const type of ['activateTab', 'openHere', 'search', 'newTab', 'closeTab', 'pinTab', 'createSpace', 'setSpace', 'navigate', 'restoreArchive', 'clearToday', 'wakeSleeping']) assert.ok(!APP_REQUESTS.has(type), type);
 });
 
+test('link: a cold start reads the profile and page state together and checks for a saved link once', async () => {
+  const api = browser({ local: { [LINK_META]: { profile: 's-default' }, [APP_LINK_KEY]: { state: 'linked' } } });
+  const local = api.storage.local.get;
+  const session = api.storage.session.get;
+  const started = new Set<string>();
+  let reads = 0;
+  api.storage.local.get = (keys) => {
+    if (typeof keys === 'string') started.add(keys);
+    return local(keys);
+  };
+  api.storage.session.get = (keys) => {
+    if (keys === SESSION_KEY || (Array.isArray(keys) && keys.includes(SESSION_KEY))) reads++;
+    return session(keys);
+  };
+  const { link, route } = makeLink(api, { now: () => 109 });
+  try {
+    const starting = link.start({ route, startup: { at: Date.now(), from: 100, owner: 101, loaded: 103, synced: 105 } });
+    const together = started.has(LINK_META) && started.has(APP_LINK_KEY);
+    await starting;
+    assert.ok(together, 'both independent reads start before either returns');
+    assert.equal(reads, 1);
+    assert.match(logLines(api).find((line) => line.startsWith('startup:')) ?? '', /owner 1, loaded 3, synced 5, wantLink 9, first response 9$/);
+    assert.equal(api.native.filter((m) => m.type === 'wantLink').length, 1);
+  } finally {
+    link.stop();
+  }
+});
+
 test('link: the link in the extension handler\'s answer (the app\'s note): linked at once, with nothing dispatched; a stale or foreign one is never used', async (t) => {
   const app = await startFakeApp();
   // Safari's handler, answering from the app's note: the link in its reply, this copy's nonce.

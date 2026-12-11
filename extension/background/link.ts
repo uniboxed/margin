@@ -692,6 +692,7 @@ export function createLink({
   // wantLink, and the app's `link` with its nonce taken as soon as it comes: before the handler's
   // answer, which Safari may never give (REPLY_WAIT_MS). Only a copy whose profile id Safari
   // hasn't given yet (none kept from an answer before) waits for the answer to say hello with it.
+  let startup: typeof import('./startup.ts').startup | undefined;
   async function ask() {
     if (!on) return false;
     if (standDown()) return false;
@@ -702,6 +703,8 @@ export function createLink({
     const given: Promise<{ port: number, token: string, key: string } | null> = new Promise((resolve) => { linkWaiter = resolve; });
     const taken = () => { if (nonce === mine) linkWaiter = null; };
     ensurePort(); // the link comes on it
+    const trace = startup;
+    startup = undefined;
     const asked = now();
     const answered = within(
       Promise.resolve()
@@ -711,6 +714,10 @@ export function createLink({
       'the extension handler\'s answer',
     );
     const first = await Promise.race([given.then((value) => ({ link: value })), answered]);
+    if (trace) {
+      const elapsed = (t: number) => Math.round(t - trace.from);
+      note(`startup: script at ${clock(trace.at)}, ms since script: owner ${elapsed(trace.owner)}, loaded ${elapsed(trace.loaded)}, synced ${elapsed(trace.synced)}, wantLink ${elapsed(asked)}, ${first ? 'first response' : 'timeout'} ${elapsed(now())}`);
+    }
     let got = first && 'link' in first ? first.link : null;
     const answer = got ? null : first;
     if (got && !profileSure) {
@@ -1434,19 +1441,21 @@ export function createLink({
     if (last.what === 'linked') return `none since linked at ${clock(last.at)} (the background before was torn down while linked)`;
     return `${last.what} at ${clock(last.at)}: ${String(last.why ?? '').slice(0, 120)}`;
   }
-  async function start(options: { route: typeof route, settings?: any }) {
+  async function start(options: { route: typeof route, settings?: any, startup?: typeof startup }) {
     route = options.route;
     settingsNow = options.settings ?? null;
     if (on || !enabled() || !isOwner()) return;
     on = true;
-    await readMeta();
-    const before = await readPageState();
+    startup = options.startup;
+    // Independent reads. Keep the last-stop read below, after prior writes can settle.
+    const [, before] = await Promise.all([readMeta(), readPageState()]);
     ensurePort();
     const [kept, last] = await Promise.all([keptLink(), Promise.resolve(session()?.get(LAST_KEY)).then((g) => g?.[LAST_KEY], () => null)]);
     note(`background started (kept link: ${kept ? 'yes' : 'no'}, page state before: ${before}, last stop: ${lastStop(last)})`);
     pingTimer = setInterval(() => { ping(); watch(); }, T.ping);
     ping();
-    await link();
+    // A new browser session has no link to try. Recheck a saved one as usual.
+    await link({ kept: !!kept });
   }
   function stop(why = 'turned off') {
     if (!on) return;

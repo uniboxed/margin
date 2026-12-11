@@ -19,6 +19,15 @@ func waitUntil(_ seconds: TimeInterval, _ done: () -> Bool) {
 }
 
 func safariProfilesTests() {
+    for (menus, expected) in [(["File", "Edit", "View"], ["View"]), (["A", "B"], ["A", "B"]), (["File", "View", "Other"], ["View", "File", "Other"])] {
+        var scanned: [String] = []
+        let found = SafariAX.findSidebarItem(menus, title: { $0 }) { menu in
+            scanned.append(menu)
+            return menu == menus.last ? "ShowSidebar" : nil
+        }
+        check("Safari: View first, other menus only on a miss", found == "ShowSidebar" && scanned == expected, "\(scanned)")
+    }
+
     let personal = "s-" + FakeSafari.personalCopy.lowercased()
     let test = "s-" + FakeSafari.testCopy.lowercased()
 

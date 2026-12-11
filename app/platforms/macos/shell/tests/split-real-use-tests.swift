@@ -473,6 +473,9 @@ private func bornBehindAnotherAppTests() {
     let switches = w.switchesSeen
     lines = []
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": c]) }
+    check("born behind another app: the second profile requests a normal window at the page even when Safari may make it full screen",
+          links.asked.last { $0.type == "newWindow" }?.payload["fullscreen"] as? Bool == false
+          && links.asked.last { $0.type == "newWindow" }?.payload["url"] as? String == "https://w.example/")
     check("born behind another app: the second profile's window born in full screen, asked under the freeze from its ask",
           lines.contains { $0.contains("host: \(work) opened") && $0.contains("under the freeze from its ask") }, "\(lines.filter { $0.contains(work.raw) }.prefix(6))")
     check("born behind another app: macOS's switch to its Space never seen, Margin's Space current",

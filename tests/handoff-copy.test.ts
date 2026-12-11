@@ -136,9 +136,32 @@ fake.session.alive = true;
 fake.session.since = 1;
 fake.session.startWorkAt = Date.now();
 
-await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
 const { appLink } = await import('../extension/background/app-link.ts');
+
+// Hold the session marker read across startup. A restored page's repair mustn't block the link.
+const marker = Promise.withResolvers<void>();
+const area = globalThis.chrome.storage.session!;
+const get = area.get;
+let reading = false, linkedAfterSync = false;
+area.get = async (keys) => {
+  if (keys === 'alive') { reading = true; await marker.promise; }
+  return get(keys);
+};
+const start = appLink.start;
+appLink.start = async (options) => {
+  linkedAfterSync = store.isSynced();
+  await start(options);
+};
+await import('../extension/background.ts');
+await untilOr(() => reading && linkedAfterSync, { timeout: 1000, interval: 10 });
+const overlapped = reading && linkedAfterSync;
+marker.resolve();
+area.get = get;
+appLink.start = start;
+test('startup: the native link starts after sync even with the tab repair marker still pending', () => {
+  assert.ok(overlapped);
+});
 const { handlers } = await import('../extension/background/handlers.ts');
 const { setHandoffTiming } = await import('../extension/background/handoff.ts');
 type Said = import('../extension/background/link.ts').Said;

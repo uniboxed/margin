@@ -485,6 +485,10 @@ func preparedBrowserTests(_ library: Library) {
         let host = r.engine.hosts[safari]
         check("prepared: Safari started with no Dock icon at launch, counted as Margin's (its restored windows swept, quit at quit)",
               r.w.calls.contains("launch com.apple.Safari") && r.engine.launchedPid(bundleId: safariIdentifier) != nil, "\(r.w.calls)")
+        check("prepared: identify the one normal Safari window before asking it for full screen",
+              r.links.asked.filter { $0.type == "newWindow" }.count == 1
+              && r.links.asked.first { $0.type == "newWindow" }?.payload["fullscreen"] as? Bool == false
+              && r.links.asked.filter { $0.type == "setWindowState" }.count == 1)
         check("prepared: its window asked of the copy as a blank page, focused (a hidden Safari orders no unfocused window in)",
               r.links.asked.first { $0.type == "newWindow" }.map { $0.payload["url"] as? String == "about:blank" && $0.payload["background"] == nil && $0.payload["focused"] == nil } == true,
               "\(r.links.asked.first { $0.type == "newWindow" }?.payload ?? [:])")
@@ -830,6 +834,13 @@ func safariWakeTests(_ library: Library) {
             await Task.yield()
         }
         return (s, links, stub, { clock.t - 100 }, { t, f in clock.due.append((100 + t, f)) })
+    }
+    do {
+        let (s, links, _, elapsed, _) = rig()
+        links.wakes = ["s-p"]
+        let linked = hostRun { await s.safariLinked("s-p") }
+        check("wake: a link that arrived during the press proceeds without a poll",
+              linked == true && links.menuOpens == ["s-p"] && elapsed() == 0, "\(elapsed())")
     }
     do {
         // Its window opened at the press; its copy links 35 s later (Safari refusing its native messages while another

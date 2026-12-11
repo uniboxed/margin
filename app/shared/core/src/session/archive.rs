@@ -120,6 +120,18 @@ impl Core {
         self.archive_run.set(run);
         let Some(c) = self.rc() else { return };
         self.exec.spawn(async move {
+            // A prepared window may still be behind its loader. Bulk closes here would be
+            // queued ahead of the first show. Wait for its completion (or cancellation)
+            // without polling, then let the shell deliver the reveal before editing state.
+            if run == 1 && c.resuming().is_some() && c.archive_after().is_some() {
+                while c.resuming().is_some() && c.archive_run.get() == run && c.quit_at.get().is_none() {
+                    c.exec.changed().await;
+                }
+                if c.archive_run.get() != run || c.quit_at.get().is_some() {
+                    return;
+                }
+                c.sleep(0.0).await;
+            }
             while c.archive_run.get() == run {
                 // (The start screen held up: nothing wakes while it's up and idle (Tirth, 2026-11-23): no pass and no
                 // deadline until it's gone, `start_screen_released`.)

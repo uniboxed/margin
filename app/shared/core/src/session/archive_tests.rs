@@ -156,6 +156,24 @@ fn where_nothing_is_prepared_at_the_start_the_passes_begin_with_the_session() {
 }
 
 #[test]
+fn first_archive_pass_waits_for_the_reveal_and_rechecks_what_is_in_use() {
+    let (s, world, lib) = world_with_space();
+    put(&lib, "t-old", 13.0, json!({}));
+    put(&lib, "t-picked", 13.0, json!({}));
+    set(&s, json!({ "resuming": { "put": [[1]] } }));
+    s.core().preparation_over();
+    later(&s, &world, 5.0);
+    assert!(archived(&lib).is_empty());
+    set(&s, json!({ "shown": { "put": [[1, "t-picked"]] }, "resuming": { "del": [[1]] } }));
+    let out = s.tick(world.now.get()); // Run the task woken by the facade edit.
+    assert_eq!(out.deadline, Some(world.now.get()));
+    assert!(archived(&lib).is_empty(), "no edits in the reveal's turn");
+    later(&s, &world, 0.0);
+    assert!(kept(&lib, "t-picked"));
+    assert!(!kept(&lib, "t-old"));
+}
+
+#[test]
 fn nothing_archived_while_margin_quits() {
     let (s, world, lib) = world_with_space();
     put(&lib, "t-old", 13.0, json!({}));

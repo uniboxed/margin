@@ -10,6 +10,7 @@
 // folders, items, the archive and kept tabs are Margin's library's (margin-core). What's left here: the windows
 // Margin.app hosts (background/hosted.ts), the pages' own features there, the link, themes, and what the copy already
 // stored, sent once for the import (handlers.ts importSet).
+import { startup } from './background/startup.ts';
 import * as V from './shared/view.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
@@ -61,15 +62,11 @@ if (!api.storage.session) {
 // (shared/stored.ts: the pages' word on whose tab ids they read). A Safari relaunch can restore pages before it
 // injects extensions into them: a fresh session's already-open pages are repaired at once (tabs.ts
 // injectIntoOpenTabs). Tried again if it fails (a storage error), a few times.
-const started = (async () => {
+async function retryStart(work: () => Promise<void>) {
   for (let tries = 0; ; tries++) {
     try {
-      await decided();
-      if (!isOwner()) return;
-      await load();
-      await markSynced();
-      if (await freshSession()) void injectIntoOpenTabs();
-      return;
+      await work();
+      return true;
     } catch (err) {
       // A storage error, also while deciding who owns the state (still not
       // known then): tried again. Not in a copy that doesn't own it.
@@ -77,7 +74,23 @@ const started = (async () => {
       await new Promise<any>((resolve) => setTimeout(resolve, 500 * 2 ** tries));
     }
   }
-})();
+}
+const started = retryStart(async () => {
+  await decided();
+  if (!isOwner()) return;
+  startup.owner = performance.now();
+  await load();
+  startup.loaded = performance.now();
+  await markSynced();
+  startup.synced = performance.now();
+});
+// Repair still follows sync. Its session marker and retries needn't delay the native link.
+void started.then(async (ready) => {
+  if (!ready || !isOwner()) return;
+  await retryStart(async () => {
+    if (isOwner() && await freshSession() && isOwner()) void injectIntoOpenTabs();
+  });
+});
 // A background Safari stops and starts again (idle 30 s, then the next event)
 // doesn't redo this each time: once per START_WORK_MS.
 const START_WORK_MS = 10 * 60_000;
@@ -229,7 +242,7 @@ function route(message: any, sender: any) {
 started.then(async () => {
   if (!isOwner()) return;
   const s = await load().catch(() => null);
-  await appLink.start({ route, settings: s?.settings ?? null });
+  await appLink.start({ route, startup, settings: s?.settings ?? null });
 }).catch((err) => console.warn('[margin] link', err?.message ?? err));
 api.storage.onChanged.addListener((changes, area) => { if (area === 'local' && isOwner()) appLink.onStorage(changes); });
 api.windows?.onCreated?.addListener((win) => appLink.windowCreated(win?.id));

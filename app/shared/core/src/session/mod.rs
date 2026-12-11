@@ -1558,7 +1558,8 @@ impl Core {
         }
         // (What the start screen held up reads: its own state and a window's item asked for. Every change of them is
         // made here, in an input, an answer, a tick or the facade's edit: it re-checks then, never on a look.)
-        if matches!(f, Field::Start | Field::Requested) {
+        // The first archive pass also waits for the launch's last item to finish resuming.
+        if matches!(f, Field::Start | Field::Requested | Field::Resuming) {
             self.exec.notify();
         }
         // (What's in use: each item that left it counted as used until then, auto-archive's: archive.rs.)

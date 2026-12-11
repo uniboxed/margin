@@ -227,6 +227,9 @@ final class SafariWaker {
                 // and would show through the page area over what's shown. With one of Safari's windows hosted in full
                 // screen, pressed on the Desktop under the freeze instead: in Margin's Space Safari took it into full screen
                 // in a Space of its own, and macOS slid there (HostEngine `pressAway`).)
+                // Activation can take long enough for the profile to link or the pick to change.
+                if links.safariProfiles().contains(p) { break }
+                guard wanted(), !engine.quitting else { return false }
                 engine.hideWoken(bundleId: safariIdentifier)
                 let pressedNow = await engine.pressAway(bundleId: safariIdentifier) {
                     self.links.openProfileWindow(p, pressed: { [weak self] ok in if !ok { self?.unopenable.insert(p) } })
@@ -239,6 +242,9 @@ final class SafariWaker {
                     if wokenByMenu.isEmpty { engine.releaseWoken(bundleId: safariIdentifier) } // (nothing pressed: nothing to hide)
                 }
             }
+            // The protected menu press can itself take longer than the link. Don't add
+            // another polling interval after returning to Margin's Space.
+            if press && links.safariProfiles().contains(p) { break }
             if t - saidAt >= options.linkSayEvery {
                 saidAt = t
                 note("a Safari profile's copy not linked yet after \(secs(since: started)) s (\(presses == 0 ? "Safari's own copies first" : opened > 0 ? "its window opened: its copy waited for" : "no window of the press yet")); linked: \(links.safariProfiles().count) profile(s)")
