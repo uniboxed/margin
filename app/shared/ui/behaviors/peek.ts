@@ -35,8 +35,13 @@ export function installPeek(rt: Rt) {
   let flashTimer: Timer | null = null;
   let drawnZone = '';
 
-  // The zone's size in Margin's pixels; positions come in the page's (rt.scale).
-  const zonePx = () => V.revealZone({ outerWidth: win.outerWidth, outerHeight: win.outerHeight, screenWidth: win.screen?.width ?? 0, screenHeight: win.screen?.height ?? 0 });
+  // The zone's size in Margin's pixels; positions come in the page's (rt.scale). Read once, again only after the window's
+  // size changed: WebKit asks its app for a window's outer size and its screen's, and the page waits for the answer
+  // (Margin.app's main thread, busiest as a space is switched). Read at every drawing and every pointer position, it
+  // held the page 4-42 ms each time, three or four times a switch (2026-12-11, timed: the swipe's settle stalled).
+  let zone: number | null = null;
+  const zonePx = () => (zone ??= V.revealZone({ outerWidth: win.outerWidth, outerHeight: win.outerHeight, screenWidth: win.screen?.width ?? 0, screenHeight: win.screen?.height ?? 0 }));
+  rt.listen(win, 'resize', () => { zone = null; });
   const hidden = () => rt.vm?.window.sidebar === 'hidden';
   const edges = () => view.marked('m-peek').map((el) => view.behaviorOf(el)!.attrs['m-peek']); // (marked: each has its behaviors)
   const size = () => {
