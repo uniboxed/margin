@@ -3052,6 +3052,34 @@ func hostTests() {
         check("host: … closed once its copy answers, its entry gone", e.leftSafariWindows.isEmpty && !copy.isOpen(7914))
     }
     do {
+        // A Safari window's ask given up because another item was picked (the session's "given up (no longer wanted)"):
+        // superseded, the one shown before not shown again (its app's activation landed in the next switch and macOS
+        // slid off Margin's Space, 2026-12-11); a copy with no link while it's still wanted fails as before, the one
+        // before shown again.
+        for picked in [true, false] {
+            let (w, e, _) = world()
+            var lines: [String] = []
+            Diagnostics.echo = { lines.append($0) }
+            defer { Diagnostics.echo = nil }
+            _ = w.start("com.apple.Safari", policy: .regular, windows: 1)
+            _ = open(e, textEdit)
+            var wanted = true
+            e.requestSafariWindow = { _ in
+                if picked { wanted = false }
+                return nil
+            }
+            let r = hostRun { await e.open(app: .safariWindow("Work"), in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, wanted: { wanted }) }
+            let again = lines.contains { $0.contains("shown again after") }
+            if picked {
+                check("host: a Safari window's ask given up (another item picked): superseded, the one before not shown again", { if case .failed(.superseded, _)? = r { return true }; return false }() && !again && e.shown == nil,
+                      "\(String(describing: r)) \(String(describing: e.shown)) \(lines.filter { $0.contains("again") })")
+            } else {
+                check("host: … still wanted with no link: fails at its window, the one before shown again", { if case .failed(.window, _)? = r { return true }; return false }() && again && e.shown == textEdit.id,
+                      "\(String(describing: r)) \(String(describing: e.shown))")
+            }
+        }
+    }
+    do {
         // An operation that never ends (a copy that never answers its window's ask) holds Margin's quit
         // `quitHeldWait` at most: then everything is given back without it (2026-11-26: the quit never started, Margin
         // was force quit after 17 s).

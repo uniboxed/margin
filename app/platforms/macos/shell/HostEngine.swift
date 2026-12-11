@@ -3703,6 +3703,15 @@ final class HostEngine {
             guard let request = ask, let asked = await request(profile) else {
                 releaseFreeze(bornFrozen)
                 if startedNow { await quitApp(app.pid, bundle: bundle) }
+                // (Given up because another item was picked meanwhile (the session's "given up (no longer wanted)"): the
+                // next open follows, so the one shown before isn't shown again and its app brought in front in between.
+                // Said as a failure, it was: Safari's activation then landed in the next switch and macOS slid the
+                // display off Margin's Space for ~0.4 s (the real screen, 2026-12-11, a profile not linked yet passed
+                // over while switching spaces fast).)
+                if openWanted?() == false {
+                    Diagnostics.note("host: \(id): its window's ask given up: another item was picked")
+                    return .failed(.superseded, "another item was picked")
+                }
                 return fail(id, .window, "Safari's extension wasn't asked for a window (no link)")
             }
             keepMarginCurrent()
@@ -7312,6 +7321,10 @@ final class HostEngine {
         // (Whether its window was on screen as its close button was pressed: one its app only hides at that press, still
         // listed but off screen after, is closed (`open`).)
         var pressedOnScreen = false
+        // (Whether it was in the current Space as it was pressed: one there that's off screen after is hidden, wherever
+        // the window server put it as it was brought (a window moved into Margin's Space for the press can read off
+        // screen at that press, under the freeze: TV and Music, 2026-12-11).)
+        var pressedOnCurrent = false
         var current: UInt64?
         var answer: Bool?
         let bundle = { self.sys.app(pid: host.pid)?.bundleId ?? id.raw }
@@ -7349,6 +7362,14 @@ final class HostEngine {
                 // `closingHosts`, launch.rs), said closed. Its app, when this close quits it, finishing from now: out of
                 // `launched`, in the exits as asked (an open of that app meanwhile waits for its exit, or takes it back).
                 hidden = true
+                // (Its app the front one: Margin made the front app first, its window still where it was. Left in front,
+                // macOS takes the display to wherever its app's window goes next, the Desktop as it's taken home or
+                // revealed (Music, 2026-12-11: every ⌘W of its tab slid to the Desktop). The next item's show brings its
+                // own app in front, as any switch does.)
+                if !quiet, !quitting, marginWindow != 0, (sys.frontProcess() ?? sys.frontApp()) == host.pid {
+                    let taken = makeMarginFront(window: marginWindow)
+                    Diagnostics.note("host: \(id): its app in front as its row closes: Margin made the front app\(taken ? "" : " (not taken)")")
+                }
                 // (Its hole closed first, while it's still the window shown: a switch's grace keeps the hole as it was
                 // until the next window is in front of it; a closed window is never seen again, whatever the page draws
                 // before the next item's show, its layout's boxes see-through: Tirth's screen, 2026-12-01 01:49:35.)
@@ -7387,7 +7408,10 @@ final class HostEngine {
                     // (Still listed but off screen after a press it was on screen for: its app hid it, keeping it for its next
                     // show (Music's main window, 2026-12-06), closed by its own word as `closedByItsApp` reads a window-mode
                     // one. Read open, it was revealed as if a prompt held it: Music in front with no window, a ⌘W's beep.)
-                    let hiddenByItsApp = pressedOnScreen && sys.windowOnScreen(host.window)?.onScreen == false
+                    // (Off screen; or no longer in the window server's list for that window at all, read on screen at its
+                    // press: TV's hidden window, 2026-12-11, "pressed on screen, now unlisted".)
+                    let now = sys.windowOnScreen(host.window)
+                    let hiddenByItsApp = now.map { !$0.onScreen && (pressedOnScreen || pressedOnCurrent) } ?? pressedOnScreen
                     answer = sys.bounds(window: host.window) != nil && !hiddenByItsApp
                 default: answer = sys.processRuns(pid: host.pid) // ("runs")
                 }
@@ -7467,6 +7491,7 @@ final class HostEngine {
                     Diagnostics.note("host: \(id): its first press's prompt is up: that press stands, not pressed again")
                 } else {
                     pressedOnScreen = sys.windowOnScreen(host.window)?.onScreen == true
+                    pressedOnCurrent = sys.currentSpace(onDisplayOf: host.originalSpace ?? marginSpace).map { sys.spaces(window: host.window)?.contains($0) == true } ?? false
                     answer = await sys.close(pid: host.pid, window: host.window)
                 }
             case "closedFirst":
@@ -7481,7 +7506,7 @@ final class HostEngine {
                     // (Its app asking now: revealed next, never quit with it open.)
                     let error = end == "stillOpen" ? nil : sys.pressError(window: host.window)
                     let pressed = end == "stillOpen" ? "pressed" : "not pressed\(error.map { " by Accessibility's word (its error \($0))" } ?? "")"
-                    Diagnostics.note("host: \(id): its window didn't close by its close button in \(ms(since: pressFrom)) ms (\(pressed)): \(askingNow && hidden && !revealedHere ? "its app asking (that press's question up): revealed" : "quit with it open")")
+                    Diagnostics.note("host: \(id): its window didn't close by its close button in \(ms(since: pressFrom)) ms (\(pressed); pressed \(pressedOnScreen ? "on screen" : "off screen")\(pressedOnCurrent ? " in the current Space" : ""), now \(sys.windowOnScreen(host.window).map { $0.onScreen ? "on screen" : "off screen" } ?? "unlisted")): \(askingNow && hidden && !revealedHere ? "its app asking (that press's question up): revealed" : "quit with it open")")
                 }
                 releaseFreeze(pressFrozen)
                 pressFrozen = false
