@@ -329,6 +329,7 @@ export function lookOf(looks: (CardLook | null)[]): CardLook | null {
 export function quietCard(el: HTMLElement, look: CardLook): () => void {
   const props = ['border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'box-shadow', 'outline-color', 'transition'];
   const had = props.map((p) => [p, el.style.getPropertyValue(p), el.style.getPropertyPriority(p)] as const);
+  const attr = el.hasAttribute('style');
   for (const p of props.slice(0, 4)) el.style.setProperty(p, 'transparent', 'important');
   el.style.setProperty('box-shadow', look.fillText, 'important');
   el.style.setProperty('outline-color', 'transparent', 'important');
@@ -341,12 +342,14 @@ export function quietCard(el: HTMLElement, look: CardLook): () => void {
     for (const h of had) if (h[0] !== 'transition') put(h);
     void el.ownerDocument.defaultView?.getComputedStyle(el).boxShadow;
     for (const h of had) if (h[0] === 'transition') put(h);
+    // (No style attribute before: none after, not an empty one.)
+    if (!attr && el.getAttribute('style') === '') el.removeAttribute('style');
   };
 }
 
 /** What the new theme draws in its card besides the card itself: Margin's own pages there (the launcher's and Settings'
  *  slot, the page loader, a theme's layer over the page, the quiet loader, the restore note). Those are elements beside
- *  the card, positioned (absolute or fixed), inside its box (each edge at most `FOLLOW_INSET` in from the card's), at
+ *  the card or beside an element it's in (to the theme's root, `cardHosts`), positioned (absolute or fixed), inside its box (each edge at most `FOLLOW_INSET` in from the card's), at
  *  least half its size. Each frame of the motion (`move`), one is laid out at the card in between, its own insets from
  *  the card kept, as a hosted window is resized with the card. At the end (`undo`) it's as the theme draws it again
  *  (the card's own box by then: nothing moves). Before (2026-12-09, Tirth's recording, Settings shown, Neubrutalism
@@ -369,7 +372,11 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
   type Cleared = { el: HTMLElement, attr: boolean, had: readonly [string, string], rest: Box, own: number[] | null, last: string };
   const list: Follower[] = [];
   const cleared: Cleared[] = [];
-  for (const el of card.parentElement?.children ?? []) {
+  // Every level from the card up to the theme's root: what's beside the card, and beside each element it's in, however
+  // deep a theme puts its card (`<m-page>` in a wrapper of its own: its sidebar, a sibling of the wrapper, cleared too).
+  const hosts = cardHosts(card);
+  const besides = hosts.flatMap((host, i) => [...host.children].filter((el) => el !== (i === 0 ? card : hosts[i - 1])));
+  for (const el of [card, ...besides]) {
     if (!win || !('style' in el)) continue;
     const h = el as HTMLElement;
     const r = el.getBoundingClientRect();
@@ -394,15 +401,15 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
     if (!follows) { clear(null); continue; }
     list.push({ el: h, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
   }
-  // What the card's parent draws itself in its ::before and ::after: a theme's ground over its whole window, cut out at
-  // its own new card only (Pixel's and Neubrutalism's dots, Liquid Glass's lights). Cleared from the card in between as
+  // What each element the card is in draws itself in its ::before and ::after: a theme's ground over its whole window,
+  // cut out at its own new card only (Pixel's and Neubrutalism's dots, Liquid Glass's lights). Cleared from the card in between as
   // its other parts are (render.ts CARD_CUT_CSS: the clip path each is given, in its own box), or it's drawn over what's
   // in the card while the card is elsewhere than the new one (Tirth, 2026-12-10: Material to Pixel, Pixel's dots over the
   // left of the page before the card had moved).
-  const host = card.parentElement;
-  const hostHad = host ? { attr: host.hasAttribute('style'), vars: (['before', 'after'] as const).map((p) => [`--m-card-cut-${p}`, host.style.getPropertyValue(`--m-card-cut-${p}`), host.style.getPropertyPriority(`--m-card-cut-${p}`)] as const) } : null;
-  const pseudos = host && win ? (['before', 'after'] as const).map((p) => ({ name: `--m-card-cut-${p}`, at: pseudoBox(win, host, `::${p}`), last: '' })) : [];
-  host?.setAttribute('m-card-moving', '');
+  // (Each element the card is in, to the root: its own, set on it, so none takes an outer one's.)
+  const hostsHad = hosts.map((host) => ({ host, attr: host.hasAttribute('style'), moving: host.hasAttribute('m-card-moving'), vars: (['before', 'after'] as const).map((p) => [`--m-card-cut-${p}`, host.style.getPropertyValue(`--m-card-cut-${p}`), host.style.getPropertyPriority(`--m-card-cut-${p}`)] as const) }));
+  const pseudos = win ? hosts.flatMap((host) => (['before', 'after'] as const).map((p) => ({ host, name: `--m-card-cut-${p}`, at: pseudoBox(win, host, `::${p}`), last: '' }))) : [];
+  for (const host of hosts) host.setAttribute('m-card-moving', '');
   const put = (el: HTMLElement, [p, v, prio]: readonly [string, string, string]) => { if (v) el.style.setProperty(p, v, prio); else el.style.removeProperty(p); };
   return {
     count: list.length,
@@ -441,13 +448,11 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
         k.last = path;
         k.el.style.setProperty('clip-path', path, 'important');
       }
-      if (host) {
-        for (const q of pseudos) {
-          const path = holePath(box, radii, q.at);
-          if (path === q.last) continue;
-          q.last = path;
-          host.style.setProperty(q.name, path);
-        }
+      for (const q of pseudos) {
+        const path = holePath(box, radii, q.at);
+        if (path === q.last) continue;
+        q.last = path;
+        q.host.style.setProperty(q.name, path);
       }
     },
     undo() {
@@ -456,18 +461,30 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
       for (const f of list) void win?.getComputedStyle(f.el).left;
       for (const f of list) for (const h of f.had) if (h[0] === 'transition') put(f.el, h);
       for (const k of cleared) put(k.el, ['clip-path', ...k.had]);
-      if (host && hostHad) {
-        host.removeAttribute('m-card-moving');
-        for (const v of hostHad.vars) put(host, v);
-        if (!hostHad.attr && host.getAttribute('style') === '') host.removeAttribute('style');
-        pseudos.length = 0;
+      for (const h of hostsHad) {
+        if (!h.moving) h.host.removeAttribute('m-card-moving');
+        for (const v of h.vars) put(h.host, v);
+        if (!h.attr && h.host.getAttribute('style') === '') h.host.removeAttribute('style');
       }
+      hostsHad.length = 0;
+      pseudos.length = 0;
       // (No style attribute before: none after, not an empty one.)
       for (const f of [...list, ...cleared]) if (!f.attr && f.el.getAttribute('style') === '') f.el.removeAttribute('style');
       list.length = 0;
       cleared.length = 0;
     },
   };
+}
+/** The elements a card is in, from its parent up to the theme's root (the one whose parent is the document's body, or
+ *  that has none): what `followCard` clears at each level. */
+export function cardHosts(card: Element): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  const body = card.ownerDocument.body;
+  for (let el = card.parentElement; el && el !== body && el !== card.ownerDocument.documentElement; el = el.parentElement) {
+    out.push(el);
+    if (el.parentElement === body) break;
+  }
+  return out;
 }
 /** Where an element's ::before or ::after (`which`) is in the viewport, as its own box for `holePath`: positioned
  *  (absolute: from the nearest positioned one of it and its ancestors, or the viewport; fixed: from the viewport) at its
