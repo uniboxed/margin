@@ -20,7 +20,7 @@ import { backgroundOf } from '../../extension/state/model.ts';
 import type { SpaceBackground } from '../../types/margin';
 import { MAC_KEYS, settingsPageChecks } from './settings-page.ts';
 import type { Harness, HarnessRt } from './harness.ts';
-import { hitRects } from '../../app/shared/ui/host-app.ts';
+import { clipPathBox, hitRects } from '../../app/shared/ui/host-app.ts';
 import { switchEasing } from '../../extension/shared/space-swipe.ts';
 import { frames } from '../support/frames.ts';
 import { SLOW, scaled, until, untilOr } from '../support/wait.ts';
@@ -447,10 +447,12 @@ for (const [name, engine] of ENGINES) {
         const l = (await layout())!;
         assert.ok(l.left > 0, 'the page beside the sidebar');
         const slot = { left: l.left, top: l.top, right: l.width - l.right, bottom: l.height - l.bottom };
-        const measure = () => page.evaluate(([src, slot]) => {
-          const hits = new Function(`return (${src})`)() as typeof hitRects;
+        // (hitRects reads a clip-path's box with clipPathBox, of the same module: given to it by name in the page.)
+        const measure = () => page.evaluate(([src, clipSrc, slot]) => {
+          const clip = new Function(`return (${clipSrc})`)();
+          const hits = new Function('clipPathBox', `return (${src})`)(clip) as typeof hitRects;
           return hits(__rt.runtime.view.rootElement()!, slot as { left: number, top: number, right: number, bottom: number });
-        }, [hitRects.toString(), slot] as const);
+        }, [hitRects.toString(), clipPathBox.toString(), slot] as const);
         const rest = await measure();
         assert.equal(rest.all, false);
         // (No more than at rest: the resize edge over the page's edge goes while the sidebar clips, not drawn there.)
