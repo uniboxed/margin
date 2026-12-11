@@ -38,7 +38,7 @@ import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
-import { circleAt, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
+import { circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 
 // WebKit's handler on the Mac, WebView2's on Windows (ui/overlay-bridge.ts).
@@ -1042,6 +1042,18 @@ async function movingSwap(pkg: any, page: HTMLElement) {
   let fills: (string | null)[] | null = null;
   let under: string | null = null;
   let following = false;
+  // (The hosted window grows while the card moves (`settle`); placed at its own size, the follow over (`placeNow`).)
+  let windowGrows = false;
+  let placed = false;
+  // The follow over: the page's own layout said again (the hold over) and the hosted window placed once at it.
+  const placeNow = () => {
+    placed = true;
+    app.holdLayout(false);
+    lastLayout = '';
+    measureNow();
+    if (following) app.perform('sidebar.resizing', { on: false });
+    following = false;
+  };
   // (The runtime drawing its own ground under it while the card moves: a page of Margin's own in the card.)
   const grounded: { by: NonNullable<typeof runtime> | null } = { by: null };
   const run = moveCard(window, page, {
@@ -1070,8 +1082,24 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       if (!app.pageHosted && hostedBox == null && runtime?.ownGround(true, newFills?.find((f) => typeof f === 'string') ?? null)) grounded.by = runtime;
       // The hosted window follows the card's layouts from here, as a drag of the sidebar's edge, at the motion's largest
       // page area's size all the while: moved with the card each frame, never resized frame by frame (`keptSize`).
-      following = app.perform('sidebar.resizing', { on: true, keep: keptSize(before, g) }) === true;
+      const keep = keptSize(before, g);
+      following = app.perform('sidebar.resizing', { on: true, keep }) === true;
+      const was = holeOf(before);
+      windowGrows = !!keep && (keep.width > was.width + 0.5 || keep.height > was.height + 0.5);
       return true;
+    },
+    // The hosted window takes the size it keeps (its first frame's layout, said as the card's first frame is: the old
+    // card's place) before the card moves: a browser draws its page at a new size a frame or two after its window takes
+    // it, its window's own background past the old size meanwhile. Taken as the card moved (both in the same frame),
+    // the card's new part showed that background as a strip along its edge until the page was drawn, then the page laid
+    // out again inside the card already changing (2026-12-11, Tirth: the new space's border shown "before the prev space
+    // content view resizes"). Held so, the page's new size drawn under the old card first, past which it's still
+    // covered; then the card. Two frames' turns of the display (the app follows within one, ~3 ms; the page drawn in
+    // the next), each at most 100 ms (a page given no frames). A window that keeps its size: nothing to wait for.
+    async settle() {
+      if (!following || !windowGrows) return;
+      await nextFrame();
+      await nextFrame();
     },
     async unmoved() {
       if (deferred) { run?.finish(); return; }
@@ -1083,7 +1111,16 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       if (slot && hostedBox && !covers(hostedBox, slot)) await hostedCovering(slot, HOSTED_WAIT_MS);
     },
     frame(_look, p) {
-      if (to) app.reportLayout({ ...mixLayout(before, to, p), windowId: app.windowId, mode: app.mode, fills, under }, { motion: true });
+      if (!to || placed) return;
+      const now = mixLayout(before, to, p);
+      app.reportLayout({ ...now, windowId: app.windowId, mode: app.mode, fills, under }, { motion: true });
+      // The card in its new place (its edges at the new card's whole points; only its corners and colours still on their
+      // way, by fractions of a point): the follow over at once, the hosted window placed at its own size there, as at
+      // its end. Before, it was kept at the larger size until the old picture had gone, ~0.2-0.5 s later: a smaller new
+      // card stood over the page not yet laid out at its size, its scroll bar cut off, until it jumped (2026-12-11).
+      const g = to as NonNullable<typeof to>;
+      const at = (k: 'left' | 'top' | 'right' | 'bottom') => Math.abs(now.insets[k] - g.insets[k]) <= 0.5;
+      if (p > 0 && following && at('left') && at('top') && at('right') && at('bottom')) placeNow();
     },
   }, coverAsked() ? appCover : null);
   if (!run) return heldSwap(pkg, true);
@@ -1100,10 +1137,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
     grounded.by?.ownGround(false);
     removeEventListener('resize', onResize);
     if (moving === run) moving = null;
-    app.holdLayout(false);
-    lastLayout = '';
-    measureNow();
-    if (following) app.perform('sidebar.resizing', { on: false });
+    if (!placed) placeNow();
   }
   return result;
 }

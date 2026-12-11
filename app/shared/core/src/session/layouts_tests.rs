@@ -500,6 +500,37 @@ fn a_host_gone_out_of_every_layout_its_focus_back_to_main() {
 }
 
 #[test]
+fn a_follow_with_a_size_kept_takes_it_as_it_begins_before_any_frame_moves() {
+    let (s, world, _) = session();
+    world.follows.set(true);
+    s.core().set_hosting(Some(1));
+    *world.shown.borrow_mut() = Some("safari:s-default".into());
+    let keep = json!({ "width": 1262, "height": 941 });
+    // (A theme switch's card motion: the window at the size kept at once, where its page area is, no frame said.)
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true, "keep": keep }));
+    assert_eq!(s.drag(), (Some(1), true));
+    assert_eq!(named(&acts(&world), "follow"), [json!(["follow", 1262.0, []])]);
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
+    acts(&world);
+    // (No size kept, a drag of the sidebar's edge: nothing until its first frame.)
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true }));
+    assert!(named(&acts(&world), "follow").is_empty());
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
+    acts(&world);
+    // (Under a covered route's band: its strip isn't known here, its first frame as before.)
+    world.pane_band.set(Some(36.0));
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true, "keep": keep }));
+    assert!(named(&acts(&world), "follow").is_empty());
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
+    world.pane_band.set(None);
+    acts(&world);
+    // (Not followed live (the engine says so): held, nothing sent.)
+    world.follows.set(false);
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true, "keep": keep }));
+    assert!(named(&acts(&world), "follow").is_empty());
+}
+
+#[test]
 fn a_drags_frame_only_the_layouts_panes_followed_a_panes_rect_kept_over_the_cards() {
     let (s, world, _) = session();
     world.follows.set(true);

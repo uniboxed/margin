@@ -71,8 +71,10 @@ const look = (over: Partial<CardLook>): CardLook => ({
   box: { left: 0, top: 0, width: 100, height: 100 }, radii: [0, 0, 0, 0], border: [0, 0, 0, 0], colors: [null, null, null, null],
   colorText: ['', '', '', ''], style: 'none', shadows: [], shadowText: 'none', fillText: 'none', ...over,
 });
+// (Arcadia draws no border, but its sides' colours are read as any element's: currentColor, its text's white.)
 const arcadia = look({
   box: { left: 270, top: 41, width: 1234, height: 933 }, radii: [10, 10, 10, 10],
+  colors: Array(4).fill([238, 237, 255, 1]), colorText: Array(4).fill('rgb(238, 237, 255)'),
   shadows: [{ inset: false, x: 0, y: 1, blur: 7, spread: 0, color: [0, 0, 0, 0.25] }], shadowText: '0px 1px 7px 0px rgba(0, 0, 0, 0.25)',
   fillText: '0px 0px 0px 1512px rgba(30, 30, 30, 1)',
 });
@@ -83,17 +85,26 @@ const neo = look({
   fillText: '0px 0px 0px 1512px rgba(240, 200, 80, 1)',
 });
 
-test('two looks mixed: box, corners and border widths in between, a border coming in keeps its colour fading, its style the one drawn', () => {
+test('two looks mixed: box, corners and border widths in between, a border coming in keeps its colour fading in, its style the one drawn', () => {
   assert.deepEqual(mixLook(arcadia, neo, 0).box, arcadia.box);
   assert.deepEqual(mixLook(arcadia, neo, 1).box, neo.box);
   const half = mixLook(arcadia, neo, 0.5);
-  assert.deepEqual(half.box, { left: 285, top: 50.5, width: 1212, height: 916.5 });
+  // (In between, each edge at a whole point, as the hosted window moving with it can only be: 50.5 → 51, 967.)
+  assert.deepEqual(half.box, { left: 285, top: 51, width: 1212, height: 916 });
+  for (let t = 0.01; t < 1; t += 0.01) {
+    const b = mixLook(arcadia, neo, t).box;
+    assert.ok([b.left, b.top, b.left + b.width, b.top + b.height].every(Number.isInteger), `whole points at ${t}`);
+  }
+  // (At either end exactly its own, a fraction of a point kept.)
+  const fine = { ...neo, box: { left: 300.5, top: 60.25, width: 1189.5, height: 900 } };
+  assert.deepEqual(mixLook(arcadia, fine, 1).box, fine.box);
+  assert.deepEqual(mixLook(fine, arcadia, 0).box, fine.box);
   assert.deepEqual(half.radii, [7, 7, 7, 7]);
   assert.deepEqual(half.border, [1.5, 1.5, 1.5, 1.5]);
   assert.equal(half.style, 'solid');
-  // (Arcadia draws no border: its colours aren't read, so they step half way.)
-  assert.deepEqual(half.colorText, neo.colorText);
-  assert.deepEqual(mixLook(arcadia, neo, 0.4).colorText, arcadia.colorText);
+  // (Arcadia draws no border: Neubrutalism's colour fades in, never Arcadia's own text colour mixed in.)
+  assert.deepEqual(half.colorText, Array(4).fill('rgba(17, 17, 17, 0.5)'));
+  assert.deepEqual(mixLook(arcadia, neo, 0.4).colorText, Array(4).fill('rgba(17, 17, 17, 0.4)'));
   assert.equal(half.shadowText, '3px 3.5px 3.5px 0px rgba(14, 14, 14, 0.63)');
   assert.equal(half.fillText, neo.fillText);
   assert.equal(mixLook(arcadia, neo, 0.49).fillText, arcadia.fillText);
@@ -101,8 +112,25 @@ test('two looks mixed: box, corners and border widths in between, a border comin
   const unread = { ...neo, shadows: null, shadowText: 'oklch(0.5 0.1 20) 2px 2px' };
   assert.equal(mixLook(arcadia, unread, 0.3).shadowText, arcadia.shadowText);
   assert.equal(mixLook(arcadia, unread, 0.6).shadowText, unread.shadowText);
-  // The other way: a border going keeps its own style to the end.
+  // The other way: a border going keeps its own style and colour to the end, fading out.
   assert.equal(mixLook(neo, arcadia, 0.9).style, 'solid');
+  for (const t of [0, 0.25, 0.5, 0.9, 0.99, 1]) {
+    const going = mixLook(neo, arcadia, t);
+    assert.deepEqual(going.colorText, Array(4).fill(`rgba(17, 17, 17, ${Math.round((1 - t) * 100) / 100})`), `going, at ${t}: Neubrutalism's colour fading`);
+    assert.ok(going.colorText.every((c) => !c.startsWith('rgba(238')), 'never the white Arcadia reads');
+  }
+  // One side drawn by both, one by neither: mixed, and clear.
+  const top = look({ border: [2, 0, 0, 0], colors: [[255, 0, 0, 1], [9, 9, 9, 1], null, null], colorText: ['rgb(255, 0, 0)', 'rgb(9, 9, 9)', '', ''], style: 'solid' });
+  const blue = look({ border: [2, 0, 0, 0], colors: [[0, 0, 255, 1], [9, 9, 9, 1], null, null], colorText: ['rgb(0, 0, 255)', 'rgb(9, 9, 9)', '', ''], style: 'solid' });
+  const both = mixLook(top, blue, 0.5);
+  assert.equal(both.colorText[0], 'rgba(128, 0, 128, 1)');
+  assert.deepEqual(both.colorText.slice(1), ['rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)']);
+  // A colour not read on a side only one draws: its own to half way, then clear (never the other's own colour).
+  const unreadEdge = { ...neo, colors: [null, null, null, null], colorText: Array(4).fill('color(display-p3 0 0 0)') };
+  assert.deepEqual(mixLook(unreadEdge, arcadia, 0.4).colorText, unreadEdge.colorText);
+  assert.deepEqual(mixLook(unreadEdge, arcadia, 0.6).colorText, Array(4).fill('transparent'));
+  assert.deepEqual(mixLook(arcadia, unreadEdge, 0.4).colorText, Array(4).fill('transparent'));
+  assert.deepEqual(mixLook(arcadia, unreadEdge, 0.6).colorText, unreadEdge.colorText);
 });
 
 test('the card\'s parts as one look: the card\'s box and fill, the first border drawn, every part\'s shadows', () => {
@@ -143,13 +171,20 @@ test('the layout said in between: each inset and corner part way, the window\'s 
   assert.deepEqual(mixLayout(a, b, 0).insets, a.insets);
   assert.deepEqual(mixLayout(a, b, 1).insets, b.insets);
   const half = mixLayout(a, b, 0.5);
-  assert.deepEqual(half.insets, { left: 286.5, top: 52, right: 15, bottom: 15 });
+  // (Each edge at a whole point in between, the far ones rounded as the edges they make: 286.5 → 287.)
+  assert.deepEqual(half.insets, { left: 287, top: 52, right: 15, bottom: 15 });
+  const odd = mixLayout(layout(270, 41, 8, 8, 10), layout(271, 41, 9, 9, 10), 0.5);
+  assert.deepEqual(odd.insets, { left: 271, top: 41, right: 8, bottom: 8 }, 'a half point: the left edge and the right edge both rounded up');
+  for (let t = 0.01; t < 1; t += 0.01) {
+    const m = mixLayout(a, b, t), look = mixLook({ ...arcadia, box: { left: 270, top: 41, width: 1512 - 270 - 8, height: 982 - 41 - 8 } }, { ...arcadia, box: { left: 303, top: 63, width: 1512 - 303 - 22, height: 982 - 63 - 22 } }, t);
+    assert.deepEqual(holeOf(m), { ...look.box, radii: m.radii }, `the layout said is the card's box at ${t}`);
+  }
   assert.equal(half.radius, 5.5);
   assert.deepEqual(half.radii, [5.5, 5.5, 5.5, 5.5]);
   assert.equal(half.outer.radius, 6.5);
   assert.deepEqual(half.container, b.container);
   assert.notEqual(half.container, b.container);
-  assert.deepEqual(holeOf(half), { left: 286.5, top: 52, width: 1512 - 286.5 - 15, height: 982 - 52 - 15, radii: [5.5, 5.5, 5.5, 5.5] });
+  assert.deepEqual(holeOf(half), { left: 287, top: 52, width: 1512 - 287 - 15, height: 982 - 52 - 15, radii: [5.5, 5.5, 5.5, 5.5] });
   assert.deepEqual(holeOf({ ...half, insets: { left: 2000, top: 0, right: 0, bottom: 0 } }).width, 0);
 });
 

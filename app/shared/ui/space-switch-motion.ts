@@ -155,11 +155,35 @@ export function mixShadows(a: readonly Shadow[], b: readonly Shadow[], t: number
   return out;
 }
 
-/** The card between two looks, `t` of the way (0: `a`, 1: `b`). */
+// In between, at whole points: the hosted window that moves with the card is placed at whole points only (the window
+// server's), so the card, its cut and its window take each point together. Before, the card moved by fractions of a
+// point and the window a whole point at a time, a frame or more apart: in the spring's slow end the page in it jumped a
+// point or two against the card's edge (2026-12-11, Tirth: "a pixel or 2 shifting with some other colour"). At either
+// end, as it is.
+const snap = (a: number, b: number, t: number) => (t <= 0 ? a : t >= 1 ? b : Math.round(lerp(a, b, t)));
+
+/** The card between two looks, `t` of the way (0: `a`, 1: `b`): its edges at whole points in between (`snap`). */
 export function mixLook(a: CardLook, b: CardLook, t: number): CardLook {
-  const box = { left: lerp(a.box.left, b.box.left, t), top: lerp(a.box.top, b.box.top, t), width: lerp(a.box.width, b.box.width, t), height: lerp(a.box.height, b.box.height, t) };
-  const colors = a.colors.map((ca, i) => { const cb = b.colors[i]; return ca && cb ? mixColor(ca, cb, t) : null; });
-  const colorText = colors.map((c, i) => (c ? rgbaText(c) : t < 0.5 ? a.colorText[i] : b.colorText[i]));
+  const left = snap(a.box.left, b.box.left, t), top = snap(a.box.top, b.box.top, t);
+  const right = snap(a.box.left + a.box.width, b.box.left + b.box.width, t), bottom = snap(a.box.top + a.box.height, b.box.top + b.box.height, t);
+  const box = t <= 0 ? { ...a.box } : t >= 1 ? { ...b.box } : { left, top, width: right - left, height: bottom - top };
+  // (A side one of them draws no border on (none, or 0 wide): its colour is the other's, faded in or out, never the
+  // colour its own style reads (`currentColor`, a theme's text colour: Arcadia's white came in as a hairline on the new
+  // corner over the card before, and stayed until the frame went, 2026-12-11, Tirth). Neither draws one: clear.)
+  const colors = a.colors.map((ca, i): Rgba | null => {
+    const cb = b.colors[i];
+    const wa = (a.border[i] ?? 0) > 0, wb = (b.border[i] ?? 0) > 0;
+    if (wa && wb) return ca && cb ? mixColor(ca, cb, t) : null;
+    if (wa) return ca ? [ca[0], ca[1], ca[2], ca[3] * (1 - t)] : null;
+    if (wb) return cb ? [cb[0], cb[1], cb[2], cb[3] * t] : null;
+    return [0, 0, 0, 0];
+  });
+  const colorText = colors.map((c, i) => {
+    if (c) return rgbaText(c);
+    // (Not read: steps half way, clear on the side that draws none, never its own colour.)
+    const wa = (a.border[i] ?? 0) > 0, wb = (b.border[i] ?? 0) > 0;
+    return t < 0.5 ? (wa ? a.colorText[i] : 'transparent') : (wb ? b.colorText[i] : 'transparent');
+  });
   const mixed = a.shadows && b.shadows ? mixShadows(a.shadows, b.shadows, t) : null;
   return {
     box,
@@ -188,9 +212,13 @@ export function keptSize(a: MotionLayout, b: MotionLayout): { width: number, hei
   return Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0 ? { width, height } : null;
 }
 
-/** The layout between two (the container the new one's: the window doesn't change in a switch). */
+/** The layout between two (the container the new one's: the window doesn't change in a switch): its edges at whole
+ *  points in between, as the card's (`snap`: the window placed there takes whole points only). */
 export function mixLayout(a: MotionLayout, b: MotionLayout, t: number): MotionLayout {
-  const edges = (x: Edges, y: Edges): Edges => ({ left: round2(lerp(x.left, y.left, t)), top: round2(lerp(x.top, y.top, t)), right: round2(lerp(x.right, y.right, t)), bottom: round2(lerp(x.bottom, y.bottom, t)) });
+  // (The right and bottom insets rounded as the edges they make, the card's: a half point goes the same way for both.)
+  const far = (x: number, y: number, size: number) => (t <= 0 ? x : t >= 1 ? y : size - Math.round(size - lerp(x, y, t)));
+  const { width: w, height: h } = b.container;
+  const edges = (x: Edges, y: Edges): Edges => ({ left: snap(x.left, y.left, t), top: snap(x.top, y.top, t), right: far(x.right, y.right, w), bottom: far(x.bottom, y.bottom, h) });
   return {
     insets: edges(a.insets, b.insets),
     radius: round2(lerp(a.radius, b.radius, t)),
@@ -582,6 +610,9 @@ export type MoveHooks = {
   unmoved?(): Promise<void>,
   /** Each frame of the card's (the first at 0, in the update; the last at 1), once it's drawn. */
   frame?(look: CardLook, p: number): void,
+  /** After the card's first frame (at 0), before it moves (and before the old picture starts to go): what's waited for
+   *  (the hosted window at the size it keeps while the card moves, drawn there: overlay.ts movingSwap). */
+  settle?(): Promise<void>,
 };
 export type MoveRun = { finish(): void, done: Promise<{ moved: boolean, frames: number, drawnMs: number, picture: 'cover' | 'transition' | 'none' }> };
 /** The app's picture of its page (Margin.app on the Mac: ThemeCover.swift, its page's `cover` message): put over the page
@@ -707,6 +738,8 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     picture = 'cover';
     cover!.cut(coverBox(from));
     await update();
+    // (Still at its first frame, the old picture whole around it: what the card waits for before it moves, `settle`.)
+    if (!over && to && hooks.settle) await hooks.settle().catch(() => {});
     const end = to as CardLook | null;
     const c = circle as { x: number, y: number, r0: number, r1: number } | null;
     if (!over && c) {
@@ -748,6 +781,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
           if ((cut.effect as KeyframeEffect | null)?.pseudoElement !== PAIR) { cut.cancel(); cut = null; }
         } catch { cut = null; }
       }
+      if (started && !over && hooks.settle) await hooks.settle().catch(() => {});
       motion = cardMotion(win, from, end, say);
       if (!started || over) motion.finish();
       await motion.done;
