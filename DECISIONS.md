@@ -16639,3 +16639,16 @@ docs/BRIEF.md §5, step 2. margin-core's `brief/ai/` makes every call and reads 
   Test runs each. Gemini CLI isn't installed here: left out until it can be run by hand.
 - **Tests:** `ai/fake.rs` answers as each backend does, so every later stage's tests also run the real request builder
   and reader.
+- **The Mac's side (BriefAI.swift):** it does what a call says and nothing else. HTTP through an ephemeral URLSession,
+  the key read from the login keychain (service "Margin Brief AI", one account per provider, this Mac only; Margin.app
+  has no keychain group, so the data-protection keychain isn't open to it) and put into its header there. A CLI is found
+  where the person's tools are (`~/.local/bin`, Homebrew's, `/usr/local/bin`, npm's, bun's, volta's, then the app's
+  PATH; only `claude` and `codex`), run in a new 0700 folder removed after, stdin written and closed with SIGPIPE off
+  (a tool that never reads it can't stop Margin), output read as it comes, killed at its time limit (SIGKILL 5 s
+  later if it won't stop). The on-device model (macOS 26+) gets Margin's schema as its own (`DynamicGenerationSchema`,
+  properties in `required`'s order); a field it leaves out where null is allowed reads as null in the core's check.
+- **Seen by hand through the real runner (2026-12-11, `MARGIN_BRIEF_AI_LIVE=codex,on-device,claude-code
+  tools/app-tests/run.sh unit`):** Codex and the on-device model answered the Test in its schema (the on-device one in
+  about 2.5 s); Claude Code was found and run, and its ended sign-in came back as "Claude Code isn't signed in: run
+  claude in Terminal to sign in (…)". The keychain's save, replace, refusal of an empty or multi-line key, read and
+  remove were run with a throwaway account. The unit checks never ask an AI and never touch the keychain.

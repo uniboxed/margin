@@ -107,6 +107,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     devHooksTests() // devhooks-tests.swift (DEV-HOOK: removed with the hook)
     themeTests() // theme-tests.swift
     storeClientTests() // store-client-tests.swift: the theme store's client, a stand-in transport
+    briefAITests() // brief-ai-tests.swift: the Brief's AI: Settings' Test through a stand-in, the runner's processes, the on-device schema
     appsTests() // apps-tests.swift: installed apps for the palette, fake bundles in a temporary folder
     relayTests() // relay-tests.swift: Chrome's and Edge's relay, the real helper
     behaviourWorldTests() // behaviour-world.swift: Chameleon's switches and their stand-ins (tools/screen-tests)

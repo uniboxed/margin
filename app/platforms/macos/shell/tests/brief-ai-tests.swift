@@ -1,0 +1,93 @@
+// The Brief's AI on the Mac (BriefAI.swift over margin-core's brief::ai), with no AI asked: Settings' Test through a
+// stand-in that answers as Codex did by hand on 2026-12-11; the runner's processes (stdin given and closed, what's
+// printed read whole, the exit, a time limit kept, a program that never reads its stdin, only the two CLIs looked
+// for); a key that isn't there stopping a request before it's sent; the on-device model's schema made from Margin's.
+
+import Foundation
+#if canImport(FoundationModels)
+import FoundationModels
+#endif
+
+func briefAITests() {
+    let fm = FileManager.default
+    let tmp = fm.temporaryDirectory.appendingPathComponent("margin-brief-ai-tests-\(UUID().uuidString)", isDirectory: true)
+    defer { try? fm.removeItem(at: tmp) }
+    func wait<T>(_ work: @escaping () async -> T) -> T? {
+        var out: T?
+        Task { out = await work() }
+        let end = Date().addingTimeInterval(20)
+        while out == nil, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        return out
+    }
+
+    // Settings' Test, the core reading what a stand-in Codex gave.
+    var asked: [JSONObject] = []
+    let codex: (JSONObject) async -> JSONObject = { c in
+        asked.append(c)
+        return ["kind": "cli", "exit": 0, "stdout": "", "stderr": Data("user\nthe material\n".utf8).base64EncodedString(),
+                "output": Data(#"{"ok":true,"word":"ready"}"#.utf8).base64EncodedString()]
+    }
+    let ai = BriefAI(root: tmp, perform: codex)
+    let none = wait { await ai.test(tier: "small", choice: nil) }
+    check("brief ai: nothing chosen: Test says so, nothing run", none?["trouble"] as? String == "not-set-up" && asked.isEmpty, "\(none ?? [:])")
+    let ok = wait { await ai.test(tier: "small", choice: ["backend": "codex"]) }
+    check("brief ai: Test of Codex: its answer read and checked", (ok?["value"] as? JSONObject)?["word"] as? String == "ready" && ok?["seconds"] is Double, "\(ok ?? [:])")
+    check("…run as the core made it: codex exec, its schema a file", asked.first?["program"] as? String == "codex"
+          && ((asked.first?["files"] as? [JSONObject])?.first?["name"] as? String) == "schema.json", "\(asked)")
+    let set = ai.call(["type": "set", "tier": "large", "choice": ["backend": "anthropic"]])
+    check("brief ai: a tier's choice kept, never a key", (set["settings"] as? JSONObject)?["large"] as? JSONObject != nil
+          && fm.fileExists(atPath: tmp.appendingPathComponent("brief/ai.json").path))
+
+    // A key that isn't there: nothing sent.
+    let made = ai.call(["type": "test.call", "tier": "large", "choice": ["backend": "anthropic"]])["call"] as? JSONObject ?? [:]
+    var noKey = made
+    noKey["key"] = "margin-tests-no-such-account"
+    let sent = wait { await BriefRunner.perform(noKey) }
+    check("brief ai: no key kept: not sent, said so", sent?["why"] as? String == "no-key", "\(sent ?? [:])")
+
+    // The runner's processes.
+    let sh = URL(fileURLWithPath: "/bin/sh")
+    let run = wait { await BriefRunner.runProcess(sh, args: ["-c", "tr a-z A-Z; echo oops >&2; exit 3"], stdin: Data("hello".utf8), dir: tmp.deletingLastPathComponent(), env: [:], timeout: 10) }
+    check("brief ai: a run's stdin given, its output, errors and exit read", run.map { String(decoding: $0.out, as: UTF8.self) == "HELLO" && String(decoding: $0.err, as: UTF8.self) == "oops\n" && $0.exit == 3 && !$0.timedOut } == true,
+          "\(run.map { "\($0.exit) \(String(decoding: $0.out, as: UTF8.self))" } ?? "none")")
+    let big = Data(repeating: 65, count: 2 * 1024 * 1024)
+    let deaf = wait { await BriefRunner.runProcess(URL(fileURLWithPath: "/usr/bin/true"), args: [], stdin: big, dir: tmp.deletingLastPathComponent(), env: [:], timeout: 10) }
+    check("brief ai: a program that never reads its stdin: Margin carries on", deaf?.exit == 0 && deaf?.launched == true)
+    let loud = wait { await BriefRunner.runProcess(sh, args: ["-c", "head -c 3000000 /dev/zero"], stdin: Data(), dir: tmp.deletingLastPathComponent(), env: [:], timeout: 10) }
+    check("brief ai: more than a pipe holds, read whole", loud?.out.count == 3_000_000, "\(loud?.out.count ?? -1)")
+    let start = Date()
+    let slow = wait { await BriefRunner.runProcess(URL(fileURLWithPath: "/bin/sleep"), args: ["30"], stdin: Data(), dir: tmp.deletingLastPathComponent(), env: [:], timeout: 0.5) }
+    check("brief ai: a run past its time limit stopped", slow?.timedOut == true && Date().timeIntervalSince(start) < 8)
+    check("brief ai: only the two CLIs are looked for", BriefRunner.find("sh") == nil && BriefRunner.find("../codex") == nil)
+    let missing = wait { await BriefRunner.perform(["kind": "cli", "program": "nope", "args": []]) }
+    check("brief ai: a tool that isn't there: said so", missing?["why"] as? String == "not-installed")
+
+    // By hand only (MARGIN_BRIEF_AI_LIVE=codex,claude-code,on-device): Settings' Test against the real backends named,
+    // through the real runner. Never in CI: it asks the person's own AI.
+    let live = (ProcessInfo.processInfo.environment["MARGIN_BRIEF_AI_LIVE"] ?? "").split(separator: ",").map(String.init)
+    if !live.isEmpty {
+        let real = BriefAI(root: tmp.appendingPathComponent("live"))
+        for backend in live {
+            var got: JSONObject?
+            Task { got = await real.test(tier: "small", choice: ["backend": backend]) }
+            let end = Date().addingTimeInterval(240)
+            while got == nil, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            print("brief ai live: \(backend): \(got.map { "\($0)" } ?? "no answer in 240 s")")
+            check("brief ai live: \(backend) answered in its schema", (got?["value"] as? JSONObject)?["word"] as? String == "ready", "\(got ?? [:])")
+        }
+    }
+
+    // The on-device model's schema, made from the test's (no model asked).
+    #if canImport(FoundationModels)
+    if #available(macOS 26.0, *) {
+        let schema: JSONObject = ["type": "object", "required": ["ok", "word", "kind", "list", "note"], "additionalProperties": false,
+                                  "properties": ["ok": ["type": "boolean"], "word": ["type": "string"], "kind": ["type": "string", "enum": ["a", "b"]],
+                                                 "list": ["type": "array", "items": ["type": "object", "required": ["n"], "additionalProperties": false, "properties": ["n": ["type": "number"]]]],
+                                                 "note": ["type": ["string", "null"]]]]
+        let made = OnDeviceModel.dynamic(schema, name: "answer")
+        let built = made.flatMap { try? GenerationSchema(root: $0.schema, dependencies: []) }
+        check("brief ai: Margin's schema made the on-device model's", built != nil)
+        check("…a type it doesn't know: none made", OnDeviceModel.dynamic(["type": "object", "required": ["x"], "properties": ["x": ["type": "date"]]], name: "a") == nil)
+    }
+    #endif
+}

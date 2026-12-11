@@ -69,8 +69,12 @@ fn answers_checked_whole() {
     assert_eq!(wrong(json!({ "sources": ["a", 2] })), "sources[1] is integer, not string");
     assert_eq!(wrong(json!({ "extra": 1 })), "the answer has a field Margin didn't ask for");
     let mut missing = good.clone();
-    missing.as_object_mut().unwrap().remove("note");
-    assert_eq!(check(&missing, &story()).unwrap_err(), "note is missing");
+    missing.as_object_mut().unwrap().remove("headline");
+    assert_eq!(check(&missing, &story()).unwrap_err(), "headline is missing");
+    // Left out where it may be null: null.
+    let mut no_note = good.clone();
+    no_note.as_object_mut().unwrap().remove("note");
+    assert_eq!(check(&no_note, &story()), Ok(()));
     assert_eq!(check(&json!([1]), &story()).unwrap_err(), "the answer is array, not object");
     // An integer is a number; a number isn't an integer.
     assert!(check(&json!(3), &json!({ "type": "number" })).is_ok());

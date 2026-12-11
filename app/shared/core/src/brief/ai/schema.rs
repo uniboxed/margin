@@ -201,7 +201,12 @@ fn check_at(v: &Value, schema: &Value, path: &str, depth: usize) -> Result<(), S
             let props = s.get("properties").and_then(Value::as_object);
             if let Some(Value::Array(required)) = s.get("required") {
                 for name in required.iter().filter_map(Value::as_str) {
-                    if !o.contains_key(name) {
+                    // Left out where it may be null is null (the on-device model leaves an optional field out).
+                    let nullable = props
+                        .and_then(|p| p.get(name))
+                        .and_then(Value::as_object)
+                        .is_some_and(|ps| types(ps).contains(&"null"));
+                    if !o.contains_key(name) && !nullable {
                         return Err(format!("{} is missing", join(path, name)));
                     }
                 }
