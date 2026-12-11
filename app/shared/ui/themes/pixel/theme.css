@@ -67,8 +67,10 @@
   color: var(--ink);
   color-scheme: light dark;
   isolation: isolate;
-  /* Where the page card's box starts: right of the sidebar and the gap, or at the gutter with the sidebar hidden. */
+  /* Where the page card's box starts: right of the sidebar and the gap, or at the gutter with the sidebar hidden; and
+     how far its right edge is from the window's (the frame; the sidebar's side with the sidebar on the right, below). */
   --page-left: calc(var(--gutter) + var(--sidebar) + var(--gap));
+  --page-right: var(--frame);
 }
 /* Quiet night (dark). */
 @media (prefers-color-scheme: dark) {
@@ -126,12 +128,12 @@
   -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   -webkit-mask-repeat: no-repeat;
   -webkit-mask-position: 0 0, calc(var(--page-left) - 2px) calc(var(--frame-top) - 2px);
-  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
+  -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
   -webkit-mask-composite: xor;
   mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   mask-repeat: no-repeat;
   mask-position: 0 0, calc(var(--page-left) - 2px) calc(var(--frame-top) - 2px);
-  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--frame) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
+  mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
   mask-composite: exclude;
 }
 .pixel:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --page-left: var(--gutter); }
@@ -144,6 +146,12 @@
 /* Margin's new-tab page, its sidebar kept open: beside the launcher. (Hidden, it comes out over it as over any page.) */
 .pixel.newtab[data-sidebar="open"] { --page-left: calc(var(--gutter) + var(--sidebar) + var(--gap)); }
 .pixel.newtab[data-sidebar="open"] .sidebar { position: relative; left: auto; top: auto; bottom: auto; width: var(--sidebar); margin-left: 0; overflow: visible; z-index: 2; }
+/* The sidebar on the right (Settings › Appearance › Sidebar position: window.side, ui/sidebar-side.ts): the row turned
+   round, the gutter at the window's right and the card's frame at its left. Only the layout turns: the card's lift and
+   stepped shadow keep their light (top left, bottom right), the sidebar's rows read as they do on the left. */
+.pixel[data-side="right"] { flex-direction: row-reverse; padding: var(--frame-top) var(--gutter) var(--frame) var(--frame); --page-left: var(--frame); --page-right: calc(var(--gutter) + var(--sidebar) + var(--gap)); }
+.pixel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --page-right: var(--gutter); }
+.pixel[data-side="right"].newtab[data-sidebar="open"] { --page-left: var(--frame); --page-right: calc(var(--gutter) + var(--sidebar) + var(--gap)); }
 
 /* Margin's slots for what lies over everything: out of the row (their parts place themselves). */
 .notice-slot, .prompt-slot, .editor-slot { display: contents; }
@@ -326,6 +334,13 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel[data-sidebar="peek"] .column { padding: 10px; --m-swipe-bleed: 0px; } /* (floating: the column is its panel, cut at its edge) */
 /* Out over the page with a background shown: a card of the background's one colour (no dots). */
 .pixel[m-background][data-sidebar="peek"] .sidebar { background: var(--m-bg); }
+/* The sidebar on the right: hovering the right edge shows it (Margin turns m-peek="left" round), out 14 px from it. */
+.pixel[data-side="right"] .peek-zone { left: auto; right: 0; }
+.pixel[data-side="right"][data-sidebar="hidden"] .sidebar { margin-left: 0; margin-right: calc(-1 * var(--gap)); }
+.pixel[data-side="right"][data-sidebar="peek"] .sidebar { left: auto; right: 14px; }
+.pixel[data-side="right"]:not([data-sidebar="peek"]) .column { --m-swipe-bleed: var(--gap) var(--gutter); } /* (<left> <right>) */
+/* Its toggle's picture: the panel at the right. */
+.pixel[data-side="right"] .side-toggle .pix { transform: scaleX(-1); }
 
 /* Windowed: Margin covers the toolbar, so the theme shows the window's controls (three notched pixel squares,
    outlined, filled on hover) and a place to drag the window by. */
@@ -345,6 +360,8 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .resizer { position: absolute; top: 0; bottom: 0; right: -13px; width: 8px; cursor: col-resize; z-index: 3; }
 .resizer.m-resizing, .resizer:hover { background: repeating-linear-gradient(to bottom, var(--line) 0 2px, transparent 2px 6px) center / 2px 100% no-repeat; }
 .pixel.m-resizing { cursor: col-resize; }
+/* The sidebar on the right: in the gap at its left. */
+.pixel[data-side="right"] .resizer { right: auto; left: -13px; }
 
 /* Swiping between spaces (Margin's m-swipe), with Dia's own feel as Arcadia's (`--m-swipe-feel: dia`: the list at
    half the fingers' distance, their choice at the lift, its rubber band, a haptic tick in Margin.app as the nearer space
@@ -380,7 +397,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel .page-loader {
   position: absolute;
   top: var(--frame-top);
-  right: var(--frame);
+  right: var(--page-right);
   bottom: var(--frame);
   left: var(--page-left);
   z-index: 2;
@@ -448,7 +465,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 /* The page loading ("Runner"): a tiny sprite, 7 x 6 pixels of one CSS px (box-shadow pixels on a 1 px box: its body
    in the space's colour, its legs in the edge's), runs back and forth in steps along a 220 px lane centred over the
    card, its feet on the card's top edge; its legs swap every 0.12 s. Moved by transform only, and only while loading. */
-.load-bar { position: absolute; top: 0; left: var(--page-left); right: var(--frame); width: min(220px, 100% - var(--page-left) - var(--frame)); height: var(--frame-top); margin: 0 auto; z-index: 4; pointer-events: none; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .2s steps(2), visibility 0s linear .2s; }
+.load-bar { position: absolute; top: 0; left: var(--page-left); right: var(--page-right); width: min(220px, 100% - var(--page-left) - var(--page-right)); height: var(--frame-top); margin: 0 auto; z-index: 4; pointer-events: none; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .2s steps(2), visibility 0s linear .2s; }
 .load-bar.on { opacity: 1; visibility: visible; transition: opacity .2s steps(2); }
 .runner { position: absolute; left: 2px; bottom: 5px; /* (its feet, the 6th row, on the lane's bottom: the card's top edge) */ width: 1px; height: 1px; box-shadow: 1px 0px var(--accent), 5px 0px var(--accent), 0px 1px var(--accent), 1px 1px var(--accent), 2px 1px var(--accent), 3px 1px var(--accent), 4px 1px var(--accent), 5px 1px var(--accent), 6px 1px var(--accent), 0px 2px var(--accent), 2px 2px var(--accent), 4px 2px var(--accent), 6px 2px var(--accent), 0px 3px var(--accent), 1px 3px var(--accent), 2px 3px var(--accent), 3px 3px var(--accent), 4px 3px var(--accent), 5px 3px var(--accent), 6px 3px var(--accent), 1px 4px var(--accent), 5px 4px var(--accent); }
 .runner::before, .runner::after { content: ""; position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
@@ -465,7 +482,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .load-bar { width: min(220px, 100%); height: 6px; }
 
 /* Over the page, under a peeking sidebar: the gestures' badges. */
-.page-over { position: absolute; top: var(--frame-top); right: var(--frame); bottom: var(--frame); left: var(--page-left); z-index: 4; pointer-events: none; overflow: hidden; }
+.page-over { position: absolute; top: var(--frame-top); right: var(--page-right); bottom: var(--frame); left: var(--page-left); z-index: 4; pointer-events: none; overflow: hidden; }
 .page-over * { pointer-events: none; }
 /* --g: how far the fingers have gone, eased every frame by Margin.app (--gesture-live), snapped to the 3 px grid here,
    so the badge steps in with them like a sprite; its meter fills in four blocks. Armed: the accent, with a two-frame
@@ -555,6 +572,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .editor-layer { position: absolute; inset: 0; z-index: 12; }
 .scrim { position: absolute; inset: 0; background: var(--scrim); cursor: default; }
 .editor { position: absolute; left: calc(var(--gutter) + 10px); top: 112px; width: min(300px, calc(100% - 52px)); box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 12px; background: var(--panel); color: var(--panel-ink); }
+.pixel[data-side="right"] .editor { left: auto; right: calc(var(--gutter) + 10px); } /* (by the sidebar, on its side) */
 .editor-title { font-family: 'Press Start 2P', monospace; font-size: 8px; line-height: 1.5; color: var(--panel-ink); text-transform: uppercase; }
 .editor-row { display: flex; gap: 8px; align-items: center; }
 .editor-emoji, .editor-name { height: 32px; box-sizing: border-box; border: 0; padding: 0 10px; font: inherit; font-size: 14px; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); outline: none; border-radius: 0; }
@@ -629,6 +647,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 
 /* Notices and prompts (Margin's words): a notched text box with a hard shadow and a ▼ in its corner. */
 .notice { position: absolute; left: calc(var(--page-left) + 20px); bottom: calc(var(--frame) + 20px); z-index: 14; max-width: 420px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px 18px; background: var(--panel); color: var(--panel-ink); line-height: 1.4; }
+.pixel[data-side="right"] .notice { left: auto; right: calc(var(--page-right) + 20px); } /* (the card's corner by the sidebar) */
 .notice-actions, .prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .prompt-actions { justify-content: flex-end; }
 .more { position: absolute; right: 10px; bottom: 8px; width: 7px; height: 4px; color: var(--accent); }
@@ -666,7 +685,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel m-chrome-buttons { flex-wrap: wrap; gap: 8px; padding-top: 6px; }
 
 /* Margin's new-tab page: a title screen in the page card, and Settings. */
-.launcher-slot { position: absolute; top: var(--frame-top); right: var(--frame); bottom: var(--frame); left: var(--page-left); overflow: hidden; z-index: 2; }
+.launcher-slot { position: absolute; top: var(--frame-top); right: var(--page-right); bottom: var(--frame); left: var(--page-left); overflow: hidden; z-index: 2; }
 
 .launcher { height: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 14vh 32px 48px; background-color: var(--ground); background-image: radial-gradient(var(--dots) 1px, transparent 1px); background-size: 16px 16px; color: var(--ink); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .launcher > * { width: min(600px, 100%); flex: none; }
@@ -896,6 +915,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .mini-btn.muted { opacity: 0.45; }
 
 .toast-slot { position: fixed; top: 18px; right: 18px; z-index: 60; pointer-events: none; }
+.pixel[data-side="right"] .toast-slot { right: auto; left: 18px; } /* (the sidebar on the right: over the page's corner, not its toolbar) */
 .toast-pill {
   margin: 2px 8px 8px 2px;
   padding: 9px 12px;
