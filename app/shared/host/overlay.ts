@@ -676,9 +676,13 @@ let momentumOn = false;
 let fingersResting = false;
 // The last space a swipe asked for or switched to (ui/behaviors/swipe.ts tells it: `m-swipe-switch`), and when.
 let swipedTo: { spaceId: string, at: number } | null = null;
+// (Told again as the swipe lands (its settle's own switch): kept from when it was first told, the lift, so the momentum's
+// hold runs from there, never restarted by the landing: 2026-12-11, measured ~1 s past the lift, not 0.5 s.)
 document.addEventListener('m-swipe-switch', (e) => {
   const id = (e as CustomEvent).detail?.spaceId;
-  swipedTo = typeof id === 'string' ? { spaceId: id, at: performance.now() } : null;
+  if (typeof id !== 'string') { swipedTo = null; return; }
+  if (swipedTo?.spaceId === id && performance.now() - swipedTo.at < 1000) return; // (a landing comes 0.25-0.5 s after its lift)
+  swipedTo = { spaceId: id, at: performance.now() };
 });
 /** The space shown in this window now (as the sidebar draws it). */
 const shownSpace = () => { const id = runtime?.vm?.space?.id; return typeof id === 'string' ? id : null; };
@@ -687,9 +691,11 @@ function swiped(): boolean {
   return !!swipedTo && performance.now() - swipedTo.at < SWIPE_WAIT_MS && shownSpace() === swipedTo.spaceId;
 }
 // A lifted swipe's momentum held for this long after it was let go at most (`swipedTo.at`, its lift): the next swipe
-// of a run touches down within it (its settle is 0.25-0.4 s); a hard flick's momentum (1-2 s) doesn't keep its space's
-// theme from being drawn. Fingers down again hold it however long, as said (`mayBegin`: the next swipe comes).
-const MOMENTUM_HOLD_MS = 700;
+// of a run touches down within it (0.1-0.3 s after the lift; its settle is 0.25-0.4 s); a hard flick's momentum (1-2 s)
+// doesn't keep its space's theme, and its transition, from coming. Fingers down again hold it however long, as said
+// (`mayBegin`: the next swipe comes). (0.7 s before, restarted as the swipe landed: the transition came ~0.4 s after
+// it landed; Tirth, 2026-12-11: "don't delay too much".)
+const MOMENTUM_HOLD_MS = 500;
 /** A run of swipes may go on: after a swipe, its momentum (MOMENTUM_HOLD_MS from its lift at most) or the fingers resting
  *  again, said SWIPE_WAIT_MS ago at most. */
 function swipeRun(): boolean {
@@ -815,17 +821,11 @@ let coverWarm = false;
 const transitionChosen = () => (host?.getState()?.settings as { spaceTransition?: unknown } | undefined)?.spaceTransition;
 // The transition for the next reveal, chosen once (counted, and kept as the last for Shuffle's next).
 let picked: string | null = null;
-// A swap to the theme of a space a swipe landed on (`swiped`, as the swap begins): Dia's end of a swipe, not the
-// transition chosen. Dia fades the space it leaves as its swipe settles, over 0.2 s at most (TabStrip's
-// TabStripSpacePagingController `settleFadeDuration`: the distance still to go × 0.2 s, 0.06 s to 0.2 s; Dia 1.60.1,
-// reverse-engineered 2026-12-11), never an effect: the old theme's picture faded out over its 0.2 s, ease in and out, as
-// the new one is drawn (Tirth, 2026-12-11: "the exact same speed and feeling" as Dia; an effect took 0.85-1.9 s after
-// every swipe). Off chosen: at once, as it is.
-const SWIPE_FADE_MS = 200;
-let swipeSwap = false;
-const swipeStyle = () => (transitionChosen() === 'off' ? 'off' : 'fade');
+// A swap to the theme of a space a swipe landed on takes the transition chosen too, as a click's does (Tirth,
+// 2026-12-11: "play chosen transition in single and multiple swipe"; for a day it was Dia's 0.2 s fade instead,
+// decisions/2026-12-11-swipe-transition.md). A run of swipes stays smooth by what's held: the theme drawn once the run
+// has ended (`swipeLanded`), only the last space's, and a swipe begun during its motion ends that motion at once.
 function chooseTransition() {
-  if (swipeSwap) return swipeStyle();
   const style = pickTransition(transitionChosen(), lastTransition);
   lastTransition = style;
   stats.transitions.push(style);
@@ -841,9 +841,9 @@ const appCover: Cover = {
   cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
   pick: () => (picked = chooseTransition()),
   reveal: (c, ms, style) => {
-    const as = swipeSwap ? swipeStyle() : style ?? picked ?? chooseTransition();
+    const as = style ?? picked ?? chooseTransition();
     picked = null;
-    return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms: swipeSwap ? SWIPE_FADE_MS : ms, style: as }).then((grown) => grown === true, () => false);
+    return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms, style: as }).then((grown) => grown === true, () => false);
   },
   underway: () => post('cover', { step: 'underway' }).then((yes) => yes === true, () => false),
   end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
@@ -878,9 +878,7 @@ async function swapOnce(pkg: any): Promise<unknown> {
   if (swipeComing()) stats.themeAfterSwipe = String(pkg?.id ?? '');
   swapForced = !(await swipeLanded());
   stats.themeAfterSwipe = '';
-  // (To a space a swipe landed on: Dia's fade at its reveal. Swaps run one at a time, `mounting`.)
-  swipeSwap = swiped();
-  try { return await swapLanded(pkg); } finally { swipeSwap = false; }
+  return swapLanded(pkg);
 }
 async function swapLanded(pkg: any): Promise<unknown> {
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');

@@ -651,9 +651,9 @@ func hostedScenario() async {
               coming && came?["id"] as? String == "arcadia" && came?["motion"] as? String == "card", "coming \(coming) \(String(describing: came))")
         if !wasHosted { await send(["type": "pageHosted", "on": false]) }
       }
-      // ---- the theme of a space a swipe landed on (Dia's end of a swipe, 2026-12-11, Tirth: "the exact same speed and
-      // feeling"): held while the swipe's momentum still comes (the next swipe of a run may begin), then drawn with Dia's
-      // fade of 0.2 s, never the transition chosen ----
+      // ---- the theme of a space a swipe landed on: held while the swipe's momentum still comes (the next swipe of a run
+      // may begin), then drawn with the transition chosen, as a click's switch is (2026-12-11, Tirth: "play chosen
+      // transition in single and multiple swipe"; here none chosen: the circle) ----
       do {
         let n6 = (await swaps()).count
         let shown = await js(c.webView, "return marginApp.shownSpace()") as? String
@@ -679,11 +679,11 @@ func hostedScenario() async {
         let last = (await swaps()).last
         check("a theme come as a swipe's momentum still came: held till it ended, nothing pictured meanwhile",
               shown != nil && run?["held"] as? Bool == true && (run?["heldSaid"] as? NSNumber)?.intValue == 0, "shown \(String(describing: shown)) \(String(describing: run))")
-        check("… then drawn with Dia's fade over 0.2 s (the old theme's picture faded out), its card moved",
-              run?["drawn"] as? Bool == true && said.first == ["show"] && said.contains(["reveal", "fade", "200"]) && !said.contains { $0.first == "reveal" && $0 != ["reveal", "fade", "200"] }
+        check("… then drawn with the transition chosen (none here: the circle), never a fade of its own, its card moved",
+              run?["drawn"] as? Bool == true && said.first == ["show"] && said.contains { $0.first == "reveal" } && said.allSatisfy { $0.first != "reveal" || $0[1] == "circle" }
               && last?["id"] as? String == "neubrutalism" && last?["motion"] as? String == "card", "\(said) \(String(describing: last))")
-        // A hard flick's momentum, its end not come yet: held 0.7 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
-        // then drawn anyway, with Dia's fade.
+        // A hard flick's momentum, its end not come yet: held 0.5 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
+        // then drawn anyway, with the transition chosen. Told again as it lands: still from the lift.
         let n8 = (await swaps()).count
         let flick = (try? await c.webView.callAsyncJavaScript("""
           const handler = window.webkit.messageHandlers.margin, own = handler.postMessage;
@@ -695,6 +695,8 @@ func hostedScenario() async {
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'ended' }));
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentum' }));
             marginApp.receive(theme);
+            await new Promise((r) => setTimeout(r, 300));
+            document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId: marginApp.shownSpace() } }));
             while (!(marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'arcadia')) {
               if (performance.now() - from > deadline) return null;
               await new Promise((r) => setTimeout(r, 5));
@@ -706,8 +708,8 @@ func hostedScenario() async {
           """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "before": n8, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String: Any]
         _ = await until(2, { !c.cover.isUp })
         let flickMs = (flick?["ms"] as? NSNumber)?.intValue ?? -1
-        check("a theme come as a hard flick's momentum still came, its end never said: drawn once 0.7 s from its lift had passed, with Dia's fade",
-              flickMs >= 650 && flick?["reveals"] as? [String] == ["fade 200"], "\(String(describing: flick))")
+        check("a theme come as a hard flick's momentum still came, its end never said: drawn once 0.5 s from its lift had passed (not from its landing), with the transition chosen",
+              flickMs >= 450 && flickMs < 750 && (flick?["reveals"] as? [String])?.count == 1 && (flick?["reveals"] as? [String])?.first?.hasPrefix("circle ") == true, "\(String(describing: flick))")
         // (A switch of no swipe's, after: the transition chosen, as before.)
         let n7 = (await swaps()).count
         let plain = (try? await c.webView.callAsyncJavaScript("""

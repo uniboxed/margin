@@ -203,11 +203,11 @@ export function installSwipe(rt: Rt) {
     own = true;
     try { rt.dispatch('space.switch', spaceId, 'behavior'); } finally { own = false; }
   }
-  // Each space a swipe asks for or switches to, told on the document (`m-swipe-switch`): Margin's page draws the theme
-  // of a space a swipe landed on as Dia ends its swipe (a short fade, never a transition's effect: app/shared/host/
-  // overlay.ts), and holds it while the fingers may swipe on.
-  // (Not a click's or a key's slide, `slideTo`: its switch is the transition chosen's, never a swipe's fade. Told as a
-  // swipe's, a slide landed before its theme came took Dia's fade instead: 2026-12-11, Tirth, "it just fades now".)
+  // Each space a swipe asks for or switches to, told on the document (`m-swipe-switch`): Margin's page holds the theme of
+  // a space a swipe landed on while the fingers may swipe on (app/shared/host/overlay.ts), then draws it with the
+  // transition chosen.
+  // (Not a click's or a key's slide, `slideTo`: nothing to hold for. Told as a swipe's, a slide landed before its theme
+  // came was held and faded as a swipe's then was: 2026-12-11, Tirth, "it just fades now".)
   function switched(spaceId: string) {
     if (swiping?.slid) return;
     doc.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId } }));
