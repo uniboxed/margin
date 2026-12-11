@@ -31,6 +31,7 @@ import { readThemeFile } from '../ui/theme-import.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
+import type { Geometry } from '../ui/host.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
 import { describeSwitchRun, pickNavTab } from '../../../extension/shared/switching.ts';
 import { cycleSpace, cycleTab } from '../../../extension/shared/view.ts';
@@ -354,8 +355,22 @@ function measureNow() {
   if (key === lastLayout) return;
   lastLayout = key;
   // (Said as none when the theme draws nothing there: a report that leaves them out keeps the last ones, host-app.ts.)
-  host.reportLayout({ ...g, windowId: host.windowId, mode: host.mode, ...(host.appWindow ? { fills, under } : {}) });
+  lastReport = { ...g, windowId: host.windowId, mode: host.mode, ...(host.appWindow ? { fills, under } : {}) };
+  host.reportLayout(lastReport);
   reportPeekPage();
+}
+// The colour round the page's rounded corners alone, with the layout last measured (a swipe's frame: nothing measured
+// moved, `swipeFrame`). Said once it changes; the next full measure says it all again.
+let lastReport: Geometry | null = null;
+function followFills() {
+  if (!lastReport || !host?.appWindow || !runtime) return;
+  const fills = cornerFill(runtime.view.pageEl, { ground: runtime.backgroundAt })?.fills ?? null;
+  const under = runtime.pageLoaderColor() ?? null;
+  const was = lastReport as { fills?: unknown, under?: unknown };
+  if (JSON.stringify([fills, under]) === JSON.stringify([was.fills ?? null, was.under ?? null])) return;
+  lastReport = { ...lastReport, fills, under };
+  lastLayout = '';
+  host.reportLayout(lastReport);
 }
 
 // Which pointer positions the app hands in (runtime.pointer: only peek uses
@@ -414,8 +429,17 @@ const watcher = new MutationObserver((records) => {
   // (A split's panes sized again, a divider's frame of a drag: measured and reported by the drag itself, ui/behaviors/
   // split.ts; what takes the pointer read once the dividers are still. Nothing else per frame.)
   if (records.every((r) => r.type === 'attributes' && SPLIT_ATTRS.has(r.attributeName ?? '') && ((r.target as Element).localName === 'm-pane' || (r.target as Element).localName === 'm-divider'))) return hitsAfter(150);
+  // (A space swipe's frame: its slide's offset and the colour of the space coming in, ui/behaviors/swipe.ts draw. Nothing
+  // measured moves (the slide is a transform, the colour a colour): only the colour round the page's corners followed.
+  // All measured again as it ends (its class goes). Measured every frame, it laid the whole page out each frame, 2-4 ms
+  // of a 120 Hz frame's 8: 2026-12-11, timed. The Library's swipe moves the page: never skipped.)
+  if (swipeFrame(records)) return void queueMicrotask(followFills);
   hitsSoon(); hitsAfter(400); queueMicrotask(measureNow); queueMicrotask(reportWant); queueMicrotask(reportSpace); queueMicrotask(reportCounts); queueMicrotask(followPopup);
 });
+function swipeFrame(records: MutationRecord[]): boolean {
+  if (!sliding() || runtime?.view.rootElement()?.hasAttribute('m-library-swipe')) return false;
+  return records.every((r) => r.type === 'attributes' && (r.attributeName === 'style' || !!r.attributeName?.startsWith('m-space-blend')));
+}
 // A menu or prompt of Margin's opened or closed: the keys taken or given back with it (`popupOpen`, as a field's).
 function followPopup() { const want = stillHasKeys(); if (want !== hasKeys) setKeys(want); }
 addEventListener('resize', () => { measureNow(); hitsSoon(); });

@@ -1,13 +1,13 @@
 // A space's background as Margin draws it (M2.9, docs/SPACE-BACKGROUNDS.md Part B §2): the colour arithmetic
 // (ui/color.ts), what a background is drawn from (ui/background-look.ts: the colours as drawn, their layout as CSS and
-// as a colour at any point, the palette's contrast), the page card cut out of it and the variables' sheet
+// as a colour at any point, the palette's contrast), the page card cut out of it and the variables set
 // (ui/background.ts), and the page's corners told from it (ui/host-app.ts cornerFill's `ground`). The drawing itself
 // is tests/theme/background.test.ts's, in the browsers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrast, hexToRgb, luminance, oklch, oklchOf, over, rgbCss, rgbToHex } from '../app/shared/ui/color.ts';
 import { SAMPLES, appearanceOf, drawnColor, groundAt, layerAt, layerCss, lookOf, type Look } from '../app/shared/ui/background-look.ts';
-import { backgroundCss, cutOut } from '../app/shared/ui/background.ts';
+import { backgroundVars, cutOut } from '../app/shared/ui/background.ts';
 import { cornerFill } from '../app/shared/ui/host-app.ts';
 import { checkCssValue } from '../app/shared/ui/sanitize.ts';
 import { backgroundOf } from '../extension/state/model.ts';
@@ -129,16 +129,16 @@ test('background-look: what\'s drawn, for one background (opacity from the inten
   assert.deepEqual(lookOf(bg({ colors: ['#123456', '#abcdef'] }), 'dark'), lookOf(bg({ colors: ['#123456', '#abcdef'] }), 'dark'), 'the same every time');
 });
 
-test('background: the page card cut out of the window (rounded as drawn), the variables\' sheet checked', () => {
+test('background: the page card cut out of the window (rounded as drawn), the variables checked', () => {
   assert.equal(cutOut(1000, 800, null), 'M0 0H1000V800H0Z');
   assert.equal(cutOut(1000, 800, { left: 260, top: 8, width: 732, height: 784, radii: [10, 10, 10, 10] }),
     'M0 0H1000V800H0ZM270 8H982A10 10 0 0 1 992 18V782A10 10 0 0 1 982 792H270A10 10 0 0 1 260 782V18A10 10 0 0 1 270 8Z');
   assert.equal(cutOut(100, 100, { left: 0, top: 0, width: 20, height: 10, radii: [0, 50, 0, 0] }), 'M0 0H100V100H0ZM0 0H15A5 5 0 0 1 20 5V10L20 10H0L0 10V0L0 0Z',
     'a radius no larger than half the shorter side; none: a corner');
   assert.equal(cutOut(100, 100, { left: 0, top: 0, width: 0, height: 10, radii: [] }), 'M0 0H100V100H0Z', 'no box: nothing cut');
-  assert.equal(backgroundCss(null), '');
-  assert.equal(backgroundCss({ '--m-bg': '#123456', '--m-fg': 'rgba(1, 2, 3, 0.5)' }), ':host,:root{--m-bg:#123456;--m-fg:rgba(1, 2, 3, 0.5)}');
-  assert.equal(backgroundCss({ '--m-bg': 'url(x)', 'color': 'red', '--m-x': 'red;}*{color:red' }), '', 'only Margin\'s names, only plain values');
+  assert.deepEqual(backgroundVars(null), []);
+  assert.deepEqual(backgroundVars({ '--m-bg': '#123456', '--m-fg': 'rgba(1, 2, 3, 0.5)' }), [['--m-bg', '#123456'], ['--m-fg', 'rgba(1, 2, 3, 0.5)']]);
+  assert.deepEqual(backgroundVars({ '--m-bg': 'url(x)', 'color': 'red', '--m-x': 'red;}*{color:red' }), [], 'only Margin\'s names, only plain values');
 });
 
 test('cornerFill with Margin\'s ground: outside the card its colour, under a sharp shadow the theme still paints the shadow\'s, inside the card as before', () => {

@@ -360,11 +360,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   });
 
   // The shown space's background (M2.9: ui/background.ts): Margin's layer under the theme, cut out of the page card at
-  // every layout, its variables in a sheet of Margin's with the theme's.
+  // every layout, its variables on the container.
   // (A space's picture loaded, or failed: drawn again.)
   const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); } });
   const view = new View(container, theme.template, {
-    sheets: [theme.sheet, theme.settingsSheet, background.sheet].filter(Boolean),
+    sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
     onAction: (name, arg, info) => { themeClick(name, arg, info); },
     onInput: (name, value) => { for (const b of list) b.onInput?.(name, value); },
     onLayout: (geometry) => { placeLoader(); behaviors.card?.layout?.(); background.place(view.measurePageOuter()); followCards(); host.reportLayout({ ...geometry, windowId: windowId(), mode: host.mode ?? 'inpage' }); },
