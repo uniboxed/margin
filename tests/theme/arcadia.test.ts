@@ -259,11 +259,11 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
-      // The spaces beside the one shown drawn as the fingers touch the trackpad (`mayBegin`, before any move), as Dia keeps
-      // its neighbour pages loaded: the swipe's first move only places them (2026-12-11, Tirth: Dia's swipe faster than
-      // ours; its first move drew the next space, 10-18 ms of the page's). Drawn again if anything changed since.
-      await t.test('space swipe: the next space drawn as the fingers touch, the first move only places it; drawn again if it changed since', async () => {
-        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
+      // The spaces beside the one shown drawn ahead, once the sidebar is drawn and nothing goes on (2026-12-11, Tirth:
+      // "sure", to making them while Margin is idle; made at the touch, they took the page 11-25 ms then), as Dia keeps its
+      // neighbour pages loaded: the touch finds them ready, the swipe's first move only places them. Drawn again if
+      // anything changed since.
+      await t.test('space swipe: the next space drawn ahead, nothing at the touch, the first move only places it; drawn again if it changed since', async () => {
         // (Every sidebar drawn off screen for a swipe: an open shadow root on a div not in the document, ui/behaviors/swipe.ts.)
         await page.evaluate(() => {
           const own = Element.prototype.attachShadow;
@@ -271,10 +271,14 @@ for (const [name, engine] of ENGINES) {
           Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) { if (!this.isConnected && init?.mode === 'open' && this.localName === 'div') (window as any).__offscreen++; return own.call(this, init); };
           (window as any).__restoreShadow = () => { Element.prototype.attachShadow = own; };
         });
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         const drawnOff = () => page.evaluate(() => (window as any).__offscreen as number);
+        await page.waitForFunction(() => (window as any).__offscreen >= 1, null, { timeout: scaled(2000) });
+        const ahead = await drawnOff();
+        assert.equal(ahead, 1, 'the space beside the first one (Work) drawn ahead, once the sidebar was drawn');
         await page.evaluate(() => T.rtWheelPhase('mayBegin'));
         const touched = await drawnOff();
-        assert.equal(touched, 1, 'the space beside the first one (Work) drawn as the fingers touch');
+        assert.equal(touched, ahead, 'nothing drawn as the fingers touch: it was ready');
         await page.evaluate(() => T.rtWheelPhase('began'));
         await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20]));
         assert.equal(await drawnOff(), touched, 'nothing more drawn as they move: the next space placed as it was drawn');
