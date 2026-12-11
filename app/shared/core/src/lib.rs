@@ -48,3 +48,7 @@ pub mod page;
 // The library's edit rules (library.ts over model.ts, docs/CORE-REFACTOR.md step 4): the JavaScript semantics they
 // rely on first (`library::js`).
 pub mod library;
+
+// The Brief (docs/BRIEF.md): what happened across the person's work, grouped into efforts; its data and rules (step 1:
+// no AI, no UI).
+pub mod brief;
