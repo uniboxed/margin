@@ -138,6 +138,8 @@ function flushNav() {
 const SLOW_MS = 50;
 const SAY_EVERY_MS = 10_000;
 const stats = { slow: 0, hits: 0, hitsMs: 0, hitsMaxMs: 0, measures: 0, measureMs: 0, received: 0, receivedMs: 0, receivedMaxMs: 0, pointers: 0, inputMaxMs: 0, palette: ([] as any[]), themeSwaps: ([] as any[]), themeHolding: '', themeComing: '',
+  // (The theme whose swap waits for a swipe to land, or a run of them to end (`swipeLanded`), its id; the app's tests.)
+  themeAfterSwipe: '',
   // Themes the app sent that weren't drawn (`swapTheme`): another came after it first, or it's the one drawn already.
   themesSkipped: { superseded: 0, drawn: 0 },
   // (Swaps given way to a swipe begun before their theme was drawn, tried again once it landed; of them, those whose theme
@@ -663,17 +665,46 @@ const SWIPE_WAIT_MS = 4000;
 const HOSTED_WAIT_MS = 300;
 // The person's fingers moving on the trackpad over Margin's UI (the app's `wheelPhase`: `began`, its scroll under way,
 // not lifted yet), and when that was last said: a swipe of theirs may be about to begin, a theme isn't drawn meanwhile
-// (`swipeComing`). Fingers only resting (`mayBegin`, no scroll): nothing held for them.
+// (`swipeComing`). Fingers only resting (`mayBegin`, no scroll): held for only after a swipe (`swipeRun`).
 let fingersMoving = false;
 let fingersSaidAt = 0;
+// After a swipe's lift: its momentum still coming (`momentum` till `momentumEnd`), or the fingers down again
+// (`mayBegin`, before they move): the next swipe of a run through several spaces may begin. A theme drawn then took the
+// page 100-280 ms as that swipe began, and was given up for it (2026-12-11, Tirth: it "gets stuck when I swipe multiple
+// spaces"; Dia has no theme to draw). Held for only while a swipe's space is the one shown (`swipedTo`).
+let momentumOn = false;
+let fingersResting = false;
+// The last space a swipe asked for or switched to (ui/behaviors/swipe.ts tells it: `m-swipe-switch`), and when.
+let swipedTo: { spaceId: string, at: number } | null = null;
+document.addEventListener('m-swipe-switch', (e) => {
+  const id = (e as CustomEvent).detail?.spaceId;
+  swipedTo = typeof id === 'string' ? { spaceId: id, at: performance.now() } : null;
+});
+/** The space shown in this window now (as the sidebar draws it). */
+const shownSpace = () => { const id = runtime?.vm?.space?.id; return typeof id === 'string' ? id : null; };
+/** The space shown is the one a swipe went to, SWIPE_WAIT_MS ago at most (its swap is a swipe's: Dia's fade). */
+function swiped(): boolean {
+  return !!swipedTo && performance.now() - swipedTo.at < SWIPE_WAIT_MS && shownSpace() === swipedTo.spaceId;
+}
+// A lifted swipe's momentum held for this long after it was let go at most (`swipedTo.at`, its lift): the next swipe
+// of a run touches down within it (its settle is 0.25-0.4 s); a hard flick's momentum (1-2 s) doesn't keep its space's
+// theme from being drawn. Fingers down again hold it however long, as said (`mayBegin`: the next swipe comes).
+const MOMENTUM_HOLD_MS = 700;
+/** A run of swipes may go on: after a swipe, its momentum (MOMENTUM_HOLD_MS from its lift at most) or the fingers resting
+ *  again, said SWIPE_WAIT_MS ago at most. */
+function swipeRun(): boolean {
+  if (!swiped() || performance.now() - fingersSaidAt >= SWIPE_WAIT_MS) return false;
+  return fingersResting || (momentumOn && performance.now() - swipedTo!.at < MOMENTUM_HOLD_MS);
+}
 /** The sidebar sliding: a swipe's slide under way or settling (ui/behaviors/swipe.ts `m-swiping`, `m-settling`). */
 function sliding(): boolean {
   const root = runtime?.view.rootElement();
   return !!root && (root.matches('.m-swiping, .m-settling') || !!root.querySelector('.m-swiping, .m-settling'));
 }
-/** A swipe under way (sliding), or the fingers moving on the trackpad. A lift never said: not after SWIPE_WAIT_MS. */
+/** A swipe under way (sliding), or the fingers moving on the trackpad, or a run of swipes going on (`swipeRun`). A lift
+ *  never said: not after SWIPE_WAIT_MS. */
 function swipeComing(): boolean {
-  return sliding() || (fingersMoving && performance.now() - fingersSaidAt < SWIPE_WAIT_MS);
+  return sliding() || (fingersMoving && performance.now() - fingersSaidAt < SWIPE_WAIT_MS) || swipeRun();
 }
 /** Once no swipe is coming (true), or SWIPE_WAIT_MS on (false: drawn anyway). */
 function swipeLanded(): Promise<boolean> {
@@ -784,7 +815,17 @@ let coverWarm = false;
 const transitionChosen = () => (host?.getState()?.settings as { spaceTransition?: unknown } | undefined)?.spaceTransition;
 // The transition for the next reveal, chosen once (counted, and kept as the last for Shuffle's next).
 let picked: string | null = null;
+// A swap to the theme of a space a swipe landed on (`swiped`, as the swap begins): Dia's end of a swipe, not the
+// transition chosen. Dia fades the space it leaves as its swipe settles, over 0.2 s at most (TabStrip's
+// TabStripSpacePagingController `settleFadeDuration`: the distance still to go × 0.2 s, 0.06 s to 0.2 s; Dia 1.60.1,
+// reverse-engineered 2026-12-11), never an effect: the old theme's picture faded out over its 0.2 s, ease in and out, as
+// the new one is drawn (Tirth, 2026-12-11: "the exact same speed and feeling" as Dia; an effect took 0.85-1.9 s after
+// every swipe). Off chosen: at once, as it is.
+const SWIPE_FADE_MS = 200;
+let swipeSwap = false;
+const swipeStyle = () => (transitionChosen() === 'off' ? 'off' : 'fade');
 function chooseTransition() {
+  if (swipeSwap) return swipeStyle();
   const style = pickTransition(transitionChosen(), lastTransition);
   lastTransition = style;
   stats.transitions.push(style);
@@ -800,9 +841,9 @@ const appCover: Cover = {
   cut: (box) => { void post('cover', { step: 'cut', box }).catch(() => {}); },
   pick: () => (picked = chooseTransition()),
   reveal: (c, ms, style) => {
-    const as = style ?? picked ?? chooseTransition();
+    const as = swipeSwap ? swipeStyle() : style ?? picked ?? chooseTransition();
     picked = null;
-    return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms, style: as }).then((grown) => grown === true, () => false);
+    return post('cover', { step: 'reveal', x: c.x, y: c.y, r0: c.r0, r1: c.r1, ms: swipeSwap ? SWIPE_FADE_MS : ms, style: as }).then((grown) => grown === true, () => false);
   },
   underway: () => post('cover', { step: 'underway' }).then((yes) => yes === true, () => false),
   end: () => { void post('cover', { step: 'end' }).catch(() => {}); },
@@ -834,7 +875,14 @@ async function swapTheme(pkg: any): Promise<unknown> {
   }
 }
 async function swapOnce(pkg: any): Promise<unknown> {
+  if (swipeComing()) stats.themeAfterSwipe = String(pkg?.id ?? '');
   swapForced = !(await swipeLanded());
+  stats.themeAfterSwipe = '';
+  // (To a space a swipe landed on: Dia's fade at its reveal. Swaps run one at a time, `mounting`.)
+  swipeSwap = swiped();
+  try { return await swapLanded(pkg); } finally { swipeSwap = false; }
+}
+async function swapLanded(pkg: any): Promise<unknown> {
   if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
   if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
   if (!motionWanted()) return heldSwap(pkg, false);
@@ -1495,9 +1543,22 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
       const phase = ['mayBegin', 'began', 'ended', 'cancelled', 'momentum', 'momentumEnd'].includes(msg.phase) ? msg.phase : null;
       if (phase === 'began') {
         fingersMoving = true;
+        fingersResting = false;
+        momentumOn = false;
+        fingersSaidAt = performance.now();
+      } else if (phase === 'mayBegin') {
+        fingersResting = true;
+        momentumOn = false;
         fingersSaidAt = performance.now();
       } else if (phase === 'ended' || phase === 'cancelled') {
         fingersMoving = false;
+        fingersResting = false;
+        fingersSaidAt = performance.now();
+      } else if (phase === 'momentum') {
+        momentumOn = true;
+        fingersSaidAt = performance.now();
+      } else if (phase === 'momentumEnd') {
+        momentumOn = false;
         fingersSaidAt = performance.now();
       }
       if (phase) document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase } }));
@@ -1561,8 +1622,9 @@ document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) s
   },
   // The visible hosts' windows as the app last said them (`hostedFrames`), empty with one host. The app's tests read it.
   hostedFrames: () => hostedBoxes.map((f) => ({ ...f, box: { ...f.box } })),
-  // The window this page draws for. The app's tests read it.
+  // The window this page draws for, and the space shown in it. The app's tests read them.
   windowId: () => host?.windowId ?? null,
+  shownSpace: () => shownSpace(),
   // Drawn in Margin's own window, in which mode, and whether its palette is open (the app's tests read them).
   appWindow: () => ({ appWindow: !!host?.appWindow, mode: host?.mode ?? null, palette: !!runtime?.paletteOpen, pageHosted: !!host?.pageHosted }),
   // The theme the overlay couldn't draw, if it fell back to Arcadia (the app's tests read it).

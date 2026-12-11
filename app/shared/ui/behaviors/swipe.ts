@@ -124,28 +124,57 @@ export function installSwipe(rt: Rt) {
   // (A theme may move several parts: Neubrutalism and Pixel move the space's head and its list, each `.swipes`.)
   const panesOf = (root: ShadowRoot | HTMLElement) => (([...root.querySelectorAll('[data-swipe-pane]')].length
     ? [...root.querySelectorAll('[data-swipe-pane]')] : [...root.querySelectorAll('.space-pane, .swipes')]) as HTMLElement[]);
+  // A space drawn as its neighbour's copy would be (the theme's own sidebar rendered off screen with that space shown,
+  // its moving parts copied, and its theme root's custom properties as drawn for it, its colour among them); null: it
+  // can't be. The page's work of a swipe's first move (10-18 ms on the Mac, 2026-12-11), so done ahead where it can be
+  // (`prepare`).
+  type Made = { sources: HTMLElement[], props: [string, string][] };
+  function render(id: string): Made | null {
+    const model = rt.spaceView?.(id);
+    if (!model) return null;
+    try {
+      const holder = doc.createElement('div');
+      const root = holder.attachShadow({ mode: 'open' });
+      const v = new View(root, rt.theme.template, {});
+      v.update(model);
+      const top = v.rootElement() as HTMLElement | null;
+      const props = top ? [...top.style].filter((name) => name.startsWith('--')).map((name) => [name, top.style.getPropertyValue(name)] as [string, string]) : [];
+      const sources = panesOf(root).map((n) => (n.cloneNode(true) as HTMLElement));
+      v.destroy?.();
+      return { sources, props };
+    } catch { return null; }
+  }
+  // The neighbours' copies made ahead, as Dia keeps its neighbour pages loaded (PagingContainerViewController's
+  // `loadedPages`): as the fingers touch the trackpad (`mayBegin`, before any move) and as a caught settle goes on, so
+  // the first move only places them. Each good while nothing it's drawn from changed (the model and the app's state,
+  // the very same objects: the runtime keeps its model while nothing in it changes), and taken once.
+  let prepared: { vm: unknown, state: unknown, made: Map<string, Made | null> } | null = null;
+  const freshPrepared = () => prepared && prepared.vm === rt.vm && prepared.state === rt.host.getState() ? prepared : null;
+  function prepare(ids: (string | undefined)[]) {
+    if (!freshPrepared()) prepared = { vm: rt.vm, state: rt.host.getState(), made: new Map() };
+    for (const id of ids) if (id && !ends(id) && !prepared!.made.has(id)) prepared!.made.set(id, render(id));
+  }
+  function made(id: string): Made | null {
+    const p = freshPrepared();
+    if (p?.made.has(id)) { const m = p.made.get(id)!; p.made.delete(id); return m; }
+    return render(id);
+  }
+  // Before a swipe (the fingers down, none under way): the two spaces beside the one shown.
+  function prepareNeighbours() {
+    const spaces = rt.vm?.spaces ?? [];
+    const at = spaces.findIndex((sp) => sp.id === rt.vm?.space?.id);
+    if (at < 0 || spaces.length < 2 || !rt.vm?.ready || rt.vm.window.sidebar === 'hidden' || rt.ui.library?.open || rt.ui.newSpace) return;
+    prepare([spaces[at - 1]?.id, spaces[at + 1]?.id]);
+  }
   function ghost(s: NonNullable<typeof swiping>, dir: string) {
     if (s.ghosts[dir] !== undefined) return;
     s.ghosts[dir] = null;
     // (The Library is the theme's own, never a copy; back from Create a Space, the space it was opened from.)
     const id = s.neighbours[dir] === BACK ? s.anchor : s.neighbours[dir];
     if (!id || ends(id) || !s.panes.length) return;
-    const model = rt.spaceView?.(id);
-    if (!model) return;
-    let sources: HTMLElement[] = [];
-    let props: [string, string][] = [];
-    try {
-      const holder = doc.createElement('div');
-      const root = holder.attachShadow({ mode: 'open' });
-      const v = new View(root, rt.theme.template, {});
-      v.update(model);
-      // (Its theme root's custom properties as drawn for that space, its colour among them: the copy carries them.)
-      const top = v.rootElement() as HTMLElement | null;
-      props = top ? [...top.style].filter((name) => name.startsWith('--')).map((name) => [name, top.style.getPropertyValue(name)] as [string, string]) : [];
-      sources = panesOf(root).map((n) => (n.cloneNode(true) as HTMLElement));
-      v.destroy?.();
-    } catch { sources = []; }
-    if (sources.length !== s.panes.length) return;
+    const m = made(id);
+    if (!m || m.sources.length !== s.panes.length) return;
+    const { sources, props } = m;
     const copies: HTMLElement[] = [];
     s.panes.forEach((p, i) => {
       const copy = sources[i];
@@ -168,8 +197,15 @@ export function installSwipe(rt: Rt) {
   // switch coming while it settles (`cancelSettle`).
   let own = false;
   function switchOwn(spaceId: string) {
+    switched(spaceId);
     own = true;
     try { rt.dispatch('space.switch', spaceId, 'behavior'); } finally { own = false; }
+  }
+  // Each space a swipe asks for or switches to, told on the document (`m-swipe-switch`): Margin's page draws the theme
+  // of a space a swipe landed on as Dia ends its swipe (a short fade, never a transition's effect: app/shared/host/
+  // overlay.ts), and holds it while the fingers may swipe on.
+  function switched(spaceId: string) {
+    doc.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId } }));
   }
 
   // A mouse wheel, not a trackpad (sidebar.js mouseWheel): WebKit and
@@ -478,6 +514,7 @@ export function installSwipe(rt: Rt) {
       rt.holdSpace(s.anchor, duration + 100);
       if (s.requested !== s.target) {
         s.requested = s.target;
+        switched(s.target);
         s.asked = Promise.resolve(rt.send('setSpace', { windowId: rt.windowId(), spaceId: s.target }));
         s.asked.catch(() => {});
       }
@@ -630,6 +667,8 @@ export function installSwipe(rt: Rt) {
       // (A touch that comes after the gesture's first events, which were already tracked: the same gesture.)
       touched = !tracker.tracking(performance.now());
       if (swiping?.settling && swiping.arc) catchSettle();
+      // (The spaces either side drawn now, while the fingers are still: the first move only places them.)
+      if (swiping?.caught) { ghost(swiping, '-1'); ghost(swiping, '1'); } else if (!swiping) prepareNeighbours();
     } else if (phase === 'ended' || phase === 'cancelled') {
       const at = performance.now();
       // (The lift can be told before the last of its moves is drawn here: let go a frame later, as of the lift.)

@@ -651,6 +651,84 @@ func hostedScenario() async {
               coming && came?["id"] as? String == "arcadia" && came?["motion"] as? String == "card", "coming \(coming) \(String(describing: came))")
         if !wasHosted { await send(["type": "pageHosted", "on": false]) }
       }
+      // ---- the theme of a space a swipe landed on (Dia's end of a swipe, 2026-12-11, Tirth: "the exact same speed and
+      // feeling"): held while the swipe's momentum still comes (the next swipe of a run may begin), then drawn with Dia's
+      // fade of 0.2 s, never the transition chosen ----
+      do {
+        let n6 = (await swaps()).count
+        let shown = await js(c.webView, "return marginApp.shownSpace()") as? String
+        let run = (try? await c.webView.callAsyncJavaScript("""
+          const handler = window.webkit.messageHandlers.margin, own = handler.postMessage;
+          const said = [];
+          handler.postMessage = function (m) { if (m && m.op === 'cover' && (m.step === 'show' || m.step === 'reveal')) said.push(m.step === 'reveal' ? [m.step, m.style, m.ms] : [m.step]); return own.apply(this, arguments); };
+          const wait = async (ok) => { const from = performance.now(); while (!ok()) { if (performance.now() - from > deadline) return false; await new Promise((r) => setTimeout(r, 5)); } return true; };
+          try {
+            document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId: marginApp.shownSpace() } }));
+            marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'ended' }));
+            marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentum' }));
+            marginApp.receive(theme);
+            const held = await wait(() => marginApp.stats().themeAfterSwipe === 'neubrutalism');
+            const heldSaid = said.length;
+            marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentumEnd' }));
+            const drawn = await wait(() => marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'neubrutalism');
+            return { held, heldSaid, drawn, said };
+          } finally { handler.postMessage = own; }
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": n6, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String: Any]
+        let said = (run?["said"] as? [[Any]] ?? []).map { $0.map { "\($0)" } }
+        _ = await until(2, { !c.cover.isUp })
+        let last = (await swaps()).last
+        check("a theme come as a swipe's momentum still came: held till it ended, nothing pictured meanwhile",
+              shown != nil && run?["held"] as? Bool == true && (run?["heldSaid"] as? NSNumber)?.intValue == 0, "shown \(String(describing: shown)) \(String(describing: run))")
+        check("… then drawn with Dia's fade over 0.2 s (the old theme's picture faded out), its card moved",
+              run?["drawn"] as? Bool == true && said.first == ["show"] && said.contains(["reveal", "fade", "200"]) && !said.contains { $0.first == "reveal" && $0 != ["reveal", "fade", "200"] }
+              && last?["id"] as? String == "neubrutalism" && last?["motion"] as? String == "card", "\(said) \(String(describing: last))")
+        // A hard flick's momentum, its end not come yet: held 0.7 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
+        // then drawn anyway, with Dia's fade.
+        let n8 = (await swaps()).count
+        let flick = (try? await c.webView.callAsyncJavaScript("""
+          const handler = window.webkit.messageHandlers.margin, own = handler.postMessage;
+          const reveals = [];
+          handler.postMessage = function (m) { if (m && m.op === 'cover' && m.step === 'reveal') reveals.push(m.style + ' ' + m.ms); return own.apply(this, arguments); };
+          try {
+            const from = performance.now();
+            document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId: marginApp.shownSpace() } }));
+            marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'ended' }));
+            marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentum' }));
+            marginApp.receive(theme);
+            while (!(marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'arcadia')) {
+              if (performance.now() - from > deadline) return null;
+              await new Promise((r) => setTimeout(r, 5));
+            }
+            const ms = Math.round(performance.now() - from);
+            marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentumEnd' }));
+            return { ms, reveals };
+          } finally { handler.postMessage = own; }
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "before": n8, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String: Any]
+        _ = await until(2, { !c.cover.isUp })
+        let flickMs = (flick?["ms"] as? NSNumber)?.intValue ?? -1
+        check("a theme come as a hard flick's momentum still came, its end never said: drawn once 0.7 s from its lift had passed, with Dia's fade",
+              flickMs >= 650 && flick?["reveals"] as? [String] == ["fade 200"], "\(String(describing: flick))")
+        // (A switch of no swipe's, after: the transition chosen, as before.)
+        let n7 = (await swaps()).count
+        let plain = (try? await c.webView.callAsyncJavaScript("""
+          const handler = window.webkit.messageHandlers.margin, own = handler.postMessage;
+          const styles = [];
+          handler.postMessage = function (m) { if (m && m.op === 'cover' && m.step === 'reveal') styles.push(m.style); return own.apply(this, arguments); };
+          try {
+            document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId: 'not-shown' } }));
+            marginApp.receive(theme);
+            const from = performance.now();
+            while (!(marginApp.stats().themeSwaps.length > before && marginApp.stats().themeSwaps.at(-1).id === 'neubrutalism')) {
+              if (performance.now() - from > deadline) return null;
+              await new Promise((r) => setTimeout(r, 5));
+            }
+            return styles;
+          } finally { handler.postMessage = own; }
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": neo]) ?? "", "before": n7, "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? [String]
+        _ = await until(2, { !c.cover.isUp })
+        check("a switch no swipe made (the space shown not the one a swipe went to): the transition chosen, not the swipe's fade",
+              plain != nil && !(plain ?? []).isEmpty && !(plain ?? []).contains("fade"), "\(String(describing: plain))")
+      }
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
       await send(["type": "theme", "theme": arcadia])
       _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")

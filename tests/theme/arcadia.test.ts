@@ -20,7 +20,7 @@ import { backgroundOf } from '../../extension/state/model.ts';
 import type { SpaceBackground } from '../../types/margin';
 import { MAC_KEYS, settingsPageChecks } from './settings-page.ts';
 import type { Harness, HarnessRt } from './harness.ts';
-import { hitRects } from '../../app/shared/ui/host-app.ts';
+import { clipPathBox, hitRects } from '../../app/shared/ui/host-app.ts';
 import { switchEasing } from '../../extension/shared/space-swipe.ts';
 import { frames } from '../support/frames.ts';
 import { SLOW, scaled, until, untilOr } from '../support/wait.ts';
@@ -255,6 +255,48 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
+      // The spaces beside the one shown drawn as the fingers touch the trackpad (`mayBegin`, before any move), as Dia keeps
+      // its neighbour pages loaded: the swipe's first move only places them (2026-12-11, Tirth: Dia's swipe faster than
+      // ours; its first move drew the next space, 10-18 ms of the page's). Drawn again if anything changed since.
+      await t.test('space swipe: the next space drawn as the fingers touch, the first move only places it; drawn again if it changed since', async () => {
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
+        // (Every sidebar drawn off screen for a swipe: an open shadow root on a div not in the document, ui/behaviors/swipe.ts.)
+        await page.evaluate(() => {
+          const own = Element.prototype.attachShadow;
+          (window as any).__offscreen = 0;
+          Element.prototype.attachShadow = function (this: Element, init: ShadowRootInit) { if (!this.isConnected && init?.mode === 'open' && this.localName === 'div') (window as any).__offscreen++; return own.call(this, init); };
+          (window as any).__restoreShadow = () => { Element.prototype.attachShadow = own; };
+        });
+        const drawnOff = () => page.evaluate(() => (window as any).__offscreen as number);
+        await page.evaluate(() => T.rtWheelPhase('mayBegin'));
+        const touched = await drawnOff();
+        assert.equal(touched, 1, 'the space beside the first one (Work) drawn as the fingers touch');
+        await page.evaluate(() => T.rtWheelPhase('began'));
+        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20]));
+        assert.equal(await drawnOff(), touched, 'nothing more drawn as they move: the next space placed as it was drawn');
+        const ghost = await page.evaluate(() => [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' '));
+        assert.match(ghost, /Work/, 'the next space beside the one shown');
+        // Let go still moving: on to Work (Dia's, a short swipe's speed enough). Then, touched again, the space beyond it
+        // (Studio) changed before the fingers move: drawn anew, as it is now.
+        await page.evaluate(() => { T.rtWheelPhase('ended'); });
+        await page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0 && T.rtVmFull().space === 'work', null, { timeout: scaled(2000) });
+        await page.evaluate(() => T.rtWheelPhase('mayBegin'));
+        const again = await drawnOff();
+        await page.evaluate(() => {
+          const r = (window as any).__rt;
+          r.mock.state = { ...r.mock.state, spaces: r.mock.state.spaces.map((sp: any) => (sp.id === 'studio' ? { ...sp, name: 'Studio Renamed' } : sp)) };
+          r.host.setState(r.mock.state);
+        });
+        await page.evaluate(() => T.rtWheelPhase('began'));
+        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20]));
+        assert.ok(await drawnOff() > again, 'Studio changed since the touch: drawn again');
+        const renamed = await page.evaluate(() => [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' '));
+        assert.match(renamed, /Studio Renamed/, `as it is now, never as it was drawn at the touch: ${renamed.replace(/\s+/g, ' ').slice(0, 120)}`);
+        await page.evaluate(() => { T.rtWheelPhase('ended'); });
+        await page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0, null, { timeout: scaled(2000) });
+        await page.evaluate(() => { (window as any).__restoreShadow(); T.unmountRuntime(); });
+      });
+
       // A theme drawn anew as a swipe's settle ends (a space with another theme: app/shared/host/overlay.ts swapTheme) makes
       // another runtime while the trackpad's momentum still comes, told once as it began: none of it a swipe of the new
       // runtime's (2026-12-08, Tirth: "when I swipe one time it slowly swipe 2 spaces ahead/behind").
@@ -405,10 +447,12 @@ for (const [name, engine] of ENGINES) {
         const l = (await layout())!;
         assert.ok(l.left > 0, 'the page beside the sidebar');
         const slot = { left: l.left, top: l.top, right: l.width - l.right, bottom: l.height - l.bottom };
-        const measure = () => page.evaluate(([src, slot]) => {
-          const hits = new Function(`return (${src})`)() as typeof hitRects;
+        // (hitRects reads a clip-path's box with clipPathBox, of the same module: given to it by name in the page.)
+        const measure = () => page.evaluate(([src, clipSrc, slot]) => {
+          const clip = new Function(`return (${clipSrc})`)();
+          const hits = new Function('clipPathBox', `return (${src})`)(clip) as typeof hitRects;
           return hits(__rt.runtime.view.rootElement()!, slot as { left: number, top: number, right: number, bottom: number });
-        }, [hitRects.toString(), slot] as const);
+        }, [hitRects.toString(), clipPathBox.toString(), slot] as const);
         const rest = await measure();
         assert.equal(rest.all, false);
         // (No more than at rest: the resize edge over the page's edge goes while the sidebar clips, not drawn there.)
