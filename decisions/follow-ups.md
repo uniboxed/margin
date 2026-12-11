@@ -47,3 +47,12 @@ Things to revisit. Remove an item once it's done.
   1.2 s at most (the freeze's own watchdog is ~1.7 s). A Safari slower than that opens the window after Margin's Space
   is current again. It may then go into full screen in a Space of its own, and it is parked again (`keepParked`). Not
   seen yet; if it is, the screen cover could hold the Desktop longer when no hosted window shows through.
+- **Other windows Margin's quit still shows** (decisions/2026-12-10-quit-out-of-sight.md): an app that keeps its windows
+  across a quit is taken Home (its Desktop) before its quit ask, and an app's leftover that refused to close is
+  released there too. Both show on the Desktop until that app quits. On this Mac apps close their windows at quit by
+  default, so neither was seen. If one is, the same parked wait could keep them out of sight (never one asking about
+  unsaved work).
+- **A failed open's window seen on the Desktop** (decisions/2026-12-10-quit-out-of-sight.md, 2026-12-10 23:33:15): with
+  the Desktop made current while a profile's window was still being opened, the open failed after 13.6 s ("2 new
+  Safari windows within 12 s, none told apart by the copy's bounds": a woken window and the asked one) and its window
+  showed on the Desktop for ~80 ms as its copy closed it. Seen only with the Space changed in the middle of an open.

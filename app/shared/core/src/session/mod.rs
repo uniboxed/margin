@@ -479,6 +479,10 @@ pub struct Options {
     /// At Margin's quit, how long after it began a copy's request an engine operation waits for may go unanswered (the
     /// engine's own `quitWait`, sent with these: none until it is, no bound then).
     pub quit_wait: Option<f64>,
+    /// At Margin's quit, how long a copy may leave such a request unread (not acked: `Ports::link_slow`) before it's
+    /// taken for stalled and given up, and nothing more asked of it at this quit: its windows go with its Safari's
+    /// exit (2026-12-10 21:06:23: a copy starved of time read nothing for ~4 s and the quit waited the whole 6 s).
+    pub quit_unread: f64,
     /// Margin's windows host as they are, windowed or maximized (Windows: no full screen of the Mac's kind, the theme's
     /// own window buttons kept): a show never asks for full screen or waits for a full-screen layout.
     pub hosts_windowed: bool,
@@ -517,6 +521,7 @@ impl Default for Options {
             prepare_window_wait: 30.0,
             slow_say: 3.0,
             quit_wait: None,
+            quit_unread: 1.0,
             hosts_windowed: false,
             browsers: vec!["safari".into()],
             item_windows: Vec::new(),
@@ -549,6 +554,9 @@ impl Options {
             prepare_window_wait: n("prepareWindowWait", was.prepare_window_wait),
             slow_say: n("slowSay", was.slow_say),
             quit_wait: json::num(v.get("quitWait")).filter(|w| w.is_finite() && *w >= 0.0).or(was.quit_wait),
+            quit_unread: json::num(v.get("quitUnreadWait"))
+                .filter(|w| w.is_finite() && *w > 0.0)
+                .unwrap_or(was.quit_unread),
             hosts_windowed: b("hostsWindowed", was.hosts_windowed),
             browsers: json::array(v.get("browsers"))
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
@@ -1010,6 +1018,8 @@ pub(crate) struct Core {
     outside_taken: RefCell<std::collections::BTreeSet<(i64, String)>>,
     /// When Margin began to quit (`Input::Quitting`), on the caller's clock.
     quit_at: Cell<Option<f64>>,
+    /// The profiles whose copy was found stalled at this quit (`ask_held`): nothing more asked of them.
+    quit_stalled: RefCell<std::collections::BTreeSet<String>>,
     /// The question about a Safari the person opened (restart.rs): the process it was asked for, how far it went.
     restart_ask: Cell<Option<(i64, restart::Asked)>>,
     /// The palette's search: the engine macOS names, the suggestions asked and kept (suggest.rs).
@@ -1099,6 +1109,7 @@ impl Session {
             outside: RefCell::new(std::collections::BTreeMap::new()),
             outside_taken: RefCell::new(std::collections::BTreeSet::new()),
             quit_at: Cell::new(None),
+            quit_stalled: RefCell::new(std::collections::BTreeSet::new()),
             restart_ask: Cell::new(None),
             suggest: RefCell::new(suggest::Suggest::default()),
             page_settings: RefCell::new(None),
@@ -1614,6 +1625,9 @@ impl Core {
         Asked::read(&self.exec.command(command).await)
     }
 
+    /// How near two reads of a request's bound count as the same (`ask_until`): they're taken from clocks read apart.
+    const LIMIT_SLACK: f64 = 0.005;
+
     /// A request of a profile's copy that ends on its answer, or once `overtaken` (docs/LINK-RESILIENCE.md §1 rule 7),
     /// with no time limit of its own: the link ends it when it goes down. `overtaken` is read each time what the
     /// session's flows read changes (`exec.changed()`, never on a look); true, the request is cancelled
@@ -1644,7 +1658,13 @@ impl Core {
         let mut said = false;
         loop {
             let at = limit();
-            if at != bound.as_ref().map(|(t, _)| *t) {
+            // (Read again as nearly the same (two clocks read apart): the sleep set kept.)
+            let kept = match (at, bound.as_ref()) {
+                (Some(a), Some((t, _))) => (a - t).abs() < Self::LIMIT_SLACK,
+                (None, None) => true,
+                _ => false,
+            };
+            if !kept {
                 bound = at.map(|t| (t, self.sleep((t - self.ports.now()).max(0.0))));
             }
             let woke = std::future::poll_fn(|cx| {
@@ -1679,6 +1699,12 @@ impl Core {
                     return Until::Overtaken { asked: true };
                 }
                 Woke::Limit => {
+                    // (Its bound read again first: one that moved later since it was set (a copy that has read its
+                    // request meanwhile: `ask_held`) is waited for anew, a fresh sleep for it.)
+                    if limit().is_some_and(|t| t > self.ports.now() + Self::LIMIT_SLACK) {
+                        bound = None;
+                        continue;
+                    }
                     let id = answer.id();
                     drop(answer);
                     if let Some(id) = id {
@@ -1729,7 +1755,11 @@ impl Core {
     /// pick, Margin's quit, the link down); never on a timer (the feedback's pace only paces words). Otherwise it ends on
     /// the link's evidence (its reply, the link down, lost: read past twice), and at Margin's quit no later than
     /// `quitWait` after the quit began, the engine's own bound. A request not acked yet as Margin quits isn't given up
-    /// for that alone: one sent a moment before may be read the next (the merge review, 2026-11-25).
+    /// for that alone: one sent a moment before may be read the next (the merge review, 2026-11-25). Left unread
+    /// `quit_unread` during the quit (`Ports::link_slow`: the age of the link's oldest request not acked), its copy is
+    /// taken for stalled: given up then, and nothing more is asked of that copy at this quit (its windows go with its
+    /// Safari's exit, host/close.rs `copy_window_left_parked`). The one decision taken on how slow a copy is (rule 8's
+    /// exception): at Margin's quit nothing waits for a copy to catch up.
     pub(crate) async fn ask_held(
         &self,
         profile: &str,
@@ -1737,15 +1767,41 @@ impl Core {
         payload: Object,
         wanted: impl Fn() -> bool,
     ) -> Asked {
+        let left = if kind == "closeWindow" { "left in the marker" } else { "given up" };
+        // (Its copy found stalled at this quit already: not asked again.)
+        if self.quit_at.get().is_some() && self.quit_stalled.borrow().contains(profile) {
+            self.note(format!("at quit: {kind} for {profile} not asked (its copy stalled at this quit): {left}"));
+            return Asked { result: None, error: Some("given up (its copy stalled at Margin's quit)".into()) };
+        }
         let gone = || !wanted();
-        // (At Margin's quit, as the engine's own quit decides: no longer than `quitWait` after it began.)
-        let limit = || Some(self.quit_at.get()? + self.options.borrow().quit_wait?);
+        // (At Margin's quit, as the engine's own quit decides: no longer than `quitWait` after it began, nor
+        // `quit_unread` after its copy's oldest request it hasn't read.)
+        let limit = || {
+            let began = self.quit_at.get()?;
+            let o = self.options.borrow();
+            let mut at = began + o.quit_wait?;
+            if let Some(age) = self.ports.link_slow(profile) {
+                at = at.min(self.ports.now() - age + o.quit_unread);
+            }
+            Some(at)
+        };
         match self.ask_until(profile, kind, payload, gone, |_| {}, limit).await {
             Until::Answered(a) => a,
             Until::Overtaken { .. } => Asked { result: None, error: Some("given up (no longer wanted)".into()) },
             Until::Limit => {
-                let wait = self.options.borrow().quit_wait.unwrap_or(0.0);
-                let left = if kind == "closeWindow" { "left in the marker" } else { "given up" };
+                let (wait, unread) = {
+                    let o = self.options.borrow();
+                    (o.quit_wait.unwrap_or(0.0), o.quit_unread)
+                };
+                let began = self.quit_at.get().unwrap_or(f64::NEG_INFINITY);
+                if self.ports.now() < began + wait {
+                    self.quit_stalled.borrow_mut().insert(profile.to_string());
+                    self.note(format!(
+                        "at quit: {kind} for {profile} unread by its copy for {} s (stalled): {left}, nothing more asked of it at this quit",
+                        hosting::secs(unread)
+                    ));
+                    return Asked { result: None, error: Some("given up (its copy stalled at Margin's quit)".into()) };
+                }
                 self.note(format!(
                     "at quit: {kind} for {profile} unanswered after quitWait ({} s): {left}",
                     hosting::secs(wait)

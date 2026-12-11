@@ -337,7 +337,7 @@ fn a_copys_window_made_normal_closed_by_its_copy_else_on_the_desktop_and_a_brows
         s,
         [
             CloseStep::GiveBack(GiveBack::Nothing),
-            CloseStep::ToNormal,
+            CloseStep::ToNormal { in_place: false },
             CloseStep::CloseByCopy,
             CloseStep::ToDesktop(ToDesktop::CopyNotClosed),
             CloseStep::ReleaseOthers,
@@ -365,6 +365,109 @@ fn a_copys_window_made_normal_closed_by_its_copy_else_on_the_desktop_and_a_brows
     r.next(&at(0.0, shared, None));
     assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::ToDesktop(ToDesktop::LeftToPerson));
     assert_eq!(r.next(&at(0.0, shared, None)), CloseStep::Read(CloseRead::Open));
+}
+
+#[test]
+fn at_margins_quit_a_copys_window_is_closed_where_its_parked_and_one_its_copy_didnt_close_is_left_for_its_safaris_exit()
+{
+    // (A Safari Margin started, several of its windows hosted (shared): Margin's quit asks it to quit after.)
+    let copy = Facts {
+        copy_window: true,
+        private_space: true,
+        launched_by_margin: true,
+        shares_app: true,
+        ..Facts::default()
+    };
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    let s = drive(&mut r, 0.0, copy, &[None, None, None, None, Some(false)]);
+    assert_eq!(
+        s,
+        [
+            CloseStep::Freeze,
+            CloseStep::GiveBack(GiveBack::Nothing),
+            CloseStep::ToNormal { in_place: true },
+            CloseStep::CloseByCopy,
+            CloseStep::LeftParked,
+        ],
+        "under the freeze (its exit is drawn over the Desktop), made normal and closed where it's parked; not closed: \
+         never onto the Desktop, left for its Safari's exit"
+    );
+    // (Released: nothing of its app's is, it's shared; then what's unfinished read.)
+    assert_eq!(r.next(&at(0.0, Facts { private_space: false, ..copy }, None)), CloseStep::Read(CloseRead::Open));
+    // Closed by its copy: nothing left.
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    drive(&mut r, 0.0, copy, &[None, None, None, None]);
+    assert_eq!(r.next(&at(0.0, copy, Some(true))), CloseStep::Read(CloseRead::Open), "closed: on to the end");
+    // Its Safari the person's (not started by Margin, not asked to quit): on the Desktop, theirs, as before.
+    let persons = Facts { launched_by_margin: false, ..copy };
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    drive(&mut r, 0.0, persons, &[None, None, None, None]);
+    assert_eq!(r.next(&at(0.0, persons, Some(false))), CloseStep::ToDesktop(ToDesktop::CopyNotClosed));
+    // Not parked (its own full-screen Space, or a Desktop already): nothing to keep out of sight; as before.
+    let unparked = Facts { private_space: false, ..copy };
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    drive(&mut r, 0.0, unparked, &[None, None, None, None]);
+    assert_eq!(r.next(&at(0.0, unparked, Some(false))), CloseStep::Read(CloseRead::Open));
+    // Covered (Margin's window over it): no freeze.
+    let covered = Facts { covered: true, ..copy };
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    assert_eq!(r.next(&at(0.0, covered, None)), CloseStep::GiveBack(GiveBack::Nothing));
+    // A row's close (Margin keeps running): onto the Desktop first, as before; not closed there, closed later.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    let s = drive(&mut r, 0.0, copy, &[None, None, None, Some(false)]);
+    assert_eq!(
+        s,
+        [
+            CloseStep::GiveBack(GiveBack::Nothing),
+            CloseStep::ToNormal { in_place: false },
+            CloseStep::CloseByCopy,
+            CloseStep::ToDesktop(ToDesktop::CopyNotClosed),
+        ]
+    );
+}
+
+#[test]
+fn margins_quit_waits_for_an_app_with_a_window_left_out_of_sight_and_puts_those_still_running_on_the_desktop() {
+    let parked = |now: f64, pids: Vec<i64>| QuitAllFacts { parked: pids, ..qa(now, true) };
+    let to_ask = |r: &mut QuitAllRun| {
+        r.next(&qa(0.0, true));
+        r.next(&qa(0.0, true));
+        r.next(&qa(0.0, true));
+        r.next(&qa(0.0, true));
+        assert_eq!(r.next(&qa(0.0, true)), QuitAllStep::AskQuit(vec![10, 30]));
+    };
+    // Gone in time: its windows with it, nothing on the Desktop.
+    let mut r = QuitAllRun::new(8.0, 0.02).with_quit(6.0);
+    to_ask(&mut r);
+    assert_eq!(r.next(&parked(0.1, vec![30, 10, 30])), QuitAllStep::Wait { until: 6.1, every: 0.02 });
+    assert_eq!(
+        r.next(&parked(0.9, vec![30])),
+        QuitAllStep::Wait { until: 6.1, every: 0.02 },
+        "the cap kept from the first look"
+    );
+    assert_eq!(r.next(&parked(1.2, vec![])), QuitAllStep::Finish, "all gone: finished at once");
+    assert!(r.is_done());
+    // Still running at the cap (asking something): those windows onto the Desktop, in pid order, once.
+    let mut r = QuitAllRun::new(8.0, 0.02).with_quit(6.0);
+    to_ask(&mut r);
+    r.next(&parked(0.1, vec![30, 10, 30]));
+    assert_eq!(r.next(&parked(6.1, vec![30, 10, 30])), QuitAllStep::ParkedToDesktop(vec![10, 30]));
+    assert_eq!(r.next(&parked(6.1, vec![30, 10])), QuitAllStep::Finish);
+    // Nothing out of sight: no wait at all, as before.
+    let mut r = QuitAllRun::new(8.0, 0.02).with_quit(6.0);
+    to_ask(&mut r);
+    assert_eq!(r.next(&qa(0.1, true)), QuitAllStep::Finish);
+    // No wait set (0): onto the Desktop at once.
+    let mut r = QuitAllRun::new(8.0, 0.02);
+    to_ask(&mut r);
+    assert_eq!(r.next(&parked(0.1, vec![30])), QuitAllStep::ParkedToDesktop(vec![30]));
+    // Nothing to ask, a window still out of sight all the same (a woken one of an app asked by its close): waited for.
+    let mut r = QuitAllRun::new(8.0, 0.02).with_quit(6.0);
+    let asked_all = |now: f64, pids: Vec<i64>| QuitAllFacts { asked: vec![10, 20, 30], parked: pids, ..qa(now, true) };
+    for _ in 0..4 {
+        r.next(&asked_all(0.0, vec![]));
+    }
+    assert_eq!(r.next(&asked_all(0.0, vec![20])), QuitAllStep::Wait { until: 6.0, every: 0.02 });
 }
 
 #[test]
@@ -455,6 +558,7 @@ fn qa(now: f64, ahead_over: bool) -> QuitAllFacts {
         launched: vec![30, 10, 20],
         asked: vec![20],
         closing: false,
+        parked: vec![],
     }
 }
 

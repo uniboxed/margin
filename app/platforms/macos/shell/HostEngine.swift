@@ -1240,15 +1240,19 @@ final class HostEngine {
     // full screen, its window closed first or taken home, Safari's closed by its copy), every app Margin started asked
     // to quit, the Safari windows it made closed, its Spaces given back. Margin never waits for an app's exit (Maps
     // took 5 s, its own watchdog, 2026-11-16): once every window is where it belongs and each app is asked, the quit
-    // is done; the apps finish on their own. What isn't done stays in the marker for the next launch's recovery: a
-    // window not given back (`leftWindows`), an app asked to quit and still running then (asked again if it still runs).
+    // is done; the apps finish on their own. The one wait: an app Margin started that still has a window out of sight
+    // (a copy's window its copy didn't close, a woken one still parked), whose private Space Margin's going would drop
+    // onto the screen: its exit waited for `quitWait` at most, its windows put on the Desktop if it still runs then
+    // (2026-12-10: the quit kept parked windows off the screen). What isn't done stays in the marker for the next
+    // launch's recovery: a window not given back (`leftWindows`), an app asked to quit and still running then (asked
+    // again if it still runs).
     // The order, the hold and who's asked are the core's run (host/closing.rs `QuitAllRun`); each step done here.
     func quitAll() async {
         releaseActivesNow(why: "Margin quits")
         quitting = true
         if liveOn { dragging(false) }
         Diagnostics.note("host: quit: \(hosts.count) host\(hosts.count == 1 ? "" : "s") to give back" + (underWayLine.map { " (\($0): waited for, \(Int(options.quitHeldWait)) s at most)" } ?? ""))
-        let run = core.quitAllBegin(quitHeld: options.quitHeldWait, every: options.every)
+        let run = core.quitAllBegin(quitHeld: options.quitHeldWait, every: options.every, quit: options.quitWait)
         // (The operation under way waited for `quitHeldWait` at most: the run's hold, read as often as `every`.)
         let held: (@escaping () -> Bool) async -> Double? = { over in
             while true {
@@ -1264,10 +1268,12 @@ final class HostEngine {
             let started = self.sys.now()
             self.quitAsked = []
             self.leftWindows = []
+            self.quitParked = []
             var order: [HostID] = []
             quitting: while true {
                 let next = self.core.quitAllNext(run, now: self.sys.now(), aheadOver: true, shown: self.shown, hosts: Array(self.hosts.keys),
-                                                 launched: Array(self.launched.keys), asked: Array(self.quitAsked), closing: self.closingInBackground)
+                                                 launched: Array(self.launched.keys), asked: Array(self.quitAsked), closing: self.closingInBackground,
+                                                 parked: self.quitParkedApps())
                 switch next["step"] as? String {
                 // (No operation before it to hold it: a row's close still going on in the background held for alone.)
                 case "wait": await self.sys.sleep((next["every"] as? NSNumber)?.doubleValue ?? self.options.every); continue quitting
@@ -1303,12 +1309,19 @@ final class HostEngine {
                         let pid = pid_t(truncating: n)
                         if let app = self.launched[pid] { self.askQuit(pid, bundle: app.bundleId) }
                     }
+                case "parkedToDesktop":
+                    // (Still running `quitWait` after its ask, a window of its out of sight: it's asking something, its
+                    // windows the person's, never left in a private Space Margin's going takes down.)
+                    for n in next["pids"] as? [NSNumber] ?? [] { await self.parkedToDesktop(pid_t(truncating: n)) }
                 default: break quitting // ("finish")
                 }
             }
             // (A reservation on Margin's own Space is never made now; one left by an older build is given back.)
             if self.marginSpace > 0, let r = self.sys.reserved(space: self.marginSpace), !r.isZero { _ = self.sys.reserve(.zero, space: self.marginSpace) }
             await self.destroyLeftSpaces()
+            // (The windows left out of sight for their app's exit: gone with it, or on the Desktop by now.)
+            for p in self.quitParked { self.retirePrivate(p.space) }
+            self.quitParked = []
             for bundle in self.woken.keys.sorted() { self.releaseWoken(bundleId: bundle) }
             // (The private Spaces the windows Safari ordered in at its start were parked in: gone with Margin.)
             for bundle in self.startup.keys.sorted() { if let space = self.startup.removeValue(forKey: bundle)?.space { self.retirePrivate(space) } }
@@ -1322,6 +1335,39 @@ final class HostEngine {
                              + (finishing.isEmpty ? "" : "; still quitting on their own, not waited for: \(finishing.joined(separator: ", "))")
                              + (left == 0 ? "" : "; \(left) window\(left == 1 ? "" : "s") not given back: in the marker for the next launch") + ")")
         }
+    }
+
+    // Margin's quit: the windows of a copy its copy didn't close, left where they're parked for their Safari's exit
+    // (`leftParked`), each with the private Space it's in.
+    private struct QuitParked { var pid: pid_t; var window: Int; var space: UInt64 }
+    private var quitParked: [QuitParked] = []
+
+    // The apps Margin started, still running, with a window out of sight that Margin's quit would otherwise leave in a
+    // private Space it takes down (onto the screen): one left so (`quitParked`), or one opened only to wake a profile
+    // or ordered in at its start, still parked. Waited for by the quit (core host/closing.rs `QuitAllFacts::parked`).
+    private func quitParkedApps() -> [pid_t] {
+        var pids = Set<pid_t>()
+        for p in quitParked where sys.bounds(window: p.window) != nil { pids.insert(p.pid) }
+        for w in Array(woken.values) + Array(startup.values) where w.space != nil && w.parked.contains(where: { sys.bounds(window: $0) != nil }) {
+            pids.insert(w.pid)
+        }
+        return pids.filter { launched[$0] != nil && sys.processRuns(pid: $0) }.sorted()
+    }
+
+    // An app's windows Margin's quit kept out of sight, on the Desktop: it didn't quit (asking something). Each landed
+    // there before their private Spaces are taken down (`parkWait` at most, as `unpark`).
+    private func parkedToDesktop(_ pid: pid_t) async {
+        guard let desktop = sys.desktop(onDisplayOf: marginSpace) else { return }
+        var moved: [Int] = []
+        for p in quitParked where p.pid == pid && sys.bounds(window: p.window) != nil {
+            if sys.move(window: p.window, to: desktop) { moved.append(p.window) }
+        }
+        for w in Array(woken.values) + Array(startup.values) where w.pid == pid {
+            for n in w.parked where sys.bounds(window: n) != nil { if sys.move(window: n, to: desktop) { moved.append(n) } }
+        }
+        _ = await wait(options.parkWait) { moved.allSatisfy { self.sys.bounds(window: $0) == nil || self.sys.spaces(window: $0)?.contains(desktop) == true } }
+        let bundle = launched[pid]?.bundleId ?? "pid \(pid)"
+        Diagnostics.note("host: quit: \(bundle) still running \(options.quitWait) s after its quit ask: its \(moved.count) window\(moved.count == 1 ? "" : "s") kept out of sight put on the Desktop")
     }
 
     // Each host given back in a task of its own, all at once (their waits overlap: the quit takes the slowest one's
@@ -7445,9 +7491,13 @@ final class HostEngine {
                 // A window a copy made for Margin: a normal window first (a member parked and out of full screen through its
                 // copy, then out of its private Space onto the Desktop), then closed by that copy and confirmed (before its
                 // Safari is quit, if Margin started it: a window closed isn't one Safari restores). Seen 2026-11-15: asked to
-                // close while still parked or full screen, it wasn't.
-                await toNormal(host)
-                step("normal")
+                // close while still parked or full screen, it wasn't. At Margin's quit (`inPlace`) left where it's parked,
+                // never on the Desktop first (it may be on screen), under the freeze its run took: its exit from full
+                // screen is drawn over the Desktop all the same (core host/close.rs `copy_close_in_place`,
+                // `quit_exit_freeze`).
+                let inPlace = next["inPlace"] as? Bool == true
+                await toNormal(host, inPlace: inPlace)
+                step(inPlace ? "normal where it's parked" : "normal")
             case "closeByCopy":
                 guard let ext = host.safariWindow else { answer = false; continue closing }
                 let closed = await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: why)
@@ -7455,11 +7505,24 @@ final class HostEngine {
                 answer = closed
             case "toDesktop":
                 guard let desktop = sys.desktop(onDisplayOf: marginSpace) else { continue closing }
-                _ = sys.move(window: host.window, to: desktop)
+                // (From its private Space, landed before that Space is retired, as `unpark` has it: never taken with it.)
+                if sys.move(window: host.window, to: desktop), host.privateSpace != nil {
+                    _ = await wait(options.parkWait) { self.sys.spaces(window: host.window)?.contains(desktop) == true }
+                }
                 if next["why"] as? String == "copyNotClosed" {
                     Diagnostics.note("host: \(id): Safari's window wasn't closed by its extension: on the Desktop until its copy closes it") // (closed later)
                 } else {
                     Diagnostics.note("host: \(id): Safari's window isn't one a copy made for Margin: left on the Desktop") // (not Margin's to close)
+                }
+            case "leftParked":
+                // Margin's quit, its copy didn't close it: left where it's parked, out of sight, for its Safari's exit (asked
+                // by this quit) to take with it; its private Space kept until then, its windows on the Desktop only if that
+                // Safari still runs `quitWait` later (`quitAll`'s `parkedToDesktop`; core host/close.rs
+                // `copy_window_left_parked`).
+                if let priv = host.privateSpace {
+                    quitParked.append(QuitParked(pid: host.pid, window: host.window, space: priv))
+                    host.privateSpace = nil
+                    Diagnostics.note("host: \(id): Safari's window wasn't closed by its extension: left out of sight for its Safari's quit")
                 }
             case "releaseOthers":
                 // (Its app's leftovers and strips the reconciler parked: on its Desktop before its app is asked to quit, so one
@@ -7801,12 +7864,14 @@ final class HostEngine {
     // A Safari window Margin made, back to a normal window before its copy closes it: a member parked first (its exit
     // isn't seen) and taken out of full screen by its copy there, then out of its private Space onto its display's
     // Desktop; one still in full screen elsewhere out of it there, waited for until the window server has it on a Desktop.
-    private func toNormal(_ host: Host) async {
+    // `inPlace` (Margin's quit): left in its private Space, out of full screen there through its copy, never on the
+    // Desktop first.
+    private func toNormal(_ host: Host, inPlace: Bool = false) async {
         if host.member {
             if host.phase == .shown { _ = await parkMember(host, emitting: false) }
             _ = await leaveMember(host)
         }
-        if host.privateSpace != nil { _ = await unpark(host) }
+        if host.privateSpace != nil, !inPlace { _ = await unpark(host) }
         // (Through the copy: only one really full screen, `copyFullScreen`.)
         let copy = viaCopy(host)
         guard (copy ? await copyFullScreen(host) : await isFullScreen(host)) == true else { return }
