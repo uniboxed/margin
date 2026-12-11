@@ -498,4 +498,73 @@ body:not(.new) main::before{content:"";position:absolute;left:250px;top:200px;wi
       await browser.close();
     }
   });
+
+  test(`a theme whose card is in a wrapper of its own: the card in between as clear as when it's the root's own, in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 600 } });
+      // (The old theme's card the root's own; the new theme's in a wrapper (`<section>`), its sidebar beside the wrapper,
+      // not the card, and a ground drawn by the root's ::before and the wrapper's ::after. The new card to the right of the
+      // old one: what's left of it in the old card's place is where the new theme is cleared.)
+      const GREEN = [0, 128, 0], BLUE = [0, 0, 255], MAGENTA = [255, 0, 255];
+      await page.setContent(`<!doctype html><style>
+html,body{margin:0;background:transparent}
+${RULES}
+${CARD_CUT}
+.root,.wrap{position:absolute;left:0;top:0;right:0;bottom:0}
+.page,.side{position:absolute;box-sizing:border-box}
+.page{left:300px;top:120px;width:500px;height:300px;border-radius:22px;box-shadow:0 0 0 100vmax rgb(${OLD_FILL})}
+.nested .page{left:400px;top:80px;width:600px;height:400px;border-radius:4px;box-shadow:0 0 0 100vmax rgb(${NEW_FILL})}
+.side{left:0;top:0;width:395px;height:250px;background:rgb(${GREEN});z-index:2}
+.nested::before{content:"";position:absolute;left:310px;top:260px;width:85px;height:70px;background:rgb(${BLUE});z-index:5}
+.wrap::after{content:"";position:absolute;left:310px;top:340px;width:85px;height:70px;background:rgb(${MAGENTA});z-index:5}
+</style><body><div class="root"><div class="page"></div></div></body>`);
+      await page.addScriptTag({ content: SCRIPT });
+      await page.evaluate(() => {
+        const w = globalThis as any;
+        w.begin = () => {
+          w.grow = null; w.under = null; w.frames = [];
+          w.run = w.motion.moveCard(window, document.querySelector('.page'), {
+            draw: async () => {
+              const root = document.querySelector('.root')!;
+              root.className = 'root nested';
+              root.innerHTML = '<div class="side"></div><section class="wrap"><div class="page"></div></section>';
+              return document.querySelector('.page');
+            },
+            frame: (_look: any, p: number) => { w.frames.push(p); },
+          }, {
+            show: async () => true,
+            cut: () => {},
+            pick: () => 'cloth',
+            underway: () => new Promise<boolean>((r) => { w.under = r; }),
+            reveal: () => new Promise<boolean>((r) => { w.grow = r; }),
+            end: () => {},
+          });
+          return !!w.run;
+        };
+      });
+      assert.equal(await page.evaluate(() => (globalThis as any).begin()), true);
+      await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
+      // ---- in the card in between (the old card's place, left of the new card): nothing of the new theme ----
+      const [side, rootGround, wrapGround] = await pixels(page, [[350, 230], [350, 300], [350, 380]]);
+      assert.ok(!close(side, GREEN, 40), `the sidebar beside the wrapper not drawn in the card in between: ${side}`);
+      assert.ok(!close(rootGround, BLUE, 40), `the root's ::before not drawn in the card in between: ${rootGround}`);
+      assert.ok(!close(wrapGround, MAGENTA, 40), `the wrapper's ::after not drawn in the card in between: ${wrapGround}`);
+      // (Outside it, there to be hit: the sidebar left whole.)
+      const hits = await page.evaluate(() => [[350, 230], [150, 230]].map(([x, y]) => document.elementsFromPoint(x, y).some((e) => e.classList.contains('side'))));
+      assert.deepEqual(hits, [false, true], 'the sidebar cleared from the card in between only');
+      // ---- at the end: as the new theme draws it, nothing of ours left at any level ----
+      await page.evaluate(() => (globalThis as any).under(true));
+      await page.waitForFunction(() => (globalThis as any).frames.includes(1), null, { timeout: 5000 });
+      const left = await page.evaluate(async () => {
+        const w = globalThis as any; w.grow(true); await w.run.done;
+        return [...document.querySelectorAll('.root, .wrap, .side, .page')].map((e) => [e.className, e.getAttribute('style'), e.hasAttribute('m-card-moving')]);
+      });
+      assert.deepEqual(left, [['root nested', null, false], ['side', null, false], ['wrap', null, false], ['page', null, false]], 'nothing of ours left');
+      const [sideAfter, rootAfter, wrapAfter] = await pixels(page, [[350, 230], [350, 300], [350, 380]]);
+      assert.ok(close(sideAfter, GREEN, 40) && close(rootAfter, BLUE, 40) && close(wrapAfter, MAGENTA, 40), `all drawn again: ${sideAfter} ${rootAfter} ${wrapAfter}`);
+    } finally {
+      await browser.close();
+    }
+  });
 }

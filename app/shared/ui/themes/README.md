@@ -244,6 +244,13 @@ dialog) still takes it. Two of Margin's slots are the exception, and paint
 over the page's place on purpose: `<m-launcher>` (Margin's new-tab page) and
 `<m-page-loader>` (below).
 
+**Switching to a space with another theme** needs nothing from your theme. While the page card moves from the old
+theme's place to yours, Margin keeps your theme out of the card wherever it is on its way: the card's own fill and
+corners, everything beside it, and the `::before` and `::after` of every element it's in, at any depth (`<m-page>` may
+sit in a wrapper of your own). Margin's own pages in the card (the launcher, Settings, the loader) move with it. What it
+can't take out is a wrapper's own background or shadow drawn over the card's way, since that wrapper also holds the
+card. Draw your ground as the card's spread shadow, a pseudo-element or a sibling layer, as the built-in themes do.
+
 **The page card's state (Margin.app).** In Margin.app, Margin's window is
 *in front of* the app or browser window it hosts: that window sits under it,
 in the page's place, and everything you draw around and over the page (your
