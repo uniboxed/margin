@@ -122,14 +122,23 @@ func peekSplitTests() {
     check("peek from a pane: set up: a split of two web pages, the second in its own Safari window (pane1)",
           paneCopy != nil && paneCopy != 90 && engine.visible.count == 2 && library.split(ofItem: b) != nil, "\(session.safariWindows) \(engine.visible)")
     window.cardRect = card
+    // The page's answers since a mark, once one has come: the core asks each from a task of its own, which the session's
+    // idle never waits for (core/session/exec.rs `idle`), so on a loaded Mac it came after `run` returned (CI's, 2026-12-11:
+    // ps-4's refusal; peek-session-tests' `pageAnswers`, 2026-12-03). Turned until it's in, 5 s of real time at most.
+    func answered(since mark: Int) -> [JSONObject] {
+        let until = Date().addingTimeInterval(5)
+        func got() -> [JSONObject] { links.asked.filter { $0.type == "peekAnswer" }.dropFirst(mark).map(\.payload) }
+        while got().isEmpty, Date() < until { run {}; RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        return got()
+    }
     let answers = links.asked.filter { $0.type == "peekAnswer" }.count
     run { session.peekOpen(profile: "s-default", windowId: paneCopy, msg: ["id": "ps-3", "url": "https://docs.example.org/three", "notAfter": later()]) }
     check("peek from a pane: a click in the second pane's window is taken (answered ok): the card over the split, focused, its opener that pane's item",
-          links.asked.dropFirst(answers).contains { $0.type == "peekAnswer" && $0.payload["ok"] as? Bool == true } && engine.visible.count == 3 && engine.shown == cardId
+          answered(since: answers).contains { $0["ok"] as? Bool == true } && engine.visible.count == 3 && engine.shown == cardId
           && session.cards["s-default"]?.opener == b, "\(links.asked.dropFirst(answers).map(\.type)) \(engine.visible) \(String(describing: session.cards["s-default"]))")
     // (A window of that profile Margin doesn't host: still refused.)
     let before = links.asked.filter { $0.type == "peekAnswer" }.count
     run { session.peekOpen(profile: "s-default", windowId: 4242, msg: ["id": "ps-4", "url": "https://docs.example.org/four", "notAfter": later()]) }
     check("peek from a pane: a window of the profile Margin doesn't host: refused",
-          links.asked.dropFirst(before).contains { $0.type == "peekAnswer" && $0.payload["ok"] as? Bool == false })
+          answered(since: before).contains { $0["ok"] as? Bool == false }, "\(links.asked.dropFirst(before).map(\.type))")
 }
