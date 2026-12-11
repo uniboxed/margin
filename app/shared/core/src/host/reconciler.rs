@@ -184,11 +184,22 @@ pub struct Other {
     /// The person's own window only: the Desktop it was last read in (none: never read on one).
     #[serde(default)]
     pub home: Option<u64>,
+    /// A strip only: the window of its app it's the full-screen toolbar of (in exactly its Spaces, at its top edge:
+    /// kinds.rs `toolbar_of`), one Margin doesn't host. None: no such window (a toolbar left behind).
+    #[serde(default)]
+    pub toolbar_of: Option<i64>,
 }
 
 impl Other {
     pub fn in_user_space(&self) -> bool {
         self.place.in_user_space()
+    }
+    /// A strip Margin may park: one left behind, never the toolbar of a full-screen window of its app (that window's
+    /// own, part of its full-screen machinery: parked, the window lost its Space and the display was left on a Space
+    /// that was gone, Margin's and the hosted window off screen, placed again under the cover, again and again: Safari's
+    /// windows of a profile Margin doesn't host, the real Mac 2026-12-11 08:22-08:23; and 2026-11-07, a blank Space).
+    pub fn parkable_strip(&self) -> bool {
+        self.toolbar_of.is_none()
     }
 }
 
@@ -363,7 +374,13 @@ impl Situation {
         }
         let st: Vec<&Other> = self.strips.iter().filter(|o| o.in_user_space() || o.on_screen == Some(true)).collect();
         if !st.is_empty() {
-            let list: Vec<String> = st.iter().map(|o| o.number.to_string()).collect();
+            let list: Vec<String> = st
+                .iter()
+                .map(|o| match o.toolbar_of {
+                    Some(w) => format!("{} (window {w}'s toolbar)", o.number),
+                    None => o.number.to_string(),
+                })
+                .collect();
             parts.push(format!("strip{} {}", if st.len() == 1 { "" } else { "s" }, list.join(", ")));
         }
         let own: Vec<&Other> = self.own_windows.iter().filter(|o| o.place == WindowPlace::Margin).collect();
@@ -423,7 +440,7 @@ pub fn step(s: &Situation, d: Desired) -> Vec<Correction> {
             for l in s.leftovers.iter().filter(|l| l.in_user_space()) {
                 add(&mut out, Correction::ParkLeftover { window: l.number });
             }
-            for st in s.strips.iter().filter(|st| st.in_user_space()) {
+            for st in s.strips.iter().filter(|st| st.in_user_space() && st.parkable_strip()) {
                 add(&mut out, Correction::ParkStrip { window: st.number });
             }
             // (The person's own window its app ordered into Margin's Space, while another app is shown: put away too,
@@ -523,7 +540,7 @@ pub fn step(s: &Situation, d: Desired) -> Vec<Correction> {
         };
         add(&mut out, c);
     }
-    for st in s.strips.iter().filter(|st| st.in_user_space() || st.on_screen == Some(true)) {
+    for st in s.strips.iter().filter(|st| (st.in_user_space() || st.on_screen == Some(true)) && st.parkable_strip()) {
         add(&mut out, Correction::ParkStrip { window: st.number });
     }
     // 5. The person's own windows out of Margin's Space: one its app ordered in (its activation ordering its windows

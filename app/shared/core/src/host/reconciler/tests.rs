@@ -36,10 +36,10 @@ fn first_open(edit: impl FnOnce(&mut Situation)) -> Situation {
     s
 }
 fn other(n: i64, place: WindowPlace, on_screen: Option<bool>, closable: bool) -> Other {
-    Other { number: n, place, on_screen, closable, home: None }
+    Other { number: n, place, on_screen, closable, home: None, toolbar_of: None }
 }
 fn own(n: i64, place: WindowPlace, on_screen: Option<bool>, home: Option<u64>) -> Other {
-    Other { number: n, place, on_screen, closable: false, home }
+    Other { number: n, place, on_screen, closable: false, home, toolbar_of: None }
 }
 fn tries(list: &[(&str, u32)]) -> BTreeMap<String, u32> {
     list.iter().map(|(k, v)| (k.to_string(), *v)).collect()
@@ -435,6 +435,28 @@ fn every_row() {
             }),
             P,
             vec![C::ParkLeftover { window: 5 }, C::ParkStrip { window: 6 }],
+        ),
+        // The real Mac, 2026-12-11 08:22:30: Safari made a window of a profile Margin doesn't host in a full-screen Space
+        // of its own (37474, 1512×949), its toolbar 37475 at its top in that Space. Parked as a strip, the window lost
+        // its Space and the display was left on one that was gone: Music, shown, off screen and placed again under the
+        // cover, six times in 2 minutes. A window's own toolbar is never parked, shown or parked host alike.
+        (
+            "parked, a strip that's another window's full-screen toolbar: left alone",
+            member(|s| {
+                s.phase = Phase::Parked;
+                s.place = WindowPlace::Parked;
+                s.strips = vec![Other { toolbar_of: Some(37474), ..other(37475, FullScreen, Some(true), false) }]
+            }),
+            P,
+            vec![],
+        ),
+        (
+            "shown, a strip that's another window's full-screen toolbar: left alone",
+            member(|s| {
+                s.strips = vec![Other { toolbar_of: Some(37474), ..other(37475, FullScreen, Some(true), false) }]
+            }),
+            S,
+            vec![],
         ),
         // The real Mac, 2026-11-26 10:43:12: the person's own Safari window (25059), ordered into Margin's Space by
         // Safari's activation, sat over the page area until Margin quit. Put back on its Desktop, never closed or parked.

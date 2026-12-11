@@ -80,6 +80,7 @@ pub fn leftovers(list: &[Leftover], margin_current: bool, keeps: Option<bool>) -
             on_screen: l.on_screen,
             closable: could(l) && discards,
             home: None,
+            toolbar_of: None,
         })
         .collect())
 }
@@ -178,8 +179,22 @@ mod tests {
         assert_eq!(
             got,
             vec![
-                Other { number: 5, place: WindowPlace::Margin, on_screen: Some(true), closable: true, home: None },
-                Other { number: 9, place: WindowPlace::Nowhere, on_screen: None, closable: false, home: None },
+                Other {
+                    number: 5,
+                    place: WindowPlace::Margin,
+                    on_screen: Some(true),
+                    closable: true,
+                    home: None,
+                    toolbar_of: None
+                },
+                Other {
+                    number: 9,
+                    place: WindowPlace::Nowhere,
+                    on_screen: None,
+                    closable: false,
+                    home: None,
+                    toolbar_of: None
+                },
             ]
         );
     }

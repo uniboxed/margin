@@ -92,6 +92,10 @@ func hostReconcilerTests() {
         ("parked, found on a Desktop at one read: nothing yet", member { $0.phase = .parked; $0.place = .desktop; $0.strayReads = 1 }, .parked, []),
         ("parked, found on a Desktop two reads in a row: parked again", member { $0.phase = .parked; $0.place = .desktop; $0.strayReads = 2 }, .parked, [.parkAgain]),
         ("parked, its leftovers and strips in user Spaces: parked too", member { $0.phase = .parked; $0.place = .parked; $0.leftovers = [leftover(5, .margin)]; $0.strips = [leftover(6, .fullScreen)] }, .parked, [.parkLeftover(5), .parkStrip(6)]),
+        // (The real Mac, 2026-12-11 08:22: Safari's window of a profile Margin doesn't host in a full-screen Space of its own;
+        // its toolbar parked as a strip, the window lost its Space and Music, shown, went off screen, again and again.)
+        ("parked, a strip that's another window's full-screen toolbar: left alone", member { $0.phase = .parked; $0.place = .parked; $0.strips = [HostOther(number: 37475, place: .fullScreen, onScreen: true, toolbarOf: 37474)] }, .parked, []),
+        ("shown, a strip that's another window's full-screen toolbar: left alone", member { $0.strips = [HostOther(number: 37475, place: .fullScreen, onScreen: true, toolbarOf: 37474)] }, shown, []),
         ("parked, its process gone: nothing (the engine's quit handling)", member { $0.phase = .parked; $0.running = false; $0.place = .desktop; $0.strayReads = 3 }, .parked, []),
         // ---- live resize: tiles in Margin's Space (docs/HOSTING-CORE.md) ----
         ("a tile shown at the page area: nothing", member { $0.tile = true }, shown, []),

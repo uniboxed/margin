@@ -151,6 +151,9 @@ nonisolated struct HostOther: Equatable, Sendable {
     var closable = false
     // The person's own window only: the Desktop it was last read in (nil: never read on one).
     var home: UInt64? = nil
+    // A strip only: the window of its app (not one Margin hosts) it's the full-screen toolbar of, in exactly its Spaces
+    // at its top edge. The core never parks it (reconciler.rs `parkable_strip`).
+    var toolbarOf: Int? = nil
 
     var inUserSpace: Bool { place == .margin || place == .desktop || place == .fullScreen || place == .several }
 }
@@ -220,7 +223,7 @@ nonisolated struct HostSituation: Equatable, Sendable {
         let left = leftovers.filter(\.inUserSpace)
         if !left.isEmpty { parts.append("leftover\(left.count == 1 ? "" : "s") \(left.map { "\($0.number) (\($0.place.text)\($0.onScreen == true ? ", on screen" : ""))" }.joined(separator: ", "))") }
         let st = strips.filter { $0.inUserSpace || $0.onScreen == true }
-        if !st.isEmpty { parts.append("strip\(st.count == 1 ? "" : "s") \(st.map { "\($0.number)" }.joined(separator: ", "))") }
+        if !st.isEmpty { parts.append("strip\(st.count == 1 ? "" : "s") \(st.map { o in o.toolbarOf.map { "\(o.number) (window \($0)'s toolbar)" } ?? "\(o.number)" }.joined(separator: ", "))") }
         let own = ownWindows.filter { $0.place == .margin }
         if !own.isEmpty { parts.append("the person's own window\(own.count == 1 ? "" : "s") \(own.map { "\($0.number)" }.joined(separator: ", ")) in Margin's Space") }
         if !marginCurrent { parts.append("Margin's Space not current") }
@@ -292,6 +295,7 @@ nonisolated extension HostOther {
         var d: [String: Any] = ["number": number, "place": place.coreName, "closable": closable]
         if let onScreen { d["onScreen"] = onScreen }
         if let home { d["home"] = home }
+        if let toolbarOf { d["toolbarOf"] = toolbarOf }
         return d
     }
 }
