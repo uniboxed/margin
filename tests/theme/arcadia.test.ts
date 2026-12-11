@@ -202,7 +202,7 @@ for (const [name, engine] of ENGINES) {
       await t.test('space swipe, Dia\'s feel: half the distance, held while the fingers rest, let go at the lift, a tick past halfway, its spring as one animation, its end held', async (st) => {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         assert.equal((await page.evaluate(() => T.rtComputed('.margin-sidebar', '--m-swipe-feel')))?.trim(), 'dia', 'Arcadia asks for Dia\'s feel');
-        // (Its switch told as a swipe's (`m-swipe-switch`): Margin's page reveals the space's theme with Dia's short fade.)
+        // (Its switch told as a swipe's (`m-swipe-switch`): Margin's page holds the space's theme while a run of swipes goes on.)
         await page.evaluate(() => { (window as any).__swipeSwitches = []; document.addEventListener('m-swipe-switch', (e) => (window as any).__swipeSwitches.push((e as CustomEvent).detail?.spaceId)); });
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
         await page.evaluate(() => T.rtWheelPhase('began'));
@@ -1200,8 +1200,8 @@ for (const [engineName, engine] of ENGINES) {
         const next = ids[ids.indexOf(front) + 1] ?? ids[ids.indexOf(front) - 1];
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
         const sentBefore = (await ev(() => T.rtSent())).length;
-        // (Never told as a swipe's switch (`m-swipe-switch`): Margin's page reveals its theme with the transition chosen,
-        // not a swipe's short fade: 2026-12-11.)
+        // (Never told as a swipe's switch (`m-swipe-switch`): Margin's page never holds its theme for a run of swipes:
+        // 2026-12-11.)
         await ev(() => { (window as any).__swipeSwitches = []; document.addEventListener('m-swipe-switch', (e) => (window as any).__swipeSwitches.push((e as CustomEvent).detail?.spaceId)); });
         // (What the switch sets, read in the task that dispatches it: the slide under way on any machine. The same read a
         // round trip later, still sliding, is the motion check below.)
