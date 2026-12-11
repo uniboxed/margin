@@ -33,7 +33,7 @@ my-theme/
   "fonts": [{ "family": "Space Grotesk", "file": "fonts/space-grotesk.woff2", "weight": "300 700" }],
   "images": ["images/grain.png"],
   "settings": { "sidebarWidth": { "type": "number", "default": 260, "min": 160, "max": 500, "step": 10, "label": "Sidebar width" } },
-  "layout": { "reveal": "left", "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 260 },
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 160, "sidebarMax": 500, "sidebarDefault": 260 },
   "systemMaterials": false
 }
 ```
@@ -796,6 +796,31 @@ Classes and variables Margin sets for you to style:
   `--m-<setting>` (your settings);
 - `m-background` and `m-appearance`, and `--m-bg`, `--m-fg`, `--m-fg-2`, `--m-accent`, `--m-hover`, `--m-selected`:
   a space's background, below.
+
+## The sidebar on the left or the right
+
+People choose which side of the window the sidebar is on (Settings › Appearance › Sidebar position; the left by
+default). Write your template for one side, the one `layout.reveal` names (left, unless it's `right`), and list the
+sides you draw in `layout.sides`. With one side only, the choice is greyed out while your theme is on screen, with a
+note that it draws that side only; your theme is never asked for a side it doesn't draw.
+
+For the other side, the root gets nothing by itself: bind `window.side` (`left` or `right`) where your CSS can read
+it, as the built-in themes do (`m-attr:data-side="{{window.side}}"` on the root), and write that layout under it:
+
+```css
+.my-theme[data-side="right"] .sidebar { left: auto; right: 0; }
+.my-theme[data-side="right"] .peek-zone { left: auto; right: 0; }
+```
+
+- Turn round only the window's layout: where the sidebar, the page card, the frame and your grounds' cut-outs are,
+  which way a hidden sidebar slides away, which edge the resize handle is on. A row inside the sidebar (an icon, its
+  title, its close button) reads as it does on the left.
+- Margin turns your edges round itself: `m-peek="left"` is written for your side and is the right edge on the other
+  (where the pointer brings a hidden sidebar out), and a drag of `m-resize="sidebar"` grows the sidebar toward the page.
+  Move the element that marks the zone yourself.
+- Everything else follows `<m-page>`'s box: where Margin.app puts the page, and its holes, slides and switches.
+- An icon that points at the sidebar (a sidebar toggle with its divider on one side) can be turned round with
+  `transform: scaleX(-1)` under the other side.
 
 ## A space's background
 
