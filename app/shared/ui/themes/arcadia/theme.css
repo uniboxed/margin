@@ -2596,3 +2596,34 @@ a.lc-row:hover { background: var(--hover); }
 .palette .row-x svg{width:9px;height:9px;stroke:currentColor;stroke-width:1.6}
 .palette .result:hover .row-x,.palette [aria-selected=true] .row-x{visibility:visible}
 .palette .row-x:hover{box-shadow:inset 0 0 0 1.5px}
+
+/* ---- The sidebar on the right (Settings › Appearance: Sidebar position; the root's data-side, window.side) ---------
+   The layout above mirrored, nothing in it turned round (rows, icons and words read as on the left): the sidebar at
+   the window's right edge, the page card at its left in the same frame (its insets the left's, swapped); hidden, out
+   over the page from the right edge and off past it, its hover zone there (Margin turns m-peek's edge and the resize
+   drag round itself: ui/sidebar-side.ts); the resize handle on its left edge; the command bar's layer beside it, the
+   panel still centred on the window; the sidebar toggle's drawing mirrored (its divider by the page); the notice and
+   the toasts at the page's top corner. The Library comes in from the right, the sidebar drifting left and the page
+   sliding left past the window's edge (or making room), its rail at the right and the section beside it. (The pull past
+   the last space stays at the sidebar's right edge: it follows the swipe, which goes in the spaces' order, not the
+   side's.) */
+.arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--card-left); }
+.arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--card-shift)); right: var(--card-left); }
+.arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
+.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--frame-inset); }
+.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--frame-inset))); }
+.arcadia[data-side="right"] .peek-zone { left: auto; right: 0; }
+.arcadia[data-side="right"] .resizer { right: auto; left: -4px; }
+.arcadia[data-side="right"] .resizer::after { right: auto; left: 6px; }
+.arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
+.arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
+.arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
+.arcadia[data-side="right"] .notice { left: auto; right: 12px; }
+.arcadia[data-side="right"] .toast-slot { right: auto; left: 16px; }
+.arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
+.arcadia[data-side="right"] .library::before { transform: scaleX(-1); }
+.arcadia[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 8px; }
+.arcadia[data-side="right"] .lib-main { left: 0; right: var(--lib-split); }
+.arcadia[data-side="right"]:is(.library-open, [m-library-swipe]):not([m-sidebar-fixed]):not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar { transform: translateX(calc(var(--lib-p) * -27px)) scale(calc(1 - 0.1 * var(--lib-p))); }
+.arcadia[data-side="right"][m-library-wide-slide="in"]:not([m-sidebar-fixed]) .library { clip-path: inset(0 0 0 calc((100% - var(--library-width)) * (1 - var(--lib-wide)))); }
+.arcadia[data-side="right"].library-wide:not([m-sidebar-fixed]) .library { box-shadow: -1px 0 7px rgba(0, 0, 0, 0.18); }
