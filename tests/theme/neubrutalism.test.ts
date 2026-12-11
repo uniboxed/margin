@@ -12,6 +12,7 @@
 // `npm run test:theme`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { elapse } from '../support/wait.ts';
 import { inflateSync } from 'node:zlib';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
@@ -335,7 +336,7 @@ for (const [name, engine] of ENGINES) {
         const parts = ['.sidebar', 'm-page', '.resizer', '.peek-zone', '.load-bar', '.page-over', 'm-page-loader', 'm-launcher'];
         const measure = async (side: 'left' | 'right', o: Way) => {
           await mount({ mode: o.mode, inNewTab: o.inNewTab, settings: { ...o.settings, sidebarSide: side } });
-          if (o.peek) { await ev(() => T.rtSetUi({ sidebar: 'peek' })); await page.waitForTimeout(60); }
+          if (o.peek) { await ev(() => T.rtSetUi({ sidebar: 'peek' })); await page.evaluate(() => T.rtFrames(2)); }
           const l = await layout();
           const boxes = await ev((ss) => ss.map((s) => (T.rtCount(s) ? T.rtRect(s) : null)), parts);
           return { l, boxes: boxes as (Box | null)[], side: await ev(() => T.rtAttr('.nb', 'data-side')) };
@@ -385,7 +386,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal(zone.right, 1440, 'the zone at the right edge');
         await page.mouse.move(700, 450);
         await page.mouse.move(2, 450);
-        await page.waitForTimeout(150);
+        await elapse(150, 'the hover zone\'s delay: the left edge must bring nothing out');
         assert.equal((await ev(() => T.rtVmFull())).sidebar, 'hidden', 'the left edge: nothing');
         await page.mouse.move(1438, 450);
         await page.waitForFunction(() => T.rtVmFull().sidebar === 'peek');
@@ -407,7 +408,7 @@ for (const [name, engine] of ENGINES) {
                 if (!document.getElementById('no-rows')) document.head.insertAdjacentHTML('beforeend', '<style id="no-rows">.sidebar > * { visibility: hidden !important; }</style>');
               }, PAGE);
               await page.mouse.move(700, 450);
-              await page.waitForTimeout(80);
+              await page.evaluate(() => T.rtFrames(2));
               const shot = decodePng(await page.screenshot());
               const card = (await ev(() => T.rtRect('m-page')))!;
               const what = `${scheme}, ${sidebarSide}, ${JSON.stringify(settings)}`;

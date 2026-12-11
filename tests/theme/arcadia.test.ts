@@ -23,7 +23,7 @@ import type { Harness, HarnessRt } from './harness.ts';
 import { clipPathBox, hitRects } from '../../app/shared/ui/host-app.ts';
 import { switchEasing } from '../../extension/shared/space-swipe.ts';
 import { frames } from '../support/frames.ts';
-import { SLOW, scaled, until, untilOr } from '../support/wait.ts';
+import { SLOW, scaled, until, untilOr, elapse } from '../support/wait.ts';
 import { motion } from '../support/motion.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
@@ -704,7 +704,7 @@ for (const [name, engine] of ENGINES) {
           assert.ok(off.left >= W, `hidden: off past the right edge (${off.left})`);
           // Out over the page: from the right edge, in the card's frame.
           await page.mouse.move(2, 400);
-          await page.waitForTimeout(50);
+          await elapse(50, 'the left edge must bring nothing out');
           assert.equal(await page.evaluate(() => T.rtVm().sidebar), 'hidden', 'the left edge brings nothing out');
           await page.mouse.move(W - 1, 400);
           await page.waitForFunction(() => T.rtVm().sidebar === 'peek');

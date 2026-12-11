@@ -13,6 +13,7 @@
 // feedback.test.ts and behaviors.test.ts with the other themes.)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { elapse } from '../support/wait.ts';
 import { inflateSync } from 'node:zlib';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
@@ -324,12 +325,12 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.move(700, 450);
         await page.mouse.move(1437, 450, { steps: 4 });
         await page.waitForFunction(() => T.rtVmFull().sidebar === 'peek');
-        await page.waitForTimeout(60);
+        await page.evaluate(() => T.rtFrames(2));
         assert.equal((await ev(() => T.rtLayouts())).at(-1)!.right, 16, 'out over the page, the sidebar moves nothing');
         const out = (await ev(() => T.rtRect('.sidebar')))!;
         assert.deepEqual([out.right, out.top, out.width], [1440 - 14, 14, 252], 'a floating card 14 px from the right edge');
         await page.mouse.move(1300, 450, { steps: 4 });
-        await page.waitForTimeout(450);
+        await elapse(450, 'past the peek\'s leave delay: it must stay out while the pointer is over it');
         assert.equal((await ev(() => T.rtVmFull())).sidebar, 'peek', 'still out while the pointer is over it');
         await page.mouse.move(400, 450);
         await right({ sidebarPinnedOpen: false, frameWhenHidden: false });
@@ -354,7 +355,7 @@ for (const [name, engine] of ENGINES) {
           const l = await layout();
           await ev(() => { document.body.style.background = '#ff00ff'; });
           await page.mouse.move(700, 450);
-          await page.waitForTimeout(60);
+          await page.evaluate(() => T.rtFrames(2));
           const shot = decodePng(await page.screenshot());
           const what = JSON.stringify(settings);
           const bad = [];

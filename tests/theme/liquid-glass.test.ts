@@ -449,7 +449,7 @@ for (const [name, engine] of ENGINES) {
         const shotIn = async () => {
           await ev(() => { document.documentElement.style.background = '#ff00ff'; document.body.style.background = '#ff00ff'; });
           await page.mouse.move(700, 450);
-          await page.waitForTimeout(80);
+          await page.evaluate(() => T.rtFrames(2));
           const s = decodePng(await page.screenshot());
           await ev(() => { document.documentElement.style.background = ''; document.body.style.background = ''; });
           return s;
