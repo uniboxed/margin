@@ -20,5 +20,5 @@
   "settings": {
     "sidebarWidth": { "type": "length", "default": "252px", "min": 200, "max": 360, "step": 4, "label": "Sidebar width" }
   },
-  "layout": { "reveal": "left", "sidebarMin": 200, "sidebarMax": 360, "sidebarDefault": 252 }
+  "layout": { "reveal": "left", "sides": ["left", "right"], "sidebarMin": 200, "sidebarMax": 360, "sidebarDefault": 252 }
 }
