@@ -127,8 +127,9 @@ export function installSwipe(rt: Rt) {
   // `settledAt`: the settle under way (its curve, when it began, its `token`: a caught one's end never comes).
   let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, position: string, overflow: string, clip: string, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, detent: number,
     anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
-    /** The ends (Arc's): `endsArc` the theme asks for them, `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
-    endsArc: boolean, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean,
+    /** The ends (Arc's): `endsArc` the theme asks for them, `libEnd` the Library's end (-1: before the first space; 1,
+     *  the sidebar on the right: past the last, the pull then past the first), `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
+    endsArc: boolean, libEnd: -1 | 1, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean,
     // (A click's or a key's slide, `slideTo`: not a swipe's, its switch not told as one: `switched`.)
     slid: boolean } | null = null;
   // The trackpad's phases (the document's, `wheelPhases`), and when the last wheel event here happened: a touch since,
@@ -204,6 +205,9 @@ export function installSwipe(rt: Rt) {
       }, 0);
     });
   }
+  // The Library's end of the spaces (Arc's ends): before the first space, toward the sidebar on the left; past the last
+  // with the sidebar on the right (ui/sidebar-side.ts), so it comes in from its side with the fingers.
+  const libEnd = (): -1 | 1 => (rt.vm?.window.side === 'right' ? 1 : -1);
   // Before a swipe (the fingers down, none under way): the two spaces beside the one shown.
   function prepareNeighbours() {
     const spaces = rt.vm?.spaces ?? [];
@@ -281,15 +285,17 @@ export function installSwipe(rt: Rt) {
     // How far toward the neighbour (0 to 1).
     s.el.style.setProperty('--m-swipe-progress', `${Math.round(Math.min(1, Math.abs(shown) / s.width) * 1000) / 1000}`);
     setLibrary(s, lib);
-    // Past the last space (none that way, nor from the Library or Create a Space): the pull, armed past PULL_ARM.
-    setPull(s, s.endsArc && !s.libOpen && !s.creating && !s.neighbours[1] && shown < 0 ? -shown : 0);
+    // Past the last space (none that way, nor from the Library or Create a Space): the pull, armed past PULL_ARM. (The
+    // sidebar on the right: past the first space, the Library past the last: `libEnd`.)
+    const pull = s.libEnd * shown;
+    setPull(s, s.endsArc && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && pull > 0 ? pull : 0);
     if (blend && lib === null) blendAt(s, shown);
   }
   // The Library's progress drawn at `shown` (null: it isn't involved): 0 to 1 toward it before the first space, 1 to 0
   // back from it.
   function libraryProgress(s: NonNullable<typeof swiping>, shown: number) {
-    if (s.libOpen) return 1 - Math.min(1, Math.max(0, -shown) / s.width);
-    if (s.neighbours[-1] === LIBRARY && shown > 0) return Math.min(1, shown / s.width);
+    if (s.libOpen) return 1 - Math.min(1, Math.max(0, s.libEnd * shown) / s.width);
+    if (s.neighbours[s.libEnd] === LIBRARY && -s.libEnd * shown > 0) return Math.min(1, -s.libEnd * shown / s.width);
     return null;
   }
   function setLibrary(s: NonNullable<typeof swiping>, p: number | null) {
@@ -435,12 +441,13 @@ export function installSwipe(rt: Rt) {
     swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
       panes, bases, ghosts: {}, overflow: el.style.overflow, clip: el.style.clipPath, position, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, detent: 0,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
-      endsArc, libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false, slid: false };
+      endsArc, libEnd: libEnd(), libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false, slid: false };
     // (The ends: from the Library, the space it covers the way back; from Create a Space, the space it was opened from;
     // else before the first space the Library.)
-    if (libOpen) swiping.neighbours = { [-1]: undefined, [1]: LIBRARY_BACK };
-    else if (creating) swiping.neighbours = { [-1]: BACK, [1]: undefined };
-    else if (endsArc && !swiping.neighbours[-1]) swiping.neighbours[-1] = LIBRARY;
+    const l = swiping.libEnd;
+    if (libOpen) swiping.neighbours = { [l]: undefined, [-l]: LIBRARY_BACK };
+    else if (creating) swiping.neighbours = { [l]: BACK, [-l]: undefined };
+    else if (endsArc && !swiping.neighbours[l]) swiping.neighbours[l] = LIBRARY;
     // The neighbours sit outside it until they slide in: cut at its edges, or as far past them as the theme says
     // (`--m-swipe-bleed`: a sidebar drawn straight on the window's ground, its slot reaching the window's edge and the
     // page card, the rows otherwise cut short of them, an empty strip each side).
@@ -518,9 +525,10 @@ export function installSwipe(rt: Rt) {
     let duration = SETTLE_MS;
     s.caught = false;
     // The Library (toward it, or back from it): its own settle.
-    if (s.arc && (s.libOpen || (s.neighbours[-1] === LIBRARY && (dir === -1 || s.shown > 0)))) return settleLibrary(s, dir, velocity, curve);
-    // Past the last space, let go armed: Create a Space, at once, as Arc's; the "+" goes either way.
-    if (s.endsArc && !s.libOpen && !s.creating && !s.neighbours[1] && s.shown < 0 && dir === 0) {
+    if (s.arc && (s.libOpen || (s.neighbours[s.libEnd] === LIBRARY && (dir === s.libEnd || -s.libEnd * s.shown > 0)))) return settleLibrary(s, dir, velocity, curve);
+    // Past the last space (the first, the sidebar on the right), let go armed: Create a Space, at once, as Arc's; the
+    // "+" goes either way.
+    if (s.endsArc && !s.libOpen && !s.creating && !s.neighbours[-s.libEnd] && s.libEnd * s.shown > 0 && dir === 0) {
       const armed = s.armed;
       pullLeave(s.el);
       if (armed) { s.token++; finish(); rt.behaviors.ends?.openNewSpace(); return; }
@@ -595,7 +603,7 @@ export function installSwipe(rt: Rt) {
     const token = s.token;
     const target = dir ? s.neighbours[dir] ?? null : null;
     const open = s.libOpen ? target !== LIBRARY_BACK : target === LIBRARY;
-    const to = s.libOpen ? (open ? 0 : -s.width) : (open ? s.width : 0);
+    const to = s.libOpen ? (open ? 0 : s.libEnd * s.width) : (open ? -s.libEnd * s.width : 0);
     const from = s.shown;
     const reduced = !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const v0 = Math.sign(velocity) === Math.sign(to - from) ? velocity : 0;
@@ -872,8 +880,8 @@ export function installSwipe(rt: Rt) {
     if (doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false;
     begin(el);
     const s = swiping!;
-    if (open) { s.creating = false; s.neighbours[-1] = LIBRARY; }
-    settleLibrary(s, open ? -1 : 1, 0, switchEasing());
+    if (open) { s.creating = false; s.neighbours[s.libEnd] = LIBRARY; }
+    settleLibrary(s, (open ? s.libEnd : -s.libEnd) as -1 | 1, 0, switchEasing());
     return true;
   }
 
