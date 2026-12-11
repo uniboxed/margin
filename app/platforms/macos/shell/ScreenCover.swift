@@ -37,6 +37,17 @@ final class ScreenCover {
         view.wantsLayer = true
         view.layer?.contents = picture
         view.layer?.contentsGravity = .resize
+        // (The strip above a full-screen window on a display with a camera housing: black on the real screen (macOS
+        // keeps it so in a full-screen Space), while the picture there is whatever Margin's windows paint behind it, its
+        // light ground. Shown as is, the cover lit that strip as an empty white menu bar for as long as it was up (the
+        // real screen, 2026-12-11: every first open of an app, ~0.4 s). Black as the screen has it.)
+        let top = window.styleMask.contains(.fullScreen) ? window.screen?.safeAreaInsets.top ?? 0 : 0
+        if top > 0 {
+            let strip = CALayer()
+            strip.backgroundColor = NSColor.black.cgColor
+            strip.frame = CGRect(x: 0, y: frame.height - top, width: frame.width, height: top)
+            view.layer?.addSublayer(strip)
+        }
         p.contentView = view
         p.setFrame(frame, display: false)
         p.orderFrontRegardless()
