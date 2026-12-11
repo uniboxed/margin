@@ -19,6 +19,7 @@
 //! The log says counts, never a subject, a name, an address or a message. Settings' "Clear Brief data" is
 //! [`Brief::clear`].
 
+pub mod ai;
 pub mod event;
 pub mod ledger;
 pub mod people;

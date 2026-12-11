@@ -10,6 +10,7 @@
 //! caller (a panic aborts, as `panic = "abort"`), and keeps no global state: each core is its own.
 
 mod backgrounds;
+mod brief_ai;
 mod budget;
 mod close;
 mod collation;

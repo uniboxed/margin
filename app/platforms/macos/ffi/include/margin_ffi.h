@@ -514,6 +514,15 @@ void margin_theme_store_free(MarginThemeStore *client);
 uint8_t *margin_theme_store_call(MarginThemeStore *client, const uint8_t *request, size_t len, size_t *out_len);
 uint8_t *margin_theme_store_solve(const uint8_t *request, size_t len, size_t *out_len);
 
+// The Brief's AI (brief/ai/, ffi brief_ai.rs): one object for the run (the AI settings' store under `root`, the app's
+// data folder), one JSON call making each call the shell sends (HTTP with the key from the Keychain, a CLI run, the
+// on-device model) and reading what came back. A key never crosses. Freed with margin_buffer_free.
+typedef struct MarginBriefAi MarginBriefAi;
+
+MarginBriefAi *margin_brief_ai_new(const uint8_t *root, size_t root_len);
+void margin_brief_ai_free(MarginBriefAi *client);
+uint8_t *margin_brief_ai_call(MarginBriefAi *client, const uint8_t *request, size_t len, size_t *out_len);
+
 // The session (session/, ffi session.rs: HostedSession's flows as async steps): one object per app over the library
 // object (the library's requests' sink from `new` on, or from `take_requests`, of several over one library: they reach
 // it inside a perform; a perform Swift makes itself is followed by the `edited` input, which answers what they left),

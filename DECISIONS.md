@@ -16603,3 +16603,39 @@ and docs/BRIEF.md is the plan, as docs/ARC-COMMAND-BAR.md was for the palette.
   appended JSONL and writer thread aren't needed yet. Revisit if a real ledger is slow to write.
 - **Not done here:** people aren't kept (built again from the events each run); surfacing's score, feedback, the AI and
   every source come in later steps.
+
+## The Brief's AI: the person's own, requests made and answers read in the core (`feat/brief-core`, 2026-12-11)
+
+docs/BRIEF.md §5, step 2. margin-core's `brief/ai/` makes every call and reads every answer; the platform only sends.
+- **Backends:** Claude Code and Codex (the installed CLIs, their own sign-in: Margin never reads it), the Anthropic,
+  OpenAI, Google and OpenRouter APIs (a key in the Keychain, put into the request by the platform: a key never crosses
+  into the core or a file), a server on this machine (Ollama, LM Studio: `http://127.0.0.1:<port>` only, never another
+  host), and the on-device model. Each tier (small, large) picks one; `brief/ai.json` keeps the choice, never a key.
+  Nothing is chosen at first: no Brief runs without the person picking.
+- **One schema subset for all:** every schema is the strict shape every backend takes (each object closed, every
+  property required, null where one may be missing; `schema::strict_ok`). Margin's bounds (`maxLength`, `maxItems`,
+  `minimum`, `maximum`) live in the same schema but are taken out of what's sent, since most backends refuse them in an
+  output format, and the answer is held to them here. An answer that doesn't fit is refused with the place it went
+  wrong, never patched; JSON is read whole or from one fence, never dug out of prose.
+- **Requests, as each provider documents them (2026-12):** Anthropic's Messages API with `output_config.format`,
+  `anthropic-version: 2026-10-21` (no sampling fields: that version refuses them); OpenAI's Responses API, strict
+  `json_schema`, `store: false` (nothing kept on their side); Gemini's `generateContent` with
+  `generationConfig.responseFormat` (the model's id checked before it goes into the address); OpenRouter's and a local
+  server's Chat Completions with `response_format`. Default models, each changeable in Settings: `claude-haiku-5-5` and
+  `claude-opus-5-5`; `gpt-6-luna` and `gpt-6.3-astra`; `gemini-3.5-flash-lite` and `gemini-3.8-flash`; OpenRouter and a
+  local server take the person's.
+- **The CLIs, told to use no tools where they can be:** Claude Code with `--tools ""`, `--strict-mcp-config`,
+  `--setting-sources ""`, `--no-session-persistence` and `--json-schema`; Codex in its read-only sandbox, its user
+  config and rules not loaded, web search off, no session kept, `--output-schema` in a file. Codex can't be told to
+  have no shell: a read-only sandbox in an empty folder is the bound, and the verifier (step 3) keeps any answer to its
+  sources. What a CLI prints may echo the material (Codex prints the prompt): only the answer and an `Error` line are
+  read, and the platform logs none of it. Unknown `--disable` feature names stop Codex, so none are passed.
+- **Errors in the provider's own words**, capped, controls removed, and anything shaped like a key cut out
+  (`sk-…`, `AIza…`, long tokens with digits). Each failure has a kind (`sign-in`, `no-key`, `rate-limited`,
+  `refused`, `too-long`, `shape`…) and whether asking once more can help.
+- **Seen by hand (2026-12-11):** Codex 0.172.0 answered in its schema in an empty folder. Claude Code 2.1.334's sign-in
+  on this Mac had ended, so its answer's shape (`is_error`, `result`, `structured_output`) is from that run and from the
+  tool itself; seen whole once it's signed in again. The APIs need the person's keys and aren't run here; Settings'
+  Test runs each. Gemini CLI isn't installed here: left out until it can be run by hand.
+- **Tests:** `ai/fake.rs` answers as each backend does, so every later stage's tests also run the real request builder
+  and reader.
