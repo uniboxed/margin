@@ -103,7 +103,9 @@ export function installSwipe(rt: Rt) {
   let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, position: string, overflow: string, clip: string, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, detent: number,
     anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
     /** The ends (Arc's): `endsArc` the theme asks for them, `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
-    endsArc: boolean, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean } | null = null;
+    endsArc: boolean, libOpen: boolean, creating: boolean, armed: boolean, peeked: boolean, libFrame: number, libBase: [number, number] | null, resizing: boolean,
+    // (A click's or a key's slide, `slideTo`: not a swipe's, its switch not told as one: `switched`.)
+    slid: boolean } | null = null;
   // The trackpad's phases (the document's, `wheelPhases`), and a touch since the last wheel event here (the next one
   // starts a new gesture; fingers already down as this runtime begins: its first is a new one, never seen here).
   const phases = wheelPhases(doc);
@@ -204,7 +206,10 @@ export function installSwipe(rt: Rt) {
   // Each space a swipe asks for or switches to, told on the document (`m-swipe-switch`): Margin's page draws the theme
   // of a space a swipe landed on as Dia ends its swipe (a short fade, never a transition's effect: app/shared/host/
   // overlay.ts), and holds it while the fingers may swipe on.
+  // (Not a click's or a key's slide, `slideTo`: its switch is the transition chosen's, never a swipe's fade. Told as a
+  // swipe's, a slide landed before its theme came took Dia's fade instead: 2026-12-11, Tirth, "it just fades now".)
   function switched(spaceId: string) {
+    if (swiping?.slid) return;
     doc.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId } }));
   }
 
@@ -387,7 +392,7 @@ export function installSwipe(rt: Rt) {
     swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
       panes, bases, ghosts: {}, overflow: el.style.overflow, clip: el.style.clipPath, position, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, detent: 0,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
-      endsArc, libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false };
+      endsArc, libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false, slid: false };
     // (The ends: from the Library, the space it covers the way back; from Create a Space, the space it was opened from;
     // else before the first space the Library.)
     if (libOpen) swiping.neighbours = { [-1]: undefined, [1]: LIBRARY_BACK };
@@ -618,6 +623,7 @@ export function installSwipe(rt: Rt) {
     // (An end's place, the Library's or back from it or from Create a Space: on from where it's held.)
     if (to && !ends(to)) {
       const asked = s.requested === to ? s.asked : null;
+      s.slid = false; // (a click's slide the fingers caught: a swipe's from here)
       switchOwn(to);
       if (rt.vm?.space?.id === to) {
         const el = s.el;
@@ -763,6 +769,7 @@ export function installSwipe(rt: Rt) {
     const dir = b > a ? 1 : -1;
     begin(el);
     const s = swiping!;
+    s.slid = true;
     s.neighbours[dir] = target; // (Arc: the space it goes to beside this one, however far it is in the list)
     ghost(s, String(dir));
     if (!s.ghosts[String(dir)]) { finish(); return false; }

@@ -202,6 +202,8 @@ for (const [name, engine] of ENGINES) {
       await t.test('space swipe, Dia\'s feel: half the distance, held while the fingers rest, let go at the lift, a tick past halfway, its spring as one animation, its end held', async (st) => {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
         assert.equal((await page.evaluate(() => T.rtComputed('.margin-sidebar', '--m-swipe-feel')))?.trim(), 'dia', 'Arcadia asks for Dia\'s feel');
+        // (Its switch told as a swipe's (`m-swipe-switch`): Margin's page reveals the space's theme with Dia's short fade.)
+        await page.evaluate(() => { (window as any).__swipeSwitches = []; document.addEventListener('m-swipe-switch', (e) => (window as any).__swipeSwitches.push((e as CustomEvent).detail?.spaceId)); });
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
         await page.evaluate(() => T.rtWheelPhase('began'));
         await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20, 20, 20, 20]));
@@ -251,6 +253,8 @@ for (const [name, engine] of ENGINES) {
         // (Asked once: its switch as it lands takes the lift's request; each ask has Margin.app show the space's item
         // again, a second Safari show of the same tab, 2026-11-25.)
         assert.deepEqual(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'setSpace').map(([, p]) => p.spaceId)), ['work'], 'asked for once');
+        const told = await page.evaluate(() => (window as any).__swipeSwitches as string[]);
+        assert.ok(told.length > 0 && told.every((id) => id === 'work'), `told as a swipe's switch to it: ${JSON.stringify(told)}`);
         assert.equal(await page.evaluate(() => T.rtComputed('.space-pane', 'transition-duration')), '0s', 'no transition of the theme\'s on the moving part');
         await page.evaluate(() => T.unmountRuntime());
       });
@@ -1196,6 +1200,9 @@ for (const [engineName, engine] of ENGINES) {
         const next = ids[ids.indexOf(front) + 1] ?? ids[ids.indexOf(front) - 1];
         await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
         const sentBefore = (await ev(() => T.rtSent())).length;
+        // (Never told as a swipe's switch (`m-swipe-switch`): Margin's page reveals its theme with the transition chosen,
+        // not a swipe's short fade: 2026-12-11.)
+        await ev(() => { (window as any).__swipeSwitches = []; document.addEventListener('m-swipe-switch', (e) => (window as any).__swipeSwitches.push((e as CustomEvent).detail?.spaceId)); });
         // (What the switch sets, read in the task that dispatches it: the slide under way on any machine. The same read a
         // round trip later, still sliding, is the motion check below.)
         await ev(() => { (window as any).__sliding = () => { const el = document.querySelector('.margin-sidebar') as HTMLElement; return { classes: [...el.classList].filter((c) => c.startsWith('m-')).sort(), settle: el.style.getPropertyValue('--m-swipe-settle'), ghosts: el.querySelectorAll('.m-swipe-ghost').length, offset: el.style.getPropertyValue('--m-swipe-offset'), space: (window as any).__rt.runtime.vm.space.id as string }; }; });
@@ -1214,6 +1221,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForFunction(() => !document.querySelector('.margin-sidebar')!.classList.contains('m-swiping'), null, { timeout: scaled(2000) });
         // (Asked once: its landing takes the request its slide sent, never a second show of the same tab, 2026-11-25.)
         assert.deepEqual((await ev(() => T.rtSent())).slice(sentBefore).filter(([k]) => k === 'setSpace').map(([, p]) => p.spaceId), [next], 'asked for once');
+        assert.deepEqual(await ev(() => (window as any).__swipeSwitches), [], 'never told as a swipe\'s switch');
         // A second switch while one slides in: drawn at once, never undone by the first one's end (from a fresh start, as
         // the slide's end would otherwise switch back to its own).
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', replies: { setSpace: { shown: null } } }));

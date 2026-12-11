@@ -222,6 +222,7 @@ final class ThemeCover {
 
     private func begin(x: CGFloat, y: CGFloat, r0: CGFloat, r1: CGFloat, ms: Double, style: String?, mine: Int, webView: WKWebView) {
         guard mine == self.number, let view = self.view else { return }
+        say("theme cover: reveal asked: \(style ?? "circle") over \(Int(ms)) ms, its window \(webView.window?.occlusionState.contains(.visible) == true ? "on screen" : "not on screen"), a picture \(image == nil ? "none" : "kept")")
         // (Its window not on screen: nothing to see grow; at its end at once.)
         guard webView.window?.occlusionState.contains(.visible) == true, ms > 0 else {
             self.holder.isHidden = true
