@@ -1,4 +1,4 @@
-<div class="lg" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-class:framed="{{window.frameWhenHidden}}" m-class:newtab="{{launcher}}" m-style:--space="{{space.color}}">
+<div class="lg" m-attr:data-mode="{{window.mode}}" m-attr:data-sidebar="{{window.sidebar}}" m-attr:data-side="{{window.side}}" m-class:framed="{{window.frameWhenHidden}}" m-class:newtab="{{launcher}}" m-style:--space="{{space.color}}">
 
   <!-- Liquid Glass: the sidebar is one floating glass panel, 8 px in from the
        window's edges, over a soft ground in the space's color; the page is a
@@ -21,7 +21,7 @@
       </div>
 
       <div class="toolbar">
-        <button class="btn round" aria-label="Toggle sidebar" m-attr:aria-pressed="{{window.sidebarOpen}}" m-action="sidebar.toggle">
+        <button class="btn round sidebar-toggle" aria-label="Toggle sidebar" m-attr:aria-pressed="{{window.sidebarOpen}}" m-action="sidebar.toggle">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3.5"></rect><path d="M9.5 5v14"></path></svg>
         </button>
         <div class="grow"></div>
