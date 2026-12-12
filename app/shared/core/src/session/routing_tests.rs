@@ -397,7 +397,7 @@ fn the_uis_requests_routed() {
     }
     assert_eq!(ui(&s, "theme.other", json!({}))["route"], json!("perform"), "only those five");
     // Settings › Brief: the shell's, for the window that asked (docs/BRIEF.md §5).
-    for name in ["brief.ai.open", "brief.ai.set", "brief.ai.ask", "brief.ai.forget", "brief.ai.test"] {
+    for name in ["brief.preview", "brief.ai.open", "brief.ai.set", "brief.ai.ask", "brief.ai.forget", "brief.ai.test"] {
         assert_eq!(
             ui(&s, name, json!({ "windowId": 3, "tier": "small" })),
             json!({ "route": "brief", "name": name, "payload": { "windowId": 3, "tier": "small" }, "window": 3 }),

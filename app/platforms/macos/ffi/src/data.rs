@@ -321,6 +321,14 @@ pub unsafe extern "C" fn margin_library_call(
             let payload = o.get("payload").cloned().unwrap_or_else(|| Value::Object(Map::new()));
             lib.perform(s(o, "action"), &payload).to_json()
         }
+        "brief.preview" => margin_core::brief::local::preview(
+            &lib.state(),
+            o.get("window").and_then(Value::as_i64).unwrap_or_default(),
+            o.get("at").and_then(Value::as_f64).unwrap_or_default(),
+            s(o, "space"),
+            s(o, "stamp"),
+            o.get("answer"),
+        ),
         "snapshot" => {
             // (The kept text as it is, not parsed and written again; the tests' and the start's: a draw is
             // margin_session_state.)

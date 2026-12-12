@@ -12,7 +12,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
 import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
-import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST } from '../brief-settings.ts';
+import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST, BRIEF_TAB } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -200,6 +200,26 @@ export function installSettings(rt: Rt) {
       }
       // Settings › Brief (Margin.app on the Mac): a model, port or key asked for in the app's own prompt, a key removed,
       // a tier's AI tested (its line says what came of it).
+      if (f && id === 'briefPreview') {
+        const space = rt.vm?.space.id;
+        if (!space || rt.ui.briefPreview?.mode === 'pending') return false;
+        const request = Date.now();
+        const sent = rt.host.perform?.('brief.preview', { request, space }) === true;
+        rt.setUi({ briefPreview: { request, space, mode: sent ? 'pending' : 'error', groups: [] } });
+        return sent;
+      }
+      if (f && id.startsWith(BRIEF_TAB)) {
+        const mid = id.slice(BRIEF_TAB.length);
+        const state = rt.state;
+        const space = rt.ui.briefPreview?.space;
+        if (!state || !space || space !== rt.vm?.space.id) return false;
+        const live = Object.values(state.tabs ?? {}).find((t) => t.mid === mid && state.tabSpace?.[t.id] === space);
+        if (!live && state.keptTabs?.[mid]?.spaceId !== space) {
+          rt.setUi({ briefPreview: { ...rt.ui.briefPreview!, mode: 'changed', groups: [] } });
+          return false;
+        }
+        return rt.dispatch('tab.activate', live?.id ?? mid, 'behavior');
+      }
       if (f && isBriefField(id)) {
         const ask = briefRequest(id);
         if (!ask) return false;

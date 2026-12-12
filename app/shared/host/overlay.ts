@@ -30,7 +30,7 @@ import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
-import { briefKey } from '../ui/brief-settings.ts';
+import { briefKey, previewReply } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
@@ -1392,6 +1392,11 @@ function onMessage(msg: any) {
       if (msg.key === 'clearHistory') themeStatus(msg.key, String(msg.text ?? '').slice(0, 100), msg.error === true);
       return;
     // Settings › Brief (ShellBrief.swift): a choice refused, a key kept or removed, a Test's answer, on its own line.
+    case 'briefPreview': {
+      const briefPreview = previewReply(runtime?.ui.briefPreview, msg);
+      if (briefPreview) runtime?.setUi({ briefPreview });
+      return;
+    }
     case 'briefAiResult':
       if (briefKey(msg.key)) themeStatus(msg.key, String(msg.message ?? '').slice(0, 300) || null, msg.ok !== true);
       return;

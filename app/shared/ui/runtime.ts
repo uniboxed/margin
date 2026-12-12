@@ -668,6 +668,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       waiting = waits;
       vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
     }
+    // A preview and any pending reply belong only to this visit to Settings in this space.
+    if (ui.briefPreview && (ui.briefPreview.space !== shownSpace || !vm.settingsForm?.fields.some((f) => f.id === 'briefPreview'))) {
+      ui = { ...ui, briefPreview: null };
+    }
     // Nothing changed (the same model): nothing to draw. Rows that came or went: the others slide to their places.
     if (vm !== drawn) {
       const moving = motion.before(drawn, vm);

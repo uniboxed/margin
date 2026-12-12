@@ -3,7 +3,7 @@
 // on, in Margin.app's own window on the Mac only, and its category drawn only there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefArg, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
+import { briefArg, previewReply, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
 import { settingsFields, fieldsIn, categoryOf } from '../app/shared/ui/settings-form.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
@@ -31,7 +31,7 @@ test('Settings › Brief: nothing heard yet, it says it asks; nothing offered, n
 
 test('Settings › Brief: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
   const none = fieldsOf(briefState(said({ small: null, large: null })));
-  assert.deepEqual(ids(none), ['briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(none), ['briefPreviewGroup', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   assert.match(none.find((f) => f.id === 'briefAiAbout')!.label, /sample question with no browsing data/);
   const small = none.find((f) => f.id === 'briefAi:small')!;
   assert.equal(small.value, 'none');
@@ -40,7 +40,7 @@ test('Settings › Brief: each tier its choice; a chosen one its model, Test, an
 
   const st = briefState(said({ small: { backend: 'anthropic' }, large: { backend: 'local', model: 'qwen3:32b', port: 1234 } }));
   const fields = fieldsOf(st);
-  assert.deepEqual(ids(fields), ['briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
+  assert.deepEqual(ids(fields), ['briefPreviewGroup', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
     'briefAi:large', 'briefAiModel:large', 'briefAiPort:large', 'briefAiTest:large', 'briefAiKeys', 'briefAiKey:anthropic']);
   const f = (id: string) => fields.find((x) => x.id === id)!;
   assert.equal(f('briefAi:small').status, 'Model: claude-haiku-5-5, the default.');
@@ -113,7 +113,7 @@ test('the Settings page: Brief is a category only in Margin.app\'s own window on
   assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'brief', 'keyboard']);
   assert.equal(app.settingsTab!.current.id, 'brief');
   assert.ok(app.settingsTab!.current.isBrief);
-  assert.deepEqual(ids(app.settingsForm!.fields), ['briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(app.settingsForm!.fields), ['briefPreviewGroup', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   const safari = vm({ settingsCategory: 'brief' }, { briefAi: false });
   assert.ok(!safari.settingsTab!.categories.some((c) => c.id === 'brief'));
   assert.equal(safari.settingsTab!.current.id, 'appearance');
@@ -151,4 +151,25 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
     assert.equal((h.platform.features as any).briefAi, false);
     h.destroy();
   }
+});
+
+test('a preview belongs to one space and accepts only the matching pending reply', () => {
+  const pending = { request: 11, space: 'a', mode: 'pending' as const, groups: [] };
+  const reply = { request: 11, space: 'a', mode: 'grouped', groups: [
+    { topic: 'Orchard', tabs: [{ id: 't-a', title: 'Harvest' }, { id: 't-b', title: 'Calendar' }, { id: '../x', title: 'Bad' }] },
+    { topic: 'Duplicate', tabs: [{ id: 't-a', title: 'Repeated' }] },
+  ] };
+  assert.deepEqual(briefArg('brief.preview', { ...reply, prompt: 'ignored' }), { request: 11, space: 'a' });
+  assert.equal(briefArg('brief.preview', { space: '', request: 11 }), null);
+  assert.equal(previewReply(null, reply), null);
+  assert.equal(previewReply(pending, { ...reply, request: 10 }), null);
+  assert.equal(previewReply(pending, { ...reply, space: 'b' }), null);
+  const done = previewReply(pending, reply)!;
+  assert.equal(previewReply(done, reply), null);
+  const fields = fieldsIn(settingsFields({}, { briefAi: said({}) }, { briefPreview: done }), 'brief');
+  assert.deepEqual(ids(fields).slice(0, 6), ['briefPreviewGroup', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
+  assert.equal(fields[2].label, 'Orchard');
+  assert.equal(fields[3].label, 'Harvest');
+  assert.equal(previewReply(pending, { ...reply, mode: 'unexpected' })!.mode, 'error');
+  assert.ok(!fieldsOf(said({}, {}, false)).some((f) => f.id === 'briefPreview'));
 });

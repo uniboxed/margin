@@ -3,7 +3,8 @@
 //! and page, read from its app; nothing of Dia's is copied); Margin's rules are its own and live here, in code, so
 //! both OSes share them and a model can't bend them.
 //!
-//! This is step 1 (docs/BRIEF.md §8): the data and its rules, no AI and no UI.
+//! - [`ai`]: provider requests and checked answers.
+//! - [`local`]: on-demand grouping of recent tabs on this machine.
 //!
 //! - [`event`]: what a source says happened, checked: one [`event::Event`] per PR, mail, message, meeting, visit…
 //! - [`refs`]: the canonical name of what an event is about (a PR, a ticket, a doc), from addresses and text.
@@ -22,6 +23,7 @@
 pub mod ai;
 pub mod event;
 pub mod ledger;
+pub mod local;
 pub mod people;
 pub mod refs;
 pub mod schedule;

@@ -1129,6 +1129,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         // Settings › Brief (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
         // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
+        case 'brief.preview':
         case 'brief.ai.open':
         case 'brief.ai.set':
         case 'brief.ai.ask':
@@ -1136,7 +1137,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'brief.ai.test': {
           const checked = (platform.features as any).briefAi ? briefArg(name, arg) : null;
           if (!checked) return false;
-          void post('perform', { name, arg: checked }).catch(() => {});
+          void post('perform', { name, arg: checked }).catch(() => {
+            if (name === 'brief.preview') onMessage({ type: 'briefPreview', ...checked, mode: 'error' });
+          });
           return true;
         }
         // The start screen's choices while Margin's start is held up (HostedSession.swift startupRetry, startupSkip).

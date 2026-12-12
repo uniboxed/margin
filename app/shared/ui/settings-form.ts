@@ -18,7 +18,7 @@ import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH } from './theme-schema.
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
 import { TRANSITION_NAMES, TRANSITION_SETTINGS, transitionSetting } from './space-transitions.ts';
-import { briefFields, isBriefField } from './brief-settings.ts';
+import { type BriefPreview, briefFields, isBriefField } from './brief-settings.ts';
 
 /**
  * A field of the form. `kind` and one `is…` flag (a theme's m-if tests
@@ -150,7 +150,7 @@ function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['ki
  * and the form's own state (`ui`: the
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
-export function settingsFields(settings: any, features: any = {}, ui: { os?: string, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
+export function settingsFields(settings: any, features: any = {}, ui: { os?: string, briefPreview?: BriefPreview | null, recording?: string | null, status?: Record<string, { text: string, error?: boolean } | undefined>, theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null, spaceTheme?: string | null, airTraffic?: { rules?: unknown, spaces?: unknown } | null } = {}): SettingsField[] {
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
@@ -185,7 +185,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
   }));
   // The Brief's AI (Margin.app on the Mac: ui/brief-settings.ts), in its own category.
-  list.push(...briefFields(f.briefAi, status, field));
+  list.push(...briefFields(f.briefAi, status, field, ui.briefPreview));
   // Edit Theme Color's ticks (M2.9 step 6, ui/picker/feedback.ts): haptics only where Margin.app plays them (`haptics`:
   // its own window, on the Mac), a click anywhere.
   const feedbackChoices = FEEDBACK_SETTINGS.filter((v) => v !== 'haptics' || f.haptics);

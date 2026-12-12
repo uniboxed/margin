@@ -66,14 +66,30 @@ export async function settingsPageChecks(page: Page) {
     backends: [{ id: 'codex', label: 'Codex', key: false, needsModel: false, small: '', large: '' }, { id: 'anthropic', label: 'Anthropic API', key: true, needsModel: false, small: 'claude-haiku-5-5', large: 'claude-opus-5-5' }],
     settings: { small: { backend: 'anthropic', model: '', port: null }, large: null },
   } } };
-  await ev((p) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', appWindow: true, platform: p }), brief);
+  await ev((p) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', appWindow: true, platform: p,
+    prepare(mock) {
+      const tab = Object.values(mock.state.tabs).find((t) => mock.state.tabSpace[t.id] === mock.space.id && !t.active)!;
+      mock.state = { ...mock.state, tabs: { ...mock.state.tabs, [tab.id]: { ...tab, mid: 't-source' } } };
+    },
+  }), brief);
   await ev(() => T.rtSetUi({ settingsPage: true }));
   assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Brief', 'Keyboard']);
   assert.equal(await count('.settings-category .category-icon svg'), 5, 'Brief with its icon too');
   await page.click('.settings-category[data-category="brief"]');
   assert.deepEqual(await text('.pane-title'), ['Brief']);
   assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
-  assert.deepEqual(await text('.settings-form .setting-group'), ['AI', 'Keys']);
+  assert.deepEqual(await text('.settings-form .setting-group'), ['Tab preview', 'AI', 'Keys']);
+  const source = await ev(() => {
+    T.rtSetUi({ briefPreview: { space: T.rtVm().space, request: 1, mode: 'single',
+      groups: [{ topic: 'Recent tabs', tabs: [{ id: 't-source', title: 'Orchard harvest' }] }] } });
+    T.rtSentClear();
+    return Object.values(T.rtState().tabs).find((t) => t.mid === 't-source')!.id;
+  });
+  await page.locator('.settings-form button').filter({ hasText: 'Orchard harvest' }).click();
+  assert.ok(await ev((id) => T.rtSent().some(([name, arg]) => name === 'activateTab' && arg.tabId === id), source), 'opens the cited tab');
+  await page.click('.settings-category[data-category="tabs"]');
+  await page.click('.settings-category[data-category="brief"]');
+  assert.ok(!(await text('.settings-form button')).includes('Orchard harvest'), 'leaving Brief clears the preview');
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 

@@ -1,5 +1,6 @@
 // Settings › Brief on the Mac (docs/BRIEF.md §5): what a Margin window's page asks of the Brief's AI (the core's
 // `brief` route, core/session/ui.rs), with test results sent only to the pages that asked:
+//   brief.preview { request, space }  a one-off preview from this window’s own space, on this Mac only
 //   brief.ai.open                   what Settings shows (`briefAi` { backends, settings, keys, onDevice })
 //   brief.ai.set { tier, backend }  a tier's AI chosen (null: none); one that needs a model's name asks for it first,
 //                                   in Margin's own prompt. The same backend again keeps its model and port.
@@ -171,6 +172,26 @@ final class BriefSettings {
         }
     }
 
+    private var previewing = Set<Int>()
+
+    // Independent of both provider choices. Only the on-device runner can receive these titles.
+    func preview(library: Library, window: Int, space: String, reply: @escaping (JSONObject) -> Void) {
+        guard previewing.insert(window).inserted else { return reply(["mode": "busy"]) }
+        let at = library.now()
+        let plan = library.briefPreview(window: window, space: space, at: at)
+        guard let call = plan["call"] as? JSONObject, call["kind"] as? String == "on-device",
+              let stamp = plan["stamp"] as? String else {
+            previewing.remove(window)
+            return reply(plan)
+        }
+        Task { [weak self] in
+            guard let self else { return }
+            let answer: JSONObject = onDevice() ? await ai.perform(call) : ["kind": "failed", "why": "unavailable"]
+            previewing.remove(window)
+            reply(library.briefPreview(window: window, space: space, at: at, stamp: stamp, answer: answer))
+        }
+    }
+
     private func askModel(_ tier: String, _ b: JSONObject, _ choice: JSONObject, then: @escaping (JSONObject?) -> Void) {
         let label = b["label"] as? String ?? ""
         let fallback = b[tier] as? String
@@ -209,6 +230,16 @@ extension Shell {
     // Settings are shared. Keep other windows in sync on edits, including clearing the affected Test
     // lines. A provider's answer or error goes only to the window that pressed Test.
     func briefAsked(_ name: String, _ payload: JSONObject, window: Int?) {
+        if name == "brief.preview" {
+            guard let window, let controller = marginWindows?.controllers.first(where: { $0.id == window }),
+                  let request = payload["request"] as? Int, let space = payload["space"] as? String else { return }
+            briefSettings.preview(library: library, window: window, space: space) { [weak controller] result in
+                let message: JSONObject = ["type": "briefPreview", "request": request, "space": space,
+                                           "mode": result["mode"] ?? "error", "groups": result["groups"] ?? []]
+                if let json = jsonString(message) { controller?.push(json) }
+            }
+            return
+        }
         let controller = window.flatMap { id in marginWindows?.controllers.first { $0.id == id } } ?? marginWindows?.front
         briefSettings.perform(name, payload) { [weak self, weak controller] m in
             guard let json = jsonString(m) else { return }

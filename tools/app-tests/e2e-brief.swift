@@ -26,6 +26,11 @@ func briefScenario() async {
     }
     guard call["kind"] as? String == "on-device" else { return ["kind": "failed", "why": "other"] }
     if calls == 1 { return ["kind": "on-device", "text": #"{"ok":false,"word":"ready"}"#] }
+    if let prompt = call["prompt"] as? String, prompt.contains("Orchard harvest") {
+      check("brief: the preview sends numbered titles only to the on-device model", !prompt.contains("example.test") && !prompt.contains("t-orchard") && prompt.contains("checklist"))
+      if live { return await BriefRunner.perform(call) }
+      return ["kind": "on-device", "text": #"{"groups":[{"topic":"Orchard harvest","sources":[2,3]}]}"#]
+    }
     if live { return await BriefRunner.perform(call) }
     return ["kind": "on-device", "text": #"{"ok":true,"word":"ready"}"#]
   }
@@ -43,6 +48,7 @@ func briefScenario() async {
   guard await waitJS(web, "return !!\(category)") else { return check("brief: Settings offers Brief", false) }
   // Theme actions require a real press. Deliver it to the off-screen panel, as in hostedScenario.
   func click(_ selector: String, _ number: Int) async {
+    _ = await js(web, "(\(selector))?.scrollIntoView({block:'nearest',behavior:'instant'})")
     let box = await js(web, "const r = (\(selector)).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]")
     guard let r = rect(box) else { return check("brief: a button to press", false, selector) }
     press(c.panel, at: CGPoint(x: r.midX, y: r.midY), number: number)
@@ -101,4 +107,36 @@ func briefScenario() async {
   let answered = await waitJS(web, success)
   let localLine = await js(web, "return \(status)?.textContent") as? String ?? ""
   check("brief: local server receives the model and schema and answers through URLSession", answered && calls == 3, localLine)
+
+  // The quick tier still points at the server. Preview always uses the Mac's own model.
+  let preview = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Group recent tabs on this Mac')"
+  await click(preview, 6)
+  guard await waitJS(web, "return document.body.innerText.includes('No recent web tabs')") else {
+    return check("brief: an empty space needs no model", false, "\(c.asks.suffix(2))")
+  }
+  check("brief: an empty space needs no model", calls == 3)
+  guard let space = shell.library.space(ofWindow: c.id) ?? shell.library.spaces().first?.id else {
+    return check("brief: a space for the sample tabs", false)
+  }
+  let now = shell.library.now()
+  let titles = ["Bike maintenance", "Orchard harvest checklist", "Orchard harvest calendar"]
+  let entries: [JSONObject] = titles.enumerated().map { i, title in
+    let value: JSONObject = ["title": title, "url": "https://example.test/\(i)", "spaceId": space, "lastUsed": now - Double(i)]
+    return ["collection": "tabs", "id": "t-orchard\(i)", "value": value]
+  }
+  shell.library.store(entries, at: now)
+  c.stateChanged()
+  await click(preview, 7)
+  let grouped = """
+    const buttons = Array.from(document.querySelectorAll('.settings-form button')).map(b => b.textContent);
+    return ['Orchard harvest checklist', 'Orchard harvest calendar', 'Bike maintenance'].every(t => buttons.filter(b => b === t).length === 1)
+      && Array.from(document.querySelectorAll('.settings-form .setting-group')).some(g => g.textContent.includes('Orchard'))
+      && Array.from(document.querySelectorAll('.settings-form .setting-group')).some(g => g.textContent.includes('Other recent tabs'));
+    """
+  var ready = await waitJS(web, grouped)
+  if live {
+    for _ in 0..<8 where !ready { ready = await waitJS(web, grouped) }
+  }
+  let previewLine = await js(web, "return \(preview)?.parentElement.querySelector('[role=status]')?.textContent") as? String ?? ""
+  check("brief: a topic and its original tabs appear, with the unrelated tab still available", ready && calls == 4, previewLine)
 }

@@ -85,6 +85,7 @@ export type UiState = {
   /** The Settings page's category shown (ui/settings-form.ts SETTINGS_CATEGORIES); none: the first. */
   settingsCategory?: string | null,
   recording?: string | null,
+  briefPreview?: import('./brief-settings.ts').BriefPreview | null,
   settingsStatus?: Record<string, { text: string, error?: boolean } | undefined>,
   switchingTo?: number | string | null,
   /**
@@ -977,7 +978,7 @@ function fresh(input: ViewModelInput): ViewModel {
     // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
     const shownSpace = state.spaces.find((s) => s.id === space.id) ?? null;
     const spaceTheme = shownSpace && spaceThemesOn(input.platform?.features) ? spaceThemeId(shownSpace, state.settings, input.platform?.features) : null;
-    const all = settingsFields(state.settings, input.platform?.features ?? {}, { os: input.platform?.os, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+    const all = settingsFields(state.settings, input.platform?.features ?? {}, { os: input.platform?.os, briefPreview: ui.briefPreview?.space === space.id ? ui.briefPreview : null, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
     const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
     settingsForm = { fields, hasFields: fields.length > 0 };
   }
