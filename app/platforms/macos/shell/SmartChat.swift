@@ -40,6 +40,8 @@ final class SmartChat: ObservableObject {
     private var generation = 0
     private var summarizing = false
     var save: ((String) -> Void)?
+    var sample: ((ChatComparison.Mode, ChatSample?) async -> ChatSample?)?
+    @Published private(set) var comparison: ChatComparison?
 
     init(source: ChatSource, available: Bool, current: @escaping () -> Bool,
          read: @escaping (Bool) async -> String?, run: @escaping (JSONObject) async -> JSONObject) {
@@ -64,12 +66,13 @@ final class SmartChat: ObservableObject {
     func clear() {
         stop()
         draft = ""
+        comparison = nil
         attachment = ""
         turns = []
     }
 
     func attach(excerpt: Bool) {
-        guard available, !busy, current() else { return }
+        guard available, !busy, current(), comparison == nil else { return }
         notice = ""
         busy = true
         let token = generation
@@ -90,6 +93,48 @@ final class SmartChat: ObservableObject {
         }
     }
 
+    func compare(_ mode: ChatComparison.Mode) {
+        guard available, !busy, let sample, current(), mode == .editor || source.profile != nil else { return }
+        let old = comparison
+        guard old == nil || old?.mode == mode else { return }
+        if old == nil { detach() }
+        notice = ""
+        busy = true
+        let token = generation
+        task = Task { [weak self, sample] in
+            guard !Task.isCancelled, self?.generation == token else { return }
+            guard self?.current() == true else { self?.clear(); return }
+            let result = await sample(mode, old?.original)
+            guard let self, generation == token else { return }
+            guard current() else { return clear() }
+            busy = false
+            task = nil
+            guard let result, !result.identity.isEmpty, result.text.count <= 1800,
+                  old == nil || result.identity == old?.original.identity else {
+                detach()
+                notice = old == nil ? "Couldn’t start the comparison. Try a visible page or a supported text editor."
+                    : "Comparison stopped. The page or editor changed or became unavailable."
+                return
+            }
+            if old?.latest.text != result.text { turns = [] }
+            comparison = ChatComparison(mode: mode, original: old?.original ?? result, latest: result)
+            attachment = result.text
+            if old != nil && comparison?.change == nil { notice = "No text changes in this excerpt." }
+        }
+    }
+
+    func recheck() {
+        guard let comparison, !busy else { return }
+        compare(comparison.mode)
+    }
+
+    func resetComparison() {
+        guard let state = comparison, !busy else { return }
+        comparison = ChatComparison(mode: state.mode, original: state.latest, latest: state.latest)
+        turns = []
+        notice = ""
+    }
+
     // Explicit fallback for apps without accessible text. No clipboard access.
     func useDraft() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -101,6 +146,7 @@ final class SmartChat: ObservableObject {
 
     func detach() {
         stop()
+        comparison = nil
         turns = []
         attachment = ""
     }
@@ -117,11 +163,16 @@ final class SmartChat: ObservableObject {
     }
 
     func send(summary: Bool = false) {
-        guard current(), summary ? (available && !busy && !attachment.isEmpty) : canSend else { return }
-        let question = summary ? "Summarize the attached text in one short sentence for my Brief. Use only facts from the excerpt. Do not infer what I did. Use at most 300 characters."
+        let change = summary ? comparison?.change : nil
+        guard current(), summary ? (available && !busy && (comparison == nil ? !attachment.isEmpty : change != nil)) : canSend else { return }
+        let question = change != nil ? "Describe the change between the earlier and current excerpts in one short sentence, at most 300 characters. Use only the supplied evidence. Never infer authorship, intent, creation, deletion of a document or that an edit was saved."
+            : summary ? "Summarize the attached text in one short sentence for my Brief. Use only facts from the excerpt. Do not infer what I did. Use at most 300 characters."
             : draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let history = turns.suffix(summary ? 0 : 2).map { ["question": String($0.question.prefix(250)), "answer": String($0.answer.prefix(500))] }
-        let data: JSONObject = ["title": source.title, "excerpt": attachment, "previous": history, "question": question]
+        var data: JSONObject = ["title": source.title, "previous": history, "question": question]
+        if let change {
+            data["excerpt"] = ["earlier": change.before, "current": change.after]
+        } else { data["excerpt"] = attachment }
         guard let prompt = jsonString(data) else { return }
         let schema: JSONObject = ["type": "object", "properties": ["answer": ["type": "string"]],
                                   "required": ["answer"], "additionalProperties": false]
@@ -159,7 +210,8 @@ final class SmartChat: ObservableObject {
                 return
             }
             if turns.count >= 12 { turns.removeFirst() }
-            turns.append(Turn(question: summary ? "Summary for Brief" : question, answer: answer, summary: summary))
+            let heading = change != nil ? "Changes for Brief" : summary ? "Summary for Brief" : question
+            turns.append(Turn(question: heading, answer: answer, summary: summary))
         }
     }
 }
@@ -181,21 +233,10 @@ private struct ChatView: View {
             Label(chat.source.title, systemImage: chat.source.profile == nil ? "app" : "globe")
                 .lineLimit(2).foregroundStyle(.secondary)
             if chat.available {
-                HStack {
-                    Button("Attach selection") { chat.attach(excerpt: false) }
-                    Button(chat.source.profile == nil ? "Attach editor excerpt" : "Attach page excerpt") {
-                        chat.attach(excerpt: true)
-                    }.help("Read up to the first 1,800 characters for review")
-                }.disabled(chat.busy).controlSize(.small)
-                if !chat.attachment.isEmpty {
-                    HStack {
-                        DisclosureGroup("Attached text · \(chat.attachment.count) characters", isExpanded: $expanded) {
-                            ScrollView { Text(verbatim: chat.attachment).textSelection(.enabled) }.frame(maxHeight: 100)
-                        }
-                        Button { chat.detach() } label: { Image(systemName: "xmark") }.help("Remove text and clear answers")
-                    }.font(.caption)
-                    Button("Summarize for Brief") { chat.send(summary: true) }
-                        .disabled(chat.busy).controlSize(.small)
+                if let comparison = chat.comparison {
+                    comparisonControls(comparison)
+                } else {
+                    attachments
                 }
                 Divider()
                 conversation
@@ -214,11 +255,77 @@ private struct ChatView: View {
         .onExitCommand { if chat.busy { chat.stop() } else { close() } }
     }
 
+    @ViewBuilder private var attachments: some View {
+        HStack {
+            Button("Attach selection") { chat.attach(excerpt: false) }
+            Button(chat.source.profile == nil ? "Attach editor excerpt" : "Attach page excerpt") {
+                chat.attach(excerpt: true)
+            }.help("Read up to the first 1,800 characters for review")
+        }.disabled(chat.busy).controlSize(.small)
+        if !chat.attachment.isEmpty {
+            HStack {
+                DisclosureGroup("Attached text · \(chat.attachment.count) characters", isExpanded: $expanded) {
+                    ScrollView { Text(verbatim: chat.attachment).textSelection(.enabled) }.frame(maxHeight: 100)
+                }
+                Button { chat.detach() } label: { Image(systemName: "xmark") }.help("Remove text and clear answers")
+            }.font(.caption)
+            Button("Summarize for Brief") { chat.send(summary: true) }
+                .disabled(chat.busy).controlSize(.small)
+        }
+        if chat.attachment.isEmpty && chat.turns.isEmpty {
+            HStack {
+                if chat.source.profile != nil {
+                    Button("Compare page") { chat.compare(.page) }
+                }
+                Button("Compare editor") { chat.compare(.editor) }
+            }.controlSize(.small).disabled(chat.busy)
+            Text("Compare checks the first 1,800 characters again when you return to this panel.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func comparisonControls(_ state: ChatComparison) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(state.mode == .editor ? "Comparing editor" : "Comparing page", systemImage: "arrow.left.arrow.right")
+                    .font(.headline)
+                Spacer()
+                Button("Stop comparing") { chat.detach() }
+            }
+            Text("Checks the first 1,800 characters on return. Changes can come from anyone.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Check now") { chat.recheck() }
+                if state.change != nil {
+                    Button("Start here") { chat.resetComparison() }.help("Use the current excerpt as the new starting point")
+                }
+            }.disabled(chat.busy)
+        }.controlSize(.small)
+    }
+
+    @ViewBuilder private func comparisonPreview(_ state: ChatComparison) -> some View {
+        if let change = state.change {
+            Text("Earlier").font(.headline)
+            Text(verbatim: change.before.isEmpty ? "(Empty)" : change.before).foregroundStyle(.secondary)
+            Text("Now").font(.headline)
+            Text(verbatim: change.after.isEmpty ? "(Empty)" : change.after)
+            if change.shortened {
+                Text("Long change shortened. Only the passages above will be summarized.").font(.caption)
+            }
+            Button("Summarize changes") { chat.send(summary: true) }.disabled(chat.busy)
+        } else {
+            Text("Starting excerpt").font(.headline)
+            Text(verbatim: state.original.text.isEmpty ? "(Empty)" : state.original.text)
+        }
+    }
+
     private var conversation: some View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    if chat.turns.isEmpty && chat.pending.isEmpty {
+                    if let comparison = chat.comparison {
+                        comparisonPreview(comparison)
+                    } else if chat.turns.isEmpty && chat.pending.isEmpty {
                         Text("What would you like to know?").font(.title3.bold())
                         Text(chat.attachment.isEmpty ? "Only the title is included. Attach a passage or paste text to ask about its details." : "Review the excerpt above before sending. Changing it starts a new conversation.")
                             .foregroundStyle(.secondary)
@@ -255,12 +362,12 @@ private struct ChatView: View {
     private var composer: some View {
         VStack(alignment: .leading) {
             if !chat.busy && !chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                if chat.draft.count <= 1800 {
+                if chat.draft.count <= 1800 && chat.comparison == nil {
                     Button("Use as passage") { chat.useDraft(); expanded = true }
                         .buttonStyle(.link).font(.caption).help("Replace the attachment and clear earlier answers")
                 }
                 if chat.draft.count > 1200 {
-                    Text("Limit questions to 1,200 characters and passages to 1,800.").font(.caption).foregroundStyle(.red)
+                    Text(chat.comparison == nil ? "Limit questions to 1,200 characters and passages to 1,800." : "Limit questions to 1,200 characters.").font(.caption).foregroundStyle(.red)
                 }
             }
             HStack(alignment: .bottom) {
@@ -308,6 +415,11 @@ final class SmartChatPanel: NSPanel {
     }
 
     func checkSource() { if !chat.current() { close() } }
+
+    override func becomeKey() {
+        super.becomeKey()
+        chat.recheck()
+    }
 
     override func close() {
         chat.clear()
@@ -359,8 +471,20 @@ extension Shell {
                 let result = await self?.hosted?.links.request(profile: profile, "hostChatText", ["itemId": source.item, "page": excerpt])
                 return result?.result?["text"] as? String
             }
-            return await HostAX().chatText(pid: source.pid, window: source.number, excerpt: excerpt)
+            return await HostAX().chatSample(pid: source.pid, window: source.number, excerpt: excerpt)?.text
         }, run: briefSettings.ai.perform)
+        model.sample = { [weak self] mode, expected in
+            if let profile = source.profile {
+                var payload: JSONObject = ["itemId": source.item, "compare": mode.rawValue]
+                payload["expected"] = expected?.identity
+                let reply = await self?.hosted?.links.request(profile: profile, "hostChatText", payload)
+                guard let text = reply?.result?["text"] as? String,
+                      let key = reply?.result?["identity"] as? String, key.count == 32 else { return nil }
+                return ChatSample(text: text, identity: key)
+            }
+            return await HostAX().chatSample(pid: source.pid, window: source.number, excerpt: true,
+                                             comparing: true, expected: expected)
+        }
         model.save = { [weak self] text in
             guard let self else { return }
             self.briefSettings.activity.save(space: source.space, title: source.title, text: text, at: self.library.now())

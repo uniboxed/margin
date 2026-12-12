@@ -35,6 +35,19 @@ func briefScenario() async {
     check("brief: Apple's model writes a short summary from the attachment", summarized && chat.turns.last?.summary == true
           && chat.turns.last?.answer.lowercased().contains("thursday") == true)
     chat.clear()
+    chat.sample = { _, first in
+      ChatSample(text: first == nil ? "The orchard opens on Tuesday." : "The orchard opens on Friday.", identity: "orchard")
+    }
+    chat.compare(.page)
+    let baseline = await until(3) { !chat.busy }
+    chat.recheck()
+    let changed = await until(3) { !chat.busy }
+    chat.send(summary: true)
+    let finished = await until(55) { !chat.busy }
+    check("brief: Apple's model describes the revised day using the two comparison passages",
+          baseline && changed && finished && chat.turns.last?.summary == true
+          && chat.turns.last?.answer.lowercased().contains("friday") == true)
+    chat.clear()
   }
   var calls = 0
   var localURL: String?
@@ -66,6 +79,29 @@ func briefScenario() async {
   let c = made.open()
   defer { made.closeAll() }
   guard await until(10, { c.isReady }) else { return check("brief: Margin's window draws its page", false) }
+  // The actual panel's key-window callback, with synthetic excerpts and no model.
+  do {
+    let source = ChatSource(window: c.id, space: "sample", item: "t-example", pid: 1, number: 1,
+                            profile: "example", title: "Schedule", address: "https://example.test/")
+    let chat = SmartChat(source: source, available: true, current: { true }, read: { _ in nil }, run: { _ in [:] })
+    var reads = 0
+    chat.sample = { _, _ in
+      reads += 1
+      return ChatSample(text: reads == 1 ? "Original schedule" : "Revised schedule", identity: "sample")
+    }
+    let panel = SmartChatPanel(chat, beside: c.panel)
+    c.panel.addChildWindow(panel, ordered: .above)
+    chat.compare(.page)
+    let ready = await until(3) { !chat.busy }
+    panel.becomeKey()
+    let compared = await until(3) { !chat.busy }
+    check("brief: returning to the panel compares the original page once",
+          ready && compared && reads == 2 && chat.comparison?.change?.after == "Revised schedule")
+    panel.close()
+    chat.recheck()
+    check("brief: closing the panel erases both excerpts and stops comparisons",
+          chat.comparison == nil && chat.attachment.isEmpty && !chat.busy)
+  }
   let web = c.webView
   _ = made.source.perform("openLauncher", ["windowId": c.id, "settings": true])
   let category = #"document.querySelector('.settings-category[data-category="brief"]')"#

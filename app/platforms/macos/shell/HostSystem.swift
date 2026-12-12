@@ -335,6 +335,18 @@ extension HostSystem {
 // element kept once found, since an app lists only the active Space's windows.
 @_silgen_name("_AXUIElementGetWindow") nonisolated private func hostWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
 
+nonisolated struct ChatSample: Sendable {
+    let text: String
+    let identity: String
+    // Held only while comparing a native editor. AX operations stay on HostAX's queue.
+    struct Editor: @unchecked Sendable {
+        let field: AXUIElement
+        let document: String?
+        let title: String?
+    }
+    var editor: Editor? = nil
+}
+
 nonisolated final class HostAX: @unchecked Sendable {
     private let queue = DispatchQueue(label: "margin.host.ax", qos: .userInitiated)
     private var elements: [Int: (pid: pid_t, element: AXUIElement)] = [:] // on the queue only
@@ -477,9 +489,10 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     func mainWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXMainWindowAttribute) }
-    // A selection or the start of the focused text area, only on a native attachment press.
+    // A selection, an explicit excerpt, or a comparison with that same focused editor.
     // If the editor doesn't support a bounded range read, never fall back to its entire value.
-    func chatText(pid: pid_t, window: Int, excerpt: Bool) async -> String? {
+    func chatSample(pid: pid_t, window: Int, excerpt: Bool, comparing: Bool = false,
+                    expected: ChatSample? = nil) async -> ChatSample? {
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
@@ -495,17 +508,30 @@ nonisolated final class HostAX: @unchecked Sendable {
                       self.attr(owner as! AXUIElement, "AXProtectedContent") as? Bool != true else { return c.resume(returning: nil) }
                 if !excerpt {
                     let text = self.attr(field, kAXSelectedTextAttribute) as? String
-                    return c.resume(returning: text.map { String($0.prefix(1800)) })
+                    return c.resume(returning: text.map { ChatSample(text: String($0.prefix(1800)), identity: "") })
                 }
                 guard self.attr(field, kAXRoleAttribute) as? String == kAXTextAreaRole,
-                      let length = self.attr(field, kAXNumberOfCharactersAttribute) as? Int, length > 0 else { return c.resume(returning: nil) }
+                      let length = self.attr(field, kAXNumberOfCharactersAttribute) as? Int, length >= 0 else { return c.resume(returning: nil) }
+                var editor: ChatSample.Editor?
+                if comparing {
+                    let w = owner as! AXUIElement
+                    let document = self.attr(w, kAXDocumentAttribute) as? String
+                    let title = self.attr(w, kAXTitleAttribute) as? String
+                    if let expected {
+                        guard let original = expected.editor, CFEqual(original.field, field),
+                              original.document == document, original.title == title else { return c.resume(returning: nil) }
+                    }
+                    editor = ChatSample.Editor(field: field, document: document, title: title)
+                }
+                let id = expected?.identity ?? UUID().uuidString
+                if length == 0 { return c.resume(returning: ChatSample(text: "", identity: id, editor: editor)) }
                 var range = CFRange(location: 0, length: min(1800, length))
                 var value: CFTypeRef?
                 guard let parameter = AXValueCreate(.cfRange, &range),
                       AXUIElementCopyParameterizedAttributeValue(field, kAXStringForRangeParameterizedAttribute as CFString,
                                                                  parameter, &value) == .success,
                       let text = value as? String else { return c.resume(returning: nil) }
-                c.resume(returning: String(text.prefix(1800)))
+                c.resume(returning: ChatSample(text: String(text.prefix(1800)), identity: id, editor: editor))
             }
         }
     }

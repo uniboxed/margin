@@ -219,6 +219,26 @@ try selecting a passage, or paste text in the composer and click **Use as passag
 clears previous answers. Follow-ups use at most two earlier exchanges. Closing the panel or changing
 the hosted source clears the conversation.
 
+### Comparing text on this Mac
+
+From a fresh chat, choose **Compare page** for a website or **Compare editor** for a focused
+native text area or supported web editor. Return to the app or page, make a change and bring the
+panel back into focus. **Check now** also requests a fresh comparison. There is no timer. Only
+the first 1,800 characters are compared, and a change in whitespace alone is ignored. A page
+excerpt excludes editors. Comparing a web editor requires an explicitly focused editable region
+outside a form. Standard input fields, textareas and embedded frames are excluded.
+
+**Earlier** and **Now** show the differing span with nearby words. **Summarize changes** asks the
+on-device model about those two passages, with up to 850 characters per side. Review the result
+before choosing **Add to Brief**. **Start here** makes the latest excerpt the new starting point.
+**Stop comparing** discards the excerpts and conversation. Opening a new chat or changing the hosted
+source also ends the comparison. Ordinary questions during comparison use the latest excerpt.
+
+A comparison can show a text difference, including an edit by a collaborator or a live page update.
+It cannot establish who made the change, whether a file was saved, or whether a document was created.
+Some applications reuse the same editor for several documents. When in doubt, stop and restart
+comparison after switching documents.
+
 ### Summaries and app activity
 
 1. Review the attached text (up to 1,800 characters) and press **Summarize for Brief**. The on-device

@@ -100,6 +100,74 @@ func briefAITests() {
     }
 
     do {
+        typealias Change = ChatComparison.Change
+        check("compare: formatting differences alone are ignored", Change("First  second", "First\nsecond ") == nil)
+        check("compare: additions and removals include the empty side",
+              Change("", "New line")?.before == "" && Change("Removed", "")?.after == "")
+        let long = String(repeating: "花", count: 1400)
+        let delta = Change(long + "火", long + "束")
+        check("compare: the differing end of a long word stays in the preview",
+              delta?.shortened == true && delta?.before.hasSuffix("火") == true && delta?.after.hasSuffix("束") == true)
+        var current = true
+        let source = ChatSource(window: 1, space: "work", item: "t-a", pid: 3, number: 5, profile: nil,
+                                title: "Editor", address: "app://example", appBundle: "example")
+        var calls: [JSONObject] = []
+        var reads = 0
+        var saves: [String] = []
+        let chat = SmartChat(source: source, available: true, current: { current }, read: { _ in nil }, run: { call in
+            calls.append(call)
+            return ["kind": "on-device", "text": #"{"answer":"The launch moved to Friday."}"#]
+        })
+        chat.save = { saves.append($0) }
+        let intro = "Unrelated material followed by more than eight unchanged words about the orchard. "
+        var sample: ChatSample? = ChatSample(text: intro + "Launch Thursday.", identity: "private-id")
+        chat.sample = { _, _ in reads += 1; return sample }
+        func done() -> Bool {
+            let end = Date().addingTimeInterval(3)
+            while chat.busy && Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            return !chat.busy
+        }
+        chat.recheck()
+        chat.compare(.page)
+        check("compare: no implicit read or page capture from a native app", reads == 0 && !chat.busy)
+        chat.compare(.editor)
+        check("compare: starting a comparison never asks the model", done() && reads == 1 && chat.comparison != nil && calls.isEmpty)
+        chat.recheck()
+        chat.recheck()
+        check("compare: one read at a time, no changes yet", done() && reads == 2 && chat.comparison?.change == nil)
+        chat.send(summary: true)
+        check("compare: no model run for unchanged material", !chat.busy && calls.isEmpty)
+        sample = ChatSample(text: intro + "Launch Friday.", identity: "private-id")
+        chat.recheck()
+        check("compare: the preview shows earlier and current text before a model call",
+              done() && chat.comparison?.change?.before.contains("Thursday") == true
+              && chat.comparison?.change?.after.contains("Friday") == true && calls.isEmpty)
+        chat.draft = "Private draft"
+        chat.send(summary: true)
+        let ready = done()
+        let prompt = calls.first?["prompt"] as? String ?? ""
+        check("compare: only the preview, label and request go to the on-device model",
+              ready && calls.count == 1 && calls.first?["kind"] as? String == "on-device" && prompt.contains("Thursday")
+              && prompt.contains("Friday") && !prompt.contains("Unrelated") && !prompt.contains("private-id")
+              && !prompt.contains("Private draft") && saves.isEmpty)
+        if let id = chat.turns.last?.id { chat.saveSummary(id) }
+        check("compare: only the reviewed sentence reaches Brief", saves == ["The launch moved to Friday."])
+        chat.resetComparison()
+        check("compare: resetting takes the latest text and drops history",
+              chat.comparison?.original.text == sample?.text && chat.comparison?.change == nil && chat.turns.isEmpty)
+        sample = ChatSample(text: "Other document", identity: "different")
+        chat.recheck()
+        check("compare: a changed editor discards both samples", done() && chat.comparison == nil && chat.attachment.isEmpty)
+        chat.compare(.editor)
+        chat.detach()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        check("compare: a queued read cannot restart after Stop", chat.comparison == nil && reads == 4)
+        chat.compare(.editor)
+        current = false
+        check("compare: leaving the item cancels capture and clears the draft", done() && chat.comparison == nil && chat.draft.isEmpty)
+    }
+
+    do {
         let a = BriefActivity()
         func list(_ key: String, _ space: String = "home") -> [JSONObject] {
             a.snapshot(space: space)[key] as? [JSONObject] ?? []

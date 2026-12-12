@@ -9,6 +9,12 @@ browsing anywhere.
   model receives the text and its app name or page title. Closing chat clears the conversation.
   Only **Add to Brief** keeps a reviewed summary with its source label and time in this space.
   **Clear saved summaries** removes them. Margin keeps up to eight per space, 32 in all, in memory.
+- **Compare page** and **Compare editor** are opt-in for the current panel. They read the first
+  1,800 characters of the supported page or focused editor when you start, when the panel regains
+  keyboard focus and when you press **Check now**. Margin uses the page or editor identity to
+  guard against switching sources. Stop comparing or close the panel to discard both excerpts.
+  **Summarize changes** sends the two displayed passages and source label to the on-device model.
+  Saving the answer to your Brief takes a separate press.
 - **Include app activity** on the Brief page is off by default. Turning it on records the names,
   identifiers and last display times of native apps shown in that space (up to 128 records across
   spaces). It reads no document contents. **Stop and clear app activity** clears that space’s list.

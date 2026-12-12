@@ -446,15 +446,24 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.windows();
   },
-  async hostChatText(message: { itemId?: string, page?: boolean }, sender: BrowserMessageSender) {
+  async hostChatText(message: { itemId?: string, page?: boolean, compare?: string, expected?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('Only Margin can ask for an excerpt');
+    const compare = message.compare === 'editor' || message.compare === 'page' ? message.compare : null;
+    const expected = message.expected ?? null;
+    const valid = (key: unknown) => typeof key === 'string' && /^[0-9a-f]{32}$/.test(key);
+    if ((message.compare != null && !compare) || (expected !== null && (!compare || !valid(expected)))) return { text: null };
+    let identity: string | null = null;
     const text = await hostedTabs.chatText(message.itemId, async (tabId, url) => {
       const rows = await api.scripting.executeScript({
-        target: { tabId }, func: chatExcerpt, args: [url, message.page === true],
+        target: { tabId }, func: chatExcerpt, args: [url, !!compare || message.page === true, compare, expected],
       });
-      return rows?.[0]?.result;
-    });
-    return { text };
+      const result = rows?.[0]?.result;
+      if (!compare) return result;
+      if (!result || typeof result !== 'object' || !valid(result.identity) || (expected && result.identity !== expected)) return null;
+      identity = result.identity;
+      return result.text;
+    }, compare === 'editor');
+    return text !== null && identity ? { text, identity } : { text };
   },
   async hostPicture(message: { windowId?: number, itemId?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

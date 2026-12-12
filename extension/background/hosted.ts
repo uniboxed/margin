@@ -523,7 +523,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return { windows: [...by].map(([windowId, urls]) => ({ windowId, urls })) };
     },
     // Read only an already-tagged foreground item, never search other windows by address.
-    async chatText(itemId: unknown, read: (tabId: number, url: string) => Promise<unknown>): Promise<string | null> {
+    async chatText(itemId: unknown, read: (tabId: number, url: string) => Promise<unknown>, allowEmpty = false): Promise<string | null> {
       if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) return null;
       const id = byItem.get(itemId);
       if (id == null) return null;
@@ -537,7 +537,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const text = await read(id, before.url).catch(() => null);
       const after = await current();
       if (!after || after.url !== before.url || after.windowId !== before.windowId || typeof text !== 'string') return null;
-      return text.trim().slice(0, 1800) || null;
+      return text.trim().slice(0, 1800) || (allowEmpty ? '' : null);
     },
     async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');
