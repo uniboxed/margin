@@ -46,7 +46,7 @@ export function installPalette(rt: Rt) {
     const next = ((at < 0 ? 0 : at) + delta + rows.length) % rows.length;
     reveal = true;
     navigated = true;
-    rt.setUi({ palette: { ...rt.ui.palette, selected: next } });
+    rt.selectPalette(next);
   }
 
   // The new-tab launcher's field (`m-input="launcher"`, Arcadia's #query):
@@ -122,7 +122,7 @@ export function installPalette(rt: Rt) {
     const hit = view.actionAt(e.target);
     if (hit?.name !== 'palette.run' && hit?.name !== 'palette.forget') return;
     const index = (rt.vm?.palette.rows ?? []).findIndex((r) => r.id === hit.arg);
-    if (index >= 0 && index !== rt.ui.palette.selected) rt.setUi({ palette: { ...rt.ui.palette, selected: index } });
+    if (index >= 0 && index !== rt.ui.palette.selected) rt.selectPalette(index);
   });
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
     const name = view.actionAt(e.target)?.name;

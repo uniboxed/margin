@@ -604,14 +604,23 @@ func hostedScenario() async {
             if (performance.now() - from > deadline) return -1;
             await new Promise((r) => setTimeout(r, 2));
           }
-          const t = performance.now();
-          document.querySelector('[m-swipe="spaces"]').classList.add('m-swiping');
-          window.dispatchEvent(new WheelEvent('wheel', { deltaX: 12 }));
-          while (marginApp.stats().themeSwaps.length === before) {
-            if (performance.now() - t > deadline) return -2;
-            await new Promise((r) => setTimeout(r, 2));
-          }
-          return Math.round(performance.now() - t);
+          // Off screen WebKit can wake a 2 ms timer a second late. Time the moving frame's
+          // removal itself, and still require the swap to finish and the native picture to go.
+          const frame = document.getElementById('m-theme-card');
+          if (!frame) return -3;
+          let ended;
+          const watch = new MutationObserver(() => { if (!frame.isConnected) ended ??= performance.now(); });
+          watch.observe(document.documentElement, { childList: true });
+          try {
+            const t = performance.now();
+            document.querySelector('[m-swipe="spaces"]').classList.add('m-swiping');
+            window.dispatchEvent(new WheelEvent('wheel', { deltaX: 12 }));
+            while (marginApp.stats().themeSwaps.length === before) {
+              if (performance.now() - t > deadline) return -2;
+              await new Promise((r) => setTimeout(r, 2));
+            }
+            return ended == null ? -4 : Math.round(ended - t);
+          } finally { watch.disconnect(); }
           """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "before": c0[2], "deadline": 3000 * slow], in: nil, contentWorld: .page)) as? NSNumber
         let gone = await until(1, { !c.cover.isUp })
         let lastC = (await swaps()).last

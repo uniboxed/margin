@@ -41,6 +41,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export const CARD_CUT_CSS = '[m-card-moving]::before{clip-path:var(--m-card-cut-before,none)!important}[m-card-moving]::after{clip-path:var(--m-card-cut-after,none)!important}';
 const BASE_CSS = `
 ${CARD_CUT_CSS}
+:where([m-sidebar-side="left"]){--m-toward-page:1;--m-toward-sidebar:-1}
+:where([m-sidebar-side="right"]){--m-toward-page:-1;--m-toward-sidebar:1}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
 m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}
@@ -607,6 +609,7 @@ class ElementBinding {
     this.view = view;
     this.own = own;
     this.last = own.map(() => undefined);
+    if (view.preview) return; // inert swipe panes need the values, never the action and input scopes
     for (const o of own) {
       if (o.kind === 'action') view.actions.set(el, { name: o.name, p: o.p, literal: o.literal, scope });
       if (o.kind === 'input') { view.inputs.set(el, o.name); view.scopes.set(el, scope); }
@@ -958,6 +961,7 @@ class ListWindow {
     // (Before any row is drawn: made on the list's first update. The rows go between them.)
     scroller.insertBefore(this.top, list.anchor);
     scroller.insertBefore(this.bottom, list.anchor);
+    if (list.view.preview) return; // a detached snapshot never scrolls or observes sizes
     scroller.addEventListener('scroll', () => this.scrolled(), { passive: true });
     const win = doc.defaultView;
     if (win && typeof win.ResizeObserver === 'function') new win.ResizeObserver(() => this.place()).observe(scroller);
@@ -1171,7 +1175,8 @@ export class View {
   declare frame: number;
   declare listeners: (() => void)[];
   declare sheets: CSSStyleSheet[];
-  constructor(container: ShadowRoot | Document, template: DocumentFragment, options: ViewOptions = {}) {
+  readonly preview: boolean;
+  constructor(container: ShadowRoot | Document, template: DocumentFragment | View, options: ViewOptions = {}) {
     this.container = container;
     this.doc = container.nodeType === 9 ? (container as Document) : (container as ShadowRoot).ownerDocument as Document; // (a shadow root is in one)
     this.options = options;
@@ -1182,9 +1187,31 @@ export class View {
     this.pageEl = null;
     this.behaviors = [];
     this.warn = options.onWarn ?? null;
+    // An inert swipe preview shares only the compiled template with this theme.
+    // Block clones the plan's fragments. Scopes, bindings and DOM are always new.
+    this.preview = template instanceof View;
+    if (template instanceof View) {
+      this.parts = template.parts;
+      this.plan = template.plan;
+    } else {
+      this.parts = new Map();
+      this.plan = this.compile(template);
+    }
+    this.rootScope = { name: null, value: {}, parent: null };
+    this.block = null;
+    this.layout = null;
+    this.frame = 0;
+    this.listeners = [];
+    this.sheets = [];
+    if (this.preview) return;
+    const sheets = [baseSheet(this.doc), ...(options.sheets ?? [])];
+    container.adoptedStyleSheets = [...container.adoptedStyleSheets.filter((s) => !sheets.includes(s)), ...sheets];
+    this.sheets = sheets;
+  }
+
+  private compile(template: DocumentFragment) {
     const ctx: CompileCtx = { doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m) };
     // The theme's parts, compiled once, before the template that shows them.
-    this.parts = new Map();
     const findParts = (nodes: NodeListOf<ChildNode>) => {
       for (const n of nodes) {
         if (n.nodeType !== 1) continue;
@@ -1198,16 +1225,7 @@ export class View {
       }
     };
     findParts(template.childNodes);
-    this.plan = compileBlock([...template.childNodes], ctx, new Set<string>());
-    this.rootScope = { name: null, value: {}, parent: null };
-    this.block = null;
-    this.layout = null;
-    this.frame = 0;
-    this.listeners = [];
-    const sheets = [baseSheet(this.doc), ...(options.sheets ?? [])];
-    const target = container;
-    target.adoptedStyleSheets = [...target.adoptedStyleSheets.filter((s) => !sheets.includes(s)), ...sheets];
-    this.sheets = sheets;
+    return compileBlock([...template.childNodes], ctx, new Set<string>());
   }
 
   /** Whether the theme reads the view model's `head` anywhere (its template or a part): what it draws. */
@@ -1223,7 +1241,7 @@ export class View {
       this.block.update();
       const parent = this.container.nodeType === 9 ? (this.container as Document).body : this.container;
       this.block.insertBefore(parent, null);
-      this.listen(parent);
+      if (!this.preview) this.listen(parent);
     } else this.block.update();
     if (this.options.onLayout) this.scheduleLayout();
   }
