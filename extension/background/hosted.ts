@@ -522,15 +522,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       return { windows: [...by].map(([windowId, urls]) => ({ windowId, urls })) };
     },
-    async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {
+    async picture({ windowId, itemId, screenshot, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, tabId?: number, url?: string }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       const capture = tabs().captureVisibleTab;
       if (!capture) return { data: null };
-      const tab = await own(itemId, windowId as number);
-      if (!tab?.active) return { data: null };
-      const shot = await capture.call(tabs(), windowId as number, { format: 'jpeg', quality: PICTURE.quality }).catch(() => null);
+      const tab = await own(itemId, screenshot ? null : windowId as number);
+      if (!tab?.active || tab.windowId !== windowId) return { data: null };
+      // A user-requested copy keeps the visible viewport at native resolution. Never guess a tab
+      // by URL. If it moved, navigated or lost focus during capture, discard the image.
+      if (screenshot && (tab.id !== tabId || !url || !/^https?:\/\//i.test(url) || tab.url !== url || tab.pendingUrl)) return { data: null };
+      const shot = await capture.call(tabs(), windowId as number, { format: 'jpeg', quality: screenshot ? 95 : PICTURE.quality }).catch(() => null);
       if (typeof shot !== 'string' || !PICTURE_URL.test(shot)) return { data: null };
+      if (screenshot) {
+        const after = await own(itemId, null);
+        return after?.active && after.windowId === windowId && after.id === tabId && after.url === url && !after.pendingUrl && shot.length <= 16 * 1024 * 1024
+          ? { data: shot, screenshot: true } : { data: null };
+      }
       const small = await shrink(shot, PICTURE.width, PICTURE.quality / 100).catch(() => shot);
       return { data: typeof small === 'string' && PICTURE_URL.test(small) ? small : shot };
     },

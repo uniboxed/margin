@@ -14,6 +14,17 @@ import AppKit
 import Foundation
 
 func chromeTests() {
+    check("toolbar: actions are allowlisted and tied to the active host",
+          SafariTool("permissions", id: nil)?.matches(menu: "Safari", title: "Settings for example.org…", host: "www.example.org") == true &&
+          !SafariTool.permissions.matches(menu: "Safari", title: "Settings for other.org…", host: "example.org") &&
+          !SafariTool.inspector.matches(menu: "History", title: "Show Web Inspector", host: "example.org") &&
+          SafariTool.console.matches(menu: "Develop", title: "Show JavaScript Console", host: "example.org") &&
+          SafariTool("press", id: nil) == nil && SafariTool("extension", id: "Reload") == nil &&
+          SafariTool("extension", id: "com.example.extension.action") == .button("com.example.extension.action"))
+    check("toolbar: malformed pictures never reach the clipboard",
+          MarginWindowController.toolbarImage("data:image/jpeg;base64,QUJD") == nil &&
+          MarginWindowController.toolbarImage("https://example.org/") == nil)
+
     let echo = Diagnostics.echo
     var lines: [String] = []
     Diagnostics.echo = { lines.append($0) }

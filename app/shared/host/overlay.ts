@@ -1509,11 +1509,13 @@ function onMessage(msg: any) {
       runtime?.pointerLeft({ x: Number(msg.x), y: Number(msg.y) });
       return;
     case 'pressOutside':
+      runtime?.closeSiteControls();
       // A press on the page or another app: the palette goes, the field lets go of the keyboard.
       runtime?.closePalette();
        (document.activeElement as any)?.blur?.();
       return;
     case 'blur':
+      runtime?.closeSiteControls();
       // The app put the overlay away, or showed it without the keyboard (not over the front window,
       // or a field focused too long before): nothing of Margin's keeps the focus, and the app hears so
       // (`focus` off), so no field shows focused while the keys go to the browser.

@@ -706,3 +706,25 @@ test('pageColor: at most 500 tabs\' kept, the oldest said first gone', async () 
   assert.equal('color' in (await h.show({ windowId: 9, itemId: 't-0002', url: list[1].url })), false);
   assert.equal((await h.show({ windowId: 9, itemId: 't-0003', url: list[2].url }) as { color?: string }).color, '#010203');
 });
+
+test('toolbar screenshot keeps the visible page at capture size and rejects stale targets', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const data = 'data:image/jpeg;base64,QUJD';
+  let duringCapture = () => {};
+  const calls: unknown[] = [];
+  const h = createHostedTabs(() => ({
+    ...f.api,
+    async captureVisibleTab(id, options) { calls.push([id, options]); duringCapture(); return data; },
+  }), async () => { throw new Error('never shrink'); });
+  const request = { windowId: 9, itemId: 't-aaaa', url: 'https://example.org/', screenshot: true, tabId: 100 };
+  await h.show(request);
+  assert.deepEqual(await h.picture({ ...request, url: 'https://other.org/' }), { data: null });
+  assert.deepEqual(await h.picture({ ...request, tabId: 42 }), { data: null });
+  assert.deepEqual(await h.picture(request), { data, screenshot: true });
+  assert.deepEqual(calls, [[9, { format: 'jpeg', quality: 95 }]]);
+  duringCapture = () => { f.tabs.get(100)!.active = false; };
+  assert.deepEqual(await h.picture(request), { data: null });
+  f.tabs.get(100)!.active = true;
+  duringCapture = () => { f.tabs.get(100)!.url = 'https://other.org/'; };
+  assert.deepEqual(await h.picture(request), { data: null });
+});

@@ -161,6 +161,7 @@ final class Library {
         core.call(["type": "item", "collection": collection, "id": id])["value"] as? JSONObject
     }
 
+    func address(ofItem id: String) -> String? { item("tabs", id)?["url"] as? String }
     func target(ofItem id: String) -> ItemTarget? { ItemTarget(json: item("tabs", id)?["target"]) }
     func space(ofItem id: String) -> String? { item("tabs", id)?["spaceId"] as? String }
 
