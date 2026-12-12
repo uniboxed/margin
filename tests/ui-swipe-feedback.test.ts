@@ -6,10 +6,32 @@ const alignment = 'haptic.alignment', level = 'haptic.level';
 const gesture = (origin = 0, previous = true, next = true) =>
   createSwipeFeedback('enhanced', 240, origin, 0, previous, next, 24)!;
 
-test('slow swipes cue the quarter and halfway points, with a quiet zone for small reversals', () => {
+test('short swipes tick while fingers are down, including a single merged move', () => {
+  for (const width of [160, 260, 500]) {
+    for (const side of [-1, 1]) {
+      const move = createSwipeFeedback('enhanced', width, 0, 0, true, true, 24)!;
+      assert.equal(move(2 * side, 0, 0), null);
+      assert.equal(move(4 * side, .8, 5), level);
+      assert.equal(move(11 * side, .8, 15), null);
+      assert.equal(move(width / 2 * side, .8, 160), null);
+      assert.equal(gesture()(6 * side, 0, 0), level);
+    }
+  }
+});
+
+test('small jitters and a touch on a settling sidebar are quiet', () => {
+  const move = gesture();
+  for (const x of [0, 1, 3, -2, 1, -3, 0]) assert.equal(move(x, 1, 10), null);
+  const caught = gesture(28);
+  assert.equal(caught(29, 2, 10), null);
+  assert.equal(caught(25, 1, 15), null);
+  assert.equal(caught(32, 1, 25), level);
+});
+
+test('slow swipes cue early and at halfway, with a quiet zone for small reversals', () => {
   for (const side of [-1, 1]) {
     const move = gesture();
-    const steps = [10, 59, 60, 62, 58, 61, 119, 120, 125, 119, 110, 105, 101, 120];
+    const steps = [1, 5, 6, 62, 58, 61, 119, 120, 125, 119, 110, 105, 101, 120];
     const ticks = steps.map((x, i) => move(side * x, .25, i * 100));
     assert.deepEqual(ticks, [null, null, alignment, null, null, null, null, level, null, null, null, alignment, null, level]);
   }
@@ -33,7 +55,7 @@ test('a burst cannot buzz and a change of direction can still give feedback', ()
   assert.equal(move(60, .3, 250), alignment);
   assert.equal(move(124, 3, 260), null);
   assert.equal(move(119, 0, 500), null);
-  assert.equal(move(-12, .4, 700), alignment);
+  assert.equal(move(-2, .4, 700), alignment);
   assert.equal(move(-60, .3, 1000), alignment);
   assert.equal(move(-135, .4, 1200), level);
 });

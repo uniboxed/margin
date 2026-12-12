@@ -318,10 +318,12 @@ for (const [name, engine] of ENGINES) {
           await T.rtFrames(1);
           const ghost = [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' ');
           const drawn = (window as any).__offscreen as number;
+          const cues = T.rtPerformed().filter(n => n.startsWith('haptic.'));
           T.rtFlickLift(3, 20);
-          return { ghost, drawn };
+          return { ghost, drawn, cues };
         });
         const first = await flick();
+        assert.deepEqual(first.cues, ['haptic.level'], 'one short-flick tick before lift');
         assert.equal(first.drawn, touched, 'nothing more drawn as they move: the next space placed as it was drawn');
         assert.match(first.ghost, /Work/, 'the next space beside the one shown');
         // Let go still moving: on to Work (Dia's, a short swipe's speed enough). Then, touched again, the space beyond it

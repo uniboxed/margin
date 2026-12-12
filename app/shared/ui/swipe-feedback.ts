@@ -25,10 +25,11 @@ export function createSwipeFeedback(setting: unknown, width: number, origin: num
     return 'haptic.alignment';
   };
 
-  const quarter = width * .25;
-  const flickDistance = Math.min(32, quarter);
+  // A swipe can switch on velocity alone. Use a small amount of actual
+  // movement after touch, independent of sidebar width, for the first cue.
+  const flickDistance = 4, dragDistance = 6;
   let side = Math.sign(origin);
-  let previewed = Math.abs(origin) >= quarter;
+  let previewed = selected !== 0;
   let confirmed = available(origin) ? selected !== 0 : Math.abs(origin) >= edgeDistance;
   let lastTick = -Infinity;
   return (position, speed, time) => {
@@ -58,15 +59,16 @@ export function createSwipeFeedback(setting: unknown, width: number, origin: num
       selected = direction;
       if (!confirmed) tick = 'haptic.level';
       confirmed = previewed = true;
-    } else if (!previewed && distance >= flickDistance && distance > Math.abs(origin)
-        && (Math.abs(speed) >= DEFAULTS.FLICK_SPEED || (distance >= quarter && time - started < 90))) {
-      // A short flick may finish before halfway. Confirm it while the fingers
-      // are still down and consume the later crossings for this direction.
-      confirmed = previewed = true;
-      tick = 'haptic.level';
-    } else if (!previewed && distance >= quarter) {
-      previewed = true;
-      tick = 'haptic.alignment';
+    } else if (!previewed) {
+      // A caught spring's existing offset is not new finger travel. A
+      // single coalesced event may have no velocity sample before lift.
+      const travel = distance - Math.max(0, direction * origin);
+      const fast = Math.abs(speed) >= DEFAULTS.FLICK_SPEED;
+      if (travel >= (fast ? flickDistance : dragDistance)) {
+        previewed = true;
+        confirmed = fast || time === started;
+        tick = confirmed ? 'haptic.level' : 'haptic.alignment';
+      }
     }
     // Bursts of coalesced events must not produce a buzz or delayed ticks.
     if (!tick || time - lastTick < 70) return null;
