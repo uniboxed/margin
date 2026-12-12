@@ -915,6 +915,13 @@ const withRuntime = Object.assign(T, {
   // `dx` px, 16 ms apart (Playwright's own wheel is a mouse's).
   // A trackpad's phase as Margin.app tells it (app/shared/host/overlay.ts `m-wheel-phase`).
   rtWheelPhase(phase: string) { document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase } })); },
+  // A steady flick, as the app reports it at lift. The trackpad's samples are on its own clock, independent
+  // of how long WebKit took to draw a frame or the test runner took to read it (overlay.ts, m-wheel-phase).
+  rtFlickLift(n: number, dx: number) {
+    const tail = Array.from({ length: n }, (_, i) => [i * 16, (i + 1) * dx]);
+    const moves = { n, dx: n * dx, dy: 0, up: n * 16, tail };
+    document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase: 'ended', moves } }));
+  },
   // Wheel events of these deltas over `selector`, `gap` ms apart.
   async rtTrackpadRun(selector: string, deltas: number[], gap = 16) {
     const el = rt.target.querySelector(selector)!;

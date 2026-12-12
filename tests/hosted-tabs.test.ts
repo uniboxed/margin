@@ -555,6 +555,40 @@ test('popupOut: a popup\'s tab moved into a normal window of the person\'s, or o
   assert.equal(await h.popupOut(9, windows([{ id: 9, type: 'normal' }])), 'not a popup');
 });
 
+test('opener fallback: one report per new tab even when its address arrives later', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const pushed: Record<string, unknown>[] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (_, msg) => pushed.push(msg));
+  const windows = { async get() { return { type: 'normal' }; } };
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  const tab = { id: 300, windowId: 9, openerTabId: 100, url: 'about:blank', active: false };
+  f.tabs.set(tab.id, tab);
+  assert.equal(await h.createdTarget(tab, windows), false);
+  assert.equal(await h.targetAddress(300, 'https://new.example/', windows), true);
+  assert.equal(await h.targetAddress(300, 'https://redirect.example/', windows), false);
+  assert.equal(await h.createdTarget({ ...tab, id: 301 }, windows), false);
+  h.forgetTarget(301);
+  assert.equal(await h.targetAddress(301, 'https://gone.example/', windows), false);
+  assert.deepEqual(pushed, [{ type: 'hostTabOpened', openerItemId: 't-aaaa', tabId: 300, url: 'https://new.example/', active: false, windowType: 'normal' }]);
+});
+
+test('a shared browser window takes only the reported new tab and keeps its page', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const h = createHostedTabs(() => withMove(f));
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  f.calls.length = 0;
+  const windows = { async get() { return { type: 'normal' }; } };
+  const target = { sourceTabId: 100, tabId: 300, url: 'https://new.example/' };
+  f.tabs.set(300, { id: 300, windowId: 70, url: target.url, active: true });
+  f.tabs.set(301, { id: 301, windowId: 70, url: target.url, active: true });
+  assert.equal(await h.navigationTarget(target, windows), true);
+  assert.equal(await h.navigationTarget(target, windows), false);
+  assert.equal(await h.adopt({ tabId: 301, itemId: 't-cccc', sharedWindow: true }), false);
+  assert.equal(await h.adopt({ tabId: 300, itemId: 't-bbbb', sharedWindow: true }), true);
+  assert.deepEqual(f.calls, ['move 300 9 -1']);
+  assert.equal(f.tabs.get(301)?.windowId, 70);
+});
+
 // A new tab a hosted item's page opens (feat/new-tab-items): Chromium reports it as a navigation target with the source
 // tab; one whose source is a Margin item's tab in a window the app hosts is said to the app (`hostTabOpened`, for the
 // source's window), with the new tab's window's type (a page's own sized window is a `popup`: the app leaves it). Then
@@ -724,4 +758,26 @@ test('pageColor: at most 500 tabs\' kept, the oldest said first gone', async () 
   assert.equal('color' in (await h.show({ windowId: 9, itemId: 't-0001', url: list[0].url })), false, 'the first said: gone');
   assert.equal('color' in (await h.show({ windowId: 9, itemId: 't-0002', url: list[1].url })), false);
   assert.equal((await h.show({ windowId: 9, itemId: 't-0003', url: list[2].url }) as { color?: string }).color, '#010203');
+});
+
+test('toolbar screenshot keeps the visible page at capture size and rejects stale targets', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const data = 'data:image/jpeg;base64,QUJD';
+  let duringCapture = () => {};
+  const calls: unknown[] = [];
+  const h = createHostedTabs(() => ({
+    ...f.api,
+    async captureVisibleTab(id, options) { calls.push([id, options]); duringCapture(); return data; },
+  }), async () => { throw new Error('never shrink'); });
+  const request = { windowId: 9, itemId: 't-aaaa', url: 'https://example.org/', screenshot: true, tabId: 100 };
+  await h.show(request);
+  assert.deepEqual(await h.picture({ ...request, url: 'https://other.org/' }), { data: null });
+  assert.deepEqual(await h.picture({ ...request, tabId: 42 }), { data: null });
+  assert.deepEqual(await h.picture(request), { data, screenshot: true });
+  assert.deepEqual(calls, [[9, { format: 'jpeg', quality: 95 }]]);
+  duringCapture = () => { f.tabs.get(100)!.active = false; };
+  assert.deepEqual(await h.picture(request), { data: null });
+  f.tabs.get(100)!.active = true;
+  duringCapture = () => { f.tabs.get(100)!.url = 'https://other.org/'; };
+  assert.deepEqual(await h.picture(request), { data: null });
 });

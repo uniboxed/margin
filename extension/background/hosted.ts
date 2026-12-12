@@ -110,6 +110,10 @@ export type PipInPage = (tabId: number, message: Record<string, unknown>) => Pro
 
 export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = async (d) => d, push: (windowId: number, msg: Record<string, unknown>) => unknown = () => false, icon: (origin: string, href: string, windowId: number) => unknown = () => false, pipInPage: PipInPage = async () => null) {
   const byItem = new Map<string, number>();
+  // Browsers without onCreatedNavigationTarget may supply only an opener until the first URL change.
+  const pendingTargets = new Map<number, number>();
+  // A shared host may take only the tab we reported, while it is still where it opened.
+  const targets = new Map<number, { source: number, from: number, to: number }>();
   const cards = new Set<number>(); // the card windows (one per copy: its profile's)
   // The popups made for the app (Windows' item windows and the card's): Chromium puts a tab made in a popup into a normal
   // window (the person's), so none is ever left in one; the card's closed by blanking its page there instead.
@@ -302,6 +306,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const title = first?.status === 'complete' && first.title ? String(first.title).slice(0, 512) : '';
       return title ? { win, title } : { win };
     },
+    async createdTarget(tab: Tab & { openerTabId?: number }, windows: { get(id: number): Promise<{ type?: string }> }) {
+      const sourceTabId = tab.openerTabId;
+      if (tab.id == null || sourceTabId == null || !tagged(sourceTabId) || cards.has(tab.windowId ?? -1)) return false;
+      const url = tab.pendingUrl || tab.url;
+      if (!url || url === 'about:blank') {
+        pendingTargets.set(tab.id, sourceTabId);
+        return false;
+      }
+      return this.navigationTarget({ sourceTabId, tabId: tab.id, url }, windows);
+    },
+    async targetAddress(tabId: number, url: string, windows: { get(id: number): Promise<{ type?: string }> }) {
+      const sourceTabId = pendingTargets.get(tabId);
+      if (sourceTabId == null || !url || url === 'about:blank') return false;
+      pendingTargets.delete(tabId);
+      return this.navigationTarget({ sourceTabId, tabId, url }, windows);
+    },
+    forgetTarget(tabId: number) { pendingTargets.delete(tabId); targets.delete(tabId); },
     /** A new tab a page opened (`webNavigation.onCreatedNavigationTarget`: a `target=_blank` link, `window.open`, a
      * middle or Ctrl click): said to the app (`hostTabOpened`, for the source's window) when its source is a Margin
      * item's tab in a window the app hosts, with the new tab's window's type (a page's own sized window is a `popup`:
@@ -310,14 +331,16 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     async navigationTarget(d: { sourceTabId?: number, tabId?: number, url?: string }, windows: { get(id: number): Promise<{ type?: string }> }): Promise<boolean> {
       if (d.sourceTabId == null || d.tabId == null) return false;
       const opener = [...byItem.entries()].find(([, t]) => t === d.sourceTabId)?.[0];
-      if (!opener) return false;
+      if (!opener || opener === CARD_ITEM || tagged(d.tabId)) return false;
       const source = await tabs().get(d.sourceTabId).catch(() => null);
       if (source?.windowId == null || !shownIn.has(source.windowId)) return false;
       const tab = await tabs().get(d.tabId).catch(() => null);
       if (tab?.windowId == null) return false;
       const w = await windows.get(tab.windowId).catch(() => null);
       const url = typeof d.url === 'string' ? d.url.slice(0, 8192) : '';
-      const popup = w?.type === 'popup';
+      if (!w || targets.has(d.tabId) || tagged(d.tabId)) return false;
+      const popup = w.type === 'popup';
+      if (!popup) targets.set(d.tabId, { source: d.sourceTabId, from: tab.windowId, to: source.windowId });
       // (A page's own window: its bounds and title, which the app finds it by to keep it with its item.)
       const b = w as { left?: number, top?: number, width?: number, height?: number } | null;
       const bounds = popup && b && [b.left, b.top, b.width, b.height].every(Number.isFinite) ? { left: b.left, top: b.top, width: b.width, height: b.height } : null;
@@ -327,11 +350,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     },
     /** The app's new item's tab (`hostAdoptTab`): tagged as that item's, so its window is made around it and it's shown
      * in place, never made again. False: no such tab, or another item's already. */
-    async adopt({ tabId, itemId }: { tabId?: unknown, itemId?: unknown }): Promise<boolean> {
+    async adopt({ tabId, itemId, sharedWindow }: { tabId?: unknown, itemId?: unknown, sharedWindow?: boolean }): Promise<boolean> {
       if (!Number.isInteger(tabId) || typeof itemId !== 'string' || !ITEM.test(itemId)) return false;
       if (tagged(tabId as number)) return false;
       const tab = await tabs().get(tabId as number).catch(() => null);
-      if (tab?.id !== tabId) return false;
+      const target = targets.get(tabId as number);
+      targets.delete(tabId as number);
+      if (!tab || tab.id !== tabId || tagged(tabId as number)) return false;
+      if (sharedWindow) {
+        if (!target || target.from !== tab.windowId || !shownIn.has(target.to)) return false;
+        if (target.from !== target.to) {
+          const api = tabs();
+          const source = await api.get(target.source).catch(() => null);
+          if (!api.move || source?.windowId !== target.to || !tagged(target.source)) return false;
+          const moved = await api.move(tabId as number, { windowId: target.to, index: -1 }).catch(() => null);
+          if (moved?.id !== tabId) return false;
+        }
+      }
       byItem.set(itemId, tabId as number);
       return true;
     },
@@ -539,15 +574,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (!after || after.url !== before.url || after.windowId !== before.windowId || typeof text !== 'string') return null;
       return text.trim().slice(0, 1800) || (allowEmpty ? '' : null);
     },
-    async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {
+    async picture({ windowId, itemId, screenshot, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, tabId?: number, url?: string }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       const capture = tabs().captureVisibleTab;
       if (!capture) return { data: null };
-      const tab = await own(itemId, windowId as number);
-      if (!tab?.active) return { data: null };
-      const shot = await capture.call(tabs(), windowId as number, { format: 'jpeg', quality: PICTURE.quality }).catch(() => null);
+      const tab = await own(itemId, screenshot ? null : windowId as number);
+      if (!tab?.active || tab.windowId !== windowId) return { data: null };
+      // A user-requested copy keeps the visible viewport at native resolution. Never guess a tab
+      // by URL. If it moved, navigated or lost focus during capture, discard the image.
+      if (screenshot && (tab.id !== tabId || !url || !/^https?:\/\//i.test(url) || tab.url !== url || tab.pendingUrl)) return { data: null };
+      const shot = await capture.call(tabs(), windowId as number, { format: 'jpeg', quality: screenshot ? 95 : PICTURE.quality }).catch(() => null);
       if (typeof shot !== 'string' || !PICTURE_URL.test(shot)) return { data: null };
+      if (screenshot) {
+        const after = await own(itemId, null);
+        return after?.active && after.windowId === windowId && after.id === tabId && after.url === url && !after.pendingUrl && shot.length <= 16 * 1024 * 1024
+          ? { data: shot, screenshot: true } : { data: null };
+      }
       const small = await shrink(shot, PICTURE.width, PICTURE.quality / 100).catch(() => shot);
       return { data: typeof small === 'string' && PICTURE_URL.test(small) ? small : shot };
     },

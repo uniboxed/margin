@@ -7,12 +7,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { harnessScript, themeForPage, themesInScope, NEO, PIXEL, GLASS } from './package.ts';
-import type { Harness } from './harness.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL, NEO, PIXEL, GLASS } from './package.ts';
+import type { Harness, HarnessRt } from './harness.ts';
 import { SLOW, eventually, scaled } from '../support/wait.ts';
 
 // What the harness puts on the page's window (harness.ts), as the page functions below read it.
 declare const T: Harness;
+declare const __rt: HarnessRt;
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const script = harnessScript();
@@ -576,5 +577,91 @@ for (const [name, engine] of ENGINES) {
     } finally {
       await browser.close();
     }
+  });
+}
+
+// A hosted drag through the real theme runtime. Check every intermediate layout, including a
+// state push and cancellation before the next display frame. No network or real host window.
+const themes = themesInScope([['arcadia', ARCADIA], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL], ['liquid-glass', GLASS]] as const);
+for (const [name, engine] of ENGINES) {
+  test(`live sidebar layouts in ${name}`, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [id, dir] of themes) {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+        await page.route('**/*', (route) => route.abort());
+        await page.setContent('<!doctype html><body></body>');
+        await page.addScriptTag({ content: script });
+        assert.ok(await page.evaluate(async ([p, id]) => (await T.loadBuiltin(p, id)).ok, [themeForPage(dir), id] as const));
+        for (const side of ['left', 'right'] as const) {
+          const result = await page.evaluate((side) => {
+            T.mountRuntime({ hosted: true, container: 'document', settings: { sidebarSide: side } });
+            const handle = document.querySelector('[m-resize="sidebar"]')!;
+            const view = __rt.runtime.view;
+            const fire = (type: string, delta: number) => handle.dispatchEvent(new PointerEvent(type, {
+              pointerId: 42, bubbles: true, button: 0, clientX: 500 + (side === 'right' ? -delta : delta),
+            }));
+            view.flushLayout();
+            const start = T.rtLayouts().at(-1)![side];
+            const original = view.update.bind(view);
+            let draws = 0;
+            view.update = (vm) => { draws++; original(vm); };
+            fire('pointerdown', 0);
+            const step = (dx: number) => {
+              fire('pointermove', dx);
+              view.flushLayout();
+              const edge = document.querySelector<HTMLElement>('.card-edge');
+              const inset = document.querySelector<HTMLElement>('m-page')!.style[side];
+              return [T.rtLayouts().at(-1)![side] - start, inset, edge?.style[side] ?? ''];
+            };
+            const before = [step(20), step(40), step(-20)];
+            const beforeDraws = draws;
+            const frozen = Object.isFrozen(__rt.runtime.vm) && Object.isFrozen(__rt.runtime.vm.settings);
+            __rt.host.setState({ ...__rt.mock.state });
+            view.flushLayout();
+            const pushed = T.rtLayouts().at(-1)![side] - start;
+            const back = step(20);
+            fire('pointermove', 40);
+            fire('pointercancel', 40);
+            return { before, beforeDraws, frozen, pushed, back, last: T.rtLayouts().at(-1)![side] - start,
+              resizing: T.rtResizing().map(([on]) => on), dirty: [...view.marked('m-resize-box')].some((el) => el.style.width || el.style[side]) };
+          }, side);
+          const label = `${id} on the ${side}`;
+          assert.deepEqual(result.before.map(([dx]) => dx), [20, 40, -20], label);
+          assert.equal(result.beforeDraws, 0, label);
+          assert.ok(result.frozen, label);
+          assert.equal(result.pushed, -20, label);
+          assert.equal(result.back[0], 20, label);
+          assert.equal(result.last, 40, label);
+          assert.deepEqual(result.resizing, [true, false], label);
+          assert.equal(result.dirty, false, label);
+          if (id === 'arcadia' || id === 'material') {
+            for (const [, inset, edge] of [...result.before, result.back]) {
+              assert.ok(inset, label);
+              assert.equal(inset, edge, label);
+            }
+          }
+        }
+        if (id === 'arcadia') {
+          // A theme can bind the setting anywhere in its template. A live drag must
+          // still run that binding, even when the theme also marks direct boxes.
+          const pkg = themeForPage(dir);
+          pkg.html = pkg.html.replace('class="arcadia"', 'class="arcadia" m-attr:data-width="{{settings.sidebarWidth}}"');
+          assert.ok(await page.evaluate(async (p) => (await T.loadBuiltin(p, 'arcadia')).ok, pkg));
+          const bound = await page.evaluate(() => {
+            T.mountRuntime({ hosted: true, container: 'document' });
+            const handle = document.querySelector('[m-resize="sidebar"]')!;
+            const fire = (type: string, x: number) => handle.dispatchEvent(new PointerEvent(type, { pointerId: 7, bubbles: true, clientX: x }));
+            fire('pointerdown', 260);
+            fire('pointermove', 290);
+            const width = document.querySelector('.arcadia')!.getAttribute('data-width');
+            fire('lostpointercapture', 290);
+            return [width, T.rtResizing().at(-1)?.[0]];
+          });
+          assert.deepEqual(bound, ['290', false]);
+        }
+        await page.close();
+      }
+    } finally { await browser.close(); }
   });
 }

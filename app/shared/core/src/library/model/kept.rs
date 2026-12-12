@@ -76,6 +76,44 @@ pub fn renumber(s: &LibState) -> LibState {
     next
 }
 
+/// Removing or moving a row leaves its children open in place, one level higher.
+fn release_children(next: &mut LibState, item: &Item) {
+    let rows = Rc::make_mut(&mut next.kept);
+    for child in rows.values_mut() {
+        if child.space_id == item.space_id && child.opener_id.as_ref() == Some(&item.id) {
+            let parent = item.opener_id.clone().filter(|id| **id != *child.id);
+            Rc::make_mut(child).opener_id = parent;
+        }
+    }
+}
+
+/// Put a newly opened item directly below its opener. Newest sibling first, so a branch
+/// stays contiguous in the normal keyboard and drag order without a second ordering system.
+pub fn under(s: &LibState, id: &str, opener: &str) -> Option<LibState> {
+    let item = s.kept.get(id)?;
+    let parent = s.kept.get(opener)?;
+    if id == opener
+        || item.space_id != parent.space_id
+        || matches!(parent.target, crate::library::state::LibTarget::Margin { .. })
+        || matches!(item.target, crate::library::state::LibTarget::Margin { .. })
+    {
+        return None;
+    }
+    // A manual move must not create a cycle, even with malformed restored data.
+    let mut cursor = parent;
+    let mut seen = std::collections::HashSet::new();
+    while let Some(above) = cursor.opener_id.as_deref() {
+        if above == id || !seen.insert(above) {
+            return None;
+        }
+        let Some(next) = s.kept.get(above) else { break };
+        cursor = next;
+    }
+    let mut next = place_kept(s, id, opener, Side::After, &item.space_id);
+    Rc::make_mut(Rc::make_mut(&mut next.kept).get_mut(id)?).opener_id = Some(parent.id.clone());
+    Some(next)
+}
+
 /// M:324 `forgetKept(state, keptId)`: the item gone (not archived); the state itself when there's none.
 pub fn forget_kept(s: &LibState, kept_id: Arg<'_>) -> LibState {
     let key = kept_id.key();
@@ -83,7 +121,9 @@ pub fn forget_kept(s: &LibState, kept_id: Arg<'_>) -> LibState {
         return s.clone();
     }
     let mut next = s.clone();
-    Rc::make_mut(&mut next.kept).remove(&key);
+    if let Some(old) = Rc::make_mut(&mut next.kept).remove(&key) {
+        release_children(&mut next, &old);
+    }
     next
 }
 
@@ -197,7 +237,8 @@ pub fn place_kept(s: &LibState, kept_id: &str, next_to: &str, side: Side, space_
         return s.clone();
     };
     let mut next = s.clone();
-    Rc::make_mut(&mut next.kept).insert(k.id.clone(), Rc::new(Item { order, ..(**k).clone() }));
+    release_children(&mut next, k);
+    Rc::make_mut(&mut next.kept).insert(k.id.clone(), Rc::new(Item { order, opener_id: None, ..(**k).clone() }));
     if tight(&next) { renumber(&next) } else { next }
 }
 
@@ -210,9 +251,10 @@ pub fn move_tab(s: &LibState, tab_id: &str, space_id: &str) -> LibState {
     if !has_space(s, space_id) || *k.space_id == *space_id {
         return s.clone();
     }
-    let moved = Rc::new(Item { space_id: space_id.into(), ..(**k).clone() });
+    let moved = Rc::new(Item { opener_id: None, space_id: space_id.into(), ..(**k).clone() });
     let held = held_bindings(s, &moved, space_id);
     let mut next = s.clone();
+    release_children(&mut next, k);
     Rc::make_mut(&mut next.kept).insert(k.id.clone(), held);
     next
 }

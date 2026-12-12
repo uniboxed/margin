@@ -458,7 +458,7 @@
 .margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) :is(.line-icon, .fill-icon) { opacity: 0.6; }
 
 /* The top: a slim row. The window's buttons' room (windowed), the sidebar
-   toggle (Keep open / Auto-hide), and back, forward, reload at the right.
+   toggle (Keep open / Auto-hide), and back, forward, reload by the page.
    It wraps and shows one line, so in a narrow sidebar the last buttons
    give way instead of squeezing. */
 .margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 28px; margin: 8px 0 6px; overflow: hidden; }
@@ -535,7 +535,7 @@
 /* The line above today's tabs; "Clear" shows on it under the pointer. */
 .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; height: 21px; padding: 0 10px; }
 .margin-sidebar .today-split .rule { flex: 1; height: 1px; background: var(--border); }
-.margin-sidebar .clear { position: absolute; top: 2px; right: 6px; height: 17px; padding: 0 4px 0 8px; border-radius: 4px; background: var(--frame); color: var(--muted); font-size: 11px; font-weight: 600; opacity: 0; transition: opacity 150ms var(--ease); }
+.margin-sidebar .clear { position: absolute; top: 2px; right: 6px; height: 17px; padding: 0 4px 0 8px; border-radius: 4px; background: var(--frame); color: var(--muted); font-size: 11px; font-weight: 600; opacity: 0; }
 .margin-sidebar .today-split:hover .clear, .margin-sidebar .clear:focus-visible { opacity: 1; }
 .margin-sidebar .clear:hover { color: var(--fg); }
 
@@ -801,6 +801,10 @@
 .m3[data-side="right"] .resizer::after { right: auto; left: 6px; }
 /* The toggle's picture: the panel at its right. */
 .m3[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
+/* Keep the toggle in the first line even when the last navigation buttons wrap out of sight. */
+.m3[data-side="right"] .margin-sidebar .top { position: relative; padding-right: 38px; }
+.m3[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
+.m3[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 2px; }
 /* Toasts at the page's top corner away from the sidebar. */
 .m3[data-side="right"] .toast-slot { right: auto; left: 16px; }
 
@@ -910,7 +914,7 @@
 .picker .picker-filled { padding: 0 24px; background: var(--primary); color: var(--on-primary); }
 .picker button:focus-visible, .picker [m-knob="key"]:focus-visible, .picker m-picker-slider:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
 @media (prefers-reduced-motion: no-preference) {
-  .picker .picker-segment, .picker .picker-chip, .picker .picker-swatch, .picker .picker-tonal { transition: background-color 150ms var(--ease), box-shadow 150ms var(--ease); }
+  .picker .picker-segment, .picker .picker-chip, .picker .picker-swatch, .picker .picker-tonal { transition: box-shadow 150ms var(--ease); }
 }
 
 /* ---- Notices and prompts (Margin's <m-notice> and <m-prompt>) --------------- */
@@ -1295,12 +1299,12 @@
 /* Icon buttons: round, 36, a state layer. */
 .margin-sidebar .top { height: 40px; margin: 8px 0 8px; }
 .margin-sidebar .top .spacer { height: 40px; }
-.margin-sidebar :is(.keep-open, .bar-button) { width: 36px; height: 36px; border-radius: 50%; transition: background-color 150ms var(--ease); }
+.margin-sidebar :is(.keep-open, .bar-button) { width: 36px; height: 36px; border-radius: 50%; }
 .margin-sidebar :is(.keep-open, .bar-button):hover { background: var(--hover); }
 .margin-sidebar :is(.keep-open, .bar-button):active { background: color-mix(in srgb, var(--on-surface) 12%, var(--frame)); }
 .margin-sidebar .nav-icon { width: 18px; height: 18px; }
 /* The address: Material's search bar (a full pill on the highest container, a search icon leading). */
-.margin-sidebar .address { gap: 12px; height: 48px; margin-bottom: 12px; padding: 0 20px 0 16px; border-radius: 24px; background: var(--sc-highest); font-weight: 400; letter-spacing: 0.25px; transition: background-color 150ms var(--ease); }
+.margin-sidebar .address { gap: 12px; height: 48px; margin-bottom: 12px; padding: 0 20px 0 16px; border-radius: 24px; background: var(--sc-highest); font-weight: 400; letter-spacing: 0.25px; }
 .margin-sidebar .address:hover { background: var(--field-hover); }
 .margin-sidebar .address .search-icon { flex: none; width: 20px; height: 20px; color: var(--on-surface-variant); stroke-width: 2; }
 .margin-sidebar .address .host { opacity: 1; color: var(--on-surface); }
@@ -1314,7 +1318,7 @@
 .margin-sidebar .clear { top: 3px; right: 8px; height: 19px; padding: 0 10px; border-radius: 10px; background: var(--secondary-container); color: var(--on-secondary-container); font-size: 12px; font-weight: 500; }
 /* Rows: full pills, 44 high; the active indicator is the secondary container, its text on it. */
 .margin-sidebar :is(.pins, .tabs) { gap: 2px; }
-.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { gap: 12px; height: 44px; padding: 0 16px; border-radius: 22px; font-weight: 500; letter-spacing: 0.1px; transition: transform 250ms var(--spring), background-color 150ms var(--ease); }
+.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { gap: 12px; height: 44px; padding: 0 16px; border-radius: 22px; font-weight: 500; letter-spacing: 0.1px; transition: transform 250ms var(--spring); }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { transform: scale(0.97); transition: transform 100ms var(--ease); }
 .margin-sidebar :is(.tab, .pin).active { color: var(--on-secondary-container); font-weight: 600; }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
@@ -1360,7 +1364,7 @@
 /* The bottom bar: the spaces as the rail's destinations (the current one on its active indicator). */
 .margin-sidebar .bar { height: 56px; }
 .margin-sidebar .spaces { gap: 4px; }
-.margin-sidebar .chip { width: 40px; height: 32px; border-radius: 16px; font-size: 15px; line-height: 32px; opacity: 0.7; transition: background-color 150ms var(--ease), opacity 150ms var(--ease); }
+.margin-sidebar .chip { width: 40px; height: 32px; border-radius: 16px; font-size: 15px; line-height: 32px; opacity: 0.7; }
 .margin-sidebar .chip:hover { opacity: 1; background: var(--hover); }
 .margin-sidebar .chip.active { opacity: 1; background: var(--secondary-container); }
 /* The space editor: a filled card, filled text fields, a filled button. */
@@ -1468,7 +1472,7 @@
 .launcher .launcher-query:focus { box-shadow: var(--elev-1), inset 0 0 0 2px var(--primary); }
 .launcher .launcher-query::placeholder { color: var(--on-surface-variant); }
 .launcher h2 { margin-bottom: 12px; color: var(--on-surface-variant); font-size: 14px; font-weight: 500; letter-spacing: 0.1px; }
-.launcher .tile { gap: 10px; padding: 18px 10px 14px; border: 0; border-radius: 16px; background: var(--sc-low); transition: background-color 150ms var(--ease); }
+.launcher .tile { gap: 10px; padding: 18px 10px 14px; border: 0; border-radius: 16px; background: var(--sc-low); }
 .launcher .tile:hover { border: 0; background: color-mix(in srgb, var(--on-surface) 8%, var(--sc-low)); }
 .launcher .tile .avatar { width: 36px; height: 36px; border-radius: 12px; }
 .launcher .archive-row { height: 48px; padding: 0 16px; border-radius: 24px; }
@@ -1509,7 +1513,7 @@
 .settings-nav { padding: 24px 12px; border-right: 0; background: var(--sc-low); }
 .settings-title { margin: 4px 16px 20px; font-size: 22px; font-weight: 400; line-height: 28px; letter-spacing: 0; }
 .settings-categories { gap: 2px; }
-.settings-category { gap: 12px; height: 48px; padding: 0 16px; border-radius: 24px; font-size: 14px; font-weight: 500; letter-spacing: 0.1px; color: var(--on-surface-variant); transition: background-color 150ms var(--ease); }
+.settings-category { gap: 12px; height: 48px; padding: 0 16px; border-radius: 24px; font-size: 14px; font-weight: 500; letter-spacing: 0.1px; color: var(--on-surface-variant); }
 .settings-category:hover { background: color-mix(in srgb, var(--on-surface) 8%, transparent); }
 .settings-category.selected { background: var(--secondary-container); color: var(--on-secondary-container); font-weight: 600; }
 .settings-category .category-icon, .settings-category[data-category] .category-icon { width: 24px; height: 24px; border-radius: 0; background: none; color: inherit; }
@@ -1547,7 +1551,7 @@
   color: var(--on-surface);
   text-decoration: none;
   cursor: default;
-  transition: background-color 150ms var(--ease), border-radius 150ms var(--ease);
+  transition: border-radius 150ms var(--ease);
 }
 .favorite-tile:hover { background: var(--sc-high); }
 .favorite-tile.active { background: var(--secondary-container); color: var(--on-secondary-container); border-radius: 22px; }
@@ -1761,7 +1765,7 @@
 .m3 { --m-split-gap: 8px; }
 .m3 m-pane { border-radius: var(--card-radius); --m-pane-ground: var(--frame); }
 .m3 m-divider { background: var(--frame); }
-.m3 m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 48px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, currentColor 28%, transparent); transition: background-color .15s cubic-bezier(.2, 0, 0, 1), transform .15s cubic-bezier(.2, 0, 0, 1); }
+.m3 m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 48px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, currentColor 28%, transparent); transition: transform .15s cubic-bezier(.2, 0, 0, 1); }
 .m3 m-divider[m-axis="column"]::after { width: 48px; height: 4px; }
 .m3 m-divider:is(:hover, :focus-visible)::after { background: var(--accent); }
 .m3 m-divider[m-axis="row"]:is(:hover, :focus-visible)::after { transform: translate(-50%, -50%) scaleY(1.34); }
@@ -1827,7 +1831,7 @@
 .m3 m-chrome-find > m-chrome-field { height: 32px; margin-right: 4px; padding: 0 16px; border-radius: 16px; background: var(--sc-highest); color: var(--on-surface); font-weight: 400; letter-spacing: 0.25px; }
 .m3 m-chrome-caret { width: 2px; height: 16px; background: var(--primary); }
 .m3 m-chrome-matches { opacity: 1; margin-right: 4px; color: var(--on-surface-variant); font-size: 13px; font-weight: 500; }
-.m3 m-chrome-button { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 12px; border-radius: 20px; background: none; color: var(--primary); font-weight: 500; font-size: 14px; transition: background-color 150ms var(--ease); }
+.m3 m-chrome-button { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 12px; border-radius: 20px; background: none; color: var(--primary); font-weight: 500; font-size: 14px; }
 .m3 m-chrome-button:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
 .m3 m-chrome-button:active { background: color-mix(in srgb, var(--primary) 12%, transparent); }
 .m3 m-chrome-find > m-chrome-button { height: 32px; border-radius: 16px; }
@@ -1921,4 +1925,12 @@
 .m3[m-space-blend-background] .margin-sidebar .m-swipe-ghost, .m3[m-space-blend-past][m-space-blend-background] .margin-sidebar {
   --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-accent: var(--m-space-blend-accent); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected);
   --frame: var(--m-space-blend-bg);
+}
+
+/* A child stays an ordinary tab with the same close and drag targets. */
+.tab.child-tab {
+  --indent: calc(var(--tab-depth, 1) * 14px);
+  margin-inline-start: var(--indent);
+  width: calc(100% - var(--indent));
+  box-sizing: border-box;
 }

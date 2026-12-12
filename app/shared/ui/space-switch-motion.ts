@@ -199,11 +199,8 @@ export function mixLook(a: CardLook, b: CardLook, t: number): CardLook {
 }
 
 /**
- * The page area's size the hosted window keeps while the card moves from `a`'s to `b`'s: the larger of the two, each
- * way (the app moves it with the card each frame, never resizing it: a browser lays its page out again at each resize,
- * the page moved in steps then, its content shifting and its scroll bar shown each time; 2026-12-10, Tirth). Never
- * smaller than the card at any frame (the card between the two stays within the larger, as the spring never
- * overshoots), what's past the card covered by Margin's own window. Null: a page area that isn't one.
+ * The larger page area on each axis. The host compares it with the starting size to
+ * tell which edges need drawing room. Hosts that move at a fixed size keep this maximum.
  */
 export function keptSize(a: MotionLayout, b: MotionLayout): { width: number, height: number } | null {
   const size = (l: MotionLayout) => ({ width: l.container.width - l.insets.left - l.insets.right, height: l.container.height - l.insets.top - l.insets.bottom });
@@ -641,7 +638,7 @@ export type MoveHooks = {
   /** Each frame of the card's (the first at 0, in the update; the last at 1), once it's drawn. */
   frame?(look: CardLook, p: number): void,
   /** After the card's first frame (at 0), before it moves (and before the old picture starts to go): what's waited for
-   *  (the hosted window at the size it keeps while the card moves, drawn there: overlay.ts movingSwap). */
+   *  (the first increase drawn under the old card, overlay.ts movingSwap). */
   settle?(): Promise<void>,
 };
 export type MoveRun = { finish(): void, done: Promise<{ moved: boolean, frames: number, drawnMs: number, picture: 'cover' | 'transition' | 'none' }> };

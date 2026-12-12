@@ -83,7 +83,10 @@ export function installChrome(rt: Rt) {
   // padding box: the covers' own origin), and the shields around it that take the pointer.
   function drawBackdrop(area: HTMLElement, box: HTMLElement, item: string, hole: [number, number, number, number] | null) {
     const a = area.getBoundingClientRect(), b = box.getBoundingClientRect();
-    const at = hole ? [hole[0] + b.left - a.left - area.clientLeft, hole[1] + b.top - a.top - area.clientTop, hole[2], hole[3]].map((v) => Math.round(v * 2) / 2) : null;
+    // For a single hosted tab the sheet's origin is below Margin's own toolbar.
+    // Split panes already include that inset in their measured positions.
+    const offset = area === box && area.querySelector(':scope > m-page-toolbar') ? parseFloat(rt.win.getComputedStyle(area).paddingTop) || 0 : 0;
+    const at = hole ? [hole[0] + b.left - a.left - area.clientLeft, hole[1] + b.top - a.top - area.clientTop + offset, hole[2], hole[3]].map((v) => Math.round(v * 2) / 2) : null;
     const key = JSON.stringify(at);
     let root = [...area.children].find((x) => x.localName === 'm-chrome' && x.hasAttribute('m-backdrop') && x.getAttribute('m-item') === item) as HTMLElement | undefined;
     if (root && root.getAttribute('m-drawn') === key) return;

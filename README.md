@@ -134,4 +134,5 @@ elsewhere.
 Margin is free software: you can use, study, share and change it under the
 [GNU General Public License, version 3 or later](LICENSE). Anything built from Margin and shared with others must be
 shared under the same license, with its source. The built-in themes' fonts are under the SIL Open Font License, each
-beside its font.
+beside its font. The [offline website directory](app/shared/core/websites/NOTICE.txt) uses Google's Chrome UX Report
+(CC BY 4.0) and the Majestic Million by Majestic 12 (CC BY 3.0).

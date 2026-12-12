@@ -64,6 +64,7 @@
 //   and the source's changes passed to each.
 
 import AppKit
+import ImageIO
 import MarginCore
 import WebKit
 
@@ -593,6 +594,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         graceTimer?.invalidate()
         retryTimer?.invalidate()
         isClosed = true
+        hoverLink?.invalidate()
+        hoverLink = nil
         barWatch?.invalidate()
         barWatch = nil
         pageOutTimer?.invalidate()
@@ -1227,8 +1230,83 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         groundHolesSent = json
         pushLayout(json)
     }
+    // One overlay per visible window-mode app. Keep the rest of the title bar native and draggable.
+    // A late AX reply can only update the presentation that requested it.
+    private final class ButtonCover {
+        let pid: pid_t
+        let view = NSView()
+        var local: CGRect?
+        init(_ pid: pid_t) { self.pid = pid }
+    }
+    var titleButtons: (pid_t, Int) async -> [CGRect] = { pid, number in
+        await HostAX().titleButtons(pid: pid, window: number)
+    }
+    private var buttonCovers: [Int: ButtonCover] = [:]
+    private var buttonHits: [CGRect] = []
+
+    static func titleButtonArea(_ buttons: [CGRect]) -> CGRect? {
+        let area = buttons.filter {
+            (5...28).contains($0.width) && (5...28).contains($0.height) &&
+            (0...130).contains($0.minX) && (0...60).contains($0.minY)
+        }.reduce(CGRect.null) { $0.union($1) }
+        guard !area.isNull, area.height <= 30 else { return nil }
+        return area.insetBy(dx: -4, dy: -3)
+    }
+
+    private func updateButtonCovers() -> Bool {
+        guard let content = panel.contentView, owner?.windowedApp != nil || !buttonCovers.isEmpty else { return false }
+        var panes: [(Int, CGRect)] = []
+        if visibleHosts.count > 1 {
+            panes = paneHoles.map { ($0.window, $0.rect) }
+        } else if let hosted, let hole {
+            panes = [(hosted, hole)]
+        }
+        var shown = Set<Int>()
+        var next: [CGRect] = []
+        for (number, clip) in panes {
+            guard let pid = owner?.windowedApp?(number), let frame = number == hosted ? hostedFrame : hostedBounds(number) else { continue }
+            shown.insert(number)
+            if buttonCovers[number]?.pid != pid {
+                buttonCovers[number]?.view.removeFromSuperview()
+                let cover = ButtonCover(pid)
+                buttonCovers[number] = cover
+                Task { [weak self, weak cover, titleButtons] in
+                    let buttons = await titleButtons(pid, number)
+                    guard let self, let cover, self.buttonCovers[number] === cover else { return }
+                    cover.local = Self.titleButtonArea(buttons)
+                    if cover.local != nil { self.updateHole() }
+                }
+            }
+            guard let cover = buttonCovers[number], let area = cover.local else { continue }
+            let rect = area.offsetBy(dx: frame.minX, dy: frame.minY).intersection(clip)
+            let view = cover.view
+            guard !rect.isEmpty else { view.removeFromSuperview(); continue }
+            if view.superview == nil {
+                view.wantsLayer = true
+                view.layer?.cornerRadius = 6
+                content.addSubview(view, positioned: .below, relativeTo: webView)
+            }
+            view.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(1).cgColor
+            let hit = rect.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
+            view.frame = CGRect(x: hit.minX, y: contentFrame.height - hit.maxY, width: hit.width, height: hit.height)
+            next.append(hit)
+        }
+        for number in buttonCovers.keys where !shown.contains(number) {
+            buttonCovers.removeValue(forKey: number)?.view.removeFromSuperview()
+        }
+        guard next != buttonHits else { return false }
+        buttonHits = next
+        return true
+    }
+
     private func updateHole() {
-        if placeHole() { pointerAgain() }
+        var changed = placeHole()
+        if updateButtonCovers() {
+            // Publish through the same hit geometry as menus, including the first press in another pane.
+            core.setHits(hits + buttonHits, captureAll: captureAll)
+            changed = placeHole() || changed
+        }
+        if changed { pointerAgain() }
         sayGroundHoles()
         sayPanesCover()
         owner?.paneSceneChanged()
@@ -1341,9 +1419,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func pointerMoved(_ at: CGPoint, buttonsDown: Bool = PointerWatch.buttonsDown) {
         guard window.isVisible || options.harness else { return }
         lastPointer = (at, buttonsDown)
-        let out = core.moved(at, content: contentFrame, buttonsDown: buttonsDown, now: Diagnostics.now())
+        let content = contentFrame
+        let out = core.moved(at, content: content, buttonsDown: buttonsDown, now: Diagnostics.now())
         setIgnoring(out.pass)
-        hover(at, inside: out.inside, buttonsDown: buttonsDown)
+        hover(at, content: content, inside: out.inside, buttonsDown: buttonsDown)
         barAtEdge(at, buttonsDown: buttonsDown)
         switch out.push {
         case .at(let x, let y): push(PageCore.pushMessage(.pointer, x: x, y: y))
@@ -1358,20 +1437,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // active is its window key, PageClientImpl::isViewWindowActive), and Margin's panel is key only while a field or
     // menu of Margin's has the keys. So Margin's page does it itself: where the pointer is, said to the page
     // (`hoverAt`, in its CSS pixels), at most once per frame of its display (the last place wins: the first move after
-    // a pause at once, the moves after it one frame apart at most, so it's never more than a frame late), which marks the element
+    // a pause at once, only the latest point kept while WebKit is busy), which marks the element
     // there and its ancestors `m-hover` (app/shared/host/overlay.ts), and every theme's :hover also matches [m-hover].
     // Cleared as the pointer leaves for the hosted app or the window, a button goes down, or the panel becomes key
     // (WebKit's own hover from then on). Nothing private, nothing per move but a point kept.
     private var hoverLit = false
     private var hoverPending: CGPoint?
     private var hoverQueued = false
+    private var hoverSending = false
     private var hoverSaidAt = -Double.infinity
-    // One frame of the display the window is on (its highest rate, a ProMotion display's 120 Hz).
-    private var hoverFrame: TimeInterval { 1.0 / Double(max(30, panel.screen?.maximumFramesPerSecond ?? 60)) }
-    private func hover(_ at: CGPoint, inside: Bool, buttonsDown: Bool) {
+    private var hoverLink: CADisplayLink?
+    private var hoverWatchPending = false
+    var hoverHz: Int {
+        guard let hz = panel.screen?.maximumFramesPerSecond, hz > 0 else { return 60 }
+        return hz
+    }
+    var hoverClockRunning: Bool { hoverLink?.isPaused == false || hoverWatchPending }
+    private func hover(_ at: CGPoint, content: CGRect, inside: Bool, buttonsDown: Bool) {
         let wanted = inside && !ignoring && !buttonsDown && !isClosed && !panel.isKeyWindow && (options.harness || window.isVisible)
         if wanted {
-            let content = contentFrame
             hoverPending = CGPoint(x: at.x - content.minX, y: at.y - content.minY)
         } else {
             hoverPending = nil
@@ -1379,29 +1463,68 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
         guard !hoverQueued else { return }
         hoverQueued = true
-        let wait = hoverSaidAt + hoverFrame - ProcessInfo.processInfo.systemUptime
-        if wait <= 0 { DispatchQueue.main.async { [weak self] in self?.flushHover() } } else { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.flushHover() } }
+        if !hoverSending { scheduleHover() }
+    }
+    private func scheduleHover() {
+        guard !isClosed, hoverLink?.isPaused != false else { return }
+        // Respond immediately after a rest. During a burst let this view's display
+        // pace us, including variable refresh and windows moving between displays.
+        let hz = hoverHz
+        if ProcessInfo.processInfo.systemUptime - hoverSaidAt >= 1 / Double(hz) { flushHover(); return }
+        if hoverLink == nil {
+            let link = webView.displayLink(target: self, selector: #selector(hoverTick(_:)))
+            link.isPaused = true
+            link.add(to: .main, forMode: .common)
+            hoverLink = link
+        }
+        preferHoverRate(hz)
+        hoverLink?.isPaused = false
+        watchHover()
+    }
+    private func preferHoverRate(_ hz: Int) {
+        let rate = Float(hz)
+        hoverLink?.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, rate), maximum: rate, preferred: rate)
+    }
+    @objc private func hoverTick(_ link: CADisplayLink) {
+        guard hoverQueued, !hoverSending else { link.isPaused = true; return }
+        flushHover()
+    }
+    // A view offscreen or being detached may stop receiving ticks. Don't strand
+    // the final point or leave. At most one check outstanding per window.
+    private func watchHover() {
+        guard !hoverWatchPending else { return }
+        hoverWatchPending = true
+        let sent = hoverPushes
+        let frame = 1 / Double(hoverHz)
+        let delay = panel.occlusionState.contains(.visible) ? max(0.025, 2 * frame) : frame
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.hoverWatchPending = false
+            guard let link = self.hoverLink, !link.isPaused else { return }
+            if sent == self.hoverPushes { self.hoverTick(link) }
+            if !link.isPaused { self.watchHover() }
+        }
     }
     private func flushHover() {
         hoverQueued = false
-        guard !isClosed else { return }
+        guard !isClosed, asked else { return }
+        // The panel may have taken the keys or ceded the pointer while waiting.
+        let point = !panel.isKeyWindow && !ignoring && (options.harness || window.isVisible) ? hoverPending : nil
+        guard point != nil || hoverLit else { return }
+        hoverLit = point != nil
+        let json = point.map { PageCore.pushMessage(.hoverAt, x: Double($0.x), y: Double($0.y)) } ?? PageCore.pushMessage(.hoverAt)
         hoverSaidAt = ProcessInfo.processInfo.systemUptime
-        if let p = hoverPending {
-            hoverLit = true
-            hoverPushes += 1
-            pushHover(PageCore.pushMessage(.hoverAt, x: Double(p.x), y: Double(p.y)))
-        } else if hoverLit {
-            hoverLit = false
-            hoverPushes += 1
-            pushHover(PageCore.pushMessage(.hoverAt))
+        hoverSending = true
+        hoverPushes += 1
+        // One message in flight. A move or a leave while the page draws a
+        // theme replaces the pending point, without queuing more WebKit calls.
+        webView.callAsyncJavaScript("return marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { [weak self] _ in
+            guard let self else { return }
+            self.hoverSending = false
+            if self.hoverQueued { self.scheduleHover() }
         }
     }
     private(set) var hoverPushes = 0 // where the pointer is, said to the page (the tests read it)
-    // (Not in `pushed`, the tests' list of what was pushed: a pointer's moves would push everything else out of it.)
-    private func pushHover(_ json: String) {
-        guard asked else { return }
-        webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { _ in }
-    }
 
     // A press on the page area (the hosted window's, through the hole) or outside: a field of Margin's lets go, the
     // palette goes. A press in the page area around a smaller hosted window (window mode; on it, the app has it already)
@@ -1932,6 +2055,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // counts (the backdrop goes where it is).
     private var displaySeen: CGRect?
     func displayChanged(_ why: String) {
+        if hoverLink != nil { preferHoverRate(hoverHz) }
         guard !isClosed, let d = displayFrame, d != displaySeen else { return }
         displaySeen = d // (its first look acted on too: the engine takes a display it has already as nothing)
         Diagnostics.note("Margin's window \(id): \(why) (its display \(Int(d.width))×\(Int(d.height)))")
@@ -2187,7 +2311,62 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         ])
     }
 
+    private static let toolbarAX = SafariChromeAX()
+    private var toolInFlight = false
+
+    // Bind the request to the actual sender, the current item and its profile's focused Safari window,
+    // including a split's secondary pane. Never copy a card thumbnail or send image bytes into theme DOM.
+    private func pageTool(_ payload: JSONObject) async -> JSONObject {
+        let unavailable: JSONObject = ["ok": true, "result": false]
+        guard !toolInFlight, let session = (owner?.source as? LibraryWindowSource)?.session,
+              let tab = int(payload["tabId"]), let item = session.item(ofTab: tab),
+              let open = session.open[item], let profile = open.profile, open.host.raw.hasPrefix("safari:"),
+              let action = payload["action"] as? String, let url = payload["url"] as? String,
+              let address = URL(string: url), ["http", "https"].contains(address.scheme?.lowercased() ?? ""),
+              let host = address.host, !host.isEmpty, let number = session.engine.shownWindow else { return unavailable }
+        func current() -> Bool {
+            !isClosed && isShown && hosting && pageState == .shown && session.hostingWindow == id &&
+            session.shown[id] == item && session.open[item] == open && session.engine.shown == open.host &&
+            session.engine.shownWindow == number && session.library.address(ofItem: item) == url
+        }
+        guard current() else { return unavailable }
+        toolInFlight = true
+        defer { toolInFlight = false }
+        if action == "screenshot" {
+            guard let window = session.safariWindows[SafariKey(profile, open.host.safariRole)],
+                  let tabId = session.safariTabs[item] else { return unavailable }
+            let answer = await session.links.request(profile: profile, "hostPicture", [
+                "windowId": window, "itemId": item, "tabId": tabId, "url": url, "screenshot": true
+            ])
+            guard answer.error == nil, let result = answer.result, result["screenshot"] as? Bool == true,
+                  let data = result["data"] as? String, current(), session.safariTabs[item] == tabId,
+                  let image = Self.toolbarImage(data), !PrivateCalls.inTests else { return unavailable }
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            return ["ok": true, "result": pasteboard.writeObjects([image])]
+        }
+        guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests,
+              let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari",
+              let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
+        if tool == .extensions {
+            return ["ok": true, "result": buttons.map { ["id": $0.id, "name": $0.name] }]
+        }
+        return ["ok": true, "result": true]
+    }
+
+    static func toolbarImage(_ text: String) -> NSPasteboardItem? {
+        guard text.utf8.count <= 16 * 1024 * 1024,
+              let prefix = ["data:image/jpeg;base64,", "data:image/png;base64,"].first(where: { text.hasPrefix($0) }),
+              let bytes = Data(base64Encoded: String(text.dropFirst(prefix.count))),
+              let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) == 1,
+              CGImageSourceGetStatus(source) == .statusComplete,
+              let type = CGImageSourceGetType(source) as String?, type == (prefix.contains("png") ? "public.png" : "public.jpeg") else { return nil }
+        let item = NSPasteboardItem()
+        return item.setData(bytes, forType: NSPasteboard.PasteboardType(type)) ? item : nil
+    }
+
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject {
+        if type == "pageTool" { return await pageTool(payload) }
         // The window's own full screen (ui/actions.ts window.fullscreen's request), not the source's.
         if type == "toggleFullscreen" {
             toggleFullScreen()
@@ -2342,6 +2521,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .hits(let rects, let all):
             hits = rects
             captureAll = all
+            if !buttonHits.isEmpty { core.setHits(hits + buttonHits, captureAll: all) }
             updatePage()
         case .chrome(let controls, let drags):
             let had = self.controls
@@ -2434,6 +2614,7 @@ final class MarginWindows {
     var hostedCorners: ((Int) -> [CGFloat]?)?
     // A hosted window's bounds (the shell's private call: PrivateCalls.swift `modelBounds`, the window server's own read
     // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
+    var windowedApp: ((Int) -> pid_t?)?
     var hostedBounds: ((Int) -> CGRect?)?
     struct Options {
         var harness = false

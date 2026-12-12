@@ -152,13 +152,14 @@ export const QUIT_PROMPT_FILES = ['quit-prompt.html', 'quit-prompt.js'];
 export const PIP_FILES = ['pip.html', 'pip.js'];
 // Margin's own bar over a quick window (app/shared/host/quick-bar.ts), for its panel (QuickBar.swift).
 export const QUICK_BAR_FILES = ['quick-bar.html', 'quick-bar.js'];
-export const APP_FILES = ['overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
+export const APP_FILES = ['website-notice.txt', 'overlay.html', 'overlay.js', 'arcadia.js', ...BUILTIN_THEMES.map(builtinThemeFile), ...QUIT_PROMPT_FILES, ...PIP_FILES, ...QUICK_BAR_FILES];
 export function buildApp(outDir: string | URL, { profile = 'safari' }: { profile?: Target } = {}) {
   const out = outDir instanceof URL ? fileURLToPath(outDir) : outDir;
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   // The page's entry and the extension's modules it imports, with the profile's engine's code.
   bundleScript(out, 'overlay', 'host', profile);
+  cpSync(fileURLToPath(new URL('app/shared/core/websites/NOTICE.txt', root)), `${out}/website-notice.txt`);
   cpSync(fileURLToPath(new URL('app/shared/host/overlay.html', root)), `${out}/overlay.html`);
   // Margin's quit prompt's page, for the window of its own the app shows it in.
   bundleScript(out, 'quit-prompt', 'ui', profile);

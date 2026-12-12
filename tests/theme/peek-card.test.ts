@@ -56,10 +56,14 @@ for (const [name, engine] of ENGINES) {
         // motion's 150 ms is read from its stylesheet below (its animation's name and duration).
         // Its motion over: its slot there and none of its animations running but what loops (a spinner while it
         // loads). A card that isn't there isn't settled: the wait times out rather than passing.
-        const settled = () => page.waitForFunction((s) => {
-          const el = document.querySelector(s);
-          return !!el && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running' || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
-        }, slot, { timeout: scaled(2000) });
+        const settled = () => page.waitForFunction(({ slot, card }) => {
+          const el = document.querySelector(slot);
+          const box = el?.querySelector<HTMLElement>(card);
+          // WebKit can still report a scaled rectangle when the backdrop has no running animations.
+          // offsetWidth is the unscaled layout width rounded to the nearest CSS pixel.
+          return !!el && !!box && box.offsetWidth > 0 && Math.abs(box.getBoundingClientRect().width - box.offsetWidth) <= 0.5
+            && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running' || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+        }, { slot, card }, { timeout: scaled(2000) });
         // Gone: its slot taken out once its close's motion is over (card.ts CARD_MOTION_MS, a timer).
         const gone = async (what: string) => {
           await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(2000) }).catch(() => {});
@@ -127,6 +131,26 @@ for (const [name, engine] of ENGINES) {
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
         const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
+        // Snapshot the closing render in the page. Even a real mouse click's reply can arrive after
+        // the 150 ms exit has removed the card. Still check removal separately below.
+        const pressToDismiss = async (action: 'preview.expand' | 'preview.close') => {
+          const snapshot = await page.evaluateHandle((card) => {
+            const result = { closing: false, animation: '', cover: '' };
+            const observer = new MutationObserver(() => {
+              if (!T.rtPeekVm()?.closing) return;
+              observer.disconnect();
+              result.closing = true;
+              result.animation = T.rtComputed(card, 'animation-name') ?? '';
+              result.cover = T.rtComputed('m-preview-page', 'background-color') ?? '';
+            });
+            observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+            return result;
+          }, card);
+          try {
+            await press(button(action));
+            return await snapshot.jsonValue();
+          } finally { await snapshot.dispose(); }
+        };
         const before = (await ev(() => T.rtPerformedFull())).length;
         await press(button('preview.back'));
         await press(button('preview.forward'));
@@ -134,19 +158,19 @@ for (const [name, engine] of ENGINES) {
         const done = (await ev(() => T.rtPerformedFull())).slice(before);
         assert.deepEqual(done.map(([n]) => n), ['peek.back', 'peek.forward', 'copyUrl'], JSON.stringify(done));
         assert.deepEqual(done[2][1], { url: 'https://docs.example.org/guide' });
-        await press(button('preview.expand'));
+        const expanded = await pressToDismiss('preview.expand');
         const expand = (await ev(() => T.rtPerformedFull())).at(-1)!;
         assert.equal(expand[0], 'peek.expand');
-        assert.equal((await ev(() => T.rtPeekVm()))!.closing, true, 'expanded: the card goes (its window covered first)');
+        assert.equal(expanded.closing, true, 'expanded: the card goes (its window covered first)');
         await gone('gone after its close');
 
         // Close: the reverse of the open, then gone; the app told.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         await ev(() => T.rtFrames(2));
-        await press(button('preview.close'));
+        const closed = await pressToDismiss('preview.close');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
-        assert.match(String(await ev((s) => T.rtComputed(s, 'animation-name'), card)), /preview-out$/);
-        assert.notEqual(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'covered as it goes');
+        assert.match(closed.animation, /preview-out$/);
+        assert.ok(closed.cover && closed.cover !== 'rgba(0, 0, 0, 0)', 'covered as it goes');
         await gone('closed: gone');
         // The app closing it (its null): the same, nothing asked of the app.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
@@ -335,10 +359,15 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual([(await ev(() => T.rtPeekVm()))!.closing, (await ev(() => T.rtPeekMorph())).morphing], [true, false]);
         await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
 
-        // Closed on its way out: back from where it got to, the app never waited on again.
-        await ev((u) => T.rtCard({ url: u, loading: true, from: [140, 520, 160, 24], growing: true }), URL_);
-        await ev(() => T.rtFrames(3));
-        await ev(() => T.rtDispatch('preview.close'));
+        // Close in the first frame on the page. A round trip to the runner can outlast the entire grow.
+        const interrupted = await ev(async (u) => {
+          T.rtCard({ url: u, loading: true, from: [140, 520, 160, 24], growing: true });
+          await T.rtFrames(1);
+          const during = T.rtPeekMorph();
+          T.rtDispatch('preview.close');
+          return during;
+        }, URL_);
+        assert.deepEqual(interrupted, { morphing: true, grown: 2 }, 'closed during the grow, before the app was told');
         await ev(() => T.rtCard(null, { gone: true }));
         await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
         assert.equal((await ev(() => T.rtPeekMorph())).grown, 2, 'no grown word for a card that closed on its way');

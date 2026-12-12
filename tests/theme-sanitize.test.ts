@@ -409,7 +409,7 @@ test('theme.json: fields checked, unknown ones removed, fonts must be bundled wo
 
 test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' and menus\' own', () => {
   const plan = ['tab.activate', 'tab.close', 'tab.new', 'tab.pin', 'tab.unpin', 'tab.moveToSpace', 'pin.open', 'folder.toggle', 'folder.new', 'space.switch', 'space.new', 'space.edit', 'today.clear', 'nav.back', 'nav.forward', 'nav.reload', 'palette.open', 'palette.close', 'sidebar.toggle', 'archive.open', 'archive.restore', 'window.close', 'window.minimise', 'window.fullscreen', 'settings.open'];
-  const step2 = ['tab.move', 'tab.pinAt', 'pin.move', 'folder.newWithTab', 'folder.newWithPin', 'folder.rename', 'folder.setName', 'folder.move', 'folder.delete', 'space.rename', 'space.setName', 'space.update', 'space.delete', 'menu.open', 'menu.run', 'menu.close', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color'];
+  const step2 = ['tab.move', 'tab.nest', 'tab.pinAt', 'pin.move', 'folder.newWithTab', 'folder.newWithPin', 'folder.rename', 'folder.setName', 'folder.move', 'folder.delete', 'space.rename', 'space.setName', 'space.update', 'space.delete', 'menu.open', 'menu.run', 'menu.close', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color'];
   const step3 = ['notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more'];
   const step4 = ['settings.run'];
   // Margin.app's Settings tab (2026-11-20): its categories' sidebar.

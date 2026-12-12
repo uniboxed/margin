@@ -195,6 +195,8 @@ test('every command the core has maps to the UI\'s actions, each one a request t
 });
 
 test('two-value actions: exactly their fields, each checked against the state', () => {
+  assert.equal(ok('tab.nest', { tab: 14, nextTo: 12 }), true);
+  assert.equal(ok('tab.nest', { tab: 14, nextTo: 99 }), false);
   assert.equal(ok('tab.move', { tab: 14, nextTo: 12, side: 'before' }), true);
   assert.equal(ok('tab.move', { tab: 14, nextTo: 12, side: 'above' }), false, 'a side is before or after');
   assert.equal(ok('tab.move', { tab: 14, nextTo: 99, side: 'after' }), false, 'next to an open tab');
@@ -245,7 +247,7 @@ test('menu items, swatches and menus a button opens are checked too', () => {
 });
 
 test('only behaviors and menus run two-value actions and space.delete; a theme\'s click never does', () => {
-  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.move', 'favorite.setTitle', 'folder.move', 'folder.nest', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.pinAt', 'tab.setTitle']);
+  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.move', 'favorite.setTitle', 'folder.move', 'folder.nest', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.ask', 'tab.move', 'tab.moveToSpace', 'tab.nest', 'tab.pinAt', 'tab.setTitle']);
   // (The runtime refuses these from a theme's click before any check: tests/theme/browser.test.ts.)
   assert.equal(checkAction('tab.moveToSpace', { tab: 14, space: 'work' }, ctx).ok, true, 'a good move, still only Margin\'s');
   assert.equal(BEHAVIOR_ONLY.has('folder.delete'), false, 'a folder\'s pins stay: a button may delete it');
@@ -255,6 +257,7 @@ test('only behaviors and menus run two-value actions and space.delete; a theme\'
 test('the mapping: the behaviors\' and menus\' actions become the requests today\'s sidebar sends', () => {
   const send = (type: string, payload: Record<string, unknown>) => ({ kind: 'send', type, payload });
   const hint = { url: 'https://mail.example/', index: 1, title: 'Mail', from: state.openTabsBy };
+  assert.deepEqual(req('tab.nest', { tab: 14, nextTo: 12 }), send('moveTab', { tabId: 14, nextTo: 12, side: 'after', nest: true }));
   assert.deepEqual(req('tab.move', { tab: 14, nextTo: 12, side: 'after' }), send('moveTab', { tabId: 14, nextTo: 12, side: 'after', nextToHint: hint }), 'with the address and place of the tab it goes next to');
   assert.deepEqual(req('tab.pinAt', { tab: 14, folder: 'f1', before: 'pb' }), send('pinTab', { tabId: 14, folderId: 'f1', beforeId: 'pb' }));
   assert.deepEqual(req('pin.move', { pin: 'pa', folder: null, before: 'pd' }), send('movePin', { pinId: 'pa', folderId: null, beforeId: 'pd' }));

@@ -652,6 +652,18 @@ func glueScenario() async {
   check("a web item's loader: the pageState message names Safari's bundle id (the browser it opens in: its icon)",
         unseq(c.pushed).contains(#"{"type":"pageState","state":"loading","label":"Safari","bundleId":"com.apple.Safari"}"#), "\(c.pushed.filter { $0.contains("pageState") }.suffix(4))")
 
+  // The fake reports hostShow before replying. The session gives up its queue turn while awaiting
+  // that reply (ask_show), so idle() alone can still leave Safari's first loader on screen.
+  func webShown(_ id: String) async -> Bool {
+    await until(5) {
+      engine.shown == HostTarget.safariWindow("s-default").id && session.shown[c.id] == id && session.safariTabs[id] != nil &&
+        c.pageState == .shown && c.hosted == safariWin && c.hole == page
+    }
+  }
+  guard await webShown(web) else {
+    return check("Safari's tab shown before switching away", false, "\(c.pageStates.suffix(4)) \(session.done.suffix(4))")
+  }
+
   // ---- back to the app: an instant switch, straight from shown to shown ----
   let statesBefore = c.pageStates.count
   var holeClosed = false
@@ -692,7 +704,7 @@ func glueScenario() async {
   check("… and shown again once it is: the hole open again (see-through in the window's picture once the loader has faded, \(fadeMs) ms, at most 150)", c.pageState == .shown && c.hole == page
         && fadeMs > 0 && fadeMs <= 150 && windowAlpha(c.panel, at: holePoints)?.allSatisfy { $0 == 0 } == true, "\(fadeMs) \(String(describing: windowAlpha(c.panel, at: holePoints)))")
   _ = library.perform("activateTab", ["windowId": c.id, "tabId": web])
-  guard await until(5, { engine.shown == HostTarget.safariWindow("s-default").id }) else { return check("back to Safari", false) }
+  guard await webShown(web) else { return check("back to Safari", false, "\(session.done.suffix(4))") }
   await session.idle()
   check("the sidebar highlights the web item", await waitJS(c.webView, "return document.querySelector('.tab.active')?.getAttribute('aria-label') === 'https://example.com/'"))
 
@@ -701,6 +713,8 @@ func glueScenario() async {
   let since2 = fake.events.count
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'send', type: 'newTab', payload: { url: 'https://second.example/' } }); return true")
   guard await until(5, { fake.first("hostShow", since: since2) != nil }) else { return check("the second web item's tab", false) }
+  let second = library.items(space: first).first { $0.value["url"] as? String == "https://second.example/" }?.id ?? ""
+  guard await webShown(second) else { return check("the second web item's tab shown", false, "\(session.done.suffix(4))") }
   await session.idle()
   check("a second web item of the profile: only its tab, the engine not asked", world.calls.count == calls && fake.all("req", since: since2).count == 1, "\(world.calls.dropFirst(calls))")
 
@@ -732,7 +746,6 @@ func glueScenario() async {
     _ = library.perform("activateTab", ["windowId": c.id, "tabId": web])
     await session.idle()
     let hiddenInFront = await waitJS(c.webView, "return !document.querySelector('.mini-player')")
-    let second = library.items(space: first).first { $0.value["url"] as? String == "https://second.example/" }?.id ?? ""
     _ = library.perform("activateTab", ["windowId": c.id, "tabId": second])
     await session.idle()
     let backInBackground = await waitJS(c.webView, "return !!document.querySelector('.mini-player')")
@@ -756,6 +769,7 @@ func glueScenario() async {
 
   // ---- an app that can't go full screen (Calculator): window mode, Margin's window its whole width below it ----
   shell.briefSettings.activity.change("enable", space: first)
+  c.titleButtons = { _, _ in [8, 28, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) } }
   let since3 = world.calls.count
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'perform', name: 'app.open', arg: { bundleId: '\(GlueHostWorld.calculator)' } }); return true")
   let calculator = HostTarget.app(GlueHostWorld.calculator).id
@@ -786,6 +800,15 @@ func glueScenario() async {
         "hosted \(String(describing: c.hosted)) hole \(String(describing: c.hole)) want \(centred) ground \(String(describing: c.ground.color))")
   // (Nothing of the theme's over the page area any more: its loader, fading out as `shown` came, is reported until it's gone.)
   _ = await until(3) { !c.captureAll && c.hits.isEmpty }
+  let lights = [15, 35, 55].map { CGPoint(x: centred.minX + CGFloat($0), y: centred.minY + 15) }
+  let covered = await until(3) { lights.allSatisfy { at in c.slot?.hits.contains { $0.contains(at) } == true } }
+  let blocked = lights.allSatisfy { at in
+    c.pointerMoved(at, buttonsDown: false)
+    return !c.panel.ignoresMouseEvents
+  }
+  c.pointerMoved(CGPoint(x: centred.midX, y: centred.minY + 15), buttonsDown: false)
+  check("Calculator: only the three title controls covered, the remaining title bar draggable",
+        covered && blocked && c.panel.ignoresMouseEvents, "slot \(String(describing: c.slot))")
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents
   do {
@@ -1128,6 +1151,15 @@ func glueScenario() async {
   let typed = await waitJS(c.webView, "const i = document.querySelector('[m-input=\"palette\"]'); return !!i && i.value === 'abc'")
   let typedValue = await js(c.webView, "return document.querySelector('[m-input=\"palette\"]')?.value ?? null")
   check("⌘T: what's typed reaches the palette's field (key events to the panel, its web view the first responder)", typed, "\(String(describing: typedValue))")
+  // No search provider or history needed. The native index answers in the
+  // same round trip, through the real bridge into the theme's results.
+  _ = await js(c.webView, """
+      const field = document.querySelector('[m-input="palette"]');
+      field.value = 'jupyter';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      """)
+  let homepage = await waitJS(c.webView, "return [...document.querySelectorAll('.result, .palette-row')].some(r => r.textContent.includes('jupyter.org'))")
+  check("⌘T: the offline website directory supplies a homepage through the native bridge", homepage)
   // ⌘A then a letter (Margin not the active app: the hosted app's menu bar, so Margin's web view sends the editing keys itself).
   if let selectAll = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.panel.windowNumber,
                                       context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0) {
@@ -1559,11 +1591,43 @@ func glueScenario() async {
       let took = Date().timeIntervalSince(t0)
       let last = await waitJS(c.webView, "return document.querySelectorAll('\(rowSelector)')[1]?.hasAttribute('m-hover') === true")
       let said = c.hoverPushes - burstStart
-      let frames = Int((took * 120).rounded(.up)) + 2
-      check("hover: a run of moves (100 in \(Int(took * 1000)) ms) said to the page once a frame at most (\(said), at most \(frames) at 120 Hz), the last place marked in the end",
+      let hz = c.hoverHz
+      let frames = Int((took * Double(hz)).rounded(.up)) + 2
+      check("hover: a run of moves (100 in \(Int(took * 1000)) ms) said to the page once a frame at most (\(said), at most \(frames) at \(hz) Hz), the last place marked in the end",
             said >= 2 && said <= frames && last, "said \(said) frames \(frames) last \(last)")
       c.pointerMoved(CGPoint(x: display.maxX - 200, y: display.midY), buttonsDown: false)
       _ = await waitJS(c.webView, "return !document.querySelector('[m-hover]')")
+      let rested = await until(2) { !c.hoverClockRunning }
+      check("hover: the frame clock and fallback stop when the pointer rests", rested)
+      // Hold the first reply across several display frames. The last position
+      // (including a leave) should be the only other one sent to WebKit.
+      for leave in [false, true] {
+        _ = await js(c.webView, """
+          const receive = marginApp.receive;
+          marginApp.receive = (m) => {
+            const result = receive(m);
+            if (JSON.parse(m).type !== 'hoverAt') return result;
+            marginApp.receive = receive;
+            return new Promise(resolve => window.releaseHover = () => { delete window.releaseHover; resolve(); });
+          };
+          """)
+        let start = c.hoverPushes
+        func move(_ i: Int) {
+          c.pointerMoved(CGPoint(x: display.minX + rows[i][0], y: display.minY + rows[i][1]), buttonsDown: false)
+        }
+        move(0)
+        let held = await waitJS(c.webView, "return !!window.releaseHover")
+        for i in 0..<4 {
+          move(i % 2)
+          try? await Task.sleep(for: .milliseconds(20)) // longer than a 60 Hz frame while the first delivery is held
+        }
+        if leave { c.pointerMoved(CGPoint(x: display.maxX - 200, y: display.midY), buttonsDown: false) }
+        let during = c.hoverPushes - start
+        _ = await js(c.webView, "window.releaseHover?.()")
+        let latest = await waitJS(c.webView, leave ? "return !document.querySelector('[m-hover]')" : "return document.querySelectorAll('\(rowSelector)')[1].hasAttribute('m-hover')")
+        check("hover: while WebKit is busy only the latest \(leave ? "leave" : "row") follows the first move",
+              held && during == 1 && latest && c.hoverPushes - start == 2, "held \(held), during \(during), total \(c.hoverPushes - start)")
+      }
     } else { check("two sidebar rows to hover", false) }
     // WebKit's own :hover left where it was (the row the pointer was over while Margin's panel was key: it follows no move
     // once the panel isn't), Margin's marks on another row: only the marked one lit (Tirth's recording, 2026-11-20: the

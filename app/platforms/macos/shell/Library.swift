@@ -181,6 +181,7 @@ final class Library {
     }
 
     func chatItem(_ id: String) -> JSONObject? { item("tabs", id) }
+    func address(ofItem id: String) -> String? { item("tabs", id)?["url"] as? String }
     func target(ofItem id: String) -> ItemTarget? { ItemTarget(json: item("tabs", id)?["target"]) }
     func space(ofItem id: String) -> String? { item("tabs", id)?["spaceId"] as? String }
 

@@ -4130,6 +4130,15 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         let want = CGRect(x: 775, y: 304, width: 230, height: 408)
         check("window mode: a fixed-size window (Calculator 230×408) centred in the page area, only moved", r == .shown(calculator.id, placed: true) && w.bounds(window: n) == want
               && w.calls.contains(frameCall(n, want, moved: true)), "\(String(describing: w.bounds(window: n))) \(w.calls)")
+        check("window mode: only a visible hosted app owns title controls", e.windowedAppPID(n) == p && e.windowedAppPID(n + 1) == nil)
+        let buttons = [8, 28, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) }
+        check("window mode: cover the standard controls only", MarginWindowController.titleButtonArea(buttons + [want]) == CGRect(x: 4, y: 5, width: 62, height: 20)
+              && MarginWindowController.titleButtonArea([want]) == nil && MarginWindowController.titleButtonArea([]) == nil)
+        let moved = want.offsetBy(dx: -150, dy: 90)
+        w.wins[n]?.frame = moved
+        e.windowDragged(pid: p, window: n)
+        for _ in 0..<3 { e.poll(); hostRun { await w.sleep(0.3) } }
+        check("window mode: leave Calculator where the user dragged it within the page", w.bounds(window: n) == moved)
         w.axCurrentOnly = true
         hostRun { await e.close(calculator.id) }
         check("window mode: Calculator closed: back at its own place, then quit; its saved frame as it was", w.frameAtQuit["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408)

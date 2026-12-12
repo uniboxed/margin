@@ -657,6 +657,11 @@ fn the_palettes_engine_and_suggestions() {
     *world.settings.borrow_mut() = json!({ "searchSuggestions": false });
     let r = ui(&s, "search.suggest", json!({ "windowId": 1, "query": "other" }));
     assert_eq!((r["value"]["result"]["on"].clone(), r.get("fetch")), (json!(false), None));
+    // The local index still answers with both history and online suggestions off.
+    *world.settings.borrow_mut() = json!({ "searchSuggestions": false, "keepHistory": false });
+    let local = ui(&s, "search.suggest", json!({ "windowId": 1, "query": " Jupyter " }));
+    assert_eq!(local["value"]["result"]["website"], "jupyter.org");
+    assert_eq!(local.get("fetch"), None);
     // An engine not Safari's: none, and the search back to Google's.
     assert_eq!(engine(json!("com.baidu.www"), json!("Baidu")), json!({ "engine": null }));
     *world.settings.borrow_mut() = Value::Null;

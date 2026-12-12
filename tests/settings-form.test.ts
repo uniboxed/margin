@@ -371,3 +371,13 @@ test('Settings › Apps (Margin.app\'s window on the Mac): hide apps from the Do
   assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'hideAppsFromDock'));
   assert.equal(categoryOf('hideAppsFromDock'), 'apps');
 });
+
+test('page toolbar is an app-wide appearance preference, off by default', () => {
+  const field = (settings = {}, features = { pageToolbar: true }) => settingsFields(settings, features).find((f) => f.id === 'pageToolbar');
+  assert.equal(field({}, { pageToolbar: false }), undefined);
+  assert.equal(categoryOf('pageToolbar'), 'appearance');
+  assert.equal(field()?.checked, false);
+  assert.equal(field({ pageToolbar: true })?.checked, true);
+  assert.deepEqual(saveField(field(), true, {}), { type: 'updateSettings', payload: { patch: { pageToolbar: true } } });
+  assert.equal(saveField(field(), 'true', {}), null);
+});
