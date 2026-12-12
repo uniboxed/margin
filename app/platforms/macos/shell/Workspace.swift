@@ -19,7 +19,7 @@ final class Workspace {
         return u
     }
     private let origin: URL?
-    init(server: String? = ProcessInfo.processInfo.environment["MARGIN_WORKSPACE_URL"]) {
+    init(server: String? = ProcessInfo.processInfo.environment["MARGIN_WORKSPACE_URL"] ?? "https://margin-workspace.margin-1f0.workers.dev") {
         origin = Self.origin(server)
     }
     private static let session: URLSession = {

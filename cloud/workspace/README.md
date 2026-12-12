@@ -1,7 +1,8 @@
 # Optional workspace server
 
 Margin for Mac can share an encrypted Easel or publish an appearance preset. This service is independent of the
-theme store. No server is selected by default. Each participant chooses the same trusted origin at launch.
+theme store. Margin uses `https://margin-workspace.margin-1f0.workers.dev` when someone shares or joins an
+Easel, opens Community or publishes a Boost. Local editing and the built-in gallery make no workspace requests.
 A local board stays independent when you share a copy. Keep the invitation somewhere private to rejoin later.
 The app does not keep a directory of invitations.
 
@@ -19,7 +20,10 @@ Open **View Easels**, create a board and choose **Share → Share a copy**. In a
 paste the invitation. Change different cards and let both windows catch up. **Keep a local copy** leaves the
 shared board available to other participants. **Stop sharing** removes it for everyone and saves a local copy.
 With a site open, choose **Boost Gallery**, pick a preset, adjust it and choose **Publish… → Publish style**.
-Open **Community** in the other window. Close and relaunch without the variable to disable the service.
+Open **Community** in the other window. Relaunch without the variable to return to Margin's server. An explicitly empty MARGIN_WORKSPACE_URL disables
+online workspace actions. The operator notes in [the theme service guide](../themes/README.md) cover the
+shared free quotas. Polling slows from every 2.4 seconds during collaboration to about twice a minute while
+unchanged and pauses while the document is hidden.
 
 ## Host your own
 
@@ -27,8 +31,7 @@ Use a dedicated origin. In this directory run `npx wrangler@4 dev --local --port
 Durable Objects, rate limiter and alarms locally. To publish from your own Cloudflare account, review billing,
 request limits and logging for that account, then run `npx wrangler@4 deploy`. The configuration creates the
 Room class and binds ROOMS and LIMIT. Use the resulting HTTPS origin as MARGIN_WORKSPACE_URL on both Macs.
-The client accepts only a bare HTTPS origin or HTTP on 127.0.0.1 and refuses redirects. No credentials or
-deployment are included in the repository.
+The client accepts only a bare HTTPS origin or HTTP on 127.0.0.1 and refuses redirects. No deployment credentials are included in the repository.
 
 ## Data and limits
 

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { buildSync } from 'esbuild';
+import { ThemeFile, themeFiles as createFileStore } from '../cloud/themes/src/files.ts';
+import { MemoryRoom } from '../cloud/workspace/scripts/dev.ts';
 import { handle } from '../cloud/themes/src/worker.ts';
 import { b64url, hex, unb64url, verifyEd25519, leadingZeroBits, signEd25519 } from '../cloud/themes/src/crypto.ts';
 import { networkOf } from '../cloud/themes/src/http.ts';
@@ -232,7 +234,7 @@ test('uploads: in review (not listed, not downloadable) until approved; then in 
   assert.equal(file.status, 200);
   assert.equal(file.headers.get('Content-Type'), 'application/zip');
   assert.deepEqual(new Uint8Array(await file.arrayBuffer()), zip);
-  // The index stays signed when it's served from R2 again.
+  // The index stays signed when it's served from file storage again.
   const again = await readIndex(env, indexKey, clock.now + 1);
   assert.equal(again.generation, index.generation);
 });
@@ -491,7 +493,7 @@ test('the index: rebuilt only when what it lists changed; signed over its exact 
   assert.deepEqual(first.themes, []);
   const puts = env.FILES.puts;
   await readIndex(env, indexKey, clock.now + 1);
-  assert.equal(env.FILES.puts, puts, 'served from R2, not rebuilt');
+  assert.equal(env.FILES.puts, puts, 'served from file storage, not rebuilt');
   const a = await install();
   await a.upload(themeZip('mine', '1.0.0'));
   await readIndex(env, indexKey, clock.now + 2);
@@ -552,11 +554,43 @@ test('npm run themes:keys: a signing key whose public half verifies its signatur
 
 test('the Worker bundles for Cloudflare: browser APIs only, no Node built-ins, well under the free plan\'s 3 MB', () => {
   const out = buildSync({
-    entryPoints: [fileURLToPath(new URL('../cloud/themes/src/worker.ts', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL('../cloud/themes/src/entry.ts', import.meta.url))],
     bundle: true, format: 'esm', platform: 'browser', target: 'es2022', write: false, logLevel: 'silent', minify: true,
   });
   assert.equal(out.errors.length, 0);
   const code = out.outputFiles[0].text;
   assert.ok(code.length < 1024 * 1024, `${code.length} bytes`);
   assert.equal(/\bprocess\.|require\(|node:/.test(code), false);
+});
+
+test('theme files on Workers Free round-trip 4 MiB, reject wrong bytes and keep the latest signed index', async () => {
+  const rooms = new Map<unknown, MemoryRoom>();
+  const files = createFileStore({
+    idFromName: name => name,
+    get(id) {
+      if (!rooms.has(id)) rooms.set(id, new MemoryRoom());
+      const object = new ThemeFile({ storage: rooms.get(id)! });
+      return { fetch: (input, init) => object.fetch(new Request(input, init)) };
+    },
+  });
+  const bytes = new Uint8Array(4 * 1024 * 1024);
+  bytes[0] = 4;
+  bytes[bytes.length - 1] = 27;
+  const hash = createHash('sha256').update(bytes).digest('hex');
+  await assert.rejects(files.put('bad', bytes, { sha256: 'invalid' }));
+  assert.equal(await files.get('bad'), null);
+  await files.put(hash, bytes, { sha256: hash });
+  const file = await files.get(hash);
+  assert.ok(file);
+  assert.equal(file.size, bytes.length);
+  assert.deepEqual(new Uint8Array(await new Response(file.body).arrayBuffer()), bytes);
+  const store = (generation: number, value: string) =>
+    files.put('index.json', value, { customMetadata: { generation: String(generation) } });
+  await store(0, 'A'.repeat(230000));
+  await store(2, 'latest');
+  await store(1, 'late');
+  const cached = await files.get('index.json');
+  assert.equal(cached?.customMetadata?.generation, '2');
+  assert.equal(await cached?.text(), 'latest');
+  assert.equal(rooms.get('index.json')?.data.size, 2, 'only the header and one part remain');
 });

@@ -30,8 +30,11 @@ func storeClientTests() {
         return StoreResponse(status: 0, body: Data())
     }
 
-    // Not open: nothing asked, and Settings says so.
-    let closed = ThemeStoreClient(root: tmp.appendingPathComponent("closed"), over: nil, send: send)
+    // The built-in endpoint is available, but constructing the client sends nothing.
+    let production = ThemeStoreClient(root: tmp.appendingPathComponent("production"), over: nil, send: send)
+    check("store client: the built-in store is configured without contacting it", production.isOpen && asked.isEmpty)
+    // An explicit disabled override stays local.
+    let closed = ThemeStoreClient(root: tmp.appendingPathComponent("closed"), over: ("", ""), send: send)
     let shut = wait { await closed.catalog(installed: []) }
     check("store client: a store that isn't open asks nothing", shut?["state"] as? String == "closed" && asked.isEmpty, "\(shut ?? [:]) \(asked)")
     check("…and makes no key", !fm.fileExists(atPath: tmp.appendingPathComponent("closed/key").path))

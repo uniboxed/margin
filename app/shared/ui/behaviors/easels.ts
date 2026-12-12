@@ -80,7 +80,9 @@ function createPanel(rt: Rt, closed: () => void) {
   let board: Board | null = null;
   let shared: { invite: string, revision: number, base: DocumentDrawing } | null = null;
   let checking = false, blocked = false;
-  let poll = 0;
+  // Poll promptly during collaboration, then ease off for a board left open all day.
+  let poll = 0, quiet = 0, nextRead = 0;
+  function resumeReads() { quiet = nextRead = 0; }
   function disconnect() {
     win.clearInterval(poll);
     shared = null;
@@ -194,6 +196,7 @@ function createPanel(rt: Rt, closed: () => void) {
   }
   function changed() {
     dirty = true;
+    resumeReads();
     report('Saving…');
     win.clearTimeout(timer);
     timer = win.setTimeout(() => void flush(), 280);
@@ -364,6 +367,7 @@ function createPanel(rt: Rt, closed: () => void) {
       sharing.hidden = true;
       edit({ ...(current ?? structuredClone(base)), revision: res.revision, id: uid() });
       if (current && JSON.stringify(current) !== JSON.stringify(base)) changed();
+      resumeReads();
       poll = win.setInterval(() => void refreshShared(), 2400);
       if (!join) { copy(shared.invite); void offer(false); }
     });
@@ -390,18 +394,25 @@ function createPanel(rt: Rt, closed: () => void) {
   }
   async function refreshShared() {
     const room = shared;
-    if (!room || transferring || checking || dirty || saving || gesture || doc.hidden || blocked) return;
+    if (!room || transferring || checking || dirty || saving || gesture || doc.hidden || blocked || Date.now() < nextRead) return;
     checking = true;
     const revision = room.revision;
     const data = await request({ op: 'read', invite: room.invite, revision });
     checking = false;
     if (transferring || room !== shared || !host.isConnected || revision !== room.revision || saving || dirty || gesture) return;
     if (data.error) {
+      nextRead = Date.now() + 30_000;
       if (data.error === 'gone') { win.clearInterval(poll); recover.hidden = false; }
       report(problem(data.error));
       return;
     }
-    if (data.revision === revision) { report('Shared · Saved'); return; }
+    if (data.revision === revision) {
+      quiet++;
+      if (quiet >= 12) nextRead = Date.now() + (quiet >= 24 ? 30_000 : 9_000);
+      report('Shared · Saved');
+      return;
+    }
+    resumeReads();
     const remote = documentDrawing(data.document);
     if (!remote || !(data.revision > revision)) { report(problem('invalid')); return; }
     room.base = remote;

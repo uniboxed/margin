@@ -31,9 +31,9 @@ For the hand checks use a test library in Margin.app on macOS with Safari hosted
    Open a preview in Split View and check the new pane is next to its opener. Verify a refused split leaves
    the preview in place. Check Archive search with the seven-day filter and return to All time.
 
-9. With no workspace URL, open **Boost Gallery**, try Paperback, copy its code and use it on a second site.
+9. Launch with an explicitly empty `MARGIN_WORKSPACE_URL`, open **Boost Gallery**, try Paperback, copy its code and use it on a second site.
    Verify the site stays unchanged until Save Boost. Community and Share should explain that sharing is off.
-10. Start the [workspace service](cloud/workspace/README.md) and use the same URL in two Mac windows. Share a
+10. Start the local [workspace service](cloud/workspace/README.md) and use the same URL in two Mac windows. Share a
     copy of an Easel and paste the invite in **View Easels → Join**. Move a card in one window and type in the
     other. Check both changes arrive. Edit the same text at once and recover a separate copy. Stop sharing,
     check the link no longer works and reopen the local original. Publish a Boost and try it from Community.
