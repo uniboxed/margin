@@ -1,13 +1,13 @@
 // The themes server's bindings, faked for Node's test runner (docs/THEME-STORE.md "Order": its SQL on Node's own
-// SQLite, the engine D1 runs): D1 on node:sqlite with the real migrations, R2 in memory (checking a put's sha256 as
-// R2 does), and the Limiter Durable Objects in memory, one instance per name, each handling one request at a time
+// SQLite, the engine D1 runs): D1 on node:sqlite with the real migrations, file storage in memory (checking a put's sha256 as
+// file storage does), and the Limiter Durable Objects in memory, one instance per name, each handling one request at a time
 // (a Durable Object is single-threaded and its input gate holds other requests while its storage is read or written,
 // which is all the Limiter awaits while it counts).
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { Limiter } from '../../cloud/themes/src/limits.ts';
-import type { D1Database, D1PreparedStatement, D1Result, D1Value, DurableObjectNamespace, DurableObjectStorage, Env, R2Bucket, R2ObjectBody, R2PutOptions } from '../../cloud/themes/src/types.ts';
+import type { D1Database, D1PreparedStatement, D1Result, D1Value, DurableObjectNamespace, DurableObjectStorage, Env, FileStore, FileBody, FileOptions } from '../../cloud/themes/src/types.ts';
 
 const MIGRATIONS = new URL('../../cloud/themes/migrations/', import.meta.url);
 
@@ -52,10 +52,10 @@ class FakeStatement implements D1PreparedStatement {
   async run(): Promise<D1Result> { return this.execute(); }
 }
 
-export class FakeR2 implements R2Bucket {
+export class FakeFiles implements FileStore {
   objects = new Map<string, { bytes: Uint8Array, customMetadata: Record<string, string> }>();
   puts = 0;
-  async get(key: string): Promise<R2ObjectBody | null> {
+  async get(key: string): Promise<FileBody | null> {
     const o = this.objects.get(key);
     if (!o) return null;
     return {
@@ -65,9 +65,9 @@ export class FakeR2 implements R2Bucket {
       text: async () => new TextDecoder().decode(o.bytes),
     };
   }
-  async put(key: string, value: Uint8Array | string, options: R2PutOptions = {}) {
+  async put(key: string, value: Uint8Array | string, options: FileOptions = {}) {
     const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value.slice();
-    if (options.sha256 && createHash('sha256').update(bytes).digest('hex') !== options.sha256) throw new Error('R2: the bytes\' SHA-256 isn\'t the one given');
+    if (options.sha256 && createHash('sha256').update(bytes).digest('hex') !== options.sha256) throw new Error('file storage: the bytes\' SHA-256 isn\'t the one given');
     this.puts++;
     this.objects.set(key, { bytes, customMetadata: { ...(options.customMetadata ?? {}) } });
     return {};
@@ -104,7 +104,7 @@ export class FakeLimiters implements DurableObjectNamespace {
   }
 }
 
-export type FakeEnv = Env & { DB: FakeD1, FILES: FakeR2, LIMITER: FakeLimiters };
+export type FakeEnv = Env & { DB: FakeD1, FILES: FakeFiles, LIMITER: FakeLimiters };
 
 /** An env with every binding and secret set (the signing key's public half returned for the tests to verify with). */
 export async function fakeEnv(over: Partial<Env> = {}): Promise<{ env: FakeEnv, indexKey: Uint8Array }> {
@@ -112,7 +112,7 @@ export async function fakeEnv(over: Partial<Env> = {}): Promise<{ env: FakeEnv, 
   const pkcs8 = Buffer.from(await crypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64');
   const indexKey = new Uint8Array(await crypto.subtle.exportKey('raw', pair.publicKey));
   const env = {
-    DB: new FakeD1(), FILES: new FakeR2(), LIMITER: new FakeLimiters(),
+    DB: new FakeD1(), FILES: new FakeFiles(), LIMITER: new FakeLimiters(),
     SIGNING_KEY: pkcs8, CHALLENGE_SECRET: 'c'.repeat(43), ADMIN_TOKEN: 'a'.repeat(43), POW_BITS: '8',
     ...over,
   } as FakeEnv;

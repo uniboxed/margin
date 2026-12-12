@@ -13,7 +13,7 @@ const folder = (id: string, parentId?: string, spaceId = 'personal'): Folder => 
 
 test('the pages\' rules: the caps, a folder\'s depth, a space\'s favorites, an address\'s key', () => {
   assert.equal(R.FAVORITES_CAP, 12);
-  assert.equal(R.MAX_FOLDER_DEPTH, 4);
+  assert.equal(R.MAX_FOLDER_DEPTH, 16);
   // a ⊃ b ⊃ c, and a cycle in stored data (x in y, y in x); w is another space's, in c.
   const folders = [folder('a'), folder('b', 'a'), folder('c', 'b'), folder('x', 'y'), folder('y', 'x'), folder('w', 'c', 'work')];
   const depths: [string | null, number][] = [['a', 0], ['b', 1], ['c', 2], ['x', 2], ['nope', 0], [null, 0]];

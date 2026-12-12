@@ -190,6 +190,7 @@ export function installToolbar(rt: Rt) {
         heading(url.host);
         row('Copy URL', 'copy', copy);
         row('Copy screenshot', 'camera', camera);
+        row('Site Boosts', 'controls', () => dispatch('boost.open'));
         row('Site permissions in Safari', 'permissions', () => void perform('permissions'));
         row('Extensions…', 'extensions', () => { close(); tools(where, true); });
         row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(dev));

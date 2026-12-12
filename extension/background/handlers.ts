@@ -10,7 +10,7 @@ import { api, isOwner, mutate, thisCopy } from './store.ts';
 import { importSetFrom } from '../shared/data-set.ts';
 
 // The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
-const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'fullscreenOnly', 'autoPeekPins', 'neverSleepSites'] as const;
+const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'fullscreenOnly', 'autoPeekPins', 'neverSleepSites', 'siteBoosts'] as const;
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openedByMargin } from './tabs.ts';
 import { mayLose } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
@@ -164,6 +164,7 @@ export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTa
 });
 // The quick windows of links from other apps (background/quick.ts, margin-core session/quick.rs).
 export const quickWindows = createQuickWindows({
+  focusWindow: (id) => api.windows.update(id, { focused: true }),
   createWindow: (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]) as Promise<{ id?: number, tabs?: { id?: number }[] } | null>,
   removeWindow: (id) => api.windows.remove(id),
   getTab: (id) => api.tabs.get(id),
@@ -482,6 +483,10 @@ export const handlers = {
     markMarginOpening();
     return quickWindows.open(message);
   },
+  async hostFocusQuick(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error("the app's request only");
+    return quickWindows.focus(message);
+  },
   async hostPromoteQuick(message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return quickWindows.promote(message);
@@ -549,9 +554,14 @@ export const handlers = {
     return hostedTabs.pageColor(tab.id as number, color);
   },
   // What a page plays (content/media.ts): the mini player's sources (background/media.ts).
+  async downloadRequested(_message: object, sender: BrowserMessageSender) {
+    if (!sender?.app && sender?.tab) hostedTabs.activity(sender.tab, 'download');
+    return null;
+  },
   async mediaState(report: MediaReportInput, sender: BrowserMessageSender) {
     const tab = sender?.tab;
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return null;
+    if (report?.playing === true) hostedTabs.activity(tab, report.video === true ? 'video' : 'audio');
     mediaHub.report({ id: tab.id, windowId: tab.windowId, url: tab.url, title: tab.title, mutedInfo: tab.mutedInfo }, report && typeof report === 'object' ? report : { playing: false });
     return true;
   },
@@ -578,8 +588,8 @@ export const handlers = {
     const itemId = hostedTabs.pipOf(tab.id as number) ?? hostedTabs.pipAgain(tab.id as number, state.itemId);
     if (!itemId) return false;
     if (state.playing === true) appLink.awake();
-    const { playing, ended, muted, time, duration, aspect, unavailable, title } = state;
-    return appLink.push(tab.windowId, { type: 'pipState', itemId, tabId: tab.id, playing, ended, muted, time, duration, aspect, unavailable, title });
+    const { playing, ended, muted, rate, time, duration, aspect, unavailable, title } = state;
+    return appLink.push(tab.windowId, { type: 'pipState', itemId, tabId: tab.id, playing, ended, muted, rate, time, duration, aspect, unavailable, title });
   },
   // Margin.app's picture in picture for one of its items' pages (background/hosted.ts pip).
   async hostPip(message: { itemId?: string, tabId?: number, url?: string, command?: string, arg?: unknown, width?: number, height?: number, fps?: number }, sender: BrowserMessageSender) {

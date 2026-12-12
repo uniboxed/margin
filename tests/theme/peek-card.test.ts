@@ -208,6 +208,24 @@ for (const [name, engine] of ENGINES) {
         assert.ok(await ev(() => T.rtPeekPage()), 'its page measured for the window');
         await ev(() => T.rtCard(null));
         await gone('Quick Tab, the app\'s null: gone');
+        if (id !== 'default') {
+          for (const keyboard of [true, false]) {
+            await ev(() => T.rtDispatch('quickTab.open'));
+            await ev(() => T.rtFrames(2));
+            await page.keyboard.type('https');
+            await page.locator('.quick-option').first().waitFor({ timeout: 3000 });
+            const suggestion = await ev(() => (window as any).__rt.runtime.vm.preview.suggestions[0]);
+            assert.equal(await page.locator('.quick-site').first().textContent(), suggestion.host);
+            if (keyboard) {
+              await page.keyboard.press('ArrowDown');
+              assert.equal(await page.locator('.quick-option.chosen').count(), 1);
+              await page.keyboard.press('Enter');
+            } else await page.locator('.quick-option').first().click();
+            assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![1].url, suggestion.url);
+            await ev(() => T.rtCard(null));
+            await gone('Quick Tab, local suggestion: gone');
+          }
+        }
         // A search; Escape closes it.
         await ev(() => T.rtDispatch('quickTab.open'));
         await ev(() => T.rtFrames(2));

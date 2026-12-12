@@ -238,6 +238,34 @@ fn quick_tab_with_nothing_hosted_the_spaces_new_tab_made_now() {
 }
 
 #[test]
+fn split_the_preview_beside_its_opener_in_one_edit() {
+    let (s, world, lib) = hosted();
+    // The hosting fixture's "b1" is a stand-in. Use a durable tab id accepted by the library.
+    lib.put("tabs", "t-b1", lib.lib.item("tabs", "b1").unwrap());
+    lib.delete("tabs", "b1");
+    set(&s, json!({"shown":{"put":[[1,"t-b1"]]},"open":{"put":[["t-b1","safari:s-default","s-default"]]}}));
+    assert!(!s.core().split_card(Some(1)));
+    let msg = json!({ "id": "p", "url": "https://docs.example.org/", "notAfter": later() });
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+    pump(&s, &world, out, &mut laid_out(&s));
+    let ask = || s.core().ui_request("peek.split", object(json!({"windowId":1})))["value"]["result"].clone();
+    lib.delete("spaces", "home");
+    assert_eq!(ask(), false);
+    assert!(s.core().open_card_in(1).is_some());
+    assert_eq!(lib.lib.live("tabs").len(), 1);
+    lib.put("spaces", "home", json!({ "name": "Home", "profile": "" }));
+    assert_eq!(ask(), true, "{:?}", s.done());
+    assert!(s.core().open_card_in(1).is_none());
+    let groups = lib.lib.live("splits");
+    let panes = groups.values().next().unwrap()["panes"].as_array().unwrap();
+    assert_eq!(panes[0], "t-b1");
+    let tab = lib.lib.item("tabs", panes[1].as_str().unwrap()).unwrap();
+    assert_eq!(tab["url"], "https://docs.example.org/");
+    assert_eq!(tab["target"]["profile"], "s-default");
+    assert_eq!(ask(), false);
+}
+
+#[test]
 fn expand_refused_the_card_closed_instead_and_made_its_tab_moved_then_shown() {
     let (s, world, lib) = hosted();
     let msg = json!({ "id": "p", "url": "https://docs.example.org/", "notAfter": later() });

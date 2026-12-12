@@ -71,7 +71,7 @@
               <div class="folder" m-class:open="{{g.open}}" m-drop="folder">
                 <button class="btn row folder-head" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder">
                   <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6 15.5 12l-6 6"></path></svg>
-                  <svg class="ico folder-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.2c0-1.5 1.2-2.7 2.7-2.7h3.1c.7 0 1.4.3 1.9.8l1 1h5.6c1.5 0 2.7 1.2 2.7 2.7v5.8c0 1.5-1.2 2.7-2.7 2.7H6.2a2.7 2.7 0 0 1-2.7-2.7Z"></path></svg>
+                  <m-if test="g.emoji"><span class="folder-mark" aria-hidden="true">{{g.emoji}}</span><m-else><svg class="ico folder-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.2c0-1.5 1.2-2.7 2.7-2.7h3.1c.7 0 1.4.3 1.9.8l1 1h5.6c1.5 0 2.7 1.2 2.7 2.7v5.8c0 1.5-1.2 2.7-2.7 2.7H6.2a2.7 2.7 0 0 1-2.7-2.7Z"></path></svg></m-else></m-if>
                   <span class="folder-name" m-rename="folder">{{g.name}}</span>
                 </button>
                 <m-if test="g.hasShown">
@@ -80,7 +80,7 @@
                       <m-if test="t.isFolder">
                         <button class="btn row folder-head nested" m-class:open="{{t.open}}" m-style:--depth="{{t.depth}}" m-attr:aria-expanded="{{t.open}}" m-action="folder.toggle" m-arg="{{t.id}}" m-drag="folder" m-drop="folder">
                           <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 6 15.5 12l-6 6"></path></svg>
-                          <svg class="ico folder-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.2c0-1.5 1.2-2.7 2.7-2.7h3.1c.7 0 1.4.3 1.9.8l1 1h5.6c1.5 0 2.7 1.2 2.7 2.7v5.8c0 1.5-1.2 2.7-2.7 2.7H6.2a2.7 2.7 0 0 1-2.7-2.7Z"></path></svg>
+                          <m-if test="t.emoji"><span class="folder-mark" aria-hidden="true">{{t.emoji}}</span><m-else><svg class="ico folder-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 8.2c0-1.5 1.2-2.7 2.7-2.7h3.1c.7 0 1.4.3 1.9.8l1 1h5.6c1.5 0 2.7 1.2 2.7 2.7v5.8c0 1.5-1.2 2.7-2.7 2.7H6.2a2.7 2.7 0 0 1-2.7-2.7Z"></path></svg></m-else></m-if>
                           <span class="folder-name" m-rename="folder">{{t.name}}</span>
                         </button>
                         <m-else>
@@ -219,7 +219,7 @@
             <button class="btn chip" aria-label="Switch to {{s.label}} space" title="{{s.label}}" m-attr:aria-pressed="{{s.active}}" m-class:on="{{s.active}}" m-style:--chip="{{s.color}}" m-action="space.switch" m-arg="{{s.id}}" m-drop="space">{{s.abbr}}</button>
           </m-for>
         </div>
-        <button class="btn round" aria-label="New folder or space" m-action="menu.open" m-arg="add">
+        <button class="btn round" aria-label="New folder, space or Easel" m-action="menu.open" m-arg="add">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"></path></svg>
         </button>
       </div>
@@ -362,10 +362,21 @@
               <span class="preview-host ellipsis">{{preview.host}}</span>
               <button class="btn pill preview-btn" m-attr:title="{{preview.labels.copyUrl}}" m-attr:aria-label="{{preview.labels.copyUrl}}" m-action="preview.copyUrl">{{preview.labels.copyUrl}}</button>
               <button class="btn pill primary preview-btn" m-action="preview.expand">{{preview.labels.expand}}</button>
+              <button class="btn pill preview-btn preview-more" m-attr:title="{{preview.labels.more}}" m-attr:aria-label="{{preview.labels.more}}" m-action="menu.open" m-arg="preview"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M4 6l4 4 4-4"/></svg></button>
             </m-else>
           </m-if>
           <button class="btn round preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 7.5l9 9M16.5 7.5l-9 9"></path></svg></button>
         </div>
+        <m-if test="preview.hasSuggestions">
+          <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
+            <m-for each="preview.suggestions" as="s">
+              <button class="quick-option" role="option" m-attr:aria-selected="{{s.selected}}" m-class:chosen="{{s.selected}}" m-action="quickTab.pick" m-arg="{{s.id}}">
+                <m-if test="s.icon"><img alt="" m-icon="{{s.icon}}"><m-else><span class="quick-letter">{{s.letter}}</span></m-else></m-if>
+                <span class="quick-name">{{s.title}}</span><span class="quick-site">{{s.host}}</span><span class="quick-source">{{s.source}}</span>
+              </button>
+            </m-for>
+          </div>
+        </m-if>
         <m-preview-page class="preview-page"></m-preview-page>
       </div>
     </div>

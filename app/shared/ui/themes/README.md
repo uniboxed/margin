@@ -526,8 +526,8 @@ host. Immutable: rows that didn't change are the same objects.
 - `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color`, `abbr`, `index` (from 0),
   `number` (its place counted from 1: Pixel's "2-1"), `tabCount`,
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
-  `pinnedFlat` (pre-order flattened list of all visible folders up to depth 4 and pins, each with `depth`),
-  `folders[]` (`name`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
+  `pinnedFlat` (pre-order flattened list of all visible folders up to 16 levels deep and pins, each with `depth`),
+  `pinsExpanded` (the pinned group in this window), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
   `splits[]` (`id`, `axis`, `active`, `panes[]`, `ratios`, `count`, `title`) and `hasSplits`,
   `today` (the other tabs, newest first), `hasToday`, `hasPinned`,
   `rows` and `hasRows` (the tab list as Arc draws it: `today` with each of `splits` one row in its newest pane's place,
@@ -598,7 +598,7 @@ host. Immutable: rows that didn't change are the same objects.
   `settings`, `platform`, `library` and `newSpace` (Arc's ends, below).
 - `library` (Arc's Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
   toward it shows it: its rows only then), `section` and `sections[]` (`id`, `label`, `active`: Media, Downloads,
-  Spaces, Boosts, Archived Tabs, Arc's order without its Easels), `search` (whether the section has a search field) with
+  Spaces, Boosts, Archived Tabs, with `downloads` marking where Arcadia adds the Easels button), `search` (whether the section has a search field) with
   `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (Arc's Filter beside it: Downloads and
   Archived Tabs; not in Margin yet), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
   "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
@@ -651,10 +651,21 @@ else is ignored and logged.
   `tab.rename`, `tab.setTitle`, `pin.open` (pin), `pin.reset` (drifted sticky pin),
   `pin.rename`, `pin.setTitle`.
 - Favorites: `favorite.open`, `favorite.add`, `favorite.remove`, `favorite.move`, `favorite.reset`.
-- Folders: `folder.toggle`, `folder.new`, `folder.newSubfolder`, `folder.newWithTab` (tab),
+- `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show it.
+- `folder.icon` takes a folder ID and opens the icon menu. `folder.setIcon` takes `{ folder, emoji }`.
+  An empty string restores the theme's default folder icon.
+- `folder.copyLinks` and `folder.easel` take a folder ID. They use the saved web addresses of its pins and descendants.
+- `tab.markdown`, `tab.preview` and `tab.easel` take a tab ID.
+- `boost.open` opens the site editor. The choice of site and its rules belong to Margin.
+- `library.filter` takes `toggle`, `all`, `today`, `week` or `month`. The archive exposes `library.ranges`,
+  `library.filtered` and `library.filtering` for drawing the choices.
+- `preview.split` opens the preview address alongside its opener. Quick Tab exposes `preview.suggestions` while
+  typing. Pass a row's string ID to `quickTab.pick`. Enter alone takes the field until an arrow key selects a row.
+- `easel.new` and `easel.open` open the editor and the list of boards. Both panels belong to Margin.
+- Folders: `folder.toggle`, `folder.new`, `folder.newIn` (parent folder), `folder.newWithTab` (tab),
   `folder.newWithPin` (pin), `folder.rename`, `folder.delete` (its pins stay).
 - Media Mini Player: `media.toggle`, `media.prev`, `media.next`, `media.mute`, `media.focus`.
-- The preview card and Quick Tab: `preview.close`, `preview.expand`, `preview.back`, `preview.forward`, `preview.copyUrl`, `preview.setSpace` (space), `quickTab.open`.
+- The preview card and Quick Tab: `preview.close`, `preview.expand`, `preview.openIn` (space), `menu.open` with `preview` for the chooser, `preview.back`, `preview.forward`, `preview.copyUrl`, `preview.setSpace` (space), `quickTab.open`.
 - Picture in picture for the page in front (Margin.app, docs/PICTURE-IN-PICTURE.md): `pip.open`. The floating video itself is Margin's own element, `<m-pip>`, over everything in the window (never in a theme's tree); a theme may restyle it with rules on `m-pip` and its pieces (`[m-pip-controls]`, `[m-pip-top]`, `[m-pip-middle]`, `[m-pip-bottom]`, `[m-pip-poster]`, `[m-pip-tab]`; `m-pip[m-paused]`, `[m-tucked]`, `[m-dragging]`, `[m-small]`, `[m-unavailable]`).
 - Link Rules: `linkRules.addHost` (a tab: always open its site in this space), `linkRules.remove` (rule), `linkRules.toggle` (rule).
 - Split View: `split.focus` (a pane's tab: the split shown with it focused), `split.add` (also `split.addPane`: a tab into the

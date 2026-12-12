@@ -47,12 +47,27 @@ extension Tests {
       lib.randomIds = { (0..<4).map { _ in n += 1; return "id\(n)x" } }
       return lib
     }
+    // The editor reads boards on demand through the same native bridge as the sidebar.
+    do {
+      let boards = tempFolder("easel-library")
+      defer { try? FileManager.default.removeItem(at: boards) }
+      let library = Library.open(dataRoot: boards, background: false)
+      let note: JSONObject = ["kind": "note", "x": 0, "y": 12, "color": 1, "text": "A local thought"]
+      let board: JSONObject = ["id": "draft-01", "title": "Ideas", "revision": 0, "cards": [note]]
+      let saved = library.perform("easel.save", board)
+      check("library: an Easel saved through the app", (saved.result as? JSONObject)?["revision"] as? Int == 1)
+      let first = (library.perform("easel.list").result as? [JSONObject])?.first
+      let read = library.perform("easel.read", ["id": "draft-01"]).result as? JSONObject
+      check("library: the list has a count, the drawing only on request", first?["count"] as? Int == 1 &&
+            first?["cards"] == nil && (read?["cards"] as? [JSONObject])?.first?["text"] as? String == "A local thought" &&
+            library.snapshot()["easels"] == nil)
+    }
     let lib = make()
     check("library: the rules' actions", Set(lib.actions).isSuperset(of: [
       "setSpace", "createSpace", "renameSpace", "deleteSpace", "orderSpaces", "moveTabToSpace", "moveTab", "pinTab", "unpin", "openPin",
       "movePin", "createFolder", "renameFolder", "setFolderOpen", "deleteFolder", "moveFolder", "activateTab", "newTab", "closeTab",
       "clearToday", "restoreArchive", "addItem", "updateItem", "itemClosed", "removeItem", "setSpaceProfile", "forgetWindow",
-    ]) && lib.actions.count == 58 && lib.actions.contains("arrangeSplit"))
+    ]) && lib.actions.count == 59 && lib.actions.contains("arrangeSplit") && lib.actions.contains("setFolderIcon"))
     check("library: empty at first, not imported", lib.spaces().isEmpty && lib.items().isEmpty && !lib.isImported)
     var told: [Set<String>] = []
     // (Each observer reads the library again, as Margin's window does during the core's call.)

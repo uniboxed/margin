@@ -67,6 +67,7 @@ import AppKit
 import ImageIO
 import MarginCore
 import WebKit
+import UniformTypeIdentifiers
 
 // Where Margin's windows get their spaces (the library's, LibraryWindowSource). `stateText()`: the whole state as
 // its JSON text, in the shape pages draw (types/margin.d.ts State, as shared/stored.ts fromStorage gives it), pushed as
@@ -2361,7 +2362,69 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return item.setData(bytes, forType: NSPasteboard.PasteboardType(type)) ? item : nil
     }
 
+    // The panel owns the path. The page only supplies an initial name and one of two export formats.
+    private let workspace = Workspace()
+    private var easelPanelOpen = false
+    private func easelFile(_ type: String, _ payload: JSONObject) async throws -> JSONObject {
+        guard !easelPanelOpen else { return ["ok": false, "error": "A file panel is already open"] }
+        easelPanelOpen = true
+        defer { easelPanelOpen = false }
+        let pick = type == "easel.picture"
+        let format = payload["format"] as? String
+        let panel: NSSavePanel
+        if pick {
+            let open = NSOpenPanel()
+            open.title = "Add an Image to the Easel"
+            open.allowedContentTypes = [.jpeg, .png, .webP]
+            open.canChooseDirectories = false
+            open.allowsMultipleSelection = false
+            panel = open
+        } else {
+            guard format == "png" || format == "html" else { return ["ok": false, "error": "Unknown export format"] }
+            let save = NSSavePanel()
+            save.allowedContentTypes = format == "png" ? [.png] : [.html]
+            let name = String((payload["name"] as? String ?? "Easel").prefix(100)).replacingOccurrences(of: "/", with: "-")
+            save.nameFieldStringValue = name + (format == "png" ? ".png" : ".html")
+            panel = save
+        }
+        panel.collectionBehavior = [.fullScreenAuxiliary, .moveToActiveSpace]
+        NSApp.activate()
+        let answer = await withCheckedContinuation { done in panel.begin { done.resume(returning: $0) } }
+        guard answer == .OK, let url = panel.url else { return ["ok": true, "result": false] }
+        if pick {
+            let data = try await Task.detached {
+                let file = try FileHandle(forReadingFrom: url)
+                defer { try? file.close() }
+                return try file.read(upToCount: 12 * 1024 * 1024 + 1) ?? Data()
+            }.value
+            guard !data.isEmpty, data.count <= 12 * 1024 * 1024 else {
+                return ["ok": false, "error": "Choose a picture up to 12 MB"]
+            }
+            let mime = data.starts(with: [0xff, 0xd8]) ? "image/jpeg" : data.starts(with: [137, 80, 78, 71]) ? "image/png" : "image/webp"
+            return ["ok": true, "result": "data:" + mime + ";base64," + data.base64EncodedString()]
+        }
+        guard let content = payload["content"] as? String, content.utf8.count <= 72 * 1024 * 1024 else {
+            return ["ok": false, "error": "The export is too large"]
+        }
+        let saved = try await Task.detached {
+            let data: Data
+            if format == "png" {
+                guard let bytes = Data(base64Encoded: content), bytes.starts(with: [137,80,78,71,13,10,26,10]) else { return false }
+                data = bytes
+            } else {
+                guard content.hasPrefix("<!doctype html>") else { return false }
+                data = Data(content.utf8)
+            }
+            try data.write(to: url, options: .atomic)
+            return true
+        }.value
+        return saved ? ["ok": true, "result": true] : ["ok": false, "error": "Invalid export"]
+    }
+
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject {
+        if type == "workspace" { return ["ok": true, "result": await workspace.request(payload)] }
+        if type == "downloads" { return ["ok": true, "result": await workspace.downloads(payload)] }
+        if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
         if type == "pageTool" { return await pageTool(payload) }
         // The window's own full screen (ui/actions.ts window.fullscreen's request), not the source's.
         if type == "toggleFullscreen" {

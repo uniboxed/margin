@@ -36,9 +36,9 @@ pub const MAX_ENTRIES: usize = 5000;
 /// A server's words shown as they are, at most this long.
 const MAX_WORDS: usize = 300;
 
-/// Margin's theme store: its address and the index's public key (base64url), set once it's deployed (cloud/themes/
-/// README.md). `None`: not open yet, and Settings says so.
-pub const STORE: Option<(&str, &str)> = None;
+/// Public endpoint and pinned Ed25519 verification key. The signing key stays in the Worker.
+pub const STORE: Option<(&str, &str)> =
+    Some(("https://margin-themes.margin-1f0.workers.dev", "Xt2alvy1FMukY3Qm9oVR2_NnQdFXE9JsZxquHmnTbuQ"));
 
 /// Where the store is, for this run.
 #[derive(Clone, Debug, PartialEq)]

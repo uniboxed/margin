@@ -226,6 +226,15 @@ fn a_link_from_elsewhere_opens_a_quick_window_where_the_person_is_no_item_made()
     assert!(!acts(&world).iter().any(|a| a[0] == json!("activateMargin")), "Margin left where it is");
     let q = s.core().quick_windows();
     assert_eq!((q.len(), q[0].window, q[0].space.as_deref()), (1, Some(300), Some("home")));
+    let (again, way) = from_elsewhere(&s, &world, "https://news.example/story", &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostFocusQuick" => json!({ "result": { "windowId": 300,
+            "bounds": { "left": 142, "top": 67, "width": 600, "height": 440 } } }),
+        c => quick_made(c),
+    });
+    assert_eq!(way, json!("quick"));
+    assert_eq!(asked(&again, "hostFocusQuick")[0]["quickId"], "quick-1");
+    assert!(asked(&again, "hostQuickWindow").is_empty());
+    assert_eq!(s.core().quick_windows().len(), 1);
     // A second one while the first is open: a step right and down, as Little Arc's.
     let (seen, _) = from_elsewhere(&s, &world, "https://news.example/two", &mut quick_made);
     assert_eq!(

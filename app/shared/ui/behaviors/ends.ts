@@ -32,12 +32,12 @@ export function installEnds(rt: Rt) {
   }
   function closeLibrary() {
     if (!lib().open) return true;
-    rt.setUi({ library: { ...lib(), open: false, peek: false, query: '' } });
+    rt.setUi({ library: { ...lib(), open: false, peek: false, query: '', filtering: false, range: 'all' } });
     return true;
   }
   function section(id: string) {
     if (!(LIBRARY_SECTIONS as readonly string[]).includes(id)) return false;
-    rt.setUi({ library: { ...lib(), section: id, query: '' } });
+    rt.setUi({ library: { ...lib(), section: id, query: '', filtering: false, range: 'all' } });
     return true;
   }
 

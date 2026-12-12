@@ -2,20 +2,25 @@
 # (SIGNING_KEY, CHALLENGE_SECRET, ADMIN_TOKEN, later the Claude API key) are set with `wrangler secret put`, never
 # written in this repo (npm run themes:keys makes the first three; cloud/themes/README.md).
 name = "margin-themes"
-main = "src/worker.ts"
+main = "src/entry.ts"
 compatibility_date = "2026-10-01"
 workers_dev = true
+preview_urls = false
 
 [[d1_databases]]
 binding = "DB"
 database_name = "margin-themes"
-# `wrangler d1 create margin-themes` prints the id to put here.
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "4d864628-3e89-416e-8d81-f67ec132ee66"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "margin-themes"
+[[durable_objects.bindings]]
+name = "THEME_FILES"
+class_name = "ThemeFile"
+
+[[ratelimits]]
+name = "PUBLIC_READS"
+namespace_id = "1003"
+simple = { limit = 120, period = 60 }
 
 [[durable_objects.bindings]]
 name = "LIMITER"
@@ -24,7 +29,7 @@ class_name = "Limiter"
 # SQLite-backed: the only kind on the free plan.
 [[migrations]]
 tag = "v1"
-new_sqlite_classes = ["Limiter"]
+new_sqlite_classes = ["Limiter", "ThemeFile"]
 
 [vars]
 # The proof of work's zero bits: 28 is about 1.6 s on an M-series Mac's cores (margin-core, measured 2026-11-25), a

@@ -149,8 +149,8 @@ export async function buildIndex(env: Env, now: number): Promise<{ generation: n
 
 /**
  * GET /v1/index: {"index": "<its JSON, as text>", "signature": "<Ed25519 over INDEX_CONTEXT + the text, base64url>"}.
- * Kept in R2 with its generation, and rebuilt (and signed) only when D1's generation has moved on: a request costs
- * one row read and one R2 read. Two rebuilds at once can store out of order; the next request sees the older
+ * Kept in file storage with its generation, and rebuilt (and signed) only when D1's generation has moved on: a request costs
+ * one row read and one file storage read. Two rebuilds at once can store out of order; the next request sees the older
  * generation and rebuilds again.
  */
 export async function index(env: Env & { SIGNING_KEY: string }, now: number): Promise<Response> {

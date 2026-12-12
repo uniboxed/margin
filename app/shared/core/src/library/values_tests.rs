@@ -155,8 +155,17 @@ fn made() -> LibState {
             }),
         ]),
         folders: Rc::new(vec![
-            Rc::new(Folder { id: s("f-1"), space_id: s("a"), name: s("F"), open: true, pos: None, parent_id: None }),
             Rc::new(Folder {
+                emoji: None,
+                id: s("f-1"),
+                space_id: s("a"),
+                name: s("F"),
+                open: true,
+                pos: None,
+                parent_id: None,
+            }),
+            Rc::new(Folder {
+                emoji: None,
                 id: s("f-2"),
                 space_id: s("a"),
                 name: s("G"),

@@ -854,6 +854,27 @@ impl Core {
         self.close_card(Some(w), "⌘W", true)
     }
 
+    /// Use the same atomic edit as opening a palette result beside a tab. The preview
+    /// stays usable if its opener disappeared or the split cannot accept another pane.
+    pub(crate) fn split_card(&self, window: Option<i64>) -> bool {
+        let Some(w) = self.ports.window(window) else { return false };
+        let Some(c) = self.open_card_in(w) else { return false };
+        let Some(space) = self.space_of_item(&c.opener) else { return false };
+        let target = Target::Web { browser: self.browser_of(&c.profile), profile: Some(c.profile.clone()) };
+        let payload = object(json!({
+            "windowId": w, "url": c.url, "title": c.title, "spaceId": space, "target": target.json(),
+            "split": true, "nextTo": c.opener, "beside": c.opener, "side": "right",
+        }));
+        let outcome = self.library.perform("newTab", &payload);
+        if !outcome.ok {
+            self.note(format!("Preview: split refused ({})", outcome.error.as_deref().unwrap_or("unknown")));
+            return false;
+        }
+        self.close_card(Some(w), "Open in Split View", false);
+        self.push_peek(w, None);
+        true
+    }
+
     /// Expand: the card's page a new item of its space, its tab moved into the profile's main window (its page kept),
     /// shown as main; the card window parked for the next preview.
     pub(crate) fn expand_card(&self, window: Option<i64>, space: Option<&str>) {

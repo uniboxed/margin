@@ -63,6 +63,12 @@ impl Core {
         if crate::library::history::address(url).is_none() {
             return;
         }
+        if let Some(kind) = json::string(msg.get("activity")) {
+            if self.ports.settings().get("keepHistory").and_then(Value::as_bool) != Some(false) {
+                self.perform(HISTORY_VISIT, object(json!({"item":item,"url":url,"activity":kind})));
+            }
+            return;
+        }
         // (Its row follows its page, as in Arc: the address and title it shows now (the library's `updateItem`, its
         // rule); the person's own name for it, a rename (`customTitle`), kept over them. History kept or not.)
         let mut page = json!({ "tabId": item, "url": url });

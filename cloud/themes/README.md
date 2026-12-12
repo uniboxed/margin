@@ -1,7 +1,7 @@
 # Margin's themes server
 
 A Cloudflare Worker on the free plan (docs/THEME-STORE.md). It registers each install's anonymous key, takes uploads
-with a cheap check, keeps them for review, and serves a signed index and the packages. It isn't deployed yet.
+with a cheap check, keeps them for review, and serves a signed index and the packages. It serves `https://margin-themes.margin-1f0.workers.dev`.
 
 | Route | What |
 |---|---|
@@ -19,7 +19,7 @@ signs is in `src/store.ts`. The limits are one table, `RATES` in `src/limits.ts`
 
 ## Tests
 
-`node --test tests/cloud-themes.test.ts`, on fakes of D1 (Node's SQLite with the migrations here), R2 and the Limiter
+`node --test tests/cloud-themes.test.ts`, on fakes of D1 (Node's SQLite with the migrations here), file storage and the Limiter
 Durable Objects (tests/cloud-themes/fakes.ts). `npm test` and `npm run test:quick` run them, and `npm run typecheck`
 checks this code.
 
@@ -33,22 +33,39 @@ in memory) and prints its address, index key and review password. Margin.app use
 `MARGIN_THEME_STORE_URL` and `MARGIN_THEME_STORE_KEY` set to the first two; the app's end-to-end checks
 (tools/app-tests/e2e-store.swift) start it themselves.
 
-## Deploying (once)
+## Operating the two Workers
 
-From `cloud/themes/`, logged in with `npx wrangler login`:
+The theme and workspace Workers share the **margin** account. Select its account ID explicitly with
+`CLOUDFLARE_ACCOUNT_ID` when using Wrangler. Check `npx wrangler@4 whoami` and confirm Workers Free and
+no paid subscriptions in the account before deployment. Keep the free workers.dev routes. No custom domain,
+R2 bucket, paid observability destination, image service, browser rendering or AI provider is required.
 
-1. `npx wrangler d1 create margin-themes`, then put the id it prints into `wrangler.toml`'s `database_id`.
-2. `npx wrangler d1 migrations apply margin-themes --remote`.
-3. `npx wrangler r2 bucket create margin-themes`.
-4. `npm run themes:keys -- SIGNING_KEY CHALLENGE_SECRET ADMIN_TOKEN` (from the repo's root). It makes each secret and
-   puts it straight into the Worker's secrets, so none is written down. It prints two things: the index's public key
-   and the review page's password (keep it in your password manager). Make `SIGNING_KEY` only once: a new one means
-   every Margin before it can no longer verify the index.
-5. `npx wrangler deploy`. The address is `https://margin-themes.<your subdomain>.workers.dev` until there's a domain.
-   The address and the index's public key go into margin-core's `data::theme_store::STORE`: Settings' Themes says
-   "not open yet" until they're there.
-6. In the dashboard, add the free plan's one rate-limiting rule for `/v1/index` and `/v1/packages/*` (the public reads),
-   and look at the Worker's CPU time for the first uploads.
+- [Workers Free](https://developers.cloudflare.com/workers/platform/limits/) allows 100,000 requests per
+  account per day and 10 ms of CPU per invocation. Large uploads can fail if they run out of CPU.
+- [D1 Free](https://developers.cloudflare.com/d1/platform/pricing/) allows five million rows read and
+  100,000 written per day, with 5 GB in total. The catalog uses one database.
+- [SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) have separate
+  request, duration, storage and row limits. These cover the theme files, limiter, Easels and gallery.
+  Daily quotas reset at midnight UTC. Storage limits require freeing space. Exceeding free limits can interrupt
+  both services. Leave the account on Free to avoid metered overages. Rate limits reduce traffic but do not
+  enforce the account's billing plan.
 
-The Claude API key for generation (step 5) is pasted by hand with `npx wrangler secret put ANTHROPIC_API_KEY`, never
-into code or a message.
+### Updates
+
+1. Run the repository tests. In each changed Worker's own directory run `npx wrangler@4 deploy --dry-run`
+   and review its bindings. Run `npx wrangler@4 d1 migrations list margin-themes --remote` for themes.
+   Apply outstanding reviewed migrations with `npx wrangler@4 d1 migrations apply margin-themes --remote`.
+2. Deploy the changed Worker with `npx wrangler@4 deploy`. Reuse its existing secrets. Never rerun key
+   generation for a deployed store. Replacing the signing key invalidates verification in shipped clients.
+3. Check the signed index using the key in Margin, the challenge endpoint and the review page's sign-in
+   requirement. Test a disposable encrypted board with two clients, end sharing and check the link is retired.
+   Confirm both services still use only the listed bindings and the account still has no paid subscriptions.
+
+### Independent installations
+
+Create a new database with `npx wrangler@4 d1 create margin-themes`, replace the database ID in this directory's
+Wrangler configuration and apply the migrations. For a new store only, generate SIGNING_KEY, CHALLENGE_SECRET
+and ADMIN_TOKEN using the repository's `npm run themes:keys` command with those three names. Use a private
+terminal and save the displayed review password securely. Set your own URL and public verification key in
+`app/shared/core/src/data/theme_store.rs`. See [the workspace guide](../workspace/README.md) for its separate
+origin. Keep the admin credentials and private signing material out of the app and repository.

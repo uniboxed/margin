@@ -33,19 +33,17 @@ still run no JS and load nothing from outside their package.
 Margin.app ──────────────► themes server (Cloudflare Worker)
   Settings › Themes (Margin's own)       /v1/themes …    D1: users, themes, versions, reports, ledger
   Share, Generate, Load unpacked         /v1/generate ─► Claude API (key in a Worker secret)
-  install: verify signature,             R2: packages, screenshots
+  install: verify signature,             SQLite Durable Objects: packages, signed index
     the same import check + preview      Browser Rendering: the screenshots, rendered from the package
 ```
 
 - **Server code in this repo** (`cloud/themes/`, TypeScript, Wrangler), next to the app's code it shares (the zip
   reader's caps, `theme.json`'s schema). Secrets (the API key, the signing key)
-  live only in Worker secrets. The repo is public: no names, addresses or keys in code, logs or issues.
-- **Cloudflare, on the free plan** (Tirth, 2026-11-25: no $5 plan): Workers (the API), D1 (records), R2 (files),
-  Durable Objects (per-person limits, counted exactly: SQLite-backed ones are free since April 2025), Browser Rendering
-  (screenshots: 10 minutes of browser time a day, 3 at once), the free `*.workers.dev` address until there's a domain.
-  The free plan's daily allowances: 100,000 requests (Workers and Durable Objects each), D1 5 million rows read and
-  100,000 written, R2 10 GB. Each is a hard stop (an error until 00:00 UTC), never a bill. Upgrade only when they're
-  reached.
+  live only in Worker secrets. The repo contains the public service URL, database identifier and verification key.
+  Keep signing credentials and the review password out of code, logs and issues.
+- **Cloudflare Workers Free** hosts the API on workers.dev, D1 keeps records and SQLite-backed Durable Objects
+  hold files and count limits. See [deployment and quota notes](../cloud/themes/README.md). R2 has metered
+  overages and is excluded. Browser Rendering and generation are outside this deployment.
 - **The free plan gives a request 10 ms of CPU**, and Margin's full theme check takes about 18–35 ms (measured on an M-series
   Mac: Arcadia, Pixel, Material). So the server never runs it. The check that matters already runs on every device:
   Margin checks a theme before it's uploaded and every time it's installed or loaded, and refuses it there. The server
@@ -106,7 +104,7 @@ update a theme, so each install has a key of its own:
   1. checks the signature, and the key's and the network's rates (5 uploads a day per key, 20 per network);
   2. checks its size, its zip's shape and caps and its `theme.json` (the full check is the app's, before it uploads and
      on every device that installs it: the free plan's 10 ms of CPU is too little for it here);
-  3. stores the package in R2 under its sha256;
+  3. stores the package in a SQLite-backed Durable Object named by its SHA-256;
   4. renders screenshots with Browser Rendering (the theme's own template over a fixed sample state, light and dark:
      never a picture the uploader sent);
   5. records a version, in review.

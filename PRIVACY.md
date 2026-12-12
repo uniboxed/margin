@@ -1,7 +1,7 @@
 # Privacy
 
-Margin collects nothing about you. It has no accounts, no analytics, no ads and no servers, and it never sends your
-browsing anywhere.
+Margin keeps browsing history on your device. It has no accounts, analytics or ads. Optional sharing in the Mac
+app uses Cloudflare when you choose an online feature.
 
 ## What stays on your device
 
@@ -30,10 +30,18 @@ browsing anywhere.
   Margin never reads your browser's own history. Settings › Browsing: "Keep history" turns it off (nothing more is
   kept and none is shown; it offers to clear what was kept); "Clear history…" removes the last hour, today or all of
   it; a page's ✕ in the command bar removes it.
+- **Media and Downloads** use the same history entries and clearing controls. A visit can record audio or video
+  playback and clicks on explicit download links. Margin keeps the source page, without the media or download
+  address. A request may have failed or been cancelled. Choosing a folder on your Mac also shows its recent files
+  in that window. Disconnect or close the window to forget the folder. Clearing history leaves the files alone.
+- **Easels and Boosts** stay local unless you choose to share them. A local file export or copy to the clipboard
+  can include the links, notes and pictures you added.
 - **The link between the extension and Margin.app** is a connection on your own computer (`127.0.0.1`) protected by
   a secret only the two of them know. Nothing on it goes over the network.
 
-## The only requests Margin makes
+## Requests for pages you visit
+
+Margin makes these requests without cookies for sites you visit.
 
 - **Search engine suggestions** in Margin's command bar are on by default. As you type, Margin can send search
   text to your selected engine for suggestions, without cookies. Turn off “Show search suggestions in the command
@@ -44,9 +52,32 @@ browsing anywhere.
   of its addresses): Margin reads it to fit the page beside its interface. Only sheets the page itself uses, and
   never one on a local network unless the page is on one too.
 
+## Optional workspace sharing
+
+The Mac app uses `margin-workspace.margin-1f0.workers.dev` for the actions below. You can
+[override or disable that server](cloud/workspace/README.md). Local Easels, featured Boosts, codes, file
+lists and history work offline.
+
+- **Share a copy** sends an encrypted copy of the whole Easel. **Join** reads that shared copy. While it is open,
+  edits go to the server and Margin checks for changes. The operator can see your IP address, timing, the room
+  identifier, revision and encrypted size. Keep the invitation private. It contains the key, and anyone with it
+  can read, change or end sharing. Paste it into Margin, even if it looks like a web address. Anyone who receives
+  the link can keep a copy. The supplied server removes shared content on Stop sharing or after 30 days without
+  edits. Neither action deletes anyone's local copies.
+- **Community** fetches public Boost settings. **Publish style** sends color, typeface, size, motion and image
+  settings. These are public and may be copied. Margin excludes your site address, account details and page
+  content. There is no individual publisher record or withdrawal control.
+
 ## Themes
 
 Themes you import are HTML and CSS only. They're shown in a page that can't run scripts or reach the network.
+
+Opening the theme catalog in Settings requests a signed list from `margin-themes.margin-1f0.workers.dev`.
+Installing a theme downloads its package. The service sees the connection's IP address and timing. When you
+share a theme or send a report, Margin registers a public key for this installation and signs submissions with
+the corresponding private key on your Mac. Uploads include the package, display name and tags. Published themes
+are public. Reports include the reason and any note you submit. The service retains a keyed hash of the
+reporter's network to count reports from distinct networks.
 
 ## Permissions
 

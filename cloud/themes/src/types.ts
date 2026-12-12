@@ -1,4 +1,4 @@
-// What the server uses of Cloudflare's bindings (D1, R2, Durable Objects), as types of its own: the subset it calls,
+// What the server uses of Cloudflare's bindings (D1, files, Durable Objects), as types of its own: the subset it calls,
 // so the code type-checks with the repo's TypeScript alone, and the tests' fakes (tests/cloud-themes/fakes.ts) fill
 // the same shapes on Node's SQLite and in memory.
 
@@ -22,23 +22,23 @@ export interface D1Database {
   batch(statements: D1PreparedStatement[]): Promise<D1Result[]>;
 }
 
-export interface R2ObjectBody {
+export interface FileBody {
   body: ReadableStream<Uint8Array>;
   size: number;
   customMetadata?: Record<string, string>;
   text(): Promise<string>;
 }
 
-export interface R2PutOptions {
+export interface FileOptions {
   httpMetadata?: { contentType?: string };
   customMetadata?: Record<string, string>;
-  /** R2 refuses the write if the bytes' SHA-256 isn't this (hex). */
+  /** file storage refuses the write if the bytes' SHA-256 isn't this (hex). */
   sha256?: string;
 }
 
-export interface R2Bucket {
-  get(key: string): Promise<R2ObjectBody | null>;
-  put(key: string, value: Uint8Array | string, options?: R2PutOptions): Promise<unknown>;
+export interface FileStore {
+  get(key: string): Promise<FileBody | null>;
+  put(key: string, value: Uint8Array | string, options?: FileOptions): Promise<unknown>;
 }
 
 export interface DurableObjectStub {
@@ -62,7 +62,7 @@ export interface DurableObjectState {
 /** The Worker's bindings (cloud/themes/wrangler.toml) and secrets (`wrangler secret put`). */
 export interface Env {
   DB: D1Database;
-  FILES: R2Bucket;
+  FILES: FileStore;
   LIMITER: DurableObjectNamespace;
   /** The index's signing key: Ed25519, PKCS #8, base64 (npm run themes:keys). Its public half is in Margin. */
   SIGNING_KEY?: string;

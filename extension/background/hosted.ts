@@ -33,7 +33,7 @@ type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, 
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
 /** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
-const PIP_COMMANDS = new Set(['start', 'stop', 'toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'keyframe', 'size']);
+const PIP_COMMANDS = new Set(['start', 'stop', 'toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'rate', 'keyframe', 'size']);
 /** What of the browser's tabs API this uses (the extension's `api.tabs`, a test's stand-in). */
 export type HostedTabsApi = {
   get(id: number): Promise<Tab>,
@@ -158,6 +158,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   // Never a private window's tab, a tab that isn't an item's (the person's own), one outside the windows the app hosts,
   // or the preview card's. Only web pages: the app takes no other, so none is sent.
   const visits = new Map<number, string>(); // tab → the address and title last said ("url\ntitle")
+  // Autoplay can be reported before the initial load finishes. Retain only the matching pending page.
+  type Activity = 'audio' | 'video' | 'download';
+  const pendingActivity = new Map<number, { item: string, url: string, kinds: Set<Activity> }>();
   const hostedWindow = (id: number) => made.has(id) || shownIn.has(id) || cards.has(id);
   const hostedItemTab = (tabId: number, windowId: number) => {
     const item = [...byItem.entries()].find(([, t]) => t === tabId)?.[0];
@@ -180,6 +183,13 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     visits.set(tabId, both);
     if (visits.size > 500) visits.delete(visits.keys().next().value!);
     push(tab.windowId, { type: 'visit', itemId: item, tabId, url, title, load });
+    if (load) {
+      const pending = pendingActivity.get(tabId);
+      pendingActivity.delete(tabId);
+      if (pending?.item === item && pending.url === url) {
+        for (const activity of pending.kinds) push(tab.windowId, { type: 'visit', itemId: item, tabId, url, activity, load: false });
+      }
+    }
   }
   // A hosted item's sound, for Margin's rows (the mini player, Unmute: margin-core session/route.rs `item_sound`): its
   // tab's own `audible` and `mutedInfo`, said as `hostSound { itemId, audible, muted }` when they change (the tab changes
@@ -403,6 +413,21 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       colors.set(tabId, color);
       if (colors.size > COLORS_KEPT) colors.delete(colors.keys().next().value!);
       return true;
+    },
+    activity(tab: { id?: number, windowId?: number, incognito?: boolean, url?: string, status?: string }, activity: Activity) {
+      if (tab.incognito || tab.id == null || tab.windowId == null || !hostedItemTab(tab.id, tab.windowId)) return;
+      const url = tab.url;
+      if (!url || !/^https?:\/\//i.test(url) || url.length > 8192) return;
+      const itemId = [...byItem].find(([, id]) => id === tab.id)?.[0];
+      if (!itemId) return;
+      if (tab.status === 'loading') {
+        const pending = pendingActivity.get(tab.id);
+        if (pending?.item === itemId && pending.url === url) pending.kinds.add(activity);
+        else pendingActivity.set(tab.id, { item: itemId, url, kinds: new Set([activity]) });
+        if (pendingActivity.size > 100) pendingActivity.delete(pendingActivity.keys().next().value!);
+        return;
+      }
+      push(tab.windowId, { type: 'visit', itemId, tabId: tab.id, url, activity, load: false });
     },
     /** For the tests: the item each tab is tagged with. */
     tags: () => new Map(byItem),
@@ -795,6 +820,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         sayCard(tab);
         return true;
       }
+      if (change?.status === 'loading') pendingActivity.delete(tabId);
       visit(tabId, change ?? {}, tab);
       if (change && ('audible' in change || 'mutedInfo' in change)) sound(tabId, tab);
       // (Its page's icon as the browser has it, Chrome's and Edge's: for the app's site icons, background/site-icons.ts.)

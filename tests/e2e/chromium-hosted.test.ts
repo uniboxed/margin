@@ -153,6 +153,34 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     await until(async () => (await ask('hostShow', { windowId: win, itemId: 't-e2eitem', url: page.url }))?.color === '#22aa66',
       { timeout: 10_000, interval: 100, what: 'its page\'s colour given with its show' });
 
+    // Real page, extension, connector and hosted item. Neither activity report needs the target or player URL.
+    const item = context.pages().find((p: import('playwright').Page) => p.url() === page.url);
+    assert.ok(item);
+    await item.evaluate(async () => {
+      const link = document.createElement('a');
+      link.download = 'sample.txt';
+      link.href = 'data:text/plain,sample';
+      link.textContent = 'Download sample';
+      const player = document.createElement('audio');
+      document.body.append(link, player);
+      const audio = new AudioContext();
+      const output = audio.createMediaStreamDestination();
+      const source = audio.createConstantSource();
+      source.offset.value = 0;
+      source.connect(output);
+      source.start();
+      player.srcObject = output.stream;
+      await audio.resume();
+      await player.play();
+    });
+    const reported = async (activity: string) => {
+      const result = await app.next('push', { ms: 8000, test: m => m.msg?.type === 'visit' && m.msg.activity === activity });
+      assert.deepEqual(result?.msg, { type: 'visit', itemId: 't-e2eitem', tabId: shown.tabId, url: page.url, activity, load: false });
+    };
+    await reported('audio');
+    await item.getByText('Download sample').click();
+    await reported('download');
+
     // Closed from Margin's sidebar, then the window let go.
     assert.deepEqual(await ask('hostClose', { itemId: 't-e2eitem2' }), { closed: true });
     await until(async () => !(await tabsOf(win)).some((t: any) => t.id === second.tabId), { timeout: 10_000, interval: 50, what: 'its tab gone' });

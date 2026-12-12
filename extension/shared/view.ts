@@ -206,10 +206,10 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
     });
   });
   const byPos = (a: { pos: number }, b: { pos: number }) => a.pos - b.pos;
-  // Build nested folder tree + pre-order flattened rows (`pinnedFlat`) with depth (0..3).
+  // Build nested folder tree + pre-order flattened rows (`pinnedFlat`) with depth.
   type ShownPinItem = { kind: 'pin', depth: number } & ShownPin;
   type ShownFolder = {
-    kind: 'folder', id: string, name: string, open: boolean, pos: number,
+    kind: 'folder', id: string, name: string, emoji?: string, open: boolean, pos: number,
     parentFolderId: string | null, depth: number, pins: ShownPin[], peek: ShownPin[],
     shownFlat?: (ShownFolder | ShownPinItem)[],
   };
@@ -227,6 +227,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
           kind: 'folder' as const,
           id: f.id,
           name: f.name,
+          emoji: f.emoji,
           open: f.open !== false,
           pos: posOf(f, i),
           parentFolderId: parentId,
@@ -246,7 +247,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
   const flatten = (nodes: (TreeFolder | ShownPinItem)[], visible: boolean, out: (ShownFolder | ShownPinItem)[]) => {
     for (const n of nodes) {
       if (n.kind === 'folder') {
-        const row: ShownFolder = { kind: 'folder', id: n.id, name: n.name, open: n.open, pos: n.pos, parentFolderId: n.parentFolderId, depth: n.depth, pins: n.allPins, peek: n.peek };
+        const row: ShownFolder = { kind: 'folder', id: n.id, name: n.name, emoji: n.emoji, open: n.open, pos: n.pos, parentFolderId: n.parentFolderId, depth: n.depth, pins: n.allPins, peek: n.peek };
         if (visible) out.push(row);
         flatten(n.children, visible && n.open, out);
         if (visible && !n.open && n.peek.length) {
@@ -259,13 +260,13 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
   };
   flatten(tree, true, pinnedFlat);
   // Top-level `pinned` stays compatible with card-grouped themes (liquid-glass, neubrutalism, pixel),
-  // with `shownFlat` exposing each top-level folder's visible descendants (subfolders + pins up to depth 4).
+  // with `shownFlat` exposing each top-level folder's visible descendants (subfolders and pins).
   const pinned: (ShownFolder | ShownPinItem)[] = tree.map((item) => {
     if (item.kind !== 'folder') return item;
     const sub: (ShownFolder | ShownPinItem)[] = [];
     if (item.open) flatten(item.children, true, sub);
     else for (const p of item.peek) sub.push({ kind: 'pin', depth: item.depth + 1, ...p });
-    return { kind: 'folder' as const, id: item.id, name: item.name, open: item.open, pos: item.pos, parentFolderId: item.parentFolderId, depth: item.depth, pins: item.allPins, peek: item.peek, shownFlat: sub };
+    return { kind: 'folder' as const, id: item.id, name: item.name, emoji: item.emoji, open: item.open, pos: item.pos, parentFolderId: item.parentFolderId, depth: item.depth, pins: item.allPins, peek: item.peek, shownFlat: sub };
   });
   // Every pin of the space, flat, in the order shown.
   const pins = pinned.flatMap((item) => (item.kind === 'folder' ? item.pins : [item]));

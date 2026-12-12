@@ -102,7 +102,7 @@ fn lookups() {
         (3, 0, 0)
     );
     assert_eq!(folder_depth(&s, Some("f4"), "b"), 0, "its space's only");
-    // Stored deeper than the limit (an older or another copy's data): counted all the way up.
+    // Count all ancestors of a deeper tree.
     let deep = lib(json!({ "spaces": { "a": {} }, "folders": {
         "d1": { "spaceId": "a" }, "d2": { "spaceId": "a", "parentId": "d1" }, "d3": { "spaceId": "a", "parentId": "d2" },
         "d4": { "spaceId": "a", "parentId": "d3" }, "d5": { "spaceId": "a", "parentId": "d4" }, "d6": { "spaceId": "a", "parentId": "d5" },
@@ -336,7 +336,16 @@ fn creating_a_folder() {
     assert!(create_folder(&s, "f9", "zz", Arg::Undefined, &[], None, Arg::Undefined).same(&s), "no such space");
     assert!(create_folder(&s, "f1", "a", Arg::Undefined, &[], None, Arg::Undefined).same(&s), "the id taken");
     assert!(create_folder(&s, "f9", "a", Arg::Undefined, &[], Some("fb"), Arg::Undefined).same(&s), "another space's");
-    assert!(create_folder(&s, "f9", "a", Arg::Undefined, &[], Some("f4"), Arg::Undefined).same(&s), "4 deep");
+    let mut deep = s.clone();
+    for n in 5..=super::MAX_FOLDER_DEPTH {
+        let id = format!("f{n}");
+        let parent = format!("f{}", n - 1);
+        deep = create_folder(&deep, &id, "a", Arg::Undefined, &[], Some(&parent), Arg::Undefined);
+        assert_eq!(folder_depth(&deep, Some(&id), "a"), n - 1);
+    }
+    assert!(create_folder(&deep, "last", "a", Arg::Undefined, &[], Some("f16"), Arg::Undefined).same(&deep));
+    let extra = create_folder(&deep, "x", "a", Arg::Undefined, &[], None, Arg::Undefined);
+    assert!(move_folder(&extra, Arg::Str("x"), Arg::Str("f16"), Arg::Undefined).same(&extra));
     let next = create_folder(&s, "f9", "a", Arg::Undefined, &[], Some("f3"), Arg::Undefined);
     assert_eq!((folder(&next, "f9").parent_id.as_deref(), &*folder(&next, "f9").name), (Some("f3"), "New Folder"));
     assert_eq!(ids(&pin_order(&next, "a", Some("f3"))), ["f4", "f9"]);
@@ -382,10 +391,10 @@ fn moving_a_folder() {
     assert!(move_folder(&s, Arg::Str("f2"), Arg::Str("fb"), Arg::Undefined).same(&s), "another space's");
     assert!(move_folder(&s, Arg::Str("f2"), Arg::Value(&five), Arg::Undefined).same(&s), "a parent that's no string");
     assert!(move_folder(&s, Arg::Str("f2"), Arg::Value(&empty), Arg::Undefined).same(&s), "'' isn't null: no such one");
-    // Depth: f3 (2 levels) under f2 (depth 1) is 4 deep: refused under f3's own... a new folder at the top.
+    // A three-level branch can move under two existing levels.
     let t = create_folder(&s, "g", "a", Arg::Undefined, &[], None, Arg::Undefined);
     let t = create_folder(&t, "g2", "a", Arg::Undefined, &[], Some("g"), Arg::Undefined);
-    assert!(move_folder(&t, Arg::Str("f2"), Arg::Str("g2"), Arg::Undefined).same(&t), "3 levels under depth 1: 5");
+    assert!(!move_folder(&t, Arg::Str("f2"), Arg::Str("g2"), Arg::Undefined).same(&t));
     let moved = move_folder(&t, Arg::Str("f3"), Arg::Str("g2"), Arg::Undefined);
     assert_eq!(folder(&moved, "f3").parent_id.as_deref(), Some("g2"), "2 levels under depth 1: 4");
     // Out to the top before p1; the level it left renumbered.

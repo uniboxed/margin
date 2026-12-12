@@ -3,6 +3,10 @@
 Branch `feat/arc-sidebar`, from `refactor/hosted-only` at `2ffe0327`. Commit scope: `m2.10`, the next of Track 2's Arc
 features (M2.1–M2.9).
 
+**Update (2026-12-11)** — Arcadia now includes New Easel under + and Easels between Downloads and Spaces.
+The space-title chevron folds the pins and Change Icon works on folders, including nested ones.
+See [the workspace decision](../decisions/2026-12-11-arcadia-workspace.md) for the changes since the study below.
+
 What Tirth asked for (2026-11-25):
 
 - Arcadia's sidebar should be Arc's exactly: its layout, its sizes, its transitions and animations.

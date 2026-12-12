@@ -36,7 +36,7 @@ pub const PIP_FPS: i64 = 30;
 pub const FRAME_MAX: usize = 4 * 1024 * 1024;
 pub const CODECS: &[&str] = &["avc1.42e028"];
 /// The commands the person's buttons send to its page (content/pip.ts), with the argument each takes.
-pub const COMMANDS: &[&str] = &["toggle", "play", "pause", "seek", "skip", "mute", "keyframe", "size"];
+pub const COMMANDS: &[&str] = &["toggle", "play", "pause", "seek", "skip", "mute", "rate", "keyframe", "size"];
 
 /// A gap between its frames this long (seconds), while its video plays, is said in Margin's log with how the frame
 /// that ended it came, hop by hop ([`Flow`]).
@@ -664,6 +664,7 @@ impl Core {
         let title = json::string(msg.get("title")).unwrap_or("").chars().take(140).collect::<String>();
         let state = object(json!({
             "playing": flag("playing"), "ended": flag("ended"), "muted": flag("muted"), "time": num("time").unwrap_or(0.0),
+            "rate": num("rate").filter(|r| (0.25..=4.0).contains(r)).unwrap_or(1.0),
             "duration": num("duration"), "aspect": aspect, "unavailable": unavailable, "title": title,
         }));
         if state == pip.state {
@@ -707,6 +708,12 @@ impl Core {
                 let Some(command) = kind.strip_prefix("pip.").filter(|c| COMMANDS.contains(c)) else { return false };
                 let mut payload_out = self.pip_payload(&pip.item, command, pip.tab);
                 match command {
+                    "rate" => {
+                        let Some(rate) = json::num(payload.get("arg")).filter(|r| (0.25..=4.0).contains(r)) else {
+                            return false;
+                        };
+                        payload_out.insert("arg".into(), json!(rate));
+                    }
                     "seek" | "skip" => {
                         let Some(n) = json::num(payload.get("arg")).filter(|n| n.is_finite() && n.abs() < 1e9) else {
                             return false;

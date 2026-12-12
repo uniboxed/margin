@@ -833,7 +833,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 
 .folder-head.nested.open .arrow { transform: rotate(90deg); }
 /* Nested folders: a sub-folder's row sits with its parent's pins; each level deeper, 14 px in. */
-.folder :is(.pin, .folder-head.nested) { --indent: calc(max(var(--depth, 1) - 1, 0) * 14px + 6px); margin-left: var(--indent); width: calc(100% - var(--indent)); }
+.folder :is(.pin, .folder-head.nested) { --indent: calc(min(max(var(--depth, 1) - 1, 0) * 14px, 38%) + 6px); margin-left: var(--indent); width: calc(100% - var(--indent)); }
 .pin .reset {
   display: grid;
   place-items: center;
@@ -1129,3 +1129,16 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
   width: calc(100% - var(--indent));
   box-sizing: border-box;
 }
+
+.folder-mark { display: inline-grid; place-items: center; flex: none; height: 20px; line-height: 1; width:18px;font-size:14px;box-shadow:1px 1px currentColor; }
+
+/* Quick Tab's local matches. The page stays absent until Return or a click. */
+.preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.quick-options { background: var(--panel); color: var(--panel-ink); padding: 6px; overflow-y: auto; pointer-events: auto; }
+.quick-option { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border-radius: 0; text-align: left; }
+.quick-option:is(:hover,.chosen) { background: color-mix(in srgb,currentColor 16%,transparent); }
+.quick-option img, .quick-letter { flex: none; width: 18px; height: 18px; border-radius: 0; text-align: center; }
+.quick-name, .quick-site { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quick-name { font-weight: 600; }
+.quick-site, .quick-source { font-size: .9em; opacity: .7; }
+.quick-source { flex: none; margin-left: auto; }

@@ -6,7 +6,7 @@
 //! - [`values`]: the state back to stored values (`valuesOf`) and the changes between two (`diff`).
 //! - [`snapshot`]: what the UI draws, as its text.
 //! - [`model`]: model.ts's rules on the typed state.
-//! - [`actions`]: the 58 actions and `perform` over them.
+//! - [`actions`]: the 59 actions and `perform` over them.
 //! - [`commands`]: the command bar's commands (their catalogue, what a window can run now, what each runs).
 //! - [`ranking`]: the command bar's ranking (its rule and weights; the page's copy held to it by shared vectors).
 //! - [`learned`]: what the command bar learned (the row picked for a text typed), kept beside the library.

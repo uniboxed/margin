@@ -236,7 +236,7 @@ test('pip: started, its frames encoded and sent (a key frame first, then every 2
   assert.equal(chunks[0].seq, 1);
   assert.equal(chunks[0].data, Buffer.from([0, 0, 0, 1, 0x65]).toString('base64'));
   const state = w.sent.find(([t]) => t === 'pipState')?.[1];
-  assert.deepEqual({ ...state }, { playing: true, ended: false, muted: false, time: 1, duration: 120, aspect: 1280 / 720, unavailable: null, title: 'A film' });
+  assert.deepEqual({ ...state }, { playing: true, ended: false, muted: false, rate: 1, time: 1, duration: 120, aspect: 1280 / 720, unavailable: null, title: 'A film' });
   // Hidden: a timer at the frame rate reads the next frame, only once the video moved on.
   w.runTimers();
   assert.equal(w.sent.filter(([t]) => t === 'pipChunk').length, 1, 'the same picture: not sent again');
@@ -299,6 +299,9 @@ test('pip: a video it may not read (another site\'s, protected): said once, no f
   assert.equal(v.currentTime, 120, 'never past its end');
   assert.equal(w.src.command('seek'), false, 'a seek with no time');
   assert.equal(w.src.command('eval'), false);
+  assert.equal(w.src.command('rate', 1.5), true);
+  assert.equal(w.src.command('rate', 25), false);
+  assert.equal(v.playbackRate, 1.5);
   assert.equal(w.src.command('mute'), true);
   assert.equal(v.muted, true);
 });

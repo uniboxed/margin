@@ -2,6 +2,52 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Arcadia and the other built-in themes (2026-12-11)
+
+Run `node --test --test-concurrency=1 tests/theme/{easels,nested-indent,peek-card,quick-bar,pip}.test.ts`.
+For the hand checks use a test library in Margin.app on macOS with Safari hosted.
+
+1. In Arcadia, use **+ → New Easel**. Name it, sketch, undo and redo, add the current tab and drag a note.
+   Pan away, press the zoom percentage to fit the board, choose Done and relaunch. Find it in **Library → Easels**.
+   Open the same board in two windows, edit each in turn and check the second offers Save a Copy.
+2. Preview the saved link. Pick another space with the arrow beside Open in Space and verify the tab lands there.
+   Repeat with the other themes using **View Easels** in the command bar. Check light and dark, a narrow window,
+   Escape, editing with the keyboard, and that the hosted page gets focus back after Done.
+3. Right-click a closed folder and make a subfolder. Give it an icon, move it, change themes and restore Default
+   Folder. In Arcadia fold the pins from the space title, switch spaces and return. Creating a folder reveals it.
+4. With Margin in the background, open the same outside link twice. Check the second press raises the same quick
+   window without a reload. Navigate away and repeat. The new link should leave that page alone. Copy its link
+   and use the space menu to promote the tab.
+5. Start picture in picture on a playing video. Drag the scrubber beyond either end, release, minimize and restore
+   from the edge. Check the source title brings its tab forward and the play, mute and close controls still work.
+   Cycle the rate from 0.5× to 2× and confirm the scrubber and the source page stay in step.
+6. Create an Easel from a folder with a folded subfolder. Verify every saved web link appears. Add an image
+   from the file picker, drop one, paste a screenshot and draw a shape. Export both formats, cancel a save,
+   reopen the files offline and check the full note text and clickable links in the web page.
+7. Use the address sliders in Arcadia or **Edit Site Boost** in any theme. Set a color, typeface and page size.
+   Reopen the page, then check a subdomain and a window outside Margin. Only the chosen site inside Margin
+   should change. Disable and remove the rule. Check that the page regains its original appearance.
+8. Type part of a pin name in Quick Tab. Choose a result by arrow and Return and again with the pointer.
+   Open a preview in Split View and check the new pane is next to its opener. Verify a refused split leaves
+   the preview in place. Check Archive search with the seven-day filter and return to All time.
+
+9. Launch with an explicitly empty `MARGIN_WORKSPACE_URL`, open **Boost Gallery**, try Paperback, copy its code and use it on a second site.
+   Verify the site stays unchanged until Save Boost. Community and Share should explain that sharing is off.
+10. Start the local [workspace service](cloud/workspace/README.md) and use the same URL in two Mac windows. Share a
+    copy of an Easel and paste the invite in **View Easels → Join**. Move a card in one window and type in the
+    other. Check both changes arrive. Edit the same text at once and recover a separate copy. Stop sharing,
+    check the link no longer works and reopen the local original. Publish a Boost and try it from Community.
+11. Play a video and a song in hosted tabs. Click an explicit download link and cancel the transfer. Search
+    **Media History** and **Downloads**, preview the source, switch off Keep history and clear it. Check that
+    unrelated Safari windows never appear. Choose a test folder containing images, files and partial downloads.
+    Reveal a completed file in Finder, refresh after moving it and disconnect. Check that files are untouched.
+
+The 2026-12-11 live Mac check used a signed test copy, a separate library, a loopback page and a hosted Safari
+window. The app's development hooks opened Media, Downloads, Boost Gallery and Easels, checked each panel was
+open and dismissed it. Safari remained on screen and regained input after each dismissal. This exercised the
+window and panel handoff. Native file dialogs, Finder, floating video and capture from real browsing still
+need the hand checks above. The installed copy was restored.
+
 ## Automated (cloud / any machine with Node 22)
 
 **GitHub CI** runs the affected checks on each pull request and again on the proposed merge in the queue.

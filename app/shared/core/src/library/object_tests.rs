@@ -31,7 +31,7 @@ fn the_entry_answers_as_library_js() {
     let v = |name: &str, args: &str| serde_json::from_str::<Value>(&call(name, args, &c)).unwrap();
     assert_eq!(v("nope", "[]"), json!({ "error": "no function nope" }));
     assert!(v("perform", "[").get("error").is_some(), "not JSON: an error");
-    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(58));
+    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(59));
     assert_eq!(
         v("perform", r#"[{}, "nothing", {}, {"now": 1}]"#),
         json!({ "value": { "ok": false, "error": "unsupported", "changes": [], "requests": [] } }),
@@ -723,4 +723,30 @@ fn a_library_whose_spaces_couldnt_be_read_removes_no_picture() {
     let (pictures, a, b) = with_pictures(dir.path());
     assert!(matches!(lib.prune_pictures(&pictures).unwrap(), PicturesPruned::LeftAlone(_)));
     assert_eq!(pictures.ids(), vec![a, b], "every picture kept");
+}
+
+#[test]
+fn easels_are_local_revision_checked_and_survive_a_restart() {
+    let dir = temp();
+    let (lib, _, _) = library(dir.path(), false);
+    let board = json!({"id":"board-01", "revision":0, "title":"Ideas", "cards":[
+        {"kind":"ink","x":1,"y":5,"color":2,"points":[0,0,10,12]},
+        {"kind":"note","x":32,"y":8,"color":0,"text":"hello"}]});
+    let mut broken = board.clone();
+    broken["cards"][0]["points"] = json!([0, 1, 2]);
+    assert_eq!(lib.perform("easel.save", &broken).outcome.result["error"], "invalid");
+    broken["cards"][0] = json!({"kind":"image","x":1,"y":0,"color":0,"src":"https://example.org/x","w":48,"h":72});
+    assert_eq!(lib.perform("easel.save", &broken).outcome.result["error"], "invalid");
+    assert_eq!(lib.perform("easel.save", &board).outcome.result["revision"], 1);
+    drop(lib);
+    let (lib, _, _) = library(dir.path(), false);
+    let list = lib.perform("easel.list", &json!({})).outcome.result;
+    assert_eq!(list[0]["count"], 2);
+    assert!(list[0].get("cards").is_none());
+    assert_eq!(lib.perform("easel.read", &board).outcome.result["cards"], board["cards"]);
+    assert_eq!(lib.perform("easel.save", &board).outcome.result["error"], "conflict");
+    assert_eq!(lib.perform("easel.delete", &board).outcome.result["error"], "conflict");
+    assert_eq!(lib.perform("easel.delete", &list[0]).outcome.result["revision"], 2);
+    assert_eq!(lib.perform("easel.list", &json!({})).outcome.result, json!([]));
+    assert_eq!(lib.perform("easel.save", &board).outcome.result["error"], "conflict");
 }

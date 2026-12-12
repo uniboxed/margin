@@ -314,6 +314,11 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
         assert.equal(await bar.locator('button').last().getAttribute('data-tool'), 'sidebar');
         await bar.locator('[data-tool=controls]').click();
+        await click('Site Boosts');
+        await page.locator('[data-boosts]').waitFor({ state: 'attached' });
+        await page.keyboard.press('Escape');
+        await page.locator('[data-boosts]').waitFor({ state: 'detached' });
+        await bar.locator('[data-tool=controls]').click();
         await click('Site permissions in Safari');
         assert.equal((await last()).action, 'permissions');
         await page.evaluate(() => T.rtHostChrome({ '1001': { bar: null, dialog: null, find: null, backdrop: { hole: [50, 30, 250, 100] } } }));

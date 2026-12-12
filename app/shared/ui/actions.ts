@@ -40,6 +40,10 @@ export const ACTIONS = Object.freeze({
   'tab.pin': 'tab',
   'tab.unpin': 'pin',
   'tab.copyUrl': 'optional-tab',
+  'tab.markdown': 'tab',
+  'tab.preview': 'tab',
+  'tab.easel': 'tab',
+  'library.filter': 'archive-range',
   'tab.duplicate': 'tab',
   'tab.mute': 'tab',
   'tab.unload': 'tab',
@@ -70,6 +74,8 @@ export const ACTIONS = Object.freeze({
   'folder.newWithTab': 'tab',
   'folder.newWithPin': 'pin',
   'folder.rename': 'folder',
+  'folder.icon': 'folder',
+  'folder.setIcon': Object.freeze({ folder: 'folder', emoji: 'emoji' }),
   'folder.setName': Object.freeze({ folder: 'folder', name: 'name' }),
   'folder.move': Object.freeze({ folder: 'folder', before: 'pin-or-folder?' }),
   'folder.nest': Object.freeze({ folder: 'folder', parent: 'folder?', before: 'pin-or-folder?' }),
@@ -116,6 +122,18 @@ export const ACTIONS = Object.freeze({
   'archive.restoreLast': 'none',
   // Arc's Library (ui/behaviors/ends.ts): opened (the box button, a swipe past the first space), closed (its back
   // arrow), a section of its rail shown (LIBRARY_SECTIONS).
+  'activity.media': 'none',
+  'activity.downloads': 'none',
+  'boost.gallery': 'none',
+  'boost.open': 'none',
+  'easel.new': 'none',
+  'easel.open': 'none',
+  'pins.toggle': 'none',
+  'preview.openIn': 'space',
+  'quickTab.pick': 'quick-suggestion',
+  'preview.split': 'none',
+  'folder.copyLinks': 'folder',
+  'folder.easel': 'folder',
   'library.open': 'none',
   'library.close': 'none',
   'library.section': 'library-section',
@@ -211,7 +229,7 @@ export const BEHAVIOR_ONLY = Object.freeze(new Set([
 // The menus a button can open (`menu.open`): "add" is New Folder and New Space; "space" is the space in front's own
 // menu (the one its name's right-click opens: Arc's `•••` beside the space's name).
 // "profile": Create a Space's profiles (Margin.app's, for the browser the new space opens in).
-export const MENUS = Object.freeze(['add', 'space', 'profile']);
+export const MENUS = Object.freeze(['add', 'space', 'profile', 'preview']);
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['media', 'downloads', 'spaces', 'boosts', 'archive']);
 // The Settings page's categories (`settings.category`), as ui/settings-form.ts SETTINGS_CATEGORIES lists them.
@@ -311,6 +329,10 @@ export function checkAction(name: string, arg: any, ctx: ActionContext): { ok: t
       return MENUS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such menu` };
     case 'settings-category':
       return SETTINGS_CATEGORY_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such category` };
+    case 'archive-range':
+      return ['toggle', 'all', 'today', 'week', 'month'].includes(arg) ? { ok: true } : { ok: false, reason: 'No such archive range' };
+    case 'quick-suggestion':
+      return typeof arg === 'string' && /^[0-4]$/.test(arg) ? { ok: true } : { ok: false, reason: 'No such suggestion' };
     case 'library-section':
       return LIBRARY_SECTION_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such section` };
     default:
@@ -465,11 +487,11 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
-const LOCAL = new Set(['split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
+const LOCAL = new Set(['tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
-  'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
+  'pins.toggle', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
 const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload' };
 
 /**
@@ -559,9 +581,10 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row, w
       return send('setFolderOpen', { folderId: arg, open: folder?.open === false });
     }
     case 'folder.new': return send('createFolder', { windowId });
-    case 'folder.newIn': return send('createFolder', { windowId, parentId: arg });
+    case 'folder.newIn': return send('createFolder', { windowId, parentId: arg, reveal: true });
     case 'folder.newWithTab': return send('createFolder', { windowId, tabId: arg });
     case 'folder.newWithPin': return send('createFolder', { windowId, pinIds: [arg] });
+    case 'folder.setIcon': return send('setFolderIcon', { folderId: arg.folder, emoji: arg.emoji });
     case 'folder.setName': return send('renameFolder', { folderId: arg.folder, name: arg.name });
     case 'folder.move': return send('moveFolder', { folderId: arg.folder, beforeId: arg.before });
     case 'folder.nest': return send('nestFolder', { folderId: arg.folder, parentId: arg.parent, beforeId: arg.before });

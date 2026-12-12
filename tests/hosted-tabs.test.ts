@@ -603,6 +603,28 @@ test('navigationTarget: a new tab from a hosted item\'s page said to the app wit
   assert.equal(await h.adopt({ tabId: 100, itemId: 't-cccc' }), false, 'another item\'s tab');
   assert.equal(await h.adopt({ tabId: 404, itemId: 't-dddd' }), false, 'gone');
 });
+test('activity reports only the hosted page, and ignores private tabs and other windows', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const said: Record<string, unknown>[] = [];
+  const h = createHostedTabs(() => f.api, async d => d, (_w, m) => { said.push(m); return true; });
+  const url = 'https://a.example/';
+  await h.show({ windowId: 9, itemId: 't-aaaa', url });
+  const tab = { id: 100, windowId: 9, url };
+  h.activity({ ...tab, incognito: true }, 'audio');
+  h.activity({ ...tab, id: 1 }, 'video');
+  h.activity({ ...tab, windowId: 4 }, 'video');
+  h.activity({ ...tab, url: 'file:///tmp/f' }, 'video');
+  assert.equal(said.length, 0);
+  h.activity({ ...tab, status: 'loading' }, 'video');
+  assert.equal(said.length, 0);
+  h.tabUpdated(100, { status: 'complete' }, tab);
+  assert.deepEqual(said.map(m => m.activity ?? m.load), [true, 'video']);
+  said.length = 0;
+  h.activity(tab, 'download');
+  h.activity(tab, 'video');
+  assert.deepEqual(said, ['download','video'].map(activity => ({ type: 'visit', itemId: 't-aaaa', tabId: 100, url, activity, load: false })));
+});
+
 // ---- Margin's history: the copy says a page loaded in an item's tab Margin.app hosts, nothing else ----------------
 // (margin-core session/visits.rs and library/history.rs decide what's kept; the copy only feeds the signal, from the
 // tab changes background.ts already hears.)

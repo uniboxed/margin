@@ -1,4 +1,4 @@
-//! The library's 58 actions and `perform` (docs/CORE-REFACTOR.md step 4 part 4): library.ts's `ACTIONS` (LT:283-807),
+//! The library's 59 actions and `perform` (docs/CORE-REFACTOR.md step 4 part 4): library.ts's `ACTIONS` (LT:283-807),
 //! `ACTION_NAMES` (LT:810), `perform` (LT:816-832) and the helpers they share (LT:177-281: `win`, `windowSpace`,
 //! `frontOf`, `spaceTarget`, `used`, `pinOfItem`, `addItem`, `archiveItem`, `splitRefusal`, `splitShown`, `splitNext`),
 //! each one Rust function with LT's name and its body LT's line by line, over the model's rules ([`super::model`]).
@@ -36,7 +36,7 @@ use super::values::{Change, diff};
 
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
-pub const ACTION_NAMES: [&str; 58] = [
+pub const ACTION_NAMES: [&str; 59] = [
     "activateTab",
     "addAirTrafficRule",
     "addFavorite",
@@ -85,6 +85,7 @@ pub const ACTION_NAMES: [&str; 58] = [
     "restoreArchive",
     "restoreLastArchive",
     "routeUrl",
+    "setFolderIcon",
     "setFolderOpen",
     "setSpace",
     "setSpaceProfile",
@@ -278,6 +279,17 @@ fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
         "arrangeSplit" => arrange_split(s, cx),
         "createFolder" => create_folder(s, cx),
         "renameFolder" => done(order::rename_folder(s, cx.arg("folderId"), cx.arg("name"))),
+        "setFolderIcon" => {
+            let Some(icon) = cx.str("emoji") else { return Some(refuse("invalid icon")) };
+            if !icon.is_empty() && !super::state::folder_icon(icon) {
+                return Some(refuse("invalid icon"));
+            }
+            let mut next = s.clone();
+            if let Some(i) = s.folders.iter().position(|f| Some(&*f.id) == cx.str("folderId")) {
+                Rc::make_mut(&mut Rc::make_mut(&mut next.folders)[i]).emoji = (!icon.is_empty()).then(|| icon.into());
+            }
+            done(next)
+        }
         "setFolderOpen" => done(order::set_folder_open(s, cx.arg("folderId"), cx.arg("open").truthy())),
         "deleteFolder" => done(order::delete_folder(s, cx.arg("folderId"))),
         "moveFolder" | "nestFolder" => {
@@ -1675,6 +1687,10 @@ fn create_folder(s: &LibState, cx: &mut Cx) -> Done {
             let pin_id = cx.ids.other("p");
             next = pin_of_item(&next, k, &pin_id, Arg::Str(&id), Arg::Value(&Value::Null));
         }
+    }
+    // The new row must be visible for the inline rename even when the parent was closed.
+    if let Some(p) = parent.filter(|p| !p.open && cx.get("reveal") == Some(&Value::Bool(true)) && !next.same(s)) {
+        next = order::set_folder_open(&next, Arg::Str(&p.id), true);
     }
     if next.same(s) { done(next) } else { Ok((next, json!(id))) }
 }

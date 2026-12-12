@@ -26,6 +26,9 @@ use std::rc::{Rc, Weak};
 use serde_json::{Map, Value};
 
 use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
+#[path = "easels.rs"]
+mod easels;
+
 use super::history::{self, HistoryStore, Seen};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
@@ -370,8 +373,11 @@ impl Library {
         if action == LEARN_PICK || action == LEARN_FORGET {
             return self.learn(action, payload);
         }
-        if matches!(action, HISTORY_VISIT | HISTORY_SEARCH | HISTORY_DELETE | HISTORY_CLEAR) {
+        if matches!(action, HISTORY_VISIT | HISTORY_SEARCH | HISTORY_DELETE | HISTORY_CLEAR | "history.activity") {
             return self.history(action, payload);
+        }
+        if matches!(action, "easel.list" | "easel.read" | "easel.save" | "easel.delete") {
+            return self.easel(action, payload);
         }
         if action == SITE_ICON {
             return self.site_icon(payload);
@@ -503,7 +509,19 @@ impl Library {
             changed: BTreeSet::new(),
         };
         match action {
+            "history.activity" => {
+                let rows = self.history.borrow_mut().activity(text("kind") == "downloads", text("query"), now);
+                answer(serde_json::json!({"rows": rows}))
+            }
             HISTORY_VISIT => {
+                if let Some(kind) = payload.get("activity").and_then(Value::as_str) {
+                    return answer(Value::Bool(self.history.borrow_mut().mark_activity(
+                        text("url"),
+                        text("item"),
+                        kind,
+                        now,
+                    )));
+                }
                 let seen = Seen {
                     url: text("url").into(),
                     title: text("title").into(),

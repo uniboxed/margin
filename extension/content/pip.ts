@@ -20,8 +20,8 @@
 /** `itemId`: the Margin.app item it was started for, said with each frame and word so a copy whose background started
  * again since (every tab with a new id, nothing remembered) still knows whose they are (background/hosted.ts pipAgain). */
 export type PipStart = { width?: number, height?: number, fps?: number, itemId?: string };
-export type PipCommand = 'toggle' | 'play' | 'pause' | 'seek' | 'skip' | 'mute' | 'keyframe' | 'size';
-export const PIP_COMMANDS: readonly PipCommand[] = ['toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'keyframe', 'size'];
+export type PipCommand = 'toggle' | 'play' | 'pause' | 'seek' | 'skip' | 'mute' | 'rate' | 'keyframe' | 'size';
+export const PIP_COMMANDS: readonly PipCommand[] = ['toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'rate', 'keyframe', 'size'];
 /** How a frame came (Margin's log, the core's pip.rs: where frames stopped, hop by hop): `at` when its page sent it
  * (the wall clock, shared with the copy and Margin.app), `gap` ms since the frame read before it, `by` what read it (the
  * video's own frames, the backup timer, a media event, Margin.app's ask), `hidden` its tab hidden, `waited` how long
@@ -29,7 +29,7 @@ export const PIP_COMMANDS: readonly PipCommand[] = ['toggle', 'play', 'pause', '
 export type PipFlow = { at: number, gap: number, by: 'video' | 'timer' | 'event' | 'ask', hidden: boolean, waited: number };
 export type PipChunk = { seq: number, key: boolean, ts: number, data: string, width: number, height: number, codec: string, flow: PipFlow, itemId?: string };
 export type PipState = {
-  playing: boolean, ended: boolean, muted: boolean, time: number, duration: number | null, aspect: number,
+  playing: boolean, ended: boolean, muted: boolean, rate: number, time: number, duration: number | null, aspect: number,
   unavailable: null | 'protected' | 'unsupported' | 'gone', title: string, itemId?: string,
 };
 
@@ -133,7 +133,7 @@ export function createPipSource({ doc = document, send, now = () => performance.
     const aspect = v && v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 16 / 9;
     return {
       playing: !!v && !v.paused && !v.ended, ended: !!v?.ended, muted: !!v && (v.muted || v.volume === 0),
-      time: v ? Math.max(0, v.currentTime || 0) : 0, duration, aspect, unavailable: v ? unavailable : 'gone',
+      rate: v?.playbackRate || 1, time: v ? Math.max(0, v.currentTime || 0) : 0, duration, aspect, unavailable: v ? unavailable : 'gone',
       title: (doc.title || '').trim().slice(0, 140), ...(want.itemId ? { itemId: want.itemId } : {}),
     };
   }
@@ -310,7 +310,14 @@ export function createPipSource({ doc = document, send, now = () => performance.
         case 'pause': v.pause(); break;
         case 'seek': if (n == null) return false; v.currentTime = Math.max(0, Number.isFinite(v.duration) ? Math.min(v.duration, n) : n); break;
         case 'skip': if (n == null) return false; v.currentTime = Math.max(0, Number.isFinite(v.duration) ? Math.min(v.duration, v.currentTime + n) : v.currentTime + n); break;
-        case 'mute': v.muted = !v.muted; break;
+        case 'rate':
+          if (n == null || n < .25 || n > 4) return false;
+          v.playbackRate = n;
+          break;
+        case 'mute':
+          if (v.volume === 0) { v.volume = 1; v.muted = false; }
+          else v.muted = !v.muted;
+          break;
         case 'keyframe': keyWanted = true; capture(); break;
         case 'size': {
           const s = arg as { width?: unknown, height?: unknown } | null;

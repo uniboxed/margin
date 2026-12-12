@@ -246,11 +246,16 @@ See decisions/2026-12-05-picture-in-picture-anywhere.md for the pinch's cause, m
 (another app in front: no magnify reaches the panel's app at all; its own app active: AppKit gives it to the key window
 only). What was checked on screen with this branch installed is in that file's "Left" and the pull request.
 
+## Controls (2026-12-11)
+
+The return pill shows the page title or host. Minimize tucks the video to the nearer edge and the exposed strip
+restores it. The scrubber previews the time during the drag and sends a single seek on release.
+
 ## Left
 
 - A real pinch over it with another app in front, a real three-finger swipe away from Margin and back with a video
   playing, and a two-finger move with real momentum, by his hands.
-- Arc's drag tilt (`dragAngleAnimation`) and its size classes' layouts; a minimize; Google Meet's meeting buttons.
+- Arc's drag tilt (`dragAngleAnimation`) and its size classes' layouts, plus Google Meet's meeting buttons.
 - Arc's two-finger and slow-drag rest and its tuck, measured on screen (not readable this time).
 - Windows: its shell doesn't say the `presence` facts yet (every window counts as seen there).
 - A site turned off after its picture in picture is closed (Arc's per-host deadlines).
