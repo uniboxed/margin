@@ -1,0 +1,30 @@
+Margin offline website directory, 2026-12-11
+
+This data is adapted from two independently licensed sources.
+
+Chrome UX Report (CrUX) datasets by Google
+https://developer.chrome.com/docs/crux/methodology
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Global top million CSV snapshot exported by Zakir Durumeric
+https://github.com/zakird/crux-top-lists
+https://raw.githubusercontent.com/zakird/crux-top-lists/main/data/global/current.csv.gz
+SHA-256 68ea8076febd92a87c13e7d9f66c00d66e35c8c8359b5ab7dfe3d56cd5f82d66
+
+Majestic Million CSV by Majestic 12
+https://majestic.com/reports/majestic-million
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+https://downloads.majestic.com/majestic_million.csv
+SHA-256 7b95a6e1c666eb1b616fd1f9dd9a5e1ac49c186901fdbc85dd36468c1f71fe9a
+
+Margin kept HTTPS homepages found in both lists, filtered names and suffixes,
+selected one site per name by popularity band and referring subnet rank,
+and compressed the result. The data is provided without warranty. Inclusion
+does not imply endorsement by either source or by Margin.
+
+To refresh from local copies of the two snapshots, run
+python3 scripts/build-websites.py majestic_million.csv current.csv.gz
+from the repository root. Review the changes and update this notice with
+the new date and checksums. The live URLs change over time. Normal builds
+and lookups use the included snapshot and never download either list.

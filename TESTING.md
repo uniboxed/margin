@@ -2058,6 +2058,16 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 - [ ] Print a page: no frame on paper.
 - [ ] New-tab page → Settings → "With the sidebar hidden, keep the frame around pages" off: pages are as before, with no frame and no inset (new pages from the first frame).
 
+## Sidebar feedback in Margin.app (2026-12-11)
+
+- [ ] Set the global side to Left and override one theme to Right. Switch between them. Back, Forward and Reload stay together next to the page and the toggle stays on the outside. Try the narrowest windowed width and reveal the hidden sidebar. Check that the toggle remains clickable and clear of the window buttons.
+- [ ] With the sidebar on the right, check the heavy left edge of Neubrutalism's page in light and dark, including a space with a background. Button and tab shadows still fall to the right. Pixel's page has its stepped shadow on the left and light edge on the right. Reset the override and check that both return to their original sides.
+- [ ] With search suggestions and history off in a test profile, type `jupyter` in the command bar. The Website row opens `https://jupyter.org/`. Type `gith` for GitHub. Type another character quickly or replace the text with multiple words and check that a late result never opens the wrong site. Re-enable suggestions and check that engine replies preserve the Website row.
+- [ ] In the command bar, type `github` without a GitHub tab or homepage in history. Check that `github.com` appears as a Website below any matching apps and history. Highlight it, then press Return. Repeat with `wikipedia`, an existing homepage and a deeper page. Check plain Return on the initial row, Tab for site search, and a query with multiple words.
+- [ ] Sweep down a context menu and reverse, move off it, then use the arrow keys. Check that only one item lights at a time. Repeat over palette results, favorites, and the toolbar in all five themes. Move the window between displays with different refresh rates if available. Check that idle CPU settles after the pointer stops.
+- [ ] With the hosted browser focused, sweep quickly down a long list of tabs, reverse, stop on a row, then leave for the page. Only the current row lights up and the highlight clears on exit. Repeat after focusing a Margin field and returning to the page. Check all five built-ins and an imported theme with an immediate hover fill.
+- [ ] With three spaces and the sidebar on either side, flick twice before the first swipe settles. Reverse mid-slide and lift immediately. The visible pane follows the fingers without a blank strip or a jump. After landing, check that the correct row opens and that the next swipe shows any recent rename.
+
 ## Sidebar efficiency: scrolling, redraws, wheel (2026-10-31)
 
 > Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages, and the anti-blackout switching (wakes, holds, introductions, kicks, restores behind, covers, keep-ready, the warm-up) is gone (Phase 2 steps 5 and 8). Kept as history; don't run these checks.
