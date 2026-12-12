@@ -15,6 +15,9 @@ browsing anywhere.
   next visit is faster: the site's address, the files' addresses and fingerprints of those rules, never the page's
   content. Kept in the browser's extension storage, a day at most per entry, at most 1 MB in all, never sent
   anywhere.
+- **Website shortcuts** come from a directory built into the app and from pages already shown in the command bar.
+  Looking up a name in the directory happens on your device, even with history off. Margin contacts the suggested
+  site only if you choose to open it. Search engine suggestions are a separate setting.
 - **What the command bar learned** (Margin.app): for each text you typed in it, the row you picked, how many times
   and when, so typing it again puts that row first. Kept in Margin.app's folder only (at most the last 500 picks,
   each forgotten as it ages), never in the browser's storage or its sync, never in Margin's logs (they say how many,
@@ -32,15 +35,14 @@ browsing anywhere.
 
 ## The only requests Margin makes
 
-Margin talks only to the sites you're already visiting, never to anyone else, and always without cookies:
-
+- **Search engine suggestions** in Margin's command bar are on by default. As you type, Margin can send search
+  text to your selected engine for suggestions, without cookies. Turn off “Show search suggestions in the command
+  bar” under Settings → Browsing to keep these suggestions off. Local website matches still work.
 - **A site's icon, in Safari**, which doesn't give extensions the icons of open tabs: the icon the page names, or
   the site's own `/favicon.ico`. In Chrome and Edge, Margin uses the icons the browser already has.
 - **A page's own style sheets, fetched again**, when the page loads one its own scripts can't read (from another
   of its addresses): Margin reads it to fit the page beside its interface. Only sheets the page itself uses, and
   never one on a local network unless the page is on one too.
-
-Margin loads nothing else from anywhere: no fonts, scripts or images, and nothing about you is sent anywhere.
 
 ## Themes
 

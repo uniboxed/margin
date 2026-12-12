@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rankPalette, pageKey, historyRowsOf, isSearchPage, PALETTE_FOLD, HISTORY_BADGE, type HistoryRow } from '../extension/shared/search.ts';
-import { buildViewModel } from '../app/shared/ui/view-model.ts';
+import { buildViewModel, selectPaletteRow } from '../app/shared/ui/view-model.ts';
 import { requestFor, checkAction } from '../app/shared/ui/actions.ts';
 import { settingsFields, categoryOf, clearHistoryPrompt, clearedText, runField } from '../app/shared/ui/settings-form.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
@@ -22,6 +22,76 @@ const NOW = 1_764_590_400_000;
 const palette = { windowId: W, tabId: 13, inNewTab: false, now: NOW };
 const row = (url: string, title: string, key: string, extra: Partial<HistoryRow> = {}): HistoryRow => ({ url, title, key, visits: 1, last: NOW - 3_600_000, searchPage: false, ...extra });
 const withHistory = (query: string, rows: HistoryRow[], fresh: string[] = [], extra: object = {}) => ({ ...smallState(), history: { query, rows, fresh }, ...extra }) as unknown as State;
+
+test('a named website follows installed apps and history, with the ordinary search and its learning intact', () => {
+  const pull = row('https://github.com/pulls', 'GitHub Pull Requests', 'hist:00000000000000a1', { visits: 12 });
+  for (const fresh of [[], [pull.url]]) {
+    const state = withHistory('github', [pull], fresh, { apps: [{ name: 'GitHub Desktop', bundleId: 'com.github.desktop' }] });
+    const rows = rankPalette(state, ' GitHub ', palette);
+    const at = rows.findIndex((r) => r.title === 'github.com');
+    for (const kind of ['history', 'app']) {
+      const index = rows.findIndex((r) => r.kind === kind);
+      assert.ok(index >= 0 && index < at, kind);
+    }
+    assert.ok(rows.findIndex((r) => r.id === 'go') < at);
+    assert.equal(rows.find((r) => r.id === 'go')?.search, true);
+    const home = rows[at];
+    assert.equal(home.key, undefined);
+    assert.equal(home.search, false);
+    assert.equal(home.badge, 'Website');
+    assert.equal(home.forget, undefined);
+    assert.deepEqual(home.action, { type: 'newTab', windowId: W, url: 'https://github.com/' });
+    assert.deepEqual(rankPalette(state, 'github', palette, 1).map((r) => r.id), [rows[0].id]);
+  }
+});
+
+test('website results work with no visits, keep scopes separate and never invent a domain for arbitrary words', () => {
+  const state = smallState() as unknown as State;
+  for (const [typed, domain] of [['github', 'github.com'], ['wikipedia', 'wikipedia.org'], ['linear', 'linear.app'],
+    ['gmail', 'mail.google.com'], ['npm', 'npmjs.com'], ['x', 'x.com']]) {
+    const rows = rankPalette(state, typed, { ...palette, inNewTab: true });
+    const homes = rows.filter((r) => r.badge === 'Website');
+    assert.deepEqual(homes.map((r) => r.title), [domain]);
+    assert.deepEqual(homes[0].action, { local: 'navigate', url: `https://${domain}/` });
+    assert.notEqual(rows[0].id, homes[0].id);
+  }
+  for (const q of ['', 'github.com', 'github issues', 'https://github.com/', 'localhost', 'github:', '127.0.0.1', 'randomwordxyz', '42']) {
+    assert.ok(!rankPalette(state, q, palette).some((r) => r.badge === 'Website'), q);
+  }
+  for (const site of ['github', 'actions']) assert.ok(!rankPalette(state, 'github', { ...palette, site }).some((r) => r.badge === 'Website'));
+});
+
+test('a homepage already offered wins, a deeper local HTTPS page can supply an uncommon site', () => {
+  const home = (q: string, url: string, off = false) => {
+    const state = withHistory(q, [row(url, q, 'hist:00000000000000a1')]);
+    if (off) state.settings = { ...state.settings, keepHistory: false } as State['settings'];
+    return rankPalette(state, q, palette).find((r) => r.badge === 'Website')?.title;
+  };
+  for (const url of ['https://github.com/', 'https://www.github.com/#top', 'http://github.com']) assert.equal(home('github', url), undefined);
+  assert.equal(home('github', 'https://github.com/?tab=repositories'), 'github.com');
+  assert.equal(home('unlisted', 'https://www.unlisted.example/articles'), 'www.unlisted.example');
+  assert.equal(home('unlisted', 'https://unlisted.example/articles', true), undefined);
+  for (const url of ['https://unlisted.example/', 'https://unlisted.other.example/a', 'https://unlisted.example:8000/a',
+    'http://unlisted.example/path', 'https://other.example/unlisted']) assert.equal(home('unlisted', url), undefined, url);
+});
+
+test('moving the selection matches a full render and reuses everything outside the highlights and field', () => {
+  const state = withHistory('github', [row('https://github.com/pulls', 'GitHub Pull Requests', 'hist:00000000000000a1')]);
+  for (const noComplete of [true, false]) {
+    const model = (selected: number) => buildViewModel({ state, now: NOW,
+      ui: { windowId: W, tabId: 13, palette: { open: true, query: 'github', selected, noComplete } },
+      platform: { browser: 'safari', os: 'mac' } } as never);
+    let vm = model(0);
+    for (const i of [...vm.palette.rows.keys(), 0]) {
+      const next = selectPaletteRow(vm, i);
+      assert.deepEqual(next, model(i));
+      assert.ok(Object.isFrozen(next.palette.rows) && Object.isFrozen(next.palette.rows[i]));
+      assert.equal(next.space, vm.space);
+      for (const [j, r] of vm.palette.rows.entries()) if (j !== i && !r.selected) assert.equal(next.palette.rows[j], r);
+      vm = next;
+    }
+  }
+});
 
 test('a page\'s key and a search\'s results: the core\'s (tests/fixtures/history-pages.json)', () => {
   assert.ok(PAGES.cases.length >= 20);

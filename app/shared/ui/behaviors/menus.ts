@@ -96,7 +96,17 @@ export function installMenus(rt: Rt) {
   rt.listen(container, 'pointerover', (e: PointerEvent) => {
     if (!open()) return;
     const hit = view.actionAt(e.target);
-    if (hit?.name === 'menu.run' && slot()?.contains(hit.el)) (hit.el as HTMLElement).focus({ preventScroll: true });
+    if (hit?.name !== 'menu.run' || hit.el === container.activeElement || !hit.el.closest('m-menu')) return;
+    hit.el.focus({ preventScroll: true });
+  });
+  // Leave a gap or the area outside the menu unlit. Going straight to
+  // another item (or a child of this one) never focuses the slot in between.
+  rt.listen(container, 'pointerout', (e: PointerEvent) => {
+    if (!open() || view.actionAt(e.relatedTarget)?.name === 'menu.run') return;
+    const hit = view.actionAt(e.target);
+    if (hit?.name === 'menu.run' && hit.el === container.activeElement) {
+      hit.el.closest<HTMLElement>('m-menu')?.focus({ preventScroll: true });
+    }
   });
   // Any press outside the menu closes it. Presses in the UI are judged here
   // (in a closed shadow root a document listener sees only the host).
@@ -130,8 +140,9 @@ export function installMenus(rt: Rt) {
     },
     afterRender(vm: ViewModel) {
       if (rt.ui.menu && !vm.menu) { rt.setUi({ menu: null }); return; } // its row is gone
+      if (!vm.menu) return;
       const s = slot();
-      if (!vm.menu || !s || !s.firstElementChild) return;
+      if (!s?.firstElementChild) return;
       // At the pointer, kept inside the window (`above`: its bottom there).
       // The pointer is in the page's pixels, the menu placed in Margin's
       // (the page's zoom: rt.scale).

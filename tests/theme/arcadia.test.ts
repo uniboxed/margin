@@ -279,28 +279,38 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtWheelPhase('mayBegin'));
         const touched = await drawnOff();
         assert.equal(touched, ahead, 'nothing drawn as the fingers touch: it was ready');
-        await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20]));
-        assert.equal(await drawnOff(), touched, 'nothing more drawn as they move: the next space placed as it was drawn');
-        const ghost = await page.evaluate(() => [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' '));
-        assert.match(ghost, /Work/, 'the next space beside the one shown');
+        // The neighbour is placed on the next animation frame. Read it and lift in that frame, before
+        // the runner gets control back, preserving the speed of the three trackpad samples.
+        const flick = () => page.evaluate(async () => {
+          T.rtWheelPhase('began');
+          await T.rtTrackpadRun('.space-title .title', [20, 20, 20]);
+          await T.rtFrames(1);
+          const ghost = [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' ');
+          const drawn = (window as any).__offscreen as number;
+          T.rtFlickLift(3, 20);
+          return { ghost, drawn };
+        });
+        const first = await flick();
+        assert.equal(first.drawn, touched, 'nothing more drawn as they move: the next space placed as it was drawn');
+        assert.match(first.ghost, /Work/, 'the next space beside the one shown');
         // Let go still moving: on to Work (Dia's, a short swipe's speed enough). Then, touched again, the space beyond it
         // (Studio) changed before the fingers move: drawn anew, as it is now.
-        await page.evaluate(() => { T.rtWheelPhase('ended'); });
         await page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0 && T.rtVmFull().space === 'work', null, { timeout: scaled(2000) });
+        // Both sides of Work become ready even if no state message or redraw
+        // follows the brief hold at the end of the first swipe.
+        await page.waitForFunction((n) => (window as any).__offscreen >= n + 2, ahead, { timeout: scaled(3000) });
+        const rested = await drawnOff();
         await page.evaluate(() => T.rtWheelPhase('mayBegin'));
         const again = await drawnOff();
+        assert.equal(again, rested, 'the next touch also finds both neighbours ready');
         await page.evaluate(() => {
           const r = (window as any).__rt;
           r.mock.state = { ...r.mock.state, spaces: r.mock.state.spaces.map((sp: any) => (sp.id === 'studio' ? { ...sp, name: 'Studio Renamed' } : sp)) };
           r.host.setState(r.mock.state);
         });
-        await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20]));
-        assert.ok(await drawnOff() > again, 'Studio changed since the touch: drawn again');
-        const renamed = await page.evaluate(() => [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' '));
-        assert.match(renamed, /Studio Renamed/, `as it is now, never as it was drawn at the touch: ${renamed.replace(/\s+/g, ' ').slice(0, 120)}`);
-        await page.evaluate(() => { T.rtWheelPhase('ended'); });
+        const renamed = await flick();
+        assert.ok(renamed.drawn > again, 'Studio changed since the touch: drawn again');
+        assert.match(renamed.ghost, /Studio Renamed/, `as it is now, never as it was drawn at the touch: ${renamed.ghost.replace(/\s+/g, ' ').slice(0, 120)}`);
         await page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0, null, { timeout: scaled(2000) });
         await page.evaluate(() => { (window as any).__restoreShadow(); T.unmountRuntime(); });
       });
@@ -398,6 +408,7 @@ for (const [name, engine] of ENGINES) {
         const second = caught.after.space;
         assert.ok(caught.before.settling && !caught.after.settling && caught.after.swiping, `caught mid-settle: ${JSON.stringify(caught)}`);
         assert.ok(second !== first, `nearer the space it headed for: that one shown at once (${JSON.stringify(caught)})`);
+        assert.ok(await page.evaluate(() => T.rtCount('.m-swipe-ghost')) <= 1, 'only the visible neighbour mounted when catching a settle');
         assert.ok(heldAt(caught, width), `held where it's drawn, no jump (${JSON.stringify([caught.prev, caught.before])} + ${width} → ${JSON.stringify(caught.after)})`);
         await page.evaluate((n) => T.rtTrackpadRun('.space-title .title', Array(n).fill(20)), far);
         await page.evaluate(() => T.rtWheelPhase('ended'));
@@ -727,7 +738,10 @@ for (const [name, engine] of ENGINES) {
           await still();
           const lib = (await box('.library'))!;
           assert.deepEqual([lib.right, lib.width], [W, 417], 'open: at the window\'s right edge');
-          assert.deepEqual([(await layout())!.left, (await layout())!.right], [8, 417], 'the page beside it, room made');
+          // The first report can still describe the closed sidebar, even with reduced motion.
+          await page.waitForFunction(() => T.rtLayouts().at(-1)?.right === 417);
+          const beside = (await layout())!;
+          assert.deepEqual([beside.left, beside.right], [8, 417], 'the page beside it, room made');
           assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.margin-sidebar')!).transform), 'matrix(0.9, 0, 0, 0.9, -27, 0)', 'the space under it drifted left');
           const rail = (await box('.lib-rail'))!;
           assert.deepEqual([rail.right, (await box('.lib-main'))!.right], [W - 8, W - 112], 'its rail at the right, the section beside it');
@@ -2206,9 +2220,16 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtDispatch('library.section', 'spaces'));
         await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return r.classList.contains('library-wide') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: scaled(2000) });
         // (The swipe begun in the task that starts the slide out of Spaces: the two at once on any machine.)
-        await ev(() => { (window as any).__told = T.rtResizing().length; T.rtDispatch('library.section', 'archive'); T.rtWheelPhase('began'); return T.rtTrackpadRun('.library .lib-main', Array(24).fill(20)); });
-        const overlapped = await ev(() => document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'));
-        await ev(() => T.rtWheelPhase('ended'));
+        const overlapped = await ev(async () => {
+          (window as any).__told = T.rtResizing().length;
+          T.rtDispatch('library.section', 'archive');
+          T.rtWheelPhase('began');
+          await T.rtTrackpadRun('.library .lib-main', Array(24).fill(20));
+          await T.rtFrames(1);
+          const swiping = document.querySelector('.arcadia')!.hasAttribute('m-library-swipe');
+          T.rtFlickLift(24, 20);
+          return swiping;
+        });
         const shut = await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !(window as any).__rt.runtime.vm.library.open && !r.hasAttribute('m-library-swipe') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: 3000 * SLOW }).then(() => true, () => false);
         assert.ok(shut, `the swipe back out closed the Library, both slides over (${JSON.stringify(await ev(() => { const r = document.querySelector('.arcadia')!; return { open: (window as any).__rt.runtime.vm.library.open, section: (window as any).__rt.runtime.vm.library.section, swipe: r.hasAttribute('m-library-swipe'), wide: r.getAttribute('m-library-wide-slide'), told: T.rtResizing().slice((window as any).__told).map(([on]) => on) }; }))})`);
         assert.equal(overlapped, true, 'the swipe under way');
@@ -2537,6 +2558,9 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.space-title .title', Array(26).fill(20)));
         assert.equal((await ends()).armed, true, 'armed');
+        // Arming starts the dot's 110 ms transition. The last wheel event can arrive while it is still shrinking.
+        await page.waitForFunction(() => document.querySelector('.margin-sidebar[m-pull-armed] .pull-dot')?.getAnimations().length === 0,
+          null, { timeout: scaled(2000) });
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.pull-dot')!).transform), 'matrix(0, 0, 0, 0, 0, 0)', 'white: the blue gone');
         const armedLift = await lift();
         await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: 1000 * SLOW });

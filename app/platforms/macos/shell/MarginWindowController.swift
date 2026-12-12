@@ -594,6 +594,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         graceTimer?.invalidate()
         retryTimer?.invalidate()
         isClosed = true
+        hoverLink?.invalidate()
+        hoverLink = nil
         barWatch?.invalidate()
         barWatch = nil
         pageOutTimer?.invalidate()
@@ -1342,9 +1344,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func pointerMoved(_ at: CGPoint, buttonsDown: Bool = PointerWatch.buttonsDown) {
         guard window.isVisible || options.harness else { return }
         lastPointer = (at, buttonsDown)
-        let out = core.moved(at, content: contentFrame, buttonsDown: buttonsDown, now: Diagnostics.now())
+        let content = contentFrame
+        let out = core.moved(at, content: content, buttonsDown: buttonsDown, now: Diagnostics.now())
         setIgnoring(out.pass)
-        hover(at, inside: out.inside, buttonsDown: buttonsDown)
+        hover(at, content: content, inside: out.inside, buttonsDown: buttonsDown)
         barAtEdge(at, buttonsDown: buttonsDown)
         switch out.push {
         case .at(let x, let y): push(PageCore.pushMessage(.pointer, x: x, y: y))
@@ -1359,20 +1362,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // active is its window key, PageClientImpl::isViewWindowActive), and Margin's panel is key only while a field or
     // menu of Margin's has the keys. So Margin's page does it itself: where the pointer is, said to the page
     // (`hoverAt`, in its CSS pixels), at most once per frame of its display (the last place wins: the first move after
-    // a pause at once, the moves after it one frame apart at most, so it's never more than a frame late), which marks the element
+    // a pause at once, only the latest point kept while WebKit is busy), which marks the element
     // there and its ancestors `m-hover` (app/shared/host/overlay.ts), and every theme's :hover also matches [m-hover].
     // Cleared as the pointer leaves for the hosted app or the window, a button goes down, or the panel becomes key
     // (WebKit's own hover from then on). Nothing private, nothing per move but a point kept.
     private var hoverLit = false
     private var hoverPending: CGPoint?
     private var hoverQueued = false
+    private var hoverSending = false
     private var hoverSaidAt = -Double.infinity
-    // One frame of the display the window is on (its highest rate, a ProMotion display's 120 Hz).
-    private var hoverFrame: TimeInterval { 1.0 / Double(max(30, panel.screen?.maximumFramesPerSecond ?? 60)) }
-    private func hover(_ at: CGPoint, inside: Bool, buttonsDown: Bool) {
+    private var hoverLink: CADisplayLink?
+    private var hoverWatchPending = false
+    var hoverHz: Int {
+        guard let hz = panel.screen?.maximumFramesPerSecond, hz > 0 else { return 60 }
+        return hz
+    }
+    var hoverClockRunning: Bool { hoverLink?.isPaused == false || hoverWatchPending }
+    private func hover(_ at: CGPoint, content: CGRect, inside: Bool, buttonsDown: Bool) {
         let wanted = inside && !ignoring && !buttonsDown && !isClosed && !panel.isKeyWindow && (options.harness || window.isVisible)
         if wanted {
-            let content = contentFrame
             hoverPending = CGPoint(x: at.x - content.minX, y: at.y - content.minY)
         } else {
             hoverPending = nil
@@ -1380,29 +1388,68 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
         guard !hoverQueued else { return }
         hoverQueued = true
-        let wait = hoverSaidAt + hoverFrame - ProcessInfo.processInfo.systemUptime
-        if wait <= 0 { DispatchQueue.main.async { [weak self] in self?.flushHover() } } else { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.flushHover() } }
+        if !hoverSending { scheduleHover() }
+    }
+    private func scheduleHover() {
+        guard !isClosed, hoverLink?.isPaused != false else { return }
+        // Respond immediately after a rest. During a burst let this view's display
+        // pace us, including variable refresh and windows moving between displays.
+        let hz = hoverHz
+        if ProcessInfo.processInfo.systemUptime - hoverSaidAt >= 1 / Double(hz) { flushHover(); return }
+        if hoverLink == nil {
+            let link = webView.displayLink(target: self, selector: #selector(hoverTick(_:)))
+            link.isPaused = true
+            link.add(to: .main, forMode: .common)
+            hoverLink = link
+        }
+        preferHoverRate(hz)
+        hoverLink?.isPaused = false
+        watchHover()
+    }
+    private func preferHoverRate(_ hz: Int) {
+        let rate = Float(hz)
+        hoverLink?.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, rate), maximum: rate, preferred: rate)
+    }
+    @objc private func hoverTick(_ link: CADisplayLink) {
+        guard hoverQueued, !hoverSending else { link.isPaused = true; return }
+        flushHover()
+    }
+    // A view offscreen or being detached may stop receiving ticks. Don't strand
+    // the final point or leave. At most one check outstanding per window.
+    private func watchHover() {
+        guard !hoverWatchPending else { return }
+        hoverWatchPending = true
+        let sent = hoverPushes
+        let frame = 1 / Double(hoverHz)
+        let delay = panel.occlusionState.contains(.visible) ? max(0.025, 2 * frame) : frame
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.hoverWatchPending = false
+            guard let link = self.hoverLink, !link.isPaused else { return }
+            if sent == self.hoverPushes { self.hoverTick(link) }
+            if !link.isPaused { self.watchHover() }
+        }
     }
     private func flushHover() {
         hoverQueued = false
-        guard !isClosed else { return }
+        guard !isClosed, asked else { return }
+        // The panel may have taken the keys or ceded the pointer while waiting.
+        let point = !panel.isKeyWindow && !ignoring && (options.harness || window.isVisible) ? hoverPending : nil
+        guard point != nil || hoverLit else { return }
+        hoverLit = point != nil
+        let json = point.map { PageCore.pushMessage(.hoverAt, x: Double($0.x), y: Double($0.y)) } ?? PageCore.pushMessage(.hoverAt)
         hoverSaidAt = ProcessInfo.processInfo.systemUptime
-        if let p = hoverPending {
-            hoverLit = true
-            hoverPushes += 1
-            pushHover(PageCore.pushMessage(.hoverAt, x: Double(p.x), y: Double(p.y)))
-        } else if hoverLit {
-            hoverLit = false
-            hoverPushes += 1
-            pushHover(PageCore.pushMessage(.hoverAt))
+        hoverSending = true
+        hoverPushes += 1
+        // One message in flight. A move or a leave while the page draws a
+        // theme replaces the pending point, without queuing more WebKit calls.
+        webView.callAsyncJavaScript("return marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { [weak self] _ in
+            guard let self else { return }
+            self.hoverSending = false
+            if self.hoverQueued { self.scheduleHover() }
         }
     }
     private(set) var hoverPushes = 0 // where the pointer is, said to the page (the tests read it)
-    // (Not in `pushed`, the tests' list of what was pushed: a pointer's moves would push everything else out of it.)
-    private func pushHover(_ json: String) {
-        guard asked else { return }
-        webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { _ in }
-    }
 
     // A press on the page area (the hosted window's, through the hole) or outside: a field of Margin's lets go, the
     // palette goes. A press in the page area around a smaller hosted window (window mode; on it, the app has it already)
@@ -1933,6 +1980,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // counts (the backdrop goes where it is).
     private var displaySeen: CGRect?
     func displayChanged(_ why: String) {
+        if hoverLink != nil { preferHoverRate(hoverHz) }
         guard !isClosed, let d = displayFrame, d != displaySeen else { return }
         displaySeen = d // (its first look acted on too: the engine takes a display it has already as nothing)
         Diagnostics.note("Margin's window \(id): \(why) (its display \(Int(d.width))×\(Int(d.height)))")

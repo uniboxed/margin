@@ -572,7 +572,8 @@ host. Immutable: rows that didn't change are the same objects.
   (`ago` too), `palette` (`open`, `query`, `rows[]`: `title`, `subtitle`,
   `badge`, `spaceColor` (the badge's space's color, `''` for Archived,
   Search…), `emoji`, `isSearch` and `isOpen` (the typed text as a search or
-  an address: draw an icon of your own), `isApp` (an installed app, in
+  an address, including a suggested homepage with the badge “Website”), `completion`
+  (the suffix the field shows when this row is selected), `isApp` (an installed app, in
   Margin.app: its `icon` is the app's own shape, best drawn without a
   tile), `icon`, `letter`, `color`, `selected`, `goes`; a command of Margin's (Arc's command rows, the core's:
   `isCommand`): `icon` its line drawing (black lines: tint it, `iconLight` the same in white for a dark ground
@@ -821,17 +822,30 @@ your theme's settings when you draw both sides). Write your template for one sid
 sides you draw in `layout.sides`. With one side only, the choice is greyed out while your theme is on screen, with a
 note that it draws that side only; your theme is never asked for a side it doesn't draw.
 
-For the other side, the root gets nothing by itself: bind `window.side` (`left` or `right`) where your CSS can read
-it, as the built-in themes do (`m-attr:data-side="{{window.side}}"` on the root), and write that layout under it:
+Margin puts `m-sidebar-side="left"` or `m-sidebar-side="right"` on the theme root. It reflects the side actually
+drawn, including the theme's override. You can also bind `window.side` anywhere in the template. The built-ins use
+`m-attr:data-side="{{window.side}}"` on the root, which works with earlier versions too.
+
+Two inherited CSS variables let you aim individual effects in either direction. Multiply a horizontal distance by
+the variable in `calc()`. Positive values point right. Vertical offsets stay the same.
+
+| Variable | Sidebar on left | Sidebar on right |
+| --- | ---: | ---: |
+| `--m-toward-page` | 1 | −1 |
+| `--m-toward-sidebar` | −1 | 1 |
+
+For example, this moves the sidebar and its reveal zone, and casts the page's shadow away from the sidebar.
+The fallback of `1` keeps the original shadow in versions without the variables.
 
 ```css
 .my-theme[data-side="right"] .sidebar { left: auto; right: 0; }
 .my-theme[data-side="right"] .peek-zone { left: auto; right: 0; }
+.my-theme m-page { box-shadow: calc(4px * var(--m-toward-page, 1)) 4px 0 #222; }
 ```
 
-- Turn round only the window's layout: where the sidebar, the page card, the frame and your grounds' cut-outs are,
-  which way a hidden sidebar slides away, which edge the resize handle is on. A row inside the sidebar (an icon, its
-  title, its close button) reads as it does on the left.
+- Choose which details change sides. In the built-ins, Back, Forward and Reload stay together in that order by the
+  page, and the toggle sits at the outer edge. Rows keep their reading order. Move the frame and its cut-outs with
+  the page card, including room for any shadow. Check the direction a hidden sidebar slides and the resize handle's edge.
 - Margin turns your edges round itself: `m-peek="left"` is written for your side and is the right edge on the other
   (where the pointer brings a hidden sidebar out), and a drag of `m-resize="sidebar"` grows the sidebar toward the page.
   Move the element that marks the zone yourself.
@@ -953,6 +967,27 @@ Material (`material/`), Neubrutalism and Pixel have their own, each a short exam
 sliders and chips; a chunky bar and tiles; cells, blocks and a stepper); Arcadia and Liquid Glass use Margin's.
 
 ## Motion
+
+For a sidebar row, use an ordinary `:hover` rule. Margin.app also applies it while the hosted browser has the
+keyboard. Let the fill appear and clear immediately so it follows a fast pointer. Keep the close button's space
+reserved and animate just the press, for example
+
+```css
+.tab { transition: transform 100ms ease-out; }
+.tab:hover { background-color: var(--m-hover); }
+.tab:active { transform: scale(.98); }
+```
+
+For menu items, style `:focus` for the highlight. Margin moves focus with the pointer and arrow keys so only
+one item lights up. For the palette, use the row’s `selected` flag. Keep fills, text and selection markers
+instant on both entry and exit. The same applies to toolbar controls and favorites. A transition on `all`
+can make highlights trail behind the pointer even on a high-refresh display.
+
+For space swipes, put `m-swipe="spaces"` on the sidebar. Set `--m-swipe-feel: dia` there for Dia's response.
+Group the moving rows in one `.space-pane` or use sibling `.swipes` elements for parts that move separately.
+Apply the same transform to the pane and its `.m-swipe-ghost` copy (see Behaviors above). Margin reuses the
+compiled template to prepare only the adjacent spaces. Keep fixed controls outside the moving parts so they
+don't need a copy. Try reversing a swipe before it settles, including with a long list of tabs.
 
 Margin slides the sidebar's rows as they come and go (ui/row-motion.ts: the rows after a new one make its room and it
 fades in; after one that went they close up). Set `--m-rows-feel: arc` on your root for Arc's own instead (Arcadia
