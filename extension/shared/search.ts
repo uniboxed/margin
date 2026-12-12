@@ -3,6 +3,7 @@ import type { State } from '../../types/margin';
 import * as P from './capabilities.ts';
 import * as V from './view.ts';
 import type { InstalledApp } from './apps.ts';
+import { websiteFor } from './websites.ts';
 import { siteById, siteUrl } from './site-search.ts';
 import { GO_KEY, learnedOf, matchOf, rankCandidates, typedText, type Candidate } from './ranking.ts';
 import { perText } from './per-text.ts';
@@ -317,20 +318,20 @@ function commandItems(state: State, ctx: CommandCtx): Ranked[] {
 // typed word must start a word of the name: "code" finds Visual Studio Code, not Xcode), so an ordinary query isn't
 // swamped by apps; the name typed in full or from its start lifted; at most five. Chosen, the app is asked to open it
 // in the page area (`app.open`).
-// A row's id for an app: an action's argument has no dots (ui/actions.ts ID_TEXT), and a bundle id never has a
-// colon, so its dots become colons; one too long for an id is named by a hash of it.
-function appRowId(bundleId: string) {
-  const id = `app:${bundleId.replace(/\./g, ':')}`;
+// Bundle IDs and hostnames contain dots but no colons. Keep row IDs within
+// ui/actions.ts ID_TEXT, including long names, without changing learned app keys.
+function dottedRowId(kind: 'app' | 'website', value: string) {
+  const id = `${kind}:${value.replace(/\./g, ':')}`;
   if (id.length <= 64) return id;
   let h = 0x811c9dc5;
-  for (let i = 0; i < bundleId.length; i++) h = Math.imul(h ^ bundleId.charCodeAt(i), 0x01000193);
-  return `app-${(h >>> 0).toString(36)}-${bundleId.length}`;
+  for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 0x01000193);
+  return `${kind}-${(h >>> 0).toString(36)}-${value.length}`;
 }
 function appItems(state: State): Ranked[] {
   const apps = (state as { apps?: InstalledApp[] | null }).apps;
   if (!Array.isArray(apps)) return [];
   return apps.map((a) => {
-    const id = appRowId(a.bundleId);
+    const id = dottedRowId('app', a.bundleId);
     return {
       id, kind: 'app', title: a.name, subtitle: '', favIconUrl: a.icon ?? undefined, badge: 'App',
       key: id, rank: { key: id, kind: 'app', title: a.name },
@@ -554,7 +555,22 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
     const item = r.key === GO_KEY ? go : r.key.startsWith('suggest:') ? suggested[Number(r.key.slice(8))] : found.get(r.key);
     if (item) out.push(item);
   }
-  return out.slice(0, limit).map(asArc);
+  // A named site's home is an explicit navigation choice, below personal
+  // matches and above the archive. Never replace the default or a full list.
+  const visible = out.slice(0, limit);
+  const host = target?.kind === 'search' && visible.length < limit ? websiteFor(q, visible) : null;
+  if (host) {
+    const url = `https://${host}/`;
+    // A late history result can follow an archive row held in place.
+    let at = visible.length;
+    while (at && visible[at - 1].kind === 'archive') at--;
+    visible.splice(at, 0, {
+      id: dottedRowId('website', host), kind: 'go', title: host, completion: host, subtitle: '', badge: 'Website',
+      url, emoji: '↗', search: false,
+      action: ctx.inNewTab ? { local: 'navigate', url } : { type: 'newTab', windowId: ctx.windowId, url },
+    });
+  }
+  return visible.map(asArc);
 }
 
 // The history's pages that came late for this text (`fresh`: with the answer to it, not offered before it): none once

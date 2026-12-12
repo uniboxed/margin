@@ -559,7 +559,8 @@ host. Immutable: rows that didn't change are the same objects.
   (`ago` too), `palette` (`open`, `query`, `rows[]`: `title`, `subtitle`,
   `badge`, `spaceColor` (the badge's space's color, `''` for Archived,
   Search…), `emoji`, `isSearch` and `isOpen` (the typed text as a search or
-  an address: draw an icon of your own), `isApp` (an installed app, in
+  an address, including a suggested homepage with the badge “Website”), `completion`
+  (the suffix the field shows when this row is selected), `isApp` (an installed app, in
   Margin.app: its `icon` is the app's own shape, best drawn without a
   tile), `icon`, `letter`, `color`, `selected`, `goes`; a command of Margin's (Arc's command rows, the core's:
   `isCommand`): `icon` its line drawing (black lines: tint it, `iconLight` the same in white for a dark ground
@@ -963,6 +964,11 @@ reserved and animate just the press, for example
 .tab:hover { background-color: var(--m-hover); }
 .tab:active { transform: scale(.98); }
 ```
+
+For menu items, style `:focus` for the highlight. Margin moves focus with the pointer and arrow keys so only
+one item lights up. For the palette, use the row’s `selected` flag. Keep fills, text and selection markers
+instant on both entry and exit. The same applies to toolbar controls and favorites. A transition on `all`
+can make highlights trail behind the pointer even on a high-refresh display.
 
 For space swipes, put `m-swipe="spaces"` on the sidebar. Set `--m-swipe-feel: dia` there for Dia's response.
 Group the moving rows in one `.space-pane` or use sibling `.swipes` elements for parts that move separately.

@@ -1528,11 +1528,14 @@ func glueScenario() async {
       let took = Date().timeIntervalSince(t0)
       let last = await waitJS(c.webView, "return document.querySelectorAll('\(rowSelector)')[1]?.hasAttribute('m-hover') === true")
       let said = c.hoverPushes - burstStart
-      let frames = Int((took * 120).rounded(.up)) + 2
-      check("hover: a run of moves (100 in \(Int(took * 1000)) ms) said to the page once a frame at most (\(said), at most \(frames) at 120 Hz), the last place marked in the end",
+      let hz = c.hoverHz
+      let frames = Int((took * Double(hz)).rounded(.up)) + 2
+      check("hover: a run of moves (100 in \(Int(took * 1000)) ms) said to the page once a frame at most (\(said), at most \(frames) at \(hz) Hz), the last place marked in the end",
             said >= 2 && said <= frames && last, "said \(said) frames \(frames) last \(last)")
       c.pointerMoved(CGPoint(x: display.maxX - 200, y: display.midY), buttonsDown: false)
       _ = await waitJS(c.webView, "return !document.querySelector('[m-hover]')")
+      let rested = await until(2) { !c.hoverClockRunning }
+      check("hover: the frame clock and fallback stop when the pointer rests", rested)
       // Hold the first reply across several display frames. The last position
       // (including a leave) should be the only other one sent to WebKit.
       for leave in [false, true] {

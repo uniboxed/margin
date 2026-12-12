@@ -264,6 +264,8 @@ export type PaletteRow = {
   id: string, kind: string, title: string, subtitle: string, badge: string, spaceColor: string,
   emoji: string, isSearch: boolean, isOpen: boolean, icon: string | null, letter: string, color: string,
   selected: boolean, goes: boolean, section: string, sectionStart: boolean,
+  /** Suffix the field shows if this row is selected. */
+  completion: string,
   /** an installed app (Margin.app, hosting on): its icon is the app's own shape, drawn without a tile */
   isApp: boolean,
   /**
@@ -842,7 +844,10 @@ function fresh(input: ViewModelInput): ViewModel {
   if (paletteUi.open) {
     const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, input.platform, state));
     const at = items.length ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
+    const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';
+    const prefix = typed.toLowerCase();
     rows = items.map((item, i) => {
+      const whole = typeof item.completion === 'string' ? item.completion : '';
       const isCommand = item.kind === 'command';
       const { letter, color } = V.letterAvatar((appOfItem(item) ? '' : hostOf(item.url)) || item.title || '?');
       const icon = isCommand ? commandIcon(String(item.icon ?? '')) : item.favIconUrl;
@@ -865,6 +870,7 @@ function fresh(input: ViewModelInput): ViewModel {
         letter,
         color,
         selected: i === at,
+        completion: typed && whole.length > typed.length && whole.toLowerCase().startsWith(prefix) ? whole.slice(typed.length) : '',
         goes: GOES.has(item.kind),
         section: item.section ?? '',
         sectionStart: !!item.sectionStart,
@@ -874,13 +880,7 @@ function fresh(input: ViewModelInput): ViewModel {
         isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
       };
     });
-    selected = at >= 0 ? items[at].id : null;
-    // (The selected row's completion of what's typed: only a text that starts with it, never just after a Backspace.)
-    const typed = paletteUi.query ?? '';
-    const pick = at >= 0 ? items[at] : null;
-    const whole = typeof pick?.completion === 'string' ? pick.completion : '';
-    if (typed && !paletteUi.noComplete && whole.length > typed.length && whole.toLowerCase().startsWith(typed.toLowerCase())) completion = whole.slice(typed.length);
-    fieldIcon = pick && !pick.search && pick.kind !== 'go' && checkIconUrl(pick.favIconUrl) ? pick.favIconUrl! : null;
+    if (at >= 0) ({ selected, completion, fieldIcon } = paletteField(rows[at]));
   }
 
   // A context menu (ui/behaviors/menus.ts): its rows, from what it's for.
@@ -1404,4 +1404,20 @@ function share<T>(next: T, prev: any, memo: Map<any, any>): T {
  * */
 export function buildViewModel(input: ViewModelInput, prev: ViewModel | null = null): ViewModel {
   return share(fresh(input), prev, new Map());
+}
+
+function paletteField(row: PaletteRow) {
+  const fieldIcon = row.isCommand || row.isOpen || row.isSearch ? null : row.icon;
+  return { selected: row.id, completion: row.completion, fieldIcon };
+}
+
+// Moving within the displayed results changes only the two highlights and the
+// field. Keep the same immutable model contract as a full render. A new query
+// or host update still ranks afresh, as does checking an action before it runs.
+export function selectPaletteRow(vm: ViewModel, index: number): ViewModel {
+  const { palette } = vm;
+  const pick = palette.rows[index];
+  if (!palette.open || !pick || pick.selected) return vm;
+  const rows = palette.rows.map((r) => r === pick || r.selected ? { ...r, selected: r === pick } : r);
+  return share({ ...vm, palette: { ...palette, rows, ...paletteField(pick) } }, vm, new Map());
 }

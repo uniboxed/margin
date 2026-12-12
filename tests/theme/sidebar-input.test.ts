@@ -2,7 +2,7 @@
 // would miss a fade that finished while the test process was waiting.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chromium, webkit } from 'playwright';
+import { chromium, webkit, type Locator } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { ARCADIA, GLASS, MATERIAL, NEO, PIXEL, harnessScript, themeForPage, themesInScope } from './package.ts';
 import type { Harness } from './harness.ts';
@@ -10,6 +10,13 @@ import type { Harness } from './harness.ts';
 declare const T: Harness;
 const themes = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
 const script = harnessScript();
+const delayedHighlights = (elements: Locator) => elements.evaluateAll((els) => els.filter((el) => {
+  const style = getComputedStyle(el);
+  const durations = style.transitionDuration.split(',').map(parseFloat);
+  return style.transitionProperty.split(',').some((key, i) =>
+    ['all', 'background', 'background-color', 'color'].includes(key.trim()) && durations[i % durations.length] > 0);
+}).map((el) => el.className));
+
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   test(`sidebar input in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
@@ -42,6 +49,46 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.equal(await fill(), plain);
         } finally { await page.evaluate(() => T.unmountRuntime()); }
       });
+      for (const [id, dir] of themesInScope(themes)) await t.test(`${id} tracks the pointer and keys in menus and the command bar`, async () => {
+        assert.ok((await page.evaluate(([pkg, id]) => T.loadBuiltin(pkg, id), [themeForPage(dir), id] as const)).ok);
+        await page.evaluate(() => T.mountRuntime({ container: 'document', mode: 'inpage', platform: { browser: 'safari', os: 'mac', features: { history: true } } }));
+        try {
+          await page.locator('.tabs .tab:not(.on,.active,.behind,.pin)').first().click({ button: 'right', timeout: 4000 });
+          const menu = page.locator('m-menu .menu-item');
+          assert.deepEqual(await delayedHighlights(menu), []);
+          const focused = () => menu.evaluateAll((els) => els.findIndex((el) => el === document.activeElement));
+          await menu.nth(1).hover({ timeout: 4000 });
+          assert.equal(await focused(), 1);
+          await page.mouse.move(1000, 500);
+          assert.equal(await focused(), -1, 'leaving the menu clears the highlight');
+          await menu.first().hover({ timeout: 4000 });
+          assert.equal(await focused(), 0);
+          await page.keyboard.press('ArrowDown');
+          assert.equal(await focused(), 1);
+          assert.notEqual(await menu.first().evaluate((el) => getComputedStyle(el).backgroundColor),
+            await menu.nth(1).evaluate((el) => getComputedStyle(el).backgroundColor), 'one highlight even with the pointer still on the first item');
+          await page.keyboard.press('Escape');
+          await page.evaluate(() => T.rtDispatch('palette.open'));
+          await page.keyboard.type('github');
+          const website = page.locator('.result, .palette-row').filter({ hasText: 'github.com' }).last();
+          await website.hover({ timeout: 4000 });
+          const selected = () => page.evaluate(() => T.rtVmFull().selected);
+          assert.equal(await selected(), 'website:github:com');
+          const field = page.locator('[m-input="palette"]');
+          assert.deepEqual(await field.evaluate((el: HTMLInputElement) => [el.value, el.selectionStart, el.selectionEnd]), ['github.com', 6, 10]);
+          await page.keyboard.press('ArrowUp');
+          assert.notEqual(await selected(), 'website:github:com');
+          await page.keyboard.press('ArrowDown');
+          assert.equal(await selected(), 'website:github:com');
+          await page.evaluate(() => T.rtHistory('github', [{ url: 'https://github.com/pulls', title: 'GitHub pulls',
+            key: 'hist:000000000000000a', visits: 4, last: Date.now(), searchPage: false }]));
+          assert.equal(await selected(), 'website:github:com', 'a history reply keeps the chosen destination');
+          assert.deepEqual(await delayedHighlights(page.locator('.result, .palette-row, .top button, .toolbar button, .favorite-tile')), []);
+          await page.keyboard.press('Enter');
+          const result = await page.evaluate(() => ({ sent: T.rtSent(), refused: T.rtRefused(), ui: T.rtUi().palette }));
+          assert.ok(result.sent.some(([type, args]) => type === 'newTab' && args.url === 'https://github.com/'), JSON.stringify(result));
+        } finally { await page.evaluate(() => T.unmountRuntime()); }
+      });
       for (const [id, dir] of themesInScope(themes)) await t.test(`${id} keeps navigation beside the page and the toggle at the outer edge`, async () => {
         const pkg = themeForPage(dir);
         const loaded = await page.evaluate(([pkg, id]) => T.loadBuiltin(pkg, id), [pkg, id] as const);
@@ -72,6 +119,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
             await page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"]`).click({ timeout: 3000 });
           }
           assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);
+          await page.mouse.move(1000, 500);
           await page.evaluate((id) => T.rtSettings({ sidebarSide: 'right', sidebarSides: { [id]: 'left' } }), id);
           assert.deepEqual(await read(), left, 'the theme overrides the right default without a remount');
           await page.evaluate(() => T.rtSettings({ sidebarSides: {} }));

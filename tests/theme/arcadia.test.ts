@@ -733,7 +733,10 @@ for (const [name, engine] of ENGINES) {
           await still();
           const lib = (await box('.library'))!;
           assert.deepEqual([lib.right, lib.width], [W, 417], 'open: at the window\'s right edge');
-          assert.deepEqual([(await layout())!.left, (await layout())!.right], [8, 417], 'the page beside it, room made');
+          // The first report can still describe the closed sidebar, even with reduced motion.
+          await page.waitForFunction(() => T.rtLayouts().at(-1)?.right === 417);
+          const beside = (await layout())!;
+          assert.deepEqual([beside.left, beside.right], [8, 417], 'the page beside it, room made');
           assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.margin-sidebar')!).transform), 'matrix(0.9, 0, 0, 0.9, -27, 0)', 'the space under it drifted left');
           const rail = (await box('.lib-rail'))!;
           assert.deepEqual([rail.right, (await box('.lib-main'))!.right], [W - 8, W - 112], 'its rail at the right, the section beside it');

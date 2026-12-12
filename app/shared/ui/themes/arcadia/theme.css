@@ -1011,7 +1011,7 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
 .tab-menu.arc .menu-item:is([data-icon="boost"]) .mi-boost,
 .tab-menu.arc .menu-item:is([data-icon="split"]) .mi-split, .tab-menu.arc .menu-item:is([data-icon="tab"]) .mi-tab { display: block; }
 .tab-menu.arc .menu-keys { flex: none; color: rgba(255, 255, 255, 0.5); font-size: 13px; font-weight: 500; letter-spacing: 0.04em; }
-.tab-menu.arc .menu-item:is(:hover, :focus) { background: color-mix(in srgb, var(--space-color) 45%, #2a2410); color: #fff; }
+.tab-menu.arc .menu-item:focus { background: color-mix(in srgb, var(--space-color) 45%, #2a2410); color: #fff; }
 .tab-menu.arc .menu-separator { height: 1px; margin: 8px 6px; background: rgba(255, 255, 255, 0.1); }
 .tab-menu.arc .menu-item.inert { cursor: default; }
 .margin-sidebar .bar .add .plus-icon { transition: rotate 150ms var(--ease); }
@@ -1498,7 +1498,7 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
   color: var(--fg);
   text-decoration: none;
   cursor: default;
-  transition: background 120ms var(--ease), box-shadow 120ms var(--ease);
+  transition: box-shadow 120ms var(--ease);
 }
 .favorite-tile:hover { background: var(--field-hover); }
 .favorite-tile.active { background: var(--active); box-shadow: var(--active-shadow); }
@@ -1730,7 +1730,7 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
 .arcadia:has(.page[m-split]) { --card-edge-a: 0; }
 .arcadia m-pane { border-radius: var(--card-radius); box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); }
 .arcadia m-divider { background: var(--frame); }
-.arcadia m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 36px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, currentColor 22%, transparent); transition: background-color .12s, transform .12s; }
+.arcadia m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 36px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, currentColor 22%, transparent); transition: transform .12s; }
 .arcadia m-divider[m-axis="column"]::after { width: 36px; height: 4px; }
 .arcadia m-divider:hover::after, .arcadia m-divider:focus-visible::after { background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .arcadia m-divider[m-axis="row"]:is(:hover, :focus-visible, [m-dragging])::after { transform: translate(-50%, -50%) scaleY(1.55); }

@@ -210,14 +210,12 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease), background-color var(--quick) ease, border-color var(--quick) ease, color var(--quick) ease, opacity var(--quick) ease;
 }
 .btn:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 /* A key: white (graphite in dark), a 1.5 px line, a 2 px hard shadow; lifted under the pointer, pressed in on a press. */
 .push { border: 1.5px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); box-shadow: 2px 2px 0 var(--drop); }
 .push:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--drop); border-color: var(--line-hover); }
 .push:active { transform: translate(1px, 1px); box-shadow: 0 0 0 var(--drop); }
-.btn.row { transition-property: transform, box-shadow; }
 .row:hover { background-color: var(--hover); }
 .ico { width: 15px; height: 15px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sq { width: 32px; height: 30px; }
@@ -539,7 +537,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
    the bar. Each button's rules are under `.picker` (over the reset each button takes here). */
 .picker { width: 332px; max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: none; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 11px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); box-shadow: 4px 4px 0 var(--drop); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; color-scheme: inherit; }
 .picker-slot:focus { outline: none; }
-.picker button { all: unset; box-sizing: border-box; cursor: pointer; transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease), background-color var(--quick) ease, border-color var(--quick) ease; }
+.picker button { all: unset; box-sizing: border-box; cursor: pointer; transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease); }
 .picker svg { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .picker svg .fill { fill: currentColor; stroke: none; }
 .picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -602,9 +600,9 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 /* Context menus (Margin's <m-menu>, the "menu" part): a panel, 13 px rows, a soft wash under the pointer. */
 .menu { min-width: 200px; max-width: 300px; box-sizing: border-box; padding: 5px; display: flex; flex-direction: column; gap: 1px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--panel); box-shadow: 3px 3px 0 var(--drop); font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 13px; color: var(--ink); animation: nb-pop .14s var(--ease); }
 .menu-item { display: block; height: 28px; line-height: 28px; padding: 0 10px; border-radius: 7px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.menu-item:hover, .menu-item:focus { background: var(--panel-hover); outline: none; }
+.menu-item:focus { background: var(--panel-hover); outline: none; }
 .menu-item.danger { color: var(--danger); }
-.menu-item.danger:hover, .menu-item.danger:focus, .menu-item.confirming { background: var(--danger); color: var(--on-danger); }
+.menu-item.danger:focus, .menu-item.confirming { background: var(--danger); color: var(--on-danger); }
 .menu-sep { border-top: 1.5px solid color-mix(in srgb, var(--ink) 14%, transparent); margin: 4px 6px; }
 @keyframes nb-pop { from { opacity: 0; transform: translateY(-3px); } }
 
@@ -779,7 +777,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .settings-nav { overflow-y: auto; padding: 22px 14px; border-right: 1.5px solid var(--line); background: radial-gradient(var(--dots) 1px, transparent 1.2px) 0 0 / 18px 18px var(--ground); color: var(--fg); }
 .settings-title { margin: 0 0 16px 6px; font-family: 'Archivo Black', sans-serif; font-size: 13px; font-weight: 400; line-height: 1.2; text-transform: uppercase; letter-spacing: .06em; }
 .settings-categories { list-style: none; margin: 0; padding: 0 3px 3px 0; display: flex; flex-direction: column; gap: 3px; }
-.settings-category { width: 100%; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 9px; box-sizing: border-box; border: 1.5px solid transparent; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); text-align: left; cursor: pointer; transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease), background-color var(--quick) ease, border-color var(--quick) ease; }
+.settings-category { width: 100%; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 9px; box-sizing: border-box; border: 1.5px solid transparent; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: var(--fg); text-align: left; cursor: pointer; transition: transform var(--quick) var(--ease), box-shadow var(--quick) var(--ease); }
 .settings-category:hover { background: var(--hover); }
 .settings-category:active { transform: scale(.985); }
 .settings-category:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
@@ -867,7 +865,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
   border: 1.5px solid color-mix(in srgb, var(--fg) 30%, transparent);
   border-radius: 10px;
   background: color-mix(in srgb, var(--paper) 40%, transparent);
-  transition: border-color var(--quick) ease, background-color var(--quick) ease, box-shadow var(--quick) var(--ease), transform var(--quick) var(--ease);
+  transition: box-shadow var(--quick) var(--ease), transform var(--quick) var(--ease);
 }
 .split-row.on { border-color: var(--rim); background: var(--sel-bg); box-shadow: 2px 2px 0 var(--drop); transform: translate(-1px, -1px); }
 .split-pane-btn {
@@ -1021,7 +1019,7 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .nb m-pane { border-radius: max(0px, calc(var(--radius) - var(--edge))); box-shadow: 0 0 0 var(--edge) var(--rim), var(--pane-drop); --m-pane-ground: var(--ground); }
 .nb[m-background] m-pane { --m-pane-ground: var(--m-bg); }
 .nb m-divider { background: var(--ground); }
-.nb m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 6px; height: 40px; border: 1.5px solid var(--rim); border-radius: 3px; transform: translate(-50%, -50%); background: var(--paper); transition: background-color var(--quick) ease, transform var(--quick) var(--ease); }
+.nb m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; box-sizing: border-box; width: 6px; height: 40px; border: 1.5px solid var(--rim); border-radius: 3px; transform: translate(-50%, -50%); background: var(--paper); transition: transform var(--quick) var(--ease); }
 .nb m-divider[m-axis="column"]::after { width: 40px; height: 6px; }
 .nb m-divider:is(:hover, :focus-visible)::after { background: var(--accent); transform: translate(-50%, -50%) scale(1.08); }
 .nb m-divider[m-dragging]::after { background: var(--fg); }

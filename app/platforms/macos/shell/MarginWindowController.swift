@@ -593,6 +593,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         graceTimer?.invalidate()
         retryTimer?.invalidate()
         isClosed = true
+        hoverLink?.invalidate()
+        hoverLink = nil
         barWatch?.invalidate()
         barWatch = nil
         pageOutTimer?.invalidate()
@@ -1368,8 +1370,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private var hoverQueued = false
     private var hoverSending = false
     private var hoverSaidAt = -Double.infinity
-    // One frame of the display the window is on (its highest rate, a ProMotion display's 120 Hz).
-    private var hoverFrame: TimeInterval { 1.0 / Double(max(30, panel.screen?.maximumFramesPerSecond ?? 60)) }
+    private var hoverLink: CADisplayLink?
+    private var hoverWatchPending = false
+    var hoverHz: Int {
+        guard let hz = panel.screen?.maximumFramesPerSecond, hz > 0 else { return 60 }
+        return hz
+    }
+    var hoverClockRunning: Bool { hoverLink?.isPaused == false || hoverWatchPending }
     private func hover(_ at: CGPoint, content: CGRect, inside: Bool, buttonsDown: Bool) {
         let wanted = inside && !ignoring && !buttonsDown && !isClosed && !panel.isKeyWindow && (options.harness || window.isVisible)
         if wanted {
@@ -1383,9 +1390,44 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if !hoverSending { scheduleHover() }
     }
     private func scheduleHover() {
-        let wait = hoverSaidAt + hoverFrame - ProcessInfo.processInfo.systemUptime
-        if wait <= 0 { flushHover() }
-        else { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.flushHover() } }
+        guard !isClosed, hoverLink?.isPaused != false else { return }
+        // Respond immediately after a rest. During a burst let this view's display
+        // pace us, including variable refresh and windows moving between displays.
+        let hz = hoverHz
+        if ProcessInfo.processInfo.systemUptime - hoverSaidAt >= 1 / Double(hz) { flushHover(); return }
+        if hoverLink == nil {
+            let link = webView.displayLink(target: self, selector: #selector(hoverTick(_:)))
+            link.isPaused = true
+            link.add(to: .main, forMode: .common)
+            hoverLink = link
+        }
+        preferHoverRate(hz)
+        hoverLink?.isPaused = false
+        watchHover()
+    }
+    private func preferHoverRate(_ hz: Int) {
+        let rate = Float(hz)
+        hoverLink?.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, rate), maximum: rate, preferred: rate)
+    }
+    @objc private func hoverTick(_ link: CADisplayLink) {
+        guard hoverQueued, !hoverSending else { link.isPaused = true; return }
+        flushHover()
+    }
+    // A view offscreen or being detached may stop receiving ticks. Don't strand
+    // the final point or leave. At most one check outstanding per window.
+    private func watchHover() {
+        guard !hoverWatchPending else { return }
+        hoverWatchPending = true
+        let sent = hoverPushes
+        let frame = 1 / Double(hoverHz)
+        let delay = panel.occlusionState.contains(.visible) ? max(0.025, 2 * frame) : frame
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self else { return }
+            self.hoverWatchPending = false
+            guard let link = self.hoverLink, !link.isPaused else { return }
+            if sent == self.hoverPushes { self.hoverTick(link) }
+            if !link.isPaused { self.watchHover() }
+        }
     }
     private func flushHover() {
         hoverQueued = false
@@ -1937,6 +1979,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // counts (the backdrop goes where it is).
     private var displaySeen: CGRect?
     func displayChanged(_ why: String) {
+        if hoverLink != nil { preferHoverRate(hoverHz) }
         guard !isClosed, let d = displayFrame, d != displaySeen else { return }
         displaySeen = d // (its first look acted on too: the engine takes a display it has already as nothing)
         Diagnostics.note("Margin's window \(id): \(why) (its display \(Int(d.width))×\(Int(d.height)))")

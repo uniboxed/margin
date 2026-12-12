@@ -1598,7 +1598,11 @@ const setKeys = (on: boolean) => {
   void post('focus', { on }).catch(() => {});
 };
 document.addEventListener('focusin', (e) => { if (editable(e.target)) setKeys(true); });
-document.addEventListener('focusout', (e) => { if (!editable(e.relatedTarget)) setTimeout(() => setKeys(stillHasKeys()), 0); });
+document.addEventListener('focusout', (e) => {
+  // Moving focus from item to item inside a menu keeps the keys throughout.
+  if (runtime?.vm?.menu && (e.relatedTarget as Element | null)?.closest?.('m-menu')) return;
+  if (!editable(e.relatedTarget)) setTimeout(() => setKeys(stillHasKeys()), 0);
+});
 
 // ---- start ----------------------------------------------------------------------------------
 
