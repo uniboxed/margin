@@ -2546,6 +2546,9 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtWheelPhase('began'));
         await ev(() => T.rtTrackpadRun('.space-title .title', Array(26).fill(20)));
         assert.equal((await ends()).armed, true, 'armed');
+        // Arming starts the dot's 110 ms transition. The last wheel event can arrive while it is still shrinking.
+        await page.waitForFunction(() => document.querySelector('.margin-sidebar[m-pull-armed] .pull-dot')?.getAnimations().length === 0,
+          null, { timeout: scaled(2000) });
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.pull-dot')!).transform), 'matrix(0, 0, 0, 0, 0, 0)', 'white: the blue gone');
         const armedLift = await lift();
         await page.waitForFunction(() => !!(window as any).__rt.runtime.vm.newSpace, null, { timeout: 1000 * SLOW });
