@@ -875,7 +875,9 @@ final class FakeHostWorld: HostSystem {
     }
 
     // ---- windows ----
+    var onWindowList: ((pid_t) -> Void)? // a change while Accessibility gathers its list
     func windows(pid: pid_t) async -> [HostWindow]? {
+        onWindowList?(pid)
         guard !fail.contains("ax"), let a = apps[pid] else { return nil }
         if axHides(pid) { return [] }
         let listed = a.windows.filter { n in
@@ -1061,7 +1063,9 @@ final class FakeHostWorld: HostSystem {
 
     // ---- the window server ----
     var serverExtra: [ServerWindow] = [] // windows only the window server lists (a small panel, another layer)
+    var missNextServerList = false
     func serverWindows(pid: pid_t) -> [ServerWindow]? {
+        if missNextServerList { missNextServerList = false; return nil }
         guard !fail.contains("server") else { return nil }
         let own = wins.keys.sorted().compactMap { n -> ServerWindow? in
             guard let w = wins[n], w.pid == pid, serverMade(n), let b = bounds(window: n) else { return nil }
@@ -2974,6 +2978,68 @@ func hostTests() {
               { if case .failed(.window, _)? = r { return true }; return false }() && copy.closed == [7914] && !copy.isOpen(7914) && w.serverWindows(pid: safariPid)?.contains { $0.number == 4100 } == true, "\(String(describing: r))")
     }
 
+    for arriving in [true, false] {
+        // The other window can arrive during the Accessibility read, or briefly drop
+        // out of the server list. It has identical bounds and Accessibility omits it.
+        let (w, e, _) = world()
+        let pid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let copy = FakeSafariCopy(w) { pid }
+        copy.wire(e)
+        let other = ServerWindow(number: 4100, pid: pid, bounds: copy.bounds!)
+        if !arriving {
+            w.serverExtra = [other]
+            copy.extraOnRequest = [other]
+        }
+        w.onWindowList = { [weak w] reading in
+            guard reading == pid else { return }
+            w?.onWindowList = nil
+            w?.serverExtra = arriving ? [other] : []
+        }
+        let r = open(e, .safariWindow("Work"))
+        check("host: a window \(arriving ? "arriving" : "missing") during Accessibility's read predates the ask, even at identical bounds",
+              r == .shown(HostTarget.safariWindow("Work").id, placed: true) &&
+              e.hosts[HostTarget.safariWindow("Work").id]?.window == copy.windowOf[7914] &&
+              w.serverWindows(pid: pid)?.contains { $0.number == 4100 } == true && copy.closed.isEmpty,
+              "\(String(describing: r)) \(copy.closed)")
+    }
+    for initialReadable in [false, true] {
+        let (w, e, _) = world()
+        let pid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let copy = FakeSafariCopy(w) { pid }
+        copy.wire(e)
+        w.front = pid
+        if !initialReadable { w.fail.insert("server") }
+        w.onWindowList = { [weak w] reading in
+            if reading == pid { w?.fail.insert("server") }
+        }
+        let r = open(e, .safariWindow("Work"))
+        check("host: no final window list (initial read \(initialReadable)): no Safari window requested or taken, screen released",
+              { if case .failed(.window, _)? = r { return true }; return false }() &&
+              copy.asked.isEmpty && e.hosts.isEmpty && !w.frozen && w.freezes == w.reveals && w.apps[pid]?.windows.count == 1,
+              "\(String(describing: r)) \(copy.asked)")
+    }
+    for missedFirst in [true, false] {
+        // A transient miss isn't an empty list. The final read (or its one retry)
+        // still rules out the other window, which Accessibility can't see.
+        let (w, e, _) = world()
+        let pid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let copy = FakeSafariCopy(w) { pid }
+        copy.wire(e)
+        let other = ServerWindow(number: 4100, pid: pid, bounds: copy.bounds!)
+        if missedFirst { w.fail.insert("server") }
+        w.onWindowList = { [weak w] reading in
+            guard reading == pid else { return }
+            w?.onWindowList = nil
+            w?.fail.remove("server")
+            w?.serverExtra = [other]
+            w?.missNextServerList = !missedFirst
+        }
+        let r = open(e, .safariWindow("Work"))
+        check("host: the window server list recovers before the Safari ask (first missed \(missedFirst)): only the new window taken",
+              r == .shown(HostTarget.safariWindow("Work").id, placed: true) &&
+              e.hosts[HostTarget.safariWindow("Work").id]?.window == copy.windowOf[7914] && copy.asked.count == 1,
+              "\(String(describing: r)) \(copy.asked)")
+    }
     // ---- every failure after a Safari window was asked for closes it ----
     for (what, step) in [("no window", HostStep.window), ("copy refuses full screen", .fullScreen), ("full screen never comes", .fullScreen),
                          ("moveIn", .member), ("Margin started Safari, moveIn", .member)] {
@@ -3065,6 +3131,48 @@ func hostTests() {
         stalled.asks = []
         _ = hostRun { while e.leftTrying { await Task.yield() } }
         check("host: … closed once its copy answers, its entry gone", e.leftSafariWindows.isEmpty && !copy.isOpen(7914))
+    }
+    do {
+        for when in ["link failed", "link arrived", "reading windows"] {
+            let (w, e, _) = world()
+            let pid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+            let copy = FakeSafariCopy(w) { pid }
+            copy.wire(e)
+            _ = open(e, textEdit)
+            var wanted = true
+            e.safariLinked = { _ in
+                if when != "reading windows" { wanted = false }
+                return when != "link failed"
+            }
+            w.onWindowList = { if $0 == pid { wanted = false } }
+            let r = hostRun { await e.open(app: .safariWindow("Work"), in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, wanted: { wanted }) }
+            check("host: another pick before the Safari ask (\(when)): no window made, no previous app flashed",
+                  { if case .failed(.superseded, _)? = r { return true }; return false }() &&
+                  copy.asked.isEmpty && e.shown == nil && !w.frozen && w.apps[pid]?.windows.count == 1,
+                  "\(String(describing: r)) \(copy.asked) \(String(describing: e.shown))")
+            check("host: the next pick can open after \(when)", open(e, notes) == .shown(notes.id, placed: true))
+        }
+    }
+    do {
+        // Once a window has been made, finish placing it even if the pick changed
+        // while Safari replied. Abandoning it here could leave it on the Desktop.
+        let (w, e, _) = world()
+        let pid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let copy = FakeSafariCopy(w) { pid }
+        copy.wire(e)
+        var wanted = true
+        e.requestSafariWindow = { profile in
+            let made = copy.request(profile)
+            wanted = false
+            return made
+        }
+        let target = HostTarget.safariWindow("Work")
+        let r = hostRun { await e.open(app: target, in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, wanted: { wanted }) }
+        check("host: the pick changed during a successful Safari ask: finish placing its one window",
+              r == .shown(target.id, placed: true) && e.hosts[target.id]?.window == copy.windowOf[7914] &&
+              copy.asked.count == 1 && copy.closed.isEmpty && !w.frozen, "\(String(describing: r))")
+        check("host: the next pick parks that Safari window", open(e, notes) == .shown(notes.id, placed: true) &&
+              e.shown == notes.id && e.hosts[target.id] != nil && copy.asked.count == 1 && !w.frozen)
     }
     do {
         // A Safari window's ask given up because another item was picked (the session's "given up (no longer wanted)"):

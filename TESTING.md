@@ -120,6 +120,7 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 - [ ] With Safari quit and a web item last selected, open Margin once. Watch for a Desktop or Start Page flash, a stray Space, or lost focus. Check the first item and its address, then verify that the keyboard reaches its page. Compare the app log's process start, extension `startup`, first hello, window creation, sidebar check and page shown. Page shown measures the reveal, not the site finishing loading.
 - [ ] Pick a space in a profile with no hosted window, then switch back to the existing one. Check the correct profile and item each time. Record click to reveal separately for a menu wake, an already linked profile and an existing window. Check that neither an extra Safari window nor a duplicate tab remains. On a later rapid switch the last choice should win.
+- [ ] With two Safari profiles, switch to a space that needs a window and immediately pick a different item. Check that the previous app doesn't flash back, the screen unfreezes, and the last pick gets the keyboard. If Safari already created the window, check that it stays off the Desktop and is reused when you return. Verify an unrelated Safari window stays where it was.
 
 ## Track 2 — Arc/Dia Feature Suite (2026-11-20)
 

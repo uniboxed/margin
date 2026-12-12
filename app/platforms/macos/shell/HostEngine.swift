@@ -3641,9 +3641,20 @@ final class HostEngine {
                 default: break
                 }
             }
-            if let linked = safariLinked, await !linked(profile) {
+            // A newer pick can arrive during the link or the window reads. Until the ask
+            // there is no window to finish placing. Don't flash the previous app between
+            // picks (its activation can move the display off Margin's Space).
+            func notAsked(_ why: String) async -> HostResult {
                 if startedNow { await quitApp(app.pid, bundle: bundle) }
-                return fail(id, .window, "Safari's extension didn't link")
+                if openWanted?() == false {
+                    Diagnostics.note("host: \(id): its window's ask given up: another item was picked")
+                    return .failed(.superseded, "another item was picked")
+                }
+                return fail(id, .window, why)
+            }
+            let linked = await safariLinked?(profile) ?? true
+            guard linked, openWanted?() != false else {
+                return await notAsked("Safari's extension didn't link")
             }
             // A window made ready out of sight in a Safari started hidden (LaunchServices' hide option, as every app Margin
             // starts with no Dock icon): unhidden first, never activated. Seen on the real Mac 2026-11-16: a hidden
@@ -3666,7 +3677,8 @@ final class HostEngine {
             }
             // Every window Safari has now, on every Space (the window server's), and the ones Accessibility lists: read
             // before the ask, so the window it makes is the one that wasn't there.
-            let before = Set((serverList(pid: app.pid) ?? []).map(\.number)).union((await sys.windows(pid: app.pid) ?? []).map(\.number))
+            var before = Set((serverList(pid: app.pid) ?? []).map(\.number))
+            before.formUnion((await sys.windows(pid: app.pid) ?? []).map(\.number))
             // A card's or a pane's window (docs/PEEK-SPLIT.md §2, §4) is asked in full screen (the session's newWindow
             // `fullscreen`): Safari makes it in a full-screen Space of its own, and macOS switches the display to that
             // Space as the window comes (the real screen, 2026-11-21 13:26:01: a pane's window, the Dock's
@@ -3698,21 +3710,20 @@ final class HostEngine {
             }
             // (The window asked for now is Margin's own: never parked as one Safari ordered in at its start.)
             stopHidingStartup(bundleId: bundle)
+            // Accessibility yields and sees only some Spaces. A wake window can appear
+            // meanwhile, at the very bounds Safari will give the new one. Keep both
+            // lists, including windows that disappeared during that read. An unreadable
+            // final list can't rule out a late arrival. Retry that read once before giving up.
+            guard openWanted?() != false, let latest = serverList(pid: app.pid) ?? serverList(pid: app.pid) else {
+                releaseFreeze(bornFrozen)
+                return await notAsked("Safari's existing windows couldn't be listed before the ask")
+            }
+            before.formUnion(latest.map(\.number))
             // (A card's or a pane's window: asked for in its role, kept apart from the profile's main one.)
             let ask: ((String?) async -> HostSafariWindow?)? = role == .main ? requestSafariWindow : requestRoleWindow.map { r in { await r($0, role) } }
             guard let request = ask, let asked = await request(profile) else {
                 releaseFreeze(bornFrozen)
-                if startedNow { await quitApp(app.pid, bundle: bundle) }
-                // (Given up because another item was picked meanwhile (the session's "given up (no longer wanted)"): the
-                // next open follows, so the one shown before isn't shown again and its app brought in front in between.
-                // Said as a failure, it was: Safari's activation then landed in the next switch and macOS slid the
-                // display off Margin's Space for ~0.4 s (the real screen, 2026-12-11, a profile not linked yet passed
-                // over while switching spaces fast).)
-                if openWanted?() == false {
-                    Diagnostics.note("host: \(id): its window's ask given up: another item was picked")
-                    return .failed(.superseded, "another item was picked")
-                }
-                return fail(id, .window, "Safari's extension wasn't asked for a window (no link)")
+                return await notAsked("Safari's extension wasn't asked for a window (no link)")
             }
             keepMarginCurrent()
             var seen = 0
