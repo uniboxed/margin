@@ -778,9 +778,9 @@ Classes and variables Margin sets for you to style:
   `--m-swipe-feel: arc` or `dia` on the `m-swipe` element for Arc's or Dia's own feel
   instead (the sidebar at half the fingers' distance, their choice of space at the
   lift, their rubber band). The 0.25 s spring supports trackpad feedback in the Mac app.
-  Settings → Appearance → Swipe Feedback controls its cues. Subtle ticks when the nearest
-  space changes. Enhanced adds a cue for slow travel and edge resistance, with one cue
-  for a fast flick. Off disables swipe ticks. Under `m-settling` Margin gives the settle's time and
+  Settings → Appearance → Swipe Feedback controls its cues. Both modes tick once at
+  halfway or earlier on a quick flick. Subtle uses the lighter alignment pattern and
+  Enhanced uses a level change. Both give a light tick at the edge. Off disables swipe ticks. Under `m-settling` Margin gives the settle's time and
   curve as `--m-swipe-settle` (e.g. `250ms linear(…)`: the spring sampled into a `linear()`
   easing; unset: at once) and where it starts as `--m-swipe-from` (px). Play it on the
   moving part as a CSS animation that holds its end, never a transition (WebKit puts a

@@ -188,7 +188,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     const swipeFeedback = swipeFeedbackSetting(s.swipeFeedback);
     list.push(field({
       id: 'swipeFeedback', kind: 'choice', label: 'Swipe Feedback',
-      help: 'Feel a tick as you swipe between spaces on a Force Touch trackpad. Enhanced adds an early tick on slow swipes and feedback at the edge.',
+      help: 'Feel a tick halfway between spaces, or earlier on a quick flick. Choose Subtle for a lighter tick on a Force Touch trackpad.',
       value: swipeFeedback,
       options: Object.entries(SWIPE_FEEDBACK).map(([id, label]) => ({ id, label, selected: id === swipeFeedback })),
     }));

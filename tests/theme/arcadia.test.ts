@@ -219,10 +219,22 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(async () => {
           T.rtSettings({ swipeFeedback: 'enhanced' });
           T.rtWheelPhase('began');
-          await T.rtTrackpadRun('.space-title .title', Array(36).fill(8), 20);
+          await T.rtTrackpadRun('.space-title .title', Array(28).fill(8), 20);
+        });
+        assert.deepEqual(await ticks(), ['haptic.level'], 'slow travel stays quiet before halfway');
+        await page.evaluate(async () => {
+          await T.rtTrackpadRun('.space-title .title', Array(8).fill(8), 20);
           T.rtWheelPhase('cancelled');
         });
-        assert.deepEqual(await ticks(), ['haptic.level', 'haptic.alignment', 'haptic.level'], 'slow swipe after re-enabling');
+        await atRest();
+        assert.deepEqual(await ticks(), ['haptic.level', 'haptic.level'], 'one tick on the slow swipe');
+        await page.evaluate(async () => {
+          T.rtSettings({ swipeFeedback: 'subtle' });
+          T.rtWheelPhase('began');
+          await T.rtTrackpadRun('.space-title .title', [20, 20, 20], 8);
+        });
+        assert.deepEqual(await ticks(), ['haptic.level', 'haptic.level', 'haptic.alignment'], 'lighter tick before a short flick lifts');
+        await page.evaluate(() => T.rtWheelPhase('cancelled'));
         await page.evaluate(() => T.unmountRuntime());
       });
 
@@ -237,7 +249,7 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => { (window as any).__swipeSwitches = []; document.addEventListener('m-swipe-switch', (e) => (window as any).__swipeSwitches.push((e as CustomEvent).detail?.spaceId)); });
         const width = (await page.evaluate(() => T.rtRect('.margin-sidebar')))!.width;
         await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20, 20, 20, 20]));
+        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', Array(15).fill(8), 20));
         const held = await page.evaluate(() => T.rtSwipeTrace('.margin-sidebar', 400)); // the fingers resting, still down
         assert.ok(held.length > 0 && held.every((f) => f.swiping && !f.settling && f.offset === -60), `half of 120 px, held while they rest: ${JSON.stringify(held.slice(-2))}`);
         await motion(st, 'held over more than five frames of the fingers\' 400 ms rest', () => assert.ok(held.length > 5, `${held.length} frames`));

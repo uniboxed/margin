@@ -824,7 +824,7 @@ export function installSwipe(rt: Rt) {
       // A move delivered after lift can still decide the switch. Never
       // play its feedback against a later touch or during momentum.
       if (result.counted && s.feedback && (!phases.known || (phases.fingers && !phases.momentum && (!lift || t > lift.at)))) {
-        const tick = s.feedback(-shownFor(s, s.offset), result.speed, t);
+        const tick = s.feedback(-shownFor(s, s.offset), -result.speed, t);
         if (tick) rt.host.perform?.(tick);
       }
       if (!s.frame) s.frame = requestAnimationFrame(() => { if (!swiping) return; swiping.frame = 0; place(swiping.offset); });

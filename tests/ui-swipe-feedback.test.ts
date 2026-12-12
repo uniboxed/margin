@@ -3,85 +3,78 @@ import assert from 'node:assert/strict';
 import { createSwipeFeedback } from '../app/shared/ui/swipe-feedback.ts';
 
 const alignment = 'haptic.alignment', level = 'haptic.level';
-const gesture = (origin = 0, previous = true, next = true) =>
-  createSwipeFeedback('enhanced', 240, origin, 0, previous, next, 24)!;
+const patterns = { enhanced: level, subtle: alignment };
 
-test('short swipes tick while fingers are down, including a single merged move', () => {
-  for (const width of [160, 260, 500]) {
-    for (const side of [-1, 1]) {
-      const move = createSwipeFeedback('enhanced', width, 0, 0, true, true, 24)!;
-      assert.equal(move(2 * side, 0, 0), null);
-      assert.equal(move(4 * side, .8, 5), level);
-      assert.equal(move(11 * side, .8, 15), null);
-      assert.equal(move(width / 2 * side, .8, 160), null);
-      assert.equal(gesture()(6 * side, 0, 0), level);
+for (const [mode, tick] of Object.entries(patterns)) {
+  const gesture = (origin = 0, previous = true, next = true, width = 240) =>
+    createSwipeFeedback(mode, width, origin, 0, previous, next, 24)!;
+
+  test(mode + ' waits for halfway in either direction on a steady swipe', () => {
+    for (const width of [160, 261, 500]) {
+      for (const side of [-1, 1]) {
+        const move = gesture(0, true, true, width);
+        assert.equal(move(6 * side, 0, 0), null, 'one sample cannot establish speed');
+        assert.equal(move(10 * side, .4 * side, 20), null);
+        assert.equal(move((width / 2 - 1) * side, .4 * side, 600), null);
+        assert.equal(move(width / 2 * side, .4 * side, 605), tick);
+        assert.equal(move(width * side, .4 * side, 1200), null);
+      }
     }
-  }
-});
+  });
 
-test('small jitters and a touch on a settling sidebar are quiet', () => {
-  const move = gesture();
-  for (const x of [0, 1, 3, -2, 1, -3, 0]) assert.equal(move(x, 1, 10), null);
-  const caught = gesture(28);
-  assert.equal(caught(29, 2, 10), null);
-  assert.equal(caught(25, 1, 15), null);
-  assert.equal(caught(32, 1, 25), level);
-});
+  test(mode + ' gives a short flick its single tick before lift, even if it continues', () => {
+    for (const side of [-1, 1]) {
+      const move = gesture();
+      assert.equal(move(2 * side, 0, 0), null);
+      assert.equal(move(6 * side, 1 * side, 8), tick);
+      assert.equal(move(25 * side, 2 * side, 27), null);
+      assert.equal(move(120 * side, .4 * side, 400), null);
+      assert.equal(move(160 * side, 0, 800), null);
+      assert.equal(gesture()(135 * side, 0, 0), tick, 'one event past halfway');
+    }
+  });
 
-test('slow swipes cue early and at halfway, with a quiet zone for small reversals', () => {
-  for (const side of [-1, 1]) {
+  test(mode + ' ignores jitter, inward motion, and a late burst during a drag', () => {
     const move = gesture();
-    const steps = [1, 5, 6, 62, 58, 61, 119, 120, 125, 119, 110, 105, 101, 120];
-    const ticks = steps.map((x, i) => move(side * x, .25, i * 100));
-    assert.deepEqual(ticks, [null, null, alignment, null, null, null, null, level, null, null, null, alignment, null, level]);
-  }
-});
+    for (const x of [0, 1, 3, -2, 1, -3, 0]) assert.equal(move(x, Math.sign(x), 10), null);
+    assert.equal(move(12, .4, 70), null);
+    assert.equal(move(8, -1, 78), null);
+    assert.equal(move(50, 2, 120), null);
+    assert.equal(move(126, 2, 196), tick);
+  });
 
-test('a fast swipe gets one cue even if it ends early or skips a threshold', () => {
-  for (const width of [160, 260, 500]) {
-    const move = createSwipeFeedback(undefined, width, 0, 0, true, true, 24)!;
-    assert.equal(move(5, 0, 0), null);
-    assert.equal(move(35, 2, 15), level);
-    assert.equal(move(width / 4, 2, 30), null);
-    assert.equal(move(width / 2, 1, 120), null);
-    assert.equal(move(width, 0, 300), null);
-  }
-  assert.equal(gesture()(75, 0, 0), level, 'one merged move');
-  assert.equal(gesture()(-200, 0, 0), level, 'past both cues at once');
-});
+  test(mode + ' rearms after a deliberate reversal and filters rapid crossings', () => {
+    const move = gesture();
+    const steps = [119, 120, 125, 119, 110, 105, 101, 120, -2, -135];
+    assert.deepEqual(steps.map((x, i) => move(x, .25, i * 100)),
+      [null, tick, null, null, null, alignment, null, tick, alignment, tick]);
+    assert.equal(move(-100, 1, 930), null);
+    assert.equal(move(-135, -1, 960), null);
+    assert.equal(move(-140, 0, 1100), null);
+  });
 
-test('a burst cannot buzz and a change of direction can still give feedback', () => {
-  const move = gesture();
-  assert.equal(move(60, .3, 250), alignment);
-  assert.equal(move(124, 3, 260), null);
-  assert.equal(move(119, 0, 500), null);
-  assert.equal(move(-2, .4, 700), alignment);
-  assert.equal(move(-60, .3, 1000), alignment);
-  assert.equal(move(-135, .4, 1200), level);
-});
+  test(mode + ' uses only fresh travel when catching a spring', () => {
+    const move = gesture(28);
+    assert.equal(move(29, 2, 10), null);
+    assert.equal(move(25, -1, 15), null);
+    assert.equal(move(34, 1, 33), tick);
+    assert.equal(gesture(-130)(-134, -1, 40), null);
+    assert.equal(gesture(32, true, false)(33, 1, 40), null);
+  });
 
-test('the rubber band uses drawn distance, once per pull on either side', () => {
-  for (const side of [-1, 1]) {
-    const move = gesture(0, side > 0, side < 0);
-    assert.equal(move(side * 23, 5, 0), null);
-    assert.equal(move(side * 24, 5, 80), alignment);
-    assert.equal(move(side * 20, 0, 160), null);
-    assert.equal(move(side * 27, 5, 240), null);
-    assert.equal(move(side * 140, 5, 350), null);
-  }
-});
+  test(mode + ' gives a single light edge cue on either side', () => {
+    for (const side of [-1, 1]) {
+      const move = gesture(0, side > 0, side < 0);
+      assert.equal(move(side * 23, side * 5, 0), null);
+      assert.equal(move(side * 24, side * 5, 80), alignment);
+      assert.equal(move(side * 20, 0, 160), null);
+      assert.equal(move(side * 27, side * 5, 240), null);
+      assert.equal(move(side * 140, side * 5, 350), null);
+    }
+  });
+}
 
-test('a caught settle never repeats a cue already passed', () => {
-  const move = gesture(80);
-  assert.equal(move(81, .4, 0), null);
-  assert.equal(move(125, .4, 180), level);
-  assert.equal(gesture(-130)(-134, 1, 40), null);
-  assert.equal(gesture(32, true, false)(33, 1, 40), null);
-});
-
-test('Off has no tracker and Subtle preserves the original nearest-space crossings', () => {
+test('Off has no tracker and the default is Enhanced', () => {
   assert.equal(createSwipeFeedback('off', 240, 0, 0, true, true, 24), null);
-  const move = createSwipeFeedback('subtle', 240, 0, 0, false, true, 24)!;
-  assert.deepEqual([-130, 50, 61, 125, 160, 114, 140].map(x => move(x, 1, 0)),
-    [null, null, null, alignment, null, alignment, alignment]);
+  assert.equal(createSwipeFeedback(undefined, 240, 0, 0, true, true, 24)!(120, .3, 500), level);
 });
