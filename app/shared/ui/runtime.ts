@@ -26,7 +26,7 @@ import { appearanceOf } from './background-look.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
-import { sidebarSide } from './sidebar-side.ts';
+import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
@@ -334,7 +334,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const fullUi = () => ({
     ...ui,
     // Which side the sidebar is on: the person's choice where this theme draws it there (ui/sidebar-side.ts).
-    sidebarSide: sidebarSide(theme.manifest?.layout, (host.getState()?.settings as { sidebarSide?: unknown } | undefined)?.sidebarSide),
+    sidebarSide: sidebarSide(theme.manifest?.layout, chosenSide(host.getState()?.settings, theme.manifest?.id ?? theme.id)),
     windowId: windowId(),
     tabId: ownTab(),
     mode: host.mode ?? 'inpage',

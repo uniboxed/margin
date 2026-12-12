@@ -134,8 +134,9 @@ fn chars(s: &str) -> usize {
 }
 
 /// Settings whose value is an object of strings: Settings' keyboard shortcuts (app/shared/ui/settings-form.ts), each a
-/// field's id → its combination ('' an app key off).
-const STRING_MAPS: [&str; 2] = ["shortcuts", "appKeys"];
+/// field's id → its combination ('' an app key off); each theme's own sidebar side (`sidebarSides`, a theme's id →
+/// 'left' or 'right': app/shared/ui/sidebar-side.ts).
+const STRING_MAPS: [&str; 3] = ["shortcuts", "appKeys", "sidebarSides"];
 
 /// One of [`STRING_MAPS`]' values as it's kept: at most 50 entries, keys up to 60 characters, strings up to 200; None:
 /// not that shape (dropped whole).
@@ -310,6 +311,10 @@ mod tests {
         let many = obj(Value::Object((0..120).map(|i| (format!("k{i:03}"), json!(i))).collect()));
         assert_eq!(clean_settings(&many).len(), 100, "at most 100, the first by key");
         assert!(clean_settings(&many).contains_key("k099") && !clean_settings(&many).contains_key("k100"));
+        // Each theme's own sidebar side: an object of strings, kept as the shortcuts are; any other shape dropped.
+        let sides = clean_settings(&obj(json!({ "sidebarSides": { "arcadia": "right", "pixel": "left" } })));
+        assert_eq!(Value::Object(sides), json!({ "sidebarSides": { "arcadia": "right", "pixel": "left" } }));
+        assert!(clean_settings(&obj(json!({ "sidebarSides": { "arcadia": 1 } }))).is_empty(), "not strings: dropped");
         let up = update_settings(&obj(json!({ "a": 1 })), &obj(json!({ "b": 2, "themes": { "x": 1 } })));
         assert_eq!(Value::Object(up), json!({ "a": 1, "b": 2 }), "a patch's themes never");
     }

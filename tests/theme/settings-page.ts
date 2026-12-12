@@ -34,7 +34,7 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await count('.settings-category .category-icon svg'), 4, 'each with its icon');
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Appearance'], 'the first chosen');
   assert.deepEqual(await text('.pane-title'), ['Appearance']);
-  assert.equal(await count('.settings-form select'), 3, 'the theme choice, Sidebar position, and Edit Theme Color\'s ticks');
+  assert.equal(await count('.settings-form select'), 4, 'the theme choice, Sidebar position, Edit Theme Color\'s ticks, and the theme\'s own Sidebar position');
   assert.equal(await count('.settings-form input.shortcut'), 0);
 
   // A category clicked: its own fields.

@@ -368,11 +368,11 @@ for (const [name, engine] of ENGINES) {
         // (No new-tab page of Margin's, 2026-11-27: the card with nothing in it, Arc's palette over it.)
         assert.deepEqual([await count('.launcher .tile'), await count('.launcher .archive-row'), await count('.launcher-query')], [0, 0, 0], 'nothing in the card');
         assert.equal(await count('.launcher [aria-expanded]'), 0, 'no Settings under the search field: its own tab');
-        // Its Settings tab (margin://settings): its switches in Browsing. No group of its own in Appearance: its one setting
-        // is the sidebar's width, which the sidebar's edge sets (Tirth, 2026-12-10).
+        // Its Settings tab (margin://settings): its switches in Browsing. In Appearance its own group has only its own
+        // Sidebar position: its one setting is the sidebar's width, which the sidebar's edge sets (Tirth, 2026-12-10).
         await ev(() => T.rtSetUi({ settingsPage: true }));
         assert.ok(await count('.settings-form select') > 0);
-        assert.ok(!(await ev(() => T.rtText('.setting-group'))).some((g) => /Liquid Glass/.test(g)), 'no group: no setting of its own shown');
+        assert.ok((await ev(() => T.rtText('.setting-group'))).some((g) => /Liquid Glass/.test(g)), 'its group: its own Sidebar position');
         await ev(() => T.rtSetUi({ settingsCategory: 'browsing' }));
         assert.ok(await count('.settings-form input.toggle') > 0);
         assert.equal(await computed('.settings-form input.toggle', 'appearance'), 'none', 'the switch drawn by the theme');
