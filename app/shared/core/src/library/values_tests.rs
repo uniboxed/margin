@@ -33,6 +33,7 @@ fn item(id: &str, space: &str) -> Item {
         favorite_id: None,
         custom_title: None,
         imported: None,
+        opener_id: None,
         used_until: None,
     }
 }
@@ -211,6 +212,25 @@ fn values_of_a_state_the_model_made() {
 
 fn lib(v: Value) -> LibState {
     state_of(v.as_object().unwrap(), &CodePointOrder)
+}
+
+#[test]
+fn a_stored_opener_survives_a_reload_and_detaching_writes_the_child() {
+    let state = lib(json!({
+        "spaces": {"a": {"name": "A", "order": 0}},
+        "tabs": {
+            "t-parent": {"url": "app://com.example", "spaceId": "a", "order": 3},
+            "t-child": {"url": "https://one/", "spaceId": "a", "order": 2, "openerId": "t-parent"}
+        }
+    }));
+    let mut read = lib(Value::Object(values_of(&state, &Map::new())));
+    let before = read.clone();
+    let child = Rc::make_mut(Rc::make_mut(&mut read.kept).get_mut("t-child").unwrap());
+    assert_eq!(child.opener_id.take().as_deref(), Some("t-parent"));
+    let changes = diff(&before, &read);
+    assert_eq!(changes.len(), 1);
+    assert_eq!(changes[0].id(), "t-child");
+    assert!(changes[0].to_json()["value"].get("openerId").is_none());
 }
 
 #[test]

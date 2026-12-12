@@ -1922,3 +1922,11 @@
   --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-accent: var(--m-space-blend-accent); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected);
   --frame: var(--m-space-blend-bg);
 }
+
+/* A child stays an ordinary tab with the same close and drag targets. */
+.tab.child-tab {
+  --indent: calc(var(--tab-depth, 1) * 14px);
+  margin-inline-start: var(--indent);
+  width: calc(100% - var(--indent));
+  box-sizing: border-box;
+}

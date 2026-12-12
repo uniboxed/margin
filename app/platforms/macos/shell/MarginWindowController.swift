@@ -1227,8 +1227,83 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         groundHolesSent = json
         pushLayout(json)
     }
+    // One overlay per visible window-mode app. Keep the rest of the title bar native and draggable.
+    // A late AX reply can only update the presentation that requested it.
+    private final class ButtonCover {
+        let pid: pid_t
+        let view = NSView()
+        var local: CGRect?
+        init(_ pid: pid_t) { self.pid = pid }
+    }
+    var titleButtons: (pid_t, Int) async -> [CGRect] = { pid, number in
+        await HostAX().titleButtons(pid: pid, window: number)
+    }
+    private var buttonCovers: [Int: ButtonCover] = [:]
+    private var buttonHits: [CGRect] = []
+
+    static func titleButtonArea(_ buttons: [CGRect]) -> CGRect? {
+        let area = buttons.filter {
+            (5...28).contains($0.width) && (5...28).contains($0.height) &&
+            (0...130).contains($0.minX) && (0...60).contains($0.minY)
+        }.reduce(CGRect.null) { $0.union($1) }
+        guard !area.isNull, area.height <= 30 else { return nil }
+        return area.insetBy(dx: -4, dy: -3)
+    }
+
+    private func updateButtonCovers() -> Bool {
+        guard let content = panel.contentView, owner?.windowedApp != nil || !buttonCovers.isEmpty else { return false }
+        var panes: [(Int, CGRect)] = []
+        if visibleHosts.count > 1 {
+            panes = paneHoles.map { ($0.window, $0.rect) }
+        } else if let hosted, let hole {
+            panes = [(hosted, hole)]
+        }
+        var shown = Set<Int>()
+        var next: [CGRect] = []
+        for (number, clip) in panes {
+            guard let pid = owner?.windowedApp?(number), let frame = number == hosted ? hostedFrame : hostedBounds(number) else { continue }
+            shown.insert(number)
+            if buttonCovers[number]?.pid != pid {
+                buttonCovers[number]?.view.removeFromSuperview()
+                let cover = ButtonCover(pid)
+                buttonCovers[number] = cover
+                Task { [weak self, weak cover, titleButtons] in
+                    let buttons = await titleButtons(pid, number)
+                    guard let self, let cover, self.buttonCovers[number] === cover else { return }
+                    cover.local = Self.titleButtonArea(buttons)
+                    if cover.local != nil { self.updateHole() }
+                }
+            }
+            guard let cover = buttonCovers[number], let area = cover.local else { continue }
+            let rect = area.offsetBy(dx: frame.minX, dy: frame.minY).intersection(clip)
+            let view = cover.view
+            guard !rect.isEmpty else { view.removeFromSuperview(); continue }
+            if view.superview == nil {
+                view.wantsLayer = true
+                view.layer?.cornerRadius = 6
+                content.addSubview(view, positioned: .below, relativeTo: webView)
+            }
+            view.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(1).cgColor
+            let hit = rect.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
+            view.frame = CGRect(x: hit.minX, y: contentFrame.height - hit.maxY, width: hit.width, height: hit.height)
+            next.append(hit)
+        }
+        for number in buttonCovers.keys where !shown.contains(number) {
+            buttonCovers.removeValue(forKey: number)?.view.removeFromSuperview()
+        }
+        guard next != buttonHits else { return false }
+        buttonHits = next
+        return true
+    }
+
     private func updateHole() {
-        if placeHole() { pointerAgain() }
+        var changed = placeHole()
+        if updateButtonCovers() {
+            // Publish through the same hit geometry as menus, including the first press in another pane.
+            core.setHits(hits + buttonHits, captureAll: captureAll)
+            changed = placeHole() || changed
+        }
+        if changed { pointerAgain() }
         sayGroundHoles()
         sayPanesCover()
         owner?.paneSceneChanged()
@@ -2338,6 +2413,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .hits(let rects, let all):
             hits = rects
             captureAll = all
+            if !buttonHits.isEmpty { core.setHits(hits + buttonHits, captureAll: all) }
             updatePage()
         case .chrome(let controls, let drags):
             let had = self.controls
@@ -2430,6 +2506,7 @@ final class MarginWindows {
     var hostedCorners: ((Int) -> [CGFloat]?)?
     // A hosted window's bounds (the shell's private call: PrivateCalls.swift `modelBounds`, the window server's own read
     // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
+    var windowedApp: ((Int) -> pid_t?)?
     var hostedBounds: ((Int) -> CGRect?)?
     struct Options {
         var harness = false

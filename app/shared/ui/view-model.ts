@@ -145,6 +145,8 @@ export type ViewModelInput = {
  * */
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
 export type TabRow = Face & {
+  /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
+  depth?: number, nested?: boolean, parentTab?: string | number, rootTab?: string | number,
   kind: 'tab', id: number | string, active: boolean, behind: boolean, away: boolean,
   audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: false,
   open: boolean, notOpen: boolean, hasCustomTitle: boolean,
@@ -721,6 +723,27 @@ function fresh(input: ViewModelInput): ViewModel {
       title: panes.map((p) => p.title).join(' · '),
       tree: tree && typeof tree === 'object' ? tree : { axis: g.axis === 'vertical' ? 'vertical' : 'horizontal', kids: panes.map((p) => String(p.id)), ratios: panes.map((p) => p.ratio) },
     });
+  }
+  // The stored order remains the keyboard order. Only draw a branch while its parent is
+  // still on the path above it. Missing, pinned, split or reordered parents break the path.
+  if (input.platform?.features?.nestedTabs) {
+    const path = new Map<string, number>();
+    const stack: { key: string, id: string | number }[] = [];
+    for (const [i, t] of view.tabs.entries()) {
+      const row = rawToday[i];
+      const key = String(('mid' in t && t.mid) || t.id);
+      const depth = t.openerId && path.has(t.openerId) ? path.get(t.openerId)! + 1 : 0;
+      while (stack.length > depth) path.delete(stack.pop()!.key);
+      if (splitMemberIds.has(String(t.id))) { path.clear(); stack.length = 0; continue; }
+      if (depth) {
+        row.nested = true;
+        row.depth = Math.min(depth, 4);
+        row.parentTab = stack[depth - 1].id;
+        row.rootTab = stack[0].id;
+      }
+      path.set(key, depth);
+      stack.push({ key, id: row.id });
+    }
   }
   const today = rawToday.filter((t) => !splitMemberIds.has(String(t.id)));
   // The list as drawn (Arc's): today's tabs newest first with each split one row in its newest pane's place, so a tab

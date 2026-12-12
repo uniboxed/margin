@@ -248,6 +248,12 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
       { id: 'profile', label: 'Per browser profile', selected: favScope === 'profile' },
     ],
   }));
+  if (f.nestedTabs) {
+    list.push(field({ id: 'nestWebTabs', kind: 'toggle', label: 'Nest tabs opened by websites',
+      help: 'Show new links and expanded previews under the page that opened them.', checked: s.nestWebTabs !== false }));
+    list.push(field({ id: 'nestAppTabs', kind: 'toggle', label: 'Nest tabs opened from apps',
+      help: 'Open another app from the command bar or expand a link preview under the current app.', checked: s.nestAppTabs !== false }));
+  }
   list.push(field({ id: 'archiveAfterHours', kind: 'number', label: 'Archive tabs not used for (hours, 0 = never)', value: String(s.archiveAfterHours ?? 12), min: 0, max: 720, step: '1' }));
   if (f.sleepTabs) {
     list.push(field({ id: 'sleepAfterHours', kind: 'number', label: 'Put tabs to sleep after not using them for (hours, 0 = never). A sleeping tab frees its memory and loads again when you go back to it', value: String(s.sleepAfterHours ?? 4), min: 0, max: 720, step: 'any' }));
@@ -385,7 +391,7 @@ export const SETTINGS_CATEGORIES = Object.freeze([
 export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
-const TABS_FIELDS = new Set(['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll', 'saveMemory']);
+const TABS_FIELDS = new Set(['nestWebTabs', 'nestAppTabs', 'favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll', 'saveMemory']);
 const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);

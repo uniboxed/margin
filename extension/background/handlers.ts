@@ -455,7 +455,7 @@ export const handlers = {
   },
   // The app's new item for a tab its hosted item's page opened (margin-core session/tab_opened.rs): that tab tagged as
   // the item's (hosted.ts `adopt`), its window then made around it, nothing reloaded.
-  async hostAdoptTab(message: { tabId?: number, itemId?: string }, sender: BrowserMessageSender) {
+  async hostAdoptTab(message: { tabId?: number, itemId?: string, sharedWindow?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return { ok: await hostedTabs.adopt(message) };
   },

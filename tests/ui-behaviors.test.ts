@@ -138,6 +138,20 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   for (const item of [...pa, ...t, ...menuItems({ kind: 'folder', id: 'f1' }, { state, space })]) if (!item.separator) assert.equal(checkAction(item.action!, item.arg, ctx).ok, true, item.label); // an item: its action
 });
 
+test('nested rows: an existing tab can join an active app, its ancestors cannot, and a child can leave', () => {
+  const state = smallState();
+  for (const t of Object.values(state.tabs)) t.active = t.id === 12;
+  Object.assign(state.tabs[15], { mid: 't-parent' });
+  Object.assign(state.tabs[14], { mid: 't-child', openerId: 't-parent' });
+  Object.assign(state.tabs[12], { url: 'app://com.example.notes', mid: 't-notes', openerId: 't-child' });
+  const features = { nestedTabs: true };
+  const { space } = buildViewModel({ state, ui: { windowId: W }, platform: { browser: 'safari', os: 'mac', features } });
+  const items = (id: number) => menuItems(tab(id), { state, space, features });
+  assert.deepEqual(items(12).find((i) => i.label === 'Move to Top Level')?.arg, { tab: 12, nextTo: 15, side: 'before' });
+  for (const id of [15, 14, 12]) assert.equal(items(id).some((i) => i.action === 'tab.nest'), false);
+  assert.deepEqual(items(16).find((i) => i.action === 'tab.nest')?.arg, { tab: 16, nextTo: 12 });
+});
+
 test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () => {
   const s = menuItems({ kind: 'space', id: 'work' }, { state, space });
   assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space', '—', 'Delete Space'], 'where each space\'s theme isn\'t drawn: no themes');

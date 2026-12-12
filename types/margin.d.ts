@@ -91,6 +91,7 @@ export interface TabRecord {
   muted?: boolean;
   /** its Margin tab's own id, lasting (state/model.ts "Margin's tabs") */
   mid?: string;
+  openerId?: string;
   /** its place in the list (higher: newer, shown higher), as its Margin tab's */
   order?: number;
   /** as shared/view.ts sidebar shows it only: this window's choice, live in another window (docs/BROWSER-WINDOWS.md §9) */
@@ -126,6 +127,7 @@ export interface TabRecord {
 export interface LostTab { url: string; spaceId: string; lastActive: number; windowId: number; index: number }
 /** A Margin tab with no browser tab: not open, in its space (state/model.ts keepTab). */
 export interface KeptTab {
+  openerId?: string;
   id: string; url: string; title: string; favIconUrl: string; spaceId: string;
   order: number; lastActive: number; wokeAt?: number;
   /** Selected before it stopped being open: breaks equal lastActive times on restore. */
@@ -153,6 +155,8 @@ export interface ArchiveEntry {
 export interface Favicon { data: string; href: string; at: number }
 export interface Shortcuts { nextTab: string; prevTab: string; nextSpace: string; prevSpace: string }
 export interface Settings {
+  nestWebTabs?: boolean;
+  nestAppTabs?: boolean;
   sidebarPinnedOpen: boolean;
   frameWhenHidden?: boolean;
   archiveAfterHours: number;

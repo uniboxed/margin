@@ -1,0 +1,11 @@
+# Nest tabs under their openers (`feat/nested-tabs`, 2026-12-11)
+
+Margin keeps an optional `openerId` on an item. A new child goes immediately after its opener in the space's existing order. The five built-in themes indent ordinary tab rows up to four steps. Keyboard order, switching, closing and restoring an individual item keep their usual meaning. Closing or moving a parent promotes its children. Moving a row to another space clears its link. The sidebar stops indenting at a missing parent, a split or an unrelated row. Pinned items and favorites keep their own sections.
+
+Settings → Tabs has independent switches for websites and apps. Both start on and apply to future opens. Websites use the reported source tab and apps use the app shown when a different app is picked in the command bar. Expanded previews keep their opener where possible. The tab menu can also nest an existing tab or move a child back to the top level. An app already in the space still activates its existing item. Each app keeps its own presentation mode. Use Split View to see two at once.
+
+A browser without the navigation target event can supply an opener on the new tab. Wait for the first address if needed. A shared browser window can adopt the reported tab while its source and destination still match. Background tabs in that window stay there. A refused handoff leaves a saved item and avoids a second automatic load. Sized sign-in popups, native dialogs and extra document windows that an app manages itself stay with their owners. No inferred links from timing alone.
+
+For a hosted Mac app in window mode, read standard title button frames through Accessibility on presentation. A small opaque cover in Margin's panel uses the same pointer handling as menus. Unknown or custom buttons stay as they are if their position cannot be verified. Dragging or resizing inside the pane keeps the chosen placement until the pane changes or the window no longer fits. Leaving hosting restores the original frame. No change to another process's window styles.
+
+Checks include library round trips, opener and menu validation, browser adoption, theme rendering and Mac window-manager stand-ins. Live Safari opener reporting, real title bars and dragging across displays need a real Mac session with Accessibility enabled.

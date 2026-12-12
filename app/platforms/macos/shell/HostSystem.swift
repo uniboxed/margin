@@ -494,6 +494,32 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
+    // Ask only for standard title controls, once on presentation. Relative coordinates follow the
+    // hosted window while it moves. No edits to another process's controls or style mask.
+    func titleButtons(pid: pid_t, window: Int) async -> [CGRect] {
+        guard !refuses, AXIsProcessTrusted() else { return [] }
+        return await withCheckedContinuation { c in
+            queue.async {
+                func position(_ element: AXUIElement) -> CGPoint? {
+                    var point = CGPoint.zero
+                    guard let value = self.attr(element, kAXPositionAttribute), CFGetTypeID(value) == AXValueGetTypeID(),
+                          AXValueGetValue(value as! AXValue, .cgPoint, &point) else { return nil }
+                    return point
+                }
+                guard let element = self.element(pid, window), let origin = position(element) else { return c.resume(returning: []) }
+                let keys = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
+                c.resume(returning: keys.compactMap { key -> CGRect? in
+                    guard let button = self.attr(element, key), CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
+                    let control = button as! AXUIElement
+                    var size = CGSize.zero
+                    guard let point = position(control), let value = self.attr(control, kAXSizeAttribute),
+                          CFGetTypeID(value) == AXValueGetTypeID(), AXValueGetValue(value as! AXValue, .cgSize, &size) else { return nil }
+                    return CGRect(x: point.x - origin.x, y: point.y - origin.y, width: size.width, height: size.height)
+                })
+            }
+        }
+    }
+
     func frame(pid: pid_t, window: Int) async -> CGRect? {
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in

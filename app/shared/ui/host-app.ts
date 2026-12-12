@@ -711,6 +711,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Picture in picture (Settings › Browsing; margin-core session/pip.rs, ui/pip.ts): Margin's own window, on the Mac (Windows
   // unchecked yet).
   (platform.features as any).pip = appWindow && platform.os === 'mac';
+  (platform.features as any).nestedTabs = appWindow;
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
   // Margin's own pages without WebKit's JavaScript JIT, less memory (Settings › Tabs; the Mac's OverlayJIT).
