@@ -43,7 +43,9 @@ for (const [name, engine] of ENGINES) {
         w.frames = [];
         w.shownSaid = [];
         w.kept = [];
+        const clock = w.dragClock = { sample: null as number | null, offset: 0 };
         w.pip = w.createPip({ doc: document, perform: (n: string, a: unknown) => w.performed.push([n, a ?? null]), screens: () => screens,
+          now: () => clock.sample ?? performance.now() + clock.offset,
           moveTo: (b: any) => w.frames.push(b), shown: (on: boolean) => w.shownSaid.push(on), keep: (p: unknown) => w.kept.push(JSON.parse(JSON.stringify(p))) });
         w.pip.show({ id: 3, title: 'A film', host: 'video.example', manual: false, playing: true, time: 12, duration: 300, aspect: 16 / 9 });
       }, [MAIN, SECOND]);
@@ -58,29 +60,24 @@ for (const [name, engine] of ENGINES) {
       }, { src: want.toString().replace(/^\(?b\)?\s*=>\s*/, ''), MAIN, SECOND, PIP: { ...PIP } }, { timeout: scaled(3000) }).catch(async (e) => {
         throw new Error(`not settled as ${want}: ${JSON.stringify(await state())} (${e.message.split('\n')[0]})`);
       });
-      // A drag as the app says it (the pointer's place on screen: the panel moves under it). Let go still (held a moment
-      // before the release: a throw's speed is the pointer's last 100 ms), or thrown: moved a step each display frame
-      // and let go moving.
+      // Give the pointer a steady 60 Hz sample clock. A late frame on a busy runner can otherwise put all
+      // but the last sample outside the 100 ms velocity window. Real frames still draw each throw and glide.
       const drag = async (from: { x: number, y: number }, by: { x: number, y: number }, steps = 10, thrown = false) => {
-        if (thrown) {
-          await page.evaluate(async ({ from, by, steps }) => {
-            const pip = (window as any).pip;
-            pip.drag('began', from, { x: 30, y: 30 });
-            for (let i = 1; i <= steps; i++) {
-              await new Promise((r) => requestAnimationFrame(r));
-              pip.drag('moved', { x: from.x + (by.x * i) / steps, y: from.y + (by.y * i) / steps });
-            }
-            pip.drag('ended', { x: from.x + by.x, y: from.y + by.y });
-          }, { from, by, steps });
-          return;
-        }
-        await page.evaluate(({ from, by, steps }) => {
-          const pip = (window as any).pip;
+        await page.evaluate(async ({ from, by, steps, thrown }) => {
+          const { pip, dragClock: clock } = window as any;
+          clock.sample = performance.now() + clock.offset;
           pip.drag('began', from, { x: 30, y: 30 });
-          for (let i = 1; i <= steps; i++) pip.drag('moved', { x: from.x + (by.x * i) / steps, y: from.y + (by.y * i) / steps });
-        }, { from, by, steps });
-        await frames(10);
-        await page.evaluate(({ from, by }) => (window as any).pip.drag('ended', { x: from.x + by.x, y: from.y + by.y }), { from, by });
+          for (let i = 1; i <= steps; i++) {
+            if (thrown) await new Promise((r) => requestAnimationFrame(r));
+            clock.sample += 1000 / 60;
+            pip.drag('moved', { x: from.x + (by.x * i) / steps, y: from.y + (by.y * i) / steps });
+          }
+          if (!thrown) clock.sample += 150; // Held still before release.
+          pip.drag('ended', { x: from.x + by.x, y: from.y + by.y });
+          // Resume real time from the release, including the spring that just started.
+          clock.offset = clock.sample - performance.now();
+          clock.sample = null;
+        }, { from, by, steps, thrown });
       };
       const kept = () => page.evaluate(() => (window as any).kept.at(-1));
 
