@@ -49,10 +49,10 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal(host.windowId, W);
   assert.equal(host.tabId, null);
   assert.equal(host.mode, 'fullscreen');
-  const { features, ...platform } = host.platform;
+  const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'defaultBrowser', 'haptics', 'history', 'importThemes', 'marginFullscreen', 'newSplit', 'newTabHint', 'openAtSignIn', 'pageToolbar', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'defaultBrowser', 'haptics', 'history', 'importThemes', 'marginFullscreen', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.haptics, false, 'a browser\'s overlay plays no haptics (Edit Theme Color\'s ticks)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).haptics, true, 'Margin.app\'s own window on the Mac does');
@@ -66,7 +66,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).openAtSignIn, false, 'opening at sign-in: Windows\' own window only, the Mac\'s side not added yet');
   assert.equal(features.splitPanes, false, 'a browser\'s overlay lays out no split panes (no Settings › Apps split option)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).splitPanes, true, 'Margin.app\'s own window does');
-  assert.equal(features.pageToolbar, false);
+  assert.equal(pageToolbar, false, 'a browser overlay leaves its toolbar to the browser');
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.pageToolbar, true);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window', platform: { os: 'win' } }), post: b.post }).platform.features.pageToolbar, false);
   assert.equal(features.spaceThemes, false, 'a browser\'s overlay draws its profile\'s theme');
