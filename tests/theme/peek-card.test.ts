@@ -56,10 +56,14 @@ for (const [name, engine] of ENGINES) {
         // motion's 150 ms is read from its stylesheet below (its animation's name and duration).
         // Its motion over: its slot there and none of its animations running but what loops (a spinner while it
         // loads). A card that isn't there isn't settled: the wait times out rather than passing.
-        const settled = () => page.waitForFunction((s) => {
-          const el = document.querySelector(s);
-          return !!el && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running' || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
-        }, slot, { timeout: scaled(2000) });
+        const settled = () => page.waitForFunction(({ slot, card }) => {
+          const el = document.querySelector(slot);
+          const box = el?.querySelector<HTMLElement>(card);
+          // WebKit can still report a scaled rectangle when the backdrop has no running animations.
+          // offsetWidth is the unscaled layout width rounded to the nearest CSS pixel.
+          return !!el && !!box && box.offsetWidth > 0 && Math.abs(box.getBoundingClientRect().width - box.offsetWidth) <= 0.5
+            && el.getAnimations({ subtree: true }).every((a) => a.playState !== 'running' || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime)));
+        }, { slot, card }, { timeout: scaled(2000) });
         // Gone: its slot taken out once its close's motion is over (card.ts CARD_MOTION_MS, a timer).
         const gone = async (what: string) => {
           await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(2000) }).catch(() => {});
@@ -335,10 +339,15 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual([(await ev(() => T.rtPeekVm()))!.closing, (await ev(() => T.rtPeekMorph())).morphing], [true, false]);
         await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
 
-        // Closed on its way out: back from where it got to, the app never waited on again.
-        await ev((u) => T.rtCard({ url: u, loading: true, from: [140, 520, 160, 24], growing: true }), URL_);
-        await ev(() => T.rtFrames(3));
-        await ev(() => T.rtDispatch('preview.close'));
+        // Close in the first frame on the page. A round trip to the runner can outlast the entire grow.
+        const interrupted = await ev(async (u) => {
+          T.rtCard({ url: u, loading: true, from: [140, 520, 160, 24], growing: true });
+          await T.rtFrames(1);
+          const during = T.rtPeekMorph();
+          T.rtDispatch('preview.close');
+          return during;
+        }, URL_);
+        assert.deepEqual(interrupted, { morphing: true, grown: 2 }, 'closed during the grow, before the app was told');
         await ev(() => T.rtCard(null, { gone: true }));
         await page.waitForFunction((s) => T.rtCount(s) === 0, slot, { timeout: scaled(3000) });
         assert.equal((await ev(() => T.rtPeekMorph())).grown, 2, 'no grown word for a card that closed on its way');
