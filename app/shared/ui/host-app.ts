@@ -1129,6 +1129,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         // Settings › Brief (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
         // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
+        case 'brief.digest':
+        case 'brief.source':
         case 'brief.preview':
         case 'brief.ai.open':
         case 'brief.ai.set':
@@ -1138,7 +1140,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const checked = (platform.features as any).briefAi ? briefArg(name, arg) : null;
           if (!checked) return false;
           void post('perform', { name, arg: checked }).catch(() => {
-            if (name === 'brief.preview') onMessage({ type: 'briefPreview', ...checked, mode: 'error' });
+            if (name === 'brief.source') onMessage({ type: 'briefSourceFailed', ...checked });
+            if (name === 'brief.preview' || name === 'brief.digest') onMessage({ type: 'briefPreview', ...checked, mode: 'error' });
           });
           return true;
         }

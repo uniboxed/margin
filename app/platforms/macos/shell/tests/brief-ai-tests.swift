@@ -20,6 +20,28 @@ func briefAITests() {
         return out
     }
 
+    // Opening a local Brief source in an isolated library. No session or browser is connected.
+    do {
+        let library = Library.open(dataRoot: tmp.appendingPathComponent("local"), background: false)
+        let made = library.perform("createSpace", ["windowId": 1, "name": "Reading"])
+        let space = (made.result as? JSONObject)?["spaceId"] as? String ?? ""
+        let url = "https://example.test/reading"
+        library.perform("historyVisit", ["space": space, "url": url, "title": "Reading list", "load": true])
+        func firstSource() -> String {
+            let result = library.briefPreview(window: 1, space: space, at: library.now(), digest: true, onDevice: false)
+            let group = (result["groups"] as? [JSONObject])?.first
+            return (group?["tabs"] as? [JSONObject])?.first?["id"] as? String ?? ""
+        }
+        let source = firstSource()
+        check("brief: a closed source opens the original history page in this space",
+              !source.isEmpty && library.openBriefSource(window: 1, space: space, id: source)
+              && library.items(space: space).first?.value["url"] as? String == url)
+        let kept = firstSource()
+        check("brief: an open page is activated without creating a second tab",
+              kept != source && library.openBriefSource(window: 1, space: space, id: kept)
+              && library.items(space: space).count == 1)
+    }
+
     // Settings' Test, the core reading what a stand-in Codex gave.
     var asked: [JSONObject] = []
     var duringTest: (() -> Void)?

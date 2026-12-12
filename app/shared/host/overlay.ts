@@ -1392,6 +1392,7 @@ function onMessage(msg: any) {
       if (msg.key === 'clearHistory') themeStatus(msg.key, String(msg.text ?? '').slice(0, 100), msg.error === true);
       return;
     // Settings › Brief (ShellBrief.swift): a choice refused, a key kept or removed, a Test's answer, on its own line.
+    case 'briefSourceFailed':
     case 'briefPreview': {
       const briefPreview = previewReply(runtime?.ui.briefPreview, msg);
       if (briefPreview) runtime?.setUi({ briefPreview });

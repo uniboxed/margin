@@ -4,7 +4,7 @@
 //! both OSes share them and a model can't bend them.
 //!
 //! - [`ai`]: provider requests and checked answers.
-//! - [`local`]: on-demand grouping of recent tabs on this machine.
+//! - [`local`]: on-demand tab groups and a recap of this space’s recent activity.
 //!
 //! - [`event`]: what a source says happened, checked: one [`event::Event`] per PR, mail, message, meeting, visit…
 //! - [`refs`]: the canonical name of what an event is about (a PR, a ticket, a doc), from addresses and text.

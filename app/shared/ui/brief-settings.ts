@@ -20,7 +20,7 @@ export const BRIEF_TEST = 'briefAiTest:';
 export const BRIEF_KEY = 'briefAiKey:';
 export const BRIEF_FORGET = 'briefAiForget:';
 export const BRIEF_TAB = 'briefTab:';
-const BRIEF_FIELDS = new Set(['briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
+const BRIEF_FIELDS = new Set(['briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
 const BRIEF_PREFIXES = [BRIEF_TAB, 'briefTopic:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
 export const NOT_CHOSEN = 'none';
 
@@ -62,7 +62,9 @@ export function modelLine(b: BriefBackend, c: BriefChoice, tier: BriefTier): str
   return `${b.label}’s own model, with your sign-in on this Mac.`;
 }
 
+const SOURCE_ID = /^b-[a-f0-9]{64}$/;
 const PREVIEW_LINES = {
+  local: 'Recent activity on this Mac.',
   pending: 'Grouping titles on this Mac…',
   empty: 'No recent web tabs in this space. Try again after visiting a few pages.',
   single: 'Only one recent tab in this space. Visit another page to try grouping.',
@@ -73,25 +75,72 @@ const PREVIEW_LINES = {
   busy: 'A preview is already running. Try again in a moment.',
   error: 'Margin couldn’t prepare a preview. Try again.',
 };
-type PreviewGroup = { topic: string, tabs: { id: string, title: string }[] };
-export type BriefPreview = { request: number, space: string, mode: keyof typeof PREVIEW_LINES, groups: PreviewGroup[] };
+type Source = { id: string, title: string, activity?: { at: number, visits: number, kept: boolean } };
+type PreviewGroup = { topic: string, tabs: Source[] };
+export type BriefPreview = { request: number, space: string, digest?: boolean, mode: keyof typeof PREVIEW_LINES, groups: PreviewGroup[] };
+
+const DIGEST_LINES: Record<BriefPreview['mode'], string> = {
+  ...PREVIEW_LINES,
+  pending: 'Preparing your Brief on this Mac…',
+  empty: 'No recent web pages in this space.',
+  single: 'One recent page in this space.',
+  grouped: 'Topics with more repeat visits appear first. Choose a source to open it.',
+  recent: 'No clear topics found. Pages are listed by recency.',
+  failed: 'Apple’s model couldn’t group the titles. Your activity is still available below.',
+  changed: 'A source changed or is no longer available. Create a new Brief to refresh it.',
+  local: 'Showing recent activity without AI grouping.',
+};
+
+// Facts come only from the checked records in the window, including when the model is unavailable.
+function recap(preview: BriefPreview): string {
+  const pages = preview.groups.flatMap((g) => g.tabs)
+    .flatMap((p) => p.activity ? [{ title: p.title, ...p.activity }] : [])
+    .sort((a, b) => b.at - a.at);
+  if (!pages.length) return '';
+  const visits = pages.reduce((sum, p) => sum + p.visits, 0);
+  const top = pages.reduce((a, b) => a.visits >= b.visits ? a : b);
+  const lead = `Last 72 hours · ${pages.length} recent ${pages.length === 1 ? 'page' : 'pages'} · ${visits} recorded ${visits === 1 ? 'visit' : 'visits'}.`;
+  const first = preview.groups[0];
+  const topic = preview.mode === 'grouped' ? ` ${first.tabs.length} pages share the topic “${first.topic}”.` : '';
+  const focus = top.visits > 1 ? ` You visited “${top.title}” ${top.visits} times.` : '';
+  const latest = pages[0] !== top || !focus ? ` Your most recent page was “${pages[0].title}”.` : '';
+  return lead + topic + focus + latest;
+}
+
+function sourceLine({ at, visits, kept }: NonNullable<Source['activity']>): string {
+  const when = new Date(at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+  const count = visits ? ` · ${visits} ${visits === 1 ? 'visit' : 'visits'}` : '';
+  return `${kept ? 'Tab' : 'History'} · ${when}${count}`;
+}
+
+// Theme action ids fit 64 characters. Keep the full source fingerprint inside the request's data.
+export const sourceButton = (request: number, index: number) => `${BRIEF_TAB}${request}:${index}`;
 
 /** Accept one reply for the visible request. Tab buttons use library ids only. */
 export function previewReply(current: BriefPreview | null | undefined, msg: any): BriefPreview | null {
-  if (current?.mode !== 'pending' || msg.request !== current.request || msg.space !== current.space) return null;
+  if (!current || msg.request !== current.request || msg.space !== current.space) return null;
+  if (msg.type === 'briefSourceFailed' && current.digest && current.groups.length) return { ...current, mode: 'changed', groups: [] };
+  if (current.mode !== 'pending') return null;
   const mode = typeof msg.mode === 'string' && msg.mode !== 'pending' && Object.hasOwn(PREVIEW_LINES, msg.mode) ? msg.mode : 'error';
   const groups: PreviewGroup[] = [];
   const seen = new Set<string>();
-  if (['grouped', 'recent', 'failed', 'single'].includes(mode) && Array.isArray(msg.groups)) {
+  if (['grouped', 'recent', 'failed', 'single', 'local'].includes(mode) && Array.isArray(msg.groups)) {
     for (const g of msg.groups.slice(0, 4)) {
       if (typeof g?.topic !== 'string' || !Array.isArray(g.tabs)) continue;
-      const tabs = [];
+      const tabs: Source[] = [];
       for (const t of g.tabs.slice(0, 10)) {
-        if (seen.size >= 10 || typeof t?.id !== 'string' || !/^t-[A-Za-z0-9]{1,30}$/.test(t.id) || seen.has(t.id)) continue;
+        if (seen.size >= 10 || typeof t?.id !== 'string' || seen.has(t.id)) continue;
         const title = typeof t.title === 'string' && words(t.title, 100);
         if (!title) continue;
+        if (current.digest) {
+          if (!SOURCE_ID.test(t.id) || !Number.isFinite(t.at) || t.at < 946684800000 || t.at >= 7258118400000
+              || !Number.isSafeInteger(t.visits) || t.visits < 0 || t.visits > 50000 || typeof t.kept !== 'boolean') continue;
+          tabs.push({ id: t.id, title, activity: { at: t.at, visits: t.visits, kept: t.kept } });
+        } else {
+          if (!/^t-[A-Za-z0-9]{1,30}$/.test(t.id)) continue;
+          tabs.push({ id: t.id, title });
+        }
         seen.add(t.id);
-        tabs.push({ id: t.id, title });
       }
       if (tabs.length) groups.push({ topic: words(g.topic, 60) || 'Recent tabs', tabs });
     }
@@ -112,19 +161,25 @@ export function briefFields(briefAi: unknown, status: Status, make: Make, previe
     make({ id: 'briefAiAbout', kind: 'info', label: 'Choose and test an AI for each task. Test sends a sample question with no browsing data. Your provider may charge for the request. Daily Briefs aren’t available yet.' }),
   ];
   if (!st.loaded) return [...out, make({ id: 'briefAiLoading', kind: 'info', label: 'Asking Margin what’s on this Mac…' })];
-  if (st.onDevice) {
-    const fields = [
-      make({ id: 'briefPreviewGroup', kind: 'group', label: 'Tab preview' }),
-      make({ id: 'briefPreview', kind: 'button', label: 'Group recent tabs on this Mac',
-        status: preview ? PREVIEW_LINES[preview.mode] : 'Apple’s on-device model uses only the titles of up to 10 web tabs used in this space in the last 72 hours.',
-        error: preview?.mode === 'error' || preview?.mode === 'failed' }),
-    ];
-    for (const [i, group] of (preview?.groups ?? []).entries()) {
-      fields.push(make({ id: `briefTopic:${i}`, kind: 'group', label: group.topic }));
-      for (const tab of group.tabs) fields.push(make({ id: BRIEF_TAB + tab.id, kind: 'button', label: tab.title }));
-    }
-    out.unshift(...fields);
+  const local = [
+    make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' }),
+    make({ id: 'briefDigest', kind: 'button', label: 'Create a local Brief',
+      status: preview?.digest ? DIGEST_LINES[preview.mode]
+        : 'Uses up to 10 pages from this space’s tabs and Margin history over the last 72 hours. '
+          + (st.onDevice ? 'Only titles go to Apple’s model on this Mac.' : 'Shows activity on this Mac without AI grouping.'),
+      error: preview?.digest && preview.mode === 'error' }),
+  ];
+  if (st.onDevice) local.push(make({ id: 'briefPreview', kind: 'button', label: 'Group recent tabs on this Mac',
+    status: preview && !preview.digest ? PREVIEW_LINES[preview.mode] : 'Apple’s on-device model uses only the titles of up to 10 web tabs used in this space in the last 72 hours.',
+    error: !preview?.digest && (preview?.mode === 'error' || preview?.mode === 'failed') }));
+  if (preview?.digest && preview.groups.length) local.push(make({ id: 'briefSummary', kind: 'info', label: recap(preview) }));
+  let index = 0;
+  for (const [i, group] of (preview?.groups ?? []).entries()) {
+    local.push(make({ id: `briefTopic:${i}`, kind: 'group', label: group.topic }));
+    for (const tab of group.tabs) local.push(make({ id: preview?.digest ? sourceButton(preview.request, index++) : BRIEF_TAB + tab.id, kind: 'button', label: tab.title,
+      status: tab.activity ? sourceLine(tab.activity) : '' }));
   }
+  out.unshift(...local);
   for (const tier of BRIEF_TIERS) {
     const c = st.settings[tier];
     const b = c ? st.backends.find((x) => x.id === c.backend)! : null;
@@ -183,7 +238,14 @@ export function briefArg(name: string, arg: any): Record<string, unknown> | null
   const tier = (BRIEF_TIERS as readonly string[]).includes(arg?.tier) ? arg.tier as string : null;
   const backend = typeof arg?.backend === 'string' && BACKEND_ID.test(arg.backend) ? arg.backend as string : null;
   switch (name) {
-    case 'brief.preview': return typeof arg?.space === 'string' && arg.space.length > 0 && arg.space.length <= 256 && Number.isSafeInteger(arg.request) && arg.request > 0 ? { request: arg.request, space: arg.space } : null;
+    case 'brief.digest':
+    case 'brief.source':
+    case 'brief.preview': {
+      if (typeof arg?.space !== 'string' || !arg.space || arg.space.length > 256 || !Number.isSafeInteger(arg.request) || arg.request < 1) return null;
+      const request = { request: arg.request, space: arg.space };
+      if (name !== 'brief.source') return request;
+      return typeof arg.source === 'string' && SOURCE_ID.test(arg.source) ? { ...request, source: arg.source } : null;
+    }
     case 'brief.ai.open': return {};
     case 'brief.ai.set': return tier && (backend || arg?.backend === null) ? { tier, backend } : null;
     case 'brief.ai.ask':

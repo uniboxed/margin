@@ -166,8 +166,8 @@ impl Core {
             }
             // Settings › Brief (docs/BRIEF.md §5): the Brief's AI chosen, a model, port or key asked for in the app's own
             // prompt (a key never comes from a page), one removed, a tier tested: the shell's, for the window that asked.
-            "brief.preview" | "brief.ai.open" | "brief.ai.set" | "brief.ai.ask" | "brief.ai.forget"
-            | "brief.ai.test" => {
+            "brief.digest" | "brief.source" | "brief.preview" | "brief.ai.open" | "brief.ai.set" | "brief.ai.ask"
+            | "brief.ai.forget" | "brief.ai.test" => {
                 return json!({ "route": "brief", "name": kind, "payload": payload, "window": window });
             }
             "copyUrl" => {

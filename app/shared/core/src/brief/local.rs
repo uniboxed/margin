@@ -11,19 +11,31 @@ use std::collections::HashSet;
 
 const LIMIT: usize = 10;
 
-struct Tab<'a> {
-    id: &'a str,
-    url: &'a str,
+struct Page {
+    tab: Option<String>,
+    url: String,
     title: String,
+    at: f64,
+    visits: usize,
 }
 
-impl Tab<'_> {
-    fn button(&self) -> Value {
-        json!({"id": self.id, "title": self.title})
+impl Page {
+    // The settings page receives neither a destination URL nor a way to supply one.
+    fn source(&self, space: &str) -> String {
+        let key = json!([space, self.tab, self.url, self.title, self.at, self.visits]);
+        format!("b-{}", crate::chunks::sha256_hex(key.to_string().as_bytes()))
+    }
+
+    fn button(&self, digest_space: Option<&str>) -> Value {
+        match digest_space {
+            Some(space) => json!({"id":self.source(space),"title":self.title,"at":self.at,
+                "visits":self.visits,"kept":self.tab.is_some()}),
+            None => json!({"id":self.tab,"title":self.title}),
+        }
     }
 }
 
-fn recent<'a>(state: &'a LibState, space: &str, now: f64) -> Vec<Tab<'a>> {
+fn recent(state: &LibState, space: &str, now: f64) -> Vec<Page> {
     let mut tabs: Vec<_> = state
         .kept
         .values()
@@ -46,13 +58,33 @@ fn recent<'a>(state: &'a LibState, space: &str, now: f64) -> Vec<Tab<'a>> {
             {
                 return None;
             }
-            Some(Tab { id: &t.id, url: &t.url, title })
+            Some(Page { tab: Some(t.id.to_string()), url: t.url.to_string(), title, at: t.last_active, visits: 0 })
         })
         .take(LIMIT)
         .collect()
 }
 
-fn ask(tabs: &[Tab<'_>]) -> Ask {
+// The history store has already coalesced reloads. An open tab adds no invented visit.
+fn activity(state: &LibState, history: &mut history::HistoryStore, space: &str, now: f64) -> Vec<Page> {
+    let mut pages = recent(state, space, now);
+    for h in history.recent_in_space(space, now - super::schedule::WINDOW_MAX, now, LIMIT) {
+        let Some(key) = history::page_key(&h.url) else { continue };
+        if let Some(p) = pages.iter_mut().find(|p| history::page_key(&p.url).as_ref() == Some(&key)) {
+            p.visits = h.visits;
+            p.at = p.at.max(h.last);
+        } else {
+            let title = super::clean(&h.title, 100, false);
+            if !title.is_empty() && !title.contains("://") {
+                pages.push(Page { tab: None, url: h.url, title, at: h.last, visits: h.visits });
+            }
+        }
+    }
+    pages.sort_by(|a, b| b.at.total_cmp(&a.at));
+    pages.truncate(LIMIT);
+    pages
+}
+
+fn ask(tabs: &[Page]) -> Ask {
     let titles: Vec<_> = tabs.iter().enumerate().map(|(i, t)| json!({"number":i+1, "title":t.title})).collect();
     Ask {
         name: "tab_groups_v1".into(),
@@ -72,73 +104,138 @@ fn ask(tabs: &[Tab<'_>]) -> Ask {
     }
 }
 
-// Reject a whole group with bad citations. Never lose a tab because the model ignored or misread it.
-fn groups(tabs: &[Tab<'_>], answer: Option<&Value>) -> (Vec<Value>, bool) {
-    let mut out = vec![];
-    let mut used = HashSet::new();
+// Reject a whole group with bad citations. Never lose a page because the model ignored or misread it.
+fn groups(pages: &[Page], answer: Option<&Value>, digest_space: Option<&str>) -> (Vec<Value>, bool) {
+    let mut accepted = Vec::new();
+    let mut used: HashSet<usize> = HashSet::new();
     for group in answer.and_then(|a| a["groups"].as_array()).into_iter().flatten() {
         let topic = group["topic"].as_str().unwrap_or("").trim();
         let mut members = vec![];
         for n in group["sources"].as_array().into_iter().flatten() {
-            // The schema bounds every number to 1..=tabs.len().
             let i = n.as_u64().unwrap_or_default() as usize;
-            if !(1..=tabs.len()).contains(&i) || used.contains(&i) || members.contains(&i) {
+            if !(1..=pages.len()).contains(&i) || used.contains(&i) || members.contains(&i) {
                 members.clear();
                 break;
             }
             members.push(i);
         }
+        // The recap makes a claim about a shared subject. Require that phrase on each cited page.
+        if digest_space.is_some() {
+            let phrase = topic.to_lowercase();
+            members.retain(|&i| pages[i - 1].title.to_lowercase().contains(&phrase));
+        }
         if members.len() < 2
             || !topic.chars().any(char::is_alphanumeric)
-            || !members.iter().any(|&i| tabs[i - 1].title.contains(topic))
+            || !members.iter().any(|&i| pages[i - 1].title.contains(topic))
         {
             continue;
         }
-        let buttons: Vec<_> = members.iter().map(|&i| tabs[i - 1].button()).collect();
-        out.push(json!({"topic":topic, "tabs":buttons}));
-        used.extend(members);
+        members.sort_unstable();
+        used.extend(&members);
+        accepted.push((topic, members));
     }
-    let other: Vec<_> =
-        tabs.iter().enumerate().filter(|(i, _)| !used.contains(&(i + 1))).map(|(_, t)| t.button()).collect();
-    let grouped = !out.is_empty();
+    let grouped = !accepted.is_empty();
+    if digest_space.is_some() {
+        // Revisited topics first, then the newest. The model never decides visit counts or timing.
+        accepted.sort_by_key(|(_, ns)| {
+            let returns: usize = ns.iter().map(|&n| pages[n - 1].visits.saturating_sub(1)).sum();
+            (std::cmp::Reverse(returns), ns[0])
+        });
+    }
+    let other: Vec<_> = (1..=pages.len()).filter(|i| !used.contains(i)).collect();
     if !other.is_empty() {
-        out.push(json!({"topic":if out.is_empty() {"Recent tabs"} else {"Other recent tabs"}, "tabs":other}));
+        let topic = match (digest_space.is_some(), grouped) {
+            (true, true) => "Other recent pages",
+            (true, false) => "Recent pages",
+            (false, true) => "Other recent tabs",
+            (false, false) => "Recent tabs",
+        };
+        accepted.push((topic, other));
     }
+    let out = accepted
+        .into_iter()
+        .map(|(topic, ns)| {
+            let buttons: Vec<_> = ns.into_iter().map(|n| pages[n - 1].button(digest_space)).collect();
+            json!({"topic":topic,"tabs":buttons})
+        })
+        .collect();
     (out, grouped)
+}
+
+fn current(state: &LibState, window: i64, space: &str, now: f64) -> bool {
+    super::time_ok(now)
+        && !space.is_empty()
+        && window_space(state, Some(window)).is_some_and(|s| s.id.as_ref() == space)
+}
+
+/// A local Brief reads history only on request. A source click resolves again against the same
+/// space. A page removed from history or a tab that navigated can no longer be opened by its old id.
+pub(crate) fn digest(
+    state: &LibState,
+    history: &mut history::HistoryStore,
+    window: i64,
+    now: f64,
+    request: &Value,
+) -> Value {
+    let space = request["space"].as_str().unwrap_or("");
+    if !current(state, window, space, now) {
+        return json!({"mode":"changed"});
+    }
+    let pages = activity(state, history, space, now);
+    if request["type"] == "brief.source" {
+        let id = request["source"].as_str().unwrap_or("");
+        return match pages.iter().find(|p| p.source(space) == id) {
+            Some(p) => match &p.tab {
+                Some(tab) => json!({"tabId":tab}),
+                None => json!({"url":p.url,"title":p.title}),
+            },
+            None => json!({"mode":"changed"}),
+        };
+    }
+    let stamp = request["stamp"].as_str().unwrap_or("");
+    run(&pages, space, stamp, request.get("answer"), true, request["onDevice"] == true)
 }
 
 /// First call prepares an on-device request or returns an immediate result. The second checks
 /// the answer. Neither call writes to the library or Brief stores.
 pub fn preview(state: &LibState, window: i64, now: f64, space: &str, stamp: &str, answer: Option<&Value>) -> Value {
-    let changed = json!({"mode":"changed"});
-    if !super::time_ok(now) || window_space(state, Some(window)).is_none_or(|s| s.id.as_ref() != space) {
-        return changed;
+    if !current(state, window, space, now) {
+        return json!({"mode":"changed"});
     }
-    let tabs = recent(state, space, now);
+    run(&recent(state, space, now), space, stamp, answer, false, true)
+}
+
+fn run(tabs: &[Page], space: &str, stamp: &str, answer: Option<&Value>, digest: bool, on_device: bool) -> Value {
+    let changed = json!({"mode":"changed"});
+    let digest_space = digest.then_some(space);
     if tabs.len() < 2 {
         if answer.is_some() {
             return changed;
         }
-        let (groups, _) = groups(&tabs, None);
+        let (groups, _) = groups(tabs, None, digest_space);
         return json!({"mode": if tabs.is_empty() {"empty"} else {"single"}, "groups":groups});
     }
-    let snapshot: Vec<_> = tabs.iter().map(|t| (t.id, t.url, &t.title)).collect();
-    let digest = crate::chunks::sha256_hex(json!([space, snapshot]).to_string().as_bytes());
-    if answer.is_some() && stamp != digest {
+    let snapshot: Vec<_> = tabs.iter().map(|t| (&t.tab, &t.url, &t.title, t.at, t.visits)).collect();
+    let fingerprint = crate::chunks::sha256_hex(json!([space, digest, snapshot]).to_string().as_bytes());
+    if answer.is_some() && stamp != fingerprint {
         return changed;
     }
     let choice = Choice::new(Backend::OnDevice);
-    let task = ask(&tabs);
+    if !on_device && answer.is_none() {
+        let (groups, _) = groups(tabs, None, digest_space);
+        return json!({"mode":"local","groups":groups});
+    }
+    let task = ask(tabs);
     if answer.is_none()
         && let Ok(call) = ai::call(&choice, Tier::Small, &task)
     {
-        return json!({"call":call.to_json(), "stamp":digest});
+        return json!({"call":call.to_json(), "stamp":fingerprint});
     }
     let checked = answer
         .and_then(Answer::of_json)
         .filter(|a| matches!(a, Answer::OnDevice { .. }))
         .and_then(|a| ai::read(&choice, &task, &a).ok());
-    let (groups, grouped) = groups(&tabs, checked.as_ref());
+    let (groups, grouped) = groups(tabs, checked.as_ref(), digest_space);
     let mode = if checked.is_none() {
         "failed"
     } else if grouped {

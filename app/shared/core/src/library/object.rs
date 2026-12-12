@@ -179,6 +179,11 @@ impl Library {
 
     // ---- reading ----
 
+    /// Only the explicit local Brief action reads visit summaries. The tab preview stays separate.
+    pub fn local_brief(&self, window: i64, at: f64, request: &Value) -> Value {
+        crate::brief::local::digest(&self.state(), &mut self.history.borrow_mut(), window, at, request)
+    }
+
     /// The state at the set's revision now (read once per revision).
     pub fn state(&self) -> Rc<LibState> {
         self.cached(|c| c.state.clone())

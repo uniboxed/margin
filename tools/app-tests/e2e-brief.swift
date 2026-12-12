@@ -27,7 +27,7 @@ func briefScenario() async {
     guard call["kind"] as? String == "on-device" else { return ["kind": "failed", "why": "other"] }
     if calls == 1 { return ["kind": "on-device", "text": #"{"ok":false,"word":"ready"}"#] }
     if let prompt = call["prompt"] as? String, prompt.contains("Orchard harvest") {
-      check("brief: the preview sends numbered titles only to the on-device model", !prompt.contains("example.test") && !prompt.contains("t-orchard") && prompt.contains("checklist"))
+      check("brief: the preview sends numbered titles only to the on-device model", !prompt.contains("example.test") && !prompt.contains("t-orchard") && !prompt.contains("visits") && prompt.contains("checklist"))
       if live { return await BriefRunner.perform(call) }
       return ["kind": "on-device", "text": #"{"groups":[{"topic":"Orchard harvest","sources":[2,3]}]}"#]
     }
@@ -139,4 +139,40 @@ func briefScenario() async {
   }
   let previewLine = await js(web, "return \(preview)?.parentElement.querySelector('[role=status]')?.textContent") as? String ?? ""
   check("brief: a topic and its original tabs appear, with the unrelated tab still available", ready && calls == 4, previewLine)
+
+  // One of the pages is now only in history. Record two visits in this space, with a different
+  // space's unrelated page left out. The test library is temporary and never talks to a browser.
+  let clock = shell.library.now
+  shell.library.store([["collection": "tabs", "id": "t-orchard2", "deleted": true] as JSONObject], at: now + 1)
+  let url = "https://example.test/2"
+  for hours in [2.0, 1.0] {
+    shell.library.now = { now - hours * 3_600_000 }
+    shell.library.perform("historyVisit", ["url": url, "title": titles[2], "space": space, "load": true])
+  }
+  shell.library.now = clock
+  shell.library.perform("historyVisit", ["url": "https://example.test/other", "title": "Elsewhere", "space": "other", "load": true])
+  c.stateChanged()
+  let digest = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Create a local Brief')"
+  await click(digest, 8)
+  let summary = """
+    const text = document.querySelector('.settings-form').textContent;
+    return text.includes('3 recent pages') && text.includes('2 recorded visits') && text.includes('History ·')
+      && text.includes('Other recent pages') && text.includes('Orchard harvest calendar') && !text.includes('Elsewhere');
+    """
+  var summarized = await waitJS(web, summary)
+  if live {
+    for _ in 0..<8 where !summarized { summarized = await waitJS(web, summary) }
+  }
+  let digestLine = await js(web, "return \(digest)?.parentElement.querySelector('[role=status]')?.textContent") as? String ?? ""
+  guard summarized, calls == 5 else { return check("brief: a local recap includes this space’s history and tab sources", false, digestLine) }
+  check("brief: a local recap includes this space’s history and tab sources", true)
+  shell.library.perform("historyDelete", ["url": url])
+  let source = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Orchard harvest calendar')"
+  await click(source, 9)
+  check("brief: a deleted history source cannot be opened from an old Brief",
+        await waitJS(web, "return document.body.innerText.includes('A source changed') && !(\(source))") && calls == 5)
+  shell.briefSettings.onDevice = { false }
+  await click(digest, 10)
+  check("brief: activity remains available when on-device AI is unavailable",
+        await waitJS(web, "return document.body.innerText.includes('2 recent pages') && document.body.innerText.includes('without AI grouping')") && calls == 5)
 }

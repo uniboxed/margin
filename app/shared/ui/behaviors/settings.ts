@@ -12,7 +12,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import type { Rt } from '../runtime.ts';
 import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
-import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST, BRIEF_TAB } from '../brief-settings.ts';
+import { briefRequest, isBriefField, BRIEF_CHOOSE, BRIEF_TEST, BRIEF_TAB, sourceButton } from '../brief-settings.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -200,12 +200,13 @@ export function installSettings(rt: Rt) {
       }
       // Settings › Brief (Margin.app on the Mac): a model, port or key asked for in the app's own prompt, a key removed,
       // a tier's AI tested (its line says what came of it).
-      if (f && id === 'briefPreview') {
+      if (f && (id === 'briefPreview' || id === 'briefDigest')) {
         const space = rt.vm?.space.id;
         if (!space || rt.ui.briefPreview?.mode === 'pending') return false;
         const request = Date.now();
-        const sent = rt.host.perform?.('brief.preview', { request, space }) === true;
-        rt.setUi({ briefPreview: { request, space, mode: sent ? 'pending' : 'error', groups: [] } });
+        const digest = id === 'briefDigest';
+        const sent = rt.host.perform?.(digest ? 'brief.digest' : 'brief.preview', { request, space }) === true;
+        rt.setUi({ briefPreview: { request, space, digest, mode: sent ? 'pending' : 'error', groups: [] } });
         return sent;
       }
       if (f && id.startsWith(BRIEF_TAB)) {
@@ -213,6 +214,11 @@ export function installSettings(rt: Rt) {
         const state = rt.state;
         const space = rt.ui.briefPreview?.space;
         if (!state || !space || space !== rt.vm?.space.id) return false;
+        if (rt.ui.briefPreview?.digest) {
+          const { request, groups } = rt.ui.briefPreview;
+          const source = groups.flatMap((g) => g.tabs).find((_, i) => sourceButton(request, i) === id);
+          return !!source && rt.host.perform?.('brief.source', { space, request, source: source.id }) === true;
+        }
         const live = Object.values(state.tabs ?? {}).find((t) => t.mid === mid && state.tabSpace?.[t.id] === space);
         if (!live && state.keptTabs?.[mid]?.spaceId !== space) {
           rt.setUi({ briefPreview: { ...rt.ui.briefPreview!, mode: 'changed', groups: [] } });

@@ -141,10 +141,21 @@ final class Library {
     func snapshot() -> JSONObject { core.call(["type": "snapshot"])["snapshot"] as? JSONObject ?? [:] }
 
     // Read-only. Only the core resolves the model's numbers to real items.
-    func briefPreview(window: Int, space: String, at: Double, stamp: String = "", answer: JSONObject? = nil) -> JSONObject {
-        var request: JSONObject = ["type": "brief.preview", "window": window, "space": space, "at": at, "stamp": stamp]
+    func briefPreview(window: Int, space: String, at: Double, digest: Bool, onDevice: Bool, stamp: String = "", answer: JSONObject? = nil) -> JSONObject {
+        var request: JSONObject = ["type": digest ? "brief.digest" : "brief.preview", "window": window, "space": space,
+                                   "at": at, "stamp": stamp, "onDevice": onDevice]
         if let answer { request["answer"] = answer }
         return core.call(request)
+    }
+
+    // Resolve the source again before opening it. Only the native library chooses a destination.
+    func openBriefSource(window: Int, space: String, id: String) -> Bool {
+        let source = core.call(["type": "brief.source", "window": window, "space": space, "at": now(), "source": id])
+        if let tab = source["tabId"] as? String {
+            return perform("activateTab", ["windowId": window, "tabId": tab]).ok
+        }
+        guard let url = source["url"] as? String, let title = source["title"] as? String else { return false }
+        return perform("newTab", ["windowId": window, "spaceId": space, "url": url, "title": title]).ok
     }
 
     // The actions perform() takes.

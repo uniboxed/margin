@@ -1,7 +1,8 @@
 # Margin's Brief: Dia's daily brief, read, and the plan for Margin's own
 
 Plan, 2026-12-11. The decisions in §9 were taken as recommended (Tirth, 2026-12-11; `decisions/2026-12-11-brief-core-data-and-rules.md`).
-Settings › Brief on the Mac can test a provider. Step 3 has started with a local preview of recent tabs.
+Settings › Brief on the Mac can test a provider, group recent tabs, and create a one-time recap from the
+current space’s tabs and Margin history. Step 3 is in progress.
 Choosing a provider does not collect activity or generate a daily Brief. See [the checks](#checking-the-ai)
 for what has run.
 
@@ -211,6 +212,18 @@ Open **Settings › Brief** in Margin.app. For **Quick work**, choose **On this 
 JSON. **Writing the Brief** has its own selection and Test. Each press sends only this fixed exercise to the selected
 provider. A remote provider may charge for it. This checks connectivity and structured replies, not summary quality.
 
+**Create a local Brief** looks at this space’s recent web tabs and Margin history once. It covers up to ten
+pages from the last 72 hours, including pages whose tabs have closed. Margin counts recorded visits and shows
+when each page was last active. A tab alone adds no visit. A page with recorded visits in different spaces or
+an unknown space is left out of the history input because history keeps one title per page. Search results are
+excluded. Clearing history removes the visits. A matching tab can still appear as a tab.
+
+When available, Apple’s on-device model groups numbered titles. Margin checks the topics against the titles,
+ranks groups by repeat visits and recency, and writes the recap from those records. Without the model, the same
+button gives a recap in recency order. No API key or account is required. Select a source to return to its tab
+or reopen the history page. A changed or deleted source requires a refresh. Leaving the category or space
+discards the result. This action grants no continuing access.
+
 On a Mac with Apple’s on-device model available, **Group recent tabs on this Mac** makes a one-time preview.
 It uses up to ten distinct web tabs in the current space used in the last 72 hours. Only numbered titles go to
 Apple’s model on the Mac, regardless of either provider choice. Pick a title to return to that tab. Leaving
@@ -219,10 +232,10 @@ This preview does not enable a daily Brief, read page contents or connect a sour
 
 - `MARGIN_E2E_ONLY=brief tools/app-tests/run.sh e2e` exercises the off-screen Settings page, including an intentionally
   incorrect answer, a correct answer, switching providers, a local Chat Completions test server on a free port,
-  an empty space and grouping sample tabs with a stand-in for Apple’s model.
+  an empty space, grouping sample tabs, a recap with a closed page, a deleted source and the no-model fallback.
   It needs no AI account. The normal app suite includes it.
 - `MARGIN_E2E_ONLY=brief MARGIN_BRIEF_AI_LIVE=on-device tools/app-tests/run.sh e2e` uses Apple’s model for the
-  provider check and the sample tabs. Both the live model and the local test server passed on 2026-12-11.
+  provider check, sample tabs and local recap. Both the live model and the local test server passed on 2026-12-11.
 - For a real local server, choose **A server on this Mac**, enter its model name and set the port if different
   from 11434. Use **Test** to check the running model. For an API, add the key in the native prompt first.
   For an installed CLI, sign in with that tool first. Check each model you intend to use, including after edits.

@@ -166,6 +166,14 @@ fn id_of(v: Option<&str>) -> Option<Box<str>> {
 
 // ---- the book -----------------------------------------------------------------------------------------------------
 
+/// A bounded page summary for a single space. No item ids or visits outside the requested interval.
+pub(crate) struct RecentPage {
+    pub url: String,
+    pub title: String,
+    pub last: f64,
+    pub visits: usize,
+}
+
 /// One visit: when (its last load, ms), the item and space it was in (when known).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Visit {
@@ -858,6 +866,40 @@ impl HistoryStore {
         self.log.push(format!("history: cleared, {what}: {n} visit(s) ({} kept)", self.book.visits));
         self.write_whole();
         n
+    }
+
+    /// Only a page's latest title is stored, so leave out pages shared between spaces.
+    /// Pick the newest candidates before copying any strings, even with a full history file.
+    pub(crate) fn recent_in_space(&mut self, space: &str, since: f64, now: f64, limit: usize) -> Vec<RecentPage> {
+        self.ready(now);
+        let mut pages: Vec<_> = self
+            .book
+            .pages
+            .values()
+            .filter(|p| {
+                (since..=now).contains(&p.row.used)
+                    && !p.row.search_page
+                    && !p.row.title.trim().is_empty()
+                    && !p.row.title.contains("://")
+                    && p.visits.iter().all(|v| v.space.as_deref() == Some(space))
+            })
+            .collect();
+        let newest =
+            |a: &&Page, b: &&Page| b.row.used.total_cmp(&a.row.used).then_with(|| a.row.address.cmp(&b.row.address));
+        if pages.len() > limit {
+            pages.select_nth_unstable_by(limit, newest);
+            pages.truncate(limit);
+        }
+        pages.sort_unstable_by(newest);
+        pages
+            .into_iter()
+            .map(|p| RecentPage {
+                url: p.row.address.clone(),
+                title: p.row.title.clone(),
+                last: p.row.used,
+                visits: p.visits.len() - p.visits.partition_point(|v| v.at < since),
+            })
+            .collect()
     }
 
     /// Every visit, then pages (counts: tests, diagnostics).

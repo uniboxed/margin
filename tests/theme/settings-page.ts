@@ -78,7 +78,19 @@ export async function settingsPageChecks(page: Page) {
   await page.click('.settings-category[data-category="brief"]');
   assert.deepEqual(await text('.pane-title'), ['Brief']);
   assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
-  assert.deepEqual(await text('.settings-form .setting-group'), ['Tab preview', 'AI', 'Keys']);
+  assert.deepEqual(await text('.settings-form .setting-group'), ['Local Brief', 'AI', 'Keys']);
+  await page.locator('.settings-form button').filter({ hasText: 'Create a local Brief' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.digest');
+  const sourceId = 'b-' + 'a'.repeat(64);
+  const space = await ev((id) => {
+    const space = T.rtVm().space;
+    T.rtSetUi({ briefPreview: { space, request: 42, digest: true, mode: 'single',
+      groups: [{ topic: 'Recent pages', tabs: [{ id, title: 'Book club', activity: { at: 1790000000000, visits: 3, kept: false } }] }] } });
+    return space;
+  }, sourceId);
+  assert.match((await text('.settings-form')).join(' '), /You visited “Book club” 3 times/);
+  await page.locator('.settings-form button').filter({ hasText: 'Book club' }).click();
+  assert.deepEqual(await ev(() => T.rtPerformedFull().at(-1)), ['brief.source', { space, request: 42, source: sourceId }]);
   const source = await ev(() => {
     T.rtSetUi({ briefPreview: { space: T.rtVm().space, request: 1, mode: 'single',
       groups: [{ topic: 'Recent tabs', tabs: [{ id: 't-source', title: 'Orchard harvest' }] }] } });
