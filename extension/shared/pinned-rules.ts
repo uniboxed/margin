@@ -7,7 +7,7 @@ import type { State } from '../../types/margin';
 /** Favorites in one scope, at most. */
 export const FAVORITES_CAP = 12;
 /** Folders nest this many levels deep, the top one counted. */
-export const MAX_FOLDER_DEPTH = 4;
+export const MAX_FOLDER_DEPTH = 16;
 
 /** The favorites a space shows: everyone's ('global'), or its browser profile's (Settings' favoritesScope 'profile'). */
 export function favoriteScopeOf(state: Pick<State, 'settings' | 'spaces'>, spaceId?: string | null): string {

@@ -430,6 +430,16 @@
           </m-if>
           <button class="btn hl press tool preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><svg class="pix" viewBox="0 0 7 7" aria-hidden="true"><path d="M0 0h2v1H0zM1 1h2v1H1zM2 2h3v1H2zM3 3h1v1H3zM2 4h3v1H2zM1 5h2v1H1zM0 6h2v1H0zM5 0h2v1H5zM4 1h2v1H4zM4 5h2v1H4zM5 6h2v1H5z"></path></svg></button>
         </div>
+        <m-if test="preview.hasSuggestions">
+          <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
+            <m-for each="preview.suggestions" as="s">
+              <button class="quick-option" role="option" m-attr:aria-selected="{{s.selected}}" m-class:chosen="{{s.selected}}" m-action="quickTab.pick" m-arg="{{s.id}}">
+                <m-if test="s.icon"><img alt="" m-icon="{{s.icon}}"><m-else><span class="quick-letter">{{s.letter}}</span></m-else></m-if>
+                <span class="quick-name">{{s.title}}</span><span class="quick-site">{{s.host}}</span><span class="quick-source">{{s.source}}</span>
+              </button>
+            </m-for>
+          </div>
+        </m-if>
         <m-preview-page class="preview-page"></m-preview-page>
       </div>
     </div>

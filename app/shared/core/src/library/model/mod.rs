@@ -45,7 +45,7 @@ pub use arg::Arg;
 /// A folder's name and a favorite's custom title, at most (M:1250 `FOLDER_NAME_MAX`), in UTF-16 units.
 pub const FOLDER_NAME_MAX: usize = 40;
 /// Folders nest this many levels deep, the top one counted (PR `MAX_FOLDER_DEPTH`).
-pub const MAX_FOLDER_DEPTH: usize = 4;
+pub const MAX_FOLDER_DEPTH: usize = 16;
 /// Favorites in one scope, at most (PR `FAVORITES_CAP`).
 pub const FAVORITES_CAP: usize = 12;
 

@@ -33,7 +33,7 @@ type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, 
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
 /** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
-const PIP_COMMANDS = new Set(['start', 'stop', 'toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'keyframe', 'size']);
+const PIP_COMMANDS = new Set(['start', 'stop', 'toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'rate', 'keyframe', 'size']);
 /** What of the browser's tabs API this uses (the extension's `api.tabs`, a test's stand-in). */
 export type HostedTabsApi = {
   get(id: number): Promise<Tab>,

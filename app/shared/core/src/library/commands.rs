@@ -124,6 +124,7 @@ pub const CATALOGUE: &[Spec] = &[
         "quick-tab",
         Some("little-arc"),
     ),
+    spec("site-boost", "Edit Site Boost", &["New Boost", "Site Controls"], "boost", None),
     spec("new-easel", "Create Easel", &["New Easel", "New Board", "New Canvas"], "easel", None),
     spec("easels", "View Easels", &["Boards", "My Easels"], "easel", None),
     spec("pip", "Picture in Picture", &["Floating Video", "Pop Out Video", "Video in a Corner"], "pip", None),
@@ -571,6 +572,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
     out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
+    out.push(plain("site-boost", true, vec![("boost.open", Value::Null)]));
     out.push(plain("new-easel", true, vec![("easel.new", Value::Null)]));
     out.push(plain("easels", true, vec![("easel.open", Value::Null)]));
     out.push(plain("quick-tab", true, vec![("quickTab.open", Value::Null)]));

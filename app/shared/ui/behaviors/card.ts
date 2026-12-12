@@ -222,6 +222,21 @@ export function installCard(rt: Rt) {
     return true;
   }
 
+  let splitting = false;
+  async function split() {
+    const card = rt.ui.peek;
+    if (splitting || !card?.url || card.littleArc || card.closing) return false;
+    const why = rt.behaviors.split?.refusesNewPane?.(card.url);
+    if (why) { rt.showToast(why); return false; }
+    splitting = true;
+    try {
+      const opened = await rt.host.send('peek.split', { windowId: rt.windowId() });
+      if (opened === true && rt.ui.peek === card) close({ tell: false, into: false });
+      if (opened !== true) rt.showToast('Couldn’t open this preview in Split View');
+      return opened === true;
+    } finally { splitting = false; }
+  }
+
   function expand(destination?: string) {
     const cur = rt.ui.peek;
     if (!cur || cur.littleArc || !cur.url) return false;
@@ -243,6 +258,11 @@ export function installCard(rt: Rt) {
     rt.setUi({ peek: { url: '', title: '', spaceId, littleArc: true, loading: false, closing: false, query: '' } });
     rt.host.perform?.('peek.littleArc', { spaceId });
     return true;
+  }
+
+  function pick(index: number) {
+    const row = rt.vm?.preview?.suggestions[index];
+    return !!row && go(row.url);
   }
 
   /** Quick Tab's field taken (Return): the card at that address or search. */
@@ -288,7 +308,20 @@ export function installCard(rt: Rt) {
     const cur = rt.ui.peek;
     if (!cur || e.isComposing || e.defaultPrevented) return;
     if (isField(e.target)) {
-      if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); go((e.target as HTMLInputElement).value); return; }
+      const rows = rt.vm?.preview?.suggestions ?? [];
+      const index = rows.findIndex(row => row.selected);
+      if (rows.length && !e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault();
+        const choice = e.key === 'ArrowDown' ? (index + 1) % rows.length : index <= 0 ? rows.length - 1 : index - 1;
+        rt.setUi({ peek: { ...cur, choice } });
+        cardEl()?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (e.key === 'Enter' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        if (index >= 0) pick(index); else go((e.target as HTMLInputElement).value);
+        return;
+      }
       if (e.key === 'Escape') { e.preventDefault(); close(); return; }
       return;
     }
@@ -417,11 +450,12 @@ export function installCard(rt: Rt) {
   }
 
   return {
-    show, close, expand, openLittleArc, go, openAt,
+    show, close, expand, split, pick, openLittleArc, go, openAt,
     onInput(name: string, value: string) {
       if (name !== 'preview' || !rt.ui.peek?.littleArc) return;
-      // (Kept without drawing again: the field shows it already.)
-      (rt.ui.peek as any).query = String(value).slice(0, 2048);
+      const query = String(value).slice(0, 2048);
+      if (dflt) { rt.ui.peek.query = query; return; }
+      rt.setUi({ peek: { ...rt.ui.peek, query, choice: -1 } });
     },
     afterRender() {
       placePage();

@@ -44,6 +44,8 @@ import { installSplit } from './behaviors/split.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
+import { installBoosts } from './behaviors/boosts.ts';
+import { easelLink, markdownLink } from './easel-art.ts';
 import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
 import { installDrag } from './behaviors/drag.ts';
@@ -1360,12 +1362,23 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         behaviors.palette?.closed(false);
         onPalette?.('close');
         return true;
+      case 'tab.preview':
+      case 'tab.markdown':
+      case 'tab.easel':
       case 'tab.copyUrl': {
         const state = host.getState();
         const targetId = arg !== undefined && arg !== null && arg !== '' ? arg : frontTab();
         const item = typeof targetId === 'string' ? state?.keptTabs?.[targetId] : targetId != null ? state?.tabs?.[targetId] : null;
         const url = item?.url ?? '';
         if (!/^https?:\/\//i.test(url)) return false;
+        if (name !== 'tab.copyUrl') {
+          const link = easelLink(url);
+          if (!link) { showToast('This address can’t be shared'); return false; }
+          const title = item?.title?.trim() || new URL(link).hostname;
+          if (name === 'tab.preview') return behaviors.card.openAt({ url: link });
+          if (name === 'tab.easel') return behaviors.easels.open(true, { title, links: [link] });
+          return copyText(markdownLink(title, link), 'Copied Markdown link');
+        }
         return copyText(url, arg == null || arg === '' ? 'Copied Current URL' : 'Copied URL');
       }
       case 'pin.copyUrl': {
@@ -1389,8 +1402,21 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({ foldedPins: folded.includes(id) ? folded.filter(s => s !== id) : [...folded, id] });
         return true;
       }
+      case 'boost.open': return behaviors.boosts.open();
       case 'easel.new': return behaviors.easels.open(true);
       case 'easel.open': return behaviors.easels.open(false);
+      case 'quickTab.pick': return behaviors.card.pick(Number(arg));
+      case 'preview.split': return behaviors.card.split();
+      case 'folder.copyLinks':
+      case 'folder.easel': {
+        const row = vm?.space.pinnedFlat.find(f => f.isFolder && f.id === arg);
+        if (!row?.isFolder) return false;
+        const links = row.pins.map(p => easelLink(p.rootUrl || p.url)).filter((url): url is string => !!url);
+        if (!links.length) return false;
+        if (name === 'folder.copyLinks') return copyText(links.join('\n'), 'Copied folder links');
+        if (links.length > 200) { showToast('An Easel holds up to 200 links'); return false; }
+        return behaviors.easels.open(true, { title: row.name, links });
+      }
       case 'preview.openIn': return behaviors.card.expand(arg);
       case 'preview.expand': return behaviors.card.expand();
       case 'quickTab.open': return behaviors.card.openLittleArc();
@@ -1451,6 +1477,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       // (Slid in or out as a swipe's would be, where the theme has Arc's ends; else at once.)
       case 'library.open': return behaviors.swipe?.slideLibrary?.(true) || behaviors.ends.openLibrary();
       case 'library.close': return behaviors.swipe?.slideLibrary?.(false) || behaviors.ends.closeLibrary();
+      case 'library.filter': {
+        const library = ui.library;
+        if (!library?.open || (library.section ?? 'archive') !== 'archive') return false;
+        setUi({ library: { ...library, filtering: arg === 'toggle' && !library.filtering,
+          range: arg === 'toggle' ? library.range : arg } });
+        return true;
+      }
       case 'library.section': {
         // (Into Spaces or out of it with the Library open: the panel and the page slide there, from where they're drawn,
         // started before the section changes: behaviors/swipe.ts slideWide.)
@@ -1640,6 +1673,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     rename: installRename(rt),
     editor: installEditor(rt),
     ends: installEnds(rt),
+    boosts: installBoosts(rt),
     easels: installEasels(rt),
     drag: installDrag(rt),
     scroll: installScroll(rt),
@@ -1757,8 +1791,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
     /** A colour picker or Easel open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */
-    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.easels.busy(); },
-    panelRect: (): number[] | null => behaviors.easels.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
+    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.boosts.busy() || behaviors.easels.busy(); },
+    panelRect: (): number[] | null => behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */

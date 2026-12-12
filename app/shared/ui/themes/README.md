@@ -513,7 +513,7 @@ host. Immutable: rows that didn't change are the same objects.
 - `space`: `id`, `name`, `emoji` (`''` with its icon removed: `iconless`), `color`, `abbr`, `index` (from 0),
   `number` (its place counted from 1: Pixel's "2-1"), `tabCount`,
   `pinned` (top-level folders and loose pins in order; `isFolder` tells them apart),
-  `pinnedFlat` (pre-order flattened list of all visible folders up to depth 4 and pins, each with `depth`),
+  `pinnedFlat` (pre-order flattened list of all visible folders up to 16 levels deep and pins, each with `depth`),
   `pinsExpanded` (the pinned group in this window), `folders[]` (`name`, optional `emoji`, `open`, `parentFolderId`, `depth`, `count`, `pins`, `shown`, `shownFlat`, `hasShown`), `pins`,
   `splits[]` (`id`, `axis`, `active`, `panes[]`, `ratios`, `count`, `title`) and `hasSplits`,
   `today` (the other tabs, newest first), `hasToday`, `hasPinned`,
@@ -640,6 +640,13 @@ else is ignored and logged.
 - `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show it.
 - `folder.icon` takes a folder ID and opens the icon menu. `folder.setIcon` takes `{ folder, emoji }`.
   An empty string restores the theme's default folder icon.
+- `folder.copyLinks` and `folder.easel` take a folder ID. They use the saved web addresses of its pins and descendants.
+- `tab.markdown`, `tab.preview` and `tab.easel` take a tab ID.
+- `boost.open` opens the site editor. The choice of site and its rules belong to Margin.
+- `library.filter` takes `toggle`, `all`, `today`, `week` or `month`. The archive exposes `library.ranges`,
+  `library.filtered` and `library.filtering` for drawing the choices.
+- `preview.split` opens the preview address alongside its opener. Quick Tab exposes `preview.suggestions` while
+  typing. Pass a row's string ID to `quickTab.pick`. Enter alone takes the field until an arrow key selects a row.
 - `easel.new` and `easel.open` open the editor and the list of boards. Both panels belong to Margin.
 - Folders: `folder.toggle`, `folder.new`, `folder.newIn` (parent folder), `folder.newWithTab` (tab),
   `folder.newWithPin` (pin), `folder.rename`, `folder.delete` (its pins stay).

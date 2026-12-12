@@ -1698,7 +1698,7 @@ for (const [engineName, engine] of ENGINES) {
         await away();
       });
 
-      await t.test('"+" as Arc\'s: its popover over the button, its items; Boost does nothing; New Tab does', async () => {
+      await t.test('"+" as Arc\'s: its popover over the button, its items; Boost and New Tab open', async () => {
         await ev(() => T.mountRuntime({ width: 1280, height: 800, container: 'document', mode: 'windowed', platform: { browser: 'safari', os: 'mac', features: { newSplit: true } } }));
         await page.waitForFunction(() => T.rtLayouts().length > 0);
         const add = (await rect('.bar .add'))!;
@@ -1714,12 +1714,15 @@ for (const [engineName, engine] of ENGINES) {
         assert.ok(menu.bottom <= add.top - 10, `over the button, its arrow between (${menu.bottom}, ${add.top})`);
         assert.equal(await ev(() => getComputedStyle(document.querySelector('.bar .add .plus-icon')!).rotate), '45deg', '"+" as ×');
         const inert = await ev(() => [...document.querySelectorAll('.tab-menu .menu-item')].filter((i) => i.getAttribute('aria-disabled') === 'true').map((i) => [i.querySelector('.menu-label')!.textContent, i.getAttribute('title')]));
-        assert.deepEqual(inert, [['New Boost', 'Boosts aren’t in Margin yet: coming soon']]);
-        const sent = (await ev(() => T.rtSent())).length;
+        assert.deepEqual(inert, []);
         const boost = await ev(() => T.rtBoxText('.tab-menu .menu-label', 'New Boost'));
         await page.mouse.click(boost!.x, boost!.y);
         await ev(() => T.rtFrames(2));
-        assert.deepEqual([(await ev(() => T.rtSent())).length, (await ev(() => T.rtUi())).menu?.kind], [sent, 'add'], 'Boost: nothing, the menu stays');
+        await page.locator('[data-boosts]').waitFor({ state: 'attached' });
+        await page.keyboard.press('Escape');
+        await page.locator('[data-boosts]').waitFor({ state: 'detached' });
+        await page.mouse.click(add.x, add.y);
+        await ev(() => T.rtFrames(4));
         const tab = await ev(() => T.rtBoxText('.tab-menu .menu-label', 'New Tab'));
         await page.mouse.click(tab!.x, tab!.y);
         await page.waitForFunction(() => T.rtUi().menu === null && T.rtUi().palette.open, null, { timeout: 2000 * SLOW }).catch(() => {});
@@ -1836,7 +1839,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.waitForFunction(() => T.rtLayouts().length > 0);
       });
 
-      await t.test('the chevron folds pins locally, site controls stay inert and the space\'s ••• opens its menu under it', async () => {
+      await t.test('the chevron folds pins locally, site controls open Boosts and the space\'s ••• opens its menu under it', async () => {
         const before = [await ev(() => T.rtSent().length), await ev(() => T.rtPerformed().length)];
         const title = (await rect('.space-title'))!;
         await page.mouse.move(title.x, title.y);
@@ -1844,8 +1847,10 @@ for (const [engineName, engine] of ENGINES) {
         await page.mouse.click(chevron.x, chevron.y);
         const pill = (await rect('.address'))!;
         await page.mouse.move(pill.x, pill.y);
-        const site = (await rect('.address-tool.inert'))!;
+        const site = (await rect('.address-tool.site'))!;
         await page.mouse.click(site.x, site.y);
+        await page.locator('[data-boosts]').waitFor({ state: 'attached' });
+        await page.keyboard.press('Escape');
         await page.waitForTimeout(40);
         assert.deepEqual([await ev(() => T.rtSent().length), await ev(() => T.rtPerformed().length)], before, 'nothing asked of the host');
         assert.equal((await ev(() => T.rtUi())).menu, null, 'and no menu');
@@ -2481,6 +2486,12 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([a.placeholder, a.filter], ['Search Archive…', true]);
         assert.deepEqual(a.days, ['Today', '1 week ago']);
         assert.deepEqual(a.rows, [['Today\'s page', 'today.example/a'], ['An older page', 'old.example/b']], 'newest first, the address as Arc writes it');
+        await page.locator('.lib-filter').click();
+        await page.locator('.lib-range').filter({ hasText: '7 days' }).click();
+        assert.deepEqual((await read()).days, ['Today']);
+        await page.locator('.lib-filter').click();
+        await page.locator('.lib-range').filter({ hasText: 'All time' }).click();
+        assert.equal((await read()).rows.length, 2);
         // Search.
         await page.fill('.lib-search input', 'older');
         assert.deepEqual((await read()).rows.map(([t]) => t), ['An older page'], 'searched');
@@ -2494,12 +2505,13 @@ for (const [engineName, engine] of ENGINES) {
         // A section Margin hasn't got: chosen, its words.
         await page.locator('.lib-section[data-icon="boosts"]').click();
         const e = await read();
-        assert.deepEqual([e.empty, e.line, e.placeholder, e.filter, e.rows.length], ['Nothing Boosted Yet!', 'Type \u201cNew Boost\u201d in URL bar to make your own, or grab one from the Boost Gallery.', 'Search Boosts…', false, 0], 'Arc\'s words');
+        assert.deepEqual([e.empty, e.placeholder, e.rows.length], ['Site Boosts', null, 0]);
+        assert.ok(await page.locator('.lib-boost').isVisible());
         // Arc's words for each (read from its app), its icons: the one shown filled white, darker.
         await page.locator('.lib-section').nth(1).click();
         assert.deepEqual([(await read()).empty, (await read()).line], ['Nothing here yet!', 'Come back after you\u2019ve found some cool stuff to save.']);
         await page.locator('.lib-section[data-icon="boosts"]').click();
-        assert.equal((await read()).empty, 'Nothing Boosted Yet!');
+        assert.equal((await read()).empty, 'Site Boosts');
         const fills = await ev(() => [...document.querySelectorAll('.lib-section')].map((b) => getComputedStyle(b.querySelector('.li:not([style*="none"]) .s, .li .s')!).fill));
         assert.ok(fills[4] !== fills[0] && /255, 255, 255|#fff/.test(fills[4]), `the one shown filled white (${fills.join(' / ')})`);
         // Spaces: Arc's space manager across the window, a card per space as its sidebar has it.

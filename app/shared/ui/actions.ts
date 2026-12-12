@@ -40,6 +40,10 @@ export const ACTIONS = Object.freeze({
   'tab.pin': 'tab',
   'tab.unpin': 'pin',
   'tab.copyUrl': 'optional-tab',
+  'tab.markdown': 'tab',
+  'tab.preview': 'tab',
+  'tab.easel': 'tab',
+  'library.filter': 'archive-range',
   'tab.duplicate': 'tab',
   'tab.mute': 'tab',
   'tab.unload': 'tab',
@@ -117,10 +121,15 @@ export const ACTIONS = Object.freeze({
   'archive.restoreLast': 'none',
   // Arc's Library (ui/behaviors/ends.ts): opened (the box button, a swipe past the first space), closed (its back
   // arrow), a section of its rail shown (LIBRARY_SECTIONS).
+  'boost.open': 'none',
   'easel.new': 'none',
   'easel.open': 'none',
   'pins.toggle': 'none',
   'preview.openIn': 'space',
+  'quickTab.pick': 'quick-suggestion',
+  'preview.split': 'none',
+  'folder.copyLinks': 'folder',
+  'folder.easel': 'folder',
   'library.open': 'none',
   'library.close': 'none',
   'library.section': 'library-section',
@@ -316,6 +325,10 @@ export function checkAction(name: string, arg: any, ctx: ActionContext): { ok: t
       return MENUS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such menu` };
     case 'settings-category':
       return SETTINGS_CATEGORY_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such category` };
+    case 'archive-range':
+      return ['toggle', 'all', 'today', 'week', 'month'].includes(arg) ? { ok: true } : { ok: false, reason: 'No such archive range' };
+    case 'quick-suggestion':
+      return typeof arg === 'string' && /^[0-4]$/.test(arg) ? { ok: true } : { ok: false, reason: 'No such suggestion' };
     case 'library-section':
       return LIBRARY_SECTION_IDS.includes(arg) ? { ok: true } : { ok: false, reason: `${name}: no such section` };
     default:
@@ -470,11 +483,11 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 
 export type ActionRequest = { kind: 'send', type: string, payload: Record<string, any> } | { kind: 'local', name: string, arg?: any } | { kind: 'host', name: string, arg?: any, fallback?: { type: string, payload: Record<string, any> } } | { kind: 'none', reason: string };
 
-const LOCAL = new Set(['split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
+const LOCAL = new Set(['tab.markdown', 'tab.preview', 'tab.easel', 'library.filter', 'quickTab.pick', 'preview.split', 'folder.copyLinks', 'folder.easel', 'split.new', 'space.edit', 'space.editBackground', 'space.rename', 'folder.rename', 'folder.icon', 'tab.rename', 'pin.rename', 'favorite.rename', 'palette.open', 'palette.close', 'menu.open', 'menu.run', 'menu.close', 'picker.run', 'editor.save', 'editor.cancel', 'editor.delete', 'editor.color', 'editor.theme',
   'notice.run', 'notice.close', 'prompt.run', 'prompt.close', 'launcher.more', 'settings.run', 'settings.category', 'tab.copyUrl', 'pin.copyUrl', 'favorite.copyUrl', 'preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'quickTab.open', 'pip.open',
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
-  'pins.toggle', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
+  'pins.toggle', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
 const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload' };
 
 /**

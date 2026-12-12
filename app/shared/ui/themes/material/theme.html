@@ -610,6 +610,16 @@
           </m-if>
           <button class="preview-btn preview-close" m-attr:aria-label="{{preview.labels.close}}" m-action="preview.close"><svg class="line-icon" viewBox="0 0 11 11" aria-hidden="true"><path d="M1 1l9 9M10 1l-9 9"></path></svg></button>
         </div>
+        <m-if test="preview.hasSuggestions">
+          <div class="quick-options" role="listbox" m-attr:aria-label="{{preview.labels.suggestions}}">
+            <m-for each="preview.suggestions" as="s">
+              <button class="quick-option" role="option" m-attr:aria-selected="{{s.selected}}" m-class:chosen="{{s.selected}}" m-action="quickTab.pick" m-arg="{{s.id}}">
+                <m-if test="s.icon"><img alt="" m-icon="{{s.icon}}"><m-else><span class="quick-letter">{{s.letter}}</span></m-else></m-if>
+                <span class="quick-name">{{s.title}}</span><span class="quick-site">{{s.host}}</span><span class="quick-source">{{s.source}}</span>
+              </button>
+            </m-for>
+          </div>
+        </m-if>
         <m-preview-page class="preview-page"></m-preview-page>
       </div>
     </div>

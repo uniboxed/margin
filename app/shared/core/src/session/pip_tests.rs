@@ -244,6 +244,11 @@ fn its_buttons_its_close_pauses_and_back_to_tab_shows_its_item() {
     let out = ui(&s, "pip.size", json!({ "windowId": 1, "width": 880.4, "height": 495 }));
     let seen = pump(&s, &world, out, &mut ok);
     assert_eq!(asked(&seen)[0]["arg"], json!({ "width": 880.0, "height": 495.0 }));
+    let out = ui(&s, "pip.rate", json!({ "windowId": 1, "arg": 1.5 }));
+    let seen = pump(&s, &world, out, &mut ok);
+    assert_eq!(asked(&seen)[0]["arg"], json!(1.5));
+    let out = ui(&s, "pip.rate", json!({ "windowId": 1, "arg": 40 }));
+    assert_eq!(out.reply.unwrap_or_default()["value"]["ok"], false);
     let out = ui(&s, "pip.seek", json!({ "windowId": 1 }));
     assert_eq!(out.reply.unwrap_or_default()["value"]["ok"], json!(false), "a seek with no time");
     let out = ui(&s, "pip.toggle", json!({ "windowId": 2 }));

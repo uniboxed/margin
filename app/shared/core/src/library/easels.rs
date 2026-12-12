@@ -18,6 +18,18 @@ fn valid_card(card: &Value) -> bool {
         return false;
     }
     match card["kind"].as_str() {
+        Some("image") => {
+            let side = |k: &str| card[k].as_u64().is_some_and(|n| (1..=1280).contains(&n));
+            side("w")
+                && side("h")
+                && card["src"].as_str().is_some_and(|s| {
+                    s.strip_prefix("data:image/jpeg;base64,").is_some_and(|data| {
+                        data.len() <= 2_000_000
+                            && data.starts_with("/9j/")
+                            && data.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'='))
+                    })
+                })
+        }
         Some("ink") => card["points"]
             .as_array()
             .is_some_and(|p| (4..=4096).contains(&p.len()) && p.len() % 2 == 0 && p.iter().all(number)),
@@ -70,7 +82,7 @@ impl Library {
             }
             let Some(title) = payload["title"].as_str().filter(|t| t.chars().count() <= 100) else { return invalid() };
             let Some(cards) = payload["cards"].as_array() else { return invalid() };
-            if cards.len() > 200 || payload.to_string().len() > 128 * 1024 || !cards.iter().all(valid_card) {
+            if cards.len() > 200 || payload.to_string().len() > 4 * 1024 * 1024 || !cards.iter().all(valid_card) {
                 return invalid();
             }
             let value =

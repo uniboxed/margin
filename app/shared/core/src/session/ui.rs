@@ -296,6 +296,10 @@ impl Core {
                 self.close_card(window, "its close", false);
                 return ok();
             }
+            "peek.split" => {
+                let opened = self.split_card(window);
+                return json!({ "route": "answer", "value": { "ok": true, "result": opened } });
+            }
             "peek.expand" => {
                 self.expand_card(window, json::string(payload.get("spaceId")));
                 return ok();

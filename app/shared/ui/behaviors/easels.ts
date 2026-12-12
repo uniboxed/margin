@@ -2,33 +2,24 @@
 import type { Rt } from '../runtime.ts';
 import { EASEL_STYLE, BOARD_ICONS } from '../easel-style.ts';
 
-type Point = { x: number, y: number };
-type Card = Point & { color: number } & ({ kind: 'note' | 'link', text: string } | { kind: 'ink', points: number[] });
-type Drawing = { title: string, cards: Card[] };
+import { easelLink, extent, picture, renderBoard, shape, PAPER, PEN, type Card, type Drawing, type Point, type Tool } from '../easel-art.ts';
+
 type Board = Drawing & { id: string, revision: number };
 type Summary = Omit<Board, 'cards'> & { count: number, updated: number };
-const PAPER = ['#ffe59a', '#fab9bf', '#bce8ce', '#badaff', '#dbccff'];
-const PEN = ['#d0820e', '#e04763', '#20966c', '#3381db', '#8964de'];
 const SVG = 'http://www.w3.org/2000/svg';
 
-export function easelLink(text: string) {
-  try {
-    const url = new URL(text.trim());
-    if (/^https?:$/.test(url.protocol) && !url.username && !url.password && url.href.length <= 2048) return url.href;
-  } catch { /* Keep an unfinished address editable. */ }
-  return null;
-}
+type Seed = { title: string, links: string[] };
 
 export function installEasels(rt: Rt) {
   let panel: ReturnType<typeof createPanel> | null = null;
   return {
-    open(fresh: boolean) {
-      if (panel) return false;
+    open(fresh: boolean, seed?: Seed) {
+      if (panel || rt.behaviors.boosts.busy()) return false;
       rt.behaviors.menus.close();
       rt.behaviors.ends.closeLibrary();
       panel = createPanel(rt, () => { panel = null; rt.panelChanged(); });
       rt.panelChanged();
-      if (fresh) panel.create(); else void panel.browse();
+      if (fresh) panel.create(seed); else void panel.browse();
       return true;
     },
     rect: () => panel ? [0, 0, rt.win.innerWidth, rt.win.innerHeight] : null,
@@ -164,7 +155,7 @@ function createPanel(rt: Rt, closed: () => void) {
     destroy();
     if (url) rt.behaviors.card.openAt({ url });
   }
-  dialog.oncancel = e => { e.preventDefault(); void leave(); };
+  dialog.oncancel = e => { e.preventDefault(); if (drawing) mode(null); else void leave(); };
   dialog.onclick = e => { if (e.target === dialog) void leave(); };
   const title = el('input');
   title.maxLength = 100;
@@ -179,7 +170,7 @@ function createPanel(rt: Rt, closed: () => void) {
     search.type = 'search';
     search.placeholder = 'Search Easels…';
     search.setAttribute('aria-label', 'Search Easels');
-    header.replaceChildren(icon('easel'), el('strong', '', 'Easels'), search, status, button('New Easel', create, 'plus', true), close);
+    header.replaceChildren(icon('easel'), el('strong', '', 'Easels'), search, status, button('New Easel', () => create(), 'plus', true), close);
     grid.replaceChildren();
     main.replaceChildren(header, grid);
     search.focus();
@@ -208,8 +199,13 @@ function createPanel(rt: Rt, closed: () => void) {
     search.oninput = filter;
     filter();
   }
-  function create() {
-    edit({ id: uid(), revision: 0, title: '', cards: [] });
+  function create(seed?: Seed) {
+    const columns = Math.ceil(Math.sqrt(seed?.links.length ?? 1));
+    const cards = seed?.links.map((text, i): Card => ({
+      kind: 'link', text, x: (i % columns) * 252, y: Math.floor(i / columns) * 184, color: i % PAPER.length,
+    })) ?? [];
+    edit({ id: uid(), revision: 0, title: seed?.title.slice(0, 100) ?? '', cards });
+    if (seed) changed();
     title.focus();
   }
 
@@ -221,9 +217,13 @@ function createPanel(rt: Rt, closed: () => void) {
   const foot = el('footer');
   foot.append(tools, zooms);
   stage.append(world, empty, foot);
-  let color = 0, zoom = 1, dx = 0, dy = 0, drawing = false;
+  let color = 0, zoom = 1, dx = 0, dy = 0, drawing: Tool | null = null;
   const past: Drawing[] = [], future: Drawing[] = [];
-  const snapshot = (): Drawing => structuredClone({ title: board!.title, cards: board!.cards });
+  // Share immutable image strings across the undo history. Only strokes have nested mutable state.
+  const snapshot = (): Drawing => ({
+    title: board!.title,
+    cards: board!.cards.map(c => c.kind === 'ink' ? { ...c, points: [...c.points] } : { ...c }),
+  });
   let typing: EventTarget | null = null;
   const checkpoint = () => {
     typing = null;
@@ -259,10 +259,10 @@ function createPanel(rt: Rt, closed: () => void) {
     past.length = future.length = 0;
     typing = null;
     report(data.revision ? 'Saved' : '');
-    header.replaceChildren(button('Easels', () => void browse(), 'easel', true), title, status, recover, discard, undo, redo, remove, close);
+    header.replaceChildren(button('Easels', () => void browse(), 'easel', true), title, status, recover, discard, undo, redo, output, remove, close);
     main.replaceChildren(header, stage);
     reset();
-    mode(false);
+    mode(null);
     draw();
   }
   function actions() {
@@ -283,15 +283,83 @@ function createPanel(rt: Rt, closed: () => void) {
       (e.shiftKey ? redo : undo).click();
     }
   };
-  const pen = button('Draw', () => mode(!drawing), 'draw', true);
-  function mode(value: boolean) {
+  const instruments = (['draw', 'arrow', 'box', 'oval'] as const).map(tool => {
+    const b = button({ draw: 'Draw', arrow: 'Arrow', box: 'Rectangle', oval: 'Oval' }[tool],
+      () => mode(drawing === tool ? null : tool), tool);
+    return { tool, b };
+  });
+  function mode(value: Tool | null) {
     drawing = value;
-    pen.setAttribute('aria-pressed', String(drawing));
-    stage.classList.toggle('drawing', drawing);
+    for (const { tool, b } of instruments) b.setAttribute('aria-pressed', String(tool === value));
+    stage.classList.toggle('drawing', !!drawing);
   }
+  async function addImage(file?: File, pos?: Point) {
+    const owner = board;
+    if (!owner || !room()) return;
+    if (file && (file.size > 12 * 1024 * 1024 || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type))) {
+      report('Choose a JPEG, PNG or WebP up to 12 MB');
+      return;
+    }
+    try {
+      const source = file ?? await rt.host.send('easel.picture');
+      if (source == null) report('Choose a JPEG, PNG or WebP up to 12 MB');
+      if (!source || board !== owner || !host.isConnected) return;
+      const image = await picture(doc, source);
+      if (board !== owner || !host.isConnected || !room()) return;
+      const bytes = new TextEncoder().encode(JSON.stringify(owner)).length;
+      if (image.src.length > 2_000_000 || bytes + image.src.length + 256 > 4 * 1024 * 1024) {
+        report('This image won’t fit. Try a smaller picture or another Easel.');
+        return;
+      }
+      checkpoint();
+      mode(null);
+      const p = pos ?? freeSpot();
+      owner.cards.push({ kind: 'image', color, x: Math.round(p.x - image.w / 2), y: Math.round(p.y - image.h / 2), ...image });
+      draw();
+      changed();
+    } catch { if (board === owner) report('Couldn’t read that image'); }
+  }
+  const native = rt.host.appWindow && rt.host.platform.os === 'mac';
+  const picker = el('input');
+  picker.type = 'file';
+  picker.accept = 'image/jpeg,image/png,image/webp';
+  picker.onchange = () => { if (picker.files?.[0]) void addImage(picker.files[0]); picker.value = ''; };
+  const photo = button('Image', () => { if (native) void addImage(); else picker.click(); }, 'photo');
+  async function exportArt(format: 'png' | 'html') {
+    const owner = board;
+    if (!owner?.cards.length) { report('Add something to export'); return; }
+    const name = owner.title.trim() || 'Untitled Easel';
+    try {
+      const content = await renderBoard(doc, snapshot(), format);
+      if (owner !== board || !host.isConnected) return;
+      if (native) {
+        const result = await rt.host.send('easel.export', { format, name, content });
+        if (result == null) report('Couldn’t save the export');
+      } else {
+        const a = el('a');
+        a.download = name.replace(/[^a-z0-9 ._-]/gi, '_') + '.' + format;
+        const file = format === 'html' ? new Blob([content], { type: 'text/html' })
+          : new Blob([Uint8Array.from(atob(content), c => c.charCodeAt(0))], { type: 'image/png' });
+        a.href = URL.createObjectURL(file);
+        a.click();
+        win.setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+      }
+    } catch { report('Couldn’t create the export'); }
+  }
+  const output = el('select');
+  output.setAttribute('aria-label', 'Export Easel');
+  for (const [value, label] of [['', 'Export…'], ['png', 'PNG image'], ['html', 'Web page with links']]) {
+    const option = el('option', '', label);
+    option.value = value;
+    output.append(option);
+  }
+  output.onchange = () => {
+    if (output.value === 'png' || output.value === 'html') void exportArt(output.value);
+    output.value = '';
+  };
   const current = button('Current Tab', () => add('link', rt.vm?.tab?.url ?? ''), 'tab', true);
   current.disabled = !easelLink(rt.vm?.tab?.url ?? '');
-  tools.append(button('Note', () => add('note'), 'note', true), button('Link', () => add('link'), 'link', true), current, pen);
+  tools.append(button('Note', () => add('note'), 'note', true), button('Link', () => add('link'), 'link', true), current, photo, ...instruments.map(t => t.b));
   for (const [idx, name] of ['Gold','Rose','Mint','Blue','Violet'].entries()) {
     const b = button(name, () => {
       color = idx;
@@ -310,18 +378,7 @@ function createPanel(rt: Rt, closed: () => void) {
     dx = dy = 0;
     const cards = board?.cards ?? [];
     if (cards.length) {
-      let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
-      const include = (x: number, y: number) => {
-        left = Math.min(left, x);
-        right = Math.max(right, x);
-        top = Math.min(top, y);
-        bottom = Math.max(bottom, y);
-      };
-      for (const c of cards) {
-        include(c.x, c.y);
-        if (c.kind !== 'ink') include(c.x + 228, c.y + 162);
-        else for (let i = 0; i < c.points.length; i += 2) include(c.x + c.points[i], c.y + c.points[i + 1]);
-      }
+      const { left, right, top, bottom } = extent(cards);
       zoom = Math.max(.001, Math.min(1, (stage.clientWidth - 48) / Math.max(1, right - left),
         (stage.clientHeight - foot.offsetHeight - 64) / Math.max(1, bottom - top)));
       dx = -(left + right) * zoom / 2;
@@ -379,7 +436,7 @@ function createPanel(rt: Rt, closed: () => void) {
   function add(kind: 'note' | 'link', text = '', p?: Point) {
     if (!room()) return;
     checkpoint();
-    mode(false);
+    mode(null);
     const pos = p ?? freeSpot();
     board!.cards.push({ kind, color, text: text.slice(0,4096), x: pos.x - 110, y: pos.y - 70 });
     draw();
@@ -388,7 +445,21 @@ function createPanel(rt: Rt, closed: () => void) {
   }
   const ground = (e: MouseEvent) => e.target === stage || e.target === world;
   stage.ondblclick = e => { if (ground(e) && !drawing) add('note', '', at(local(e))); };
+  stage.ondragover = e => {
+    if (e.dataTransfer?.types.some(type => ['Files', 'text/plain', 'text/uri-list'].includes(type))) e.preventDefault();
+  };
+  stage.ondrop = e => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files[0];
+    if (file) void addImage(file, at(local(e)));
+    else {
+      const text = e.dataTransfer?.getData('text/plain') || e.dataTransfer?.getData('text/uri-list');
+      if (text) add(easelLink(text) ? 'link' : 'note', text, at(local(e)));
+    }
+  };
   dialog.onpaste = e => {
+    const file = e.clipboardData?.files[0];
+    if (board && file) { e.preventDefault(); void addImage(file); return; }
     if (!board || (e.target as Element).closest('textarea,input')) return;
     const text = e.clipboardData?.getData('text/plain');
     if (text) { e.preventDefault(); add(easelLink(text) ? 'link' : 'note', text); }
@@ -411,6 +482,7 @@ function createPanel(rt: Rt, closed: () => void) {
     const p = local(e);
     if (drawing && room()) {
       checkpoint();
+      const tool = drawing;
       const card: Card = { kind: 'ink', color, ...at(p), points: [0,0,1,1] };
       board!.cards.push(card);
       draw();
@@ -418,7 +490,8 @@ function createPanel(rt: Rt, closed: () => void) {
       track(e, next => {
         const {x,y} = at(next);
         if (card.points.length >= 4096) return;
-        card.points.push(clamp(x - card.x), clamp(y - card.y));
+        if (tool === 'draw') card.points.push(clamp(x - card.x), clamp(y - card.y));
+        else card.points = shape(tool, clamp(x - card.x), clamp(y - card.y));
         path.setAttribute('d', 'M' + card.points.join(' '));
       }, changed);
     } else if (!drawing) {
@@ -447,6 +520,16 @@ function createPanel(rt: Rt, closed: () => void) {
         svg.append(path);
         svg.oncontextmenu = e => { e.preventDefault(); erase(); };
         item = svg;
+      } else if (c.kind === 'image') {
+        const frame = el('figure');
+        const img = el('img');
+        img.draggable = false;
+        img.alt = 'Easel image';
+        img.src = c.src;
+        img.width = c.w;
+        img.height = c.h;
+        frame.append(img, button('Remove image', erase, 'close'));
+        item = frame;
       } else {
         const card = el('article', c.kind);
         if (c.kind === 'note') card.style.backgroundColor = PAPER[c.color];

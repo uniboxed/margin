@@ -30,7 +30,7 @@ import { hoverMarks } from './hover-marks.ts';
 
 export type PipView = {
   id: number, title: string, host: string, manual: boolean,
-  playing?: boolean, ended?: boolean, muted?: boolean, time?: number, duration?: number | null, aspect?: number,
+  playing?: boolean, ended?: boolean, muted?: boolean, rate?: number, time?: number, duration?: number | null, aspect?: number,
   unavailable?: null | 'protected' | 'unsupported',
 };
 export type PipFrame = { key: boolean, ts: number, seq: number, width: number, height: number, codec: string, data: string };
@@ -66,6 +66,10 @@ m-pip{position:fixed;inset:0;display:block;box-sizing:border-box;border-radius:$
 m-pip::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.2);pointer-events:none}
 m-pip[m-closing]{animation:m-pip-out .14s cubic-bezier(.4,0,1,1) both;pointer-events:none}
 m-pip canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+@media(prefers-reduced-motion:no-preference){
+  m-pip canvas{transition:transform .18s ease-out}
+  m-pip[m-dragging] canvas{transform:scale(1.09) rotate(var(--pip-tilt,0deg));transition-duration:.09s}
+}
 m-pip [m-pip-poster]{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px;text-align:center;background:linear-gradient(#1c1c1e,#000)}
 m-pip[m-unavailable] [m-pip-poster],m-pip[m-waiting] [m-pip-poster]{display:flex}
 m-pip [m-pip-poster] b{font-weight:600;font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -96,6 +100,8 @@ m-pip [m-pip-middle] [m-pip-play]{width:48px;height:48px}
 m-pip [m-pip-middle] [m-pip-play] svg{width:22px;height:22px}
 m-pip [m-pip-bottom]{position:absolute;left:12px;right:10px;bottom:8px;display:flex;align-items:center;gap:8px}
 m-pip [m-pip-time]{font-variant-numeric:tabular-nums;opacity:.9;flex:none;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+m-pip [m-pip-bottom] [m-pip-rate]{min-width:34px;padding:3px 5px;font-weight:650;font-variant-numeric:tabular-nums;background:#10101466}
+m-pip[m-size="small"] [m-pip-bottom] [m-pip-rate]{display:none}
 m-pip [m-pip-scrub]{flex:1 1 auto;height:16px;display:flex;align-items:center;cursor:default}
 m-pip [m-pip-scrub] i{display:block;flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden}
 m-pip [m-pip-scrub] i b{display:block;height:100%;width:var(--m-pip-progress,0%);background:#fff;border-radius:2px}
@@ -188,7 +194,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
       <div m-pip-controls>
         <div m-pip-top><button m-pip-back m-pip-glass title="Back to Tab">${svg('tab')}<span>Back to Tab</span></button><button m-pip-minimize m-pip-glass title="Minimize" aria-label="Minimize">${svg('minimize')}</button><button m-pip-close m-pip-glass title="Close">${svg('close')}</button></div>
         <div m-pip-middle><button m-pip-skip="-10" title="Back 10 seconds">${svg('back10')}</button><button m-pip-play m-pip-glass title="Play">${svg('play')}</button><button m-pip-skip="10" title="Forward 10 seconds">${svg('fwd10')}</button></div>
-        <div m-pip-bottom><span m-pip-time>0:00</span><div m-pip-scrub title="Seek"><i><b></b></i></div><button m-pip-mute title="Mute">${svg('sound')}</button></div>
+        <div m-pip-bottom><span m-pip-time>0:00</span><div m-pip-scrub title="Seek"><i><b></b></i></div><button m-pip-rate title="Playback Speed">1×</button><button m-pip-mute title="Mute">${svg('sound')}</button></div>
       </div>`;
     canvas = e.querySelector('canvas');
     ctx = canvas?.getContext('2d', { alpha: false }) ?? null;
@@ -337,12 +343,14 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
         el.removeAttribute('m-tucked');
       }
       velocity.add(now(), at.x, at.y);
+      if (!reducedMotion()) el.style.setProperty('--pip-tilt', Math.max(-2, Math.min(2, dx / 55)) + 'deg');
       place({ ...drag.start, left: drag.start.left + dx, top: drag.start.top + dy });
       return;
     }
     const d = drag;
     drag = null;
     el.removeAttribute('m-dragging');
+    el.style.removeProperty('--pip-tilt');
     if (!d.moved) {
       // A click on a tucked one brings it out to its side's corner.
       if (rest.tucked) { rest = { corner: rest.corner, tucked: null }; settle(); remember(areaOf(box)); }
@@ -378,6 +386,10 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
       else if (b.hasAttribute('m-pip-close')) close(true);
       else if (b.hasAttribute('m-pip-play')) { perform('pip.toggle'); if (view) show({ ...view, playing: !(view.playing && !view.ended) }); }
       else if (b.hasAttribute('m-pip-skip')) perform('pip.skip', { arg: Number(b.getAttribute('m-pip-skip')) || 0 });
+      else if (b.hasAttribute('m-pip-rate')) {
+        const rate = [.5, .75, 1, 1.25, 1.5, 1.75, 2].find(r => r > (view?.rate ?? 1)) ?? .5;
+        perform('pip.rate', { arg: rate });
+      }
       else if (b.hasAttribute('m-pip-mute')) { perform('pip.mute'); if (view) show({ ...view, muted: !view.muted }); }
       else if (b.hasAttribute('m-pip-scrub')) seekAt(ev.clientX, b);
     });
@@ -498,7 +510,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
   let ticking: unknown = null;
   function drawTime() {
     if (!el || !view) return;
-    const t = view.playing && !view.ended ? timeAt.time + (now() - timeAt.at) / 1000 : timeAt.time;
+    const t = view.playing && !view.ended ? timeAt.time + (now() - timeAt.at) * (view.rate ?? 1) / 1000 : timeAt.time;
     const d = view.duration ?? null;
     const shownTime = scrubbing?.time ?? (d ? Math.min(d, t) : t);
     const time = el.querySelector('[m-pip-time]');
@@ -536,6 +548,11 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
     e.querySelector('[m-pip-back]')?.setAttribute('title', `Back to ${next.title || next.host || 'the tab'}`);
     const label = e.querySelector('[m-pip-back] span');
     if (label) label.textContent = next.title || next.host || 'Back to Tab';
+    const speed = e.querySelector('[m-pip-rate]');
+    if (speed) {
+      speed.textContent = (next.rate ?? 1) + '×';
+      speed.setAttribute('aria-label', 'Playback speed ' + speed.textContent);
+    }
     const poster = e.querySelector('[m-pip-poster]');
     if (poster) {
       (poster.querySelector('b') as HTMLElement).textContent = next.title || next.host || '';

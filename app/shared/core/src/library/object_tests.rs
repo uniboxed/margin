@@ -735,6 +735,8 @@ fn easels_are_local_revision_checked_and_survive_a_restart() {
     let mut broken = board.clone();
     broken["cards"][0]["points"] = json!([0, 1, 2]);
     assert_eq!(lib.perform("easel.save", &broken).outcome.result["error"], "invalid");
+    broken["cards"][0] = json!({"kind":"image","x":1,"y":0,"color":0,"src":"https://example.org/x","w":48,"h":72});
+    assert_eq!(lib.perform("easel.save", &broken).outcome.result["error"], "invalid");
     assert_eq!(lib.perform("easel.save", &board).outcome.result["revision"], 1);
     drop(lib);
     let (lib, _, _) = library(dir.path(), false);

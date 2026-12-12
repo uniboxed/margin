@@ -64,7 +64,7 @@ export type UiState = {
   // runtime's own names, `peek` and `littleArc`, kept): `loading` until its window is in place, `closing` as it goes,
   // `query` Quick Tab's field; `from` the clicked link's box in the page area (ui/card-motion.ts), `growing` while it
   // grows out of it, `intoLink` while it closes back into it. Themes see it as `preview` (PreviewView).
-  peek?: { url: string, title?: string, spaceId?: string | null, littleArc?: boolean, loading?: boolean, closing?: boolean, canGoBack?: boolean | null, canGoForward?: boolean | null, query?: string, from?: { x: number, y: number, width: number, height: number } | null, growing?: boolean, intoLink?: boolean } | null,
+  peek?: { url: string, title?: string, spaceId?: string | null, littleArc?: boolean, choice?: number, loading?: boolean, closing?: boolean, canGoBack?: boolean | null, canGoForward?: boolean | null, query?: string, from?: { x: number, y: number, width: number, height: number } | null, growing?: boolean, intoLink?: boolean } | null,
   menu?: { kind: MenuTarget['kind'], id?: string | number | null, x?: number, y?: number, above?: boolean, confirming?: string | null, look?: string | null } | null,
   // Edit Theme Color drawn by the theme (its `background-picker` part, M2.9 step 5b: ui/picker/part.ts); null with
   // Margin's own panel or none open. Themes see it as `picker` (ui/picker/view.ts PickerVm).
@@ -124,7 +124,7 @@ export type UiState = {
    * Arc's Library (docs/ARC-SIDEBAR.md "The ends of the spaces"): a swipe past the first space or the sidebar's box
    * button opens it; `section` the rail's one shown (LIBRARY_SECTIONS), `query` its search field's text.
    * */
-  library?: { open?: boolean, section?: string, query?: string, peek?: boolean } | null,
+  library?: { open?: boolean, section?: string, query?: string, range?: string, filtering?: boolean, peek?: boolean } | null,
   /**
    * Arc's Create a Space (a pull past the last space): what's typed so far; the space is made only by its Create
    * Space (or Choose a Theme). `color` the colour it'll get (its page drawn in it), `profile` the browser profile's id.
@@ -231,8 +231,8 @@ export type LibraryView = {
   sections: { id: string, label: string, active: boolean, downloads: boolean }[],
   /** Its search field (none for Spaces, as Arc's): the placeholder ("Search Archive…") and the text. */
   search: boolean, searchLabel: string, query: string,
-  /** Arc's Filter beside the search (Downloads, Archived Tabs): drawn, not in Margin yet. */
-  filter: boolean,
+  /** The archive filter is local to the open Library. */
+  filter: boolean, filtering: boolean, filtered: boolean, ranges: { id: string, label: string, active: boolean }[],
   /** Archived Tabs: the rows found, by day as Arc heads them ("Today", "Yesterday", "3 days ago"…). */
   archive: boolean, groups: { label: string, rows: LibraryRow[] }[], hasGroups: boolean,
   /** The same, as one list: a day's heading (`day`, `label`) before its rows (`kind` 'archived'). */
@@ -241,6 +241,7 @@ export type LibraryView = {
    * Nothing to list: the section's words, Arc's own (its title, if it has one, and its line; `x`: Arc's archive button
    * drawn between `text` and `after`, as its "press the ✕ to archive it").
    * */
+  boosts: boolean,
   empty: { title: string, text: string, x: boolean, after: string } | null,
   /** Spaces: Arc's space manager across the window (`wide`), a card per space (`spaces`) as its sidebar shows it. */
   wide: boolean,
@@ -310,10 +311,36 @@ export type MediaView = {
   letter: string, color: string, playing: boolean, paused: boolean, muted: boolean,
   canPrev: boolean, canNext: boolean,
 };
+type QuickSuggestion = Face & { id: string, selected: boolean, source: string };
+
+// A local shortlist for Quick Tab. Enter takes the field unchanged until a row is explicitly chosen.
+function quickSuggestions(rows: (PinRow | FavoriteRow | TabRow)[], query: string, choice = -1): QuickSuggestion[] {
+  const result: QuickSuggestion[] = [];
+  const seen = new Set<string>();
+  const q = query.trim().toLowerCase();
+  if (!q) return result;
+  for (const row of rows) {
+    const url = row.kind === 'tab' ? row.url : row.rootUrl || row.url;
+    if (!/^https?:\/\//i.test(url) || seen.has(url) || !(row.title + ' ' + url).toLowerCase().includes(q)) continue;
+    let host;
+    try {
+      const parsed = new URL(url);
+      if (parsed.username || parsed.password) continue;
+      host = parsed.hostname;
+    } catch { continue; }
+    const source = row.kind === 'favorite' ? 'Favorite' : row.kind === 'pin' ? 'Pinned' : 'Open tab';
+    result.push({ ...row, url, host, source, id: String(result.length), selected: choice === result.length });
+    seen.add(url);
+    if (result.length === 5) break;
+  }
+  return result;
+}
+
 export type PreviewView = {
   url: string, host: string, title: string, spaceId: string, spaceName: string, spaceEmoji: string,
   /** Quick Tab: its address field first, no page yet (`isQuickTab`: the same, the name themes read). */
   quickTab: boolean, isQuickTab: boolean,
+  suggestions: QuickSuggestion[], hasSuggestions: boolean,
   /** Its window not in place yet (its page area covered, a loader there); `ready`: in place, its page showing through. */
   loading: boolean, ready: boolean,
   /** Going away (the reverse of its open, then gone). */
@@ -322,7 +349,7 @@ export type PreviewView = {
   morphing: boolean,
   canGoBack: boolean, canGoForward: boolean,
   query: string,
-  labels: { more: string, expand: string, copyUrl: string, close: string, back: string, forward: string, search: string },
+  labels: { suggestions: string, more: string, expand: string, copyUrl: string, close: string, back: string, forward: string, search: string },
 };
 export type GestureView = { pull: boolean, swipe: boolean, back: boolean, forward: boolean, armed: boolean, done: boolean, leaving: boolean, progress: number, percent: number };
 export type LauncherView = {
@@ -1040,6 +1067,8 @@ function fresh(input: ViewModelInput): ViewModel {
     const targetSpace = spaces.find((s) => s.id === ui.peek?.spaceId) ?? chip;
     const url = ui.peek.url.slice(0, 2048);
     const quickTab = !!ui.peek.littleArc;
+    const suggestions = quickTab && targetSpace.id === chip.id
+      ? quickSuggestions([...favItems, ...pinById.values(), ...rawToday], ui.peek.query ?? '', ui.peek.choice) : [];
     const loading = !quickTab && ui.peek.loading !== false;
     preview = {
       url,
@@ -1050,6 +1079,7 @@ function fresh(input: ViewModelInput): ViewModel {
       spaceEmoji: targetSpace?.emoji ?? '',
       quickTab,
       isQuickTab: quickTab,
+      suggestions, hasSuggestions: suggestions.length > 0,
       loading,
       ready: !quickTab && !loading && !ui.peek.closing && !ui.peek.growing,
       closing: !!ui.peek.closing,
@@ -1057,7 +1087,7 @@ function fresh(input: ViewModelInput): ViewModel {
       canGoBack: ui.peek.canGoBack !== false,
       canGoForward: ui.peek.canGoForward !== false,
       query: String(ui.peek.query ?? '').slice(0, 2048),
-      labels: { more: 'Open in another space', expand: 'Open in Space', copyUrl: 'Copy URL', close: 'Close', back: 'Back', forward: 'Forward', search: 'Search or enter address' },
+      labels: { suggestions: 'Suggestions', more: 'Open in Split View or another space', expand: 'Open in Space', copyUrl: 'Copy URL', close: 'Close', back: 'Back', forward: 'Forward', search: 'Search or enter address' },
     };
   }
 
@@ -1153,7 +1183,7 @@ const LIBRARY_SEARCH: Record<string, string> = { media: 'Search Media…', downl
 const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, after?: string }> = {
   media: { title: '', text: 'Save media to your Documents, Desktop, and Download Folders to see them here, alongside your Captures.' },
   downloads: { title: 'Nothing here yet!', text: 'Come back after you\u2019ve found some cool stuff to save.' },
-  boosts: { title: 'Nothing Boosted Yet!', text: 'Type \u201cNew Boost\u201d in URL bar to make your own, or grab one from the Boost Gallery.' },
+  boosts: { title: 'Site Boosts', text: 'Adjust the look and motion of individual sites on this device.' },
   archive: { title: 'Nothing here yet!', text: 'Hover your mouse over a tab and press the ', x: true, after: ' to archive it.' },
 };
 
@@ -1162,11 +1192,19 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
   const section = typeof ui?.section === 'string' && (LIBRARY_SECTIONS as readonly string[]).includes(ui.section) ? ui.section : 'archive';
   const query = typeof ui?.query === 'string' ? ui.query.slice(0, 200) : '';
   const isArchive = section === 'archive';
+  const range = ui?.range ?? 'all';
+  const filtered = isArchive && range !== 'all';
+  const ranges = [['all', 'All time'], ['today', 'Today'], ['week', '7 days'], ['month', '30 days']]
+    .map(([id, label]) => ({ id, label, active: range === id }));
   const groups: { label: string, rows: LibraryRow[] }[] = [];
   const items: LibraryItem[] = [];
   if (isArchive && (ui?.open || ui?.peek)) {
     const q = query.trim().toLowerCase();
-    const found = archive.filter((a) => !q || a.title.toLowerCase().includes(q) || a.url.toLowerCase().includes(q))
+    const start = new Date(now);
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() - (range === 'week' ? 6 : range === 'month' ? 29 : 0));
+    const since = filtered ? start.getTime() : -Infinity;
+    const found = archive.filter((a) => a.closedAt >= since && (!q || a.title.toLowerCase().includes(q) || a.url.toLowerCase().includes(q)))
       .slice().sort((a, b) => b.closedAt - a.closedAt);
     for (const a of found) {
       const label = dayLabel(a.closedAt, now);
@@ -1180,14 +1218,16 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
   const empty = section === 'spaces' ? null
     : isArchive && groups.length ? null
     : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d` })
+    : filtered ? words({ title: '', text: 'No archived tabs in this date range.' })
     : words(LIBRARY_EMPTY[section]);
   return {
     open: !!ui?.open,
     shown: !!ui?.open || !!ui?.peek,
     section,
     sections: LIBRARY_SECTIONS.map((id) => ({ id, label: LIBRARY_LABELS[id], active: id === section, downloads: id === 'downloads' })),
-    search: section !== 'spaces', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
-    filter: section === 'downloads' || isArchive,
+    boosts: section === 'boosts',
+    search: section !== 'spaces' && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
+    filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,
     archive: isArchive, groups, hasGroups: groups.length > 0, items,
     empty,
     wide: section === 'spaces',

@@ -756,6 +756,29 @@
       ]
     },
     {
+      "id": "site-boost",
+      "command": "site-boost",
+      "title": [
+        {
+          "text": "Edit Site Boost"
+        }
+      ],
+      "words": [
+        "edit site boost",
+        "new boost",
+        "site controls"
+      ],
+      "icon": "boost",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "boost.open",
+          null
+        ]
+      ]
+    },
+    {
       "id": "new-easel",
       "command": "new-easel",
       "title": [

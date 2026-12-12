@@ -10,8 +10,15 @@ use serde_json::{Map, Value};
 use super::{Command, Core, object};
 
 /// The settings a copy's pages read (extension/content/trackpad.ts, core.ts, peek.ts; sleep's never-sleep list).
-pub const PAGE_SETTINGS: [&str; 6] =
-    ["blockGestures", "pullToRefresh", "swipeNavigation", "fullscreenOnly", "autoPeekPins", "neverSleepSites"];
+pub const PAGE_SETTINGS: [&str; 7] = [
+    "blockGestures",
+    "pullToRefresh",
+    "swipeNavigation",
+    "fullscreenOnly",
+    "autoPeekPins",
+    "neverSleepSites",
+    "siteBoosts",
+];
 
 /// The page-feature settings of Margin's (`settings`: the drawn ones), only those it has.
 pub fn page_settings(settings: &Value) -> Value {

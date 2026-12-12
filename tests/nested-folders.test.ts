@@ -12,7 +12,7 @@ import { plainState } from './ui/plain-state.ts';
 
 const folder = (id: string, name: string, parentId?: string, open = true) => ({ id, spaceId: 'personal', name, open, pos: 0, ...(parentId ? { parentId } : {}) });
 
-test('M2.2 nested folders: four levels flatten pre-order with their depth; no subfolder at the depth cap', () => {
+test('M2.2 nested folders: the tree flattens in order and the menu enforces the same depth as the library', () => {
   const s = plainState({
     windows: { 1: 'personal' },
     folders: [folder('f0', 'Depth 0'), folder('f1', 'Depth 1', 'f0'), folder('f2', 'Depth 2', 'f1'), folder('f3', 'Depth 3', 'f2')],
@@ -24,10 +24,17 @@ test('M2.2 nested folders: four levels flatten pre-order with their depth; no su
     [['f0', 'F', 0], ['f1', 'F', 1], ['f2', 'F', 2], ['f3', 'F', 3], ['p-deep', 'P', 4]],
   );
 
-  // Menu hides "New Subfolder" at max depth (depth 3) and shows "Move Out of Folder" on nested folders.
+  // Deeper branches are still editable.
   const deepMenu = menuItems({ kind: 'folder', id: 'f3' }, { state: s, space: vm.space });
-  assert.equal(deepMenu.some((i) => i.action === 'folder.newIn'), false, 'cannot create subfolder at max depth');
+  assert.equal(deepMenu.some((i) => i.action === 'folder.newIn'), true);
   assert.equal(deepMenu.some((i) => i.label === 'Move Out of Folder'), true);
+  for (let i = 4; i < 16; i++) s.folders.push(folder('f' + i, 'Depth ' + i, 'f' + (i - 1)));
+  const menu = menuItems({ kind: 'folder', id: 'f15' }, { state: s, space: vm.space });
+  assert.equal(menu.some(i => i.action === 'folder.newIn'), false);
+  s.folders[0].open = false;
+  const closed = buildViewModel({ state: s, ui: { windowId: 1 } });
+  assert.ok(menuItems({ kind: 'pin', id: 'p-deep' }, { state: s, space: closed.space })
+    .some(i => i.label === 'Move to 📁 Depth 0 › Depth 1 › Depth 2'));
 });
 
 test('M2.2 nested folders: collapsing an ancestor hides its descendants except the active pin, peeking under it', () => {

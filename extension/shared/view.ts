@@ -206,7 +206,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
     });
   });
   const byPos = (a: { pos: number }, b: { pos: number }) => a.pos - b.pos;
-  // Build nested folder tree + pre-order flattened rows (`pinnedFlat`) with depth (0..3).
+  // Build nested folder tree + pre-order flattened rows (`pinnedFlat`) with depth.
   type ShownPinItem = { kind: 'pin', depth: number } & ShownPin;
   type ShownFolder = {
     kind: 'folder', id: string, name: string, emoji?: string, open: boolean, pos: number,
@@ -260,7 +260,7 @@ function sidebar(state: State, windowId: number | null, currentTabId: number | n
   };
   flatten(tree, true, pinnedFlat);
   // Top-level `pinned` stays compatible with card-grouped themes (liquid-glass, neubrutalism, pixel),
-  // with `shownFlat` exposing each top-level folder's visible descendants (subfolders + pins up to depth 4).
+  // with `shownFlat` exposing each top-level folder's visible descendants (subfolders and pins).
   const pinned: (ShownFolder | ShownPinItem)[] = tree.map((item) => {
     if (item.kind !== 'folder') return item;
     const sub: (ShownFolder | ShownPinItem)[] = [];

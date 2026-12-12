@@ -20,6 +20,16 @@ For the hand checks use a test library in Margin.app on macOS with Safari hosted
    and use the space menu to promote the tab.
 5. Start picture in picture on a playing video. Drag the scrubber beyond either end, release, minimize and restore
    from the edge. Check the source title brings its tab forward and the play, mute and close controls still work.
+   Cycle the rate from 0.5× to 2× and confirm the scrubber and the source page stay in step.
+6. Create an Easel from a folder with a folded subfolder. Verify every saved web link appears. Add an image
+   from the file picker, drop one, paste a screenshot and draw a shape. Export both formats, cancel a save,
+   reopen the files offline and check the full note text and clickable links in the web page.
+7. Use the address sliders in Arcadia or **Edit Site Boost** in any theme. Set a color, typeface and page size.
+   Reopen the page, then check a subdomain and a window outside Margin. Only the chosen site inside Margin
+   should change. Disable and remove the rule. Check that the page regains its original appearance.
+8. Type part of a pin name in Quick Tab. Choose a result by arrow and Return and again with the pointer.
+   Open a preview in Split View and check the new pane is next to its opener. Verify a refused split leaves
+   the preview in place. Check Archive search with the seven-day filter and return to All time.
 
 ## Automated (cloud / any machine with Node 22)
 

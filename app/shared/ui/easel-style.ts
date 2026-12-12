@@ -1,5 +1,5 @@
 // The board is an app-owned panel like the space colour picker. Only its visual tokens vary by theme.
-export const EASEL_STYLE = `
+export const PANEL_STYLE = `
 dialog{--paper:light-dark(#faf9f6,#24242a);--ink:light-dark(#23242b,#f0f0f5);--line:color-mix(in srgb,var(--ink) 15%,transparent);
  --surface:light-dark(#fff,#35363e);--key:light-dark(#4045ac,#b8baff);--lift:0 4px 14px #17192716,0 1px 3px #17192718;--r:14px;
  --edge:1px solid var(--line);color-scheme:light dark;color:var(--ink);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
@@ -29,10 +29,19 @@ button:hover,button[aria-pressed=true],input:hover{background:var(--line)}
 button[aria-pressed=true]{color:var(--key)}
 button:disabled{opacity:.35;cursor:default}
 :focus-visible{outline:2px solid var(--key);outline-offset:-2px}
-header input{font-size:16px;font-weight:650;flex:1;width:120px}
-header output{font-size:12px;opacity:.8}
 button.primary{background:var(--ink);color:var(--paper);font-weight:650}
 button.danger{color:light-dark(#ba2432,#ffa6ad)}
+`;
+
+export const EASEL_STYLE = PANEL_STYLE + `
+header select{border:var(--edge);border-radius:calc(var(--r)*.6);color:inherit;background:var(--surface);padding:6px;width:92px;font:inherit}
+figure{position:absolute;margin:0;cursor:move;border-radius:var(--r);box-shadow:var(--lift)}
+figure img{display:block;border-radius:inherit}
+figure button{position:absolute;top:4px;right:4px;padding:4px;background:var(--surface);opacity:0}
+figure:hover button,figure:focus-within button{opacity:1;background:var(--surface)}
+.drawing figure{pointer-events:none}
+header input{font-size:16px;font-weight:650;flex:1;width:120px}
+header output{font-size:12px;opacity:.8}
 section{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(var(--line) 1px,transparent 1.25px)}
 section.drawing{cursor:crosshair}
 section:active:not(.drawing){cursor:grabbing}
@@ -54,7 +63,7 @@ article:focus-within{z-index:1}
 .empty strong{font-size:20px;color:var(--ink);letter-spacing:-.04em}
 footer{position:absolute;z-index:2;bottom:18px;left:0;right:0;justify-content:center;flex-wrap:wrap;pointer-events:none}
 nav{pointer-events:auto;background:var(--surface);backdrop-filter:blur(16px);padding:5px;gap:2px;border:var(--edge);border-radius:var(--r);box-shadow:var(--lift);max-width:97%;overflow:auto;cursor:default}
-nav button{padding:7px 8px}
+nav button{padding:7px 8px;flex:none}
 .swatch{width:20px;height:20px;min-height:20px;border-radius:50%;margin:5px;border:1px solid #0002;flex:none}
 .swatch[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
 .grid{overflow:auto;display:grid;padding:28px;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));align-content:start}
@@ -70,6 +79,10 @@ small{opacity:.76}
 
 export const BOARD_ICONS: Record<string, string> = {
   easel: 'M7 4h10q4 0 4 4v8q0 4-4 4H7q-4 0-4-4V8q0-4 4-4ZM6 14c5-12 10-7 5-1s5 1 7-3',
+  photo: 'M4 4h16v16H4zM5 17l5-6 4 4 2-2 4 4M15 8a1 1 0 1 1 2 0 1 1 0 1 1-2 0',
+  box: 'M4 5h16v14H4z',
+  oval: 'M3 12a9 8 0 1 0 18 0 9 8 0 1 0-18 0',
+  arrow: 'M4 20 19 5M9 5h10v10',
   note: 'M5 3h14q2 0 2 2v9l-7 7H5q-2 0-2-2V5q0-2 2-2Zm9 18v-7h7M7 8h9M7 12h4',
   link: 'M10 14a5 5 0 0 1 0-7l3-3a5 5 0 1 1 7 7l-2 2M14 10a5 5 0 0 1 0 7l-3 3a5 5 0 0 1-7-7l2-2',
   tab: 'M3 4h18v16H3zM3 9h18M8 5v3M12 12v5M9.5 14.5h5',

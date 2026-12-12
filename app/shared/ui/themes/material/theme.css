@@ -1571,7 +1571,7 @@
 .favorites-drop.m-drop-into .favorites-drop-zone { border-color: var(--primary); background: var(--sc-high); }
 
 /* Nested folders: each level indents by the step a folder's pins have (.pin.nested, 20 px), the rows as they were up to depth 1. */
-.margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: calc(var(--depth, 0) * 20px); }
+.margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: calc(min(var(--depth, 0) * 20px, 40%)); }
 .pin .icon.reset {
   display: grid;
   place-items: center;
@@ -1924,3 +1924,14 @@
 }
 
 .folder-mark { display: inline-grid; place-items: center; flex: none; height: 20px; line-height: 1; width:20px;font-size:16px; }
+
+/* Quick Tab's local matches. The page stays absent until Return or a click. */
+.preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
+.quick-options { background: var(--sc-low); color: var(--on-surface); padding: 6px; overflow-y: auto; pointer-events: auto; }
+.quick-option { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border-radius: 20px; text-align: left; }
+.quick-option:is(:hover,.chosen) { background: var(--sc-high); }
+.quick-option img, .quick-letter { flex: none; width: 18px; height: 18px; border-radius: 20px; text-align: center; }
+.quick-name, .quick-site { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quick-name { font-weight: 600; }
+.quick-site, .quick-source { font-size: .9em; opacity: .7; }
+.quick-source { flex: none; margin-left: auto; }

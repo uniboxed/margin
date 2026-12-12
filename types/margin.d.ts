@@ -161,6 +161,7 @@ export interface Settings {
   sleepAfterHours: number;
   /** hostnames whose tabs never sleep (each with its subdomains: shared/sleep.ts) */
   neverSleepSites: string[];
+  siteBoosts?: string[];
   sidebarShortcut: string;
   newTabHint: boolean;
   blockGestures: boolean;

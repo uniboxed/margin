@@ -7,6 +7,7 @@
 // its preview clicks.
 // It reads the state from storage.local, for its tab and window, its
 // settings and its copy of Margin.
+import { pageBoost } from '../shared/boosts.ts';
 import * as V from '../shared/view.ts';
 import { mark } from '../shared/dom.ts';
 import { capabilities } from '../shared/capabilities.ts';
@@ -195,6 +196,10 @@ export function startCore() {
   // (The copy linked with a new epoch: its background may have started again, remembering nothing of this page.)
   let relinked: () => void = () => {};
   let linkedEpoch: unknown = null; // the last epoch this page saw linked
+  const applyBoost = pageBoost(document, location.href);
+  function updateBoost() {
+    applyBoost(active() && marginHere() ? state?.settings?.siteBoosts : undefined);
+  }
   function setAppLink(next: any) { // (storage's appLink: shared/app-link.ts)
     const value = next && typeof next === 'object' ? next : { state: 'off' };
     if (value.state === 'linked' && value.epoch != null && value.epoch !== linkedEpoch) {
@@ -206,6 +211,7 @@ export function startCore() {
     appLink = value;
     mark(marks, 'app', String(appLink.state ?? 'off')); // test/debug hook
     sayApp();
+    updateBoost();
     trackpad.update(); // (the gestures follow whether Margin acts here: marginHere)
   }
   Margin.content.appDraws = () => appUi();
@@ -265,6 +271,7 @@ export function startCore() {
     if (dormant) return;
     dormant = true;
     console.info('[margin] a newer copy of Margin runs here: this one stays out of the way');
+    updateBoost();
     trackpad.update();
   }
 
@@ -290,6 +297,7 @@ export function startCore() {
     if (fullscreenOnly() && fullscreen === null) return; // until the background says (above)
     // Known tab → its window. Until the background answers `hello`, guess.
     windowId = state.tabs?.[tabId as number]?.windowId ?? helloWindowId ?? V.guessWindow(state, location.href);
+    updateBoost();
     trackpad.update();
     if (firstRender) {
       firstRender = false;
@@ -383,7 +391,7 @@ export function startCore() {
     if ('owner' in changes || 'openTabs' in changes) ownerSeen(next.owner, next.openTabsBy);
     // The trackpad's listeners follow the settings now: a swipe right after
     // this page is shown is already guarded.
-    if ('settings' in changes) trackpad.update();
+    if ('settings' in changes) { updateBoost(); trackpad.update(); }
   };
   api.storage.onChanged.addListener(onStorageChanged);
 

@@ -40,6 +40,7 @@ const ICONS: Record<string, string> = {
   pip: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><rect x="11.5" y="11.5" width="6.5" height="5" rx="1"/>',
   'quick-tab': '<rect x="8" y="8" width="12.5" height="11" rx="2"/><path d="M4 15.5V6a2 2 0 0 1 2-2h9.5"/>',
   'space-new': '<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M12 9v6M9 12h6"/>',
+  boost: '<path d="M9 14 19 3a2 2 0 0 1 3 3L11 16M9 14c-6-2-3 6-7 7 8 1 11-3 7-7Z"/>',
   easel: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M6 14c5-12 10-7 5-1s5 1 7-3"/>',
   library: '<path d="M4.5 4.5h4v15h-4zM10.5 4.5h4v15h-4zM16 5.5l3.5.9-3 13.2-3.5-.9"/>',
   archive: '<rect x="3.5" y="4.5" width="17" height="4.5" rx="1"/><path d="M5 9v9a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V9M10 13h4"/>',
