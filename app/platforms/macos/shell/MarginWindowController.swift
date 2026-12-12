@@ -732,6 +732,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .moved: return hostedMoved()
         case .changed: break
         }
+        toolHandoff = nil
         Diagnostics.note("Margin's window \(id): \(number.map { "in front of the hosted window \($0)" } ?? "no hosted window under it")")
         saySlides()
         readHosted()
@@ -1664,13 +1665,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // brought in front does: on another display the window can be the one in use without ever becoming key (its panel
     // never does for a press), and the card says "Click to show it here".
     static let pressSettle: TimeInterval = 0.08
+    private var pressGeneration = 0
     private(set) var deliveredPresses = 0 // presses the tap delivered to the panel: no hand-back (the tests and the dev hook read it)
     func pressEnded(at p: CGPoint, number: Int = 0) {
         let at = CGPoint(x: contentFrame.minX + p.x, y: contentFrame.minY + p.y)
         if !isClosed, pageState == .elsewhere, let page = window.pageRect, page.contains(at) { owner?.cardPressed(self) }
         if owner?.panelTapClaimed(number: number) == true { deliveredPresses += 1; return }
         guard !options.harness else { return afterPress() } // (a test's clock: at once)
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pressSettle) { [weak self] in self?.afterPress() }
+        let generation = pressGeneration
+        let target = hosted
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.pressSettle) { [weak self] in
+            guard let self, self.pressGeneration == generation, self.hosted == target, self.onCurrentSpace() else { return }
+            self.afterPress()
+        }
     }
 
     func afterPress() {
@@ -2310,6 +2317,18 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     private static let toolbarAX = SafariChromeAX()
     private var toolInFlight = false
+    private var toolHandoff: Int?
+
+    // The click and the menu closing both normally raise the hosted page. A
+    // native tool takes the keyboard itself. Cancel only pending hand-backs
+    // from before this request, including one scheduled on Space return.
+    func pageWillSendTool(_ payload: JSONObject) {
+        guard let hosted, pageState == .shown, let action = payload["action"] as? String,
+              let tool = SafariTool(action, id: payload["id"] as? String), tool != .extensions else { return }
+        pressGeneration &+= 1
+        backLook += 1
+        toolHandoff = pageWantsKeyboard ? hosted : nil
+    }
 
     // Bind the request to the actual sender, the current item and its profile's focused Safari window,
     // including a split's secondary pane. Never copy a card thumbnail or send image bytes into theme DOM.
@@ -2595,11 +2614,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // A field of Margin's wants the keys (the palette, ⌘T or the menu's New Tab; a rename, an editor): the panel
             // takes them, Margin isn't made active (before 2026-11-17 it was, and the hosted app went to its inactive
             // look; the Accessibility frontmost of 1d728d4a is now only a said last resort, `takeKeys`).
+            let handingOff = toolHandoff != nil && toolHandoff == hosted
+            toolHandoff = nil
             if pageWantsKeyboard { return takeKeys() }
             guard had else { return }
             // It let go (the palette closed, Escape): the panel lets go of them, the keys back to the hosted app shown.
             letGoKeys()
-            keysBack("a field of Margin's let go")
+            if !handingOff { keysBack("a field of Margin's let go") }
         case .counts(let spaces, let items):
             guard rowCounts?.spaces != spaces || rowCounts?.items != items else { return }
             rowCounts = (spaces, items)

@@ -304,6 +304,15 @@ for (const [name, engine] of ENGINES) {
         await bar.locator('[data-tool=camera]').click();
         assert.equal((await last()).action, 'screenshot');
         await bar.locator('[data-tool=extensions]').click();
+        await click('Reader');
+        assert.equal(await panel.count(), 0, 'the menu gives way to the native extension');
+        assert.equal((await last()).action, 'extension');
+        assert.equal((await last()).id, 'org.test.extension');
+        await bar.locator('[data-tool=extensions]').click();
+        await click('Safari Settings…');
+        assert.equal(await panel.count(), 0, 'Settings opens with the menu dismissed');
+        assert.equal((await last()).action, 'settings');
+        await bar.locator('[data-tool=extensions]').click();
         await click('Pin Reader');
         const saved = await patch();
         assert.equal(JSON.parse(saved.toolbarPins[0]).name, 'Reader');

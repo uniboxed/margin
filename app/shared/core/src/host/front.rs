@@ -1,7 +1,7 @@
 //! Which window of the hosted app the person opened in Margin's Space is let in front of Margin's window (until it's
 //! gone): the rules of the Mac's `lookForOthers`, any OS's. Read at each look at rest, from the window server's list
 //! (front to back): layer 0, visible, not a hosted window, not Margin's, on Margin's display and reaching outside the page
-//! area (one inside it shows through the hole and takes its clicks as it is: a sheet, a small Settings window).
+//! area. A focused panel or popover above the host can also need the overlay out of its way inside the page.
 //!
 //! Only when all of these hold (2026-11-17, the person's log: Margin let his own other apps' full-screen windows of other
 //! Spaces in front as he swiped, again and again):
@@ -51,6 +51,8 @@ pub struct OtherWin {
     pub kept_behind: bool,
     /// Its Spaces, read in this look, are Margin's alone (read only for the shown app's windows; false otherwise).
     pub margin_only: bool,
+    /// A focused auxiliary window, dialog or popover already above the hosted windows.
+    pub front_panel: bool,
 }
 
 /// What a look reads.
@@ -128,7 +130,11 @@ impl Others {
                 continue;
             }
             let b = &w.bounds;
-            if b.width < LEAST_SIDE || b.height < LEAST_SIDE || !b.intersects(&area) || page.contains_rect(b) {
+            if b.width < LEAST_SIDE
+                || b.height < LEAST_SIDE
+                || !b.intersects(&area)
+                || (!w.front_panel && page.contains_rect(b))
+            {
                 continue;
             }
             let shown = l.shown_pid == Some(w.pid) || l.visible_pids.contains(&w.pid);
@@ -202,7 +208,16 @@ mod tests {
         }
     }
     fn win(number: i64, pid: u32, bounds: Rect) -> OtherWin {
-        OtherWin { number, pid, layer: 0, alpha: 1.0, bounds, kept_behind: false, margin_only: true }
+        OtherWin {
+            number,
+            pid,
+            layer: 0,
+            alpha: 1.0,
+            bounds,
+            kept_behind: false,
+            margin_only: true,
+            front_panel: false,
+        }
     }
     fn look(now: f64, windows: Vec<OtherWin>, fresh: bool) -> Look {
         Look {
@@ -269,6 +284,22 @@ mod tests {
         let sliver = win(39, SHOWN, Rect::new(255.0, -20.0, 900.0, 600.0));
         o.look(&look(0.0, vec![sliver.clone()], false));
         assert_eq!(o.look(&look(0.3, vec![sliver], false)), Some(39));
+    }
+
+    #[test]
+    fn only_a_foreground_panel_can_yield_inside_the_page() {
+        let mut o = Others::default();
+        let mut panel = win(42, SHOWN, Rect::new(485.0, 335.0, 836.0, 600.0));
+        panel.front_panel = true;
+        assert_eq!(o.look(&look(0.0, vec![panel.clone()], false)), None);
+        assert_eq!(o.look(&look(0.25, vec![panel.clone()], false)), Some(42));
+        panel.front_panel = false;
+        assert_eq!(o.look(&look(0.5, vec![panel.clone()], false)), None);
+        panel.front_panel = true;
+        panel.margin_only = false;
+        for t in [0.75, 1.0] {
+            assert_eq!(o.look(&look(t, vec![panel.clone()], false)), None);
+        }
     }
 
     #[test]

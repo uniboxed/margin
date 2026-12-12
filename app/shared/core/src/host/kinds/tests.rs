@@ -209,6 +209,20 @@ fn rows() -> Vec<Row> {
             why: vec![],
         },
         Row {
+            name: "a hosted dialog-subrole window keeps its place when a settings panel opens",
+            windows: vec![
+                Window { subrole: Some("AXDialog".into()), ..std(10, PAGE, Margin, Some(true), Some(true)) },
+                Window {
+                    ax_main: true,
+                    ax_focused: true,
+                    ..std(12, r(485.0, 335.0, 836.0, 600.0), Margin, Some(true), Some(false))
+                },
+            ],
+            app: app(true, &[10]),
+            want: vec![(10, Main), (12, Auxiliary)],
+            why: vec![(10, "dialog-subrole")],
+        },
+        Row {
             name: "Dictionary's spares transient, its real window main",
             windows: vec![
                 Window {

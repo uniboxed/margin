@@ -36,8 +36,8 @@
 //!   4. under 100 pt on a side                                                     transient
 //!   5. opened by Margin only to wake its app                                      leftover
 //!   6. never ordered in while another of its app's windows is: a spare            transient
-//!   7. a sheet: dialog; a floating subrole: auxiliary; a dialog subrole: a dialog, unless its app has no other window
-//!      that could be its main one and it's hosted or at least 400×300; anything else: a main candidate
+//!   7. a sheet: dialog; a floating subrole: auxiliary; a dialog subrole: a dialog unless already hosted, or at least
+//!      400×300 with no other main candidate; anything else: a main candidate
 //!   8. a candidate made before the window Margin hosts, in an app Margin started, not hosted: restored   leftover
 //!      (never one in Margin's Space that Accessibility hasn't read yet: it may be the app's sheet or alert over the
 //!      window shown, Books' "Discover New Books" 2026-11-18, parked as a leftover 70 ms before it read as a sheet:
@@ -489,18 +489,18 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
             false
         });
     }
-    // (A dialog-subrole window as the main one: only with no other window that could be.)
+    // A hosted window can report AXDialog even while showing the page. Opening
+    // Settings must not demote it and make the new panel the only main candidate.
+    // Genuine replacements still go through the frame and visibility checks below.
     let mut promoted = BTreeSet::new();
-    if candidates.is_empty() {
-        for w in &dialogs {
-            if app.hosted.contains(&w.number) || (w.bounds.width >= BIG_DIALOG.0 && w.bounds.height >= BIG_DIALOG.1) {
-                candidates.push(w);
-                promoted.insert(w.number);
-            }
-        }
-    }
-    for w in &dialogs {
-        if !promoted.contains(&w.number) {
+    let no_main = candidates.is_empty() && !dialogs.iter().any(|w| app.hosted.contains(&w.number));
+    for w in dialogs {
+        if app.hosted.contains(&w.number)
+            || (no_main && w.bounds.width >= BIG_DIALOG.0 && w.bounds.height >= BIG_DIALOG.1)
+        {
+            candidates.push(w);
+            promoted.insert(w.number);
+        } else {
             out.insert(
                 w.number,
                 verdict(WindowKind::Dialog, format!("a dialog ({})", w.subrole.as_deref().unwrap_or("?"))),
@@ -578,11 +578,7 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
             replaced.insert(h.number, c);
             continue;
         }
-        let dialog = if promoted.contains(&h.number) {
-            ", a dialog-subrole window: its app's only one that could be main"
-        } else {
-            ""
-        };
+        let dialog = if promoted.contains(&h.number) { ", a hosted dialog-subrole window" } else { "" };
         let ax = if h.ax_main { ", Accessibility's main window too" } else { "" };
         mains.insert(h.number, format!("the window Margin hosts{ax}{dialog}"));
     }

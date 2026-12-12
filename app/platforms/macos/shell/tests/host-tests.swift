@@ -5996,7 +5996,21 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         list([])
         polls(2) // (a look at rest first: what comes after is the person's doing)
         let strip = ServerWindow(number: 901, pid: editPid, bounds: FakeHostWorld.stripFrame)
+        let popup = ServerWindow(number: 907, pid: editPid, bounds: CGRect(x: 485, y: 335, width: 836, height: 600))
+        func raisedPage() -> Bool {
+            let before = w.calls.count
+            hostRun { await e.activateShown(at: nil) }
+            return w.calls.dropFirst(before).contains("activate \(editPid) \(a)")
+        }
+        list([popup, strip])
+        check("keyboard return: leave the app's new panel above its page even before the next poll", !raisedPage())
+        w.serverSpaces[popup.number] = [FakeHostWorld.desktop]
+        check("keyboard return: ignore a window on another Space", raisedPage())
+        w.serverSpaces[popup.number] = [FakeHostWorld.marginSpace]
+        w.onScreen = [margin, hostedNow, popup]
+        check("keyboard return: ignore an older window below the page", raisedPage())
         list([strip])
+        check("keyboard return: a toolbar strip never prevents normal page focus", raisedPage())
         polls(4)
         let stripLet = others.contains(901)
         let over = ServerWindow(number: 902, pid: editPid, bounds: CGRect(x: 0, y: 33, width: 1000, height: 900))

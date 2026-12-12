@@ -1169,6 +1169,19 @@ func glueScenario() async {
   check("⌘T then Escape: the palette gone, the hosted app activated again (it has the keys), the pointer through to it again",
         paletteClosed && keysBack && c.panel.ignoresMouseEvents && world.calls.last == "activate \(GlueHostWorld.calculator)",
         "closed \(paletteClosed) back \(keysBack) (\(world.calls.filter { $0 == "activate \(GlueHostWorld.calculator)" }.count) activations, \(activationsBefore) before) keys \(c.pageWantsKeyboard) ignoring \(c.panel.ignoresMouseEvents) \(world.calls.suffix(3))")
+  // The WebKit bridge receives a tool request before the menu's focus release.
+  // Simulate that order without pressing any real toolbar button.
+  let beforeTool = c.keysGivenBack
+  c.pageSaid("focus", ["on": true])
+  c.pageWillSendTool(["action": "extension", "id": "org.test.extension"])
+  c.pageSaid("focus", ["on": false])
+  check("a native toolbar action releases the menu without raising the hosted page",
+        !c.pageWantsKeyboard && !c.hasKeys && !c.panel.allowKey && c.keysGivenBack == beforeTool)
+  c.pageSaid("focus", ["on": true])
+  c.pageWillSendTool(["action": "extensions"])
+  c.pageSaid("focus", ["on": false])
+  check("listing extensions keeps the next ordinary keyboard return", c.keysGivenBack == beforeTool + 1)
+  await session.idle()
   apps.bringToFront(1)
   shell.track()
   check("keys: let go again once another app is in front", !shell.shortcuts.isActive)
@@ -1816,8 +1829,13 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
   }
   check("Preview: in place: the card's page clear (its window shows through), at the same place", clear == "rgba(0, 0, 0, 0)" && c.cardRect == drawn, "\(String(describing: clear)) \(String(describing: c.cardRect))")
   c.push(#"{"type":"peek","peek":null}"#)
-  _ = await until(3) { c.cardRect == nil }
-  check("Preview: closed by the app: animated out, then no card page any more (said once)", c.cardRect == nil && c.pushes > rectsBefore, "\(String(describing: c.cardRect))")
+  // reportHits sends the card geometry first, then the pointer regions in
+  // a separate message. Check both before starting the page drag tests.
+  let released = await until(3) {
+    c.cardRect == nil && !c.captureAll && !c.hits.contains { $0.contains(local(mid(page))) }
+  }
+  check("Preview: closed by the app: animated out, card removed and pointer released", released && c.pushes > rectsBefore,
+        "\(String(describing: c.cardRect)) hits \(c.hits) all \(c.captureAll)")
 
   // ---- one host again ----
   c.setVisibleHosts([])

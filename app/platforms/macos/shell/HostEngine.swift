@@ -3168,11 +3168,19 @@ final class HostEngine {
         let visible = visibleHosts.filter { $0.phase == .shown }
         let visiblePids = Set(visible.map(\.pid)).union(shownPid.map { [$0] } ?? [])
         let rects = visible.compactMap(\.rect)
-        // (The Spaces read only for the visible apps' own windows: no other's can be let in front.)
-        let windows: [[String: Any]] = list.map { w in
+        // Only a panel already above the visible hosts can be exposed by lowering
+        // Margin. Ordering below one behind a pane would expose that pane too.
+        let firstHost = list.firstIndex { hosted.contains($0.number) }
+        let windows: [[String: Any]] = list.enumerated().map { index, w in
             var d = w.coreJSON
-            d["keptBehind"] = keptBehind(w)
-            d["marginOnly"] = visiblePids.contains(w.pid) && w.layer == 0 && !hosted.contains(w.number) && sys.spaces(window: w.number) == [marginSpace]
+            let local = visiblePids.contains(w.pid) && w.layer == 0 && !hosted.contains(w.number) && sys.spaces(window: w.number) == [marginSpace]
+            let model = observer.model.apps[w.pid]?.windows[w.number]
+            let popover = model?.ax?.role == "AXPopover"
+            let panel = local && index < (firstHost ?? 0) && (popover ||
+                (model?.axFocused == true && (model?.kind == .auxiliary || model?.kind == .dialog)))
+            d["keptBehind"] = model?.kind.keptBehind == true && !(panel && popover)
+            d["marginOnly"] = local
+            if panel { d["frontPanel"] = true }
             return d
         }
         say(other: core.front(now: sys.now(), windows: windows, ownPid: ownPid, marginWindow: marginWindow, hosted: Array(hosted),
@@ -3217,12 +3225,30 @@ final class HostEngine {
         }
     }
 
+    // Returning the keyboard after a menu or Space change must not raise the
+    // page over its app's own window. Use current order, including a panel
+    // that just opened before the observer's next look. Never move that panel.
+    private func panelAbove(_ host: Host) -> Bool {
+        guard marginSpace > 0, let list = sys.onScreenWindows(),
+              let parent = list.firstIndex(where: { $0.number == host.window }) else { return false }
+        let rects = visibleHosts.compactMap(\.rect)
+        return list[..<parent].contains { w in
+            guard w.pid == host.pid, w.layer == 0, w.alpha > 0, w.onScreen, !isHosted(window: w.number),
+                  w.bounds.intersects(placement.area), !WindowKinds.isStrip(w.bounds, in: placement, rects: rects),
+                  sys.spaces(window: w.number) == [marginSpace] else { return false }
+            let model = observer.model.apps[w.pid]?.windows[w.number]
+            if model?.ax?.role == "AXPopover" { return true }
+            return model?.kind.keptBehind != true && w.bounds.width >= WindowKinds.tinySide && w.bounds.height >= WindowKinds.tinySide
+        }
+    }
+
     // The host shown, its app in front and its window raised (a press in Margin's page area around it: the app keeps
     // the keyboard). Nothing for a press on the hosted window itself (the app has that press already); nothing while an
     // operation runs (a switch, a close, Margin's quit: a window being given back is never activated) or once Margin is
     // quitting.
     func activateShown(at point: CGPoint? = nil) async {
         guard !busy, !quitting, let id = shown, let host = hosts[id], host.phase == .shown else { return }
+        if point == nil && panelAbove(host) { return }
         if let point, let b = sys.bounds(window: host.window), b.contains(point) { return }
         // (Several visible, docs/PEEK-SPLIT.md §1: each fronted back to front so their order is right, the one shown
         // last, never main over a card; a press on another one's window is its app's already.)
@@ -5082,13 +5108,6 @@ final class HostEngine {
         _ = await sys.setFullScreen(pid: host.pid, window: host.window, false)
         let gone = await wait(options.memberWait, every: options.memberEvery) { strips().isEmpty }
         Diagnostics.note("host: \(host.id): its full screen's toolbar strip (\(strips().map { "\($0.number) at \(r($0.bounds))" }.joined(separator: ", "))) stayed after it was backed out: asked out of full screen once more, \(gone ? "gone" : "still there (never let in front of Margin's window)")")
-    }
-
-    // A window the observed model says is never let in front of Margin's window: a leftover, a strip, a transient one
-    // (a spare, a twin, a replaced window).
-    private func keptBehind(_ w: ServerWindow) -> Bool {
-        guard let k = observer.model.apps[w.pid]?.windows[w.number]?.kind else { return false }
-        return k.keptBehind
     }
 
     // Whether a window at `b` covers at least `sidebarCover` of Margin's sidebar (the display's area left of the page

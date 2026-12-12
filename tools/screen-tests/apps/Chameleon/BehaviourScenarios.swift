@@ -108,6 +108,7 @@ let behaviourScenarios: [BehaviourScenario] = [
   BehaviourScenario(name: "axBusy", title: "Accessibility busy (-25200) for 2.5 s as its window first shows (Mail)", switches: ["axBusy": "2.5"]),
   BehaviourScenario(name: "strip", title: "a full-width toolbar strip of its own while in full screen, left after an exit (Mail)", switches: ["strip": "linger"]),
   BehaviourScenario(name: "auxiliary-settings", title: "a settings window beside its main one (Mail)", switches: ["auxiliary": "settings"], outcome: BehaviourOutcome(auxiliary: true)),
+  BehaviourScenario(name: "dialogMain-settings", title: "a hosted AXDialog opens a separate settings window", switches: ["dialogMain": "YES", "auxiliary": "settings,at:3"], outcome: BehaviourOutcome(auxiliary: true)),
   BehaviourScenario(name: "auxiliary-sidebar", title: "a window of its own over Margin's sidebar 3 s after launch (Mail)", switches: ["auxiliary": "sidebar,at:3"], outcome: BehaviourOutcome(auxiliary: true)),
   // (Inside the page area, as the real window-mode apps are: AppKit keeps a resizable window to the screen's visible
   // frame, the menu bar's and the Dock's bands out (1154×869 asked 1154×933, 2026-11-17 19:15), and Margin centres it.)

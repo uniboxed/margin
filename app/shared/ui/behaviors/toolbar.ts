@@ -152,8 +152,11 @@ export function installToolbar(rt: Rt) {
       } catch { return false; } finally { pending = false; }
     }
     async function perform(action: string, id?: string) {
+      // Send first so the host can hand focus to the native window before
+      // closing this panel would normally raise the page underneath it.
+      const request = native(action, id);
       close();
-      const ok = await native(action, id);
+      const ok = await request;
       if (rt.destroyed || token !== generation) return;
       if (ok === true) {
         if (action === 'screenshot') rt.showToast('Screenshot copied');

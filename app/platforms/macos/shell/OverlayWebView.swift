@@ -204,6 +204,8 @@ protocol OverlayPageOwner: AnyObject {
     func pageHello() -> String
     // { op: 'send' }: a request for the extension (the reply's body).
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject
+    // Synchronous with receipt, before the closing panel releases its keyboard.
+    func pageWillSendTool(_ payload: JSONObject)
     // { op: 'cover' }: the old theme's picture over the page while a switch draws another (ThemeCover.swift).
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void)
     // Everything else ({ op: 'layout' | 'hits' | 'ready' | 'focus' | 'perform' | 'log' }).
@@ -212,6 +214,7 @@ protocol OverlayPageOwner: AnyObject {
 
 // (A page of Margin's with no theme switch of its own, the quick bar's or picture in picture's: no cover.)
 extension OverlayPageOwner {
+    func pageWillSendTool(_ payload: JSONObject) {}
     func pageCover(_ body: JSONObject, reply: @escaping (Any) -> Void) { reply(false) }
 }
 
@@ -242,6 +245,7 @@ final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
             guard let type = body["type"] as? String, (1...64).contains(type.count) else { return replyHandler(nil, "no type") }
             StartTrace.mark("its page's first request")
             let payload = body["payload"] as? JSONObject ?? [:]
+            if type == "pageTool" { owner.pageWillSendTool(payload) }
             Task {
                 do {
                     let answer = try await owner.pageSend(type: type, payload: payload)
