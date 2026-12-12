@@ -2081,6 +2081,21 @@ func hostTests() {
     do {
         let (w, e, _) = world()
         w.launchWindows = 0
+        w.listedAfterExit.insert("com.apple.TextEdit")
+        w.onLaunch = { pid in w.uikitQuits[pid] = w.clock + 0.17 }
+        let r = open(e, textEdit)
+        w.onLaunch = nil
+        check("host: an app that exited before its window leaves the queue immediately, even while still listed",
+              { if case .failed(.window, let why)? = r { return why.contains("process exited") }; return false }()
+              && w.clock < 0.3 && e.launched.isEmpty && !w.calls.contains { $0.hasPrefix("reopen ") || $0.hasPrefix("terminate ") },
+              "\(w.clock) \(w.calls)")
+        w.launchWindows = 1
+        check("host: after the missing window the next pick can open", open(e, notes) == .shown(notes.id, placed: true))
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = world()
+        w.launchWindows = 0
         let r = open(e, textEdit)
         check("host: no window: failed, the app quit again", { if case .failed(.window, _)? = r { return true }; return false }() && w.apps.isEmpty)
     }

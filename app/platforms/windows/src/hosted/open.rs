@@ -291,7 +291,13 @@ impl OpenRun {
         self.pid = Some(pid);
         self.launched_by_margin = started_now;
         // (Windows' reopen launches the exe again: never for an app this open started, the core's rule.)
-        let of = AcquireFor { is_app: true, personal: !started_now, checks_wanted: true, reopen_starts_again: true };
+        let of = AcquireFor {
+            is_app: true,
+            personal: !started_now,
+            checks_wanted: true,
+            reopen_starts_again: true,
+            fixed_pid: false,
+        };
         let w = &self.waits;
         let waits = AcquireWaits {
             window: w.window,

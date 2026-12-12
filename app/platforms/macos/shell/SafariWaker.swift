@@ -18,6 +18,41 @@ final class SafariWaker {
     private func note(_ line: String) { session.note(line) }
     private func secs(since t: Double) -> String { session.secs(since: t) }
 
+    // A link or window list can arrive just after a look. Wake only the sleeps waiting on
+    // that profile. The next look still checks the actual evidence, including cancellation.
+    // Keep the usual poll for OS state, missed events, superseding picks and retry pacing.
+    private var waiting: [UUID: (profile: String, timer: Task<Void, Never>)] = [:]
+
+    func changed(_ profile: String) {
+        for wait in waiting.values where wait.profile == profile { wait.timer.cancel() }
+    }
+
+    private func nextLook(_ profile: String, after delay: Double) async -> Bool {
+        let id = UUID()
+        let timer = Task { [sleep = session.sleep] in
+            if !Task.isCancelled { await sleep(delay) }
+        }
+        waiting[id] = (profile, timer)
+        await timer.value
+        waiting[id] = nil
+        return !timer.isCancelled
+    }
+
+    // A notification isn't a whole poll interval. Bound by elapsed time too, so a
+    // stream of window changes never extends the wait.
+    @discardableResult
+    private func waitForCopy(_ profile: String, _ seconds: Double, until done: () -> Bool) async -> Bool {
+        let end = now() + seconds
+        var left = seconds
+        while !done() {
+            left = min(left, end - now())
+            guard left > 0 else { return false }
+            let delay = min(left, options.every)
+            if await nextLook(profile, after: delay) { left -= delay }
+        }
+        return true
+    }
+
     private(set) var wokenByMenu: [String: [Int]] = [:] // a profile woken through Safari's menu: the windows it had then
     // Profiles Safari's menu has no item for by the names Margin has (Safari's profiles unreadable: its own names
     // unknown): not pressed again; a page of theirs opens in the default profile (`profileFallback`). Forgotten when
@@ -113,14 +148,14 @@ final class SafariWaker {
         let spaces = engine.ownFullScreenSpaces(bundleId: bundle) ?? []
         let started = now()
         // (Its copy's first look since the link, which says the restored windows, comes a moment after the link.)
-        _ = await session.wait(options.restoredWait) { self.links.restoredWindowIds(of: p) != nil }
+        _ = await waitForCopy(p, options.restoredWait) { self.links.restoredWindowIds(of: p) != nil }
         if let close = restoredToClose(p) {
             closingRestored[p, default: []].formUnion(close)
             for id in close { _ = await links.request(profile: p, "closeWindow", ["windowId": id]) }
         }
         guard let closing = closingRestored[p], !closing.isEmpty else { return }
         let left = { max(0, self.options.restoredWait - (self.now() - started)) }
-        let gone = await session.wait(left()) { Set(self.links.windowIds(of: p)).isDisjoint(with: closing) }
+        let gone = await waitForCopy(p, left()) { Set(self.links.windowIds(of: p)).isDisjoint(with: closing) }
         closingRestored[p] = nil // (waited for once: a later link of the profile isn't held up by one that stayed)
         let spacesGone = spaces.isEmpty ? true : await session.wait(left()) { (self.engine.fullScreenSpacesListed(spaces) ?? []).isEmpty }
         note("Safari started by Margin: \(closing.count) window(s) it restored from its last session closed\(gone ? "" : " (not all gone)"), "
@@ -232,7 +267,9 @@ final class SafariWaker {
                 guard wanted(), !engine.quitting else { return false }
                 engine.hideWoken(bundleId: safariIdentifier)
                 let pressedNow = await engine.pressAway(bundleId: safariIdentifier) {
-                    self.links.openProfileWindow(p, pressed: { [weak self] ok in if !ok { self?.unopenable.insert(p) } })
+                    // pressAway may have yielded while making the Desktop current.
+                    guard wanted(), !self.engine.quitting, !self.links.safariProfiles().contains(p) else { return false }
+                    return self.links.openProfileWindow(p, pressed: { [weak self] ok in if !ok { self?.unopenable.insert(p) } })
                 }
                 if pressedNow {
                     note("a Safari profile with no window: one opened from Safari's menu so its copy links (press \(presses)\(presses > 1 ? ": no window came of the one before" : ""))")
@@ -249,7 +286,7 @@ final class SafariWaker {
                 saidAt = t
                 note("a Safari profile's copy not linked yet after \(secs(since: started)) s (\(presses == 0 ? "Safari's own copies first" : opened > 0 ? "its window opened: its copy waited for" : "no window of the press yet")); linked: \(links.safariProfiles().count) profile(s)")
             }
-            await session.sleep(options.every)
+            _ = await nextLook(p, after: options.every)
         }
         note("a Safari profile linked in \(secs(since: started)) s\(presses == 0 ? "" : " (\(presses) press\(presses == 1 ? "" : "es") of Safari's menu)")")
         if wokenByMenu[p] != nil {
@@ -257,7 +294,7 @@ final class SafariWaker {
             // sweep (a Safari Margin started: the press's window taken for one it restored, closed all the same). That
             // wait ran its whole 1.5 s on every profile woken in a Safari Margin started: its list empty by then, the
             // window closed (2026-12-10, the real screen: linked at 21.52, its window asked at 23.10).)
-            _ = await session.wait(1.5) { !self.links.windowIds(of: p).isEmpty || self.closingRestored[p]?.isEmpty == false }
+            _ = await waitForCopy(p, 1.5) { !self.links.windowIds(of: p).isEmpty || self.closingRestored[p]?.isEmpty == false }
             await closeRestored(p) // (before the windows at the link are taken for the press's)
             wokenByMenu[p] = links.windowIds(of: p)
             wokenAtLink[p] = Set(links.windowIds(of: p))

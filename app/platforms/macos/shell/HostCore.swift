@@ -1140,7 +1140,7 @@ nonisolated extension HostCore {
     }
     // An open's window found (core host/acquire.rs): its run begun with the engine's waits, then a read's next step.
     func acquireBegin(isApp: Bool, personal: Bool, checksWanted: Bool, waits o: HostEngine.Options, now: Double) -> UInt64 {
-        (call(["type": "acquireBegin", "of": ["isApp": isApp, "personal": personal, "checksWanted": checksWanted],
+        (call(["type": "acquireBegin", "of": ["isApp": isApp, "personal": personal, "checksWanted": checksWanted, "fixedPid": true],
                "waits": ["window": o.windowWait, "personWindow": o.personWindowWait, "serverAfter": o.serverAfter, "unhide": o.unhideWait,
                          "reopenAfter": o.reopenAfter, "reopen": o.reopenWait, "every": o.every],
                "now": now])["run"] as? NSNumber)?.uint64Value ?? 0

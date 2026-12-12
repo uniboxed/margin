@@ -1560,6 +1560,7 @@ final class HostedSession {
     /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks
     /// that copy once for its stored set to import, when it's never been imported (margin-core session/copy_set.rs).
     func linkChanged(profile: String, browser: String? = nil) {
+        if browser == "safari" || browser == nil { waker.changed(profile) }
         // (A Safari copy linked: what Safari orders in from now may be asked of it, never parked as its start's.)
         if links.linkEpoch(of: profile) != nil { engine.stopHidingStartup(bundleId: safariIdentifier) }
         var input: JSONObject = ["type": "linked", "profile": profile]

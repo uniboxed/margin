@@ -90,11 +90,21 @@ async function settle(stored: O.Owner | null | undefined, open: Record<string, a
   role = 'owner';
   if (decision === 'claim') {
     if (!back) synced = false;
-    await api.storage.local.set({ owner: { ...me } });
+    // Keep the reads in order: an older background may wake while another copy claims.
+    // A fresh claim and the old tabs' invalidation can go in one storage round trip.
+    const claim = { owner: { ...me } };
     if (open?.synced) {
-      await api.storage.local.set({ [OPEN_TABS]: { ...open, synced: false } }).catch((err) => {
+      await api.storage.local.set({ ...claim, [OPEN_TABS]: { ...open, synced: false } }).catch(async (err) => {
+        // As before, a refusal to rewrite the old tabs mustn't prevent claiming ownership.
+        // Only retry the same claim, including a first start after a clock correction.
+        // If the owner changed, let decide read everything again.
+        const { owner } = await api.storage.local.get('owner');
+        if (owner?.origin !== stored?.origin || owner?.since !== stored?.since) throw err;
+        await api.storage.local.set(claim);
         console.warn('[margin] marking the stored tabs unmatched failed:', (err as Error | undefined)?.message ?? err);
       });
+    } else {
+      await api.storage.local.set(claim);
     }
     // The envelope a development build kept (workspace, workspaceBackup):
     // nothing reads it.

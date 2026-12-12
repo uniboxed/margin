@@ -71,6 +71,10 @@ pub struct AcquireFor {
     /// open is never reopened: its window is waited for to the wait's end, then none. Absent: false (the Mac's).
     #[serde(default)]
     pub reopen_starts_again: bool,
+    /// The shell is looking only for windows of one known process. Its exit is final.
+    /// False for apps matched across several processes (including Windows launchers).
+    #[serde(default)]
+    pub fixed_pid: bool,
 }
 
 /// One of the app's windows the window server lists (not hosted), with what the shell read of it.
@@ -199,6 +203,12 @@ impl AcquireRun {
     }
 
     pub fn next(&mut self, f: &AcquireFacts) -> AcquireStep {
+        // The macOS process check is independent of the app list, which can disappear
+        // while the process is alive. An exited PID cannot produce a window or take a reopen.
+        if self.of.fixed_pid && self.of.is_app && !f.runs && !self.is_done() {
+            self.minimized_only = false;
+            return self.no_window(f);
+        }
         match self.phase {
             Phase::Done => AcquireStep::Wait { until: f.now, every: self.waits.every },
             Phase::Ladder => self.ladder(f),
@@ -461,7 +471,7 @@ mod tests {
         Candidate { window: win(number, on_screen), in_space, own_full_screen: false }
     }
     const MARGINS: AcquireFor =
-        AcquireFor { is_app: true, personal: false, checks_wanted: true, reopen_starts_again: false };
+        AcquireFor { is_app: true, personal: false, checks_wanted: true, reopen_starts_again: false, fixed_pid: false };
     fn facts(now: f64) -> AcquireFacts {
         AcquireFacts { now, wanted: true, runs: true, ..AcquireFacts::default() }
     }
@@ -642,6 +652,21 @@ mod tests {
     }
 
     #[test]
+    fn a_fixed_process_exit_ends_the_wait_even_before_reopen() {
+        let fixed = AcquireFor { fixed_pid: true, ..MARGINS };
+        let mut r = AcquireRun::new(fixed, AcquireWaits::default(), 0.0);
+        assert!(matches!(r.next(&facts(0.1)), AcquireStep::Wait { .. }));
+        let gone = AcquireFacts { runs: false, ..facts(0.17) };
+        assert_eq!(r.next(&gone), AcquireStep::NoWindow { minimized_only: false });
+        assert!(r.is_done());
+        assert_eq!(r.reopened(), 0);
+        let mut r = AcquireRun::new(fixed, AcquireWaits::default(), 0.0);
+        assert_eq!(r.next(&AcquireFacts { wanted: false, ..gone.clone() }), AcquireStep::GivenUp);
+        let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
+        assert!(matches!(r.next(&gone), AcquireStep::Wait { .. }), "a different process can still open it");
+    }
+
+    #[test]
     fn given_up_for_another_item_and_who_is_quit() {
         let mut r = AcquireRun::new(MARGINS, AcquireWaits::default(), 0.0);
         assert_eq!(r.next(&AcquireFacts { wanted: false, ..facts(0.1) }), AcquireStep::GivenUp);
@@ -659,7 +684,13 @@ mod tests {
 
     #[test]
     fn a_browsers_window_waits_only_for_the_choice() {
-        let of = AcquireFor { is_app: false, personal: false, checks_wanted: false, reopen_starts_again: false };
+        let of = AcquireFor {
+            is_app: false,
+            personal: false,
+            checks_wanted: false,
+            reopen_starts_again: false,
+            fixed_pid: false,
+        };
         let mut r = AcquireRun::new(of, AcquireWaits::default(), 0.0);
         assert_eq!(r.next(&facts(0.1)), AcquireStep::ReadListed, "a browser's: accessibility at once");
         let f = AcquireFacts { listed: Some(vec![]), hidden: Some(true), ..facts(5.0) };

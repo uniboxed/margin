@@ -3744,6 +3744,7 @@ final class HostEngine {
         var isApp = false
         if case .app = target { isApp = true }
         var info: HostWindow?
+        var exited = false
         var minimizedOnly = false
         var minimizedWindow: Int? // (its first minimized window, when it has only those: the card's to bring back)
         var rule: HostWindowChoice.Rule?
@@ -3824,6 +3825,7 @@ final class HostEngine {
                     givenUp = true
                     break reading
                 default: // ("noWindow")
+                    exited = isApp && facts["runs"] as? Bool == false
                     minimizedOnly = step["minimizedOnly"] as? Bool == true
                     if minimizedOnly { minimizedWindow = listed.first { $0.minimized }?.number }
                     break reading
@@ -3841,6 +3843,11 @@ final class HostEngine {
             return .failed(.superseded, "another item was picked")
         }
         guard let window = number else {
+            if exited {
+                // The PID is gone, even if LaunchServices still lists it. No reopen or quit to send.
+                if launchedByMargin { launched[app.pid] = nil; saveMarker() }
+                return fail(id, .window, "its process exited before a window appeared (\(ms(since: looked)) ms)")
+            }
             // (Only minimized windows: not a failure the person is left with: Margin's window says so, with Show it here when
             // Accessibility can bring the window back (margin-core session/minimized.rs). The app left running, whoever
             // started it: its window is what's wanted back.)

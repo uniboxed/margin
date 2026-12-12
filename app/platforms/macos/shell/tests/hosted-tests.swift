@@ -836,6 +836,26 @@ func safariWakeTests(_ library: Library) {
         return (s, links, stub, { clock.t - 100 }, { t, f in clock.due.append((100 + t, f)) })
     }
     do {
+        // Both events arrive during the poll, not while pressing. A different profile
+        // must not consume the wait. Cancellation wakes the look, never proves the link.
+        let (s, links, _, _, _) = rig()
+        var sleeps = 0, cancelled = 0, unrelated = false
+        s.sleep = { [weak s] _ in
+            guard let s else { return }
+            sleeps += 1
+            s.waker.changed("s-other")
+            unrelated = unrelated || Task.isCancelled
+            if sleeps == 1 { links.profiles.append("s-p") }
+            else { links.windowsOf["s-p"] = [77] }
+            s.waker.changed("s-p")
+            if Task.isCancelled { cancelled += 1 }
+        }
+        let linked = hostRun { await s.safariLinked("s-p") }
+        check("wake: the requested link and first window report interrupt their own polls only",
+              linked == true && sleeps == 2 && cancelled == 2 && !unrelated && s.wokenByMenu["s-p"] == [77],
+              "\(sleeps) waits, \(cancelled) interrupted")
+    }
+    do {
         let (s, links, _, elapsed, _) = rig()
         links.wakes = ["s-p"]
         let linked = hostRun { await s.safariLinked("s-p") }

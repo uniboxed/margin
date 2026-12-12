@@ -279,6 +279,9 @@ final class Shell: ExtensionLinkDelegate {
         case .state(let state):
             // (Applied by the core as it was read; a number missed was logged and the state asked for again there.)
             guard state.outcome == .applied else { return }
+            if connection.hello.browser == "safari", state.kind == .snapshot || state.kind == .windows {
+                hosted?.waker.changed(connection.hello.profile)
+            }
             if state.kind == .snapshot { profilesSoon(); themesTellCopy(entry) }
             if state.kind == .delta, state.keys.contains("spaces") { profilesSoon() }
             // (The hosted items' sound comes as the copy's own `hostSound` push, core/session/route.rs `item_sound`: never

@@ -63,6 +63,33 @@ test('copies: the newest owns the state; the older one stops writing as soon as 
   assert.equal((await older.recheck()), 'stale');
 });
 
+test('copies: a new owner invalidates old tab ids in its one claim, without overwriting a newer claim on failure', async () => {
+  for (const outcome of ['ok', 'tabs refused', 'clock corrected', 'newer owner']) {
+    local.clear();
+    const old = { origin: 'old', since: outcome === 'clock corrected' ? Date.now() + 120_000 : 1 };
+    local.set('owner', old);
+    local.set('openTabs', { ...old, synced: true, tabs: {} });
+    globalThis.chrome = fakeBrowser(fakeApi('safari-web-extension://CLAIM/'));
+    const set = chrome.storage.local.set;
+    const writes: string[][] = [];
+    chrome.storage.local.set = async (values) => {
+      writes.push(Object.keys(values).sort());
+      if ('openTabs' in values && outcome !== 'ok') {
+        if (outcome === 'newer owner') local.set('owner', { origin: 'newest', since: Date.now() + 1000 });
+        throw new Error('old tabs refused');
+      }
+      return set(values);
+    };
+    const store: Store = await import(`../extension/background/store.ts?claim=${encodeURIComponent(outcome)}`);
+    await store.decided();
+    const fallback = outcome === 'tabs refused' || outcome === 'clock corrected';
+    assert.deepEqual(writes, fallback ? [['openTabs', 'owner'], ['owner']] : [['openTabs', 'owner']]);
+    assert.equal(store.isOwner(), outcome !== 'newer owner');
+    if (outcome === 'ok') assert.equal(storedTabs().synced, false);
+    if (outcome === 'newer owner') assert.equal(local.get('owner').origin, 'newest');
+  }
+});
+
 test('copies: a copy\'s background starting again keeps what it owns, matched', async () => {
   local.clear();
   const copy = await startCopy('safari-web-extension://SAME/');

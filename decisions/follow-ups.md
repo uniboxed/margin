@@ -42,10 +42,6 @@ Things to revisit. Remove an item once it's done.
   at background priority. Starting Safari before Margin's window, keeping it running between Margin runs, asking people
   to turn extensions off and a picture of the page in its place were each ruled out (Tirth, 2026-12-10); Safari's
   no-restore launch flags measured no gain. What's left: a way into Safari's start that none of those need.
-- **Safari preparation behind a native app at launch** (decisions/2026-12-11-safari-startup.md). GitHub Desktop
-  offered no window for 12 s on one launch. Safari linked at 3 s but window preparation waited in the session
-  queue. Investigate the native app's missing window and how to let a later pick interrupt that wait without
-  overlapping placement or taking an unrelated window.
 - **A woken window slower than its wait** (decisions/2026-12-10-woken-window-on-the-desktop.md): a profile woken
   while Safari is hosted in full screen has its menu pressed on the Desktop, and its window is waited for there for
   1.2 s at most (the freeze's own watchdog is ~1.7 s). A Safari slower than that opens the window after Margin's Space
