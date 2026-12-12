@@ -275,6 +275,9 @@ for (const [name, engine] of ENGINES) {
         const panel = page.locator('m-site-panel');
         const layout = () => page.evaluate(() => T.rtLayouts().at(-1)!);
         const before = await layout();
+        const corners = await page.evaluate(() => T.rtRadii()!);
+        const outer = () => page.locator('m-page').evaluate(el => getComputedStyle(el).borderRadius);
+        const frameCorners = await outer();
         assert.equal(await bar.count(), 0, 'localhost has to be opted in too');
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
         const click = (label: string) => panel.getByRole('button', { name: label, exact: true }).click();
@@ -297,6 +300,8 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
         assert.equal((await layout()).top, before.top + 40);
+        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...corners.slice(2)], 'straight join below Developer Mode');
+        assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
         assert.equal((await layout()).left, before.left);
         await bar.getByRole('button', { name: 'Web Inspector' }).click();
         const last = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').at(-1)?.[1]);
@@ -334,6 +339,7 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         assert.equal(await bar.count(), 0, 'leaving the enabled site restores the sidebar');
         assert.equal((await layout()).top, before.top);
+        assert.deepEqual(await page.evaluate(() => T.rtRadii()), corners, 'leaving the site restores the corners');
         await page.evaluate(() => T.rtSettings({ pageToolbar: true, sidebarSide: 'right' }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
@@ -356,6 +362,7 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const split = await page.evaluate(() => T.rtSplitTree());
         assert.equal(split.panes.length, 2);
+        assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...corners.slice(2)], 'straight join above both panes');
         const top = (await layout()).top;
         assert.ok(split.panes.every((p) => p.top >= top - 1), 'split panes start below the toolbar');
         await page.evaluate(() => T.rtPageState('empty'));

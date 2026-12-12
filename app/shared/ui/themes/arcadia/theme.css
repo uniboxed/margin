@@ -2639,6 +2639,22 @@ a.lc-row:hover { background: var(--hover); }
    fingers; the pull past the first, its light and "+" at the sidebar's left edge. */
 .arcadia[data-side="right"] :is(.page, .card-edge, .launcher-slot, .page-loader) { left: var(--card-inset); right: var(--card-left); }
 .arcadia[data-side="right"][m-page-slides]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) { left: calc(var(--card-inset) - var(--card-shift)); right: var(--card-left); }
+/* While Library moves, translate the whole fixed-width stack together. Settings and the
+   toolbar keep their layout. At rest the ordinary insets give the same measured box. */
+.arcadia[m-page-slides]:not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
+  --m-library-follow: 1;
+  translate: var(--m-library-offset, none);
+}
+.arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
+  left: var(--width);
+  right: var(--card-inset);
+  transform: translateX(var(--card-shift));
+}
+.arcadia[data-side="right"][m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
+  left: var(--card-inset);
+  right: var(--width);
+  transform: translateX(calc(-1 * var(--card-shift)));
+}
 .arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
 .arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--frame-inset); }
 .arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--frame-inset))); }

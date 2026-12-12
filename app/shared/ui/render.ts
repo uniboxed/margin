@@ -1253,6 +1253,7 @@ export class View {
   declare rootScope: Scope;
   declare block: Block | null;
   declare layout: Layout | null;
+  private libraryOffset = 0;
   declare frame: number;
   declare listeners: (() => void)[];
   declare sheets: CSSStyleSheet[];
@@ -1473,6 +1474,15 @@ export class View {
     if (layout && !sameLayout(layout, this.layout)) { this.layout = layout; this.options.onLayout?.(layout); }
   }
 
+  /** Draw a returning tile where the host has it. Keep reporting its destination. */
+  presentLibraryOffset(offset: number) {
+    if (offset === this.libraryOffset) return;
+    this.libraryOffset = offset;
+    const style = (this.rootElement() as HTMLElement | null)?.style;
+    if (offset) style?.setProperty('--m-library-offset', offset + 'px');
+    else style?.removeProperty('--m-library-offset');
+  }
+
   /**
    * Where the page goes: `<m-page>`'s content box (inside its border and
    * padding) as insets from the container's edges, and its inner corner
@@ -1489,26 +1499,31 @@ export class View {
     const cs = win.getComputedStyle(el);
     const px = (v: string) => parseFloat(v) || 0;
     const bw = { left: px(cs.borderLeftWidth) + px(cs.paddingLeft), top: px(cs.borderTopWidth) + px(cs.paddingTop), right: px(cs.borderRightWidth) + px(cs.paddingRight), bottom: px(cs.borderBottomWidth) + px(cs.paddingBottom) };
-    const outer = { left: r.left - c.left, top: r.top - c.top, right: c.right - r.right, bottom: c.bottom - r.bottom };
+    // An extra measure between display frames must never send the presented position back to the host.
+    const offset = this.libraryOffset && px(cs.translate);
+    const outer = { left: r.left - c.left - offset, top: r.top - c.top, right: c.right - r.right + offset, bottom: c.bottom - r.bottom };
     const round = (v: number) => Math.round(v * 100) / 100;
     const corner = (v: string) => px(String(v).split(' ')[0]);
     const radii = [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(corner);
     const border = Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth));
+    // The toolbar owns the card's upper corners. The hosted content meets its straight bottom edge.
+    const toolbar = el.querySelector(':scope > m-page-toolbar');
+    const inner = radii.map((v, i) => toolbar && i < 2 ? 0 : round(Math.max(0, v - border)));
     // (A split's panes, Margin's own `<m-pane>`s in the page's place: each one's box, by its item, in order.)
     // (Every pane of the split's tree, its groups' too, in order: ui/behaviors/split.ts.)
     const paneEls = [...el.querySelectorAll('m-pane[m-pane-id]')];
     const split = paneEls.length >= 2 ? el.getAttribute('m-split-id') : null;
     return {
       insets: { left: round(outer.left + bw.left), top: round(outer.top + bw.top), right: round(outer.right + bw.right), bottom: round(outer.bottom + bw.bottom) },
-      radius: round(Math.max(0, radii[0] - border)),
-      radii: radii.map((v) => round(Math.max(0, v - border))),
+      radius: inner[0],
+      radii: inner,
       outer: { left: round(outer.left), top: round(outer.top), right: round(outer.right), bottom: round(outer.bottom), radius: round(radii[0]) },
       container: { width: round(c.width), height: round(c.height) },
       ...(split ? {
         split,
         panes: paneEls.map((p) => {
           const b = p.getBoundingClientRect();
-          const rect = [round(b.left - c.left), round(b.top - c.top), round(b.width), round(b.height)];
+          const rect = [round(b.left - c.left - offset), round(b.top - c.top), round(b.width), round(b.height)];
           return { id: p.getAttribute('m-pane-id') ?? '', rect };
         }),
       } : {}),
@@ -1583,6 +1598,7 @@ export class View {
 // A layout is new when the page's insets or radius changed, or the
 // container's size did (the window resized: the page's box with it).
 const sameLayout = (a: Layout, b: Layout | null) => b && (['left', 'top', 'right', 'bottom'] as const).every((k) => a.insets[k] === b.insets[k]) && a.radius === b.radius
+  && a.radii.every((r, i) => r === b.radii[i]) && a.outer.radius === b.outer.radius
   && a.container.width === b.container.width && a.container.height === b.container.height
   && a.split === b.split && JSON.stringify(a.panes ?? null) === JSON.stringify(b.panes ?? null);
 

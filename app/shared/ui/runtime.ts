@@ -16,11 +16,12 @@
 // seconds (the request failed: back to what the state says).
 import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
-import type { Host } from './host.ts';
+import { pageTranslation, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
-import { View } from './render.ts';
+import { View, type Layout } from './render.ts';
+import { holeOf } from './space-switch-motion.ts';
 import { createBackground } from './background.ts';
 import { appearanceOf } from './background-look.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
@@ -130,6 +131,7 @@ export type Rt = {
   /** The space `to` sliding in, `progress` (0 to 1) of the way as drawn (null: none): its background drawn over this
    *  one's, its colour on the theme's root for a theme that mixes it in. True while something is blended. */
   blendSpace(to: string | null, progress: number): boolean,
+  slidePage(on: boolean): void,
   /** Whether a space sliding in changes anything drawn (the theme mixes its colour, or a background shows). */
   blendsSpaces(): boolean,
   /** A short note at the top of the window (the `toast` part, or Margin's own). */
@@ -378,7 +380,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
     onAction: (name, arg, info) => { themeClick(name, arg, info); },
     onInput: (name, value) => { for (const b of list) b.onInput?.(name, value); },
-    onLayout: (geometry) => { placeLoader(); behaviors.card?.layout?.(); background.place(view.measurePageOuter()); followCards(); host.reportLayout({ ...geometry, windowId: windowId(), mode: host.mode ?? 'inpage' }); },
+    onLayout: (geometry) => {
+      placeLoader();
+      behaviors.card?.layout?.();
+      placeBackground(geometry);
+      followCards();
+      host.reportLayout({ ...geometry, windowId: windowId(), mode: host.mode ?? 'inpage' });
+    },
     onWarn: (message) => warn(message),
   });
   drawsSettingsNav = view.reads('settingsTab');
@@ -536,6 +544,84 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // (`holesSaid`) are kept, and cut again as it ends.
   let whole: { spaceId: string, why: 'wait' | 'own' } | null = null;
   let holesSaid: readonly PageBox[] | null = null;
+  // During a Library translation, a round trip through the window server puts the background
+  // one or two frames behind the toolbar. Move the cut with the card when the host confirmed
+  // a full tile. Smaller windows, previews and partial splits still need their native cuts.
+  let slide: { layout: Layout, last: Layout, shown: number, holes: readonly PageBox[], follow: boolean, ending: boolean } | null = null;
+  function fillsPage(layout: Layout, holes: readonly PageBox[]) {
+    const page = holeOf(layout);
+    const boxes = layout.panes?.map(p => p.rect) ?? [[page.left, page.top, page.width, page.height]];
+    return boxes.length === holes.length && boxes.every(([x, y, w, h]) => holes.some(b =>
+      Math.abs(b.left - x) < 1 && Math.abs(b.top - y) < 1 && Math.abs(b.width - w) < 1 && Math.abs(b.height - h) < 1));
+  }
+  function releaseSlide() {
+    view.presentLibraryOffset(0);
+    if (slide && !holesSaid && !destroyed) background.place(view.measurePageOuter());
+    slide = null;
+    if (!whole && !destroyed) background.holes(holesSaid);
+  }
+  function slidePage(on: boolean) {
+    const layout = view.layout;
+    if (!on) {
+      if (!slide) return;
+      if (destroyed || !layout || !holesSaid || fillsPage(layout, holesSaid)) return releaseSlide();
+      // A short flick can finish before the host echoes the last frame. Keep the final
+      // cut until it arrives, at most two paints. Never wait on a slow or missing window.
+      const last = slide;
+      last.ending = true;
+      win.requestAnimationFrame(() => {
+        if (slide === last) win.requestAnimationFrame(() => { if (slide === last) releaseSlide(); });
+      });
+      return;
+    }
+    if (slide) { slide = { ...slide, ending: false }; return; }
+    if (whole || !layout || !holesSaid?.length || host.pageState !== 'shown' || !view.rootElement()?.hasAttribute('m-page-slides')) return;
+    if (!fillsPage(layout, holesSaid)) return;
+    const follow = host.platform?.os === 'mac' && !!view.pageEl
+      && win.getComputedStyle(view.pageEl).getPropertyValue('--m-library-follow').trim() === '1';
+    slide = { layout, last: layout, shown: layout.insets.left, holes: holesSaid, follow, ending: false };
+  }
+  function presentSlide(s: NonNullable<typeof slide>, g: Layout) {
+    const page = holeOf(g);
+    let left = page.left;
+    // Cover immediately on the way out. On return, uncover only as far as the window
+    // server has confirmed. A late reply must never pull the card back the other way.
+    if (s.follow && holesSaid?.length) {
+      if (g.insets.left > g.insets.right && left < s.shown) {
+        const edge = Math.min(...holesSaid.map(b => b.left));
+        left = Math.max(left, Math.min(edge, s.shown));
+      } else if (g.insets.right > g.insets.left && left > s.shown) {
+        const edge = Math.max(...holesSaid.map(b => b.left + b.width));
+        left = Math.min(left, Math.max(edge - page.width, s.shown));
+      }
+    }
+    if (s.last === g && s.shown === left) return;
+    s.last = g;
+    s.shown = left;
+    view.presentLibraryOffset(left - page.left);
+    const dx = left - s.layout.insets.left;
+    background.holes(g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx })) : [{ ...page, left }]);
+  }
+  function placeBackground(g: Layout) {
+    if (slide) {
+      const dx = pageTranslation(slide.layout, g);
+      if (!whole && !slide.ending && dx !== null && host.pageState === 'shown' && view.rootElement()?.hasAttribute('m-page-slides')) {
+        presentSlide(slide, g);
+        return;
+      }
+      releaseSlide();
+    }
+    background.place(view.measurePageOuter());
+  }
+  function groundHoles(list: readonly PageBox[] | null) {
+    holesSaid = list;
+    if (slide && !whole && host.pageState === 'shown' && list?.length === slide.holes.length
+      && !(slide.ending && view.layout && fillsPage(view.layout, list))) {
+      if (slide.shown !== slide.last.insets.left) presentSlide(slide, slide.last);
+      return;
+    }
+    releaseSlide();
+  }
   function groundWhole(at: { spaceId: string, why: 'wait' | 'own' } | null, groundOf: (raw: any, appearance: 'light' | 'dark') => ThemeGround | null = () => null): boolean {
     if (destroyed) return false;
     if (!at) {
@@ -549,6 +635,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const space = vm?.space?.id === at.spaceId ? vm.space : spaceView(at.spaceId)?.space ?? null;
     if (!raw || !space) return false;
     whole = at;
+    releaseSlide();
     background.holes([]);
     const shown = backgroundShown(space);
     const dark = systemDark();
@@ -1721,6 +1808,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      *  one; null if it isn't one. */
     spaceView,
     blendSpace,
+    slidePage,
     blendsSpaces: () => themeBlends || background.active(),
   } satisfies Omit<Rt, 'behaviors'> as Rt;
   const behaviors: Record<string, any> = {};
@@ -1853,7 +1941,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return color === 'Canvas' ? null : color;
     },
     /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
-    groundHoles(list: readonly PageBox[] | null) { holesSaid = list; if (!whole) background.holes(list); },
+    groundHoles,
     ownGround,
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),

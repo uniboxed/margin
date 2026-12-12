@@ -171,6 +171,8 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ### Page toolbar in Safari on Mac
 
+- [ ] With a contrasting space background, open Library, expand Spaces, then close and reverse midway. The toolbar and page should travel together without a stripe of background between them. Check both sidebar sides, a split and Settings. The page should meet the toolbar with square upper corners and keep its rounded bottom corners. Turn the toolbar off and check that the top corners return.
+
 - [ ] Start with the sidebar. Turn on **Show toolbar above the page** under Settings › Appearance. Change themes and sidebar sides, hide the sidebar, resize a split and open Find and Print. Check the page starts below the bar and the print sheet receives clicks. Settings, the launcher and native apps should have no page toolbar.
 - [ ] Turn the global setting off. Use Site controls to enable Developer Mode for one host. Check its full URL, Inspector and Console, switch to a subdomain and back, then turn it off. A fresh localhost should stay in the sidebar. With Safari developer features off, expect guidance and no preference changes.
 - [ ] Copy a screenshot from a focused split pane and paste it into Preview. Check the correct viewport, with no sidebar or other pane. Switch tabs during capture and check the old image is discarded.

@@ -32,6 +32,20 @@ export type Geometry = {
   panes?: { id: string, rect: number[] }[],
 };
 
+/** Only a horizontal translation, including every pane. Any reflow needs a fresh native layout. */
+export function pageTranslation(a: Geometry, b: Geometry): number | null {
+  const dx = b.insets.left - a.insets.left;
+  if (a.container.width !== b.container.width || a.container.height !== b.container.height
+    || a.insets.top !== b.insets.top || a.insets.bottom !== b.insets.bottom || a.insets.right - b.insets.right !== dx
+    || a.split !== b.split || a.panes?.length !== b.panes?.length) return null;
+  if (!a.panes) return dx;
+  for (const [i, pane] of a.panes.entries()) {
+    const next = b.panes?.[i];
+    if (!next || next.id !== pane.id || pane.rect.some((n, j) => n + (j === 0 ? dx : 0) !== next.rect[j])) return null;
+  }
+  return dx;
+}
+
 /**
  * The host adapter interface.
  *

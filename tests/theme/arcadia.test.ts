@@ -37,6 +37,79 @@ const script = harnessScript();
 const pkg = themeForPage(ARCADIA);
 
 for (const [name, engine] of ENGINES) {
+  test('Library keeps the toolbar, Settings, frame and background aligned through delayed native replies in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
+      await page.route('**/*', route => route.abort());
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      await page.evaluate(p => T.loadBuiltin(p, 'arcadia'), pkg);
+      for (const side of ['left', 'right']) for (const hosted of [true, false]) {
+        await page.evaluate(({ side, hosted }) => {
+          T.mountRuntime({ container: 'document', appWindow: true, hosted, platform: { browser: 'safari', os: 'mac', app: true },
+            settings: { sidebarSide: side, sidebarPinnedOpen: true, pageToolbar: true } });
+          if (!hosted) T.rtSetUi({ settingsPage: true });
+          T.rtChange('setBackground', 'personal', { colors: ['#f7c7d3', '#cfe8f7'], intensity: 0.6, appearance: 'light' });
+          document.querySelector('.arcadia')!.setAttribute('m-page-slides', '');
+        }, { side, hosted });
+        await frames(page);
+        const result = await page.evaluate(async hosted => {
+          const box = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+          const root = document.querySelector('.arcadia')!;
+          const width = box('m-page').width;
+          const hole = () => {
+            const b = box('m-page');
+            return { left: b.left, top: b.top + 40, width, height: b.height - 40, radii: [0, 0, 6, 6] };
+          };
+          const errors: string[] = [];
+          let led = false;
+          const stops = [hole().left];
+          for (const action of ['library.open', 'library.section', 'library.close']) {
+            const old = hole();
+            const queued = [old.left, old.left];
+            T.rtGroundHoles(hosted ? [old] : []);
+            T.rtDispatch(action, action === 'library.section' ? 'spaces' : undefined);
+            for (let i = 0; i < 180; i++) {
+              await new Promise(requestAnimationFrame);
+              const moving = root.hasAttribute('m-library-swipe') || root.hasAttribute('m-library-wide-slide');
+              if (hosted) {
+                const target = T.rtLayoutsAll().at(-1)!;
+                const reported = moving ? queued.shift()! : target;
+                queued.push(target);
+                T.rtGroundHoles([{ ...old, left: reported }]);
+                if (action === 'library.close' && moving && target !== reported) {
+                  led = true;
+                  // A stale echo must not pull the visible page away from its confirmed position.
+                  T.rtGroundHoles([old]);
+                  if (box('m-page').left !== reported) errors.push('return did not follow the confirmed tile');
+                }
+              }
+              const b = box('m-page');
+              for (const s of ['.card-edge', '.page-loader', ...(hosted ? ['m-page-toolbar'] : ['.launcher-slot', '.settings-page'])]) {
+                if (box(s).left !== b.left || box(s).width !== width) errors.push(action + ' ' + s + ' left or width');
+              }
+              if (hosted) {
+                const cut = /Z\s*M\s*(-?[\d.]+)[ ,]+([\d.]+)/.exec(T.rtBackground().clip);
+                if (!cut || Number(cut[1]) !== b.left || Number(cut[2]) !== b.top + 40) errors.push(action + ' cut ' + cut?.[0] + ' at ' + b.left);
+              }
+              if (!moving) break;
+            }
+            stops.push(hole().left);
+          }
+          T.rtGroundHoles([]);
+          return { stops, led, errors: errors.slice(0, 4), cuts: T.rtBackground().clip.match(/M/g)?.length };
+        }, hosted);
+        assert.deepEqual(result.errors, [], side + (hosted ? ' toolbar' : ' Settings'));
+        assert.equal(result.led, hosted, 'the returning window was two frames behind');
+        const [start, library, wide, end] = result.stops;
+        assert.equal(end, start);
+        assert.ok(side === 'left' ? start < library && library < wide : start > library && library > wide);
+        assert.equal(result.cuts, 1, 'native closure covers the page');
+      }
+    } finally { await browser.close(); }
+  });
+
   test(`Arcadia's package in ${name}`, { skip: absent(engine) }, async (t) => {
     const browser = await engine.launch({ headless: true });
     try {

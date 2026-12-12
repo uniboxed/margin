@@ -145,8 +145,11 @@ export function installSwipe(rt: Rt) {
   // off while the other still moved the page, and the hosted window was placed partway instead of following it.
   let moving = 0;
   function pageMoving(on: boolean) {
-    if (on) { if (moving++ === 0) rt.host.perform?.('sidebar.resizing', { on: true }); }
-    else if (moving > 0 && --moving === 0) rt.host.perform?.('sidebar.resizing', { on: false });
+    if (on) {
+      if (++moving > 1) return;
+    } else if (moving === 0 || --moving > 0) return;
+    rt.slidePage(on);
+    rt.host.perform?.('sidebar.resizing', { on, slide: true });
   }
 
   // The neighbouring spaces drawn beside the one shown, as Arc does (requested 2026-11-07): the theme's own sidebar
