@@ -517,7 +517,9 @@ pub enum Text {
 fn failed(b: Backend, why: &str) -> AiError {
     let label = b.label();
     match why {
-        "no-key" => AiError::new(Trouble::NoKey, format!("Add your {label} key in Settings › Brief › AI.")),
+        "no-key" => {
+            AiError::new(Trouble::NoKey, format!("Add your {label} key in Settings › Smart Intelligence › AI."))
+        }
         "not-installed" => match b {
             Backend::OnDevice => AiError::new(Trouble::NotInstalled, "This Mac's on-device model isn't available."),
             _ => AiError::new(Trouble::NotInstalled, format!("Margin can't find {label} on this Mac.")),

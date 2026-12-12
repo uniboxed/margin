@@ -17,6 +17,21 @@ func briefScenario() async {
   let link = SocketLink(dispatch: FakeDispatch(), safariSince: { nil }, wake: Notification.Name("com.unibox.margin.test.brief.\(ProcessInfo.processInfo.processIdentifier)"))
   let shell = Shell(link: link, apps: ScriptedApps(), hotKeys: FakeKeys(), options: options)
   let live = env["MARGIN_BRIEF_AI_LIVE"]?.split(separator: ",").contains("on-device") == true
+  if live {
+    let source = ChatSource(window: 1, space: "sample", item: "example", pid: 1, number: 1, profile: "example",
+                            title: "Orchard plan", address: "https://example.test/")
+    let chat = SmartChat(source: source, available: true, current: { true },
+                         read: { _ in "The orchard opens on Tuesday. The fruit stall opens on Thursday." },
+                         run: { call in await BriefRunner.perform(call) })
+    chat.attach(page: true)
+    let attached = await until(2) { !chat.busy }
+    chat.draft = "On which day does the fruit stall open? Give only the day."
+    chat.send()
+    let replied = await until(55) { !chat.busy }
+    check("chat: Apple's on-device model answers from the explicitly attached sample",
+          attached && replied && chat.turns.first?.answer.lowercased().contains("thursday") == true)
+    chat.clear()
+  }
   var calls = 0
   var localURL: String?
   let ai = BriefAI(root: root) { call in

@@ -73,12 +73,12 @@ export async function settingsPageChecks(page: Page) {
     },
   }), brief);
   await ev(() => T.rtSetUi({ settingsPage: true }));
-  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Brief', 'Keyboard']);
+  assert.deepEqual(await text('.settings-category .category-label'), ['Appearance', 'Tabs', 'Browsing', 'Smart Intelligence', 'Keyboard']);
   assert.equal(await count('.settings-category .category-icon svg'), 5, 'Brief with its icon too');
   await page.click('.settings-category[data-category="brief"]');
-  assert.deepEqual(await text('.pane-title'), ['Brief']);
+  assert.deepEqual(await text('.pane-title'), ['Smart Intelligence']);
   assert.equal(await count('.settings-form select'), 2, 'quick work, and writing the Brief');
-  assert.deepEqual(await text('.settings-form .setting-group'), ['Local Brief', 'AI', 'Keys']);
+  assert.deepEqual(await text('.settings-form .setting-group'), ['Ask Smart Intelligence', 'Local Brief', 'AI', 'Keys']);
   await page.locator('.settings-form button').filter({ hasText: 'Create a local Brief' }).click();
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.digest');
   const sourceId = 'b-' + 'a'.repeat(64);
@@ -112,6 +112,23 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.calendar');
   await page.locator('.brief-page button').filter({ hasText: 'Enable morning updates' }).click();
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.morning');
+  assert.deepEqual(await ev(() => T.rtRefused()), []);
+  await ev(() => T.unmountRuntime());
+
+  // The active hosted row can open the native panel. Only the row number leaves the theme.
+  const active = await ev((p) => {
+    let active = -1;
+    T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, closed: false, platform: p,
+      prepare(mock) {
+        active = Number(mock.space.today[0].id);
+        mock.activate(active);
+      },
+    });
+    return active;
+  }, brief);
+  await page.locator('a.tab:not(.pin)').first().click({ button: 'right' });
+  await page.getByText('Ask Smart Intelligence…', { exact: true }).click();
+  assert.deepEqual(await ev(() => T.rtPerformedFull().at(-1)), ['intelligence.open', { tabId: active }]);
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 

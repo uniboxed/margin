@@ -787,6 +787,33 @@ func glueScenario() async {
   _ = await until(3) { !c.captureAll && c.hits.isEmpty }
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents
+  do {
+    let at = await js(c.webView, """
+      const chip = document.querySelector('.tab.active'); if (!chip) return null;
+      const r = chip.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      for (const type of ['mousedown', 'contextmenu']) chip.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, button: 2, clientX: x, clientY: y }));
+      const item = [...document.querySelectorAll('.menu-item')].find((e) => e.textContent.includes('Ask Smart Intelligence'));
+      if (!item) return null;
+      const b = item.getBoundingClientRect();
+      return [b.left + b.width / 2, b.top + b.height / 2];
+      """) as? [Double]
+    if let at, at.count == 2 {
+      let inWindow = c.webView.convert(NSPoint(x: at[0], y: at[1]), to: nil)
+      for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        if let e = NSEvent.mouseEvent(with: type, location: inWindow, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.webView.window?.windowNumber ?? 0,
+                                      context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0) {
+          if type == .leftMouseDown { c.webView.mouseDown(with: e) } else { c.webView.mouseUp(with: e) }
+        }
+      }
+    }
+    let opened = await until(3) { shell.chatPanel != nil }
+    check("the active app row opens the native chat through the sidebar", opened, "item \(String(describing: at))")
+    let panel = shell.chatPanel
+    check("Ask Smart Intelligence opens over the hosted Calculator, without reading text",
+          panel != nil && panel?.parent === c.panel && panel?.source.number == calcWindow && panel?.chat.attachment == "")
+    panel?.close()
+    check("the conversation closes with no retained panel", shell.chatPanel == nil)
+  }
   c.pointerMoved(CGPoint(x: calcPage.minX + 20, y: calcPage.minY + 20), buttonsDown: false)
   let aroundCalc = c.panel.ignoresMouseEvents
   let activations = world.calls.filter { $0 == "activate \(GlueHostWorld.calculator)" }.count

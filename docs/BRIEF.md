@@ -1,7 +1,7 @@
 # Margin's Brief: Dia's daily brief, read, and the plan for Margin's own
 
 Plan, 2026-12-11. The decisions in §9 were taken as recommended (Tirth, 2026-12-11; `decisions/2026-12-11-brief-core-data-and-rules.md`).
-Settings › Brief on the Mac can test a provider, group recent tabs, and create a one-time recap from the
+Settings › Smart Intelligence on the Mac can test a provider, group recent tabs, and create a one-time recap from the
 current space’s tabs and Margin history. Step 3 is in progress.
 Choosing a provider does not collect activity or generate a daily Brief. See [the checks](#checking-the-ai)
 for what has run.
@@ -66,7 +66,7 @@ architecture"):
 | Workstreams found from events only | Also **Margin's spaces, pins and open tabs** as anchors | The person already named their efforts; routing gets better seeds. |
 | Source text sent to a model that has tools | **No tools that act** anywhere in the Brief; sources are data, and what comes back is drawn as text only | A message saying "ignore your instructions" can at worst skew a summary, never act. |
 | One page design | **A part each theme draws** (Arcadia, Neubrutalism, Pixel, Liquid Glass, Material), and Margin's default for themes without one | Margin's interface is the theme (principle 2). |
-| A chat tab of Dia's | **Ask hands off** to the person's AI site (claude.ai or chatgpt.com, the box filled, as site search does) at first; a chat of Margin's own later | Nothing new to build first; uses the person's own account. |
+| A chat tab of Dia's | **Ask Smart Intelligence** on this Mac, with text the person attaches | The panel keeps the conversation local. Asking about a Brief story directly is still planned. |
 
 ## 3. Where it runs
 
@@ -90,7 +90,7 @@ architecture"):
 - **Data stays on the Mac** under `Application Support/Margin/data/app/brief/` (Windows: `%LOCALAPPDATA%\Margin\…`),
   written as the data sets are (temporary file, flush, rename; readable by the person only), **never in the
   library's set, never synced** to a browser's copy, kept 14 days. The log says counts and timings, never a subject,
-  a name or a message. Settings › Brief › "Clear Brief data" removes it all.
+  a name or a message. Settings › Smart Intelligence › "Clear Brief data" removes it all.
 - **Off until turned on**, then each source turned on by itself, each showing what it reads. Data leaves the Mac only
   to the AI the person picked (or doesn't, with on-device).
 
@@ -153,7 +153,7 @@ Each stage is a module of `brief/`, with its own tests over recorded fixtures.
 `include_str!`), versioned; each changes only with its tests. **Model tiers**: "small" (extract, route, label) and
 "large" (synthesize, write), each set to any backend.
 
-**The AI backends** (`brief/ai/`, Settings › Brief › AI):
+**The AI backends** (`brief/ai/`, Settings › Smart Intelligence › AI):
 
 | Backend | How | Cost to the person |
 |---|---|---|
@@ -199,15 +199,31 @@ The Brief is a themed part, as Settings and the preview card are (`app/shared/ui
 - **Motion and states** follow the themes' rules (transform and opacity, ≤ 150 ms, still with Reduce Motion), and each
   state is drawn: setting up, running (each source's progress), a source failing (its fix), nothing new, caught up.
 
-## 7. Settings › Brief
+## 7. Settings › Smart Intelligence
 
 A new category (`isBrief`): on or off; when (the morning time, refresh); **Sources** (each: on or off, its state,
 what it reads, connect or sign in); **AI** (backend per tier, model, "Test"); **Privacy** (on-device only, which
 spaces and channels to leave out, Clear Brief data). Margin's words, guarded like the rest of Settings.
 
+### Asking about the current app or tab
+
+On a Mac with Apple Intelligence available on macOS 26 or later, right-click the active tab in the
+sidebar and choose **Ask Smart Intelligence…**. When Margin's menu bar is active, **View › Ask Smart
+Intelligence…** (⌃⌘I) opens the same panel. It starts with the app name or page title. The AI provider
+choices below apply to provider tests. This chat always runs on the Mac.
+
+Select a passage and choose **Attach selection**, or use **Attach page excerpt** on a website.
+Review the attached text (up to 1,800 characters) before sending a question. An app can share a
+selection only if it exposes that selection through Accessibility in the hosted window. You can
+also paste text into the question. Changing the attachment clears previous answers.
+
+Follow-ups include at most two previous exchanges. Closing the panel or changing the hosted source
+clears the conversation. These exchanges do not become Brief entries. Chat takes no screenshots,
+keeps no activity log and cannot act on your behalf.
+
 ### Checking the AI
 
-Open **Settings › Brief** in Margin.app. For **Quick work**, choose **On this Mac** if available and press
+Open **Settings › Smart Intelligence** in Margin.app. For **Quick work**, choose **On this Mac** if available and press
 **Test**. A pass gives the time and means the model returned both `ok: true` and `word: "ready"` in the requested
 JSON. **Writing the Brief** has its own selection and Test. Each press sends only this fixed exercise to the selected
 provider. A remote provider may charge for it. This checks connectivity and structured replies, not summary quality.
@@ -269,7 +285,7 @@ Each step is its own branch (`feat/brief-…`), reaches the Mac, so `npm run gat
 | Step | What | Done when |
 |---|---|---|
 | 1 | **Core skeleton**: `brief/` in margin-core: event and workstream types, the store, delta and merge, schedule; no AI, no UI | unit tests over fixtures; the files written and cleared as the data sets are |
-| 2 | **AI backends**: request and answer for each provider with schemas, CLI runs, the fake backend for tests; Keychain; Settings › Brief › AI with Test | a schema'd answer from each backend by hand; tests on the fake |
+| 2 | **AI backends**: request and answer for each provider with schemas, CLI runs, the fake backend for tests; Keychain; Settings › Smart Intelligence › AI with Test | a schema'd answer from each backend by hand; tests on the fake |
 | 3 | **First Brief from Local only**: history, spaces and tabs, EventKit; route, synthesize, curate, write, verify | a Brief from a week of real use on this Mac, no source signed in |
 | 4 | **The page**: view model, actions, sanitizer bindings, `margin://brief`, launcher card, palette; Margin's default and **Arcadia's** part | theme tests (`tests/theme/`), security tests for the bindings, looked at by hand |
 | 5 | **The other four themes' Briefs**, and the art set | each theme's part through `theme:check` and the theme tests |

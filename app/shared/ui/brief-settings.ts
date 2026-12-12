@@ -1,4 +1,4 @@
-// Settings › Brief (docs/BRIEF.md §5 "The AI backends"): where the Brief's AI answers come from, one choice per tier
+// Settings › Smart Intelligence (docs/BRIEF.md §5 "The AI backends"): where the Brief's AI answers come from, one choice per tier
 // (quick work, and writing the Brief), in Margin.app's own window on the Mac (`features.briefAi`: what the app last
 // said, `{ backends, settings, keys, onDevice }`, app/platforms/macos/shell/ShellBrief.swift; `{}` until it has).
 // Choosing, a model's name, a port and each key are the app's to ask for: a key is typed in the app's own prompt and
@@ -20,11 +20,11 @@ export const BRIEF_TEST = 'briefAiTest:';
 export const BRIEF_KEY = 'briefAiKey:';
 export const BRIEF_FORGET = 'briefAiForget:';
 export const BRIEF_TAB = 'briefTab:';
-const BRIEF_FIELDS = new Set(['briefOpen', 'briefMorning', 'briefCalendar', 'briefScheduleGroup', 'briefCalendarGroup', 'briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
+const BRIEF_FIELDS = new Set(['briefChatGroup', 'briefChatHelp', 'briefOpen', 'briefMorning', 'briefCalendar', 'briefScheduleGroup', 'briefCalendarGroup', 'briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
 const BRIEF_PREFIXES = [BRIEF_TAB, 'briefTopic:', 'briefStory:', 'briefEvent:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
 export const NOT_CHOSEN = 'none';
 
-/** Whether a Settings field is Settings › Brief's. */
+/** Whether a Settings field is Settings › Smart Intelligence's. */
 export const isBriefField = (id: string) => BRIEF_FIELDS.has(id) || BRIEF_PREFIXES.some((p) => id.startsWith(p));
 
 const BACKEND_ID = /^[a-z][a-z-]{1,19}$/;
@@ -164,7 +164,7 @@ export function previewReply(current: BriefPreview | null | undefined, msg: any)
 type Status = Record<string, { text: string, error?: boolean } | undefined>;
 type Make = (f: { id: string, kind: 'choice' | 'button' | 'info' | 'group', label: string, help?: string, value?: string, options?: { id: string, label: string, selected: boolean }[], status?: string, error?: boolean }) => any;
 
-/** Settings › Brief's fields (`features.briefAi`: what the app said; `make`: the form's field). */
+/** Settings › Smart Intelligence's fields (`features.briefAi`: what the app said; `make`: the form's field). */
 export function briefFields(briefAi: unknown, status: Status, make: Make, preview?: BriefPreview | null, page?: BriefPage | null) {
   if (!briefAi) return [];
   const st = briefState(briefAi);
@@ -175,6 +175,12 @@ export function briefFields(briefAi: unknown, status: Status, make: Make, previe
   ];
   if (!st.loaded) return [...out, make({ id: 'briefAiLoading', kind: 'info', label: 'Asking Margin what’s on this Mac…' })];
   const local = [
+    ...(page ? [] : [
+      make({ id: 'briefChatGroup', kind: 'group', label: 'Ask Smart Intelligence' }),
+      make({ id: 'briefChatHelp', kind: 'info', label: st.onDevice
+        ? 'Right-click the active tab or app to ask a question. Only its title is included until you attach text. Chat stays on this Mac.'
+        : 'Chat requires Apple Intelligence on macOS 26 or later. Check Apple Intelligence in System Settings.' }),
+    ]),
     make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' }),
     ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', label: 'Open Brief', status: 'See your calendar and set up morning updates.' })]),
     make({ id: 'briefDigest', kind: 'button', label: page && preview ? 'Refresh Brief' : 'Create a local Brief',
@@ -231,7 +237,7 @@ export function briefFields(briefAi: unknown, status: Status, make: Make, previe
 /** A Settings line an answer of the app's may go to. */
 export const briefKey = (key: unknown): key is string => typeof key === 'string' && /^briefAi(Test|Key)?:[a-z][a-z-]{1,19}$/.test(key);
 
-/** What a Settings › Brief field asks of the app (`brief.ai.*`), or null: a choice changed, or a button pressed. */
+/** What a Settings › Smart Intelligence field asks of the app (`brief.ai.*`), or null: a choice changed, or a button pressed. */
 export function briefRequest(id: string, value?: string): { name: string, arg: Record<string, unknown> } | null {
   const tierOf = (prefix: string) => { const t = id.slice(prefix.length); return (BRIEF_TIERS as readonly string[]).includes(t) ? t : null; };
   const backendOf = (prefix: string) => { const b = id.slice(prefix.length); return BACKEND_ID.test(b) ? b : null; };

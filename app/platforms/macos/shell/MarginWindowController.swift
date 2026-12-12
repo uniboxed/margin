@@ -2147,6 +2147,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     @discardableResult func ask(_ type: String, _ payload: JSONObject) -> JSONObject? {
+        if type == "intelligence.open" {
+            owner?.onIntelligence?(self, payload["tabId"] as? Int)
+            return nil
+        }
         var payload = payload
         if payload["windowId"] == nil { payload["windowId"] = id }
         asks.append(type)
@@ -2481,6 +2485,7 @@ final class MarginWindows {
     var onPanes: ((MarginWindowController) -> Void)? // a split's panes laid out again by its page (docs/PEEK-SPLIT.md §4)
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
+    var onIntelligence: ((MarginWindowController, Int?) -> Void)?
     var onClosed: ((Int, Bool) -> Void)? // a window closed (its id; true: as Margin quits, closeAll): gone from `controllers`
     // The keys back to the hosted app shown (a field of Margin's let go of them, a press in Margin's UI ended, a menu
     // item of Margin's ran): that app activated again, which it already is (it never stopped being the active app).

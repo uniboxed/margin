@@ -197,6 +197,25 @@ test('hostShow and hostClose are requests the app may make', async () => {
   for (const type of ['hostShow', 'hostClose']) assert.ok(APP_REQUESTS.has(type), type);
 });
 
+test('chat excerpts require an active, tagged, non-private tab and reject a page change during the read', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const h = createHostedTabs(() => f.api);
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://one.example/' });
+  const tab = f.tabs.get(100)!;
+  let reads = 0;
+  const read = async () => { reads++; return 'x'.repeat(2000); };
+  assert.equal(await h.chatText('t-elsewhere', read), null);
+  tab.active = false;
+  assert.equal(await h.chatText('t-aaaa', read), null);
+  tab.active = true;
+  Object.assign(tab, { incognito: true });
+  assert.equal(await h.chatText('t-aaaa', read), null);
+  assert.equal(reads, 0);
+  Object.assign(tab, { incognito: false });
+  assert.equal((await h.chatText('t-aaaa', read))?.length, 1800);
+  assert.equal(await h.chatText('t-aaaa', async () => { tab.url = 'https://two.example/'; return 'late'; }), null);
+});
+
 test('hostPicture: the item\'s page while its tab is in front, made smaller; nothing for a tab behind, another window, or no capture', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const shots: number[] = [];

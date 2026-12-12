@@ -20,6 +20,58 @@ func briefAITests() {
         return out
     }
 
+    // Ask uses only the chosen excerpt, its label and the last two exchanges.
+    do {
+        var here = true
+        var reads = 0
+        var calls: [JSONObject] = []
+        let source = ChatSource(window: 1, space: "private-space", item: "t-private", pid: 9, number: 42,
+                                profile: "safari", title: "Orchard notes", address: "https://example.test/private")
+        let chat = SmartChat(source: source, available: true, current: { here }, read: { _ in reads += 1; return String(repeating: "x", count: 2048) },
+            run: { call in
+                calls.append(call)
+                return ["kind": "on-device", "text": #"{"answer":"Apples."}"#]
+            })
+        func settled() -> Bool {
+            let limit = Date().addingTimeInterval(3)
+            while chat.busy && Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            return !chat.busy
+        }
+        chat.draft = " "
+        chat.send()
+        check("chat: no read or model request on open or whitespace", !chat.busy && calls.isEmpty && chat.attachment.isEmpty)
+        chat.attach(page: true)
+        check("chat: a limited preview before sending", settled() && chat.attachment.count == 1800 && calls.isEmpty)
+        chat.draft = "Which fruit?"
+        chat.send()
+        chat.send()
+        check("chat: one answer for a double press", settled() && calls.count == 1 && chat.turns.first?.answer == "Apples.")
+        let prompt = calls.first?["prompt"] as? String ?? ""
+        check("chat: on-device with no URL, item, space or profile", calls.first?["kind"] as? String == "on-device"
+              && prompt.contains("Orchard notes") && !prompt.contains("private") && !prompt.contains("example.test") && !prompt.contains("safari"))
+        chat.draft = "What colour?"
+        chat.send()
+        check("chat: a follow-up carries its prior exchange", settled() && (calls.last?["prompt"] as? String)?.contains("Apples.") == true)
+        chat.detach()
+        check("chat: detaching drops the passage and history", chat.attachment.isEmpty && chat.turns.isEmpty)
+        chat.draft = "Late answer"
+        chat.send()
+        here = false
+        check("chat: a changed tab drops an answer", settled() && chat.turns.isEmpty && chat.draft.isEmpty)
+        here = true
+        let before = calls.count
+        chat.attach(page: true)
+        chat.stop()
+        chat.draft = "Cancelled"
+        chat.send()
+        chat.stop()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        check("chat: stopping before a queued request runs skips the read and the model", reads == 1 && calls.count == before)
+        check("chat: stopping restores the question and ignores a late answer", chat.draft == "Cancelled" && chat.turns.isEmpty && !chat.busy)
+        chat.clear()
+        check("chat: clear discards the draft", chat.draft.isEmpty)
+    }
+
     // Opening a local Brief source in an isolated library. No session or browser is connected.
     do {
         let library = Library.open(dataRoot: tmp.appendingPathComponent("local"), background: false)

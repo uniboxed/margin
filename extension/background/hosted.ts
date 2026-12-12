@@ -29,7 +29,7 @@
 import { isNewTabPage } from '../shared/view.ts';
 import { appLog } from './switch-log.ts';
 
-type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, active?: boolean, mutedInfo?: { muted: boolean } };
+type Tab = { incognito?: boolean, id?: number, windowId?: number, url?: string, pendingUrl?: string, active?: boolean, mutedInfo?: { muted: boolean } };
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
 /** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
@@ -521,6 +521,23 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         if (urls.length < TABS_LISTED && url) urls.push(url.slice(0, URL_LISTED));
       }
       return { windows: [...by].map(([windowId, urls]) => ({ windowId, urls })) };
+    },
+    // Read only an already-tagged foreground item, never search other windows by address.
+    async chatText(itemId: unknown, read: (tabId: number, url: string) => Promise<unknown>): Promise<string | null> {
+      if (typeof itemId !== 'string' || !ITEM.test(itemId) || itemId === CARD_ITEM) return null;
+      const id = byItem.get(itemId);
+      if (id == null) return null;
+      const current = async () => {
+        const tab = await tabs().get(id).catch(() => null);
+        return tab?.id === id && byItem.get(itemId) === id && tab.active && !tab.incognito &&
+          tab.windowId != null && shownIn.has(tab.windowId) && !tab.pendingUrl && tab.url && /^https?:\/\//i.test(tab.url) ? tab : null;
+      };
+      const before = await current();
+      if (!before?.url) return null;
+      const text = await read(id, before.url).catch(() => null);
+      const after = await current();
+      if (!after || after.url !== before.url || after.windowId !== before.windowId || typeof text !== 'string') return null;
+      return text.trim().slice(0, 1800) || null;
     },
     async picture({ windowId, itemId }: { windowId?: unknown, itemId?: unknown }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');

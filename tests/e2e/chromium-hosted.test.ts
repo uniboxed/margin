@@ -54,7 +54,7 @@ function relaySocket(path: string, app: Awaited<ReturnType<typeof startFakeApp>>
 
 // One page to show as an item: a plain, opaque page.
 async function site() {
-  const server: Server = createServer((_, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Item page</title><body style="background:#2a6;margin:0;height:100vh">item</body>'); });
+  const server: Server = createServer((_, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Item page</title><body style="background:#2a6;margin:0;height:100vh"><main><p>Orchard schedule</p><div hidden>hidden</div><form><textarea>draft</textarea></form><div contenteditable>private edit</div><div style="display:none">secret</div><p>Tuesday</p></main></body>'); });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/item`, close: () => new Promise<void>((r) => { server.closeAllConnections?.(); server.close(() => r()); }) };
 }
@@ -142,9 +142,21 @@ test('Chrome hosted: a marked window, an item shown in it, its picture, full scr
     const picture = await ask('hostPicture', { windowId: win, itemId: 't-e2eitem' });
     assert.match(String(picture?.data ?? ''), /^data:image\/(jpeg|png);base64,/, 'a picture of the page');
 
+    // A request from the app attaches only the selected passage or the page excerpt the user chose.
+    const chat = (page: boolean) => ask('hostChatText', { itemId: 't-e2eitem', page });
+    assert.deepEqual(await chat(false), { text: null });
+    assert.deepEqual(await chat(true), { text: 'Orchard schedule Tuesday' });
+    const article = context.pages().find((p: import('playwright').Page) => p.url() === page.url);
+    await article.evaluate(() => {
+      const text = document.querySelector('p')!.firstChild!;
+      getSelection()!.setBaseAndExtent(text, 0, text, 7);
+    });
+    assert.deepEqual(await chat(false), { text: 'Orchard' });
+
     // A second item, then the first again: a tab switch only.
     const second = await ask('hostShow', { windowId: win, itemId: 't-e2eitem2', url: 'about:blank' });
     assert.notEqual(second.tabId, shown.tabId);
+    assert.deepEqual(await chat(true), { text: null }, 'a background item never contributes text');
     const again = await ask('hostShow', { windowId: win, itemId: 't-e2eitem', url: page.url });
     assert.deepEqual({ tabId: again.tabId, created: again.created }, { tabId: shown.tabId, created: false });
     assert.deepEqual(Object.keys(again).filter((k) => k !== 'color'), ['tabId', 'created'], 'nothing else');

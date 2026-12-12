@@ -180,6 +180,7 @@ final class Library {
         core.call(["type": "item", "collection": collection, "id": id])["value"] as? JSONObject
     }
 
+    func chatItem(_ id: String) -> JSONObject? { item("tabs", id) }
     func target(ofItem id: String) -> ItemTarget? { ItemTarget(json: item("tabs", id)?["target"]) }
     func space(ofItem id: String) -> String? { item("tabs", id)?["spaceId"] as? String }
 

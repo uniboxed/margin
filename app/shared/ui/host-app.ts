@@ -694,7 +694,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The theme store (docs/THEME-STORE.md §4): Settings' Themes, in Margin.app's own window (its app asks the store):
   // what it was last told (`themeStore`), `{}` until then (Settings asks for it when Themes is drawn).
   (platform.features as any).themeStore = appWindow ? {} : false;
-  // Settings › Brief (docs/BRIEF.md §5): Margin.app's own window on the Mac (its app runs the AI chosen): what it was
+  // Settings › Smart Intelligence (docs/BRIEF.md §5): Margin.app's own window on the Mac (its app runs the AI chosen): what it was
   // last told (`briefAi`), `{}` until then (Settings asks when Brief is drawn).
   (platform.features as any).briefAi = appWindow && platform.os === 'mac' ? {} : false;
   // A theme per space (2026-11-20): Margin.app's own window draws each space's (its app picks the package by the space
@@ -1128,8 +1128,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!appWindow || typeof arg?.id !== 'string' || !USER_THEME_ID.test(arg.id)) return false;
           void post('perform', { name, arg: { id: arg.id } }).catch(() => {});
           return true;
-        // Settings › Brief (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
+        // Settings › Smart Intelligence (ShellBrief.swift): a tier's AI chosen, a model, port or key asked for in the app's own prompt,
         // a key removed, a tier tested. Only ids go: a key is typed in the app's prompt, never here.
+        case 'intelligence.open':
+          if (!(platform.features as any).briefAi || !Number.isSafeInteger(arg?.tabId)) return false;
+          void post('perform', { name, arg: { tabId: arg.tabId } }).catch(() => {});
+          return true;
         case 'brief.open':
         case 'brief.page':
         case 'brief.morning':
@@ -1411,7 +1415,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return onMessage(msg);
         }
         case 'briefAi':
-          // Settings › Brief as Margin.app says it (ShellBrief.swift): its AIs, each tier's choice, which keys it keeps.
+          // Settings › Smart Intelligence as Margin.app says it (ShellBrief.swift): its AIs, each tier's choice, which keys it keeps.
           if (!(platform.features as any).briefAi) return;
           (platform.features as any).briefAi = briefState(msg);
           rebuild();

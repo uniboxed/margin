@@ -115,6 +115,10 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       if (!kept && !live) return [];
       const url = (live?.url ?? kept?.url ?? '');
       const isWeb = /^https?:\/\//i.test(url);
+      if (features?.briefAi && live?.active && !/^margin:/i.test(url) && space?.today.some((t) => t.id === tabId && t.active && !t.away)) {
+        item('Ask Smart Intelligence…', 'tab.ask', tabId);
+        separator();
+      }
       item('Pin Tab', 'tab.pin', tabId);
       if (canAddFav(url)) item('Add to Favorites', 'favorite.add', tabId);
       // Split View (docs/PEEK-SPLIT.md §4): a pane's own items; any other row (not one of Margin's own pages) is added to

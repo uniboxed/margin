@@ -385,7 +385,7 @@ export const SETTINGS_CATEGORIES = Object.freeze([
   // Margin.app on the Mac only (`features.appDock`): view-model.ts leaves it out elsewhere.
   { id: 'apps', label: 'Apps', help: 'Apps Margin opens in its window, and its split views.' },
   // Margin.app on the Mac only (`features.briefAi`, ui/brief-settings.ts): view-model.ts leaves it out elsewhere.
-  { id: 'brief', label: 'Brief', help: 'Open your local Brief or choose AI providers to test.' },
+  { id: 'brief', label: 'Smart Intelligence', help: 'Ask about a tab or app, review your Brief and choose AI providers.' },
   { id: 'keyboard', label: 'Keyboard', help: 'Shortcuts for Margin’s sidebar, tabs and spaces.' },
 ] as const);
 export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];

@@ -477,6 +477,26 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     func mainWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXMainWindowAttribute) }
+    // One explicit selection read. Never fall back to the whole field or another window.
+    func chatSelection(pid: pid_t, window: Int) async -> String? {
+        guard !refuses, AXIsProcessTrusted() else { return nil }
+        return await withCheckedContinuation { c in
+            queue.async {
+                let app = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(app, 0.4)
+                guard let focus = self.attr(app, kAXFocusedUIElementAttribute), CFGetTypeID(focus) == AXUIElementGetTypeID() else { return c.resume(returning: nil) }
+                let field = focus as! AXUIElement
+                var number: CGWindowID = 0
+                guard let owner = self.attr(field, kAXWindowAttribute), CFGetTypeID(owner) == AXUIElementGetTypeID(),
+                      hostWindowNumber(owner as! AXUIElement, &number) == .success, Int(number) == window,
+                      self.attr(field, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
+                      self.attr(field, "AXProtectedContent") as? Bool != true,
+                      let text = self.attr(field, kAXSelectedTextAttribute) as? String else { return c.resume(returning: nil) }
+                c.resume(returning: String(text.prefix(1800)))
+            }
+        }
+    }
+
     func focusedWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXFocusedWindowAttribute) }
 
     // The number of the app's window an attribute of its element names (its main or focused window).

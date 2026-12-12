@@ -165,7 +165,7 @@ export const APP_REQUESTS = new Set([
   // Margin.app's index of the person's imported themes (app/platforms/macos/shell/ShellThemes.swift).
   'userThemes',
   // Margin.app hosting this profile's window in its page area (background/hosted.ts): an item's tab shown, closed, muted, navigated, promoted from Peek.
-  'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
+  'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostChatText', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
   // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows).
   'hostWindows',
   // The preview card (background/peek.ts, hosted.ts): the app's answer to a page's click, the card's page closed.
@@ -1176,12 +1176,13 @@ export function createLink({
     }
   }
   // A request's reply, sent and kept for a repeated id (unless it's over KEPT_REPLY).
-  function answer(id: number, body: Said) {
+  function answer(id: number, body: Said, keep = true) {
     const read = seen.get(id)?.read;
     const text = JSON.stringify({ k: 'reply', id, ...body, ...(read != null ? { took: Date.now() - read } : {}) });
     const entry = seen.get(id) ?? remember(id, { state: 'answered' });
     entry.state = 'answered';
-    entry.reply = text.length <= KEPT_REPLY ? text : null;
+    // An explicit text attachment goes to the waiting panel once. Only remember its request id.
+    entry.reply = keep && text.length <= KEPT_REPLY ? text : null;
     sendText(text);
   }
   async function request(m: Said) {
@@ -1218,7 +1219,7 @@ export function createLink({
     if (window != null && shows.get(window) === id) shows.delete(window);
     if (epoch !== at) return;
     if (entry.stop) return void (entry.state = 'cancelled');
-    answer(id, result && typeof result === 'object' ? result : { ok: true, result: result ?? null });
+    answer(id, result && typeof result === 'object' ? result : { ok: true, result: result ?? null }, type !== 'hostChatText');
   }
   // Whether the app draws over a window (its binding, not whether its overlay is on screen now):
   // false, Margin's keys there go the unlinked way (shared/app-link.ts drawsWindow). Only a change is sent; this

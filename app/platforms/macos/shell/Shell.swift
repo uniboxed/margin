@@ -152,6 +152,7 @@ final class Shell: ExtensionLinkDelegate {
     // ---- user themes (ShellThemes.swift) ----
     lazy var userThemes = UserThemes(harness: options.harness, themeStore: options.themeStore ?? ThemeStoreClient.environmentStore)
     // ---- the Brief's AI (ShellBrief.swift): in a test, its settings in a folder of its own, no prompt shown, no keychain ----
+    var chatPanel: SmartChatPanel?
     lazy var briefSettings: BriefSettings = options.harness
         ? BriefSettings(ai: BriefAI(root: FileManager.default.temporaryDirectory.appendingPathComponent("margin-brief-\(UUID().uuidString)", isDirectory: true)),
                         prompt: { _, _, _, _, _, then in then(nil) }, keys: ({ _ in false }, { _, _ in false }, { _ in false }), onDevice: { false })

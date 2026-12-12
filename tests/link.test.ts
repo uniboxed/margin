@@ -1120,6 +1120,14 @@ test('link: a req is acked before its handler resolves; a repeated id runs once,
     assert.ok(await untilOr(() => replies(app, from, 1).length === 2, { timeout: 2000 }), 'answered already: its reply again');
     assert.deepEqual(replies(app, from, 1)[1], replies(app, from, 1)[0]);
     assert.equal(routed.length, 1, 'run once');
+    const attach = req(hello.epoch, 3, 'hostChatText', { itemId: 't-example' });
+    app.send(attach);
+    assert.ok(await untilOr(() => replies(app, from, 3).length === 1, { timeout: 2000 }));
+    assert.equal(replies(app, from, 3)[0].ok, true);
+    app.send(attach);
+    assert.ok(await untilOr(() => replies(app, from, 3).length === 2, { timeout: 2000 }));
+    assert.equal(replies(app, from, 3)[1].ok, false, 'an attachment is never cached for replay');
+    assert.equal(routed.length, 2, 'the duplicate cannot ask for text again');
     app.send({ k: 'req', id: 2, epoch: 'old', windowId: 7, type: 'goBack', payload: {} });
     assert.ok(await app.next('ack', { from, test: (m) => m.id === 2 }), 'every req read is acked, even one refused');
     app.send({ k: 'tick', at: 1, seq: 4 });

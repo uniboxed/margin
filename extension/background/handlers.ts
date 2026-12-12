@@ -4,6 +4,7 @@
 // The copy's own spaces, pins, folders, favorites, splits, tabs and archive are gone (DECISIONS.md 2026-12-02, the TS
 // copy's retirement, step f): Margin's library (margin-core) has them. What's left: its pages' own requests, Margin.app's
 // requests for the windows it hosts, the import of what the copy stored, the settings its pages read, and the themes.
+import { chatExcerpt } from './chat-excerpt.ts';
 import { capabilities } from '../shared/capabilities.ts';
 import * as V from '../shared/view.ts';
 import { api, isOwner, mutate, thisCopy } from './store.ts';
@@ -444,6 +445,16 @@ export const handlers = {
   async hostWindows(_message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.windows();
+  },
+  async hostChatText(message: { itemId?: string, page?: boolean }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('Only Margin can ask for an excerpt');
+    const text = await hostedTabs.chatText(message.itemId, async (tabId, url) => {
+      const rows = await api.scripting.executeScript({
+        target: { tabId }, func: chatExcerpt, args: [url, message.page === true],
+      });
+      return rows?.[0]?.result;
+    });
+    return { text };
   },
   async hostPicture(message: { windowId?: number, itemId?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

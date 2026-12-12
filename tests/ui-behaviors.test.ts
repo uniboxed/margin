@@ -138,6 +138,16 @@ test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () 
   for (const item of [...pa, ...t, ...menuItems({ kind: 'folder', id: 'f1' }, { state, space })]) if (!item.separator) assert.equal(checkAction(item.action!, item.arg, ctx).ok, true, item.label); // an item: its action
 });
 
+test('only the active tab offers Ask Smart Intelligence in the Mac app', () => {
+  const state = smallState();
+  for (const t of Object.values(state.tabs)) t.active = t.id === 14;
+  const space = buildViewModel({ state, ui: { windowId: W } }).space;
+  const ask = (id: number, enabled: boolean) => menuItems(tab(id), { state, space, features: { briefAi: enabled ? {} : false } }).find((i) => i.action === 'tab.ask');
+  assert.equal(ask(14, true)?.arg, 14);
+  assert.equal(ask(12, true), undefined);
+  assert.equal(ask(14, false), undefined);
+});
+
 test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () => {
   const s = menuItems({ kind: 'space', id: 'work' }, { state, space });
   assert.deepEqual(labels(s), ['Edit Space…', 'Rename Space', 'Remove Icon', 'Edit Theme Color…', '—', 'New Space', '—', 'Delete Space'], 'where each space\'s theme isn\'t drawn: no themes');

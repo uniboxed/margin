@@ -1,4 +1,4 @@
-// Settings › Brief (app/shared/ui/brief-settings.ts, docs/BRIEF.md §5): its fields from what Margin.app says, what each
+// Settings › Smart Intelligence (app/shared/ui/brief-settings.ts, docs/BRIEF.md §5): its fields from what Margin.app says, what each
 // asks of the app (ids only: a key is typed in the app's own prompt, never in a page), the app host passing only that
 // on, in Margin.app's own window on the Mac only, and its category drawn only there.
 import { test } from 'node:test';
@@ -23,15 +23,16 @@ const said = (settings: Record<string, unknown>, keys: Record<string, boolean> =
 const ids = (fields: { id: string }[]) => fields.map((f) => f.id);
 const fieldsOf = (briefAi: unknown, status = {}) => fieldsIn(settingsFields({}, { briefAi }, { status }), 'brief');
 
-test('Settings › Brief: nothing heard yet, it says it asks; nothing offered, no fields', () => {
+test('Settings › Smart Intelligence: nothing heard yet, it says it asks; nothing offered, no fields', () => {
   assert.deepEqual(ids(fieldsOf({})), ['briefAiGroup', 'briefAiAbout', 'briefAiLoading']);
   assert.deepEqual(ids(fieldsOf(false)), []);
   assert.deepEqual(ids(fieldsOf(undefined)), []);
 });
 
-test('Settings › Brief: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
+test('Settings › Smart Intelligence: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
   const none = fieldsOf(briefState(said({ small: null, large: null })));
-  assert.deepEqual(ids(none), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(none), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.match(none.find((f) => f.id === 'briefChatHelp')!.label, /Right-click the active tab or app/);
   assert.match(none.find((f) => f.id === 'briefAiAbout')!.label, /sample question with no browsing data/);
   const small = none.find((f) => f.id === 'briefAi:small')!;
   assert.equal(small.value, 'none');
@@ -40,7 +41,7 @@ test('Settings › Brief: each tier its choice; a chosen one its model, Test, an
 
   const st = briefState(said({ small: { backend: 'anthropic' }, large: { backend: 'local', model: 'qwen3:32b', port: 1234 } }));
   const fields = fieldsOf(st);
-  assert.deepEqual(ids(fields), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
+  assert.deepEqual(ids(fields), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
     'briefAi:large', 'briefAiModel:large', 'briefAiPort:large', 'briefAiTest:large', 'briefAiKeys', 'briefAiKey:anthropic']);
   const f = (id: string) => fields.find((x) => x.id === id)!;
   assert.equal(f('briefAi:small').status, 'Model: claude-haiku-5-5, the default.');
@@ -68,7 +69,7 @@ test('Settings › Brief: each tier its choice; a chosen one its model, Test, an
   assert.deepEqual([tested.find((x) => x.id === 'briefAiTest:small')!.status, tested.find((x) => x.id === 'briefAiTest:small')!.error], ['Anthropic API didn’t accept the key.', true]);
 });
 
-test('Settings › Brief: what the app says is checked; read twice, the same', () => {
+test('Settings › Smart Intelligence: what the app says is checked; read twice, the same', () => {
   const odd = briefState({
     backends: [...BACKENDS, { id: '../x', label: 'bad' }, { id: 'evil', label: 'Ev‮il'.repeat(30), key: 'evil', small: 'a b' }],
     settings: { small: { backend: 'nope' }, large: { backend: 'codex', model: 'bad model', port: 99999 }, extra: { backend: 'codex' } },
@@ -85,7 +86,7 @@ test('Settings › Brief: what the app says is checked; read twice, the same', (
   assert.equal(modelLine(odd.backends[3], { backend: 'openrouter', model: '', port: null }, 'small'), 'Choose the model to use.');
 });
 
-test('Settings › Brief: what each field asks of the app, ids only', () => {
+test('Settings › Smart Intelligence: what each field asks of the app, ids only', () => {
   assert.deepEqual(briefRequest('briefAi:small', 'codex'), { name: 'brief.ai.set', arg: { tier: 'small', backend: 'codex' } });
   assert.deepEqual(briefRequest('briefAi:large', 'none'), { name: 'brief.ai.set', arg: { tier: 'large', backend: null } });
   assert.equal(briefRequest('briefAi:medium', 'codex'), null);
@@ -113,7 +114,7 @@ test('the Settings page: Brief is a category only in Margin.app\'s own window on
   assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'brief', 'keyboard']);
   assert.equal(app.settingsTab!.current.id, 'brief');
   assert.ok(app.settingsTab!.current.isBrief);
-  assert.deepEqual(ids(app.settingsForm!.fields), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(app.settingsForm!.fields), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   const safari = vm({ settingsCategory: 'brief' }, { briefAi: false });
   assert.ok(!safari.settingsTab!.categories.some((c) => c.id === 'brief'));
   assert.equal(safari.settingsTab!.current.id, 'appearance');
@@ -126,6 +127,8 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
   const host = createAppHost({ hello, post: async (op: string, body: Record<string, any> = {}) => { posts.push({ op, ...body }); return null; }, onMessage: (m) => got.push(m) });
   const told = (): any => (host.platform.features as any).briefAi;
   assert.deepEqual(told(), {}, 'offered, nothing told yet');
+  assert.equal(host.perform('intelligence.open', { tabId: 14, question: 'untrusted', page: true }), true);
+  assert.equal(host.perform('intelligence.open', { tabId: 'wrong' }), false);
   assert.equal(host.perform('brief.ai.open'), true);
   assert.equal(host.perform('brief.ai.set', { tier: 'small', backend: 'anthropic' }), true);
   assert.equal(host.perform('brief.ai.ask', { backend: 'anthropic', what: 'key', key: 'sk-not-sent' }), true);
@@ -133,7 +136,7 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
   assert.equal(host.perform('brief.ai.forget', { backend: '../x' }), false);
   await tick();
   assert.deepEqual(posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]), [
-    ['brief.ai.open', {}], ['brief.ai.set', { tier: 'small', backend: 'anthropic' }], ['brief.ai.ask', { backend: 'anthropic', what: 'key' }],
+    ['intelligence.open', { tabId: 14 }], ['brief.ai.open', {}], ['brief.ai.set', { tier: 'small', backend: 'anthropic' }], ['brief.ai.ask', { backend: 'anthropic', what: 'key' }],
   ]);
   assert.ok(!JSON.stringify(posts).includes('sk-not-sent'), 'a key never goes from the page');
   host.receive(said({ small: { backend: 'anthropic' }, large: null }, { anthropic: true }));
@@ -147,6 +150,7 @@ test('the app host: Brief\'s requests in Margin.app\'s window on the Mac only, c
     const h = createAppHost({ hello: other, post: async () => null });
     assert.equal((h.platform.features as any).briefAi, false);
     assert.equal(h.perform('brief.ai.open'), false);
+    assert.equal(h.perform('intelligence.open', { tabId: 14 }), false);
     h.receive(said({ small: { backend: 'codex' }, large: null }));
     assert.equal((h.platform.features as any).briefAi, false);
     h.destroy();
@@ -167,7 +171,7 @@ test('a preview belongs to one space and accepts only the matching pending reply
   const done = previewReply(pending, reply)!;
   assert.equal(previewReply(done, reply), null);
   const fields = fieldsIn(settingsFields({}, { briefAi: said({}) }, { briefPreview: done }), 'brief');
-  assert.deepEqual(ids(fields).slice(0, 8), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
+  assert.deepEqual(ids(fields).slice(0, 10), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
   assert.equal(fields.find((x) => x.id === 'briefTopic:0')!.label, 'Orchard');
   assert.equal(fields.find((x) => x.id === 'briefTab:t-a')!.label, 'Harvest');
   assert.equal(previewReply(pending, { ...reply, mode: 'unexpected' })!.mode, 'error');
