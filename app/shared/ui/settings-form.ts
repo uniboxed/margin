@@ -183,6 +183,13 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     value: sideShown,
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
   }));
+  if (f.pageToolbar) {
+    list.push(field({
+      id: 'pageToolbar', kind: 'toggle', label: 'Show toolbar above the page',
+      help: 'Applies to every theme. When off, controls stay in the sidebar. Developer Mode always shows the toolbar for that site.',
+      checked: s.pageToolbar === true,
+    }));
+  }
   // Edit Theme Color's ticks (M2.9 step 6, ui/picker/feedback.ts): haptics only where Margin.app plays them (`haptics`:
   // its own window, on the Mac), a click anywhere.
   const feedbackChoices = FEEDBACK_SETTINGS.filter((v) => v !== 'haptics' || f.haptics);

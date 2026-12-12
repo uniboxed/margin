@@ -41,6 +41,7 @@ import { installCard } from './behaviors/card.ts';
 import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
 import { installSplit } from './behaviors/split.ts';
+import { installToolbar } from './behaviors/toolbar.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
@@ -1662,6 +1663,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     peek: installPeek(rt),
     card: installCard(rt),
     resize: installResize(rt),
+    toolbar: installToolbar(rt),
     split: installSplit(rt),
     chrome: installChrome(rt),
     menus: installMenus(rt),
@@ -1783,8 +1785,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     ownGround,
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
-    /** Edit Theme Color open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */
-    get panelOpen() { return !!behaviors.backgroundPicker?.openFor; },
+    /** Both panels take the keys while open. Site controls are inside the theme root, so only the picker needs an extra hit rect. */
+    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || !!behaviors.toolbar?.busy?.(); },
+    closeSiteControls: () => behaviors.toolbar?.close?.(),
     panelRect: (): number[] | null => behaviors.backgroundPicker?.rect() ?? null,
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,

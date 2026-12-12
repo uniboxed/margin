@@ -383,6 +383,19 @@ Margin's own slide moves the page (the Library's swipe and the box button:
 window, a space's background cut out of the page's place and your card's
 layers all move together.
 
+### The page toolbar (Margin.app on Mac)
+
+Settings › Appearance › Show toolbar above the page applies to all themes. Developer Mode turns it on
+for a selected site. Margin gives your root the attribute `m-page-toolbar` and puts a `<m-page-toolbar>`
+inside `<m-page>`. Keep the page positioned and leave its top padding to Margin. The bar takes 40 px
+within the card, above the hosted page and any split panes. Use the root attribute to hide your own
+navigation group while keeping window controls and drag regions available.
+
+For site controls in the sidebar, put the class `m-toolbar-address` on your `m-action="palette.open"`
+address button. Margin groups that button with its site controls when displaying a website.
+Use `--m-toolbar-background`, `--m-toolbar-color` and `--m-toolbar-radius` to style the bar, menu and
+buttons. Keep the address readable, including long URLs. Margin handles presses and the Safari requests.
+
 ### Split View's panes (Margin.app)
 
 While the item in front is a pane of a split and a window is hosted in the page

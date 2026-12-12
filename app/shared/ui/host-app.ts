@@ -697,6 +697,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // A theme per space (2026-11-20): Margin.app's own window draws each space's (its app picks the package by the space
   // the window shows); a browser's overlay draws its profile's, so it doesn't offer them (ui/space-theme.ts).
   (platform.features as any).spaceThemes = appWindow;
+  (platform.features as any).pageToolbar = appWindow && platform.os === 'mac';
   // Haptics (Edit Theme Color's ticks, M2.9 step 6): Margin.app's own window on the Mac plays them (`haptic.*`).
   (platform.features as any).haptics = appWindow && platform.os === 'mac';
   // The space transitions besides the circle (Settings › Appearance; ui/space-transitions.ts): Margin.app's own window on

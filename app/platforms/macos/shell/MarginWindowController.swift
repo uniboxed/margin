@@ -64,6 +64,7 @@
 //   and the source's changes passed to each.
 
 import AppKit
+import ImageIO
 import MarginCore
 import WebKit
 
@@ -2306,7 +2307,62 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         ])
     }
 
+    private static let toolbarAX = SafariChromeAX()
+    private var toolInFlight = false
+
+    // Bind the request to the actual sender, the current item and its profile's focused Safari window,
+    // including a split's secondary pane. Never copy a card thumbnail or send image bytes into theme DOM.
+    private func pageTool(_ payload: JSONObject) async -> JSONObject {
+        let unavailable: JSONObject = ["ok": true, "result": false]
+        guard !toolInFlight, let session = (owner?.source as? LibraryWindowSource)?.session,
+              let tab = int(payload["tabId"]), let item = session.item(ofTab: tab),
+              let open = session.open[item], let profile = open.profile, open.host.raw.hasPrefix("safari:"),
+              let action = payload["action"] as? String, let url = payload["url"] as? String,
+              let address = URL(string: url), ["http", "https"].contains(address.scheme?.lowercased() ?? ""),
+              let host = address.host, !host.isEmpty, let number = session.engine.shownWindow else { return unavailable }
+        func current() -> Bool {
+            !isClosed && isShown && hosting && pageState == .shown && session.hostingWindow == id &&
+            session.shown[id] == item && session.open[item] == open && session.engine.shown == open.host &&
+            session.engine.shownWindow == number && session.library.address(ofItem: item) == url
+        }
+        guard current() else { return unavailable }
+        toolInFlight = true
+        defer { toolInFlight = false }
+        if action == "screenshot" {
+            guard let window = session.safariWindows[SafariKey(profile, open.host.safariRole)],
+                  let tabId = session.safariTabs[item] else { return unavailable }
+            let answer = await session.links.request(profile: profile, "hostPicture", [
+                "windowId": window, "itemId": item, "tabId": tabId, "url": url, "screenshot": true
+            ])
+            guard answer.error == nil, let result = answer.result, result["screenshot"] as? Bool == true,
+                  let data = result["data"] as? String, current(), session.safariTabs[item] == tabId,
+                  let image = Self.toolbarImage(data), !PrivateCalls.inTests else { return unavailable }
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            return ["ok": true, "result": pasteboard.writeObjects([image])]
+        }
+        guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests,
+              let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari",
+              let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
+        if tool == .extensions {
+            return ["ok": true, "result": buttons.map { ["id": $0.id, "name": $0.name] }]
+        }
+        return ["ok": true, "result": true]
+    }
+
+    static func toolbarImage(_ text: String) -> NSPasteboardItem? {
+        guard text.utf8.count <= 16 * 1024 * 1024,
+              let prefix = ["data:image/jpeg;base64,", "data:image/png;base64,"].first(where: { text.hasPrefix($0) }),
+              let bytes = Data(base64Encoded: String(text.dropFirst(prefix.count))),
+              let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) == 1,
+              CGImageSourceGetStatus(source) == .statusComplete,
+              let type = CGImageSourceGetType(source) as String?, type == (prefix.contains("png") ? "public.png" : "public.jpeg") else { return nil }
+        let item = NSPasteboardItem()
+        return item.setData(bytes, forType: NSPasteboard.PasteboardType(type)) ? item : nil
+    }
+
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject {
+        if type == "pageTool" { return await pageTool(payload) }
         // The window's own full screen (ui/actions.ts window.fullscreen's request), not the source's.
         if type == "toggleFullscreen" {
             toggleFullScreen()

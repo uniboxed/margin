@@ -279,14 +279,22 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtWheelPhase('mayBegin'));
         const touched = await drawnOff();
         assert.equal(touched, ahead, 'nothing drawn as the fingers touch: it was ready');
-        await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20]));
-        assert.equal(await drawnOff(), touched, 'nothing more drawn as they move: the next space placed as it was drawn');
-        const ghost = await page.evaluate(() => [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' '));
-        assert.match(ghost, /Work/, 'the next space beside the one shown');
+        // The neighbour is placed on the next animation frame. Read it and lift in that frame, before
+        // the runner gets control back, preserving the speed of the three trackpad samples.
+        const flick = () => page.evaluate(async () => {
+          T.rtWheelPhase('began');
+          await T.rtTrackpadRun('.space-title .title', [20, 20, 20]);
+          await T.rtFrames(1);
+          const ghost = [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' ');
+          const drawn = (window as any).__offscreen as number;
+          T.rtFlickLift(3, 20);
+          return { ghost, drawn };
+        });
+        const first = await flick();
+        assert.equal(first.drawn, touched, 'nothing more drawn as they move: the next space placed as it was drawn');
+        assert.match(first.ghost, /Work/, 'the next space beside the one shown');
         // Let go still moving: on to Work (Dia's, a short swipe's speed enough). Then, touched again, the space beyond it
         // (Studio) changed before the fingers move: drawn anew, as it is now.
-        await page.evaluate(() => { T.rtWheelPhase('ended'); });
         await page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0 && T.rtVmFull().space === 'work', null, { timeout: scaled(2000) });
         // Both sides of Work become ready even if no state message or redraw
         // follows the brief hold at the end of the first swipe.
@@ -300,12 +308,9 @@ for (const [name, engine] of ENGINES) {
           r.mock.state = { ...r.mock.state, spaces: r.mock.state.spaces.map((sp: any) => (sp.id === 'studio' ? { ...sp, name: 'Studio Renamed' } : sp)) };
           r.host.setState(r.mock.state);
         });
-        await page.evaluate(() => T.rtWheelPhase('began'));
-        await page.evaluate(() => T.rtTrackpadRun('.space-title .title', [20, 20, 20]));
-        assert.ok(await drawnOff() > again, 'Studio changed since the touch: drawn again');
-        const renamed = await page.evaluate(() => [...(window as any).__rt.target.querySelectorAll('.m-swipe-ghost')].map((g: Element) => g.textContent ?? '').join(' '));
-        assert.match(renamed, /Studio Renamed/, `as it is now, never as it was drawn at the touch: ${renamed.replace(/\s+/g, ' ').slice(0, 120)}`);
-        await page.evaluate(() => { T.rtWheelPhase('ended'); });
+        const renamed = await flick();
+        assert.ok(renamed.drawn > again, 'Studio changed since the touch: drawn again');
+        assert.match(renamed.ghost, /Studio Renamed/, `as it is now, never as it was drawn at the touch: ${renamed.ghost.replace(/\s+/g, ' ').slice(0, 120)}`);
         await page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0, null, { timeout: scaled(2000) });
         await page.evaluate(() => { (window as any).__restoreShadow(); T.unmountRuntime(); });
       });
@@ -2215,9 +2220,16 @@ for (const [engineName, engine] of ENGINES) {
         await ev(() => T.rtDispatch('library.section', 'spaces'));
         await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return r.classList.contains('library-wide') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: scaled(2000) });
         // (The swipe begun in the task that starts the slide out of Spaces: the two at once on any machine.)
-        await ev(() => { (window as any).__told = T.rtResizing().length; T.rtDispatch('library.section', 'archive'); T.rtWheelPhase('began'); return T.rtTrackpadRun('.library .lib-main', Array(24).fill(20)); });
-        const overlapped = await ev(() => document.querySelector('.arcadia')!.hasAttribute('m-library-swipe'));
-        await ev(() => T.rtWheelPhase('ended'));
+        const overlapped = await ev(async () => {
+          (window as any).__told = T.rtResizing().length;
+          T.rtDispatch('library.section', 'archive');
+          T.rtWheelPhase('began');
+          await T.rtTrackpadRun('.library .lib-main', Array(24).fill(20));
+          await T.rtFrames(1);
+          const swiping = document.querySelector('.arcadia')!.hasAttribute('m-library-swipe');
+          T.rtFlickLift(24, 20);
+          return swiping;
+        });
         const shut = await page.waitForFunction(() => { const r = document.querySelector('.arcadia')!; return !(window as any).__rt.runtime.vm.library.open && !r.hasAttribute('m-library-swipe') && !r.hasAttribute('m-library-wide-slide'); }, null, { timeout: 3000 * SLOW }).then(() => true, () => false);
         assert.ok(shut, `the swipe back out closed the Library, both slides over (${JSON.stringify(await ev(() => { const r = document.querySelector('.arcadia')!; return { open: (window as any).__rt.runtime.vm.library.open, section: (window as any).__rt.runtime.vm.library.section, swipe: r.hasAttribute('m-library-swipe'), wide: r.getAttribute('m-library-wide-slide'), told: T.rtResizing().slice((window as any).__told).map(([on]) => on) }; }))})`);
         assert.equal(overlapped, true, 'the swipe under way');
