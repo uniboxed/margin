@@ -357,6 +357,9 @@ export function installSplit(rt: Rt) {
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let laidOut = '';
+  // After the first frame a divider drag only changes the weights of its two neighbours.
+  // Any intervening render invalidates these references and rechecks the tree and floors.
+  let pair: [HTMLElement, HTMLElement] | null = null;
   let shape = '';
   // A pane opened to fit its app by its arrow (docs/FLEX-SPLIT.md step 1): the split's id, the pane's item, its app's
   // minimum when it opened (kept while it's open: an app may say a smaller one once it's wide, Reminders 570 narrow, 350
@@ -960,7 +963,21 @@ export function installSplit(rt: Rt) {
       rt.cancel(timer);
       frame = 0;
       if (!drag) return;
-      sync(rt.vm);
+      const { el, index, ratios } = drag;
+      if (pair && el.isConnected && pair[0].isConnected && pair[1].isConnected) {
+        pair[0].style.flexGrow = String(round4(ratios[index]));
+        pair[1].style.flexGrow = String(round4(ratios[index + 1]));
+        let acc = 0;
+        for (let i = 0; i <= index; i++) acc += ratios[i];
+        const now = String(Math.round(acc * 100));
+        if (el.getAttribute('aria-valuenow') !== now) el.setAttribute('aria-valuenow', now);
+        laidOut = ''; // A release back at the first frame's ratios must still reconcile.
+      } else {
+        sync(rt.vm);
+        const group = el.parentElement;
+        const kids = group && el.isConnected ? kidsOf(group) : [];
+        pair = kids.length === ratios.length && kids[index + 1] ? [kids[index], kids[index + 1]] : null;
+      }
       view.flushLayout?.();
     };
     frame = rt.win.requestAnimationFrame(apply);
@@ -974,6 +991,7 @@ export function installSplit(rt: Rt) {
     view.rootElement()?.classList.remove('m-split-resizing');
     if (frame) { rt.win.cancelAnimationFrame(frame); rt.cancel(timer); frame = 0; }
     drag = null;
+    pair = null;
     if (!told) return;
     held = { split: id, key, ratios: ratios.map(round4), until: Date.now() + 2000 };
     sync(rt.vm);
@@ -1169,7 +1187,7 @@ export function installSplit(rt: Rt) {
   }
 
   return {
-    afterRender(vm: ViewModel) { if (!drag) sync(vm); },
+    afterRender(vm: ViewModel) { pair = null; if (!drag) sync(vm); },
     focusToward,
     moveToward,
     dropAt,

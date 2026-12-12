@@ -666,8 +666,7 @@ pub enum Input {
         window: i64,
         on: bool,
         divider: bool,
-        /// The page area's size (page points) the hosted window keeps while it follows, only its place following
-        /// (a theme switch's card motion); None: it follows the page area.
+        /// The largest page area during a theme switch, in points. None for an ordinary drag.
         keep: Option<(f64, f64)>,
     },
     /// A Margin window's page area changed, read through the ports (a window with no page in the core: the tests').
@@ -1004,8 +1003,8 @@ pub(crate) struct Core {
     showing_at: RefCell<std::collections::HashMap<String, String>>,
     resizing: Cell<Option<i64>>,
     following: Cell<bool>,
-    /// The page area's size the one shown keeps while it follows (`SidebarResizing`'s `keep`); None: it follows.
-    keeping: Cell<Option<(f64, f64)>>,
+    /// How the host uses a theme switch's largest page area. None for a drag.
+    keeping: Cell<Option<page_area::FollowSize>>,
     placing: Cell<bool>,
     /// Hosts asked for (`host`, any window's), counted: a show that waited for its copy outside the queue reads
     /// whether another window's show took the engine meanwhile.

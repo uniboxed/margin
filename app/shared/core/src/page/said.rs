@@ -37,9 +37,7 @@ pub enum Said {
     Want,
     /// The window's own full screen toggled (`window.fullscreen`).
     FullScreen,
-    /// The sidebar's edge (or a split's divider) dragged, or let go. `keep`: the page area's size (page points) the
-    /// hosted window keeps while it follows, only its place following each frame (a theme switch's card motion: the
-    /// motion's largest page area, so its window is never resized frame by frame); None: it follows the page area.
+    /// A drag or theme switch began or ended. `keep` is the largest page area during a switch.
     Resizing { on: bool, divider: bool, keep: Option<(f64, f64)> },
     /// The trackpad's tick: its alignment (a detent, a step), or a level's change (`level`: Edit Theme Color's texture,
     /// M2.9 step 6).

@@ -376,6 +376,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onWarn: (message) => warn(message),
   });
   drawsSettingsNav = view.reads('settingsTab');
+  const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
   const motion = createRowMotion(view, win, { skip: () => !!behaviors.drag?.active?.() });
 
@@ -647,9 +648,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     attr('m-space-blend-background', at?.palette ? '' : null);
   }
 
-  function render() {
-    if (destroyed) return vm;
-    const raw = host.getState();
+  function applyThemeSettings(raw: ReturnType<typeof host.getState>) {
     const own = themeSettings(raw);
     const key = JSON.stringify(own ?? null);
     if (key !== savedKey) {
@@ -657,6 +656,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       settings = resolveSettings(theme.manifest, own);
       theme.setSettings?.(own);
     }
+  }
+
+  function render() {
+    if (destroyed) return vm;
+    const raw = host.getState();
+    applyThemeSettings(raw);
     const state = viewState(raw);
     const prev = vm;
     vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
@@ -1610,6 +1615,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     /** Shown ahead of the state: the theme's settings (a width being dragged, `live`, or just saved). */
     setThemeSettings(values, { live = false } = {}) {
       pending.themeSettings = values ? { values, live, until: Date.now() + PENDING_MS } : null;
+      // A sidebar drag changes only the theme variables. Keep the model current for a state push during the
+      // drag, without rebuilding every tab or running unrelated afterRender hooks for each pointer move.
+      // Templates binding settings still get a full draw. Release always reconciles and saves as usual.
+      if (live && !destroyed && vm && !bindsSettings) {
+        const direct = behaviors.resize.sizeBoxes();
+        if (!direct) applyThemeSettings(host.getState());
+        const liveSettings = direct ? { ...vm.settings, ...values } : settings;
+        vm = Object.freeze({ ...vm, settings: Object.freeze(liveSettings) });
+        if (vm.split) behaviors.split?.afterRender(vm);
+        return;
+      }
       render();
     },
     /** Anything under way that a sidebar out over the page waits for (sidebar.js isBusy). */

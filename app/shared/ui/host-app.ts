@@ -1161,7 +1161,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // A split's divider dragged, or let go (behaviors/split.ts): the same, every pane's window following its rect.
         case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
-          // (A theme switch's card motion: the page area's size its window keeps meanwhile, moved only: overlay.ts movingSwap.)
+          // (The largest page area of a theme switch's moving card, overlay.ts movingSwap.)
           const keep = arg.on && arg.keep && Number.isFinite(arg.keep.width) && Number.isFinite(arg.keep.height) && arg.keep.width > 0 && arg.keep.height > 0
             ? { width: arg.keep.width, height: arg.keep.height } : null;
           void post('perform', { name, arg: keep ? { on: arg.on, keep } : { on: arg.on } }).catch(() => {});

@@ -696,6 +696,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | `m-input` | `palette`, `space-name`, `space-emoji`, `launcher`, `preview` (Quick Tab's field, in the `preview` part), `setting-number`, `setting-toggle`, `setting-choice` (a `<select>`), `setting-list` (a `<textarea>`), `setting-shortcut`, `setting-color` (a colour well) | Margin's own fields (the only inputs allowed): typing, keys, focus |
 | `m-peek` | `left`, `right`, `top`, `bottom` | the hover zone that brings a hidden sidebar out (`--m-reveal-zone` is its size) |
 | `m-resize` | `sidebar` | drags the `sidebarWidth` setting; double-click resets it |
+| `m-resize-box` | `width`, `inset` | optional shortcut for a docked sidebar and page aligned exactly at `sidebarWidth` |
 | `m-drag` | `tab`, `pin`, `folder`, `space` | the row can be dragged |
 | `m-drop` | `tabs`, `pins`, `folder`, `space` | where a drag can land |
 | `m-rename` | `space`, `folder`, `tab` | double-click edits the name in place |
@@ -708,6 +709,12 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 Right-clicking a row with `m-drag` (or an action's row, or the space's
 name) opens its menu. A mouse press on a tab, an open pin or a chip
 switches at once.
+
+For a layout like Arcadia's, mark the sidebar with `m-resize-box="width"` and the page, its edge, loader and
+launcher with `m-resize-box="inset"`. During a hosted drag Margin writes the width in pixels to those elements
+directly, using `left` or `right` for the inset. This avoids updating the styles of every tab. Keep your usual
+`--m-sidebar-width` CSS for the initial width, other modes and release. Leave these markers out if a gutter, a mask
+or another element needs that variable during the drag. A template binding `settings` always gets a full update.
 
 A double-click on an empty part of your sidebar opens the command palette,
 as the palette's key does (Arc's sidebar does this). You have nothing to

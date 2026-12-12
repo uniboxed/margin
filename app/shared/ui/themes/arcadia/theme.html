@@ -4,22 +4,22 @@
        The page card: the browser's page goes in its box (Margin's <m-page>).
        Its huge spread shadow is the frame around it, in the space's tint,
        so the card itself stays clear. -->
-  <m-page class="page"></m-page>
+  <m-page class="page" m-resize-box="inset"></m-page>
 
   <!-- The page card while an item opens (Margin.app says so on the root:
        m-page-state="loading"): opaque, exactly over the page's place, with
        the "page-loader" part in it. Empty, and drawing nothing, otherwise. -->
-  <m-page-loader class="page-loader"></m-page-loader>
+  <m-page-loader class="page-loader" m-resize-box="inset"></m-page-loader>
 
   <!-- The launcher (Margin's new-tab page, Margin.app's page area with nothing in it, its Settings tab), in the page
        card: before the sidebar, so the sidebar out over the page lies over it as over any page. -->
-  <m-launcher class="launcher-slot"></m-launcher>
+  <m-launcher class="launcher-slot" m-resize-box="inset"></m-launcher>
 
   <!-- The hover zone at the sidebar's edge that brings a hidden sidebar out (m-peek: written for the left; Margin turns
        it round with the sidebar on the right, the zone placed there in theme.css). -->
   <div class="peek-zone" m-peek="left" aria-hidden="true"></div>
 
-  <aside class="margin-sidebar" aria-label="Margin" m-swipe="spaces" m-ground="float">
+  <aside class="margin-sidebar" m-resize-box="width" aria-label="Margin" m-swipe="spaces" m-ground="float">
     <header class="top">
       <m-window-controls class="window-controls"></m-window-controls>
       <m-if test="window.pinnedOpen">
@@ -379,7 +379,7 @@
 
   <!-- The card's soft shadow, above the sidebar so it also falls on its edge,
        and the page-load pill in the frame's top strip. -->
-  <div class="card-edge" aria-hidden="true">
+  <div class="card-edge" m-resize-box="inset" aria-hidden="true">
     <div class="loader"><div class="loader-bar"></div></div>
     <!-- Margin's trackpad gestures on the page (pull to refresh at the top,
          swipe back and forward at the sides): a dark round badge that comes
