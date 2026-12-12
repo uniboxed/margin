@@ -2502,7 +2502,7 @@ for (const [engineName, engine] of ENGINES) {
           line: document.querySelector('.lib-empty-text')?.textContent?.trim() ?? null,
         }));
         const a = await read();
-        assert.deepEqual(a.sections.map(([l]) => l), ['Media', 'Downloads', 'Easels', 'Spaces', 'Boosts', 'Archived Tabs', 'Link Routing', 'Preview', 'Quick Windows'], 'Arc\'s rail, in its order');
+        assert.deepEqual(a.sections.map(([l]) => l), ['Link Routing', 'Media', 'Downloads', 'Easels', 'Spaces', 'Boosts', 'Archived Tabs']);
         assert.deepEqual(a.sections.find(([, on]) => on)?.[0], 'Archived Tabs', 'Archived Tabs first');
         assert.deepEqual([a.placeholder, a.filter], ['Search Archive…', true]);
         assert.deepEqual(a.days, ['Today', '1 week ago']);

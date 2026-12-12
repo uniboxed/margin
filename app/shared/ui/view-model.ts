@@ -34,7 +34,7 @@ import type { InstalledApp } from '../../../extension/shared/apps.ts';
 import { CONFIRM_LABEL, SPACE_COLORS, menuItems } from './behaviors/menu-items.ts';
 import type { MenuTarget } from './behaviors/menu-items.ts';
 import { SETTINGS_CATEGORIES, categoryNamed, fieldsIn, settingsFields } from './settings-form.ts';
-import { selectBackgroundMedia, type MediaSource } from '../../../extension/shared/media.ts';
+import { backgroundMedia, type MediaSource } from '../../../extension/shared/media.ts';
 import { pickerView } from './picker/view.ts';
 import type { PickerUi, PickerVm } from './picker/view.ts';
 
@@ -60,6 +60,7 @@ export type UiState = {
   toast?: { id: string, text: string } | null,
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
+  hiddenMedia?: { id: string, title: string }[],
   // The preview card and Quick Tab (docs/PEEK-SPLIT.md §2, §3; Margin.app's `peek` push, ui/behaviors/card.ts; the
   // runtime's own names, `peek` and `littleArc`, kept): `loading` until its window is in place, `closing` as it goes,
   // `query` Quick Tab's field; `from` the clicked link's box in the page area (ui/card-motion.ts), `growing` while it
@@ -224,7 +225,7 @@ export type LibraryRow = ArchiveRow & { address: string };
 export type LibraryItem = { kind: 'day', id: string, day: true, label: string } | (LibraryRow & { kind: 'archived', day: false });
 /** The Library's rail (Arc's, in its order) and the shown section (LibraryView). */
 // (Arc's Easels left out: Margin won't have them, Tirth 2026-11-27.)
-export const LIBRARY_SECTIONS = Object.freeze(['media', 'downloads', 'easels', 'spaces', 'boosts', 'archive', 'routing', 'preview', 'quick'] as const);
+export const LIBRARY_SECTIONS = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive'] as const);
 export type LibraryView = {
   open: boolean,
   /** Drawn: open, or a swipe toward it shows it (its rows only then). */
@@ -406,7 +407,7 @@ export type ViewModel = {
   notice: NoticeView | null,
   prompt: PromptView | null,
   toast: ToastView | null,
-  media: MediaView | null,
+  media: MediaView | null, mediaDeck: MediaView[],
   preview: PreviewView | null,
   split: ActiveSplitView | null,
   gesture: GestureView | null,
@@ -634,7 +635,7 @@ function fresh(input: ViewModelInput): ViewModel {
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, site: null, siteHint: null, noMatches: false },
-      menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
+      menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], ui.theme?.id === 'arcadia'), newSpace: null,
     };
   }
@@ -946,7 +947,8 @@ function fresh(input: ViewModelInput): ViewModel {
         label: MENU_LABELS[ui.menu.kind] ?? 'Menu',
         items: items.map((i) => {
           const confirming = !!i.confirm && ui.menu?.confirming === i.id;
-          return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: i.icon ?? '' };
+          const icon = ui.theme?.id === 'arcadia' ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
+          return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: icon ?? '' };
         }),
         hasItems: true,
         arc: ui.menu.look === 'arc',
@@ -1059,19 +1061,22 @@ function fresh(input: ViewModelInput): ViewModel {
       pausedAt: null,
     });
   }
-  const pickedMedia = selectBackgroundMedia(mediaSources, { activeTabId: current?.id ?? null, activeBundleId, now });
-  let media: MediaView | null = null;
-  if (pickedMedia) {
+  const eligible = backgroundMedia(mediaSources, { activeTabId: current?.id ?? null, activeBundleId, now });
+  const mediaDeck: MediaView[] = [];
+  const limit = ui.theme?.id === 'arcadia' ? 4 : 1;
+  for (const pickedMedia of eligible) {
+    const title = String(pickedMedia.title || 'Media').slice(0, 140);
+    if (ui.hiddenMedia?.some(m => m.id === pickedMedia.id && m.title === title)) continue;
     const liveTab = pickedMedia.source === 'tab' && Number.isInteger(pickedMedia.tabId) ? state.tabs[pickedMedia.tabId as number] : null;
     const rawIcon = pickedMedia.icon ?? (liveTab ? V.iconFor(state, liveTab) : pickedMedia.bundleId ? appIcon((state as any).apps, pickedMedia.bundleId) : null);
     const validArt = checkIconUrl(pickedMedia.artwork) ? pickedMedia.artwork : null;
     const validIcon = checkIconUrl(rawIcon) ? rawIcon : null;
     const { letter, color } = V.letterAvatar(pickedMedia.subtitle || pickedMedia.title || 'M');
-    media = {
+    mediaDeck.push({
       id: pickedMedia.id,
       source: pickedMedia.source,
       tabId: pickedMedia.tabId ?? null,
-      title: String(pickedMedia.title || 'Media').slice(0, 140),
+      title,
       subtitle: String(pickedMedia.subtitle || '').slice(0, 100),
       artwork: validArt,
       icon: validIcon,
@@ -1082,7 +1087,8 @@ function fresh(input: ViewModelInput): ViewModel {
       muted: !!pickedMedia.muted,
       canPrev: !!pickedMedia.canPrev,
       canNext: !!pickedMedia.canNext,
-    };
+    });
+    if (mediaDeck.length === limit) break;
   }
 
   let preview: PreviewView | null = null;
@@ -1159,7 +1165,7 @@ function fresh(input: ViewModelInput): ViewModel {
     notice,
     prompt,
     toast,
-    media,
+    media: mediaDeck[0] ?? null, mediaDeck,
     preview,
     split,
     gesture,
@@ -1200,7 +1206,7 @@ const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 // The Library (Arc's, docs/ARC-SIDEBAR.md "The ends of the spaces"): its rail's words, each section's search
 // placeholder (as Arc's), and the words of a section Margin has nothing for yet.
-const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Routing', preview: 'Preview', quick: 'Quick Windows', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
+const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Routing', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
 const LIBRARY_SEARCH: Record<string, string> = { media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
 // (Arc's own words, read from its app: docs/ARC-SIDEBAR.md "The Library's sections". Media's names no app.)
 const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, after?: string }> = {
@@ -1248,7 +1254,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     shown: !!ui?.open || !!ui?.peek,
     section,
     sections: LIBRARY_SECTIONS.map(id => ({ id, label: LIBRARY_LABELS[id], active: id === section,
-      downloads: id === 'downloads', extra: ['easels', 'routing', 'preview', 'quick'].includes(id) })).filter(s => expanded || !s.extra),
+      downloads: id === 'downloads', extra: id === 'routing' || id === 'easels' })).filter(s => expanded || !s.extra),
     boosts: section === 'boosts',
     search: expanded ? isArchive : !!LIBRARY_SEARCH[section] && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
     filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,

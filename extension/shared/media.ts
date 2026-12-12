@@ -36,15 +36,21 @@ export const graceOver = (s: Pick<MediaSource, 'playing' | 'pausedAt'>, now: num
  */
 export function selectBackgroundMedia(
   sources: readonly (MediaSource | null | undefined)[],
-  { activeTabId = null, activeBundleId = null, now = Date.now() }: { activeTabId?: number | string | null, activeBundleId?: string | null, now?: number } = {},
+  options: { activeTabId?: number | string | null, activeBundleId?: string | null, now?: number } = {},
 ): MediaSource | null {
+  return backgroundMedia(sources, options)[0] ?? null;
+}
+
+export function backgroundMedia(
+  sources: readonly (MediaSource | null | undefined)[],
+  { activeTabId = null, activeBundleId = null, now = Date.now() }: { activeTabId?: number | string | null, activeBundleId?: string | null, now?: number } = {},
+): MediaSource[] {
   const eligible = sources.filter((s): s is MediaSource => {
     if (!s) return false;
     if (s.source === 'tab' && activeTabId != null && s.tabId === activeTabId) return false;
     if (s.source === 'app' && activeBundleId && s.bundleId && s.bundleId === activeBundleId) return false;
     return !graceOver(s, now);
   });
-  if (!eligible.length) return null;
   eligible.sort((a, b) => Number(b.playing) - Number(a.playing) || b.updatedAt - a.updatedAt);
-  return eligible[0];
+  return eligible;
 }

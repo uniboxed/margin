@@ -282,6 +282,9 @@ for (const [name, engine] of ENGINES) {
         const dev = panel.getByRole('button', { name: 'Developer Mode', exact: true });
         if (id === 'arcadia') {
           assert.equal(await dev.getAttribute('aria-pressed'), 'false');
+          assert.equal(await panel.locator('.site-actions button').count(), 4);
+          assert.equal(await panel.locator('footer span').textContent(), 'HTTP · localhost:3000');
+          assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
           assert.ok(await dev.evaluate(el => {
             const track = getComputedStyle(el, '::after');
             return parseFloat(track.width) > parseFloat(track.height);
@@ -313,6 +316,7 @@ for (const [name, engine] of ENGINES) {
         await bar.locator('[data-tool=controls]').click();
         if (id === 'arcadia') {
           assert.equal(await dev.getAttribute('aria-pressed'), 'true');
+          assert.equal(await panel.locator('.site-pin').getAttribute('aria-label'), 'Reader');
           assert.equal(await panel.locator('[data-tool=camera],[data-tool=inspector],[data-tool=extensions]').count(), 0);
         }
         await click('Developer Mode');

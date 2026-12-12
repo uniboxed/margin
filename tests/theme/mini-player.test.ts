@@ -46,6 +46,10 @@ for (const [name, engine] of ENGINES) {
         await ev((m) => T.rtSetUi({ media: m as any }), [source(bg)]);
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1, 'a tab playing in the background: shown');
         assert.equal(await ev(() => T.rtVisible('.mini-player')), true, 'on screen');
+        if (id === 'arcadia') {
+          assert.equal(await page.locator('.mini-title').isVisible(), false);
+          await page.locator('.mini-player').hover();
+        }
         assert.equal(await ev(() => T.rtVisible('.mini-title')), true);
         assert.deepEqual(await ev(() => T.rtText('.mini-title')), ['Background Song']);
         assert.deepEqual(await ev(() => T.rtText('.mini-sub')), ['The Band']);
@@ -77,6 +81,20 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await ev(() => T.rtCount('.mini-player')), 0, 'paused over 30 s ago: gone');
         await ev((m) => T.rtSetUi({ media: m as any }), [source(bg), source(bg + 1000, { artwork: 'https://evil.example/a.jpg' })]);
         assert.equal(await ev(() => T.rtCount('.mini-player')), 1);
+        if (id === 'arcadia') {
+          await page.locator('.mini-player').hover();
+          const cards = page.locator('.mini-card');
+          assert.equal(await cards.count(), 2);
+          const second = cards.locator('[aria-label="Mute or unmute"]').nth(1);
+          const target = await cards.nth(1).getAttribute('data-media-id');
+          await second.click();
+          const command = (await ev(() => T.rtSent())).at(-1)!;
+          assert.equal(command[0], 'muteTab');
+          assert.equal('tab:' + command[1].tabId, target);
+          await cards.nth(1).getByRole('button', { name: 'Hide player' }).click();
+          assert.equal(await cards.count(), 1);
+          assert.deepEqual((await ev(() => T.rtSent())).at(-1), command, 'dismissing leaves playback and the tab alone');
+        }
         await ev(() => T.rtSetUi({ media: [] }));
         assert.equal(await ev(() => T.rtCount('.mini-player')), 0, 'no sources: gone');
         assert.deepEqual(errors, []);

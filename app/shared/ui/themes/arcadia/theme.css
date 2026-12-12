@@ -580,6 +580,18 @@
 .margin-sidebar.m-swiping .space-pane { will-change: transform; transform: translateX(var(--m-swipe-offset, 0px)); }
 .margin-sidebar.m-settling .space-pane { transform: translateX(var(--m-swipe-offset, 0px)); animation: arcadia-swipe-settle var(--m-swipe-settle, 0s) forwards; }
 
+.tab-viewport { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.margin-sidebar .scroll-jump {
+  position: absolute; z-index: 3; left: calc(50% - 14px); width: 28px; height: 28px;
+  display: grid; place-items: center; border-radius: 50%; color: var(--panel-fg);
+  background: color-mix(in srgb, var(--space-shown) 18%, var(--panel)); box-shadow: 0 2px 8px #0003;
+}
+.scroll-jump.up { top: 5px; }
+.scroll-jump.down { bottom: 6px; }
+.scroll-jump svg { width: 15px; height: 15px; stroke-width: 1.9; }
+.margin-sidebar .scroll-jump:hover { background: var(--panel); }
+.scroll-jump[hidden], .m-dragging .scroll-jump, .m-swipe-ghost .scroll-jump { display: none; }
+
 /* One list for the pinned area and the tabs; it scrolls under the top and
    the bottom bar, never the page. The one place that rubber-bands. */
 .margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 5px var(--pad) 8px; overflow-y: auto; overscroll-behavior: contain; }
@@ -929,104 +941,85 @@
 
 /* ---- Right-click menus (Margin's <m-menu>, the "menu" part) ----------------- */
 
-/* A small rounded panel; the row under the pointer (or the arrow keys) is
-   filled with the accent. */
 .tab-menu {
-  min-width: 190px;
-  max-width: calc(100vw - 8px);
-  /* Many folders, many items: it scrolls, its last ones stay reachable. */
+  --ground: color-mix(in srgb, var(--space-color) 3%, white);
+  --selection: color-mix(in srgb, var(--space-color) 32%, #edf3f5);
+  --key: color-mix(in srgb, var(--space-color) 54%, #344452);
+  min-width: min(212px, 100vw - 8px);
+  max-width: min(330px, 100vw - 8px);
   max-height: calc(100vh - 8px);
-  overflow-x: hidden;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: none;
-  padding: 5px;
-  border-radius: 10px;
-  background: var(--panel);
-  box-shadow: 0 0 0 0.5px var(--panel-edge), 0 10px 30px rgba(0, 0, 0, 0.22), 0 2px 6px rgba(0, 0, 0, 0.08);
+  padding: 6px;
+  border-radius: 13px;
+  background: var(--ground);
+  box-shadow: 0 0 0 .5px var(--panel-edge), 0 10px 28px #0003, 0 2px 6px #0001;
   color: var(--panel-fg);
   -webkit-font-smoothing: antialiased;
 }
+@media (prefers-color-scheme: dark) {
+  .tab-menu {
+    --ground: color-mix(in srgb, var(--space-color) 10%, #111115);
+    --selection: color-mix(in srgb, var(--space-color) 32%, #35353a);
+    --key: color-mix(in srgb, var(--space-color) 55%, white);
+  }
+}
 .menu-slot:focus { outline: none; }
 .tab-menu .menu-item {
-  display: block;
-  width: 100%;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 6px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  text-align: left;
-  font-size: 13px;
-  font-weight: 400;
-  outline: none;
+  display: flex; align-items: center;
+  width: 100%; height: 28px; padding: 0 8px;
+  text-align: left; white-space: nowrap;
+  font-size: 13px; font-weight: 480;
+  border-radius: 7px; outline: none;
 }
-.tab-menu:not(.arc) { min-width: 205px; max-width: min(330px, calc(100vw - 8px)); }
-.tab-menu:not(.arc) .menu-item[data-icon=group]::after,
-.tab-menu:not(.arc) .menu-item[data-icon=return]::before {
+.tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tab-menu .menu-icon { flex: none; width: 25px; display: flex; }
+.tab-menu .menu-icon:empty { display: none; }
+.tab-menu .menu-icon svg {
+  width: 16px; height: 16px; fill: none; stroke: currentColor;
+  stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round;
+}
+.tab-menu .menu-item[data-icon^="group-"]::after {
   content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1.6px 1.6px 0 0;
-  transform: rotate(45deg); margin: 0 2px 0 10px; opacity: .8;
+  transform: rotate(45deg); margin: 0 2px 0 12px; opacity: .65;
 }
-.tab-menu:not(.arc) .menu-item[data-icon=return]::before { transform: rotate(-135deg); margin: 0 9px 0 1px; }
-.tab-menu:not(.arc) .menu-item[data-icon=return] { font-weight: 600; }
+.tab-menu .menu-item[data-icon=return] { font-weight: 600; }
+.tab-menu .menu-item.danger { color: #bf293b; }
+@media (prefers-color-scheme: dark) { .tab-menu .menu-item.danger { color: #ff959e; } }
+.tab-menu .menu-keys { flex: none; color: var(--key); font-size: 13px; font-weight: 500; letter-spacing: .04em; }
 m-menu:not([m-keyboard]) .tab-menu .menu-item:hover,
-m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--accent); color: var(--on-accent); }
-.menu-separator { height: 1px; margin: 5px 10px; background: var(--panel-line); }
-/* In at once and faded out, as Arc's (macOS's own menus: about 117 ms out, measured on screen; docs/ARC-MOTION.md).
-   (Margin keeps the menu while it fades: m-menu[m-closing], inert.) */
-m-menu[m-closing] { --m-exit: 1; } /* (Margin waits for the way out: themes README) */
-m-menu[m-closing] .tab-menu:not(.arc) { animation: arcadia-menu-out 120ms linear both; }
+m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--selection); }
+.menu-separator { height: 1px; margin: 4px 6px; background: var(--selection); }
+m-menu[m-closing] { --m-exit: 1; }
+m-menu[m-closing] .tab-menu { animation: arcadia-menu-out 120ms linear both; }
 @keyframes arcadia-menu-out { to { opacity: 0; } }
 
-/* "+" as Arc's (the theme's --m-add-menu: arc; Margin's menu.arc; M2.10, docs/ARC-SIDEBAR.md, read from Arc's popover):
-   a dark panel in the space's colour (Arc's #140f00 over its beige space) over the "+", its right edge on the
-   button's, an arrow down to it; rows 40 pt, 8 pt in, a glyph (Margin's own drawings, inline: the package loads nothing) in their first 39 pt, the
-   label white and semibold, the key at the right, muted; the row under the pointer or the keys in the space's colour,
-   dimmed (Arc's olive #625729); the groups apart by a hairline. Boost looks as Arc's (Tirth's choice) and does
-   nothing: their tooltips say so. The "+" turns into × while it's open. */
 .arcadia { --m-add-menu: arc; }
-.tab-menu.arc {
-  --arc-menu: color-mix(in srgb, var(--space-color) 10%, #0f0b00);
-  position: relative;
-  overflow: visible;
-  width: 210px;
-  min-width: 0;
-  max-height: none;
-  padding: 8px;
-  border-radius: 14px;
-  background: var(--arc-menu);
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 10px 30px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.15);
-  color: #fff;
-  translate: calc(-100% + 32px) -10px;
-}
-.tab-menu.arc::after { content: ""; position: absolute; right: 10px; bottom: -6px; width: 12px; height: 6px; background: var(--arc-menu); clip-path: polygon(0 0, 100% 0, 50% 100%); }
-/* Its motion Arc's (ArcMenu, read from its code and seen frame by frame; docs/ARC-MOTION.md): in, from 0.95 to its size
-   about its arrow's tip in 100 ms and from clear in 50 ms; out, back to 0.95 in 70 ms and clear in 50 ms; all
-   easeOutCubic. */
-.tab-menu.arc {
+m-menu[m-creation] .tab-menu {
+  position: relative; overflow: visible;
+  width: 210px; min-width: 0; max-height: none;
+  padding: 8px; border-radius: 14px;
   transform-origin: calc(100% - 16px) calc(100% + 6px);
   animation: arcadia-pop-grow 100ms var(--ease-out-cubic) both, arcadia-pop-show 50ms var(--ease-out-cubic) both;
 }
-m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-out-cubic) both, arcadia-pop-hide 50ms var(--ease-out-cubic) both; }
-@keyframes arcadia-pop-grow { from { scale: 0.95; } }
+m-menu[m-creation] .tab-menu::after {
+  content: ""; position: absolute; right: 10px; bottom: -6px; width: 12px; height: 6px;
+  background: var(--ground); clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+@media (max-height: 365px) {
+  m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; }
+  m-menu[m-creation] .tab-menu::after { display: none; }
+}
+m-menu[m-creation] .menu-item { height: 40px; padding: 0 10px 0 0; border-radius: 9px; font-size: 14px; font-weight: 570; }
+m-menu[m-creation] .menu-icon { width: 42px; justify-content: center; }
+m-menu[m-creation] .menu-icon svg { width: 22px; height: 22px; }
+m-menu[m-creation] .menu-separator { margin: 8px 5px; }
+m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var(--ease-out-cubic) both, arcadia-pop-hide 50ms var(--ease-out-cubic) both; }
+@keyframes arcadia-pop-grow { from { scale: .95; } }
 @keyframes arcadia-pop-show { from { opacity: 0; } }
-@keyframes arcadia-pop-shrink { to { scale: 0.95; } }
+@keyframes arcadia-pop-shrink { to { scale: .95; } }
 @keyframes arcadia-pop-hide { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .tab-menu, m-menu[m-closing] .tab-menu { animation: none; } }
-.tab-menu .menu-item { display: flex; align-items: center; }
-.tab-menu .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tab-menu:not(.arc) .menu-icon { display: none; }
-.tab-menu.arc .menu-item { height: 40px; padding: 0 7px 0 0; border-radius: 9px; font-size: 14px; font-weight: 600; color: #fff; }
-.tab-menu.arc .menu-icon { flex: none; display: grid; align-items: center; width: 39px; height: 22px; padding-left: 9px; }
-.tab-menu.arc .menu-icon .mi { display: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.tab-menu.arc .menu-item:is([data-icon="space"]) .mi-space, .tab-menu.arc .menu-item:is([data-icon="folder"]) .mi-folder,
-.tab-menu.arc .menu-item[data-icon="easel"] .mi-easel,
-.tab-menu.arc .menu-item:is([data-icon="boost"]) .mi-boost,
-.tab-menu.arc .menu-item:is([data-icon="split"]) .mi-split, .tab-menu.arc .menu-item:is([data-icon="tab"]) .mi-tab { display: block; }
-.tab-menu.arc .menu-keys { flex: none; color: rgba(255, 255, 255, 0.5); font-size: 13px; font-weight: 500; letter-spacing: 0.04em; }
-m-menu:not([m-keyboard]) .tab-menu.arc .menu-item:hover, m-menu[m-keyboard] .tab-menu.arc .menu-item:focus { background: color-mix(in srgb, var(--space-color) 45%, #2a2410); color: #fff; }
-.tab-menu.arc .menu-separator { height: 1px; margin: 8px 6px; background: rgba(255, 255, 255, 0.1); }
-.tab-menu.arc .menu-item.inert { cursor: default; }
+@media (prefers-reduced-motion: reduce) { m-menu .tab-menu { animation: none !important; } }
 .margin-sidebar .bar .add .plus-icon { transition: rotate 150ms var(--ease); }
 .arcadia:has(m-menu:not([m-closing]) .tab-menu.arc) .margin-sidebar .bar .add .plus-icon { rotate: 45deg; }
 
@@ -1610,51 +1603,48 @@ m-menu:not([m-keyboard]) .tab-menu.arc .menu-item:hover, m-menu[m-keyboard] .tab
 .split-row:hover .split-swap, .split-row:focus-within .split-swap { opacity: 0.8; }
 .split-row .split-swap:hover { opacity: 1; background: var(--press); color: var(--fg); }
 
-.mini-player {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 var(--pad) 6px;
-  padding: 6px 8px;
-  border-radius: 10px;
-  background: var(--field);
-  box-shadow: inset 0 0 0 1px var(--border);
-  flex: none;
+.mini-player { position: relative; z-index: 4; margin: 0 var(--pad) 6px; flex: none; height: 34px; }
+.mini-deck {
+  display: flex; flex-direction: column-reverse; gap: 5px;
+  position: absolute; inset: auto 0 0; max-height: min(287px, 80vh);
+  overflow-y: auto; overscroll-behavior: contain; border-radius: 10px;
+  box-shadow: 0 2px 8px #0001;
 }
-.mini-player.paused { opacity: 0.72; }
-.mini-info {
-  flex: 1 1 0;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: default;
+.mini-card {
+  box-sizing: border-box; position: relative; flex: none; display: flex; align-items: center; gap: 4px;
+  padding: 2px 6px; border-radius: 10px; color: var(--panel-fg);
+  background: color-mix(in srgb, var(--panel) 96%, var(--space-color));
 }
-.mini-art { width: 28px; height: 28px; border-radius: 6px; object-fit: cover; flex: none; display: grid; place-items: center; }
-.mini-art.letter { background: var(--letter, var(--accent)); color: #fff; font-size: 12px; font-weight: 600; }
-.mini-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.mini-title { font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.mini-sub { font-size: 11px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.mini-controls { display: flex; align-items: center; gap: 2px; flex: none; }
-.mini-btn {
-  display: grid;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--icon);
-  cursor: default;
+.mini-card.paused .mini-controls { opacity: .75; }
+.mini-info, .mini-btn, .mini-dismiss { display: grid; place-items: center; width: 28px; height: 30px; border-radius: 7px; }
+.mini-art { width: 17px; height: 17px; border-radius: 4px; object-fit: cover; display: grid; place-items: center; }
+.mini-art.letter { background: var(--letter, var(--accent)); color: white; font-size: 11px; font-weight: 600; }
+.mini-text { position: absolute; inset: 4px 35px auto 12px; display: flex; flex-direction: column; text-align: left; }
+.mini-title, .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 16px; }
+.mini-title { font-size: 13px; font-weight: 530; }
+.mini-sub { font-size: 11px; opacity: .68; }
+.mini-controls { flex: 1; display: flex; align-items: center; justify-content: space-between; }
+.mini-controls .mini-btn { margin-left: auto; }
+.mini-btn svg { width: 17px; height: 17px; stroke-width: 1.8; }
+.mini-btn.muted { position: relative; opacity: .48; }
+.mini-btn.muted::after { content: ""; position: absolute; width: 20px; height: 2px; background: currentColor; transform: rotate(-45deg); }
+.mini-dismiss { position: absolute; top: 4px; right: 6px; opacity: .65; }
+.mini-dismiss svg { width: 13px; height: 13px; }
+.mini-card button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
+.mini-player:not(:hover, :focus-within) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { display: none; }
+.mini-player:not(:hover, :focus-within):has(.mini-card + .mini-card)::before {
+  content: ""; position: absolute; inset: -6px 6px 0;
+  background: color-mix(in srgb, var(--panel) 75%, transparent); border-radius: 10px;
 }
-.mini-btn:hover { background: var(--press); color: var(--fg); }
-.mini-btn.muted { opacity: 0.45; }
+.mini-player:is(:hover, :focus-within) .mini-card { padding-top: 36px; }
+.mini-player:is(:hover, :focus-within) .mini-deck { background: var(--frame); box-shadow: 0 3px 18px #0002; }
+/* Give the scrollable stack room for whole cards, including their gaps. */
+@media (max-height: 480px) { .mini-deck { max-height: 214px; } }
+@media (max-height: 395px) { .mini-deck { max-height: 141px; } }
+@media (max-height: 315px) { .mini-deck { max-height: 68px; } }
+@media (prefers-reduced-motion: no-preference) {
+  .mini-player:is(:hover, :focus-within) .mini-text { animation: arcadia-pop-show 95ms ease-out; }
+}
 
 .toast-slot {
   position: fixed;
@@ -2702,7 +2692,7 @@ a.lc-row:hover { background: var(--hover); }
 .lib-range:hover, .lib-filter:hover { background: var(--hover); color: var(--fg); }
 .lib-range.active, .lib-filter.active { color: var(--on-accent); background: var(--accent); }
 
-/* Keep all nine sections visible on laptop displays, with a scroll fallback on short tiles. */
+/* Keep all seven sections visible on laptop displays, with a scroll fallback on short tiles. */
 .arcadia .library {
   --lib-label: color-mix(in srgb, var(--fg) 77%, transparent);
   --lib-label-on: var(--fg);
@@ -2713,13 +2703,25 @@ a.lc-row:hover { background: var(--hover); }
   justify-content: safe center; overflow-y: auto; overscroll-behavior: contain;
 }
 .arcadia:not([m-sidebar-fixed]) .library .lib-section {
-  height: clamp(49px, calc(10vh - 9px), 80px); flex: none;
+  height: clamp(47px, calc(13vh - 10px), 80px); flex: none;
   justify-content: center; padding: 0; gap: 5px;
 }
-.arcadia .lib-rail .li { width: 26px; height: 26px; --li-px: 26px; }
-.lib-symbol path { display: none; }
-[data-icon=easels] .lib-symbol .easels, [data-icon=routing] .lib-symbol .routing,
-[data-icon=preview] .lib-symbol .preview, [data-icon=quick] .lib-symbol .quick { display: block; }
+.arcadia .lib-rail .li { width: 32px; height: 32px; --li-px: 32px; }
+.lib-symbol > g { display: none; }
+[data-icon=easels] .lib-symbol .easels, [data-icon=routing] .lib-symbol .routing { display: block; }
+@media (prefers-reduced-motion: no-preference) {
+  .lib-section.active .routing { transform-origin: 50% 80%; animation: route-lift 565ms ease-out; }
+  .lib-section.active .branch { transform-origin: 6px 14px; animation: route-turn 565ms ease-out; }
+  .lib-section.active .sketch { stroke-dasharray: 34; animation: draw-note 565ms ease-out; }
+}
+@keyframes route-lift {
+  0%,100% { transform: none; }
+  20% { transform: translateY(1px) scale(1.06,.86); }
+  48% { transform: translateY(-2px) scale(.97,1.07); }
+  74% { transform: translateY(.5px); }
+}
+@keyframes route-turn { 0%,100% { transform: none; } 36% { transform: rotate(-26deg); } 68% { transform: rotate(6deg); } }
+@keyframes draw-note { from { stroke-dashoffset: 34; } to { stroke-dashoffset: 0; } }
 .arcadia[m-sidebar-fixed] .library .lib-rail { top: 8px; bottom: 82px; gap: 4px; }
 .arcadia[m-sidebar-fixed] .library .lib-section { flex: none; padding: 0; justify-content: center; }
 @media (max-height: 630px) {
@@ -2727,3 +2729,6 @@ a.lc-row:hover { background: var(--hover); }
   .arcadia .lib-rail .li { width: 21px; height: 21px; --li-px: 21px; }
 }
 [data-library-content] { position: absolute; inset: 0; color: var(--fg); }
+
+.pin-slash { width: 2px; height: 15px; flex: none; border-radius: 1px; background: currentColor; opacity: .36; transform: rotate(9deg); margin-inline: -5px; }
+.margin-sidebar .folder-icon .folder-mark { position: absolute; inset: 4px 0 auto 0; width: 100%; height: 11px; margin: 0; font: 10px/11px system-ui; transform: translateY(calc(2px * var(--fold))); }

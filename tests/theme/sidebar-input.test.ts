@@ -57,12 +57,20 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const menu = page.locator('m-menu .menu-item');
           assert.deepEqual(await delayedHighlights(menu), []);
           const focused = () => menu.evaluateAll((els) => els.findIndex((el) => el === document.activeElement));
-          await menu.nth(1).hover({ timeout: 4000 });
-          assert.equal(await focused(), 1);
+          const fills = () => menu.evaluateAll(els => els.slice(0, 2).map(el => getComputedStyle(el).backgroundColor));
           await page.mouse.move(1000, 500);
-          assert.equal(await focused(), -1, 'leaving the menu clears the highlight');
+          const plain = await fills();
+          await menu.nth(1).hover({ timeout: 4000 });
+          if (id === 'arcadia') {
+            assert.equal(await focused(), -1, 'pure pointer movement leaves focus on the menu');
+            assert.notEqual((await fills())[1], plain[1]);
+          } else assert.equal(await focused(), 1);
+          await page.mouse.move(1000, 500);
+          assert.equal(await focused(), -1);
+          assert.deepEqual(await fills(), plain, 'leaving the menu clears the highlight');
           await menu.first().hover({ timeout: 4000 });
-          assert.equal(await focused(), 0);
+          if (id === 'arcadia') assert.notEqual((await fills())[0], plain[0]);
+          else assert.equal(await focused(), 0);
           await page.keyboard.press('ArrowDown');
           assert.equal(await focused(), 1);
           assert.notEqual(await menu.first().evaluate((el) => getComputedStyle(el).backgroundColor),

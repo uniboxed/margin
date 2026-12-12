@@ -8,7 +8,10 @@ const paths = {
   back: 'M20 12H4m7-7-7 7 7 7',
   forward: 'M4 12h16m-7-7 7 7-7 7',
   reload: 'M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6',
-  controls: 'M3 7h4m4 0h10M3 17h10m4 0h4 M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  controls: 'M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM7 9h5m3 0h2M7 15h2m3 0h5M12 9a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M9 15a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
+  add: 'M12 5v14M5 12h14',
+  markdown: 'M3 6h18v12H3zM6 15V9l3 4 3-4v6m5-6v6m-2-2 2 2 2-2',
+  easel: 'M2 15 12 5c3-3 6-1 4 2L8 17c-2 3 0 5 3 2l6-6c3-3 5-1 3 2l-2 3q-3 5 4 2',
   boost: 'M3 18L15 6L18 9L6 21Z M12 9L15 12M5 3V9M2 6H8M18 16V20M16 18H20',
   copy: 'M9 9h11v12H9zM5 15H3V3h11v2',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0',
@@ -129,7 +132,7 @@ export function installToolbar(rt: Rt) {
         else if (validPin(p)) others.push(entry);
       } catch { /* Ignore a damaged preference. */ }
     }
-    const dispatch = (name: string) => { close(); rt.dispatch(name, undefined, 'behavior'); };
+    const dispatch = (name: string, arg?: number | string) => { close(); rt.dispatch(name, arg, 'behavior'); };
     const save = (patch: Record<string, unknown>) => { close(); void rt.send('updateSettings', { patch }); };
     const toggleDev = () => {
       if (!dev && sites.length >= 500) return rt.showToast('Turn off Developer Mode for another site first.');
@@ -187,11 +190,65 @@ export function installToolbar(rt: Rt) {
         popup.append(b);
         return b;
       }
-      if (!extensions) {
+      const compact = rt.themeInfo.id === 'arcadia';
+      // Keep commands available when a narrow toolbar hides its shortcuts.
+      const visible = (selector: string) => !!bar?.querySelector<HTMLElement>(selector)?.offsetWidth;
+      if (compact && !extensions) {
+        popup.className = 'site-card';
+        const actions = doc.createElement('section');
+        actions.className = 'site-actions';
+        const copyLink = visible('[data-tool=copy]')
+          ? button('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId))
+          : button('Copy URL', 'copy', copy);
+        actions.append(copyLink, button('Site Boosts', 'boost', () => dispatch('boost.open')));
+        if (!visible('[data-tool=camera]')) actions.append(button('Copy screenshot', 'camera', camera));
+        actions.append(button('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId)));
+        popup.append(actions);
+
+        // Use saved, profile-scoped pins immediately. Only ask Safari to
+        // enumerate its toolbar when the user opens the extension manager.
+        heading('Extensions');
+        const tiles = doc.createElement('section');
+        tiles.className = 'site-tiles';
+        for (const p of pins.slice(0, 7)) {
+          const tile = pinButton(p);
+          tile.className = 'site-pin';
+          tiles.append(tile);
+        }
+        const manage = button('Extensions…', 'add', () => { close(); tools(where, true); }, pins.length ? '' : 'Manage Extensions');
+        if (!pins.length) manage.className = 'site-manage';
+        tiles.append(manage);
+        popup.append(tiles);
+        heading('Settings');
+        function setting(label: string, icon: keyof typeof paths, title: string, detail: string, run: () => void) {
+          const b = button(label, icon, run, title);
+          b.className = 'site-setting';
+          const line = doc.createElement('small');
+          line.textContent = detail;
+          b.querySelector('span')!.append(line);
+          popup.append(b);
+          return b;
+        }
+        setting('Site permissions in Safari', 'permissions', 'Permissions', 'Manage in Safari', () => void perform('permissions'));
+        setting('Developer Mode', 'developer', 'Developer Mode', dev ? 'On' : 'Off', toggleDev).setAttribute('aria-pressed', String(dev));
+        if (dev && !visible('[data-tool=inspector]')) {
+          row('Web Inspector', 'inspector', () => void perform('inspector'));
+          row('JavaScript Console', 'console', () => void perform('console'));
+        }
+        const footer = doc.createElement('footer');
+        const hostLabel = doc.createElement('span');
+        hostLabel.title = url.host;
+        hostLabel.dir = 'ltr';
+        hostLabel.textContent = url.protocol.slice(0, -1).toUpperCase() + ' · ' + url.host;
+        footer.append(hostLabel);
+        if (!dev) {
+          const toggle = button('Show toolbar above page', 'top', () => save({ pageToolbar: !above }));
+          toggle.setAttribute('aria-pressed', String(above));
+          footer.append(toggle);
+        }
+        popup.append(footer);
+      } else if (!extensions) {
         heading(url.host);
-        const compact = rt.themeInfo.id === 'arcadia';
-        // Keep commands available when a narrow toolbar hides its shortcuts.
-        const visible = (selector: string) => !!bar?.querySelector<HTMLElement>(selector)?.offsetWidth;
         const more = () => popup.append(doc.createElement('hr'));
         row('Site Boosts', 'boost', () => dispatch('boost.open'));
         row('Site permissions in Safari', 'permissions', () => void perform('permissions'));
@@ -202,11 +259,11 @@ export function installToolbar(rt: Rt) {
         }
         if (!visible('[data-tool=camera]')) {
           more();
-          if (!compact || above || pins.length) row('Copy URL', 'copy', copy);
+          row('Copy URL', 'copy', copy);
           row('Copy screenshot', 'camera', camera);
         }
         if (!visible('[data-tool=extensions]')) row('Extensions…', 'extensions', () => { close(); tools(where, true); });
-        if (!dev && !compact) {
+        if (!dev) {
           more();
           row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
         }
@@ -241,9 +298,18 @@ export function installToolbar(rt: Rt) {
       root.append(popup);
       const rect = where.getBoundingClientRect();
       const pill = where.closest('.address-bar');
-      const left = pill && rt.themeInfo.id === 'arcadia' ? pill.getBoundingClientRect().left : rect.left;
-      popup.style.left = Math.max(6, Math.min(left, rt.win.innerWidth - popup.offsetWidth - 6)) + 'px';
-      popup.style.top = Math.max(6, Math.min(rect.bottom + 5, rt.win.innerHeight - popup.offsetHeight - 6)) + 'px';
+      const center = rect.left + rect.width / 2;
+      const bounds = compact ? where.closest('m-page-toolbar')?.getBoundingClientRect() : null;
+      const from = bounds ? Math.min(bounds.right, center + 50) - popup.offsetWidth
+        : compact ? pill?.getBoundingClientRect().left ?? rect.left : rect.left;
+      const left = Math.max(6, Math.min(from, rt.win.innerWidth - popup.offsetWidth - 6));
+      const top = Math.max(6, Math.min(rect.bottom + (compact ? 10 : 5), rt.win.innerHeight - popup.offsetHeight - 6));
+      popup.style.left = left + 'px';
+      popup.style.top = top + 'px';
+      if (compact && !extensions && top > rect.bottom && popup.scrollHeight <= popup.clientHeight) {
+        popup.style.setProperty('--tip', Math.round(center - left) + 'px');
+        popup.setAttribute('m-pointed', '');
+      }
       popup.querySelector('button')?.focus({ preventScroll: true });
       rt.panelChanged();
     };
@@ -277,11 +343,13 @@ export function installToolbar(rt: Rt) {
     for (const name of ['back', 'forward', 'reload'] as const) {
       bar.append(button(name[0].toUpperCase() + name.slice(1), name, () => dispatch('nav.' + name)));
     }
-    const address = button('Search or enter address', null, () => dispatch('palette.open'), url.href);
+    const compactBar = rt.themeInfo.id === 'arcadia';
+    const address = button('Search or enter address', null, () => dispatch('palette.open'), compactBar && !dev ? url.host : url.href);
     address.title = url.href;
     address.dir = 'ltr';
     address.className = 'm-tool-url';
-    bar.append(siteButton, address, button('Copy URL', 'copy', copy));
+    if (!compactBar) bar.append(siteButton);
+    bar.append(address, button('Copy URL', 'copy', copy));
     if (dev) {
       bar.setAttribute('m-developer', '');
       bar.append(button('Web Inspector', 'inspector', () => void perform('inspector')),
@@ -293,6 +361,7 @@ export function installToolbar(rt: Rt) {
     extensions.setAttribute('aria-haspopup', 'dialog');
     extensions.setAttribute('aria-expanded', 'false');
     bar.append(extensions);
+    if (compactBar) bar.append(siteButton);
     if (vm.window.side === 'right') bar.append(side);
     page.append(bar);
   }

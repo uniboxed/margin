@@ -91,6 +91,31 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 .arcadia m-site-panel [data-tool=developer]::after{content:'';margin-left:auto;flex:none;width:29px;height:18px;border-radius:12px;background:radial-gradient(circle at 9px center,white 6.5px,transparent 7.5px) #929499}
 .arcadia m-site-panel [data-tool=developer][aria-pressed=true]::after{background:radial-gradient(circle at 20px center,white 6.5px,transparent 7.5px) var(--accent,#278564)}
 .arcadia m-site-panel [data-tool=extensions]::after{content:'›';margin-left:auto;font-size:17px;opacity:.65}
+.arcadia[m-appearance=light] m-site-panel{color-scheme:light}
+.arcadia[m-appearance=dark] m-site-panel{color-scheme:dark}
+.arcadia m-site-panel.site-card{width:min(236px,100vw - 12px);padding:10px;border-radius:19px;--tile:color-mix(in srgb,currentColor 6%,transparent);background:color-mix(in srgb,var(--tool-bg) 55%,Canvas)}
+.arcadia m-site-panel[m-pointed]{overflow:visible}
+.arcadia m-site-panel[m-pointed]::before{content:'';position:absolute;left:clamp(15px,var(--tip) - 7px,100% - 29px);top:-7px;width:14px;height:14px;transform:rotate(45deg);border-radius:4px 0 0;background:inherit;box-shadow:-1px -1px 0 color-mix(in srgb,currentColor 12%,transparent)}
+.arcadia :is(m-page-toolbar,m-site-tools) button[aria-expanded=true]{background:color-mix(in srgb,currentColor 10%,transparent)}
+.arcadia .site-card strong{flex:none;padding:10px 0 8px;opacity:1;font-size:14px;font-weight:650}
+.arcadia .site-card section{display:grid;gap:8px;flex:none;grid-auto-columns:minmax(0,1fr)}
+.arcadia .site-card .site-actions{grid-auto-flow:column}
+.arcadia .site-card :is(section,footer) button{position:relative;height:32px;justify-content:center;padding:0;background:var(--tile)}
+.arcadia .site-card .site-actions button{background:var(--tool-bg);box-shadow:0 1px 5px #0002,inset 0 0 0 1px color-mix(in srgb,currentColor 22%,transparent)}
+.arcadia .site-card .site-actions svg{width:19px;height:19px}
+.arcadia .site-card .site-tiles{grid-template-columns:repeat(4,minmax(0,1fr));margin:0 0 4px}
+.arcadia .site-card .site-manage{grid-column:1/-1}
+.arcadia .site-card .site-pin{font-size:16px;font-weight:650;color:var(--accent)}
+.arcadia .site-card .site-pin::after{content:'';position:absolute;right:-2px;bottom:-2px;width:13px;height:13px;background:radial-gradient(circle at 50% 40%,white 2px,transparent 2.5px),linear-gradient(white,white) 50% 70%/1px 5px no-repeat currentColor;border-radius:50%;transform:rotate(35deg)}
+.arcadia .site-card button.site-setting{gap:8px;padding:4px 3px;height:44px;font-size:14px;line-height:16px;font-weight:580;color:inherit}
+.arcadia .site-card .site-setting small{font-size:12px;font-weight:450;padding:0;opacity:.66}
+.arcadia .site-card .site-setting svg{box-sizing:border-box;width:31px;height:31px;padding:7px;border-radius:50%;color:var(--on-accent);background:var(--accent)}
+.arcadia .site-card .site-setting[aria-pressed=false] svg{opacity:.52}
+.arcadia .site-card footer{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:10px;border-top:1px solid var(--panel-line);font-size:12px;font-weight:520}
+.arcadia .site-card footer span{padding:7px 8px;border-radius:7px;background:var(--tile)}
+.arcadia .site-card footer button{width:32px;border-radius:50%}
+.arcadia .site-card button:enabled:hover{background:color-mix(in srgb,currentColor 13%,transparent)}
+.arcadia .site-card button:enabled:active{background:color-mix(in srgb,currentColor 20%,transparent)}
 .arcadia m-page-toolbar .m-tool-url{height:30px;border-radius:9px}
 .arcadia m-page-toolbar:not([m-developer]) .m-tool-url{background:color-mix(in srgb,currentColor 5%,transparent)}
 .arcadia[m-site-tools] .address-bar .address-tool.site{display:none}

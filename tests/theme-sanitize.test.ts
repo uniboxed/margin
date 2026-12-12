@@ -423,7 +423,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // Track 2 M2.3 (Favorites Grid).
   const arcM23 = ['favorite.open', 'favorite.add', 'favorite.addPin', 'favorite.remove', 'favorite.reset', 'favorite.rename', 'favorite.setTitle', 'favorite.move', 'favorite.copyUrl'];
   // Track 2 M2.4 (Mini Player).
-  const arcM24 = ['media.toggle', 'media.prev', 'media.next', 'media.mute', 'media.focus'];
+  const arcM24 = ['media.toggle', 'media.prev', 'media.next', 'media.mute', 'media.focus', 'media.dismiss'];
   // Track 2 M2.5 (The preview card and Quick Tab).
   const arcM25 = ['preview.close', 'preview.expand', 'preview.copyUrl', 'preview.setSpace', 'preview.back', 'preview.forward', 'quickTab.open'];
   // Track 2 M2.6 (Link Rules).

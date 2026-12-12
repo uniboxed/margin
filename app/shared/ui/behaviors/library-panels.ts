@@ -17,7 +17,9 @@ header{padding:4px 6px;font-size:17px;font-weight:650;letter-spacing:-.4px;justi
 footer{border-top:1px solid var(--edge);padding-top:8px;flex-wrap:wrap}
 input,button,select{margin:0;font:inherit;color:inherit;appearance:none;border:none;background:none;border-radius:9px;padding:8px}
 input,select{background:var(--wash);width:100%;padding:9px 11px;user-select:text;-webkit-user-select:text}
-select{appearance:auto}option{color:CanvasText;background:Canvas}
+input::placeholder{color:currentColor;opacity:.62}
+select{appearance:auto}form select{height:34px;border-radius:9px;background:var(--wash);font:inherit}
+option{color:CanvasText;background:Canvas}
 button{cursor:default;font-weight:500;flex:none}
 button:hover{background:var(--wash)}button:active{background:var(--edge)}
 button:disabled{opacity:.55}:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
@@ -25,7 +27,8 @@ footer button,form button{background:var(--wash);flex:1;font-size:13px;font-weig
 footer button:hover,form button:hover{background:var(--edge)}
 small,output{font-size:12px;opacity:.78;line-height:1.4;display:block}
 output:empty{display:none}
-form{flex-wrap:wrap}form select{flex:1}
+form{flex-wrap:wrap}form select{flex:1.5}form button{color:var(--on-accent);background:var(--accent)}
+form button:hover{background:color-mix(in srgb,var(--accent) 88%,black)}
 main{overflow:auto;overscroll-behavior:contain;flex:1;min-height:90px}
 section{padding:9px 5px;border-bottom:1px solid var(--wash);gap:4px}
 section button{font-size:12px;padding:5px}
@@ -94,8 +97,8 @@ export function installLibraryPanels(rt: Rt) {
     node.dataset.libraryContent = section;
     host = node;
     slot.append(node);
-    if (section === 'downloads' || section === 'media' || section === 'preview' || section === 'quick') {
-      activity.open(section === 'downloads', node, section === 'media' || section === 'downloads' ? undefined : section);
+    if (section === 'downloads' || section === 'media') {
+      activity.open(section === 'downloads', node);
       return;
     }
     if (section !== 'easels' && section !== 'routing' && section !== 'boosts') return;

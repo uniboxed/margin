@@ -39,12 +39,40 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           return send(type, p);
         };
       });
+      await t.test('creation and context menus follow system appearance and share their surface', async () => {
+        const menu = page.locator('m-menu .tab-menu');
+        const shade = () => menu.evaluate(el => getComputedStyle(el).backgroundColor);
+        const shades = [];
+        for (const colorScheme of ['light', 'dark'] as const) {
+          await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+          await page.locator('.bar-button.add').click();
+          const ground = await shade();
+          shades.push(ground);
+          assert.equal(await menu.locator('.menu-item').first().evaluate(el => el.clientHeight), 40);
+          await page.keyboard.press('Escape');
+          await page.locator('.tab').first().click({ button: 'right' });
+          assert.equal(await shade(), ground);
+          await page.keyboard.press('Escape');
+        }
+        assert.notEqual(shades[0], shades[1]);
+        await page.locator('.tabs-section').evaluate(el => el.scrollTo(0, 0));
+      });
+      await t.test('overflow controls follow the scroll position and respect reduced motion', async () => {
+        const up = page.locator('.scroll-jump.up'), down = page.locator('.scroll-jump.down');
+        await down.click();
+        await down.waitFor({ state: 'hidden' });
+        await up.click();
+        await up.waitFor({ state: 'hidden' });
+        assert.equal(await page.locator('.tabs-section').evaluate(el => el.scrollTop), 0);
+      });
       await t.test('simple hover and checked nested commands', async () => {
         await page.locator('.tab').first().click({ button: 'right' });
         const items = page.locator('m-menu .menu-item');
         const first = items.first();
         await first.waitFor();
         const labels = await items.allTextContents();
+        assert.equal(await items.locator('.menu-icon svg path').count(), labels.length);
+        assert.equal(await first.evaluate(el => el.clientHeight), 28);
         assert.ok(labels.length <= 11 && labels.includes('More Actions') && labels.includes('Move to Space'), JSON.stringify(labels));
         assert.ok(!labels.some(t => t.includes('Always Open') || t.includes('Reading')));
         const active = () => page.evaluate(() => document.activeElement?.localName);
@@ -58,6 +86,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await items.filter({ hasText: 'Copy as Markdown' }).waitFor();
         await page.keyboard.press('ArrowLeft');
         await items.filter({ hasText: 'Move to Space' }).waitFor();
+        await page.mouse.move(900, 10);
         await page.keyboard.press('ArrowDown');
         const folderIndex = labels.indexOf('Pin to Folder');
         for (let i = 0; i < folderIndex; i++) await page.keyboard.press('ArrowDown');
@@ -78,10 +107,11 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const select = async (id: string) => rail.locator('[data-icon=' + id + ']').click();
         const panel = page.locator('[data-library-content]');
         await rail.waitFor();
-        assert.equal(await rail.locator('.lib-section').count(), 9);
+        assert.equal(await rail.locator('.lib-section').count(), 7);
         assert.equal(await rail.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true);
         assert.equal(await panel.count(), 0);
-        for (const id of ['downloads', 'media', 'preview', 'quick']) {
+        assert.equal(await rail.locator('.lib-section').first().getAttribute('data-icon'), 'routing');
+        for (const id of ['downloads', 'media']) {
           await select(id);
           await panel.getByText('Page from ' + id, { exact: true }).waitFor();
           assert.equal(await rail.isVisible(), true);
@@ -90,7 +120,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         }
         await page.evaluate(() => T.rtSettings({ keepHistory: false }));
         await panel.getByText('Keep history is off.', { exact: true }).waitFor();
-        assert.equal(await panel.getByText('Page from quick').count(), 0);
+        assert.equal(await panel.getByText('Page from media').count(), 0);
         await select('routing');
         await panel.getByRole('switch').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'toggleAirTrafficRule' && p.ruleId === 'rule-1')));

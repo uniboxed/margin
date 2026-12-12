@@ -8,11 +8,21 @@ const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
 dialog[data-theme=arcadia].editor{justify-items:start;background:transparent;padding:8px}
 dialog[data-theme=arcadia].editor.right{justify-items:end}
-.editor[data-theme=arcadia] main{width:min(316px,100%);border-radius:15px;box-shadow:0 8px 32px #0003,0 1px 4px #0001}
-.editor[data-theme=arcadia] header{padding:10px 12px 6px 16px;font-size:15px;background:none;border:0}
-.editor[data-theme=arcadia] section{padding:6px 16px 10px;gap:10px;font-size:13px}
-.editor[data-theme=arcadia] article{min-height:65px;padding:12px;box-shadow:none;border:var(--edge);gap:10px}
-.editor[data-theme=arcadia] i{width:36px;height:36px}
+.editor[data-theme=arcadia] main{width:min(274px,100%);border-radius:15px;box-shadow:0 8px 32px #0003,0 1px 4px #0001}
+.editor[data-theme=arcadia] header{padding:6px 9px 6px 14px;font-size:14px;background:var(--surface);border-bottom:var(--edge)}
+.editor[data-theme=arcadia] section{padding:12px 14px;gap:8px;font-size:13px;grid-template-columns:minmax(0,1fr)}
+.editor[data-theme=arcadia] article{position:relative;min-height:clamp(94px,19vh,158px);padding:18px 12px;box-shadow:var(--lift);gap:10px;
+ border:7px solid transparent;border-radius:19px;background:radial-gradient(var(--line) .7px,transparent .9px) 0 0/5px 5px padding-box,
+ linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(145deg,#363862,#8a74d4 34%,#f39282 68%,#ffd584) border-box}
+.editor[data-theme=arcadia] i{width:40px;height:40px;border:3px solid white;box-shadow:0 2px 6px #0003}
+.editor[data-theme=arcadia] .samples{display:flex;gap:2px;padding:4px;background:var(--surface);border-radius:10px;box-shadow:var(--lift)}
+.editor[data-theme=arcadia] .samples button{flex:1;display:grid;place-items:center;padding:0;font-size:15px}
+.editor[data-theme=arcadia] .samples button:hover{background:var(--line)}
+.editor[data-theme=arcadia] .samples button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--key);color:var(--key)}
+.editor[data-theme=arcadia] .samples i{width:19px;height:19px;border-width:1px;box-shadow:none}
+.editor[data-theme=arcadia] select{padding:4px 6px;max-width:66%;min-width:95px}
+.editor[data-theme=arcadia] .reset{font-size:19px;line-height:1}
+.editor[data-theme=arcadia] footer{position:sticky;bottom:0;background:var(--paper);flex-wrap:wrap}
 .editor[data-theme=arcadia] button{font-size:13px;min-height:29px;padding:6px 9px}
 .editor[data-theme=arcadia] footer{padding:9px 12px;gap:4px}
 .editor[data-theme=arcadia] input[type=checkbox]{appearance:none;background:var(--line);border-radius:12px;width:30px;height:18px;margin:0;padding:2px}
@@ -111,6 +121,40 @@ export function installBoosts(rt: Rt) {
     sample.append(orb, text);
     body.append(sample);
     const tone = choice('Color', Object.keys(tones)), font = choice('Typeface', Object.keys(fonts)), size = choice('Page size', sizes, '%');
+    const previews: { button: HTMLButtonElement, field: HTMLSelectElement, value: string }[] = [];
+    if (rt.themeInfo.id === 'arcadia') {
+      const reset = el('button', '↺');
+      reset.className = 'reset';
+      reset.title = 'Reset style';
+      reset.setAttribute('aria-label', reset.title);
+      reset.onclick = () => { load(initialBoost(sites.value)); publish.textContent = 'Publish…'; };
+      header.append(reset);
+      for (const field of [tone, font]) {
+        const group = el('div');
+        group.className = 'samples';
+        for (const option of field.options) {
+          const value = option.value;
+          const button = el('button');
+          button.title = value;
+          button.setAttribute('aria-label', value + (field === tone ? ' tone' : ' font'));
+          if (field === tone) {
+            const swatch = el('i');
+            swatch.style.filter = tones[value as Boost['tone']];
+            button.append(swatch);
+          } else {
+            button.textContent = 'Aa';
+            button.style.fontFamily = fonts[value as Boost['font']];
+          }
+          button.onclick = () => {
+            field.value = value;
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+          };
+          previews.push({ button, field, value });
+          group.append(button);
+        }
+        field.parentElement!.after(group);
+      }
+    }
     const still = check('Reduce motion'), hide = check('Hide images'), enabled = check('Enable Boost');
     body.append(el('small', 'Applies to this exact site across Margin profiles on this device.'), error);
     const read = (): Boost => ({
@@ -119,6 +163,7 @@ export function installBoosts(rt: Rt) {
     });
     function paint() {
       const b = enabled.checked ? read() : initialBoost(sites.value);
+      for (const p of previews) p.button.setAttribute('aria-pressed', String(p.field.value === p.value));
       sample.style.filter = tones[b.tone];
       text.style.fontFamily = fonts[b.font];
       text.style.fontSize = b.size + '%';
@@ -166,6 +211,8 @@ export function installBoosts(rt: Rt) {
     function mode(show: boolean) {
       ticket++;
       dialog.classList.toggle('editor', !show);
+      const reset = header.querySelector<HTMLElement>('.reset');
+      if (reset) reset.hidden = show || !sites.value;
       gallery.hidden = back.hidden = !show;
       body.hidden = browse.hidden = show;
       save.hidden = show || !sites.value;
@@ -305,6 +352,7 @@ export function installBoosts(rt: Rt) {
     dialog.onclick = e => { if (e.target === dialog) dismiss(); };
     (container.nodeType === 9 ? doc.body : container).appendChild(host);
     dialog.showModal();
+    if (dialog.dataset.theme === 'arcadia' && !showGallery && sites.value) sites.focus({ preventScroll: true });
     rt.panelChanged();
     return true;
   }

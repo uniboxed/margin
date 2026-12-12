@@ -1285,7 +1285,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       onPalette?.('run', request);
     }
     switch (request.kind) {
-      case 'send': return sent(name, arg, request.type, request.payload);
+      case 'send': return sent(name, arg, request.type, request.payload, info);
       case 'local': return local(request.name, request.arg, info);
       case 'host': {
         if (host.perform?.(request.name, request.arg)) return true;
@@ -1298,7 +1298,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
 
   // A sent action, and what follows it.
   // (`arg`: checked by checkAction, ui/actions.ts: the shape its action takes.)
-  function sent(name: string, arg: any, type: string, payload: Record<string, any>) {
+  function sent(name: string, arg: any, type: string, payload: Record<string, any>, info?: any) {
     switch (name) {
       case 'space.switch':
         // A click's or a key's switch slides the space in as Arc's does, where the theme moves its space (its swipe's
@@ -1345,7 +1345,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         ui = { ...ui, sidebar: null };
         break;
       case 'media.toggle': case 'media.prev': case 'media.next': case 'media.mute': case 'media.focus': {
-        const m = vm?.media;
+        const m = mediaTarget(info);
         if (!m) return false;
         if (name === 'media.focus' && m.tabId != null) return send('activateTab', { tabId: m.tabId, windowId: windowId() ?? undefined });
         if (name === 'media.mute' && m.tabId != null) return send('muteTab', { tabId: m.tabId, windowId: windowId() ?? undefined });
@@ -1385,8 +1385,20 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     newTabTimer = setTimeout(done, NEW_TAB_HOLD_MS);
   }
 
+  function mediaTarget(info: any) {
+    const id = info?.element?.closest('[data-media-id]')?.getAttribute('data-media-id');
+    return id == null ? vm?.media : vm?.mediaDeck.find(item => item.id === id);
+  }
+
   function local(name: string, arg: any, info: any): unknown {
     switch (name) {
+      case 'media.dismiss': {
+        const m = mediaTarget(info);
+        if (!m) return false;
+        const others = (ui.hiddenMedia ?? []).filter(item => item.id !== m.id).slice(-15);
+        setUi({ hiddenMedia: [...others, { id: m.id, title: m.title }] });
+        return true;
+      }
       case 'palette.open':
         setUi({
           palette: { open: true, query: typeof arg?.query === 'string' ? arg.query : '', selected: 0, newTab: !!arg?.newTab, selectAll: !!arg?.selectAll },

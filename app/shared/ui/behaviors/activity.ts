@@ -6,7 +6,7 @@ import { easelLink } from '../easel-art.ts';
 
 type Activity = { kind: string, title: string, at: number, url?: string, id?: string, size?: number };
 const labels: Record<string, string> = {
-  preview: 'Preview', quick: 'Quick Windows', video: 'Video', audio: 'Audio', request: 'Download requested', file: 'File', image: 'Image', movie: 'Movie', music: 'Audio file',
+  video: 'Video', audio: 'Audio', request: 'Download requested', file: 'File', image: 'Image', movie: 'Movie', music: 'Audio file',
 };
 const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
@@ -50,7 +50,7 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 export function installActivity(rt: Rt) {
   let close: (() => void) | null = null;
   const { doc, win, container } = rt;
-  function open(downloads: boolean, dock?: HTMLElement, history?: 'preview' | 'quick') {
+  function open(downloads: boolean, dock?: HTMLElement) {
     if (close || rt.behaviors.easels.busy() || rt.behaviors.boosts.busy()) return false;
     rt.behaviors.menus.close();
     if (!dock) rt.behaviors.ends.closeLibrary();
@@ -63,14 +63,14 @@ export function installActivity(rt: Rt) {
     host.setAttribute('data-activity', '');
     const shadow = panelRoot(host);
     const dialog = el('dialog');
-    dialog.setAttribute('aria-label', history ? labels[history] : 'Media and downloads');
+    dialog.setAttribute('aria-label', 'Media and downloads');
     dialog.dataset.theme = rt.themeInfo.id;
     dialog.style.setProperty('--tint', rt.vm?.space.color || '#bcc2fc');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
     const main = el('main'), header = el('header'), nav = el('nav'), footer = el('footer'), list = el('section');
     const search = el('input'), status = el('output'), folder = el('small');
-    const mac = !history && rt.host.appWindow && rt.host.platform.os === 'mac';
+    const mac = rt.host.appWindow && rt.host.platform.os === 'mac';
     let files: Activity[] = [], rows: Activity[] = [];
     let version = 0, timer = 0, filter = 'all', off = false, loadingFiles = false;
     const send = async (type: string, payload: object) => {
@@ -125,7 +125,7 @@ export function installActivity(rt: Rt) {
         const text = el('span');
         const detail = row.id ? Math.ceil((row.size ?? 0) / 1024).toLocaleString() + ' KB' : new URL(row.url!).hostname;
         text.append(el('strong', row.title || detail), el('small', (dock ? detail : labels[row.kind] + ' · ' + detail) + ' · ' + date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })));
-        const glyph = el('b', ({ quick:'□', preview:'◫', video:'▶', audio:'♫', music:'♫', movie:'▶', image:'▧', request:'↓' } as Record<string,string>)[row.kind] ?? '▤');
+        const glyph = el('b', ({ video:'▶', audio:'♫', music:'♫', movie:'▶', image:'▧', request:'↓' } as Record<string,string>)[row.kind] ?? '▤');
         glyph.setAttribute('aria-hidden','true');
         b.append(glyph, text);
         b.title = row.id ? 'Show in Finder' : 'Preview page';
@@ -133,7 +133,7 @@ export function installActivity(rt: Rt) {
         result.append(b);
       }
       if (!found.length) result.append(el('p', query || filter !== 'all' ? 'No matches' : off ? 'Keep history is off in Settings.' :
-        history ? (history === 'quick' ? 'Pages opened in quick windows will appear here.' : 'Pages opened in preview cards will appear here.') : downloads ? 'No download requests yet.' : 'Pages playing video or audio will appear here.'));
+        downloads ? 'No download requests yet.' : 'Pages playing video or audio will appear here.'));
       list.replaceChildren(result);
     }
     async function refreshFiles(p: Record<string, boolean>) {
@@ -149,11 +149,11 @@ export function installActivity(rt: Rt) {
     }
     async function read() {
       const ticket = ++version;
-      const answer = await send('history.activity', { kind: history ?? (downloads ? 'downloads' : 'media'), query: search.value });
+      const answer = await send('history.activity', { kind: downloads ? 'downloads' : 'media', query: search.value });
       if (ticket !== version || !host.isConnected) return;
       rows = Array.isArray(answer?.rows) ? answer.rows.filter((r: Activity) => !!easelLink(r.url ?? '')) : [];
       off = !!answer?.off;
-      status.textContent = !answer ? 'History unavailable.' : off ? 'Keep history is off.' : history ? 'Select a page to preview it again.' : downloads ? 'Requests show the source page. Files come from your chosen folder.' : 'Recently played in Margin';
+      status.textContent = !answer ? 'History unavailable.' : off ? 'Keep history is off.' : downloads ? 'Requests show the source page. Files come from your chosen folder.' : 'Recently played in Margin';
       draw();
     }
     function switchTo(next: boolean) {
@@ -162,11 +162,11 @@ export function installActivity(rt: Rt) {
       filter = 'all';
       rows = [];
       search.value = '';
-      search.placeholder = history ? 'Search ' + labels[history] : downloads ? 'Search downloads' : 'Search media';
+      search.placeholder = downloads ? 'Search downloads' : 'Search media';
       search.setAttribute('aria-label', search.placeholder);
       media.setAttribute('aria-pressed', String(!downloads));
       saved.setAttribute('aria-pressed', String(downloads));
-      const filters = history ? [] : downloads ? ['all','requests',...(mac ? ['files'] : [])] : ['all','video','audio',...(mac ? ['image'] : [])];
+      const filters = downloads ? ['all','requests',...(mac ? ['files'] : [])] : ['all','video','audio',...(mac ? ['image'] : [])];
       footer.replaceChildren(...filters.map(f => {
         const b = button(f[0].toUpperCase() + f.slice(1), () => {
           filter = f;
@@ -188,7 +188,7 @@ export function installActivity(rt: Rt) {
     dialog.append(main);
     shadow.append(el('style', style), dialog);
     if (dock) {
-      header.replaceChildren(el('strong', history ? labels[history] : downloads ? 'Downloads' : 'Media'), refresh, search);
+      header.replaceChildren(el('strong', downloads ? 'Downloads' : 'Media'), refresh, search);
       dialog.setAttribute('open', '');
       dialog.className = 'docked';
       host.style.display = 'contents';

@@ -14,6 +14,7 @@
 // first press.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
+import { drawMenuIcons } from './menu-glyphs.ts';
 import { menuItems } from './menu-items.ts';
 import type { MenuTarget } from './menu-items.ts';
 
@@ -92,9 +93,11 @@ export function installMenus(rt: Rt) {
       return;
     }
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+    let current = container.activeElement;
     if (rt.themeInfo.id === 'arcadia') {
       const pointed = !s.hasAttribute('m-keyboard') && s.querySelector('.menu-item:hover,.menu-item[m-hover]');
-      const hit = view.actionAt(pointed || container.activeElement);
+      if (pointed) current = pointed;
+      const hit = view.actionAt(current);
       if ((e.key === 'ArrowRight' && String(hit?.arg).startsWith('group-')) ||
           (pointed && e.key === 'Enter' && hit?.name === 'menu.run')) {
         e.preventDefault();
@@ -107,7 +110,7 @@ export function installMenus(rt: Rt) {
     e.preventDefault();
     const list = items();
     if (!list.length) return;
-    const at = list.indexOf((container as any).activeElement);
+    const at = list.findIndex(el => el === current);
     const step = e.key === 'ArrowDown' ? 1 : -1;
     const next = at < 0 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
     (list[next] as HTMLElement).focus();
@@ -189,19 +192,24 @@ export function installMenus(rt: Rt) {
       if (!vm.menu) return;
       const s = slot();
       if (!s?.firstElementChild) return;
+      const creation = rt.themeInfo.id === 'arcadia' && vm.menu.kind === 'add';
+      if (rt.themeInfo.id === 'arcadia') {
+        s.toggleAttribute('m-creation', creation);
+        drawMenuIcons(s);
+      }
       // At the pointer, kept inside the window (`above`: its bottom there).
       // The pointer is in the page's pixels, the menu placed in Margin's
       // (the page's zoom: rt.scale).
       const w = s.offsetWidth;
       const h = s.offsetHeight;
       const k = rt.scale?.() || 1;
-      const key = `${vm.menu.kind}:${vm.menu.id}:${vm.menu.x}:${vm.menu.y}:${w}:${h}:${k}`;
+      const key = `${rt.win.innerWidth}:${rt.win.innerHeight}:${vm.menu.kind}:${vm.menu.id}:${vm.menu.x}:${vm.menu.y}:${w}:${h}:${k}`;
       if (key === placed) return;
       const first = !placed;
       placed = key;
       const win = rt.win;
-      const y0 = rt.ui.menu?.above ? vm.menu.y * k - h - 6 : vm.menu.y * k;
-      const x = Math.max(4, Math.min(vm.menu.x * k, win.innerWidth * k - w - 4));
+      const y0 = rt.ui.menu?.above ? vm.menu.y * k - h - (creation ? 16 : 6) : vm.menu.y * k;
+      const x = Math.max(4, Math.min(vm.menu.x * k + (creation ? 32 - w : 0), win.innerWidth * k - w - 4));
       const y = Math.max(4, Math.min(y0, win.innerHeight * k - h - 4));
       s.style.setProperty('--m-menu-x', `${Math.round(x)}px`);
       s.style.setProperty('--m-menu-y', `${Math.round(y)}px`);

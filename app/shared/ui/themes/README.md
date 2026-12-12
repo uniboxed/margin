@@ -598,7 +598,7 @@ host. Immutable: rows that didn't change are the same objects.
   `settings`, `platform`, `library` and `newSpace` (Arc's ends, below).
 - `library` (Arc's Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
   toward it shows it: its rows only then), `section` and `sections[]` (`id`, `label`, `active`: Media, Downloads,
-  Spaces, Boosts, Archived Tabs). Arcadia also lists Easels, Link Routing, Preview and Quick Windows (`extra` true).
+  Spaces, Boosts, Archived Tabs). Arcadia also lists Link Routing (first) and Easels (`extra` true).
   The app draws their private contents and the Media, Downloads and Boosts lists inside the open Library. The theme
   gets no history results, file names or Easel contents. `search` means the theme draws a field (in Arcadia only for
   Archived Tabs), with `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
@@ -665,7 +665,8 @@ else is ignored and logged.
 - `easel.new` and `easel.open` open the editor and the list of boards. Both panels belong to Margin.
 - Folders: `folder.toggle`, `folder.new`, `folder.newIn` (parent folder), `folder.newWithTab` (tab),
   `folder.newWithPin` (pin), `folder.rename`, `folder.delete` (its pins stay).
-- Media Mini Player: `media.toggle`, `media.prev`, `media.next`, `media.mute`, `media.focus`.
+- Media Mini Player: `media.toggle`, `media.prev`, `media.next`, `media.mute`, `media.focus`, `media.dismiss`.
+  A control inside `data-media-id="{{track.id}}"` targets that item in `mediaDeck`. Dismiss hides this track locally and leaves playback running.
 - The preview card and Quick Tab: `preview.close`, `preview.expand`, `preview.openIn` (space), `menu.open` with `preview` for the chooser, `preview.back`, `preview.forward`, `preview.copyUrl`, `preview.setSpace` (space), `quickTab.open`.
 - Picture in picture for the page in front (Margin.app, docs/PICTURE-IN-PICTURE.md): `pip.open`. The floating video itself is Margin's own element, `<m-pip>`, over everything in the window (never in a theme's tree); a theme may restyle it with rules on `m-pip` and its pieces (`[m-pip-controls]`, `[m-pip-top]`, `[m-pip-middle]`, `[m-pip-bottom]`, `[m-pip-poster]`, `[m-pip-tab]`; `m-pip[m-paused]`, `[m-tucked]`, `[m-dragging]`, `[m-small]`, `[m-unavailable]`).
 - Link Rules: `linkRules.addHost` (a tab: always open its site in this space), `linkRules.remove` (rule), `linkRules.toggle` (rule).

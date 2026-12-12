@@ -111,6 +111,15 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         };
         const boost = page.locator('[data-boosts]');
         await openBoost();
+        if (id === 'arcadia') {
+          await boost.getByRole('button', { name: 'Cool tone' }).click();
+          await boost.getByRole('button', { name: 'Rounded font' }).click();
+          assert.equal(await boost.getByLabel('Color').inputValue(), 'Cool');
+          assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Rounded');
+          await boost.getByRole('button', { name: 'Reset style' }).click();
+          assert.equal(await boost.getByLabel('Color').inputValue(), 'Original');
+          assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Default');
+        }
         await boost.getByLabel('Color').selectOption('Warm');
         await boost.getByLabel('Typeface').selectOption('Serif');
         await boost.getByLabel('Reduce motion').check();

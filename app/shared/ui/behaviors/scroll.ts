@@ -25,6 +25,37 @@ export function installScroll(rt: Rt) {
   // In a page the background knows the page's window (sender); the app says.
   const where = () => (rt.ownTab() == null && rt.windowId() != null ? { windowId: rt.windowId() } : {});
 
+  let watched: HTMLElement | null = null;
+  let up: HTMLButtonElement | null = null, down: HTMLButtonElement | null = null;
+  function arrows() {
+    if (!watched || !up || !down) return;
+    const { scrollTop, scrollHeight, clientHeight } = watched;
+    const hideUp = clientHeight < 76 || scrollTop < 1;
+    const hideDown = clientHeight < 76 || scrollTop + clientHeight >= scrollHeight - 1;
+    if (up.hidden !== hideUp) up.hidden = hideUp;
+    if (down.hidden !== hideDown) down.hidden = hideDown;
+  }
+  const size = rt.themeInfo.id === 'arcadia' && typeof ResizeObserver === 'function' ? new ResizeObserver(arrows) : null;
+  function jump(e: MouseEvent) {
+    if (!e.isTrusted || !watched) return;
+    watched.scrollTo({ top: e.currentTarget === up ? 0 : watched.scrollHeight,
+      behavior: rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  }
+  function observe(el: HTMLElement | null) {
+    if (!size || el === watched) return;
+    size.disconnect();
+    up?.removeEventListener('click', jump);
+    down?.removeEventListener('click', jump);
+    watched = el;
+    up = el?.parentElement?.querySelector('.scroll-jump.up') ?? null;
+    down = el?.parentElement?.querySelector('.scroll-jump.down') ?? null;
+    if (!el || !up || !down) return;
+    up.addEventListener('click', jump);
+    down.addEventListener('click', jump);
+    size.observe(el);
+    for (const child of el.children) size.observe(child);
+  }
+
   function apply(px: number) {
     const el = list();
     if (!el) { pendingTop = px; return; }
@@ -53,6 +84,7 @@ export function installScroll(rt: Rt) {
   rt.listen(container, 'scroll', (e: Event) => {
     const el = list();
     if (!el || e.target !== el) return;
+    if (watched) arrows();
     if (settingScroll) { settingScroll = false; return; }
     gen++;
     top = Math.max(0, Math.round(el.scrollTop));
@@ -67,6 +99,7 @@ export function installScroll(rt: Rt) {
   return {
     afterRender(vm: ViewModel) {
       if (!vm.ready) return;
+      if (size) observe(list());
       if (!asked && list()) { asked = true; restore(); }
       if (pendingTop != null) apply(pendingTop);
     },
@@ -93,6 +126,6 @@ export function installScroll(rt: Rt) {
     /** The list's element (drag and drop scrolls it near its edges). */
     element: list,
     busy: () => false,
-    destroy() { clearTimeout(saveTimer); },
+    destroy() { observe(null); clearTimeout(saveTimer); },
   };
 }
