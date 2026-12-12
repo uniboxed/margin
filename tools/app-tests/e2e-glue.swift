@@ -652,6 +652,18 @@ func glueScenario() async {
   check("a web item's loader: the pageState message names Safari's bundle id (the browser it opens in: its icon)",
         unseq(c.pushed).contains(#"{"type":"pageState","state":"loading","label":"Safari","bundleId":"com.apple.Safari"}"#), "\(c.pushed.filter { $0.contains("pageState") }.suffix(4))")
 
+  // The fake reports hostShow before replying. The session gives up its queue turn while awaiting
+  // that reply (ask_show), so idle() alone can still leave Safari's first loader on screen.
+  func webShown(_ id: String) async -> Bool {
+    await until(5) {
+      engine.shown == HostTarget.safariWindow("s-default").id && session.shown[c.id] == id && session.safariTabs[id] != nil &&
+        c.pageState == .shown && c.hosted == safariWin && c.hole == page
+    }
+  }
+  guard await webShown(web) else {
+    return check("Safari's tab shown before switching away", false, "\(c.pageStates.suffix(4)) \(session.done.suffix(4))")
+  }
+
   // ---- back to the app: an instant switch, straight from shown to shown ----
   let statesBefore = c.pageStates.count
   var holeClosed = false
@@ -692,7 +704,7 @@ func glueScenario() async {
   check("… and shown again once it is: the hole open again (see-through in the window's picture once the loader has faded, \(fadeMs) ms, at most 150)", c.pageState == .shown && c.hole == page
         && fadeMs > 0 && fadeMs <= 150 && windowAlpha(c.panel, at: holePoints)?.allSatisfy { $0 == 0 } == true, "\(fadeMs) \(String(describing: windowAlpha(c.panel, at: holePoints)))")
   _ = library.perform("activateTab", ["windowId": c.id, "tabId": web])
-  guard await until(5, { engine.shown == HostTarget.safariWindow("s-default").id }) else { return check("back to Safari", false) }
+  guard await webShown(web) else { return check("back to Safari", false, "\(session.done.suffix(4))") }
   await session.idle()
   check("the sidebar highlights the web item", await waitJS(c.webView, "return document.querySelector('.tab.active')?.getAttribute('aria-label') === 'https://example.com/'"))
 
@@ -701,6 +713,8 @@ func glueScenario() async {
   let since2 = fake.events.count
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'send', type: 'newTab', payload: { url: 'https://second.example/' } }); return true")
   guard await until(5, { fake.first("hostShow", since: since2) != nil }) else { return check("the second web item's tab", false) }
+  let second = library.items(space: first).first { $0.value["url"] as? String == "https://second.example/" }?.id ?? ""
+  guard await webShown(second) else { return check("the second web item's tab shown", false, "\(session.done.suffix(4))") }
   await session.idle()
   check("a second web item of the profile: only its tab, the engine not asked", world.calls.count == calls && fake.all("req", since: since2).count == 1, "\(world.calls.dropFirst(calls))")
 
@@ -732,7 +746,6 @@ func glueScenario() async {
     _ = library.perform("activateTab", ["windowId": c.id, "tabId": web])
     await session.idle()
     let hiddenInFront = await waitJS(c.webView, "return !document.querySelector('.mini-player')")
-    let second = library.items(space: first).first { $0.value["url"] as? String == "https://second.example/" }?.id ?? ""
     _ = library.perform("activateTab", ["windowId": c.id, "tabId": second])
     await session.idle()
     let backInBackground = await waitJS(c.webView, "return !!document.querySelector('.mini-player')")
