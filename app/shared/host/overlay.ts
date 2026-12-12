@@ -225,15 +225,17 @@ document.addEventListener('pointermove', (e) => {
 }, { capture: true, passive: true });
 function hoverAt(x: unknown, y: unknown) {
   const at = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? document.elementFromPoint(x, y) : null;
-  if (at && !hoverOwn) { hoverOwn = true; stillWebKits(); }
   if (at === (hoverChain[0] ?? null)) return;
+  if (at) hoverOwn = true;
   if (hoverOwn) stillWebKits();
   const chain: Element[] = [];
   for (let el: Element | null = at; el; el = el.parentElement) chain.push(el);
-  const next = new Set(chain);
-  for (const el of hoverChain) if (!next.has(el)) el.removeAttribute(HOVER_ATTR);
-  const had = new Set(hoverChain);
-  for (const el of chain) if (!had.has(el) || !el.hasAttribute(HOVER_ATTR)) el.setAttribute(HOVER_ATTR, '');
+  // Most moves share the entire path above a row. Walk back from the
+  // root, touching only the two short branches that changed.
+  let old = hoverChain.length, fresh = chain.length;
+  while (old && fresh && hoverChain[old - 1] === chain[fresh - 1]) { old--; fresh--; }
+  for (let i = 0; i < old; i++) hoverChain[i].removeAttribute(HOVER_ATTR);
+  for (let i = 0; i < fresh; i++) chain[i].setAttribute(HOVER_ATTR, '');
   hoverChain = chain;
 }
 // Every style rule's :hover becomes "WebKit's :hover where it isn't marked off, or [m-hover]", in place, in
@@ -441,7 +443,8 @@ const watcher = new MutationObserver((records) => {
 });
 function swipeFrame(records: MutationRecord[]): boolean {
   if (!sliding() || runtime?.view.rootElement()?.hasAttribute('m-library-swipe')) return false;
-  return records.every((r) => r.type === 'attributes' && (r.attributeName === 'style' || !!r.attributeName?.startsWith('m-space-blend')));
+  return records.every((r) => r.type === 'attributes' && (r.attributeName === 'style' || r.attributeName === HOVER_ATTR
+    || r.attributeName === HOVER_OFF || !!r.attributeName?.startsWith('m-space-blend')));
 }
 // A menu or prompt of Margin's opened or closed: the keys taken or given back with it (`popupOpen`, as a field's).
 function followPopup() { const want = stillHasKeys(); if (want !== hasKeys) setKeys(want); }

@@ -167,7 +167,7 @@
 .round:active { background: var(--pressed); transform: scale(.94); }
 .round[aria-pressed="true"] { color: var(--label); }
 /* A row: plain text on the panel, a faint fill under the pointer. */
-.row { position: relative; border-radius: var(--inner); transition: background-color .12s; }
+.row { position: relative; border-radius: var(--inner); }
 .row:hover { background: var(--hover); }
 /* A text button as a capsule (dialogs, Settings). */
 .pill { flex: none; height: 28px; padding: 0 14px; border-radius: 999px; background: var(--control); color: var(--label); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color .12s, transform .12s; }

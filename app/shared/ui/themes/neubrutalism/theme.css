@@ -217,6 +217,7 @@
 .push { border: 1.5px solid var(--line); border-radius: 9px; background: var(--paper); color: var(--ink); box-shadow: 2px 2px 0 var(--drop); }
 .push:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--drop); border-color: var(--line-hover); }
 .push:active { transform: translate(1px, 1px); box-shadow: 0 0 0 var(--drop); }
+.btn.row { transition-property: transform, box-shadow; }
 .row:hover { background-color: var(--hover); }
 .ico { width: 15px; height: 15px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .sq { width: 32px; height: 30px; }

@@ -941,6 +941,22 @@ sliders and chips; a chunky bar and tiles; cells, blocks and a stepper); Arcadia
 
 ## Motion
 
+For a sidebar row, use an ordinary `:hover` rule. Margin.app also applies it while the hosted browser has the
+keyboard. Let the fill appear and clear immediately so it follows a fast pointer. Keep the close button's space
+reserved and animate just the press, for example
+
+```css
+.tab { transition: transform 100ms ease-out; }
+.tab:hover { background-color: var(--m-hover); }
+.tab:active { transform: scale(.98); }
+```
+
+For space swipes, put `m-swipe="spaces"` on the sidebar. Set `--m-swipe-feel: dia` there for Dia's response.
+Group the moving rows in one `.space-pane` or use sibling `.swipes` elements for parts that move separately.
+Apply the same transform to the pane and its `.m-swipe-ghost` copy (see Behaviors above). Margin reuses the
+compiled template to prepare only the adjacent spaces. Keep fixed controls outside the moving parts so they
+don't need a copy. Try reversing a swipe before it settles, including with a long list of tabs.
+
 Margin slides the sidebar's rows as they come and go (ui/row-motion.ts: the rows after a new one make its room and it
 fades in; after one that went they close up). Set `--m-rows-feel: arc` on your root for Arc's own instead (Arcadia
 does): its measured curves for opening and closing, and new rows coming out from under the row above them, as a folder's

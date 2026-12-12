@@ -1533,6 +1533,35 @@ func glueScenario() async {
             said >= 2 && said <= frames && last, "said \(said) frames \(frames) last \(last)")
       c.pointerMoved(CGPoint(x: display.maxX - 200, y: display.midY), buttonsDown: false)
       _ = await waitJS(c.webView, "return !document.querySelector('[m-hover]')")
+      // Hold the first reply across several display frames. The last position
+      // (including a leave) should be the only other one sent to WebKit.
+      for leave in [false, true] {
+        _ = await js(c.webView, """
+          const receive = marginApp.receive;
+          marginApp.receive = (m) => {
+            const result = receive(m);
+            if (JSON.parse(m).type !== 'hoverAt') return result;
+            marginApp.receive = receive;
+            return new Promise(resolve => window.releaseHover = () => { delete window.releaseHover; resolve(); });
+          };
+          """)
+        let start = c.hoverPushes
+        func move(_ i: Int) {
+          c.pointerMoved(CGPoint(x: display.minX + rows[i][0], y: display.minY + rows[i][1]), buttonsDown: false)
+        }
+        move(0)
+        let held = await waitJS(c.webView, "return !!window.releaseHover")
+        for i in 0..<4 {
+          move(i % 2)
+          try? await Task.sleep(for: .milliseconds(20)) // longer than a 60 Hz frame while the first delivery is held
+        }
+        if leave { c.pointerMoved(CGPoint(x: display.maxX - 200, y: display.midY), buttonsDown: false) }
+        let during = c.hoverPushes - start
+        _ = await js(c.webView, "window.releaseHover?.()")
+        let latest = await waitJS(c.webView, leave ? "return !document.querySelector('[m-hover]')" : "return document.querySelectorAll('\(rowSelector)')[1].hasAttribute('m-hover')")
+        check("hover: while WebKit is busy only the latest \(leave ? "leave" : "row") follows the first move",
+              held && during == 1 && latest && c.hoverPushes - start == 2, "held \(held), during \(during), total \(c.hoverPushes - start)")
+      }
     } else { check("two sidebar rows to hover", false) }
     // WebKit's own :hover left where it was (the row the pointer was over while Margin's panel was key: it follows no move
     // once the panel isn't), Margin's marks on another row: only the marked one lit (Tirth's recording, 2026-11-20: the

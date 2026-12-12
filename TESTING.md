@@ -2058,6 +2058,11 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 - [ ] Print a page: no frame on paper.
 - [ ] New-tab page → Settings → "With the sidebar hidden, keep the frame around pages" off: pages are as before, with no frame and no inset (new pages from the first frame).
 
+## Sidebar feedback in Margin.app (2026-12-11)
+
+- [ ] With the hosted browser focused, sweep quickly down a long list of tabs, reverse, stop on a row, then leave for the page. Only the current row lights up and the highlight clears on exit. Repeat after focusing a Margin field and returning to the page. Check all five built-ins and an imported theme with an immediate hover fill.
+- [ ] With three spaces and the sidebar on either side, flick twice before the first swipe settles. Reverse mid-slide and lift immediately. The visible pane follows the fingers without a blank strip or a jump. After landing, check that the correct row opens and that the next swipe shows any recent rename.
+
 ## Sidebar efficiency: scrolling, redraws, wheel (2026-10-31)
 
 > Superseded (Margin 2, Phase 3, 2026-11-05): Margin's UI is no longer drawn in pages, and the anti-blackout switching (wakes, holds, introductions, kicks, restores behind, covers, keep-ready, the warm-up) is gone (Phase 2 steps 5 and 8). Kept as history; don't run these checks.
