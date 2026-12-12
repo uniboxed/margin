@@ -74,7 +74,7 @@ for (const [mode, tick] of Object.entries(patterns)) {
   });
 }
 
-test('Off has no tracker and the default is Enhanced', () => {
+test('Off has no tracker and the default is Subtle', () => {
   assert.equal(createSwipeFeedback('off', 240, 0, 0, true, true, 24), null);
-  assert.equal(createSwipeFeedback(undefined, 240, 0, 0, true, true, 24)!(120, .3, 500), level);
+  assert.equal(createSwipeFeedback(undefined, 240, 0, 0, true, true, 24)!(120, .3, 500), alignment);
 });

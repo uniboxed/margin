@@ -36,9 +36,9 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await text('.pane-title'), ['Appearance']);
   assert.equal(await count('.settings-form select'), 5);
   const swipe = page.locator('label.setting').filter({ hasText: 'Swipe Feedback' }).locator('select');
-  assert.equal(await swipe.inputValue(), 'enhanced');
-  await swipe.selectOption('subtle');
-  assert.deepEqual(await ev(() => T.rtSent().filter(([name]) => name === 'updateSettings').at(-1)?.[1].patch), { swipeFeedback: 'subtle' });
+  assert.equal(await swipe.inputValue(), 'subtle');
+  await swipe.selectOption('enhanced');
+  assert.deepEqual(await ev(() => T.rtSent().filter(([name]) => name === 'updateSettings').at(-1)?.[1].patch), { swipeFeedback: 'enhanced' });
   assert.equal(await count('.settings-form input.shortcut'), 0);
 
   // A category clicked: its own fields.

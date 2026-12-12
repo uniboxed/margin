@@ -177,11 +177,11 @@ test('Space transition (Settings › Appearance): offered where Margin.app takes
   assert.equal(saveField(mac.spaceTransition, 'cloth', {}), null, 'the one chosen already: nothing to save');
 });
 
-test('Swipe Feedback defaults to Enhanced on supported hosts and saves only valid modes', () => {
+test('Swipe Feedback defaults to Subtle on supported hosts and saves only valid modes', () => {
   const field = (value: unknown) => byId(settingsFields({ swipeFeedback: value }, { ...SAFARI, haptics: true })).swipeFeedback;
   assert.equal(byId(settingsFields({}, SAFARI)).swipeFeedback, undefined);
   assert.equal(categoryOf('swipeFeedback'), 'appearance');
-  for (const value of [undefined, null, 'strong', 1]) assert.equal(field(value).value, 'enhanced');
+  for (const value of [undefined, null, 'strong', 1]) assert.equal(field(value).value, 'subtle');
   assert.deepEqual(field('subtle').options.map(o => [o.id, o.selected]), [['off', false], ['subtle', true], ['enhanced', false]]);
   for (const value of ['off', 'subtle', 'enhanced']) {
     const before = value === 'off' ? 'enhanced' : 'off';

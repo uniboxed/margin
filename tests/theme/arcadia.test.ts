@@ -196,7 +196,7 @@ for (const [name, engine] of ENGINES) {
       });
 
       await t.test('enhanced swipe feedback follows the fingers and respects Off on the next gesture', async () => {
-        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800 }));
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, settings: { swipeFeedback: 'enhanced' } }));
         const ticks = () => page.evaluate(() => T.rtPerformed().filter(n => n.startsWith('haptic.')));
         const atRest = () => page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0, null, { timeout: scaled(3000) });
         const flick = () => page.evaluate(() => {
@@ -335,7 +335,7 @@ for (const [name, engine] of ENGINES) {
           return { ghost, drawn, cues };
         });
         const first = await flick();
-        assert.deepEqual(first.cues, ['haptic.level'], 'one short-flick tick before lift');
+        assert.deepEqual(first.cues, ['haptic.alignment'], 'one light tick before lift by default');
         assert.equal(first.drawn, touched, 'nothing more drawn as they move: the next space placed as it was drawn');
         assert.match(first.ghost, /Work/, 'the next space beside the one shown');
         // Let go still moving: on to Work (Dia's, a short swipe's speed enough). Then, touched again, the space beyond it

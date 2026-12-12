@@ -2,7 +2,7 @@ import { DEFAULTS } from '../../../extension/shared/space-swipe.ts';
 
 export const SWIPE_FEEDBACK = { off: 'Off', subtle: 'Subtle', enhanced: 'Enhanced' } as const;
 export function swipeFeedbackSetting(value: unknown): keyof typeof SWIPE_FEEDBACK {
-  return value === 'off' || value === 'subtle' ? value : 'enhanced';
+  return value === 'off' || value === 'enhanced' ? value : 'subtle';
 }
 
 type Tick = 'haptic.alignment' | 'haptic.level';

@@ -27,11 +27,16 @@ test('default state has one Personal space and default settings', () => {
   assert.equal(s.spaces.length, 1);
   assert.equal(s.spaces[0].name, 'Personal');
   assert.deepEqual(s.settings, M.DEFAULT_SETTINGS);
+  assert.equal(s.settings.swipeFeedback, 'subtle');
 });
 
 test('normalizeState fills missing keys and keeps stored ones', () => {
   const s = M.normalizeState({ settings: { archiveAfterHours: 3 }, pins: [{ id: 'p' }] });
   assert.equal(s.settings.archiveAfterHours, 3);
+  assert.equal(s.settings.swipeFeedback, 'subtle');
+  for (const swipeFeedback of ['off', 'subtle', 'enhanced'] as const) {
+    assert.equal(M.normalizeState({ settings: { swipeFeedback } }).settings.swipeFeedback, swipeFeedback);
+  }
   // `paletteShortcut`: gone from Settings too.
   assert.equal((s.settings as Settings & { paletteShortcut?: unknown }).paletteShortcut, undefined, '⌥K is gone: ⌘T opens the palette');
   assert.equal((M.normalizeState({ spaces: [], settings: { paletteShortcut: 'Alt+KeyK' } }).settings as Settings & { paletteShortcut?: unknown }).paletteShortcut, undefined, 'a saved one is dropped');

@@ -779,7 +779,7 @@ Classes and variables Margin sets for you to style:
   instead (the sidebar at half the fingers' distance, their choice of space at the
   lift, their rubber band). The 0.25 s spring supports trackpad feedback in the Mac app.
   Settings → Appearance → Swipe Feedback controls its cues. Both modes tick once at
-  halfway or earlier on a quick flick. Subtle uses the lighter alignment pattern and
+  halfway or earlier on a quick flick. Subtle (the default) uses the lighter alignment pattern and
   Enhanced uses a level change. Both give a light tick at the edge. Off disables swipe ticks. Under `m-settling` Margin gives the settle's time and
   curve as `--m-swipe-settle` (e.g. `250ms linear(…)`: the spring sampled into a `linear()`
   easing; unset: at once) and where it starts as `--m-swipe-from` (px). Play it on the
