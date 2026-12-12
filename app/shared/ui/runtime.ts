@@ -44,6 +44,7 @@ import { installSplit } from './behaviors/split.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
+import { installActivity } from './behaviors/activity.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
 import { installEasels } from './behaviors/easels.ts';
@@ -1402,6 +1403,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({ foldedPins: folded.includes(id) ? folded.filter(s => s !== id) : [...folded, id] });
         return true;
       }
+      case 'activity.media': return behaviors.activity.open(false);
+      case 'activity.downloads': return behaviors.activity.open(true);
+      case 'boost.gallery': return behaviors.boosts.open(true);
       case 'boost.open': return behaviors.boosts.open();
       case 'easel.new': return behaviors.easels.open(true);
       case 'easel.open': return behaviors.easels.open(false);
@@ -1485,6 +1489,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'library.section': {
+        if (arg === 'media' || arg === 'downloads') return behaviors.activity.open(arg === 'downloads');
         // (Into Spaces or out of it with the Library open: the panel and the page slide there, from where they're drawn,
         // started before the section changes: behaviors/swipe.ts slideWide.)
         const lib = rt.ui.library;
@@ -1673,6 +1678,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     rename: installRename(rt),
     editor: installEditor(rt),
     ends: installEnds(rt),
+    activity: installActivity(rt),
     boosts: installBoosts(rt),
     easels: installEasels(rt),
     drag: installDrag(rt),
@@ -1791,8 +1797,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
     /** A colour picker or Easel open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */
-    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.boosts.busy() || behaviors.easels.busy(); },
-    panelRect: (): number[] | null => behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
+    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.activity.busy() || behaviors.boosts.busy() || behaviors.easels.busy(); },
+    panelRect: (): number[] | null => behaviors.activity.rect() ?? behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */

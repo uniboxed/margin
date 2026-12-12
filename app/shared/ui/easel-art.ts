@@ -1,6 +1,6 @@
 // Drawing coordinates stay independent of the viewport, including for export and fit-to-content.
 export type Point = { x: number, y: number };
-export type Card = Point & { color: number } & (
+export type Card = Point & { color: number, key?: string } & (
   { kind: 'note' | 'link', text: string } | { kind: 'ink', points: number[] } | { kind: 'image', src: string, w: number, h: number }
 );
 export type Drawing = { title: string, cards: Card[] };

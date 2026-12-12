@@ -228,11 +228,13 @@ impl Core {
             // from a copy's push under its rules): never a page's.
             // ("Keep history" off: no rows at all, `off` said so the page drops the ones it kept; the store stays
             // until it's cleared.)
-            "history.search" if self.ports.settings().get("keepHistory").and_then(Value::as_bool) == Some(false) => {
+            "history.search" | "history.activity"
+                if self.ports.settings().get("keepHistory").and_then(Value::as_bool) == Some(false) =>
+            {
                 let query = json::string(payload.get("query")).unwrap_or("");
                 return json!({ "route": "answer", "value": { "ok": true, "result": { "query": query, "rows": [], "off": true } } });
             }
-            "history.search" | "historyDelete" | "historyClear" => {}
+            "history.search" | "history.activity" | "historyDelete" | "historyClear" => {}
             // (A site icon, as a visit, is the session's only: from a copy's push, route.rs `site_icon`.)
             "historyVisit" | "siteIconSeen" | "copySetImport" => {
                 return json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } });

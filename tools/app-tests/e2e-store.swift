@@ -15,6 +15,7 @@ import Foundation
 import WebKit
 
 func storeScenario() async {
+  await workspaceScenario()
   func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") { e2eCheck("store: \(label)", ok, detail()) }
   // (Longer than waitJS: a share registers the key first.)
   func waitPage(_ web: WKWebView, _ code: String, _ seconds: Double = 15) async -> Bool {
@@ -206,4 +207,51 @@ func storeScenario() async {
   value["version"] = "1.0.1"
   shell.performTheme("theme.save", ["value": value, "store": true], reply: { refusals.append($0) }, chose: { _ in })
   check("an install with nothing downloaded for it here: refused", refusals.contains { $0.contains("wasn’t downloaded here") }, "\(refusals)")
+}
+
+// Two native clients, the Worker on loopback, no personal data or external network.
+private func workspaceScenario() async {
+  func check(_ label: String, _ ok: Bool) { e2eCheck("workspace: " + label, ok, "") }
+  let server = Process(), output = Pipe()
+  server.executableURL = URL(fileURLWithPath: env["MARGIN_NODE"] ?? "/opt/homebrew/bin/node")
+  let cloud = URL(fileURLWithPath: env["MARGIN_THEMES_DEV"]!).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+  server.arguments = [cloud.appendingPathComponent("workspace/scripts/dev.ts").path]
+  server.environment = env.merging(["PORT": "0"]) { _, value in value }
+  server.standardOutput = output
+  guard (try? server.run()) != nil else { return check("server starts", false) }
+  defer { if server.isRunning { server.terminate() } }
+  let line = output.fileHandleForReading.availableData
+  let url = String(decoding: line, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+  guard url.hasPrefix("http://127.0.0.1:") else { return check("loopback", false) }
+  let a = Workspace(server: url), b = Workspace(server: url)
+  check("off unless configured", (await Workspace(server: nil).request(["op": "gallery"]))["error"] as? String == "disabled")
+  check("no insecure remote origin", Workspace.origin("http://example.org") == nil)
+  let doc: JSONObject = ["title": "Canvas", "cards": [["kind": "note", "text": "First idea"]]]
+  let result = await a.request(["op": "create", "document": doc])
+  guard let invite = result["invite"] as? String else { return check("encrypted board created", false) }
+  let joined = await b.request(["op": "read", "invite": invite])
+  check("the other client decrypted the invitation", (joined["document"] as? JSONObject)?["title"] as? String == "Canvas")
+  let change: JSONObject = ["op": "write", "revision": 1, "invite": invite, "document": ["cards": [], "title":"Changes"] as JSONObject]
+  check("the other client edits", (await b.request(change))["revision"] as? Int == 2)
+  check("a late write fails", (await a.request(change))["error"] as? String == "conflict")
+  let edited = await a.request(["op":"read", "revision":1, "invite":invite])
+  check("first client sees the new title", (edited["document"] as? JSONObject)?["title"] as? String == "Changes")
+  check("the other client can end sharing", (await b.request(["op":"stop", "invite":invite, "revision":2]))["revision"] as? Int == 3)
+  check("old link retired", (await a.request(["op":"read", "invite":invite]))["error"] as? String == "gone")
+  let look: JSONObject = ["site":"example.org","tone":"Warm","font":"Serif","size":110,"hideImages":false,"still":true]
+  check("publish a style", (await a.request(["op":"publish", "style":look]))["published"] as? Bool == true)
+  let gallery = (await b.request(["op":"gallery"]))["rows"] as? [JSONObject]
+  check("only the appearance travels", gallery?.first?["tone"] as? String == "Warm" && gallery?.first?["site"] == nil)
+
+  let fm = FileManager.default, temp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+  do {
+    try fm.createDirectory(at: temp, withIntermediateDirectories: false)
+    defer { try? fm.removeItem(at: temp) }
+    for name in ["image.png","done.pdf","partial.download","partial.crdownload",".hidden"] {
+      try Data("sample".utf8).write(to: temp.appendingPathComponent(name))
+    }
+    try fm.createSymbolicLink(at: temp.appendingPathComponent("alias"), withDestinationURL: temp.appendingPathComponent("done.pdf"))
+    let entries = Workspace.entries(temp) ?? []
+    check("files exclude links, partial downloads and hidden files", entries.count == 2 && entries.contains { $0.kind == "image" })
+  } catch { check("sample downloads", false) }
 }

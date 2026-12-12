@@ -1,10 +1,11 @@
+import { curated, look, lookName, readLook, shareLook, type Look } from '../../../../extension/shared/gallery.ts';
 import { boosts, boostSite, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
 import { PANEL_STYLE } from '../easel-style.ts';
 import type { Rt } from '../runtime.ts';
 
 const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
-main{width:min(440px,100%);min-width:0;max-height:100%;height:auto;overflow:auto}
+main{width:min(496px,100%);min-width:0;max-height:100%;height:auto;overflow:auto}
 header{padding:16px 20px;justify-content:space-between;font-size:17px;letter-spacing:-.02em}
 section{flex:none;padding:16px 20px;display:grid;gap:13px}
 label{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -15,15 +16,26 @@ i{flex:none;width:54px;height:54px;border-radius:50%;background:radial-gradient(
 small{font-size:12px;opacity:.76}
 footer{justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
 footer button:first-child{margin-right:auto}
-[hidden]{display:none}
+[hidden]{display:none!important}
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:10px}
+.gallery button{min-width:0;display:grid;text-align:left;justify-content:stretch;align-content:start;gap:3px;background:var(--surface);box-shadow:var(--lift);border:var(--edge);border-radius:var(--r);padding:10px;white-space:normal}
+.gallery button:hover{outline:2px solid var(--key)}
+.gallery strong{font-size:20px;line-height:40px;border-radius:calc(var(--r)*.72);padding:0 10px;background:linear-gradient(120deg,#b4baff,#f4c5e8 54%,#ffdaae);color:#202332}
+.gallery b{margin-top:5px}
+.gallery small{opacity:.72}
+aside{padding:12px 18px;display:grid;gap:10px}
+aside input{width:100%;border:var(--edge);background:var(--surface);user-select:text;-webkit-user-select:text}
+aside nav{display:flex;gap:6px;flex-wrap:wrap}
+header button{font-size:13px}
+header strong{margin-right:auto}
 `;
 
 export function installBoosts(rt: Rt) {
   const { doc, container } = rt;
   let close: (() => void) | null = null;
   const saved = () => boosts(rt.host.getState()?.settings?.siteBoosts);
-  function open() {
-    if (close || rt.behaviors.easels.busy()) return false;
+  function open(showGallery = false) {
+    if (close || rt.behaviors.easels.busy() || rt.behaviors.activity.busy()) return false;
     const site = boostSite(rt.vm?.tab?.url ?? '');
     const list = saved();
     rt.behaviors.menus.close();
@@ -93,8 +105,7 @@ export function installBoosts(rt: Rt) {
       remove.textContent = 'Remove';
       error.textContent = '';
     }
-    function load() {
-      const b = list.get(sites.value) ?? initialBoost(sites.value);
+    function load(b = list.get(sites.value) ?? initialBoost(sites.value)) {
       tone.value = b.tone;
       font.value = b.font;
       size.value = String(b.size);
@@ -104,7 +115,125 @@ export function installBoosts(rt: Rt) {
       remove.hidden = !list.has(sites.value);
       paint();
     }
+    const workspace = async (payload: object) => {
+      try { return await rt.host.send('workspace', payload); } catch { return null; }
+    };
+    const gallery = el('aside'), grid = el('div'), hint = el('small'), code = el('input');
+    const back = el('button', 'Editor'), browse = el('button', 'Boost Gallery');
+    const copy = el('button', 'Copy style'), publish = el('button', 'Publish…');
+    const options = el('nav'), community = el('button', 'Community'), featured = el('button', 'Featured');
+    const apply = el('button', 'Try code');
+    grid.className = 'gallery';
+    code.placeholder = 'Paste a Boost code';
+    code.setAttribute('aria-label', code.placeholder);
+    const search = el('input');
+    search.placeholder = 'Search Boost Gallery';
+    search.type = 'search';
+    search.setAttribute('aria-label', search.placeholder);
+    header.append(browse, back);
+    const tools = el('div');
+    tools.append(copy, publish);
+    body.append(tools);
+    options.append(featured, community);
+    const importer = el('div');
+    importer.className = 'row';
+    importer.append(code, apply);
+    gallery.append(options, search, grid, hint, importer);
+    main.insertBefore(gallery, footer);
+    let ticket = 0;
+    let collection = curated;
+    function mode(show: boolean) {
+      ticket++;
+      gallery.hidden = back.hidden = !show;
+      body.hidden = browse.hidden = show;
+      save.hidden = show || !sites.value;
+      remove.hidden = show || !list.has(sites.value);
+      publish.textContent = 'Publish…';
+      if (show) search.focus();
+    }
+    function use(style: Look) {
+      if (!sites.value) { hint.textContent = 'Open a site to apply this style.'; return; }
+      load({ ...style, site: sites.value, enabled: true });
+      mode(false);
+      error.textContent = 'Save Boost to apply this style to ' + sites.value + '.';
+    }
+    function renderGallery() {
+      grid.replaceChildren();
+      const q = search.value.trim().toLowerCase();
+      for (const [name, style] of collection) {
+        if (!(name + ' ' + lookName(style)).toLowerCase().includes(q)) continue;
+        const card = el('button'), sample = el('strong', 'Aa 123');
+        sample.style.filter = tones[style.tone];
+        sample.style.fontFamily = fonts[style.font];
+        card.append(sample, el('b', name), el('small', lookName(style)));
+        card.onclick = () => use(style);
+        grid.append(card);
+      }
+      hint.textContent = grid.childElementCount ? 'Choose a style to preview. Save Boost applies it to your site.' :
+        q ? 'No matching styles' : 'No published Boosts yet.';
+    }
+    function showFeatured() {
+      ticket++;
+      featured.setAttribute('aria-pressed','true');
+      community.setAttribute('aria-pressed','false');
+      collection = curated;
+      search.value = '';
+      renderGallery();
+    }
+    search.oninput = renderGallery;
+    featured.onclick = showFeatured;
+    community.onclick = async () => {
+      const n = ++ticket;
+      featured.setAttribute('aria-pressed','false');
+      community.setAttribute('aria-pressed','true');
+      collection = [];
+      search.value = '';
+      grid.replaceChildren();
+      hint.textContent = 'Loading…';
+      const response = await workspace({ op: 'gallery' });
+      if (ticket !== n) return;
+      if (!Array.isArray(response?.rows)) {
+        hint.textContent = response?.error === 'disabled' ? 'Community sharing is off. You can still paste a code.' : 'Couldn’t load community styles.';
+        return;
+      }
+      for (const value of response.rows.slice(0, 100)) {
+        const b = look(value);
+        if (b) collection.push([b.tone + ' · ' + b.font, b]);
+      }
+      renderGallery();
+    };
+    apply.onclick = () => {
+      const b = readLook(code.value.trim());
+      if (b) use(b); else hint.textContent = 'Paste a valid Margin Boost code.';
+    };
+    copy.onclick = () => {
+      const value = shareLook(read());
+      if (rt.host.perform?.('copyUrl', { url: value })) error.textContent = 'Style copied without the site address.';
+      else { mode(true); code.value = value; code.select(); }
+    };
+    let ready = '';
+    publish.onclick = async () => {
+      const style = look(read());
+      const fingerprint = JSON.stringify(style);
+      const confirm = ready === fingerprint && publish.textContent === 'Publish style';
+      publish.disabled = true;
+      const result = await workspace(confirm ? { op: 'publish', style } : { op: 'info' });
+      publish.disabled = false;
+      ready = '';
+      publish.textContent = 'Publish…';
+      if (result?.published) error.textContent = 'Published to Community.';
+      else if (result?.origin && !confirm) {
+        ready = fingerprint;
+        error.textContent = 'Publish these style settings publicly on ' + result.origin + '? No site address is included.';
+        publish.textContent = 'Publish style';
+      } else error.textContent = result?.error === 'disabled' ? 'Publishing is off. Use Copy style to share a code.' : 'Couldn’t publish. Try again.';
+    };
+    browse.onclick = () => { mode(true); showFeatured(); };
+    back.onclick = () => mode(false);
+    showFeatured();
+    mode(showGallery);
     const dismiss = () => {
+      ticket++;
       dialog.close();
       host.remove();
       close = null;
@@ -132,7 +261,10 @@ export function installBoosts(rt: Rt) {
         save.disabled = remove.disabled = false;
       }
     }
-    body.onchange = e => e.target === sites ? load() : paint();
+    body.onchange = e => {
+      publish.textContent = 'Publish…';
+      if (e.target === sites) load(); else paint();
+    };
     if (sites.value) load();
     else {
       body.replaceChildren(el('p', 'Open a web page to create your first Boost.'));

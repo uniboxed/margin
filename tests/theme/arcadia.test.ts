@@ -2506,10 +2506,12 @@ for (const [engineName, engine] of ENGINES) {
         await page.locator('.lib-section[data-icon="boosts"]').click();
         const e = await read();
         assert.deepEqual([e.empty, e.placeholder, e.rows.length], ['Site Boosts', null, 0]);
-        assert.ok(await page.locator('.lib-boost').isVisible());
+        assert.ok(await page.locator('.lib-boost').first().isVisible());
         // Arc's words for each (read from its app), its icons: the one shown filled white, darker.
         await page.locator('.lib-section').nth(1).click();
-        assert.deepEqual([(await read()).empty, (await read()).line], ['Nothing here yet!', 'Come back after you\u2019ve found some cool stuff to save.']);
+        await page.locator('[data-activity]').waitFor({ state: 'attached' });
+        await page.keyboard.press('Escape');
+        await ev(() => T.rtDispatch('library.open'));
         await page.locator('.lib-section[data-icon="boosts"]').click();
         assert.equal((await read()).empty, 'Site Boosts');
         const fills = await ev(() => [...document.querySelectorAll('.lib-section')].map((b) => getComputedStyle(b.querySelector('.li:not([style*="none"]) .s, .li .s')!).fill));

@@ -756,6 +756,75 @@
       ]
     },
     {
+      "id": "recent-media",
+      "command": "recent-media",
+      "title": [
+        {
+          "text": "Media History"
+        }
+      ],
+      "words": [
+        "media history",
+        "recent media",
+        "videos",
+        "audio"
+      ],
+      "icon": "easel",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "activity.media",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "recent-downloads",
+      "command": "recent-downloads",
+      "title": [
+        {
+          "text": "Downloads"
+        }
+      ],
+      "words": [
+        "downloads",
+        "download history",
+        "downloaded files"
+      ],
+      "icon": "folder",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "activity.downloads",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "boost-gallery",
+      "command": "boost-gallery",
+      "title": [
+        {
+          "text": "Boost Gallery"
+        }
+      ],
+      "words": [
+        "boost gallery",
+        "browse boosts"
+      ],
+      "icon": "boost",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "boost.gallery",
+          null
+        ]
+      ]
+    },
+    {
       "id": "site-boost",
       "command": "site-boost",
       "title": [

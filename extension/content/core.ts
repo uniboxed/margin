@@ -500,6 +500,13 @@ export function startCore() {
     return { ok: pip.command(message.command, message.arg) };
   }
   Margin.content.pip = pipMessage;
+  // A download link is an intent, never evidence that the browser finished a transfer.
+  window.addEventListener('click', e => {
+    if (!e.isTrusted || e.defaultPrevented || e.button !== 0 || !marginHere()) return;
+    if (e.composedPath().some(n => n instanceof HTMLAnchorElement && n.hasAttribute('download') && !!n.href)) {
+      void send('downloadRequested', {}, false);
+    }
+  });
   const mediaWatcher = startMedia({
     send: (report) => {
       if (!dormant) void send('mediaState', report);

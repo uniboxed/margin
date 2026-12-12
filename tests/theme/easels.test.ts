@@ -55,13 +55,31 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           // Expose the normally closed panel only inside this test page for Playwright locators.
           const attach = Element.prototype.attachShadow;
           Element.prototype.attachShadow = function (opts) {
-            return attach.call(this, this.matches('[data-easels],[data-boosts]') ? { mode: 'open' } : opts);
+            return attach.call(this, this.matches('[data-easels],[data-boosts],[data-activity]') ? { mode: 'open' } : opts);
           };
           T.mountRuntime({ width: 1100, height: 760, mode: 'fullscreen', container: 'document', appWindow: true, hosted: true, platform: { browser: 'safari', os: 'mac', features: { newSplit: true } } });
           const rt = (window as any).__rt as HarnessRt;
           const send = rt.host.send.bind(rt.host);
           let value: any = null;
+          let file = false;
+          const server = (window as any).server = { document: null as any, revision: 0, style: null as any };
           rt.host.send = async (type: string, payload: any) => {
+            if (type === 'workspace') {
+              if (payload.op === 'info') return { origin: 'https://sharing.example' };
+              if (payload.op === 'gallery') return { rows: [server.style] };
+              if (payload.op === 'publish') { server.style = payload.style; return { published: true }; }
+              if (payload.op === 'read') return { revision: server.revision, document: structuredClone(server.document) };
+              if (payload.revision && payload.revision !== server.revision) return { error: 'conflict' };
+              server.document = structuredClone(payload.document);
+              return { revision: ++server.revision, invite: 'https://sharing.example/#easel=test' };
+            }
+            if (type === 'history.activity') return { rows: [{ title: 'Sample', at: Date.now(), kind: payload.kind === 'media' ? 'video' : 'request', url: 'https://a.example/' }] };
+            if (type === 'downloads') {
+              if (payload.choose) file = true;
+              if (payload.forget) file = false;
+              if (payload.reveal) { (window as any).revealed = payload.reveal; return { ok: true }; }
+              return file ? { folder: 'Files', rows: [{ id: 'opaque', title: 'Photo.jpg', kind: 'image', at: Date.now() }] } : {};
+            }
             if (type === 'easel.picture') {
               const canvas = document.createElement('canvas');
               canvas.getContext('2d')!.fillRect(20, 20, 95, 64);
@@ -96,7 +114,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await boost.getByLabel('Color').selectOption('Warm');
         await boost.getByLabel('Typeface').selectOption('Serif');
         await boost.getByLabel('Reduce motion').check();
-        await boost.getByText('Save Boost').click();
+        await boost.getByText('Save Boost', { exact: true }).click();
         await boost.waitFor({ state: 'detached' });
         await openBoost();
         assert.equal(await boost.getByLabel('Color').inputValue(), 'Warm');
@@ -106,6 +124,30 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await boost.getByText('Remove Boost?').click();
         await boost.waitFor({ state: 'detached' });
         assert.deepEqual(await page.evaluate(() => (window as any).__rt.mock.state.settings.siteBoosts), []);
+        await page.evaluate(() => T.rtDispatch('boost.gallery'));
+        await boost.getByLabel('Search Boost Gallery').fill('Paper');
+        await boost.getByText('Paperback').click();
+        assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Serif');
+        await boost.getByText('Publish…').click();
+        await boost.getByText('Publish style').click();
+        await boost.getByText('Published to Community.').waitFor();
+        assert.equal(await page.evaluate(() => 'site' in (window as any).server.style), false);
+        await boost.getByRole('button', { name: 'Boost Gallery' }).click();
+        await boost.getByText('Community', { exact: true }).click();
+        await boost.locator('.gallery button').first().waitFor();
+        await page.keyboard.press('Escape');
+        await boost.waitFor({ state: 'detached' });
+        await page.evaluate(() => T.rtDispatch('activity.media'));
+        const activity = page.locator('[data-activity]');
+        await activity.getByText('Video ·', { exact: false }).waitFor();
+        await activity.getByText('Downloads', { exact: true }).click();
+        await activity.getByText('Download requested ·', { exact: false }).waitFor();
+        await activity.getByText('Choose folder…').click();
+        await activity.getByText('Photo.jpg').click();
+        assert.equal(await page.evaluate(() => (window as any).revealed), 'opaque');
+        await activity.getByText('Disconnect').click();
+        await activity.getByText('Photo.jpg').waitFor({state:'detached'});
+        await activity.getByText('Done').click();
         await page.locator('.folder[aria-expanded], .folder-head[aria-expanded]').first().click({ button: 'right' });
         await page.locator('m-menu button').filter({ hasText: 'Change Icon' }).first().click();
         await page.locator('m-menu button').filter({ hasText: 'Ideas' }).first().click();
@@ -203,6 +245,63 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await panel.getByLabel('Link address').inputValue(), url);
         assert.ok(await page.evaluate(() => T.rtPerformedFull().some(([name, arg]) => name === 'copyUrl' && arg.url.startsWith('['))));
         await click('Done');
+        await panel.waitFor({ state: 'detached' });
+        await page.evaluate(() => T.rtDispatch('easel.new'));
+        await click('Note');
+        await panel.getByLabel('Note text').fill('One');
+        await click('Share');
+        await click('Share a copy');
+        const invite = await panel.getByLabel('Invitation link').inputValue();
+        assert.equal(invite, 'https://sharing.example/#easel=test');
+        await click('Close');
+        await click('Done');
+        await panel.waitFor({ state: 'detached' });
+        await page.evaluate(() => T.rtDispatch('easel.open'));
+        await click('Join');
+        await panel.getByLabel('Invitation link').fill(invite);
+        await click('Join Easel');
+        assert.equal(await panel.getByLabel('Note text').inputValue(), 'One');
+        await page.evaluate(() => {
+          const server = (window as any).server;
+          server.document.title = 'From another window';
+          server.revision++;
+        });
+        await panel.getByLabel('Note text').fill('Two');
+        await click('Done');
+        await panel.waitFor({ state: 'detached' });
+        assert.deepEqual(await page.evaluate(() => {
+          const doc = (window as any).server.document;
+          return [doc.title, doc.cards[0].text];
+        }), ['From another window', 'Two']);
+        if (id === 'arcadia') {
+          const join = async () => {
+            await page.evaluate(() => T.rtDispatch('easel.open'));
+            await click('Join');
+            await panel.getByLabel('Invitation link').fill(invite);
+            await click('Join Easel');
+            await panel.getByLabel('Note text').waitFor();
+          };
+          await join();
+          await page.evaluate(() => {
+            const server = (window as any).server;
+            server.document.cards[0].text = 'Theirs';
+            server.revision++;
+          });
+          await panel.getByLabel('Note text').fill('Mine');
+          await click('Done');
+          await panel.getByText('Conflicting changes. Save a local copy.').waitFor();
+          await click('Save a Copy');
+          await click('Done');
+          await panel.waitFor({ state: 'detached' });
+          await join();
+          assert.equal(await panel.getByLabel('Note text').inputValue(), 'Theirs');
+          await click('Sharing');
+          await click('Stop sharing');
+          await click('End for everyone?');
+          await panel.getByRole('button', { name: 'Share', exact: true }).waitFor();
+          assert.equal(await page.evaluate(() => (window as any).server.document), undefined);
+          await click('Done');
+        }
         assert.deepEqual(errors, []);
         await page.close();
       });

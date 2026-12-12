@@ -31,6 +31,23 @@ For the hand checks use a test library in Margin.app on macOS with Safari hosted
    Open a preview in Split View and check the new pane is next to its opener. Verify a refused split leaves
    the preview in place. Check Archive search with the seven-day filter and return to All time.
 
+9. With no workspace URL, open **Boost Gallery**, try Paperback, copy its code and use it on a second site.
+   Verify the site stays unchanged until Save Boost. Community and Share should explain that sharing is off.
+10. Start the [workspace service](cloud/workspace/README.md) and use the same URL in two Mac windows. Share a
+    copy of an Easel and paste the invite in **View Easels → Join**. Move a card in one window and type in the
+    other. Check both changes arrive. Edit the same text at once and recover a separate copy. Stop sharing,
+    check the link no longer works and reopen the local original. Publish a Boost and try it from Community.
+11. Play a video and a song in hosted tabs. Click an explicit download link and cancel the transfer. Search
+    **Media History** and **Downloads**, preview the source, switch off Keep history and clear it. Check that
+    unrelated Safari windows never appear. Choose a test folder containing images, files and partial downloads.
+    Reveal a completed file in Finder, refresh after moving it and disconnect. Check that files are untouched.
+
+The 2026-12-11 live Mac check used a signed test copy, a separate library, a loopback page and a hosted Safari
+window. The app's development hooks opened Media, Downloads, Boost Gallery and Easels, checked each panel was
+open and dismissed it. Safari remained on screen and regained input after each dismissal. This exercised the
+window and panel handoff. Native file dialogs, Finder, floating video and capture from real browsing still
+need the hand checks above. The installed copy was restored.
+
 ## Automated (cloud / any machine with Node 22)
 
 ```sh

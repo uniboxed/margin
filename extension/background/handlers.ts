@@ -554,9 +554,14 @@ export const handlers = {
     return hostedTabs.pageColor(tab.id as number, color);
   },
   // What a page plays (content/media.ts): the mini player's sources (background/media.ts).
+  async downloadRequested(_message: object, sender: BrowserMessageSender) {
+    if (!sender?.app && sender?.tab) hostedTabs.activity(sender.tab, 'download');
+    return null;
+  },
   async mediaState(report: MediaReportInput, sender: BrowserMessageSender) {
     const tab = sender?.tab;
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return null;
+    if (report?.playing === true) hostedTabs.activity(tab, report.video === true ? 'video' : 'audio');
     mediaHub.report({ id: tab.id, windowId: tab.windowId, url: tab.url, title: tab.title, mutedInfo: tab.mutedInfo }, report && typeof report === 'object' ? report : { playing: false });
     return true;
   },

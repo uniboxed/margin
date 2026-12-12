@@ -2185,6 +2185,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     // The panel owns the path. The page only supplies an initial name and one of two export formats.
+    private let workspace = Workspace()
     private var easelPanelOpen = false
     private func easelFile(_ type: String, _ payload: JSONObject) async throws -> JSONObject {
         guard !easelPanelOpen else { return ["ok": false, "error": "A file panel is already open"] }
@@ -2243,6 +2244,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject {
+        if type == "workspace" { return ["ok": true, "result": await workspace.request(payload)] }
+        if type == "downloads" { return ["ok": true, "result": await workspace.downloads(payload)] }
         if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
         // The window's own full screen (ui/actions.ts window.fullscreen's request), not the source's.
         if type == "toggleFullscreen" {

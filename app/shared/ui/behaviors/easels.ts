@@ -1,4 +1,5 @@
 // Boards live in Margin's library, outside a theme's view model. A single panel owns editing and input.
+import { identify, documentDrawing, mergeDrawing, type DocumentDrawing } from '../shared-easel.ts';
 import type { Rt } from '../runtime.ts';
 import { EASEL_STYLE, BOARD_ICONS } from '../easel-style.ts';
 
@@ -14,7 +15,7 @@ export function installEasels(rt: Rt) {
   let panel: ReturnType<typeof createPanel> | null = null;
   return {
     open(fresh: boolean, seed?: Seed) {
-      if (panel || rt.behaviors.boosts.busy()) return false;
+      if (panel || rt.behaviors.boosts.busy() || rt.behaviors.activity.busy()) return false;
       rt.behaviors.menus.close();
       rt.behaviors.ends.closeLibrary();
       panel = createPanel(rt, () => { panel = null; rt.panelChanged(); });
@@ -77,17 +78,45 @@ function createPanel(rt: Rt, closed: () => void) {
   dialog.showModal();
 
   let board: Board | null = null;
+  let shared: { invite: string, revision: number, base: DocumentDrawing } | null = null;
+  let checking = false, blocked = false;
+  let poll = 0;
+  function disconnect() {
+    win.clearInterval(poll);
+    shared = null;
+    blocked = false;
+    sharing.hidden = true;
+  }
+  const request = async (payload: Record<string, unknown>) => {
+    try { return await rt.host.send('workspace', payload) ?? { error: 'offline' }; }
+    catch { return { error: 'offline' }; }
+  };
+  const problem = (error: string) => ({
+    disabled: 'Sharing is off on this installation.', invite: 'Paste an invitation from this server.',
+    offline: 'Can’t reach the server. Try again.', invalid: 'Invalid Easel or over 4 MB.',
+    conflict: 'Conflicting changes. Save a local copy.', gone: 'Sharing has ended or the link expired.',
+    busy: 'Server busy. Try again shortly.',
+  } as Record<string,string>)[error] ?? 'Couldn’t share this Easel.';
   let dirty = false;
   let saving: Promise<boolean> | null = null;
   let timer = 0;
   let turn = 0;
+  let transferring = false;
+  async function transfer(payload: Record<string, unknown>) {
+    // Prevent a second share, a lost invitation or an edit landing between Stop and its local copy.
+    transferring = main.inert = true;
+    try { return await request(payload); }
+    finally { transferring = main.inert = false; }
+  }
   const uid = () => Array.from(win.crypto.getRandomValues(new Uint32Array(4)), n => n.toString(16).padStart(8, '0')).join('');
   const report = (text: string) => { status.textContent = text; };
   const recover = button('Save a Copy', () => {
     if (!board || saving) return;
-    board.id = uid();
-    board.revision = 0;
-    recover.hidden = true;
+    const local = { ...board, id: uid(), revision: 0 };
+    disconnect();
+    recover.hidden = discard.hidden = true;
+    edit(local);
+    dirty = true;
     void flush();
   });
   recover.hidden = true;
@@ -118,11 +147,37 @@ function createPanel(rt: Rt, closed: () => void) {
     while (board && dirty) {
       dirty = false;
       report('Saving…');
-      const result = await Promise.resolve(rt.host.send('easel.save', structuredClone(board))).catch(() => null);
+      const room = shared;
+      let result;
+      if (room) {
+        const document = identify(board, uid);
+        result = document && !blocked ? await request({ op: 'write', invite: room.invite, revision: room.revision, document }) : { error: blocked ? 'conflict' : 'invalid' };
+        if (room !== shared) return false;
+        if (result.error === 'conflict' && !blocked) {
+          const latest = await request({ op: 'read', invite: room.invite, revision: room.revision });
+          if (room !== shared) return false;
+          const remote = documentDrawing(latest.document), current = identify(board, uid);
+          const merged = remote && current && mergeDrawing(room.base, current, remote);
+          if (merged && latest.revision > room.revision) {
+            room.base = remote!;
+            room.revision = latest.revision;
+            applyRemote(merged);
+            dirty = true;
+            continue;
+          }
+          if (latest.error) result = latest;
+          else blocked = true;
+        }
+        if (result.revision && document) {
+          room.base = document;
+          room.revision = result.revision;
+        }
+      } else result = await Promise.resolve(rt.host.send('easel.save', structuredClone(board))).catch(() => null);
       if (!result?.revision) {
         dirty = true;
         discard.hidden = false;
-        recover.hidden = result?.error !== 'conflict';
+        recover.hidden = !room && result?.error !== 'conflict';
+        if (room) { report(problem(result?.error)); return false; }
         report(result?.error === 'conflict' ? 'Changed in another window' : result?.error === 'invalid' ? 'Too large to save. Undo an edit.' :
           result?.error === 'full' ? 'Easel library full' : 'Couldn’t save. Try Done again.');
         return false;
@@ -130,7 +185,7 @@ function createPanel(rt: Rt, closed: () => void) {
       recover.hidden = discard.hidden = true;
       board.revision = result.revision;
     }
-    report('Saved');
+    report(shared ? 'Shared · Saved' : 'Saved');
     return true;
   }
   function flush() {
@@ -146,12 +201,13 @@ function createPanel(rt: Rt, closed: () => void) {
   function destroy() {
     turn++;
     if (dirty) void flush();
+    win.clearInterval(poll);
     dialog.close();
     host.remove();
     closed();
   }
   async function leave(url?: string) {
-    if (!await flush() || !host.isConnected) return;
+    if (transferring || !await flush() || !host.isConnected) return;
     destroy();
     if (url) rt.behaviors.card.openAt({ url });
   }
@@ -165,14 +221,15 @@ function createPanel(rt: Rt, closed: () => void) {
   async function browse() {
     const token = ++turn;
     if (!await flush() || token !== turn) return;
+    disconnect();
     board = null;
     const search = el('input');
     search.type = 'search';
     search.placeholder = 'Search Easels…';
     search.setAttribute('aria-label', 'Search Easels');
-    header.replaceChildren(icon('easel'), el('strong', '', 'Easels'), search, status, button('New Easel', () => create(), 'plus', true), close);
+    header.replaceChildren(icon('easel'), el('strong', '', 'Easels'), search, status, button('Join', () => void offer(true)), button('New Easel', () => create(), 'plus', true), close);
     grid.replaceChildren();
-    main.replaceChildren(header, grid);
+    main.replaceChildren(header, sharing, grid);
     search.focus();
     report('Loading…');
     const rows: Summary[] = await rt.host.send('easel.list', {});
@@ -252,15 +309,120 @@ function createPanel(rt: Rt, closed: () => void) {
     main.inert = false;
     if (res?.revision) void browse(); else report('Couldn’t delete this version');
   });
+  const sharing = el('div', 'sharing');
+  sharing.hidden = true;
+  const share = button('Share', () => void offer(false));
+  const copy = (invite: string) => {
+    if (rt.host.perform?.('copyUrl', { url: invite })) report('Invitation copied');
+    else report('Select and copy the invitation');
+  };
+  async function offer(join: boolean) {
+    if (!sharing.hidden) { sharing.hidden = true; return; }
+    const token = turn;
+    const info = await request({ op: 'info' });
+    if (token !== turn) return;
+    sharing.hidden = false;
+    const cancel = button('Close', () => { sharing.hidden = true; });
+    if (!info.origin) {
+      sharing.replaceChildren(el('span', '', info.error === 'disabled' ? 'Sharing is off. Configure a workspace server to collaborate.' : problem(info.error)), cancel);
+      return;
+    }
+    const field = el('input');
+    field.placeholder = 'Paste invitation link';
+    field.setAttribute('aria-label', 'Invitation link');
+    field.spellcheck = false;
+    field.autocomplete = 'off';
+    const note = el('span', '', 'Anyone with the link can edit or end sharing. Expires 30 days after the last edit.');
+    if (shared) {
+      const room = shared;
+      field.value = room.invite;
+      field.readOnly = true;
+      sharing.replaceChildren(note, field, button('Copy invite', () => copy(room.invite)),
+        button('Keep a local copy', () => { recover.click(); }),
+        confirmButton('Stop sharing', 'End for everyone?', async () => {
+          if (!await flush() || room !== shared) return;
+          const res = await transfer({ op: 'stop', invite: room.invite, revision: room.revision });
+          if (room !== shared) return;
+          if (res.error) { report(problem(res.error)); return; }
+          recover.click();
+        }), cancel);
+      return;
+    }
+    const submit = button(join ? 'Join Easel' : 'Share a copy', async () => {
+      if (submit.disabled) return;
+      submit.disabled = true;
+      if (!await flush() || turn !== token) { submit.disabled = false; return; }
+      const document = board && identify(board, uid);
+      const invite = field.value.trim();
+      const res = await transfer(join ? { op: 'read', invite, revision: 0 } : { op: 'create', document });
+      submit.disabled = false;
+      if (token !== turn || !host.isConnected) return;
+      const base = join ? documentDrawing(res.document) : document;
+      if (!base || !res.revision || !(res.invite || invite)) { report(problem(res.error ?? 'invalid')); return; }
+      const current = board && identify(board, uid);
+      shared = { invite: res.invite || invite, revision: res.revision, base };
+      sharing.hidden = true;
+      edit({ ...(current ?? structuredClone(base)), revision: res.revision, id: uid() });
+      if (current && JSON.stringify(current) !== JSON.stringify(base)) changed();
+      poll = win.setInterval(() => void refreshShared(), 2400);
+      if (!join) { copy(shared.invite); void offer(false); }
+    });
+    submit.className = 'primary';
+    sharing.replaceChildren(el('strong', '', info.origin), ...(join ? [field] : [note]), submit, cancel);
+    if (join) field.focus();
+  }
+
+  function applyRemote(drawing: DocumentDrawing) {
+    if (!board || !shared) return;
+    const focused = shadow.activeElement;
+    const key = focused?.getAttribute('data-card');
+    const caret = focused?.tagName === 'TEXTAREA' ? (focused as HTMLTextAreaElement).selectionStart : null;
+    Object.assign(board, structuredClone(drawing), { revision: shared.revision });
+    if (title.value !== board.title) title.value = board.title;
+    past.length = future.length = 0;
+    typing = null;
+    draw();
+    if (key && caret != null) {
+      const field = world.querySelector<HTMLTextAreaElement>('[data-card="' + key + '"]');
+      field?.focus({ preventScroll: true });
+      field?.setSelectionRange(caret, caret);
+    }
+  }
+  async function refreshShared() {
+    const room = shared;
+    if (!room || transferring || checking || dirty || saving || gesture || doc.hidden || blocked) return;
+    checking = true;
+    const revision = room.revision;
+    const data = await request({ op: 'read', invite: room.invite, revision });
+    checking = false;
+    if (transferring || room !== shared || !host.isConnected || revision !== room.revision || saving || dirty || gesture) return;
+    if (data.error) {
+      if (data.error === 'gone') { win.clearInterval(poll); recover.hidden = false; }
+      report(problem(data.error));
+      return;
+    }
+    if (data.revision === revision) { report('Shared · Saved'); return; }
+    const remote = documentDrawing(data.document);
+    if (!remote || !(data.revision > revision)) { report(problem('invalid')); return; }
+    room.base = remote;
+    room.revision = data.revision;
+    applyRemote(remote);
+    report('Shared · Updated');
+  }
   function edit(data: Board) {
     turn++;
     board = data;
+    sharing.hidden = true;
     title.value = board.title;
     past.length = future.length = 0;
     typing = null;
-    report(data.revision ? 'Saved' : '');
-    header.replaceChildren(button('Easels', () => void browse(), 'easel', true), title, status, recover, discard, undo, redo, output, remove, close);
-    main.replaceChildren(header, stage);
+    identify(board, uid);
+    remove.hidden = !!shared;
+    share.textContent = share.title = shared ? 'Sharing' : 'Share';
+    share.setAttribute('aria-label', share.title);
+    report(shared ? 'Shared · Saved' : data.revision ? 'Saved' : '');
+    header.replaceChildren(button('Easels', () => void browse(), 'easel', true), title, status, recover, discard, undo, redo, output, share, remove, close);
+    main.replaceChildren(header, sharing, stage);
     reset();
     mode(null);
     draw();
@@ -541,6 +703,7 @@ function createPanel(rt: Rt, closed: () => void) {
         field.placeholder = c.kind === 'note' ? 'Write a note…' : 'Paste a web address…';
         field.setAttribute('aria-label', c.kind === 'note' ? 'Note text' : 'Link address');
         field.value = c.text;
+        field.setAttribute('data-card', c.key ??= uid());
         card.append(top, field);
         const preview = button('Preview link', () => { const url = easelLink(c.text); if (url) void leave(url); });
         const update = () => {

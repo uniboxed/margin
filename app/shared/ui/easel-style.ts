@@ -34,6 +34,10 @@ button.danger{color:light-dark(#ba2432,#ffa6ad)}
 `;
 
 export const EASEL_STYLE = PANEL_STYLE + `
+.sharing{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--surface);border-bottom:var(--edge);font-size:13px}
+.sharing span{flex:1;min-width:180px}
+.sharing input{flex:2;min-width:180px;border:var(--edge);background:var(--paper);user-select:text;-webkit-user-select:text}
+[hidden]{display:none!important}
 header select{border:var(--edge);border-radius:calc(var(--r)*.6);color:inherit;background:var(--surface);padding:6px;width:92px;font:inherit}
 figure{position:absolute;margin:0;cursor:move;border-radius:var(--r);box-shadow:var(--lift)}
 figure img{display:block;border-radius:inherit}

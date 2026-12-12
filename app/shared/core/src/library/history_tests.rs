@@ -68,7 +68,7 @@ fn only_web_pages_are_recorded() {
     assert_eq!(h.seen(&load("https://a.example/x", "A"), NOW), Recorded::Visit);
     let (t, visits) = h.page("https://a.example/x", NOW).unwrap();
     assert_eq!(t, "A");
-    assert_eq!(visits, vec![Visit { at: NOW, item: Some("t-1".into()), space: Some("s-home".into()) }]);
+    assert_eq!(visits, vec![Visit { activity: 0, at: NOW, item: Some("t-1".into()), space: Some("s-home".into()) }]);
 }
 
 #[test]
@@ -474,4 +474,29 @@ fn the_log_says_counts_only() {
         }
     }
     assert!(seen >= 8, "the log lines found: {seen}");
+}
+
+#[test]
+fn activity_follows_the_visit_across_reload_compaction_and_clear() {
+    let mut h = HistoryStore::in_memory();
+    let url = "https://example.org/movie";
+    assert!(!h.mark_activity(url, "t-1", "video", NOW));
+    h.seen(&load(url, "A movie"), NOW);
+    assert!(!h.mark_activity(url, "t-other", "audio", NOW));
+    assert!(h.mark_activity(url, "t-1", "video", NOW));
+    assert!(h.mark_activity(url, "t-1", "download", NOW));
+    assert!(!h.mark_activity(url, "t-1", "video", NOW));
+    h.seen(&load(url, "A movie"), NOW + MIN);
+    assert_eq!(h.activity(false, "MOVIE", NOW + MIN)[0]["kind"], "video");
+    assert!(h.activity(false, "something else", NOW + MIN).is_empty());
+    assert_eq!(h.activity(true, "", NOW + MIN)[0]["kind"], "request");
+    let saved = h.book.text();
+    let mut other = HistoryStore::in_memory();
+    for line in saved.lines().skip(1) {
+        assert!(other.book.replay(&serde_json::from_str(line).unwrap()));
+    }
+    assert_eq!(other.activity(true, "", NOW + MIN).len(), 1);
+    other.clear(None, NOW + MIN);
+    assert!(other.activity(false, "", NOW + MIN).is_empty());
+    assert!(!other.mark_activity(url, "t-1", "video", NOW + MIN));
 }

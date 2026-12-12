@@ -172,6 +172,8 @@ pub struct Visit {
     pub at: f64,
     pub item: Option<Box<str>>,
     pub space: Option<Box<str>>,
+    // Playback and explicit download requests on this visit, never a second browsing log.
+    pub activity: u8,
 }
 
 /// One page and its visits (oldest first). Its row as the ranking reads it (`row`: the title, the address, the site,
@@ -258,7 +260,10 @@ impl Book {
             p.set_title(title);
         }
         match p.visits.last_mut() {
-            Some(last) if v.at >= last.at => *last = v,
+            Some(last) if v.at >= last.at => {
+                let activity = last.activity | v.activity;
+                *last = Visit { activity, ..v };
+            }
             _ => {
                 let at = p.visits.partition_point(|x| x.at <= v.at);
                 p.visits.insert(at, v);
@@ -319,7 +324,17 @@ impl Book {
         let mut pages: Vec<&Page> = self.pages.values().collect();
         pages.sort_by(|a, b| a.row.used.total_cmp(&b.row.used));
         for p in pages {
-            let visits: Vec<Value> = p.visits.iter().map(|v| json!([v.at, v.item, v.space])).collect();
+            let visits: Vec<Value> = p
+                .visits
+                .iter()
+                .map(|v| {
+                    if v.activity == 0 {
+                        json!([v.at, v.item, v.space])
+                    } else {
+                        json!([v.at, v.item, v.space, v.activity])
+                    }
+                })
+                .collect();
             out.push_str(&json!(["p", p.row.address, p.row.title, visits]).to_string());
             out.push('\n');
         }
@@ -331,7 +346,8 @@ impl Book {
         let Some(l) = line.as_array() else { return false };
         let s = |i: usize| l.get(i).and_then(Value::as_str);
         let f = |i: usize| l.get(i).and_then(Value::as_f64).filter(|t| t.is_finite());
-        let visit = |at: f64, item: Option<&Value>, space: Option<&Value>| Visit {
+        let visit = |at: f64, item: Option<&Value>, space: Option<&Value>, flags: Option<&Value>| Visit {
+            activity: flags.and_then(Value::as_u64).filter(|v| *v < 8).unwrap_or(0) as u8,
             at,
             item: id_of(item.and_then(Value::as_str)),
             space: id_of(space.and_then(Value::as_str)),
@@ -344,14 +360,14 @@ impl Book {
                 for v in list {
                     let Some(v) = v.as_array() else { continue };
                     let Some(at) = v.first().and_then(Value::as_f64).filter(|t| t.is_finite()) else { continue };
-                    self.add(&key, url, title, visit(at, v.get(1), v.get(2)));
+                    self.add(&key, url, title, visit(at, v.get(1), v.get(2), v.get(3)));
                 }
                 true
             }
             // ["v", url, at, title, item, space]: a new visit.
             Some("v") => match (f(2), s(3)) {
                 (Some(at), Some(title)) => {
-                    self.add(&key, url, title, visit(at, l.get(4), l.get(5)));
+                    self.add(&key, url, title, visit(at, l.get(4), l.get(5), None));
                     true
                 }
                 _ => false,
@@ -359,11 +375,22 @@ impl Book {
             // ["m", url, at, title, item, space]: its last visit again.
             Some("m") => match (f(2), s(3)) {
                 (Some(at), Some(title)) => {
-                    self.merge(&key, url, title, visit(at, l.get(4), l.get(5)));
+                    self.merge(&key, url, title, visit(at, l.get(4), l.get(5), None));
                     true
                 }
                 _ => false,
             },
+            Some("a") => {
+                if let (Some(p), Some(at), Some(flags)) =
+                    (self.pages.get_mut(&key), f(2), l.get(3).and_then(Value::as_u64))
+                    && flags < 8
+                    && let Some(v) = p.visits.last_mut()
+                    && v.at == at
+                {
+                    v.activity = flags as u8;
+                }
+                true
+            }
             // ["t", url, title]: its title.
             Some("t") => match (s(2), self.pages.get_mut(&key)) {
                 (Some(title), Some(p)) if !title.is_empty() => {
@@ -765,7 +792,7 @@ impl HistoryStore {
             self.append(json!(["t", url, title]));
             return Recorded::Title;
         }
-        let visit = Visit { at: now, item: id_of(s.item.as_deref()), space: id_of(s.space.as_deref()) };
+        let visit = Visit { activity: 0, at: now, item: id_of(s.item.as_deref()), space: id_of(s.space.as_deref()) };
         let again = self.book.pages.get(&key).is_some_and(|p| (now - p.row.used).abs() <= SAME_VISIT);
         let line = json!([if again { "m" } else { "v" }, url, now, title, visit.item, visit.space]);
         if again {
@@ -776,6 +803,63 @@ impl HistoryStore {
         self.append(line);
         self.upkeep(now, false);
         if again { Recorded::Again } else { Recorded::Visit }
+    }
+
+    /// An activity signal can only enrich an existing visit to this address by this item.
+    pub fn mark_activity(&mut self, url: &str, item: &str, kind: &str, now: f64) -> bool {
+        let bit = match kind {
+            "audio" => 1,
+            "video" => 2,
+            "download" => 4,
+            _ => return false,
+        };
+        self.ready(now);
+        let Some(key) = page_key(url) else { return false };
+        let Some(p) = self.book.pages.get_mut(&key) else { return false };
+        let Some(v) = p.visits.last_mut() else { return false };
+        if v.item.as_deref() != Some(item) || v.activity & bit != 0 || now - v.at > MAX_AGE {
+            return false;
+        }
+        v.activity |= bit;
+        let line = json!(["a", p.row.address, v.at, v.activity]);
+        self.append(line);
+        true
+    }
+
+    pub fn activity(&mut self, downloads: bool, query: &str, now: f64) -> Vec<Value> {
+        self.ready(now);
+        let q = clip(query.trim(), QUERY_MAX).to_lowercase();
+        let mask = if downloads { 4 } else { 3 };
+        let mut matches: Vec<_> = self
+            .book
+            .pages
+            .values()
+            .filter_map(|p| {
+                let v = p.visits.iter().rev().find(|v| v.activity & mask != 0 && now - v.at <= MAX_AGE)?;
+                if !q.is_empty()
+                    && !p.row.title.to_lowercase().contains(&q)
+                    && !p.row.address.to_lowercase().contains(&q)
+                {
+                    return None;
+                }
+                Some((v, &p.row))
+            })
+            .collect();
+        matches.sort_by(|a, b| b.0.at.total_cmp(&a.0.at).then(a.1.address.cmp(&b.1.address)));
+        matches
+            .into_iter()
+            .take(200)
+            .map(|(v, row)| {
+                let kind = if downloads {
+                    "request"
+                } else if v.activity & 2 != 0 {
+                    "video"
+                } else {
+                    "audio"
+                };
+                json!({"title": row.title, "url": row.address, "at": v.at, "kind": kind})
+            })
+            .collect()
     }
 
     /// The pages that match what's typed, best first (at most `most`), scored by the bar's rule with what was learned,
