@@ -309,6 +309,21 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.evaluate(() => (globalThis as any).begin(true, { settle: () => Promise.reject(new Error('gone')) }));
       await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p === 1) && (globalThis as any).grow, null, { timeout: 5000 });
       assert.equal(await page.evaluate(async () => { const w = globalThis as any; w.grow(true); return (await w.run.done).moved; }), true);
+      // (Finished while it settles (a swipe begun): over at once, its settle never answered, no circle asked, the card
+      // at its end. It waited for the settle before: two frames' turns, each up to 100 ms on a page given no frames.)
+      await page.evaluate(() => (globalThis as any).begin(true, {
+        settle: () => { const w = globalThis as any; w.log.push(['settle']); return new Promise<void>((r) => { w.settled = r; }); },
+      }));
+      await page.waitForFunction(() => (globalThis as any).settled, null, { timeout: 5000 });
+      const unsettled = await page.evaluate(async () => {
+        const w = globalThis as any;
+        w.run.finish();
+        const out = await Promise.race([w.run.done.then((o: any) => o.moved), new Promise((r) => setTimeout(() => r('waited'), 1000))]);
+        w.settled = null;
+        const steps = w.log.map((s: any[]) => s[0]);
+        return { out, steps: steps.filter((s: string) => s !== 'cut' && s !== 'end'), ended: steps.includes('end'), last: w.frames.at(-1)?.[0], frame: !!document.getElementById('m-theme-card') };
+      });
+      assert.deepEqual(unsettled, { out: true, steps: ['show', 'draw', 'settle'], ended: true, last: 1, frame: false });
 
       // ---- finished at once while it moves (another switch, the window resized): the cover ended at once ----
       await page.evaluate(() => (globalThis as any).begin(true));

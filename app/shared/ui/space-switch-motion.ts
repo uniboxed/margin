@@ -711,6 +711,11 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   const undoNew: (() => void)[] = [];
   let motion: ReturnType<typeof cardMotion> | null = null;
   let over = false;
+  // (`finish` wakes what's waited for before the card moves, `settle`: a swipe begun meanwhile ends the motion at once,
+  // never two frames' turns later, each up to 100 ms on a page given no frames.)
+  let wake!: () => void;
+  const finished = new Promise<void>((r) => { wake = r; });
+  const settled = () => Promise.race([hooks.settle!().catch(() => {}), finished]);
   let frames = 0;
   let drawnMs = 0;
   let cut: Animation | null = null;
@@ -769,7 +774,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     cover!.cut(coverBox(from));
     await update();
     // (Still at its first frame, the old picture whole around it: what the card waits for before it moves, `settle`.)
-    if (!over && to && hooks.settle) await hooks.settle().catch(() => {});
+    if (!over && to && hooks.settle) await settled();
     const end = to as CardLook | null;
     const c = circle as { x: number, y: number, r0: number, r1: number } | null;
     if (!over && c) {
@@ -811,7 +816,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
           if ((cut.effect as KeyframeEffect | null)?.pseudoElement !== PAIR) { cut.cancel(); cut = null; }
         } catch { cut = null; }
       }
-      if (started && !over && hooks.settle) await hooks.settle().catch(() => {});
+      if (started && !over && hooks.settle) await settled();
       motion = cardMotion(win, from, end, say);
       if (!started || over) motion.finish();
       await motion.done;
@@ -840,6 +845,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   return {
     finish() {
       over = true;
+      wake();
       (motion as ReturnType<typeof cardMotion> | null)?.finish();
       if (picture === 'cover') cover?.end();
       try { transition?.skipTransition?.(); } catch { /* over already */ }
