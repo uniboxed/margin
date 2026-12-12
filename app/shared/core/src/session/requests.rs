@@ -169,7 +169,7 @@ impl Core {
         });
     }
 
-    fn set_safari_tab(&self, item: &str, tab: Option<i64>) {
+    pub(super) fn set_safari_tab(&self, item: &str, tab: Option<i64>) {
         self.edit(Field::SafariTabs, |s| match tab {
             Some(t) => s.safari_tabs.insert(item.to_string(), t),
             None => s.safari_tabs.remove(item),
@@ -1194,6 +1194,13 @@ impl Core {
         let mut payload = object(json!({ "windowId": w, "target": target.json(), "front": true }));
         if let Some(space) = &space {
             payload.insert("spaceId".into(), json!(space));
+        }
+        // Opening a different app from a hosted app keeps both as independent, switchable items.
+        if let Some(parent) = self.shown_in(w)
+            && matches!(self.target_of(&parent), Some(Target::App { .. }))
+            && self.nested_opener(&parent)
+        {
+            payload.insert("openerId".into(), json!(parent));
         }
         let out = self.perform("addItem", payload);
         let made = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };

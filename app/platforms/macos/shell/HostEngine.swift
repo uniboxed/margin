@@ -344,6 +344,7 @@ final class HostEngine {
         var away = false // Margin took it out of its Space: put back when it's given back
         var frameChanged = false // Margin set its frame (window mode) and hasn't put it back yet
         var windowMin: CGSize? // window mode, resizable: its own minimum as learnt from a placing (margin-core's `learn_window_min`)
+        var draggedIn: CGRect? // A placement the user chose, valid for this pane only.
         var ownFrameFor: CGRect? // window mode, resizable: the page area it keeps a frame of its own in (`learn_own_frame`: FaceTime's aspect ratio)
         var exitUnconfirmed = false // its last exit from full screen wasn't confirmed (Accessibility neither took nor read it)
         var axRefused = false // Accessibility didn't take its frame as it was given back: its close button isn't pressed either
@@ -706,6 +707,7 @@ final class HostEngine {
         self.core = core
         core.configure(tolerance: options.tolerance, toolbarRoom: options.toolbarRoom, returnsMax: options.returnsMax, returnsWithin: options.returnsWithin)
         observer = HostObserver(system: system, source: observation, core: core)
+        observer.onWindowDrag = { [weak self] pid, number in self?.windowDragged(pid: pid, window: number) }
         observer.onHeard = { [weak self] in self?.heardSomething() }
         sys.onAppQuit = { [weak self] pid in self?.appQuit(pid) }
         if let routesURL { core.loadRoutes(from: routesURL, margin: HostCore.marginBuild) }
@@ -3362,6 +3364,23 @@ final class HostEngine {
         let visible = visibleHosts
         return (visible.isEmpty ? shown.flatMap { hosts[$0] }.map { [$0] } ?? [] : visible).filter { $0.mode == .window && $0.phase == .shown }
     }
+    func windowedAppPID(_ number: Int) -> pid_t? {
+        guard let host = watchedForBounds.first(where: { $0.window == number }), case .app = host.target else { return nil }
+        return host.pid
+    }
+
+    func windowDragged(pid: pid_t, window: Int) {
+        guard !liveOn, !applyingLayout, !busy, let host = watchedForBounds.first(where: { $0.window == window && $0.pid == pid }),
+              case .app = host.target else { return }
+        host.draggedIn = windowArea(host)
+        lookAtShownBounds()
+    }
+
+    private func keepPlacement(_ host: Host, frame: CGRect, page: CGRect) -> Bool {
+        guard let area = host.draggedIn, HostLayout.near(area, page, within: options.tolerance) else { return false }
+        return PointerWatch.buttonsDown || page.insetBy(dx: -options.tolerance, dy: -options.tolerance).contains(frame)
+    }
+
     private func lookAtShownBounds() {
         guard !liveOn, !applyingLayout, hostedSaid != nil, hostedSaid == shownWindow else { return }
         func r(_ c: CGRect) -> String { "\(Int(c.minX)),\(Int(c.minY)) \(Int(c.width))×\(Int(c.height))" }
@@ -4248,7 +4267,7 @@ final class HostEngine {
     private func atPageArea(_ host: Host) -> Bool {
         let area = windowArea(host)
         guard let b = sys.bounds(window: host.window) else { return false }
-        return HostLayout.atPageArea(b, area, ownFor: host.resizable ? host.ownFrameFor : nil, within: options.tolerance)
+        return keepPlacement(host, frame: b, page: area) || HostLayout.atPageArea(b, area, ownFor: host.resizable ? host.ownFrameFor : nil, within: options.tolerance)
     }
 
 
@@ -4267,6 +4286,8 @@ final class HostEngine {
             emit(.failed(host.id, .place, "its window's bounds didn't read"))
             return false
         }
+        if keepPlacement(host, frame: now, page: page) { return true }
+        host.draggedIn = nil
         func centred(_ size: CGSize) -> CGRect { HostLayout.inside(page, size) }
         // (There already, or placed by Margin before and still there: at its own limits, centred. A switch to it sets
         // nothing. The core's: `window_frame`.)

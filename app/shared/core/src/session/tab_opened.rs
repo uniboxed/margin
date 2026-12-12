@@ -19,6 +19,16 @@ use super::{Core, OpenItem, host_id, object, swift_int};
 use crate::json::{self, Object};
 
 impl Core {
+    /// Use a real opener, never whichever tab happens to be selected when a reply arrives.
+    pub(crate) fn nested_opener(&self, item: &str) -> bool {
+        let key = match self.target_of(item) {
+            Some(super::target::Target::Web { .. }) => "nestWebTabs",
+            Some(super::target::Target::App { .. }) => "nestAppTabs",
+            _ => return false,
+        };
+        self.ports.settings().get(key).and_then(Value::as_bool) != Some(false)
+    }
+
     pub(crate) fn tab_opened(&self, browser: &str, profile: &str, msg: &Object) {
         let opener = json::string(msg.get("openerItemId")).unwrap_or("").to_string();
         let Some(tab) = swift_int(msg.get("tabId")) else { return };
@@ -47,28 +57,51 @@ impl Core {
         if let Some(w) = w {
             payload.insert("windowId".into(), json!(w));
         }
+        if self.nested_opener(&opener) {
+            payload.insert("openerId".into(), json!(opener));
+        }
         let out = self.perform("addItem", payload);
         let made = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
         let Some(item) = made else {
             return self.note(format!("a new tab: no item made ({})", out.error.as_deref().unwrap_or("?")));
         };
-        self.perform("moveTab", object(json!({ "tabId": item, "nextTo": opener, "side": "after" })));
+
         let how = if active { "shown" } else { "opened in the background" };
         self.note(format!("{}: a new tab of its page made item {item}, {how}", host_id::logged(&open.host)));
         let Some(c) = self.rc() else { return };
         let p = profile.to_string();
         let browser = browser.to_string();
         if active && let Some(w) = w {
-            // (In front at once, as a sidebar pick: its row lit while it opens.)
             self.set_requested(w, Some(&item));
             self.ports.changed();
         }
         self.exec.enqueue(async move {
-            let adopted = c.ask(&p, "hostAdoptTab", object(json!({ "tabId": tab, "itemId": item }))).await;
-            if adopted.result.is_none() {
-                c.note(format!("{item}: its tab not taken as its own ({})", adopted.error.as_deref().unwrap_or("?")));
+            let shared = !c.item_windowed(&p);
+            let mut args = object(json!({ "tabId": tab, "itemId": item }));
+            if shared {
+                args.insert("sharedWindow".into(), json!(true));
+            }
+            let adopted = c.ask(&p, "hostAdoptTab", args).await;
+            if adopted.result.as_ref().and_then(|r| r.get("ok")).and_then(Value::as_bool) != Some(true) {
+                if let Some(w) = w
+                    && c.requested_in(w).as_deref() == Some(&item)
+                {
+                    c.set_requested(w, None);
+                    c.ports.changed();
+                }
+                // Leave the saved row available to open explicitly. Never launch a duplicate on a failed handoff.
+                return c.note(format!(
+                    "{item}: its tab not taken as its own ({})",
+                    adopted.error.as_deref().unwrap_or("?")
+                ));
             }
             match (active, w) {
+                // Safari keeps the tab in its opener's window. A background tab needs no additional native host.
+                (false, _) if shared => {
+                    c.set_open(&item, Some(open));
+                    c.set_safari_tab(&item, Some(tab));
+                    c.ports.changed();
+                }
                 (true, Some(w)) => c.show(&item, Some(&url), None, Some(w)).await,
                 (false, Some(w)) => c.open_parked(&item, &browser, &p, w).await,
                 _ => {}

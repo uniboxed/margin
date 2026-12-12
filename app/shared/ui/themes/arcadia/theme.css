@@ -2635,3 +2635,11 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .pull-button { right: auto; left: -15px; transform: translateX(min(28px, var(--m-pull, 0px) * 1.65)); }
 .arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-glow { transform: translateX(-83px); }
 .arcadia[data-side="right"] .margin-sidebar[m-pull-leaving] .pull-button { transform: translateX(-30px); }
+
+/* A child stays an ordinary tab with the same close and drag targets. */
+.tab.child-tab {
+  --indent: calc(var(--tab-depth, 1) * 14px);
+  margin-inline-start: var(--indent);
+  width: calc(100% - var(--indent));
+  box-sizing: border-box;
+}

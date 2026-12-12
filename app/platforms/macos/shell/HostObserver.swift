@@ -217,6 +217,7 @@ final class HostObserver {
     // A notification of a followed app's: what it names read (coalesced); a new window followed from the next poll.
     // Told of every notification it hears (the engine's activity: its next look comes at once, then fast for a while).
     var onHeard: (() -> Void)?
+    var onWindowDrag: ((pid_t, Int) -> Void)?
 
     func heard(pid: pid_t, _ note: HostAXNote, _ number: Int?) {
         guard model.apps[pid] != nil else { return }
@@ -229,7 +230,10 @@ final class HostObserver {
                 model.apps[pid]?.closed.remove(number)
                 if model.apps[pid]?.windows[number] == nil { created[pid, default: []].insert(number) }
                 windows.insert(number)
-            case .moved, .resized, .miniaturized, .deminiaturized, .focused, .main: windows.insert(number)
+            case .moved, .resized:
+                if PointerWatch.buttonsDown { onWindowDrag?(pid, number) }
+                windows.insert(number)
+            case .miniaturized, .deminiaturized, .focused, .main: windows.insert(number)
             case .destroyed:
                 // (Closed. The window server may list it a while yet: an NSWindow its app keeps after its close.) Told
                 // to the hosting core's causes at once, with its kind: macOS lays the tiles out again 15-30 ms after.

@@ -12,7 +12,7 @@ declare const T: Harness;
 
 // (`shortcuts`: the core's defaults for the Mac, as its hello says them: tests/fixtures/shortcut-defaults.json.)
 export const MAC_KEYS = JSON.parse(readFileSync(new URL('../fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
-const PLATFORM = { browser: 'safari', os: 'mac', features: { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', shortcuts: MAC_KEYS } };
+const PLATFORM = { browser: 'safari', os: 'mac', features: { nestedTabs: true, sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', shortcuts: MAC_KEYS } };
 
 export async function settingsPageChecks(page: Page) {
   const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
@@ -47,6 +47,11 @@ export async function settingsPageChecks(page: Page) {
   await page.click('.settings-category[data-category="tabs"]');
   assert.equal(await count('.settings-form input.number'), 2, 'archive and sleep');
   assert.equal(await count('.settings-form textarea'), 1, 'never-sleep sites');
+  const web = page.locator('label.setting').filter({ hasText: 'Nest tabs opened by websites' }).locator('input');
+  const apps = page.locator('label.setting').filter({ hasText: 'Nest tabs opened from apps' }).locator('input');
+  assert.ok(await web.isChecked() && await apps.isChecked());
+  await web.click();
+  assert.ok(!await web.isChecked() && await apps.isChecked());
   await page.click('.settings-category[data-category="browsing"]');
   assert.ok(await count('.settings-form input.toggle') >= 4, 'gestures, the frame, the hint');
   // The page's parts sit side by side: the categories left of the settings, both inside the page card.
@@ -56,6 +61,24 @@ export async function settingsPageChecks(page: Page) {
   });
   assert.ok(boxes.nav[2] <= boxes.pane[0] + 1, `the categories beside the settings: ${boxes.nav} ${boxes.pane}`);
   assert.ok(boxes.nav[0] >= boxes.page[0] - 1 && boxes.pane[2] <= boxes.page[2] + 1, 'inside the page card');
+  assert.deepEqual(await ev(() => T.rtRefused()), []);
+  await ev(() => T.unmountRuntime());
+
+  // A real session uses numeric live tab ids and stable item ids for parentage.
+  await ev((platform) => T.mountRuntime({
+    container: 'document', width: 1280, height: 800, mode: 'fullscreen', hosted: true, closed: false, platform,
+    prepare(mock) {
+      const [root, child, leaf] = mock.space.today.map((t) => mock.state.tabs[Number(t.id)]);
+      Object.assign(root, { mid: 't-root' });
+      Object.assign(child, { mid: 't-child', openerId: 't-root' });
+      Object.assign(leaf, { openerId: 't-child' });
+    },
+  }), PLATFORM);
+  const rows = await ev(() => Array.from(document.querySelectorAll('a.tab:not(.pin)')).slice(0, 4).map((row) => ({
+    nested: row.classList.contains('child-tab'), indent: parseFloat(getComputedStyle(row).marginInlineStart),
+  })));
+  assert.deepEqual(rows.map((r) => r.nested), [false, true, true, false]);
+  assert.ok(rows[1].indent > rows[0].indent && rows[2].indent > rows[1].indent, JSON.stringify(rows));
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 

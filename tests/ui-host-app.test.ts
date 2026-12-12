@@ -52,8 +52,10 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'defaultBrowser', 'haptics', 'history', 'importThemes', 'marginFullscreen', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'defaultBrowser', 'haptics', 'history', 'importThemes', 'marginFullscreen', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
+  assert.equal(features.nestedTabs, false);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
   assert.equal(features.haptics, false, 'a browser\'s overlay plays no haptics (Edit Theme Color\'s ticks)');
   assert.equal((createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features as any).haptics, true, 'Margin.app\'s own window on the Mac does');
   assert.equal(features.appDock, false, 'a browser\'s overlay offers no Settings › Apps');

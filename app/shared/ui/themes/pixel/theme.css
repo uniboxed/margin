@@ -1121,3 +1121,11 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 }
 .pixel[m-space-blend-appearance]:not([m-space-blend-background]) .m-swipe-ghost :is(.tab, .new-tab).on, .pixel[m-space-blend-past]:not([m-space-blend-background]) .sidebar :is(.tab, .new-tab).on { box-shadow: var(--on-edge); }
 .pixel[m-space-blend-background] .m-swipe-ghost :is(.tab, .new-tab).on, .pixel[m-space-blend-past][m-space-blend-background] .sidebar :is(.tab, .new-tab).on { box-shadow: none; }
+
+/* A child stays an ordinary tab with the same close and drag targets. */
+.tab.child-tab {
+  --indent: calc(var(--tab-depth, 1) * 14px);
+  margin-inline-start: var(--indent);
+  width: calc(100% - var(--indent));
+  box-sizing: border-box;
+}

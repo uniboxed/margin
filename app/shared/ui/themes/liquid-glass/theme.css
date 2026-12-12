@@ -1140,3 +1140,11 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .lg[m-space-blend-appearance="dark"] .m-swipe-ghost, .lg[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar { color-scheme: dark; }
 /* (Its words drawn there, in its own light or dark: what has no colour of its own would take the root's, as resolved there.) */
 .lg[m-space-blend-appearance] .m-swipe-ghost, .lg[m-space-blend-past] .sidebar { color: var(--label); }
+
+/* A child stays an ordinary tab with the same close and drag targets. */
+.tab.child-tab {
+  --indent: calc(var(--tab-depth, 1) * 14px);
+  margin-inline-start: var(--indent);
+  width: calc(100% - var(--indent));
+  box-sizing: border-box;
+}

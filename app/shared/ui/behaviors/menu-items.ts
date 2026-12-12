@@ -133,6 +133,17 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
           item('Make This the Main Pane', 'split.arrange', { split: inSplit.id, preset: 'main', main: tabId });
         }
       } else if (!/^margin:/i.test(url)) {
+        if (features?.nestedTabs && tabId != null) {
+          const rows = new Map(space?.today.map((t) => [t.id, t]));
+          const row = rows.get(tabId);
+          const active = space?.today.find((t) => t.active && !t.away);
+          const ancestors = new Set<string | number>();
+          for (let t = active; t && !ancestors.has(t.id); t = t.parentTab == null ? undefined : rows.get(t.parentTab)) ancestors.add(t.id);
+          if (row?.rootTab != null) item('Move to Top Level', 'tab.move', { tab: tabId, nextTo: row.rootTab, side: 'before' });
+          if (row && active && row.parentTab !== active.id && !ancestors.has(tabId) && !/^margin:/i.test(active.url)) {
+            item('Nest Under Active Tab', 'tab.nest', { tab: tabId, nextTo: active.id });
+          }
+        }
         item('Add to Split View', 'split.add', tabId);
       }
       for (const f of folders) item(`Pin to 📁 ${f.name}`, 'tab.pinAt', { tab: tabId, folder: f.id, before: null });
