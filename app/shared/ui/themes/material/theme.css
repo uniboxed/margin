@@ -458,7 +458,7 @@
 .margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) :is(.line-icon, .fill-icon) { opacity: 0.6; }
 
 /* The top: a slim row. The window's buttons' room (windowed), the sidebar
-   toggle (Keep open / Auto-hide), and back, forward, reload at the right.
+   toggle (Keep open / Auto-hide), and back, forward, reload by the page.
    It wraps and shows one line, so in a narrow sidebar the last buttons
    give way instead of squeezing. */
 .margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 28px; margin: 8px 0 6px; overflow: hidden; }
@@ -801,6 +801,10 @@
 .m3[data-side="right"] .resizer::after { right: auto; left: 6px; }
 /* The toggle's picture: the panel at its right. */
 .m3[data-side="right"] .margin-sidebar .toggle-icon { transform: scaleX(-1); }
+/* Keep the toggle in the first line even when the last navigation buttons wrap out of sight. */
+.m3[data-side="right"] .margin-sidebar .top { position: relative; padding-right: 38px; }
+.m3[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
+.m3[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 2px; }
 /* Toasts at the page's top corner away from the sidebar. */
 .m3[data-side="right"] .toast-slot { right: auto; left: 16px; }
 

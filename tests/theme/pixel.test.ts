@@ -280,7 +280,7 @@ for (const [name, engine] of ENGINES) {
 
       // Settings › Appearance › Sidebar position (ui/sidebar-side.ts): Pixel draws its sidebar on the right too. Only
       // the layout turns: the page's box mirrored, the sidebar's edges (its peek zone, its handle, its gutter) with it;
-      // the card's lift and stepped shadow keep their light; the rows read as on the left.
+      // the card's lift and stepped shadow swap sides against the page. The rows read as on the left.
       await t.test('the sidebar on the right: the page\'s box mirrored; hidden, peek and its zone, the handle, no frame, windowed, the new-tab page', async () => {
         const right = (settings = {}, o = {}) => mount({ settings: { sidebarSide: 'right', ...settings }, ...o });
         const box = { top: 8, bottom: 10, radius: 0, width: 1440, height: 900, windowId: 1, mode: 'fullscreen' };
@@ -349,7 +349,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(launcher.right <= nav.left && launcher.left === 10, `the launcher in the card's place (${launcher.left}–${launcher.right})`);
       });
 
-      await t.test('the sidebar on the right, on screen: the dots cut out exactly at the card, its lift and stepped shadow kept, the page clear', async () => {
+      await t.test('the sidebar on the right, on screen: the dots cut out exactly at the card, its lift and stepped shadow mirrored, the page clear', async () => {
         for (const settings of [{}, { sidebarPinnedOpen: false }]) {
           await mount({ container: 'document', settings: { sidebarSide: 'right', ...settings } });
           const l = await layout();
@@ -364,23 +364,24 @@ for (const [name, engine] of ENGINES) {
           const r = 1440 - l.right, b = 900 - l.bottom;
           const lift = (c: string) => { const [rr, gg, bb] = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.abs(rr - 183) <= 3 && Math.abs(gg - 177) <= 3 && Math.abs(bb - 177) <= 3; };
           assert.ok(lift(shot.at(l.left + 40, l.top - 1)), `${what}: its lift above: ${shot.at(l.left + 40, l.top - 1)}`);
-          assert.ok(lift(shot.at(l.left - 2, l.top + 40)), `${what}: its lift at its left: ${shot.at(l.left - 2, l.top + 40)}`);
+          assert.ok(lift(shot.at(r + 1, l.top + 40)), `${what}: its lift at its right: ${shot.at(r + 1, l.top + 40)}`);
           assert.equal(shot.at(l.left + 40, b + 1), '#2b2340', 'the shadow under it');
-          assert.equal(shot.at(r + 1, l.top + 40), '#2b2340', 'the shadow at its right');
-          assert.equal(shot.at(r + 3, l.top + 5), '#2b2340', 'the shadow\'s second step');
-          assert.equal(shot.at(r + 3, l.top + 3), '#f3eee2', 'its stepped corner: the ground');
-          // The dots (a 16 px grid): cut out from the card's lift to past its shadow, no more and no less. The columns
+          assert.equal(shot.at(l.left - 2, l.top + 40), '#2b2340', 'the shadow at its left');
+          assert.equal(shot.at(l.left - 4, l.top + 5), '#2b2340', 'the shadow\'s second step');
+          assert.equal(shot.at(l.left - 4, l.top + 3), '#f3eee2', 'its stepped corner: the ground');
+          // The dots (a 16 px grid): cut out from the card's shadow to past its lift, no more and no less. The columns
           // they're drawn in, beside the card: the nearest each side right up to the cut's edges.
           const dotted = (c: string) => c !== '#f3eee2' && c !== '#ff00ff' && c !== '#2b2340' && !lift(c);
           const cols: number[] = [];
           for (let x = 0; x < 1440; x++) for (let y = l.top + 40; y < l.top + 72; y++) if (dotted(shot.at(x, y))) { cols.push(x); break; }
-          const before = cols.filter((x) => x < l.left - 2), inside = cols.filter((x) => x >= l.left - 2 && x < r + 4), after = cols.filter((x) => x >= r + 4);
+          const inside = cols.filter((x) => x >= l.left - 4 && x < r + 2);
           assert.deepEqual(inside, [], `${what}: no dots on the card, its lift or its shadow`);
-          assert.ok(before.length && Math.max(...before) >= l.left - 2 - 16, `${what}: dots in the frame at the card's left, up to its lift (${before})`);
-          assert.ok(after.length && Math.min(...after) < r + 4 + 16, `${what}: dots from just past its shadow (${after.slice(0, 4)})`);
-          // (The grid's own columns: none missing right of the cut, so it ends where the shadow does.)
-          const grid = (x: number) => cols.includes(x) || cols.includes(x - 1) || cols.includes(x + 1);
-          for (let x = 8 + 16 * Math.ceil((r + 6 - 8) / 16); x < 1440 - 8; x += 16) assert.ok(grid(x), `${what}: the dots' column at ${x}`);
+          // In the 10px frame the first dot (x=8) is under the left shadow. Check
+          // every grid column that does fit, including the wider hidden frame.
+          for (let x = 8; x < 1440; x += 16) {
+            if (x >= l.left - 4 && x < r + 2) continue;
+            assert.ok(cols.some((c) => Math.abs(c - x) <= 1), `${what}: the dots' column at ${x}`);
+          }
         }
       });
 

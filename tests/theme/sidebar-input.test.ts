@@ -42,6 +42,63 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.equal(await fill(), plain);
         } finally { await page.evaluate(() => T.unmountRuntime()); }
       });
+      for (const [id, dir] of themesInScope(themes)) await t.test(`${id} keeps navigation beside the page and the toggle at the outer edge`, async () => {
+        const pkg = themeForPage(dir);
+        const loaded = await page.evaluate(([pkg, id]) => T.loadBuiltin(pkg, id), [pkg, id] as const);
+        assert.ok(loaded.ok);
+        const read = () => page.evaluate(async () => {
+          await T.rtFrames(2);
+          const bar = document.querySelector('.margin-sidebar .top, .toolbar')!;
+          const buttons = [...bar.querySelectorAll('button')].map((el) => {
+            const b = el.getBoundingClientRect();
+            const label = el.matches('.keep-open, .side-toggle, .sidebar-toggle') ? 'Toggle' : el.getAttribute('aria-label');
+            return { label, x: b.left + b.width / 2, y: b.top + b.height / 2, left: b.left, right: b.right };
+          }).sort((a, b) => a.x - b.x);
+          const box = bar.getBoundingClientRect();
+          const visible = buttons.filter((b) => b.y >= box.top && b.y < box.bottom);
+          return {
+            labels: visible.map((b) => b.label),
+            hits: visible.every((b) => document.elementFromPoint(b.x, b.y)?.closest('button')?.closest('.top, .toolbar') === bar),
+            fits: visible.every((b, i) => b.left >= (i ? visible[i - 1].right : box.left) && b.right <= box.right),
+            side: document.querySelector('[m-sidebar-side]')?.getAttribute('m-sidebar-side'),
+          };
+        });
+        const left = { side: 'left', labels: ['Toggle', 'Back', 'Forward', 'Reload'], fits: true, hits: true };
+        const right = { ...left, side: 'right', labels: ['Back', 'Forward', 'Reload', 'Toggle'] };
+        await page.evaluate((id) => T.mountRuntime({ container: 'document', settings: { sidebarSide: 'left', sidebarSides: { [id]: 'right' } } }), id);
+        try {
+          assert.deepEqual(await read(), right, 'the theme overrides the left default');
+          for (const label of ['Back', 'Forward', 'Reload']) {
+            await page.locator(`.margin-sidebar .top [aria-label="${label}"], .toolbar [aria-label="${label}"]`).click({ timeout: 3000 });
+          }
+          assert.deepEqual(await page.evaluate(() => T.rtPerformed()), ['nav.back', 'nav.forward', 'nav.reload']);
+          await page.evaluate((id) => T.rtSettings({ sidebarSide: 'right', sidebarSides: { [id]: 'left' } }), id);
+          assert.deepEqual(await read(), left, 'the theme overrides the right default without a remount');
+          await page.evaluate(() => T.rtSettings({ sidebarSides: {} }));
+          assert.deepEqual(await read(), right, 'returning to the global setting');
+        } finally { await page.evaluate(() => T.unmountRuntime()); }
+        const min = JSON.parse(pkg.manifest).settings.sidebarWidth.min;
+        await page.evaluate((width) => T.mountRuntime({ container: 'document', mode: 'windowed', settings: { sidebarSide: 'right', sharedSidebarWidth: width } }), min);
+        try {
+          const bar = await read();
+          assert.ok(bar.fits && bar.hits && bar.labels[0] === 'Back' && bar.labels.at(-1) === 'Toggle', JSON.stringify(bar));
+        } finally { await page.evaluate(() => T.unmountRuntime()); }
+      });
+      await t.test('an imported theme can use both directions without binding data-side', async () => {
+        const pkg = themeForPage(ARCADIA);
+        pkg.manifest = JSON.stringify({ ...JSON.parse(pkg.manifest), id: 'side-vars', name: 'Side variables' });
+        pkg.html = '<main><aside></aside><m-page></m-page></main>';
+        pkg.css = 'aside { position: absolute; left: calc(40px + var(--m-toward-page) * 6px); top: calc(20px + var(--m-toward-sidebar) * 3px); }';
+        const loaded = await page.evaluate((p) => T.loadPackage(p), pkg);
+        assert.ok(loaded.ok);
+        await page.evaluate(() => T.mountRuntime({ mode: 'inpage', settings: { sidebarSide: 'left' } }));
+        try {
+          const offsets = () => page.evaluate(() => [T.rtComputed('aside', 'left'), T.rtComputed('aside', 'top')]);
+          assert.deepEqual(await offsets(), ['46px', '17px']);
+          await page.evaluate(() => T.rtSettings({ sidebarSides: { 'side-vars': 'right' } }));
+          assert.deepEqual(await offsets(), ['34px', '23px']);
+        } finally { await page.evaluate(() => T.unmountRuntime()); }
+      });
       await t.test('a user theme keeps nested panes intact and the copies inert', async () => {
         const pkg = themeForPage(ARCADIA);
         pkg.manifest = JSON.stringify({ ...JSON.parse(pkg.manifest), id: 'nested-swipe', name: 'Nested swipe' });

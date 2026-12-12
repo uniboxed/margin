@@ -71,6 +71,7 @@
      how far its right edge is from the window's (the frame; the sidebar's side with the sidebar on the right, below). */
   --page-left: calc(var(--gutter) + var(--sidebar) + var(--gap));
   --page-right: var(--frame);
+  --card-overhang: 2px; /* the left edge of the cut-out includes the lift, or both steps on the right sidebar */
 }
 /* Quiet night (dark). */
 @media (prefers-color-scheme: dark) {
@@ -127,12 +128,12 @@
   background-size: 16px 16px;
   -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   -webkit-mask-repeat: no-repeat;
-  -webkit-mask-position: 0 0, calc(var(--page-left) - 2px) calc(var(--frame-top) - 2px);
+  -webkit-mask-position: 0 0, calc(var(--page-left) - var(--card-overhang)) calc(var(--frame-top) - 2px);
   -webkit-mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
   -webkit-mask-composite: xor;
   mask-image: linear-gradient(#000, #000), linear-gradient(#000, #000);
   mask-repeat: no-repeat;
-  mask-position: 0 0, calc(var(--page-left) - 2px) calc(var(--frame-top) - 2px);
+  mask-position: 0 0, calc(var(--page-left) - var(--card-overhang)) calc(var(--frame-top) - 2px);
   mask-size: 100% 100%, calc(100% - var(--page-left) - var(--page-right) + 6px) calc(100% - var(--frame-top) - var(--frame) + 6px);
   mask-composite: exclude;
 }
@@ -147,9 +148,9 @@
 .pixel.newtab[data-sidebar="open"] { --page-left: calc(var(--gutter) + var(--sidebar) + var(--gap)); }
 .pixel.newtab[data-sidebar="open"] .sidebar { position: relative; left: auto; top: auto; bottom: auto; width: var(--sidebar); margin-left: 0; overflow: visible; z-index: 2; }
 /* The sidebar on the right (Settings › Appearance › Sidebar position: window.side, ui/sidebar-side.ts): the row turned
-   round, the gutter at the window's right and the card's frame at its left. Only the layout turns: the card's lift and
-   stepped shadow keep their light (top left, bottom right), the sidebar's rows read as they do on the left. */
-.pixel[data-side="right"] { flex-direction: row-reverse; padding: var(--frame-top) var(--gutter) var(--frame) var(--frame); --page-left: var(--frame); --page-right: calc(var(--gutter) + var(--sidebar) + var(--gap)); }
+   round, the gutter at the window's right and the card's frame at its left. The card's lift and stepped shadow swap
+   sides with it. The sidebar's rows read as they do on the left. */
+.pixel[data-side="right"] { --card-overhang: 4px; flex-direction: row-reverse; padding: var(--frame-top) var(--gutter) var(--frame) var(--frame); --page-left: var(--frame); --page-right: calc(var(--gutter) + var(--sidebar) + var(--gap)); }
 .pixel[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --page-right: var(--gutter); }
 .pixel[data-side="right"].newtab[data-sidebar="open"] { --page-left: var(--frame); --page-right: calc(var(--gutter) + var(--sidebar) + var(--gap)); }
 
@@ -298,10 +299,15 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .chip.on { transform: translateY(-3px); box-shadow: inset -2px -2px 0 rgba(0, 0, 0, .25), inset 2px 2px 0 rgba(255, 255, 255, .35); }
 .chip:focus-visible { box-shadow: inset 0 0 0 2px var(--chip-ink), inset 0 0 0 4px #fff; }
 
-/* The page: the browser's page goes in its box. A hard stepped shadow at its bottom right, a lighter 2 px edge at its
-   top and left (its lift, as Arcadia's card has one all round: Tirth, 2026-12-10; the corner between them left out, a
+/* The page: the browser's page goes in its box. A hard stepped shadow below and away from the sidebar, a lighter
+   2 px edge above and toward the sidebar (its lift, as Arcadia's card has one all round: Tirth, 2026-12-10; the corner between them left out, a
    pixel notch) and the ground round it are its shadows, outside the box (`--card`). */
-.page { --card: 0 -2px 0 color-mix(in srgb, var(--shadow) 30%, transparent), -2px 0 0 color-mix(in srgb, var(--shadow) 30%, transparent), 2px 2px 0 var(--shadow), 4px 4px 0 var(--shadow); flex: 1; min-width: 0; position: relative; z-index: 0; box-shadow: var(--card), 0 0 0 100vmax var(--ground); }
+.page {
+  --lift: color-mix(in srgb, var(--shadow) 30%, transparent);
+  --card: 0 -2px 0 var(--lift), calc(var(--m-toward-sidebar, -1) * 2px) 0 0 var(--lift),
+    calc(var(--m-toward-page, 1) * 2px) 2px 0 var(--shadow), calc(var(--m-toward-page, 1) * 4px) 4px 0 var(--shadow);
+  flex: 1; min-width: 0; position: relative; z-index: 0; box-shadow: var(--card), 0 0 0 100vmax var(--ground);
+}
 /* A space's background (Margin draws it under the theme: the themes README, "A space's background"; the root has
    m-background while one shows, m-appearance its light or dark). It is the ground: the card keeps its stepped shadow,
    not the ground round it, the dots give way, and the ground's colour (a drag's ghost, the page's picture, the start)
@@ -341,6 +347,8 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel[data-side="right"]:not([data-sidebar="peek"]) .column { --m-swipe-bleed: var(--gap) var(--gutter); } /* (<left> <right>) */
 /* Its toggle's picture: the panel at the right. */
 .pixel[data-side="right"] .side-toggle .pix { transform: scaleX(-1); }
+.pixel[data-side="right"] .toolbar > .grow { order: 1; }
+.pixel[data-side="right"] .toolbar > .side-toggle { order: 2; }
 
 /* Windowed: Margin covers the toolbar, so the theme shows the window's controls (three notched pixel squares,
    outlined, filled on hover) and a place to drag the window by. */

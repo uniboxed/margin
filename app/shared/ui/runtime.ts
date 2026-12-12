@@ -991,6 +991,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function followPage() {
     const root = (view.rootElement() as HTMLElement | null);
     if (!root) return;
+    // The resolved side includes a theme's override and its supported sides.
+    // Set it even in a browser page, which has no hosted page state.
+    const side = vm?.window.side;
+    if (side && root.getAttribute('m-sidebar-side') !== side) root.setAttribute('m-sidebar-side', side);
     if (!started) {
       if (vm?.ready) {
         started = true;

@@ -436,6 +436,8 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .lg[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .sidebar { left: auto; right: var(--inset); }
 .lg[data-side="right"] .resizer { right: auto; left: calc(-1 * var(--gap)); }
 .lg[data-side="right"] .sidebar-toggle .ico { transform: scaleX(-1); }
+.lg[data-side="right"] .toolbar > .grow { order: 1; }
+.lg[data-side="right"] .toolbar > .sidebar-toggle { order: 2; }
 /* Over the panel (the space editor, a notice), and a toast over the page's top corner away from it. */
 .lg[data-side="right"] :is(.editor, .notice) { left: auto; right: calc(var(--inset) + var(--pad)); }
 .lg[data-side="right"] .toast-slot { right: auto; left: 16px; }

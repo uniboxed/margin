@@ -41,6 +41,8 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export const CARD_CUT_CSS = '[m-card-moving]::before{clip-path:var(--m-card-cut-before,none)!important}[m-card-moving]::after{clip-path:var(--m-card-cut-after,none)!important}';
 const BASE_CSS = `
 ${CARD_CUT_CSS}
+:where([m-sidebar-side="left"]){--m-toward-page:1;--m-toward-sidebar:-1}
+:where([m-sidebar-side="right"]){--m-toward-page:-1;--m-toward-sidebar:1}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
 m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}

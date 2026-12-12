@@ -2060,6 +2060,8 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 
 ## Sidebar feedback in Margin.app (2026-12-11)
 
+- [ ] Set the global side to Left and override one theme to Right. Switch between them. Back, Forward and Reload stay together next to the page and the toggle stays on the outside. Try the narrowest windowed width and reveal the hidden sidebar. Check that the toggle remains clickable and clear of the window buttons.
+- [ ] With the sidebar on the right, check the heavy left edge of Neubrutalism's page in light and dark, including a space with a background. Button and tab shadows still fall to the right. Pixel's page has its stepped shadow on the left and light edge on the right. Reset the override and check that both return to their original sides.
 - [ ] With the hosted browser focused, sweep quickly down a long list of tabs, reverse, stop on a row, then leave for the page. Only the current row lights up and the highlight clears on exit. Repeat after focusing a Margin field and returning to the page. Check all five built-ins and an imported theme with an immediate hover fill.
 - [ ] With three spaces and the sidebar on either side, flick twice before the first swipe settles. Reverse mid-slide and lift immediately. The visible pane follows the fingers without a blank strip or a jump. After landing, check that the correct row opens and that the next swipe shows any recent rename.
 

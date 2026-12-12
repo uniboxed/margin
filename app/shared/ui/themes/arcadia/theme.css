@@ -474,7 +474,7 @@
 .margin-sidebar :is(.keep-open, .bar-button, .icon, .new-tab-row .plus) :is(.line-icon, .fill-icon) { opacity: 0.6; }
 
 /* The top: a slim row. The window's buttons' room (windowed), the sidebar
-   toggle (Keep open / Auto-hide), and back, forward, reload at the right.
+   toggle (Keep open / Auto-hide), and back, forward, reload by the page.
    It wraps and shows one line, so in a narrow sidebar the last buttons
    give way instead of squeezing. Arc's (measured): 32 pt buttons 2 pt apart,
    7.5 pt from the window's top, the last 6 pt from the sidebar's edge. */
@@ -2616,6 +2616,10 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .resizer { right: auto; left: -4px; }
 .arcadia[data-side="right"] .resizer::after { right: auto; left: 6px; }
 .arcadia[data-side="right"] .toggle-icon { scale: -1 1; }
+/* Keep the toggle in the first line even when the last navigation buttons wrap out of sight. */
+.arcadia[data-side="right"] .margin-sidebar .top { position: relative; padding-right: 34px; }
+.arcadia[data-side="right"] .margin-sidebar .top .spacer { order: 1; }
+.arcadia[data-side="right"] .margin-sidebar .keep-open { position: absolute; right: 0; top: 0px; }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .arcadia[data-side="right"] .notice { left: auto; right: 12px; }
