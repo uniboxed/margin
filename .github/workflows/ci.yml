@@ -1,4 +1,5 @@
-# Margin's checks on every pull request and every push to main: every part of npm run gate, each where it's meaningful.
+# Pull requests and merge groups run the checks their changes reach. A push to main reuses a successful queue
+# run only for the exact same commit and base. Without that evidence the push runs the usual checks.
 # Linux: the type check and the unit tests (npm test: the security suite's unit half among them, with every theme
 # package's checks: no browser). macOS: the browser tests (npm run test:theme, with the security suite's browser half,
 # and npm run test:e2e) in Chromium and WebKit, the browsers Margin runs on; npm run test:rust as a Mac runs it
@@ -18,8 +19,8 @@
 # nothing heavy), and the theme browser tests only for what it reaches: a theme's folder, that theme's tests; the UI
 # runtime, the host page or the theme harness, the theme-agnostic tests against one reference theme (Arcadia). A job
 # skipped that way counts as passed for the required checks, so if `changes` itself fails, everything runs. Every
-# night (and when started by hand) everything runs: every theme, both engines. The macOS jobs run on every push once
-# the repository variable MACOS_CI is "true" (it is), every night, or when started by hand.
+# night (and when started by hand) everything runs: every theme, both engines. MACOS_CI enables the Mac jobs on
+# pull requests, merge groups and pushes. Nightly runs always include them.
 name: CI
 
 on:
@@ -44,7 +45,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  # A main push must neither replace a pending nightly/manual run nor drop another push's fallback checks.
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -55,6 +57,9 @@ jobs:
     name: What changed
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     outputs:
       unit: ${{ steps.plan.outputs.unit }}
       rust: ${{ steps.plan.outputs.rust }}
@@ -74,7 +79,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
+      - id: queue
+        name: Check for an identical successful merge group
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.forced && !github.event.created && !github.event.deleted
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/ci-queue.mts
+      # Only an explicit match can skip planning. Without a plan all test jobs stay off, as for a docs-only change.
       - id: plan
+        if: steps.queue.outcome != 'success' || steps.queue.outputs.reuse != 'true'
         name: The files this change touches, by what they can reach (scripts/ci-plan.mts)
         env:
           EVENT: ${{ github.event_name }}

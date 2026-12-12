@@ -399,17 +399,24 @@ func hostedScenario() async {
       // The window at Neubrutalism's page area; Arcadia's is bigger: held until the window says it's there.
       await send(["type": "hostedFrame", "rect": small])
       let n = (await swaps()).count
-      // The window's move told once the page holds the theme (its stats say so), in the page itself: no round trip to
-      // here between them, so the 300 ms the page gives the window is the page's alone, however slow the Mac.
+      // Off screen, WebKit can delay even a 2 ms poll past the entire 300 ms hold. Observe the new
+      // root instead, then let drawHeld resume from mount before checking that the hold really began.
       let holding = (try? await c.webView.callAsyncJavaScript("""
-        marginApp.receive(theme);
-        const from = performance.now();
-        while (marginApp.stats().themeHolding !== 'arcadia') {
-          if (performance.now() - from > deadline) return false;
-          await new Promise((r) => setTimeout(r, 2));
-        }
-        marginApp.receive(frame);
-        return true;
+        return await new Promise((resolve) => {
+          const mounted = new MutationObserver(() => {
+            if (!document.querySelector('.arcadia')) return;
+            queueMicrotask(() => {
+              if (marginApp.stats().themeHolding !== 'arcadia') return;
+              mounted.disconnect();
+              clearTimeout(timeout);
+              marginApp.receive(frame);
+              resolve(true);
+            });
+          });
+          const timeout = setTimeout(() => { mounted.disconnect(); resolve(false); }, deadline);
+          mounted.observe(document.body, { childList: true, subtree: true });
+          marginApp.receive(theme);
+        });
         """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "frame": jsonString(["type": "hostedFrame", "rect": big]) ?? "", "deadline": 3000 * slow],
         in: nil, contentWorld: .page)) as? Bool == true
       _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n)")
@@ -644,6 +651,13 @@ func hostedScenario() async {
         let n5 = (await swaps()).count
         let coming = (try? await c.webView.callAsyncJavaScript("""
           marginApp.receive(theme);
+          // This wait begins before the new root can mount. Check after the swap's queued promises
+          // run, without depending on a hidden page's first timer firing within 300 ms.
+          await new Promise((resolve) => {
+            const { port1, port2 } = new MessageChannel();
+            port1.onmessage = () => { port1.close(); port2.close(); resolve(); };
+            port2.postMessage(null);
+          });
           const from = performance.now();
           while (marginApp.stats().themeComing !== 'arcadia') {
             if (performance.now() - from > deadline) return false;

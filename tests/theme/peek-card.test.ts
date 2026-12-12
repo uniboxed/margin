@@ -131,6 +131,26 @@ for (const [name, engine] of ENGINES) {
 
         // Its buttons, really pressed (once its open's motion is over: never a scaled button's place).
         const press = async (sel: string) => { await settled(); const b = (await ev((s) => T.rtRect(s), sel))!; await page.mouse.click(b.x, b.y); };
+        // Snapshot the closing render in the page. Even a real mouse click's reply can arrive after
+        // the 150 ms exit has removed the card. Still check removal separately below.
+        const pressToDismiss = async (action: 'preview.expand' | 'preview.close') => {
+          const snapshot = await page.evaluateHandle((card) => {
+            const result = { closing: false, animation: '', cover: '' };
+            const observer = new MutationObserver(() => {
+              if (!T.rtPeekVm()?.closing) return;
+              observer.disconnect();
+              result.closing = true;
+              result.animation = T.rtComputed(card, 'animation-name') ?? '';
+              result.cover = T.rtComputed('m-preview-page', 'background-color') ?? '';
+            });
+            observer.observe(document.body, { attributes: true, childList: true, subtree: true });
+            return result;
+          }, card);
+          try {
+            await press(button(action));
+            return await snapshot.jsonValue();
+          } finally { await snapshot.dispose(); }
+        };
         const before = (await ev(() => T.rtPerformedFull())).length;
         await press(button('preview.back'));
         await press(button('preview.forward'));
@@ -138,19 +158,19 @@ for (const [name, engine] of ENGINES) {
         const done = (await ev(() => T.rtPerformedFull())).slice(before);
         assert.deepEqual(done.map(([n]) => n), ['peek.back', 'peek.forward', 'copyUrl'], JSON.stringify(done));
         assert.deepEqual(done[2][1], { url: 'https://docs.example.org/guide' });
-        await press(button('preview.expand'));
+        const expanded = await pressToDismiss('preview.expand');
         const expand = (await ev(() => T.rtPerformedFull())).at(-1)!;
         assert.equal(expand[0], 'peek.expand');
-        assert.equal((await ev(() => T.rtPeekVm()))!.closing, true, 'expanded: the card goes (its window covered first)');
+        assert.equal(expanded.closing, true, 'expanded: the card goes (its window covered first)');
         await gone('gone after its close');
 
         // Close: the reverse of the open, then gone; the app told.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
         await ev(() => T.rtFrames(2));
-        await press(button('preview.close'));
+        const closed = await pressToDismiss('preview.close');
         assert.equal((await ev(() => T.rtPerformedFull())).at(-1)![0], 'peek.close');
-        assert.match(String(await ev((s) => T.rtComputed(s, 'animation-name'), card)), /preview-out$/);
-        assert.notEqual(await ev(() => T.rtComputed('m-preview-page', 'background-color')), 'rgba(0, 0, 0, 0)', 'covered as it goes');
+        assert.match(closed.animation, /preview-out$/);
+        assert.ok(closed.cover && closed.cover !== 'rgba(0, 0, 0, 0)', 'covered as it goes');
         await gone('closed: gone');
         // The app closing it (its null): the same, nothing asked of the app.
         await ev(() => T.rtCard({ url: 'https://docs.example.org/guide', loading: false }));
