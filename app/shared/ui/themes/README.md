@@ -598,9 +598,10 @@ host. Immutable: rows that didn't change are the same objects.
   `settings`, `platform`, `library` and `newSpace` (Arc's ends, below).
 - `library` (Arc's Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
   toward it shows it: its rows only then), `section` and `sections[]` (`id`, `label`, `active`: Media, Downloads,
-  Spaces, Boosts, Archived Tabs, with `downloads` marking where Arcadia adds the Easels button), `search` (whether the section has a search field) with
-  `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (Arc's Filter beside it: Downloads and
-  Archived Tabs; not in Margin yet), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
+  Spaces, Boosts, Archived Tabs). Arcadia also lists Easels, Link Routing, Preview and Quick Windows (`extra` true).
+  The app draws their private contents and the Media, Downloads and Boosts lists inside the open Library. The theme
+  gets no history results, file names or Easel contents. `search` means the theme draws a field (in Arcadia only for
+  Archived Tabs), with `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",
   "3 days ago"…, Arc's headings; `rows[]`: an archived tab's face, `id`, `address`: its URL as Arc writes it),
   `items[]` (the same as one list, for a windowed `<m-for>`: a day's heading, `day` true, `kind` 'day', `label`, before
   its rows, `day` false, `kind` 'archived', each as in `rows[]`) and `hasGroups`, `empty` (Arc's own words for a section with nothing to list: `title` ('' for none), `text`, and `x` with
@@ -691,7 +692,7 @@ else is ignored and logged.
   `notice.close`, `prompt.close` (a notice that asks something, such as Margin's
   Restart Safari, closed this way is answered "Not now").
 - Arc's Library: `library.open` (slid in where your swipe has Arc's ends, else at once), `library.close`,
-  `library.section` (one of `library.sections[].id`); its search is `<input m-input="library-search">` (Escape clears it,
+  `library.section` (one of `library.sections[].id`). The archive search is `<input m-input="library-search">` (Escape clears it,
   then closes the Library); a row restores its tab with `archive.restore`.
 - Arc's Create a Space: `newSpace.open`, `newSpace.cancel`, `newSpace.create` (the space made with what's typed: its
   name, icon, colour and profile, and shown), `newSpace.theme` (made, then Edit Theme Color for it), `menu.open` with

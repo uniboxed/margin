@@ -487,16 +487,39 @@ fn activity_follows_the_visit_across_reload_compaction_and_clear() {
     assert!(h.mark_activity(url, "t-1", "download", NOW));
     assert!(!h.mark_activity(url, "t-1", "video", NOW));
     h.seen(&load(url, "A movie"), NOW + MIN);
-    assert_eq!(h.activity(false, "MOVIE", NOW + MIN)[0]["kind"], "video");
-    assert!(h.activity(false, "something else", NOW + MIN).is_empty());
-    assert_eq!(h.activity(true, "", NOW + MIN)[0]["kind"], "request");
+    assert_eq!(h.activity("media", "MOVIE", NOW + MIN)[0]["kind"], "video");
+    assert!(h.activity("media", "something else", NOW + MIN).is_empty());
+    assert_eq!(h.activity("downloads", "", NOW + MIN)[0]["kind"], "request");
     let saved = h.book.text();
     let mut other = HistoryStore::in_memory();
     for line in saved.lines().skip(1) {
         assert!(other.book.replay(&serde_json::from_str(line).unwrap()));
     }
-    assert_eq!(other.activity(true, "", NOW + MIN).len(), 1);
+    assert_eq!(other.activity("downloads", "", NOW + MIN).len(), 1);
     other.clear(None, NOW + MIN);
-    assert!(other.activity(false, "", NOW + MIN).is_empty());
+    assert!(other.activity("media", "", NOW + MIN).is_empty());
     assert!(!other.mark_activity(url, "t-1", "video", NOW + MIN));
+}
+
+#[test]
+fn preview_and_quick_visits_are_distinct_and_clear_with_history() {
+    let mut h = HistoryStore::in_memory();
+    let card = "https://preview.example/path";
+    let quick = "https://quick.example/";
+    h.seen_on(&load(card, "Page in a card"), NOW, "preview");
+    h.seen_on(&load(quick, "Separate window"), NOW, "quick");
+    h.seen_on(&load("file:///tmp/private", "Ignored"), NOW, "quick");
+    h.seen(&load(card, "A later visit"), NOW + MIN);
+    assert_eq!(h.activity("preview", "preview.example", NOW + MIN)[0]["url"], card);
+    assert_eq!(h.activity("quick", "", NOW + MIN).len(), 1);
+    assert!(h.activity("media", "", NOW + MIN).is_empty());
+    let mut replay = HistoryStore::in_memory();
+    for line in h.book.text().lines().skip(1) {
+        assert!(replay.book.replay(&serde_json::from_str(line).unwrap()));
+    }
+    assert_eq!(replay.activity("quick", "separate", NOW + MIN)[0]["url"], quick);
+    replay.delete(card, NOW + MIN);
+    assert!(replay.activity("preview", "", NOW + MIN).is_empty());
+    replay.clear(None, NOW + MIN);
+    assert!(replay.activity("quick", "", NOW + MIN).is_empty());
 }

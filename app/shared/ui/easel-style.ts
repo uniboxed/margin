@@ -23,7 +23,7 @@ main{height:100%;display:flex;flex-direction:column;background:var(--paper);bord
 header,footer,nav,.row{display:flex;align-items:center;gap:6px}
 header{padding:10px 14px;background:color-mix(in srgb,var(--tint) 16%,var(--paper));border-bottom:1px solid var(--line);flex-wrap:wrap}
 button,input,textarea{appearance:none;background:none;color:inherit;font:inherit;border:none;border-radius:calc(var(--r)*.62);padding:8px 10px;min-width:0}
-button{cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;transition:background .12s}
+button{cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px}
 header>svg,.row svg,button svg{flex:none;width:18px;height:18px}
 button:hover,button[aria-pressed=true],input:hover{background:var(--line)}
 button[aria-pressed=true]{color:var(--key)}
@@ -44,6 +44,21 @@ figure img{display:block;border-radius:inherit}
 figure button{position:absolute;top:4px;right:4px;padding:4px;background:var(--surface);opacity:0}
 figure:hover button,figure:focus-within button{opacity:1;background:var(--surface)}
 .drawing figure{pointer-events:none}
+dialog[data-theme=arcadia] header{padding:8px 12px;font-weight:500;font-size:13px;background:color-mix(in srgb,var(--tint) 10%,var(--paper))}
+dialog[data-theme=arcadia] header input{font-size:15px}
+dialog[data-theme=arcadia] header button{padding:6px 9px}
+dialog[data-theme=arcadia] .empty svg{width:46px;height:46px;color:var(--ink);opacity:.7}
+dialog[data-theme=arcadia] nav{backdrop-filter:none;background:var(--surface)}
+.more{position:relative}
+.more summary{display:grid;place-items:center;list-style:none;cursor:default;letter-spacing:1px;width:32px;height:32px;border-radius:8px}
+.more summary::-webkit-details-marker{display:none}
+.more summary:hover,.more[open] summary{background:var(--line)}
+.more>div{position:absolute;top:calc(100% + 4px);right:0;z-index:5;display:grid;width:166px;gap:5px;padding:7px;background:var(--surface);border:var(--edge);border-radius:12px;box-shadow:var(--lift)}
+.more button{justify-content:start}
+.more select{width:100%}
+dialog.joining[open]{display:grid;place-items:center}
+dialog.joining main{width:min(420px,100%);height:auto;max-height:100%;overflow:auto}
+dialog.joining header{justify-content:space-between}
 header input{font-size:16px;font-weight:650;flex:1;width:120px}
 header output{font-size:12px;opacity:.8}
 section{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(var(--line) 1px,transparent 1.25px)}

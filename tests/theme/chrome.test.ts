@@ -279,6 +279,14 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
         const click = (label: string) => panel.getByRole('button', { name: label, exact: true }).click();
         await page.locator('m-site-tools [data-tool=controls]').click();
+        const dev = panel.getByRole('button', { name: 'Developer Mode', exact: true });
+        if (id === 'arcadia') {
+          assert.equal(await dev.getAttribute('aria-pressed'), 'false');
+          assert.ok(await dev.evaluate(el => {
+            const track = getComputedStyle(el, '::after');
+            return parseFloat(track.width) > parseFloat(track.height);
+          }), 'the switch has room for its thumb to travel');
+        }
         await click('Developer Mode');
         const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
         assert.deepEqual(await patch(), { developerSites: ['localhost'] });
@@ -303,6 +311,10 @@ for (const [name, engine] of ENGINES) {
         await page.keyboard.press('Escape');
         assert.equal(await panel.count(), 0);
         await bar.locator('[data-tool=controls]').click();
+        if (id === 'arcadia') {
+          assert.equal(await dev.getAttribute('aria-pressed'), 'true');
+          assert.equal(await panel.locator('[data-tool=camera],[data-tool=inspector],[data-tool=extensions]').count(), 0);
+        }
         await click('Developer Mode');
         assert.deepEqual(await patch(), { developerSites: [] }, 'turn off for this host only');
         await page.evaluate(() => T.rtApply('activate', 1001));

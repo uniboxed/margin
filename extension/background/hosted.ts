@@ -133,9 +133,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   const pipDrops = new Set<number>(); // the tabs whose dropped frames were said
   const tellPinned = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'peekPinned', on })?.catch?.(() => {}); };
   const tellPage = (tabId: number, on: boolean) => { void tabs().sendMessage?.(tabId, { type: 'cardWindow', on })?.catch?.(() => {}); };
-  const sayCard = (tab: Tab & { title?: string }) => {
+  const sayCard = (tab: Tab & { title?: string, incognito?: boolean }, completed = false) => {
     if (tab.windowId == null) return;
-    push(tab.windowId, { type: 'cardPage', url: tab.url || tab.pendingUrl || '', title: String(tab.title ?? '').slice(0, 300) });
+    push(tab.windowId, { type: 'cardPage', ...(completed && !tab.incognito && tab.url ? { loaded: true } : {}), url: tab.url || tab.pendingUrl || '', title: String(tab.title ?? '').slice(0, 300) });
   };
   // A tab left in a window that would have none (a window with no tab closes, and it's Margin's): a blank one.
   // (One helper for every move, close and Expand that would empty one of Margin's windows: a split's pane window, the
@@ -816,8 +816,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
      */
     tabUpdated(tabId: number, change: { url?: string, title?: string, status?: string, audible?: boolean, mutedInfo?: unknown }, tab: Tab & { title?: string, status?: string, incognito?: boolean }) {
       if (byItem.get(CARD_ITEM) === tabId) {
-        if (!(change?.url || change?.title !== undefined)) return false;
-        sayCard(tab);
+        const completed = change?.status === 'complete';
+        if (!(completed || change?.url || change?.title !== undefined)) return false;
+        sayCard(tab, completed);
         return true;
       }
       if (change?.status === 'loading') pendingActivity.delete(tabId);

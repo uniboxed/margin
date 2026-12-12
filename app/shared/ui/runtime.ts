@@ -45,6 +45,7 @@ import { installToolbar } from './behaviors/toolbar.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
+import { installLibraryPanels } from './behaviors/library-panels.ts';
 import { installActivity } from './behaviors/activity.ts';
 import { installBoosts } from './behaviors/boosts.ts';
 import { easelLink, markdownLink } from './easel-art.ts';
@@ -1524,7 +1525,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'library.section': {
-        if (arg === 'media' || arg === 'downloads') return behaviors.activity.open(arg === 'downloads');
+        if ((arg === 'media' || arg === 'downloads') && (!rt.ui.library?.open || rt.themeInfo.id !== 'arcadia')) return behaviors.activity.open(arg === 'downloads');
         // (Into Spaces or out of it with the Library open: the panel and the page slide there, from where they're drawn,
         // started before the section changes: behaviors/swipe.ts slideWide.)
         const lib = rt.ui.library;
@@ -1726,6 +1727,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     editor: installEditor(rt),
     ends: installEnds(rt),
     activity: installActivity(rt),
+    libraryPanels: installLibraryPanels(rt),
     boosts: installBoosts(rt),
     easels: installEasels(rt),
     drag: installDrag(rt),

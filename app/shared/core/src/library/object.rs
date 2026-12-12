@@ -510,7 +510,7 @@ impl Library {
         };
         match action {
             "history.activity" => {
-                let rows = self.history.borrow_mut().activity(text("kind") == "downloads", text("query"), now);
+                let rows = self.history.borrow_mut().activity(text("kind"), text("query"), now);
                 answer(serde_json::json!({"rows": rows}))
             }
             HISTORY_VISIT => {
@@ -529,7 +529,11 @@ impl Library {
                     space: payload.get("space").and_then(Value::as_str).map(str::to_string),
                     load: payload.get("load").and_then(Value::as_bool) == Some(true),
                 };
-                let done = self.history.borrow_mut().seen(&seen, now);
+                let done = if text("surface").is_empty() {
+                    self.history.borrow_mut().seen(&seen, now)
+                } else {
+                    self.history.borrow_mut().seen_on(&seen, now, text("surface"))
+                };
                 answer(Value::Bool(done != history::Recorded::Nothing))
             }
             HISTORY_SEARCH => {

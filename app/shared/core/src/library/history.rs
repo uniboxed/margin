@@ -172,7 +172,7 @@ pub struct Visit {
     pub at: f64,
     pub item: Option<Box<str>>,
     pub space: Option<Box<str>>,
-    // Playback and explicit download requests on this visit, never a second browsing log.
+    // Playback, explicit download requests and the page surface on this visit, never a second browsing log.
     pub activity: u8,
 }
 
@@ -347,7 +347,7 @@ impl Book {
         let s = |i: usize| l.get(i).and_then(Value::as_str);
         let f = |i: usize| l.get(i).and_then(Value::as_f64).filter(|t| t.is_finite());
         let visit = |at: f64, item: Option<&Value>, space: Option<&Value>, flags: Option<&Value>| Visit {
-            activity: flags.and_then(Value::as_u64).filter(|v| *v < 8).unwrap_or(0) as u8,
+            activity: flags.and_then(Value::as_u64).filter(|v| *v < 32).unwrap_or(0) as u8,
             at,
             item: id_of(item.and_then(Value::as_str)),
             space: id_of(space.and_then(Value::as_str)),
@@ -367,7 +367,7 @@ impl Book {
             // ["v", url, at, title, item, space]: a new visit.
             Some("v") => match (f(2), s(3)) {
                 (Some(at), Some(title)) => {
-                    self.add(&key, url, title, visit(at, l.get(4), l.get(5), None));
+                    self.add(&key, url, title, visit(at, l.get(4), l.get(5), l.get(6)));
                     true
                 }
                 _ => false,
@@ -375,7 +375,7 @@ impl Book {
             // ["m", url, at, title, item, space]: its last visit again.
             Some("m") => match (f(2), s(3)) {
                 (Some(at), Some(title)) => {
-                    self.merge(&key, url, title, visit(at, l.get(4), l.get(5), None));
+                    self.merge(&key, url, title, visit(at, l.get(4), l.get(5), l.get(6)));
                     true
                 }
                 _ => false,
@@ -383,7 +383,7 @@ impl Book {
             Some("a") => {
                 if let (Some(p), Some(at), Some(flags)) =
                     (self.pages.get_mut(&key), f(2), l.get(3).and_then(Value::as_u64))
-                    && flags < 8
+                    && flags < 32
                     && let Some(v) = p.visits.last_mut()
                     && v.at == at
                 {
@@ -779,6 +779,10 @@ impl HistoryStore {
 
     /// A page load or a title (`now` ms): recorded as the rules say (the module's words).
     pub fn seen(&mut self, s: &Seen, now: f64) -> Recorded {
+        self.seen_on(s, now, "")
+    }
+
+    pub fn seen_on(&mut self, s: &Seen, now: f64, surface: &str) -> Recorded {
         self.ready(now);
         let Some(key) = page_key(&s.url) else { return Recorded::Nothing };
         let Some(url) = address(&s.url) else { return Recorded::Nothing };
@@ -792,9 +796,19 @@ impl HistoryStore {
             self.append(json!(["t", url, title]));
             return Recorded::Title;
         }
-        let visit = Visit { activity: 0, at: now, item: id_of(s.item.as_deref()), space: id_of(s.space.as_deref()) };
+        let activity = match surface {
+            "preview" => 8,
+            "quick" => 16,
+            _ => 0,
+        };
+        let visit = Visit { activity, at: now, item: id_of(s.item.as_deref()), space: id_of(s.space.as_deref()) };
         let again = self.book.pages.get(&key).is_some_and(|p| (now - p.row.used).abs() <= SAME_VISIT);
-        let line = json!([if again { "m" } else { "v" }, url, now, title, visit.item, visit.space]);
+        let mut line = json!([if again { "m" } else { "v" }, url, now, title, visit.item, visit.space]);
+        if activity != 0
+            && let Some(fields) = line.as_array_mut()
+        {
+            fields.push(json!(activity));
+        }
         if again {
             self.book.merge(&key, &url, &title, visit);
         } else {
@@ -826,10 +840,16 @@ impl HistoryStore {
         true
     }
 
-    pub fn activity(&mut self, downloads: bool, query: &str, now: f64) -> Vec<Value> {
+    pub fn activity(&mut self, section: &str, query: &str, now: f64) -> Vec<Value> {
         self.ready(now);
         let q = clip(query.trim(), QUERY_MAX).to_lowercase();
-        let mask = if downloads { 4 } else { 3 };
+        let mask = match section {
+            "downloads" => 4,
+            "media" => 3,
+            "preview" => 8,
+            "quick" => 16,
+            _ => return Vec::new(),
+        };
         let mut matches: Vec<_> = self
             .book
             .pages
@@ -850,7 +870,9 @@ impl HistoryStore {
             .into_iter()
             .take(200)
             .map(|(v, row)| {
-                let kind = if downloads {
+                let kind = if mask >= 8 {
+                    section
+                } else if section == "downloads" {
                     "request"
                 } else if v.activity & 2 != 0 {
                     "video"

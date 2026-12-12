@@ -724,13 +724,18 @@ test('history: never the person\'s own tab, a private window, a window Margin.ap
     h.tabUpdated(100, done, { id: 100, windowId: 9, url, title: '', status: 'complete' });
   }
   assert.deepEqual(said, []);
-  // The preview card's page: its bar's (`cardPage`), never a visit.
+  // Cards use cardPage only. Only completed, non-private loads carry the history marker.
   const card = fakeTabs([{ id: 2, windowId: 20, url: NEW_TAB, active: true }]);
-  const told: { type?: unknown }[] = [];
+  const told: { type?: unknown, loaded?: boolean }[] = [];
   const c = createHostedTabs(() => card.api, async (d) => d, (_w, m) => { told.push(m); return true; });
   await c.show({ windowId: 20, itemId: 'peek-card', url: 'https://c.example/', role: 'card' } as never);
   const cardTab = [...card.tabs.values()].find((t) => t.url === 'https://c.example/')!;
   c.tabUpdated(cardTab.id, { status: 'complete', url: 'https://c.example/' }, { ...cardTab, title: 'C', status: 'complete' });
+  assert.equal(told.at(-1)?.loaded, true);
+  c.tabUpdated(cardTab.id, done, { ...cardTab, incognito: true });
+  assert.equal(told.at(-1)?.loaded, undefined);
+  c.tabUpdated(cardTab.id, { title: 'new title' }, cardTab);
+  assert.equal(told.at(-1)?.loaded, undefined);
   assert.ok(told.length > 0 && told.every((m) => m.type === 'cardPage'), JSON.stringify(told));
 });
 

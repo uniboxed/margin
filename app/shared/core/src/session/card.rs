@@ -525,6 +525,9 @@ impl Core {
         if window_id.is_some() && self.safari_window(profile, Role::Card) != window_id {
             return;
         }
+        if window_id.is_some() {
+            self.auxiliary_visit(msg, "preview", c.space.as_deref());
+        }
         let was = c.clone();
         if let Some(url) = msg.get("url").and_then(Value::as_str)
             && self.web_address(url)

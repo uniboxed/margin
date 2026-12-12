@@ -1,10 +1,29 @@
 import { curated, look, lookName, readLook, shareLook, type Look } from '../../../../extension/shared/gallery.ts';
 import { boosts, boostSite, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
 import { PANEL_STYLE } from '../easel-style.ts';
+import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 
 const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
+dialog[data-theme=arcadia].editor{justify-items:start;background:transparent;padding:8px}
+dialog[data-theme=arcadia].editor.right{justify-items:end}
+.editor[data-theme=arcadia] main{width:min(316px,100%);border-radius:15px;box-shadow:0 8px 32px #0003,0 1px 4px #0001}
+.editor[data-theme=arcadia] header{padding:10px 12px 6px 16px;font-size:15px;background:none;border:0}
+.editor[data-theme=arcadia] section{padding:6px 16px 10px;gap:10px;font-size:13px}
+.editor[data-theme=arcadia] article{min-height:65px;padding:12px;box-shadow:none;border:var(--edge);gap:10px}
+.editor[data-theme=arcadia] i{width:36px;height:36px}
+.editor[data-theme=arcadia] button{font-size:13px;min-height:29px;padding:6px 9px}
+.editor[data-theme=arcadia] footer{padding:9px 12px;gap:4px}
+.editor[data-theme=arcadia] input[type=checkbox]{appearance:none;background:var(--line);border-radius:12px;width:30px;height:18px;margin:0;padding:2px}
+.editor[data-theme=arcadia] input[type=checkbox]:checked{background:var(--key)}
+.editor[data-theme=arcadia] input[type=checkbox]::after{content:'';display:block;border-radius:50%;width:14px;height:14px;background:white;box-shadow:0 1px 2px #0003}
+.editor[data-theme=arcadia] input[type=checkbox]:checked::after{margin-left:auto}
+.editor[data-theme=arcadia] [role=alert]:empty{display:none}
+.editor[data-theme=arcadia] select{font-weight:450}
+.editor[data-theme=arcadia] small{line-height:1.35}
+.editor[data-theme=arcadia] header button{color:var(--key)}
+.editor[data-theme=arcadia] footer button:first-child{color:light-dark(#ba2432,#ffa6ad)}
 main{width:min(496px,100%);min-width:0;max-height:100%;height:auto;overflow:auto}
 header{padding:16px 20px;justify-content:space-between;font-size:17px;letter-spacing:-.02em}
 section{flex:none;padding:16px 20px;display:grid;gap:13px}
@@ -34,12 +53,12 @@ export function installBoosts(rt: Rt) {
   const { doc, container } = rt;
   let close: (() => void) | null = null;
   const saved = () => boosts(rt.host.getState()?.settings?.siteBoosts);
-  function open(showGallery = false) {
+  function open(showGallery = false, editing = '') {
     if (close || rt.behaviors.easels.busy() || rt.behaviors.activity.busy()) return false;
     const site = boostSite(rt.vm?.tab?.url ?? '');
     const list = saved();
     rt.behaviors.menus.close();
-    rt.behaviors.ends.closeLibrary();
+    if (rt.ui.library?.section !== 'boosts') rt.behaviors.ends.closeLibrary();
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => {
       const elem = doc.createElement(tag);
       elem.textContent = text;
@@ -47,10 +66,11 @@ export function installBoosts(rt: Rt) {
     };
     const host = el('div');
     host.setAttribute('data-boosts', '');
-    const shadow = host.attachShadow({ mode: 'closed' });
+    const shadow = panelRoot(host);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Site Boosts');
     dialog.dataset.theme = rt.themeInfo.id;
+    dialog.classList.toggle('right', rt.vm?.window.side === 'right');
     dialog.style.setProperty('--tint', rt.vm?.space.color || '#bac7fd');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
@@ -86,6 +106,7 @@ export function installBoosts(rt: Rt) {
       return toggle;
     };
     const sites = choice('Site', [...new Set([site, ...[...list.keys()].sort()].filter(Boolean))]);
+    if (editing && list.has(editing)) sites.value = editing;
     const sample = el('article'), orb = el('i'), text = el('span', 'A quiet place to read.');
     sample.append(orb, text);
     body.append(sample);
@@ -144,6 +165,7 @@ export function installBoosts(rt: Rt) {
     let collection = curated;
     function mode(show: boolean) {
       ticket++;
+      dialog.classList.toggle('editor', !show);
       gallery.hidden = back.hidden = !show;
       body.hidden = browse.hidden = show;
       save.hidden = show || !sites.value;

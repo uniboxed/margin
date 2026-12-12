@@ -30,6 +30,27 @@ use crate::json::{self, Object};
 use crate::library::object::HISTORY_VISIT;
 
 impl Core {
+    /// Only completed, non-private loads of a known card or quick window. Keep the
+    /// source on the visit so retention, removal and clearing use the same store.
+    pub(super) fn auxiliary_visit(&self, msg: &Object, surface: &str, space: Option<&str>) {
+        if json::flag(msg.get("loaded")) != Some(true)
+            || self.ports.settings().get("keepHistory").and_then(Value::as_bool) == Some(false)
+        {
+            return;
+        }
+        let Some(url) = json::string(msg.get("url")) else { return };
+        if crate::library::history::address(url).is_none() {
+            return;
+        }
+        self.perform(
+            HISTORY_VISIT,
+            object(json!({
+                "url": url, "title": json::string(msg.get("title")).unwrap_or(""),
+                "surface": surface, "space": space, "load": true,
+            })),
+        );
+    }
+
     /// A copy's `visit` push (route.rs `copy_message`, any browser).
     pub(crate) fn visit(&self, browser: &str, profile: &str, window: Option<i64>, msg: &Object) {
         let of_profile = |item: &str| self.open_item(item).is_some_and(|o| o.profile.as_deref() == Some(profile));

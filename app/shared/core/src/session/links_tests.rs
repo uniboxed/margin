@@ -210,6 +210,30 @@ fn linked_home(lib: &TestLibrary, world: &World) {
 }
 
 #[test]
+fn quick_history_requires_a_completed_load_in_the_right_window_and_history_enabled() {
+    let (s, world, lib) = session();
+    linked_home(&lib, &world);
+    from_elsewhere(&s, &world, "https://news.example/story", &mut quick_made);
+    let visit = |window, loaded| {
+        let page = json!({"type":"quickPage","quickId":"quick-1","url":"https://news.example/story","title":"Story","loaded":loaded});
+        let out = s.copy_message("safari", "s-default", Some(window), page.to_string().as_bytes());
+        pump(&s, &world, out, &mut quick_made);
+    };
+    let rows = || {
+        lib.lib.perform("history.activity", &json!({"kind":"quick"})).outcome.result["rows"].as_array().unwrap().len()
+    };
+    visit(301, true);
+    visit(300, false);
+    assert_eq!(rows(), 0);
+    *world.settings.borrow_mut() = json!({"keepHistory":false});
+    visit(300, true);
+    assert_eq!(rows(), 0);
+    *world.settings.borrow_mut() = json!({});
+    visit(300, true);
+    assert_eq!(rows(), 1);
+}
+
+#[test]
 fn a_link_from_elsewhere_opens_a_quick_window_where_the_person_is_no_item_made() {
     let (s, world, lib) = session();
     linked_home(&lib, &world);

@@ -9,6 +9,7 @@ const paths = {
   forward: 'M4 12h16m-7-7 7 7-7 7',
   reload: 'M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6',
   controls: 'M3 7h4m4 0h10M3 17h10m4 0h4 M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0 M13 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+  boost: 'M3 18L15 6L18 9L6 21Z M12 9L15 12M5 3V9M2 6H8M18 16V20M16 18H20',
   copy: 'M9 9h11v12H9zM5 15H3V3h11v2',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0',
   extensions: 'M4 5h5a3 3 0 1 1 6 0h4v5a3 3 0 1 1 0 6v4h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z',
@@ -188,16 +189,27 @@ export function installToolbar(rt: Rt) {
       }
       if (!extensions) {
         heading(url.host);
-        row('Copy URL', 'copy', copy);
-        row('Copy screenshot', 'camera', camera);
-        row('Site Boosts', 'controls', () => dispatch('boost.open'));
+        const compact = rt.themeInfo.id === 'arcadia';
+        // Keep commands available when a narrow toolbar hides its shortcuts.
+        const visible = (selector: string) => !!bar?.querySelector<HTMLElement>(selector)?.offsetWidth;
+        const more = () => popup.append(doc.createElement('hr'));
+        row('Site Boosts', 'boost', () => dispatch('boost.open'));
         row('Site permissions in Safari', 'permissions', () => void perform('permissions'));
-        row('Extensions…', 'extensions', () => { close(); tools(where, true); });
         row('Developer Mode', 'developer', toggleDev).setAttribute('aria-pressed', String(dev));
-        if (dev) {
+        if (dev && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
           row('JavaScript Console', 'console', () => void perform('console'));
-        } else row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
+        }
+        if (!visible('[data-tool=camera]')) {
+          more();
+          if (!compact || above || pins.length) row('Copy URL', 'copy', copy);
+          row('Copy screenshot', 'camera', camera);
+        }
+        if (!visible('[data-tool=extensions]')) row('Extensions…', 'extensions', () => { close(); tools(where, true); });
+        if (!dev && !compact) {
+          more();
+          row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
+        }
       } else {
         heading('Safari extensions');
         row('Safari Settings…', 'extensions', () => void perform('settings'));
@@ -228,7 +240,9 @@ export function installToolbar(rt: Rt) {
       }
       root.append(popup);
       const rect = where.getBoundingClientRect();
-      popup.style.left = Math.max(6, Math.min(rect.left, rt.win.innerWidth - popup.offsetWidth - 6)) + 'px';
+      const pill = where.closest('.address-bar');
+      const left = pill && rt.themeInfo.id === 'arcadia' ? pill.getBoundingClientRect().left : rect.left;
+      popup.style.left = Math.max(6, Math.min(left, rt.win.innerWidth - popup.offsetWidth - 6)) + 'px';
       popup.style.top = Math.max(6, Math.min(rect.bottom + 5, rt.win.innerHeight - popup.offsetHeight - 6)) + 'px';
       popup.querySelector('button')?.focus({ preventScroll: true });
       rt.panelChanged();

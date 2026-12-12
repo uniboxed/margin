@@ -1,5 +1,6 @@
 // Boards live in Margin's library, outside a theme's view model. A single panel owns editing and input.
 import { identify, documentDrawing, mergeDrawing, type DocumentDrawing } from '../shared-easel.ts';
+import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 import { EASEL_STYLE, BOARD_ICONS } from '../easel-style.ts';
 
@@ -14,13 +15,20 @@ type Seed = { title: string, links: string[] };
 export function installEasels(rt: Rt) {
   let panel: ReturnType<typeof createPanel> | null = null;
   return {
-    open(fresh: boolean, seed?: Seed) {
+    open(fresh: boolean, seed?: Seed, choice?: { id: string } | 'join') {
       if (panel || rt.behaviors.boosts.busy() || rt.behaviors.activity.busy()) return false;
       rt.behaviors.menus.close();
-      rt.behaviors.ends.closeLibrary();
-      panel = createPanel(rt, () => { panel = null; rt.panelChanged(); });
+      const inLibrary = !!rt.ui.library?.open && rt.ui.library.section === 'easels';
+      if (!inLibrary) rt.behaviors.ends.closeLibrary();
+      panel = createPanel(rt, () => {
+        panel = null;
+        if (inLibrary && !rt.destroyed) rt.behaviors.libraryPanels.refresh();
+        rt.panelChanged();
+      }, inLibrary);
       rt.panelChanged();
-      if (fresh) panel.create(seed); else void panel.browse();
+      if (fresh) panel.create(seed);
+      else if (choice && choice !== 'join') void panel.readBoard(choice.id);
+      else void panel.browse(choice === 'join');
       return true;
     },
     rect: () => panel ? [0, 0, rt.win.innerWidth, rt.win.innerHeight] : null,
@@ -29,7 +37,7 @@ export function installEasels(rt: Rt) {
   };
 }
 
-function createPanel(rt: Rt, closed: () => void) {
+function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   const { doc, win, container } = rt;
   const el = <T extends keyof HTMLElementTagNameMap>(tag: T, cls = '', text = '') => {
     const n = doc.createElement(tag);
@@ -58,7 +66,7 @@ function createPanel(rt: Rt, closed: () => void) {
   };
   const host = el('div');
   host.setAttribute('data-easels', '');
-  const shadow = host.attachShadow({ mode: 'closed' });
+  const shadow = panelRoot(host);
   const style = el('style', '', EASEL_STYLE);
   const dialog = el('dialog');
   dialog.setAttribute('aria-label', 'Easels');
@@ -212,16 +220,45 @@ function createPanel(rt: Rt, closed: () => void) {
   async function leave(url?: string) {
     if (transferring || !await flush() || !host.isConnected) return;
     destroy();
-    if (url) rt.behaviors.card.openAt({ url });
+    if (url) { rt.behaviors.ends.closeLibrary(); rt.behaviors.card.openAt({ url }); }
   }
-  dialog.oncancel = e => { e.preventDefault(); if (drawing) mode(null); else void leave(); };
+  const more = el('details', 'more');
+  const summary = el('summary', '', '•••');
+  summary.setAttribute('aria-label', 'Easel actions');
+  summary.title = 'Easel actions';
+  const actionsMenu = el('div');
+  more.append(summary, actionsMenu);
+  dialog.addEventListener('pointerdown', e => {
+    if (more.open && !more.contains(e.target as Node)) more.open = false;
+  });
+  dialog.oncancel = e => {
+    e.preventDefault();
+    if (more.open) { more.open = false; summary.focus(); }
+    else if (drawing) mode(null);
+    else void leave();
+  };
   dialog.onclick = e => { if (e.target === dialog) void leave(); };
   const title = el('input');
   title.maxLength = 100;
   title.placeholder = 'Untitled Easel';
   title.setAttribute('aria-label', 'Easel name');
   const grid = el('div', 'grid');
-  async function browse() {
+  async function readBoard(id: string) {
+    const next = ++turn;
+    if (!board && !grid.isConnected) {
+      header.replaceChildren(status, close);
+      main.replaceChildren(header);
+      report('Loading…');
+    }
+    try {
+      const data = await rt.host.send('easel.read', { id });
+      if (turn !== next) return;
+      if (Array.isArray(data?.cards)) edit(data);
+      else report('Easel no longer available');
+    } catch { if (turn === next) report('Couldn’t open this Easel'); }
+  }
+  async function browse(join = false) {
+    if (inLibrary && !join) { await leave(); return; }
     const token = ++turn;
     if (!await flush() || token !== turn) return;
     disconnect();
@@ -235,6 +272,15 @@ function createPanel(rt: Rt, closed: () => void) {
     main.replaceChildren(header, sharing, grid);
     search.focus();
     report('Loading…');
+    if (join) {
+      header.replaceChildren(el('strong', '', 'Join an Easel'), status, close);
+      main.replaceChildren(header, sharing);
+      dialog.classList.add('joining');
+      report('');
+      await offer(true);
+      return;
+    }
+    grid.hidden = false;
     const rows: Summary[] = await rt.host.send('easel.list', {});
     if (token !== turn) return;
     if (!Array.isArray(rows)) { report('Couldn’t load Easels'); return; }
@@ -244,13 +290,7 @@ function createPanel(rt: Rt, closed: () => void) {
       for (const row of rows) {
         const name = row.title.trim() || 'Untitled Easel';
         if (!name.toLowerCase().includes(search.value.trim().toLowerCase())) continue;
-        const b = button(name, async () => {
-          const next = ++turn;
-          const data = await rt.host.send('easel.read', { id: row.id });
-          if (turn !== next) return;
-          if (Array.isArray(data?.cards)) edit(data);
-          else report('Easel no longer available');
-        }, 'easel');
+        const b = button(name, () => void readBoard(row.id), 'easel');
         b.append(el('strong', '', name), el('small', '', `${row.count} ${row.count === 1 ? 'item' : 'items'} · ${new Date(row.updated).toLocaleDateString()}`));
         grid.append(b);
       }
@@ -325,7 +365,7 @@ function createPanel(rt: Rt, closed: () => void) {
     const info = await request({ op: 'info' });
     if (token !== turn) return;
     sharing.hidden = false;
-    const cancel = button('Close', () => { sharing.hidden = true; });
+    const cancel = button('Close', () => { if (join && inLibrary) void leave(); else sharing.hidden = true; });
     if (!info.origin) {
       sharing.replaceChildren(el('span', '', info.error === 'disabled' ? 'Sharing is off. Configure a workspace server to collaborate.' : problem(info.error)), cancel);
       return;
@@ -432,7 +472,14 @@ function createPanel(rt: Rt, closed: () => void) {
     share.textContent = share.title = shared ? 'Sharing' : 'Share';
     share.setAttribute('aria-label', share.title);
     report(shared ? 'Shared · Saved' : data.revision ? 'Saved' : '');
-    header.replaceChildren(button('Easels', () => void browse(), 'easel', true), title, status, recover, discard, undo, redo, output, share, remove, close);
+    dialog.classList.remove('joining');
+    more.open = false;
+    const back = button('Easels', () => void browse(), 'easel', true);
+    header.replaceChildren(back, title, status, recover, discard, undo, redo);
+    if (rt.themeInfo.id === 'arcadia') {
+      actionsMenu.replaceChildren(output, remove);
+      header.append(share, more, close);
+    } else header.append(output, share, remove, close);
     main.replaceChildren(header, sharing, stage);
     reset();
     mode(null);
@@ -529,6 +576,7 @@ function createPanel(rt: Rt, closed: () => void) {
   output.onchange = () => {
     if (output.value === 'png' || output.value === 'html') void exportArt(output.value);
     output.value = '';
+    more.open = false;
   };
   const current = button('Current Tab', () => add('link', rt.vm?.tab?.url ?? ''), 'tab', true);
   current.disabled = !easelLink(rt.vm?.tab?.url ?? '');
@@ -743,5 +791,5 @@ function createPanel(rt: Rt, closed: () => void) {
       world.append(item);
     }
   }
-  return { browse, create, destroy };
+  return { browse, readBoard, create, destroy };
 }

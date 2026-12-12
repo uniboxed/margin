@@ -288,9 +288,12 @@ impl Core {
     }
 
     /// The quick window's page now (the copy's `quickPage { quickId, url, title }`).
-    pub(crate) fn quick_page(&self, profile: &str, msg: &json::Object) {
+    pub(crate) fn quick_page(&self, profile: &str, window: Option<i64>, msg: &json::Object) {
         let Some(id) = msg.get("quickId").and_then(Value::as_str) else { return };
         let Some(mut q) = self.quick(id).filter(|q| q.profile == profile) else { return };
+        if window.is_some() && window == q.window {
+            self.auxiliary_visit(msg, "quick", q.space.as_deref());
+        }
         if let Some(url) = msg.get("url").and_then(Value::as_str)
             && self.web_address(url)
         {

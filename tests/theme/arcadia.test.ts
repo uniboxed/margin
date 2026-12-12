@@ -2502,7 +2502,7 @@ for (const [engineName, engine] of ENGINES) {
           line: document.querySelector('.lib-empty-text')?.textContent?.trim() ?? null,
         }));
         const a = await read();
-        assert.deepEqual(a.sections.map(([l]) => l), ['Media', 'Downloads', 'Easels', 'Spaces', 'Boosts', 'Archived Tabs'], 'Arc\'s rail, in its order');
+        assert.deepEqual(a.sections.map(([l]) => l), ['Media', 'Downloads', 'Easels', 'Spaces', 'Boosts', 'Archived Tabs', 'Link Routing', 'Preview', 'Quick Windows'], 'Arc\'s rail, in its order');
         assert.deepEqual(a.sections.find(([, on]) => on)?.[0], 'Archived Tabs', 'Archived Tabs first');
         assert.deepEqual([a.placeholder, a.filter], ['Search Archive…', true]);
         assert.deepEqual(a.days, ['Today', '1 week ago']);
@@ -2523,20 +2523,20 @@ for (const [engineName, engine] of ENGINES) {
         // A row restores its tab.
         await page.locator('.lib-row').nth(1).click();
         assert.deepEqual((await ev(() => T.rtSent())).filter(([k]) => k === 'restoreArchive').map(([, p]) => p.archiveId), ['a2'], 'restored');
-        // A section Margin hasn't got: chosen, its words.
+        // Private sections render in the app's own panel alongside the rail.
         await page.locator('.lib-section[data-icon="boosts"]').click();
         const e = await read();
-        assert.deepEqual([e.empty, e.placeholder, e.rows.length], ['Site Boosts', null, 0]);
-        assert.ok(await page.locator('.lib-boost').first().isVisible());
+        assert.deepEqual([e.empty, e.placeholder, e.rows.length], [null, null, 0]);
+        assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
         // Arc's words for each (read from its app), its icons: the one shown filled white, darker.
         await page.locator('.lib-section').nth(1).click();
         await page.locator('[data-activity]').waitFor({ state: 'attached' });
         await page.keyboard.press('Escape');
         await ev(() => T.rtDispatch('library.open'));
         await page.locator('.lib-section[data-icon="boosts"]').click();
-        assert.equal((await read()).empty, 'Site Boosts');
-        const fills = await ev(() => [...document.querySelectorAll('.lib-section')].map((b) => getComputedStyle(b.querySelector('.li:not([style*="none"]) .s, .li .s')!).fill));
-        assert.ok(fills[4] !== fills[0] && /255, 255, 255|#fff/.test(fills[4]), `the one shown filled white (${fills.join(' / ')})`);
+        assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
+        const fills = await ev(() => [...document.querySelectorAll('.lib-section:not(:has(.lib-symbol))')].map((b) => getComputedStyle(b.querySelector('.li:not([style*="none"]) .s, .li .s')!).fill));
+        assert.ok(fills[3] !== fills[0] && /255, 255, 255|#fff/.test(fills[3]), `the one shown filled white (${fills.join(' / ')})`);
         // Spaces: Arc's space manager across the window, a card per space as its sidebar has it.
         await page.locator('.lib-section[data-icon="spaces"]').click();
         assert.equal((await read()).placeholder, null, 'Spaces: no search, as Arc\'s');

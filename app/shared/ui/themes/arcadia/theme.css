@@ -961,7 +961,16 @@
   font-weight: 400;
   outline: none;
 }
-.tab-menu .menu-item:focus { background: var(--accent); color: var(--on-accent); }
+.tab-menu:not(.arc) { min-width: 205px; max-width: min(330px, calc(100vw - 8px)); }
+.tab-menu:not(.arc) .menu-item[data-icon=group]::after,
+.tab-menu:not(.arc) .menu-item[data-icon=return]::before {
+  content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 1.6px 1.6px 0 0;
+  transform: rotate(45deg); margin: 0 2px 0 10px; opacity: .8;
+}
+.tab-menu:not(.arc) .menu-item[data-icon=return]::before { transform: rotate(-135deg); margin: 0 9px 0 1px; }
+.tab-menu:not(.arc) .menu-item[data-icon=return] { font-weight: 600; }
+m-menu:not([m-keyboard]) .tab-menu .menu-item:hover,
+m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--accent); color: var(--on-accent); }
 .menu-separator { height: 1px; margin: 5px 10px; background: var(--panel-line); }
 /* In at once and faded out, as Arc's (macOS's own menus: about 117 ms out, measured on screen; docs/ARC-MOTION.md).
    (Margin keeps the menu while it fades: m-menu[m-closing], inert.) */
@@ -1015,7 +1024,7 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
 .tab-menu.arc .menu-item:is([data-icon="boost"]) .mi-boost,
 .tab-menu.arc .menu-item:is([data-icon="split"]) .mi-split, .tab-menu.arc .menu-item:is([data-icon="tab"]) .mi-tab { display: block; }
 .tab-menu.arc .menu-keys { flex: none; color: rgba(255, 255, 255, 0.5); font-size: 13px; font-weight: 500; letter-spacing: 0.04em; }
-.tab-menu.arc .menu-item:focus { background: color-mix(in srgb, var(--space-color) 45%, #2a2410); color: #fff; }
+m-menu:not([m-keyboard]) .tab-menu.arc .menu-item:hover, m-menu[m-keyboard] .tab-menu.arc .menu-item:focus { background: color-mix(in srgb, var(--space-color) 45%, #2a2410); color: #fff; }
 .tab-menu.arc .menu-separator { height: 1px; margin: 8px 6px; background: rgba(255, 255, 255, 0.1); }
 .tab-menu.arc .menu-item.inert { cursor: default; }
 .margin-sidebar .bar .add .plus-icon { transition: rotate 150ms var(--ease); }
@@ -1736,7 +1745,7 @@ m-menu[m-closing] .tab-menu.arc { animation: arcadia-pop-shrink 70ms var(--ease-
   .preview-bar { gap: 3px; padding: 0 6px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .preview-bar .preview-btn { transition: transform 90ms ease-out, background-color 120ms ease-out; }
+  .preview-bar .preview-btn { transition: transform 90ms ease-out; }
 }
 .preview-btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
 .preview-btn .line-icon { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -2677,9 +2686,6 @@ a.lc-row:hover { background: var(--hover); }
 
 .folder-mark { display: inline-grid; place-items: center; flex: none; height: 20px; line-height: 1; width:22px;margin-left:-1.5px;font-size:17px; }
 
-.lib-boost { margin-top: 14px; padding: 8px 15px; border-radius: 9px; font-weight: 600; background: var(--hover); pointer-events: auto; }
-.lib-boost:hover { background: color-mix(in srgb, currentColor 18%, transparent); }
-
 /* Quick Tab's local matches. The page stays absent until Return or a click. */
 .preview-backdrop.quick-tab .preview-card { height: auto; max-height: 75%; }
 .quick-options { background: var(--panel); color: var(--panel-fg); padding: 6px; overflow-y: auto; pointer-events: auto; }
@@ -2695,3 +2701,29 @@ a.lc-row:hover { background: var(--hover); }
 .lib-range { flex: 1; padding: 7px 4px; font-size: 12px; font-weight: 500; white-space: nowrap; border-radius: 8px; }
 .lib-range:hover, .lib-filter:hover { background: var(--hover); color: var(--fg); }
 .lib-range.active, .lib-filter.active { color: var(--on-accent); background: var(--accent); }
+
+/* Keep all nine sections visible on laptop displays, with a scroll fallback on short tiles. */
+.arcadia .library {
+  --lib-label: color-mix(in srgb, var(--fg) 77%, transparent);
+  --lib-label-on: var(--fg);
+  --lib-pill: color-mix(in srgb, var(--fg) 9%, transparent);
+}
+.arcadia .library .lib-rail {
+  top: 20px; bottom: 54px; gap: clamp(2px, 1vh, 12px);
+  justify-content: safe center; overflow-y: auto; overscroll-behavior: contain;
+}
+.arcadia:not([m-sidebar-fixed]) .library .lib-section {
+  height: clamp(49px, calc(10vh - 9px), 80px); flex: none;
+  justify-content: center; padding: 0; gap: 5px;
+}
+.arcadia .lib-rail .li { width: 26px; height: 26px; --li-px: 26px; }
+.lib-symbol path { display: none; }
+[data-icon=easels] .lib-symbol .easels, [data-icon=routing] .lib-symbol .routing,
+[data-icon=preview] .lib-symbol .preview, [data-icon=quick] .lib-symbol .quick { display: block; }
+.arcadia[m-sidebar-fixed] .library .lib-rail { top: 8px; bottom: 82px; gap: 4px; }
+.arcadia[m-sidebar-fixed] .library .lib-section { flex: none; padding: 0; justify-content: center; }
+@media (max-height: 630px) {
+  .arcadia .library .lib-rail { top: 8px; gap: 2px; }
+  .arcadia .lib-rail .li { width: 21px; height: 21px; --li-px: 21px; }
+}
+[data-library-content] { position: absolute; inset: 0; color: var(--fg); }

@@ -234,7 +234,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   if (f.history) {
     list.push(field({
       id: 'keepHistory', kind: 'toggle', label: 'Keep history',
-      help: 'Margin remembers the pages you visit in its tabs, on this computer only, for 90 days, so the command bar can find them again. It never reads your browser’s own history. Turned off, nothing more is kept and none is shown; what was kept stays until you clear it.',
+      help: 'Margin remembers pages you visit in tabs, previews and quick windows for 90 days on this computer only. It never reads your browser’s own history. Turned off, nothing more is kept and none is shown; what was kept stays until you clear it.',
       checked: s.keepHistory !== false,
     }));
     list.push(field({

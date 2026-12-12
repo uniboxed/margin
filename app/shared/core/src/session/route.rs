@@ -100,7 +100,7 @@ impl Core {
         }
         // (Any browser's: a quick window's page, a key in it, its window closed: quick.rs.)
         match json::string(msg.get("type")) {
-            Some("quickPage") => return self.quick_page(profile, msg),
+            Some("quickPage") => return self.quick_page(profile, window, msg),
             Some("quickKey") => return self.quick_key(profile, msg),
             Some("quickClosed") => return self.quick_gone(profile, msg),
             _ => {}

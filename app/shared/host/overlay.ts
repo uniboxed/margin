@@ -23,6 +23,7 @@
 // draws the window's buttons and its drag regions (`chrome`), a layer over the whole window (the palette's) takes the
 // pointer there (hitRects keepEqual), it never says it's reconnecting to a browser, and with
 // no theme package from the app it draws Arcadia, bundled beside it, as its own (no notice: nothing failed).
+import { panelAt } from '../ui/panel-root.ts';
 import { createRuntime } from '../ui/runtime.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
 import { loadTheme, encodeStoredTheme } from '../ui/theme-loader.ts';
@@ -209,8 +210,13 @@ const HOVER_OFF = 'm-hover-off';
 let hoverChain: Element[] = [];
 let hoverOff: Element[] = [];
 let hoverOwn = false;
+const preparedPanels = new WeakSet<ShadowRoot>();
 function stillWebKits() {
   const now = Array.from(document.querySelectorAll(':hover'));
+  for (const host of now) {
+    const panel = panelAt(host);
+    if (panel) now.push(...panel.querySelectorAll(':hover'));
+  }
   const keep = new Set(now);
   for (const el of hoverOff) if (!keep.has(el)) el.removeAttribute(HOVER_OFF);
   for (const el of now) if (!el.hasAttribute(HOVER_OFF)) el.setAttribute(HOVER_OFF, '');
@@ -224,12 +230,21 @@ document.addEventListener('pointermove', (e) => {
   hoverOff = [];
 }, { capture: true, passive: true });
 function hoverAt(x: unknown, y: unknown) {
-  const at = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? document.elementFromPoint(x, y) : null;
+  const hostAtPoint = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? document.elementFromPoint(x, y) : null;
+  const panel = hostAtPoint && panelAt(hostAtPoint);
+  if (panel && !preparedPanels.has(panel)) {
+    for (const sheet of panel.styleSheets) withHoverAttr(sheet.cssRules);
+    preparedPanels.add(panel);
+  }
+  const at = panel?.elementFromPoint?.(x as number, y as number) ?? hostAtPoint;
   if (at === (hoverChain[0] ?? null)) return;
   if (at) hoverOwn = true;
   if (hoverOwn) stillWebKits();
   const chain: Element[] = [];
   for (let el: Element | null = at; el; el = el.parentElement) chain.push(el);
+  if (panel && hostAtPoint && !chain.includes(hostAtPoint)) {
+    for (let el: Element | null = hostAtPoint; el; el = el.parentElement) chain.push(el);
+  }
   // Most moves share the entire path above a row. Walk back from the
   // root, touching only the two short branches that changed.
   let old = hoverChain.length, fresh = chain.length;
@@ -1567,7 +1582,7 @@ function onMessage(msg: any) {
 
 // ---- the keyboard -------------------------------------------------------------------------
 
-const editable = (el: any) => !!el && (el.localName === 'input' || el.localName === 'textarea' || el.localName === 'select' || el.isContentEditable);
+const editable = (el: any) => !!el && (el.localName === 'input' || el.localName === 'textarea' || el.localName === 'select' || el.isContentEditable || !!panelAt(el));
 let hasKeys = false;
 // A field that has the keys and is then taken out of the page (an editor closed, the launcher gone) fires no focusout
 // in WebKit, which left the app thinking a field of Margin's still had them (seen 2026-11-15 in the hosted e2e: a

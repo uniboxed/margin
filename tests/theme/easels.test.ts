@@ -192,6 +192,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await panel.getByLabel('Preview link').isDisabled(), true);
         await field.fill('https://example.org/notes');
         for (const format of ['html', 'png']) {
+          if (id === 'arcadia') await panel.getByLabel('Easel actions').click();
           await panel.getByLabel('Export Easel').selectOption(format);
           await page.waitForFunction(key => !!(window as any)[key], format);
         }
@@ -220,6 +221,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.evaluate(() => T.rtDispatch('preview.close'));
         await page.evaluate(() => T.rtDispatch('easel.open'));
         await click('Field notes');
+        if (id === 'arcadia') await panel.getByLabel('Easel actions').click();
         await click('Delete');
         await click('Delete Easel?');
         await panel.getByText('Create an Easel', { exact: false }).waitFor();

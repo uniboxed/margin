@@ -21,11 +21,11 @@ export const SPACE_COLORS = Object.freeze(['#6c5ce7', '#0984e3', '#00b894', '#fd
 
 export type MenuItem = { id: string, label: string, separator: boolean, danger: boolean, confirm: boolean, action: string | null, arg?: any,
   /** Drawn, doing nothing (a feature Margin doesn't have yet: Arc's "+"); `hint` says so. */
-  inert?: boolean, hint?: string,
+  inert?: boolean, hint?: string, group?: string,
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
   keys?: string, icon?: string };
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile', id?: string | number | null, look?: string | null };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile', id?: string | number | null, look?: string | null, group?: string };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -282,7 +282,63 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       return [];
   }
   while (list.at(-1)?.separator) list.pop();
-  return list;
+  return target.look === 'compact' ? grouped(list, target) : list;
+}
+
+// Keep the original command ids and arguments. The same projection is used
+// when drawing, validating and running a menu, even after a state push.
+function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
+  if (!list.length) return [];
+  const groups = new Map<string, MenuItem[]>();
+  const result: MenuItem[] = [];
+  const section = (label: string, key: string) => {
+    const entry: MenuItem = { id: 'group-' + key, label, group: key, icon: 'group', action: null,
+      separator: false, danger: false, confirm: false };
+    result.push(entry);
+  };
+  for (const row of list) {
+    const action = row.action ?? '';
+    let group = '', title = '';
+    if (action === 'tab.pinAt' || action === 'folder.newWithTab') {
+      group = 'folders'; title = 'Pin to Folder';
+    } else if (action === 'pin.move' || action === 'folder.newWithPin') {
+      group = 'folders'; title = 'Move to Folder';
+    } else if (action === 'tab.moveToSpace') {
+      group = 'spaces'; title = 'Move to Space';
+    } else if (action === 'space.setTheme') {
+      group = 'themes'; title = 'Theme';
+    } else if (action.startsWith('split.') && action !== 'split.add') {
+      group = 'split'; title = 'Split View';
+    } else if (['tab.markdown', 'tab.easel', 'tab.duplicate', 'tab.unload', 'tab.mute'].includes(action)
+        || action.startsWith('linkRules.')) {
+      group = 'more'; title = 'More Actions';
+    }
+    if (!group) {
+      if (!row.separator || (result.length && !result.at(-1)?.separator)) result.push(row);
+      continue;
+    }
+    if (!groups.has(group)) {
+      groups.set(group, []);
+      section(title, group);
+    }
+    const label = group === 'themes' ? row.label.replace(/^Theme: /, '')
+      : group === 'spaces' || group === 'folders' ? row.label.replace(/^(Pin|Move) to /, '') : row.label;
+    groups.get(group)!.push({ ...row, label, hint: label });
+  }
+  // Keep Preview alongside Copy URL. Secondary actions sit beside destinations.
+  const more = result.findIndex(r => r.group === 'more');
+  const spaces = result.findIndex(r => r.group === 'spaces');
+  if (more >= 0 && spaces > more) {
+    const [row] = result.splice(more, 1);
+    result.splice(spaces, 0, row);
+  }
+  const parent = result.find(r => r.group && r.group === target.group);
+  if (!parent) return result;
+  return [
+    { ...parent, id: 'return', icon: 'return', group: '', hint: 'Back' },
+    { ...parent, id: 'divider', label: '', icon: '', group: undefined, separator: true },
+    ...groups.get(parent.group!)!,
+  ];
 }
 
 /** A confirming item's label (its first press): "Really delete?", as the editor's. */

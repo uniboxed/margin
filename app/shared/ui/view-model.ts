@@ -65,7 +65,7 @@ export type UiState = {
   // `query` Quick Tab's field; `from` the clicked link's box in the page area (ui/card-motion.ts), `growing` while it
   // grows out of it, `intoLink` while it closes back into it. Themes see it as `preview` (PreviewView).
   peek?: { url: string, title?: string, spaceId?: string | null, littleArc?: boolean, choice?: number, loading?: boolean, closing?: boolean, canGoBack?: boolean | null, canGoForward?: boolean | null, query?: string, from?: { x: number, y: number, width: number, height: number } | null, growing?: boolean, intoLink?: boolean } | null,
-  menu?: { kind: MenuTarget['kind'], id?: string | number | null, x?: number, y?: number, above?: boolean, confirming?: string | null, look?: string | null } | null,
+  menu?: { kind: MenuTarget['kind'], id?: string | number | null, x?: number, y?: number, above?: boolean, confirming?: string | null, group?: string, look?: string | null } | null,
   // Edit Theme Color drawn by the theme (its `background-picker` part, M2.9 step 5b: ui/picker/part.ts); null with
   // Margin's own panel or none open. Themes see it as `picker` (ui/picker/view.ts PickerVm).
   picker?: PickerUi | null,
@@ -224,13 +224,13 @@ export type LibraryRow = ArchiveRow & { address: string };
 export type LibraryItem = { kind: 'day', id: string, day: true, label: string } | (LibraryRow & { kind: 'archived', day: false });
 /** The Library's rail (Arc's, in its order) and the shown section (LibraryView). */
 // (Arc's Easels left out: Margin won't have them, Tirth 2026-11-27.)
-export const LIBRARY_SECTIONS = Object.freeze(['media', 'downloads', 'spaces', 'boosts', 'archive'] as const);
+export const LIBRARY_SECTIONS = Object.freeze(['media', 'downloads', 'easels', 'spaces', 'boosts', 'archive', 'routing', 'preview', 'quick'] as const);
 export type LibraryView = {
   open: boolean,
   /** Drawn: open, or a swipe toward it shows it (its rows only then). */
   shown: boolean,
   section: string,
-  sections: { id: string, label: string, active: boolean, downloads: boolean }[],
+  sections: { id: string, label: string, active: boolean, downloads: boolean, extra: boolean }[],
   /** Its search field (none for Spaces, as Arc's): the placeholder ("Search Archive…") and the text. */
   search: boolean, searchLabel: string, query: string,
   /** The archive filter is local to the open Library. */
@@ -635,7 +635,7 @@ function fresh(input: ViewModelInput): ViewModel {
       spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, site: null, siteHint: null, noMatches: false },
       menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
-      library: libraryView(ui.library, [], Date.now()), newSpace: null,
+      library: libraryView(ui.library, [], Date.now(), [], ui.theme?.id === 'arcadia'), newSpace: null,
     };
   }
 
@@ -1169,7 +1169,7 @@ function fresh(input: ViewModelInput): ViewModel {
     settingsTab,
     settings,
     platform,
-    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces) : []),
+    library: libraryView(ui.library, archive, now, ui.library?.section === 'spaces' && (ui.library?.open || ui.library?.peek) ? libraryCards(state, windowId, currentTabId, spaces) : [], ui.theme?.id === 'arcadia'),
     newSpace,
   };
 }
@@ -1200,7 +1200,7 @@ const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 
 // The Library (Arc's, docs/ARC-SIDEBAR.md "The ends of the spaces"): its rail's words, each section's search
 // placeholder (as Arc's), and the words of a section Margin has nothing for yet.
-const LIBRARY_LABELS: Record<string, string> = { media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
+const LIBRARY_LABELS: Record<string, string> = { easels: 'Easels', routing: 'Link Routing', preview: 'Preview', quick: 'Quick Windows', media: 'Media', downloads: 'Downloads', spaces: 'Spaces', boosts: 'Boosts', archive: 'Archived Tabs' };
 const LIBRARY_SEARCH: Record<string, string> = { media: 'Search Media…', downloads: 'Search Downloads…', boosts: 'Search Boosts…', archive: 'Search Archive…' };
 // (Arc's own words, read from its app: docs/ARC-SIDEBAR.md "The Library's sections". Media's names no app.)
 const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, after?: string }> = {
@@ -1211,7 +1211,7 @@ const LIBRARY_EMPTY: Record<string, { title: string, text: string, x?: boolean, 
 };
 
 /** The Library as the theme draws it (LibraryView): its rail, the section shown, its archived tabs by day. */
-export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: number, cards: LibrarySpaceCard[] = []): LibraryView {
+export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: number, cards: LibrarySpaceCard[] = [], expanded = false): LibraryView {
   const section = typeof ui?.section === 'string' && (LIBRARY_SECTIONS as readonly string[]).includes(ui.section) ? ui.section : 'archive';
   const query = typeof ui?.query === 'string' ? ui.query.slice(0, 200) : '';
   const isArchive = section === 'archive';
@@ -1238,7 +1238,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     }
   }
   const words = (w: { title: string, text: string, x?: boolean, after?: string }) => ({ title: w.title, text: w.text, x: !!w.x, after: w.after ?? '' });
-  const empty = section === 'spaces' ? null
+  const empty = !LIBRARY_EMPTY[section] || (expanded && !isArchive) ? null
     : isArchive && groups.length ? null
     : isArchive && query.trim() ? words({ title: '', text: `No results found for \u201c${query.trim().slice(0, 60)}\u201d` })
     : filtered ? words({ title: '', text: 'No archived tabs in this date range.' })
@@ -1247,9 +1247,10 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     open: !!ui?.open,
     shown: !!ui?.open || !!ui?.peek,
     section,
-    sections: LIBRARY_SECTIONS.map((id) => ({ id, label: LIBRARY_LABELS[id], active: id === section, downloads: id === 'downloads' })),
+    sections: LIBRARY_SECTIONS.map(id => ({ id, label: LIBRARY_LABELS[id], active: id === section,
+      downloads: id === 'downloads', extra: ['easels', 'routing', 'preview', 'quick'].includes(id) })).filter(s => expanded || !s.extra),
     boosts: section === 'boosts',
-    search: section !== 'spaces' && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
+    search: expanded ? isArchive : !!LIBRARY_SEARCH[section] && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
     filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,
     archive: isArchive, groups, hasGroups: groups.length > 0, items,
     empty,
