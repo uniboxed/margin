@@ -1,7 +1,9 @@
 # Margin's Brief: Dia's daily brief, read, and the plan for Margin's own
 
 Plan, 2026-12-11. The decisions in §9 were taken as recommended (Tirth, 2026-12-11; `decisions/2026-12-11-brief-core-data-and-rules.md`).
-Step 1 is under way (`feat/brief-core`): margin-core's `brief/` module (§8).
+On `feat/brief-core`, the core rules are in place and step 2 is in progress. Settings › Brief on the Mac can
+test a provider. Choosing one does not collect activity or generate a daily Brief. See [the checks](#checking-the-ai)
+for what has run. Local sources and the first Brief are step 3.
 
 Dia (The Browser Company, 1.61.0) gives each morning a **Brief**: what happened across the person's work apps, grouped
 into the efforts it belongs to, ranked, each story with the people and messages behind it. This plan makes Margin's
@@ -201,6 +203,26 @@ The Brief is a themed part, as Settings and the preview card are (`app/shared/ui
 A new category (`isBrief`): on or off; when (the morning time, refresh); **Sources** (each: on or off, its state,
 what it reads, connect or sign in); **AI** (backend per tier, model, "Test"); **Privacy** (on-device only, which
 spaces and channels to leave out, Clear Brief data). Margin's words, guarded like the rest of Settings.
+
+### Checking the AI
+
+Open **Settings › Brief** in Margin.app. For **Quick work**, choose **On this Mac** if available and press
+**Test**. A pass gives the time and means the model returned both `ok: true` and `word: "ready"` in the requested
+JSON. **Writing the Brief** has its own selection and Test. Each press sends only this fixed exercise to the selected
+provider. A remote provider may charge for it. This checks connectivity and structured replies, not summary quality.
+
+- `MARGIN_E2E_ONLY=brief tools/app-tests/run.sh e2e` exercises the off-screen Settings page, including an intentionally
+  incorrect answer, a correct answer, switching providers and a local Chat Completions test server on a free port.
+  It needs no AI account. The normal app suite includes it.
+- `MARGIN_E2E_ONLY=brief MARGIN_BRIEF_AI_LIVE=on-device tools/app-tests/run.sh e2e` runs the successful on-device
+  check through Apple’s model. Both the live model and the local test server passed on 2026-12-11.
+- For a real local server, choose **A server on this Mac**, enter its model name and set the port if different
+  from 11434. Use **Test** to check the running model. For an API, add the key in the native prompt first.
+  For an installed CLI, sign in with that tool first. Check each model you intend to use, including after edits.
+
+The Rust fixtures cover all eight backends. Earlier CLI checks are recorded in
+[the backend decision](../decisions/2026-12-11-brief-ai-backends.md). The hosted APIs and a real local model server
+still need live checks. Gemini CLI and Windows support remain planned.
 
 ## 8. Steps
 

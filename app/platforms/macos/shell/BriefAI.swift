@@ -90,15 +90,19 @@ enum BriefKeys {
     nonisolated static func save(_ account: String, _ key: String) -> Bool {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.count <= 4096, !trimmed.contains(where: { $0.isNewline }) else { return false }
-        remove(account)
+        // A refused replacement must leave the previous key usable.
+        let data = Data(trimmed.utf8)
         var q = query(account)
-        q[kSecValueData as String] = Data(trimmed.utf8)
+        let status = SecItemUpdate(q as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        guard status == errSecItemNotFound else { return status == errSecSuccess }
+        q[kSecValueData as String] = data
         q[kSecAttrLabel as String] = "Margin Brief AI (\(account))"
         return SecItemAdd(q as CFDictionary, nil) == errSecSuccess
     }
 
-    nonisolated static func remove(_ account: String) {
-        SecItemDelete(query(account) as CFDictionary)
+    nonisolated static func remove(_ account: String) -> Bool {
+        let status = SecItemDelete(query(account) as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
 

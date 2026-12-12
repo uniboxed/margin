@@ -32,6 +32,7 @@ test('Settings › Brief: nothing heard yet, it says it asks; nothing offered, n
 test('Settings › Brief: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
   const none = fieldsOf(briefState(said({ small: null, large: null })));
   assert.deepEqual(ids(none), ['briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.match(none.find((f) => f.id === 'briefAiAbout')!.label, /sample question with no browsing data/);
   const small = none.find((f) => f.id === 'briefAi:small')!;
   assert.equal(small.value, 'none');
   assert.deepEqual(small.options.map((o) => o.id), ['none', ...BACKENDS.map((b) => b.id)]);
@@ -54,7 +55,7 @@ test('Settings › Brief: each tier its choice; a chosen one its model, Test, an
   assert.deepEqual(ids(kept).slice(-5), ['briefAiKeys', 'briefAiKey:anthropic', 'briefAiForget:anthropic', 'briefAiKey:openrouter', 'briefAiForget:openrouter']);
   assert.equal(kept.find((x) => x.id === 'briefAiKey:anthropic')!.label, 'Replace your Anthropic API key…');
   assert.equal(kept.find((x) => x.id === 'briefAiKey:anthropic')!.status, 'Kept in your Keychain, on this Mac only.');
-  assert.match(kept.find((x) => x.id === 'briefAiTest:small')!.status, /^Asks it one short question/);
+  assert.match(kept.find((x) => x.id === 'briefAiTest:small')!.status, /^Checks that the answer is correct/);
 
   // On this Mac: no model to choose; offered only where the Mac has it (unless it's the one chosen).
   const apple = fieldsOf(briefState(said({ small: { backend: 'on-device' }, large: null }, {}, false)));

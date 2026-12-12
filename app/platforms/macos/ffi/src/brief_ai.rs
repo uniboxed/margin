@@ -67,7 +67,11 @@ impl MarginBriefAi {
                         Err(why) => return refused(&capitalized(&why)),
                     },
                 };
-                self.store.set(tier, choice);
+                if self.store.set(tier, choice).is_err() {
+                    return refused(
+                        "Margin couldn’t save your Brief settings. Check that Margin can write to its data folder.",
+                    );
+                }
                 json!({ "ok": true, "settings": self.store.settings().json() })
             }
             "test.call" | "test.read" => {
@@ -76,9 +80,8 @@ impl MarginBriefAi {
                     Ok(c) => c,
                     Err(e) => return e.to_json(),
                 };
-                let ask = ai::test_ask();
                 if kind == "test.call" {
-                    return match ai::call(&choice, tier, &ask) {
+                    return match ai::call(&choice, tier, &ai::test_ask()) {
                         Ok(c) => json!({ "ok": true, "call": c.to_json() }),
                         Err(e) => e.to_json(),
                     };
@@ -86,7 +89,7 @@ impl MarginBriefAi {
                 let Some(answer) = o.get("answer").and_then(Answer::of_json) else {
                     return json!({ "error": "bad request: no answer" });
                 };
-                match ai::read(&choice, &ask, &answer) {
+                match ai::read_test(&choice, &answer) {
                     Ok(v) => json!({ "ok": true, "value": v }),
                     Err(e) => e.to_json(),
                 }

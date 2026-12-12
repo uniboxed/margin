@@ -1,5 +1,5 @@
 // Settings › Brief on the Mac (docs/BRIEF.md §5): what a Margin window's page asks of the Brief's AI (the core's
-// `brief` route, core/session/ui.rs), answered to that page only:
+// `brief` route, core/session/ui.rs), with test results sent only to the pages that asked:
 //   brief.ai.open                   what Settings shows (`briefAi` { backends, settings, keys, onDevice })
 //   brief.ai.set { tier, backend }  a tier's AI chosen (null: none); one that needs a model's name asks for it first,
 //                                   in Margin's own prompt. The same backend again keeps its model and port.
@@ -19,11 +19,11 @@ final class BriefSettings {
     // The app's own prompt (nil: cancelled). `secure`: typed into a secure field. The tests answer for it.
     var prompt: (_ title: String, _ text: String, _ initial: String, _ placeholder: String, _ secure: Bool, _ then: @escaping (String?) -> Void) -> Void
     // The Keychain (the tests give a stand-in).
-    var keys: (has: (String) -> Bool, save: (String, String) -> Bool, remove: (String) -> Void)
+    var keys: (has: (String) -> Bool, save: (String, String) -> Bool, remove: (String) -> Bool)
     var onDevice: () -> Bool
 
     init(ai: BriefAI = BriefAI(), prompt: ((_ title: String, _ text: String, _ initial: String, _ placeholder: String, _ secure: Bool, _ then: @escaping (String?) -> Void) -> Void)? = nil,
-         keys: (has: (String) -> Bool, save: (String, String) -> Bool, remove: (String) -> Void)? = nil, onDevice: (() -> Bool)? = nil) {
+         keys: (has: (String) -> Bool, save: (String, String) -> Bool, remove: (String) -> Bool)? = nil, onDevice: (() -> Bool)? = nil) {
         self.ai = ai
         self.prompt = prompt ?? { title, text, initial, placeholder, secure, then in BriefPrompt.ask(title, text, initial, placeholder, secure, then) }
         self.keys = keys ?? (BriefKeys.has, BriefKeys.save, BriefKeys.remove)
@@ -51,12 +51,33 @@ final class BriefSettings {
         ["type": "briefAiResult", "key": key, "ok": ok, "message": String(message.prefix(300))]
     }
 
+    // A second press joins the same request. Editing the tier or its key detaches it, even if the
+    // user later switches back to the same provider while the old request is still in flight.
+    private final class TestRun {
+        var replies: [(JSONObject) -> Void] = []
+    }
+    private var tests: [String: TestRun] = [:]
+
+    private func resetTests(_ tiers: [String], reply: (JSONObject) -> Void) {
+        for tier in tiers {
+            tests[tier] = nil
+            reply(result("briefAiTest:\(tier)", true, ""))
+        }
+    }
+
+    private func using(_ backend: String) -> [String] {
+        Self.tiers.filter { kept($0)?["backend"] as? String == backend }
+    }
+
     // A tier's choice kept: the state back, and the field's line if it was refused.
     private func set(_ tier: String, _ choice: JSONObject?, reply: (JSONObject) -> Void) {
         let done = ai.call(["type": "set", "tier": tier, "choice": choice ?? NSNull()])
         reply(state())
         if done["ok"] as? Bool != true { reply(result("briefAi:\(tier)", false, done["message"] as? String ?? "Margin couldn’t keep that.")) }
-        else { reply(result("briefAi:\(tier)", true, "")) }
+        else {
+            resetTests([tier], reply: reply)
+            reply(result("briefAi:\(tier)", true, ""))
+        }
         Diagnostics.note("brief ai: the \(tier) tier \(done["ok"] as? Bool == true ? "set" : "refused")")
     }
 
@@ -109,6 +130,7 @@ final class BriefSettings {
                     guard let self, let typed else { return }
                     let ok = keys.save(account, typed)
                     reply(state())
+                    if ok { resetTests(using(id), reply: reply) }
                     reply(result("briefAiKey:\(id)", ok, ok ? "Kept in your Keychain." : "Margin couldn’t keep that key: paste it as one line."))
                     Diagnostics.note("brief ai: a key \(ok ? "kept" : "refused")")
                 }
@@ -117,18 +139,32 @@ final class BriefSettings {
             }
         case "brief.ai.forget":
             guard let id = arg["backend"] as? String, let account = backend(id)?["key"] as? String else { return }
-            keys.remove(account)
+            let removed = keys.remove(account)
             reply(state())
+            guard removed else { return reply(result("briefAiKey:\(id)", false, "Margin couldn’t remove that key from your Keychain.")) }
+            resetTests(using(id), reply: reply)
             reply(result("briefAiKey:\(id)", true, "Removed from your Keychain."))
             Diagnostics.note("brief ai: a key removed")
         case "brief.ai.test":
             guard let tier else { return }
+            if let pending = tests[tier] {
+                pending.replies.append(reply)
+                return
+            }
+            let run = TestRun()
+            run.replies.append(reply)
+            tests[tier] = run
+            let choice = kept(tier)
             Task { [weak self] in
-                guard let self else { return }
-                let r = await ai.test(tier: tier, choice: nil)
+                guard let self, tests[tier] === run else { return }
+                let r = await ai.test(tier: tier, choice: choice)
+                guard tests[tier] === run else { return }
+                tests[tier] = nil
                 let ok = r["ok"] as? Bool == true
                 let seconds = r["seconds"] as? Double ?? 0
-                reply(result("briefAiTest:\(tier)", ok, ok ? "It answered in \(String(format: "%.1f", seconds)) s, in the shape the Brief asks for." : r["message"] as? String ?? "It didn’t answer."))
+                let text = ok ? "It answered correctly in \(String(format: "%.1f", seconds)) s." : r["message"] as? String ?? "It didn’t answer."
+                let message = result("briefAiTest:\(tier)", ok, text)
+                for send in run.replies { send(message) }
             }
         default:
             return
@@ -170,9 +206,19 @@ enum BriefPrompt {
 }
 
 extension Shell {
-    // A Margin window's page asked (the core's `brief` route): its replies go to that window's page.
+    // Settings are shared. Keep other windows in sync on edits, including clearing the affected Test
+    // lines. A provider's answer or error goes only to the window that pressed Test.
     func briefAsked(_ name: String, _ payload: JSONObject, window: Int?) {
         let controller = window.flatMap { id in marginWindows?.controllers.first { $0.id == id } } ?? marginWindows?.front
-        briefSettings.perform(name, payload) { [weak controller] m in controller?.push(jsonString(m) ?? "{}") }
+        briefSettings.perform(name, payload) { [weak self, weak controller] m in
+            guard let json = jsonString(m) else { return }
+            let edit = name != "brief.ai.open" && name != "brief.ai.test"
+            let shared = m["type"] as? String == "briefAi" || m["message"] as? String == ""
+            if edit && shared {
+                self?.marginWindows?.tell(json)
+            } else {
+                controller?.push(json)
+            }
+        }
     }
 }

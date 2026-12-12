@@ -71,7 +71,7 @@ export function briefFields(briefAi: unknown, status: Status, make: Make) {
   const line = (id: string, fallback = '') => ({ status: status[id]?.text ?? fallback, error: !!status[id]?.error });
   const out = [
     make({ id: 'briefAiGroup', kind: 'group', label: 'AI' }),
-    make({ id: 'briefAiAbout', kind: 'info', label: 'The Brief is written by an AI you choose: one you already use on this Mac, an API key of yours, or Apple’s model on this Mac. Margin has no server of its own: what the Brief reads goes only to the one you choose.' }),
+    make({ id: 'briefAiAbout', kind: 'info', label: 'Choose and test an AI for each task. Test sends a sample question with no browsing data. Your provider may charge for the request. Daily Briefs aren’t available yet.' }),
   ];
   if (!st.loaded) return [...out, make({ id: 'briefAiLoading', kind: 'info', label: 'Asking Margin what’s on this Mac…' })];
   for (const tier of BRIEF_TIERS) {
@@ -91,7 +91,7 @@ export function briefFields(briefAi: unknown, status: Status, make: Make) {
     if (b.id !== 'on-device') out.push(make({ id: `${BRIEF_MODEL}${tier}`, kind: 'button', label: 'Choose the model…' }));
     if (b.id === 'local') out.push(make({ id: `${BRIEF_PORT}${tier}`, kind: 'button', label: 'Choose the port…' }));
     const keyless = b.key && !st.keys[b.id];
-    out.push(make({ id: `${BRIEF_TEST}${tier}`, kind: 'button', label: 'Test', ...line(`${BRIEF_TEST}${tier}`, keyless ? `Add your ${b.label} key below first.` : 'Asks it one short question, to see that it answers as the Brief needs.') }));
+    out.push(make({ id: `${BRIEF_TEST}${tier}`, kind: 'button', label: 'Test', ...line(`${BRIEF_TEST}${tier}`, keyless ? `Add your ${b.label} key below first.` : 'Checks that the answer is correct and in the format the Brief needs.') }));
   }
   // Keys: the providers chosen, and any whose key is kept.
   const keyed = st.backends.filter((b) => b.key && (st.keys[b.id] || BRIEF_TIERS.some((t) => st.settings[t]?.backend === b.id)));

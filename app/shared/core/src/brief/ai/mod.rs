@@ -232,6 +232,18 @@ pub fn test_ask() -> Ask {
     }
 }
 
+/// Test has a known answer. A model can follow the schema and still get the question wrong.
+pub fn read_test(choice: &Choice, answer: &Answer) -> Result<Value, AiError> {
+    let value = read(choice, &test_ask(), answer)?;
+    if value["ok"] != true || value["word"] != "ready" {
+        return Err(AiError::new(
+            Trouble::Other,
+            format!("{} returned valid JSON but got the test question wrong.", choice.backend.label()),
+        ));
+    }
+    Ok(value)
+}
+
 /// What the platform is asked to do for one [`Ask`].
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
@@ -589,22 +601,20 @@ impl AiStore {
         self.settings.clone()
     }
 
-    /// A tier's choice set (or taken away, `None`), and the file written. The log line names the backend only.
-    pub fn set(&mut self, tier: Tier, choice: Option<Choice>) -> String {
-        self.ensure_read();
-        let line =
-            format!("brief: the {} tier uses {}", tier.name(), choice.as_ref().map_or("nothing", |c| c.backend.name()));
+    /// Commit the choice in memory only once a restart would see the same settings.
+    pub fn set(&mut self, tier: Tier, choice: Option<Choice>) -> std::io::Result<()> {
+        let mut next = self.settings();
         match tier {
-            Tier::Small => self.settings.small = choice,
-            Tier::Large => self.settings.large = choice,
+            Tier::Small => next.small = choice,
+            Tier::Large => next.large = choice,
         }
-        let Some(path) = self.path.as_deref() else { return line };
-        let mut o = self.settings.json();
-        o["version"] = 1.into();
-        match write_atomically(&crate::data::sorted_json(&o), path) {
-            Ok(()) => line,
-            Err(e) => format!("{line}; not written ({})", e.kind()),
+        if let Some(path) = self.path.as_deref() {
+            let mut o = next.json();
+            o["version"] = 1.into();
+            write_atomically(&crate::data::sorted_json(&o), path)?;
         }
+        self.settings = next;
+        Ok(())
     }
 
     pub fn clear(&mut self) -> String {

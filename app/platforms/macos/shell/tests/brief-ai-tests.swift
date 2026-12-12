@@ -22,8 +22,10 @@ func briefAITests() {
 
     // Settings' Test, the core reading what a stand-in Codex gave.
     var asked: [JSONObject] = []
+    var duringTest: (() -> Void)?
     let codex: (JSONObject) async -> JSONObject = { c in
         asked.append(c)
+        duringTest?()
         return ["kind": "cli", "exit": 0, "stdout": "", "stderr": Data("user\nthe material\n".utf8).base64EncodedString(),
                 "output": Data(#"{"ok":true,"word":"ready"}"#.utf8).base64EncodedString()]
     }
@@ -37,6 +39,14 @@ func briefAITests() {
     let set = ai.call(["type": "set", "tier": "large", "choice": ["backend": "anthropic"]])
     check("brief ai: a tier's choice kept, never a key", (set["settings"] as? JSONObject)?["large"] as? JSONObject != nil
           && fm.fileExists(atPath: tmp.appendingPathComponent("brief/ai.json").path))
+
+    // A write failure must reach Settings instead of reporting a choice that disappears after relaunch.
+    let blocked = tmp.appendingPathComponent("blocked")
+    try? Data().write(to: blocked)
+    let badStore = BriefAI(root: blocked, perform: codex)
+    let failedSave = badStore.call(["type": "set", "tier": "small", "choice": ["backend": "on-device"]])
+    check("brief ai: choice refused when the settings file cannot be written", failedSave["ok"] as? Bool == false
+          && failedSave["message"] is String && badStore.call(["type": "settings"])["small"] is NSNull)
 
     // A key that isn't there: nothing sent.
     let made = ai.call(["type": "test.call", "tier": "large", "choice": ["backend": "anthropic"]])["call"] as? JSONObject ?? [:]
@@ -69,7 +79,7 @@ func briefAITests() {
     var replies: [JSONObject] = []
     let settings = BriefSettings(ai: BriefAI(root: tmp.appendingPathComponent("settings"), perform: codex),
                                  prompt: { title, _, _, _, secure, then in prompts.append((title, secure)); then(answers.isEmpty ? nil : answers.removeFirst()) },
-                                 keys: ({ kept[$0] != nil }, { kept[$0] = $1; return true }, { kept[$0] = nil }), onDevice: { false })
+                                 keys: ({ kept[$0] != nil }, { kept[$0] = $1; return true }, { kept[$0] = nil; return true }), onDevice: { false })
     let ask = { (name: String, arg: JSONObject) in settings.perform(name, arg) { replies.append($0) } }
     func last(_ type: String) -> JSONObject? { replies.last { $0["type"] as? String == type } }
     func tier(_ t: String) -> JSONObject? { (last("briefAi")?["settings"] as? JSONObject)?[t] as? JSONObject }
@@ -91,6 +101,11 @@ func briefAITests() {
     check("brief settings: a key typed in a secure prompt, kept, never in what goes back to the page",
           prompts.last?.secure == true && kept["openrouter"] != nil && (last("briefAi")?["keys"] as? JSONObject)?["openrouter"] as? Bool == true
           && !replies.contains { (jsonString($0) ?? "").contains("sk-or-test") }, "\(kept)")
+    let remove = settings.keys.remove
+    settings.keys.remove = { _ in false }
+    ask("brief.ai.forget", ["backend": "openrouter"])
+    check("brief settings: a refused key removal is reported", last("briefAiResult")?["ok"] as? Bool == false && kept["openrouter"] != nil)
+    settings.keys.remove = remove
     ask("brief.ai.forget", ["backend": "openrouter"])
     check("brief settings: a key removed", kept["openrouter"] == nil && (last("briefAi")?["keys"] as? JSONObject)?["openrouter"] as? Bool == false)
     answers = ["qwen3:32b"]
@@ -113,6 +128,27 @@ func briefAITests() {
     ask("brief.ai.ask", ["backend": "codex", "what": "key"])
     ask("brief.ai.set", ["tier": "huge", "backend": "codex"])
     check("brief settings: a key for one that takes none, a tier that isn't one: nothing", prompts.allSatisfy { !$0.title.contains("Codex") } && replies.count == before + 1)
+
+    // The same test pressed twice makes one model call. An edit during that call invalidates both
+    // replies, even if the person switches back to the same provider.
+    let count = asked.count
+    var late: [JSONObject] = []
+    duringTest = {
+        ask("brief.ai.set", ["tier": "small", "backend": "on-device"])
+        ask("brief.ai.set", ["tier": "small", "backend": "codex"])
+    }
+    for _ in 0..<2 { settings.perform("brief.ai.test", ["tier": "small"]) { late.append($0) } }
+    let deadline = Date().addingTimeInterval(5)
+    while asked.count == count, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+    duringTest = nil
+    check("brief settings: one call and no stale result after switching away and back", asked.count == count + 1 && late.isEmpty)
+    ask("brief.ai.set", ["tier": "small", "backend": "openai"])
+    ask("brief.ai.set", ["tier": "large", "backend": "openai"])
+    answers = ["example"]
+    let startKey = replies.count
+    ask("brief.ai.ask", ["backend": "openai", "what": "key"])
+    let cleared = replies.dropFirst(startKey).filter { $0["message"] as? String == "" }.compactMap { $0["key"] as? String }
+    check("brief settings: changing a shared key clears both test results", cleared == ["briefAiTest:small", "briefAiTest:large"])
 
     // By hand only (MARGIN_BRIEF_AI_LIVE=codex,claude-code,on-device): Settings' Test against the real backends named,
     // through the real runner. Never in CI: it asks the person's own AI.

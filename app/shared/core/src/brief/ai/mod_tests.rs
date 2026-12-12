@@ -145,10 +145,9 @@ fn settings_written_read_back_never_a_key() {
     let dir = tempfile::tempdir().unwrap();
     let mut s = AiStore::beside(dir.path());
     assert_eq!(s.settings(), AiSettings::default(), "nothing chosen at first");
-    let line = s.set(Tier::Small, Some(Choice::of_json(&json!({ "backend": "codex" })).unwrap()));
-    assert_eq!(line, "brief: the small tier uses codex");
+    s.set(Tier::Small, Some(Choice::new(Backend::Codex))).unwrap();
     let local = Choice::of_json(&json!({ "backend": "local", "model": "qwen3:32b", "port": 1234 })).unwrap();
-    s.set(Tier::Large, Some(local));
+    s.set(Tier::Large, Some(local)).unwrap();
     let path = dir.path().join(FILE);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(!text.to_lowercase().contains("key"), "{text}");
@@ -171,5 +170,29 @@ fn settings_written_read_back_never_a_key() {
 
     assert_eq!(back.clear(), "brief: the AI settings cleared");
     assert!(!path.exists());
-    assert_eq!(AiStore::in_memory().set(Tier::Small, None), "brief: the small tier uses nothing");
+    AiStore::in_memory().set(Tier::Small, None).unwrap();
+}
+
+#[test]
+fn test_needs_the_right_answer_from_every_provider() {
+    for b in Backend::ALL {
+        let c = Choice::new(b);
+        let ready = wrapped(b, r#"{"word":"ready","ok":true}"#);
+        assert!(read_test(&c, &ready).is_ok(), "{b:?}");
+        for wrong in [r#"{"ok":false,"word":"ready"}"#, r#"{"ok":true,"word":"other"}"#] {
+            let e = read_test(&c, &wrapped(b, wrong)).unwrap_err();
+            assert_eq!(e.trouble, Trouble::Other, "{b:?}");
+            assert!(!e.message.contains("other"));
+        }
+    }
+}
+
+#[test]
+fn a_failed_write_leaves_the_old_choice_in_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut store = AiStore::beside(dir.path());
+    let path = dir.path().join("brief");
+    std::fs::write(path, "not a folder").unwrap();
+    assert!(store.set(Tier::Small, Some(Choice::new(Backend::OnDevice))).is_err());
+    assert_eq!(store.settings(), AiSettings::default());
 }
