@@ -4,6 +4,13 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 
 ## Automated (cloud / any machine with Node 22)
 
+**GitHub CI** runs the affected checks on each pull request and again on the proposed merge in the queue.
+On a push to `main`, look in **What changed** for a link to the successful queue run. CI skips duplicate
+test jobs only when that run covered the same commit and previous `main` revision. A direct push without a
+match, an unavailable lookup or a different base gets the normal test plan. The small planning and
+`CI result` jobs still appear. Use **Run workflow** on CI to run everything again. The nightly suite and
+the separate release workflow are independent of this lookup.
+
 ```sh
 npm run test:quick  # before each commit: light, the build, type checks and the unit tests a change reaches (about a minute)
 npm run gate        # once, before merging to main: every suite below, in order (about 10-15 min)
