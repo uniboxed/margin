@@ -12,7 +12,7 @@ const THEME_TESTS = readdirSync(new URL('./theme/', import.meta.url)).filter((n)
 const OWN = ['tests/theme/arcadia.test.ts', 'tests/theme/liquid-glass.test.ts', 'tests/theme/material.test.ts', 'tests/theme/neubrutalism.test.ts', 'tests/theme/pixel.test.ts'];
 const AGNOSTIC = THEME_TESTS.filter((f) => !OWN.includes(f));
 const LOOPED = ['tests/theme/background.test.ts', 'tests/theme/behaviors.test.ts', 'tests/theme/picker.test.ts', 'tests/theme/page-state.test.ts', 'tests/theme/feedback.test.ts', 'tests/theme/security.test.ts', 'tests/theme/sidebar-input.test.ts', 'tests/theme/space-settle.test.ts', 'tests/theme/intents.test.ts', 'tests/theme/row-icons.test.ts', 'tests/theme/space-themes.test.ts', 'tests/theme/nested-indent.test.ts', 'tests/theme/favorites-drop.test.ts', 'tests/theme/mini-player.test.ts', 'tests/theme/peek-card.test.ts', 'tests/theme/split-view.test.ts', 'tests/theme/card-over-split.test.ts', 'tests/theme/pane-ring.test.ts', 'tests/theme/empty-dblclick.test.ts', 'tests/theme/split-drop.test.ts', 'tests/theme/split-tree.test.ts', 'tests/theme/split-moves.test.ts', 'tests/theme/chrome.test.ts', 'tests/theme/pane-cover.test.ts', 'tests/theme/command-rows.test.ts', 'tests/theme/history-rows.test.ts', 'tests/theme/quick-bar.test.ts', 'tests/theme/space-appearance.test.ts'];
-const MAC_E2E = ['tests/e2e/chromium-hosted.test.ts', 'tests/e2e/chromium-relay.test.ts'];
+const MAC_E2E = ['tests/e2e/chromium-hosted.test.ts', 'tests/e2e/chromium-relay.test.ts', 'tests/e2e/webkit-chat.test.ts'];
 // Linux's jobs by kind and shard, then the Mac's one: WebKit's theme tests, Chrome linking to the app, or both.
 const kinds = (p: Plan) => [
   ...p.browsers_linux.include.map((j) => `${j.kind} ${j.shard}${j.themes ? ` ${j.themes}` : ''}`),
@@ -46,7 +46,7 @@ test('where each browser test runs: Chromium\'s theme tests and the end-to-end t
   assert.deepEqual(p.browsers_linux.include.filter((j) => j.kind === 'theme').map((j) => [j.engines, j.files.split(' ')]), [['chromium', THEME_TESTS], ['chromium', THEME_TESTS]]);
   const e2e = p.browsers_linux.include.find((j) => j.kind === 'e2e')!;
   assert.equal(e2e.rust, false, 'no connector to build on Linux');
-  assert.ok(!MAC_E2E.some((f) => e2e.files.includes(f)), 'the tests that link Chrome to the app are the Mac\'s');
+  assert.ok(!MAC_E2E.some((f) => e2e.files.includes(f)), 'the WebKit and Chrome linking tests are the Mac\'s');
   assert.ok(e2e.files.includes('tests/e2e/chrome-build.test.ts') && e2e.files.includes('tests/e2e/site.test.ts'));
   assert.equal(p.browsers.include.length, 1, 'one Mac');
   const [mac] = p.browsers.include;

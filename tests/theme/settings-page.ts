@@ -115,6 +115,8 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.page');
   await page.locator('.brief-page button').filter({ hasText: 'Include app activity' }).click();
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.activity');
+  await page.locator('.brief-page button').filter({ hasText: 'Remember for 7 days' }).click();
+  assert.equal(await ev(() => T.rtPerformedFull().at(-1)?.[1]?.action), 'remember');
   await page.locator('.brief-page button').filter({ hasText: 'Show calendar' }).click();
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.calendar');
   await page.locator('.brief-page button').filter({ hasText: 'Enable morning updates' }).click();

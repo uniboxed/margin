@@ -230,7 +230,7 @@ test('Brief controls discard extra payloads and calendar events belong to one pa
 test('Brief app recap accepts only bounded labels and valid times, with separate consent for app names', () => {
   const page = { space: 'work', request: 42 };
   assert.equal(briefArg('brief.activity', { ...page, action: 'save', text: 'unexpected' }), null);
-  for (const action of ['enable', 'disable', 'clear']) {
+  for (const action of ['enable', 'disable', 'clear', 'remember', 'forget', 'retry']) {
     assert.deepEqual(briefArg('brief.activity', { ...page, action, title: 'unexpected' }), { ...page, action });
   }
   const at = 1790000000000;
@@ -246,4 +246,37 @@ test('Brief app recap accepts only bounded labels and valid times, with separate
   assert.ok(fields.some((f) => f.label === 'Stop and clear app activity'));
   assert.ok(fields.some((f) => f.id === 'briefAppRecap' && f.label.includes('Editor')));
   assert.ok(fields.some((f) => f.id === 'briefSaved:0' && f.label.includes('A sample summary')));
+});
+
+test('Brief links shared words and nearby app times only to the current space and page', () => {
+  const at = 1790000000000;
+  const activity = briefActivity({
+    enabled: true, remembered: true, apps: [{ name: 'Editor', at }, { name: 'Old app', at: at - 901_000 }],
+    summaries: [
+      { title: 'Notes', text: 'The Orchard launch is tomorrow.', at },
+      { title: 'Calendar', text: 'Orchard party.', at },
+    ],
+  });
+  const page = { space: 'work', request: 2, activity };
+  const preview = previewReply({ request: 3, space: 'work', page: 2, digest: true, mode: 'pending', groups: [] }, {
+    request: 3, space: 'work', mode: 'local', groups: [{ topic: 'Recent', tabs: [
+      { id: 'b-' + '1'.repeat(64), title: 'Orchard launch details', at, visits: 1, kept: false },
+    ] }],
+  })!;
+  function fields(space: string, request: number) {
+    return settingsFields({}, { briefAi: said({}) }, { briefSession: page, briefPreview: { ...preview, space, page: request } });
+  }
+  const rows = fields('work', 2);
+  const related = rows.filter((f) => f.id.startsWith('briefRelated:'));
+  assert.equal(related.length, 2);
+  assert.match(related[0].label, /Notes.*Orchard launch details.*orchard, launch/);
+  assert.match(related[1].label, /Within 15 minutes.*Editor.*Orchard launch details/);
+  assert.ok(rows.some((f) => f.label === 'Keep only until quit'));
+  assert.ok(related.every((f) => isBriefField(f.id)));
+  assert.ok(!fields('home', 2).some((f) => f.id.startsWith('briefRelated')));
+  assert.ok(!fields('work', 1).some((f) => f.id.startsWith('briefRelated')));
+  const broken = briefActivity({ storageError: true, remembered: 'yes' });
+  assert.equal(broken.remembered, false);
+  assert.ok(settingsFields({}, { briefAi: said({}) }, { briefSession: { ...page, activity: broken } })
+    .some((f) => f.id === 'briefMemory' && f.error));
 });

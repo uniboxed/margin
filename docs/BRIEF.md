@@ -246,14 +246,35 @@ comparison after switching documents.
 2. Check the sentence against the attachment. **Add to Brief** saves the sentence, its source label
    and the time in this space. The attachment and conversation stay out of the Brief.
 3. Open **Settings › Smart Intelligence › Open Brief**. **Clear saved summaries** removes this
-   space’s summaries. The most recent eight per space (up to 32 across spaces) last until quit.
+   space’s summaries. Margin keeps the most recent eight per space, up to 32 across spaces.
 
 On the same page, **Include app activity** opts this space into a separate session recap. Margin
 lists up to eight recently shown native apps with their last display times. It observes which
 app Margin shows, never infers a document edit or how long you worked, and never reads application
 text for this list. **Stop and clear app activity** removes the list and stops observation in this
-space. Explicitly saved summaries remain separate. Both the opt-in and the records clear on quit.
-Neither feature needs Automation, screen recording or an account connection.
+space. Explicitly saved summaries remain separate. Neither feature needs Automation, screen recording
+or an account connection.
+
+**Auto-draft changes on this Mac** is available during a comparison. It starts off, and applies to this
+comparison alone. When you return to the chat panel or use **Check now**, a new change triggers an
+on-device draft. An unchanged comparison skips the model. **Add to Brief** still requires review.
+
+### Memory and questions about recent activity
+
+- **Remember for 7 days** in the Brief saves current and future summaries and any included app
+  activity on this Mac for this space. The app activity setting is also remembered. Each record
+  expires seven days after its own timestamp. Expiry runs at the next deadline and on launch.
+  **Keep only until quit** deletes this space’s disk copy and returns to the default behavior.
+  Deleting the space also removes its records. A storage error appears on the Brief page.
+- **Related activity** shows up to three connections between visible records. Two summaries, or
+  a summary and a recent web title in a generated Brief, can share two or more words. An app and
+  a web page shown within 15 minutes can also appear together. Timing alone cannot tell you
+  whether two records belong to the same project.
+- In chat next to an app or tab, choose **Attach this space’s Brief**. Review the sample of saved
+  summaries, included app names and recent web titles with local times, then ask a question. The
+  sample has a limit of 1,800 characters and may omit records. Changing the underlying sample
+  invalidates it on return, before the model request or before showing the answer. Calendar data,
+  links and other spaces are excluded. The chat stays on this Mac.
 
 ### Checking the AI
 
@@ -303,7 +324,8 @@ This preview does not enable a daily Brief, read page contents or connect a sour
   It also opens the Brief tab, simulates Calendar denial and sample events, and checks low battery, morning
   updates and disabling them. It needs no AI account. The normal app suite includes it.
 - `MARGIN_E2E_ONLY=brief MARGIN_BRIEF_AI_LIVE=on-device tools/app-tests/run.sh e2e` uses Apple’s model for the
-  provider check, sample tabs and local recap. Both the live model and the local test server passed on 2026-12-11.
+  provider check, sample tabs, local recap, changes and questions about synthetic activity.
+  Both the live model and the local test server passed on 2026-12-12.
 - For a real local server, choose **A server on this Mac**, enter its model name and set the port if different
   from 11434. Use **Test** to check the running model. For an API, add the key in the native prompt first.
   For an installed CLI, sign in with that tool first. Check each model you intend to use, including after edits.

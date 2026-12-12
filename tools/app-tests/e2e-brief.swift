@@ -40,13 +40,20 @@ func briefScenario() async {
     }
     chat.compare(.page)
     let baseline = await until(3) { !chat.busy }
+    chat.draftChanges = true
     chat.recheck()
-    let changed = await until(3) { !chat.busy }
-    chat.send(summary: true)
     let finished = await until(55) { !chat.busy }
     check("brief: Apple's model describes the revised day using the two comparison passages",
-          baseline && changed && finished && chat.turns.last?.summary == true
+          baseline && finished && chat.turns.last?.summary == true
           && chat.turns.last?.answer.lowercased().contains("friday") == true)
+    chat.clear()
+    chat.brief = { "App shown · 2026-12-10 09:10 · Editor\nSummary saved · 2026-12-10 09:15 · Editor — The orchard opens on Friday.\nRecent page · 2026-12-10 09:12 · Orchard map" }
+    chat.attachBrief()
+    chat.draft = "Which day does the saved summary give for the orchard opening?"
+    chat.send()
+    let answered = await until(55) { !chat.busy }
+    check("brief: Apple's model answers from the reviewed cross-app activity",
+          answered && chat.turns.last?.answer.lowercased().contains("friday") == true)
     chat.clear()
   }
   var calls = 0
@@ -252,6 +259,8 @@ func briefScenario() async {
   }
   check("brief: opening the page requests neither Calendar nor a morning run", c.marginPage == "brief" && calendarReads == 0 && calls == 5)
   let activity = shell.briefSettings.activity
+  let archive = root.appendingPathComponent("memory/activity.json")
+  activity.start(file: archive, spaces: [space])
   let sample = "The fruit stall opens on Thursday."
   activity.save(space: space, title: "Sample editor", text: sample, at: now)
   activity.save(space: "other", title: "Elsewhere", text: "Other space only", at: now)
@@ -264,6 +273,17 @@ func briefScenario() async {
   activity.record(space: space, bundle: "test.example", name: "Example Editor", at: now)
   shell.briefSettings.morning.publish(shell)
   check("brief: app names are shown without a model run", await waitJS(web, "return document.body.innerText.includes('Example Editor')") && calls == 5)
+  let digestData = shell.library.briefPreview(window: c.id, space: space, at: now, digest: true, onDevice: false)
+  let passage = activity.passage(space: space, digest: digestData)
+  check("brief: chat passage combines approved summaries, shown apps and recent pages from this space",
+        passage.contains(sample) && passage.contains("Example Editor") && passage.contains("Recent page") &&
+        !passage.contains("Other space only") && !passage.contains("test.example") && !passage.contains("example.test"))
+  await click(control("Remember for 7 days"), 23)
+  check("brief: the current space can opt into persistence",
+        await waitJS(web, "return !!\(control("Keep only until quit"))") && FileManager.default.fileExists(atPath: archive.path))
+  await click(control("Keep only until quit"), 24)
+  check("brief: opting out immediately removes the disk copy",
+        await waitJS(web, "return !!\(control("Remember for 7 days"))") && !FileManager.default.fileExists(atPath: archive.path))
   await click(control("Stop and clear app activity"), 21)
   check("brief: stopping clears the apps and keeps explicitly added summaries",
         await waitJS(web, "return !document.body.innerText.includes('Example Editor') && document.body.innerText.includes('The fruit stall opens')"))

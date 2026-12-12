@@ -82,6 +82,26 @@ func briefAITests() {
         check("chat: stopping restores the question and ignores a late answer", chat.draft == "Cancelled" && chat.turns.isEmpty && !chat.busy)
         chat.clear()
         check("chat: clear discards the draft", chat.draft.isEmpty)
+        var records = "App shown · Editor\nSummary saved · Orchard schedule"
+        chat.brief = { records }
+        chat.attachBrief()
+        check("chat: attaching activity needs no app read or model call",
+              chat.usingBrief && chat.attachment == records && calls.count == before && reads == 1)
+        chat.send(summary: true)
+        check("chat: a space recap cannot be saved as a summary of the active tab", !chat.busy)
+        chat.draft = "Which app?"
+        chat.send()
+        check("chat: a space question sends only the reviewed evidence, without the current title",
+              settled() && (calls.last?["prompt"] as? String ?? "").contains("Orchard schedule")
+              && !(calls.last?["prompt"] as? String ?? "").contains("Orchard notes"))
+        records = ""
+        chat.draft = "What else?"
+        chat.send()
+        check("chat: changed activity invalidates earlier answers before a follow-up",
+              settled() && !chat.usingBrief && chat.attachment.isEmpty && chat.turns.isEmpty && calls.count == before + 1
+              && chat.draft == "What else?")
+        chat.attachBrief()
+        check("chat: no records leaves nothing attached", !chat.usingBrief && !chat.notice.isEmpty)
         chat.draft = "A pasted passage"
         chat.useDraft()
         check("summary: explicit paste fallback, no app read", chat.draft.isEmpty && chat.attachment == "A pasted passage" && reads == 1)
@@ -155,13 +175,21 @@ func briefAITests() {
         chat.resetComparison()
         check("compare: resetting takes the latest text and drops history",
               chat.comparison?.original.text == sample?.text && chat.comparison?.change == nil && chat.turns.isEmpty)
+        chat.draftChanges = true
+        sample = ChatSample(text: intro + "Launch Monday.", identity: "private-id")
+        chat.recheck()
+        check("compare: a changed excerpt can draft automatically, but never saves, sends the user draft or clears it",
+              done() && calls.count == 2 && chat.turns.last?.summary == true && saves.count == 1 && chat.draft == "Private draft"
+              && !(calls.last?["prompt"] as? String ?? "").contains("Private draft"))
+        chat.recheck()
+        check("compare: an unchanged excerpt does not rerun the model", done() && calls.count == 2)
         sample = ChatSample(text: "Other document", identity: "different")
         chat.recheck()
         check("compare: a changed editor discards both samples", done() && chat.comparison == nil && chat.attachment.isEmpty)
         chat.compare(.editor)
         chat.detach()
         RunLoop.main.run(until: Date().addingTimeInterval(0.02))
-        check("compare: a queued read cannot restart after Stop", chat.comparison == nil && reads == 4)
+        check("compare: a queued read cannot restart after Stop", chat.comparison == nil && reads == 6 && !chat.draftChanges)
         chat.compare(.editor)
         current = false
         check("compare: leaving the item cancels capture and clears the draft", done() && chat.comparison == nil && chat.draft.isEmpty)
@@ -202,6 +230,73 @@ func briefAITests() {
         show(1, 1)
         a.stop()
         check("app recap: quit clears activity and consent", list("apps").isEmpty && a.snapshot(space: "home")["enabled"] as? Bool == false)
+    }
+
+    do {
+        let file = tmp.appendingPathComponent("memory/activity.json")
+        var now = 1_800_000_000_000.0
+        let week = 7.0 * 86400 * 1000
+        func open() -> BriefActivity {
+            let a = BriefActivity()
+            a.start(file: file, spaces: ["home", "work"], now: { now })
+            return a
+        }
+        func contents() -> String { (try? String(contentsOf: file, encoding: .utf8)) ?? "" }
+        let a = open()
+        a.change("enable", space: "work")
+        a.record(space: "work", bundle: "test.editor", name: "Editor", at: now)
+        a.save(space: "work", title: "Sample", text: "A reviewed sentence", at: now)
+        a.save(space: "home", title: "Private", text: "Session only", at: now)
+        check("memory: no file by default", !FileManager.default.fileExists(atPath: file.path))
+        a.change("remember", space: "work")
+        a.stop()
+        check("memory: archive only contains enrolled spaces", contents().contains("A reviewed sentence") &&
+              contents().contains("test.editor") && !contents().contains("Session only"))
+        let b = open()
+        let work = b.snapshot(space: "work")
+        check("memory: opt-ins and reviewed data survive restart only here", work["enabled"] as? Bool == true &&
+              work["remembered"] as? Bool == true && (work["summaries"] as? [JSONObject])?.count == 1 &&
+              (work["apps"] as? [JSONObject])?.count == 1 && b.snapshot(space: "home")["remembered"] as? Bool == false)
+        b.change("disable", space: "work")
+        check("memory: stopping app activity removes the disk records immediately", !contents().contains("test.editor"))
+        now += week
+        check("memory: at seven days even a running session drops expired rows",
+              (b.snapshot(space: "work")["summaries"] as? [JSONObject])?.isEmpty == true && !contents().contains("reviewed"))
+        b.save(space: "work", title: "Example", text: "Clear this", at: now)
+        b.change("clear", space: "work")
+        check("memory: clearing summaries removes them on disk", !contents().contains("Clear this"))
+        b.save(space: "work", title: "Example", text: "Newer", at: now)
+        b.stop()
+        now += week + 1
+        let c = open()
+        check("memory: expiry also runs on launch", !contents().contains("Newer"))
+        c.change("remember", space: "home")
+        c.save(space: "home", title: "Other", text: "Removed space", at: now)
+        c.forgetMissingSpaces(["work"])
+        check("memory: deleting a space purges its records", !contents().contains("Removed space"))
+        c.save(space: "work", title: "Sample", text: "Still here", at: now)
+        c.change("forget", space: "work")
+        check("memory: switching back to session-only removes the file and retains the visible summary",
+              !FileManager.default.fileExists(atPath: file.path) && (c.snapshot(space: "work")["summaries"] as? [JSONObject])?.count == 1)
+        c.stop()
+        let blocked = tmp.appendingPathComponent("memory-blocked")
+        try? Data().write(to: blocked)
+        let e = BriefActivity()
+        e.start(file: blocked.appendingPathComponent("activity.json"), spaces: ["work"])
+        e.change("remember", space: "work")
+        check("memory: a failed write is visible", e.snapshot(space: "work")["storageError"] as? Bool == true)
+        try? FileManager.default.removeItem(at: blocked)
+        e.change("retry", space: "work")
+        check("memory: retrying after a storage failure keeps the chosen setting",
+              e.snapshot(space: "work")["storageError"] as? Bool == false && e.snapshot(space: "work")["remembered"] as? Bool == true)
+        e.stop()
+        try? Data("broken".utf8).write(to: file)
+        let d = open()
+        d.change("remember", space: "work")
+        check("memory: unreadable archives do not restore consent or silently overwrite the original",
+              d.snapshot(space: "work")["storageError"] as? Bool == true && d.snapshot(space: "work")["enabled"] as? Bool == false &&
+              contents() == "broken")
+        d.stop()
     }
 
     // Opening a local Brief source in an isolated library. No session or browser is connected.

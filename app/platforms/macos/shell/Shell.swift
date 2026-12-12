@@ -228,6 +228,11 @@ final class Shell: ExtensionLinkDelegate {
         link.start()
         if !options.harness {
             briefSettings.readCalendar = { await BriefCalendar.upcoming() }
+            briefSettings.activity.start(file: BriefAI.root.appendingPathComponent("brief/memory/activity.json"),
+                                         spaces: Set(library.spaces().map(\.id)))
+            briefSettings.activity.onExpiration = { [weak self] in
+                if let self { self.briefSettings.morning.publish(self) }
+            }
             briefSettings.morning.start(self, defaults: .standard)
         }
         startSafariNames()

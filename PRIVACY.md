@@ -8,17 +8,26 @@ browsing anywhere.
 - **Smart Intelligence on Mac** can summarize a selection or excerpt that you attach. The on-device
   model receives the text and its app name or page title. Closing chat clears the conversation.
   Only **Add to Brief** keeps a reviewed summary with its source label and time in this space.
-  **Clear saved summaries** removes them. Margin keeps up to eight per space, 32 in all, in memory.
+  **Clear saved summaries** removes them. Margin keeps up to eight per space, 32 in all.
 - **Compare page** and **Compare editor** are opt-in for the current panel. They read the first
   1,800 characters of the supported page or focused editor when you start, when the panel regains
   keyboard focus and when you press **Check now**. Margin uses the page or editor identity to
   guard against switching sources. Stop comparing or close the panel to discard both excerpts.
   **Summarize changes** sends the two displayed passages and source label to the on-device model.
-  Saving the answer to your Brief takes a separate press.
+  **Auto-draft changes on this Mac** makes that request when a check finds a new change. It starts
+  off for each comparison. Saving the answer to your Brief takes a separate press.
 - **Include app activity** on the Brief page is off by default. Turning it on records the names,
   identifiers and last display times of native apps shown in that space (up to 128 records across
   spaces). It reads no document contents. **Stop and clear app activity** clears that space’s list.
-  Quitting clears the app lists, the opt-in and the saved summaries.
+- **Remember for 7 days** is off by default for each space. By default, quitting clears app activity,
+  the app activity setting and saved summaries. Enabling memory keeps that space’s current and future
+  entries in a local JSON file under Margin’s app data folder, along with the two settings. Each entry
+  expires after seven days. Margin removes expired entries on launch if it was closed. **Keep only until
+  quit** removes the space’s disk copy. The settings last until you change them or remove the space.
+  Chat transcripts, raw attachments, browsing history and calendar events stay out of this file.
+- **Attach this space’s Brief** previews a limited set of saved summaries, included app names, recent
+  web titles and times. Asking a question sends the preview to Apple’s on-device model. **Related
+  activity** compares the records on the Brief page locally without a model request.
 
 - **Your spaces, pinned tabs, folders, archive and settings** are kept in the browser's own extension storage and,
   on a Mac, in Margin.app's folder (`~/Library/Application Support/Margin/`). They never leave your computer, except

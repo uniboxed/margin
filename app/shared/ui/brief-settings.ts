@@ -20,8 +20,8 @@ export const BRIEF_TEST = 'briefAiTest:';
 export const BRIEF_KEY = 'briefAiKey:';
 export const BRIEF_FORGET = 'briefAiForget:';
 export const BRIEF_TAB = 'briefTab:';
-const BRIEF_FIELDS = new Set(['briefActivityGroup', 'briefApps', 'briefAppRecap', 'briefSavedGroup', 'briefClearSaved', 'briefChatGroup', 'briefChatHelp', 'briefOpen', 'briefMorning', 'briefCalendar', 'briefScheduleGroup', 'briefCalendarGroup', 'briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
-const BRIEF_PREFIXES = [BRIEF_TAB, 'briefSaved:', 'briefTopic:', 'briefStory:', 'briefEvent:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
+const BRIEF_FIELDS = new Set(['briefMemoryGroup', 'briefMemory', 'briefRelatedGroup', 'briefActivityGroup', 'briefApps', 'briefAppRecap', 'briefSavedGroup', 'briefClearSaved', 'briefChatGroup', 'briefChatHelp', 'briefOpen', 'briefMorning', 'briefCalendar', 'briefScheduleGroup', 'briefCalendarGroup', 'briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
+const BRIEF_PREFIXES = [BRIEF_TAB, 'briefRelated:', 'briefSaved:', 'briefTopic:', 'briefStory:', 'briefEvent:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
 export const NOT_CHOSEN = 'none';
 
 /** Whether a Settings field is Settings › Smart Intelligence's. */
@@ -79,7 +79,10 @@ type Source = { id: string, title: string, activity?: { at: number, visits: numb
 type PreviewGroup = { topic: string, tabs: Source[], summary?: string, citations?: number[] };
 export type BriefPage = {
   space: string, request: number, enabled?: boolean, elsewhere?: boolean, running?: boolean, changed?: boolean, error?: boolean,
-  activity?: { enabled: boolean, apps: string[], summaries: string[] },
+  activity?: {
+    enabled: boolean, remembered: boolean, storageError: boolean, unreadable: boolean, apps: string[], summaries: string[],
+    shown: { name: string, at: number }[], saved: { title: string, text: string }[],
+  },
   at?: number, calendar?: { request: number, status: string, events: string[] },
 };
 export type BriefPreview = { request: number, space: string, digest?: boolean, page?: number, automatic?: boolean, mode: keyof typeof PREVIEW_LINES, groups: PreviewGroup[] };
@@ -201,7 +204,7 @@ export function briefFields(briefAi: unknown, status: Status, make: Make, previe
     for (const [j, tab] of group.tabs.entries()) local.push(make({ id: preview?.digest ? sourceButton(preview.request, index++) : BRIEF_TAB + tab.id, kind: 'button', label: tab.title,
       status: tab.activity ? (group.citations?.includes(j + 1) ? 'Cited · ' : '') + sourceLine(tab.activity) : '' }));
   }
-  if (page) return [...local, ...pageControls(page, make)];
+  if (page) return [...local, ...pageControls(page, make, preview)];
   out.unshift(...local);
   for (const tier of BRIEF_TIERS) {
     const c = st.settings[tier];
@@ -271,7 +274,7 @@ export function briefArg(name: string, arg: any): Record<string, unknown> | null
     case 'brief.preview': {
       if (typeof arg?.space !== 'string' || !arg.space || arg.space.length > 256 || !Number.isSafeInteger(arg.request) || arg.request < 1) return null;
       const request = { request: arg.request, space: arg.space };
-      if (name === 'brief.activity') return ['enable', 'disable', 'clear'].includes(arg.action) ? { ...request, action: arg.action } : null;
+      if (name === 'brief.activity') return ['enable', 'disable', 'clear', 'remember', 'forget', 'retry'].includes(arg.action) ? { ...request, action: arg.action } : null;
       if (name === 'brief.morning') return typeof arg.enable === 'boolean' ? { ...request, enable: arg.enable } : null;
       if (name !== 'brief.source') return request;
       return typeof arg.source === 'string' && SOURCE_ID.test(arg.source) ? { ...request, source: arg.source } : null;
@@ -306,10 +309,11 @@ export function calendarReply(page: BriefPage, msg: any): BriefPage | null {
 }
 
 // Only the native panel can add a summary. The theme receives bounded plain text and
-// can ask to enable/disable app names or clear the current space's saved summaries.
+// can change retention and app activity or clear the current space’s saved summaries.
 export function briefActivity(value: any): NonNullable<BriefPage['activity']> {
   const enabled = value?.enabled === true;
   const apps: string[] = [], summaries: string[] = [];
+  const shown: { name: string, at: number }[] = [], saved: { title: string, text: string }[] = [];
   function when(at: unknown) {
     return typeof at === 'number' && Number.isFinite(at) && at >= 946684800000 && at < 7258118400000
       ? new Date(at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
@@ -317,19 +321,55 @@ export function briefActivity(value: any): NonNullable<BriefPage['activity']> {
   if (enabled && Array.isArray(value.apps)) for (const app of value.apps.slice(0, 8)) {
     const name = typeof app?.name === 'string' && words(app.name, 100);
     const time = when(app?.at);
-    if (name && time) apps.push(name + ' (' + time + ')');
+    if (name && time) {
+      apps.push(name + ' (' + time + ')');
+      shown.push({ name, at: app.at });
+    }
   }
   if (Array.isArray(value?.summaries)) for (const row of value.summaries.slice(0, 8)) {
     const title = typeof row?.title === 'string' && words(row.title, 100);
     const text = typeof row?.text === 'string' && words(row.text, 400);
     const time = when(row?.at);
-    if (title && text && time) summaries.push(title + ' · ' + time + ' — ' + text);
+    if (title && text && time) {
+      summaries.push(title + ' · ' + time + ' — ' + text);
+      saved.push({ title, text });
+    }
   }
-  return { enabled, apps, summaries };
+  return { enabled, remembered: value?.remembered === true, storageError: value?.storageError === true, unreadable: value?.unreadable === true, apps, summaries, shown, saved };
 }
 
-function pageControls(page: BriefPage, make: Make) {
+// Derive these only from what this page already shows. Keep timing and shared words
+// separate so a nearby visit never becomes evidence of editing or work on a project.
+function relatedActivity(page: BriefPage, preview?: BriefPreview | null): string[] {
   const activity = page.activity;
+  if (!activity) return [];
+  const tabs = preview?.digest && preview.space === page.space && preview.page === page.request
+    ? preview.groups.flatMap((group) => group.tabs) : [];
+  const ignore = new Set('about after before changes document editor from have into notes page saved summary that their this updated were what when which with your'.split(' '));
+  const terms = (s: string) => new Set((s.normalize('NFKC').toLowerCase().match(/\p{L}[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => !ignore.has(w)));
+  const topics = new Set<string>();
+  const sources = [...activity.saved, ...tabs.map(({ title }) => ({ title, text: '' }))]
+    .map(({ title, text }) => ({ title, keys: terms(text || title) }));
+  for (const [i, source] of sources.slice(0, activity.saved.length).entries()) {
+    for (const other of sources.slice(i + 1)) {
+      if (source.title === other.title) continue;
+      const overlap = [...source.keys].filter((key) => other.keys.has(key));
+      if (overlap.length >= 2) topics.add('“' + source.title + '” and “' + other.title + '” both mention ' + overlap.slice(0, 3).join(', ') + '.');
+      if (topics.size === 3) return [...topics];
+    }
+  }
+  for (const app of activity.shown) {
+    const nearby = tabs.filter((tab) => tab.activity && Math.abs(tab.activity.at - app.at) <= 15 * 60_000)
+      .sort((a, b) => Math.abs(a.activity!.at - app.at) - Math.abs(b.activity!.at - app.at))[0];
+    if (nearby) topics.add('Within 15 minutes of each other · ' + app.name + ' and “' + nearby.title + '”.');
+    if (topics.size === 3) break;
+  }
+  return [...topics];
+}
+
+function pageControls(page: BriefPage, make: Make, preview?: BriefPreview | null) {
+  const activity = page.activity;
+  const related = relatedActivity(page, preview);
   const recent = activity?.apps ?? [];
   const saved = activity?.summaries ?? [];
   const cal = page.calendar;
@@ -346,17 +386,28 @@ function pageControls(page: BriefPage, make: Make) {
     : page.changed ? 'Activity changed since the last update. Refresh your Brief for the latest pages.'
     : (page.elsewhere ? 'Enabling here replaces updates in your other space. ' : updated) + timing;
   return [
+    ...(related.length ? [
+      make({ id: 'briefRelatedGroup', kind: 'group', label: 'Related activity' }),
+      ...related.map((label, i) => make({ id: 'briefRelated:' + i, kind: 'info', label })),
+    ] : []),
     ...(saved.length ? [
       make({ id: 'briefSavedGroup', kind: 'group', label: 'Saved summaries' }),
       ...saved.map((label, i) => make({ id: 'briefSaved:' + i, kind: 'info', label })),
-      make({ id: 'briefClearSaved', kind: 'button', label: 'Clear saved summaries', status: 'Removes all saved summaries in this space. They also clear when you quit.' }),
+      make({ id: 'briefClearSaved', kind: 'button', label: 'Clear saved summaries', status: 'Removes all saved summaries in this space.' }),
     ] : []),
     make({ id: 'briefActivityGroup', kind: 'group', label: 'Apps in this space' }),
     ...(activity?.enabled ? [make({ id: 'briefAppRecap', kind: 'info', label: recent.length
       ? 'Recently shown in Margin, most recent first — ' + recent.join(', ') + '.'
       : 'No apps shown yet. Open an app in this space to see it here.' })] : []),
     make({ id: 'briefApps', kind: 'button', label: activity?.enabled ? 'Stop and clear app activity' : 'Include app activity',
-      status: 'Remember app names and when they were last shown in this space until you quit. No window contents are read.' }),
+      status: 'Include app names and when they were last shown in this space. No window contents are read.' }),
+    make({ id: 'briefMemoryGroup', kind: 'group', label: 'Memory in this space' }),
+    activity?.unreadable ? make({ id: 'briefMemory', kind: 'info', label: 'Couldn’t read saved activity. The original file is unchanged. Using session-only memory until you restart Margin.' })
+      : make({ id: 'briefMemory', kind: 'button', label: activity?.storageError ? 'Retry memory update' : activity?.remembered ? 'Keep only until quit' : 'Remember for 7 days',
+      status: activity?.storageError ? 'Couldn’t update memory on disk. Older records may remain. Check storage and try again.'
+        : activity?.remembered ? 'Removes the disk copy now. Saved summaries and app activity will clear when you quit.'
+        : 'By default, quitting clears this data. Save current and future summaries and optional app activity on this Mac for up to 7 days. App activity stays enabled across restarts if selected.',
+      error: activity?.storageError }),
     make({ id: 'briefCalendarGroup', kind: 'group', label: 'Calendar' }),
     make({ id: 'briefCalendar', kind: 'button', label: visible ? 'Hide calendar' : 'Show calendar', status }),
     ...(cal?.events ?? []).map((label, i) => make({ id: 'briefEvent:' + i, kind: 'info', label })),
