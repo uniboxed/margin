@@ -266,6 +266,15 @@
   border-radius: var(--card-radius);
 }
 .page { box-shadow: 0 0 0 100vmax var(--frame); }
+m-page-toolbar, m-site-panel {
+  --m-toolbar-background: var(--sc-low); --m-toolbar-color: var(--on-surface); --m-toolbar-radius: 16px;
+  font-family: var(--font);
+}
+m-page-toolbar { gap: 4px; padding-inline: 9px; border-bottom-color: var(--outline-variant); }
+m-page-toolbar .m-tool-url { height: 32px; padding-inline: 14px; background: var(--sc-highest); }
+m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:hover {
+  background: var(--primary-container); color: var(--on-primary-container);
+}
 .m3[m-background] .page { box-shadow: none; }
 .m3:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
 /* The card's hairline and very soft shadow, above the sidebar so it also falls on its edge. */

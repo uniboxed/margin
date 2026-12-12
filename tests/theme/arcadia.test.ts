@@ -64,6 +64,7 @@ for (const [name, engine] of ENGINES) {
           };
           const errors: string[] = [];
           let led = false;
+          let reverseAt = 0, reversed = false;
           const stops = [hole().left];
           for (const action of ['library.open', 'library.section', 'library.close']) {
             const old = hole();
@@ -75,6 +76,25 @@ for (const [name, engine] of ENGINES) {
               const moving = root.hasAttribute('m-library-swipe') || root.hasAttribute('m-library-wide-slide');
               if (hosted) {
                 const target = T.rtLayoutsAll().at(-1)!;
+                if (moving && action === 'library.section' && !reversed) {
+                  const distance = Math.abs(target - old.left);
+                  if (reverseAt ? distance < reverseAt : distance > 40) {
+                    reversed = reverseAt !== 0;
+                    reverseAt = distance;
+                    T.rtDispatch('library.section', reversed ? 'spaces' : 'archive');
+                    if (T.rtLayoutsAll().at(-1) !== target) errors.push('reversal jumped between frames');
+                  }
+                }
+                if (!moving && action === 'library.section') {
+                  // The display can deliver several paints before the final tile lands.
+                  // Replaying an old hole here would cut a stripe out of the settled page.
+                  for (let j = 0; j < 4; j++) {
+                    T.rtGroundHoles([old]);
+                    await new Promise(requestAnimationFrame);
+                    const cut = /Z\s*M\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
+                    if (Number(cut?.[1]) !== target) errors.push('unconfirmed handoff after ' + j + ' frames');
+                  }
+                }
                 const reported = moving ? queued.shift()! : target;
                 queued.push(target);
                 T.rtGroundHoles([{ ...old, left: reported }]);
@@ -87,7 +107,7 @@ for (const [name, engine] of ENGINES) {
               }
               const b = box('m-page');
               for (const s of ['.card-edge', '.page-loader', ...(hosted ? ['m-page-toolbar'] : ['.launcher-slot', '.settings-page'])]) {
-                if (box(s).left !== b.left || box(s).width !== width) errors.push(action + ' ' + s + ' left or width');
+                if (box(s).left !== b.left || box(s).right !== b.right || box(s).width !== width) errors.push(action + ' ' + s + ' edges');
               }
               if (hosted) {
                 const cut = /Z\s*M\s*(-?[\d.]+)[ ,]+([\d.]+)/.exec(T.rtBackground().clip);
@@ -98,10 +118,11 @@ for (const [name, engine] of ENGINES) {
             stops.push(hole().left);
           }
           T.rtGroundHoles([]);
-          return { stops, led, errors: errors.slice(0, 4), cuts: T.rtBackground().clip.match(/M/g)?.length };
+          return { stops, led, reversed, errors: errors.slice(0, 4), cuts: T.rtBackground().clip.match(/M/g)?.length };
         }, hosted);
         assert.deepEqual(result.errors, [], side + (hosted ? ' toolbar' : ' Settings'));
         assert.equal(result.led, hosted, 'the returning window was two frames behind');
+        assert.equal(result.reversed, hosted, 'reversed twice during the Spaces slide');
         const [start, library, wide, end] = result.stops;
         assert.equal(end, start);
         assert.ok(side === 'left' ? start < library && library < wide : start > library && library > wide);

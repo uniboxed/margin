@@ -219,41 +219,27 @@ test('a Library translation must preserve all pane identities, gaps and sizes', 
 test('Library covers before moving a tile away and uncovers after requesting its return, on either side', () => {
   for (const right of [false, true]) {
     const b = bridge();
-    const frames: (() => void)[] = [];
-    const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageState: 'shown' }),
-      post: b.post, frame: cb => frames.push(cb) });
+    const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageState: 'shown' }), post: b.post });
     const move = (x: number, shrink = 0) => {
       const insets = { left: right ? 8 - x : 260 + x, top: 48, right: right ? 260 + x : 8 - x, bottom: 8 + shrink };
       host.reportLayout({ insets, radius: 0, radii: [0, 0, 6, 6], outer: { ...insets, top: 8, radius: 6 }, container: { width: 1512, height: 982 } });
     };
-    const sent = () => b.posts.map(p => p.op === 'layout' ? p.geometry.insets[right ? 'right' : 'left'] : p.arg.on);
     move(0);
     host.perform('sidebar.resizing', { on: true, slide: true });
     move(12);
     move(25);
-    assert.deepEqual(sent(), [260, true], 'no native move ahead of the covering frame');
-    assert.equal(frames.length, 1);
-    frames.shift()!();
-    assert.deepEqual(sent(), [260, true, 285], 'one move to the newest position');
-    move(100);
-    move(50);
+    move(5);
     move(80);
-    frames.shift()!();
-    assert.deepEqual(sent(), [260, true, 285, 310], 'reversal is immediate and an obsolete frame cannot send the next move early');
     host.perform('sidebar.resizing', { on: false, slide: true });
-    assert.equal(sent().at(-1), 310, 'the last outgoing step also waits for its cover');
-    frames.shift()!();
-    assert.deepEqual(sent(), [260, true, 285, 310, 340, false], 'final placement precedes release exactly once');
     host.perform('sidebar.resizing', { on: true });
     move(90);
     host.perform('sidebar.resizing', { on: false });
     host.perform('sidebar.resizing', { on: true, slide: true });
     move(95, 2);
-    assert.equal(frames.length, 0, 'drags and size changes stay immediate');
-    move(105, 2);
+    assert.deepEqual(b.posts.filter(p => p.op === 'layout').map(p => [p.geometry.insets[right ? 'right' : 'left'], !!p.afterPaint]),
+      [[260, false], [272, true], [285, true], [265, false], [340, true], [350, false], [355, false]],
+      'only covering translations wait for WebKit, including the final step');
     host.destroy();
-    frames.shift()!();
-    assert.equal(sent().at(-1), 355, 'no old layout after teardown');
   }
 });
 

@@ -902,6 +902,8 @@ const withRuntime = Object.assign(T, {
   rtStyle(selector: string, prop: string) { const el = rt.target.querySelector<HTMLElement>(selector); return el ? el.style.getPropertyValue(prop) : null; },
   rtSentClear() { rt.host.sent.length = 0; rt.host.layouts.length = 0; },
   rtLayoutsAll() { return rt.host.layouts.map((l) => l.insets.left); },
+  rtLayoutNow() { return rt.runtime!.measure(); },
+  rtMoveGround(g: Layout | null, start = false) { rt.runtime!.moveGround(g, start); },
   // Each place reported, its left and right insets.
   rtPlaces() { return rt.host.layouts.map((l) => [l.insets.left, l.insets.right]); },
   // The host told a change of the sidebar's width began (true) or is over (false), each with the last left inset reported by then.

@@ -360,8 +360,25 @@ export const FOLLOW_INSET = 40;
 /** Margin's own parts of a theme that float over the card and stay whole while it moves (never cleared from it): its
  *  menus, notices, prompts, editor, toasts, preview, picker, palette, window controls. */
 const OVER_CARD = 'm-menu,m-picker,m-palette,m-notice,m-prompt,m-editor,m-toast,m-preview,m-window-controls,m-drag-region,m-page-picture,m-page-slow,m-page-restore,.palette-layer';
-export function followCard(card: HTMLElement, look: CardLook): { readonly count: number, move(box: Box, radii?: number[]): void, undo(): void } {
+function readToolbar(page: HTMLElement) {
+  const el = page.querySelector(':scope > m-page-toolbar');
+  const win = page.ownerDocument.defaultView;
+  if (!el || !win) return null;
+  const rect = el.getBoundingClientRect(), style = win.getComputedStyle(el);
+  const background = parseColor(style.backgroundColor), color = parseColor(style.color);
+  // Interpolating dark text into light while the surface does the reverse
+  // makes both disappear into the same grey halfway through.
+  const brightness = ([r, g, b]: Rgba) => 0.213 * r + 0.715 * g + 0.072 * b;
+  const colors = background && color ? { background, color, dark: brightness(background) < brightness(color) } : null;
+  return { rect, colors };
+}
+
+export function followCard(card: HTMLElement, look: CardLook, previousBar?: ReturnType<typeof readToolbar>) {
   const win = card.ownerDocument.defaultView;
+  const bar = readToolbar(card);
+  const from = previousBar?.colors, to = bar?.colors;
+  const toolbarProps = ['--m-tools-inset', '--m-tools-radius', '--m-tools-cut', '--m-tools-bg', '--m-tools-fg'];
+  const savedTools = bar ? toolbarProps.map(k => [k, card.style.getPropertyValue(k), card.style.getPropertyPriority(k)] as const) : [];
   const c = look.box;
   const area = Math.max(0, c.width) * Math.max(0, c.height);
   const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'border-radius', 'transition'];
@@ -410,7 +427,28 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
   const put = (el: HTMLElement, [p, v, prio]: readonly [string, string, string]) => { if (v) el.style.setProperty(p, v, prio); else el.style.removeProperty(p); };
   return {
     count: list.length,
-    move(box: Box, radii: number[] = [0, 0, 0, 0]) {
+    move(box: Box, radii: number[] = [0, 0, 0, 0], layout?: MotionLayout | null, progress = 1) {
+      // The live toolbar is a child of the stationary layout reference, not one of
+      // the siblings below. Anchor its bottom and both sides to the very same
+      // rounded edges sent to the window server. Never feed this offset into layout.
+      let seam = box.top;
+      if (bar && layout) {
+        const r = bar.rect;
+        const { left, top, right } = layout.insets;
+        const y = top - r.height;
+        const end = layout.container.width - right;
+        const tl = Math.max(0, radii[0] - (left - box.left));
+        const tr = Math.max(0, radii[1] - (box.left + box.width - end));
+        const s = card.style;
+        s.setProperty('--m-tools-inset', `${round2(y - r.top)}px ${round2(r.right - end)}px auto ${round2(left - r.left)}px`);
+        s.setProperty('--m-tools-radius', `${round2(tl)}px ${round2(tr)}px 0 0`);
+        s.setProperty('--m-tools-cut', `${round2(Math.max(0, box.top - y))}px`);
+        if (from && to && from.dark === to.dark) {
+          s.setProperty('--m-tools-bg', rgbaText(mixColor(from.background, to.background, progress)));
+          s.setProperty('--m-tools-fg', rgbaText(mixColor(from.color, to.color, progress)));
+        }
+        seam = Math.max(box.top, top);
+      }
       for (const f of list) {
         const [ol, ot, or, ob] = f.off, r = f.rest;
         // (Where it goes: the card in between, its insets kept; its insets from where it is, in its own containing block.)
@@ -440,7 +478,11 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
       // shows there. (Its sidebar was drawn in the card's place while that was where the old card was: Neubrutalism's
       // fields over the hosted window's edge, 2026-12-09.)
       for (const k of cleared) {
-        const path = holePath(box, radii, k.rest, k.own);
+        // The card's fill must clear the content. Cutting the toolbar out with it
+        // would hide the part that extends beyond the destination card.
+        const path = k.el === card && seam > box.top
+          ? holePath({ ...box, top: seam, height: box.height - (seam - box.top) }, [0, 0, radii[2], radii[3]], k.rest, k.own)
+          : holePath(box, radii, k.rest, k.own);
         if (path === k.last) continue;
         k.last = path;
         k.el.style.setProperty('clip-path', path, 'important');
@@ -453,6 +495,7 @@ export function followCard(card: HTMLElement, look: CardLook): { readonly count:
       }
     },
     undo() {
+      for (const v of savedTools) put(card, v);
       // (Its place back with no transition, read so it's taken, then its own transition.)
       for (const f of list) for (const h of f.had) if (h[0] !== 'transition') put(f.el, h);
       for (const f of list) void win?.getComputedStyle(f.el).left;
@@ -635,8 +678,10 @@ export type MoveHooks = {
   drawn?(card: HTMLElement, from: CardLook, to: CardLook): boolean,
   /** The circle alone (no card to move to): what's waited for before it's shown. */
   unmoved?(): Promise<void>,
+  /** One set of window edges for the toolbar, background and hosted page. */
+  layout?(p: number): MotionLayout | null,
   /** Each frame of the card's (the first at 0, in the update; the last at 1), once it's drawn. */
-  frame?(look: CardLook, p: number): void,
+  frame?(look: CardLook, p: number, layout?: MotionLayout | null): void,
   /** After the card's first frame (at 0), before it moves (and before the old picture starts to go): what's waited for
    *  (the first increase drawn under the old card, overlay.ts movingSwap). */
   settle?(): Promise<void>,
@@ -697,6 +742,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   const handed = handOver(page);
   if (!handed) return null;
   const { from, frame } = handed;
+  const previousBar = readToolbar(page);
   // (The old card as its theme draws it again, once: as the new theme is drawn, it's pictured by then; a card the new
   // theme kept, the same element, is read as the new theme draws it.)
   let oldBack = false;
@@ -723,7 +769,8 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   let transition: any = null;
   const say = (look: CardLook, p: number) => {
     drawFrame(frame, look);
-    follow?.move(look.box, look.radii);
+    const layout = hooks.layout?.(p);
+    follow?.move(look.box, look.radii, layout, p);
     if (picture === 'cover') cover?.cut(coverBox(look));
     else if (picture === 'transition') {
       const path = cutAt(look, viewport());
@@ -731,7 +778,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
       if (!cut) html.style.setProperty('--m-theme-cut', path);
     }
     frames++;
-    hooks.frame?.(look, p);
+    hooks.frame?.(look, p, layout);
   };
   // The new theme drawn, under the picture.
   const update = async () => {
@@ -758,7 +805,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
     }
     to = next;
     parts.forEach((el, i) => { const l = looks[i]; if (l) undoNew.push(quietCard(el, l)); });
-    follow = followCard(card, next);
+    follow = followCard(card, next, previousBar);
     circle = centre(next.box);
     if (picture === 'transition') circleAt(html, from.box, next.box, viewport());
     say(from, 0);

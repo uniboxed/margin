@@ -12,6 +12,12 @@ import { buildSync } from 'esbuild';
 import { chromium, webkit, type Page } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { elapse } from '../support/wait.ts';
+import { harnessScript, themeForPage, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
+import type { Harness } from './harness.ts';
+import type { MoveHooks, MotionLayout } from '../../app/shared/ui/space-switch-motion.ts';
+
+declare const T: Harness;
+declare const motion: typeof import('../../app/shared/ui/space-switch-motion.ts');
 
 const overlay = readFileSync(new URL('../../app/shared/host/overlay.html', import.meta.url), 'utf8');
 const RULES = overlay.split('\n').filter((l) => /view-transition|m-theme/.test(l)).join('\n');
@@ -54,6 +60,74 @@ async function pixels(page: Page, points: [number, number][]): Promise<number[][
 const close = (got: number[], want: number[], eps = 10) => got.every((v, i) => Math.abs(v - want[i]) <= eps);
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test('the live toolbar shares every Space switch frame with the page in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.route('**/*', route => route.abort());
+      await page.setContent('<!doctype html><style>body{margin:0}' + RULES + '</style><body></body>');
+      await page.addScriptTag({ content: harnessScript() });
+      await page.addScriptTag({ content: SCRIPT });
+      const themes = [ARCADIA, NEO, GLASS, PIXEL, MATERIAL, ARCADIA].map(dir => ({
+        id: dir.split('/').filter(Boolean).at(-1)!, pkg: themeForPage(dir),
+      }));
+      const result = await page.evaluate(async themes => {
+        const errors: string[] = [], looks: string[] = [];
+        const mount = async (i: number) => {
+          const { pkg, id } = themes[i];
+          if (!(await T.loadBuiltin(pkg, id)).ok) throw Error(id);
+          T.mountRuntime({ container: 'document', hosted: true, appWindow: true, platform: { os: 'mac', browser: 'safari', app: true },
+            settings: { pageToolbar: true, sidebarSide: i % 2 ? 'right' : 'left', sidebarPinnedOpen: true } });
+          T.rtChange('setBackground', 'personal', { colors: ['#ff9732', '#287abc'], intensity: 0.7, appearance: i === 2 ? 'dark' : 'light' });
+          return document.querySelector<HTMLElement>('m-page')!;
+        };
+        await mount(0);
+        for (let i = 1; i < themes.length; i++) {
+          const before = T.rtLayoutNow()!;
+          let to: MotionLayout, mid = 0;
+          const hooks: MoveHooks = {
+            draw: () => mount(i),
+            drawn() {
+              to = T.rtLayoutNow()!;
+              T.rtGroundHoles([motion.holeOf(before)]);
+              return true;
+            },
+            layout: p => motion.mixLayout(before, to, p),
+            frame(_, p, now) {
+              if (p > 0 && p < 1) mid++;
+              T.rtMoveGround(now!, p === 0);
+              T.rtGroundHoles([motion.holeOf(before)]);
+              const r = document.querySelector('m-page-toolbar')!.getBoundingClientRect();
+              const { left, top, right } = now!.insets;
+              const cut = /Z\s*M\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
+              if (Number(cut?.[1]) !== left) errors.push('delayed native report moved the background');
+              if (r.left !== left || r.right !== innerWidth - right || r.bottom !== top || r.height !== 40)
+                errors.push(themes[i].id + ' ' + JSON.stringify([p, r.left, r.right, r.bottom, left, innerWidth - right, top]));
+              if (JSON.stringify(T.rtLayoutNow()!.insets) !== JSON.stringify(to.insets)) errors.push('feedback into the destination');
+            },
+          };
+          // Exercise both the app's cover and the view transition fallback.
+          const run = motion.moveCard(window, document.querySelector('m-page')!, hooks, i === 3 ? null : {
+            show: async () => true, cut() {}, reveal: async () => true, end() {},
+          })!;
+          await run.done;
+          T.rtGroundHoles([motion.holeOf(to!)]);
+          T.rtMoveGround(null);
+          T.rtGroundHoles([]);
+          if (T.rtBackground().clip.match(/M/g)?.length !== 1) errors.push('window closure left an open cut');
+          if (!mid) errors.push('no intermediate frame');
+          const bar = document.querySelector('m-page-toolbar')!;
+          const url = getComputedStyle(bar.querySelector('.m-tool-url')!);
+          looks.push([url.borderRadius, url.fontFamily, url.borderWidth, url.boxShadow, url.backgroundColor].join('/'));
+          if (document.querySelector('[m-card-moving], [style*="--m-tools-"], #m-theme-card')) errors.push('leftover motion');
+        }
+        return { errors: errors.slice(0, 5), looks };
+      }, themes);
+      assert.deepEqual(result.errors, []);
+      assert.equal(new Set(result.looks).size, 5, 'each installed theme styles the toolbar');
+    } finally { await browser.close(); }
+  });
+
   test(`a switch's card motion and circle, as drawn in ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

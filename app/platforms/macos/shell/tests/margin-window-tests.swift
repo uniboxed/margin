@@ -7,6 +7,19 @@ import Foundation
 
 func marginWindowTests() {
 
+    var slides = LibraryPresentation()
+    let first = slides.queue(["x": 320]), second = slides.queue(["x": 400])
+    slides.ending = true
+    check("Library: a paint only releases its own position", slides.accept(first) && slides.pending?.id == second)
+    check("Library: the last paint completes the slide once", slides.accept(second) && slides.pending == nil && !slides.accept(second))
+    slides.cancel()
+    let beforeReverse = slides.queue([:])
+    slides.cancel()
+    let reversed = slides.queue([:])
+    check("Library: no late placement after a reversal", !slides.accept(beforeReverse) && slides.accept(reversed))
+    let slow = slides.queue([:]), fast = slides.queue([:])
+    check("Library: an out of order paint cannot go backwards", slides.accept(fast) && !slides.accept(slow))
+
     // Its first entry into full screen (issue #32): asked as its page's script starts, the window is shown only once
     // its page is ready and has said it drew a push numbered after the entry (MarginWindowController.revealStep).
     do {

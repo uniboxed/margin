@@ -316,6 +316,17 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .pixel[m-background] { --ground: var(--m-bg); }
 .pixel[m-background]::before { display: none; }
 .pixel[m-background] .page { box-shadow: var(--card); }
+m-page-toolbar, m-site-panel {
+  --m-toolbar-background: var(--paper); --m-toolbar-color: var(--ink); --m-toolbar-radius: 0;
+  font-family: ui-monospace, monospace;
+}
+m-page-toolbar { border-bottom: 2px solid var(--line); }
+m-page-toolbar .m-tool-url {
+  background: var(--panel); color: var(--panel-ink); border: 2px solid var(--line);
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--line) 14%, transparent);
+}
+m-page-toolbar button svg { stroke-linecap: square; stroke-linejoin: miter; stroke-width: 2; }
+m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--panel-ink); }
 .pixel[m-background][m-appearance="light"] :is(.sidebar, .page-loader, .load-bar) {
   --panel: #ffffff; --panel-ink: #2b2340; --panel-muted: #6b6380; --well: #ece5d6; --line: #2b2340; --edge: #2b2340; --shadow: #2b2340;
   --on-edge: inset 0 0 0 2px #2b2340, inset 0 -4px 0 rgba(43, 35, 64, .12); --green: #008751; --blue: #2f6fdb; --red: #c42039; --on-red: #ffffff; --focus: #2f6fdb;

@@ -544,10 +544,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // (`holesSaid`) are kept, and cut again as it ends.
   let whole: { spaceId: string, why: 'wait' | 'own' } | null = null;
   let holesSaid: readonly PageBox[] | null = null;
+  let movingCard = false;
   // During a Library translation, a round trip through the window server puts the background
   // one or two frames behind the toolbar. Move the cut with the card when the host confirmed
   // a full tile. Smaller windows, previews and partial splits still need their native cuts.
   let slide: { layout: Layout, last: Layout, shown: number, holes: readonly PageBox[], follow: boolean, ending: boolean } | null = null;
+  let slideTimeout: ReturnType<typeof setTimeout> | undefined;
   function fillsPage(layout: Layout, holes: readonly PageBox[]) {
     const page = holeOf(layout);
     const boxes = layout.panes?.map(p => p.rect) ?? [[page.left, page.top, page.width, page.height]];
@@ -555,6 +557,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       Math.abs(b.left - x) < 1 && Math.abs(b.top - y) < 1 && Math.abs(b.width - w) < 1 && Math.abs(b.height - h) < 1));
   }
   function releaseSlide() {
+    if (slideTimeout !== undefined) { rt.cancel(slideTimeout); slideTimeout = undefined; }
     view.presentLibraryOffset(0);
     if (slide && !holesSaid && !destroyed) background.place(view.measurePageOuter());
     slide = null;
@@ -565,16 +568,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!on) {
       if (!slide) return;
       if (destroyed || !layout || !holesSaid || fillsPage(layout, holesSaid)) return releaseSlide();
-      // A short flick can finish before the host echoes the last frame. Keep the final
-      // cut until it arrives, at most two paints. Never wait on a slow or missing window.
-      const last = slide;
-      last.ending = true;
-      win.requestAnimationFrame(() => {
-        if (slide === last) win.requestAnimationFrame(() => { if (slide === last) releaseSlide(); });
-      });
+      // Two frames can expire before the final window move even starts on a fast
+      // display. Hand off on confirmation, with a backstop for a missing reply.
+      slide.ending = true;
+      slideTimeout = rt.later(releaseSlide, 180);
       return;
     }
-    if (slide) { slide = { ...slide, ending: false }; return; }
+    if (slide) {
+      rt.cancel(slideTimeout);
+      slideTimeout = undefined;
+      slide.ending = false;
+      return;
+    }
     if (whole || !layout || !holesSaid?.length || host.pageState !== 'shown' || !view.rootElement()?.hasAttribute('m-page-slides')) return;
     if (!fillsPage(layout, holesSaid)) return;
     const follow = host.platform?.os === 'mac' && !!view.pageEl
@@ -613,8 +618,23 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     background.place(view.measurePageOuter());
   }
+  // A theme change moves the frame and toolbar before the native hole comes
+  // back. Only take over a confirmed, single full tile. Remember newer reports
+  // for the handoff, and yield immediately if the window disappears or splits.
+  function moveGround(g: Layout | null, start = false) {
+    if (start && g) movingCard = !whole && !slide && !g.panes && host.pageState === 'shown'
+      && !!holesSaid && fillsPage(g, holesSaid);
+    if (!movingCard) return;
+    if (g && !whole && !slide && host.pageState === 'shown') background.holes([holeOf(g)]);
+    else {
+      movingCard = false;
+      if (!whole && !slide) background.holes(holesSaid);
+    }
+  }
   function groundHoles(list: readonly PageBox[] | null) {
     holesSaid = list;
+    if (movingCard && !whole && !slide && host.pageState === 'shown' && list?.length === 1) return;
+    movingCard = false;
     if (slide && !whole && host.pageState === 'shown' && list?.length === slide.holes.length
       && !(slide.ending && view.layout && fillsPage(view.layout, list))) {
       if (slide.shown !== slide.last.insets.left) presentSlide(slide, slide.last);
@@ -1942,6 +1962,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     },
     /** Margin.app's holes (its `groundHoles`): the space's background cut there in place of the page card (ui/background.ts `holes`). */
     groundHoles,
+    moveGround,
     ownGround,
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),

@@ -395,6 +395,9 @@ For site controls in the sidebar, put the class `m-toolbar-address` on your `m-a
 address button. Margin groups that button with its site controls when displaying a website.
 Use `--m-toolbar-background`, `--m-toolbar-color` and `--m-toolbar-radius` to style the bar, menu and
 buttons. Keep the address readable, including long URLs. Margin handles presses and the Safari requests.
+Style the address with `m-page-toolbar .m-tool-url` and check the full URL in `[m-developer]`.
+Keep the bar opaque in light and dark appearances. Leave its position, height and motion to Margin
+so its sides and lower edge stay attached to the page as the layout changes.
 
 ### Split View's panes (Margin.app)
 

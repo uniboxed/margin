@@ -257,6 +257,13 @@
   border-radius: var(--card-radius);
 }
 .page { box-shadow: 0 0 0 100vmax var(--ground); }
+m-page-toolbar, m-site-panel { --m-toolbar-background: var(--panel); --m-toolbar-color: var(--panel-fg); }
+m-page-toolbar { border-bottom-color: var(--panel-line); }
+m-page-toolbar .m-tool-url { height: 30px; border-radius: 9px; }
+m-page-toolbar:not([m-developer]) .m-tool-url {
+  justify-content: center; margin-inline: 5px; background: var(--panel-hover);
+  font-weight: 500; letter-spacing: -.01em;
+}
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
 /* The card's depth, above the sidebar so it also falls on its edge: Arc's one shadow, no hairline (docs/ARC-SIDEBAR.md:
    measured on a white page, a Gaussian of black at 25%, 1 pt down, σ 3 pt; WebKit's blur is a little tighter, so

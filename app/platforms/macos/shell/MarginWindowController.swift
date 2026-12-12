@@ -69,6 +69,32 @@ import MarginCore
 import WebKit
 import UniformTypeIdentifiers
 
+// A WebKit presentation acknowledges the layout that requested it. It cannot
+// authorize a later position, or replay a frame after the gesture reverses.
+struct LibraryPresentation {
+    private var next = 0
+    private var applied = 0
+    private(set) var pending: (id: Int, body: JSONObject)?
+    var ending = false
+
+    mutating func queue(_ body: JSONObject) -> Int {
+        next += 1
+        pending = (next, body)
+        return next
+    }
+    mutating func accept(_ id: Int) -> Bool {
+        guard id > applied, id <= next else { return false }
+        applied = id
+        if id == next { pending = nil }
+        return true
+    }
+    mutating func cancel() {
+        applied = next
+        pending = nil
+        ending = false
+    }
+}
+
 // Where Margin's windows get their spaces (the library's, LibraryWindowSource). `stateText()`: the whole state as
 // its JSON text, in the shape pages draw (types/margin.d.ts State, as shared/stored.ts fromStorage gives it), pushed as
 // it is; `spaceTheme(window:)`: the theme of the space that window shows (nil: none of its own); `spaceAppearance(window:)`:
@@ -2555,7 +2581,32 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
     }
 
+    private var libraryPresentation = LibraryPresentation()
+
     func pageSaid(_ op: String, _ body: JSONObject) {
+        if op == "layout" {
+            if body["afterPaint"] as? Bool == true, pageResizing, !isClosed {
+                let id = libraryPresentation.queue(body)
+                ThemeCover.afterPresentation(webView) { [weak self] in self?.presentLibrary(id, body) }
+                return
+            }
+            // A reversal, a resize or a different page supersedes every outstanding frame.
+            let end = libraryPresentation.ending
+            libraryPresentation.cancel()
+            applyPageMessage(op, body)
+            if end { sidebarResizing(false) }
+            return
+        }
+        applyPageMessage(op, body)
+    }
+
+    private func presentLibrary(_ id: Int, _ body: JSONObject) {
+        guard !isClosed, libraryPresentation.accept(id) else { return }
+        applyPageMessage("layout", body)
+        if libraryPresentation.ending, libraryPresentation.pending == nil { sidebarResizing(false) }
+    }
+
+    private func applyPageMessage(_ op: String, _ body: JSONObject) {
         if var text = body["json"] as? String { return text.withUTF8 { said(op, $0) } }
         let data = op == "layout" ? (body["geometry"] as? JSONObject).flatMap { PageLayout.bytes($0) } : jsonText(SessionRules.json(body))
         guard let data else { return }
@@ -2633,6 +2684,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // The sidebar's width being dragged, or let go (ui/behaviors/resize.ts), or a split's divider
             // (ui/behaviors/split.ts), or a theme switch's card moving with a size kept (overlay.ts movingSwap): the
             // session's (it holds the hosted window's placing, or every pane's follows).
+            if !on, !divider, let last = libraryPresentation.pending {
+                libraryPresentation.ending = true
+                // Only the release needs a backstop if the page goes off screen before presentation.
+                let id = last.id
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                    guard let self, self.libraryPresentation.ending, let step = self.libraryPresentation.pending, step.id == id else { return }
+                    self.presentLibrary(step.id, step.body)
+                }
+                return
+            }
+            if on && libraryPresentation.ending { sidebarResizing(false) }
             sidebarResizing(on, divider: divider, keep: keep)
         case .haptic(let level):
             hapticTick(level: level)
@@ -2651,6 +2713,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // goes (closed, its process ended, loaded again) mid-drag: over.
     // `divider`: a split's divider dragged (docs/PEEK-SPLIT.md §4), not the sidebar's edge: the same hold or live follow.
     private func sidebarResizing(_ on: Bool, divider: Bool = false, keep: CGSize? = nil) {
+        libraryPresentation.cancel()
         guard on != pageResizing else { return }
         pageResizing = on
         owner?.onSidebarResizing?(self, on, divider, keep)

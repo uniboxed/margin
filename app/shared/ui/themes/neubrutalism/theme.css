@@ -391,6 +391,21 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
    repaints no row; what lies over the page (the sidebar out as a card, a divider) the background as one colour
    (--m-bg). */
 .nb[m-background] .page { box-shadow: var(--card-shadow); }
+m-page-toolbar, m-site-panel {
+  --m-toolbar-background: var(--panel); --m-toolbar-color: var(--ink); --m-toolbar-radius: 6px;
+  font-weight: 600;
+}
+m-page-toolbar {
+  gap: 3px; border-bottom: var(--edge) solid var(--line);
+  border-top-left-radius: max(0px, var(--radius) - var(--edge));
+  border-top-right-radius: max(0px, var(--radius) - var(--edge));
+}
+m-page-toolbar .m-tool-url, m-page-toolbar button:enabled:hover {
+  background: var(--field); border: 2px solid var(--line); box-shadow: var(--field-drop);
+}
+m-page-toolbar button:enabled:hover { background: var(--primary); color: var(--on-primary); }
+m-page-toolbar button:enabled:active { box-shadow: none; transform: translate(1px, 1px); }
+m-page-toolbar button svg { stroke-width: 2.1; }
 .nb[m-background][m-appearance="dark"] .page { --card-off: 5px; }
 .nb[m-background]::before { display: none; }
 .nb[m-background] .space-name { color: var(--m-fg); }

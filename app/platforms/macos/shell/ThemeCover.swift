@@ -405,7 +405,7 @@ final class ThemeCover {
 
     // WebKit's next presentation update of the web view (its private call; without it, the next display frame's). Its
     // window not on screen: at once (nothing of it is seen, and a hidden page may draw nothing for a long while).
-    private static func afterPresentation(_ webView: WKWebView, _ then: @escaping @MainActor () -> Void) {
+    static func afterPresentation(_ webView: WKWebView, _ then: @escaping @MainActor () -> Void) {
         let selector = NSSelectorFromString("_doAfterNextPresentationUpdate:")
         guard webView.window?.occlusionState.contains(.visible) == true else {
             return DispatchQueue.main.async { MainActor.assumeIsolated { then() } }

@@ -913,9 +913,9 @@ export function installSwipe(rt: Rt) {
   // 1 Spaces) frame by frame, read by the theme for both; each frame the page's place reported in it and the host told
   // once that it moves, as the Library's own slide (`setLibrary`), so a hosted window follows it live; over, both taken
   // off (the theme's `library-wide` says where it rests). At once with less motion, or while a swipe is under way.
-  let wide: { from: number, to: number, at: number, curve: { duration: number, points: number[] }, frame: number, base: [number, number] | null, resizing: boolean } | null = null;
+  let wide: { from: number, to: number, drawn: number, at: number, curve: { duration: number, points: number[] }, frame: number, base: [number, number] | null, resizing: boolean } | null = null;
   const placeNow = () => { const g = view.measure(); return g ? [g.insets.left, g.insets.right] as [number, number] : null; };
-  function wideAt(w: NonNullable<typeof wide>, now = performance.now()) {
+  function wideAt(w: NonNullable<typeof wide>, now: number) {
     // (Its clock from its first frame: the section's own first draw (Spaces' cards) can take a frame or more, and a
     // clock started before it had the hosted window run ahead of the panel still drawing the old section: Tirth's
     // screen, 2026-11-26, a frame with Maps at ~1100 pt and the Archive still drawn at 417.)
@@ -926,7 +926,8 @@ export function installSwipe(rt: Rt) {
   function drawWide(w: NonNullable<typeof wide>, q: number) {
     const root = view.rootElement() as HTMLElement | null;
     if (!root) return;
-    root.style.setProperty('--m-library-wide-progress', String(Math.round(Math.max(0, Math.min(1, q)) * 1000) / 1000));
+    w.drawn = Math.round(Math.max(0, Math.min(1, q)) * 1000) / 1000;
+    root.style.setProperty('--m-library-wide-progress', String(w.drawn));
     if (!w.resizing && w.base) {
       const now = placeNow();
       if (now && (now[0] !== w.base[0] || now[1] !== w.base[1])) { w.resizing = true; pageMoving(true); }
@@ -947,15 +948,17 @@ export function installSwipe(rt: Rt) {
   function slideWide(to: boolean) {
     const root = view.rootElement() as HTMLElement | null;
     const target = to ? 1 : 0;
-    const from = wide ? wideAt(wide) : 1 - target;
+    // A reversal can arrive between paints. Start at the drawn edge, without
+    // taking another step in the old direction while switching sections.
+    const from = wide?.drawn ?? 1 - target;
     const keep = wide ? { base: wide.base, resizing: wide.resizing } : null;
     if (wide) { cancelAnimationFrame(wide.frame); wide = null; }
     const reduced = !!doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (!root || swiping || reduced || !rt.ui.library?.open) {
-      if (keep) { wide = { from, to: target, at: 0, curve: { duration: 0, points: [] }, frame: 0, ...keep }; endWide(); }
+      if (keep) { wide = { from, drawn: from, to: target, at: 0, curve: { duration: 0, points: [] }, frame: 0, ...keep }; endWide(); }
       return false;
     }
-    const w = { from, to: target, at: 0, curve: switchEasing(), frame: 0, base: keep ? keep.base : placeNow(), resizing: keep?.resizing ?? false };
+    const w = { from, drawn: from, to: target, at: 0, curve: switchEasing(), frame: 0, base: keep ? keep.base : placeNow(), resizing: keep?.resizing ?? false };
     wide = w;
     root.setAttribute('m-library-wide-slide', target ? 'in' : 'out');
     drawWide(w, from);

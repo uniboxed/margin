@@ -673,23 +673,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The page's own reports held (a theme switch's motion, app/shared/host/overlay.ts `movingSwap`: its frames are
   // the layouts said meanwhile, each `{ motion: true }`; the page's measures of the new theme as it's drawn wait).
   let layoutHeld = false;
-  // A Library slide translates a tile without resizing it. The window server can apply
-  // that move before WebKit presents the toolbar. Give the covering edge one paint
-  // before moving the tile away. On the way back send immediately, under the old edge.
+  // A display callback can run before WebKit presents its pixels. Let the Mac
+  // present the covering Library edge before it moves the native tile away.
   let sliding = false;
-  let slideFrame: (() => void) | null = null;
-  let finishSlide = false;
-  function sendLayout() {
-    slideFrame = null;
-    if (layout) void post('layout', layoutText ? { json: JSON.stringify(layout) } : { geometry: layout }).catch(() => {});
-    if (finishSlide) {
-      finishSlide = false;
-      void post('perform', { name: 'sidebar.resizing', arg: { on: false } }).catch(() => {});
-    }
-  }
-  function flushSlide() {
-    if (slideFrame) sendLayout();
-  }
+  let covering = false;
   let destroyed = false;
   const listeners = new Set<any>();
   // What Settings offers for this browser (ui/settings-form.ts): the build's
@@ -1042,7 +1029,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     onState(cb: (state: any) => void) { listeners.add(cb); return () => listeners.delete(cb); },
     send,
     /** The page's own layout reports held (on) or not (off): only a report `{ motion: true }` is said meanwhile. */
-    holdLayout(on: boolean) { if (on) flushSlide(); layoutHeld = on; },
+    holdLayout(on: boolean) { layoutHeld = on; },
     get layoutHeld() { return layoutHeld; },
     reportLayout(geometry: Geometry, { motion = false }: { motion?: boolean } = {}) {
       if (layoutHeld && !motion) return;
@@ -1065,20 +1052,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       if (layout && key(layout) === key(next)) return;
       const before = layout;
       layout = next;
-      if (sliding && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
-        && before.mode === next.mode && pageTranslation(before, next) !== null) {
-        const edge = (g: Geometry) => Math.max(g.insets.left, g.insets.right);
-        // A second measure in this frame can refine the colours. Send only the newest.
-        if (edge(next) > edge(before) || (slideFrame !== null && edge(next) === edge(before))) {
-          if (!slideFrame) {
-            const send = () => { if (slideFrame === send) sendLayout(); };
-            slideFrame = send;
-            frame(send);
-          }
-          return;
-        }
-      }
-      sendLayout();
+      const edge = (g: Geometry) => Math.max(g.insets.left, g.insets.right);
+      covering = !!(sliding && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
+        && before.mode === next.mode && pageTranslation(before, next) !== null
+        && (edge(next) > edge(before) || (covering && edge(next) === edge(before))));
+      const body = layoutText ? { json: JSON.stringify(next) } : { geometry: next };
+      void post('layout', covering ? { ...body, afterPaint: true } : body).catch(() => {});
     },
     get layout() { return layout; },
     get windows() { return windows; },
@@ -1194,13 +1173,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // A split's divider dragged, or let go (behaviors/split.ts): the same, every pane's window following its rect.
         case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
-          // The last outgoing step needs the same covering paint as every preceding step.
-          if (sliding && slideFrame && !arg.on && name === 'sidebar.resizing') {
-            sliding = false;
-            finishSlide = true;
-            return true;
-          }
-          flushSlide();
+          covering = false;
           sliding = name === 'sidebar.resizing' && arg.on && arg.slide === true && platform.os === 'mac';
           // (The largest page area of a theme switch's moving card, overlay.ts movingSwap.)
           const keep = arg.on && arg.keep && Number.isFinite(arg.keep.width) && Number.isFinite(arg.keep.height) && arg.keep.width > 0 && arg.keep.height > 0
@@ -1455,7 +1428,6 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       }
     },
     destroy() {
-      slideFrame = null;
       destroyed = true;
       listeners.clear();
     },

@@ -1174,9 +1174,10 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       const slot = slotBox();
       if (slot && hostedBox && !covers(hostedBox, slot)) await hostedCovering(slot, HOSTED_WAIT_MS);
     },
-    frame(_look, p) {
-      if (!to || placed) return;
-      const now = mixLayout(before, to, p);
+    layout: p => to && mixLayout(before, to, p),
+    frame(_look, p, now) {
+      if (!to || !now || placed) return;
+      if (following && app.pageSlides && app.pageHosted) runtime?.moveGround(now, p === 0);
       app.reportLayout({ ...now, windowId: app.windowId, mode: app.mode, fills, under }, { motion: true });
       // The card in its new place (its edges at the new card's whole points; only its corners and colours still on their
       // way, by fractions of a point): the follow over at once, the hosted window placed at its own size there, as at
@@ -1198,6 +1199,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
     if (deferred) return DEFERRED;
     recordSwap({ id: String(pkg?.id ?? ''), ms: out.drawnMs, waitedMs: 0, covered: true, motion: out.moved ? 'card' : out.picture === 'none' ? 'none' : 'circle', frames: out.frames, motionMs: Math.round(performance.now() - from), picture: out.picture }, null);
   } finally {
+    runtime?.moveGround(null);
     grounded.by?.ownGround(false);
     removeEventListener('resize', onResize);
     if (moving === run) moving = null;
