@@ -2652,6 +2652,19 @@ a.lc-row:hover { background: var(--hover); }
   --m-library-follow: 1;
   translate: var(--m-library-offset, none);
 }
+/* While the far edge catches up, keep its rounded frame and clip the toolbar
+   without changing its layout or the size reported to the hosted window. */
+.arcadia[m-library-clipped] .page::before, .arcadia[m-library-clipped] .card-edge::before {
+  content: ""; position: absolute; inset: var(--m-library-clip);
+  border-radius: inherit; box-shadow: inherit; pointer-events: none;
+  clip-path: inset(0 -100vw 0 calc(100% - var(--card-radius)));
+}
+.arcadia[m-library-clipped][data-side="right"] :is(.page, .card-edge)::before {
+  clip-path: inset(0 calc(100% - var(--card-radius)) 0 -100vw);
+}
+.arcadia[m-library-clipped] m-page-toolbar {
+  clip-path: inset(var(--m-library-clip) round var(--card-radius) var(--card-radius) 0 0);
+}
 .arcadia[m-page-slides]:is([m-library-swipe], [m-library-wide-slide]):not([m-sidebar-fixed], [data-sidebar="hidden"], [data-sidebar="peek"]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
   left: var(--width);
   right: var(--card-inset);

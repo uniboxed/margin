@@ -171,6 +171,7 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ### Page toolbar in Safari on Mac
 
+- [ ] With a contrasting page and Space background, open Library by clicking and with a short trackpad swipe. Watch the far edge as the page leaves the window. The rounded frame should give way directly to the page, with no flash below the toolbar. Check the right edge for a left sidebar, then the left edge for a right sidebar. Repeat with the toolbar off.
 - [ ] With a contrasting space background, open Library, expand Spaces, then close and reverse midway. The toolbar and page should travel together without a stripe of background between them. Check both sidebar sides, a split and Settings. The page should meet the toolbar with square upper corners and keep its rounded bottom corners. Turn the toolbar off and check that the top corners return.
 
 - [ ] With the page toolbar on, switch between Spaces with different themes, sidebar sides and widths. Use both a click and a swipe. Watch both ends of the bar and its join with the page through the switch. The bar should travel with the page, stay readable and take the new theme's styling. Try a gradient background, light to dark and Reduce Motion.

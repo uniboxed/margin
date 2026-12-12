@@ -37,6 +37,63 @@ const script = harnessScript();
 const pkg = themeForPage(ARCADIA);
 
 for (const [name, engine] of ENGINES) {
+  test('Library reveals the far edge only as the hosted window covers it in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'no-preference' });
+      await page.route('**/*', route => route.abort());
+      await page.clock.install({ time: 100000 });
+      await page.clock.pauseAt(101000);
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      await page.evaluate(p => T.loadBuiltin(p, 'arcadia'), pkg);
+      for (const side of ['left', 'right']) for (const gradient of [true, false]) for (const toolbar of [true, false]) {
+        await page.evaluate(({ side, gradient, toolbar }) => {
+          T.mountRuntime({ container: 'document', hosted: true, platform: { browser: 'safari', os: 'mac', app: true },
+            settings: { sidebarSide: side, sidebarPinnedOpen: true, pageToolbar: toolbar } });
+          if (gradient) T.rtChange('setBackground', 'personal', { colors: ['#eb9c3e', '#a9dcce'], intensity: 0.8 });
+          document.querySelector('.arcadia')!.setAttribute('m-page-slides', '');
+        }, { side, gradient, toolbar });
+        await page.clock.runFor(320);
+        const before = await page.evaluate(() => {
+          const g = T.rtLayoutNow()!;
+          const { left, top, right, bottom } = g.insets;
+          const tile = { left, top, width: innerWidth - left - right, height: innerHeight - top - bottom, radii: g.radii };
+          T.rtGroundHoles([tile]);
+          return tile;
+        });
+        const x = side === 'left' ? 1276 : 3;
+        const pixels = async () => decodePng(await page.screenshot({ omitBackground: true }));
+        const rest = await pixels();
+        await page.evaluate(() => T.rtDispatch('library.open'));
+        await page.clock.runFor(80);
+        const left = await page.evaluate(() => T.rtLayoutsAll().at(-1)!);
+        const dx = left - before.left;
+        assert.ok(Math.abs(dx) > 16, 'the requested far edge has crossed the window');
+        // A native hole is the intersection of the new slot with the still-stationary window.
+        const partial = { ...before, left: Math.max(before.left, left), width: before.width - Math.abs(dx) };
+        await page.evaluate(h => T.rtGroundHoles([h]), partial);
+        const held = await pixels();
+        for (const y of [28, 49, 400, 784]) {
+          assert.ok(held(x, y)[3] > 240 && near(held(x, y), rest(x, y), 20), 'the existing frame stays painted at ' + y);
+        }
+        assert.ok(held(side === 'left' ? x - 16 : x + 16, 400)[3] < 10, 'the page beside it remains clear');
+        const measured = await page.evaluate(() => T.rtLayoutNow()!);
+        assert.equal(measured.insets.left, left, 'no change fed back into the host layout');
+        assert.equal(measured.container.width - left - measured.insets.right, before.width, 'the page was only translated');
+        await page.evaluate(({ tile, partial }) => {
+          T.rtGroundHoles([tile]);
+          T.rtGroundHoles([partial]); // a late reply must not restore the old margin
+        }, { tile: { ...before, left }, partial });
+        const shown = await pixels();
+        assert.ok(shown(x, 400)[3] < 10, 'the margin clears as soon as the hosted window arrives');
+        assert.equal(shown(x, 28)[3] > 240, toolbar, 'only a visible toolbar covers the top strip');
+        assert.equal(await page.locator('[m-library-clipped]').count(), 0);
+        await page.clock.runFor(800);
+      }
+    } finally { await browser.close(); }
+  });
+
   test('Library keeps the toolbar, Settings, frame and background aligned through delayed native replies in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
@@ -74,6 +131,7 @@ for (const [name, engine] of ENGINES) {
             for (let i = 0; i < 180; i++) {
               await new Promise(requestAnimationFrame);
               const moving = root.hasAttribute('m-library-swipe') || root.hasAttribute('m-library-wide-slide');
+              let reported = old.left;
               if (hosted) {
                 const target = T.rtLayoutsAll().at(-1)!;
                 if (moving && action === 'library.section' && !reversed) {
@@ -95,7 +153,7 @@ for (const [name, engine] of ENGINES) {
                     if (Number(cut?.[1]) !== target) errors.push('unconfirmed handoff after ' + j + ' frames');
                   }
                 }
-                const reported = moving ? queued.shift()! : target;
+                reported = moving ? queued.shift()! : target;
                 queued.push(target);
                 T.rtGroundHoles([{ ...old, left: reported }]);
                 if (action === 'library.close' && moving && target !== reported) {
@@ -110,8 +168,13 @@ for (const [name, engine] of ENGINES) {
                 if (box(s).left !== b.left || box(s).right !== b.right || box(s).width !== width) errors.push(action + ' ' + s + ' edges');
               }
               if (hosted) {
-                const cut = /Z\s*M\s*(-?[\d.]+)[ ,]+([\d.]+)/.exec(T.rtBackground().clip);
-                if (!cut || Number(cut[1]) !== b.left || Number(cut[2]) !== b.top + 40) errors.push(action + ' cut ' + cut?.[0] + ' at ' + b.left);
+                const cut = /Z\s*M\s*(-?[\d.]+)[ ,]+([\d.]+)\s*H\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
+                // At the far edge only the overlap with the reported tile can be exposed.
+                const sidebarRight = root.getAttribute('data-side') === 'right';
+                const start = Math.max(0, b.left, sidebarRight ? reported : 0);
+                const end = Math.min(innerWidth, b.right, sidebarRight ? innerWidth : reported + width);
+                if (!cut || Math.max(0, Number(cut[1])) !== start || Number(cut[2]) !== b.top + 40
+                  || Math.min(innerWidth, Number(cut[3])) !== end) errors.push(action + ' cut ' + T.rtBackground().clip + ' at ' + start + '..' + end);
               }
               if (!moving) break;
             }

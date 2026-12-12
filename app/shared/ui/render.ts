@@ -1248,6 +1248,7 @@ export class View {
   declare block: Block | null;
   declare layout: Layout | null;
   private libraryOffset = 0;
+  private libraryTrim = 0;
   declare frame: number;
   declare listeners: (() => void)[];
   declare sheets: CSSStyleSheet[];
@@ -1468,13 +1469,18 @@ export class View {
     if (layout && !sameLayout(layout, this.layout)) { this.layout = layout; this.options.onLayout?.(layout); }
   }
 
-  /** Draw a returning tile where the host has it. Keep reporting its destination. */
-  presentLibraryOffset(offset: number) {
-    if (offset === this.libraryOffset) return;
+  /** Keep reporting the full tile. A positive trim clips its right edge, a negative one its left. */
+  presentLibraryOffset(offset: number, trim = 0) {
+    if (offset === this.libraryOffset && trim === this.libraryTrim) return;
     this.libraryOffset = offset;
-    const style = (this.rootElement() as HTMLElement | null)?.style;
-    if (offset) style?.setProperty('--m-library-offset', offset + 'px');
-    else style?.removeProperty('--m-library-offset');
+    this.libraryTrim = trim;
+    const root = this.rootElement() as HTMLElement | null;
+    if (!root) return;
+    if (offset) root.style.setProperty('--m-library-offset', offset + 'px');
+    else root.style.removeProperty('--m-library-offset');
+    root.toggleAttribute('m-library-clipped', !!trim);
+    if (trim) root.style.setProperty('--m-library-clip', `0px ${Math.max(0, trim)}px 0px ${Math.max(0, -trim)}px`);
+    else root.style.removeProperty('--m-library-clip');
   }
 
   /**

@@ -548,7 +548,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // During a Library translation, a round trip through the window server puts the background
   // one or two frames behind the toolbar. Move the cut with the card when the host confirmed
   // a full tile. Smaller windows, previews and partial splits still need their native cuts.
-  let slide: { layout: Layout, last: Layout, shown: number, holes: readonly PageBox[], follow: boolean, ending: boolean } | null = null;
+  let slide: {
+    layout: Layout, last: Layout, shown: number, farInset: number, trim: number,
+    holes: readonly PageBox[], follow: boolean, ending: boolean,
+  } | null = null;
   let slideTimeout: ReturnType<typeof setTimeout> | undefined;
   function fillsPage(layout: Layout, holes: readonly PageBox[]) {
     const page = holeOf(layout);
@@ -584,28 +587,48 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!fillsPage(layout, holesSaid)) return;
     const follow = host.platform?.os === 'mac' && !!view.pageEl
       && win.getComputedStyle(view.pageEl).getPropertyValue('--m-library-follow').trim() === '1';
-    slide = { layout, last: layout, shown: layout.insets.left, holes: holesSaid, follow, ending: false };
+    slide = { layout, last: layout, shown: layout.insets.left, farInset: Math.min(layout.insets.left, layout.insets.right),
+      trim: 0, holes: holesSaid, follow, ending: false };
   }
   function presentSlide(s: NonNullable<typeof slide>, g: Layout) {
     const page = holeOf(g);
-    let left = page.left;
+    let left = page.left, trim = 0;
     // Cover immediately on the way out. On return, uncover only as far as the window
     // server has confirmed. A late reply must never pull the card back the other way.
     if (s.follow && holesSaid?.length) {
-      if (g.insets.left > g.insets.right && left < s.shown) {
-        const edge = Math.min(...holesSaid.map(b => b.left));
-        left = Math.max(left, Math.min(edge, s.shown));
-      } else if (g.insets.right > g.insets.left && left > s.shown) {
-        const edge = Math.max(...holesSaid.map(b => b.left + b.width));
-        left = Math.min(left, Math.max(edge - page.width, s.shown));
+      const rightward = g.insets.left > g.insets.right;
+      let start = Infinity, end = -Infinity;
+      for (const b of holesSaid) {
+        start = Math.min(start, b.left);
+        end = Math.max(end, b.left + b.width);
       }
+      if (rightward && left < s.shown) left = Math.max(left, Math.min(start, s.shown));
+      if (!rightward && left > s.shown) left = Math.min(left, Math.max(end - page.width, s.shown));
+
+      // Opening uncovers the opposite margin before the window can move. The
+      // reported hole can be just the intersection of old and new positions.
+      // Advance that edge independently, never backwards on a stale report.
+      const wanted = rightward ? g.container.width - left - page.width : left;
+      const confirmed = rightward ? g.container.width - end : start;
+      s.farInset = Math.max(wanted, Math.min(s.farInset, confirmed));
+      if (s.farInset > -g.outer.radius) trim = (rightward ? 1 : -1) * Math.min(page.width, s.farInset - wanted);
     }
-    if (s.last === g && s.shown === left) return;
+    if (s.last === g && s.shown === left && s.trim === trim) return;
     s.last = g;
     s.shown = left;
-    view.presentLibraryOffset(left - page.left);
+    s.trim = trim;
+    view.presentLibraryOffset(left - page.left, trim);
     const dx = left - s.layout.insets.left;
-    background.holes(g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx })) : [{ ...page, left }]);
+    const boxes = g.panes ? s.holes.map(b => ({ ...b, left: b.left + dx })) : [{ ...page, left }];
+    if (trim) {
+      const from = left - Math.min(0, trim), to = left + page.width - Math.max(0, trim);
+      for (const b of boxes) {
+        const end = Math.min(to, b.left + b.width);
+        b.left = Math.max(from, b.left);
+        b.width = Math.max(0, end - b.left);
+      }
+    }
+    background.holes(boxes);
   }
   function placeBackground(g: Layout) {
     if (slide) {
@@ -637,7 +660,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     movingCard = false;
     if (slide && !whole && host.pageState === 'shown' && list?.length === slide.holes.length
       && !(slide.ending && view.layout && fillsPage(view.layout, list))) {
-      if (slide.shown !== slide.last.insets.left) presentSlide(slide, slide.last);
+      if (slide.trim || slide.shown !== slide.last.insets.left) presentSlide(slide, slide.last);
       return;
     }
     releaseSlide();
