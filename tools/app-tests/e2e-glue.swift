@@ -1097,6 +1097,15 @@ func glueScenario() async {
   let typed = await waitJS(c.webView, "const i = document.querySelector('[m-input=\"palette\"]'); return !!i && i.value === 'abc'")
   let typedValue = await js(c.webView, "return document.querySelector('[m-input=\"palette\"]')?.value ?? null")
   check("⌘T: what's typed reaches the palette's field (key events to the panel, its web view the first responder)", typed, "\(String(describing: typedValue))")
+  // No search provider or history needed. The native index answers in the
+  // same round trip, through the real bridge into the theme's results.
+  _ = await js(c.webView, """
+      const field = document.querySelector('[m-input="palette"]');
+      field.value = 'jupyter';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      """)
+  let homepage = await waitJS(c.webView, "return [...document.querySelectorAll('.result, .palette-row')].some(r => r.textContent.includes('jupyter.org'))")
+  check("⌘T: the offline website directory supplies a homepage through the native bridge", homepage)
   // ⌘A then a letter (Margin not the active app: the hosted app's menu bar, so Margin's web view sends the editing keys itself).
   if let selectAll = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: c.panel.windowNumber,
                                       context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0) {

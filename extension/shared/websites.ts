@@ -1,4 +1,4 @@
-// A bare name can offer a homepage even in a new profile. Exact names only:
+// A bare name can offer a homepage even in a new profile. Curated names first:
 // never turn an arbitrary search into a guessed URL, or look it up on the wire.
 // Reuse the site-search destinations, including their non-.com domains and aliases.
 import { SITES } from './site-search.ts';
@@ -55,13 +55,26 @@ for (const [name, host] of Object.entries({
   slides: 'slides.google.com', steam: 'store.steampowered.com', translate: 'translate.google.com',
 })) homes.set(name, host);
 
+// Only the core's immediate reply can supply a site. Match its entire label,
+// stripping at most one www. A stale answer cannot follow the next keystroke.
+export function indexedHomepage(typed: string, value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 80) return;
+  const name = typed.trim().toLowerCase();
+  if (homes.has(name) || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name) || name.includes('--') || !/[a-z]/.test(name)) return;
+  const domain = value.replace(/^www\./, '');
+  if (domain.startsWith(name + '.') && /^(?:[a-z]{2,4}|(?:ac|co|com|gov|or|org)\.[a-z]{2})$/.test(domain.slice(name.length + 1))) return value;
+}
+
 /** Only inspect the bounded set of results already being shown. A deep link can also
  * supply a less common site's home. Use its actual HTTPS host, never a substring
  * of it, a title, a port, a credentialed address or a search-engine suggestion. */
-export function websiteFor(typed: string, rows: readonly { url?: string }[]): string | null {
+export function websiteFor(typed: string, rows: readonly { url?: string }[], indexed?: string): string | null {
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(typed)) return null;
   const name = typed.toLowerCase();
-  let host = homes.get(name);
+  let host = homes.get(name) ?? indexedHomepage(name, indexed);
+  // Use the existing Tab hint for a familiar prefix (gith → github.com).
+  // The large directory is exact-only, so short prefixes never offer arbitrary sites.
+  if (!host && name.length >= 4) host = SITES.find((site) => site.id.startsWith(name))?.keyword;
   if (!host && (name.length < 3 || !/[a-z]/.test(name) || name.startsWith('xn--'))) return null;
   for (const { url } of rows) {
     if (!url || !/^https?:\/\//i.test(url)) continue;

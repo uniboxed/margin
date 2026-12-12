@@ -342,7 +342,7 @@ function appItems(state: State): Ranked[] {
 
 // The search engine's suggestions for what's typed (Margin.app's, from the engine macOS names: core/session/suggest.rs),
 // as its window's page keeps them (ui/host-app.ts `search`): the query they're for, the engine and the suggestions.
-export type SearchSuggestions = { query: string, items: string[], engine?: { id: string, name: string } | null };
+export type SearchSuggestions = { query: string, items: string[], website?: string, engine?: { id: string, name: string } | null };
 // At most this many of the engine's suggestions.
 const SUGGEST_MAX = 4;
 // A page of an engine's search results.
@@ -558,14 +558,15 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
   // A named site's home is an explicit navigation choice, below personal
   // matches and above the archive. Never replace the default or a full list.
   const visible = out.slice(0, limit);
-  const host = target?.kind === 'search' && visible.length < limit ? websiteFor(q, visible) : null;
+  const indexed = (state as { search?: SearchSuggestions | null }).search?.website;
+  const host = target?.kind === 'search' && visible.length < limit ? websiteFor(q, visible, indexed) : null;
   if (host) {
     const url = `https://${host}/`;
     // A late history result can follow an archive row held in place.
     let at = visible.length;
     while (at && visible[at - 1].kind === 'archive') at--;
     visible.splice(at, 0, {
-      id: dottedRowId('website', host), kind: 'go', title: host, completion: host, subtitle: '', badge: 'Website',
+      id: dottedRowId('website', host), kind: 'go', title: host, completion: host.replace(/^www\./, ''), subtitle: '', badge: 'Website',
       url, emoji: '↗', search: false,
       action: ctx.inNewTab ? { local: 'navigate', url } : { type: 'newTab', windowId: ctx.windowId, url },
     });

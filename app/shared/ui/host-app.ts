@@ -66,6 +66,7 @@ import { fromStorage } from '../../../extension/shared/stored.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
 import { appsOf, isBundleId } from '../../../extension/shared/apps.ts';
 import type { SearchSuggestions, HistoryAnswer, HistoryRow } from '../../../extension/shared/search.ts';
+import { indexedHomepage } from '../../../extension/shared/websites.ts';
 import { historyRowsOf } from '../../../extension/shared/search.ts';
 import { capabilities } from '../../../extension/shared/capabilities.ts';
 import { deviceOf } from './picker/feedback.ts';
@@ -862,8 +863,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         if (!r || typed !== String(query ?? '').slice(0, 400)) return;
         const engine = engineOf(r.engine);
         // (Known, or nothing to show: in the answer. Asked of the engine: the push brings them; the engine kept meanwhile.)
-        const next = Array.isArray(r.items) ? suggestionsOf({ query: typeof r.query === 'string' ? r.query : typed.trim(), items: r.items, engine }) : (search ? { ...search, engine } : { query: '', items: [], engine });
-        if (!next || JSON.stringify(next) === JSON.stringify(search)) return;
+        const next: SearchSuggestions | null = Array.isArray(r.items)
+          ? suggestionsOf({ query: typeof r.query === 'string' ? r.query : typed.trim(), items: r.items, engine })
+          : { query: search?.query ?? '', items: search?.items ?? [], engine };
+        if (!next || destroyed) return;
+        const website = indexedHomepage(typed, r.website);
+        if (website) next.website = website;
+        if (JSON.stringify(next) === JSON.stringify(search)) return;
         search = next;
         if (state) state = { ...state, search } as typeof state;
         emit();
@@ -1228,6 +1234,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'suggestions': {
           const next = suggestionsOf(msg);
           if (!next || next.query.toLowerCase() !== typed.trim().toLowerCase()) return;
+          // A network push can update search words only. Keep the local hit.
+          if (search?.website) next.website = search.website;
           search = next;
           if (state) state = { ...state, search } as typeof state;
           return emit();
