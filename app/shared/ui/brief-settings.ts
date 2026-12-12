@@ -20,8 +20,8 @@ export const BRIEF_TEST = 'briefAiTest:';
 export const BRIEF_KEY = 'briefAiKey:';
 export const BRIEF_FORGET = 'briefAiForget:';
 export const BRIEF_TAB = 'briefTab:';
-const BRIEF_FIELDS = new Set(['briefChatGroup', 'briefChatHelp', 'briefOpen', 'briefMorning', 'briefCalendar', 'briefScheduleGroup', 'briefCalendarGroup', 'briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
-const BRIEF_PREFIXES = [BRIEF_TAB, 'briefTopic:', 'briefStory:', 'briefEvent:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
+const BRIEF_FIELDS = new Set(['briefActivityGroup', 'briefApps', 'briefAppRecap', 'briefSavedGroup', 'briefClearSaved', 'briefChatGroup', 'briefChatHelp', 'briefOpen', 'briefMorning', 'briefCalendar', 'briefScheduleGroup', 'briefCalendarGroup', 'briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
+const BRIEF_PREFIXES = [BRIEF_TAB, 'briefSaved:', 'briefTopic:', 'briefStory:', 'briefEvent:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
 export const NOT_CHOSEN = 'none';
 
 /** Whether a Settings field is Settings › Smart Intelligence's. */
@@ -79,6 +79,7 @@ type Source = { id: string, title: string, activity?: { at: number, visits: numb
 type PreviewGroup = { topic: string, tabs: Source[], summary?: string, citations?: number[] };
 export type BriefPage = {
   space: string, request: number, enabled?: boolean, elsewhere?: boolean, running?: boolean, changed?: boolean, error?: boolean,
+  activity?: { enabled: boolean, apps: string[], summaries: string[] },
   at?: number, calendar?: { request: number, status: string, events: string[] },
 };
 export type BriefPreview = { request: number, space: string, digest?: boolean, page?: number, automatic?: boolean, mode: keyof typeof PREVIEW_LINES, groups: PreviewGroup[] };
@@ -182,7 +183,7 @@ export function briefFields(briefAi: unknown, status: Status, make: Make, previe
         : 'Chat requires Apple Intelligence on macOS 26 or later. Check Apple Intelligence in System Settings.' }),
     ]),
     make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' }),
-    ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', label: 'Open Brief', status: 'See your calendar and set up morning updates.' })]),
+    ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', label: 'Open Brief', status: 'See saved summaries, include app activity and set up morning updates.' })]),
     make({ id: 'briefDigest', kind: 'button', label: page && preview ? 'Refresh Brief' : 'Create a local Brief',
       status: preview?.digest ? DIGEST_LINES[preview.mode]
         : 'Uses up to 10 pages from this space’s tabs and Margin history over the last 72 hours. '
@@ -261,6 +262,7 @@ export function briefArg(name: string, arg: any): Record<string, unknown> | null
   const backend = typeof arg?.backend === 'string' && BACKEND_ID.test(arg.backend) ? arg.backend as string : null;
   switch (name) {
     case 'brief.open': return {};
+    case 'brief.activity':
     case 'brief.calendar':
     case 'brief.page':
     case 'brief.morning':
@@ -269,6 +271,7 @@ export function briefArg(name: string, arg: any): Record<string, unknown> | null
     case 'brief.preview': {
       if (typeof arg?.space !== 'string' || !arg.space || arg.space.length > 256 || !Number.isSafeInteger(arg.request) || arg.request < 1) return null;
       const request = { request: arg.request, space: arg.space };
+      if (name === 'brief.activity') return ['enable', 'disable', 'clear'].includes(arg.action) ? { ...request, action: arg.action } : null;
       if (name === 'brief.morning') return typeof arg.enable === 'boolean' ? { ...request, enable: arg.enable } : null;
       if (name !== 'brief.source') return request;
       return typeof arg.source === 'string' && SOURCE_ID.test(arg.source) ? { ...request, source: arg.source } : null;
@@ -302,7 +305,33 @@ export function calendarReply(page: BriefPage, msg: any): BriefPage | null {
   return { ...page, calendar: { request: msg.request, status, events } };
 }
 
+// Only the native panel can add a summary. The theme receives bounded plain text and
+// can ask to enable/disable app names or clear the current space's saved summaries.
+export function briefActivity(value: any): NonNullable<BriefPage['activity']> {
+  const enabled = value?.enabled === true;
+  const apps: string[] = [], summaries: string[] = [];
+  function when(at: unknown) {
+    return typeof at === 'number' && Number.isFinite(at) && at >= 946684800000 && at < 7258118400000
+      ? new Date(at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+  }
+  if (enabled && Array.isArray(value.apps)) for (const app of value.apps.slice(0, 8)) {
+    const name = typeof app?.name === 'string' && words(app.name, 100);
+    const time = when(app?.at);
+    if (name && time) apps.push(name + ' (' + time + ')');
+  }
+  if (Array.isArray(value?.summaries)) for (const row of value.summaries.slice(0, 8)) {
+    const title = typeof row?.title === 'string' && words(row.title, 100);
+    const text = typeof row?.text === 'string' && words(row.text, 400);
+    const time = when(row?.at);
+    if (title && text && time) summaries.push(title + ' · ' + time + ' — ' + text);
+  }
+  return { enabled, apps, summaries };
+}
+
 function pageControls(page: BriefPage, make: Make) {
+  const activity = page.activity;
+  const recent = activity?.apps ?? [];
+  const saved = activity?.summaries ?? [];
   const cal = page.calendar;
   const visible = cal?.status === 'ready';
   const status = cal?.status === 'pending' ? 'Checking Calendar…'
@@ -317,6 +346,17 @@ function pageControls(page: BriefPage, make: Make) {
     : page.changed ? 'Activity changed since the last update. Refresh your Brief for the latest pages.'
     : (page.elsewhere ? 'Enabling here replaces updates in your other space. ' : updated) + timing;
   return [
+    ...(saved.length ? [
+      make({ id: 'briefSavedGroup', kind: 'group', label: 'Saved summaries' }),
+      ...saved.map((label, i) => make({ id: 'briefSaved:' + i, kind: 'info', label })),
+      make({ id: 'briefClearSaved', kind: 'button', label: 'Clear saved summaries', status: 'Removes all saved summaries in this space. They also clear when you quit.' }),
+    ] : []),
+    make({ id: 'briefActivityGroup', kind: 'group', label: 'Apps in this space' }),
+    ...(activity?.enabled ? [make({ id: 'briefAppRecap', kind: 'info', label: recent.length
+      ? 'Recently shown in Margin, most recent first — ' + recent.join(', ') + '.'
+      : 'No apps shown yet. Open an app in this space to see it here.' })] : []),
+    make({ id: 'briefApps', kind: 'button', label: activity?.enabled ? 'Stop and clear app activity' : 'Include app activity',
+      status: 'Remember app names and when they were last shown in this space until you quit. No window contents are read.' }),
     make({ id: 'briefCalendarGroup', kind: 'group', label: 'Calendar' }),
     make({ id: 'briefCalendar', kind: 'button', label: visible ? 'Hide calendar' : 'Show calendar', status }),
     ...(cal?.events ?? []).map((label, i) => make({ id: 'briefEvent:' + i, kind: 'info', label })),

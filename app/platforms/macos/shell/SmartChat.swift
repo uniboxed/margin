@@ -14,6 +14,7 @@ struct ChatSource: Equatable {
     let title: String
     // Used only to invalidate the conversation after navigation, never included in a model request.
     let address: String
+    var appBundle: String? = nil
 }
 
 final class SmartChat: ObservableObject {
@@ -21,6 +22,8 @@ final class SmartChat: ObservableObject {
         let id = UUID()
         let question: String
         let answer: String
+        let summary: Bool
+        var saved = false
     }
     let source: ChatSource
     let available: Bool
@@ -35,6 +38,8 @@ final class SmartChat: ObservableObject {
     @Published private(set) var busy = false
     private var task: Task<Void, Never>?
     private var generation = 0
+    private var summarizing = false
+    var save: ((String) -> Void)?
 
     init(source: ChatSource, available: Bool, current: @escaping () -> Bool,
          read: @escaping (Bool) async -> String?, run: @escaping (JSONObject) async -> JSONObject) {
@@ -49,7 +54,8 @@ final class SmartChat: ObservableObject {
         generation += 1
         task?.cancel()
         task = nil
-        if !pending.isEmpty { draft = pending }
+        if !pending.isEmpty && !summarizing { draft = pending }
+        summarizing = false
         pending = ""
         busy = false
         notice = ""
@@ -62,27 +68,35 @@ final class SmartChat: ObservableObject {
         turns = []
     }
 
-    func attach(page: Bool) {
-        guard available, !busy, current(), !page || source.profile != nil else { return }
+    func attach(excerpt: Bool) {
+        guard available, !busy, current() else { return }
         notice = ""
         busy = true
         let token = generation
         task = Task { [weak self, read] in
             guard !Task.isCancelled, self?.generation == token else { return }
             guard self?.current() == true else { self?.clear(); return }
-            let text = await read(page)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let text = await read(excerpt)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard let self, generation == token else { return }
             guard current() else { return clear() }
             busy = false
-            guard !text.isEmpty else {
-                notice = "Couldn’t read that text. Select a passage or paste it into your question."
-                return
-            }
-            // Do not carry a previous passage forward in the conversation.
+            task = nil
+            // Never summarize a previous passage after an unsuccessful replacement.
             turns = []
             attachment = String(text.prefix(1800))
-            task = nil
+            if attachment.isEmpty {
+                notice = "Couldn’t read that text. Select a passage or paste it below and choose Use as passage."
+            }
         }
+    }
+
+    // Explicit fallback for apps without accessible text. No clipboard access.
+    func useDraft() {
+        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard available, !busy, current(), !text.isEmpty, text.count <= 1800 else { return }
+        detach()
+        attachment = text
+        draft = ""
     }
 
     func detach() {
@@ -95,10 +109,18 @@ final class SmartChat: ObservableObject {
         available && !busy && draft.count <= 1200 && !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    func send() {
-        guard canSend, current() else { return }
-        let question = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        let history = turns.suffix(2).map { ["question": String($0.question.prefix(250)), "answer": String($0.answer.prefix(500))] }
+    func saveSummary(_ id: UUID) {
+        guard let save, current(), !busy, let i = turns.firstIndex(where: { $0.id == id }),
+              turns[i].summary, !turns[i].saved else { return }
+        save(turns[i].answer)
+        turns[i].saved = true
+    }
+
+    func send(summary: Bool = false) {
+        guard current(), summary ? (available && !busy && !attachment.isEmpty) : canSend else { return }
+        let question = summary ? "Summarize the attached text in one short sentence for my Brief. Use only facts from the excerpt. Do not infer what I did. Use at most 300 characters."
+            : draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        let history = turns.suffix(summary ? 0 : 2).map { ["question": String($0.question.prefix(250)), "answer": String($0.answer.prefix(500))] }
         let data: JSONObject = ["title": source.title, "excerpt": attachment, "previous": history, "question": question]
         guard let prompt = jsonString(data) else { return }
         let schema: JSONObject = ["type": "object", "properties": ["answer": ["type": "string"]],
@@ -113,8 +135,9 @@ final class SmartChat: ObservableObject {
             """
         ]
         busy = true
-        pending = question
-        draft = ""
+        summarizing = summary
+        pending = summary ? "Summarize for Brief" : question
+        if !summary { draft = "" }
         notice = ""
         let token = generation
         task = Task { [weak self, run] in
@@ -125,17 +148,18 @@ final class SmartChat: ObservableObject {
             guard current() else { return clear() }
             busy = false
             pending = ""
+            summarizing = false
             task = nil
             guard result["kind"] as? String == "on-device", let raw = result["text"] as? String, raw.utf8.count <= 32768,
                   let fields = try? JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: String],
                   fields.count == 1, let answer = fields["answer"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-                  !answer.isEmpty, answer.count <= 5000 else {
-                draft = question
+                  !answer.isEmpty, (summary ? answer.utf16.count <= 400 : answer.count <= 5000) else {
+                if !summary { draft = question }
                 notice = "No answer from the on-device model. Try a shorter passage or a different question."
                 return
             }
             if turns.count >= 12 { turns.removeFirst() }
-            turns.append(Turn(question: question, answer: answer))
+            turns.append(Turn(question: summary ? "Summary for Brief" : question, answer: answer, summary: summary))
         }
     }
 }
@@ -158,8 +182,10 @@ private struct ChatView: View {
                 .lineLimit(2).foregroundStyle(.secondary)
             if chat.available {
                 HStack {
-                    Button("Attach selection") { chat.attach(page: false) }
-                    if chat.source.profile != nil { Button("Attach page excerpt") { chat.attach(page: true) } }
+                    Button("Attach selection") { chat.attach(excerpt: false) }
+                    Button(chat.source.profile == nil ? "Attach editor excerpt" : "Attach page excerpt") {
+                        chat.attach(excerpt: true)
+                    }.help("Read up to the first 1,800 characters for review")
                 }.disabled(chat.busy).controlSize(.small)
                 if !chat.attachment.isEmpty {
                     HStack {
@@ -168,6 +194,8 @@ private struct ChatView: View {
                         }
                         Button { chat.detach() } label: { Image(systemName: "xmark") }.help("Remove text and clear answers")
                     }.font(.caption)
+                    Button("Summarize for Brief") { chat.send(summary: true) }
+                        .disabled(chat.busy).controlSize(.small)
                 }
                 Divider()
                 conversation
@@ -205,6 +233,14 @@ private struct ChatView: View {
                             .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
                             .frame(maxWidth: .infinity, alignment: .trailing)
                         Text(verbatim: turn.answer).lineSpacing(3)
+                        if turn.summary {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Button(turn.saved ? "Added to Brief" : "Add to Brief") { chat.saveSummary(turn.id) }
+                                    .disabled(chat.busy || turn.saved)
+                                Text(turn.saved ? "Saved in this space until you clear it or quit." : "Check the summary first. Only the summary and source title will be added to this space until you quit.")
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
                     }
                     if !chat.pending.isEmpty { Text(verbatim: chat.pending).fontWeight(.medium) }
                     if chat.busy { ProgressView(chat.pending.isEmpty ? "Reading…" : "Thinking…").controlSize(.small) }
@@ -218,7 +254,15 @@ private struct ChatView: View {
 
     private var composer: some View {
         VStack(alignment: .leading) {
-            if chat.draft.count > 1200 { Text("Use 1,200 characters or fewer.").font(.caption).foregroundStyle(.red) }
+            if !chat.busy && !chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if chat.draft.count <= 1800 {
+                    Button("Use as passage") { chat.useDraft(); expanded = true }
+                        .buttonStyle(.link).font(.caption).help("Replace the attachment and clear earlier answers")
+                }
+                if chat.draft.count > 1200 {
+                    Text("Limit questions to 1,200 characters and passages to 1,800.").font(.caption).foregroundStyle(.red)
+                }
+            }
             HStack(alignment: .bottom) {
                 TextField("Ask a question…", text: $chat.draft, axis: .vertical)
                     .lineLimit(1...5).textFieldStyle(.plain).focused($typing).disabled(chat.busy)
@@ -275,15 +319,24 @@ final class SmartChatPanel: NSPanel {
 }
 
 extension Shell {
-    private func chatSource(_ controller: MarginWindowController) -> ChatSource? {
+    func chatSource(_ controller: MarginWindowController) -> ChatSource? {
         guard !controller.isClosed, controller.pageState == .shown, let session = hosted,
               session.hostingWindow == controller.id, let item = session.shown[controller.id],
               let open = session.open[item], let h = host?.hosts[open.host], h.phase == .shown,
               let record = library.chatItem(item), let space = record["spaceId"] as? String,
               space == briefSpace(controller.id), let target = ItemTarget(json: record["target"]) else { return nil }
         let label: String
+        var appBundle: String?
         switch target {
-        case .app(_, let name): label = name
+        case .app(let bundle, let name):
+            appBundle = bundle
+            if name.isEmpty || name == bundle {
+                // An app opened before the catalog arrived can have its bundle id for a name.
+                let running = options.harness ? nil : NSRunningApplication(processIdentifier: h.pid)
+                let local = running?.bundleIdentifier == bundle ? running?.localizedName : nil
+                let part = String(bundle.split(separator: ".").last ?? "")
+                label = local ?? (part.prefix(1).uppercased() + part.dropFirst())
+            } else { label = name }
         case .web: label = record["title"] as? String ?? ""
         case .margin: return nil
         }
@@ -291,7 +344,7 @@ extension Shell {
         let fallback = open.profile == nil ? "Current app" : "Current page"
         return ChatSource(window: controller.id, space: space, item: item, pid: h.pid, number: h.window,
                           profile: open.profile, title: title.isEmpty || title.contains("://") ? fallback : String(title.prefix(180)),
-                          address: record["url"] as? String ?? "")
+                          address: record["url"] as? String ?? "", appBundle: appBundle)
     }
 
     func showChat(_ controller: MarginWindowController, tab: Int?) {
@@ -301,13 +354,18 @@ extension Shell {
         let model = SmartChat(source: source, available: briefSettings.onDevice(), current: { [weak self, weak controller] in
             guard let controller else { return false }
             return self?.chatSource(controller) == source
-        }, read: { [weak self] page in
+        }, read: { [weak self] excerpt in
             if let profile = source.profile {
-                let result = await self?.hosted?.links.request(profile: profile, "hostChatText", ["itemId": source.item, "page": page])
+                let result = await self?.hosted?.links.request(profile: profile, "hostChatText", ["itemId": source.item, "page": excerpt])
                 return result?.result?["text"] as? String
             }
-            return await HostAX().chatSelection(pid: source.pid, window: source.number)
+            return await HostAX().chatText(pid: source.pid, window: source.number, excerpt: excerpt)
         }, run: briefSettings.ai.perform)
+        model.save = { [weak self] text in
+            guard let self else { return }
+            self.briefSettings.activity.save(space: source.space, title: source.title, text: text, at: self.library.now())
+            self.briefSettings.morning.publish(self)
+        }
         let panel = SmartChatPanel(model, beside: controller.panel)
         chatPanel = panel
         panel.dismissed = { [weak self, weak panel] in

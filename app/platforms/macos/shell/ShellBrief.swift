@@ -176,6 +176,7 @@ final class BriefSettings {
 
     var readCalendar: () async -> JSONObject = { ["status": "unavailable"] }
     let morning = BriefMorning()
+    let activity = BriefActivity()
     private var previewing = Set<Int>()
 
     // Independent of both provider choices. Only the on-device runner can receive these titles.
@@ -240,7 +241,7 @@ extension Shell {
     // Settings are shared. Keep other windows in sync on edits, including clearing the affected Test
     // lines. A provider's answer or error goes only to the window that pressed Test.
     func briefAsked(_ name: String, _ payload: JSONObject, window: Int?) {
-        if ["brief.open", "brief.page", "brief.morning", "brief.calendar"].contains(name) {
+        if ["brief.open", "brief.page", "brief.activity", "brief.morning", "brief.calendar"].contains(name) {
             guard let window, let controller = marginWindows?.controllers.first(where: { $0.id == window }) else { return }
             return briefPageAsked(name, payload, controller)
         }

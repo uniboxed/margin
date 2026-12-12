@@ -30,7 +30,7 @@ import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
-import { briefKey, previewReply, calendarReply } from '../ui/brief-settings.ts';
+import { briefKey, previewReply, calendarReply, briefActivity } from '../ui/brief-settings.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
 import type { Geometry } from '../ui/host.ts';
 import { createAppNotices, createGestureFeedback } from '../ui/app-feedback.ts';
@@ -1402,7 +1402,7 @@ function onMessage(msg: any) {
       const page = runtime?.ui.briefSession;
       if (!page || page.request !== msg.request || page.space !== msg.space) return;
       const at = Number.isFinite(msg.at) ? msg.at : undefined;
-      const briefSession = { ...page, enabled: msg.enabled === true, elsewhere: msg.elsewhere === true,
+      const briefSession = { ...page, activity: briefActivity(msg.activity), enabled: msg.enabled === true, elsewhere: msg.elsewhere === true,
         running: msg.running === true, changed: msg.changed === true, error: msg.error === true, at };
       let briefPreview = runtime?.ui.briefPreview;
       if (briefPreview?.automatic && (!briefSession.enabled || briefSession.changed)) briefPreview = null;

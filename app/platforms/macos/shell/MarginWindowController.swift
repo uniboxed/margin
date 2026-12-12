@@ -2100,10 +2100,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard size > 4096 else { return json }
         return String(json.prefix(200)) + "… (\(size) bytes)"
     }
-    func push(_ json: String, kept: Bool) {
+    func push(_ json: String, kept: Bool, kind: String = "pagePicture") {
         guard asked else { return } // its hello, when it asks, has this already
         pushes += 1
-        pushed.append(kept ? Self.pushedNote(json) : #"{"type":"pagePicture"}"#)
+        pushed.append(kept ? Self.pushedNote(json) : #"{"type":"\#(kind)"}"#)
         if pushed.count > 50 { pushed.removeFirst(pushed.count - 50) }
         webView.callAsyncJavaScript("marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { result in
             if case .failure(let error) = result { Diagnostics.warn("push into Margin's window failed: \(error.localizedDescription)") }

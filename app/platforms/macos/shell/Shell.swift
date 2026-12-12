@@ -245,6 +245,7 @@ final class Shell: ExtensionLinkDelegate {
         if let host, host.hasHosts || host.hasLeftSafariWindows, !hostQuitting { return stopHost { [weak self] in self?.stop(then: then) } }
         stopped = true
         briefSettings.morning.stop()
+        briefSettings.activity.stop()
         pollTimer?.invalidate()
         shortcuts.set(active: false)
         shortcuts.setQuitGuard(active: false)

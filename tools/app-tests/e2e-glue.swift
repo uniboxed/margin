@@ -755,6 +755,7 @@ func glueScenario() async {
   }
 
   // ---- an app that can't go full screen (Calculator): window mode, Margin's window its whole width below it ----
+  shell.briefSettings.activity.change("enable", space: first)
   let since3 = world.calls.count
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'perform', name: 'app.open', arg: { bundleId: '\(GlueHostWorld.calculator)' } }); return true")
   let calculator = HostTarget.app(GlueHostWorld.calculator).id
@@ -810,9 +811,12 @@ func glueScenario() async {
     check("the active app row opens the native chat through the sidebar", opened, "item \(String(describing: at))")
     let panel = shell.chatPanel
     check("Ask Smart Intelligence opens over the hosted Calculator, without reading text",
-          panel != nil && panel?.parent === c.panel && panel?.source.number == calcWindow && panel?.chat.attachment == "")
+          panel != nil && panel?.parent === c.panel && panel?.source.number == calcWindow && panel?.source.title == "Calculator" && panel?.chat.attachment == "")
     panel?.close()
     check("the conversation closes with no retained panel", shell.chatPanel == nil)
+    let apps = shell.briefSettings.activity.snapshot(space: first)["apps"] as? [JSONObject] ?? []
+    check("the hosted Calculator appears once in this space’s recap", apps.count == 1 && apps.first?["name"] as? String == "Calculator", "\(apps)")
+    shell.briefSettings.activity.change("disable", space: first)
   }
   c.pointerMoved(CGPoint(x: calcPage.minX + 20, y: calcPage.minY + 20), buttonsDown: false)
   let aroundCalc = c.panel.ignoresMouseEvents

@@ -208,6 +208,10 @@ export function installSettings(rt: Rt) {
       // a tier's AI tested (its line says what came of it).
       if (f && id === 'briefOpen') return rt.host.perform?.('brief.open') === true;
       const page = rt.ui.briefSession;
+      if (f && page && (id === 'briefApps' || id === 'briefClearSaved')) {
+        const action = id === 'briefClearSaved' ? 'clear' : page.activity?.enabled ? 'disable' : 'enable';
+        return rt.host.perform?.('brief.activity', { request: page.request, space: page.space, action }) === true;
+      }
       if (f && page && id === 'briefMorning') {
         return rt.host.perform?.('brief.morning', { request: page.request, space: page.space, enable: !page.enabled }) === true;
       }

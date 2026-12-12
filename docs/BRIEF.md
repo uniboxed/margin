@@ -213,13 +213,27 @@ Intelligence…** (⌃⌘I) opens the same panel. It starts with the app name or
 choices below apply to provider tests. This chat always runs on the Mac.
 
 Select a passage and choose **Attach selection**, or use **Attach page excerpt** on a website.
-Review the attached text (up to 1,800 characters) before sending a question. An app can share a
-selection only if it exposes that selection through Accessibility in the hosted window. You can
-also paste text into the question. Changing the attachment clears previous answers.
+In a native app, **Attach editor excerpt** requests the first 1,800 characters of a focused text
+area through Accessibility. The editor must support range reads in the hosted window. If it doesn't,
+try selecting a passage, or paste text in the composer and click **Use as passage**. Changing the attachment
+clears previous answers. Follow-ups use at most two earlier exchanges. Closing the panel or changing
+the hosted source clears the conversation.
 
-Follow-ups include at most two previous exchanges. Closing the panel or changing the hosted source
-clears the conversation. These exchanges do not become Brief entries. Chat takes no screenshots,
-keeps no activity log and cannot act on your behalf.
+### Summaries and app activity
+
+1. Review the attached text (up to 1,800 characters) and press **Summarize for Brief**. The on-device
+   model gets the attached passage and source label, with no earlier questions or answers.
+2. Check the sentence against the attachment. **Add to Brief** saves the sentence, its source label
+   and the time in this space. The attachment and conversation stay out of the Brief.
+3. Open **Settings › Smart Intelligence › Open Brief**. **Clear saved summaries** removes this
+   space’s summaries. The most recent eight per space (up to 32 across spaces) last until quit.
+
+On the same page, **Include app activity** opts this space into a separate session recap. Margin
+lists up to eight recently shown native apps with their last display times. It observes which
+app Margin shows, never infers a document edit or how long you worked, and never reads application
+text for this list. **Stop and clear app activity** removes the list and stops observation in this
+space. Explicitly saved summaries remain separate. Both the opt-in and the records clear on quit.
+Neither feature needs Automation, screen recording or an account connection.
 
 ### Checking the AI
 

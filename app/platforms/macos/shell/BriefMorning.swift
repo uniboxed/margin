@@ -13,7 +13,7 @@ final class BriefMorning {
     private var result: JSONObject?
     private var running = false
     private var generation = 0
-    private var pages: [Int: Int] = [:]
+    private var pages: [Int: (request: Int, space: String)] = [:]
     var battery: () -> Double? = { charge() }
 
     private static func charge() -> Double? {
@@ -58,7 +58,7 @@ final class BriefMorning {
     }
 
     func show(_ shell: Shell, window: Int, request: Int, current: String, enable: Bool?) {
-        pages[window] = request
+        pages[window] = (request, current)
         if let enable, enable != (space == current) {
             space = enable ? current : nil
             defaults?.set(space, forKey: key)
@@ -97,11 +97,18 @@ final class BriefMorning {
         Set((value["groups"] as? [JSONObject] ?? []).flatMap { ($0["tabs"] as? [JSONObject] ?? []).compactMap { $0["id"] as? String } })
     }
 
-    private func publish(_ shell: Shell) {
+    func changeActivity(_ shell: Shell, window: Int, request: Int, space: String, action: String) {
+        guard let page = pages[window], page.request == request, page.space == space else { return }
+        shell.briefSettings.activity.change(action, space: space)
+        publish(shell)
+    }
+
+    func publish(_ shell: Shell) {
         let windows = shell.marginWindows?.controllers ?? []
         pages = pages.filter { id, _ in windows.contains { $0.id == id && $0.marginPage == "brief" } }
         for controller in windows {
-            guard let request = pages[controller.id], let current = shell.briefSpace(controller.id) else { continue }
+            guard let page = pages[controller.id], let current = shell.briefSpace(controller.id), page.space == current else { continue }
+            let request = page.request
             let enabled = current == space
             var message: JSONObject = ["type": "briefPage", "space": current, "request": request, "enabled": enabled,
                                        "elsewhere": !enabled && space != nil, "running": enabled && running]
@@ -114,7 +121,8 @@ final class BriefMorning {
                     message["changed"] = true
                 }
             }
-            if let json = jsonString(message) { controller.push(json) }
+            message["activity"] = shell.briefSettings.activity.snapshot(space: current)
+            if let json = jsonString(message) { controller.push(json, kept: false, kind: "briefPage") }
         }
     }
 }
@@ -130,6 +138,11 @@ extension Shell {
         }
         guard controller.marginPage == "brief", let request = payload["request"] as? Int,
               let space = payload["space"] as? String, space == briefSpace(window) else { return }
+        if name == "brief.activity" {
+            guard let action = payload["action"] as? String else { return }
+            briefSettings.morning.changeActivity(self, window: window, request: request, space: space, action: action)
+            return
+        }
         if name == "brief.calendar" {
             Task { [weak self, weak controller] in
                 guard let self else { return }

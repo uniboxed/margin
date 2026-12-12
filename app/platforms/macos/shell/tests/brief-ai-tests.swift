@@ -40,7 +40,7 @@ func briefAITests() {
         chat.draft = " "
         chat.send()
         check("chat: no read or model request on open or whitespace", !chat.busy && calls.isEmpty && chat.attachment.isEmpty)
-        chat.attach(page: true)
+        chat.attach(excerpt: true)
         check("chat: a limited preview before sending", settled() && chat.attachment.count == 1800 && calls.isEmpty)
         chat.draft = "Which fruit?"
         chat.send()
@@ -52,7 +52,19 @@ func briefAITests() {
         chat.draft = "What colour?"
         chat.send()
         check("chat: a follow-up carries its prior exchange", settled() && (calls.last?["prompt"] as? String)?.contains("Apples.") == true)
+        var saved: [String] = []
+        chat.save = { saved.append($0) }
+        if let id = chat.turns.last?.id { chat.saveSummary(id) }
+        chat.draft = "Keep my draft"
+        chat.send(summary: true)
+        check("brief summary: attachment only, no prior exchange or pending draft, no implicit save",
+              settled() && chat.turns.last?.summary == true && saved.isEmpty && chat.draft == "Keep my draft"
+              && !(calls.last?["prompt"] as? String ?? "").contains("Apples.") && !(calls.last?["prompt"] as? String ?? "").contains("Keep my draft"))
+        if let id = chat.turns.last?.id { chat.saveSummary(id); chat.saveSummary(id) }
+        check("brief summary: only a reviewed summary can be added once", saved == ["Apples."])
         chat.detach()
+        chat.send(summary: true)
+        check("brief summary: no excerpt, no request", !chat.busy)
         check("chat: detaching drops the passage and history", chat.attachment.isEmpty && chat.turns.isEmpty)
         chat.draft = "Late answer"
         chat.send()
@@ -60,7 +72,7 @@ func briefAITests() {
         check("chat: a changed tab drops an answer", settled() && chat.turns.isEmpty && chat.draft.isEmpty)
         here = true
         let before = calls.count
-        chat.attach(page: true)
+        chat.attach(excerpt: true)
         chat.stop()
         chat.draft = "Cancelled"
         chat.send()
@@ -70,6 +82,58 @@ func briefAITests() {
         check("chat: stopping restores the question and ignores a late answer", chat.draft == "Cancelled" && chat.turns.isEmpty && !chat.busy)
         chat.clear()
         check("chat: clear discards the draft", chat.draft.isEmpty)
+        chat.draft = "A pasted passage"
+        chat.useDraft()
+        check("summary: explicit paste fallback, no app read", chat.draft.isEmpty && chat.attachment == "A pasted passage" && reads == 1)
+        chat.send(summary: true)
+        let completed = settled()
+        here = false
+        if let id = chat.turns.last?.id { chat.saveSummary(id) }
+        check("summary: can't save after changing the source", completed && saved == ["Apples."])
+        let editor = SmartChat(source: source, available: true, current: { true }, read: { _ in nil }, run: { _ in [:] })
+        editor.draft = "An earlier attachment"
+        editor.useDraft()
+        editor.attach(excerpt: true)
+        let limit = Date().addingTimeInterval(2)
+        while editor.busy && Date() < limit { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        check("summary: unsupported reads leave no earlier passage for a later request", editor.attachment.isEmpty && !editor.notice.isEmpty)
+    }
+
+    do {
+        let a = BriefActivity()
+        func list(_ key: String, _ space: String = "home") -> [JSONObject] {
+            a.snapshot(space: space)[key] as? [JSONObject] ?? []
+        }
+        func show(_ n: Int, _ at: Double) {
+            a.record(space: "home", bundle: "test.\(n)", name: "Example \(n)", at: at)
+        }
+        show(1, 1)
+        check("app recap: off by default", list("apps").isEmpty)
+        a.change("enable", space: "home")
+        show(1, 1)
+        show(2, 2)
+        show(1, 3)
+        check("app recap: most recently shown first, one entry per app, only in its space",
+              list("apps").count == 2 && list("apps").first?["at"] as? Double == 3 && list("apps", "work").isEmpty)
+        for i in 3...150 { show(i, Double(i)) }
+        check("app recap: only the most recent eight displayed", list("apps").count == 8)
+        a.save(space: "work", title: "Other", text: "Private", at: 1)
+        for i in 1...12 { a.save(space: "home", title: "Document", text: "Sentence \(i)", at: Double(i)) }
+        a.save(space: "home", title: "Document", text: "Sentence 12", at: 13)
+        a.save(space: "home", title: "Document", text: String(repeating: "a", count: 401), at: 14)
+        a.change("disable", space: "home")
+        show(1, 15)
+        check("app recap: disabling clears only app records, saved summaries bounded and deduplicated",
+              list("apps").isEmpty && list("summaries").count == 8 && list("summaries").first?["at"] as? Double == 13
+              && list("summaries")[1]["text"] as? String == "Sentence 11")
+        a.change("clear", space: "home")
+        check("app recap: clear only this space", list("summaries").isEmpty && list("summaries", "work").count == 1)
+        a.forgetMissingSpaces(["home"])
+        check("app recap: forgotten with its space", list("summaries", "work").isEmpty)
+        a.change("enable", space: "home")
+        show(1, 1)
+        a.stop()
+        check("app recap: quit clears activity and consent", list("apps").isEmpty && a.snapshot(space: "home")["enabled"] as? Bool == false)
     }
 
     // Opening a local Brief source in an isolated library. No session or browser is connected.

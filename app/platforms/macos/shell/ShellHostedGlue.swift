@@ -196,7 +196,10 @@ extension Shell {
             // A host just shown: the engine's poll every 0.1 s for the next two seconds, beside the shell's own (macOS's
             // own full-screen change can still finish after the show: a window that ends up in no Space, or off the
             // screen, is brought back at the first read: 2026-11-17, check10).
-            if case .shown = event { self?.pollAfterShow() }
+            if case .shown = event {
+                self?.pollAfterShow()
+                if let self { self.briefSettings.activity.changed(self) }
+            }
             // Any event of the engine's: the shell's own read, which then goes on every `restPoll` while something is
             // hosted. (Found on the real screen, 2026-11-17: with only apps hosted and no browser's copy linked nothing
             // had started the reads, so the poll that brings a strayed window back, lets another window in front and
@@ -297,8 +300,19 @@ extension Shell {
             session?.windowClosed(id, quitting: quitting)
         }
         let changed = session.onChange
-        session.onChange = { [weak self] in changed?(); self?.chatPanel?.checkSource() }
-        library.observe { [weak self] _ in self?.chatPanel?.checkSource() }
+        session.onChange = { [weak self] in
+            changed?()
+            guard let self else { return }
+            self.chatPanel?.checkSource()
+            self.briefSettings.activity.changed(self)
+        }
+        library.observe { [weak self] collections in
+            guard let self else { return }
+            self.chatPanel?.checkSource()
+            if collections.contains("spaces") {
+                self.briefSettings.activity.forgetMissingSpaces(Set(self.library.spaces().map(\.id)))
+            }
+        }
         session.window = { [weak windows] id in
             guard let windows else { return nil }
             if let id { return windows.controllers.first { $0.id == id } }

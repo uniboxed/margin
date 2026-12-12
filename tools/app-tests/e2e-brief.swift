@@ -23,13 +23,17 @@ func briefScenario() async {
     let chat = SmartChat(source: source, available: true, current: { true },
                          read: { _ in "The orchard opens on Tuesday. The fruit stall opens on Thursday." },
                          run: { call in await BriefRunner.perform(call) })
-    chat.attach(page: true)
+    chat.attach(excerpt: true)
     let attached = await until(2) { !chat.busy }
     chat.draft = "On which day does the fruit stall open? Give only the day."
     chat.send()
     let replied = await until(55) { !chat.busy }
     check("chat: Apple's on-device model answers from the explicitly attached sample",
           attached && replied && chat.turns.first?.answer.lowercased().contains("thursday") == true)
+    chat.send(summary: true)
+    let summarized = await until(55) { !chat.busy }
+    check("brief: Apple's model writes a short summary from the attachment", summarized && chat.turns.last?.summary == true
+          && chat.turns.last?.answer.lowercased().contains("thursday") == true)
     chat.clear()
   }
   var calls = 0
@@ -211,6 +215,24 @@ func briefScenario() async {
     return check("brief: opens a dedicated tab", false, "\(String(describing: c.marginPage)) \(c.asks.suffix(3))")
   }
   check("brief: opening the page requests neither Calendar nor a morning run", c.marginPage == "brief" && calendarReads == 0 && calls == 5)
+  let activity = shell.briefSettings.activity
+  let sample = "The fruit stall opens on Thursday."
+  activity.save(space: space, title: "Sample editor", text: sample, at: now)
+  activity.save(space: "other", title: "Elsewhere", text: "Other space only", at: now)
+  shell.briefSettings.morning.publish(shell)
+  check("brief: only this space’s saved summary reaches the page",
+        await waitJS(web, "return document.body.innerText.includes('The fruit stall opens') && !document.body.innerText.includes('Other space only')"))
+  check("brief: saved text stays out of the push history", !c.pushed.contains { $0.contains(sample) })
+  await click(control("Include app activity"), 20)
+  check("brief: app recording needs a separate press", await waitJS(web, "return !!\(control("Stop and clear app activity"))"))
+  activity.record(space: space, bundle: "test.example", name: "Example Editor", at: now)
+  shell.briefSettings.morning.publish(shell)
+  check("brief: app names are shown without a model run", await waitJS(web, "return document.body.innerText.includes('Example Editor')") && calls == 5)
+  await click(control("Stop and clear app activity"), 21)
+  check("brief: stopping clears the apps and keeps explicitly added summaries",
+        await waitJS(web, "return !document.body.innerText.includes('Example Editor') && document.body.innerText.includes('The fruit stall opens')"))
+  await click(control("Clear saved summaries"), 22)
+  check("brief: saved summaries can be removed", await waitJS(web, "return !document.body.innerText.includes('The fruit stall opens')"))
   await click(control("Show calendar"), 12)
   check("brief: calendar denial leaves the page usable", await waitJS(web, "return document.body.innerText.includes('Privacy & Security')"))
   await click(control("Show calendar"), 13)

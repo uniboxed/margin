@@ -477,8 +477,9 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     func mainWindow(pid: pid_t) async -> Int? { await appWindow(pid, kAXMainWindowAttribute) }
-    // One explicit selection read. Never fall back to the whole field or another window.
-    func chatSelection(pid: pid_t, window: Int) async -> String? {
+    // A selection or the start of the focused text area, only on a native attachment press.
+    // If the editor doesn't support a bounded range read, never fall back to its entire value.
+    func chatText(pid: pid_t, window: Int, excerpt: Bool) async -> String? {
         guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
@@ -491,7 +492,19 @@ nonisolated final class HostAX: @unchecked Sendable {
                       hostWindowNumber(owner as! AXUIElement, &number) == .success, Int(number) == window,
                       self.attr(field, kAXSubroleAttribute) as? String != kAXSecureTextFieldSubrole,
                       self.attr(field, "AXProtectedContent") as? Bool != true,
-                      let text = self.attr(field, kAXSelectedTextAttribute) as? String else { return c.resume(returning: nil) }
+                      self.attr(owner as! AXUIElement, "AXProtectedContent") as? Bool != true else { return c.resume(returning: nil) }
+                if !excerpt {
+                    let text = self.attr(field, kAXSelectedTextAttribute) as? String
+                    return c.resume(returning: text.map { String($0.prefix(1800)) })
+                }
+                guard self.attr(field, kAXRoleAttribute) as? String == kAXTextAreaRole,
+                      let length = self.attr(field, kAXNumberOfCharactersAttribute) as? Int, length > 0 else { return c.resume(returning: nil) }
+                var range = CFRange(location: 0, length: min(1800, length))
+                var value: CFTypeRef?
+                guard let parameter = AXValueCreate(.cfRange, &range),
+                      AXUIElementCopyParameterizedAttributeValue(field, kAXStringForRangeParameterizedAttribute as CFString,
+                                                                 parameter, &value) == .success,
+                      let text = value as? String else { return c.resume(returning: nil) }
                 c.resume(returning: String(text.prefix(1800)))
             }
         }

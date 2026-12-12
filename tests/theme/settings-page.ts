@@ -108,6 +108,8 @@ export async function settingsPageChecks(page: Page) {
   assert.deepEqual(await text('.brief-page h1'), ['Brief']);
   assert.equal(await count('.brief-page select, .settings-nav'), 0);
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.page');
+  await page.locator('.brief-page button').filter({ hasText: 'Include app activity' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.activity');
   await page.locator('.brief-page button').filter({ hasText: 'Show calendar' }).click();
   assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.calendar');
   await page.locator('.brief-page button').filter({ hasText: 'Enable morning updates' }).click();

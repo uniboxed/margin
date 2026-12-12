@@ -1136,6 +1136,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           return true;
         case 'brief.open':
         case 'brief.page':
+        case 'brief.activity':
         case 'brief.morning':
         case 'brief.calendar':
         case 'brief.digest':

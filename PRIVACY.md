@@ -5,6 +5,15 @@ browsing anywhere.
 
 ## What stays on your device
 
+- **Smart Intelligence on Mac** can summarize a selection or excerpt that you attach. The on-device
+  model receives the text and its app name or page title. Closing chat clears the conversation.
+  Only **Add to Brief** keeps a reviewed summary with its source label and time in this space.
+  **Clear saved summaries** removes them. Margin keeps up to eight per space, 32 in all, in memory.
+- **Include app activity** on the Brief page is off by default. Turning it on records the names,
+  identifiers and last display times of native apps shown in that space (up to 128 records across
+  spaces). It reads no document contents. **Stop and clear app activity** clears that space’s list.
+  Quitting clears the app lists, the opt-in and the saved summaries.
+
 - **Your spaces, pinned tabs, folders, archive and settings** are kept in the browser's own extension storage and,
   on a Mac, in Margin.app's folder (`~/Library/Application Support/Margin/`). They never leave your computer, except
   through your browser's own sync if you use it.

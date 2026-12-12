@@ -3,7 +3,7 @@
 // on, in Margin.app's own window on the Mac only, and its category drawn only there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefArg, calendarReply, previewReply, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
+import { briefActivity, briefArg, calendarReply, previewReply, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
 import { settingsFields, fieldsIn, categoryOf } from '../app/shared/ui/settings-form.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
@@ -225,4 +225,25 @@ test('Brief controls discard extra payloads and calendar events belong to one pa
   const fields = settingsFields({}, { briefAi: said({}) }, { briefSession: updated });
   assert.ok(fields.some((f) => f.label === 'Hide calendar'));
   assert.ok(!fields.some((f) => f.id.startsWith('briefAi')));
+});
+
+test('Brief app recap accepts only bounded labels and valid times, with separate consent for app names', () => {
+  const page = { space: 'work', request: 42 };
+  assert.equal(briefArg('brief.activity', { ...page, action: 'save', text: 'unexpected' }), null);
+  for (const action of ['enable', 'disable', 'clear']) {
+    assert.deepEqual(briefArg('brief.activity', { ...page, action, title: 'unexpected' }), { ...page, action });
+  }
+  const at = 1790000000000;
+  const apps = [{ name: 'Editor', at }, { name: 'Bad', at: Infinity }];
+  const summaries = [{ title: 'One', text: 'A sample summary.', at }, { title: 'Bad', text: {}, at }];
+  assert.deepEqual(briefActivity({ apps }).apps, []);
+  const activity = briefActivity({ enabled: true, apps, summaries });
+  assert.equal(activity.apps.length, 1);
+  assert.equal(activity.summaries.length, 1);
+  assert.match(activity.summaries[0], /One .*A sample summary/);
+  assert.equal(briefActivity({ summaries: Array(20).fill(summaries[0]) }).summaries.length, 8);
+  const fields = settingsFields({}, { briefAi: said({}) }, { briefSession: { ...page, activity } });
+  assert.ok(fields.some((f) => f.label === 'Stop and clear app activity'));
+  assert.ok(fields.some((f) => f.id === 'briefAppRecap' && f.label.includes('Editor')));
+  assert.ok(fields.some((f) => f.id === 'briefSaved:0' && f.label.includes('A sample summary')));
 });
