@@ -142,6 +142,13 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
   - [ ] **Over a split (M2.7):** in a split of a web page and an app, Shift+click a link in the web pane → the card over both panes, both still visible (dimmed) at their places; ⌘W → only the card closes, the split stays with the pane that had the keys focused; open it again and drag the sidebar's edge → the panes and the card all land at their new places; click the dim → the card goes, the split stays. Log: `layout: 3 item(s) shown`, then `layout: 2 item(s) shown`.
   - [ ] **Card over a split, the card window's FIRST open (fix/screen-card):** quit Safari's card window first (or start fresh); a STACKED split [web page (main), Notes below], main focused; Shift+click a link in main → the card's page shows the linked page only (never main's page in its top half), no dark stripe across it where the panes meet, and with the pointer left still where it was (just above the card's page, under its bar) no Safari tooltip ("Tab Group picker") appears. Window server order (front to back) must have the card's window and its toolbar above main's. A line `focused, not in front of the other visible hosts once fronted … raised again` in the log means a raise didn't take (say so). Then add a third pane (Add to Split View): its window in front, its own band above it, the keys in it.
 - [ ] **M2.6 Link Rules:** Right-click a tab → `Always Open <host> in This Space` adds a link rule. Open a link matching that host from another Space → tab auto-routes and switches to the target Space. Edit/disable/remove rules in library/settings.
+- [ ] **Live page resize in a hosted Safari tile.** Use a Google results tab and a page with wrapping text.
+  Drag the sidebar slowly and quickly on both sides, reverse direction, then release. Check the divider between
+  two tabs side by side and stacked. The page should change size during the drag, keep its text scale and end
+  aligned with the frame. Try a link at each edge. Switch between two spaces with different page widths in both
+  directions, including a second switch before the first finishes. Watch for a dark strip, repeated flicker or a
+  final jump. Try Reduce Motion too. Check that CPU settles after release and memory stays stable over repeated runs.
+  Compare the page's own changes with the window bounds in Margin's `host: live resize` log.
 - [ ] **M2.7 Split View in Margin.app (docs/PEEK-SPLIT.md §4, feat/split).** Read Margin's log alongside:
   `/usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.unibox.margin"'` (or `scripts/margin-log.sh 10`).
   Each step says what the log should have; "nothing" lines must not appear.

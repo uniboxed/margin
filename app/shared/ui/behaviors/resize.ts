@@ -25,9 +25,8 @@
 // (`perform('sidebar.resizing', { on })`, once each per drag or reset: the
 // first change of the width, and the end, after the page's last place was
 // measured and reported). Margin.app's window hosting another app's window
-// above its page area holds that window's placing until then (a full-screen
-// one is placed again only once: app/platforms/macos/shell/HostedSession.swift
-// sidebarResizing); other hosts ignore it. Not while Margin's window is a tile
+// above its page area follows live where supported and places it once at
+// the final width (session/page_area.rs sidebar_resizing). Not while Margin's window is a tile
 // beside a hosted one (the host marks the theme's root `m-sidebar-fixed`,
 // which hides the handle too: ui/host-app.ts sidebarFixed).
 import type { Rt } from '../runtime.ts';
@@ -39,6 +38,37 @@ export function installResize(rt: Rt) {
   const { view, theme } = rt;
   let drag: { el: Element, pointerId: number, startX: number, start: number, width: number, k: number, told: boolean, page: number | null } | null = null;
   let warned = false;
+
+  // An opt-in for docked themes whose sidebar width and page inset are the same length. Changing an
+  // inherited CSS variable invalidates every tab's style in WebKit. Size just the marked boxes instead.
+  // A full render (including a state push mid-drag) applies the real settings sheet and drops the overrides.
+  type Box = { el: HTMLElement | SVGElement, prop: 'width' | 'left' | 'right' };
+  let boxes: Box[] | null = null;
+  function clearBoxes() {
+    if (!boxes) return;
+    for (const { el, prop } of boxes) el.style.removeProperty(prop);
+    boxes = null;
+  }
+  function sizeBoxes() {
+    const vm = rt.vm;
+    if (!drag || !vm || !rt.host.appWindow || vm.launcher || vm.window.sidebar !== 'open'
+        || vm.library.open || vm.palette.open || vm.notice || vm.preview || view.rootElement()?.hasAttribute('m-library-swipe')) {
+      clearBoxes();
+      return false;
+    }
+    if (!boxes) {
+      const side = vm.window.side === 'right' ? 'right' : 'left';
+      boxes = view.marked('m-resize-box').map((el) => ({
+        el, prop: el.getAttribute('m-resize-box') === 'width' ? 'width' : side,
+      }));
+      // Leave a box already positioned by another behavior alone.
+      if (boxes.some(({ el, prop }) => el.style.getPropertyValue(prop))) boxes = [];
+    }
+    if (!boxes.length) return false;
+    const px = `${drag.width}px`;
+    for (const { el, prop } of boxes) el.style.setProperty(prop, px);
+    return true;
+  }
 
   const spec = () => theme.manifest?.settings?.[SETTING] ?? null;
   const px = (v: unknown) => (typeof v === 'number' ? v : parseFloat(String(v ?? '')));
@@ -118,6 +148,7 @@ export function installResize(rt: Rt) {
     if (!drag || (e?.pointerId != null && e.pointerId !== drag.pointerId)) return;
     const { el, width, told, start, page } = drag;
     drag = null;
+    clearBoxes();
     el.classList.remove('m-resizing');
     view.rootElement()?.classList.remove('m-resizing');
     try { el.releasePointerCapture(e.pointerId); } catch {}
@@ -141,6 +172,9 @@ export function installResize(rt: Rt) {
   });
 
   return {
+    sizeBoxes,
+    afterRender: clearBoxes,
+    destroy: clearBoxes,
     busy: () => drag != null,
     /** The width now, in px (live while dragged). */
     width: () => (drag ? drag.width : current()),

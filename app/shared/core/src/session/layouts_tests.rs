@@ -500,16 +500,32 @@ fn a_host_gone_out_of_every_layout_its_focus_back_to_main() {
 }
 
 #[test]
-fn a_follow_with_a_size_kept_takes_it_as_it_begins_before_any_frame_moves() {
+fn a_theme_switch_gives_safari_a_head_start_then_follows_each_width_in_both_directions() {
     let (s, world, _) = session();
     world.follows.set(true);
     s.core().set_hosting(Some(1));
     *world.shown.borrow_mut() = Some("safari:s-default".into());
     let keep = json!({ "width": 1262, "height": 941 });
-    // (A theme switch's card motion: the window at the size kept at once, where its page area is, no frame said.)
+    // Start under the old card before it moves. Each step grows toward the target, never past it.
     s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true, "keep": keep }));
     assert_eq!(s.drag(), (Some(1), true));
-    assert_eq!(named(&acts(&world), "follow"), [json!(["follow", 1262.0, []])]);
+    assert_eq!(named(&acts(&world), "follow"), [json!(["follow", 1250.0, []])]);
+    let step = |width: f64, expected: f64| {
+        world.placement.borrow_mut().as_mut().unwrap().page.width = width;
+        assert_eq!(s.page_rect(1, &Frame::Ports), PageRect::Followed);
+        assert_eq!(named(&acts(&world), "follow"), [json!(["follow", expected, []])]);
+    };
+    step(1250.0, 1254.0);
+    step(1256.0, 1258.0);
+    step(1262.0, 1262.0);
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
+    acts(&world);
+    // A switch back while the previous placement is queued. Height grows while width shrinks.
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true, "keep": keep }));
+    acts(&world);
+    step(1258.0, 1258.0);
+    step(1252.0, 1252.0);
+    step(1244.0, 1244.0);
     s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
     acts(&world);
     // (No size kept, a drag of the sidebar's edge: nothing until its first frame.)
@@ -523,6 +539,13 @@ fn a_follow_with_a_size_kept_takes_it_as_it_begins_before_any_frame_moves() {
     assert!(named(&acts(&world), "follow").is_empty());
     s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
     world.pane_band.set(None);
+    acts(&world);
+    // Other apps retain their original fixed-size motion.
+    *world.shown.borrow_mut() = Some("app:com.a".into());
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true, "keep": keep }));
+    assert_eq!(named(&acts(&world), "follow"), [json!(["follow", 1262.0, []])]);
+    step(1252.0, 1262.0);
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
     acts(&world);
     // (Not followed live (the engine says so): held, nothing sent.)
     world.follows.set(false);

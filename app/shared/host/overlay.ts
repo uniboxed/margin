@@ -429,9 +429,13 @@ const SPLIT_ATTRS = new Set(['style', 'aria-valuenow', 'aria-valuemin', 'aria-va
 const watcher = new MutationObserver((records) => {
   // (The page's own hover marks change nothing measured: m-hover alone, nothing to do.)
   if (records.every((r) => r.type === 'attributes' && (r.attributeName === HOVER_ATTR || r.attributeName === HOVER_OFF))) return;
+  // The sidebar already measures these boxes once a frame. Pointer capture lasts until
+  // release, when the root class changes and hit testing and the final layout refresh.
+  if (records.every((r) => r.attributeName === 'style' && (r.target as Element).hasAttribute('m-resize-box'))
+      && runtime?.view.rootElement()?.classList.contains('m-resizing')) return;
   // (A split's panes sized again, a divider's frame of a drag: measured and reported by the drag itself, ui/behaviors/
   // split.ts; what takes the pointer read once the dividers are still. Nothing else per frame.)
-  if (records.every((r) => r.type === 'attributes' && SPLIT_ATTRS.has(r.attributeName ?? '') && ((r.target as Element).localName === 'm-pane' || (r.target as Element).localName === 'm-divider'))) return hitsAfter(150);
+  if (records.every((r) => r.type === 'attributes' && SPLIT_ATTRS.has(r.attributeName ?? '') && ((r.target as Element).localName === 'm-pane' || (r.target as Element).localName === 'm-divider' || (r.target as Element).localName === 'm-split-group'))) return hitsAfter(150);
   // (A space swipe's frame: its slide's offset and the colour of the space coming in, ui/behaviors/swipe.ts draw. Nothing
   // measured moves (the slide is a transform, the colour a colour): only the colour round the page's corners followed.
   // All measured again as it ends (its class goes). Measured every frame, it laid the whole page out each frame, 2-4 ms
@@ -1128,22 +1132,16 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       // (A page of Margin's own in the card (Settings, the launcher, a loader), no window of an app's: the new theme's
       // ground drawn whole under it while the card grows into its new place, never nothing (runtime.ts ownGround).)
       if (!app.pageHosted && hostedBox == null && runtime?.ownGround(true, newFills?.find((f) => typeof f === 'string') ?? null)) grounded.by = runtime;
-      // The hosted window follows the card's layouts from here, as a drag of the sidebar's edge, at the motion's largest
-      // page area's size all the while: moved with the card each frame, never resized frame by frame (`keptSize`).
+      // The largest page area lets a Safari tile draw ahead where the card grows.
+      // Hosts without live reflow keep that size until the card reaches its destination.
       const keep = keptSize(before, g);
       following = app.perform('sidebar.resizing', { on: true, keep }) === true;
       const was = holeOf(before);
       windowGrows = !!keep && (keep.width > was.width + 0.5 || keep.height > was.height + 0.5);
       return true;
     },
-    // The hosted window takes the size it keeps (its first frame's layout, said as the card's first frame is: the old
-    // card's place) before the card moves: a browser draws its page at a new size a frame or two after its window takes
-    // it, its window's own background past the old size meanwhile. Taken as the card moved (both in the same frame),
-    // the card's new part showed that background as a strip along its edge until the page was drawn, then the page laid
-    // out again inside the card already changing (2026-12-11, Tirth: the new space's border shown "before the prev space
-    // content view resizes"). Held so, the page's new size drawn under the old card first, past which it's still
-    // covered; then the card. Two frames' turns of the display (the app follows within one, ~3 ms; the page drawn in
-    // the next), each at most 100 ms (a page given no frames). A window that keeps its size: nothing to wait for.
+    // Give the browser time to draw the first increase under the old card before
+    // uncovering that edge. A window given no frames waits at most 100 ms per turn.
     async settle() {
       if (!following || !windowGrows) return;
       await nextFrame();
