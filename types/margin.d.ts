@@ -182,6 +182,7 @@ export interface Settings {
   favoritesScope?: 'global' | 'profile';
   /** Auto-open external-domain links from Pinned tabs and Favorites in Peek (default true) */
   autoPeekPins?: boolean;
+  swipeFeedback?: 'off' | 'subtle' | 'enhanced';
   /** Edit Theme Color's ticks (M2.9 step 6): haptics on a trackpad (Margin.app), a click, or nothing. */
   pickerFeedback?: 'auto' | 'haptics' | 'sound' | 'off';
   /** Which side Margin's sidebar is on, where the theme draws it there (app/shared/ui/sidebar-side.ts; default left). */

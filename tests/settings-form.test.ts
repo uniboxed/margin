@@ -177,6 +177,20 @@ test('Space transition (Settings › Appearance): offered where Margin.app takes
   assert.equal(saveField(mac.spaceTransition, 'cloth', {}), null, 'the one chosen already: nothing to save');
 });
 
+test('Swipe Feedback defaults to Enhanced on supported hosts and saves only valid modes', () => {
+  const field = (value: unknown) => byId(settingsFields({ swipeFeedback: value }, { ...SAFARI, haptics: true })).swipeFeedback;
+  assert.equal(byId(settingsFields({}, SAFARI)).swipeFeedback, undefined);
+  assert.equal(categoryOf('swipeFeedback'), 'appearance');
+  for (const value of [undefined, null, 'strong', 1]) assert.equal(field(value).value, 'enhanced');
+  assert.deepEqual(field('subtle').options.map(o => [o.id, o.selected]), [['off', false], ['subtle', true], ['enhanced', false]]);
+  for (const value of ['off', 'subtle', 'enhanced']) {
+    const before = value === 'off' ? 'enhanced' : 'off';
+    assert.deepEqual((saveField(field(before), value, {}) as Saved).payload.patch, { swipeFeedback: value });
+    assert.equal(saveField(field(value), value, {}), null);
+  }
+  assert.equal(saveField(field('off'), 'strong', {}), null);
+});
+
 test('Edit Theme Color\'s ticks (M2.9 step 6): haptics offered only where Margin.app plays them; a value not offered shown as Automatic; saved as chosen', () => {
   const mac = byId(settingsFields({ pickerFeedback: 'haptics' }, { ...SAFARI, haptics: true })).pickerFeedback;
   assert.deepEqual(mac.options.map((o) => [o.id, o.selected]), [['auto', false], ['haptics', true], ['sound', false], ['off', false]]);

@@ -8,6 +8,7 @@
 // The same settings as the form before Margin 2 (themes/arcadia/newtab.js),
 // less keep-ready and the warm-up (gone in Margin 2 Phase 2 step 8) and the switch
 // log (development diagnostics). Pure: runs in Node.
+import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
@@ -183,6 +184,15 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     value: sideShown,
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
   }));
+  if (f.haptics) {
+    const swipeFeedback = swipeFeedbackSetting(s.swipeFeedback);
+    list.push(field({
+      id: 'swipeFeedback', kind: 'choice', label: 'Swipe Feedback',
+      help: 'Feel a tick as you swipe between spaces on a Force Touch trackpad. Enhanced adds an early tick on slow swipes and feedback at the edge.',
+      value: swipeFeedback,
+      options: Object.entries(SWIPE_FEEDBACK).map(([id, label]) => ({ id, label, selected: id === swipeFeedback })),
+    }));
+  }
   if (f.pageToolbar) {
     list.push(field({
       id: 'pageToolbar', kind: 'toggle', label: 'Show toolbar above the page',

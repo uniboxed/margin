@@ -195,12 +195,43 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.unmountRuntime());
       });
 
+      await t.test('enhanced swipe feedback follows the fingers and respects Off on the next gesture', async () => {
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800 }));
+        const ticks = () => page.evaluate(() => T.rtPerformed().filter(n => n.startsWith('haptic.')));
+        const atRest = () => page.waitForFunction(() => T.rtCount('.m-swiping, .m-settling') === 0, null, { timeout: scaled(3000) });
+        const flick = () => page.evaluate(() => {
+          T.rtWheelPhase('began');
+          T.rtTrackpadNow('.space-title .title', Array(24).fill(26));
+          T.rtWheelPhase('cancelled');
+          T.rtWheelPhase('momentum');
+          T.rtTrackpadNow('.space-title .title', Array(24).fill(-26));
+          T.rtWheelPhase('momentumEnd');
+        });
+        await flick();
+        await atRest();
+        assert.deepEqual(await ticks(), ['haptic.level'], 'one cue with no repeat on momentum or settle');
+        await page.evaluate(() => T.rtSettings({ swipeFeedback: 'off' }));
+        await flick();
+        await atRest();
+        assert.deepEqual(await ticks(), ['haptic.level'], 'no tick after turning feedback off');
+        // Wait for the cancelled swipe to return to zero. Catching its spring
+        // partway through intentionally skips cues already passed.
+        await page.evaluate(async () => {
+          T.rtSettings({ swipeFeedback: 'enhanced' });
+          T.rtWheelPhase('began');
+          await T.rtTrackpadRun('.space-title .title', Array(36).fill(8), 20);
+          T.rtWheelPhase('cancelled');
+        });
+        assert.deepEqual(await ticks(), ['haptic.level', 'haptic.alignment', 'haptic.level'], 'slow swipe after re-enabling');
+        await page.evaluate(() => T.unmountRuntime());
+      });
+
       // Dia's own feel for the space swipe (Tirth, 2026-11-20: Arc's first, then Dia's, its haptic "exactly";
       // shared/space-swipe.ts ARC and FEELS, from their code): half the fingers' distance; with the trackpad's phases
       // (Margin.app), held while the fingers rest and let go at the lift, never by a pause; Dia's tick past halfway; its
       // spring (0.25 s) played as one transition the browser runs; the next space shown as it lands.
       await t.test('space swipe, Dia\'s feel: half the distance, held while the fingers rest, let go at the lift, a tick past halfway, its spring as one animation, its end held', async (st) => {
-        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, replies: { setSpace: { shown: null } } }));
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, settings: { swipeFeedback: 'subtle' }, replies: { setSpace: { shown: null } } }));
         assert.equal((await page.evaluate(() => T.rtComputed('.margin-sidebar', '--m-swipe-feel')))?.trim(), 'dia', 'Arcadia asks for Dia\'s feel');
         // (Its switch told as a swipe's (`m-swipe-switch`): Margin's page holds the space's theme while a run of swipes goes on.)
         await page.evaluate(() => { (window as any).__swipeSwitches = []; document.addEventListener('m-swipe-switch', (e) => (window as any).__swipeSwitches.push((e as CustomEvent).detail?.spaceId)); });

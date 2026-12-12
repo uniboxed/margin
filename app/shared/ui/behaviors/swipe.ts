@@ -18,8 +18,8 @@
 // their spring (Arc 0.4 s, Dia 0.25 s) played as one CSS animation sampled at
 // 240 Hz (`--m-swipe-settle`, its time and a `linear()` easing, from
 // `--m-swipe-from`, under `m-settling`: the theme's moving part plays its own
-// keyframes with them, its end held), and with Dia's a haptic tick in Margin.app as
-// the nearer space changes. In Margin.app the trackpad's own phases say when
+// keyframes with them, its end held). For themes that enable trackpad feedback,
+// the user selects the cues in Appearance. The trackpad's own phases say when
 // the fingers touch and lift (`m-wheel-phase`, app/shared/host/overlay.ts):
 // let go at the lift, the momentum after it never moves the space, and fingers
 // resting mid-swipe keep it held, as in Arc. With Arc's or Dia's feel, fingers
@@ -46,6 +46,7 @@ import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { canScrollX } from '../../../../extension/shared/gestures.ts';
 import { createSpaceSwipe, settle, rubberBand, settleArc, rubberBandArc, rubberBandArcInverse, springArc, springKeyframes, switchEasing, ARC, FEELS, DEFAULTS as SWIPE } from '../../../../extension/shared/space-swipe.ts';
+import { createSwipeFeedback } from '../swipe-feedback.ts';
 import { View } from '../render.ts';
 
 export const SETTLE_MS = 220;
@@ -118,14 +119,14 @@ const touchedBetween = (p: Phases, from: number, to: number) => p.said.some((s) 
 export function installSwipe(rt: Rt) {
   const { view, doc, container } = rt;
   const tracker = createSpaceSwipe();
-  // `arc`: the theme's feel is Arc's or Dia's (`scale` its distance, `response` its spring's, `haptics` Dia's tick);
-  // `shown`: the offset drawn now; `detent`: the space nearest it (-1, 0, 1), its change a haptic tick.
+  // The theme selects the distance, spring response and whether the gesture supports feedback.
+  // Each new touch gets fresh feedback state, even when catching an ongoing settle.
   // `anchor`: the space drawn (the swipe's own); `origin`: the offset the gesture started from (where a settle was
   // caught; else 0), `rebase` its next event its base; `caught`: a caught settle, its gesture not started or let go
   // yet; `requested`: the space asked of the copy for it (at the lift, before the slide is in), `asked` that request
   // (its own switch as it lands takes it, never asking again: ui/runtime.ts switchSpace); `spring` and
   // `settledAt`: the settle under way (its curve, when it began, its `token`: a caught one's end never comes).
-  let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, position: string, overflow: string, clip: string, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, detent: number,
+  let swiping: { el: HTMLElement, neighbours: Record<string, string | undefined>, width: number, base: { offset: number, events: number }, settling: boolean, frame: number, offset: number, panes: HTMLElement[], bases: { left: number, top: number, width: number, height: number }[], ghosts: Record<string, HTMLElement[] | null>, position: string, overflow: string, clip: string, target: string | null, dispatched: boolean, arc: boolean, scale: number, response: number, haptics: boolean, shown: number, feedback: ReturnType<typeof createSwipeFeedback>,
     anchor: string | null, origin: number, rebase: boolean, caught: boolean, requested: string | null, asked: Promise<unknown> | null, spring: ReturnType<typeof springArc> | null, settledAt: number, token: number, blendFrame: number,
     /** The ends (Arc's): `endsArc` the theme asks for them, `libEnd` the Library's end (-1: before the first space; 1,
      *  the sidebar on the right: past the last, the pull then past the first), `libOpen` swiped from the Library, `creating` from Create a Space; `armed` the pull past PULL_ARM; `libFrame` the Library's settle; `libBase` the page's place before the Library moved it (its insets' left and right), `resizing` the host told the page area is moving (`setLibrary`). */
@@ -412,18 +413,6 @@ export function installSwipe(rt: Rt) {
     if (s.neighbours[toward]) ghost(s, String(toward));
     draw(s, shownFor(s, offset));
   }
-  // Dia's detent, checked at each of the trackpad's events as Dia does (not a frame later): the space nearest where it's
-  // drawn changed (past half its width, either way; its rounding Dia's `frinta`, the same for these places): the
-  // trackpad's alignment tick. Never past the first or last space, nor at a swipe's start or a catch (`detent` is the
-  // space nearest then: Dia sets its last detent at the start of each gesture).
-  function detentTick(s: NonNullable<typeof swiping>, offset: number) {
-    if (!s.haptics) return;
-    const near = Math.round(-shownFor(s, offset) / s.width);
-    const detent = near && s.neighbours[near > 0 ? 1 : -1] ? Math.sign(near) : 0;
-    if (detent === s.detent) return;
-    s.detent = detent;
-    rt.host.perform?.('haptic.alignment');
-  }
   // How far past the swiping part's left and right edges its slide shows (`--m-swipe-bleed: <left> <right>`, in px;
   // one value both): none, or nothing past them.
   function bleedOf(el: HTMLElement) {
@@ -455,7 +444,7 @@ export function installSwipe(rt: Rt) {
     const span = bases.length ? Math.max(...bases.map((b) => b.left + b.width)) - Math.min(...bases.map((b) => b.left)) : 0;
     const width = Math.max(er.width + (bleed?.left ?? 0) + (bleed?.right ?? 0), span ? span + SWIPE_GAP : 0) || 1;
     swiping = { el, neighbours: { [-1]: spaces[at - 1]?.id, [1]: spaces[at + 1]?.id }, width, base: { offset: 0, events: 0 }, settling: false, frame: 0, offset: 0,
-      panes, bases, ghosts: {}, overflow: el.style.overflow, clip: el.style.clipPath, position, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, detent: 0,
+      panes, bases, ghosts: {}, overflow: el.style.overflow, clip: el.style.clipPath, position, target: null, dispatched: false, arc, scale: arc ? ARC.SCALE : 1, response: feel?.response ?? ARC.RESPONSE, haptics: feel?.haptics ?? false, shown: 0, feedback: null,
       anchor: typeof rt.vm?.space?.id === 'string' ? rt.vm.space.id : null, origin: 0, rebase: false, caught: false, requested: null, asked: null, spring: null, settledAt: 0, token: 0, blendFrame: 0,
       endsArc, libEnd: libEnd(), libOpen, creating, armed: false, peeked: false, libFrame: 0, libBase: null, resizing: false, slid: false };
     // (The ends: from the Library, the space it covers the way back; from Create a Space, the space it was opened from;
@@ -722,7 +711,6 @@ export function installSwipe(rt: Rt) {
     s.caught = true;
     s.rebase = true;
     s.target = null;
-    s.detent = 0;
     draw(s, x);
     holdWhileCaught(s);
   }
@@ -825,12 +813,21 @@ export function installSwipe(rt: Rt) {
       if (!swiping || swiping.rebase) {
         if (!swiping) begin(el);
         // Before this event (if it counted): 0 for a gesture that starts here, or where a caught settle was held.
-        swiping!.base = result.counted ? { offset: result.offset + e.deltaX, events: result.events - 1 } : { offset: result.offset, events: result.events };
-        swiping!.rebase = false;
+        const s = swiping!;
+        s.base = result.counted ? { offset: result.offset + e.deltaX, events: result.events - 1 } : { offset: result.offset, events: result.events };
+        s.rebase = false;
+        s.feedback = s.haptics ? createSwipeFeedback(rt.state?.settings?.swipeFeedback, s.width,
+          -shownFor(s, s.origin), t, !!s.neighbours[-1], !!s.neighbours[1], PULL_ARM) : null;
       }
-      swiping!.offset = swiping!.origin + (result.offset - swiping!.base.offset) * swiping!.scale;
-      detentTick(swiping!, swiping!.offset);
-      if (!swiping!.frame) swiping!.frame = requestAnimationFrame(() => { if (!swiping) return; swiping.frame = 0; place(swiping.offset); });
+      const s = swiping!;
+      s.offset = s.origin + (result.offset - s.base.offset) * s.scale;
+      // A move delivered after lift can still decide the switch. Never
+      // play its feedback against a later touch or during momentum.
+      if (result.counted && s.feedback && (!phases.known || (phases.fingers && !phases.momentum && (!lift || t > lift.at)))) {
+        const tick = s.feedback(-shownFor(s, s.offset), result.speed, t);
+        if (tick) rt.host.perform?.(tick);
+      }
+      if (!s.frame) s.frame = requestAnimationFrame(() => { if (!swiping) return; swiping.frame = 0; place(swiping.offset); });
       // No events for the gap: the fingers stopped (let go now: no speed at the lift). Phases known, only a lift lets
       // go (fingers resting mid-swipe keep it held, as in Arc); a lift never told, after HELD_MAX_MS.
       endTimer = setTimeout(() => {

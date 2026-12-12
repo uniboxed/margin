@@ -20,7 +20,7 @@ export async function settingsPageChecks(page: Page) {
   const text = (s: string) => ev((x) => T.rtText(x), s);
 
   // Margin.app's own window, its launcher: no Settings under the search field.
-  await ev((p) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', appWindow: true, platform: p }), PLATFORM);
+  await ev((p) => T.mountRuntime({ container: 'document', width: 1280, height: 800, mode: 'fullscreen', appWindow: true, platform: { ...p, features: { ...p.features, haptics: true } } }), PLATFORM);
   assert.ok(await count('.launcher') === 1, 'the launcher drawn');
   assert.equal(await count('.launcher [aria-expanded]'), 0, 'no Settings button in the launcher (its own tab)');
   assert.equal(await count('.settings-form, .settings-page'), 0);
@@ -34,7 +34,11 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await count('.settings-category .category-icon svg'), 4, 'each with its icon');
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Appearance'], 'the first chosen');
   assert.deepEqual(await text('.pane-title'), ['Appearance']);
-  assert.equal(await count('.settings-form select'), 4, 'the theme choice, Sidebar position, Edit Theme Color\'s ticks, and the theme\'s own Sidebar position');
+  assert.equal(await count('.settings-form select'), 5);
+  const swipe = page.locator('label.setting').filter({ hasText: 'Swipe Feedback' }).locator('select');
+  assert.equal(await swipe.inputValue(), 'enhanced');
+  await swipe.selectOption('subtle');
+  assert.deepEqual(await ev(() => T.rtSent().filter(([name]) => name === 'updateSettings').at(-1)?.[1].patch), { swipeFeedback: 'subtle' });
   assert.equal(await count('.settings-form input.shortcut'), 0);
 
   // A category clicked: its own fields.
@@ -87,5 +91,6 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await count('.launcher [aria-expanded]'), 1, 'the launcher\'s Settings button');
   await ev(() => T.rtSetUi({ settingsPage: true }));
   assert.equal(await count('.settings-category'), 4);
+  assert.equal(await swipe.count(), 0, 'no haptics setting in the browser overlay');
   await ev(() => T.unmountRuntime());
 }

@@ -777,8 +777,10 @@ Classes and variables Margin sets for you to style:
   the offset jumps to its end under `m-settling`, for your own transition. Set
   `--m-swipe-feel: arc` or `dia` on the `m-swipe` element for Arc's or Dia's own feel
   instead (the sidebar at half the fingers' distance, their choice of space at the
-  lift, their rubber band; Arc's spring 0.4 s, Dia's 0.25 s and a haptic tick in
-  Margin.app past halfway): under `m-settling` Margin then gives the settle's time and
+  lift, their rubber band). The 0.25 s spring supports trackpad feedback in the Mac app.
+  Settings → Appearance → Swipe Feedback controls its cues. Subtle ticks when the nearest
+  space changes. Enhanced adds a cue for slow travel and edge resistance, with one cue
+  for a fast flick. Off disables swipe ticks. Under `m-settling` Margin gives the settle's time and
   curve as `--m-swipe-settle` (e.g. `250ms linear(…)`: the spring sampled into a `linear()`
   easing; unset: at once) and where it starts as `--m-swipe-from` (px). Play it on the
   moving part as a CSS animation that holds its end, never a transition (WebKit puts a
