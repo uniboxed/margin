@@ -202,6 +202,11 @@ impl Core {
                 let Some(window) = window else { return none() };
                 let ask = self.suggest.borrow_mut().ask(window, typed, on);
                 let mut result = json!({ "engine": self.engine_json(), "on": on });
+                // Independent of history and online suggestions. Only the local
+                // answer carries a homepage, never the engine's later push.
+                if let Some(host) = super::websites::homepage(trimmed(typed)) {
+                    result["website"] = host.into();
+                }
                 let mut out = json!({ "route": "suggest" });
                 match ask {
                     suggest::Ask::Clear => result["items"] = json!([]),

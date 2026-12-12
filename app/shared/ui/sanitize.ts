@@ -402,6 +402,7 @@ const BEHAVIORS: Record<string, string[]> = {
   'm-drag': ['tab', 'pin', 'folder', 'space', 'favorite'],
   'm-drop': ['folder', 'space', 'tabs', 'pins', 'favorites'],
   'm-resize': ['sidebar'],
+  'm-resize-box': ['width', 'inset'],
   'm-peek': ['left', 'right', 'top', 'bottom'],
   'm-rename': ['space', 'folder', 'tab', 'pin', 'favorite'],
   'm-scroll': ['tabs', 'palette', 'archive'],

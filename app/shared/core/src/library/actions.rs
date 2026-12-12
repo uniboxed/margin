@@ -487,6 +487,7 @@ fn add_item(s: &LibState, id: &str, n: NewItem<'_>) -> LibState {
         favorite_id: some_id(n.favorite_id).map(Str::from),
         custom_title: None,
         imported: None,
+        opener_id: None,
         used_until: None,
     };
     let mut next = s.clone();
@@ -790,6 +791,9 @@ fn add_item_action(s: &LibState, cx: &mut Cx) -> Done {
         &id,
         NewItem { space_id, url: &url, title: &title, icon, target, now: cx.now, pinned_by, favorite_id },
     );
+    if let Some(nested) = cx.str("openerId").and_then(|parent| kept::under(&next, &id, parent)) {
+        next = nested;
+    }
     if cx.arg("front").truthy() {
         next = used(&next, &id, w.as_deref(), cx.now);
     }
@@ -1078,6 +1082,10 @@ fn move_tab(s: &LibState, cx: &mut Cx) -> Done {
         _ => None,
     };
     let (Some(k), Some(next_to), Some(side)) = (k, cx.str("nextTo"), side) else { return refuse("no such item") };
+    if cx.get("nest") == Some(&Value::Bool(true)) {
+        let Some(next) = kept::under(s, &k.id, next_to) else { return refuse("invalid opener") };
+        return Ok((next, Value::Bool(true)));
+    }
     let next = kept::place_kept(s, &k.id, next_to, side, &k.space_id);
     let moved = next.kept.get(&k.id).is_none_or(|n| n.order != k.order);
     Ok((next, Value::Bool(moved)))

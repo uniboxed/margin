@@ -892,6 +892,9 @@ impl Core {
         if let Some(space) = &space {
             payload.insert("spaceId".into(), json!(space));
         }
+        if self.nested_opener(&c.opener) {
+            payload.insert("openerId".into(), json!(c.opener));
+        }
         let out = self.library.perform("addItem", &payload);
         let made = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
         let Some(item) = made else {

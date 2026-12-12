@@ -27,7 +27,7 @@ import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
-import { buildViewModel, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
+import { buildViewModel, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
 import { resolveSettings } from './theme-loader.ts';
@@ -41,6 +41,7 @@ import { installCard } from './behaviors/card.ts';
 import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
 import { installSplit } from './behaviors/split.ts';
+import { installToolbar } from './behaviors/toolbar.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
@@ -103,6 +104,7 @@ export type Rt = {
   readonly ui: Ui,
   readonly state: HostState,
   viewState: () => HostState,
+  selectPalette: (index: number) => void,
   setUi: (patch: Partial<UiState> & Record<string, any>) => ViewModel | null,
   render: () => ViewModel | null,
   dispatch: (name: string, arg: any, origin?: 'theme' | 'behavior' | 'menu', info?: any) => any,
@@ -193,6 +195,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let ui: Ui = { sidebar: null, palette: CLOSED_PALETTE, menu: null, editing: null, editor: null, notice: null, prompt: null, toast: null, focused: true, switchingTo: null, newTabPending: false, opening: null, ...start };
   let vm: ViewModel | null = null;
   let drawn: ViewModel | null = null;
+  let chosenRow: string | null = null;
   let savedKey: string | null = null; // the theme's saved settings last applied (as JSON)
   let settings = resolveSettings(theme.manifest, null);
   let destroyed = false;
@@ -378,6 +381,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     onWarn: (message) => warn(message),
   });
   drawsSettingsNav = view.reads('settingsTab');
+  const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
   const motion = createRowMotion(view, win, { skip: () => !!behaviors.drag?.active?.() });
 
@@ -649,9 +653,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     attr('m-space-blend-background', at?.palette ? '' : null);
   }
 
-  function render() {
-    if (destroyed) return vm;
-    const raw = host.getState();
+  function applyThemeSettings(raw: ReturnType<typeof host.getState>) {
     const own = themeSettings(raw);
     const key = JSON.stringify(own ?? null);
     if (key !== savedKey) {
@@ -659,6 +661,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       settings = resolveSettings(theme.manifest, own);
       theme.setSettings?.(own);
     }
+  }
+
+  function render() {
+    if (destroyed) return vm;
+    const raw = host.getState();
+    applyThemeSettings(raw);
     const state = viewState(raw);
     const prev = vm;
     vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
@@ -671,6 +679,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (waits !== waiting) {
       waiting = waits;
       vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
+    }
+    // History can arrive between pointing at a website and pressing Return.
+    // Keep an explicit choice with the row until the next edit or scope change.
+    if (chosenRow && vm.palette.selected !== chosenRow) {
+      const at = vm.palette.rows.findIndex((r) => r.id === chosenRow);
+      if (at < 0) chosenRow = null;
+      else {
+        ui = { ...ui, palette: { ...ui.palette, selected: at } };
+        vm = selectPaletteRow(vm, at);
+      }
     }
     // Nothing changed (the same model): nothing to draw. Rows that came or went: the others slide to their places.
     if (vm !== drawn) {
@@ -995,6 +1013,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function followPage() {
     const root = (view.rootElement() as HTMLElement | null);
     if (!root) return;
+    // The resolved side includes a theme's override and its supported sides.
+    // Set it even in a browser page, which has no hosted page state.
+    const side = vm?.window.side;
+    if (side && root.getAttribute('m-sidebar-side') !== side) root.setAttribute('m-sidebar-side', side);
     if (!started) {
       if (vm?.ready) {
         started = true;
@@ -1065,7 +1087,20 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     set('border-radius', g.radii.map((r) => `${r}px`).join(' '));
   }
 
+  function selectPalette(index: number) {
+    if (destroyed || !vm?.palette.open || !vm.palette.rows[index]) return;
+    ui = { ...ui, palette: { ...ui.palette, selected: index } };
+    vm = selectPaletteRow(vm, index);
+    chosenRow = vm.palette.selected;
+    if (vm !== drawn) {
+      drawn = vm;
+      view.update(vm);
+    }
+    behaviors.palette.afterRender(vm);
+  }
+
   function setUi(patch: Partial<UiState> & Record<string, any>) {
+    if (patch.palette) chosenRow = null;
     ui = { ...ui, ...patch };
     return render();
   }
@@ -1624,7 +1659,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     get ui() { return ui; },
     get state() { return host.getState(); },
     viewState: () => viewState(host.getState()),
-    setUi, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey,
+    setUi, selectPalette, render, dispatch, send, refuse, warn, runQuery, showToast, openPaletteAsKey,
     windowId, ownTab, frontTab, switchSpace,
     /** Space `spaceId` kept shown for `ms`, whatever the state says meanwhile (a swipe's slide coming in). */
     holdSpace(spaceId: string, ms: number) {
@@ -1636,6 +1671,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     /** Shown ahead of the state: the theme's settings (a width being dragged, `live`, or just saved). */
     setThemeSettings(values, { live = false } = {}) {
       pending.themeSettings = values ? { values, live, until: Date.now() + PENDING_MS } : null;
+      // A sidebar drag changes only the theme variables. Keep the model current for a state push during the
+      // drag, without rebuilding every tab or running unrelated afterRender hooks for each pointer move.
+      // Templates binding settings still get a full draw. Release always reconciles and saves as usual.
+      if (live && !destroyed && vm && !bindsSettings) {
+        const direct = behaviors.resize.sizeBoxes();
+        if (!direct) applyThemeSettings(host.getState());
+        const liveSettings = direct ? { ...vm.settings, ...values } : settings;
+        vm = Object.freeze({ ...vm, settings: Object.freeze(liveSettings) });
+        if (vm.split) behaviors.split?.afterRender(vm);
+        return;
+      }
       render();
     },
     /** Anything under way that a sidebar out over the page waits for (sidebar.js isBusy). */
@@ -1672,6 +1718,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     peek: installPeek(rt),
     card: installCard(rt),
     resize: installResize(rt),
+    toolbar: installToolbar(rt),
     split: installSplit(rt),
     chrome: installChrome(rt),
     menus: installMenus(rt),
@@ -1796,8 +1843,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     ownGround,
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
-    /** A colour picker or Easel open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */
-    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.activity.busy() || behaviors.boosts.busy() || behaviors.easels.busy(); },
+    /** Open panels take the keys. Site controls live inside the theme and use its regular hit regions. */
+    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.toolbar.busy?.() || behaviors.activity.busy() || behaviors.boosts.busy() || behaviors.easels.busy(); },
+    closeSiteControls: () => behaviors.toolbar.close?.(),
     panelRect: (): number[] | null => behaviors.activity.rect() ?? behaviors.boosts.rect() ?? behaviors.easels.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,

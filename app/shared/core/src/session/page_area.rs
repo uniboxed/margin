@@ -172,11 +172,37 @@ impl HostRects {
     }
 }
 
-/// A frame's placement with the page area's size kept (`keep`, page points, the whole page area's: the covered strip,
-/// `strip`, below its top, as `hosted_placement` puts it), its top left where the frame's is; as it is with none.
-fn kept(p: Placement, keep: Option<(f64, f64)>, strip: f64) -> Placement {
-    let Some((width, height)) = keep else { return p };
-    let height = height - strip;
+/// A theme switch gives the larger of the two page areas on each axis. Only a growing axis
+/// needs extra room for Safari to draw under the moving card. Shrinking follows the real edge.
+#[derive(Clone, Copy)]
+pub(super) enum FollowSize {
+    Fixed(f64, f64),
+    Safari { grow_width_to: f64, grow_height_to: f64 },
+}
+
+impl FollowSize {
+    fn safari(start: Rect, width: f64, height: f64) -> Option<Self> {
+        let growing = |from: f64, to: f64| if to > from + 0.5 { to } else { 0.0 };
+        let grow_width_to = growing(start.width, width);
+        let grow_height_to = growing(start.height, height);
+        (grow_width_to > 0.0 || grow_height_to > 0.0).then_some(Self::Safari { grow_width_to, grow_height_to })
+    }
+}
+
+fn kept(p: Placement, keep: Option<FollowSize>, strip: f64) -> Placement {
+    let (width, height) = match keep {
+        None => return p,
+        Some(FollowSize::Fixed(w, h)) => (w, h - strip),
+        Some(FollowSize::Safari { grow_width_to, grow_height_to }) => {
+            // The card's critically damped spring loses at most a third of its remaining distance
+            // in 20 ms (response 0.32 s). Give WebKit that head start, including before motion
+            // begins. Round outwards without passing the destination or undersizing the card.
+            let ahead = |now: f64, end: f64| {
+                if end <= now { now } else { (now + (end - now) / 3.0).ceil().min(end) }
+            };
+            (ahead(p.page.width, grow_width_to), ahead(p.page.height, grow_height_to))
+        }
+    };
     if height <= 0.0 {
         return p;
     }
@@ -395,37 +421,47 @@ impl Core {
     /// A change of a Margin window's sidebar's width began (a drag of its edge: the page says so at the first change of
     /// the width), or is over (its last layout reported first). Begun: the page area's changes are held from now on
     /// (or followed live: the engine says whether); over: the hosted window placed once, at the page area as it is now.
-    /// `keep`: the page area's size the one shown keeps while it follows, only its place following each frame (a theme
-    /// switch's card motion, overlay.ts movingSwap: its largest page area). Resized frame by frame, a browser's window
-    /// lays its page out again at each (~50 ms a step in Safari: the page moved in steps, its content shifting and its
-    /// scroll bar shown each time, 2026-12-10, Tirth); kept, it's moved only, and resized at most twice: as it begins
-    /// (to the size kept) and at its end (placed again).
+    /// `keep` gives the maximum size of a moving theme card. A single Safari tile follows the
+    /// card live with drawing room on growing axes. Other hosts keep the maximum until placement.
     pub(crate) fn sidebar_resizing(&self, w: i64, on: bool, divider: bool, keep: Option<(f64, f64)>) {
         if on {
             if self.resizing.get().is_some() {
                 return;
             }
             self.resizing.set(Some(w));
-            self.keeping.set(keep);
-            if self.hosting() != Some(w) || self.ports.engine_shown().is_none() {
+            if self.hosting() != Some(w) {
                 return;
             }
+            let Some(shown) = self.ports.engine_shown() else { return };
             let following = self.ports.dragging(true);
             self.following.set(following);
             // (A split's panes follow too: the holes are their rects meanwhile, the engine says them each frame.)
-            let follows = following
-                && (self.ports.shown_fills_page()
-                    || self.read(|s| s.layouts.get(&w).is_some_and(|l| l.split.is_some())));
+            let fills = following && self.ports.shown_fills_page();
+            let follows = fills || (following && self.read(|s| s.layouts.get(&w).is_some_and(|l| l.split.is_some())));
             self.ports.follows_page(w, follows);
             let (follow, visible) = self.ports.live_followers();
             self.note(layout::drag_line(divider, w, following, follow, visible));
-            // (A size kept: taken at once, the page area where it is, before anything moves (a theme switch's card
-            // waits for it, overlay.ts movingSwap `settle`): its page area unchanged, no frame of the page's would say
-            // it, and it was taken with the first moved frame, the page drawn a frame or two later than its window's new
-            // size, its window's background showing inside the card's edge meanwhile: 2026-12-11. Not under a covered
-            // route's band, whose strip off the size kept isn't known here: its first frame as before.)
-            if following && keep.is_some() && self.ports.pane_band(w).is_none() {
-                self.page_rect_changed(w, &Frame::Ports);
+            // Start under the old card, before the overlay's settle. A covered route needs
+            // its first frame's strip. Ordinary drags never read a placement or send a frame here.
+            if following && let Some((width, height)) = keep {
+                self.keeping.set(Some(FollowSize::Fixed(width, height)));
+                if self.ports.pane_band(w).is_some() {
+                    return;
+                }
+                if fills
+                    && visible == 1
+                    && !divider
+                    && shown.starts_with("safari:")
+                    && let Some((start, _)) = self.ports.hosted_placement(w)
+                {
+                    let growth = FollowSize::safari(start.page, width, height);
+                    self.keeping.set(growth);
+                    if growth.is_some() {
+                        self.ports.follow(&kept(start, growth, 0.0), &[]);
+                    }
+                } else {
+                    self.page_rect_changed(w, &Frame::Ports);
+                }
             }
             return;
         }
@@ -452,6 +488,18 @@ mod kept_tests {
     use super::*;
 
     #[test]
+    fn safari_grows_under_the_card_without_holding_a_shrinking_axis() {
+        let start = Rect::new(280.0, 41.0, 1222.0, 933.0);
+        assert!(FollowSize::safari(start, 1222.0, 933.0).is_none());
+        let growth = FollowSize::safari(start, 1222.0, 945.0);
+        let frame = |page| kept(Placement { page, ..Placement::ZERO }, growth, 0.0).page;
+        assert_eq!(frame(start), Rect::new(280.0, 41.0, 1222.0, 937.0));
+        assert_eq!(frame(Rect::new(295.0, 39.0, 1207.0, 939.0)), Rect::new(295.0, 39.0, 1207.0, 941.0));
+        let end = Rect::new(310.0, 29.0, 1192.0, 945.0);
+        assert_eq!(frame(end), end);
+    }
+
+    #[test]
     fn a_follow_with_a_size_kept_moves_its_window_only() {
         let p = Placement {
             page: Rect::new(280.0, 41.0, 1222.0, 933.0),
@@ -459,12 +507,12 @@ mod kept_tests {
             display: Rect::ZERO,
         };
         assert_eq!(kept(p, None, 0.0), p, "none kept: the page area as it is");
-        let k = kept(p, Some((1263.0, 936.0)), 0.0);
+        let k = kept(p, Some(FollowSize::Fixed(1263.0, 936.0)), 0.0);
         assert_eq!(k.page, Rect::new(280.0, 41.0, 1263.0, 936.0), "its top left the frame's, its size the one kept");
         assert_eq!((k.area, k.display), (p.area, p.display));
         // (A covered strip below the page area's top: the size kept is the whole page area's, the strip off it.)
         let s = Placement { page: Rect::new(280.0, 69.0, 1222.0, 905.0), ..p };
-        assert_eq!(kept(s, Some((1263.0, 936.0)), 28.0).page, Rect::new(280.0, 69.0, 1263.0, 908.0));
-        assert_eq!(kept(s, Some((1263.0, 20.0)), 28.0), s, "nothing left below the strip: as it is");
+        assert_eq!(kept(s, Some(FollowSize::Fixed(1263.0, 936.0)), 28.0).page, Rect::new(280.0, 69.0, 1263.0, 908.0));
+        assert_eq!(kept(s, Some(FollowSize::Fixed(1263.0, 20.0)), 28.0), s, "nothing left below the strip: as it is");
     }
 }

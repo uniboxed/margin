@@ -162,6 +162,13 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 `npm run test:screen` (tools/screen-tests/README.md): Margin hosting the behaviour test app, Chameleon, on the real window server, one scenario per behaviour class of docs/HOSTING-CORE.md plus check10's steps; opt-in, the person's own apps (`-- --real-apps`). Required before every install; never in CI. It refuses to start unless the Mac has been idle 180 s and isn't locked, prints its whole plan first, stops at the first sign of the person and puts everything back (Margin's defaults, the test apps removed, the starting Space). `-- --dry-run` prints the plan and touches nothing. Each part runs under a hard 10-minute limit; all the Chameleon parts take about half an hour. Many behaviour scenarios fail against today's engine: that's the baseline the reconciler turns green. Rule: a real-screen bug isn't fixed until its behaviour class exists in Chameleon, the stand-in world (`app/platforms/macos/shell/tests/behaviour-world.swift`) and the suite, and the suite fails without the fix. The behaviour scenarios are defined once for both worlds, in `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift`: one added there is played by the real-screen suite and by the off-screen stand-in tests (`host-behaviour-tests.swift`, `tools/app-tests/run.sh unit`) alike.
 
+### Page toolbar in Safari on Mac
+
+- [ ] Start with the sidebar. Turn on **Show toolbar above the page** under Settings › Appearance. Change themes and sidebar sides, hide the sidebar, resize a split and open Find and Print. Check the page starts below the bar and the print sheet receives clicks. Settings, the launcher and native apps should have no page toolbar.
+- [ ] Turn the global setting off. Use Site controls to enable Developer Mode for one host. Check its full URL, Inspector and Console, switch to a subdomain and back, then turn it off. A fresh localhost should stay in the sidebar. With Safari developer features off, expect guidance and no preference changes.
+- [ ] Copy a screenshot from a focused split pane and paste it into Preview. Check the correct viewport, with no sidebar or other pane. Switch tabs during capture and check the old image is discarded.
+- [ ] Open Site permissions. Verify Safari shows the current site. Open Extensions, pin an exposed extension, switch profiles and back, then unpin it. Check an extension removed from Safari can be unpinned and that an unavailable command gives guidance without a new access request.
+
 ## Track 2 — Arc/Dia Feature Suite (2026-11-20)
 
 Manual verification checklist in real Safari + Margin.app (automated unit, Rust, security, theme, and headless E2E suites verify model/state/view-model/UI/layout logic; real macOS window hosting, the mini player in real Safari pages, and Safari Web Extension behavior require manual verification):
@@ -188,6 +195,13 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
   - [ ] **Over a split (M2.7):** in a split of a web page and an app, Shift+click a link in the web pane → the card over both panes, both still visible (dimmed) at their places; ⌘W → only the card closes, the split stays with the pane that had the keys focused; open it again and drag the sidebar's edge → the panes and the card all land at their new places; click the dim → the card goes, the split stays. Log: `layout: 3 item(s) shown`, then `layout: 2 item(s) shown`.
   - [ ] **Card over a split, the card window's FIRST open (fix/screen-card):** quit Safari's card window first (or start fresh); a STACKED split [web page (main), Notes below], main focused; Shift+click a link in main → the card's page shows the linked page only (never main's page in its top half), no dark stripe across it where the panes meet, and with the pointer left still where it was (just above the card's page, under its bar) no Safari tooltip ("Tab Group picker") appears. Window server order (front to back) must have the card's window and its toolbar above main's. A line `focused, not in front of the other visible hosts once fronted … raised again` in the log means a raise didn't take (say so). Then add a third pane (Add to Split View): its window in front, its own band above it, the keys in it.
 - [ ] **M2.6 Link Rules:** Right-click a tab → `Always Open <host> in This Space` adds a link rule. Open a link matching that host from another Space → tab auto-routes and switches to the target Space. Edit/disable/remove rules in library/settings.
+- [ ] **Live page resize in a hosted Safari tile.** Use a Google results tab and a page with wrapping text.
+  Drag the sidebar slowly and quickly on both sides, reverse direction, then release. Check the divider between
+  two tabs side by side and stacked. The page should change size during the drag, keep its text scale and end
+  aligned with the frame. Try a link at each edge. Switch between two spaces with different page widths in both
+  directions, including a second switch before the first finishes. Watch for a dark strip, repeated flicker or a
+  final jump. Try Reduce Motion too. Check that CPU settles after release and memory stays stable over repeated runs.
+  Compare the page's own changes with the window bounds in Margin's `host: live resize` log.
 - [ ] **M2.7 Split View in Margin.app (docs/PEEK-SPLIT.md §4, feat/split).** Read Margin's log alongside:
   `/usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.unibox.margin"'` (or `scripts/margin-log.sh 10`).
   Each step says what the log should have; "nothing" lines must not appear.
@@ -2103,6 +2117,16 @@ Pinch, on a page with a box (Safari's own since 2026-11-07; Margin's own pinch w
 - [ ] The scroll bar at the right edge shows and can be dragged. Clicks in the outer 8px reach the page.
 - [ ] Print a page: no frame on paper.
 - [ ] New-tab page → Settings → "With the sidebar hidden, keep the frame around pages" off: pages are as before, with no frame and no inset (new pages from the first frame).
+
+## Sidebar feedback in Margin.app (2026-12-11)
+
+- [ ] Set the global side to Left and override one theme to Right. Switch between them. Back, Forward and Reload stay together next to the page and the toggle stays on the outside. Try the narrowest windowed width and reveal the hidden sidebar. Check that the toggle remains clickable and clear of the window buttons.
+- [ ] With the sidebar on the right, check the heavy left edge of Neubrutalism's page in light and dark, including a space with a background. Button and tab shadows still fall to the right. Pixel's page has its stepped shadow on the left and light edge on the right. Reset the override and check that both return to their original sides.
+- [ ] With search suggestions and history off in a test profile, type `jupyter` in the command bar. The Website row opens `https://jupyter.org/`. Type `gith` for GitHub. Type another character quickly or replace the text with multiple words and check that a late result never opens the wrong site. Re-enable suggestions and check that engine replies preserve the Website row.
+- [ ] In the command bar, type `github` without a GitHub tab or homepage in history. Check that `github.com` appears as a Website below any matching apps and history. Highlight it, then press Return. Repeat with `wikipedia`, an existing homepage and a deeper page. Check plain Return on the initial row, Tab for site search, and a query with multiple words.
+- [ ] Sweep down a context menu and reverse, move off it, then use the arrow keys. Check that only one item lights at a time. Repeat over palette results, favorites, and the toolbar in all five themes. Move the window between displays with different refresh rates if available. Check that idle CPU settles after the pointer stops.
+- [ ] With the hosted browser focused, sweep quickly down a long list of tabs, reverse, stop on a row, then leave for the page. Only the current row lights up and the highlight clears on exit. Repeat after focusing a Margin field and returning to the page. Check all five built-ins and an imported theme with an immediate hover fill.
+- [ ] With three spaces and the sidebar on either side, flick twice before the first swipe settles. Reverse mid-slide and lift immediately. The visible pane follows the fingers without a blank strip or a jump. After landing, check that the correct row opens and that the next swipe shows any recent rename.
 
 ## Sidebar efficiency: scrolling, redraws, wheel (2026-10-31)
 

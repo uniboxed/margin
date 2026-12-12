@@ -41,7 +41,54 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export const CARD_CUT_CSS = '[m-card-moving]::before{clip-path:var(--m-card-cut-before,none)!important}[m-card-moving]::after{clip-path:var(--m-card-cut-after,none)!important}';
 const BASE_CSS = `
 ${CARD_CUT_CSS}
+:where([m-sidebar-side="left"]){--m-toward-page:1;--m-toward-sidebar:-1}
+:where([m-sidebar-side="right"]){--m-toward-page:-1;--m-toward-sidebar:1}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
+/* The outer card keeps the theme's border. Its content box, also a split's flex box, starts below the bar. */
+[m-page-toolbar] m-page{padding-top:40px!important}
+[m-page-toolbar] m-page>m-chrome:not([m-backdrop]){top:40px}
+[m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.margin-sidebar .keep-open,.sidebar .toolbar){display:none!important}
+m-page-toolbar,m-site-tools,m-site-panel,m-site-row{display:flex;align-items:center;box-sizing:border-box;min-width:0;pointer-events:auto}
+m-site-row{position:relative;flex:none}
+m-site-row>:first-child{width:100%;min-width:0}
+m-site-row:has(m-site-tools)>:first-child{padding-right:38px!important}
+m-site-row:has(m-site-tools>button:nth-child(2))>:first-child{padding-right:66px!important}
+m-site-row:has(m-site-tools>button:nth-child(3))>:first-child{padding-right:94px!important}
+m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
+.m3 m-site-tools{margin-top:-6px}
+[m-site-tools] .address-bar .address-tool.inert{display:none!important}
+[m-site-tools] .address-bar .address-tools{right:34px}
+[m-site-tools] .address-bar .address{padding-right:38px}
+[m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address-tools{display:none!important}
+[m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address{padding-right:94px}
+m-page-toolbar,m-site-panel{color-scheme:light dark;--tool-bg:var(--m-toolbar-background,Canvas);--tool-fg:var(--m-toolbar-color,CanvasText);background:var(--tool-bg);color:var(--tool-fg);font:13px/1.3 system-ui,sans-serif}
+m-page-toolbar{position:absolute;inset:0 0 auto;height:40px;gap:2px;padding:4px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:active{background:color-mix(in srgb,currentColor 18%,transparent)}
+:is(m-page-toolbar,m-site-tools,m-site-panel) button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
+:is(m-page-toolbar,m-site-tools,m-site-panel) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+:is(m-page-toolbar,m-site-tools,m-site-panel) span,m-site-panel strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+m-page-toolbar .m-tool-url{flex:1;justify-content:flex-start;padding:0 10px;background:color-mix(in srgb,currentColor 6%,transparent)}
+m-page-toolbar[m-developer] .m-tool-url{font:12px ui-monospace,monospace;box-shadow:inset 0 -2px var(--accent,#4384ee)}
+m-page-toolbar[m-developer] [data-tool="controls"],m-site-panel button[aria-pressed=true]{color:var(--accent,#4384ee)}
+m-site-panel{position:fixed;z-index:2147483630;width:min(272px,100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;flex-direction:column;align-items:stretch;padding:6px;border-radius:12px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 14%,transparent),0 8px 32px #0003}
+m-site-panel strong,m-site-panel small{display:block;padding:7px 9px;opacity:.75;font-size:12px}
+m-site-panel button{width:100%;height:32px;justify-content:flex-start;padding:0 9px;text-align:left}
+m-site-panel button:disabled{opacity:.55}
+m-site-panel>button[aria-pressed=true]::after{content:'✓';margin-left:auto}
+m-site-panel>div>div{display:flex}
+m-site-panel>div>div>button:first-child{flex:1}
+m-site-panel button[data-tool="pin"]{width:32px}
+m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
+.pixel m-page-toolbar,.pixel m-site-panel{--m-toolbar-background:var(--panel);--m-toolbar-color:var(--panel-ink);--m-toolbar-radius:0;font-family:monospace}
+.nb m-page-toolbar,.nb m-site-panel{--m-toolbar-background:var(--field);--m-toolbar-color:var(--ink);--m-toolbar-radius:4px;border-bottom:2px solid currentColor}
+.m3 m-page-toolbar,.m3 m-site-panel{--m-toolbar-background:var(--sc-highest);--m-toolbar-color:var(--on-surface);--m-toolbar-radius:16px}
+.arcadia m-page-toolbar,.arcadia m-site-panel{--m-toolbar-background:var(--panel);--m-toolbar-color:var(--ink)}
+.lg m-page-toolbar,.lg m-site-panel{--m-toolbar-radius:14px}
+@container (max-width:600px){m-page-toolbar button:not([data-tool],.m-tool-url){display:none}}
+@container (max-width:450px){m-page-toolbar :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
+@container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
 m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}
 m-page[m-split]{display:flex!important;flex-direction:row;align-items:stretch}
@@ -607,6 +654,7 @@ class ElementBinding {
     this.view = view;
     this.own = own;
     this.last = own.map(() => undefined);
+    if (view.preview) return; // inert swipe panes need the values, never the action and input scopes
     for (const o of own) {
       if (o.kind === 'action') view.actions.set(el, { name: o.name, p: o.p, literal: o.literal, scope });
       if (o.kind === 'input') { view.inputs.set(el, o.name); view.scopes.set(el, scope); }
@@ -958,6 +1006,7 @@ class ListWindow {
     // (Before any row is drawn: made on the list's first update. The rows go between them.)
     scroller.insertBefore(this.top, list.anchor);
     scroller.insertBefore(this.bottom, list.anchor);
+    if (list.view.preview) return; // a detached snapshot never scrolls or observes sizes
     scroller.addEventListener('scroll', () => this.scrolled(), { passive: true });
     const win = doc.defaultView;
     if (win && typeof win.ResizeObserver === 'function') new win.ResizeObserver(() => this.place()).observe(scroller);
@@ -1171,7 +1220,8 @@ export class View {
   declare frame: number;
   declare listeners: (() => void)[];
   declare sheets: CSSStyleSheet[];
-  constructor(container: ShadowRoot | Document, template: DocumentFragment, options: ViewOptions = {}) {
+  readonly preview: boolean;
+  constructor(container: ShadowRoot | Document, template: DocumentFragment | View, options: ViewOptions = {}) {
     this.container = container;
     this.doc = container.nodeType === 9 ? (container as Document) : (container as ShadowRoot).ownerDocument as Document; // (a shadow root is in one)
     this.options = options;
@@ -1182,9 +1232,31 @@ export class View {
     this.pageEl = null;
     this.behaviors = [];
     this.warn = options.onWarn ?? null;
+    // An inert swipe preview shares only the compiled template with this theme.
+    // Block clones the plan's fragments. Scopes, bindings and DOM are always new.
+    this.preview = template instanceof View;
+    if (template instanceof View) {
+      this.parts = template.parts;
+      this.plan = template.plan;
+    } else {
+      this.parts = new Map();
+      this.plan = this.compile(template);
+    }
+    this.rootScope = { name: null, value: {}, parent: null };
+    this.block = null;
+    this.layout = null;
+    this.frame = 0;
+    this.listeners = [];
+    this.sheets = [];
+    if (this.preview) return;
+    const sheets = [baseSheet(this.doc), ...(options.sheets ?? [])];
+    container.adoptedStyleSheets = [...container.adoptedStyleSheets.filter((s) => !sheets.includes(s)), ...sheets];
+    this.sheets = sheets;
+  }
+
+  private compile(template: DocumentFragment) {
     const ctx: CompileCtx = { doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m) };
     // The theme's parts, compiled once, before the template that shows them.
-    this.parts = new Map();
     const findParts = (nodes: NodeListOf<ChildNode>) => {
       for (const n of nodes) {
         if (n.nodeType !== 1) continue;
@@ -1198,16 +1270,7 @@ export class View {
       }
     };
     findParts(template.childNodes);
-    this.plan = compileBlock([...template.childNodes], ctx, new Set<string>());
-    this.rootScope = { name: null, value: {}, parent: null };
-    this.block = null;
-    this.layout = null;
-    this.frame = 0;
-    this.listeners = [];
-    const sheets = [baseSheet(this.doc), ...(options.sheets ?? [])];
-    const target = container;
-    target.adoptedStyleSheets = [...target.adoptedStyleSheets.filter((s) => !sheets.includes(s)), ...sheets];
-    this.sheets = sheets;
+    return compileBlock([...template.childNodes], ctx, new Set<string>());
   }
 
   /** Whether the theme reads the view model's `head` anywhere (its template or a part): what it draws. */
@@ -1223,7 +1286,7 @@ export class View {
       this.block.update();
       const parent = this.container.nodeType === 9 ? (this.container as Document).body : this.container;
       this.block.insertBefore(parent, null);
-      this.listen(parent);
+      if (!this.preview) this.listen(parent);
     } else this.block.update();
     if (this.options.onLayout) this.scheduleLayout();
   }

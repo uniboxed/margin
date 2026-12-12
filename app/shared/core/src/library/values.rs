@@ -323,6 +323,7 @@ struct ItemRow<'a> {
     favorite_id: Option<&'a str>,
     custom_title: Option<&'a str>,
     imported: Option<&'a Imported>,
+    opener_id: Option<&'a str>,
     used_until: Option<f64>,
 }
 
@@ -340,6 +341,7 @@ impl Row for ItemRow<'_> {
         opt(&mut o, "pinnedBy", self.pinned_by);
         opt(&mut o, "favoriteId", self.favorite_id);
         opt(&mut o, "customTitle", self.custom_title);
+        opt(&mut o, "openerId", self.opener_id);
         // (Only when set: the core's auto-archive's, never one of library.ts's keys.)
         if let Some(u) = self.used_until {
             o.insert("usedUntil".into(), Num::finite(u, 0.0).value());
@@ -530,6 +532,7 @@ fn item_row(k: &Item) -> ItemRow<'_> {
         favorite_id: truthy(&k.favorite_id),
         custom_title: truthy(&k.custom_title),
         imported: k.imported.as_ref(),
+        opener_id: truthy(&k.opener_id),
         used_until: k.used_until,
     }
 }

@@ -146,6 +146,8 @@ export type ViewModelInput = {
  * */
 export type Face = { title: string, url: string, host: string, icon: string | null, letter: string, color: string, isApp: boolean };
 export type TabRow = Face & {
+  /** Only ordinary adjacent rows can nest. The root's visible id is used to move a child out. */
+  depth?: number, nested?: boolean, parentTab?: string | number, rootTab?: string | number,
   kind: 'tab', id: number | string, active: boolean, behind: boolean, away: boolean,
   audible: boolean, muted: boolean, asleep: boolean, loading: boolean, pinned: false,
   open: boolean, notOpen: boolean, hasCustomTitle: boolean,
@@ -267,6 +269,8 @@ export type PaletteRow = {
   id: string, kind: string, title: string, subtitle: string, badge: string, spaceColor: string,
   emoji: string, isSearch: boolean, isOpen: boolean, icon: string | null, letter: string, color: string,
   selected: boolean, goes: boolean, section: string, sectionStart: boolean,
+  /** Suffix the field shows if this row is selected. */
+  completion: string,
   /** an installed app (Margin.app, hosting on): its icon is the app's own shape, drawn without a tile */
   isApp: boolean,
   /**
@@ -751,6 +755,27 @@ function fresh(input: ViewModelInput): ViewModel {
       tree: tree && typeof tree === 'object' ? tree : { axis: g.axis === 'vertical' ? 'vertical' : 'horizontal', kids: panes.map((p) => String(p.id)), ratios: panes.map((p) => p.ratio) },
     });
   }
+  // The stored order remains the keyboard order. Only draw a branch while its parent is
+  // still on the path above it. Missing, pinned, split or reordered parents break the path.
+  if (input.platform?.features?.nestedTabs) {
+    const path = new Map<string, number>();
+    const stack: { key: string, id: string | number }[] = [];
+    for (const [i, t] of view.tabs.entries()) {
+      const row = rawToday[i];
+      const key = String(('mid' in t && t.mid) || t.id);
+      const depth = t.openerId && path.has(t.openerId) ? path.get(t.openerId)! + 1 : 0;
+      while (stack.length > depth) path.delete(stack.pop()!.key);
+      if (splitMemberIds.has(String(t.id))) { path.clear(); stack.length = 0; continue; }
+      if (depth) {
+        row.nested = true;
+        row.depth = Math.min(depth, 4);
+        row.parentTab = stack[depth - 1].id;
+        row.rootTab = stack[0].id;
+      }
+      path.set(key, depth);
+      stack.push({ key, id: row.id });
+    }
+  }
   const today = rawToday.filter((t) => !splitMemberIds.has(String(t.id)));
   // The list as drawn (Arc's): today's tabs newest first with each split one row in its newest pane's place, so a tab
   // opened after a split is above it (shared/view.ts withSplits: the order ⌘⌥↓ goes in too).
@@ -872,7 +897,10 @@ function fresh(input: ViewModelInput): ViewModel {
   if (paletteUi.open) {
     const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, input.platform, state));
     const at = items.length ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
+    const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';
+    const prefix = typed.toLowerCase();
     rows = items.map((item, i) => {
+      const whole = typeof item.completion === 'string' ? item.completion : '';
       const isCommand = item.kind === 'command';
       const { letter, color } = V.letterAvatar((appOfItem(item) ? '' : hostOf(item.url)) || item.title || '?');
       const icon = isCommand ? commandIcon(String(item.icon ?? '')) : item.favIconUrl;
@@ -895,6 +923,7 @@ function fresh(input: ViewModelInput): ViewModel {
         letter,
         color,
         selected: i === at,
+        completion: typed && whole.length > typed.length && whole.toLowerCase().startsWith(prefix) ? whole.slice(typed.length) : '',
         goes: GOES.has(item.kind),
         section: item.section ?? '',
         sectionStart: !!item.sectionStart,
@@ -904,13 +933,7 @@ function fresh(input: ViewModelInput): ViewModel {
         isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
       };
     });
-    selected = at >= 0 ? items[at].id : null;
-    // (The selected row's completion of what's typed: only a text that starts with it, never just after a Backspace.)
-    const typed = paletteUi.query ?? '';
-    const pick = at >= 0 ? items[at] : null;
-    const whole = typeof pick?.completion === 'string' ? pick.completion : '';
-    if (typed && !paletteUi.noComplete && whole.length > typed.length && whole.toLowerCase().startsWith(typed.toLowerCase())) completion = whole.slice(typed.length);
-    fieldIcon = pick && !pick.search && pick.kind !== 'go' && checkIconUrl(pick.favIconUrl) ? pick.favIconUrl! : null;
+    if (at >= 0) ({ selected, completion, fieldIcon } = paletteField(rows[at]));
   }
 
   // A context menu (ui/behaviors/menus.ts): its rows, from what it's for.
@@ -1447,4 +1470,20 @@ function share<T>(next: T, prev: any, memo: Map<any, any>): T {
  * */
 export function buildViewModel(input: ViewModelInput, prev: ViewModel | null = null): ViewModel {
   return share(fresh(input), prev, new Map());
+}
+
+function paletteField(row: PaletteRow) {
+  const fieldIcon = row.isCommand || row.isOpen || row.isSearch ? null : row.icon;
+  return { selected: row.id, completion: row.completion, fieldIcon };
+}
+
+// Moving within the displayed results changes only the two highlights and the
+// field. Keep the same immutable model contract as a full render. A new query
+// or host update still ranks afresh, as does checking an action before it runs.
+export function selectPaletteRow(vm: ViewModel, index: number): ViewModel {
+  const { palette } = vm;
+  const pick = palette.rows[index];
+  if (!palette.open || !pick || pick.selected) return vm;
+  const rows = palette.rows.map((r) => r === pick || r.selected ? { ...r, selected: r === pick } : r);
+  return share({ ...vm, palette: { ...palette, rows, ...paletteField(pick) } }, vm, new Map());
 }

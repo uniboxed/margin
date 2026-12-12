@@ -103,6 +103,7 @@ api.permissions?.onRemoved?.addListener(owned(() => void engine.onboarding?.repo
 api.tabs.onCreated.addListener(owned(async (tab) => {
   // A new tab in Margin.app's preview card window: the card's page now (background/hosted.ts).
   void hostedTabs.tabCreated(tab);
+  if (!api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.createdTarget(tab, api.windows);
   // ...or in a quick window: its page now (background/quick.ts).
   void quickWindows.tabCreated(tab);
   // ⌘T (a new tab showing the new-tab page, in front): handed back to the
@@ -128,6 +129,7 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   // The preview card page's address or title, for Margin.app's card bar; a page loaded in an item's tab, for Margin's
   // history (background/hosted.ts).
   hostedTabs.tabUpdated(tabId, change, tab);
+  if (change.url && !api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.targetAddress(tabId, change.url, api.windows);
   void quickWindows.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);
@@ -140,6 +142,7 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
 }));
 api.tabs.onRemoved.addListener(owned((tabId) => {
   handingOff.delete(tabId);
+  hostedTabs.forgetTarget(tabId);
   tabClosed(tabId); // gone: forgotten
   engine.newTabHint?.tabGone(tabId);
   forgetCurrent(tabId);

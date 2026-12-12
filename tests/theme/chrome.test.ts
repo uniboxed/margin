@@ -252,3 +252,92 @@ for (const [name, engine] of ENGINES) {
     });
   }
 }
+
+for (const [name, engine] of ENGINES) {
+  test(`page toolbar in ${name}`, { skip: absent(engine) }, async (t) => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [id, dir] of themesInScope(THEMES)) await t.test(id, async () => {
+        const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+        page.setDefaultTimeout(2500);
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await page.route('**/*', (route) => route.abort());
+        await page.setContent('<!doctype html><body style="margin:0"></body>');
+        await page.addScriptTag({ content: script });
+        await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [themeForPage(dir), id] as const);
+        await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, hosted: true, container: 'document',
+          platform: { browser: 'safari', os: 'mac', app: true }, replies: { pageTool: [{ id: 'org.test.extension', name: 'Reader' }] },
+          prepare(mock) { mock.state.tabs[1000].url = 'http://localhost:3000/path?q=1#here'; },
+        }));
+        await frames(page);
+        const bar = page.locator('m-page-toolbar');
+        const panel = page.locator('m-site-panel');
+        const layout = () => page.evaluate(() => T.rtLayouts().at(-1)!);
+        const before = await layout();
+        assert.equal(await bar.count(), 0, 'localhost has to be opted in too');
+        assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
+        const click = (label: string) => panel.getByRole('button', { name: label, exact: true }).click();
+        await page.locator('m-site-tools [data-tool=controls]').click();
+        await click('Developer Mode');
+        const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
+        assert.deepEqual(await patch(), { developerSites: ['localhost'] });
+        await page.evaluate(() => T.rtSettings({ developerSites: ['localhost'] }));
+        await frames(page);
+        assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
+        assert.equal((await layout()).top, before.top + 40);
+        assert.equal((await layout()).left, before.left);
+        await bar.getByRole('button', { name: 'Web Inspector' }).click();
+        const last = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').at(-1)?.[1]);
+        assert.equal((await last()).action, 'inspector');
+        await bar.locator('[data-tool=camera]').click();
+        assert.equal((await last()).action, 'screenshot');
+        await bar.locator('[data-tool=extensions]').click();
+        await click('Pin Reader');
+        const saved = await patch();
+        assert.equal(JSON.parse(saved.toolbarPins[0]).name, 'Reader');
+        await page.evaluate((p) => T.rtSettings(p), saved);
+        await bar.getByRole('button', { name: 'Reader', exact: true }).click();
+        assert.equal((await last()).id, 'org.test.extension');
+        await bar.locator('[data-tool=controls]').click();
+        await page.keyboard.press('Escape');
+        assert.equal(await panel.count(), 0);
+        await bar.locator('[data-tool=controls]').click();
+        await click('Developer Mode');
+        assert.deepEqual(await patch(), { developerSites: [] }, 'turn off for this host only');
+        await page.evaluate(() => T.rtApply('activate', 1001));
+        await frames(page);
+        assert.equal(await bar.count(), 0, 'leaving the enabled site restores the sidebar');
+        assert.equal((await layout()).top, before.top);
+        await page.evaluate(() => T.rtSettings({ pageToolbar: true, sidebarSide: 'right' }));
+        await frames(page);
+        assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
+        assert.equal(await bar.locator('button').last().getAttribute('data-tool'), 'sidebar');
+        await bar.locator('[data-tool=controls]').click();
+        await click('Site Boosts');
+        await page.locator('[data-boosts]').waitFor({ state: 'attached' });
+        await page.keyboard.press('Escape');
+        await page.locator('[data-boosts]').waitFor({ state: 'detached' });
+        await bar.locator('[data-tool=controls]').click();
+        await click('Site permissions in Safari');
+        assert.equal((await last()).action, 'permissions');
+        await page.evaluate(() => T.rtHostChrome({ '1001': { bar: null, dialog: null, find: null, backdrop: { hole: [50, 30, 250, 100] } } }));
+        await frames(page);
+        const sheet = await page.evaluate(() => T.rtChromeBackdrop()[0]);
+        const above = sheet.shields.find((x) => x.side === 'top')!;
+        assert.ok(near(above.top + above.height, sheet.page.top + 40 + 30), 'sheet hole follows the hosted window');
+        await page.evaluate(() => T.rtHostChrome({}));
+        await page.evaluate(() => T.rtSplit(T.rtTodayIds(2) as number[]));
+        await frames(page);
+        const split = await page.evaluate(() => T.rtSplitTree());
+        assert.equal(split.panes.length, 2);
+        const top = (await layout()).top;
+        assert.ok(split.panes.every((p) => p.top >= top - 1), 'split panes start below the toolbar');
+        await page.evaluate(() => T.rtPageState('empty'));
+        assert.equal(await bar.count(), 0);
+        assert.deepEqual(errors, []);
+        await page.close();
+      });
+    } finally { await browser.close(); }
+  });
+}

@@ -50,6 +50,7 @@ export const ACTIONS = Object.freeze({
   'tab.rename': 'tab',
   'tab.setTitle': Object.freeze({ tab: 'tab', name: 'name' }),
   'tab.moveToSpace': Object.freeze({ tab: 'tab', space: 'space' }),
+  'tab.nest': Object.freeze({ tab: 'tab', nextTo: 'tab' }),
   'tab.move': Object.freeze({ tab: 'tab', nextTo: 'tab', side: Object.freeze(['before', 'after']) }),
   'tab.pinAt': Object.freeze({ tab: 'tab', folder: 'folder?', before: 'pin-or-folder?' }),
   'pin.open': 'pin',
@@ -556,6 +557,7 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row, w
     case 'tab.unload': return send('unloadTab', { tabId: arg, windowId });
     case 'tab.setTitle': return send('renameTab', { tabId: arg.tab, title: arg.name });
     case 'tab.moveToSpace': return send('moveTabToSpace', { tabId: arg.tab, spaceId: arg.space });
+    case 'tab.nest': return send('moveTab', { tabId: arg.tab, nextTo: arg.nextTo, side: 'after', nest: true });
     case 'tab.move': {
       // The tab it goes next to, by its address and place too (as the
       // sidebar sends it: the background trusts an id only if it's its own copy's).

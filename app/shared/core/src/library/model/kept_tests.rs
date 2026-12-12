@@ -278,3 +278,26 @@ fn the_item_in_front() {
     );
     assert!(front_item_of(s.kept.values(), "c", None, &CodePointOrder).is_none());
 }
+
+#[test]
+fn nested_items_keep_one_order_and_children_survive_a_close_or_move() {
+    let s = two_spaces(json!({
+        "t-root":tab("https://example.test","a",1.,1.),
+        "t-second":tab("https://second.test","a",2.,2.),
+        "t-third":tab("https://third.test","a",3.,3.),
+        "t-other":tab("https://other.test","b",4.,4.)
+    }));
+    let s = under(&s, "t-second", "t-root").unwrap();
+    let s = under(&s, "t-third", "t-second").unwrap();
+    assert!(under(&s, "t-root", "t-third").is_none());
+    assert!(under(&s, "t-root", "t-other").is_none());
+    assert!(s.kept.get("t-second").unwrap().order < s.kept.get("t-root").unwrap().order);
+    assert!(s.kept.get("t-third").unwrap().order < s.kept.get("t-second").unwrap().order);
+    for next in [forget_kept(&s, Arg::Str("t-second")), move_tab(&s, "t-second", "b")] {
+        assert_eq!(next.kept.get("t-third").unwrap().opener_id.as_deref(), Some("t-root"));
+        assert!(next.kept.get("t-second").is_none_or(|k| k.opener_id.is_none()));
+    }
+    let flat = forget_kept(&s, Arg::Str("t-root"));
+    assert!(flat.kept.get("t-second").unwrap().opener_id.is_none());
+    assert_eq!(flat.kept.get("t-third").unwrap().opener_id.as_deref(), Some("t-second"));
+}

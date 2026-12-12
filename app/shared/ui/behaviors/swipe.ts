@@ -133,10 +133,11 @@ export function installSwipe(rt: Rt) {
     // (A click's or a key's slide, `slideTo`: not a swipe's, its switch not told as one: `switched`.)
     slid: boolean } | null = null;
   // The trackpad's phases (the document's, `wheelPhases`), and when the last wheel event here happened: a touch since,
-  // the next one starts a new gesture (fingers already down as this runtime begins: its first is a new one, never seen
-  // here).
+  // the next one starts a new gesture. Only a wheel event can be the previous
+  // move. A touch delivered during mount can predate the view, especially
+  // with TOUCH_SLACK_MS. The new tracker has no gesture to continue.
   const phases = wheelPhases(doc);
-  let lastWheel = phases.fingers ? -Infinity : performance.now();
+  let lastWheel = -Infinity;
   // The page moved by a slide of ours (the Library's, into Spaces or out), told to the host once for all of them:
   // `sidebar.resizing` on as the first starts moving it, off as the last is over. Each slide said its own before, and
   // the host keeps one: two at once (a trackpad swipe begun during Spaces' slide), the first over turned the live follow
@@ -151,8 +152,10 @@ export function installSwipe(rt: Rt) {
   // rendered off screen with that space shown (rt.spaceView), its moving part (`data-swipe-pane`, else
   // `.space-pane` or `.swipes`) copied, inert, beside the real one, so the theme's own swipe rule moves both.
   // (A theme may move several parts: Neubrutalism and Pixel move the space's head and its list, each `.swipes`.)
-  const panesOf = (root: ShadowRoot | HTMLElement) => (([...root.querySelectorAll('[data-swipe-pane]')].length
-    ? [...root.querySelectorAll('[data-swipe-pane]')] : [...root.querySelectorAll('.space-pane, .swipes')]) as HTMLElement[]);
+  function panesOf(root: ShadowRoot | HTMLElement) {
+    const explicit = root.querySelectorAll<HTMLElement>('[data-swipe-pane]');
+    return [...(explicit.length ? explicit : root.querySelectorAll<HTMLElement>('.space-pane, .swipes'))];
+  }
   // A space drawn as its neighbour's copy would be (the theme's own sidebar rendered off screen with that space shown,
   // its moving parts copied, and its theme root's custom properties as drawn for it, its colour among them); null: it
   // can't be. The page's work of a swipe's first move (10-18 ms on the Mac, 2026-12-11), so done ahead where it can be
@@ -164,25 +167,27 @@ export function installSwipe(rt: Rt) {
     try {
       const holder = doc.createElement('div');
       const root = holder.attachShadow({ mode: 'open' });
-      const v = new View(root, rt.theme.template, {});
+      const v = new View(root, view);
       v.update(model);
       const top = v.rootElement() as HTMLElement | null;
       const props = top ? [...top.style].filter((name) => name.startsWith('--')).map((name) => [name, top.style.getPropertyValue(name)] as [string, string]) : [];
-      const sources = panesOf(root).map((n) => (n.cloneNode(true) as HTMLElement));
-      v.destroy?.();
+      // The preview is disposable. Take the panes themselves, without keeping
+      // the rest of the tree alive or deep-copying every row a second time.
+      // Nested panes must remain intact in the outer pane as well.
+      const panes = panesOf(root);
+      const nested = panes.some((p) => p.parentElement?.closest('[data-swipe-pane], .space-pane, .swipes'));
+      const sources = nested ? panes.map((p) => p.cloneNode(true) as HTMLElement) : panes;
+      v.destroy();
+      if (!nested) for (const p of panes) p.remove();
       return { sources, props };
     } catch { return null; }
   }
   // The neighbours' copies made ahead, as Dia keeps its neighbour pages loaded (PagingContainerViewController's
-  // `loadedPages`): as the fingers touch the trackpad (`mayBegin`, before any move) and as a caught settle goes on, so
+  // `loadedPages`): as the fingers touch the trackpad (`mayBegin`, before any move), so
   // the first move only places them. Each good while nothing it's drawn from changed (the model and the app's state,
   // the very same objects: the runtime keeps its model while nothing in it changes), and taken once.
   let prepared: { vm: unknown, state: unknown, made: Map<string, Made | null> } | null = null;
   const freshPrepared = () => prepared && prepared.vm === rt.vm && prepared.state === rt.host.getState() ? prepared : null;
-  function prepare(ids: (string | undefined)[]) {
-    if (!freshPrepared()) prepared = { vm: rt.vm, state: rt.host.getState(), made: new Map() };
-    for (const id of ids) if (id && !ends(id) && !prepared!.made.has(id)) prepared!.made.set(id, render(id));
-  }
   function made(id: string): Made | null {
     const p = freshPrepared();
     if (p?.made.has(id)) { const m = p.made.get(id)!; p.made.delete(id); return m; }
@@ -191,7 +196,7 @@ export function installSwipe(rt: Rt) {
   // Ahead, while nothing goes on: after the sidebar is drawn, once that frame is on screen and no swipe, slide or other
   // gesture is under way, the two spaces beside the one shown are made, so the touch finds them ready (made at the
   // touch, they took the page 11-25 ms then: 2026-12-11, Tirth: "sure", to making them while Margin is idle). Asked
-  // once however many drawings come before that frame; nothing made again while they're still good (`prepare`). A theme
+  // once however many drawings come before that frame; nothing made again while they're still good (`prepareNeighbours`). A theme
   // with no space swipe (no `m-swipe="spaces"`): nothing.
   let aheadFrame = 0;
   function prepareAhead() {
@@ -199,21 +204,32 @@ export function installSwipe(rt: Rt) {
     aheadFrame = requestAnimationFrame(() => {
       rt.later(() => {
         aheadFrame = 0;
-        if (swiping || Date.now() < holdUntil || rt.busy(api)) return;
+        if (swiping || rt.busy(api)) return;
+        if (Date.now() < holdUntil) return prepareAhead();
         if (!view.rootElement()?.querySelector('[m-swipe="spaces"]')) return;
-        prepareNeighbours();
-      }, 0);
+        prepareNeighbours(true);
+      }, Math.max(0, holdUntil - Date.now()));
     });
   }
   // The Library's end of the spaces (Arc's ends): before the first space, toward the sidebar on the left; past the last
   // with the sidebar on the right (ui/sidebar-side.ts), so it comes in from its side with the fingers.
   const libEnd = (): -1 | 1 => (rt.vm?.window.side === 'right' ? 1 : -1);
   // Before a swipe (the fingers down, none under way): the two spaces beside the one shown.
-  function prepareNeighbours() {
+  function prepareNeighbours(ahead = false) {
     const spaces = rt.vm?.spaces ?? [];
     const at = spaces.findIndex((sp) => sp.id === rt.vm?.space?.id);
     if (at < 0 || spaces.length < 2 || !rt.vm?.ready || rt.vm.window.sidebar === 'hidden' || rt.ui.library?.open || rt.ui.newSpace) return;
-    prepare([spaces[at - 1]?.id, spaces[at + 1]?.id]);
+    prepared = freshPrepared() ?? { vm: rt.vm, state: rt.host.getState(), made: new Map() };
+    const { made } = prepared;
+    let drew = false;
+    for (const id of [spaces[at - 1]?.id, spaces[at + 1]?.id]) {
+      if (!id || ends(id) || made.has(id)) continue;
+      // At rest, at most one sidebar between paints. If a touch intervenes,
+      // it only needs to make the missing side.
+      if (ahead && drew) return prepareAhead();
+      made.set(id, render(id));
+      drew = true;
+    }
   }
   function ghost(s: NonNullable<typeof swiping>, dir: string) {
     if (s.ghosts[dir] !== undefined) return;
@@ -533,6 +549,9 @@ export function installSwipe(rt: Rt) {
       pullLeave(s.el);
       if (armed) { s.token++; finish(); rt.behaviors.ends?.openNewSpace(); return; }
     }
+    // A quick reversal can be decided from the native lift before the page
+    // drew a move in that direction. Make just the side the settle needs.
+    if (dir) ghost(s, String(dir));
     s.token++;
     const token = s.token;
     if (s.arc && curve) {
@@ -663,13 +682,12 @@ export function installSwipe(rt: Rt) {
     const x = drawnNow(s);
     s.token++; // (its end never comes)
     s.settling = false;
-    // (Stopped where it's drawn: its animation taken away with the offset there, and the style worked out at once, so
-    // it's over before anything else changes.)
+    // Stop where it's drawn. On a switch, begin() reads the new panes' geometry
+    // synchronously, so there's no need to flush styles on the outgoing rows too.
     draw(s, x);
     s.el.classList.remove('m-settling');
     s.el.style.removeProperty('--m-swipe-settle');
     s.el.style.removeProperty('--m-swipe-from');
-    void getComputedStyle(s.panes[0] ?? s.el).transform;
     const near = Math.round(-x / s.width);
     const dir = near > 0 ? 1 : near < 0 ? -1 : 0;
     const to = dir ? s.neighbours[dir] : undefined;
@@ -694,6 +712,8 @@ export function installSwipe(rt: Rt) {
         return;
       }
     }
+    // Keeping the same panes. Finish cancelling their animation before another settle can start.
+    void getComputedStyle(s.panes[0] ?? s.el).transform;
     // (Nearest where it set out from, or that switch not drawn: from here, as it is. Past the first or last space, drawn
     // with the rubber band: the offset it stands for, so the band isn't applied twice.)
     const raw = s.neighbours[x > 0 ? -1 : 1] ? x : rubberBandArcInverse(x);
@@ -725,8 +745,9 @@ export function installSwipe(rt: Rt) {
     if (phase === 'mayBegin' || phase === 'began') {
       // (A touch that comes after the gesture's first events, which were already tracked: the same gesture.)
       if (swiping?.settling && swiping.arc) catchSettle();
-      // (The spaces either side drawn now, while the fingers are still: the first move only places them.)
-      if (swiping?.caught) { ghost(swiping, '-1'); ghost(swiping, '1'); } else if (!swiping) prepareNeighbours();
+      // A caught settle already placed the visible side. Leave the opposite
+      // one detached until the gesture actually moves or settles toward it.
+      if (!swiping) prepareNeighbours();
     } else if (phase === 'ended' || phase === 'cancelled') {
       // (When the fingers lifted: the app's own time of it, as the wheel events' are; else as it's told. And their moves
       // as the app saw them, when it says.)
@@ -976,9 +997,13 @@ export function installSwipe(rt: Rt) {
     busy: () => swiping != null && !swiping.settling,
     /** Moving or settling (or just switched space by a swipe). */
     active: () => swiping != null || Date.now() < holdUntil,
-    destroy() { clearTimeout(endTimer); cancelAnimationFrame(aheadFrame); finish(); endWide(); },
+    destroy() { clearTimeout(endTimer); cancelAnimationFrame(aheadFrame); prepared = null; finish(); endWide(); },
     /** The space switched to after a settle is drawn: the copy beside it goes, the offset with it. */
-    afterRender(vm: ViewModel) { if (swiping?.dispatched && vm?.space?.id === swiping.target) finish(); prepareAhead(); },
+    afterRender(vm: ViewModel) {
+      if (swiping?.dispatched && vm?.space?.id === swiping.target) finish();
+      if (!freshPrepared()) prepared = null;
+      prepareAhead();
+    },
   };
   return api;
 }

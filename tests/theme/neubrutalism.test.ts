@@ -412,6 +412,10 @@ for (const [name, engine] of ENGINES) {
               const shot = decodePng(await page.screenshot());
               const card = (await ev(() => T.rtRect('m-page')))!;
               const what = `${scheme}, ${sidebarSide}, ${JSON.stringify(settings)}`;
+              const offset = scheme === 'dark' ? 5 : 4;
+              const dx = sidebarSide === 'right' ? -offset : offset;
+              assert.ok((await computed('m-page', 'box-shadow'))?.includes(` ${dx}px ${offset}px 0px`), `${what}: the page casts its shadow away from the sidebar`);
+              assert.ok((await computed('.side-toggle', 'box-shadow'))?.includes(' 2px 2px 0px'), `${what}: the button keeps its own shadow`);
               const over = [];
               const bare = [];
               let dots = 0;
@@ -419,7 +423,7 @@ for (const [name, engine] of ENGINES) {
               for (let cy = 9; cy < 900; cy += 18) {
                 for (let cx = 9; cx < 1440; cx += 18) {
                   const inCard = cx >= l.left + 14 && cx < 1440 - l.right - 14 && cy >= l.top + 14 && cy < 900 - l.bottom - 14;
-                  const nearCard = cx >= card.left && cx < card.right + 6 && cy >= card.top && cy < card.bottom + 6; // (its hard shadow: 4 px, 5 in dark)
+                  const nearCard = cx >= card.left - (sidebarSide === 'right' ? offset : 0) && cx < card.right + (sidebarSide === 'left' ? offset : 0) && cy >= card.top && cy < card.bottom + offset;
                   if (inCard && shot.at(cx, cy) !== PAGE) over.push([cx, cy, shot.at(cx, cy)]);
                   if (!nearCard) { dots++; if (shot.at(cx, cy) === shot.at(cx - 9, cy - 9)) bare.push([cx, cy, shot.at(cx, cy)]); }
                 }

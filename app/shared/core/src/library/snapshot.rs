@@ -177,6 +177,7 @@ fn write_open(out: &mut String, r: &LiveRow, k: &Item, window: i64) {
         // (Never empty: `stateOf` keeps a binding or a name only with a value, as `liveTab` wrote them.)
         .opt_str("pinnedBy", k.pinned_by.as_deref())
         .opt_str("favoriteId", k.favorite_id.as_deref())
+        .opt_str("openerId", k.opener_id.as_deref())
         .opt_str("customTitle", k.custom_title.as_deref());
     if r.audible {
         o.bool("audible", true);
@@ -464,6 +465,7 @@ pub fn write_item(out: &mut String, k: &Item) {
         .target("target", Some(&k.target))
         .opt_str("pinnedBy", k.pinned_by.as_deref())
         .opt_str("favoriteId", k.favorite_id.as_deref())
+        .opt_str("openerId", k.opener_id.as_deref())
         .opt_str("customTitle", k.custom_title.as_deref());
     if let Some(i) = &k.imported {
         Obj::new(o.key("imported")).str("browser", &i.browser).str("profile", &i.profile).str("id", &i.id).end();

@@ -66,6 +66,7 @@ import { fromStorage } from '../../../extension/shared/stored.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
 import { appsOf, isBundleId } from '../../../extension/shared/apps.ts';
 import type { SearchSuggestions, HistoryAnswer, HistoryRow } from '../../../extension/shared/search.ts';
+import { indexedHomepage } from '../../../extension/shared/websites.ts';
 import { historyRowsOf } from '../../../extension/shared/search.ts';
 import { capabilities } from '../../../extension/shared/capabilities.ts';
 import { deviceOf } from './picker/feedback.ts';
@@ -696,6 +697,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // A theme per space (2026-11-20): Margin.app's own window draws each space's (its app picks the package by the space
   // the window shows); a browser's overlay draws its profile's, so it doesn't offer them (ui/space-theme.ts).
   (platform.features as any).spaceThemes = appWindow;
+  (platform.features as any).pageToolbar = appWindow && platform.os === 'mac';
   // Haptics (Edit Theme Color's ticks, M2.9 step 6): Margin.app's own window on the Mac plays them (`haptic.*`).
   (platform.features as any).haptics = appWindow && platform.os === 'mac';
   // The space transitions besides the circle (Settings › Appearance; ui/space-transitions.ts): Margin.app's own window on
@@ -711,6 +713,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // Picture in picture (Settings › Browsing; margin-core session/pip.rs, ui/pip.ts): Margin's own window, on the Mac (Windows
   // unchecked yet).
   (platform.features as any).pip = appWindow && platform.os === 'mac';
+  (platform.features as any).nestedTabs = appWindow;
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
   // Margin's own pages without WebKit's JavaScript JIT, less memory (Settings › Tabs; the Mac's OverlayJIT).
@@ -862,8 +865,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         if (!r || typed !== String(query ?? '').slice(0, 400)) return;
         const engine = engineOf(r.engine);
         // (Known, or nothing to show: in the answer. Asked of the engine: the push brings them; the engine kept meanwhile.)
-        const next = Array.isArray(r.items) ? suggestionsOf({ query: typeof r.query === 'string' ? r.query : typed.trim(), items: r.items, engine }) : (search ? { ...search, engine } : { query: '', items: [], engine });
-        if (!next || JSON.stringify(next) === JSON.stringify(search)) return;
+        const next: SearchSuggestions | null = Array.isArray(r.items)
+          ? suggestionsOf({ query: typeof r.query === 'string' ? r.query : typed.trim(), items: r.items, engine })
+          : { query: search?.query ?? '', items: search?.items ?? [], engine };
+        if (!next || destroyed) return;
+        const website = indexedHomepage(typed, r.website);
+        if (website) next.website = website;
+        if (JSON.stringify(next) === JSON.stringify(search)) return;
         search = next;
         if (state) state = { ...state, search } as typeof state;
         emit();
@@ -1155,7 +1163,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // A split's divider dragged, or let go (behaviors/split.ts): the same, every pane's window following its rect.
         case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
-          // (A theme switch's card motion: the page area's size its window keeps meanwhile, moved only: overlay.ts movingSwap.)
+          // (The largest page area of a theme switch's moving card, overlay.ts movingSwap.)
           const keep = arg.on && arg.keep && Number.isFinite(arg.keep.width) && Number.isFinite(arg.keep.height) && arg.keep.width > 0 && arg.keep.height > 0
             ? { width: arg.keep.width, height: arg.keep.height } : null;
           void post('perform', { name, arg: keep ? { on: arg.on, keep } : { on: arg.on } }).catch(() => {});
@@ -1228,6 +1236,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'suggestions': {
           const next = suggestionsOf(msg);
           if (!next || next.query.toLowerCase() !== typed.trim().toLowerCase()) return;
+          // A network push can update search words only. Keep the local hit.
+          if (search?.website) next.website = search.website;
           search = next;
           if (state) state = { ...state, search } as typeof state;
           return emit();

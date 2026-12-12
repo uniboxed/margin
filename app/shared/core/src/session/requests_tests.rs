@@ -740,6 +740,16 @@ fn an_app_picked_in_the_palette() {
     let made = made.expect("the app's item, in the library");
     assert!(made.starts_with("t-"));
     assert_eq!(s.done()[s.done().len() - 2], format!("com.c: item {made} added"));
+
+    for (bundle, settings, expected) in
+        [("com.d", json!({"nestWebTabs": false}), Some(made.as_str())), ("com.e", json!({"nestAppTabs": false}), None)]
+    {
+        *world.settings.borrow_mut() = settings;
+        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+        pump(&s, &world, out, &mut usual);
+        let (_, row) = lib.lib.live("tabs").into_iter().find(|(_, v)| v["target"]["bundleId"] == bundle).unwrap();
+        assert_eq!(row["openerId"].as_str(), expected);
+    }
 }
 
 #[test]
@@ -2112,6 +2122,7 @@ fn a_new_tab_a_hosted_items_page_opens_is_an_item_next_to_it_shown_at_once() {
         json!({ "kind": "web", "browser": "edge", "profile": "p-e1" }),
         "its opener's browser and profile"
     );
+    assert_eq!(v["openerId"], "t-a1");
     let order = v["order"].as_f64().unwrap();
     assert!(order > 1.0 && order < 2.0, "right below its opener, above the item below it (newest at the top): {order}");
     let adopt = seen.iter().find_map(|c| match c {
@@ -2124,8 +2135,33 @@ fn a_new_tab_a_hosted_items_page_opens_is_an_item_next_to_it_shown_at_once() {
 }
 
 #[test]
+fn a_safari_background_tab_shares_its_openers_host_without_taking_focus() {
+    let (s, world, lib) = tab_switch_world();
+    space(&lib, "sp", 1);
+    item(
+        &lib,
+        "t-parent",
+        json!({"spaceId":"sp","target":{"kind":"web","browser":"safari","profile":"s-default"},"url":"https://a.example/"}),
+    );
+    pump(&s, &world, pick(&s, "t-parent", 1), &mut usual);
+    let out = s.copy_message("safari", "s-default", Some(90), &opened("t-parent", 502, false, "normal"));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, payload, .. } if kind == "hostAdoptTab" => {
+            assert_eq!(payload["sharedWindow"], true);
+            json!({ "result": { "ok": true } })
+        }
+        c => usual(c),
+    });
+    assert_eq!(kinds(&seen), ["ask hostAdoptTab"]);
+    let (id, _) = lib.collection("tabs").into_iter().find(|(_, v)| v["openerId"] == "t-parent").unwrap();
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("t-parent"));
+    assert_eq!(s.core().open_item(&id).unwrap().host, "safari:s-default");
+}
+
+#[test]
 fn a_new_tab_opened_in_the_background_is_an_item_whose_window_opens_parked() {
     let (s, world, lib) = new_tab_world();
+    *world.settings.borrow_mut() = json!({"nestWebTabs":false});
     let ok = |_: &str| json!({ "result": { "ok": true } });
     let mut engine = item_engine(&s, ok);
     show_item(&s, &world, "t-a1", &mut engine);
@@ -2145,6 +2181,7 @@ fn a_new_tab_opened_in_the_background_is_an_item_whose_window_opens_parked() {
         .into_iter()
         .find(|(id, _)| !["t-a1", "t-a2"].contains(&id.as_str()))
         .expect("an item made");
+    assert!(lib.item("tabs", &id).unwrap().get("openerId").is_none());
     let args = parked.borrow().clone().expect("its window opened parked");
     assert_eq!(args["target"]["item"], json!(id));
     assert!(!kinds(&seen).contains(&"ask hostShow".to_string()), "never shown: {:?}", kinds(&seen));

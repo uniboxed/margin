@@ -543,6 +543,8 @@ pub struct Item {
     /// auto-archive's (session/archive.rs), written by `updateItem`'s `usedAt`. Never read by the picks: `last_active`
     /// is the last pick.
     pub used_until: Option<f64>,
+    /// Another item in the same space. A hint for the sidebar, never ownership of the tab.
+    pub opener_id: Option<Str>,
 }
 
 // ---- a JS object's keys ------------------------------------------------------------------------------------------------
@@ -651,6 +653,10 @@ impl<V> JsObject<V> {
     /// `Object.values(o)`.
     pub fn values(&self) -> impl ExactSizeIterator<Item = &V> + DoubleEndedIterator {
         self.map.values()
+    }
+
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
+        self.map.values_mut()
     }
 
     /// `Object.fromEntries(Object.entries(o).filter(…))`: the kept ones in their order.
@@ -932,6 +938,7 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
             favorite_id: some_str(t.get("favoriteId")).map(Str::from),
             custom_title: some_text(t.get("customTitle"), 200).map(Str::from),
             imported,
+            opener_id: some_str(t.get("openerId")).filter(|id| id.len() <= 128).map(Str::from),
             used_until: t.get("usedUntil").and_then(Value::as_f64).filter(|u| u.is_finite() && *u > 0.0),
         };
         kept.insert(id, Rc::new(item));
