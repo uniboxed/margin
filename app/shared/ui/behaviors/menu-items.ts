@@ -25,7 +25,7 @@ export type MenuItem = { id: string, label: string, separator: boolean, danger: 
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
   keys?: string, icon?: string };
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'space' | 'add' | 'profile', id?: string | number | null, look?: string | null };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile', id?: string | number | null, look?: string | null };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -71,10 +71,21 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       }
       break;
     }
+    case 'folderIcon': {
+      const folder = state.folders?.find((f) => f.id === target.id);
+      if (!folder) return [];
+      for (const [emoji, name] of [['', 'Default Folder'], ['⭐', 'Star'], ['💼', 'Work'], ['📚', 'Reading'], ['💡', 'Ideas'],
+        ['🎨', 'Design'], ['🧪', 'Research'], ['💻', 'Code'], ['🎧', 'Music'], ['🌱', 'Personal'], ['✈️', 'Travel'], ['❤️', 'Favorites']]) {
+        const selected = (folder.emoji ?? '') === emoji;
+        item(`${emoji || '📁'}  ${name}${selected ? '  ✓' : ''}`, 'folder.setIcon', { folder: folder.id, emoji });
+      }
+      break;
+    }
     case 'folder': {
       const folder = (state.folders ?? []).find((f) => f.id === target.id);
       if (!folder) return [];
       item('Rename Folder', 'folder.rename', folder.id);
+      item('Change Icon…', 'folder.icon', folder.id);
       item(folder.open === false ? 'Open Folder' : 'Close Folder', 'folder.toggle', folder.id);
       const depth = folderDepth(state as State, folder.id, folder.spaceId);
       if (depth < MAX_FOLDER_DEPTH - 1) item('New Subfolder', 'folder.newIn', folder.id);
@@ -95,7 +106,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       item('Rename Pin', 'pin.rename', pin.id);
       if (isWeb) item('Copy URL', 'pin.copyUrl', pin.id);
       separator();
-      for (const f of folders) if (f.id !== shown?.folderId) item(`Move to 📁 ${f.name}`, 'pin.move', { pin: pin.id, folder: f.id, before: null });
+      for (const f of folders) if (f.id !== shown?.folderId) item(`Move to ${f.emoji || '📁'} ${f.name}`, 'pin.move', { pin: pin.id, folder: f.id, before: null });
       if (shown?.folderId) item('Remove from Folder', 'pin.move', { pin: pin.id, folder: null, before: null });
       item('New Folder with Pin', 'folder.newWithPin', pin.id);
       if (liveTab && shown?.tabId != null) {
@@ -135,7 +146,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       } else if (!/^margin:/i.test(url)) {
         item('Add to Split View', 'split.add', tabId);
       }
-      for (const f of folders) item(`Pin to 📁 ${f.name}`, 'tab.pinAt', { tab: tabId, folder: f.id, before: null });
+      for (const f of folders) item(`Pin to ${f.emoji || '📁'} ${f.name}`, 'tab.pinAt', { tab: tabId, folder: f.id, before: null });
       item('New Folder with Tab', 'folder.newWithTab', tabId);
       item('Rename Tab', 'tab.rename', tabId);
       if (isWeb) {
@@ -198,13 +209,13 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     }
     case 'add':
       // Arc's "+" (M2.10, docs/ARC-SIDEBAR.md: its popover, read from Arc), for a theme that asks for it: its order, its
-      // glyphs and keys; Boost drawn, doing nothing (Tirth's choice: Margin hasn't got it yet; Arc's New Easel left out:
-      // Margin won't have Easels); New Split where the host can make one (Margin.app's ⌃⇧=), New Tab.
+      // glyphs and keys; Boost drawn, doing nothing (Tirth's choice: Margin hasn't got it yet); New Split where the host can make one (Margin.app's ⌃⇧=), New Tab.
       if (target.look === 'arc') {
         // (New Space: Arc's Create a Space, nothing made until its Create Space: ui/behaviors/ends.ts.)
         item('New Space', 'newSpace.open', undefined, { icon: 'space' });
         item('New Folder', 'folder.new', undefined, { icon: 'folder' });
         separator();
+        item('New Easel', 'easel.new', undefined, { icon: 'easel' });
         item('New Boost', '', undefined, { icon: 'boost', inert: true, hint: 'Boosts aren’t in Margin yet: coming soon' });
         separator();
         if (features?.newSplit) item('New Split', 'split.new', undefined, { icon: 'split', keys: splitKeys(state.settings) });
@@ -213,6 +224,12 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       }
       item('New Folder', 'folder.new');
       item('New Space', 'space.new');
+      item('New Easel', 'easel.new');
+      item('View Easels', 'easel.open');
+      item('New Quick Tab', 'quickTab.open');
+      break;
+    case 'preview':
+      for (const sp of state.spaces ?? []) item(`Open in ${sp.emoji ? sp.emoji + ' ' : ''}${sp.name}`, 'preview.openIn', sp.id);
       break;
     case 'profile': {
       // Create a Space's profiles: Margin.app's for the browser the new space opens in (the space in front's), by name.

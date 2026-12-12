@@ -1,0 +1,15 @@
+{
+  "about": "Changing the icon preserves the nested folder and clearing it restores the theme drawing.",
+  "from": "hand",
+  "cases": [{
+    "about": "nested icon",
+    "values": {
+      "spaces":{"a":{"name":"A","order":0}},
+      "folders":{"root":{"spaceId":"a","name":"Root","open":true,"pos":0},"child":{"spaceId":"a","name":"Child","open":false,"parentId":"root","pos":0}}
+    },
+    "steps": [
+      {"perform":"setFolderIcon","payload":{"folderId":"child","emoji":"💡"},"env":{"now":1000,"ids":[]},"expect":{"ok":true,"result":null,"changes":[{"collection":"folders","id":"child","value":{"spaceId":"a","name":"Child","open":false,"parentId":"root","pos":0,"emoji":"💡"}}],"requests":[]}},
+      {"perform":"setFolderIcon","payload":{"folderId":"child","emoji":""},"env":{"now":1001,"ids":[]},"expect":{"ok":true,"result":null,"changes":[{"collection":"folders","id":"child","value":{"spaceId":"a","name":"Child","open":false,"parentId":"root","pos":0}}],"requests":[]}}
+    ]
+  }]
+}

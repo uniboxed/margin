@@ -26,6 +26,9 @@ use std::rc::{Rc, Weak};
 use serde_json::{Map, Value};
 
 use super::actions::{self, ACTION_NAMES, Env, Outcome, Request};
+#[path = "easels.rs"]
+mod easels;
+
 use super::history::{self, HistoryStore, Seen};
 use super::import::{self, Counts, ImportSet};
 use super::js::{self, LocaleCompare};
@@ -372,6 +375,9 @@ impl Library {
         }
         if matches!(action, HISTORY_VISIT | HISTORY_SEARCH | HISTORY_DELETE | HISTORY_CLEAR) {
             return self.history(action, payload);
+        }
+        if matches!(action, "easel.list" | "easel.read" | "easel.save" | "easel.delete") {
+            return self.easel(action, payload);
         }
         if action == SITE_ICON {
             return self.site_icon(payload);

@@ -77,6 +77,7 @@ export interface SplitGroup {
   pos?: number;
 }
 export interface Folder {
+  emoji?: string;
   id: string; spaceId: string; name: string; open: boolean; pos?: number;
   /** parent folder in the same space (nested folders, max depth 4); absent: top level */
   parentId?: string;

@@ -286,6 +286,7 @@ impl Row for SplitRow<'_> {
 /// LT:146: `{ spaceId, name, open, pos, parentId? }`.
 #[derive(PartialEq)]
 struct FolderRow<'a> {
+    emoji: Option<&'a str>,
     space_id: &'a str,
     name: &'a str,
     open: bool,
@@ -301,6 +302,7 @@ impl Row for FolderRow<'_> {
         o.insert("open".into(), self.open.into());
         o.insert("pos".into(), self.pos.value());
         opt(&mut o, "parentId", self.parent_id);
+        opt(&mut o, "emoji", self.emoji);
         Value::Object(o)
     }
 }
@@ -502,6 +504,7 @@ fn folder_rows(s: &LibState) -> Rows<'_, FolderRow<'_>> {
             (
                 &*f.id,
                 FolderRow {
+                    emoji: f.emoji.as_deref(),
                     space_id: &f.space_id,
                     name: &f.name,
                     open: f.open,

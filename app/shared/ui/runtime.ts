@@ -44,6 +44,7 @@ import { installSplit } from './behaviors/split.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
+import { installEasels } from './behaviors/easels.ts';
 import { installEnds } from './behaviors/ends.ts';
 import { installDrag } from './behaviors/drag.ts';
 import { installScroll } from './behaviors/scroll.ts';
@@ -135,7 +136,7 @@ export type Rt = {
    * gesture runs (until the next call), else until the state has it (PENDING_MS at most). Nothing else is drawn again.
    */
   previewBackground(spaceId: string, value: SpaceBackground | null, options: { held: boolean }): void,
-  /** Margin's own panel (the picker) opened or closed: the host is told (`onPanel`). */
+  /** Margin's own panel (colour picker or Easels) opened or closed: the host is told (`onPanel`). */
   panelChanged(): void,
   // Each behavior's own (createRuntime: set before any is installed).
   behaviors: Record<string, any>,
@@ -176,7 +177,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   addSplit?: () => void,
   /** The ground Margin draws under the theme changed (a space's background shown, changed or gone): what's around the page's corners may have (`backgroundAt`). */
   onGround?: () => void,
-  /** Margin's own panel (Edit Theme Color) opened or closed: while it's open it takes the keys and the pointer where it is (`panelOpen`, `panelRect`). */
+  /** Margin's own panel (colour picker or Easels) opened or closed: while it's open it takes the keys and the pointer where it is (`panelOpen`, `panelRect`). */
   onPanel?: () => void,
   /**
    * The system's materials for Margin's own panel (Edit Theme Color's glass), asked for as it opens (true) and given
@@ -1279,7 +1280,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         return true;
       }
       case 'folder.new': case 'folder.newIn': case 'folder.newWithTab': case 'folder.newWithPin':
-        // Its name, edited in place once it's drawn (sidebar.js folderCreated).
+        // A new folder needs a visible row for its inline editor.
+        if (vm?.space.pinsExpanded === false) setUi({ foldedPins: ui.foldedPins?.filter(s => s !== vm?.space.id) });
         void Promise.resolve(host.send(type, payload)).then((id) => { if (typeof id === 'string') behaviors.rename.startWhenThere('folder', id); });
         return true;
       case 'folder.setName':
@@ -1380,6 +1382,16 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       // The preview card and Quick Tab (behaviors/card.ts).
       case 'preview.close': return behaviors.card.close();
+      case 'pins.toggle': {
+        const id = vm?.space.id;
+        if (!id) return false;
+        const folded = ui.foldedPins ?? [];
+        setUi({ foldedPins: folded.includes(id) ? folded.filter(s => s !== id) : [...folded, id] });
+        return true;
+      }
+      case 'easel.new': return behaviors.easels.open(true);
+      case 'easel.open': return behaviors.easels.open(false);
+      case 'preview.openIn': return behaviors.card.expand(arg);
       case 'preview.expand': return behaviors.card.expand();
       case 'quickTab.open': return behaviors.card.openLittleArc();
       // Picture in picture for the item in front: Margin.app's (its core starts it, or says nothing plays there).
@@ -1402,6 +1414,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'space.editBackground': return behaviors.backgroundPicker.open(arg, info);
       case 'picker.run': return behaviors.backgroundPicker.run(arg, info);
       case 'space.rename': return behaviors.rename.start('space', arg);
+      case 'folder.icon': return behaviors.menus.open({ kind: 'folderIcon', id: arg }, info?.point ?? { x: 0, y: 0 }, {});
       case 'folder.rename': return behaviors.rename.start('folder', arg);
       case 'tab.rename': return behaviors.rename.start('tab', arg);
       case 'pin.rename': return behaviors.rename.start('pin', arg);
@@ -1411,6 +1424,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         const box = info?.element?.getBoundingClientRect?.();
         // The space's menu (a button beside its name, at the sidebar's top): the space in front's, under the button.
         // "add" (the bottom bar's "+"): above it.
+        if (arg === 'preview') {
+          if (!ui.peek || ui.peek.littleArc) return false;
+          return behaviors.menus.open({ kind: 'preview' }, box ? { x: box.left, y: box.bottom } : { x: 0, y: 0 }, {});
+        }
         if (arg === 'space') {
           const id = vm?.space?.id;
           if (!id) return false;
@@ -1623,6 +1640,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     rename: installRename(rt),
     editor: installEditor(rt),
     ends: installEnds(rt),
+    easels: installEasels(rt),
     drag: installDrag(rt),
     scroll: installScroll(rt),
     swipe: installSwipe(rt),
@@ -1738,9 +1756,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     ownGround,
     /** What the background layer has drawn (ui/background.ts drawn), for the tests. */
     backgroundDrawn: () => background.drawn(),
-    /** Edit Theme Color open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */
-    get panelOpen() { return !!behaviors.backgroundPicker?.openFor; },
-    panelRect: (): number[] | null => behaviors.backgroundPicker?.rect() ?? null,
+    /** A colour picker or Easel open (Margin's own panel: it takes the keys while it is), and where: [x, y, width, height] in the window's pixels (null: closed). */
+    get panelOpen() { return !!behaviors.backgroundPicker?.openFor || behaviors.easels.busy(); },
+    panelRect: (): number[] | null => behaviors.easels.rect() ?? behaviors.backgroundPicker?.rect() ?? null,
     /** The picker's parts, for the tests (its content is closed to them). */
     pickerParts: () => behaviors.backgroundPicker?.parts() ?? null,
     /** How many of the picker's ticks played a haptic or a click (for the tests). */

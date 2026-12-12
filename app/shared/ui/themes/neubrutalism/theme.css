@@ -1128,3 +1128,5 @@ img.fav.app, .tab.on img.fav.app { width: 20px; height: 20px; margin: -2px; bord
 .nb[m-space-blend-appearance="light"] .m-swipe-ghost .space-name, .nb[m-space-blend-past][m-space-blend-appearance="light"] .sidebar .space-name { color: var(--fg); }
 .nb[m-space-blend-appearance="dark"] .m-swipe-ghost .space-name, .nb[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar .space-name { color: var(--accent-hi); }
 .nb[m-space-blend-background] .m-swipe-ghost .space-name, .nb[m-space-blend-past][m-space-blend-background] .sidebar .space-name { color: var(--m-fg); }
+
+.folder-mark { display: inline-grid; place-items: center; flex: none; height: 20px; line-height: 1; width:22px;font-size:14px;background:#fff9dd;border:1.5px solid currentColor;border-radius:5px; }

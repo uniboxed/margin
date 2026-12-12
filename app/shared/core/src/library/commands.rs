@@ -124,6 +124,8 @@ pub const CATALOGUE: &[Spec] = &[
         "quick-tab",
         Some("little-arc"),
     ),
+    spec("new-easel", "Create Easel", &["New Easel", "New Board", "New Canvas"], "easel", None),
+    spec("easels", "View Easels", &["Boards", "My Easels"], "easel", None),
     spec("pip", "Picture in Picture", &["Floating Video", "Pop Out Video", "Video in a Corner"], "pip", None),
     spec("new-space", "New Space…", &["Create New Space", "Create Space", "Add Space"], "space-new", None),
     spec("library", "View Library", &["Library", "Media", "Downloads"], "library", None),
@@ -569,6 +571,8 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
     out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
+    out.push(plain("new-easel", true, vec![("easel.new", Value::Null)]));
+    out.push(plain("easels", true, vec![("easel.open", Value::Null)]));
     out.push(plain("quick-tab", true, vec![("quickTab.open", Value::Null)]));
     // Picture in picture for the web page in front (session/pip.rs: started if a video plays there, else a toast).
     out.push(plain("pip", web.is_some(), vec![("pip.open", Value::Null)]));

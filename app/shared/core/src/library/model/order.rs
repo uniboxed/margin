@@ -457,6 +457,7 @@ pub fn create_folder(
     let named = unique_name(s, space_id, if named.is_empty() { "New Folder" } else { &named });
     let mut next = s.clone();
     Rc::make_mut(&mut next.folders).push(Rc::new(Folder {
+        emoji: None,
         id: id.into(),
         space_id: space_id.into(),
         name: named.into(),

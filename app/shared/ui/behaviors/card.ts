@@ -222,10 +222,10 @@ export function installCard(rt: Rt) {
     return true;
   }
 
-  function expand() {
+  function expand(destination?: string) {
     const cur = rt.ui.peek;
     if (!cur || cur.littleArc || !cur.url) return false;
-    const spaceId = cur.spaceId ?? spaceNow();
+    const spaceId = destination ?? cur.spaceId ?? spaceNow();
     if (rt.host.perform?.('peek.expand', { url: cur.url, spaceId })) { close({ tell: false, into: false }); return true; }
     // (No card host: the page in a new tab of the space, as before.)
     void rt.send('newTab', { windowId: rt.windowId() ?? undefined, url: cur.url, spaceId: spaceId ?? undefined });

@@ -1922,3 +1922,5 @@
   --m-bg: var(--m-space-blend-bg); --m-fg: var(--m-space-blend-fg); --m-fg-2: var(--m-space-blend-fg-2); --m-accent: var(--m-space-blend-accent); --m-hover: var(--m-space-blend-hover); --m-selected: var(--m-space-blend-selected);
   --frame: var(--m-space-blend-bg);
 }
+
+.folder-mark { display: inline-grid; place-items: center; flex: none; height: 20px; line-height: 1; width:20px;font-size:16px; }

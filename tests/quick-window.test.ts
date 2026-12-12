@@ -20,6 +20,10 @@ function fake({ refuseRect = false, kept = [] as { quickId: string, url: string,
   const told: [number, string | null][] = [];
   const adopted: [number, string][] = [];
   const q = createQuickWindows({
+    async focusWindow(id) {
+      calls.push(`focus ${id}`);
+      return { left: 144, top: 52, width: 550, height: 450 };
+    },
     async createWindow(p) {
       if (refuseRect && 'left' in p) throw new Error('no rect');
       calls.push(`window ${JSON.stringify(p)}`);
@@ -46,6 +50,18 @@ function fake({ refuseRect = false, kept = [] as { quickId: string, url: string,
 }
 
 const ASK = { quickId: 'quick-1', url: 'https://news.example/story', left: 103, top: 53, width: 1185, height: 819, title: 'Open in Work' };
+
+test('a repeated outside link raises only the window still showing its exact page', async () => {
+  const f = fake();
+  await f.q.open(ASK);
+  assert.deepEqual(await f.q.focus(ASK), { windowId: 300, bounds: { left: 144, top: 52, width: 550, height: 450 } });
+  assert.equal(await f.q.focus({ ...ASK, url: ASK.url + '#other' }), null);
+  f.tabs.get(500)!.url = 'https://news.example/elsewhere';
+  assert.equal(await f.q.focus(ASK), null);
+  f.tabs.delete(500);
+  assert.equal(await f.q.focus(ASK), null);
+  assert.deepEqual(f.calls.slice(1), ['focus 300']);
+});
 
 test('a quick window is a normal focused window at the rect asked, its page told', async () => {
   const f = fake();

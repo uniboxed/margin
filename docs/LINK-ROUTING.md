@@ -68,6 +68,12 @@ its own pages load only `overlay.html` (MarginWindowController's navigation poli
 browser, which is Margin. The one way round on Windows, a Start menu entry that is an internet shortcut (a `.url`)
 picked in Margin's palette, reaches Margin once through Windows and opens as a web item: one hop, no loop.
 
+## Reopening an outside link (2026-12-11)
+
+On the quick-window path the core checks the latest matching window in that profile and space. The extension
+compares the requested address with the current or pending URL of its tracked tab in the same window.
+A match raises the window without navigating. If the tab moved on or the window is gone, normal opening continues.
+
 ## Where an outside link opens: the card or a quick window (2026-12-05)
 
 Tirth (2026-12-05): "quick window should work when someone clicks on a link from outside of Margin, but let's say if an

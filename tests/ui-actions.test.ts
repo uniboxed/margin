@@ -182,7 +182,7 @@ test('every command the core has maps to the UI\'s actions, each one a request t
   assert.ok(written.size > 25, `the steps read: ${[...written]}`);
   // (A state where the fixture's items, spaces, folders, split and row 7 exist.)
   const anything = { hasTab: () => true, hasSpace: () => true, hasFolder: () => true, hasPin: () => true, hasFavorite: () => true, hasSplit: () => true, hasRule: () => true, hasArchived: () => true, hasPaletteRow: () => true };
-  const LOCAL_RUN = new Set(['split.new', 'tab.rename', 'pin.rename', 'favorite.rename', 'tab.copyUrl', 'quickTab.open', 'pip.open', 'newSpace.open', 'library.open', 'library.section', 'settings.category']);
+  const LOCAL_RUN = new Set(['easel.new', 'easel.open', 'split.new', 'tab.rename', 'pin.rename', 'favorite.rename', 'tab.copyUrl', 'quickTab.open', 'pip.open', 'newSpace.open', 'library.open', 'library.section', 'settings.category']);
   for (const name of written) {
     assert.ok(Object.hasOwn(ACTIONS, name), `${name}: one of the UI's actions`);
     const step = said.flatMap((c) => c.run).find(([n]) => n === name);
@@ -245,7 +245,7 @@ test('menu items, swatches and menus a button opens are checked too', () => {
 });
 
 test('only behaviors and menus run two-value actions and space.delete; a theme\'s click never does', () => {
-  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.move', 'favorite.setTitle', 'folder.move', 'folder.nest', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.move', 'tab.moveToSpace', 'tab.pinAt', 'tab.setTitle']);
+  assert.deepEqual([...BEHAVIOR_ONLY].sort(), ['favorite.move', 'favorite.setTitle', 'folder.move', 'folder.nest', 'folder.setIcon', 'folder.setName', 'newSpace.profile', 'pin.move', 'pin.setTitle', 'space.delete', 'space.setBackground', 'space.setName', 'space.setTheme', 'space.update', 'split.arrange', 'split.drop', 'split.resize', 'split.swapPanes', 'tab.move', 'tab.moveToSpace', 'tab.pinAt', 'tab.setTitle']);
   // (The runtime refuses these from a theme's click before any check: tests/theme/browser.test.ts.)
   assert.equal(checkAction('tab.moveToSpace', { tab: 14, space: 'work' }, ctx).ok, true, 'a good move, still only Margin\'s');
   assert.equal(BEHAVIOR_ONLY.has('folder.delete'), false, 'a folder\'s pins stay: a button may delete it');

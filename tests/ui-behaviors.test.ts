@@ -120,9 +120,9 @@ const labels = (items: MenuItem[]) => items.map((i) => (i.separator ? '—' : i.
 const run = (items: MenuItem[]) => items.filter((i) => !i.separator).map((i) => [i.action, i.arg]);
 
 test('menus: a folder\'s, a pin\'s, a tab\'s, as today\'s right-click menu', () => {
-  assert.deepEqual(labels(menuItems({ kind: 'folder', id: 'f1' }, { state, space })), ['Rename Folder', 'Close Folder', 'New Subfolder', '—', 'Delete Folder (pins stay)']);
-  assert.deepEqual(run(menuItems({ kind: 'folder', id: 'f2' }, { state, space })), [['folder.rename', 'f2'], ['folder.toggle', 'f2'], ['folder.newIn', 'f2'], ['folder.delete', 'f2']]);
-  assert.equal(menuItems({ kind: 'folder', id: 'f2' }, { state, space })[1].label, 'Open Folder', 'a closed one opens');
+  assert.deepEqual(labels(menuItems({ kind: 'folder', id: 'f1' }, { state, space })), ['Rename Folder', 'Change Icon…', 'Close Folder', 'New Subfolder', '—', 'Delete Folder (pins stay)']);
+  assert.deepEqual(run(menuItems({ kind: 'folder', id: 'f2' }, { state, space })), [['folder.rename', 'f2'], ['folder.icon', 'f2'], ['folder.toggle', 'f2'], ['folder.newIn', 'f2'], ['folder.delete', 'f2']]);
+  assert.equal(menuItems({ kind: 'folder', id: 'f2' }, { state, space })[2].label, 'Open Folder', 'a closed one opens');
   // A pin in a folder, its tab open; a loose pin not open.
   const pa = menuItems({ kind: 'pin', id: 'pa' }, { state, space });
   assert.deepEqual(labels(pa), ['Unpin', 'Add to Favorites', 'Rename Pin', 'Copy URL', '—', 'Move to 📁 Projects', 'Remove from Folder', 'New Folder with Pin', '—', 'Mute Tab', 'Sleep Tab', 'Close Tab']);
@@ -164,7 +164,7 @@ test('menus: a space\'s, the "+" menu, and nothing for what isn\'t there', () =>
   assert.deepEqual(labels(menuItems({ kind: 'space', id: 'work' }, { state: themed, space, features })).filter((l) => l.startsWith('Theme:')),
     ['Theme: Arcadia', 'Theme: Neubrutalism', 'Theme: Pixel', 'Theme: Liquid Glass', 'Theme: Material', 'Theme: Mine ✓']);
   assert.deepEqual(labels(menuItems({ kind: 'space', id: 'work' }, { state: themed, space, features: on })).filter((l) => l.endsWith('✓')), ['Theme: Pixel ✓'], 'its theme gone: the profile\'s');
-  assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined]]);
+  assert.deepEqual(run(menuItems({ kind: 'add' }, { state, space })), [['folder.new', undefined], ['space.new', undefined], ['easel.new', undefined], ['easel.open', undefined], ['quickTab.open', undefined]]);
   for (const target of [{ kind: 'tab', id: 99 }, { kind: 'tab', id: '14' }, { kind: 'pin', id: 'zz' }, { kind: 'folder', id: 'f9' }, { kind: 'space', id: 'nope' }, { kind: 'eval', id: 1 }, null]) {
     assert.deepEqual(menuItems((target as any), { state, space }), [], JSON.stringify(target));
   }

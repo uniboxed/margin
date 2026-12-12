@@ -430,6 +430,7 @@ fn write_folder(out: &mut String, f: &Folder) {
         .bool("open", f.open)
         .opt_num("pos", f.pos)
         .opt_str("parentId", f.parent_id.as_deref())
+        .opt_str("emoji", f.emoji.as_deref())
         .end();
 }
 

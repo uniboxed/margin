@@ -89,6 +89,12 @@ pub fn quick_rect(area: Rect, open: usize) -> Rect {
     Rect::new(x + n * QUICK_STEP.0, y + n * QUICK_STEP.1, w, h)
 }
 
+fn quick_bounds(answer: &Map<String, Value>) -> Option<Rect> {
+    let b = json::object(answer.get("bounds"))?;
+    let n = |k: &str| json::num(b.get(k)).filter(|v| v.is_finite());
+    Some(Rect::new(n("left")?, n("top")?, n("width")?, n("height")?))
+}
+
 impl Core {
     fn quick(&self, id: &str) -> Option<Quick> {
         self.quick_windows.borrow().iter().find(|q| q.id == id).cloned()
@@ -211,6 +217,28 @@ impl Core {
         space: Option<String>,
         area: Rect,
     ) -> Option<(String, Rect)> {
+        // Same destination and current address only. Never redirect a window whose page has changed.
+        let existing = self
+            .quick_windows
+            .borrow()
+            .iter()
+            .rev()
+            .find(|q| q.profile == profile && q.space == space && q.url == url)
+            .cloned();
+        if let Some(mut q) = existing {
+            let ask = object(json!({"quickId": q.id, "url": url}));
+            let raised = self.ask_aside(profile, "hostFocusQuick", ask).await;
+            if let Some(answer) = raised.result
+                && let Some(window) = json::num(answer.get("windowId"))
+                && self.quick(&q.id).as_ref() == Some(&q)
+            {
+                let placed = quick_bounds(&answer).unwrap_or_else(|| quick_rect(area, 0));
+                let id = q.id.clone();
+                q.window = Some(window as i64);
+                self.set_quick(q);
+                return Some((id, placed));
+            }
+        }
         let n = self.quick_made.get() + 1;
         self.quick_made.set(n);
         let id = format!("quick-{n}");
@@ -243,10 +271,7 @@ impl Core {
             self.note(format!("link: no quick window made ({why}): opened in Margin's window instead"));
             return None;
         };
-        let placed = made.result.as_ref().and_then(|r| json::object(r.get("bounds"))).and_then(|b| {
-            let n = |k: &str| json::num(b.get(k)).filter(|v| v.is_finite());
-            Some(Rect::new(n("left")?, n("top")?, n("width")?, n("height")?))
-        });
+        let placed = made.result.as_ref().and_then(quick_bounds);
         self.set_quick(Quick {
             id: id.clone(),
             profile: profile.to_string(),

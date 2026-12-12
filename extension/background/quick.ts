@@ -18,6 +18,7 @@
 type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, title?: string, openerTabId?: number };
 type Win = { id?: number, tabs?: Tab[] };
 export type QuickDeps = {
+  focusWindow?(id: number): Promise<{ left?: number, top?: number, width?: number, height?: number }>,
   createWindow(props: Record<string, unknown>): Promise<Win | null>,
   removeWindow(id: number): Promise<void>,
   getTab(id: number): Promise<Tab | null>,
@@ -87,6 +88,20 @@ export function createQuickWindows(deps: QuickDeps) {
   };
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : undefined);
   return {
+    // A repeated outside link. Recheck the living tab before raising it. A missing window or a
+    // page that moved on is left alone and the core makes a fresh quick window for the link.
+    async focus({ quickId, url }: { quickId?: unknown, url?: unknown }) {
+      if (!deps.focusWindow || typeof quickId !== 'string' || !QUICK_ID.test(quickId) || typeof url !== 'string') return null;
+      await relearn();
+      const q = quick.get(quickId);
+      if (!q || q.url !== url || deps.isHosted?.(q.windowId)) return null;
+      const tab = await deps.getTab(q.tabId).catch(() => null);
+      if (tab?.windowId !== q.windowId || (tab.pendingUrl || tab.url) !== url || quick.get(quickId) !== q) return null;
+      const bounds = await deps.focusWindow(q.windowId).catch(() => null);
+      if (!bounds) return null;
+      const { left, top, width, height } = bounds;
+      return { windowId: q.windowId, bounds: { left, top, width, height } };
+    },
     /** Margin.app's `hostQuickWindow { quickId, url, left, top, width, height }`: a normal window at that rect, focused,
      * at that page. Answers its `windowId` and its page's `tabId`, or null (refused: the app opens the link in its own
      * window as before). */

@@ -436,7 +436,7 @@ test('the action list is PLAN.md §3\'s, plus palette.run and the behaviors\' an
   // a theme's own picker's items.
   const arcM29 = ['space.editBackground', 'space.setBackground', 'picker.run'];
   // Track 2 M2.10 (Arc's sidebar, docs/ARC-SIDEBAR.md): Arc's "+" New Split, as Margin.app's ⌃⇧= makes one.
-  const arcM210 = ['split.new'];
+  const arcM210 = ['pins.toggle', 'split.new', 'folder.icon', 'folder.setIcon', 'preview.openIn', 'easel.new', 'easel.open'];
   // The flexible split view (docs/FLEX-SPLIT.md step 2): a sidebar row dropped on the page.
   const flexSplit = ['split.drop', 'split.swapPanes', 'split.arrange'];
   // M2.10, the ends of the spaces (docs/ARC-SIDEBAR.md): Arc's Library and its Create a Space.

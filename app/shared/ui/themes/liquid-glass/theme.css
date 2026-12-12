@@ -1138,3 +1138,5 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .lg[m-space-blend-appearance="dark"] .m-swipe-ghost, .lg[m-space-blend-past][m-space-blend-appearance="dark"] .sidebar { color-scheme: dark; }
 /* (Its words drawn there, in its own light or dark: what has no colour of its own would take the root's, as resolved there.) */
 .lg[m-space-blend-appearance] .m-swipe-ghost, .lg[m-space-blend-past] .sidebar { color: var(--label); }
+
+.folder-mark { display: inline-grid; place-items: center; flex: none; height: 20px; line-height: 1; width:19px;font-size:16px;text-shadow:0 1px 1px #0003; }

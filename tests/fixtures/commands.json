@@ -756,6 +756,53 @@
       ]
     },
     {
+      "id": "new-easel",
+      "command": "new-easel",
+      "title": [
+        {
+          "text": "Create Easel"
+        }
+      ],
+      "words": [
+        "create easel",
+        "new easel",
+        "new board",
+        "new canvas"
+      ],
+      "icon": "easel",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "easel.new",
+          null
+        ]
+      ]
+    },
+    {
+      "id": "easels",
+      "command": "easels",
+      "title": [
+        {
+          "text": "View Easels"
+        }
+      ],
+      "words": [
+        "view easels",
+        "boards",
+        "my easels"
+      ],
+      "icon": "easel",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "easel.open",
+          null
+        ]
+      ]
+    },
+    {
       "id": "quick-tab",
       "command": "quick-tab",
       "title": [

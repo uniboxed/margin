@@ -1,0 +1,81 @@
+// The board is an app-owned panel like the space colour picker. Only its visual tokens vary by theme.
+export const EASEL_STYLE = `
+dialog{--paper:light-dark(#faf9f6,#24242a);--ink:light-dark(#23242b,#f0f0f5);--line:color-mix(in srgb,var(--ink) 15%,transparent);
+ --surface:light-dark(#fff,#35363e);--key:light-dark(#4045ac,#b8baff);--lift:0 4px 14px #17192716,0 1px 3px #17192718;--r:14px;
+ --edge:1px solid var(--line);color-scheme:light dark;color:var(--ink);position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;
+ padding:clamp(6px,2vw,32px);border:0;background:#15152666;overflow:hidden;font:500 14px/1.4 -apple-system,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+dialog::backdrop{background:none}
+*{box-sizing:border-box}
+dialog[data-theme=arcadia]{--paper:light-dark(#f7f7f9,#23232a);--r:13px;--lift:0 1px 2px #00000012,0 7px 24px #15152d14}
+dialog[data-theme=arcadia] header{background:linear-gradient(112deg,color-mix(in srgb,var(--tint) 32%,var(--paper)),color-mix(in srgb,var(--tint) 11%,var(--paper)))}
+dialog[data-theme=arcadia] nav{background:color-mix(in srgb,var(--surface) 88%,transparent);box-shadow:0 2px 5px #1018370a,0 10px 36px #1018371c}
+dialog[data-theme=arcadia] header input{letter-spacing:-.02em}
+dialog[data-theme=arcadia] button:active{transform:scale(.96)}
+dialog[data-theme=material]{--paper:light-dark(#f6f1fb,#211c29);--r:24px;--key:light-dark(#6750a4,#cfbaf9);--edge:1px solid transparent}
+dialog[data-theme=liquid-glass]{--surface:light-dark(#fffd,#31353dde);--paper:light-dark(#edf5fa,#1d2a36);--r:21px;--edge:1px solid #ffffff66;--lift:inset 0 1px 0 #fffa,0 5px 18px #1232}
+dialog[data-theme=pixel] button svg{shape-rendering:crispEdges}
+dialog[data-theme=material] button.primary{background:var(--key)}
+dialog[data-theme=neubrutalism] button.primary{background:#ffdc67;color:#15151b;border:2px solid #15151b}
+dialog[data-theme=liquid-glass] nav{border-radius:30px}
+dialog[data-theme=pixel]{--r:0px;--edge:2px solid var(--ink);--lift:3px 3px 0 var(--ink);font-family:ui-monospace,monospace}
+dialog[data-theme=neubrutalism]{--r:8px;--edge:2px solid var(--ink);--lift:4px 4px 0 var(--ink);font-weight:750;--paper:light-dark(#fff6df,#211d27)}
+main{height:100%;display:flex;flex-direction:column;background:var(--paper);border:var(--edge);border-radius:calc(var(--r)*1.4);overflow:hidden;box-shadow:0 24px 80px #0004}
+header,footer,nav,.row{display:flex;align-items:center;gap:6px}
+header{padding:10px 14px;background:color-mix(in srgb,var(--tint) 16%,var(--paper));border-bottom:1px solid var(--line);flex-wrap:wrap}
+button,input,textarea{appearance:none;background:none;color:inherit;font:inherit;border:none;border-radius:calc(var(--r)*.62);padding:8px 10px;min-width:0}
+button{cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;transition:background .12s}
+header>svg,.row svg,button svg{flex:none;width:18px;height:18px}
+button:hover,button[aria-pressed=true],input:hover{background:var(--line)}
+button[aria-pressed=true]{color:var(--key)}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--key);outline-offset:-2px}
+header input{font-size:16px;font-weight:650;flex:1;width:120px}
+header output{font-size:12px;opacity:.8}
+button.primary{background:var(--ink);color:var(--paper);font-weight:650}
+button.danger{color:light-dark(#ba2432,#ffa6ad)}
+section{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none;cursor:grab;background-image:radial-gradient(var(--line) 1px,transparent 1.25px)}
+section.drawing{cursor:crosshair}
+section:active:not(.drawing){cursor:grabbing}
+.world{position:absolute;left:50%;top:50%;transform-origin:0 0}
+.world>svg{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}
+path.stroke{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;pointer-events:stroke;cursor:move}
+.drawing path.stroke,.drawing article{pointer-events:none}
+article{position:absolute;display:flex;flex-direction:column;padding:6px;width:228px;min-height:120px;color:#24232d;border:var(--edge);border-radius:var(--r);box-shadow:var(--lift);cursor:move}
+article .row{height:28px;justify-content:space-between;font-size:12px;font-weight:650;padding-left:8px}
+article button{min-height:24px;padding:4px 8px}
+article textarea{resize:none;line-height:1.45;font-size:16px;cursor:text;height:120px;user-select:text;-webkit-user-select:text}
+article.link{background:var(--surface);color:var(--ink);border-top:5px solid var(--stripe)}
+article.link textarea{height:72px;font-size:14px}
+article.link>button{background:var(--line);overflow:hidden;text-overflow:ellipsis;display:block;font-weight:650;text-align:left;padding:7px 10px}
+article.link>button:hover{color:var(--key)}
+article:focus-within{z-index:1}
+.empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:7px;pointer-events:none;color:color-mix(in srgb,var(--ink) 67%,transparent)}
+.empty svg{width:60px;height:60px;color:var(--key)}
+.empty strong{font-size:20px;color:var(--ink);letter-spacing:-.04em}
+footer{position:absolute;z-index:2;bottom:18px;left:0;right:0;justify-content:center;flex-wrap:wrap;pointer-events:none}
+nav{pointer-events:auto;background:var(--surface);backdrop-filter:blur(16px);padding:5px;gap:2px;border:var(--edge);border-radius:var(--r);box-shadow:var(--lift);max-width:97%;overflow:auto;cursor:default}
+nav button{padding:7px 8px}
+.swatch{width:20px;height:20px;min-height:20px;border-radius:50%;margin:5px;border:1px solid #0002;flex:none}
+.swatch[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:2px}
+.grid{overflow:auto;display:grid;padding:28px;gap:18px;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));align-content:start}
+.grid button{align-items:start;flex-direction:column;min-height:148px;white-space:normal;overflow-wrap:anywhere;text-align:left;border:var(--edge);padding:18px;border-radius:var(--r);box-shadow:var(--lift);background:var(--surface)}
+.grid button:hover{border-color:var(--key)}
+.grid svg{color:var(--key);width:36px;height:36px}
+.grid strong{font-size:17px}
+small{opacity:.76}
+[hidden]{display:none!important}
+@media(max-width:680px){nav button span{display:none}header{gap:2px;padding:6px}button{padding:6px}}
+@media(prefers-reduced-motion:reduce){button{transition:none}}
+`;
+
+export const BOARD_ICONS: Record<string, string> = {
+  easel: 'M7 4h10q4 0 4 4v8q0 4-4 4H7q-4 0-4-4V8q0-4 4-4ZM6 14c5-12 10-7 5-1s5 1 7-3',
+  note: 'M5 3h14q2 0 2 2v9l-7 7H5q-2 0-2-2V5q0-2 2-2Zm9 18v-7h7M7 8h9M7 12h4',
+  link: 'M10 14a5 5 0 0 1 0-7l3-3a5 5 0 1 1 7 7l-2 2M14 10a5 5 0 0 1 0 7l-3 3a5 5 0 0 1-7-7l2-2',
+  tab: 'M3 4h18v16H3zM3 9h18M8 5v3M12 12v5M9.5 14.5h5',
+  draw: 'M4 16 16 4q1.5-1.5 3 0l1 1q1.5 1.5 0 3L8 20l-5 1zM14 6l4 4M4 16l4 4',
+  undo: 'M8 5 3 10l5 5M3 10h11q7 0 7 8',
+  redo: 'M16 5l5 5-5 5M21 10H10q-7 0-7 8',
+  close: 'm6 6 12 12M6 18 18 6',
+  plus: 'M5 12h14M12 5v14', minus: 'M5 12h14',
+};

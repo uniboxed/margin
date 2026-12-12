@@ -164,6 +164,7 @@ export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTa
 });
 // The quick windows of links from other apps (background/quick.ts, margin-core session/quick.rs).
 export const quickWindows = createQuickWindows({
+  focusWindow: (id) => api.windows.update(id, { focused: true }),
   createWindow: (p) => api.windows.create(p as Parameters<typeof api.windows.create>[0]) as Promise<{ id?: number, tabs?: { id?: number }[] } | null>,
   removeWindow: (id) => api.windows.remove(id),
   getTab: (id) => api.tabs.get(id),
@@ -481,6 +482,10 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     markMarginOpening();
     return quickWindows.open(message);
+  },
+  async hostFocusQuick(message: Record<string, unknown>, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error("the app's request only");
+    return quickWindows.focus(message);
   },
   async hostPromoteQuick(message: Record<string, unknown>, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

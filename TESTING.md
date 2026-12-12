@@ -2,6 +2,25 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Arcadia and the other built-in themes (2026-12-11)
+
+Run `node --test --test-concurrency=1 tests/theme/{easels,nested-indent,peek-card,quick-bar,pip}.test.ts`.
+For the hand checks use a test library in Margin.app on macOS with Safari hosted.
+
+1. In Arcadia, use **+ → New Easel**. Name it, sketch, undo and redo, add the current tab and drag a note.
+   Pan away, press the zoom percentage to fit the board, choose Done and relaunch. Find it in **Library → Easels**.
+   Open the same board in two windows, edit each in turn and check the second offers Save a Copy.
+2. Preview the saved link. Pick another space with the arrow beside Open in Space and verify the tab lands there.
+   Repeat with the other themes using **View Easels** in the command bar. Check light and dark, a narrow window,
+   Escape, editing with the keyboard, and that the hosted page gets focus back after Done.
+3. Right-click a closed folder and make a subfolder. Give it an icon, move it, change themes and restore Default
+   Folder. In Arcadia fold the pins from the space title, switch spaces and return. Creating a folder reveals it.
+4. With Margin in the background, open the same outside link twice. Check the second press raises the same quick
+   window without a reload. Navigate away and repeat. The new link should leave that page alone. Copy its link
+   and use the space menu to promote the tab.
+5. Start picture in picture on a playing video. Drag the scrubber beyond either end, release, minimize and restore
+   from the edge. Check the source title brings its tab forward and the play, mute and close controls still work.
+
 ## Automated (cloud / any machine with Node 22)
 
 ```sh

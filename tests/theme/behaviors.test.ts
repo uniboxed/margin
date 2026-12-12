@@ -373,9 +373,9 @@ for (const [name, engine] of ENGINES) for (const [themeId, dir, th] of themesInS
         await page.mouse.click(del.x, del.y);
         assert.deepEqual((await sent()).at(-1), ['deleteSpace', { spaceId: 'work' }]);
         // The "+" button's menu, above it.
-        await click('[aria-label="New folder or space"]');
-        assert.deepEqual((await vm()).menu, ['New Folder', 'New Space']);
-        const plus = await rect('[aria-label="New folder or space"]');
+        await click('[aria-label="New folder, space or Easel"]');
+        assert.deepEqual((await vm()).menu, ['New Folder', 'New Space', 'New Easel', 'View Easels', 'New Quick Tab']);
+        const plus = await rect('[aria-label="New folder, space or Easel"]');
         assert.ok((await rect('m-menu')).bottom <= plus.top, 'above the button');
         const nf = (await ev(() => T.rtBoxText('.menu-item', 'New Folder')))!;
         await page.mouse.click(nf.x, nf.y);

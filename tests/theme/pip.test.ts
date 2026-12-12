@@ -224,6 +224,31 @@ for (const [name, engine] of ENGINES) {
       await page.waitForFunction(() => getComputedStyle(document.querySelector('[m-pip-controls]')!).opacity === '1', null, { timeout: scaled(2000) });
       assert.equal(await page.evaluate(() => document.querySelector('[m-pip-play]')!.getAttribute('title')), 'Play');
 
+      assert.equal(await page.locator('[m-pip-back] span').textContent(), 'A film');
+      await page.evaluate(() => {
+        const pip = (window as any).pip;
+        const r = document.querySelector('[m-pip-scrub]')!.getBoundingClientRect();
+        const at = (f: number) => ({ x: r.x + f * r.width, y: r.y + r.height / 2 });
+        pip.drag('began', at(.1), at(.1));
+        pip.drag('moved', at(.5), at(.5));
+      });
+      assert.equal(await page.locator('[m-pip-time]').textContent(), '2:30 / 5:00');
+      await page.evaluate(() => {
+        const pip = (window as any).pip;
+        const r = document.querySelector('[m-pip-scrub]')!.getBoundingClientRect();
+        pip.drag('ended', { x: 0, y: 0 }, { x: r.right + 80, y: r.top });
+        (document.querySelector('[m-pip-scrub]') as HTMLElement).click();
+        (document.querySelector('[m-pip-minimize]') as HTMLElement).click();
+      });
+      assert.deepEqual(await page.evaluate(() => (window as any).performed.splice(0)), [['pip.seek', { arg: 300 }]]);
+      assert.ok(await page.locator('m-pip').getAttribute('m-tucked'));
+      await page.evaluate(() => {
+        const pip = (window as any).pip;
+        pip.drag('began', { x: 0, y: 0 });
+        pip.drag('ended', { x: 0, y: 0 });
+      });
+      assert.equal(await page.locator('m-pip').getAttribute('m-tucked'), null);
+
       // Its close: said, faded out, gone, the panel taken away.
       await page.evaluate(() => (document.querySelector('[m-pip-close]') as HTMLElement).click());
       assert.deepEqual((await page.evaluate(() => (window as any).performed.splice(0))).map((p: any) => p[0]), ['pip.close']);

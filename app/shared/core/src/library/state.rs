@@ -480,9 +480,14 @@ pub struct Split {
     pub pos: Option<f64>,
 }
 
+pub fn folder_icon(value: &str) -> bool {
+    !value.is_empty() && value.chars().count() <= 8 && !value.chars().any(char::is_control)
+}
+
 /// A folder of pins (M's `Folder`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Folder {
+    pub emoji: Option<Str>,
     pub id: Str,
     pub space_id: Str,
     pub name: Str,
@@ -861,6 +866,7 @@ pub fn state_of<V: Values + ?Sized>(values: &V, compare: &dyn LocaleCompare) -> 
         .filter_map(|(id, f)| {
             let space_id = f.get("spaceId")?.as_str()?;
             Some(Rc::new(Folder {
+                emoji: some_str(f.get("emoji")).filter(|v| folder_icon(v)).map(Str::from),
                 id: id.into(),
                 space_id: space_id.into(),
                 name: str_of(f.get("name"), 200).into(),

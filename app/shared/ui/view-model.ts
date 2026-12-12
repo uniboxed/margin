@@ -44,6 +44,7 @@ export const VM_VERSION = 1;
 export type WindowMode = 'fullscreen' | 'windowed' | 'inpage';
 export type SidebarState = 'open' | 'hidden' | 'peek';
 export type UiState = {
+  foldedPins?: string[],
   windowId?: number | null,
   sidebarSide?: 'left' | 'right',
   tabId?: number | null,
@@ -163,7 +164,7 @@ export type FavoriteRow = Face & {
 };
 export type FavoritesView = { items: FavoriteRow[], hasItems: boolean, columns: number };
 export type FolderRow = {
-  kind: 'folder', isFolder: true, id: string, name: string, open: boolean,
+  kind: 'folder', isFolder: true, id: string, name: string, emoji?: string, open: boolean,
   parentFolderId: string | null, depth: number,
   count: number, pins: PinRow[], shown: PinRow[], shownFlat: (FolderRow | PinRow)[], hasShown: boolean,
 };
@@ -198,6 +199,7 @@ export type SpaceChip = {
   hasProfile: boolean,
 };
 export type SpaceView = SpaceChip & {
+  pinsExpanded: boolean,
   pinned: (FolderRow | PinRow)[], pinnedFlat: (FolderRow | PinRow)[], folders: FolderRow[], pins: PinRow[],
   splits: SplitRow[], hasSplits: boolean,
   today: TabRow[], hasToday: boolean, hasPinned: boolean,
@@ -226,7 +228,7 @@ export type LibraryView = {
   /** Drawn: open, or a swipe toward it shows it (its rows only then). */
   shown: boolean,
   section: string,
-  sections: { id: string, label: string, active: boolean }[],
+  sections: { id: string, label: string, active: boolean, downloads: boolean }[],
   /** Its search field (none for Spaces, as Arc's): the placeholder ("Search Archive…") and the text. */
   search: boolean, searchLabel: string, query: string,
   /** Arc's Filter beside the search (Downloads, Archived Tabs): drawn, not in Margin yet. */
@@ -320,7 +322,7 @@ export type PreviewView = {
   morphing: boolean,
   canGoBack: boolean, canGoForward: boolean,
   query: string,
-  labels: { expand: string, copyUrl: string, close: string, back: string, forward: string, search: string },
+  labels: { more: string, expand: string, copyUrl: string, close: string, back: string, forward: string, search: string },
 };
 export type GestureView = { pull: boolean, swipe: boolean, back: boolean, forward: boolean, armed: boolean, done: boolean, leaving: boolean, progress: number, percent: number };
 export type LauncherView = {
@@ -598,7 +600,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (!state) {
     return {
       version: VM_VERSION, ready: false, window: win,
-      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, hasPinned: false, newTab: { active: false }, background: null },
+      space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, site: null, siteHint: null, noMatches: false },
       menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
@@ -629,7 +631,7 @@ function fresh(input: ViewModelInput): ViewModel {
     const inside = (entry.pins ?? []).map((p: any) => pinById.get(p.id) ?? pinRow(state, p, true, (entry.depth ?? 0) + 1));
     const shown = entry.open ? inside : (entry.peek ?? []).map((p: any) => pinById.get(p.id)!).filter(Boolean);
     const folder: FolderRow = {
-      kind: 'folder', isFolder: true, id: entry.id, name: entry.name, open: entry.open,
+      kind: 'folder', isFolder: true, id: entry.id, name: entry.name, emoji: entry.emoji, open: entry.open,
       parentFolderId: entry.parentFolderId ?? null, depth: entry.depth ?? 0,
       count: inside.length, pins: inside, shown, shownFlat: [], hasShown: shown.length > 0,
     };
@@ -653,7 +655,7 @@ function fresh(input: ViewModelInput): ViewModel {
     const shown = item.open ? inside : item.peek.map((p: any) => byId.get(p.id)!); // (peek: some of its pins)
     const shownFlat = (item.shownFlat ?? shown).map((entry: any) => (entry.kind === 'folder' || entry.kind === 'pin' ? toFlatRow(entry) : entry));
     const folder: FolderRow = {
-      kind: 'folder', isFolder: true, id: item.id, name: item.name, open: item.open,
+      kind: 'folder', isFolder: true, id: item.id, name: item.name, emoji: item.emoji, open: item.open,
       parentFolderId: item.parentFolderId ?? null, depth: item.depth ?? 0,
       count: inside.length, pins: inside, shown, shownFlat, hasShown: shownFlat.length > 0,
     };
@@ -769,6 +771,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const chip = spaces.find((s) => s.active) ?? spaces[0];
   const space: SpaceView = {
     ...chip,
+    pinsExpanded: !ui.foldedPins?.includes(chip.id),
     pinned,
     pinnedFlat,
     folders,
@@ -1054,7 +1057,7 @@ function fresh(input: ViewModelInput): ViewModel {
       canGoBack: ui.peek.canGoBack !== false,
       canGoForward: ui.peek.canGoForward !== false,
       query: String(ui.peek.query ?? '').slice(0, 2048),
-      labels: { expand: 'Open in Space', copyUrl: 'Copy URL', close: 'Close', back: 'Back', forward: 'Forward', search: 'Search or enter address' },
+      labels: { more: 'Open in another space', expand: 'Open in Space', copyUrl: 'Copy URL', close: 'Close', back: 'Back', forward: 'Forward', search: 'Search or enter address' },
     };
   }
 
@@ -1182,7 +1185,7 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     open: !!ui?.open,
     shown: !!ui?.open || !!ui?.peek,
     section,
-    sections: LIBRARY_SECTIONS.map((id) => ({ id, label: LIBRARY_LABELS[id], active: id === section })),
+    sections: LIBRARY_SECTIONS.map((id) => ({ id, label: LIBRARY_LABELS[id], active: id === section, downloads: id === 'downloads' })),
     search: section !== 'spaces', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
     filter: section === 'downloads' || isArchive,
     archive: isArchive, groups, hasGroups: groups.length > 0, items,
@@ -1202,7 +1205,7 @@ function libraryCards(state: State, windowId: number | null, tabId: number | nul
     const walk = (item: any, depth: number) => {
       if (item.kind !== 'folder') { pinned.push(pinRow(state, item, depth > 0, depth)); return; }
       const inside = (item.pins ?? []).map((p: any) => pinRow(state, p, true, depth + 1));
-      pinned.push({ kind: 'folder', isFolder: true, id: item.id, name: item.name, open: item.open, parentFolderId: item.parentFolderId ?? null, depth, count: inside.length, pins: inside, shown: [], shownFlat: [], hasShown: false });
+      pinned.push({ kind: 'folder', isFolder: true, id: item.id, name: item.name, emoji: item.emoji, open: item.open, parentFolderId: item.parentFolderId ?? null, depth, count: inside.length, pins: inside, shown: [], shownFlat: [], hasShown: false });
       if (item.open) for (const p of inside) pinned.push(p);
     };
     for (const item of v.pinned ?? []) walk(item, 0);
@@ -1251,7 +1254,7 @@ function ago(ts: number, now: number) {
 const LAUNCHER_ARCHIVE = 12;
 // The words of Margin's own parts (the menu's and the editor's), which a
 // theme binds rather than writes (ui/sanitize.ts GUARDED_PARTS).
-const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', space: 'Space', add: 'New', profile: 'Profile' });
+const MENU_LABELS = Object.freeze({ tab: 'Tab', pin: 'Pin', favorite: 'Favorite', folder: 'Folder', folderIcon: 'Folder icon', preview: 'Open in space', space: 'Space', add: 'New', profile: 'Profile' });
 const EDITOR_LABELS = Object.freeze({ title: 'Edit space', name: 'Space name', emoji: 'Space emoji', colors: 'Space color', theme: 'Space theme', save: 'Save', cancel: 'Cancel' });
 
 // Rows that go somewhere (Arcadia's arrow button).
