@@ -102,6 +102,16 @@ export async function settingsPageChecks(page: Page) {
   await page.click('.settings-category[data-category="tabs"]');
   await page.click('.settings-category[data-category="brief"]');
   assert.ok(!(await text('.settings-form button')).includes('Orchard harvest'), 'leaving Brief clears the preview');
+  await page.locator('.settings-form button').filter({ hasText: 'Open Brief' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.open');
+  await ev(() => T.rtSetUi({ settingsPage: false, briefPage: true }));
+  assert.deepEqual(await text('.brief-page h1'), ['Brief']);
+  assert.equal(await count('.brief-page select, .settings-nav'), 0);
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.page');
+  await page.locator('.brief-page button').filter({ hasText: 'Show calendar' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.calendar');
+  await page.locator('.brief-page button').filter({ hasText: 'Enable morning updates' }).click();
+  assert.equal(await ev(() => T.rtPerformed().at(-1)), 'brief.morning');
   assert.deepEqual(await ev(() => T.rtRefused()), []);
   await ev(() => T.unmountRuntime());
 

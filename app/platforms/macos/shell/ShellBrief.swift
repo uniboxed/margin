@@ -174,6 +174,8 @@ final class BriefSettings {
         }
     }
 
+    var readCalendar: () async -> JSONObject = { ["status": "unavailable"] }
+    let morning = BriefMorning()
     private var previewing = Set<Int>()
 
     // Independent of both provider choices. Only the on-device runner can receive these titles.
@@ -190,8 +192,13 @@ final class BriefSettings {
         Task { [weak self] in
             guard let self else { return }
             let answer: JSONObject = available ? await ai.perform(call) : ["kind": "failed", "why": "unavailable"]
+            var result = library.briefPreview(window: window, space: space, at: at, digest: digest, onDevice: available, stamp: stamp, answer: answer)
+            if available, digest, let write = result["call"] as? JSONObject, write["kind"] as? String == "on-device" {
+                let writing = await ai.perform(write)
+                result = library.briefPreview(window: window, space: space, at: at, digest: true, onDevice: true, stamp: stamp, answer: answer, writing: writing)
+            }
             previewing.remove(window)
-            reply(library.briefPreview(window: window, space: space, at: at, digest: digest, onDevice: available, stamp: stamp, answer: answer))
+            reply(result)
         }
     }
 
@@ -233,6 +240,10 @@ extension Shell {
     // Settings are shared. Keep other windows in sync on edits, including clearing the affected Test
     // lines. A provider's answer or error goes only to the window that pressed Test.
     func briefAsked(_ name: String, _ payload: JSONObject, window: Int?) {
+        if ["brief.open", "brief.page", "brief.morning", "brief.calendar"].contains(name) {
+            guard let window, let controller = marginWindows?.controllers.first(where: { $0.id == window }) else { return }
+            return briefPageAsked(name, payload, controller)
+        }
         if name == "brief.preview" || name == "brief.digest" || name == "brief.source" {
             guard let window, let controller = marginWindows?.controllers.first(where: { $0.id == window }),
                   let request = payload["request"] as? Int, let space = payload["space"] as? String else { return }

@@ -161,6 +161,12 @@ export function installSettings(rt: Rt) {
   // Settings › Brief drawn for the first time (Margin.app's word on it not had yet): asked for.
   let briefAsked = false;
   function askBrief() {
+    const space = rt.vm?.space.id;
+    if (rt.vm?.launcher?.brief && space && !rt.ui.briefSession) {
+      const request = Date.now();
+      rt.setUi({ briefSession: { request, space } });
+      rt.host.perform?.('brief.page', { request, space });
+    }
     if (briefAsked || !rt.vm?.settingsForm?.fields.some((x) => x.id === 'briefAiLoading')) return;
     briefAsked = true;
     rt.host.perform?.('brief.ai.open');
@@ -200,13 +206,29 @@ export function installSettings(rt: Rt) {
       }
       // Settings › Brief (Margin.app on the Mac): a model, port or key asked for in the app's own prompt, a key removed,
       // a tier's AI tested (its line says what came of it).
+      if (f && id === 'briefOpen') return rt.host.perform?.('brief.open') === true;
+      const page = rt.ui.briefSession;
+      if (f && page && id === 'briefMorning') {
+        return rt.host.perform?.('brief.morning', { request: page.request, space: page.space, enable: !page.enabled }) === true;
+      }
+      if (f && page && id === 'briefCalendar') {
+        if (page.calendar?.status === 'pending') return false;
+        if (page.calendar?.status === 'ready') {
+          rt.setUi({ briefSession: { ...page, calendar: undefined } });
+          return true;
+        }
+        const request = Date.now();
+        const sent = rt.host.perform?.('brief.calendar', { request, space: page.space }) === true;
+        rt.setUi({ briefSession: { ...page, calendar: { request, status: sent ? 'pending' : 'unavailable', events: [] } } });
+        return sent;
+      }
       if (f && (id === 'briefPreview' || id === 'briefDigest')) {
         const space = rt.vm?.space.id;
         if (!space || rt.ui.briefPreview?.mode === 'pending') return false;
         const request = Date.now();
         const digest = id === 'briefDigest';
         const sent = rt.host.perform?.(digest ? 'brief.digest' : 'brief.preview', { request, space }) === true;
-        rt.setUi({ briefPreview: { request, space, digest, mode: sent ? 'pending' : 'error', groups: [] } });
+        rt.setUi({ briefPreview: { request, space, digest, page: page?.request, mode: sent ? 'pending' : 'error', groups: [] } });
         return sent;
       }
       if (f && id.startsWith(BRIEF_TAB)) {

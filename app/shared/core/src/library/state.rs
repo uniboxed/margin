@@ -31,7 +31,7 @@ pub type List<T> = Rc<Vec<Rc<T>>>;
 /// The browsers a web target or a space can be of (LT:39 `BROWSERS`); anything else is Safari's.
 pub const BROWSERS: [&str; 3] = ["safari", "chrome", "edge"];
 /// Margin's own pages and the title each item of one has (LT:41 `MARGIN_PAGES`).
-pub const MARGIN_PAGES: [(&str, &str); 1] = [("settings", "Settings")];
+pub const MARGIN_PAGES: [(&str, &str); 2] = [("settings", "Settings"), ("brief", "Brief")];
 /// The snapshot's `library.v` (LT:25 `FORMAT`).
 pub const FORMAT: u32 = 1;
 /// `str(v)`'s default cut (LT:43): titles, addresses given by an action.

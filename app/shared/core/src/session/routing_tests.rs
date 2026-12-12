@@ -398,6 +398,10 @@ fn the_uis_requests_routed() {
     assert_eq!(ui(&s, "theme.other", json!({}))["route"], json!("perform"), "only those five");
     // Settings › Brief: the shell's, for the window that asked (docs/BRIEF.md §5).
     for name in [
+        "brief.page",
+        "brief.open",
+        "brief.morning",
+        "brief.calendar",
         "brief.digest",
         "brief.source",
         "brief.preview",

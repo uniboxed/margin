@@ -219,10 +219,27 @@ an unknown space is left out of the history input because history keeps one titl
 excluded. Clearing history removes the visits. A matching tab can still appear as a tab.
 
 When available, Apple’s on-device model groups numbered titles. Margin checks the topics against the titles,
-ranks groups by repeat visits and recency, and writes the recap from those records. Without the model, the same
-button gives a recap in recency order. No API key or account is required. Select a source to return to its tab
+ranks groups by repeat visits and recency, and calculates the recap from those records. A second on-device
+request writes a sentence for each accepted topic using excerpts from two different titles. Margin checks
+the wording and marks the two sources **Cited**. If the check fails, the topic and links still appear.
+Without the model, the same button gives a recap in recency order. No API key or account is required. Select a source to return to its tab
 or reopen the history page. A changed or deleted source requires a refresh. Leaving the category or space
 discards the result. This action grants no continuing access.
+
+**Open Brief** opens a dedicated tab in Margin.app on the Mac. **Create a local Brief** and **Refresh Brief**
+work on demand. Two optional features are available on this page.
+
+- **Show calendar** asks macOS for Calendar access on first use. Apple calls this full access. Margin only
+  reads upcoming events, including those in progress, from today and tomorrow. It shows up to eight titles
+  and start times. **Hide calendar** removes them from the page. Leaving the page or space clears the list.
+  Calendar data stays out of AI requests, automatic runs and saved Brief data. To revoke access, use
+  System Settings → Privacy & Security → Calendars.
+- **Enable morning updates** remembers one space on this Mac. Choosing a different one replaces the prior
+  selection. Margin checks every five minutes while running and when the Brief opens. It prepares the first
+  update from 5 AM local time while a window shows the space, then refreshes at most every three hours.
+  On battery below 30% it waits. **Turn off morning updates** discards the automatic result. Quitting also
+  clears the result and run times, so relaunching can produce a fresh update. No wake or background service
+  is installed.
 
 On a Mac with Apple’s on-device model available, **Group recent tabs on this Mac** makes a one-time preview.
 It uses up to ten distinct web tabs in the current space used in the last 72 hours. Only numbered titles go to
@@ -233,7 +250,8 @@ This preview does not enable a daily Brief, read page contents or connect a sour
 - `MARGIN_E2E_ONLY=brief tools/app-tests/run.sh e2e` exercises the off-screen Settings page, including an intentionally
   incorrect answer, a correct answer, switching providers, a local Chat Completions test server on a free port,
   an empty space, grouping sample tabs, a recap with a closed page, a deleted source and the no-model fallback.
-  It needs no AI account. The normal app suite includes it.
+  It also opens the Brief tab, simulates Calendar denial and sample events, and checks low battery, morning
+  updates and disabling them. It needs no AI account. The normal app suite includes it.
 - `MARGIN_E2E_ONLY=brief MARGIN_BRIEF_AI_LIVE=on-device tools/app-tests/run.sh e2e` uses Apple’s model for the
   provider check, sample tabs and local recap. Both the live model and the local test server passed on 2026-12-11.
 - For a real local server, choose **A server on this Mac**, enter its model name and set the port if different

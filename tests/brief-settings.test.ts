@@ -3,7 +3,7 @@
 // on, in Margin.app's own window on the Mac only, and its category drawn only there.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { briefArg, previewReply, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
+import { briefArg, calendarReply, previewReply, briefFields, briefKey, briefRequest, briefState, modelLine, isBriefField } from '../app/shared/ui/brief-settings.ts';
 import { settingsFields, fieldsIn, categoryOf } from '../app/shared/ui/settings-form.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { createAppHost } from '../app/shared/ui/host-app.ts';
@@ -31,7 +31,7 @@ test('Settings › Brief: nothing heard yet, it says it asks; nothing offered, n
 
 test('Settings › Brief: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
   const none = fieldsOf(briefState(said({ small: null, large: null })));
-  assert.deepEqual(ids(none), ['briefPreviewGroup', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(none), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   assert.match(none.find((f) => f.id === 'briefAiAbout')!.label, /sample question with no browsing data/);
   const small = none.find((f) => f.id === 'briefAi:small')!;
   assert.equal(small.value, 'none');
@@ -40,7 +40,7 @@ test('Settings › Brief: each tier its choice; a chosen one its model, Test, an
 
   const st = briefState(said({ small: { backend: 'anthropic' }, large: { backend: 'local', model: 'qwen3:32b', port: 1234 } }));
   const fields = fieldsOf(st);
-  assert.deepEqual(ids(fields), ['briefPreviewGroup', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
+  assert.deepEqual(ids(fields), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
     'briefAi:large', 'briefAiModel:large', 'briefAiPort:large', 'briefAiTest:large', 'briefAiKeys', 'briefAiKey:anthropic']);
   const f = (id: string) => fields.find((x) => x.id === id)!;
   assert.equal(f('briefAi:small').status, 'Model: claude-haiku-5-5, the default.');
@@ -59,7 +59,7 @@ test('Settings › Brief: each tier its choice; a chosen one its model, Test, an
 
   // On this Mac: no model to choose; offered only where the Mac has it (unless it's the one chosen).
   const apple = fieldsOf(briefState(said({ small: { backend: 'on-device' }, large: null }, {}, false)));
-  assert.deepEqual(ids(apple).slice(4), ['briefAi:small', 'briefAiTest:small', 'briefAi:large']);
+  assert.deepEqual(ids(apple).slice(-3), ['briefAi:small', 'briefAiTest:small', 'briefAi:large']);
   assert.ok(apple.find((x) => x.id === 'briefAi:small')!.options.some((o) => o.id === 'on-device'));
   assert.ok(!apple.find((x) => x.id === 'briefAi:large')!.options.some((o) => o.id === 'on-device'));
 
@@ -113,7 +113,7 @@ test('the Settings page: Brief is a category only in Margin.app\'s own window on
   assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'brief', 'keyboard']);
   assert.equal(app.settingsTab!.current.id, 'brief');
   assert.ok(app.settingsTab!.current.isBrief);
-  assert.deepEqual(ids(app.settingsForm!.fields), ['briefPreviewGroup', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(app.settingsForm!.fields), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   const safari = vm({ settingsCategory: 'brief' }, { briefAi: false });
   assert.ok(!safari.settingsTab!.categories.some((c) => c.id === 'brief'));
   assert.equal(safari.settingsTab!.current.id, 'appearance');
@@ -167,9 +167,9 @@ test('a preview belongs to one space and accepts only the matching pending reply
   const done = previewReply(pending, reply)!;
   assert.equal(previewReply(done, reply), null);
   const fields = fieldsIn(settingsFields({}, { briefAi: said({}) }, { briefPreview: done }), 'brief');
-  assert.deepEqual(ids(fields).slice(0, 7), ['briefPreviewGroup', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
-  assert.equal(fields[3].label, 'Orchard');
-  assert.equal(fields[4].label, 'Harvest');
+  assert.deepEqual(ids(fields).slice(0, 8), ['briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
+  assert.equal(fields.find((x) => x.id === 'briefTopic:0')!.label, 'Orchard');
+  assert.equal(fields.find((x) => x.id === 'briefTab:t-a')!.label, 'Harvest');
   assert.equal(previewReply(pending, { ...reply, mode: 'unexpected' })!.mode, 'error');
   assert.ok(!fieldsOf(said({}, {}, false)).some((f) => f.id === 'briefPreview'));
 });
@@ -199,4 +199,26 @@ test('local Brief uses checked activity for the recap and passes only a source i
   assert.equal(changed.mode, 'changed');
   assert.deepEqual(changed.groups, []);
   assert.ok(fieldsOf(said({}, {}, false)).some((f) => f.id === 'briefDigest' && f.status.includes('without AI grouping')));
+});
+
+test('Brief controls discard extra payloads and calendar events belong to one page visit', () => {
+  const request = { space: 'work', request: 42 };
+  assert.deepEqual(briefArg('brief.page', { ...request, enable: true }), request);
+  assert.deepEqual(briefArg('brief.calendar', { ...request, notes: 'private' }), request);
+  assert.equal(briefArg('brief.morning', { ...request, enable: 1 }), null);
+  assert.deepEqual(briefArg('brief.morning', { ...request, enable: false }), { ...request, enable: false });
+  const current = { ...request, calendar: { request: 43, status: 'pending', events: [] } };
+  const event = { title: 'Lunch', start: 1790000000000, allDay: true, notes: 'private' };
+  const msg = { space: 'work', request: 43, calendar: { status: 'ready', events: Array(9).fill(event) } };
+  assert.equal(calendarReply(current, { ...msg, space: 'home' }), null);
+  assert.equal(calendarReply(current, { ...msg, request: 42 }), null);
+  const updated = calendarReply(current, msg)!;
+  assert.equal(updated.calendar!.events.length, 8);
+  assert.match(updated.calendar!.events[0], /All day · Lunch/);
+  assert.ok(!JSON.stringify(updated).includes('private'));
+  assert.equal(calendarReply(updated, msg), null);
+  assert.equal(calendarReply(request, msg), null);
+  const fields = settingsFields({}, { briefAi: said({}) }, { briefSession: updated });
+  assert.ok(fields.some((f) => f.label === 'Hide calendar'));
+  assert.ok(!fields.some((f) => f.id.startsWith('briefAi')));
 });

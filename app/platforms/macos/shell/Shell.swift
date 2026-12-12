@@ -225,6 +225,10 @@ final class Shell: ExtensionLinkDelegate {
     func start() {
         stopped = false
         link.start()
+        if !options.harness {
+            briefSettings.readCalendar = { await BriefCalendar.upcoming() }
+            briefSettings.morning.start(self, defaults: .standard)
+        }
         startSafariNames()
         appsStart()
         // DEV-HOOK: heard only while MarginDevHooks is YES.
@@ -239,6 +243,7 @@ final class Shell: ExtensionLinkDelegate {
     func stop(then: @escaping () -> Void) {
         if let host, host.hasHosts || host.hasLeftSafariWindows, !hostQuitting { return stopHost { [weak self] in self?.stop(then: then) } }
         stopped = true
+        briefSettings.morning.stop()
         pollTimer?.invalidate()
         shortcuts.set(active: false)
         shortcuts.setQuitGuard(active: false)

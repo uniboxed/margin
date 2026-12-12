@@ -141,9 +141,10 @@ final class Library {
     func snapshot() -> JSONObject { core.call(["type": "snapshot"])["snapshot"] as? JSONObject ?? [:] }
 
     // Read-only. Only the core resolves the model's numbers to real items.
-    func briefPreview(window: Int, space: String, at: Double, digest: Bool, onDevice: Bool, stamp: String = "", answer: JSONObject? = nil) -> JSONObject {
+    func briefPreview(window: Int, space: String, at: Double, digest: Bool, onDevice: Bool, stamp: String = "", answer: JSONObject? = nil, writing: JSONObject? = nil) -> JSONObject {
         var request: JSONObject = ["type": digest ? "brief.digest" : "brief.preview", "window": window, "space": space,
-                                   "at": at, "stamp": stamp, "onDevice": onDevice]
+                                   "at": at, "stamp": stamp, "onDevice": onDevice, "write": digest]
+        if let writing { request["writing"] = writing }
         if let answer { request["answer"] = answer }
         return core.call(request)
     }

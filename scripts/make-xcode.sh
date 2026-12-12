@@ -105,10 +105,12 @@ python3 scripts/xcode-add-sources.py "$PROJECT" .
 PLIST="$APP_DIR/Margin/Info.plist"
 [ -f "$PLIST" ] || { echo "make-xcode.sh: the converter made no Margin/Info.plist (has its project changed?)" >&2; exit 1; }
 PB=/usr/libexec/PlistBuddy
+$PB -c 'Delete :NSCalendarsFullAccessUsageDescription' "$PLIST" 2>/dev/null || true
 $PB -c 'Delete :CFBundleURLTypes' "$PLIST" 2>/dev/null || true
 $PB -c 'Delete :CFBundleDocumentTypes' "$PLIST" 2>/dev/null || true
 # (One command a run: PlistBuddy given these fifteen in one run aborts, macOS 27.2.)
 for c in 'Add :CFBundleURLTypes array' \
+    'Add :NSCalendarsFullAccessUsageDescription string Show upcoming events in your Brief when you ask. Margin reads titles and times on this Mac and never sends them to AI.' \
     'Add :CFBundleURLTypes:0 dict' \
     'Add :CFBundleURLTypes:0:CFBundleURLName string Web site URL' \
     'Add :CFBundleURLTypes:0:CFBundleTypeRole string Viewer' \

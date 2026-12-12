@@ -423,6 +423,12 @@
   </template>
 
   <template m-part="launcher">
+    <m-if test="launcher.brief">
+      <main class="brief-page">
+        <header><span>{{launcher.brief.space}}</span><h1>{{launcher.brief.title}}</h1></header>
+        <m-settings class="settings-slot"></m-settings>
+      </main>
+    <m-else>
     <!-- Settings as its own page (Margin.app's Settings tab, margin://settings; the new-tab page's #settings): as
          macOS's System Settings, its categories in a sidebar and the one chosen beside it. Every word is Margin's. -->
     <m-if test="settingsTab">
@@ -508,6 +514,8 @@
         </section>
       </m-if>
     </main>
+    </m-else>
+    </m-if>
     </m-else>
     </m-if>
   </template>

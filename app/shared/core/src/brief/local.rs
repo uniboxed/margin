@@ -9,6 +9,9 @@ use crate::library::{
 use serde_json::{Value, json};
 use std::collections::HashSet;
 
+#[path = "writing.rs"]
+mod writing;
+
 const LIMIT: usize = 10;
 
 struct Page {
@@ -193,7 +196,11 @@ pub(crate) fn digest(
         };
     }
     let stamp = request["stamp"].as_str().unwrap_or("");
-    run(&pages, space, stamp, request.get("answer"), true, request["onDevice"] == true)
+    let result = run(&pages, space, stamp, request.get("answer"), true, request["onDevice"] == true);
+    if request["write"] == true && result["mode"] == "grouped" {
+        return writing::summarize(result, stamp, request.get("writing"));
+    }
+    result
 }
 
 /// First call prepares an on-device request or returns an immediate result. The second checks

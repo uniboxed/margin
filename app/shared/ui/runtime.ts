@@ -350,6 +350,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     pageOutside: !!(host as { pageOutside?: boolean }).pageOutside,
     // The sidebar kept docked by the host (Margin.app hosting: beside a tile, or under an app's window in window mode).
     sidebarDocked: !!(host as { sidebarDocked?: boolean }).sidebarDocked,
+    briefPage: !!host.briefAsked || !!ui.briefPage,
     settingsPage: !!host.settingsAsked || !!ui.settingsPage,
     // Margin.app's own window: Settings is its own tab there (margin://settings), never under the launcher's search.
     appWindow: !!host.appWindow,
@@ -669,7 +670,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
     }
     // A preview and any pending reply belong only to this visit to Settings in this space.
-    if (ui.briefPreview && (ui.briefPreview.space !== shownSpace || !vm.settingsForm?.fields.some((f) => f.id === 'briefDigest'))) {
+    if (ui.briefSession && (!vm.launcher?.brief || ui.briefSession.space !== shownSpace)) ui = { ...ui, briefSession: null };
+    if (ui.briefPreview && (ui.briefPreview.space !== shownSpace || !!ui.briefPreview.page !== !!vm.launcher?.brief || !vm.settingsForm?.fields.some((f) => f.id === 'briefDigest'))) {
       ui = { ...ui, briefPreview: null };
     }
     // Nothing changed (the same model): nothing to draw. Rows that came or went: the others slide to their places.

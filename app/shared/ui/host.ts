@@ -66,6 +66,7 @@ export type Host = {
   readonly tabId?: number | null,
   readonly mode?: 'fullscreen' | 'windowed' | 'inpage',
   readonly inNewTab?: boolean,
+  readonly briefAsked?: boolean,
   readonly settingsAsked?: boolean,
   readonly launcher?: boolean,
   /** Drawn in Margin.app's own window (ui/host-app.ts): Settings is a tab of its own there (margin://settings). */

@@ -78,6 +78,8 @@ export type UiState = {
   launcher?: { allArchived?: boolean } | null,
   settingsOpen?: boolean,
   settingsPage?: boolean,
+  briefPage?: boolean,
+  briefSession?: import('./brief-settings.ts').BriefPage | null,
   /** Margin.app's own window (ui/host-app.ts): its Settings is a tab of its own (margin://settings), not in the launcher. */
   appWindow?: boolean,
   /** The theme draws the Settings page's categories (it reads `settingsTab`): one category's fields at a time. */
@@ -325,6 +327,7 @@ export type PreviewView = {
 };
 export type GestureView = { pull: boolean, swipe: boolean, back: boolean, forward: boolean, armed: boolean, done: boolean, leaving: boolean, progress: number, percent: number };
 export type LauncherView = {
+  brief?: { title: string, space: string },
   pins: PinRow[], hasPins: boolean, archive: ArchiveRow[], hasArchive: boolean, emptyArchive: boolean,
   more: boolean, moreLabel: string, settingsOpen: boolean, settingsPage: boolean, canSearch: boolean,
   /** Settings under the search field (its button): not in Margin.app's window, where Settings is its own tab. */
@@ -934,7 +937,8 @@ function fresh(input: ViewModelInput): ViewModel {
   // only its Settings page.
   let launcher: ViewModel['launcher'] = null;
   const themeComing = !!ui.themeComing;
-  const settingsPage = !!ui.settingsPage && !themeComing;
+  const briefPage = !!ui.briefPage && !!input.platform?.features?.briefAi && !themeComing;
+  const settingsPage = (!!ui.settingsPage || briefPage) && !themeComing;
   const settingsOpen = !!ui.settingsOpen && !themeComing;
   const bare = !!ui.appWindow && !settingsPage;
   // (None while the page's space's own theme is to come: its card's empty, not this theme's card with nothing in it, and
@@ -945,6 +949,7 @@ function fresh(input: ViewModelInput): ViewModel {
     const all = ui.launcher?.allArchived;
     const shown = all ? archive : archive.slice(0, LAUNCHER_ARCHIVE);
     launcher = {
+      ...(briefPage ? { brief: { title: 'Brief', space: space.name } } : {}),
       pins: bare ? [] : tiles,
       hasPins: !bare && !settingsPage && tiles.length > 0,
       archive: bare ? [] : shown,
@@ -962,14 +967,14 @@ function fresh(input: ViewModelInput): ViewModel {
   // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
   // `features.appDock` on the Mac; Brief only in Margin.app's window on the Mac: `features.briefAi`.)
   const offered = settingsCategoriesOffered(input.platform?.features);
-  const named = categoryNamed(ui.settingsCategory);
+  const named = briefPage ? 'brief' : categoryNamed(ui.settingsCategory);
   const category = offered.some((c) => c.id === named) ? named : offered[0].id;
   if (launcher && settingsPage) {
     const categories = offered.map((c) => ({
       id: c.id, label: c.label, help: c.help, selected: c.id === category,
       isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrief: c.id === 'brief', isKeyboard: c.id === 'keyboard',
     }));
-    settingsTab = { title: 'Settings', categories, current: categories.find((c) => c.selected)! };
+    settingsTab = { title: briefPage ? 'Brief' : 'Settings', categories: briefPage ? [] : categories, current: categories.find((c) => c.selected)! };
   }
   // Its Settings form, open (ui/settings-form.ts): on the Settings page of a theme that draws its categories, the
   // category shown's fields only.
@@ -978,7 +983,9 @@ function fresh(input: ViewModelInput): ViewModel {
     // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
     const shownSpace = state.spaces.find((s) => s.id === space.id) ?? null;
     const spaceTheme = shownSpace && spaceThemesOn(input.platform?.features) ? spaceThemeId(shownSpace, state.settings, input.platform?.features) : null;
-    const all = settingsFields(state.settings, input.platform?.features ?? {}, { os: input.platform?.os, briefPreview: ui.briefPreview?.space === space.id ? ui.briefPreview : null, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+    const session = briefPage ? (ui.briefSession?.space === space.id ? ui.briefSession : { space: space.id, request: 0 }) : null;
+    const preview = ui.briefPreview?.space === space.id && ui.briefPreview.page === session?.request ? ui.briefPreview : null;
+    const all = settingsFields(state.settings, input.platform?.features ?? {}, { os: input.platform?.os, briefSession: session, briefPreview: preview, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
     const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
     settingsForm = { fields, hasFields: fields.length > 0 };
   }

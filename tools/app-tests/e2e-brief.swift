@@ -20,6 +20,11 @@ func briefScenario() async {
   var calls = 0
   var localURL: String?
   let ai = BriefAI(root: root) { call in
+    if let prompt = call["prompt"] as? String, prompt.contains("\"titles\"") {
+      check("brief: the writer gets only the accepted topic and its titles", !prompt.contains("Bike") && !prompt.contains("example.test") && !prompt.contains("visits") && prompt.contains("Orchard harvest"))
+      if live { return await BriefRunner.perform(call) }
+      return ["kind": "on-device", "text": #"{"stories":[{"group":1,"sentence":"Recent pages cover Orchard harvest checklist and calendar.","sources":[1,2]}]}"#]
+    }
     calls += 1
     if let localURL, (call["request"] as? JSONObject)?["url"] as? String == localURL {
       return await BriefRunner.perform(call)
@@ -166,6 +171,7 @@ func briefScenario() async {
   let digestLine = await js(web, "return \(digest)?.parentElement.querySelector('[role=status]')?.textContent") as? String ?? ""
   guard summarized, calls == 5 else { return check("brief: a local recap includes this space’s history and tab sources", false, digestLine) }
   check("brief: a local recap includes this space’s history and tab sources", true)
+  check("brief: checked writing appears with both of its sources", await waitJS(web, "return document.body.innerText.includes('Recent pages cover') && document.body.innerText.split('Cited ·').length === 3"))
   shell.library.perform("historyDelete", ["url": url])
   let source = "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === 'Orchard harvest calendar')"
   await click(source, 9)
@@ -175,4 +181,36 @@ func briefScenario() async {
   await click(digest, 10)
   check("brief: activity remains available when on-device AI is unavailable",
         await waitJS(web, "return document.body.innerText.includes('2 recent pages') && document.body.innerText.includes('without AI grouping')") && calls == 5)
+
+  var calendarReads = 0
+  shell.briefSettings.readCalendar = {
+    calendarReads += 1
+    if calendarReads == 1 { return ["status": "denied"] }
+    return ["status": "ready", "events": [["title": "Sample appointment", "start": now, "allDay": false]]]
+  }
+  func control(_ label: String) -> String {
+    "Array.from(document.querySelectorAll('.settings-form button')).find(b => b.textContent === '\(label)')"
+  }
+  await click(control("Open Brief"), 11)
+  guard await waitJS(web, "return !!document.querySelector('.brief-page') && !!\(control("Show calendar"))") else {
+    return check("brief: opens a dedicated tab", false, "\(String(describing: c.marginPage)) \(c.asks.suffix(3))")
+  }
+  check("brief: opening the page requests neither Calendar nor a morning run", c.marginPage == "brief" && calendarReads == 0 && calls == 5)
+  await click(control("Show calendar"), 12)
+  check("brief: calendar denial leaves the page usable", await waitJS(web, "return document.body.innerText.includes('Privacy & Security')"))
+  await click(control("Show calendar"), 13)
+  check("brief: upcoming calendar events appear only on request", await waitJS(web, "return document.body.innerText.includes('Sample appointment')") && calendarReads == 2)
+  await click(control("Hide calendar"), 14)
+  check("brief: hide removes event data", await waitJS(web, "return !document.body.innerText.includes('Sample appointment')"))
+  let noon = Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date().addingTimeInterval(86400))!
+  shell.library.now = { noon.timeIntervalSince1970 * 1000 }
+  defer { shell.library.now = clock }
+  shell.briefSettings.morning.battery = { 0.1 }
+  await click(control("Enable morning updates"), 15)
+  check("brief: low battery postpones automatic generation", await waitJS(web, "return !!\(control("Turn off morning updates")) && !document.body.innerText.includes('Last automatic update')"))
+  shell.briefSettings.morning.battery = { nil }
+  shell.briefSettings.morning.tick(shell)
+  check("brief: an eligible morning produces the local recap", await waitJS(web, "return document.body.innerText.includes('Last automatic update') && document.body.innerText.includes('2 recent pages')"))
+  await click(control("Turn off morning updates"), 16)
+  check("brief: disabling automatic runs clears the cached result", await waitJS(web, "return !!\(control("Enable morning updates")) && !document.body.innerText.includes('2 recent pages')") && calendarReads == 2)
 }

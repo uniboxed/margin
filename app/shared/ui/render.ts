@@ -125,6 +125,15 @@ m-drop-zone{position:fixed;z-index:2147483600;display:block;box-sizing:border-bo
 @media (prefers-reduced-motion:reduce){m-drop-zone{transition:none}}
 m-divider>m-band-title{position:absolute;left:12px;right:calc(50% + 34px);top:50%;transform:translateY(-50%);display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;opacity:.72;pointer-events:none;-webkit-user-select:none;user-select:none}
 m-window-controls,m-drag-region,m-palette,m-notice,m-menu,m-editor,m-launcher,m-prompt,m-settings,m-page-loader,m-toast,m-preview,m-picker{display:block}
+m-launcher .brief-page{height:100%;box-sizing:border-box;overflow:auto;overscroll-behavior:contain;padding:clamp(22px,6vw,72px) clamp(16px,5vw,64px);overflow-wrap:anywhere}
+m-launcher .brief-page>*{max-width:680px;margin-inline:auto}
+m-launcher .brief-page header span{font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+m-launcher .brief-page h1{margin:5px 0 22px;font-size:clamp(32px,5vw,54px);line-height:1.1;letter-spacing:-.035em}
+m-launcher .brief-page .settings-form .setting-group{border-top:1px solid color-mix(in srgb,currentColor 16%,transparent);padding-top:20px;margin:24px 0 10px;font-size:17px;font-weight:600}
+m-launcher .brief-page .settings-form .actions{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:10px 0}
+m-launcher .brief-page .settings-form .actions button{max-width:100%;padding:6px 12px;white-space:normal;overflow-wrap:anywhere;text-align:start;color:inherit}
+m-launcher .brief-page .settings-form .actions .help{flex:1 1 200px;margin:0;line-height:1.5}
+m-launcher .brief-page .settings-form>.help{font-size:15px;line-height:1.55;margin:10px 0}
 m-preview-page{display:block}
 m-preview[m-default]{position:fixed;left:var(--m-page-left,0px);top:var(--m-page-top,0px);right:var(--m-page-right,0px);bottom:var(--m-page-bottom,0px);z-index:2147483630;overflow:hidden;border-radius:var(--m-page-radius,0px);pointer-events:none;color-scheme:light dark;font:13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
 m-preview[m-default]:is([m-loading],[m-quick-tab]){pointer-events:auto}

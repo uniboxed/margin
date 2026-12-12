@@ -20,8 +20,8 @@ export const BRIEF_TEST = 'briefAiTest:';
 export const BRIEF_KEY = 'briefAiKey:';
 export const BRIEF_FORGET = 'briefAiForget:';
 export const BRIEF_TAB = 'briefTab:';
-const BRIEF_FIELDS = new Set(['briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
-const BRIEF_PREFIXES = [BRIEF_TAB, 'briefTopic:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
+const BRIEF_FIELDS = new Set(['briefOpen', 'briefMorning', 'briefCalendar', 'briefScheduleGroup', 'briefCalendarGroup', 'briefDigest', 'briefSummary', 'briefPreview', 'briefPreviewGroup', 'briefAiGroup', 'briefAiAbout', 'briefAiLoading', 'briefAiKeys']);
+const BRIEF_PREFIXES = [BRIEF_TAB, 'briefTopic:', 'briefStory:', 'briefEvent:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
 export const NOT_CHOSEN = 'none';
 
 /** Whether a Settings field is Settings › Brief's. */
@@ -76,8 +76,12 @@ const PREVIEW_LINES = {
   error: 'Margin couldn’t prepare a preview. Try again.',
 };
 type Source = { id: string, title: string, activity?: { at: number, visits: number, kept: boolean } };
-type PreviewGroup = { topic: string, tabs: Source[] };
-export type BriefPreview = { request: number, space: string, digest?: boolean, mode: keyof typeof PREVIEW_LINES, groups: PreviewGroup[] };
+type PreviewGroup = { topic: string, tabs: Source[], summary?: string, citations?: number[] };
+export type BriefPage = {
+  space: string, request: number, enabled?: boolean, elsewhere?: boolean, running?: boolean, changed?: boolean, error?: boolean,
+  at?: number, calendar?: { request: number, status: string, events: string[] },
+};
+export type BriefPreview = { request: number, space: string, digest?: boolean, page?: number, automatic?: boolean, mode: keyof typeof PREVIEW_LINES, groups: PreviewGroup[] };
 
 const DIGEST_LINES: Record<BriefPreview['mode'], string> = {
   ...PREVIEW_LINES,
@@ -142,7 +146,16 @@ export function previewReply(current: BriefPreview | null | undefined, msg: any)
         }
         seen.add(t.id);
       }
-      if (tabs.length) groups.push({ topic: words(g.topic, 60) || 'Recent tabs', tabs });
+      if (tabs.length) {
+        const group: PreviewGroup = { topic: words(g.topic, 60) || 'Recent tabs', tabs };
+        if (current.digest && mode === 'grouped' && tabs.length === g.tabs.length && typeof g.summary === 'string'
+            && Array.isArray(g.citations) && g.citations.length === 2 && g.citations[0] !== g.citations[1]
+            && g.citations.every((n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= tabs.length)) {
+          group.summary = words(g.summary, 200);
+          group.citations = g.citations;
+        }
+        groups.push(group);
+      }
     }
   }
   return { ...current, mode, groups };
@@ -152,33 +165,36 @@ type Status = Record<string, { text: string, error?: boolean } | undefined>;
 type Make = (f: { id: string, kind: 'choice' | 'button' | 'info' | 'group', label: string, help?: string, value?: string, options?: { id: string, label: string, selected: boolean }[], status?: string, error?: boolean }) => any;
 
 /** Settings › Brief's fields (`features.briefAi`: what the app said; `make`: the form's field). */
-export function briefFields(briefAi: unknown, status: Status, make: Make, preview?: BriefPreview | null) {
+export function briefFields(briefAi: unknown, status: Status, make: Make, preview?: BriefPreview | null, page?: BriefPage | null) {
   if (!briefAi) return [];
   const st = briefState(briefAi);
   const line = (id: string, fallback = '') => ({ status: status[id]?.text ?? fallback, error: !!status[id]?.error });
   const out = [
     make({ id: 'briefAiGroup', kind: 'group', label: 'AI' }),
-    make({ id: 'briefAiAbout', kind: 'info', label: 'Choose and test an AI for each task. Test sends a sample question with no browsing data. Your provider may charge for the request. Daily Briefs aren’t available yet.' }),
+    make({ id: 'briefAiAbout', kind: 'info', label: 'Choose and test an AI for each task. Test sends a sample question with no browsing data. Your provider may charge for the request. Local Briefs always use this Mac, regardless of these choices.' }),
   ];
   if (!st.loaded) return [...out, make({ id: 'briefAiLoading', kind: 'info', label: 'Asking Margin what’s on this Mac…' })];
   const local = [
     make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' }),
-    make({ id: 'briefDigest', kind: 'button', label: 'Create a local Brief',
+    ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', label: 'Open Brief', status: 'See your calendar and set up morning updates.' })]),
+    make({ id: 'briefDigest', kind: 'button', label: page && preview ? 'Refresh Brief' : 'Create a local Brief',
       status: preview?.digest ? DIGEST_LINES[preview.mode]
         : 'Uses up to 10 pages from this space’s tabs and Margin history over the last 72 hours. '
           + (st.onDevice ? 'Only titles go to Apple’s model on this Mac.' : 'Shows activity on this Mac without AI grouping.'),
       error: preview?.digest && preview.mode === 'error' }),
   ];
-  if (st.onDevice) local.push(make({ id: 'briefPreview', kind: 'button', label: 'Group recent tabs on this Mac',
+  if (!page && st.onDevice) local.push(make({ id: 'briefPreview', kind: 'button', label: 'Group recent tabs on this Mac',
     status: preview && !preview.digest ? PREVIEW_LINES[preview.mode] : 'Apple’s on-device model uses only the titles of up to 10 web tabs used in this space in the last 72 hours.',
     error: !preview?.digest && (preview?.mode === 'error' || preview?.mode === 'failed') }));
   if (preview?.digest && preview.groups.length) local.push(make({ id: 'briefSummary', kind: 'info', label: recap(preview) }));
   let index = 0;
   for (const [i, group] of (preview?.groups ?? []).entries()) {
     local.push(make({ id: `briefTopic:${i}`, kind: 'group', label: group.topic }));
-    for (const tab of group.tabs) local.push(make({ id: preview?.digest ? sourceButton(preview.request, index++) : BRIEF_TAB + tab.id, kind: 'button', label: tab.title,
-      status: tab.activity ? sourceLine(tab.activity) : '' }));
+    if (group.summary) local.push(make({ id: `briefStory:${i}`, kind: 'info', label: group.summary }));
+    for (const [j, tab] of group.tabs.entries()) local.push(make({ id: preview?.digest ? sourceButton(preview.request, index++) : BRIEF_TAB + tab.id, kind: 'button', label: tab.title,
+      status: tab.activity ? (group.citations?.includes(j + 1) ? 'Cited · ' : '') + sourceLine(tab.activity) : '' }));
   }
+  if (page) return [...local, ...pageControls(page, make)];
   out.unshift(...local);
   for (const tier of BRIEF_TIERS) {
     const c = st.settings[tier];
@@ -238,11 +254,16 @@ export function briefArg(name: string, arg: any): Record<string, unknown> | null
   const tier = (BRIEF_TIERS as readonly string[]).includes(arg?.tier) ? arg.tier as string : null;
   const backend = typeof arg?.backend === 'string' && BACKEND_ID.test(arg.backend) ? arg.backend as string : null;
   switch (name) {
+    case 'brief.open': return {};
+    case 'brief.calendar':
+    case 'brief.page':
+    case 'brief.morning':
     case 'brief.digest':
     case 'brief.source':
     case 'brief.preview': {
       if (typeof arg?.space !== 'string' || !arg.space || arg.space.length > 256 || !Number.isSafeInteger(arg.request) || arg.request < 1) return null;
       const request = { request: arg.request, space: arg.space };
+      if (name === 'brief.morning') return typeof arg.enable === 'boolean' ? { ...request, enable: arg.enable } : null;
       if (name !== 'brief.source') return request;
       return typeof arg.source === 'string' && SOURCE_ID.test(arg.source) ? { ...request, source: arg.source } : null;
     }
@@ -255,4 +276,45 @@ export function briefArg(name: string, arg: any): Record<string, unknown> | null
     case 'brief.ai.forget': return backend ? { backend } : null;
     default: return null;
   }
+}
+
+// A calendar reply belongs only to the button press that requested it. Keep display text only.
+export function calendarReply(page: BriefPage, msg: any): BriefPage | null {
+  if (msg.space !== page.space || !page.calendar || page.calendar.status !== 'pending' || msg.request !== page.calendar.request) return null;
+  const answer = msg.calendar;
+  const status = answer?.status === 'ready' || answer?.status === 'denied' ? answer.status : 'unavailable';
+  const events: string[] = [];
+  if (status === 'ready' && Array.isArray(answer.events)) {
+    for (const event of answer.events.slice(0, 8)) {
+      if (typeof event?.title !== 'string' || !Number.isFinite(event.start) || !Number.isFinite(new Date(event.start).getTime())) continue;
+      const start = new Date(event.start);
+      const when = event.allDay === true ? start.toLocaleDateString(undefined, { weekday: 'short' }) + ' · All day'
+        : start.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+      events.push(when + ' · ' + (words(event.title, 100) || 'Untitled event'));
+    }
+  }
+  return { ...page, calendar: { request: msg.request, status, events } };
+}
+
+function pageControls(page: BriefPage, make: Make) {
+  const cal = page.calendar;
+  const visible = cal?.status === 'ready';
+  const status = cal?.status === 'pending' ? 'Checking Calendar…'
+    : visible ? (cal.events.length ? 'Today and tomorrow on this Mac.' : 'No upcoming events today or tomorrow.')
+    : cal?.status === 'denied' ? 'Allow access in System Settings → Privacy & Security → Calendars, then try again.'
+    : cal ? 'Calendar is unavailable. Try again later.'
+    : 'Show up to 8 events for today and tomorrow. Titles and times stay on this Mac and are never sent to AI.';
+  const timing = 'After 5 AM local time, then every 3 hours while Margin has this space open. Skips low battery. Results last until you quit.';
+  const updated = page.at ? 'Last automatic update ' + new Date(page.at).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) + '. ' : '';
+  const morning = page.error ? 'Couldn’t check morning updates. Reopen the Brief to try again.'
+    : page.running ? 'Preparing your morning update…'
+    : page.changed ? 'Activity changed since the last update. Refresh your Brief for the latest pages.'
+    : (page.elsewhere ? 'Enabling here replaces updates in your other space. ' : updated) + timing;
+  return [
+    make({ id: 'briefCalendarGroup', kind: 'group', label: 'Calendar' }),
+    make({ id: 'briefCalendar', kind: 'button', label: visible ? 'Hide calendar' : 'Show calendar', status }),
+    ...(cal?.events ?? []).map((label, i) => make({ id: 'briefEvent:' + i, kind: 'info', label })),
+    make({ id: 'briefScheduleGroup', kind: 'group', label: 'Morning updates' }),
+    make({ id: 'briefMorning', kind: 'button', label: page.enabled ? 'Turn off morning updates' : 'Enable morning updates', status: morning }),
+  ];
 }

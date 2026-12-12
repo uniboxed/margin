@@ -58,6 +58,20 @@ impl MarginBriefAi {
                 })).collect::<Vec<_>>(),
             }),
             "settings" => self.store.settings().json(),
+            "morning.due" => {
+                use margin_core::brief::schedule::{Due, Power, Runs, due, local_day};
+                let Some(now) = o.get("at").and_then(Value::as_f64) else { return refused("Missing time.") };
+                let offset = o.get("offset").and_then(Value::as_i64).unwrap_or_default() as i32;
+                let power = o.get("battery").and_then(Value::as_f64).map_or(Power::Unknown, Power::Battery);
+                let done = o.get("done").and_then(Value::as_f64);
+                let runs = Runs {
+                    started: o.get("started").and_then(Value::as_f64),
+                    done,
+                    morning_day: done.map(|t| local_day(t, offset)),
+                    running: false,
+                };
+                json!({"due":matches!(due(&runs, now, offset, power, false), Due::Run { .. })})
+            }
             "set" => {
                 let Some(tier) = tier else { return json!({ "error": "bad request: no tier" }) };
                 let choice = match o.get("choice") {
