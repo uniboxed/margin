@@ -902,6 +902,62 @@ pub(super) fn pick(s: &Session, item: &str, window: i64) -> Out {
 }
 
 #[test]
+fn a_spaces_settings_takes_the_page_before_parking_finishes() {
+    for back in [false, true] {
+        let (s, world, lib) = tab_switch_world();
+        item(&lib, "m", json!({ "target": { "kind": "margin", "page": "settings" } }));
+        let out = s.input(&json!({ "type": "library", "request": {
+            "type": "setSpace", "spaceId": "local", "item": "m", "windowId": 1,
+        }}));
+        let (seen, held) = pump_holding(&s, &world, out, 0, &mut |_| None);
+        assert_eq!(kinds(&seen), ["engine parkShown"]);
+        let a = acts(&world);
+        let page: Vec<_> = a.iter().filter(|v| matches!(v[0].as_str(), Some("setMarginPage" | "setHosting"))).collect();
+        assert_eq!(page, [&json!(["setMarginPage", 1, "settings"]), &json!(["setHosting", 1, false])]);
+        assert_eq!(world.shown.borrow().as_deref(), Some("safari:s-default"), "still parking");
+        assert_eq!(s.core().margin_page(1).as_deref(), Some("settings"));
+
+        // Another choice during the park must still go through the engine in order.
+        if back {
+            assert!(pick(&s, "w1", 1).start.is_empty());
+        }
+        let (id, command) = &held[0];
+        engine_after(&world, command, &Value::Null);
+        pump(&s, &world, s.answer(*id, Value::Null), &mut usual);
+        let a = acts(&world);
+        if back {
+            assert_eq!(s.core().shown_in(1).as_deref(), Some("w1"));
+            assert_eq!(s.core().margin_page(1), None);
+            assert_eq!(s.core().hosting(), Some(1));
+            assert!(named(&a, "setHosting").contains(&json!(["setHosting", 1, true])));
+        } else {
+            assert_eq!(s.core().shown_in(1).as_deref(), Some("m"));
+            assert_eq!(s.core().hosting(), None);
+            assert!(named(&a, "setHosting").is_empty(), "no second handoff: {a:?}");
+            assert!(named(&a, "setMarginPage").is_empty());
+        }
+    }
+}
+
+#[test]
+fn settings_never_takes_another_windows_page_or_a_switch_overtaken_before_it_begins() {
+    let (s, world, lib) = tab_switch_world();
+    item(&lib, "m", json!({ "target": { "kind": "margin", "page": "settings" } }));
+    world.windows.borrow_mut().push(2);
+    let seen = pump(&s, &world, pick(&s, "m", 2), &mut usual);
+    assert!(seen.is_empty());
+    assert_eq!(s.core().hosting(), Some(1));
+    assert_eq!(s.core().margin_page(2).as_deref(), Some("settings"));
+    assert!(named(&acts(&world), "setHosting").is_empty());
+
+    pick(&s, "m", 1);
+    let seen = pump(&s, &world, pick(&s, "w1", 1), &mut usual);
+    assert!(!kinds(&seen).contains(&"engine parkShown".to_string()));
+    assert!(named(&acts(&world), "setMarginPage").is_empty());
+    assert_eq!(s.core().hosting(), Some(1));
+}
+
+#[test]
 fn a_switch_to_an_item_whose_host_is_open_is_said_quick_a_first_open_as_usual() {
     // (Tirth, 2026-11-25: a switch to Mail "blinks", the loader's 120 ms flash. The page gives a quick switch the
     // switch grace, page/mod.rs SWITCH_GRACE; the session says which a show is.)

@@ -643,13 +643,10 @@ func hostedScenario() async {
       }
       // ---- a theme come while the hosted window is on its way (a switch parks the one shown, then shows the next:
       // 2026-12-09, the circle alone): it waits for the window, at most 300 ms, and its card moves ----
-      do {
-        // (Hosting: an app's window in the page area, as when it's switched from one to another.)
-        let wasHosted = await js(c.webView, "return marginApp.appWindow().pageHosted") as? Bool == true
-        if !wasHosted { await send(["type": "pageHosted", "on": true]) }
+      func finishFrameWait(with messages: [JSONObject]) async -> Bool {
+        await send(["type": "pageHosted", "on": true])
         await send(["type": "hostedFrame", "rect": NSNull()])
-        let n5 = (await swaps()).count
-        let coming = (try? await c.webView.callAsyncJavaScript("""
+        return (try? await c.webView.callAsyncJavaScript("""
           marginApp.receive(theme);
           // This wait begins before the new root can mount. Check after the swap's queued promises
           // run, without depending on a hidden page's first timer firing within 300 ms.
@@ -663,10 +660,17 @@ func hostedScenario() async {
             if (performance.now() - from > deadline) return false;
             await new Promise((r) => setTimeout(r, 2));
           }
-          marginApp.receive(frame);
-          return true;
-          """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "frame": jsonString(["type": "hostedFrame", "rect": wide]) ?? "", "deadline": 3000 * slow],
+          for (const message of messages) marginApp.receive(message);
+          // The reply should release the swap in this turn, before any timeout can fire.
+          await Promise.resolve();
+          return marginApp.stats().themeComing === '';
+          """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "messages": messages.compactMap { jsonString($0) }, "deadline": 3000 * slow],
           in: nil, contentWorld: .page)) as? Bool == true
+      }
+      do {
+        let wasHosted = await js(c.webView, "return marginApp.appWindow().pageHosted") as? Bool == true
+        let n5 = (await swaps()).count
+        let coming = await finishFrameWait(with: [["type": "hostedFrame", "rect": wide]])
         _ = await waitJS(c.webView, "return marginApp.stats().themeSwaps.length > \(n5) && marginApp.stats().themeSwaps.at(-1).id === 'arcadia'")
         let came = (await swaps()).last
         _ = await until(2, { !c.cover.isUp })
@@ -758,10 +762,18 @@ func hostedScenario() async {
         check("a switch no swipe made (the space shown not the one a swipe went to): the transition chosen, not the swipe's fade",
               plain != nil && !(plain ?? []).isEmpty && !(plain ?? []).contains("fade"), "\(String(describing: plain))")
       }
+      // Still force motion in this hidden window so the theme starts the same frame wait as it would on screen.
+      let wasHosted = await js(c.webView, "return marginApp.appWindow().pageHosted") as? Bool == true
+      let local = await finishFrameWait(with: [["type": "marginPage", "page": "settings"], ["type": "pageHosted", "on": false]])
+      let settingsDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia .settings-page') && !marginApp.stats().swapsPending")
+      check("Settings takes the page during a theme switch, releasing the wait without a hosted frame",
+            local && settingsDrawn, "released \(local), drawn \(settingsDrawn)")
+      await send(["type": "pageHosted", "on": true])
+      let left = await js(c.webView, "return !document.querySelector('.settings-page')") as? Bool == true
+      check("switching back hides Settings as soon as hosting resumes", left)
+      await send(["type": "marginPage", "page": NSNull()])
+      if !wasHosted { await send(["type": "pageHosted", "on": false]) }
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
-      await send(["type": "theme", "theme": arcadia])
-      _ = await waitJS(c.webView, "return !!document.querySelector('.arcadia')")
-      await send(["type": "hostedFrame", "rect": NSNull()])
     } else {
       check("Arcadia's and Neubrutalism's packages beside the app's page (dist/webkit/themes)", false, themes.path)
     }

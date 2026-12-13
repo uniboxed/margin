@@ -304,6 +304,23 @@ test("the app host in Margin's own window: the page card's state from the app (h
   assert.equal(over.pageState, undefined, 'over a browser (the Windows shell): no page state');
 });
 
+test('Settings takes the page on the hosting change, with no extra render for a hidden page', () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageState: 'shown' }), post: bridge().post });
+  const drawn: string[] = [];
+  host.onState(() => drawn.push(host.launcher ? host.settingsAsked ? 'settings' : 'launcher' : 'hosted'));
+  host.receive({ type: 'marginPage', page: 'settings' });
+  assert.equal(host.settingsAsked, false);
+  assert.deepEqual(drawn, []);
+  host.receive({ type: 'pageHosted', on: false });
+  assert.deepEqual(drawn, ['settings']);
+  host.receive({ type: 'pageHosted', on: true });
+  host.receive({ type: 'marginPage', page: null });
+  assert.deepEqual(drawn, ['settings', 'hosted']);
+  host.receive({ type: 'pageHosted', on: false });
+  host.receive({ type: 'marginPage', page: 'settings' });
+  assert.deepEqual(drawn, ['settings', 'hosted', 'launcher', 'settings'], 'already local draws immediately');
+});
+
 test("the app host in Margin's own window: a card's state (minimized, elsewhere) is its card, never the launcher, though nothing's hosted (found on the PC, 2026-12-03: the launcher drew over every theme's card)", () => {
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: bridge().post });
   assert.equal(host.launcher, true, 'nothing hosted, nothing named: the launcher');

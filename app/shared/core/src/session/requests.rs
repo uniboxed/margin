@@ -599,6 +599,9 @@ impl Core {
                 self.ports.set_margin_page(w, Some(&page));
                 self.clear_elsewhere(w);
                 if self.ports.engine_shown().is_some() && self.hosting() == Some(w) {
+                    // The page now knows what to draw. Close its hole and return input to Margin before
+                    // parking, so Settings can paint while the engine puts the old window away.
+                    self.end_hosting(w);
                     let why = format!("Margin's {page} page shown in Margin's window");
                     self.engine("parkShown", json!({ "why": why })).await;
                 }

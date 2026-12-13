@@ -486,8 +486,14 @@ impl Core {
         {
             return;
         }
+        self.end_hosting(id);
+        self.ports.changed();
+    }
+
+    /// Return the page area to Margin. A local page can take it before the outgoing window finishes parking.
+    /// Any deferred browser preparation stays on the serial queue behind that park.
+    pub(super) fn end_hosting(&self, id: i64) {
         self.set_hosting(None);
-        // (Nothing shown now: the browser's window kept for this, made ready out of sight.)
         if let Some((w, p, started)) = self.start(|st| st.later.clone())
             && let Some(c) = self.rc()
         {
@@ -515,7 +521,6 @@ impl Core {
             self.showing(id, None, None, Pace::Usual);
         }
         self.refresh_loading();
-        self.ports.changed();
     }
 
     /// The palette's Settings or Archive in Margin's window (the UI's `openLauncher`): Settings its own tab, drawn by

@@ -1279,6 +1279,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = marginPageOf(msg.page);
           if (next === marginPage) return;
           marginPage = next;
+          // The session names Settings before returning the page area, and clears it after hosting resumes.
+          // While covered, only remember the name. The hosting change draws the page and toolbar together.
+          if (pageHosted || pageOutside) return;
           return emit();
         }
         case 'pageMin':

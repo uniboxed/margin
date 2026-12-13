@@ -810,10 +810,13 @@ type Box = { left: number, top: number, right: number, bottom: number };
 /** The hosted window's bounds in this page, as the app last said them (`hostedFrame`); null: none hosted. */
 let hostedBox: Box | null = null;
 const hostedWaiters = new Set<() => void>();
+function wakeHostedWaiters() {
+  for (const wake of [...hostedWaiters]) wake();
+}
 function hostedFrameSaid(rect: unknown) {
   hostedBox = Array.isArray(rect) && rect.length === 4 && rect.every((v) => Number.isFinite(v)) && rect[2] > 0 && rect[3] > 0
     ? { left: rect[0], top: rect[1], right: rect[0] + rect[2], bottom: rect[1] + rect[3] } : null;
-  for (const wake of [...hostedWaiters]) wake();
+  wakeHostedWaiters();
 }
 /** The holes Margin.app cuts in its ground as it last said them (`groundHoles`: MarginWindowController.sayGroundHoles,
  *  the core's page `ground_holes_message`), each a box with its corners; null: none said yet. A space's background is
@@ -853,25 +856,17 @@ function slotBox(): Box | null {
   return { left: g.insets.left, top: g.insets.top, right: g.container.width - g.insets.right, bottom: g.container.height - g.insets.bottom };
 }
 const covers = (a: Box, b: Box, e = 2) => a.left <= b.left + e && a.top <= b.top + e && a.right >= b.right - e && a.bottom >= b.bottom - e;
-/** Once the hosted window covers `slot` (true), or `ms` on (false). */
-function hostedCovering(slot: Box, ms: number): Promise<boolean> {
+// The outgoing window may disappear after a theme has started waiting for a frame. Once Settings owns
+// the page, there is no replacement frame. While leaving Settings, pageHosted takes precedence as usual.
+const localSettings = () => !!host?.appWindow && host.settingsAsked;
+/** Wait for a hosted window (covering the new slot when given), or the local page taking its place. */
+function waitForHostedFrame(slot?: Box): Promise<boolean> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const finish = (ok: boolean) => { hostedWaiters.delete(check); if (timer) clearTimeout(timer); resolve(ok); };
-    function check() { if (hostedBox && covers(hostedBox, slot)) finish(true); }
+    function check() { if (localSettings() || (hostedBox && (!slot || covers(hostedBox, slot)))) finish(true); }
     hostedWaiters.add(check);
-    timer = setTimeout(() => finish(false), ms);
-    check();
-  });
-}
-/** A hosted window said (`hostedFrame`) within `ms`, or one is already; false: none came. */
-function hostedComes(ms: number): Promise<boolean> {
-  return new Promise((resolve) => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const finish = (ok: boolean) => { hostedWaiters.delete(check); if (timer) clearTimeout(timer); resolve(ok); };
-    function check() { if (hostedBox) finish(true); }
-    hostedWaiters.add(check);
-    timer = setTimeout(() => finish(false), ms);
+    timer = setTimeout(() => finish(false), HOSTED_WAIT_MS);
     check();
   });
 }
@@ -962,7 +957,7 @@ async function swapLanded(pkg: any): Promise<unknown> {
   // (Nor for one that isn't coming: minimized, in another window, out of Margin's.)
   if (hostedBox == null && host?.pageHosted && !hostedBoxes.length && !['minimized', 'elsewhere', 'outside'].includes(String(host.pageState))) {
     stats.themeComing = String(pkg?.id ?? ''); // (its id while it waits: the app's tests wait for it)
-    await hostedComes(HOSTED_WAIT_MS);
+    await waitForHostedFrame();
     stats.themeComing = '';
     if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
     if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
@@ -1086,14 +1081,14 @@ async function drawHeld(pkg: any): Promise<{ result: unknown, waitMs: number, co
   if (result === DEFERRED) return { result, waitMs: 0, covered: true, waited: null };
   // (The window covers the new slot already, a smaller one: shown at once.)
   const slot = slotBox();
-  if (!slot || !hostedBox || covers(hostedBox, slot)) return { result, waitMs: 0, covered: true, waited: null };
+  if (!slot || !hostedBox || localSettings() || covers(hostedBox, slot)) return { result, waitMs: 0, covered: true, waited: null };
   const t = performance.now();
   // (The theme held for the hosted window: its id while it waits, '' again after. The app's tests wait for it.)
   stats.themeHolding = String(pkg?.id ?? '');
-  const covered = await hostedCovering(slot, HOSTED_WAIT_MS);
+  const covered = await waitForHostedFrame(slot);
   stats.themeHolding = '';
   const waitMs = Math.round(performance.now() - t);
-  return { result, waitMs, covered, waited: covered ? `the hosted window took its page area in ${waitMs} ms first` : `the hosted window not at its page area within ${HOSTED_WAIT_MS} ms: shown anyway` };
+  return { result, waitMs, covered, waited: localSettings() ? null : covered ? `the hosted window took its page area in ${waitMs} ms first` : `the hosted window not at its page area within ${HOSTED_WAIT_MS} ms: shown anyway` };
 }
 /**
  * The swap with its card's motion (ui/space-switch-motion.ts `moveCard`). The page's own reports held meanwhile (the new
@@ -1153,7 +1148,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       // The largest page area lets a Safari tile draw ahead where the card grows.
       // Hosts without live reflow keep that size until the card reaches its destination.
       const keep = keptSize(before, g);
-      following = app.perform('sidebar.resizing', { on: true, keep }) === true;
+      following = !localSettings() && app.perform('sidebar.resizing', { on: true, keep }) === true;
       const was = holeOf(before);
       windowGrows = !!keep && (keep.width > was.width + 0.5 || keep.height > was.height + 0.5);
       return true;
@@ -1161,7 +1156,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
     // Give the browser time to draw the first increase under the old card before
     // uncovering that edge. A window given no frames waits at most 100 ms per turn.
     async settle() {
-      if (!following || !windowGrows) return;
+      if (!following || !windowGrows || localSettings()) return;
       await nextFrame();
       await nextFrame();
     },
@@ -1172,7 +1167,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       measureNow();
       // (Held for the hosted window as without the motion: a bigger page area shown once it's there, at most 300 ms.)
       const slot = slotBox();
-      if (slot && hostedBox && !covers(hostedBox, slot)) await hostedCovering(slot, HOSTED_WAIT_MS);
+      if (slot && hostedBox && !covers(hostedBox, slot)) await waitForHostedFrame(slot);
     },
     layout: p => to && mixLayout(before, to, p),
     frame(_look, p, now) {
@@ -1683,6 +1678,7 @@ document.addEventListener('focusout', (e) => {
     timed('taking the app\'s word', cause, () => {
       const before = !!host?.getState();
       host?.receive(msg);
+      if (hostedWaiters.size && (msg?.type === 'pageHosted' || msg?.type === 'marginPage') && localSettings()) wakeHostedWaiters();
       // A notice about one tab's page goes once another tab is in front.
       if (msg?.type === 'windows' || msg?.type === 'state' || msg?.type === 'changes') notices.front(host?.frontTabId ?? null);
       // The window's mode, or the sidebar alone in Margin's own window: measured again after this drawing (a theme
