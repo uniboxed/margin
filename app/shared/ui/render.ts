@@ -75,7 +75,6 @@ m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(
 :is(m-page-toolbar,m-site-tools,m-site-panel) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) span,m-site-panel strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 m-page-toolbar .m-tool-url{flex:1;justify-content:flex-start;padding:0 10px;background:color-mix(in srgb,currentColor 6%,transparent)}
-m-page-toolbar .m-tool-title img{width:16px;height:16px;object-fit:contain;flex:none}
 m-page-toolbar[m-developer] .m-tool-url{font:12px ui-monospace,monospace;box-shadow:inset 0 -2px var(--accent,#4384ee)}
 m-page-toolbar[m-developer] [data-tool="controls"],m-site-panel button[aria-pressed=true]{color:var(--accent,#4384ee)}
 m-site-panel{position:fixed;z-index:2147483630;width:min(272px,100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;flex-direction:column;align-items:stretch;padding:6px;border-radius:12px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 14%,transparent),0 8px 32px #0003}
@@ -127,13 +126,13 @@ m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
 [m-page-toolbar=compact] m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 6px 0 2px}
 @container (max-width:600px){
   m-page-toolbar button:not([data-tool],.m-tool-url){display:none}
-  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){max-width:calc(100cqw - 272px)}
+  [m-page-toolbar=compact] m-page-toolbar:where(:not(:has(.m-tool-title)))>div:nth-child(2){max-width:calc(100cqw - 272px)}
 }
 @container (max-width:380px){
   [m-page-toolbar=compact] m-page-toolbar>div{flex:0 0 auto;gap:0}
   [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:1 1 0;max-width:none;justify-content:center}
 }
-@container (max-width:450px){m-page-toolbar :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
+@container (max-width:450px){m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}
 /* A windowed list's spacers (ListWindow): the undrawn rows' room, nothing of their own. */
 m-spacer{display:block!important;box-sizing:content-box!important;margin:0!important;padding:0!important;border:0!important;min-height:0!important;max-height:none!important;flex:none!important;background:none!important;visibility:hidden!important;pointer-events:none!important;overflow-anchor:none!important}

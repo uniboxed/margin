@@ -464,7 +464,7 @@ for (const [name, engine] of ENGINES) {
             mock.state.tabs[1001].url = 'https://www.docs.example.org:8443/www.path?q=www.test#here';
             Object.assign(mock.state.tabs[1002], { url: 'app://com.example.Notes', title: 'Notes' });
             Object.assign(mock.state, { apps: [
-              { bundleId: 'com.example.Notes', name: 'Notes', icon: null },
+              { bundleId: 'com.example.Notes', name: 'Notes', icon: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==' },
               { bundleId: 'org.first', name: 'Mail', icon: null },
               { bundleId: 'org.second', name: 'Mail', icon: null },
             ] });
@@ -586,14 +586,17 @@ for (const [name, engine] of ENGINES) {
           await frames(page);
           assert.equal(await bar.count(), 1);
           assert.equal(await bar.locator('.m-tool-title').textContent(), title);
-          assert.equal(await bar.locator('[data-tool=controls],[data-tool=extensions],[data-tool=camera],[data-tool=back]').count(), 0);
-          assert.equal(await bar.locator('[data-tool=copy]').count(), 1);
+          assert.equal(await bar.locator('svg,img').count(), 1, title + ' has just the link icon');
+          assert.ok(await bar.locator('[data-tool=copy] svg').isVisible());
           const seam = await bar.evaluate(el => {
             const rect = el.getBoundingClientRect();
             const b = el.querySelector('.m-tool-title')!.getBoundingClientRect();
-            return { bottom: rect.bottom, hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el };
+            const link = el.querySelector('[data-tool=copy]')!.getBoundingClientRect();
+            return { bottom: rect.bottom, centerOffset: (link.left + b.right - rect.left - rect.right) / 2,
+              hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el };
           });
           assert.ok(seam.hit, title + ' toolbar takes clicks');
+          if (id === 'arcadia') assert.ok(near(seam.centerOffset, 0), 'link and address remain centered');
           assert.ok(near(seam.bottom, topOfPage), 'stable hosted inset');
           if (content) {
             const top = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
@@ -603,6 +606,9 @@ for (const [name, engine] of ENGINES) {
         const topOfPage = (await layout()).top;
         await page.evaluate(() => T.rtApply('activate', 1002));
         await checkLocal('app://notes');
+        await bar.evaluate(el => { (el as HTMLElement).style.width = '410px'; });
+        await checkLocal('app://notes');
+        await bar.evaluate(el => { (el as HTMLElement).style.removeProperty('width'); });
         assert.equal((await layout()).top, topOfPage);
         await bar.locator('[data-tool=copy]').click();
         assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['copyUrl', { url: 'app://notes' }]);
@@ -629,8 +635,10 @@ for (const [name, engine] of ENGINES) {
         }
         await page.evaluate(() => T.rtPageState('empty'));
         await checkLocal('margin://newtab', 'm-launcher');
-        await bar.getByRole('button', { name: 'Settings' }).click();
-        assert.equal(await page.evaluate(() => T.rtSent().at(-1)?.[0]), 'openLauncher');
+        await bar.locator('.m-tool-title').click();
+        await page.locator('[m-input=palette]').fill('margin://settings');
+        await page.keyboard.press('Enter');
+        assert.deepEqual(await page.evaluate(() => T.rtSent().at(-1)), ['openLauncher', { windowId: 1, settings: true }]);
         await page.evaluate(() => T.rtSetUi({ settingsPage: true }));
         await checkLocal('margin://settings', '.settings-page');
         await page.evaluate(() => T.rtSettings({ pageToolbar: false }));

@@ -11,9 +11,6 @@ const paths = {
   reload: 'M20 12a8 8 0 1 1-2-5.3L20 9m0-6v6h-6',
   controls: 'M8 3h8q5 0 5 5v8q0 5-5 5H8q-5 0-5-5V8q0-5 5-5ZM7 9h5m3 0h2M7 15h2m3 0h5M12 9a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0M9 15a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
   add: 'M12 5v14M5 12h14',
-  app: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
-  search: 'M10 17a7 7 0 1 0 0-14 7 7 0 1 0 0 14m5-2 6 6',
-  settings: 'M10 3h4l.5 2 2 .9 2-.7 2 3.5-1.5 1.5v3.6l1.5 1.5-2 3.5-2-.7-2 .9-.5 2h-4l-.5-2-2-.9-2 .7-2-3.5L5 13.8v-3.6L3.5 8.7l2-3.5 2 .7 2-.9ZM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
   markdown: 'M3 6h18v12H3zM6 15V9l3 4 3-4v6m5-6v6m-2-2 2 2 2-2',
   easel: 'M2 15 12 5c3-3 6-1 4 2L8 17c-2 3 0 5 3 2l6-6c3-3 5-1 3 2l-2 3q-3 5 4 2',
   boost: 'M3 18L15 6L18 9L6 21Z M12 9L15 12M5 3V9M2 6H8M18 16V20M16 18H20',
@@ -155,10 +152,10 @@ export function installToolbar(rt: Rt) {
     const space = rt.state?.spaces?.[vm.space.index];
     const profile = space?.profile || (host.platform as any).features?.profileNames?.fallback?.safari || '';
     const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
+    const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [tab.id, tab.url, profile, vm.space.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : persistent
-      ? ['local', vm.window.side, vm.window.pinnedOpen, host.systemDark, !!vm.newSpace, !!vm.launcher, !!vm.settingsTab,
-        host.pageState, host.pageOpening, tab?.title, tab?.url, tab?.icon, vm.localAddress, vm.pageLoader?.icon] : [];
+      ? ['local', vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
     if (key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
       return;
@@ -181,23 +178,12 @@ export function installToolbar(rt: Rt) {
       if (!persistent) return;
       // A launcher can still have the previous tab in the host snapshot.
       // Open searches in a new tab, keeping the app or Settings in place.
-      const app = vm.localAddress.startsWith('app://');
-      const image = app && (host.pageOpeningBundleId ? vm.pageLoader?.icon : tab?.icon);
-      const title = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
-      const icon = vm.newSpace ? 'add' : vm.settingsTab ? 'settings' : app ? (image ? null : 'app') : 'search';
-      const label = button('Search or enter address', icon, () => dispatch(vm.localAddress ? 'palette.open' : 'tab.new'), title);
+      const label = button('Search or enter address', null, () => dispatch(vm.localAddress ? 'palette.open' : 'tab.new'), localTitle);
       label.className = 'm-tool-url m-tool-title';
       label.dir = 'ltr';
-      label.title = title + ' — Search or enter address';
-      if (image) {
-        const img = doc.createElement('img');
-        img.alt = '';
-        img.src = image;
-        label.prepend(img);
-      }
-      const actions = vm.settingsTab ? [] : [button('Settings', 'settings', () => dispatch('settings.open'))];
+      label.title = localTitle + ' — Search or enter address';
       const middle = vm.localAddress ? [button('Copy URL', 'copy', () => dispatch('tab.copyUrl')), label] : [label];
-      showBar(vm, root, page, false, [], middle, actions);
+      showBar(vm, root, page, false, [], middle, []);
       return;
     }
     url.username = url.password = '';
