@@ -94,6 +94,13 @@ let fakeIsOrderedIn: SkyLight.WindowIsOrderedIn = { cid, window, out in
     return 0
 }
 
+nonisolated(unsafe) var fakeGroup: [Any]?
+let fakeAssociatedWindows: SkyLight.CopyAssociatedWindows = { cid, window in
+    fakeSkyCalls.append("group \(cid) \(window)")
+    guard let fakeGroup else { return nil }
+    return Unmanaged.passRetained(fakeGroup as CFArray)
+}
+
 // Everything macOS 27.2 has, unless a test takes something away.
 final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
     var version = "27.2"
@@ -127,6 +134,7 @@ final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
         case "SLSWindowIteratorAdvance": return p(fakeIteratorAdvance)
         case "SLSWindowIteratorGetCornerRadii": return p(fakeCornerRadii)
         case "SLSWindowIsOrderedIn": return p(fakeIsOrderedIn)
+        case "SLSCopyAssociatedWindows": return p(fakeAssociatedWindows)
         default: return nil
         }
     }
@@ -157,8 +165,8 @@ func privateCallsTests() {
     let all = PrivateCalls.evaluate(FakePrivateResolver())
     check("private calls: all there: freeze, spaces and park on, nothing missing or changed",
           all.freeze && all.spaces && all.park && all.missing.isEmpty && all.mismatched.isEmpty && all.reasons.isEmpty, "\(all)")
-    check("private calls: the counts (18 functions, 1 class, 2 selectors)",
-          all.functionsFound == 18 && all.functionsTotal == 18 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
+    check("private calls: the counts (19 functions, 1 class, 2 selectors)",
+          all.functionsFound == 19 && all.functionsTotal == 19 && all.classesFound == 1 && all.classesTotal == 1 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
     check("private calls: nothing checked that nothing calls (the live cover's, the active Space, the bridge's remove, the enumerator's candidate)",
           Set(PrivateCalls.functions).isDisjoint(with: ["SLSGetActiveSpace", "SLSSpaceSetAbsoluteLevel", "SLSSpaceGetAbsoluteLevel", "SLSShowSpaces", "SLSHideSpaces",
                                                          "SLSSpaceAddWindowsAndRemoveFromSpaces", "SLSSetWindowAlpha", "SLSCopyWindowsWithOptionsAndTags"])
@@ -170,7 +178,7 @@ func privateCallsTests() {
         return PrivateCalls.evaluate(r)
     }
     let a0 = without(function: "SLSMainConnectionID")
-    check("private calls: no SLSMainConnectionID: everything off", !a0.freeze && !a0.spaces && !a0.park && a0.missing == ["SLSMainConnectionID"], "\(a0)")
+    check("private calls: no SLSMainConnectionID: everything off", !a0.freeze && !a0.spaces && !a0.park && !a0.associations && a0.missing == ["SLSMainConnectionID"], "\(a0)")
     for name in ["SLSNewTransition", "SLSInvokeTransition", "SLSReleaseTransition"] {
         let a = without(function: name)
         check("private calls: no \(name): the freeze off, the reads and parking on", !a.freeze && a.spaces && a.park && a.missing == [name] && a.reasons["freeze"] == "\(name) missing", "\(a)")
@@ -181,7 +189,7 @@ func privateCallsTests() {
     }
     for name in ["SLSSpaceCreate", "SLSSpaceDestroy"] {
         let a = without(function: name)
-        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 17, "\(a)")
+        check("private calls: no \(name): parking off", a.freeze && a.spaces && !a.park && a.missing == [name] && a.functionsFound == 18, "\(a)")
     }
     for name in PrivateCalls.classes {
         let r = FakePrivateResolver()
@@ -248,12 +256,12 @@ func privateCallsTests() {
         let line = said.last ?? ""
         check("private calls: the launch line",
               line.hasPrefix("private calls on macOS 27.2 (26B123): freeze ok, spaces ok, park off: -initWithSpaceID:windows:options: encoding changed (@40@0:8, expected @36@0:8Q16@24I32)")
-              && line.contains("(18/18 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok, follow ok, corners ok, order ok in "), line)
+              && line.contains("(19/19 functions, 1/1 classes, 2/2 selectors, 1 encoding changed); slot ok, follow ok, corners ok, order ok, associations ok in "), line)
         said = []
         Diagnostics.echo = { said.append($0) }
         _ = PrivateCalls.check(resolver: FakePrivateResolver(), defaults: nil)
         Diagnostics.echo = echo
-        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (18/18 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok, follow ok, corners ok, order ok in "), "\(said)")
+        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, park ok, geometry ok (19/19 functions, 1/1 classes, 2/2 selectors, encodings ok); slot ok, follow ok, corners ok, order ok, associations ok in "), "\(said)")
     } else { check("private calls: a test's defaults", false) }
 
     do {
@@ -279,6 +287,31 @@ func privateCallsTests() {
         check("follow: a degenerate transform is never set", !sky.setTransform(CGAffineTransform(a: 0, b: 0, c: 0, d: 1, tx: 0, ty: 0), ofOwn: 8))
         let refusing = SkyLight(resolver: FakePrivateResolver(), availability: all)
         check("follow: under the tests the wrappers refuse", refusing.composedTransform(of: 7) == nil && !refusing.setTransform(.identity, ofOwn: 8))
+    }
+    // ---- a strip's window group ----
+    do {
+        let a = without(function: "SLSCopyAssociatedWindows")
+        let missing = SkyLight(resolver: FakePrivateResolver(), availability: a, refusing: false)
+        let refusing = SkyLight(resolver: FakePrivateResolver(), availability: all)
+        let sky = SkyLight(resolver: FakePrivateResolver(), availability: all, refusing: false)
+        fakeSkyCalls = []
+        fakeGroup = [8, 7, 6]
+        check("groups: only this check turns off if the call is missing",
+              all.associations && !a.associations && a.park && a.order && a.geometry && a.corners
+              && a.reasons["associations"] == "SLSCopyAssociatedWindows missing" && missing.associatedWindows(7) == nil)
+        check("groups: the test guard and invalid IDs never reach the system",
+              refusing.associatedWindows(7) == nil && sky.associatedWindows(0) == nil && sky.associatedWindows(-1) == nil
+              && sky.associatedWindows(Int.max) == nil && fakeSkyCalls.isEmpty, "\(fakeSkyCalls)")
+        check("groups: read the queried strip and the other window IDs",
+              sky.associatedWindows(7) == [8, 7, 6] && fakeSkyCalls == ["cid", "group 42 7"], "\(fakeSkyCalls)")
+        fakeGroup = [7]
+        check("groups: an unrelated strip is its own group", sky.associatedWindows(7) == [7])
+        let bad: [[Any]?] = [nil, [], [9], [7, 0], [7, -1], [7, 1.25], [7, true], [7, Int.max], [7, "x"]]
+        for (index, value) in bad.enumerated() {
+            fakeGroup = value
+            check("groups: a failed or malformed read is unknown (\(index))", sky.associatedWindows(7) == nil)
+        }
+        fakeGroup = nil
     }
     // ---- whether a window is ordered in (HostSystem `orderedIn`: a closed window its app keeps listed) ----
     check("order: all there: on, with no reason", all.order && all.reasons["order"] == nil, "\(all)")

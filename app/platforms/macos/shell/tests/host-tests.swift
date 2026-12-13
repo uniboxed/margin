@@ -411,6 +411,14 @@ final class FakeHostWorld: HostSystem {
     var toolbarAbove: Set<String> = []
     // A row inside the frame below the title bar, with the same window-server attachment.
     var attachedToolbar: Set<String> = []
+    var toolbarOffset: CGFloat = 0
+    var transparentWindows: Set<Int> = []
+    var associationReads: [Int] = []
+    func associatedWindows(_ window: Int) -> [Int]? {
+        associationReads.append(window)
+        if let owner = toolbarHost(window) { return [window, owner] }
+        return [window]
+    }
     var toolbarOf: [Int: Int] = [:] // the window → its toolbar
     func toolbarHost(_ n: Int) -> Int? { toolbarOf.first { $0.value == n }?.key }
     static let toolbarHeight: CGFloat = 52
@@ -1068,7 +1076,7 @@ final class FakeHostWorld: HostSystem {
         guard !fail.contains("server") else { return nil }
         let own = wins.keys.sorted().compactMap { n -> ServerWindow? in
             guard let w = wins[n], w.pid == pid, serverMade(n), let b = bounds(window: n) else { return nil }
-            return ServerWindow(number: n, pid: pid, layer: layers[n] ?? 0, bounds: b, onScreen: onCurrent(n) && !orderedOut.contains(n) && !hiddenInFullScreen(n))
+            return ServerWindow(number: n, pid: pid, layer: layers[n] ?? 0, bounds: b, onScreen: onCurrent(n) && !orderedOut.contains(n) && !hiddenInFullScreen(n), alpha: transparentWindows.contains(n) ? 0 : 1)
         }
         return own + serverExtra.filter { $0.pid == pid }
     }
@@ -1078,7 +1086,9 @@ final class FakeHostWorld: HostSystem {
         guard let w = wins[window] else { return nil }
         if let h = toolbarHost(window) {
             guard let frame = bounds(window: h) else { return nil }
-            if let app = apps[w.pid], attachedToolbar.contains(app.bundle) { return ChameleonSwitches.attachedFrame(frame, flipped: true) }
+            if let app = apps[w.pid], attachedToolbar.contains(app.bundle) {
+                return ChameleonSwitches.attachedFrame(frame, flipped: true).offsetBy(dx: 0, dy: toolbarOffset)
+            }
             return CGRect(x: frame.minX, y: frame.minY - (isToolbarOut(h) ? 0 : Self.toolbarHeight), width: frame.width, height: Self.toolbarHeight)
         }
         if let lag = lagging[window], clock < lag.until { return lag.frame }
@@ -1133,7 +1143,7 @@ final class FakeHostWorld: HostSystem {
         for n in dropped { listDrops[n]? -= 1 }
         let rank = { (n: Int) in self.byRaise ? self.raised.firstIndex(of: n) ?? Int.max : 0 }
         return wins.keys.sorted { (rank($0), $0) < (rank($1), $1) }.filter { n in shows(n) && !dropped.contains(n) }
-            .compactMap { n in bounds(window: n).map { ServerWindow(number: n, pid: wins[n]?.pid ?? 0, layer: n == Self.marginWindow ? 1 : 0, bounds: $0) } }
+            .compactMap { n in bounds(window: n).map { ServerWindow(number: n, pid: wins[n]?.pid ?? 0, layer: n == Self.marginWindow ? 1 : 0, bounds: $0, alpha: transparentWindows.contains(n) ? 0 : 1) } }
     }
     // Ordered in, as the window server says it: never one ordered out (closed and kept, a question's own NSWindow), one
     // minimized, or a launch's spare (never ordered in: Dictionary's, 2026-11-15).

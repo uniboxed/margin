@@ -45,9 +45,12 @@ func liveResizeTests() {
 
     // A second toolbar row follows the main window. Parking the row pulls
     // both out of the Space and can cost the app its resizable tile.
-    do {
+    // The 32 pt strip can also sit clear of the frame. Exercise that
+    // separately from the in-frame row, including the cost of repeat polls.
+    for offset: CGFloat in [0, -92] {
         let (w, e, _) = world()
         w.attachedToolbar = ["com.apple.TextEdit"]
+        w.toolbarOffset = offset
         let (lines, done) = listen()
         let result = open(e, textEdit)
         let main = window(w, "com.apple.TextEdit")
@@ -59,16 +62,43 @@ func liveResizeTests() {
         for left: CGFloat in [300, 340, 392, 340, 276] {
             e.follow(placed(left))
             _ = hostRun { await w.sleep(0.009); return true }
-            if w.bounds(window: main) != page(left) || w.bounds(window: row) != ChameleonSwitches.attachedFrame(page(left), flipped: true) { together = false }
+            let expectedRow = ChameleonSwitches.attachedFrame(page(left), flipped: true).offsetBy(dx: 0, dy: offset)
+            if w.bounds(window: main) != page(left) || w.bounds(window: row) != expectedRow { together = false }
         }
         _ = e.dragging(false)
         settle(e, 276)
         done()
-        check("live resize: an attached toolbar row stays with its tile on every step, including a reversal",
+        check("live resize: an attached toolbar row (offset \(offset)) stays with its tile on every step, including a reversal",
               result == .shown(textEdit.id, placed: true) && row != 0 && tile != nil && follows && together
               && e.hosts[textEdit.id]?.tile == tile && w.spaces(window: row) == [FakeHostWorld.marginSpace]
               && !lines.all.contains { $0.contains("→ park strip") || $0.contains("moved from tiles") } && clean(w),
               "follows \(follows), together \(together), \(lines.all.filter { $0.contains("strip") }.prefix(4))")
+        check("live resize: check a window group only for an unmatched strip and remember the result through the drag (offset \(offset))",
+              w.associationReads == (offset == 0 ? [] : [row]), "\(w.associationReads)")
+    }
+
+    // A transparent strip has nothing to hide. Recheck when it becomes visible:
+    // an independent strip should still be parked, leaving the tile in place.
+    do {
+        let (w, e, _) = world()
+        w.autoOnScreen = true
+        _ = open(e, textEdit)
+        let main = window(w, "com.apple.TextEdit"), owner = pid(w, "com.apple.TextEdit")
+        let tile = w.tileOf(main)
+        let strip = w.nextWindow
+        w.nextWindow += 1
+        w.wins[strip] = FakeHostWorld.Win(pid: owner, spaces: [FakeHostWorld.marginSpace], frame: FakeHostWorld.stripFrame)
+        w.apps[owner]?.windows.append(strip)
+        w.transparentWindows.insert(strip)
+        for _ in 0..<3 { w.clock += 0.25; e.poll(); settle(e, 276) }
+        check("live resize: a transparent strip stays put without any group reads",
+              w.associationReads.isEmpty && w.spaces(window: strip) == [FakeHostWorld.marginSpace]
+              && e.observer.model.apps[owner]?.windows[strip]?.kind == .strip)
+        w.transparentWindows.remove(strip)
+        for _ in 0..<3 { w.clock += 0.25; e.poll(); settle(e, 276) }
+        check("live resize: the independent strip is parked once visible without moving its app",
+              w.associationReads == [strip] && w.wins[strip]?.priv != nil && tile != nil && e.hosts[textEdit.id]?.tile == tile
+              && w.spaces(window: main) == [FakeHostWorld.marginSpace] && clean(w), "\(w.associationReads), \(w.calls.suffix(9))")
     }
 
     // ---- the first open: its tile into Margin's Space, sized to the page area, under the freeze; its own Space destroyed ----

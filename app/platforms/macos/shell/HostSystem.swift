@@ -163,6 +163,8 @@ protocol HostSystem: AnyObject {
     // Whether a window is ordered in (drawn on some Space) or ordered out (drawn nowhere, whatever Spaces it's listed
     // in: a window its app closed but keeps listed, FaceTime's; a spare never shown). Nil: unread, or gone.
     func orderedIn(window: Int) -> Bool?
+    // The window server's group, including this window. Nil when unknown.
+    func associatedWindows(_ window: Int) -> [Int]?
     func spaceType(_ space: UInt64) -> Int?
     func spaceExists(_ space: UInt64) -> Bool? // listed by the managed displays (what Mission Control shows)
     func currentSpace(onDisplayOf space: UInt64) -> UInt64?
@@ -300,6 +302,7 @@ extension HostSystem {
     func processRuns(pid: pid_t) -> Bool { app(pid: pid) != nil }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? { nil }
     func orderedIn(window: Int) -> Bool? { nil }
+    func associatedWindows(_ window: Int) -> [Int]? { nil }
     func screenAway() -> Bool { false }
     func currentSpaces() -> [String]? { nil }
     // (A stand-in that doesn't play the tiles: none, the host as before.)
@@ -1229,6 +1232,7 @@ final class RealHostSystem: HostSystem {
         return spacesRW.spaces(of: window)
     }
     func orderedIn(window: Int) -> Bool? { sky.orderedIn(window) }
+    func associatedWindows(_ window: Int) -> [Int]? { sky.associatedWindows(window) }
     func spaceType(_ space: UInt64) -> Int? { calls.spaceType(space) }
 
     private func display(of space: UInt64) -> DisplaySpaces? {

@@ -220,8 +220,10 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
   nonempty set of Spaces, and a match for the window's left edge, width and top band (`toolbar_of`).
   This includes the hidden toolbar resting just above the page and a second row below the title bar.
   Once recognized, a row stays with its window while their Spaces agree. Moving the row independently
-  can take the whole window out of its Space. An orphan strip left after a failed full-screen entry
-  can still be parked.
+  can take the whole window out of its Space. Ignore transparent strips and stale reads. Before
+  parking a remaining strip, check whether macOS groups it with a hosted window of the same app.
+  A positive match stops the move before it can consume a retry. An independent visible strip
+  left after a failed full-screen entry can still be parked.
 - **Replaced:** adopted as a window-mode window (fast, no full-screen change), its full screen tried again at its next
   show from parked. A replacement is a window at the hosted one's frame (in it in no Space, or Accessibility's main
   window), or, off its frame, a newer window on screen that's Accessibility's main window while the hosted one is off

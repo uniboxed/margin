@@ -2396,6 +2396,9 @@ final class HostEngine {
                 // (Its full-screen window's own toolbar is the app's: never parked, moved or reordered.)
                 // (Any of its app's hosts' own: a card's or a pane's toolbar is its own, as main's is.)
                 guard !sameApp.contains(where: { $0 === host ? ownToolbar(w, of: host, mine: mine) : ownToolbar(w, of: $0, mine: app.windows[$0.window]) }) else { continue }
+                // A transparent strip has nothing to hide. A missed read may be
+                // the last record of a row already gone during a resize.
+                guard w.alpha > 0, w.misses == 0 else { continue }
                 // (The toolbar of another window of its app's, one Margin doesn't host: its own, the core never parks it.)
                 s.strips.append(HostOther(number: w.number, place: w.place, onScreen: w.onScreen, toolbarOf: toolbarWindow(of: w, in: app)))
             case .own:
@@ -2436,10 +2439,22 @@ final class HostEngine {
         if host.toolbars.contains(w.number) { return true }
         guard host.mode == .fullScreen || mine.ax?.fullScreen == true else { return false }
         // Use the same band as the window classifier and non-hosted check.
-        // Requiring every row to touch the top pixel parked Music's second
-        // row separately and took the whole window out of its Space.
         guard WindowKinds.toolbarOf(w.bounds, window: mine.bounds) else { return false }
         host.toolbars.insert(w.number)
+        return true
+    }
+
+    // Music's 32 pt strip can miss the frame check when a tile first
+    // lands. Moving any one of its group can displace the entire tile.
+    // Check only a pending move. Keep the association in the existing
+    // toolbar set while the two windows share the same Spaces.
+    private func groupedWithHost(_ strip: Int, pid: pid_t) -> Bool {
+        guard let group = sys.associatedWindows(strip),
+              let owner = hosts.values.first(where: { $0.pid == pid && group.contains($0.window) }) else { return false }
+        if let app = observer.model.apps[pid], let spaces = app.windows[owner.window]?.spaces, !spaces.isEmpty,
+           app.windows[strip]?.spaces == spaces, owner.toolbars.insert(strip).inserted {
+            Diagnostics.note("host: \(owner.id): strip \(strip) grouped with window \(owner.window), left attached")
+        }
         return true
     }
 
@@ -2526,6 +2541,8 @@ final class HostEngine {
     // aren't), its try counted (its tries now, this one in). Held: nothing this time; stopped: the host moved down a
     // route (`stepDown`). Nil: not applied.
     private func admitted(_ host: Host, _ c: HostCorrection) -> Int? {
+        // A protected row must never use up the host's correction budget.
+        if case .parkStrip(let n) = c, groupedWithHost(n, pid: host.pid) { return nil }
         let (bundle, version) = identity(host)
         let from = routeOf(host)
         switch core.admit(now: sys.now(), host: host.id.raw, c, guarded: !planned && options.loopGuard, bundle: bundle, version: version, from: from, available: availableRoutes(host)) {
