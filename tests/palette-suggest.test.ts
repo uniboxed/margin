@@ -86,9 +86,14 @@ test('a directory match uses the existing request, stays below personal results,
   assert.equal(rows('Tesla')[0].isSearch, true);
   assert.deepEqual(websites('Tesla').map((r) => [r.title, r.completion, r.isOpen]), [['www.tesla.com', '.com', true]]);
   assert.deepEqual(websites('teslas'), [], 'previous answer is ineligible even before the next one arrives');
-  host.receive({ type: 'suggestions', query: 'tesla', engine: ENGINE, items: ['tesla car'], website: 'tesla.net' });
+  const before = rows('Tesla').map((r) => r.id);
+  const items = ['tesla car', 'tesla stock', 'tesla news', 'tesla model 3'];
+  host.receive({ type: 'suggestions', query: 'tesla', engine: ENGINE, items, website: 'tesla.net' });
   const titles = rows('Tesla').map((r) => r.title);
-  assert.deepEqual(titles.slice(0, 2), ['Tesla', 'tesla car']);
+  const at = titles.indexOf('www.tesla.com');
+  assert.ok(at > 0 && at < 5, 'the directory result is still visible without scrolling');
+  assert.deepEqual(rows('Tesla').slice(0, at + 1).map((r) => r.id), before.slice(0, at + 1), 'the push does not move the website');
+  assert.deepEqual(rows('Tesla').filter((r) => r.kind === 'suggestion').map((r) => r.title), items);
   assert.ok(titles.includes('News A') && titles.indexOf('News A') < titles.indexOf('www.tesla.com'), 'the tab stays ahead');
   assert.deepEqual(websites('Tesla').map((r) => r.title), ['www.tesla.com']);
   assert.deepEqual(websites('tesla car'), []);
@@ -127,4 +132,32 @@ test('a short site-search prefix offers one familiar home, with no arbitrary dir
   assert.ok(rows[0].id === 'go');
   assert.deepEqual(rows.filter((r) => r.badge === 'Website').map((r) => r.title), ['github.com']);
   assert.deepEqual(rankPalette(state, 'gith', { ...context, site: 'github' }).map((r) => r.id), ['site-go']);
+});
+
+test('a familiar prefix keeps its destination through the directory reply, distinct from typing a URL', () => {
+  const context = { windowId: W, tabId: 13, inNewTab: false };
+  const sites = (query: string, website?: string) => rankPalette(
+    { ...smallState(), search: { query, website, items: [] } } as unknown as State, query, context,
+  ).filter((r) => r.badge === 'Website').map((r) => r.url);
+  assert.deepEqual(sites('yout'), ['https://youtube.com/']);
+  assert.deepEqual(sites('Yout', 'yout.com'), ['https://youtube.com/']);
+  assert.deepEqual(sites('yout.com'), []);
+  assert.deepEqual(sites('Insta'), ['https://instagram.com/']);
+  assert.deepEqual(sites('netfl'), ['https://netflix.com/']);
+  assert.deepEqual(sites('audi', 'www.audi.com'), ['https://www.audi.com/']);
+  assert.deepEqual(sites('jupyt', 'jupyter.org'), [], 'the full directory still requires the exact label');
+});
+
+test('a website is not repeated as a search for the same homepage, distinct engine terms keep their own actions', () => {
+  const context = { windowId: W, tabId: 13, inNewTab: false };
+  for (const items of [
+    ['github.com', 'https://WWW.GITHUB.com/', 'github.com login', 'github.com/pulls'],
+    ['www.github.com', 'Github.com/', 'docs.github.com', 'github.com/?tab=projects'],
+  ]) {
+    const state = { ...smallState(), search: { query: 'github', items } } as unknown as State;
+    const rows = rankPalette(state, 'github', context);
+    assert.deepEqual(rows.filter((r) => r.badge === 'Website').map((r) => r.url), ['https://github.com/']);
+    assert.deepEqual(rows.filter((r) => r.kind === 'suggestion').map((r) => r.action),
+      items.slice(2).map(query => ({ type: 'search', query, windowId: W })));
+  }
 });

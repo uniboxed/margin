@@ -9,6 +9,7 @@
 //   `currentShortcuts`, over the core's defaults: the page's hello `shortcuts`), as Settings shows it ("⌘D", "⌃2").
 import { format } from '../../../extension/shared/shortcuts.ts';
 import { currentShortcuts } from './settings-form.ts';
+import { commandGlyphs } from './compact-glyphs.ts';
 
 // Each icon's drawing on a 24-point grid (paths and shapes, stroked; `F` a filled shape).
 const ICONS: Record<string, string> = {
@@ -61,14 +62,19 @@ const FALLBACK = '<rect x="5" y="5" width="14" height="14" rx="3"/>';
 const made = new Map<string, string>();
 /** A command's icon as a `data:` image, 24 points: black lines on nothing, or white ones (`light`: for a theme that
  *  draws it on a dark ground without a CSS filter). */
-export function commandIcon(name: string, light = false): string {
+export function commandIcon(name: string, light = false, compact = false): string {
   const key = Object.hasOwn(ICONS, name) ? name : '';
   const ink = light ? '#fff' : '#000';
-  let url = made.get(`${key}|${ink}`);
+  const glyph = compact && Object.hasOwn(commandGlyphs, key) ? commandGlyphs[key] : null;
+  const cacheKey = `${glyph ? 'compact:' : ''}${key}|${ink}`;
+  let url = made.get(cacheKey);
   if (!url) {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${(key ? ICONS[key] : FALLBACK).replaceAll('fill="#000"', `fill="${ink}"`)}</svg>`;
+    const drawing = glyph
+      ? `<path d="${glyph.d}" ${glyph.weight ? `stroke-width="${glyph.weight}"` : `stroke="none" fill="${ink}" fill-rule="evenodd"`}/>`
+      : (key ? ICONS[key] : FALLBACK).replaceAll('fill="#000"', `fill="${ink}"`);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${ink}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${drawing}</svg>`;
     url = `data:image/svg+xml;base64,${btoa(svg)}`;
-    made.set(`${key}|${ink}`, url);
+    made.set(cacheKey, url);
   }
   return url;
 }

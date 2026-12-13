@@ -55,12 +55,28 @@ for (const [name, host] of Object.entries({
   slides: 'slides.google.com', steam: 'store.steampowered.com', translate: 'translate.google.com',
 })) homes.set(name, host);
 
+// Offer familiar prefixes, never an arbitrary match from the directory.
+// Leave out ambiguous starts such as "audi" (Audi or Audible) and "mail".
+const complete = [
+  'instagram', 'netflix', 'facebook', 'tiktok', 'whatsapp', 'microsoft', 'apple', 'twitch',
+  'gitlab', 'stackoverflow', 'notion', 'adobe', 'canva', 'vercel', 'coursera', 'slack',
+];
+
+// A Tab hint should lead to the same site before and after the directory
+// reply (e.g. "yout" is also the exact label of another site).
+function curated(name: string) {
+  const exact = homes.get(name);
+  if (exact || name.length < 4) return exact;
+  for (const site of SITES) if (site.id.startsWith(name)) return site.keyword;
+  for (const key of complete) if (key.startsWith(name)) return homes.get(key);
+}
+
 // Only the core's immediate reply can supply a site. Match its entire label,
 // stripping at most one www. A stale answer cannot follow the next keystroke.
 export function indexedHomepage(typed: string, value: unknown): string | undefined {
   if (typeof value !== 'string' || value.length > 80) return;
   const name = typed.trim().toLowerCase();
-  if (homes.has(name) || !/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name) || name.includes('--') || !/[a-z]/.test(name)) return;
+  if (!/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(name) || name.includes('--') || !/[a-z]/.test(name) || curated(name)) return;
   const domain = value.replace(/^www\./, '');
   if (domain.startsWith(name + '.') && /^(?:[a-z]{2,4}|(?:ac|co|com|gov|or|org)\.[a-z]{2})$/.test(domain.slice(name.length + 1))) return value;
 }
@@ -68,15 +84,14 @@ export function indexedHomepage(typed: string, value: unknown): string | undefin
 /** Only inspect the bounded set of results already being shown. A deep link can also
  * supply a less common site's home. Use its actual HTTPS host, never a substring
  * of it, a title, a port, a credentialed address or a search-engine suggestion. */
-export function websiteFor(typed: string, rows: readonly { url?: string }[], indexed?: string): string | null {
+export function websiteFor<T extends { url?: string }>(typed: string, rows: readonly T[], indexed?: string) {
   if (!/^[a-z0-9][a-z0-9-]{0,62}$/i.test(typed)) return null;
   const name = typed.toLowerCase();
-  let host = homes.get(name) ?? indexedHomepage(name, indexed);
-  // Use the existing Tab hint for a familiar prefix (gith → github.com).
-  // The large directory is exact-only, so short prefixes never offer arbitrary sites.
-  if (!host && name.length >= 4) host = SITES.find((site) => site.id.startsWith(name))?.keyword;
+  const known = curated(name) ?? indexedHomepage(name, indexed);
+  let host = known;
   if (!host && (name.length < 3 || !/[a-z]/.test(name) || name.startsWith('xn--'))) return null;
-  for (const { url } of rows) {
+  for (const row of rows) {
+    const { url } = row;
     if (!url || !/^https?:\/\//i.test(url)) continue;
     let u: URL;
     try { u = new URL(url); } catch { continue; }
@@ -85,7 +100,7 @@ export function websiteFor(typed: string, rows: readonly { url?: string }[], ind
     if (!host && u.protocol === 'https:' && domain.startsWith(name + '.') && /^[a-z]{2,63}$/.test(domain.slice(name.length + 1))) {
       host = u.hostname;
     }
-    if (host && domain === host.replace(/^www\./, '') && u.pathname === '/' && !u.search) return null;
+    if (host && domain === host.replace(/^www\./, '') && u.pathname === '/' && !u.search) return { host, existing: row, known };
   }
-  return host ?? null;
+  return host ? { host, existing: undefined, known } : null;
 }

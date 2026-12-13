@@ -61,6 +61,8 @@ export type UiState = {
   /** The background mini player's sources (Margin.app's `media` push: overlay.ts), or one. */
   media?: MediaSource[] | MediaSource | null,
   hiddenMedia?: { id: string, title: string }[],
+  /** Supplied only by the host, never inferred from a web page or theme release. */
+  updateAvailable?: boolean,
   // The preview card and Quick Tab (docs/PEEK-SPLIT.md §2, §3; Margin.app's `peek` push, ui/behaviors/card.ts; the
   // runtime's own names, `peek` and `littleArc`, kept): `loading` until its window is in place, `closing` as it goes,
   // `query` Quick Tab's field; `from` the clicked link's box in the page area (ui/card-motion.ts), `growing` while it
@@ -222,15 +224,15 @@ export type LibraryRow = ArchiveRow & { address: string };
  * A theme draws it with one windowed `<m-for … window>` (themes README), so only the rows near the view are made.
  */
 export type LibraryItem = { kind: 'day', id: string, day: true, label: string } | (LibraryRow & { kind: 'archived', day: false });
-/** The Library's rail (Arc's, in its order) and the shown section (LibraryView). */
-// (Arc's Easels left out: Margin won't have them, Tirth 2026-11-27.)
+/** The Library's rail, in order. Each section exposes its own flag for conditional drawing. */
 export const LIBRARY_SECTIONS = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive'] as const);
 export type LibraryView = {
   open: boolean,
   /** Drawn: open, or a swipe toward it shows it (its rows only then). */
   shown: boolean,
   section: string,
-  sections: { id: string, label: string, active: boolean, downloads: boolean, extra: boolean }[],
+  sections: ({ id: string, label: string, active: boolean, extra: boolean }
+    & Record<(typeof LIBRARY_SECTIONS)[number], boolean>)[],
   /** Its search field (none for Spaces, as Arc's): the placeholder ("Search Archive…") and the text. */
   search: boolean, searchLabel: string, query: string,
   /** The archive filter is local to the open Library. */
@@ -393,7 +395,7 @@ export type ViewModel = {
      * whose text doesn't start with what's typed, a search, just after a Backspace). `fieldIcon`: the selected row's
      * picture for the field's icon (a site's), null for the magnifier.
      */
-    completion: string, fieldIcon: string | null,
+    completion: string, fieldIcon: string | null, darkInk: boolean,
     /** The site searched (Arc's pill: its name, its brand colour, the text on it, "Search" or "Ask"), null: none. */
     site: { name: string, color: string, ink: string, verb: string } | null,
     /** "Search <site>" ("Ask ChatGPT") with Tab, while what's typed names a site and none is searched yet; null: none. */
@@ -401,14 +403,14 @@ export type ViewModel = {
     /** "No matches": open, nothing found, and not a site search waiting for what to search (Arc's: an empty bar). */
     noMatches: boolean,
   },
-  menu: { kind: string, id: string | number | null, x: number, y: number, label: string, items: MenuRow[], hasItems: boolean, /** Arc's "+" (the theme's `--m-add-menu: arc`). */ arc: boolean } | null,
+  menu: { kind: string, id: string | number | null, x: number, y: number, label: string, items: MenuRow[], panels: { id: string, label: string, items: MenuRow[], child: boolean }[], hasItems: boolean, /** The theme's creation menu. */ arc: boolean } | null,
   picker: PickerVm | null,
   editing: { kind: 'space' | 'folder' | 'tab' | 'pin' | 'favorite', id: string | number } | null,
   editor: EditorView | null,
   notice: NoticeView | null,
   prompt: PromptView | null,
   toast: ToastView | null,
-  media: MediaView | null, mediaDeck: MediaView[],
+  media: MediaView | null, mediaDeck: MediaView[], updateAvailable: boolean,
   preview: PreviewView | null,
   split: ActiveSplitView | null,
   gesture: GestureView | null,
@@ -662,8 +664,8 @@ function fresh(input: ViewModelInput): ViewModel {
       version: VM_VERSION, ready: false, window: win,
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, hasPinned: false, newTab: { active: false }, background: null },
       spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, localAddress: '', archive: [], hasArchive: false,
-      palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, site: null, siteHint: null, noMatches: false },
-      menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
+      palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, darkInk: false, site: null, siteHint: null, noMatches: false },
+      menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], updateAvailable: false, preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], ui.theme?.id === 'arcadia'), newSpace: null,
     };
   }
@@ -918,67 +920,27 @@ function fresh(input: ViewModelInput): ViewModel {
     ago: ago(Number(a.closedAt) || 0, now),
   }));
 
-  // The palette's rows: shared/search.ts ranks them, as Arcadia's palette.
-  let rows: PaletteRow[] = [];
-  let selected: string | null = null;
-  let completion = '';
-  let fieldIcon: string | null = null;
-  if (paletteUi.open) {
-    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, input.platform, state));
-    const choose = items[0]?.requiresChoice && paletteUi.selected == null;
-    const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
-    const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';
-    const prefix = typed.toLowerCase();
-    rows = items.map((item, i) => {
-      const whole = typeof item.completion === 'string' ? item.completion : '';
-      const isCommand = item.kind === 'command';
-      const { letter, color } = V.letterAvatar((appOfItem(item) ? '' : hostOf(item.url)) || item.title || '?');
-      const icon = isCommand ? commandIcon(String(item.icon ?? '')) : item.favIconUrl;
-      const keys = isCommand && typeof item.keys === 'string' ? item.keys : '';
-      return {
-        id: item.id,
-        kind: item.kind,
-        title: item.title ?? '',
-        subtitle: item.detail ?? item.subtitle ?? '',
-        badge: item.badge ?? '',
-        // The badge's space's color ('' for Archived, Search…): a tag can match that space's chip.
-        spaceColor: item.spaceColor ?? '',
-        emoji: item.emoji ?? '',
-        // The typed text as a search, or as an address to open (a theme may draw its own icon).
-        isSearch: (item.kind === 'go' || item.kind === 'suggestion') && item.search === true,
-        isOpen: item.kind === 'go' && item.search === false,
-        // (An app picked from the installed ones, or an item of the space that's an app.)
-        isApp: item.kind === 'app' || !!appOfItem(item),
-        icon: checkIconUrl(icon) ? icon : null,
-        letter,
-        color,
-        selected: i === at,
-        completion: typed && whole.length > typed.length && whole.toLowerCase().startsWith(prefix) ? whole.slice(typed.length) : '',
-        goes: GOES.has(item.kind),
-        section: item.section ?? '',
-        sectionStart: !!item.sectionStart,
-        isCommand, glyph: isCommand ? String(item.icon ?? '') : '', parts: isCommand ? commandParts(item.parts) : EMPTY_PARTS,
-        iconLight: isCommand ? commandIcon(String(item.icon ?? ''), true) : null,
-        keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: isCommand && item.disabled === true,
-        isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
-      };
-    });
-    if (at >= 0) ({ selected, completion, fieldIcon } = paletteField(rows[at]));
-  }
-
   // A context menu (ui/behaviors/menus.ts): its rows, from what it's for.
   let menu: ViewModel['menu'] = null;
   if (ui.menu) {
     const items = menuItems((ui.menu as any), { state, space, favorites, features: input.platform?.features ?? null });
     if (items.length) {
+      const label = MENU_LABELS[ui.menu.kind] ?? 'Menu';
+      const rows = items.map((i) => {
+        const confirming = !!i.confirm && ui.menu?.confirming === i.id;
+        const icon = ui.theme?.id === 'arcadia' ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
+        return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: icon ?? '' };
+      });
+      const split = ui.menu.group ? rows.findIndex(row => row.id === 'return') : -1;
+      const parent = split < 0 ? rows : rows.slice(0, split);
+      const panels: NonNullable<ViewModel['menu']>['panels'] = [{ id: 'main', label, items: parent, child: false }];
+      if (split >= 0) {
+        panels.push({ id: 'child', label: rows[split].label, items: rows.slice(split), child: true });
+        rows[split].label = rows[split].hint;
+      }
       menu = {
         kind: String(ui.menu.kind), id: ui.menu.id ?? null, x: Number(ui.menu.x) || 0, y: Number(ui.menu.y) || 0,
-        label: MENU_LABELS[ui.menu.kind] ?? 'Menu',
-        items: items.map((i) => {
-          const confirming = !!i.confirm && ui.menu?.confirming === i.id;
-          const icon = ui.theme?.id === 'arcadia' ? (i.group ? i.id : i.icon ?? i.action) : i.icon;
-          return { id: i.id, label: confirming ? CONFIRM_LABEL : i.label, separator: i.separator, danger: i.danger, confirming, inert: !!i.inert, hint: i.hint ?? '', keys: i.keys ?? '', hasKeys: !!i.keys, icon: icon ?? '' };
-        }),
+        label, items: parent, panels,
         hasItems: true,
         arc: ui.menu.look === 'arc',
       };
@@ -1169,7 +1131,7 @@ function fresh(input: ViewModelInput): ViewModel {
     localAddress,
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,
-    palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows, hasRows: rows.length > 0, selected, completion, fieldIcon, ...siteOf(paletteUi, space.color), noMatches: !!paletteUi.open && rows.length === 0 && !siteById(paletteUi.site) },
+    palette: paletteView(state, ui, input.platform, space.color),
     menu,
     picker: ui.picker ? pickerView(ui.picker) : null,
     editing,
@@ -1177,7 +1139,7 @@ function fresh(input: ViewModelInput): ViewModel {
     notice,
     prompt,
     toast,
-    media: mediaDeck[0] ?? null, mediaDeck,
+    media: mediaDeck[0] ?? null, mediaDeck, updateAvailable: ui.updateAvailable === true,
     preview,
     split,
     gesture,
@@ -1266,7 +1228,9 @@ export function libraryView(ui: UiState['library'], archive: ArchiveRow[], now: 
     shown: !!ui?.open || !!ui?.peek,
     section,
     sections: LIBRARY_SECTIONS.map(id => ({ id, label: LIBRARY_LABELS[id], active: id === section,
-      downloads: id === 'downloads', extra: id === 'routing' || id === 'easels' })).filter(s => expanded || !s.extra),
+      extra: id === 'routing' || id === 'easels', routing: id === 'routing', easels: id === 'easels',
+      media: id === 'media', downloads: id === 'downloads', spaces: id === 'spaces', boosts: id === 'boosts',
+      archive: id === 'archive' })).filter(s => expanded || !s.extra),
     boosts: section === 'boosts',
     search: expanded ? isArchive : !!LIBRARY_SEARCH[section] && section !== 'boosts', searchLabel: LIBRARY_SEARCH[section] ?? '', query,
     filter: isArchive, filtering: isArchive && !!ui?.filtering, filtered, ranges,
@@ -1346,14 +1310,18 @@ const GOES = new Set(['tab', 'pin', 'app']);
 
 // The Actions scope's pill (shared/search.ts ACTIONS_SCOPE: Arc's "Actions"), in the space's colour (a grey with none).
 const ACTIONS_GREY = '#6e6e73';
+function darkInkOn(color: string) {
+  const rgb = hexToRgb(color);
+  return !!rgb && contrast(rgb, { r: 17 / 255, g: 17 / 255, b: 17 / 255 }) > contrast(rgb, { r: 1, g: 1, b: 1 });
+}
+
 // The site searched and the "Search <site>" hint (shared/site-search.ts), for the palette's view; the Actions scope
 // as a site's pill (`spaceColor`: its colour).
 function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
   if (p.site === ACTIONS_SCOPE) {
     const color = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(spaceColor) ? spaceColor : ACTIONS_GREY;
     // (Its words white, or dark on a light colour: whichever reads better on it.)
-    const rgb = hexToRgb(color);
-    const ink = rgb && contrast(rgb, { r: 17 / 255, g: 17 / 255, b: 17 / 255 }) > contrast(rgb, { r: 1, g: 1, b: 1 }) ? '#111111' : '#ffffff';
+    const ink = darkInkOn(color) ? '#111111' : '#ffffff';
     return { site: { name: 'Actions', color, ink, verb: 'Search' }, siteHint: null };
   }
   const site = siteById(p.site);
@@ -1491,6 +1459,74 @@ export function buildViewModel(input: ViewModelInput, prev: ViewModel | null = n
   return share(fresh(input), prev, new Map());
 }
 
+// The only part of the model that changes as a query is edited or answered.
+function paletteView(state: State, ui: UiState, platform: ViewModelInput['platform'], spaceColor: string): ViewModel['palette'] {
+  const paletteUi = ui.palette ?? {};
+  let rows: PaletteRow[] = [];
+  let selected: string | null = null;
+  let completion = '';
+  let fieldIcon: string | null = null;
+  if (paletteUi.open) {
+    const compact = ui.theme?.id === 'arcadia';
+    const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, platform, state));
+    const choose = items[0]?.requiresChoice && paletteUi.selected == null;
+    const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
+    const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';
+    const prefix = typed.toLowerCase();
+    rows = items.map((item, i) => {
+      const whole = typeof item.completion === 'string' ? item.completion : '';
+      const isCommand = item.kind === 'command';
+      const { letter, color } = V.letterAvatar((appOfItem(item) ? '' : hostOf(item.url)) || item.title || '?');
+      const glyph = isCommand ? String(item.icon ?? '') : '';
+      const icon = isCommand ? commandIcon(glyph, false, compact) : item.favIconUrl;
+      const keys = isCommand && typeof item.keys === 'string' ? item.keys : '';
+      return {
+        id: item.id,
+        kind: item.kind,
+        title: item.title ?? '',
+        subtitle: item.detail ?? item.subtitle ?? '',
+        badge: item.badge ?? '',
+        // The badge's space's color ('' for Archived, Search…): a tag can match that space's chip.
+        spaceColor: item.spaceColor ?? '',
+        emoji: item.emoji ?? '',
+        // The typed text as a search, or as an address to open (a theme may draw its own icon).
+        isSearch: (item.kind === 'go' || item.kind === 'suggestion') && item.search === true,
+        isOpen: item.kind === 'go' && item.search === false,
+        // (An app picked from the installed ones, or an item of the space that's an app.)
+        isApp: item.kind === 'app' || !!appOfItem(item),
+        icon: checkIconUrl(icon) ? icon : null,
+        letter,
+        color,
+        selected: i === at,
+        completion: typed && whole.length > typed.length && whole.toLowerCase().startsWith(prefix) ? whole.slice(typed.length) : '',
+        goes: GOES.has(item.kind),
+        section: item.section ?? '',
+        sectionStart: !!item.sectionStart,
+        isCommand, glyph, parts: isCommand ? commandParts(item.parts) : EMPTY_PARTS,
+        iconLight: isCommand ? commandIcon(glyph, true, compact) : null,
+        keys, hasKeys: !!keys, keyCaps: keys ? capsOf(keys) : EMPTY_CAPS, disabled: isCommand && item.disabled === true,
+        isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
+      };
+    });
+    if (at >= 0) ({ selected, completion, fieldIcon } = paletteField(rows[at]));
+  }
+  const scope = siteOf(paletteUi, spaceColor);
+  return {
+    open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows,
+    hasRows: rows.length > 0, selected, completion, fieldIcon, ...scope,
+    darkInk: !!paletteUi.open && darkInkOn(scope.site?.color ?? spaceColor),
+    noMatches: !!paletteUi.open && rows.length === 0 && !siteById(paletteUi.site),
+  };
+}
+
+/** Keep the rest of the immutable model and all unrelated row identities. */
+export function updatePalette(vm: ViewModel, raw: ViewModelInput['state'], ui: UiState, platform: ViewModelInput['platform']): ViewModel {
+  const state = usable(raw);
+  if (!state || !vm.ready || !vm.palette.open || !ui.palette?.open) return vm;
+  const palette = share(paletteView(state, ui, platform, vm.space.color), vm.palette, new Map());
+  return palette === vm.palette ? vm : Object.freeze({ ...vm, palette });
+}
+
 function paletteField(row: PaletteRow) {
   const fieldIcon = row.isCommand || row.isOpen || row.isSearch ? null : row.icon;
   return { selected: row.id, completion: row.completion, fieldIcon };
@@ -1504,5 +1540,5 @@ export function selectPaletteRow(vm: ViewModel, index: number): ViewModel {
   const pick = palette.rows[index];
   if (!palette.open || !pick || pick.selected) return vm;
   const rows = palette.rows.map((r) => r === pick || r.selected ? { ...r, selected: r === pick } : r);
-  return share({ ...vm, palette: { ...palette, rows, ...paletteField(pick) } }, vm, new Map());
+  return Object.freeze({ ...vm, palette: share({ ...palette, rows, ...paletteField(pick) }, palette, new Map()) });
 }

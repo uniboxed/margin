@@ -574,30 +574,54 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): 
     query: q, now, go: (q ? (isUrl ? 'url' : target ? 'search' : null) : null) as 'url' | 'search' | null, suggestions: suggested.length, learned,
     candidates: [...found.values()].map((i) => i.rank),
   };
-  const rows = held(input, lateHistory(state, q));
+  const late = lateHistory(state, q);
+  const rows = held(input, late);
   const out: PaletteItem[] = [];
   for (const r of rows) {
     const item = r.key === GO_KEY ? go : r.key.startsWith('suggest:') ? suggested[Number(r.key.slice(8))] : found.get(r.key);
     if (item) out.push(item);
   }
-  // A named site's home is an explicit navigation choice, below personal
-  // matches and above the archive. Never replace the default or a full list.
-  const visible = out.slice(0, limit);
+  // Four engine suggestions after the typed row can fill the whole palette.
+  // Keep a matching homepage in view, including one we already offer as a
+  // tab, pin or past visit. Preserve the top hit and the typed action.
   const indexed = (state as { search?: SearchSuggestions | null }).search?.website;
-  const host = target?.kind === 'search' && visible.length < limit ? websiteFor(q, visible, indexed) : null;
-  if (host) {
+  const website = target?.kind === 'search' ? websiteFor(q, out, indexed) : null;
+  if (website && go) {
+    const { host, existing, known } = website;
+    // Keep a directory choice stable if history returns that same homepage
+    // after the user has already highlighted it. Other rows retain their actions.
+    const freshHome = known && existing?.kind === 'history' && existing.key && late.has(existing.key);
     const url = `https://${host}/`;
-    // A late history result can follow an archive row held in place.
-    let at = visible.length;
-    while (at && visible[at - 1].kind === 'archive') at--;
-    visible.splice(at, 0, {
+    const home = existing && !freshHome ? existing : {
       id: dottedRowId('website', host), kind: 'go', title: host, completion: host.replace(/^www\./, ''), subtitle: '', badge: 'Website',
       url, emoji: '↗', search: false,
       action: ctx.inNewTab ? { local: 'navigate', url } : { type: 'newTab', windowId: ctx.windowId, url },
-    });
+    };
+    // Engine rows are contiguous after the query. Reinsert them after the
+    // strongest personal matches and the homepage so a push cannot move it.
+    const afterQuery = out.indexOf(go) + 1;
+    if (suggested.length) out.splice(afterQuery, suggested.length);
+    const previous = existing ? out.indexOf(existing) : -1;
+    // Leave the fourth row for navigation at the latest, with one engine
+    // suggestion still visible in a five-row palette.
+    const cap = Math.max(afterQuery, Math.min(3, limit - 1));
+    let at = afterQuery;
+    while (at < cap && at < out.length && out[at] !== existing && out[at].kind !== 'archive') at++;
+    if (previous < 0 || previous >= afterQuery) {
+      if (previous >= 0) out.splice(previous, 1);
+      out.splice(at++, 0, home);
+    }
+    if (suggested.length) {
+      // A search for the same homepage can look like a second link. Keep
+      // distinct search terms, paths, ports, subdomains and query strings.
+      const domain = host.replace(/^www\./, '');
+      const terms = suggested.filter(s => s.title.trim().toLowerCase().replace(/^(?:https?:\/\/)?(?:www\.)?/, '').replace(/\/$/, '') !== domain);
+      out.splice(at, 0, ...terms);
+    }
   }
-  return visible.map(item => {
+  return out.slice(0, limit).map(item => {
     const row = asArc(item);
+    if (website?.existing === item && (row.kind === 'tab' || row.kind === 'pin') && row.title !== row.completion) row.detail = row.completion;
     if (row.kind === 'app' && apps) {
       const address = appAddress(apps, row.action.arg.bundleId);
       if (address.includes('/', 'app://'.length)) row.detail = address;

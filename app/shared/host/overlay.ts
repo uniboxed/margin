@@ -201,7 +201,7 @@ const nextFrame = () => new Promise<any>((resolve) => { const t = setTimeout(res
 // WebKit's own :hover stays where it last was once the panel isn't key (it follows no move then): the row the pointer
 // was over as a hosted app took the keys back stayed lit beside the one under the pointer (Tirth's recording,
 // 2026-11-20). So while Margin's marks are in charge, each element WebKit still has as :hover carries `m-hover-off`
-// (read again whenever the element under the pointer changes: a press updates WebKit's :hover even then), and the rules
+// (read again on native pointer changes, including a press while the panel is inactive), and the rules
 // take WebKit's :hover only where it isn't marked off. A mark on the element itself, never a condition on an ancestor:
 // WebKit restyles an element for a change of its own attributes at once, and was seen not to for a flag on the root.
 // In charge from Margin's first `hoverAt`, until WebKit itself dispatches a move to the page again (the panel key: its
@@ -211,6 +211,13 @@ const HOVER_OFF = 'm-hover-off';
 let hoverChain: Element[] = [];
 let hoverOff: Element[] = [];
 let hoverOwn = false;
+// Native :hover is frozen while the hosted window has focus. Observe the
+// events that can thaw it instead of scanning the whole document for every
+// icon, label or row crossed by the pointer.
+let nativeHoverChanged = true;
+for (const type of ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'pointercancel']) {
+  document.addEventListener(type, () => { nativeHoverChanged = true; }, { capture: true, passive: true });
+}
 const preparedPanels = new WeakSet<ShadowRoot>();
 function stillWebKits() {
   const now = Array.from(document.querySelectorAll(':hover'));
@@ -226,6 +233,7 @@ function stillWebKits() {
 document.addEventListener('pointermove', (e) => {
   if (!e.isTrusted || !hoverOwn) return;
   hoverOwn = false;
+  nativeHoverChanged = true;
   hoverAt(null, null);
   for (const el of hoverOff) el.removeAttribute(HOVER_OFF);
   hoverOff = [];
@@ -238,9 +246,12 @@ function hoverAt(x: unknown, y: unknown) {
     preparedPanels.add(panel);
   }
   const at = panel?.elementFromPoint?.(x as number, y as number) ?? hostAtPoint;
-  if (at === (hoverChain[0] ?? null)) return;
   if (at) hoverOwn = true;
-  if (hoverOwn) stillWebKits();
+  if (hoverOwn && nativeHoverChanged) {
+    nativeHoverChanged = false;
+    stillWebKits();
+  }
+  if (at === (hoverChain[0] ?? null)) return;
   const chain: Element[] = [];
   for (let el: Element | null = at; el; el = el.parentElement) chain.push(el);
   if (panel && hostAtPoint && !chain.includes(hostAtPoint)) {
@@ -252,7 +263,9 @@ function hoverAt(x: unknown, y: unknown) {
   while (old && fresh && hoverChain[old - 1] === chain[fresh - 1]) { old--; fresh--; }
   for (let i = 0; i < old; i++) hoverChain[i].removeAttribute(HOVER_ATTR);
   for (let i = 0; i < fresh; i++) chain[i].setAttribute(HOVER_ATTR, '');
+  const previous = hoverChain[0] ?? null;
   hoverChain = chain;
+  runtime?.hostHover(at, previous);
 }
 // Every style rule's :hover becomes "WebKit's :hover where it isn't marked off, or [m-hover]", in place, in
 // the sheets the page draws with (nested rules, @media, @supports and @layer blocks included). Once per sheet: a rule
@@ -1839,7 +1852,7 @@ async function start() {
   // (Several visible as it starts: the preview card, a split's panes. `hostedFrames` pushes keep it as they change.)
   hostedFramesSaid(hello?.hostedFrames);
   tellHostedFrames();
-  host.onState(() => { followPage(); followSplitPick(); });
+  host.onState((_, only) => { if (!only) { followPage(); followSplitPick(); } });
   // What the copy pushed for this window before this page was there (a
   // notice, the tabs loading: an app that holds them says so in its hello's `held`), as if it came now.
   for (const msg of Array.isArray(hello.held) ? hello.held : []) host.receive({ type: 'push', msg });

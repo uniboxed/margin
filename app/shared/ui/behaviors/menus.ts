@@ -28,6 +28,12 @@ export function installMenus(rt: Rt) {
 
   const slot = () => ((view.rootElement()?.querySelector('m-menu') ?? null) as HTMLElement | null);
   const open = () => !!rt.ui.menu;
+  const compact = rt.themeInfo.id === 'arcadia';
+  let hoverTimer: ReturnType<typeof setTimeout> | null = null;
+  function stopHover() {
+    if (hoverTimer != null) rt.cancel(hoverTimer);
+    hoverTimer = null;
+  }
 
   // What a right-click is on: a row with m-drag, else an action's row, else
   // the space's own name (m-rename="space").
@@ -57,16 +63,16 @@ export function installMenus(rt: Rt) {
     return look === 'arc' ? 'arc' : null;
   };
   function show(target: { kind: any; id: any; } | { kind: string; id?: any; }, point: { x: number; y: number; }, { above = false } = {}) {
+    stopHover();
+    if (compact && target.kind === 'add' && rt.ui.menu?.kind === 'add') { close(); return true; }
     rt.setUi({ menu: { kind: target.kind, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind) } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
     return true;
   }
   function close() {
     if (!open()) return;
+    stopHover();
     rt.setUi({ menu: null });
-    keyboardMenu?.removeAttribute('m-keyboard');
-    keyboardMenu = null;
-    placed = '';
   }
 
   rt.listen(container, 'contextmenu', (e: MouseEvent) => {
@@ -80,61 +86,102 @@ export function installMenus(rt: Rt) {
     show(target, { x: e.clientX, y: e.clientY });
   });
 
-  // Keys: ↓/↑ between items, Escape closes (Enter is the button's own click).
-  const items = () => { const s = slot(); return s ? view.actionElements('menu.run', s) : []; };
+  // The parent stays in place while a group is open. A short window may
+  // scroll either list. In a narrow window, Back is the first child item.
+  const childOf = (s: Element) => s.querySelector<HTMLElement>('.tab-menu.child');
+  function items(s: HTMLElement, nested = false) {
+    const within = compact && (nested ? childOf(s) : s.firstElementChild);
+    return view.actionElements('menu.run', within || s).filter(el => !el.matches('[aria-disabled=true],:disabled')
+      && (!nested || s.hasAttribute('m-stacked') || view.actionOf(el)?.arg !== 'return')) as HTMLElement[];
+  }
+  function keyboard(s: HTMLElement) {
+    keyboardMenu = s;
+    s.setAttribute('m-keyboard', '');
+    stopHover();
+  }
+  function pointer() {
+    if (!keyboardMenu) return;
+    keyboardMenu.removeAttribute('m-keyboard');
+    keyboardMenu.focus({ preventScroll: true });
+    keyboardMenu = null;
+  }
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
-    if (!open()) return;
+    const menu = rt.ui.menu;
+    if (!menu) return;
     const s = slot();
-    if (!s || !s.contains((e.target as Node))) return;
-    const menu = rt.ui.menu!;
+    if (!s?.contains(e.target as Node)) return;
     if ((e.key === 'Escape' || e.key === 'ArrowLeft') && menu.group) {
       e.preventDefault();
+      stopHover();
       rt.dispatch('menu.run', 'return', 'behavior');
       return;
     }
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     let current = container.activeElement;
-    if (rt.themeInfo.id === 'arcadia') {
-      const pointed = !s.hasAttribute('m-keyboard') && s.querySelector('.menu-item:hover,.menu-item[m-hover]');
+    if (compact) {
+      const pointed = !s.hasAttribute('m-keyboard') && s.querySelector('.menu-item[m-hover],.menu-item:hover:not([m-hover-off])');
       if (pointed) current = pointed;
       const hit = view.actionAt(current);
-      if ((e.key === 'ArrowRight' && String(hit?.arg).startsWith('group-')) ||
-          (pointed && e.key === 'Enter' && hit?.name === 'menu.run')) {
+      if (hit?.name === 'menu.run' && ((e.key === 'ArrowRight' && String(hit.arg).startsWith('group-'))
+          || ((e.key === 'Enter' || e.key === ' ') && pointed))) {
         e.preventDefault();
-        rt.dispatch('menu.run', hit!.arg, 'behavior');
+        keyboard(s);
+        rt.dispatch('menu.run', hit.arg, 'behavior');
         return;
       }
-      if (['ArrowDown', 'ArrowUp', 'Tab'].includes(e.key)) { s.setAttribute('m-keyboard', ''); keyboardMenu = s; }
     }
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && !(compact && ['Home', 'End', 'Tab'].includes(e.key))) return;
     e.preventDefault();
-    const list = items();
+    if (compact) keyboard(s);
+    const list = items(s, !!menu.group);
     if (!list.length) return;
     const at = list.findIndex(el => el === current);
-    const step = e.key === 'ArrowDown' ? 1 : -1;
-    const next = at < 0 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
-    (list[next] as HTMLElement).focus();
+    const step = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1;
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1
+      : at < 0 ? (step > 0 ? 0 : list.length - 1) : (at + step + list.length) % list.length;
+    list[next].focus();
   });
-  // Arcadia paints :hover directly (including the host's forwarded hover).
-  // Only switch input mode once. Crossing rows does no focus or layout work.
-  rt.listen(container, 'pointermove', () => {
-    if (keyboardMenu) {
-      keyboardMenu.removeAttribute('m-keyboard');
-      keyboardMenu.focus({ preventScroll: true });
-      keyboardMenu = null;
-    }
-  });
+  // Highlight by CSS on every pointer crossing. Delay only opening a group
+  // so crossing multiple rows never builds a stack of unwanted menus. Moving
+  // diagonally into an open child gets extra time before its parent changes.
+  function pointAt(target: EventTarget | null, previous: EventTarget | null) {
+    const menu = rt.ui.menu;
+    if (!compact || menu?.look !== 'compact') return;
+    const hit = view.actionAt(target);
+    if (hit && previous instanceof Node && hit.el.contains(previous)) return;
+    stopHover();
+    if (hit?.name !== 'menu.run' || hit.el.closest('.tab-menu.child') || !hit.el.closest('m-menu')) return;
+    const group = String(hit.arg).startsWith('group-') ? String(hit.arg).slice(6) : undefined;
+    if (menu.group === group) return;
+    hoverTimer = rt.later(() => {
+      hoverTimer = null;
+      if (rt.ui.menu !== menu || keyboardMenu || !hit.el.isConnected || !hit.el.matches(':hover:not([m-hover-off]),[m-hover]')) return;
+      rt.dispatch('menu.run', group ? hit.arg : 'return', 'behavior');
+    }, menu.group ? 180 : 105);
+  }
+  if (compact) {
+    rt.listen(container, 'pointermove', (e: PointerEvent) => {
+      if (keyboardMenu && (e.movementX || e.movementY)) pointer();
+    });
+    rt.listen(container, 'pointerover', (e: PointerEvent) => {
+      if (!e.buttons && e.pointerType !== 'touch') pointAt(e.target, e.relatedTarget);
+    });
+    rt.listen(container, 'pointerout', (e: PointerEvent) => {
+      if (hoverTimer == null) return;
+      if (!(e.relatedTarget instanceof Node) || !view.actionAt(e.target)?.el.contains(e.relatedTarget)) stopHover();
+    });
+  }
   // Other themes can still rely on the focused item as their highlight.
-  rt.listen(container, 'pointerover', (e: PointerEvent) => {
-    if (!open() || rt.themeInfo.id === 'arcadia') return;
+  if (!compact) rt.listen(container, 'pointerover', (e: PointerEvent) => {
+    if (!open()) return;
     const hit = view.actionAt(e.target);
     if (hit?.name !== 'menu.run' || hit.el === container.activeElement || !hit.el.closest('m-menu')) return;
     hit.el.focus({ preventScroll: true });
   });
   // Leave a gap or the area outside the menu unlit. Going straight to
   // another item (or a child of this one) never focuses the slot in between.
-  rt.listen(container, 'pointerout', (e: PointerEvent) => {
-    if (!open() || rt.themeInfo.id === 'arcadia' || view.actionAt(e.relatedTarget)?.name === 'menu.run') return;
+  if (!compact) rt.listen(container, 'pointerout', (e: PointerEvent) => {
+    if (!open() || view.actionAt(e.relatedTarget)?.name === 'menu.run') return;
     const hit = view.actionAt(e.target);
     if (hit?.name === 'menu.run' && hit.el === container.activeElement) {
       hit.el.closest<HTMLElement>('m-menu')?.focus({ preventScroll: true });
@@ -143,17 +190,27 @@ export function installMenus(rt: Rt) {
   // Any press outside the menu closes it. Presses in the UI are judged here
   // (in a closed shadow root a document listener sees only the host).
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
-    if (open() && !slot()?.contains((e.target as Node))) close();
+    if (!open()) return;
+    stopHover();
+    if (slot()?.contains(e.target as Node)) return;
+    if (compact && rt.ui.menu?.kind === 'add') {
+      const hit = view.actionAt(e.target);
+      if (hit?.name === 'menu.open' && hit.arg === 'add') return;
+    }
+    close();
   }, true);
   rt.listen(doc, 'pointerdown', (e: PointerEvent) => {
-    const inside = container.nodeType === 9 ? !!slot()?.contains((e.target as Node)) : e.target === (container as ShadowRoot).host;
-    if (open() && !inside) close();
+    if (open() && container.nodeType !== 9 && e.target !== (container as ShadowRoot).host) close();
   }, true);
   rt.listen(rt.win, 'blur', () => close());
 
   return {
     open: (target: { kind: string, id?: any }, point: { x: number, y: number }, options: { above?: boolean }) => show(target, point, options),
     close,
+    hostHover(target: Element | null, previous: Element | null) {
+      if (target) pointer();
+      pointAt(target, previous);
+    },
     /** An item chosen: its action, checked; one that asks first, asked. */
     run(itemId: string) {
       const menu = rt.ui.menu;
@@ -163,19 +220,19 @@ export function installMenus(rt: Rt) {
       // (Drawn, doing nothing: Arc's Boost. The menu stays.)
       if (item.inert) return false;
       if (item.group !== undefined) {
+        stopHover();
         const back = !item.group;
         const was = menu.group;
         const keyboard = !!slot()?.hasAttribute('m-keyboard');
-        rt.setUi({ menu: { ...menu, group: item.group, confirming: null } });
+        if (item.group !== was) rt.setUi({ menu: { ...menu, group: item.group || undefined, confirming: null } });
         const s = slot();
         if (!s) return true;
-        s.firstElementChild?.scrollTo(0, 0);
+        if (!back) childOf(s)?.scrollTo(0, 0);
         if (keyboard) {
-          const list = items();
-          const pick = back ? list.find(el => view.actionAt(el)?.arg === 'group-' + was) : list[1];
-          keyboardMenu = s;
-          s.setAttribute('m-keyboard', '');
-          ((pick ?? s) as HTMLElement).focus();
+          const list = items(s, !back);
+          const pick = back ? list.find(el => view.actionOf(el)?.arg === 'group-' + was)
+            : list.find(el => view.actionOf(el)?.arg !== 'return');
+          (pick ?? s).focus();
         } else s.focus({ preventScroll: true });
         return true;
       }
@@ -188,14 +245,30 @@ export function installMenus(rt: Rt) {
       return rt.dispatch(item.action as string, item.arg, 'menu', { point: { x: menu.x, y: menu.y } }); // (not a separator: it has an action)
     },
     afterRender(vm: ViewModel) {
-      if (rt.ui.menu && !vm.menu) { rt.setUi({ menu: null }); return; } // its row is gone
-      if (!vm.menu) return;
+      if (rt.ui.menu && !vm.menu) { close(); return; } // its row is gone
+      if (!vm.menu) {
+        stopHover();
+        keyboardMenu?.removeAttribute('m-keyboard');
+        keyboardMenu = null;
+        placed = '';
+        return;
+      }
+      if (compact && rt.ui.menu?.group && vm.menu.panels.length === 1) {
+        rt.setUi({ menu: { ...rt.ui.menu, group: undefined } });
+        slot()?.focus({ preventScroll: true });
+        return;
+      }
       const s = slot();
       if (!s?.firstElementChild) return;
-      const creation = rt.themeInfo.id === 'arcadia' && vm.menu.kind === 'add';
-      if (rt.themeInfo.id === 'arcadia') {
+      const creation = compact && vm.menu.kind === 'add';
+      if (compact) {
         s.toggleAttribute('m-creation', creation);
         drawMenuIcons(s);
+        for (const item of s.querySelectorAll<HTMLElement>('.menu-item[data-icon^="group-"]')) {
+          if (!item.hasAttribute('aria-haspopup')) item.setAttribute('aria-haspopup', 'menu');
+          const expanded = String(item.dataset.icon === 'group-' + rt.ui.menu?.group);
+          if (item.getAttribute('aria-expanded') !== expanded) item.setAttribute('aria-expanded', expanded);
+        }
       }
       // At the pointer, kept inside the window (`above`: its bottom there).
       // The pointer is in the page's pixels, the menu placed in Margin's
@@ -204,7 +277,9 @@ export function installMenus(rt: Rt) {
       const h = s.offsetHeight;
       const k = rt.scale?.() || 1;
       const key = `${rt.win.innerWidth}:${rt.win.innerHeight}:${vm.menu.kind}:${vm.menu.id}:${vm.menu.x}:${vm.menu.y}:${w}:${h}:${k}`;
-      if (key === placed) return;
+      const child = compact && childOf(s);
+      if (!child && compact) s.removeAttribute('m-stacked');
+      if (key === placed && !child) return;
       const first = !placed;
       placed = key;
       const win = rt.win;
@@ -213,6 +288,19 @@ export function installMenus(rt: Rt) {
       const y = Math.max(4, Math.min(y0, win.innerHeight * k - h - 4));
       s.style.setProperty('--m-menu-x', `${Math.round(x)}px`);
       s.style.setProperty('--m-menu-y', `${Math.round(y)}px`);
+      if (child) {
+        const row = s.querySelector<HTMLElement>('.menu-item[aria-expanded=true]');
+        const cw = child.offsetWidth;
+        const room = win.innerWidth * k;
+        const parentY = row ? (row.getBoundingClientRect().top - s.getBoundingClientRect().top) * k : 0;
+        const right = x + w + cw + 2 <= room;
+        const left = x >= cw + 2;
+        s.toggleAttribute('m-stacked', !left && !right);
+        const dx = right ? w - 2 : left ? 2 - cw : Math.max(4 - x, Math.min(0, room - cw - x - 4));
+        const dy = Math.max(4 - y, Math.min(right || left ? parentY - 6 : 0, win.innerHeight * k - child.offsetHeight - y - 4));
+        child.style.left = Math.round(dx) + 'px';
+        child.style.top = Math.round(dy) + 'px';
+      }
       if (first) {
         s.tabIndex = -1;
         s.focus({ preventScroll: true }); // keys work; nothing highlighted until hover or ↓/↑

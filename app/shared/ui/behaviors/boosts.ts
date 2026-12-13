@@ -1,39 +1,81 @@
 import { curated, look, lookName, readLook, shareLook, type Look } from '../../../../extension/shared/gallery.ts';
 import { boosts, boostSite, fonts, initialBoost, sizes, tones, type Boost } from '../../../../extension/shared/boosts.ts';
+import { menuGlyphs } from '../compact-glyphs.ts';
 import { PANEL_STYLE } from '../easel-style.ts';
 import { panelRoot } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 
 const style = PANEL_STYLE + `
 dialog[open]{display:grid;place-items:center}
-dialog[data-theme=arcadia].editor{justify-items:start;background:transparent;padding:8px}
+dialog[data-theme=arcadia].editor{justify-items:start;background:transparent;padding:8px;--well:color-mix(in srgb,var(--ink) 7%,transparent)}
 dialog[data-theme=arcadia].editor.right{justify-items:end}
-.editor[data-theme=arcadia] main{width:min(274px,100%);border-radius:15px;box-shadow:0 8px 32px #0003,0 1px 4px #0001}
-.editor[data-theme=arcadia] header{padding:6px 9px 6px 14px;font-size:14px;background:var(--surface);border-bottom:var(--edge)}
-.editor[data-theme=arcadia] section{padding:12px 14px;gap:8px;font-size:13px;grid-template-columns:minmax(0,1fr)}
-.editor[data-theme=arcadia] article{position:relative;min-height:clamp(94px,19vh,158px);padding:18px 12px;box-shadow:var(--lift);gap:10px;
- border:7px solid transparent;border-radius:19px;background:radial-gradient(var(--line) .7px,transparent .9px) 0 0/5px 5px padding-box,
- linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(145deg,#363862,#8a74d4 34%,#f39282 68%,#ffd584) border-box}
-.editor[data-theme=arcadia] i{width:40px;height:40px;border:3px solid white;box-shadow:0 2px 6px #0003}
-.editor[data-theme=arcadia] .samples{display:flex;gap:2px;padding:4px;background:var(--surface);border-radius:10px;box-shadow:var(--lift)}
-.editor[data-theme=arcadia] .samples button{flex:1;display:grid;place-items:center;padding:0;font-size:15px}
-.editor[data-theme=arcadia] .samples button:hover{background:var(--line)}
-.editor[data-theme=arcadia] .samples button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--key);color:var(--key)}
-.editor[data-theme=arcadia] .samples i{width:19px;height:19px;border-width:1px;box-shadow:none}
-.editor[data-theme=arcadia] select{padding:4px 6px;max-width:66%;min-width:95px}
-.editor[data-theme=arcadia] .reset{font-size:19px;line-height:1}
-.editor[data-theme=arcadia] footer{position:sticky;bottom:0;background:var(--paper);flex-wrap:wrap}
-.editor[data-theme=arcadia] button{font-size:13px;min-height:29px;padding:6px 9px}
-.editor[data-theme=arcadia] footer{padding:9px 12px;gap:4px}
-.editor[data-theme=arcadia] input[type=checkbox]{appearance:none;background:var(--line);border-radius:12px;width:30px;height:18px;margin:0;padding:2px}
+.editor[data-theme=arcadia] main{outline:none;width:min(184px,100%);border-radius:13px;background:light-dark(#fcfcfe,#242429);
+ box-shadow:0 0 0 .5px #0003,0 7px 19px #0002,0 2px 5px #0001;overscroll-behavior:contain;scrollbar-width:none}
+.editor[data-theme=arcadia] header{position:sticky;top:0;z-index:2;flex-wrap:nowrap;gap:2px;padding:4px 6px;height:40px;flex:none;
+ background:light-dark(#f5f5f8,#2c2c32);border-bottom:var(--edge)}
+.editor[data-theme=arcadia] button,.editor[data-theme=arcadia] select{cursor:default;font-size:13px;min-height:29px;padding:5px 7px}
+.editor[data-theme=arcadia] header button{width:28px;padding:0;color:color-mix(in srgb,var(--ink) 42%,transparent)}
+.editor[data-theme=arcadia] header .browse{flex:1;color:var(--ink);font-weight:580}
+.browse svg{width:12px;opacity:.55}
+.editor[data-theme=arcadia] header .dismiss svg{border-radius:50%;padding:1px;background:currentColor;width:16px;height:16px}
+.editor[data-theme=arcadia] header .dismiss path{stroke:var(--paper);stroke-width:3}
+.editor[data-theme=arcadia] section{padding:14px 17px;gap:12px;font-size:12px;grid-template-columns:minmax(0,1fr)}
+.editor[data-theme=arcadia] article{position:relative;display:grid;place-items:center;aspect-ratio:1;height:auto;min-height:0;isolation:isolate;
+ border:7px solid transparent;border-radius:19px;padding:8px;box-shadow:0 2px 9px #0002;
+ background:radial-gradient(var(--line) .6px,transparent .9px) 0 0/4px 4px padding-box,
+ linear-gradient(var(--surface),var(--paper)) padding-box,linear-gradient(155deg,#434371,#bd88b2 46%,#ffd39a) border-box}
+.editor[data-theme=arcadia] article i{position:absolute;top:39%;right:6%;width:36px;height:36px;border-radius:50%;transform:translateY(-50%);
+ background:linear-gradient(#f6947a,#efad92);border:3px solid white;box-shadow:0 1px 6px #0003}
+.editor[data-theme=arcadia] article i::after{content:'';position:absolute;top:30px;right:14px;width:20px;height:20px;border:2px solid white;
+ background:linear-gradient(#514378,#9d74b8);border-radius:50%;box-shadow:0 1px 6px #0002}
+.editor[data-theme=arcadia] article span{opacity:0;max-height:100%;overflow:auto}
+.editor[data-theme=arcadia] article:is(:hover,.previewing,.empty) span{opacity:1}
+.editor[data-theme=arcadia] article:is(:hover,.previewing) i{opacity:0}
+.editor[data-theme=arcadia] .tray{display:flex;gap:9px}
+.editor[data-theme=arcadia] .tray>*{flex:1;display:grid;place-items:center;min-width:0}
+.editor[data-theme=arcadia] .well{display:flex;align-items:center;position:relative;height:38px;border-radius:9px;justify-content:space-between;
+ background:var(--well);padding:0 12px;font-size:14px;font-weight:580;color:inherit}
+.editor[data-theme=arcadia] .tray .well{justify-content:center;padding:0}
+.editor[data-theme=arcadia] .well:not(:disabled):hover,.editor[data-theme=arcadia] .well.on{background:var(--line)}
+.editor[data-theme=arcadia] .well svg{width:18px;height:18px}
+.editor[data-theme=arcadia] .well select{position:absolute;inset:0;opacity:0;width:100%;height:100%;max-width:none;min-width:0;padding:0}
+.editor[data-theme=arcadia] label:has(:focus-visible){outline:2px solid var(--key);outline-offset:1px}
+.editor[data-theme=arcadia] .samples{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;padding:8px 4px;background:var(--surface);
+ border-radius:10px;box-shadow:0 2px 10px #11112817,0 1px 3px #1111280d}
+.editor[data-theme=arcadia] .samples button{padding:0;font-size:13px;min-height:26px;color:color-mix(in srgb,var(--ink) 56%,transparent);border-radius:6px}
+.editor[data-theme=arcadia] .samples button:is(:hover,[aria-pressed=true]){background:var(--well);color:var(--ink)}
+.editor[data-theme=arcadia] .samples button[aria-pressed=true]{font-weight:650}
+.editor[data-theme=arcadia] .tones{grid-template-columns:repeat(7,minmax(0,1fr));padding:2px;background:none;box-shadow:none}
+.editor[data-theme=arcadia] .tones i{width:14px;height:14px}
+.editor[data-theme=arcadia] .tones button[aria-pressed=true]{box-shadow:inset 0 0 0 1.5px var(--line)}
+.editor[data-theme=arcadia] .field{gap:3px;display:grid;min-width:0}
+.editor[data-theme=arcadia] .field select{font-size:12px;border:0;background:transparent;max-width:100%;min-height:20px;padding:0;text-overflow:ellipsis}
+.editor[data-theme=arcadia] .field:not(:focus-within) select{opacity:.8}
+.editor[data-theme=arcadia] .field select:hover{opacity:1}
+.editor[data-theme=arcadia] footer{position:sticky;bottom:0;background:var(--paper);justify-content:center;flex-wrap:wrap;padding:7px;gap:4px}
+.editor[data-theme=arcadia] footer button:first-child{margin:0;color:light-dark(#ba2432,#ffa6ad)}
+.editor[data-theme=arcadia] footer .primary{flex:1}
+.editor[data-theme=arcadia] input[type=checkbox]{appearance:none;background:var(--line);border-radius:12px;width:30px;height:18px;margin:0;padding:2px;flex:none}
 .editor[data-theme=arcadia] input[type=checkbox]:checked{background:var(--key)}
 .editor[data-theme=arcadia] input[type=checkbox]::after{content:'';display:block;border-radius:50%;width:14px;height:14px;background:white;box-shadow:0 1px 2px #0003}
-.editor[data-theme=arcadia] input[type=checkbox]:checked::after{margin-left:auto}
+.editor[data-theme=arcadia] input[type=checkbox]:checked::after{transform:translateX(12px)}
 .editor[data-theme=arcadia] [role=alert]:empty{display:none}
-.editor[data-theme=arcadia] select{font-weight:450}
-.editor[data-theme=arcadia] small{line-height:1.35}
-.editor[data-theme=arcadia] header button{color:var(--key)}
-.editor[data-theme=arcadia] footer button:first-child{color:light-dark(#ba2432,#ffa6ad)}
+.editor[data-theme=arcadia] small{line-height:1.35;font-size:11px}
+.editor[data-theme=arcadia] .tools{display:flex;flex-wrap:wrap;justify-content:space-between}
+.editor[data-theme=arcadia] .tools button{font-size:11px;padding-inline:3px}
+@media(prefers-reduced-motion:no-preference){
+ .editor[data-theme=arcadia] input[type=checkbox]::after{transition:transform 120ms ease-out}
+ .editor[data-theme=arcadia] article :is(i,span){transition:opacity 90ms ease-out}
+ .editor[data-theme=arcadia] main{animation:show-boost 140ms cubic-bezier(.2,.8,.3,1)}
+ @keyframes show-boost{from{opacity:.65;transform:scale(.97)}}
+}
+dialog[data-theme=arcadia].editor .gallery-title,
+dialog[data-theme=arcadia]:not(.editor) .dismiss{display:none}
+.editor[data-theme=arcadia] article.plain{background-image:radial-gradient(var(--line) .6px,transparent .9px),linear-gradient(var(--surface),var(--paper)),linear-gradient(153deg,#242426,#777 32%,#eee 65%,#777)}
+.editor[data-theme=arcadia] .well:disabled{opacity:.61}
+.editor[data-theme=arcadia] .well:disabled:active{transform:none}
+.editor[data-theme=arcadia] .tones{margin-block:-8px}
+.editor[data-theme=arcadia] section>.field{width:100%}
 main{width:min(496px,100%);min-width:0;max-height:100%;height:auto;overflow:auto}
 header{padding:16px 20px;justify-content:space-between;font-size:17px;letter-spacing:-.02em}
 section{flex:none;padding:16px 20px;display:grid;gap:13px}
@@ -74,13 +116,14 @@ export function installBoosts(rt: Rt) {
       elem.textContent = text;
       return elem;
     };
+    const compact = rt.themeInfo.id === 'arcadia';
     const host = el('div');
     host.setAttribute('data-boosts', '');
     const shadow = panelRoot(host);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Site Boosts');
     dialog.dataset.theme = rt.themeInfo.id;
-    dialog.classList.toggle('right', rt.vm?.window.side === 'right');
+    dialog.classList.toggle('right', rt.vm?.window.side !== 'right');
     dialog.style.setProperty('--tint', rt.vm?.space.color || '#bac7fd');
     const appearance = rt.view.rootElement()?.getAttribute('m-appearance');
     if (appearance === 'light' || appearance === 'dark') dialog.style.colorScheme = appearance;
@@ -122,8 +165,8 @@ export function installBoosts(rt: Rt) {
     body.append(sample);
     const tone = choice('Color', Object.keys(tones)), font = choice('Typeface', Object.keys(fonts)), size = choice('Page size', sizes, '%');
     const previews: { button: HTMLButtonElement, field: HTMLSelectElement, value: string }[] = [];
-    if (rt.themeInfo.id === 'arcadia') {
-      const reset = el('button', '↺');
+    if (compact) {
+      const reset = el('button');
       reset.className = 'reset';
       reset.title = 'Reset style';
       reset.setAttribute('aria-label', reset.title);
@@ -156,11 +199,12 @@ export function installBoosts(rt: Rt) {
       }
     }
     const still = check('Reduce motion'), hide = check('Hide images'), enabled = check('Enable Boost');
-    body.append(el('small', 'Applies to this exact site across Margin profiles on this device.'), error);
+    body.append(el('small', compact ? 'For this site in all local profiles.' : 'Applies to this exact site across Margin profiles on this device.'), error);
     const read = (): Boost => ({
       site: sites.value, tone: tone.value as Boost['tone'], font: font.value as Boost['font'], size: Number(size.value),
       still: still.checked, hideImages: hide.checked, enabled: enabled.checked,
     });
+    let updateSwatches: (() => void) | undefined;
     function paint() {
       const b = enabled.checked ? read() : initialBoost(sites.value);
       for (const p of previews) p.button.setAttribute('aria-pressed', String(p.field.value === p.value));
@@ -168,6 +212,7 @@ export function installBoosts(rt: Rt) {
       text.style.fontFamily = fonts[b.font];
       text.style.fontSize = b.size + '%';
       orb.hidden = b.hideImages;
+      updateSwatches?.();
       remove.textContent = 'Remove';
       error.textContent = '';
     }
@@ -200,6 +245,106 @@ export function installBoosts(rt: Rt) {
     const tools = el('div');
     tools.append(copy, publish);
     body.append(tools);
+    if (compact && sites.value) {
+      const glyph = (d: string, solid = false) => {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('fill', solid ? 'currentColor' : 'none');
+        svg.setAttribute('stroke', solid ? 'none' : 'currentColor');
+        svg.setAttribute('stroke-width', '1.9');
+        svg.setAttribute('stroke-linecap', 'round');
+        svg.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('d', d);
+        svg.append(path);
+        return svg;
+      };
+      const named = (b: HTMLButtonElement, label: string, d: string) => {
+        b.setAttribute('aria-label', label);
+        b.title = label;
+        b.replaceChildren(glyph(d));
+      };
+      const dismissButton = el('button');
+      dismissButton.className = 'dismiss';
+      named(dismissButton, 'Close without saving', menuGlyphs.close.d);
+      dismissButton.onclick = () => cancel.click();
+      const reset = header.querySelector<HTMLButtonElement>('.reset')!;
+      named(reset, 'Reset style', menuGlyphs.reset.d);
+      browse.className = 'browse';
+      named(browse, 'Boost Gallery', 'm4 8 8 8 8-8');
+      browse.prepend('My Boost');
+      header.prepend(dismissButton);
+      header.append(reset);
+      header.querySelector('strong')!.className = 'gallery-title';
+      const siteRow = sites.parentElement!;
+      siteRow.className = 'field';
+      siteRow.firstChild!.remove();
+      const tray = el('div');
+      tray.className = 'tray';
+      function tile(field: HTMLSelectElement, d: string) {
+        const row = field.parentElement!;
+        row.className = 'well';
+        row.firstChild!.remove();
+        row.prepend(glyph(d));
+        tray.append(row);
+      }
+      const preview = el('button');
+      preview.className = 'well';
+      named(preview, 'Preview text', 'M9 17c0-5-3.5-5-3.5-10a6.5 6.5 0 0 1 13 0C18.5 12 15 12 15 17ZM10 20h4m-3 3h2');
+      preview.onclick = () => {
+        const on = sample.classList.toggle('previewing');
+        preview.classList.toggle('on', on);
+        preview.setAttribute('aria-pressed', String(on));
+      };
+      preview.setAttribute('aria-pressed', 'false');
+      tray.append(preview);
+      tile(tone, 'M2 6h12m5 0h3M2 12h4m5 0h11M2 18h10m5 0h5M14 4h5v4h-5ZM6 10h5v4H6Zm6 6h5v4h-5Z');
+      const power = el('button');
+      power.className = 'well';
+      named(power, 'Disable Boost', 'M5 5l14 14M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0Z');
+      power.onclick = () => enabled.click();
+      enabled.parentElement!.hidden = true;
+      tray.append(power);
+      const looks = body.querySelector<HTMLElement>('.samples')!;
+      looks.classList.add('tones');
+      const faces = body.querySelector<HTMLElement>('.samples:not(.tones)')!;
+      const sizeRow = el('div');
+      sizeRow.className = 'tray';
+      const sizeLabel = size.parentElement!;
+      sizeLabel.firstChild!.remove();
+      sizeLabel.className = 'well';
+      const sizeText = el('span');
+      sizeLabel.prepend(sizeText);
+      const missing = (title: string, d: string, solid = false) => {
+        const button = el('button', title);
+        button.className = 'well';
+        button.disabled = true;
+        button.setAttribute('aria-description', 'Unavailable');
+        button.title = 'Unavailable';
+        if (d) button.append(glyph(d, solid));
+        return button;
+      };
+      sizeRow.append(sizeLabel, missing('Case', ''));
+      const zap = missing('Zap', 'M13 1h8l-7 9h6L6 23l4-10H4Z', true);
+      const editor = missing('Code', 'M9 2c-5 0-2 7-4 9l-2 1 2 1c2 2-1 9 4 9M15 2c5 0 2 7 4 9l2 1-2 1c-2 2 1 9-4 9');
+      const fontRow = font.parentElement!;
+      fontRow.className = 'field';
+      fontRow.firstChild!.remove();
+      // Keep the native picker for its keyboard search and named fonts.
+      body.prepend(sample, tray, looks, faces, sizeRow, zap, editor, siteRow, fontRow);
+      tools.className = 'tools';
+      updateSwatches = () => {
+        power.classList.toggle('on', !enabled.checked);
+        power.setAttribute('aria-pressed', String(!enabled.checked));
+        power.title = enabled.checked ? 'Disable Boost' : 'Enable Boost';
+        sizeText.textContent = size.value === '100' ? 'Size' : size.value + '%';
+        sizeLabel.title = 'Page size ' + size.value + '%';
+        tone.parentElement!.title = 'Color · ' + tone.value;
+        sample.classList.toggle('empty', !!orb.hidden);
+        sample.classList.toggle('plain', enabled.checked && (tone.value === 'Mono' || tone.value === 'Dim'));
+      };
+    }
     options.append(featured, community);
     const importer = el('div');
     importer.className = 'row';
@@ -210,7 +355,7 @@ export function installBoosts(rt: Rt) {
     let collection = curated;
     function mode(show: boolean) {
       ticket++;
-      dialog.classList.toggle('editor', !show);
+      dialog.classList.toggle('editor', !show && !!sites.value);
       const reset = header.querySelector<HTMLElement>('.reset');
       if (reset) reset.hidden = show || !sites.value;
       gallery.hidden = back.hidden = !show;
@@ -219,6 +364,7 @@ export function installBoosts(rt: Rt) {
       remove.hidden = show || !list.has(sites.value);
       publish.textContent = 'Publish…';
       if (show) search.focus();
+      else if (compact && dialog.open) { main.focus({ preventScroll: true }); main.scrollTop = 0; }
     }
     function use(style: Look) {
       if (!sites.value) { hint.textContent = 'Open a site to apply this style.'; return; }
@@ -352,7 +498,10 @@ export function installBoosts(rt: Rt) {
     dialog.onclick = e => { if (e.target === dialog) dismiss(); };
     (container.nodeType === 9 ? doc.body : container).appendChild(host);
     dialog.showModal();
-    if (dialog.dataset.theme === 'arcadia' && !showGallery && sites.value) sites.focus({ preventScroll: true });
+    if (compact && sites.value) {
+      main.tabIndex = -1;
+      if (!showGallery) main.focus({ preventScroll: true });
+    }
     rt.panelChanged();
     return true;
   }

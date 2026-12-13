@@ -2,6 +2,25 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Arcadia pointer movement and command bar (2026-12-13)
+
+Use a test Space and disposable tabs. The automated checks in `tests/theme/steady-controls.test.ts`
+run off screen. Check these interactions on the Mac when a live review is appropriate.
+
+- [ ] Drag a tab slowly across Clear, out over the page and back. Cancel with Escape. Repeat and
+  drop between two tabs. Clear and the divider stay still. Only one insertion line should appear.
+- [ ] With the hosted page focused, sweep across adjacent tabs, the + menu and a right-click menu
+  on a high-refresh display. Repeat with Margin focused. Check for gaps and two simultaneous
+  highlights. Rest on the sidebar toggle to see its configured shortcut. Move off to dismiss it.
+- [ ] Open the command bar, scroll down, then quickly type and backspace through `github`. The
+  homepage should be among the first four choices. With online suggestions off, also try `jupyter`.
+  With them on, check the selection after a delayed answer and try a composing input method.
+- [ ] Check the site panel in light, dark and automatic appearance with a pin, then without one.
+  Check a narrow window and Developer Mode. The usable controls remain reachable. Disabled tools
+  must not send commands. Try keyboard navigation in a submenu and cancel a confirmation.
+- [ ] Repeat with Reduce Motion. Check frame intervals during a sweep and confirm that idle CPU
+  returns to baseline after the pointer stops. Compare memory after repeatedly closing the panels.
+
 ## Arcadia and the other built-in themes (2026-12-11)
 
 Run `node --test --test-concurrency=1 tests/theme/{easels,nested-indent,peek-card,quick-bar,pip}.test.ts`.

@@ -73,10 +73,11 @@ export function pageTranslation(a: Geometry, b: Geometry): number | null {
  */
 export type Host = {
   getState(): (Partial<State> & Record<string, any>) | null,
-  onState(cb: (state: any) => void): () => void,
+  /** A palette-only reply changes just the search results. All other updates redraw normally. */
+  onState(cb: (state: any, only?: 'palette') => void): () => void,
   send(type: string, payload?: Record<string, any>): Promise<any>,
   reportLayout(geometry: Geometry): void,
-  readonly platform: { browser: string, os: string, marginFullscreen?: boolean },
+  readonly platform: { browser: string, os: string, marginFullscreen?: boolean, features?: Record<string, any> },
   readonly windowId: number | null,
   readonly tabId?: number | null,
   readonly mode?: 'fullscreen' | 'windowed' | 'inpage',

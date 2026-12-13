@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as V from '../extension/shared/view.ts';
-import { buildViewModel, paletteItems, abbreviate, letGoWords, VM_VERSION, type FolderRow, type UiState, type ViewModel, type ViewModelInput } from '../app/shared/ui/view-model.ts';
+import { buildViewModel, updatePalette, paletteItems, abbreviate, letGoWords, VM_VERSION, type FolderRow, type UiState, type ViewModel, type ViewModelInput } from '../app/shared/ui/view-model.ts';
 import { smallState, icon, W } from './ui/fixtures.ts';
 import { plainState } from './ui/plain-state.ts';
 import type { ArchiveEntry, State } from '../types/margin.d.ts';
@@ -102,6 +102,23 @@ test('spaces, the active tab, the window, the archive', () => {
   // The sidebar: the setting, unless the UI says (peek).
   assert.equal(build({ ...smallState(), settings: { sidebarPinnedOpen: true } }).window.sidebar, 'open');
   assert.deepEqual(build(smallState(), { sidebar: 'peek', mode: 'fullscreen' }).window, { id: W, mode: 'fullscreen', focused: true, sidebar: 'peek', sidebarOpen: false, peek: true, pinnedOpen: false, pageOutside: false, frameWhenHidden: true, side: 'left' });
+});
+
+test('palette-only refreshes match a full model, keeping every unrelated branch intact', () => {
+  const state = smallState();
+  const opened = { windowId: W, palette: { open: true, query: '', newTab: true } };
+  let vm = build(state, opened);
+  const start = vm;
+  for (const query of ['g', 'gi', 'git', 'github', 'docs', 'app://', '']) {
+    const ui = { ...opened, palette: { ...opened.palette, query } };
+    vm = updatePalette(vm, state, ui, PLATFORM);
+    assert.deepEqual(vm.palette, build(state, ui).palette);
+    assert.equal(updatePalette(vm, state, ui, PLATFORM), vm, 'identical answers are free of redraws');
+    assert.ok(Object.isFrozen(vm) && Object.isFrozen(vm.palette.rows));
+    for (const k of Object.keys(start) as (keyof ViewModel)[]) {
+      if (k !== 'palette') assert.equal(vm[k], start[k], k);
+    }
+  }
 });
 
 test('the palette: shared/search.ts ranks its rows; ids, the selection, no actions in the model', () => {

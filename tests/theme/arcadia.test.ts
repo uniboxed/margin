@@ -1206,7 +1206,7 @@ for (const [engineName, engine] of ENGINES) {
 
       // The command bar as Arc's (docs/ARC-COMMAND-BAR.md, Arc 1.174 measured in a 1512 × 949 window): its top at 32.2%
       // of the window (305.5 pt), 766 pt wide, centred on the window; a 64 pt header, the field's text 18 px; rows 46 pt,
-      // 4 pt apart, 10 pt in, corner 4; the selected row the space's colour, white text; no motion.
+      // 4 pt apart, 10 pt in, corner 4; the selected row uses the Space colour with contrasting text.
       await t.test('the command bar as Arc\'s: top at 32.2% of the window, 766 wide and centred, a 64 pt header, 46 pt rows 4 apart and 10 in, the selected one the space\'s colour', async () => {
         const was = page.viewportSize();
         await page.setViewportSize({ width: 1512, height: 949 });
@@ -1244,7 +1244,7 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal(m.firstBelowHeader, 6);
         assert.equal(m.radius, '4px');
         assert.equal(m.selected, m.space, 'the selected row in the space\'s colour');
-        assert.equal(m.text, 'rgb(255, 255, 255)');
+        assert.equal(m.text, 'rgb(17, 17, 17)', 'dark ink on the pale yellow selection');
         assert.deepEqual(m.motion, ['none', '0s'], 'no motion');
         await ev(() => T.rtDispatch('palette.close'));
         if (was) await page.setViewportSize(was);
@@ -1925,6 +1925,7 @@ for (const [engineName, engine] of ENGINES) {
         await settled();
         const menu = await ev(() => { const m = document.querySelector('.tab-menu')!; const b = m.getBoundingClientRect(); return { arc: m.classList.contains('arc'), labels: [...m.querySelectorAll('.menu-label')].map((l) => l.textContent), keys: [...m.querySelectorAll('.menu-item')].map((i) => i.querySelector('.menu-keys')?.textContent ?? ''), right: Math.round(b.right), bottom: Math.round(b.bottom), width: Math.round(b.width) }; });
         assert.equal(menu.arc, true);
+        assert.equal(await page.locator('.bar .add').getAttribute('aria-expanded'), 'true');
         assert.deepEqual(menu.labels, ['New Space', 'New Folder', 'New Easel', 'New Boost', 'New Split', 'New Tab'], 'Arc\'s items, in its order');
         assert.deepEqual(menu.keys, ['', '', '', '', '⌃⇧=', '⌘T']);
         assert.deepEqual([menu.width, menu.right], [210, Math.round(add.right)], 'its right edge on the button\'s');

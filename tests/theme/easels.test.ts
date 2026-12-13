@@ -112,6 +112,19 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const boost = page.locator('[data-boosts]');
         await openBoost();
         if (id === 'arcadia') {
+          assert.equal(await boost.locator('main').evaluate(el => (el as HTMLElement).offsetWidth), 184);
+          for (const name of ['Case', 'Zap', 'Code']) {
+            const button = boost.getByRole('button', { name, exact: true });
+            assert.ok(await button.isDisabled());
+          }
+          assert.equal(await boost.locator('.samples:not(.tones) button').count(), 20);
+          const on = boost.getByRole('button', { name: 'Disable Boost' });
+          await on.click();
+          assert.equal(await on.getAttribute('aria-pressed'), 'true');
+          await on.click();
+          assert.equal(await on.getAttribute('aria-pressed'), 'false');
+          await boost.getByRole('button', { name: 'Baskerville font' }).click();
+          assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Baskerville');
           await boost.getByRole('button', { name: 'Cool tone' }).click();
           await boost.getByRole('button', { name: 'Rounded font' }).click();
           assert.equal(await boost.getByLabel('Color').inputValue(), 'Cool');

@@ -186,6 +186,13 @@ for (const [name, engine] of ENGINES) {
       await say('#f7f7f7');
       assert.equal(await background(), 'rgb(247, 247, 247)');
       assert.equal(await page.locator('m-site-panel').count(), 1, 'a colour update leaves controls open');
+      const panel = page.locator('m-site-panel');
+      assert.equal(await panel.locator('.site-host').textContent(), 'HTTPS');
+      const origin = panel.locator('.site-origin');
+      assert.equal(await origin.isVisible(), false);
+      await panel.getByRole('button', { name: 'More site actions' }).click();
+      assert.equal(await origin.isVisible(), true);
+      assert.equal(await origin.textContent(), 'https://www.example.org');
       await page.keyboard.press('Escape');
       await page.evaluate(() => T.rtApply('activate', 1001));
       await frames(page);
@@ -495,6 +502,33 @@ for (const [name, engine] of ENGINES) {
           assert.equal(await dev.getAttribute('aria-pressed'), 'false');
           assert.equal(await panel.locator('.site-actions button').count(), 4);
           assert.equal(await panel.locator('footer span').textContent(), 'HTTP · localhost:3000');
+          for (const label of ['Share', 'Capture Text', 'Automatic Picture-In-Picture']) {
+            const placeholder = panel.getByRole('button', { name: label, exact: true });
+            assert.equal(await placeholder.isDisabled(), true);
+            assert.equal(await placeholder.getAttribute('aria-description'), 'Unavailable');
+          }
+          const manage = panel.locator('strong button').first();
+          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), '0');
+          await panel.locator('.site-tiles').hover();
+          assert.equal(await manage.evaluate(el => getComputedStyle(el).opacity), '1');
+          assert.equal(await manage.textContent(), 'Manage');
+          const camera = panel.locator('[data-tool=camera]');
+          const hint = page.locator('m-tool-hint');
+          await camera.hover();
+          await hint.waitFor();
+          assert.equal(await hint.textContent(), 'Copy screenshot');
+          assert.equal(await hint.getAttribute('aria-hidden'), 'true');
+          assert.equal(await camera.getAttribute('title'), null);
+          await dev.hover();
+          assert.equal(await hint.count(), 0);
+          const more = panel.getByRole('button', { name: 'More site actions' });
+          const copy = panel.locator('[data-tool=copy]');
+          assert.equal(await copy.isVisible(), false);
+          await more.click();
+          assert.equal(await more.getAttribute('aria-expanded'), 'true');
+          assert.equal(await copy.isVisible(), true);
+          await more.click();
+          assert.equal(await copy.isVisible(), false);
           assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
           assert.ok(await dev.evaluate(el => {
             const track = getComputedStyle(el, '::after');
@@ -512,6 +546,22 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...corners.slice(2)], 'straight join below Developer Mode');
         assert.equal(await outer(), frameCorners, 'the outer frame keeps the theme corners');
         assert.equal((await layout()).left, before.left);
+        if (id === 'arcadia') {
+          assert.deepEqual(await bar.locator('button:disabled:visible').evaluateAll(els => els.map(el => el.getAttribute('aria-label'))),
+            ['Network Inspector', 'Inspect Element']);
+          await page.setViewportSize({ width: 640, height: 800 });
+          await frames(page);
+          assert.equal(await bar.locator('button:disabled:visible').count(), 0);
+          assert.ok(await bar.evaluate(el => el.scrollWidth <= el.clientWidth));
+          assert.ok(await bar.locator('.m-tool-url').isVisible());
+          await bar.locator('[data-tool=controls]').click();
+          assert.ok(await panel.locator('[data-tool=inspector]').isVisible());
+          assert.ok(await panel.locator('[data-tool=console]').isVisible());
+          assert.ok(await panel.locator('[data-tool=camera]').isVisible());
+          await page.keyboard.press('Escape');
+          await page.setViewportSize({ width: 1280, height: 800 });
+          await frames(page);
+        }
         await bar.getByRole('button', { name: 'Web Inspector' }).click();
         const last = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').at(-1)?.[1]);
         assert.equal((await last()).action, 'inspector');
@@ -540,6 +590,9 @@ for (const [name, engine] of ENGINES) {
         if (id === 'arcadia') {
           assert.equal(await dev.getAttribute('aria-pressed'), 'true');
           assert.equal(await panel.locator('.site-pin').getAttribute('aria-label'), 'Reader');
+          const unpin = panel.getByRole('button', { name: 'Unpin Reader' });
+          assert.equal(await unpin.getAttribute('aria-pressed'), 'true');
+          assert.equal(await unpin.isVisible(), true);
           assert.equal(await panel.locator('[data-tool=camera],[data-tool=inspector],[data-tool=extensions]').count(), 0);
         }
         await click('Developer Mode');

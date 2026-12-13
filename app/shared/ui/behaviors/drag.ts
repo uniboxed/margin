@@ -36,7 +36,7 @@ export function installDrag(rt: Rt) {
   let landing: any = null;
   let droppedAt = -Infinity;
   let scrolling = 0;
-  const marked: Set<Element> = new Set();
+  let marked: Element | null = null;
 
   // Whether a move is still the press's: its button held. In Margin's own window, until its release: a press there
   // gets its moves and its release wherever they go (Margin.app's press tap delivers a press on its panel with its drags
@@ -58,8 +58,13 @@ export function installDrag(rt: Rt) {
   const folderEl = (id: string) => rowEl('folder', id) ?? view.marked('m-drop', 'folder').find((el) => view.subjectOf(el)?.id === id) ?? null;
   const lastPinOf = (folderId: string) => view.marked('m-drag', 'pin').filter((el) => view.subjectOf(el)?.folderId === folderId).at(-1) ?? null;
   const order = () => view.marked('m-drag').map((el) => `${kindOf(el)}:${view.subjectOf(el)?.id}`).join(' ');
-  const clearMarks = () => { for (const el of marked) el.classList.remove(...MARKS); marked.clear(); };
-  const mark = (el: HTMLElement | SVGElement | null | undefined, cls: string) => { if (!el) return; el.classList.add(cls); marked.add(el); };
+  // Only one insertion target. Leave a stationary line alone while the ghost moves.
+  function mark(el?: Element | null, cls?: string) {
+    if (el && marked === el && cls && el.classList.contains(cls)) return;
+    marked?.classList.remove(...MARKS);
+    marked = el ?? null;
+    if (marked && cls) marked.classList.add(cls);
+  }
 
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
     pending = null;
@@ -208,12 +213,11 @@ export function installDrag(rt: Rt) {
     const where = dropTarget({ kind: d.kind, id: d.id }, (over as any), rt.vm?.space);
     d.over = over;
     d.where = where;
-    clearMarks();
     // (A drop target only over something: dropTarget says none over nothing.)
     const w = (where as any);
     // (On the page: its mark is the split behavior's, the list's none.)
     rt.behaviors.split?.markDrop?.(w?.page ? (over as any).place : null);
-    if (w?.page) return;
+    if (w?.page) { mark(); return; }
     if (w?.space || w?.unpin || w?.unfavorite || w?.favoriteAdd) mark(side!.el, 'm-drop-into');
     else if ('favoriteBefore' in (w ?? {})) mark(side!.rowEl ?? side!.el, 'm-drop-into');
     else if (w?.into) mark(folderEl(w.into) ?? side!.el, 'm-drop-into');
@@ -223,6 +227,7 @@ export function installDrag(rt: Rt) {
       const el = w.row.kind === 'folder' ? (w.side === 'after' ? lastPinOf(w.row.id) ?? folderEl(w.row.id) : folderEl(w.row.id)) : rowEl('pin', w.row.id);
       mark(el, w.side === 'before' ? 'm-drop-before' : 'm-drop-after');
     } else if (w) mark(side!.el, 'm-drop-end');
+    else mark();
     autoScroll();
   }
 
@@ -253,7 +258,7 @@ export function installDrag(rt: Rt) {
     const d = dragging;
     dragging = null;
     if (!d) return null;
-    clearMarks();
+    mark();
     rt.behaviors.split?.markDrop?.(null);
     if (scrolling) cancelAnimationFrame(scrolling);
     scrolling = 0;

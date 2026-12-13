@@ -26,6 +26,44 @@ export function installPalette(rt: Rt) {
   let field: HTMLInputElement | null = null; // the field last shown (it stays in its block while closed)
   let restoreFocus: any = null;
   let reveal = false; // the selection moved by a key: keep it in view
+  let editing = false;
+  let composing = false;
+  let lastX = NaN, lastY = NaN;
+  let list: HTMLElement | null = null;
+  let reserved = 0;
+  let release: ReturnType<typeof setTimeout> | null = null;
+  let lastRows = 0;
+
+  // Keep only the previous footprint during a burst of typing. Never display
+  // stale actions, delay new results, or retain the old list in memory.
+  function settle() {
+    if (release != null) rt.cancel(release);
+    release = null;
+    if (reserved) list?.style.removeProperty('--m-results-floor');
+    reserved = 0;
+  }
+
+  function fitResults(vm: ViewModel) {
+    if (!list || rt.themeInfo.id !== 'arcadia') return;
+    const { rows, query, site } = vm.palette;
+    const count = Math.min(5, rows.length); // the visible rows in this theme
+    const mayGrow = !site && query.trim() && !isLocalAddress(query) && rows.some(r => r.isSearch)
+      && rt.state?.settings?.searchSuggestions !== false && !!rt.host.suggest;
+    if (!mayGrow || count >= Math.max(lastRows, reserved)) settle();
+    else if (editing) {
+      if (release != null) rt.cancel(release);
+      if (lastRows > reserved) {
+        reserved = lastRows;
+        list.style.setProperty('--m-results-floor', String(reserved));
+      }
+      release = rt.later(() => {
+        release = null;
+        settle();
+        view.scheduleLayout();
+      }, 150);
+    }
+    lastRows = count;
+  }
   // The selection moved to a row by ↑/↓ since the last thing typed: ⇧⌫ deletes a history row then (typing a capital
   // and correcting it with ⇧ still held never deletes one).
   let navigated = false;
@@ -65,7 +103,7 @@ export function installPalette(rt: Rt) {
   });
 
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
-    if (!isField(e.target) || e.isComposing || !rt.ui.palette.open) return;
+    if (!isField(e.target) || composing || e.isComposing || !rt.ui.palette.open) return;
     // → or End with the completion shown: taken, what's typed is the whole text now (the caret to its end, as usual).
     if ((e.key === 'ArrowRight' || e.key === 'End') && !e.shiftKey && rt.vm?.palette.completion) {
       const field = e.target as HTMLInputElement;
@@ -122,12 +160,21 @@ export function installPalette(rt: Rt) {
   });
   // The pointer over a row selects it; a press on one keeps the field focused.
   rt.listen(container, 'pointermove', (e: PointerEvent) => {
-    if (!rt.ui.palette.open) return;
-    const hit = view.actionAt(e.target);
+    if (!rt.ui.palette.open || composing || e.buttons) return;
+    // Layout changes can deliver another move at the same point. Do not
+    // replace keyboard selection while the mouse is resting over results.
+    if (lastX === e.clientX && lastY === e.clientY) return;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    pointAt(e.target);
+  });
+  function pointAt(target: EventTarget | null) {
+    if (!target || !rt.ui.palette.open || composing) return;
+    const hit = view.actionAt(target);
     if (hit?.name !== 'palette.run' && hit?.name !== 'palette.forget') return;
     const index = (rt.vm?.palette.rows ?? []).findIndex((r) => r.id === hit.arg);
     if (index >= 0 && index !== rt.ui.palette.selected) rt.selectPalette(index);
-  });
+  }
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
     const name = view.actionAt(e.target)?.name;
     if (rt.ui.palette.open && (name === 'palette.run' || name === 'palette.forget')) e.preventDefault();
@@ -154,16 +201,33 @@ export function installPalette(rt: Rt) {
   rt.listen(container, 'click', outside, true);
   rt.listen(container, 'contextmenu', outside, true);
 
+  function edit(value: string, committed = false) {
+    if (!rt.ui.palette.open || composing) return;
+    if (value === rt.ui.palette.query && !rt.vm?.palette.completion) return;
+    const shrank = value.length <= (rt.ui.palette.query ?? '').length;
+    const atEnd = !field || field.selectionStart === value.length;
+    editing = true;
+    try {
+      rt.setUi({ palette: { ...rt.ui.palette, query: value, selected: undefined, noComplete: committed || shrank || !atEnd } });
+    } finally { editing = false; }
+    navigated = false;
+    if (!rt.ui.palette.site) suggest(value);
+  }
+  // The input method owns marked text. It may send the last input before
+  // or after compositionend, depending on the engine.
+  rt.listen(container, 'compositionstart', (e: CompositionEvent) => {
+    if (isField(e.target)) composing = true;
+  }, true);
+  rt.listen(container, 'compositionend', (e: CompositionEvent) => {
+    if (!composing || !isField(e.target)) return;
+    composing = false;
+    edit((e.target as HTMLInputElement).value, true);
+  }, true);
+
   return {
+    hostHover: pointAt,
     onInput(name: string, value: string) {
-      if (name !== 'palette' || !rt.ui.palette.open) return;
-      // (What's typed now: a character typed over the completion replaced it; a Backspace took it, or a character, and
-      // no completion comes back until the next one typed, as Arc's.)
-      const shrank = value.length <= (rt.ui.palette.query ?? '').length;
-      rt.setUi({ palette: { ...rt.ui.palette, query: value, selected: undefined, noComplete: shrank } });
-      // (The engine's suggestions, where the host has them: Margin.app's window; none while a site is searched, as Arc's.)
-      navigated = false;
-      if (!rt.ui.palette.site) suggest(value);
+      if (name === 'palette') edit(value);
     },
     afterRender(vm: ViewModel) {
       // The launcher's field has the focus as the new-tab page shows it
@@ -179,7 +243,14 @@ export function installPalette(rt: Rt) {
       if (open) {
         const input = view.input('palette');
         if (input) {
+          if (!wasOpen || field !== input) {
+            settle();
+            lastRows = 0;
+            list = input.closest('[role="dialog"]')?.querySelector<HTMLElement>('[role="listbox"]') ?? null;
+          }
           field = input;
+          if ((!wasOpen || editing) && list) list.scrollTop = 0;
+          fitResults(vm);
           // (Searching a site: "Search…" ("Ask…" for ChatGPT), Arc's; else the theme's own words, kept from the first
           // time it's drawn.)
           if (!input.dataset.mPlaceholder) input.dataset.mPlaceholder = input.placeholder;
@@ -187,7 +258,7 @@ export function installPalette(rt: Rt) {
           if (input.placeholder !== placeholder) input.placeholder = placeholder;
           // (What's typed, and the selected row's completion after it, selected: Arc's inline completion.)
           const want = vm.palette.query + vm.palette.completion;
-          if (input.value !== want) {
+          if (!composing && input.value !== want) {
             input.value = want;
             if (vm.palette.completion) input.setSelectionRange(vm.palette.query.length, want.length);
           }
@@ -204,8 +275,12 @@ export function installPalette(rt: Rt) {
           const row = view.actionElements('palette.run').find((el) => view.actionOf(el)?.arg === vm.palette.selected);
           row?.scrollIntoView?.({ block: 'nearest' });
         }
-      } else if (wasOpen && field) {
-        field.value = '';
+      } else if (wasOpen) {
+        settle();
+        composing = false;
+        lastX = lastY = NaN;
+        list = null;
+        if (field) field.value = '';
       }
       wasOpen = open;
     },
@@ -224,6 +299,7 @@ export function installPalette(rt: Rt) {
       input?.focus({ preventScroll: true });
       return !!input;
     },
+    destroy: settle,
     busy: () => false,
   };
 }

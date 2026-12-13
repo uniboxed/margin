@@ -10,6 +10,7 @@ import { PERSONAL, plainState } from './ui/plain-state.ts';
 import { ACTIONS_SCOPE, commandMatch, commandsOf, rankPalette } from '../extension/shared/search.ts';
 import { buildViewModel, paletteItems, type UiState } from '../app/shared/ui/view-model.ts';
 import { COMMAND_ICONS, commandIcon, commandKeys } from '../app/shared/ui/command-view.ts';
+import { commandGlyphs, menuGlyphs } from '../app/shared/ui/compact-glyphs.ts';
 import { checkIconUrl } from '../app/shared/ui/sanitize.ts';
 import type { State } from '../types/margin.d.ts';
 
@@ -137,6 +138,29 @@ test('the key caps: Margin\'s shortcut settings over the core\'s defaults; none 
   assert.equal(commandKeys('toggle-pin', {}, null), '', 'not said yet');
   const win = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).windows;
   assert.equal(commandKeys('toggle-pin', {}, win), '', 'a key Windows hasn\'t');
+});
+
+test('compact command icons share the menu drawings, with independent caches by ink and theme', () => {
+  const s = state(), query = 'switch to work';
+  const theme = { id: 'arcadia', name: 'Compact', settings: {} };
+  const first = vm(s, { query }, { theme }).palette.rows[0];
+  assert.equal(first.glyph, 'space');
+  assert.equal(first.icon, commandIcon('space', false, true));
+  assert.equal(first.iconLight, commandIcon('space', true, true));
+  assert.equal(vm(s, { query }).palette.rows[0].icon, commandIcon('space'));
+  assert.deepEqual(Object.keys(commandGlyphs).sort(), [...COMMAND_ICONS].sort());
+  for (const name of COMMAND_ICONS) {
+    for (const light of [false, true]) {
+      const compact = commandIcon(name, light, true);
+      assert.notEqual(compact, commandIcon(name, light), name);
+      assert.ok(checkIconUrl(compact), name);
+      const svg = atob(compact.split(',')[1]);
+      assert.ok(svg.includes(commandGlyphs[name].d));
+      assert.ok(svg.includes(light ? '#fff' : '#000'));
+    }
+  }
+  assert.equal(commandGlyphs.pin, menuGlyphs.pin);
+  assert.equal(commandIcon('__proto__', false, true), commandIcon('unknown'));
 });
 
 test('every icon the core names is drawn', () => {

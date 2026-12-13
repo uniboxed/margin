@@ -65,6 +65,76 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await up.waitFor({ state: 'hidden' });
         assert.equal(await page.locator('.tabs-section').evaluate(el => el.scrollTop), 0);
       });
+      await t.test('the + control toggles and Escape dismisses only the open level', async () => {
+        const button = page.locator('.bar-button.add');
+        const main = page.locator('m-menu .tab-menu:not(.child)');
+        const child = page.locator('m-menu .tab-menu.child');
+        const more = main.locator('[data-icon=group-more]');
+        await button.click();
+        await main.waitFor();
+        await button.click();
+        await main.waitFor({ state: 'hidden' });
+        await page.locator('.tab').first().click({ button: 'right' });
+        await more.hover();
+        await child.waitFor();
+        assert.equal(await more.getAttribute('aria-expanded'), 'true');
+        assert.equal(await child.getAttribute('aria-label'), 'More Actions');
+        const a = await main.boundingBox(), b = await child.boundingBox();
+        assert.ok(a && b && b.x >= a.x + a.width - 3 && b.x <= a.x + a.width, 'the next panel touches its parent');
+        await child.locator('.menu-item:visible').first().hover();
+        await page.keyboard.press('End');
+        assert.equal(await child.locator('.menu-item:focus').count(), 1);
+        await page.keyboard.press('Escape');
+        assert.equal(await child.count(), 0);
+        assert.equal(await more.evaluate(el => el === document.activeElement), true);
+        await page.keyboard.press('ArrowRight');
+        await child.waitFor();
+        assert.equal(await child.locator('.menu-item:focus').count(), 1);
+        await page.keyboard.press('ArrowLeft');
+        assert.equal(await more.getAttribute('aria-expanded'), 'false');
+        await page.keyboard.press('Escape');
+        await main.waitFor({ state: 'hidden' });
+      });
+      await t.test('a narrow menu offers a way back and a right-edge menu opens inward', async () => {
+        const main = page.locator('m-menu .tab-menu:not(.child)');
+        const child = page.locator('m-menu .tab-menu.child');
+        const open = async (x: number) => {
+          await page.evaluate(x => T.rtSetUi({ menu: { kind: 'tab', look: 'compact', id: T.rtTodayIds(1)[0], x, y: 565 } }), x);
+          await main.locator('[data-icon=group-more]').click();
+          await child.waitFor();
+        };
+        await open(930);
+        const a = await main.boundingBox(), b = await child.boundingBox();
+        assert.ok(a && b && b.x + b.width <= a.x + 3 && b.y + b.height <= 580, 'submenu stays on screen to the left');
+        await page.evaluate(() => T.rtSetUi({ menu: null }));
+        await page.setViewportSize({ width: 340, height: 580 });
+        try {
+          await open(140);
+          assert.equal(await main.isVisible(), false);
+          await child.getByRole('menuitem', { name: 'Back' }).click();
+          assert.equal(await main.isVisible(), true);
+          await page.keyboard.press('Escape');
+        } finally {
+          await page.evaluate(() => T.rtSetUi({ menu: null }));
+          await page.setViewportSize({ width: 940, height: 580 });
+        }
+      });
+      await t.test('confirmation focus stays inside the dialog and never starts on a destructive choice', async () => {
+        const prior = page.locator('.bar-button.add');
+        await prior.focus();
+        await page.evaluate(() => T.rtSetUi({ prompt: { id: 'remove', title: 'Remove theme?', text: 'This cannot be undone.',
+          actions: [{ id: 'delete', label: 'Remove', primary: true, danger: true }, { id: 'cancel', label: 'Cancel' }] } }));
+        const card = page.getByRole('alertdialog');
+        assert.equal(await card.getAttribute('aria-modal'), 'true');
+        assert.equal(await card.locator('button:focus').textContent(), 'Cancel');
+        await page.keyboard.press('Tab');
+        assert.equal(await card.locator('button:focus').textContent(), 'Remove');
+        await page.keyboard.press('Shift+Tab');
+        assert.equal(await card.locator('button:focus').textContent(), 'Cancel');
+        await page.keyboard.press('Escape');
+        assert.equal(await card.count(), 0);
+        assert.equal(await prior.evaluate(el => document.activeElement === el), true);
+      });
       await t.test('simple hover and checked nested commands', async () => {
         await page.locator('.tab').first().click({ button: 'right' });
         const items = page.locator('m-menu .menu-item');

@@ -30,7 +30,7 @@ import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
-import { buildViewModel, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
+import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
 import { isLocalAddress } from '../../../extension/shared/search.ts';
@@ -44,6 +44,8 @@ import { installPeek } from './behaviors/peek.ts';
 import { installCard } from './behaviors/card.ts';
 import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
+import { installHints } from './behaviors/hints.ts';
+import { installPrompts } from './behaviors/prompts.ts';
 import { installSplit } from './behaviors/split.ts';
 import { installToolbar } from './behaviors/toolbar.ts';
 import { installChrome } from './behaviors/chrome.ts';
@@ -203,6 +205,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let vm: ViewModel | null = null;
   let drawn: ViewModel | null = null;
   let chosenRow: string | null = null;
+  let chosenSuggestion: string | null = null;
   let savedKey: string | null = null; // the theme's saved settings last applied (as JSON)
   let settings = resolveSettings(theme.manifest, null);
   let destroyed = false;
@@ -880,6 +883,27 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (slot) incoming = startSettingsPage(rt, slot, pageTheme, settingsSpace, whole?.spaceId === settingsSpace ? whole : null);
   }
 
+  function keepChoice(model: ViewModel): ViewModel {
+    // History can arrive between pointing at a website and pressing Return.
+    // Keep an explicit choice with the row until the next edit or scope change.
+    if (!chosenRow) return model;
+    // Engine results use slot IDs. Preserve a chosen suggestion by its text,
+    // never by the position of an unrelated suggestion in the next answer.
+    const at = model.palette.rows.findIndex(r => chosenSuggestion == null ? r.id === chosenRow
+      : r.kind === 'suggestion' && r.title === chosenSuggestion);
+    if (at < 0) {
+      chosenRow = chosenSuggestion = null;
+      ui = { ...ui, palette: { ...ui.palette, selected: undefined } };
+      return updatePalette(model, viewState(host.getState()), fullUi(), host.platform);
+    }
+    chosenRow = model.palette.rows[at].id;
+    if (ui.palette.selected !== at) {
+      ui = { ...ui, palette: { ...ui.palette, selected: at } };
+      model = selectPaletteRow(model, at);
+    }
+    return model;
+  }
+
   function render() {
     if (destroyed) return vm;
     const raw = host.getState();
@@ -897,16 +921,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       waiting = waits;
       vm = buildViewModel({ state, ui: fullUi(), platform: host.platform, settings }, vm);
     }
-    // History can arrive between pointing at a website and pressing Return.
-    // Keep an explicit choice with the row until the next edit or scope change.
-    if (chosenRow && vm.palette.selected !== chosenRow) {
-      const at = vm.palette.rows.findIndex((r) => r.id === chosenRow);
-      if (at < 0) chosenRow = null;
-      else {
-        ui = { ...ui, palette: { ...ui.palette, selected: at } };
-        vm = selectPaletteRow(vm, at);
-      }
-    }
+    vm = keepChoice(vm);
     // Settings can stay selected across Spaces without another marginPage message. Leave the visible
     // page in place through the swipe and theme change. Never create it in the outgoing theme or
     // cover a returning hosted window, even if the two models otherwise compare equal.
@@ -1316,11 +1331,25 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     set('border-radius', g.radii.map((r) => `${r}px`).join(' '));
   }
 
+  function renderPalette() {
+    if (destroyed || !ui.palette.open || !vm?.palette.open) return vm;
+    if (!vm.ready || view.holdLauncher || incoming) return render();
+    const next = updatePalette(vm, viewState(host.getState()), fullUi(), host.platform);
+    vm = keepChoice(next);
+    if (vm !== drawn) {
+      drawn = vm;
+      view.update(vm);
+      behaviors.palette.afterRender(vm);
+    }
+    return vm;
+  }
+
   function selectPalette(index: number) {
     if (destroyed || !vm?.palette.open || !vm.palette.rows[index]) return;
     ui = { ...ui, palette: { ...ui.palette, selected: index } };
     vm = selectPaletteRow(vm, index);
     chosenRow = vm.palette.selected;
+    chosenSuggestion = vm.palette.rows[index].kind === 'suggestion' ? vm.palette.rows[index].title : null;
     if (vm !== drawn) {
       drawn = vm;
       view.update(vm);
@@ -1329,9 +1358,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function setUi(patch: Partial<UiState> & Record<string, any>) {
-    if (patch.palette) chosenRow = null;
+    if (patch.palette) chosenRow = chosenSuggestion = null;
+    const edited = patch.palette?.open && ui.palette.open && patch.palette.newTab === ui.palette.newTab
+      && Object.keys(patch).length === 1;
     ui = { ...ui, ...patch };
-    return render();
+    return edited ? renderPalette() : render();
   }
 
   function refuse(name: string, arg: any, reason: string) {
@@ -1629,8 +1660,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       case 'palette.open': {
         const address = !arg?.newTab && arg?.query == null ? vm?.localAddress : '';
+        const query = typeof arg?.query === 'string' ? arg.query : address || '';
         setUi({
-          palette: { open: true, query: typeof arg?.query === 'string' ? arg.query : address || '', newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address },
+          // Blank palettes start on the first row. A typed or prefilled
+          // address must still honor results that require an explicit choice.
+          palette: { open: true, query, selected: query ? undefined : 0, newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address },
           menu: null, newTabPending: false,
         });
         return true;
@@ -1967,10 +2001,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     peek: installPeek(rt),
     card: installCard(rt),
     resize: installResize(rt),
+    hints: installHints(rt),
     toolbar: installToolbar(rt),
     split: installSplit(rt),
     chrome: installChrome(rt),
     menus: installMenus(rt),
+    prompts: installPrompts(rt),
     rename: installRename(rt),
     editor: installEditor(rt),
     ends: installEnds(rt),
@@ -1993,7 +2029,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   for (const type of ['keydown', 'keyup', 'keypress']) rt.listen(container, type, stopKeys);
 
   // (A switch the new state says is over ends first: its highlight goes with it, once.)
-  const off = host.onState(() => {
+  const off = host.onState((_, only) => {
+    if (only === 'palette') { renderPalette(); return; }
     switching.settle();
     render();
   });
@@ -2041,6 +2078,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * container's coordinates: a hidden sidebar's reveal edge (m-peek).
      * */
     pointer: (point: { x: number, y: number }) => behaviors.peek.pagePointer(point),
+    // The panel can paint CSS hover while another app has focus. Give dwell
+    // handlers the same target changes, without synthesizing pointer events.
+    hostHover(target: Element | null, previous: Element | null) {
+      if (destroyed) return;
+      if (ui.menu) behaviors.menus.hostHover(target, previous);
+      else if (ui.palette.open) behaviors.palette.hostHover(target);
+      else behaviors.hints.hostHover?.(target, previous);
+    },
     /** The pointer left the window (`x`, `y`: where it was last). */
     pointerLeft: (point: { x: number; y: number; }) => behaviors.peek.pageLeft(point),
     /**

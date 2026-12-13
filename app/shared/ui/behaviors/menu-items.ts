@@ -334,7 +334,10 @@ function grouped(list: MenuItem[], target: MenuTarget): MenuItem[] {
   }
   const parent = result.find(r => r.group && r.group === target.group);
   if (!parent) return result;
+  // Keep the parent commands enabled while the child menu is open. Both
+  // columns go through the same ID validation as a single menu.
   return [
+    ...result,
     { ...parent, id: 'return', icon: 'return', group: '', hint: 'Back' },
     { ...parent, id: 'divider', label: '', icon: '', group: undefined, separator: true },
     ...groups.get(parent.group!)!,

@@ -615,6 +615,8 @@ host. Immutable: rows that didn't change are the same objects.
 - `library` (Arc's Library, behind the box button and before the first space): `open`, `shown` (open, or a swipe
   toward it shows it: its rows only then), `section` and `sections[]` (`id`, `label`, `active`: Media, Downloads,
   Spaces, Boosts, Archived Tabs). Arcadia also lists Link Routing (first) and Easels (`extra` true).
+  Each section also has a boolean for each section id. For example, inside a loop over `library.sections` as `sec`,
+  `<m-if test="sec.media">` draws the media icon only for that button, so other buttons skip its SVG and animations.
   The app draws their private contents and the Media, Downloads and Boosts lists inside the open Library. The theme
   gets no history results, file names or Easel contents. `search` means the theme draws a field (in Arcadia only for
   Archived Tabs), with `searchLabel` (its placeholder, "Search Archive…") and `query`, `filter` (archive date ranges), `archive` (Archived Tabs shown) with `groups[]` (`label`: "Today", "Yesterday",

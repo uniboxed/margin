@@ -267,6 +267,19 @@ m-page-toolbar {
 }
 m-page-toolbar button { width: 32px; height: 26px; border-radius: 6px; }
 m-page-toolbar button svg { width: 17px; height: 17px; stroke-width: 1.9; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Press on the current frame, settle only the symbol on release. */
+  :is(m-page-toolbar, m-site-tools) button svg, .margin-sidebar :is(.mini-btn, .address-tool) svg {
+    transition: transform 155ms cubic-bezier(.2,.85,.32,1.35);
+  }
+  :is(m-page-toolbar, m-site-tools) button:enabled:active svg, .margin-sidebar :is(.mini-btn, .address-tool):enabled:active svg {
+    transform: scale(.88);
+    transition: none;
+  }
+  m-page-toolbar button[data-tool=back]:enabled:active svg { transform: translateX(-1px); }
+  m-page-toolbar button[data-tool=forward]:enabled:active svg { transform: translateX(1px); }
+  m-page-toolbar button[data-tool=reload]:enabled:active svg { transform: rotate(22deg); }
+}
 m-page-toolbar .m-tool-url {
   background: none; font-weight: 570; letter-spacing: -.01em;
 }
@@ -279,10 +292,14 @@ m-page-toolbar[m-developer] .m-tool-url {
   box-shadow: none; font: 550 12px ui-monospace, monospace; gap: 10px; letter-spacing: 0;
 }
 m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
-m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"]) {
+m-page-toolbar[m-developer] button:disabled { opacity: .6; }
+@container (max-width: 680px) {
+  m-page-toolbar[m-developer] button:is([data-tool="network"], [data-tool="element"]) { display: none; }
+}
+m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"]) {
   margin-left: 10px; position: relative;
 }
-m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"])::before {
+m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], [data-tool="extensions"])::before {
   content: ""; position: absolute; left: -6px; top: 4px; bottom: 4px; width: 1px; background: currentColor; opacity: .2;
 }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
@@ -553,12 +570,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"
 .margin-sidebar .address-bar:hover .address-tools { display: flex; }
 .margin-sidebar .address-bar:hover .host { -webkit-mask-image: linear-gradient(to left, transparent 54px, #000 66px); mask-image: linear-gradient(to left, transparent 54px, #000 66px); }
 .margin-sidebar .address-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 7px; color: var(--ink); }
-/* Copy URL: two stroked links at Arc's size and weight; site controls: Arc's rounded square of two sliders (measured). */
 .margin-sidebar .address-tool :is(.line-icon, .fill-icon) { opacity: 0.6; }
 .margin-sidebar .addr-link { width: 14.698px; height: 14.716px; }
-.margin-sidebar .addr-sliders { width: 15.859px; height: 15.922px; }
-.margin-sidebar .addr-sliders .sq { stroke-width: 1.247; }
-.margin-sidebar .addr-sliders .kn { stroke-width: 1.038; }
+.margin-sidebar .addr-boost { width: 17px; height: 17px; }
 .margin-sidebar .address-tool:not(.inert):hover { background: var(--hover); }
 /* Arc's controls for what Margin doesn't have yet (Tirth's choice, 2026-11-25): drawn as Arc's, doing nothing, their
    tooltips saying so. */
@@ -640,7 +654,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"
 .margin-sidebar .today-split .rule { flex: 1; height: 0.5px; background: var(--rule); }
 .margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 3px; height: 17px; margin-right: -4px; padding: 0 4px 0 6px; border-radius: 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .margin-sidebar .clear-icon { width: 7.738px; height: 9.362px; stroke-width: 1.362; }
-.margin-sidebar:hover .clear, .margin-sidebar .clear:focus-visible { display: flex; }
+/* Pointer capture hands hover to the theme root. Keep the divider still through the drag. */
+.margin-sidebar:hover .clear, .arcadia.m-dragging .margin-sidebar .clear, .margin-sidebar .clear:focus-visible { display: flex; }
+.arcadia.m-dragging .margin-sidebar .clear { pointer-events: none; }
 .margin-sidebar .clear:hover { color: var(--fg); }
 
 /* Rows, Arc's (measured): 36 high, 5 apart, the corner 11.5; the icon 16
@@ -660,6 +676,14 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"
   font-weight: 450;
   line-height: 19px;
   outline: none;
+}
+/* Bridge the five points between fills. Keep the open space between sections and
+   the marked insertion edges available to drag hit testing. */
+.arcadia:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::before {
+  content: ""; position: absolute; inset: -2px 0 100%;
+}
+.arcadia:not(.m-dragging) .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):not(.m-drag-ghost)::after {
+  content: ""; position: absolute; inset: 100% 0 -3px;
 }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
@@ -766,7 +790,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"
 .m-drag-ghost:not(.active) { background: var(--field-hover); }
 .m-drag-ghost .icon { visibility: hidden; }
 .margin-sidebar .m-landing { visibility: hidden; }
-.arcadia.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active) { background: none; }
+.arcadia.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active):not(.m-drag-ghost) { background: none; }
+.arcadia.m-dragging .margin-sidebar :is(.tab, .pin):hover .icon, .arcadia .margin-sidebar .m-drag-ghost .icon { visibility: hidden; }
+.arcadia.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 10px; }
 .margin-sidebar .m-drop-before::before, .margin-sidebar .m-drop-after::after, .margin-sidebar .pins.m-drop-end::after {
   content: "";
   position: absolute;
@@ -969,29 +995,44 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"
 
 /* ---- Right-click menus (Margin's <m-menu>, the "menu" part) ----------------- */
 
+/* Opaque so the hosted page beneath the panel can't wash out its edges.
+   A forced Space appearance takes precedence over the system setting. */
+.arcadia[m-appearance=light] :is(m-menu,m-prompt,m-notice,m-toast,m-site-panel,m-tool-hint,.release-card) {
+  color-scheme: light;
+}
+.arcadia[m-appearance=dark] :is(m-menu,m-prompt,m-notice,m-toast,m-site-panel,m-tool-hint,.release-card) { color-scheme: dark; }
+.arcadia :is(m-menu,m-prompt,m-notice,m-toast,m-site-panel,m-tool-hint,.release-card) {
+  --surface: color-mix(in srgb, var(--space-color) 2%, light-dark(#fff, #262529));
+  --surface-ink: light-dark(#171719, #f6f6f7);
+  --surface-line: light-dark(#0002, #ffffff24);
+  --surface-box: color-mix(in srgb, var(--surface-ink) 6%, transparent);
+  --surface-edge: 0 0 0 .5px var(--surface-line), inset 0 .5px .5px #ffffff2b, 0 8px 20px #0002, 0 2px 5px #0001;
+  --surface-focus: color-mix(in srgb, var(--space-color) 24%, light-dark(#edf3f5, #424147));
+  --surface-link: color-mix(in srgb, var(--space-color) 58%, light-dark(#162833, #fff));
+}
 .tab-menu {
-  --ground: color-mix(in srgb, var(--space-color) 3%, white);
-  --selection: color-mix(in srgb, var(--space-color) 32%, #edf3f5);
-  --key: color-mix(in srgb, var(--space-color) 54%, #344452);
+  --ground: var(--surface);
+  --selection: var(--surface-focus);
+  --key: var(--surface-link);
   min-width: min(212px, 100vw - 8px);
   max-width: min(330px, 100vw - 8px);
   max-height: calc(100vh - 8px);
   overflow: hidden auto;
   overscroll-behavior: none;
   padding: 6px;
-  border-radius: 13px;
+  border-radius: 12px;
   background: var(--ground);
-  box-shadow: 0 0 0 .5px var(--panel-edge), 0 10px 28px #0003, 0 2px 6px #0001;
-  color: var(--panel-fg);
+  box-shadow: var(--surface-edge);
+  color: var(--surface-ink);
   -webkit-font-smoothing: antialiased;
 }
-@media (prefers-color-scheme: dark) {
-  .tab-menu {
-    --ground: color-mix(in srgb, var(--space-color) 10%, #111115);
-    --selection: color-mix(in srgb, var(--space-color) 32%, #35353a);
-    --key: color-mix(in srgb, var(--space-color) 55%, white);
-  }
-}
+/* Scroll the panels independently. Keep both edges touching, so even a
+   diagonal approach cannot fall through to the hosted page. */
+.tab-menu.child { position: absolute; width: max-content; }
+m-menu:not([m-stacked]) .child .menu-item[data-icon=return],
+m-menu:not([m-stacked]) .child .menu-item[data-icon=return] + .menu-separator { display: none; }
+m-menu[m-stacked] { visibility: hidden; }
+m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 .menu-slot:focus { outline: none; }
 .tab-menu .menu-item {
   display: flex; align-items: center;
@@ -1012,11 +1053,15 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"
   transform: rotate(45deg); margin: 0 2px 0 12px; opacity: .65;
 }
 .tab-menu .menu-item[data-icon=return] { font-weight: 600; }
-.tab-menu .menu-item.danger { color: #bf293b; }
-@media (prefers-color-scheme: dark) { .tab-menu .menu-item.danger { color: #ff959e; } }
+.tab-menu .menu-item.danger { color: light-dark(#ac1731, #ff9da5); }
+.tab-menu .menu-item.inert { opacity: .55; }
+.tab-menu .menu-item.confirming { background: color-mix(in srgb, currentColor 11%, transparent); font-weight: 600; }
 .tab-menu .menu-keys { flex: none; color: var(--key); font-size: 13px; font-weight: 500; letter-spacing: .04em; }
-m-menu:not([m-keyboard]) .tab-menu .menu-item:hover,
+m-menu .menu-item[aria-expanded=true],
+m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
 m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--selection); }
+m-menu:not([m-keyboard]) .tab-menu:has(.menu-item:hover) .menu-item[aria-expanded=true]:not(:hover) { background: none; }
+m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--space-color) 18%, var(--selection)); }
 .menu-separator { height: 1px; margin: 4px 6px; background: var(--selection); }
 m-menu[m-closing] { --m-exit: 1; }
 m-menu[m-closing] .tab-menu { animation: arcadia-menu-out 120ms linear both; }
@@ -1026,7 +1071,7 @@ m-menu[m-closing] .tab-menu { animation: arcadia-menu-out 120ms linear both; }
 m-menu[m-creation] .tab-menu {
   position: relative; overflow: visible;
   width: 210px; min-width: 0; max-height: none;
-  padding: 8px; border-radius: 14px;
+  padding: 8px; border-radius: 13px;
   transform-origin: calc(100% - 16px) calc(100% + 6px);
   animation: arcadia-pop-grow 100ms var(--ease-out-cubic) both, arcadia-pop-show 50ms var(--ease-out-cubic) both;
 }
@@ -1038,53 +1083,169 @@ m-menu[m-creation] .tab-menu::after {
   m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; }
   m-menu[m-creation] .tab-menu::after { display: none; }
 }
-m-menu[m-creation] .menu-item { height: 40px; padding: 0 10px 0 0; border-radius: 9px; font-size: 14px; font-weight: 570; }
+m-menu[m-creation] .menu-item { height: 40px; padding: 0 12px 0 0; border-radius: 8px; font-size: 13px; font-weight: 570; }
+m-menu[m-creation] .menu-keys { color: color-mix(in srgb, var(--space-color) 48%, light-dark(#fff, #bbc5ca)); }
+m-menu[m-creation] .menu-separator { margin: 8px 4px; }
+@media (prefers-contrast: more) {
+  .arcadia :is(m-menu,m-prompt,m-notice,m-toast,m-site-panel,m-tool-hint,.release-card) { --surface-line: light-dark(#0008,#fff8); }
+  m-menu[m-creation] .menu-keys { color: var(--surface-ink); }
+}
 m-menu[m-creation] .menu-icon { width: 42px; justify-content: center; }
 m-menu[m-creation] .menu-icon svg { width: 22px; height: 22px; }
-m-menu[m-creation] .menu-separator { margin: 8px 5px; }
 m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var(--ease-out-cubic) both, arcadia-pop-hide 50ms var(--ease-out-cubic) both; }
 @keyframes arcadia-pop-grow { from { scale: .95; } }
 @keyframes arcadia-pop-show { from { opacity: 0; } }
 @keyframes arcadia-pop-shrink { to { scale: .95; } }
 @keyframes arcadia-pop-hide { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { m-menu .tab-menu { animation: none !important; } }
-.margin-sidebar .bar .add .plus-icon { transition: rotate 150ms var(--ease); }
-.arcadia:has(m-menu:not([m-closing]) .tab-menu.arc) .margin-sidebar .bar .add .plus-icon { rotate: 45deg; }
+@media (prefers-reduced-motion: no-preference) {
+  .margin-sidebar .bar .add .plus-icon { transition: rotate 150ms var(--ease); }
+}
+/* The button knows its menu state. Searching the entire window for a
+   descendant menu on each result change made typing needlessly expensive. */
+.margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { rotate: 45deg; }
+
+/* ---- Site controls and extensions ------------------------------------- */
+.arcadia m-tool-hint {
+  position: fixed; z-index: 2147483632; pointer-events: none;
+  width: max-content; max-width: min(240px, 100vw - 10px);
+  padding: 5px 9px; border-radius: 7px;
+  font-size: 12px; font-weight: 530; text-align: center; overflow-wrap: anywhere;
+  background: var(--surface); color: var(--surface-ink); box-shadow: var(--surface-edge);
+}
+.arcadia m-tool-hint kbd {
+  display: inline-block; margin-left: 6px; padding: 1px 4px; border-radius: 4px; vertical-align: .5px;
+  background: var(--surface-box); color: var(--surface-link); font: inherit; font-size: 11px; white-space: nowrap;
+}
+.arcadia :is(m-page-toolbar,m-site-tools) button[aria-expanded=true] { background: color-mix(in srgb,currentColor 10%,transparent); }
+.arcadia m-site-panel {
+  --tool-bg: var(--surface); --tool-fg: var(--surface-ink);
+  width: min(242px,100vw - 12px); border-radius: 13px;
+  box-shadow: var(--surface-edge); overscroll-behavior: none;
+  transform-origin: var(--tip) 0;
+}
+.arcadia m-site-panel button { height: 31px; font-weight: 470; }
+.arcadia m-site-panel button[hidden] { display: none; }
+.arcadia m-site-panel [data-tool=extensions]::after { content: ''; margin-left: auto; width: 6px; height: 6px; border: solid currentColor; border-width: 1.5px 1.5px 0 0; transform: rotate(45deg); opacity: .65; }
+.arcadia m-site-panel[m-pointed] { overflow: visible; }
+.arcadia m-site-panel[m-pointed]::before {
+  content: ''; position: absolute; left: clamp(15px,var(--tip) - 7px,100% - 29px); top: -7px;
+  width: 14px; height: 14px; transform: rotate(45deg); border-radius: 4px 0 0;
+  background: inherit; box-shadow: -.5px -.5px var(--surface-line);
+}
+.arcadia m-site-panel.site-card {
+  width: min(236px,100vw - 12px); padding: 10px; border-radius: 19px;
+  --badge: color-mix(in srgb,var(--space-color) 58%,#092d42);
+}
+.arcadia .site-card strong {
+  display: flex; align-items: center; flex: none; padding: 9px 0 7px; opacity: 1; font-size: 14px; font-weight: 650;
+}
+.arcadia .site-card strong button {
+  width: auto; height: 20px; padding: 0 5px; margin-left: auto; border-radius: 5px;
+  font-size: 12px; color: var(--surface-link); opacity: 0;
+}
+.arcadia .site-card strong:is(:hover, :focus-within, :has(+ section:hover), :has(+ .site-setting:hover)) button { opacity: 1; }
+.arcadia .site-card section { display: grid; gap: 8px; flex: none; grid-auto-columns: minmax(0,1fr); }
+.arcadia .site-card .site-actions { grid-auto-flow: column; }
+.arcadia .site-card .site-actions + .site-actions { margin-top: 6px; }
+.arcadia .site-card :is(section,footer) button {
+  height: 32px; justify-content: center; padding: 0; border-radius: 6px; background: var(--surface-box);
+}
+.arcadia .site-card .site-actions button {
+  background: linear-gradient(light-dark(white,#ffffff12),transparent);
+  box-shadow: 0 1px 5px #0002,inset 0 0 0 .5px color-mix(in srgb,currentColor 35%,transparent);
+}
+.arcadia .site-card .site-actions button:disabled { opacity: 1; }
+.arcadia .site-card .site-actions svg { width: 19px; height: 19px; }
+.arcadia .site-card .site-actions button:disabled svg { opacity: .58; }
+.arcadia .site-card .site-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 4px; }
+.arcadia .site-card .site-manage { grid-column: 1/-1; }
+.arcadia .site-tiles > div { position: relative; }
+.arcadia .site-card .site-pin { font-size: 16px; font-weight: 650; color: var(--surface-link); }
+.arcadia .site-tiles button[data-tool=pin] {
+  position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px;
+  border-radius: 50%; background: var(--badge); color: white;
+}
+.arcadia .site-tiles [data-tool=pin] svg { width: 11px; height: 11px; }
+.arcadia .site-card button.site-setting {
+  gap: 8px; padding: 4px 0; height: 43px; font-size: 14px; line-height: 16px; font-weight: 580; color: inherit;
+}
+.arcadia .site-setting small { font-size: 13px; font-weight: 450; padding: 0; opacity: .66; }
+.arcadia .site-setting svg {
+  box-sizing: border-box; width: 32px; height: 32px; padding: 8px;
+  border-radius: 50%; color: white; background: var(--badge);
+}
+.arcadia .site-setting[aria-pressed=false] svg { opacity: .4; }
+.arcadia .site-card [data-tool=developer]::after {
+  content: ''; margin-left: auto; flex: none; width: 29px; height: 18px; border-radius: 12px;
+  background: radial-gradient(circle at 9px center,white 6.5px,transparent 7.5px) #929499;
+}
+.arcadia .site-card [data-tool=developer][aria-pressed=true]::after {
+  background: radial-gradient(circle at 20px center,white 6.5px,transparent 7.5px) var(--badge);
+}
+.arcadia .site-card footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--surface-line); font-size: 14px; font-weight: 530;
+}
+.arcadia .site-card .site-host {
+  display: flex; gap: 5px; align-items: center; min-width: 0; height: 32px; padding: 0 9px;
+  border-radius: 7px; background: var(--surface-box);
+}
+.arcadia .site-card footer button { width: 32px; border-radius: 50%; }
+.arcadia .site-card .site-origin { white-space: normal; overflow-wrap: anywhere; padding: 10px 5px 5px; }
+.arcadia .site-card .site-origin[hidden] { display: none; }
+.arcadia .site-card button:enabled:hover,
+.arcadia .site-card button[aria-expanded=true] { background: var(--surface-focus); }
+.arcadia .site-card button:enabled:active { background: color-mix(in srgb,currentColor 20%,transparent); }
+.arcadia .site-tiles button[data-tool=pin]:enabled:is(:hover,:active) { background: #173349; }
 
 /* ---- Notices and prompts (Margin's <m-notice> and <m-prompt>) --------------- */
 
 /* A notice near the left edge (e.g. "Margin works in full screen"), above
    the page, never in the way for long. */
+.notice, .prompt, .toast-pill {
+  background: var(--surface); color: var(--surface-ink);
+  box-shadow: var(--surface-edge);
+  overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
+}
 .notice {
   position: absolute; top: 12px; left: 12px; z-index: 3;
-  display: flex; align-items: center; gap: 8px; max-width: min(420px, calc(100% - 24px));
-  /* As wide as its words, up to the cap (it's placed in a box of no size, so min-content went a word per line). */
-  width: max-content;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  width: max-content; max-width: min(420px, 100vw - 24px);
   padding: 8px 8px 8px 14px; border-radius: 12px;
-  background: #242427; color: #fff; font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 8px 28px rgba(0, 0, 0, 0.28); pointer-events: auto;
+  font-size: 13px; line-height: 1.3; pointer-events: auto;
 }
-.notice .text { flex: 1; }
-.notice button { height: 26px; padding: 0 10px; border-radius: 7px; color: #fff; background: rgba(255, 255, 255, 0.12); white-space: nowrap; }
-.notice button:hover { background: rgba(255, 255, 255, 0.2); }
-.notice button.primary, .prompt button.primary { background: var(--accent); color: var(--on-accent); }
-
-/* A prompt: the notice's dark card, centered, a question and its buttons. */
-.prompt-layer { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: rgba(0, 0, 0, 0.12); }
+.notice .text { flex: 1; min-width: min(125px,100%); }
+:is(.notice,.prompt) button {
+  min-height: 28px; padding: 4px 12px; border-radius: 7px;
+  font-weight: 500; background: var(--surface-box);
+}
+:is(.notice,.prompt) button:hover { background: var(--surface-focus); }
+:is(.notice,.prompt) button.primary { background: var(--accent); color: var(--on-accent); }
+:is(.notice,.prompt) button:focus-visible { outline: 2px solid Highlight; outline-offset: 1px; }
+:is(.notice,.prompt) button:active { box-shadow: inset 0 0 0 20px #0002; }
+.prompt-layer {
+  position: absolute; inset: 0; z-index: 2147483631;
+  display: grid; place-items: center; background: #0003;
+}
 .prompt {
-  width: min(380px, calc(100% - 32px));
   display: flex; flex-direction: column; gap: 8px;
-  padding: 16px; border-radius: 14px;
-  background: #242427; color: #fff; font: 13px/1.35 -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.2), 0 18px 50px rgba(0, 0, 0, 0.4);
-  -webkit-font-smoothing: antialiased;
+  width: min(350px,100vw - 32px); max-height: calc(100vh - 32px);
+  padding: 18px; overflow: auto; overscroll-behavior: none;
+  border-radius: 17px; font-size: 13px; line-height: 1.35; outline: none;
+  box-shadow: var(--surface-edge), 0 18px 50px #0003;
 }
-.prompt-title { font-size: 14px; font-weight: 600; }
-.prompt-text { color: rgba(255, 255, 255, 0.75); }
-.prompt-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.prompt button { height: 28px; padding: 0 12px; border-radius: 7px; color: #fff; background: rgba(255, 255, 255, 0.12); white-space: nowrap; }
-.prompt button:hover { background: rgba(255, 255, 255, 0.2); }
-.prompt button.danger { background: #d63031; }
+.prompt-title { font-size: 15px; font-weight: 650; }
+.prompt-text { opacity: .78; }
+.prompt-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; margin-top: 8px; }
+.prompt-actions:has(button:nth-child(3)) { display: grid; grid-template-columns: 1fr; }
+.prompt button.danger, .notice button.danger { background: #c92c39; color: white; }
+:is(.prompt,.notice) button:is(.primary,.danger):hover { box-shadow: inset 0 0 0 20px #0001; }
+@media (prefers-reduced-motion: no-preference) {
+  .arcadia :is(m-site-panel, .prompt, .toast-pill) {
+    animation: arcadia-pop-grow 100ms var(--ease-out-cubic), arcadia-pop-show 50ms var(--ease-out-cubic);
+  }
+}
 
 /* ---- The command bar ------------------------------------------------------- */
 
@@ -1095,32 +1256,26 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    one inside. No motion: it's there at once, and gone at once. Light or dark as the system is (Arc's colours, each its
    own for both); its fill opaque, with a little of the space's colour (Arc's is a material over the page, which
    Margin's window can't see through to). Laid out left-to-right in any language. */
-.arcadia {
-  --bar: color-mix(in srgb, var(--space-color) 5%, #f7f7f8);
-  --bar-fg: rgba(0, 0, 0, 0.8);
-  --bar-muted: rgba(0, 0, 0, 0.45);
-  --bar-hover: rgba(0, 0, 0, 0.05);
-  --bar-divider: rgba(0, 0, 0, 0.1);
-  --bar-outer: rgba(0, 0, 0, 0.25);
-  --bar-inner: rgba(255, 255, 255, 0.7);
-  --bar-box: rgba(0, 0, 0, 0.06);
-  --bar-selection: rgba(0, 0, 0, 0.15);
+.arcadia[m-appearance=light] .palette { color-scheme: light; }
+.arcadia[m-appearance=dark] .palette { color-scheme: dark; }
+.arcadia, .arcadia .palette {
+  --bar: light-dark(color-mix(in srgb, var(--space-color) 5%, #f7f7f8), color-mix(in srgb, var(--space-color) 10%, #2c2a29));
+  --bar-fg: light-dark(rgba(0, 0, 0, .8), rgba(255, 255, 255, .9));
+  --bar-muted: light-dark(rgba(0, 0, 0, .45), rgba(255, 255, 255, .45));
+  --bar-hover: light-dark(#0000000d, #ffffff0d);
+  --bar-divider: light-dark(#0000001a, #ffffff1a);
+  --bar-outer: light-dark(#00000040, #000000f2);
+  --bar-inner: light-dark(#ffffffb3, #ffffff3d);
+  --bar-box: light-dark(#0000000f, #ffffff1a);
+  --bar-selection: light-dark(#00000026, #ffffff6b);
 }
-@media (prefers-color-scheme: dark) {
-  .arcadia {
-    --bar: color-mix(in srgb, var(--space-color) 10%, #2c2a29);
-    --bar-fg: rgba(255, 255, 255, 0.9);
-    --bar-muted: rgba(255, 255, 255, 0.45);
-    --bar-hover: rgba(255, 255, 255, 0.05);
-    --bar-divider: rgba(255, 255, 255, 0.1);
-    --bar-outer: rgba(0, 0, 0, 0.95);
-    --bar-inner: rgba(255, 255, 255, 0.24);
-    --bar-box: rgba(255, 255, 255, 0.1);
-    --bar-selection: rgba(255, 255, 255, 0.42);
+@media (prefers-contrast: more) {
+  .arcadia, .arcadia .palette {
+    --bar-muted: light-dark(#000000b8, #ffffffc7);
+    --bar-outer: light-dark(#00000099, #000000f2);
+    --bar-inner: light-dark(#ffffffb3, #ffffff80);
   }
 }
-@media (prefers-contrast: more) { .arcadia { --bar-muted: rgba(0, 0, 0, 0.72); --bar-outer: rgba(0, 0, 0, 0.6); } }
-@media (prefers-contrast: more) and (prefers-color-scheme: dark) { .arcadia { --bar-muted: rgba(255, 255, 255, 0.78); --bar-inner: rgba(255, 255, 255, 0.5); } }
 /* The sidebar stays the person's while it's open, as Arc's (its rows' hover, its scrolling; a press there closes the
    bar and does what it's on: ui/behaviors/palette.ts): the layer starts at its right edge, docked or out over the
    page (Tirth, 2026-11-27: the sidebar took neither the wheel nor the pointer under it); hidden, the whole window.
@@ -1185,7 +1340,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette:not(:has(.result)) .search::after { display: none; }
 .palette:not(:has(.result)) .results { display: none; }
 /* The selected row's site icon in its place (Arc's): 16 pt, the text where it was (55 pt in). */
-.palette .field-icon { flex: none; width: 16px; height: 16px; margin: 0 -2px 0 -1px; border-radius: 3px; }
+.palette .field-icon { flex: none; width: 16px; height: 16px; margin: 0 -1px; border-radius: 3px; }
 .palette .query {
   flex: 1;
   min-width: 0;
@@ -1205,8 +1360,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 /* A search's row: Arc's magnifier, 12 pt in its 24 pt slot. */
 .palette .avatar.search-glyph { display: inline-flex; align-items: center; justify-content: center; color: var(--bar-muted); }
 .palette .avatar.search-glyph svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
-.palette [aria-selected="true"] .avatar.search-glyph { color: #fff; }
+.palette .avatar.web-glyph svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.palette [aria-selected="true"] .avatar.search-glyph { color: inherit; }
 .palette .results {
+  box-sizing: border-box;
+  min-height: min(calc(67.8vh - 80px), calc(min(var(--rows), var(--m-results-floor, 0)) * 50px + 12px));
+  overflow-anchor: none;
   margin: 0;
   padding: 6px 10px 10px;
   overflow-y: auto;
@@ -1219,16 +1378,23 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   display: flex;
   align-items: center;
   gap: 8px;
+  position: relative;
   height: 46px;
   box-sizing: border-box;
   padding: 0 10px;
   border-radius: 4px;
 }
 .palette .result + .result { margin-top: 4px; }
+.palette .result[role="option"]::before { content: ""; position: absolute; inset: -2px 0 100%; }
+.palette .result[role="option"]::after { content: ""; position: absolute; inset: 100% 0 -2px; }
 /* The heading of a run of rows from one place (iCloud Tabs: "On Nora's iPhone"). */
 .palette .result-section { padding: 12px 10px 5px; color: var(--bar-muted); font-size: 12px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.palette .result:hover { background: var(--bar-hover); }
-.palette .result[aria-selected="true"] { background: var(--space-color); color: #fff; }
+/* Both pointer and keyboard select one row. A stationary pointer over
+   rearranged results must never paint a second selection. */
+.palette .result[aria-disabled="true"]:hover { background: var(--bar-hover); }
+.palette { --pick-ink: #fff; }
+.palette.dark-ink { --pick-ink: #111; }
+.palette .result[aria-selected="true"] { background: var(--space-color); color: var(--pick-ink); }
 .palette .result.empty { color: var(--bar-muted); justify-content: center; }
 /* Each icon fills a 24 px slot: favicons 16 px in it (on a white tile when
    selected), letters on a 16 px tile, emoji at 15 px. */
@@ -1245,7 +1411,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette .spacer { flex: 1 0 0; }
 /* Where it is (a space's name, "Switch to Tab"), as Arc's: its words, no pill. */
 .palette .badge { flex: none; color: var(--bar-muted); font-size: 13px; font-weight: 500; }
-.palette [aria-selected="true"] :is(.badge, .detail) { color: rgba(255, 255, 255, 0.85); }
+.palette [aria-selected="true"] :is(.badge, .detail) { color: inherit; opacity: .9; }
 .palette .go-button {
   flex: none;
   display: inline-flex;
@@ -1259,7 +1425,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 }
 .palette .arrow-icon { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* Selected, Arc's white box with the arrow in the row's colour. */
-.palette [aria-selected="true"] .go-button { background: #fff; color: var(--space-color); }
+.palette [aria-selected="true"] .go-button { background: var(--pick-ink); color: var(--space-color); }
 /* A command (Arc's Type-Travel row): its icon in a 22 pt rounded box in the icon's 24 pt slot, the line drawing 14 pt in
    the text's colour (black lines: darkened in light, made white in dark and on the selected row); its title's words,
    then a capsule for a space (its icon, else a dot in its colour, on a tint of it) or a folder (a folder glyph); its
@@ -1268,6 +1434,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette .cmd-icon img { width: 14px; height: 14px; opacity: 0.75; }
 .palette [aria-selected="true"] .cmd-icon { background: rgba(255, 255, 255, 0.22); }
 .palette [aria-selected="true"] .cmd-icon img { filter: invert(1); opacity: 1; }
+.palette.dark-ink [aria-selected="true"] .cmd-icon img { filter: none; }
 .palette .cmd-title { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; font-weight: 500; }
 .palette .cmd-words { flex: none; }
 .palette .cmd-chip { --capsule-tint: var(--capsule, var(--bar-muted)); flex: 0 1 auto; display: inline-flex; align-items: center; gap: 5px; min-width: 0; height: 22px; padding: 0 8px; border-radius: 11px; background: color-mix(in srgb, var(--capsule-tint) 16%, transparent); font-weight: 600; }
@@ -1280,11 +1447,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette [aria-selected="true"] .cmd-chip-dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.85); }
 .palette .keys { flex: none; display: inline-flex; gap: 3px; }
 .palette .cap { box-sizing: border-box; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; background: var(--bar-box); color: var(--bar-muted); font: 600 11px/20px -apple-system, BlinkMacSystemFont, system-ui, sans-serif; text-align: center; }
-.palette [aria-selected="true"] .cap { background: rgba(255, 255, 255, 0.22); color: rgba(255, 255, 255, 0.92); }
+.palette [aria-selected="true"] .cap { background: rgba(255, 255, 255, 0.22); color: inherit; }
 .palette .result.disabled > * { opacity: 0.42; }
 @media (prefers-color-scheme: dark) {
-  .palette .cmd-icon img { filter: invert(1); opacity: 0.85; }
+  .arcadia:not([m-appearance=light]) .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1); opacity: 0.85; }
 }
+.arcadia[m-appearance=dark] .palette :not([aria-selected=true]) > .cmd-icon img { filter: invert(1); opacity: 0.85; }
 
 /* ---- Margin's covers over Safari's own chrome (behaviors/chrome.ts) -------- */
 
@@ -1631,6 +1799,23 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .split-row:hover .split-swap, .split-row:focus-within .split-swap { opacity: 0.8; }
 .split-row .split-swap:hover { opacity: 1; background: var(--press); color: var(--fg); }
 
+.release-slot { position: relative; flex: none; height: 24px; margin: 2px 0 8px; z-index: 5; }
+.release-card {
+  position: absolute; bottom: 0; width: 100%; border-radius: 12px;
+  color: var(--fg); font-size: 12px; font-weight: 500;
+  box-shadow: inset 0 0 0 .5px var(--border);
+}
+.release-title { line-height: 24px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; }
+.release-controls { display: none; padding: 4px 8px 8px; border-top: .5px solid var(--surface-line); }
+.release-card:is(:hover,:focus-within) { background: var(--surface); color: var(--surface-ink); box-shadow: var(--surface-edge); }
+.release-card:is(:hover,:focus-within) .release-controls { display: grid; gap: 4px; }
+.release-controls button { display: flex; gap: 6px; justify-content: center; align-items: center; min-height: 24px; font-weight: 550; opacity: .64; }
+.release-controls svg { width: 12px; height: 12px; stroke: currentColor; fill: none; }
+.release-controls .restart { border-radius: 6px; color: white; background: linear-gradient(165deg, #5f9eb5, #006685); }
+@media (prefers-reduced-motion: no-preference) {
+  .release-controls { animation: arcadia-pop-show 90ms ease-out; }
+}
+
 .mini-player { position: relative; z-index: 4; margin: 0 var(--pad) 6px; flex: none; height: 34px; }
 .mini-deck {
   display: flex; flex-direction: column-reverse; gap: 5px;
@@ -1640,23 +1825,28 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 }
 .mini-card {
   box-sizing: border-box; position: relative; flex: none; display: flex; align-items: center; gap: 4px;
-  padding: 2px 6px; border-radius: 10px; color: var(--panel-fg);
+  padding: 2px 8px; border-radius: 10px; color: var(--panel-fg);
   background: color-mix(in srgb, var(--panel) 96%, var(--space-color));
 }
 .mini-card.paused .mini-controls { opacity: .75; }
+.mini-player svg, .palette .result svg, .margin-sidebar .tab svg, .margin-sidebar .pin svg { pointer-events: none; }
 .mini-info, .mini-btn, .mini-dismiss { display: grid; place-items: center; width: 28px; height: 30px; border-radius: 7px; }
 .mini-art { width: 17px; height: 17px; border-radius: 4px; object-fit: cover; display: grid; place-items: center; }
 .mini-art.letter { background: var(--letter, var(--accent)); color: white; font-size: 11px; font-weight: 600; }
-.mini-text { position: absolute; inset: 4px 35px auto 12px; display: flex; flex-direction: column; text-align: left; }
+.mini-text { position: absolute; inset: 2px 35px auto 14px; height: 32px; display: flex; flex-direction: column; justify-content: center; text-align: left; }
 .mini-title, .mini-sub { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 16px; }
 .mini-title { font-size: 13px; font-weight: 530; }
 .mini-sub { font-size: 11px; opacity: .68; }
 .mini-controls { flex: 1; display: flex; align-items: center; justify-content: space-between; }
 .mini-controls .mini-btn { margin-left: auto; }
-.mini-btn svg { width: 17px; height: 17px; stroke-width: 1.8; }
+.mini-btn svg { width: 17px; height: 17px; }
+.mini-btn:disabled { opacity: .22; pointer-events: none; }
+.mini-volume svg { width: 20px; height: 20px; }
+.mini-btn .waves { stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; fill: none; }
+.mini-btn.muted .waves { display: none; }
 .mini-btn.muted { position: relative; opacity: .48; }
 .mini-btn.muted::after { content: ""; position: absolute; width: 20px; height: 2px; background: currentColor; transform: rotate(-45deg); }
-.mini-dismiss { position: absolute; top: 4px; right: 6px; opacity: .65; }
+.mini-dismiss { position: absolute; top: 2px; right: 8px; opacity: .65; }
 .mini-dismiss svg { width: 13px; height: 13px; }
 .mini-card button:hover { background: color-mix(in srgb, currentColor 9%, transparent); }
 .mini-player:not(:hover, :focus-within) :is(.mini-card ~ .mini-card, .mini-text, .mini-dismiss) { display: none; }
@@ -1664,7 +1854,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   content: ""; position: absolute; inset: -6px 6px 0;
   background: color-mix(in srgb, var(--panel) 75%, transparent); border-radius: 10px;
 }
-.mini-player:is(:hover, :focus-within) .mini-card { padding-top: 36px; }
+.mini-player:is(:hover, :focus-within) .mini-card { padding-top: 34px; }
 .mini-player:is(:hover, :focus-within) .mini-deck { background: var(--frame); box-shadow: 0 3px 18px #0002; }
 /* Give the scrollable stack room for whole cards, including their gaps. */
 @media (max-height: 480px) { .mini-deck { max-height: 214px; } }
@@ -1684,10 +1874,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .toast-pill {
   padding: 8px 14px;
   border-radius: 999px;
-  background: var(--panel);
-  color: var(--panel-fg);
-  border: 1px solid var(--panel-edge);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  max-width: min(420px,100vw - 32px);
   font-size: 12.5px;
   font-weight: 500;
 }
@@ -1778,7 +1965,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    too. The whole card's shadow (.card-edge) stands down meanwhile, so the outer sides aren't shadowed twice. */
 .arcadia { --m-split-gap: 8px; --pane-shadow: 0 1px 7px rgba(0, 0, 0, 0.25); }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --pane-shadow: 0 0 #0000; }
-.arcadia:has(.page[m-split]) { --card-edge-a: 0; }
+.arcadia:has(> .page[m-split]) { --card-edge-a: 0; }
 .arcadia m-pane { border-radius: var(--card-radius); box-shadow: var(--pane-shadow); --m-pane-ground: var(--frame); }
 .arcadia m-divider { background: var(--frame); }
 .arcadia m-divider::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 36px; border-radius: 2px; transform: translate(-50%, -50%); background: color-mix(in srgb, currentColor 22%, transparent); transition: transform .12s; }
@@ -1924,11 +2111,6 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .li .pk { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
 .lib-label { font-size: 11px; line-height: 13px; font-weight: 700; color: var(--lib-label); white-space: nowrap; }
 .lib-section.active .lib-label { color: var(--lib-label-on); }
-:is(.lib-section, .lib-empty):not([data-icon="media"]) .li-media,
-:is(.lib-section, .lib-empty):not([data-icon="downloads"]) .li-downloads,
-:is(.lib-section, .lib-empty):not([data-icon="spaces"]) .li-spaces,
-:is(.lib-section, .lib-empty):not([data-icon="boosts"]) .li-boosts,
-:is(.lib-section, .lib-empty):not([data-icon="archive"]) .li-archive { display: none; }
 /* The Library icons' motion (generated from Arc's measured motion; see above). */
 
 .ai-downloads-shaft{transform-origin:0 63.422px}.ai-downloads-head{transform-origin:47.803px 0}
@@ -1947,6 +2129,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-section.active{transition:--sel 566.67ms linear}.lib-section.active[data-icon="boosts"]{transition-duration:733.34ms}
 
 
+/* Layers following the same motion use the same keyframes. */
 @keyframes ai-screenshots-5-c{0%{transform:matrix(1,0,0,1,0,0);}1.471%{transform:matrix(1,0.0013,-0.0013,1,0.11,0.04);}2.941%{transform:matrix(1,0.0049,-0.0049,1,0.4,0.08);}4.412%{transform:matrix(0.9999,0.0106,-0.0106,0.9999,0.84,0.08);}5.882%{transform:matrix(0.9998,0.0182,-0.0182,0.9998,1.4,0.04);}7.353%{transform:matrix(0.9996,0.0273,-0.0273,0.9996,2.07,-0.06);}8.824%{transform:matrix(0.9993,0.0377,-0.0377,0.9993,2.83,-0.19);}11.765%{transform:matrix(0.9981,0.0614,-0.0614,0.9981,4.55,-0.55);}17.647%{transform:matrix(0.9936,0.1128,-0.1128,0.9936,8.38,-1.27);}20.589%{transform:matrix(0.9907,0.1364,-0.1364,0.9907,10.2,-1.48);}22.059%{transform:matrix(0.9892,0.1467,-0.1467,0.9892,11.03,-1.52);}23.53%{transform:matrix(0.9878,0.1557,-0.1557,0.9878,11.76,-1.51);}25%{transform:matrix(0.9866,0.1632,-0.1632,0.9866,12.39,-1.45);}26.471%{transform:matrix(0.9856,0.1688,-0.1688,0.9856,12.89,-1.35);}27.942%{transform:matrix(0.985,0.1724,-0.1724,0.985,13.23,-1.22);}29.412%{transform:matrix(0.9848,0.1736,-0.1736,0.9848,13.36,-1.14);}30.883%{transform:matrix(0.9852,0.1714,-0.1714,0.9852,13.21,-1.04);}32.354%{transform:matrix(0.9863,0.165,-0.165,0.9863,12.78,-0.75);}33.824%{transform:matrix(0.9879,0.1548,-0.1548,0.9879,12.1,-0.29);}35.294%{transform:matrix(0.99,0.1412,-0.1412,0.99,11.2,0.34);}36.765%{transform:matrix(0.9922,0.1246,-0.1246,0.9922,10.12,1.01);}38.236%{transform:matrix(0.9944,0.1055,-0.1055,0.9944,8.88,1.61);}39.706%{transform:matrix(0.9964,0.0843,-0.0843,0.9964,7.53,2.17);}42.647%{transform:matrix(0.9993,0.037,-0.037,0.9993,4.59,3.2);}45.589%{transform:matrix(0.9999,-0.0138,0.0138,0.9999,1.55,4.11);}48.529%{transform:matrix(0.9979,-0.0645,0.0645,0.9979,-1.36,4.83);}50.001%{transform:matrix(0.996,-0.0888,0.0888,0.996,-2.7,5.08);}51.471%{transform:matrix(0.9937,-0.1117,0.1117,0.9937,-3.95,5.24);}52.941%{transform:matrix(0.9911,-0.1329,0.1329,0.9911,-5.09,5.28);}54.412%{transform:matrix(0.9884,-0.152,0.152,0.9884,-6.1,5.19);}55.883%{transform:matrix(0.9857,-0.1685,0.1685,0.9857,-6.96,4.94);}57.353%{transform:matrix(0.9833,-0.182,0.182,0.9833,-7.67,4.52);}58.824%{transform:matrix(0.9814,-0.1922,0.1922,0.9814,-8.22,3.91);}60.294%{transform:matrix(0.9801,-0.1986,0.1986,0.9801,-8.58,3.14);}61.765%{transform:matrix(0.9796,-0.2008,0.2008,0.9796,-8.75,2.24);}63.236%{transform:matrix(0.9808,-0.195,0.195,0.9808,-8.55,1.08);}64.706%{transform:matrix(0.9835,-0.1807,0.1807,0.9835,-7.95,-0.34);}66.176%{transform:matrix(0.987,-0.1608,0.1608,0.987,-7.06,-1.87);}67.647%{transform:matrix(0.9906,-0.1369,0.1369,0.9906,-5.95,-3.42);}69.118%{transform:matrix(0.9939,-0.1102,0.1102,0.9939,-4.66,-4.92);}70.588%{transform:matrix(0.9967,-0.0817,0.0817,0.9967,-3.24,-6.33);}72.059%{transform:matrix(0.9986,-0.0521,0.0521,0.9986,-1.72,-7.63);}73.53%{transform:matrix(0.9997,-0.0223,0.0223,0.9997,-0.13,-8.78);}75%{transform:matrix(1,0.0066,-0.0066,1,1.45,-9.73);}76.471%{transform:matrix(0.9994,0.0334,-0.0334,0.9994,2.95,-10.45);}77.941%{transform:matrix(0.9985,0.0553,-0.0553,0.9985,4.19,-10.82);}79.412%{transform:matrix(0.9978,0.0662,-0.0662,0.9978,4.78,-10.56);}80.883%{transform:matrix(0.998,0.0638,-0.0638,0.998,4.55,-9.59);}86.765%{transform:matrix(0.9991,0.0432,-0.0432,0.9991,3.01,-5.16);}88.235%{transform:matrix(0.9993,0.0374,-0.0374,0.9993,2.59,-4.09);}89.706%{transform:matrix(0.9995,0.0316,-0.0316,0.9995,2.18,-3.09);}91.177%{transform:matrix(0.9997,0.0259,-0.0259,0.9997,1.77,-2.16);}92.647%{transform:matrix(0.9998,0.0203,-0.0203,0.9998,1.38,-1.34);}94.118%{transform:matrix(0.9999,0.0149,-0.0149,0.9999,1.01,-0.65);}95.588%{transform:matrix(1,0.0099,-0.0099,1,0.66,-0.12);}97.059%{transform:matrix(1,0.0054,-0.0054,1,0.35,0.2);}98.53%{transform:matrix(1,0.0018,-0.0018,1,0.11,0.27);}100%{transform:matrix(1,0,0,1,0,0);}}
 .lib-section .ai-screenshots-5{animation:ai-screenshots-5-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
 
@@ -1980,8 +2163,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-section .ai-downloads-2{animation:ai-downloads-2-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
 
 
-@keyframes ai-downloads-1-c{0%{transform:matrix(1,0,0,1,0,0);}1.471%{transform:matrix(1,0,0,1,0,0.04);}2.941%{transform:matrix(1,0,0,1,0,0.16);}5.882%{transform:matrix(1,0,0,1,0,0.55);}17.647%{transform:matrix(1,0,0,1,0,2.94);}20.589%{transform:matrix(1,0,0,1,0,3.35);}22.059%{transform:matrix(1,0,0,1,0,3.47);}23.53%{transform:matrix(1,0,0,1,0,3.51);}25%{transform:matrix(1,0,0,1,0,3.45);}26.471%{transform:matrix(1,0,0,1,0,3.28);}27.942%{transform:matrix(1,0,0,1,0,2.98);}29.412%{transform:matrix(1,0,0,1,0,2.5);}30.883%{transform:matrix(1,0,0,1,0,1.67);}32.354%{transform:matrix(1,0,0,1,0,0.4);}33.824%{transform:matrix(1,0,0,1,0,-1.15);}35.294%{transform:matrix(1,0,0,1,0,-2.78);}36.765%{transform:matrix(1,0,0,1,0,-4.33);}38.236%{transform:matrix(1,0,0,1,0,-5.73);}39.706%{transform:matrix(1,0,0,1,0,-6.95);}41.177%{transform:matrix(1,0,0,1,0,-7.99);}42.647%{transform:matrix(1,0,0,1,0,-8.86);}44.118%{transform:matrix(1,0,0,1,0,-9.57);}45.589%{transform:matrix(1,0,0,1,0,-10.15);}47.059%{transform:matrix(1,0,0,1,0,-10.61);}48.529%{transform:matrix(1,0,0,1,0,-10.96);}50.001%{transform:matrix(1,0,0,1,0,-11.21);}51.471%{transform:matrix(1,0,0,1,0,-11.37);}52.941%{transform:matrix(1,0,0,1,0,-11.46);}54.412%{transform:matrix(1,0,0,1,0,-11.47);}55.883%{transform:matrix(1,0,0,1,0,-11.41);}57.353%{transform:matrix(1,0,0,1,0,-11.28);}58.824%{transform:matrix(1,0,0,1,0,-11.09);}60.294%{transform:matrix(1,0,0,1,0,-10.82);}61.765%{transform:matrix(1,0,0,1,0,-10.49);}63.236%{transform:matrix(1,0,0,1,0,-10.1);}64.706%{transform:matrix(1,0,0,1,0,-9.64);}66.176%{transform:matrix(1,0,0,1,0,-9.12);}69.118%{transform:matrix(1,0,0,1,0,-7.89);}72.059%{transform:matrix(1,0,0,1,0,-6.45);}75%{transform:matrix(1,0,0,1,0,-4.81);}80.883%{transform:matrix(1,0,0,1,0,-1.26);}82.353%{transform:matrix(1,0,0,1,0,-0.42);}83.823%{transform:matrix(1,0,0,1,0,0.32);}85.294%{transform:matrix(1,0,0,1,0,0.85);}86.765%{transform:matrix(1,0,0,1,0,1);}89.706%{transform:matrix(1,0,0,1,0,0.92);}100%{transform:matrix(1,0,0,1,0,0);}}
-.lib-section .ai-downloads-1{animation:ai-downloads-1-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
+.lib-section .ai-downloads-1{animation:ai-downloads-2-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
 
 
 @keyframes ai-downloads-0-c{0%{transform:matrix(1,0,0,1,0,0);}1.471%{transform:matrix(1,0,0,1,0,0.09);}2.941%{transform:matrix(1,0,0,1,0,0.35);}4.412%{transform:matrix(1,0,0,1,0,0.75);}5.882%{transform:matrix(1,0,0,1,0,1.27);}7.353%{transform:matrix(1,0,0,1,0,1.9);}8.824%{transform:matrix(1,0,0,1,0,2.6);}11.765%{transform:matrix(1,0,0,1,0,4.17);}17.647%{transform:matrix(1,0,0,1,0,7.47);}19.118%{transform:matrix(1,0,0,1,0,8.22);}20.589%{transform:matrix(1,0,0,1,0,8.89);}22.059%{transform:matrix(1,0,0,1,0,9.48);}23.53%{transform:matrix(1,0,0,1,0,9.94);}25%{transform:matrix(1,0,0,1,0,10.26);}26.471%{transform:matrix(1,0,0,1,0,10.4);}27.942%{transform:matrix(1,0,0,1,0,10.32);}29.412%{transform:matrix(1,0,0,1,0,10);}30.883%{transform:matrix(1,0,0,1,0,9.46);}32.354%{transform:matrix(1,0,0,1,0,8.77);}33.824%{transform:matrix(1,0,0,1,0,7.89);}35.294%{transform:matrix(1,0,0,1,0,6.8);}36.765%{transform:matrix(1,0,0,1,0,5.49);}38.236%{transform:matrix(1,0,0,1,0,3.96);}39.706%{transform:matrix(1,0,0,1,0,2.22);}42.647%{transform:matrix(1,0,0,1,0,-1.55);}44.118%{transform:matrix(1,0,0,1,0,-3.36);}45.589%{transform:matrix(1,0,0,1,0,-4.98);}47.059%{transform:matrix(1,0,0,1,0,-6.38);}48.529%{transform:matrix(1,0,0,1,0,-7.55);}50.001%{transform:matrix(1,0,0,1,0,-8.49);}51.471%{transform:matrix(1,0,0,1,0,-9.24);}52.941%{transform:matrix(1,0,0,1,0,-9.82);}54.412%{transform:matrix(1,0,0,1,0,-10.25);}55.883%{transform:matrix(1,0,0,1,0,-10.55);}57.353%{transform:matrix(1,0,0,1,0,-10.74);}58.824%{transform:matrix(1,0,0,1,0,-10.83);}60.294%{transform:matrix(1,0,0,1,0,-10.83);}61.765%{transform:matrix(1,0,0,1,0,-10.71);}63.236%{transform:matrix(1,0,0,1,0,-10.49);}64.706%{transform:matrix(1,0,0,1,0,-10.17);}66.176%{transform:matrix(1,0,0,1,0,-9.75);}67.647%{transform:matrix(1,0,0,1,0,-9.25);}69.118%{transform:matrix(1,0,0,1,0,-8.66);}70.588%{transform:matrix(1,0,0,1,0,-7.99);}72.059%{transform:matrix(1,0,0,1,0,-7.24);}75%{transform:matrix(1,0,0,1,0,-5.57);}82.353%{transform:matrix(1,0,0,1,0,-0.78);}83.823%{transform:matrix(1,0,0,1,0,0.06);}85.294%{transform:matrix(1,0,0,1,0,0.66);}86.765%{transform:matrix(1,0,0,1,0,0.83);}88.235%{transform:matrix(1,0,0,1,0,0.85);}92.647%{transform:matrix(1,0,0,1,0,0.61);}100%{transform:matrix(1,0,0,1,0,0);}}
@@ -2006,8 +2188,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-section .ai-spaces-1{animation:ai-spaces-1-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
 
 
-@keyframes ai-spaces-0-c{0%{transform:matrix(1,0,0,1,0,0);}1.471%{transform:matrix(1,-0.0006,0.0006,1,-0.05,0.06);}2.941%{transform:matrix(1,-0.0024,0.0024,1,-0.19,0.25);}4.412%{transform:matrix(1,-0.0053,0.0053,1,-0.4,0.55);}5.882%{transform:matrix(1,-0.0091,0.0091,1,-0.69,0.94);}7.353%{transform:matrix(0.9999,-0.0136,0.0136,0.9999,-1.03,1.41);}10.294%{transform:matrix(0.9997,-0.0246,0.0246,0.9997,-1.85,2.55);}19.118%{transform:matrix(0.998,-0.0626,0.0626,0.998,-4.61,6.58);}22.059%{transform:matrix(0.9973,-0.0736,0.0736,0.9973,-5.38,7.76);}23.53%{transform:matrix(0.997,-0.0781,0.0781,0.997,-5.7,8.25);}25%{transform:matrix(0.9966,-0.0819,0.0819,0.9966,-5.96,8.67);}26.471%{transform:matrix(0.9964,-0.0847,0.0847,0.9964,-6.16,8.98);}27.942%{transform:matrix(0.9962,-0.0865,0.0865,0.9962,-6.29,9.17);}29.412%{transform:matrix(0.9962,-0.0872,0.0872,0.9962,-6.33,9.24);}30.883%{transform:matrix(0.9968,-0.0805,0.0805,0.9968,-5.87,8.44);}32.354%{transform:matrix(0.9981,-0.0617,0.0617,0.9981,-4.54,6.18);}33.824%{transform:matrix(0.9995,-0.0325,0.0325,0.9995,-2.43,2.72);}35.294%{transform:matrix(1,0.0054,-0.0054,1,0.41,-1.68);}36.765%{transform:matrix(0.9987,0.0502,-0.0502,0.9987,3.91,-6.73);}38.236%{transform:matrix(0.995,0.1001,-0.1001,0.995,8,-12.18);}39.706%{transform:matrix(0.9882,0.1532,-0.1532,0.9882,12.55,-17.78);}41.177%{transform:matrix(0.9782,0.2076,-0.2076,0.9782,17.45,-23.29);}42.647%{transform:matrix(0.9653,0.2612,-0.2612,0.9653,22.52,-28.53);}44.118%{transform:matrix(0.9499,0.3125,-0.3125,0.9499,27.6,-33.34);}45.589%{transform:matrix(0.9331,0.3597,-0.3597,0.9331,32.47,-37.58);}47.059%{transform:matrix(0.916,0.4011,-0.4011,0.916,36.94,-41.18);}48.529%{transform:matrix(0.9002,0.4356,-0.4356,0.9002,40.77,-44.06);}50.001%{transform:matrix(0.887,0.4617,-0.4617,0.887,43.77,-46.18);}51.471%{transform:matrix(0.8782,0.4783,-0.4783,0.8782,45.71,-47.5);}52.941%{transform:matrix(0.875,0.4842,-0.4842,0.875,46.41,-47.96);}54.412%{transform:matrix(0.8757,0.4829,-0.4829,0.8757,46.25,-47.86);}55.883%{transform:matrix(0.8777,0.4792,-0.4792,0.8777,45.82,-47.56);}57.353%{transform:matrix(0.881,0.4732,-0.4732,0.881,45.11,-47.07);}58.824%{transform:matrix(0.8853,0.465,-0.465,0.8853,44.16,-46.4);}60.294%{transform:matrix(0.8906,0.4549,-0.4549,0.8906,42.98,-45.56);}61.765%{transform:matrix(0.8966,0.4428,-0.4428,0.8966,41.6,-44.56);}63.236%{transform:matrix(0.9033,0.429,-0.429,0.9033,40.03,-43.39);}64.706%{transform:matrix(0.9105,0.4136,-0.4136,0.9105,38.31,-42.07);}66.176%{transform:matrix(0.918,0.3967,-0.3967,0.918,36.45,-40.6);}67.647%{transform:matrix(0.9256,0.3785,-0.3785,0.9256,34.48,-38.99);}69.118%{transform:matrix(0.9333,0.3591,-0.3591,0.9333,32.41,-37.24);}70.588%{transform:matrix(0.9409,0.3386,-0.3386,0.9409,30.27,-35.38);}72.059%{transform:matrix(0.9483,0.3173,-0.3173,0.9483,28.09,-33.4);}73.53%{transform:matrix(0.9554,0.2954,-0.2954,0.9554,25.87,-31.32);}75%{transform:matrix(0.9621,0.2728,-0.2728,0.9621,23.65,-29.16);}77.941%{transform:matrix(0.9739,0.2271,-0.2271,0.9739,19.26,-24.64);}79.412%{transform:matrix(0.9789,0.2041,-0.2041,0.9789,17.13,-22.33);}80.883%{transform:matrix(0.9834,0.1815,-0.1815,0.9834,15.07,-20);}82.353%{transform:matrix(0.9872,0.1593,-0.1593,0.9872,13.08,-17.68);}83.823%{transform:matrix(0.9905,0.1377,-0.1377,0.9905,11.2,-15.4);}85.294%{transform:matrix(0.9931,0.117,-0.117,0.9931,9.42,-13.17);}86.765%{transform:matrix(0.9952,0.0974,-0.0974,0.9952,7.76,-11.03);}88.235%{transform:matrix(0.9969,0.0789,-0.0789,0.9969,6.24,-9);}89.706%{transform:matrix(0.9981,0.062,-0.062,0.9981,4.86,-7.1);}91.177%{transform:matrix(0.9989,0.0467,-0.0467,0.9989,3.63,-5.37);}92.647%{transform:matrix(0.9994,0.0332,-0.0332,0.9994,2.56,-3.84);}94.118%{transform:matrix(0.9998,0.0217,-0.0217,0.9998,1.67,-2.52);}95.588%{transform:matrix(0.9999,0.0125,-0.0125,0.9999,0.96,-1.46);}97.059%{transform:matrix(1,0.0057,-0.0057,1,0.43,-0.66);}98.53%{transform:matrix(1,0.0014,-0.0014,1,0.11,-0.17);}100%{transform:matrix(1,0,0,1,0,0);}}
-.lib-section .ai-spaces-0{animation:ai-spaces-0-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
+.lib-section .ai-spaces-0{animation:ai-spaces-1-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
 
 @keyframes ai-boosts-head-c{0%{transform:rotate(0deg)}22.728%{transform:rotate(0deg)}47.727%{transform:rotate(0deg)}59.091%{transform:rotate(-14.5deg)}95.455%{transform:rotate(0deg)}100%{transform:rotate(0deg)}}
 .lib-section .ai-boosts-head{animation:ai-boosts-head-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
@@ -2017,20 +2198,17 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-section .ai-boosts-6{animation:ai-boosts-6-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
 
 
-@keyframes ai-boosts-5-c{0%{transform:matrix(1,0,0,1,0,0);}1.136%{transform:matrix(1,0.0003,-0.0003,1,0.03,0.13);}2.273%{transform:matrix(1,0.0012,-0.0012,1,0.13,0.26);}3.409%{transform:matrix(1,0.0027,-0.0027,1,0.29,0.37);}4.546%{transform:matrix(1,0.0049,-0.0049,1,0.53,0.47);}5.682%{transform:matrix(1,0.0078,-0.0078,1,0.85,0.55);}6.818%{transform:matrix(0.9999,0.0114,-0.0114,0.9999,1.25,0.63);}7.955%{transform:matrix(0.9999,0.016,-0.016,0.9999,1.75,0.69);}9.091%{transform:matrix(0.9998,0.0214,-0.0214,0.9998,2.34,0.74);}10.227%{transform:matrix(0.9996,0.0277,-0.0277,0.9996,3.04,0.77);}11.364%{transform:matrix(0.9994,0.0351,-0.0351,0.9994,3.85,0.8);}12.5%{transform:matrix(0.9991,0.0436,-0.0436,0.9991,4.79,0.81);}13.637%{transform:matrix(0.9986,0.0532,-0.0532,0.9986,5.85,0.82);}14.773%{transform:matrix(0.9979,0.0641,-0.0641,0.9979,7.06,0.82);}15.909%{transform:matrix(0.9971,0.0762,-0.0762,0.9971,8.4,0.81);}17.046%{transform:matrix(0.996,0.0896,-0.0896,0.996,9.89,0.81);}18.182%{transform:matrix(0.9945,0.1043,-0.1043,0.9945,11.52,0.82);}19.318%{transform:matrix(0.9928,0.12,-0.12,0.9928,13.27,0.84);}22.728%{transform:matrix(0.9856,0.1692,-0.1692,0.9856,18.79,1.02);}23.864%{transform:matrix(0.983,0.1839,-0.1839,0.983,20.44,1.12);}25%{transform:matrix(0.9806,0.1959,-0.1959,0.9806,21.81,1.22);}26.137%{transform:matrix(0.9788,0.2046,-0.2046,0.9788,22.8,1.3);}27.273%{transform:matrix(0.9778,0.2094,-0.2094,0.9778,23.34,1.35);}28.409%{transform:matrix(0.9777,0.2102,-0.2102,0.9777,23.43,1.35);}29.546%{transform:matrix(0.9783,0.2071,-0.2071,0.9783,23.08,1.3);}30.682%{transform:matrix(0.9799,0.1994,-0.1994,0.9799,22.2,1.19);}31.819%{transform:matrix(0.9824,0.1867,-0.1867,0.9824,20.76,1.02);}32.955%{transform:matrix(0.9855,0.1699,-0.1699,0.9855,18.87,0.65);}34.091%{transform:matrix(0.9887,0.1497,-0.1497,0.9887,16.6,-0.01);}35.227%{transform:matrix(0.9919,0.1269,-0.1269,0.9919,14.05,-0.89);}36.364%{transform:matrix(0.9948,0.1019,-0.1019,0.9948,11.25,-1.91);}37.5%{transform:matrix(0.9972,0.0752,-0.0752,0.9972,8.28,-3);}38.636%{transform:matrix(0.9989,0.0471,-0.0471,0.9989,5.18,-4.1);}39.773%{transform:matrix(0.9998,0.0181,-0.0181,0.9998,1.99,-5.13);}40.909%{transform:matrix(0.9999,-0.0114,0.0114,0.9999,-1.25,-6.05);}42.046%{transform:matrix(0.9991,-0.0412,0.0412,0.9991,-4.5,-6.8);}43.182%{transform:matrix(0.9975,-0.0709,0.0709,0.9975,-7.72,-7.33);}44.318%{transform:matrix(0.995,-0.1001,0.1001,0.995,-10.87,-7.59);}45.455%{transform:matrix(0.9917,-0.1286,0.1286,0.9917,-13.93,-7.55);}46.591%{transform:matrix(0.9878,-0.1559,0.1559,0.9878,-16.85,-7.17);}47.727%{transform:matrix(0.9833,-0.1819,0.1819,0.9833,-19.61,-6.4);}48.864%{transform:matrix(0.9786,-0.206,0.206,0.9786,-22.16,-5.38);}50%{transform:matrix(0.9737,-0.2279,0.2279,0.9737,-24.48,-4.26);}51.137%{transform:matrix(0.9689,-0.2473,0.2473,0.9689,-26.52,-3.07);}52.273%{transform:matrix(0.9646,-0.2637,0.2637,0.9646,-28.23,-1.85);}53.409%{transform:matrix(0.961,-0.2764,0.2764,0.961,-29.56,-0.66);}54.545%{transform:matrix(0.9585,-0.285,0.285,0.9585,-30.45,0.45);}55.682%{transform:matrix(0.9569,-0.2903,0.2903,0.9569,-31.01,1.48);}56.819%{transform:matrix(0.9558,-0.2939,0.2939,0.9558,-31.38,2.48);}57.954%{transform:matrix(0.9553,-0.2955,0.2955,0.9553,-31.55,3.42);}59.091%{transform:matrix(0.9555,-0.2951,0.2951,0.9555,-31.5,4.25);}60.227%{transform:matrix(0.9563,-0.2925,0.2925,0.9563,-31.23,4.95);}61.364%{transform:matrix(0.9578,-0.2875,0.2875,0.9578,-30.71,5.49);}62.5%{transform:matrix(0.96,-0.2801,0.2801,0.96,-29.94,5.85);}63.636%{transform:matrix(0.9628,-0.2702,0.2702,0.9628,-28.91,6.03);}64.773%{transform:matrix(0.9662,-0.2578,0.2578,0.9662,-27.62,6.04);}65.909%{transform:matrix(0.97,-0.243,0.243,0.97,-26.06,5.88);}67.046%{transform:matrix(0.9741,-0.226,0.226,0.9741,-24.28,5.58);}68.182%{transform:matrix(0.9783,-0.2071,0.2071,0.9783,-22.29,5.16);}69.318%{transform:matrix(0.9824,-0.1869,0.1869,0.9824,-20.15,4.66);}72.727%{transform:matrix(0.9923,-0.1238,0.1238,0.9923,-13.41,3);}73.863%{transform:matrix(0.9946,-0.1039,0.1039,0.9946,-11.27,2.46);}75%{transform:matrix(0.9964,-0.0853,0.0853,0.9964,-9.27,1.96);}76.137%{transform:matrix(0.9977,-0.0684,0.0684,0.9977,-7.44,1.5);}77.273%{transform:matrix(0.9986,-0.0533,0.0533,0.9986,-5.81,1.13);}78.409%{transform:matrix(0.9992,-0.0401,0.0401,0.9992,-4.38,0.82);}79.545%{transform:matrix(0.9996,-0.0289,0.0289,0.9996,-3.16,0.57);}80.682%{transform:matrix(0.9998,-0.0197,0.0197,0.9998,-2.15,0.38);}81.819%{transform:matrix(0.9999,-0.0124,0.0124,0.9999,-1.35,0.23);}82.954%{transform:matrix(1,-0.0068,0.0068,1,-0.74,0.13);}84.091%{transform:matrix(1,-0.003,0.003,1,-0.32,0.05);}85.227%{transform:matrix(1,-0.0007,0.0007,1,-0.08,0.01);}86.364%{transform:matrix(1,0,0,1,0,0);}100%{transform:matrix(1,0,0,1,0,0);}}
-.lib-section .ai-boosts-5{animation:ai-boosts-5-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
+.lib-section .ai-boosts-5{animation:ai-boosts-6-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
 
 
 @keyframes ai-boosts-4-c{0%{transform:matrix(1,0,0,1,0,0);}11.364%{transform:matrix(1,0,0,1,0,0);}12.5%{transform:matrix(1,-0.0005,0.0005,1,-0.03,0.06);}13.637%{transform:matrix(1,-0.0018,0.0018,1,-0.11,0.22);}14.773%{transform:matrix(1,-0.0041,0.0041,1,-0.26,0.49);}15.909%{transform:matrix(1,-0.0072,0.0072,1,-0.46,0.85);}17.046%{transform:matrix(0.9999,-0.0113,0.0113,0.9999,-0.71,1.32);}18.182%{transform:matrix(0.9999,-0.0163,0.0163,0.9999,-1.02,1.87);}19.318%{transform:matrix(0.9998,-0.0222,0.0222,0.9998,-1.38,2.51);}20.455%{transform:matrix(0.9996,-0.0289,0.0289,0.9996,-1.8,3.23);}21.591%{transform:matrix(0.9993,-0.0364,0.0364,0.9993,-2.25,4.03);}22.728%{transform:matrix(0.999,-0.0446,0.0446,0.999,-2.75,4.89);}25%{transform:matrix(0.998,-0.0629,0.0629,0.998,-3.85,6.76);}29.546%{transform:matrix(0.9947,-0.1028,0.1028,0.9947,-6.17,10.72);}30.682%{transform:matrix(0.9937,-0.1122,0.1122,0.9937,-6.7,11.64);}31.819%{transform:matrix(0.9927,-0.1208,0.1208,0.9927,-7.18,12.47);}32.955%{transform:matrix(0.9917,-0.1282,0.1282,0.9917,-7.58,13.18);}34.091%{transform:matrix(0.991,-0.134,0.134,0.991,-7.9,13.74);}35.227%{transform:matrix(0.9905,-0.1378,0.1378,0.9905,-8.11,14.1);}36.364%{transform:matrix(0.9903,-0.1392,0.1392,0.9903,-8.19,14.23);}37.5%{transform:matrix(0.9906,-0.1366,0.1366,0.9906,-8.05,13.98);}38.636%{transform:matrix(0.9915,-0.1304,0.1304,0.9915,-7.71,13.34);}39.773%{transform:matrix(0.9925,-0.1218,0.1218,0.9925,-7.23,12.41);}40.909%{transform:matrix(0.9938,-0.1115,0.1115,0.9938,-6.66,11.26);}42.046%{transform:matrix(0.995,-0.1,0.1,0.995,-6,9.94);}43.182%{transform:matrix(0.9962,-0.0874,0.0874,0.9962,-5.28,8.46);}44.318%{transform:matrix(0.9973,-0.0741,0.0741,0.9973,-4.51,6.88);}45.455%{transform:matrix(0.9982,-0.0601,0.0601,0.9982,-3.68,5.21);}47.727%{transform:matrix(0.9995,-0.0307,0.0307,0.9995,-1.91,1.71);}51.137%{transform:matrix(0.9999,0.0156,-0.0156,0.9999,0.99,-3.64);}53.409%{transform:matrix(0.9989,0.0472,-0.0472,0.9989,3.05,-7.05);}54.545%{transform:matrix(0.998,0.0629,-0.0629,0.998,4.1,-8.66);}55.682%{transform:matrix(0.9969,0.0786,-0.0786,0.9969,5.15,-10.2);}56.819%{transform:matrix(0.9956,0.0939,-0.0939,0.9956,6.21,-11.64);}57.954%{transform:matrix(0.994,0.109,-0.109,0.994,7.25,-12.98);}59.091%{transform:matrix(0.9924,0.1234,-0.1234,0.9924,8.27,-14.2);}60.227%{transform:matrix(0.9905,0.1372,-0.1372,0.9905,9.25,-15.29);}61.364%{transform:matrix(0.9887,0.1497,-0.1497,0.9887,10.15,-16.23);}62.5%{transform:matrix(0.9871,0.1602,-0.1602,0.9871,10.92,-16.97);}63.636%{transform:matrix(0.986,0.1668,-0.1668,0.986,11.4,-17.42);}64.773%{transform:matrix(0.9861,0.1664,-0.1664,0.9861,11.37,-17.41);}65.909%{transform:matrix(0.9867,0.1623,-0.1623,0.9867,11.07,-17.14);}67.046%{transform:matrix(0.9877,0.1565,-0.1565,0.9877,10.65,-16.68);}68.182%{transform:matrix(0.9887,0.1497,-0.1497,0.9887,10.15,-16.07);}69.318%{transform:matrix(0.9898,0.1422,-0.1422,0.9898,9.6,-15.32);}70.455%{transform:matrix(0.991,0.134,-0.134,0.991,9.02,-14.43);}71.591%{transform:matrix(0.9921,0.1255,-0.1255,0.9921,8.42,-13.43);}72.727%{transform:matrix(0.9932,0.1166,-0.1166,0.9932,7.79,-12.34);}78.409%{transform:matrix(0.9976,0.0689,-0.0689,0.9976,4.5,-6.32);}79.545%{transform:matrix(0.9983,0.0589,-0.0589,0.9983,3.83,-5.2);}80.682%{transform:matrix(0.9988,0.0489,-0.0489,0.9988,3.16,-4.14);}81.819%{transform:matrix(0.9992,0.0388,-0.0388,0.9992,2.5,-3.15);}82.954%{transform:matrix(0.9996,0.0288,-0.0288,0.9996,1.84,-2.24);}84.091%{transform:matrix(0.9998,0.0188,-0.0188,0.9998,1.2,-1.41);}85.227%{transform:matrix(1,0.0091,-0.0091,1,0.58,-0.66);}86.364%{transform:matrix(1,0,0,1,0,-0.02);}100%{transform:matrix(1,0,0,1,0,0);}}
 .lib-section .ai-boosts-4{animation:ai-boosts-4-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
 
 
-@keyframes ai-boosts-3-c{0%{transform:matrix(1,0,0,1,0,0);}11.364%{transform:matrix(1,0,0,1,0,0);}12.5%{transform:matrix(1,-0.0005,0.0005,1,-0.03,0.06);}13.637%{transform:matrix(1,-0.0018,0.0018,1,-0.11,0.22);}14.773%{transform:matrix(1,-0.0041,0.0041,1,-0.26,0.49);}15.909%{transform:matrix(1,-0.0072,0.0072,1,-0.46,0.85);}17.046%{transform:matrix(0.9999,-0.0113,0.0113,0.9999,-0.71,1.32);}18.182%{transform:matrix(0.9999,-0.0163,0.0163,0.9999,-1.02,1.87);}19.318%{transform:matrix(0.9998,-0.0222,0.0222,0.9998,-1.38,2.51);}20.455%{transform:matrix(0.9996,-0.0289,0.0289,0.9996,-1.8,3.23);}21.591%{transform:matrix(0.9993,-0.0364,0.0364,0.9993,-2.25,4.03);}22.728%{transform:matrix(0.999,-0.0446,0.0446,0.999,-2.75,4.89);}25%{transform:matrix(0.998,-0.0629,0.0629,0.998,-3.85,6.76);}29.546%{transform:matrix(0.9947,-0.1028,0.1028,0.9947,-6.17,10.72);}30.682%{transform:matrix(0.9937,-0.1122,0.1122,0.9937,-6.7,11.64);}31.819%{transform:matrix(0.9927,-0.1208,0.1208,0.9927,-7.18,12.47);}32.955%{transform:matrix(0.9917,-0.1282,0.1282,0.9917,-7.58,13.18);}34.091%{transform:matrix(0.991,-0.134,0.134,0.991,-7.9,13.74);}35.227%{transform:matrix(0.9905,-0.1378,0.1378,0.9905,-8.11,14.1);}36.364%{transform:matrix(0.9903,-0.1392,0.1392,0.9903,-8.19,14.23);}37.5%{transform:matrix(0.9906,-0.1366,0.1366,0.9906,-8.05,13.98);}38.636%{transform:matrix(0.9915,-0.1304,0.1304,0.9915,-7.71,13.34);}39.773%{transform:matrix(0.9925,-0.1218,0.1218,0.9925,-7.23,12.41);}40.909%{transform:matrix(0.9938,-0.1115,0.1115,0.9938,-6.66,11.26);}42.046%{transform:matrix(0.995,-0.1,0.1,0.995,-6,9.94);}43.182%{transform:matrix(0.9962,-0.0874,0.0874,0.9962,-5.28,8.46);}44.318%{transform:matrix(0.9973,-0.0741,0.0741,0.9973,-4.51,6.88);}45.455%{transform:matrix(0.9982,-0.0601,0.0601,0.9982,-3.68,5.21);}47.727%{transform:matrix(0.9995,-0.0307,0.0307,0.9995,-1.91,1.71);}51.137%{transform:matrix(0.9999,0.0156,-0.0156,0.9999,0.99,-3.64);}53.409%{transform:matrix(0.9989,0.0472,-0.0472,0.9989,3.05,-7.05);}54.545%{transform:matrix(0.998,0.0629,-0.0629,0.998,4.1,-8.66);}55.682%{transform:matrix(0.9969,0.0786,-0.0786,0.9969,5.15,-10.2);}56.819%{transform:matrix(0.9956,0.0939,-0.0939,0.9956,6.21,-11.64);}57.954%{transform:matrix(0.994,0.109,-0.109,0.994,7.25,-12.98);}59.091%{transform:matrix(0.9924,0.1234,-0.1234,0.9924,8.27,-14.2);}60.227%{transform:matrix(0.9905,0.1372,-0.1372,0.9905,9.25,-15.29);}61.364%{transform:matrix(0.9887,0.1497,-0.1497,0.9887,10.15,-16.23);}62.5%{transform:matrix(0.9871,0.1602,-0.1602,0.9871,10.92,-16.97);}63.636%{transform:matrix(0.986,0.1668,-0.1668,0.986,11.4,-17.42);}64.773%{transform:matrix(0.9861,0.1664,-0.1664,0.9861,11.37,-17.41);}65.909%{transform:matrix(0.9867,0.1623,-0.1623,0.9867,11.07,-17.14);}67.046%{transform:matrix(0.9877,0.1565,-0.1565,0.9877,10.65,-16.68);}68.182%{transform:matrix(0.9887,0.1497,-0.1497,0.9887,10.15,-16.07);}69.318%{transform:matrix(0.9898,0.1422,-0.1422,0.9898,9.6,-15.32);}70.455%{transform:matrix(0.991,0.134,-0.134,0.991,9.02,-14.43);}71.591%{transform:matrix(0.9921,0.1255,-0.1255,0.9921,8.42,-13.43);}72.727%{transform:matrix(0.9932,0.1166,-0.1166,0.9932,7.79,-12.34);}78.409%{transform:matrix(0.9976,0.0689,-0.0689,0.9976,4.5,-6.32);}79.545%{transform:matrix(0.9983,0.0589,-0.0589,0.9983,3.83,-5.2);}80.682%{transform:matrix(0.9988,0.0489,-0.0489,0.9988,3.16,-4.14);}81.819%{transform:matrix(0.9992,0.0388,-0.0388,0.9992,2.5,-3.15);}82.954%{transform:matrix(0.9996,0.0288,-0.0288,0.9996,1.84,-2.24);}84.091%{transform:matrix(0.9998,0.0188,-0.0188,0.9998,1.2,-1.41);}85.227%{transform:matrix(1,0.0091,-0.0091,1,0.58,-0.66);}86.364%{transform:matrix(1,0,0,1,0,-0.02);}100%{transform:matrix(1,0,0,1,0,0);}}
-.lib-section .ai-boosts-3{animation:ai-boosts-3-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
+.lib-section .ai-boosts-3{animation:ai-boosts-4-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
 
 
-@keyframes ai-boosts-2-c{0%{transform:matrix(1,0,0,1,0,0);}1.136%{transform:matrix(1,0.0003,-0.0003,1,0.03,0.13);}2.273%{transform:matrix(1,0.0012,-0.0012,1,0.13,0.26);}3.409%{transform:matrix(1,0.0027,-0.0027,1,0.29,0.37);}4.546%{transform:matrix(1,0.0049,-0.0049,1,0.53,0.47);}5.682%{transform:matrix(1,0.0078,-0.0078,1,0.85,0.55);}6.818%{transform:matrix(0.9999,0.0114,-0.0114,0.9999,1.25,0.63);}7.955%{transform:matrix(0.9999,0.016,-0.016,0.9999,1.75,0.69);}9.091%{transform:matrix(0.9998,0.0214,-0.0214,0.9998,2.34,0.74);}10.227%{transform:matrix(0.9996,0.0277,-0.0277,0.9996,3.04,0.77);}11.364%{transform:matrix(0.9994,0.0351,-0.0351,0.9994,3.85,0.8);}12.5%{transform:matrix(0.9991,0.0436,-0.0436,0.9991,4.79,0.81);}13.637%{transform:matrix(0.9986,0.0532,-0.0532,0.9986,5.85,0.82);}14.773%{transform:matrix(0.9979,0.0641,-0.0641,0.9979,7.06,0.82);}15.909%{transform:matrix(0.9971,0.0762,-0.0762,0.9971,8.4,0.81);}17.046%{transform:matrix(0.996,0.0896,-0.0896,0.996,9.89,0.81);}18.182%{transform:matrix(0.9945,0.1043,-0.1043,0.9945,11.52,0.82);}19.318%{transform:matrix(0.9928,0.12,-0.12,0.9928,13.27,0.84);}22.728%{transform:matrix(0.9856,0.1692,-0.1692,0.9856,18.79,1.02);}23.864%{transform:matrix(0.983,0.1839,-0.1839,0.983,20.44,1.12);}25%{transform:matrix(0.9806,0.1959,-0.1959,0.9806,21.81,1.22);}26.137%{transform:matrix(0.9788,0.2046,-0.2046,0.9788,22.8,1.3);}27.273%{transform:matrix(0.9778,0.2094,-0.2094,0.9778,23.34,1.35);}28.409%{transform:matrix(0.9777,0.2102,-0.2102,0.9777,23.43,1.35);}29.546%{transform:matrix(0.9783,0.2071,-0.2071,0.9783,23.08,1.3);}30.682%{transform:matrix(0.9799,0.1994,-0.1994,0.9799,22.2,1.19);}31.819%{transform:matrix(0.9824,0.1867,-0.1867,0.9824,20.76,1.02);}32.955%{transform:matrix(0.9855,0.1699,-0.1699,0.9855,18.87,0.65);}34.091%{transform:matrix(0.9887,0.1497,-0.1497,0.9887,16.6,-0.01);}35.227%{transform:matrix(0.9919,0.1269,-0.1269,0.9919,14.05,-0.89);}36.364%{transform:matrix(0.9948,0.1019,-0.1019,0.9948,11.25,-1.91);}37.5%{transform:matrix(0.9972,0.0752,-0.0752,0.9972,8.28,-3);}38.636%{transform:matrix(0.9989,0.0471,-0.0471,0.9989,5.18,-4.1);}39.773%{transform:matrix(0.9998,0.0181,-0.0181,0.9998,1.99,-5.13);}40.909%{transform:matrix(0.9999,-0.0114,0.0114,0.9999,-1.25,-6.05);}42.046%{transform:matrix(0.9991,-0.0412,0.0412,0.9991,-4.5,-6.8);}43.182%{transform:matrix(0.9975,-0.0709,0.0709,0.9975,-7.72,-7.33);}44.318%{transform:matrix(0.995,-0.1001,0.1001,0.995,-10.87,-7.59);}45.455%{transform:matrix(0.9917,-0.1286,0.1286,0.9917,-13.93,-7.55);}46.591%{transform:matrix(0.9878,-0.1559,0.1559,0.9878,-16.85,-7.17);}47.727%{transform:matrix(0.9833,-0.1819,0.1819,0.9833,-19.61,-6.4);}48.864%{transform:matrix(0.9786,-0.206,0.206,0.9786,-22.16,-5.38);}50%{transform:matrix(0.9737,-0.2279,0.2279,0.9737,-24.48,-4.26);}51.137%{transform:matrix(0.9689,-0.2473,0.2473,0.9689,-26.52,-3.07);}52.273%{transform:matrix(0.9646,-0.2637,0.2637,0.9646,-28.23,-1.85);}53.409%{transform:matrix(0.961,-0.2764,0.2764,0.961,-29.56,-0.66);}54.545%{transform:matrix(0.9585,-0.285,0.285,0.9585,-30.45,0.45);}55.682%{transform:matrix(0.9569,-0.2903,0.2903,0.9569,-31.01,1.48);}56.819%{transform:matrix(0.9558,-0.2939,0.2939,0.9558,-31.38,2.48);}57.954%{transform:matrix(0.9553,-0.2955,0.2955,0.9553,-31.55,3.42);}59.091%{transform:matrix(0.9555,-0.2951,0.2951,0.9555,-31.5,4.25);}60.227%{transform:matrix(0.9563,-0.2925,0.2925,0.9563,-31.23,4.95);}61.364%{transform:matrix(0.9578,-0.2875,0.2875,0.9578,-30.71,5.49);}62.5%{transform:matrix(0.96,-0.2801,0.2801,0.96,-29.94,5.85);}63.636%{transform:matrix(0.9628,-0.2702,0.2702,0.9628,-28.91,6.03);}64.773%{transform:matrix(0.9662,-0.2578,0.2578,0.9662,-27.62,6.04);}65.909%{transform:matrix(0.97,-0.243,0.243,0.97,-26.06,5.88);}67.046%{transform:matrix(0.9741,-0.226,0.226,0.9741,-24.28,5.58);}68.182%{transform:matrix(0.9783,-0.2071,0.2071,0.9783,-22.29,5.16);}69.318%{transform:matrix(0.9824,-0.1869,0.1869,0.9824,-20.15,4.66);}72.727%{transform:matrix(0.9923,-0.1238,0.1238,0.9923,-13.41,3);}73.863%{transform:matrix(0.9946,-0.1039,0.1039,0.9946,-11.27,2.46);}75%{transform:matrix(0.9964,-0.0853,0.0853,0.9964,-9.27,1.96);}76.137%{transform:matrix(0.9977,-0.0684,0.0684,0.9977,-7.44,1.5);}77.273%{transform:matrix(0.9986,-0.0533,0.0533,0.9986,-5.81,1.13);}78.409%{transform:matrix(0.9992,-0.0401,0.0401,0.9992,-4.38,0.82);}79.545%{transform:matrix(0.9996,-0.0289,0.0289,0.9996,-3.16,0.57);}80.682%{transform:matrix(0.9998,-0.0197,0.0197,0.9998,-2.15,0.38);}81.819%{transform:matrix(0.9999,-0.0124,0.0124,0.9999,-1.35,0.23);}82.954%{transform:matrix(1,-0.0068,0.0068,1,-0.74,0.13);}84.091%{transform:matrix(1,-0.003,0.003,1,-0.32,0.05);}85.227%{transform:matrix(1,-0.0007,0.0007,1,-0.08,0.01);}86.364%{transform:matrix(1,0,0,1,0,0);}100%{transform:matrix(1,0,0,1,0,0);}}
-.lib-section .ai-boosts-2{animation:ai-boosts-2-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
+.lib-section .ai-boosts-2{animation:ai-boosts-6-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
 
 @keyframes ai-boosts-1-c{0%{transform:matrix(1,0,0,1,0,0);}22.728%{transform:matrix(1,0,0,1,0,0);}25%{transform:matrix(1,0,0,1,0,0);}26.137%{transform:matrix(1,0,0,1,0,0.11);}27.273%{transform:matrix(1,0,0,1,0,0.39);}28.409%{transform:matrix(1,0,0,1,0,0.78);}29.546%{transform:matrix(1,0,0,1,0,1.25);}31.819%{transform:matrix(1,0,0,1,0,2.37);}38.636%{transform:matrix(1,0,0,1,0,6.15);}39.773%{transform:matrix(1,0,0,1,0,6.71);}40.909%{transform:matrix(1,0,0,1,0,7.2);}42.046%{transform:matrix(1,0,0,1,0,7.56);}43.182%{transform:matrix(1,0,0,1,0,7.66);}44.318%{transform:matrix(1,0,0,1,0,7.14);}45.455%{transform:matrix(1,0,0,1,0,6.09);}46.591%{transform:matrix(1,0,0,1,0,4.8);}47.727%{transform:matrix(1,0,0,1,0,3.37);}53.409%{transform:matrix(1,0,0,1,0,-4.25);}54.545%{transform:matrix(1,0,0,1,0,-5.73);}56.819%{transform:matrix(0.75,0,0,0.75,17,0.71);}57.954%{transform:matrix(0.625,0,0,0.625,25.5,4.02);}59.091%{transform:matrix(0.5,0,0,0.5,34,7.41);}60.227%{transform:matrix(0.375,0,0,0.375,42.5,10.88);}61.364%{transform:matrix(0.25,0,0,0.25,51,14.44);}62.5%{transform:matrix(0.125,0,0,0.125,59.5,18.12);}63.636%{transform:matrix(0,0,0,0,68,21.92);}64.773%{transform:matrix(0,0,0,0,68,21.23);}65.909%{transform:matrix(0,0,0,0,68,20.71);}67.046%{transform:matrix(0,0,0,0,68,20.37);}68.182%{transform:matrix(0,0,0,0,68,20.25);}69.318%{transform:matrix(0,0,0,0,68,20.3);}70.455%{transform:matrix(0,0,0,0,68,20.48);}71.591%{transform:matrix(0,0,0,0,68,20.78);}72.727%{transform:matrix(0,0,0,0,68,21.21);}73.863%{transform:matrix(0,0,0,0,68,21.78);}75%{transform:matrix(0,0,0,0,68,22.48);}76.137%{transform:matrix(0.125,0,0,0.125,59.5,18.68);}77.273%{transform:matrix(0.25,0,0,0.25,51,15);}78.409%{transform:matrix(0.375,0,0,0.375,42.5,11.45);}79.545%{transform:matrix(0.5,0,0,0.5,34,7.99);}84.091%{transform:matrix(1,0,0,1,0,-5.44);}85.227%{transform:matrix(1,0,0,1,0,-4.24);}86.364%{transform:matrix(1,0,0,1,0,-3.15);}87.5%{transform:matrix(1,0,0,1,0,-2.2);}88.636%{transform:matrix(1,0,0,1,0,-1.41);}89.773%{transform:matrix(1,0,0,1,0,-0.79);}90.909%{transform:matrix(1,0,0,1,0,-0.35);}92.046%{transform:matrix(1,0,0,1,0,-0.09);}93.181%{transform:matrix(1,0,0,1,0,0);}100%{transform:matrix(1,0,0,1,0,0);}}
 .lib-section .ai-boosts-1{animation:ai-boosts-1-c 733.34ms linear paused both;animation-delay:calc(var(--sel) * -733.34ms)}
@@ -2066,8 +2244,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 @keyframes ai-archive-3-c{0%{transform:matrix(1,0,0,1,0,0);}1.471%{transform:matrix(1,0,0,1,0,0.14);}2.941%{transform:matrix(1,0,0,1,0,0.48);}4.412%{transform:matrix(1,0,0,1,0,0.95);}7.353%{transform:matrix(1,0,0,1,0,2.1);}13.235%{transform:matrix(1,0,0,1,0,4.58);}16.177%{transform:matrix(1,0,0,1,0,5.7);}19.118%{transform:matrix(1,0,0,1,0,6.67);}22.059%{transform:matrix(1,0,0,1,0,7.44);}23.53%{transform:matrix(1,0,0,1,0,7.74);}25%{transform:matrix(1,0,0,1,0,7.97);}26.471%{transform:matrix(1,0,0,1,0,8.15);}27.942%{transform:matrix(1,0,0,1,0,8.25);}29.412%{transform:matrix(1,0,0,1,0,8.29);}30.883%{transform:matrix(1,-0.0003,0.0003,1,-0.01,8.17);}32.354%{transform:matrix(1,-0.001,0.001,1,-0.04,7.8);}33.824%{transform:matrix(1,-0.0024,0.0024,1,-0.09,7.18);}35.294%{transform:matrix(1,-0.0043,0.0043,1,-0.16,6.3);}36.765%{transform:matrix(1,-0.0069,0.0069,1,-0.26,5.17);}38.236%{transform:matrix(1,-0.0103,0.0103,1,-0.38,3.82);}39.706%{transform:matrix(0.9999,-0.0145,0.0145,0.9999,-0.53,2.28);}41.177%{transform:matrix(0.9998,-0.0195,0.0195,0.9998,-0.71,0.6);}44.118%{transform:matrix(0.9995,-0.0324,0.0324,0.9995,-1.17,-2.91);}45.589%{transform:matrix(0.9992,-0.0403,0.0403,0.9992,-1.45,-4.61);}47.059%{transform:matrix(0.9988,-0.049,0.049,0.9988,-1.74,-6.18);}48.529%{transform:matrix(0.9983,-0.0583,0.0583,0.9983,-2.06,-7.58);}50.001%{transform:matrix(0.9977,-0.0679,0.0679,0.9977,-2.37,-8.79);}51.471%{transform:matrix(0.997,-0.0771,0.0771,0.997,-2.68,-9.82);}52.941%{transform:matrix(0.9963,-0.0854,0.0854,0.9963,-2.94,-10.69);}54.412%{transform:matrix(0.9957,-0.0922,0.0922,0.9957,-3.15,-11.42);}55.883%{transform:matrix(0.9953,-0.097,0.097,0.9953,-3.3,-12.05);}57.353%{transform:matrix(0.995,-0.0999,0.0999,0.995,-3.39,-12.59);}58.824%{transform:matrix(0.9949,-0.1007,0.1007,0.9949,-3.42,-13.04);}60.294%{transform:matrix(0.995,-0.0997,0.0997,0.995,-3.38,-13.41);}61.765%{transform:matrix(0.9953,-0.0971,0.0971,0.9953,-3.3,-13.68);}63.236%{transform:matrix(0.9957,-0.0924,0.0924,0.9957,-3.16,-13.98);}64.706%{transform:matrix(0.9964,-0.0847,0.0847,0.9964,-2.92,-14.43);}66.176%{transform:matrix(0.9973,-0.0731,0.0731,0.9973,-2.55,-15.11);}67.647%{transform:matrix(0.9984,-0.057,0.057,0.9984,-2.01,-16.02);}69.118%{transform:matrix(0.9993,-0.0369,0.0369,0.9993,-1.33,-17.14);}70.588%{transform:matrix(0.9999,-0.0152,0.0152,0.9999,-0.56,-18.27);}72.059%{transform:matrix(1,0.0043,-0.0043,1,0.16,-19.19);}73.53%{transform:matrix(0.9998,0.02,-0.02,0.9998,0.76,-19.78);}75%{transform:matrix(0.9995,0.0318,-0.0318,0.9995,1.21,-20.02);}76.471%{transform:matrix(0.9992,0.0403,-0.0403,0.9992,1.55,-19.95);}77.941%{transform:matrix(0.9989,0.0461,-0.0461,0.9989,1.78,-19.6);}79.412%{transform:matrix(0.9988,0.0497,-0.0497,0.9988,1.93,-18.99);}80.883%{transform:matrix(0.9987,0.0517,-0.0517,0.9987,2.01,-18.12);}82.353%{transform:matrix(0.9986,0.0523,-0.0523,0.9986,2.03,-17);}83.823%{transform:matrix(0.9987,0.0516,-0.0516,0.9987,2,-15.61);}85.294%{transform:matrix(0.9988,0.0491,-0.0491,0.9988,1.9,-13.92);}86.765%{transform:matrix(0.999,0.0447,-0.0447,0.999,1.72,-11.93);}88.235%{transform:matrix(0.9993,0.0384,-0.0384,0.9993,1.47,-9.72);}89.706%{transform:matrix(0.9995,0.0306,-0.0306,0.9995,1.17,-7.44);}91.177%{transform:matrix(0.9998,0.0225,-0.0225,0.9998,0.85,-5.31);}92.647%{transform:matrix(0.9999,0.0152,-0.0152,0.9999,0.57,-3.51);}94.118%{transform:matrix(1,0.0093,-0.0093,1,0.35,-2.11);}95.588%{transform:matrix(1,0.0049,-0.0049,1,0.18,-1.11);}97.059%{transform:matrix(1,0.0021,-0.0021,1,0.08,-0.46);}98.53%{transform:matrix(1,0.0005,-0.0005,1,0.02,-0.11);}100%{transform:matrix(1,0,0,1,0,0);}}
 .lib-section .ai-archive-3{animation:ai-archive-3-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
 
-@keyframes ai-archive-2-c{0%{transform:matrix(1,0,0,1,0,0);}29.412%{transform:matrix(1,0,0,1,0,0);}30.883%{transform:matrix(1,0,0,1,0,-2.1);}32.354%{transform:matrix(1,0,0,1,0,-4.12);}33.824%{transform:matrix(1,0,0,1,0,-5.95);}35.294%{transform:matrix(1,0,0,1,0,-7.54);}36.765%{transform:matrix(1,0,0,1,0,-8.92);}38.236%{transform:matrix(1,0,0,1,0,-10.11);}39.706%{transform:matrix(1,0,0,1,0,-11.12);}41.177%{transform:matrix(1,0,0,1,0,-11.99);}42.647%{transform:matrix(1,0,0,1,0,-12.73);}44.118%{transform:matrix(1,0,0,1,0,-13.36);}45.589%{transform:matrix(1,0,0,1,0,-13.9);}47.059%{transform:matrix(1,0,0,1,0,-14.35);}48.529%{transform:matrix(1,0,0,1,0,-14.73);}50.001%{transform:matrix(1,0,0,1,0,-15.04);}52.941%{transform:matrix(1,0,0,1,0,-15.48);}55.883%{transform:matrix(1,0,0,1,0,-15.72);}58.824%{transform:matrix(1,0,0,1,0,-15.79);}60.294%{transform:matrix(1,0,0,1,0,-15.61);}61.765%{transform:matrix(1,0,0,1,0,-15.07);}63.236%{transform:matrix(1,0,0,1,0,-14.21);}64.706%{transform:matrix(1,0,0,1,0,-13.07);}66.176%{transform:matrix(1,0,0,1,0,-11.7);}67.647%{transform:matrix(1,0,0,1,0,-10.16);}69.118%{transform:matrix(1,0,0,1,0,-8.5);}73.53%{transform:matrix(1,0,0,1,0,-3.29);}75%{transform:matrix(1,0,0,1,0,-1.6);}76.471%{transform:matrix(1,0,0,1,0,0);}100%{transform:matrix(1,0,0,1,0,0);}}
-.lib-section .ai-archive-2{animation:ai-archive-2-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
+.lib-section .ai-archive-2{animation:ai-archive-4-c 566.67ms linear paused both;animation-delay:calc(var(--sel) * -566.67ms)}
 
 
 @keyframes ai-archive-1-c{0%{opacity:0.07;}29.412%{transform:matrix(1,0,0,1,0,0);opacity:0.07;}30.883%{transform:matrix(1,0,0,1,0,-2.1);}32.354%{transform:matrix(1,0,0,1,0,-4.12);}33.824%{transform:matrix(1,0,0,1,0,-5.95);}35.294%{transform:matrix(1,0,0,1,0,-7.54);}36.765%{transform:matrix(1,0,0,1,0,-8.92);}38.236%{transform:matrix(1,0,0,1,0,-10.11);opacity:0.07;}39.706%{transform:matrix(1,0,0,1,0,-11.12);}41.177%{transform:matrix(1,0,0,1,0,-11.99);}42.647%{transform:matrix(1,0,0,1,0,-12.73);}44.118%{transform:matrix(1,0,0,1,0,-13.36);}45.589%{transform:matrix(1,0,0,1,0,-13.9);}47.059%{transform:matrix(1,0,0,1,0,-14.35);opacity:1;}48.529%{transform:matrix(1,0,0,1,0,-14.73);}50.001%{transform:matrix(1,0,0,1,0,-15.04);}52.941%{transform:matrix(1,0,0,1,0,-15.48);}55.883%{transform:matrix(1,0,0,1,0,-15.72);}58.824%{transform:matrix(1,0,0,1,0,-15.79);}60.294%{transform:matrix(1,0,0,1,0,-15.61);}61.765%{transform:matrix(1,0,0,1,0,-15.07);}63.236%{transform:matrix(1,0,0,1,0,-14.21);}64.706%{transform:matrix(1,0,0,1,0,-13.07);}66.176%{transform:matrix(1,0,0,1,0,-11.7);}67.647%{transform:matrix(1,0,0,1,0,-10.16);}69.118%{transform:matrix(1,0,0,1,0,-8.5);}73.53%{transform:matrix(1,0,0,1,0,-3.29);}75%{transform:matrix(1,0,0,1,0,-1.6);}76.471%{transform:matrix(1,0,0,1,0,0);}94.118%{opacity:1;}98.53%{opacity:0.25;}100%{transform:matrix(1,0,0,1,0,0);opacity:0.25;}}
@@ -2764,12 +2941,31 @@ a.lc-row:hover { background: var(--hover); }
   justify-content: center; padding: 0; gap: 5px;
 }
 .arcadia .lib-rail .li { width: 32px; height: 32px; --li-px: 32px; }
-.lib-symbol > g { display: none; }
-[data-icon=easels] .lib-symbol .easels, [data-icon=routing] .lib-symbol .routing { display: block; }
+/* Share the selection clock. Hover, opening an already selected section
+   and a mid-motion reversal leave the artwork at rest. */
 @media (prefers-reduced-motion: no-preference) {
-  .lib-section.active .routing { transform-origin: 50% 80%; animation: route-lift 565ms ease-out; }
-  .lib-section.active .branch { transform-origin: 6px 14px; animation: route-turn 565ms ease-out; }
-  .lib-section.active .sketch { stroke-dasharray: 34; animation: draw-note 565ms ease-out; }
+  .lib-section .lib-symbol :is(.routing, .branch, .easels, .sketch) {
+    animation-duration: 566.67ms;
+    animation-play-state: paused;
+    animation-fill-mode: both;
+    animation-delay: calc(var(--sel) * -566.67ms);
+    animation-timing-function: ease-out;
+  }
+  .lib-section .routing { transform-origin: 6px 19px; animation-name: route-lift; }
+  .lib-section .branch { transform-origin: 6px 14px; animation-name: route-turn; }
+  .lib-section .easels { transform-origin: 12px 12.42px; animation-name: board-tip; }
+  .lib-section .sketch { transform-origin: 11.63px 13.86px; animation-name: sketch-press; }
+}
+@keyframes board-tip {
+  0%,29.412%,50% { animation-timing-function: cubic-bezier(.333,0,.667,1); }
+  0%,100% { transform: none; }
+  29.412% { transform: translateY(.94px) rotate(6.07deg); }
+  50% { transform: translateY(-1.12px) rotate(-3.46deg); }
+}
+@keyframes sketch-press {
+  0% { transform: none; animation-timing-function: cubic-bezier(.372,1.246,.667,1); }
+  29.412% { transform: scale(.778); animation-timing-function: cubic-bezier(.285,.265,.667,1); }
+  50%,100% { transform: none; }
 }
 @keyframes route-lift {
   0%,100% { transform: none; }
@@ -2778,7 +2974,6 @@ a.lc-row:hover { background: var(--hover); }
   74% { transform: translateY(.5px); }
 }
 @keyframes route-turn { 0%,100% { transform: none; } 36% { transform: rotate(-26deg); } 68% { transform: rotate(6deg); } }
-@keyframes draw-note { from { stroke-dashoffset: 34; } to { stroke-dashoffset: 0; } }
 .arcadia[m-sidebar-fixed] .library .lib-rail { top: 8px; bottom: 82px; gap: 4px; }
 .arcadia[m-sidebar-fixed] .library .lib-section { flex: none; padding: 0; justify-content: center; }
 @media (max-height: 630px) {

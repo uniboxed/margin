@@ -665,12 +665,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // `search` (shared/search.ts rankPalette). `typed`: what was typed last (a push for another query is old).
   let search: SearchSuggestions | null = null;
   let typed = '';
+  let searchRequest = 0;
   // Margin's own history (margin-core library/history.rs): the core's best pages for what was typed (`history.search`'s
   // answer), with the ones before it that may still match, kept as the state's `history` (shared/search.ts
-  // historyItems). The page never holds the history: only these. `historyAsked`: the text asked last (an answer for an
-  // older one is dropped).
+  // historyItems). Discard replies to older requests even on a quick backspace and retype.
   let history: HistoryAnswer | null = null;
-  let historyAsked = '';
+  let historyRequest = 0;
   let layout: Geometry | null = null;
   // The page's own reports held (a theme switch's motion, app/shared/host/overlay.ts `movingSwap`: its frames are
   // the layouts said meanwhile, each `{ motion: true }`; the page's measures of the new theme as it's drawn wait).
@@ -758,7 +758,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     }
     state = built;
   };
-  const emit = () => { if (state && !destroyed) for (const cb of [...listeners]) cb(state); };
+  const emit = (only?: 'palette') => { if (state && !destroyed) for (const cb of [...listeners]) cb(state, only); };
   // Margin.app's pushes that change what the page area shows carry a number (`seq`, margin-core page/drawn.rs): once
   // the frame with the highest one taken is on its way (the frame after the one it was drawn in: two animation frames),
   // it's said back (`drawn`), and a switch's freeze of the screen ends (HostEngine `untilDrawn`). Once a frame at most,
@@ -864,11 +864,12 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
      */
     suggest(query: string) {
       if (destroyed || !appWindow) return;
+      const request = ++searchRequest;
       typed = String(query ?? '').slice(0, 400);
       void post('send', { type: 'search.suggest', payload: { query: typed, windowId } }).then((text) => {
         const res = typeof text === 'string' ? JSON.parse(text) : text;
         const r = res?.ok ? res.result : null;
-        if (!r || typed !== String(query ?? '').slice(0, 400)) return;
+        if (!r || request !== searchRequest) return;
         const engine = engineOf(r.engine);
         // (Known, or nothing to show: in the answer. Asked of the engine: the push brings them; the engine kept meanwhile.)
         const next: SearchSuggestions | null = Array.isArray(r.items)
@@ -880,7 +881,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         if (JSON.stringify(next) === JSON.stringify(search)) return;
         search = next;
         if (state) state = { ...state, search } as typeof state;
-        emit();
+        emit('palette');
       }).catch(() => {});
     },
     /**
@@ -891,18 +892,18 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     searchHistory(query: string) {
       if (destroyed || !appWindow) return;
       const asked = String(query ?? '').slice(0, 100);
-      historyAsked = asked;
+      const request = ++historyRequest;
       const setHistory = (next: HistoryAnswer | null) => {
         history = next;
         if (state) state = { ...state, history } as typeof state;
-        emit();
+        emit('palette');
       };
       if (history?.fresh.length) setHistory({ ...history, fresh: [] });
       if (!asked.trim()) return;
       void post('send', { type: 'history.search', payload: { query: asked, windowId } }).then((text) => {
         const res = typeof text === 'string' ? JSON.parse(text) : text;
         const r = res?.ok ? res.result : null;
-        if (!r || destroyed || historyAsked !== asked) return;
+        if (!r || destroyed || request !== historyRequest) return;
         // ("Keep history" off, the core says: nothing kept here either.)
         if (r.off === true) { if (history) setHistory(null); return; }
         const rows = historyRowsOf(r.rows);
@@ -921,7 +922,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       if (history) {
         history = { ...history, rows: history.rows.filter((r) => r.url !== url), fresh: history.fresh.filter((u) => u !== url) };
         if (state) state = { ...state, history } as typeof state;
-        emit();
+        emit('palette');
       }
       void send('historyDelete', { url });
     },
@@ -1029,7 +1030,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       return f && Date.now() - f.at < 2000 ? { type: f.type, error: f.error } : null;
     },
     getState: () => state,
-    onState(cb: (state: any) => void) { listeners.add(cb); return () => listeners.delete(cb); },
+    onState(cb: (state: any, only?: 'palette') => void) { listeners.add(cb); return () => listeners.delete(cb); },
     send,
     /** The page's own layout reports held (on) or not (off): only a report `{ motion: true }` is said meanwhile. */
     holdLayout(on: boolean) { layoutHeld = on; },
@@ -1253,9 +1254,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!next || next.query.toLowerCase() !== typed.trim().toLowerCase()) return;
           // A network push can update search words only. Keep the local hit.
           if (search?.website) next.website = search.website;
+          if (JSON.stringify(next) === JSON.stringify(search)) return;
           search = next;
           if (state) state = { ...state, search } as typeof state;
-          return emit();
+          return emit('palette');
         }
         case 'pageOutside': {
           const next = appWindow && msg.on === true;

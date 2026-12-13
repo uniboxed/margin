@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boostCss, boosts, boostSite, initialBoost } from '../extension/shared/boosts.ts';
+import { boostCss, boosts, boostSite, initialBoost, fonts } from '../extension/shared/boosts.ts';
 import { extent, shape, easelLink, markdownLink } from '../app/shared/ui/easel-art.ts';
+
+test('every Boost face round trips through the fixed local presets', () => {
+  for (const [font, family] of Object.entries(fonts)) {
+    const saved = { ...initialBoost('example.org'), font };
+    const value = boosts([JSON.stringify(saved)]).get(saved.site);
+    assert.deepEqual(value, saved);
+    if (family) assert.ok(boostCss(value).includes('font-family:' + family + '!important'));
+    else assert.equal(boostCss(value), '');
+  }
+});
 
 test('Boosts use canonical HTTP(S) hostnames and only fixed presets', () => {
   assert.equal(boostSite('https://Example.org:8080/article?a=1#notes'), 'example.org');

@@ -6,6 +6,7 @@ import type { LoadedTheme } from '../theme-loader.ts';
 import { baseSheet } from '../render.ts';
 import { checkCssValue } from '../sanitize.ts';
 import { toolbarInk } from '../toolbar-tint.ts';
+import { drawGlyph, toolGlyphs } from '../compact-glyphs.ts';
 
 type Destination = {
   theme: LoadedTheme, space: SpaceChip, appearance: 'light' | 'dark' | null, palette: Record<string, string> | null,
@@ -38,7 +39,10 @@ function inDestination(bar: HTMLElement, next: Destination, compact: boolean) {
   return slot;
 }
 
-const paths = {
+type ToolIcon = keyof typeof toolGlyphs;
+// Existing themes keep their own line work. A mark only used by the
+// compact panel does not need a second drawing here.
+const paths: Partial<Record<ToolIcon, string>> = {
   sidebar: 'M4 4h16v16H4z M10 4v16',
   back: 'M20 12H4m7-7-7 7 7 7',
   forward: 'M4 12h16m-7-7 7 7-7 7',
@@ -86,8 +90,10 @@ export function installToolbar(rt: Rt) {
   const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b)
     && a.length === b.length && a.every((v, i) => v === b[i]));
   let pending = false;
+
   function close() {
     if (!panel) return;
+    rt.behaviors.hints?.hide?.();
     panel.remove();
     panel = null;
     anchor?.setAttribute('aria-expanded', 'false');
@@ -107,74 +113,12 @@ export function installToolbar(rt: Rt) {
       close();
     } else if (['ArrowUp', 'ArrowDown', 'Tab'].includes(e.key)) {
       e.preventDefault();
-      const buttons = [...panel.querySelectorAll('button:enabled')] as HTMLButtonElement[];
+      const buttons = [...panel.querySelectorAll<HTMLButtonElement>('button:enabled:not([hidden])')];
       const at = buttons.indexOf(rt.container.activeElement as HTMLButtonElement);
       const step = e.key === 'ArrowUp' || (e.key === 'Tab' && e.shiftKey) ? -1 : 1;
       buttons[(at + step + buttons.length) % buttons.length]?.focus();
     }
   }, true);
-
-  function button(label: string, icon: keyof typeof paths | null, run: (el: HTMLButtonElement) => void, text = '') {
-    const el = doc.createElement('button');
-    el.type = 'button';
-    el.title = label;
-    el.setAttribute('aria-label', label);
-    if (icon) {
-      const ns = 'http://www.w3.org/2000/svg';
-      const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
-      svg.setAttribute('viewBox', '0 0 24 24');
-      svg.setAttribute('aria-hidden', 'true');
-      path.setAttribute('d', paths[icon]);
-      svg.append(path);
-      el.append(svg);
-      el.dataset.tool = icon;
-    }
-    if (text) {
-      const span = doc.createElement('span');
-      span.textContent = text;
-      el.append(span);
-    }
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (e.isTrusted && el.isConnected && !rt.destroyed) run(el);
-    });
-    return el;
-  }
-
-  function showBar(vm: ViewModel, root: Element, page: Element, next: Destination | undefined, compact: boolean, dev: boolean,
-    leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) {
-    root.setAttribute('m-page-toolbar', compact && !dev ? 'compact' : '');
-    bar = doc.createElement('m-page-toolbar');
-    bar.setAttribute('role', 'toolbar');
-    bar.setAttribute('aria-label', 'Page toolbar');
-    if (dev) {
-      bar.setAttribute('m-developer', '');
-      if (compact) bar.style.setProperty('--m-space-ink', toolbarInk((next?.space ?? vm.space).color));
-    } else {
-      if (typeof host.systemDark === 'boolean') bar.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
-      paintTint();
-    }
-    // Keep the theme's pin control in its header, including while the sidebar
-    // is tucked away. Themes without one still get a way to pin the sidebar.
-    const toggle = root.querySelector('.margin-sidebar .top .keep-open, .sidebar .toolbar .side-toggle, .sidebar .toolbar .sidebar-toggle, .m-toolbar-toggle');
-    if (!next && (!toggle || view.actionOf(toggle)?.name !== 'sidebar.toggle')) {
-      const side = button('Toggle sidebar', 'sidebar', () => rt.dispatch('sidebar.toggle', undefined, 'behavior'));
-      side.setAttribute('aria-pressed', String(vm.window.pinnedOpen));
-      if (vm.window.side === 'left') leading.unshift(side);
-      else trailing.push(side);
-    }
-    if (compact && !dev) {
-      // Reserve the larger wing on both sides so pins never shift the domain.
-      bar.style.setProperty('--m-tool-slots', String(Math.max(leading.length, trailing.length)));
-      for (const group of [leading, middle, trailing]) {
-        const row = doc.createElement('div');
-        row.append(...group);
-        bar.append(row);
-      }
-    } else bar.append(...leading, ...middle, ...trailing);
-    slot = next ? inDestination(bar, next, compact && !dev) : bar;
-    page.append(slot);
-  }
 
   function webPage(vm: ViewModel) {
     return vm.tab && !vm.localAddress && !vm.window.pageOutside && /^https?:\/\//i.test(vm.tab.url)
@@ -206,12 +150,12 @@ export function installToolbar(rt: Rt) {
     const compact = (next?.theme.id ?? rt.themeInfo.id) === 'arcadia';
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
-    const profile = space?.profile || (host.platform as any).features?.profileNames?.fallback?.safari || '';
+    const profile = space?.profile || host.platform.features?.profileNames?.fallback?.safari || '';
     const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
-    const key = web ? [tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
+    const key = web ? [compact, tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : persistent
-      ? ['local', vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
+      ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg']);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
@@ -227,6 +171,74 @@ export function installToolbar(rt: Rt) {
     root.removeAttribute('m-page-toolbar');
     root.removeAttribute('m-site-tools');
     if (!web && !persistent) return;
+
+    const iconOnly = (icon: ToolIcon) => {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      const outline = !compact && paths[icon];
+      if (outline) path.setAttribute('d', outline);
+      else drawGlyph(path, toolGlyphs[icon]);
+      svg.append(path);
+      return svg;
+    };
+    const button = (label: string, icon: ToolIcon | null, run: (el: HTMLButtonElement) => void, text = '') => {
+      const el = doc.createElement('button');
+      el.type = 'button';
+      if (compact && !next && !text) el.setAttribute('data-help', label);
+      else el.title = label;
+      el.setAttribute('aria-label', label);
+      if (icon) {
+        el.append(iconOnly(icon));
+        el.dataset.tool = icon;
+      }
+      if (text) {
+        const span = doc.createElement('span');
+        span.textContent = text;
+        el.append(span);
+      }
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.isTrusted && el.isConnected && !rt.destroyed) run(el);
+      });
+      return el;
+    };
+
+    const showBar = (dev: boolean, leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) => {
+      root.setAttribute('m-page-toolbar', compact && !dev ? 'compact' : '');
+      bar = doc.createElement('m-page-toolbar');
+      bar.setAttribute('role', 'toolbar');
+      bar.setAttribute('aria-label', 'Page toolbar');
+      if (dev) {
+        bar.setAttribute('m-developer', '');
+        if (compact) bar.style.setProperty('--m-space-ink', toolbarInk((next?.space ?? vm.space).color));
+      } else {
+        if (typeof host.systemDark === 'boolean') bar.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
+        paintTint();
+      }
+      // Keep the theme's pin control in its header, including while the sidebar
+      // is tucked away. Themes without one still get a way to pin the sidebar.
+      const toggle = root.querySelector('.margin-sidebar .top .keep-open, .sidebar .toolbar .side-toggle, .sidebar .toolbar .sidebar-toggle, .m-toolbar-toggle');
+      if (!next && (!toggle || view.actionOf(toggle)?.name !== 'sidebar.toggle')) {
+        const side = button('Toggle sidebar', 'sidebar', () => rt.dispatch('sidebar.toggle', undefined, 'behavior'));
+        side.setAttribute('aria-pressed', String(vm.window.pinnedOpen));
+        if (vm.window.side === 'left') leading.unshift(side);
+        else trailing.push(side);
+      }
+      if (compact && !dev) {
+        // Reserve the larger wing on both sides so pins never shift the domain.
+        bar.style.setProperty('--m-tool-slots', String(Math.max(leading.length, trailing.length)));
+        for (const group of [leading, middle, trailing]) {
+          const row = doc.createElement('div');
+          row.append(...group);
+          bar.append(row);
+        }
+      } else bar.append(...leading, ...middle, ...trailing);
+      slot = next ? inDestination(bar, next, compact && !dev) : bar;
+      page.append(slot);
+    };
+
     const dispatch = (name: string, arg?: number | string) => { close(); rt.dispatch(name, arg, 'behavior'); };
     let url: URL | null = null;
     if (web && tab) {
@@ -241,7 +253,7 @@ export function installToolbar(rt: Rt) {
       label.dir = 'ltr';
       label.title = localTitle + ' — Search or enter address';
       const middle = vm.localAddress ? [button('Copy URL', 'copy', () => dispatch('tab.copyUrl')), label] : [label];
-      showBar(vm, root, page, next, compact, false, [], middle, []);
+      showBar(false, [], middle, []);
       return;
     }
     url.username = url.password = '';
@@ -302,6 +314,14 @@ export function installToolbar(rt: Rt) {
     const copy = () => dispatch('tab.copyUrl');
     const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
       button(name[0].toUpperCase() + name.slice(1), name, () => dispatch('nav.' + name)));
+    const placeholder = (label: string, icon: ToolIcon) => {
+      const b = button(label, icon, () => {});
+      b.disabled = true;
+      if (b.hasAttribute('data-help')) b.setAttribute('data-help', label + ' is not available yet');
+      else b.title = label + ' is not available yet';
+      b.setAttribute('aria-description', 'Unavailable');
+      return b;
+    };
     const tools = (where: HTMLElement, extensions = false) => {
       const again = anchor === where;
       close();
@@ -312,12 +332,13 @@ export function installToolbar(rt: Rt) {
       where.setAttribute('aria-expanded', 'true');
       popup.setAttribute('role', 'dialog');
       popup.setAttribute('aria-label', extensions ? 'Extensions' : 'Site controls');
-      const heading = (label: string) => {
+      function heading(label: string, link?: string, run?: () => void) {
         const h = doc.createElement('strong');
         h.textContent = label;
+        if (link && run) h.append(button(link + ' ' + label, null, run, link));
         popup.append(h);
-      };
-      function row(label: string, icon: keyof typeof paths, run: (el: HTMLButtonElement) => void) {
+      }
+      function row(label: string, icon: ToolIcon, run: (el: HTMLButtonElement) => void) {
         const b = button(label, icon, run, label);
         popup.append(b);
         return b;
@@ -328,12 +349,13 @@ export function installToolbar(rt: Rt) {
         popup.className = 'site-card';
         const actions = doc.createElement('section');
         actions.className = 'site-actions';
-        const copyLink = visible('[data-tool=copy]')
-          ? button('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId))
-          : button('Copy URL', 'copy', copy);
-        actions.append(copyLink, button('Site Boosts', 'boost', () => dispatch('boost.open')));
-        if (!visible('[data-tool=camera]')) actions.append(button('Copy screenshot', 'camera', camera));
-        actions.append(button('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId)));
+        const cameraHere = !visible('[data-tool=camera]');
+        actions.append(
+          placeholder('Share', 'share'),
+          button('Site Boosts', 'boost', () => dispatch('boost.open')),
+          cameraHere ? button('Copy screenshot', 'camera', camera) : button('Copy URL', 'copy', copy),
+          placeholder('Capture Text', 'scan'),
+        );
         popup.append(actions);
         if (dev) {
           const nav = doc.createElement('section');
@@ -342,48 +364,84 @@ export function installToolbar(rt: Rt) {
           popup.append(nav);
         }
 
-        // Use saved, profile-scoped pins immediately. Only ask Safari to
-        // enumerate its toolbar when the user opens the extension manager.
-        heading('Extensions');
+        // Saved, profile-scoped pins appear immediately. Only the management
+        // view asks the browser to enumerate its toolbar.
+        const manager = () => { close(); tools(where, true); };
+        heading('Extensions', 'Manage', manager);
         const tiles = doc.createElement('section');
         tiles.className = 'site-tiles';
         for (const p of pins.slice(0, 7)) {
           const tile = pinButton(p);
           tile.className = 'site-pin';
-          tiles.append(tile);
+          const cell = doc.createElement('div');
+          const pin = button('Unpin ' + p.name, 'pin', () => togglePin(p));
+          pin.setAttribute('aria-pressed', 'true');
+          cell.append(tile, pin);
+          tiles.append(cell);
         }
-        const manage = button('Extensions…', 'add', () => { close(); tools(where, true); }, pins.length ? '' : 'Manage Extensions');
+        const manage = button('Extensions…', 'add', manager, pins.length ? '' : 'Manage Extensions');
         if (!pins.length) manage.className = 'site-manage';
         tiles.append(manage);
         popup.append(tiles);
-        heading('Settings');
-        function setting(label: string, icon: keyof typeof paths, title: string, detail: string, run: () => void) {
+        heading('Settings', 'More', () => void perform('permissions'));
+        function setting(label: string, icon: ToolIcon, title: string, detail: string, run: () => void) {
           const b = button(label, icon, run, title);
           b.className = 'site-setting';
           const line = doc.createElement('small');
           line.textContent = detail;
           b.querySelector('span')!.append(line);
+          b.setAttribute('aria-description', detail);
           popup.append(b);
           return b;
         }
-        setting('Site permissions in Safari', 'permissions', 'Permissions', 'Manage in Safari', () => void perform('permissions'));
+        setting('Site permissions in Safari', 'permissions', 'Notifications', 'Manage in Safari', () => void perform('permissions'));
         setting('Developer Mode', 'developer', 'Developer Mode', dev ? 'On' : 'Off', toggleDev).setAttribute('aria-pressed', String(dev));
+        const auto = setting('Automatic Picture-In-Picture', 'permissions', 'Automatic Picture-In-Picture', 'Unavailable', () => {});
+        auto.disabled = true;
         if (dev && !visible('[data-tool=inspector]')) {
           row('Web Inspector', 'inspector', () => void perform('inspector'));
           row('JavaScript Console', 'console', () => void perform('console'));
         }
         const footer = doc.createElement('footer');
+        const secure = url.protocol === 'https:';
+        const status = doc.createElement('div');
+        status.className = 'site-host';
+        status.title = url.origin;
+        status.append(iconOnly(secure ? 'lock' : 'warning'));
         const hostLabel = doc.createElement('span');
-        hostLabel.title = url.host;
         hostLabel.dir = 'ltr';
-        hostLabel.textContent = url.protocol.slice(0, -1).toUpperCase() + ' · ' + url.host;
-        footer.append(hostLabel);
-        if (!dev) {
-          const toggle = button('Show toolbar above page', 'top', () => save({ pageToolbar: !above }));
-          toggle.setAttribute('aria-pressed', String(above));
-          footer.append(toggle);
-        }
-        popup.append(footer);
+        hostLabel.textContent = secure ? 'HTTPS' : 'HTTP · ' + url.host;
+        hostLabel.setAttribute('aria-label', url.origin);
+        status.append(hostLabel);
+        const more = button('More site actions', 'more', () => {
+          const open = more.getAttribute('aria-expanded') !== 'true';
+          more.setAttribute('aria-expanded', String(open));
+          const label = open ? 'Fewer site actions' : 'More site actions';
+          if (more.hasAttribute('data-help')) more.setAttribute('data-help', label);
+          else more.title = label;
+          origin.hidden = !open;
+          for (const item of additional) item.hidden = !open;
+          place();
+          if (open) additional[0]?.focus();
+          else more.focus({ preventScroll: true });
+          rt.panelChanged();
+        });
+        more.setAttribute('aria-expanded', 'false');
+        footer.append(status, more);
+        const origin = doc.createElement('small');
+        origin.className = 'site-origin';
+        origin.dir = 'ltr';
+        origin.textContent = url.origin;
+        origin.hidden = true;
+        popup.append(footer, origin);
+        if (cameraHere) row('Copy URL', 'copy', copy);
+        row('Copy Markdown link', 'markdown', () => dispatch('tab.markdown', tabId));
+        row('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId));
+        row('Manage Extensions…', 'add', manager);
+        row('Site Permissions…', 'permissions', () => void perform('permissions'));
+        if (!dev) row('Show toolbar above page', 'top', () => save({ pageToolbar: !above })).setAttribute('aria-pressed', String(above));
+        const additional = [...popup.querySelectorAll<HTMLButtonElement>('footer ~ button')];
+        for (const item of additional) item.hidden = true;
       } else if (!extensions) {
         heading(url.host);
         const more = () => popup.append(doc.createElement('hr'));
@@ -429,25 +487,37 @@ export function installToolbar(rt: Rt) {
         }
         show(null);
         void native('extensions').then((result) => {
-          if (panel === popup && token === generation) show(Array.isArray(result) ? result.filter(validPin) : []);
+          if (panel !== popup || token !== generation) return;
+          show(Array.isArray(result) ? result.filter(validPin) : []);
+          place();
+          rt.panelChanged();
         });
       }
       root.append(popup);
-      const rect = where.getBoundingClientRect();
-      const pill = where.closest('.address-bar');
-      const center = rect.left + rect.width / 2;
-      const bounds = compact ? where.closest('m-page-toolbar')?.getBoundingClientRect() : null;
-      const from = bounds ? Math.min(bounds.right, center + 50) - popup.offsetWidth
-        : compact ? pill?.getBoundingClientRect().left ?? rect.left : rect.left;
-      const left = Math.max(6, Math.min(from, rt.win.innerWidth - popup.offsetWidth - 6));
-      const top = Math.max(6, Math.min(rect.bottom + (compact ? 10 : 5), rt.win.innerHeight - popup.offsetHeight - 6));
-      popup.style.left = left + 'px';
-      popup.style.top = top + 'px';
-      if (compact && !extensions && top > rect.bottom && popup.scrollHeight <= popup.clientHeight) {
+      function place() {
+        const rect = where.getBoundingClientRect();
+        const k = rt.scale?.() || 1;
+        const width = rt.win.innerWidth * k, height = rt.win.innerHeight * k;
+        const pill = where.closest('.address-bar');
+        const center = (rect.left + rect.width / 2) * k;
+        const bounds = compact ? where.closest('m-page-toolbar')?.getBoundingClientRect() : null;
+        const from = bounds ? Math.min(bounds.right * k, center + 54) - popup.offsetWidth
+          : (compact ? pill?.getBoundingClientRect().left ?? rect.left : rect.left) * k;
+        const left = Math.max(6, Math.min(from, width - popup.offsetWidth - 6));
+        // Keep the anchor in place as extra commands or a long list of
+        // extensions appear. In short windows the list scrolls instead.
+        if (compact) {
+          const below = Math.floor(height - rect.bottom * k - 18);
+          popup.style.maxHeight = below >= 180 ? below + 'px' : '';
+        }
+        const top = Math.max(6, Math.min(rect.bottom * k + (compact ? 12 : 5), height - popup.offsetHeight - 6));
+        popup.style.left = Math.round(left) + 'px';
+        popup.style.top = Math.round(top) + 'px';
         popup.style.setProperty('--tip', Math.round(center - left) + 'px');
-        popup.setAttribute('m-pointed', '');
+        popup.toggleAttribute('m-pointed', compact && top >= rect.bottom * k + 9 && popup.scrollHeight <= popup.clientHeight);
       }
-      popup.querySelector('button')?.focus({ preventScroll: true });
+      place();
+      popup.querySelector<HTMLButtonElement>('button:enabled')?.focus({ preventScroll: true });
       rt.panelChanged();
     };
 
@@ -471,7 +541,7 @@ export function installToolbar(rt: Rt) {
       wrapper.append(slot);
       return;
     }
-    const scheme = compact && dev ? (url.protocol === 'https:' ? 'permissions' : 'warning') : null;
+    const scheme = compact && dev ? (url.protocol === 'https:' ? 'lock' : 'warning') : null;
     const display = compact && !dev ? url.host : url.href;
     // Only shorten a leading host label. Keep domains like www.com intact.
     const label = !dev && /^www\.[^.]+\.[^.]/.test(url.hostname) ? display.replace('www.', '') : display;
@@ -482,19 +552,20 @@ export function installToolbar(rt: Rt) {
     const link = button('Copy URL', 'copy', copy);
     const pinned = pins.slice(0, 4).map(pinButton);
     if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
-    if (compact && !dev) return showBar(vm, root, page, next, compact, false, navigation(), [link, address], [...pinned, siteButton]);
+    if (compact && !dev) return showBar(false, navigation(), [link, address], [...pinned, siteButton]);
     const actions = [link];
-    if (dev) {
-      actions.push(button('Web Inspector', 'inspector', () => void perform('inspector')),
-        button('JavaScript Console', 'console', () => void perform('console')));
-    }
-    actions.push(button('Copy screenshot', 'camera', camera));
+    if (dev) actions.push(button('Web Inspector', 'inspector', () => void perform('inspector')));
+    const screenshot = button('Copy screenshot', 'camera', camera);
+    if (compact) actions.push(screenshot);
+    if (dev) actions.push(button('JavaScript Console', 'console', () => void perform('console')));
+    if (compact && dev) actions.push(placeholder('Network Inspector', 'network'), placeholder('Inspect Element', 'element'));
+    if (!compact) actions.push(screenshot);
     const extensions = button('Extensions', 'extensions', (b) => tools(b, true));
     extensions.setAttribute('aria-haspopup', 'dialog');
     extensions.setAttribute('aria-expanded', 'false');
     if (compact) actions.push(extensions, ...pinned, siteButton);
     else actions.push(...pinned, extensions);
-    showBar(vm, root, page, next, compact, dev, compact ? [] : [...navigation(), siteButton], [address], actions);
+    showBar(dev, compact ? [] : [...navigation(), siteButton], [address], actions);
   }
   return { beforeLayout, wantsBar, hold, close, busy: () => !!panel, destroy() { offTint?.(); close(); } };
 }

@@ -45,6 +45,46 @@ test('a named website follows installed apps and history, with the ordinary sear
   }
 });
 
+test('a homepage stays visible with four engine suggestions, personal matches and a full result limit', () => {
+  const items = ['github desktop', 'github login', 'github copilot', 'github status'];
+  const search = { query: 'github', items };
+  const empty = withHistory('github', [], [], { search });
+  assert.deepEqual(rankPalette(empty, 'github', palette, 5).map((r) => r.title), ['github', 'github.com', ...items.slice(0, 3)]);
+
+  const pages = Array.from({ length: 8 }, (_, i) =>
+    row('https://github.com/project/' + i, 'GitHub project ' + i, 'hist:000000000000000' + i, { visits: 20 - i }));
+  const state = withHistory('github', pages, [], { apps: [{ name: 'GitHub Desktop', bundleId: 'com.github.desktop' }] });
+  const before = rankPalette(state, 'github', palette);
+  const withEngine = { ...state, search } as State;
+  const rows = rankPalette(withEngine, 'github', palette);
+  const at = rows.findIndex((r) => r.badge === 'Website');
+  assert.ok(at > 0 && at < 5);
+  assert.deepEqual(rows.slice(0, at + 1).map((r) => r.id), before.slice(0, at + 1).map((r) => r.id));
+  assert.deepEqual(rows.filter((r) => r.kind === 'suggestion').map((r) => r.title), items);
+  for (const limit of [1, 2, 3, 4, 5]) {
+    const clipped = rankPalette(withEngine, 'github', palette, limit);
+    assert.equal(clipped.length, limit);
+    assert.equal(clipped[0].id, before[0].id);
+    if (limit >= 3) assert.ok(clipped.some((r) => r.badge === 'Website'));
+  }
+});
+
+test('the homepage is represented once, even on a late history reply or a low-ranked existing result', () => {
+  const search = { query: 'github', items: ['github desktop', 'github login', 'github copilot', 'github status'] };
+  const url = 'https://github.com/';
+  const home = row(url, 'GitHub', 'hist:0000000000000001');
+  const results = (s: State) => rankPalette(s, 'github', palette, 5).filter((r) => r.url === url);
+  const before = results(withHistory('github', [], [], { search }));
+  assert.deepEqual(before.map((r) => r.badge), ['Website']);
+  assert.deepEqual(results(withHistory('github', [home], [url], { search })), before, 'keep the chosen destination');
+  assert.deepEqual(results(withHistory('github', [home], [], { search })).map((r) => r.forget), [url]);
+  const archived = withHistory('github', [], [], { search, archive: [{ id: 'a', title: 'GitHub', url, spaceId: 'home', closedAt: 10 }] });
+  assert.deepEqual(results(archived).map((r) => r.id), ['archive:a']);
+  const tab = withHistory('github', [], [], { search });
+  tab.tabs[11] = { ...tab.tabs[11], title: 'My dashboard', url };
+  assert.deepEqual(results(tab).map((r) => [r.id, r.detail, r.action]), [['tab:11', 'github.com', { type: 'activateTab', tabId: 11 }]]);
+});
+
 test('website results work with no visits, keep scopes separate and never invent a domain for arbitrary words', () => {
   const state = smallState() as unknown as State;
   for (const [typed, domain] of [['github', 'github.com'], ['wikipedia', 'wikipedia.org'], ['linear', 'linear.app'],

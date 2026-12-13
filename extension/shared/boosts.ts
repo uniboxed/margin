@@ -3,7 +3,16 @@ export const tones = {
   Original: '', Warm: 'sepia(.45) saturate(.95)', Cool: 'sepia(.3) hue-rotate(165deg)',
   Mono: 'grayscale(1)', Vivid: 'saturate(1.55)', Dim: 'brightness(.78)', Contrast: 'contrast(1.2)',
 };
-export const fonts = { Default: '', Sans: 'system-ui,sans-serif', Serif: 'Georgia,serif', Mono: 'ui-monospace,monospace', Rounded: 'ui-rounded,system-ui,sans-serif' };
+// A fixed grid of local faces. Never enumerate installed fonts or fetch a typeface.
+export const fonts = {
+  Default: '', Sans: 'system-ui,sans-serif', Serif: 'Georgia,serif', Mono: 'ui-monospace,monospace', Rounded: 'ui-rounded,system-ui,sans-serif',
+  Avenir: 'Avenir,system-ui,sans-serif', Helvetica: 'Helvetica,Arial,sans-serif', Futura: 'Futura,Trebuchet MS,sans-serif',
+  Gill: 'Gill Sans,Gill Sans MT,sans-serif', Optima: 'Optima,Calibri,sans-serif',
+  Baskerville: 'Baskerville,Cambria,serif', Bodoni: '"Bodoni 72",Didot,serif', Palatino: 'Palatino,Book Antiqua,serif',
+  Times: 'Times New Roman,serif', Charter: 'Charter,Georgia,serif',
+  Script: 'Snell Roundhand,Segoe Script,cursive', Chalk: 'Chalkboard SE,Comic Sans MS,cursive',
+  Typewriter: 'American Typewriter,Courier New,monospace', Courier: 'Courier New,monospace', Marker: 'Marker Felt,Comic Sans MS,cursive',
+};
 export const sizes = [80, 90, 100, 110, 125, 150, 175, 200];
 export type Boost = {
   site: string, tone: keyof typeof tones, font: keyof typeof fonts, size: number,

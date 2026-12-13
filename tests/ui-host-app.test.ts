@@ -137,6 +137,32 @@ test('the app host: requests go to the app for this window, with a tab\'s hint; 
   assert.equal(await broken.send('x'), undefined);
 });
 
+test('only the latest suggestions and history update the palette after retyping the same text', async () => {
+  const pending: ((reply: any) => void)[] = [];
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: async () => new Promise(resolve => pending.push(resolve)) });
+  const updates: (string | undefined)[] = [];
+  host.onState((_, only) => updates.push(only));
+  for (const q of ['git', 'gi', 'git']) {
+    host.suggest!(q);
+    host.searchHistory!(q);
+  }
+  const reply = (i: number, title: string) => {
+    const engine = { id: 'google', name: 'Google' };
+    const row = { title, url: 'https://' + title + '.example/', key: 'hist:00000000000000a' + i, visits: 1, last: Date.now(), searchPage: false };
+    pending[i]({ ok: true, result: { query: 'git', items: [title], engine } });
+    pending[i + 1]({ ok: true, result: { query: 'git', rows: [row] } });
+  };
+  reply(4, 'new');
+  await tick();
+  reply(2, 'middle');
+  reply(0, 'old');
+  await tick();
+  assert.deepEqual(updates, ['palette', 'palette']);
+  assert.deepEqual(host.getState()!.search.items, ['new']);
+  assert.deepEqual(host.getState()!.history.rows.map((r: { title: string }) => r.title), ['new']);
+  host.destroy();
+});
+
 test('the app host: layout reports go to the app once per change; what only the app does', async () => {
   const b = bridge();
   const host = createAppHost({ hello: hello(), post: b.post });
