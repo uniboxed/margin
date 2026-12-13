@@ -20,7 +20,8 @@ import { pageTranslation, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
-import { View, type Layout } from './render.ts';
+import { View, type Layout, type ViewOptions } from './render.ts';
+import { startSettingsPage, type SettingsView } from './settings-switch.ts';
 import { holeOf } from './space-switch-motion.ts';
 import { createBackground } from './background.ts';
 import { appearanceOf } from './background-look.ts';
@@ -162,8 +163,9 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onPanel, materials, themeComing }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onPanel, materials, themeComing, settingsView }: {
   host: Host,
+  settingsView?: SettingsView | null,
   /**
    * Whether a space's own theme (its id) is still to be drawn here: the host's last one isn't it, or one is being drawn
    * (host/overlay.ts). None (a theme previewed, a host with one theme): never.
@@ -377,7 +379,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // every layout, its variables on the container.
   // (A space's picture loaded, or failed: drawn again.)
   const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); } });
-  const view = new View(container, theme.template, {
+  const viewOptions: ViewOptions = {
     sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
     onAction: (name, arg, info) => { themeClick(name, arg, info); },
     onInput: (name, value) => { for (const b of list) b.onInput?.(name, value); },
@@ -389,7 +391,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       host.reportLayout({ ...geometry, windowId: windowId(), mode: host.mode ?? 'inpage' });
     },
     onWarn: (message) => warn(message),
-  });
+  };
+  const view = settingsView ? settingsView.view.complete(container, theme.template, viewOptions) : new View(container, theme.template, viewOptions);
   drawsSettingsNav = view.reads('settingsTab');
   const bindsSettings = view.reads('settings');
   // Rows that come or go slide the others to their places (ui/row-motion.ts); not while a row is being dragged.
@@ -416,7 +419,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   const systemDark = () => (typeof host.systemDark === 'boolean' ? host.systemDark : media('(prefers-color-scheme: dark)'));
   // A background drawn ahead of the state (rt.previewBackground): `until` null while held.
   let backgroundAhead: { spaceId: string, value: SpaceBackground | null, until: number | null } | null = null;
-  function backgroundShown(space: ViewModel['space'] | undefined): SpaceBackground | null {
+  // Composing a swipe's ground only needs these three values. Building the
+  // neighbour's entire sidebar again would also build its local page.
+  type GroundSpace = { id: string, color: string, background?: SpaceBackground | null };
+  function groundSpace(id: string): GroundSpace | null {
+    if (vm?.space.id === id) return vm.space;
+    return viewState(host.getState())?.spaces?.find(space => space.id === id) ?? null;
+  }
+  function backgroundShown(space: GroundSpace | undefined): SpaceBackground | null {
     const stored = space?.background ?? null;
     const ahead = backgroundAhead;
     if (!ahead || !space || ahead.spaceId !== space.id) return stored;
@@ -494,9 +504,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!entry) return null;
     let state = viewState(host.getState());
     if (!state) return null;
-    const w = fullUi().windowId;
+    const w = windowId();
     state = { ...state, activeSpaceByWindow: { ...state.activeSpaceByWindow, [w as number]: id } };
-    const out = buildViewModel({ state, ui: { ...fullUi(), palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null }, platform: host.platform, settings });
+    // Only the moving sidebar panes are taken from this disposable copy.
+    // Never construct a second Settings form just to take the sidebar.
+    const out = buildViewModel({ state, platform: host.platform, settings, ui: {
+      ...fullUi(), ...(host.appWindow ? { launcherPage: false, settingsPage: false, settingsOpen: false } : {}),
+      palette: {}, editing: null, notice: null, prompt: null, gesture: null, library: null, newSpace: null,
+    } });
     return out.space?.id === id ? out : null;
   }
 
@@ -512,7 +527,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     try { return [...(theme.sheet?.cssRules ?? [])].some((r) => r.cssText.includes('--m-space-blend')); } catch { return false; }
   })();
   // (The space sliding in, its model built once for the whole slide.)
-  let blending: { id: string, space: ViewModel['space'] | null, ground?: { dark: boolean, value: ThemeGround | null } } | null = null;
+  let blending: { id: string, space: GroundSpace | null, ground?: { dark: boolean, value: ThemeGround | null } } | null = null;
   // A space of another theme (Margin.app's own window, where each space has its own: ui/space-theme.ts), with none of a
   // background of its own: that theme's own ground (its colour and texture, ui/theme-grounds.ts) is drawn by Margin
   // under this one's, which gives way to it as for a space with a background (Tirth, 2026-12-09: the slide went toward
@@ -543,7 +558,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   //   corners, `fallback`).
   // Either way the space's own background (a colour, a picture) when it has one. Margin.app's holes said meanwhile
   // (`holesSaid`) are kept, and cut again as it ends.
-  let whole: { spaceId: string, why: 'wait' | 'own' } | null = null;
+  let whole: { spaceId: string, why: 'wait' | 'own', appearance?: 'light' | 'dark', palette?: Record<string, string> | null } | null = null;
   let holesSaid: readonly PageBox[] | null = null;
   let movingCard = false;
   // During a Library translation, a round trip through the window server puts the background
@@ -676,7 +691,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return true;
     }
     const raw = host.getState()?.spaces?.find((sp: any) => sp?.id === at.spaceId);
-    const space = vm?.space?.id === at.spaceId ? vm.space : spaceView(at.spaceId)?.space ?? null;
+    const space = groundSpace(at.spaceId);
     if (!raw || !space) return false;
     whole = at;
     releaseSlide();
@@ -686,7 +701,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const own = drawsBackground(shown);
     const ground = own ? null : groundOf(raw, appearanceOf(shown, dark));
     if (!own && !ground) { background.blend(null, 0); return true; }
-    background.blend({
+    if (own) whole.appearance = appearanceOf(shown, dark);
+    whole.palette = background.blend({
       spaceId: at.spaceId, background: shown,
       systemDark: dark, moreContrast: media('(prefers-contrast: more)'), reducedMotion: media('(prefers-reduced-motion: reduce)'),
       picture: shown?.image ? host.pictureUrl?.(shown.image.id) ?? null : null,
@@ -741,7 +757,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       return false;
     }
     held = null;
-    if (blending?.id !== to) blending = { id: to, space: spaceView(to)?.space ?? null };
+    if (blending?.id !== to) blending = { id: to, space: groundSpace(to) };
     const space = blending.space;
     if (!space) return blendSpace(null, 0);
     const p = Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
@@ -795,6 +811,29 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
   }
 
+  let incoming: ReturnType<typeof startSettingsPage> = null;
+  let settingsSpace: string | null = null;
+  // The sidebar may still show the previous Space. Wait for confirmation from
+  // the host before enabling any controls belonging to the destination.
+  function needsSettings(id: string) {
+    const state = host.getState();
+    const w = windowId();
+    return !!settingsSpace && !destroyed && !!host.settingsAsked && !!host.launcher && w != null
+      && state?.activeSpaceByWindow?.[w] === settingsSpace
+      && state.spaces?.some(s => s.id === settingsSpace && s.theme === id) === true;
+  }
+
+  function settingsAction(info: { element?: Element } | null) {
+    return incoming && info?.element?.getRootNode() === incoming.view.container ? incoming : null;
+  }
+
+  function clearIncoming(only?: LoadedTheme) {
+    if (only && incoming?.theme !== only) return;
+    const previous = incoming;
+    incoming = null;
+    previous?.remove();
+  }
+
   function render() {
     if (destroyed) return vm;
     const raw = host.getState();
@@ -825,8 +864,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // Settings can stay selected across Spaces without another marginPage message. Leave the visible
     // page in place through the swipe and theme change. Never create it in the outgoing theme or
     // cover a returning hosted window, even if the two models otherwise compare equal.
-    const holdLauncher = waits && vm.ready && !!host.appWindow && !!host.launcher && !!host.settingsAsked
-      && (view.holdLauncher || !!drawn?.launcher?.settingsPage);
+    settingsSpace = waits && vm.ready && host.appWindow && host.launcher && host.settingsAsked ? pageSpace : null;
+    if (incoming && (!needsSettings(incoming.theme.id) || settingsSpace !== incoming.spaceId)) clearIncoming();
+    const holdLauncher = !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage);
     if (vm !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, vm);
       drawn = vm;
@@ -839,6 +879,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     followPage();
     followBackground();
     followWait(waits ? pageSpace : null);
+    incoming?.update();
     followToast();
     if (vm.ready) firstRender = false;
     for (const b of list) b.afterRender?.(vm, prev);
@@ -1360,7 +1401,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const colors = vm?.editor ? vm.editor.colors.map((c) => c.id) : [];
     const noticeIds = vm?.notice?.actions.map((a) => a.id) ?? [];
     const promptIds = vm?.prompt?.actions.map((a) => a.id) ?? [];
-    const settingIds = vm?.settingsForm?.fields.filter((f) => f.isButton && !f.disabled).map((f) => f.id) ?? [];
+    const settingIds = (settingsAction(info)?.vm ?? vm)?.settingsForm?.fields.filter((f) => f.isButton && !f.disabled).map((f) => f.id) ?? [];
     const themeIds = themeChoices((host.platform as any)?.features).map((c) => c.id);
     // (Edit Theme Color drawn by the theme: its items, as it shows them now.)
     const pickerIds = vm?.picker ? pickerItemIds(vm.picker) : [];
@@ -1719,7 +1760,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
       case 'launcher.more': setUi({ launcher: { ...ui.launcher, allArchived: !ui.launcher?.allArchived } }); return true;
       case 'settings.toggle': setUi({ settingsOpen: !ui.settingsOpen, recording: null }); return true;
-      case 'settings.run': return behaviors.settings.run(arg);
+      case 'settings.run': return (settingsAction(info)?.controls ?? behaviors.settings).run(arg);
       case 'settings.category': setUi({ settingsCategory: arg, recording: null }); return true;
       // The palette's own rows (shared/search.ts `local` actions).
       // A command (margin-core library/commands.rs): its steps in order, each an action checked and run as Margin's own.
@@ -1908,10 +1949,28 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     render();
   });
   render();
+  settingsView?.restore();
+  settingsView = null;
 
   return {
     /** The view model last drawn. */
     get vm() { return vm; },
+    needsSettings,
+    clearIncoming,
+    showSettings(next: LoadedTheme) {
+      if (!settingsSpace || !needsSettings(next.id) || incoming?.theme === next) return;
+      const slot = view.rootElement()?.querySelector<HTMLElement>('m-launcher');
+      if (!slot) return;
+      clearIncoming();
+      incoming = startSettingsPage(rt, slot, next, settingsSpace, whole?.spaceId === settingsSpace ? whole : null);
+      if (incoming && view.holdLauncher) render();
+    },
+    takeSettings(next: LoadedTheme) {
+      if (!incoming || incoming.theme !== next || !needsSettings(next.id)) return null;
+      const ready = incoming.take();
+      incoming = null;
+      return ready;
+    },
     /** The UI's own state. */
     get ui() { return ui; },
     setUi,
@@ -2024,6 +2083,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     scale,
     destroy() {
       if (destroyed) return;
+      clearIncoming();
       off();
       for (const b of list) b.destroy?.();
       destroyed = true;

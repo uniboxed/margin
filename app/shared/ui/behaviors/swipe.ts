@@ -396,10 +396,20 @@ export function installSwipe(rt: Rt) {
     cancelAnimationFrame(s.blendFrame);
     s.blendFrame = 0;
     if (!rt.blendsSpaces?.()) return;
+    // The final fraction of a pixel can last several frames. Keep following
+    // the full transform, but don't restyle the entire window for a colour
+    // change smaller than one step in 255. Always paint the endpoints.
+    let last: number | null = null;
     const step = () => {
       s.blendFrame = 0;
       if (swiping !== s || s.token !== token || !s.settling) return;
-      blendAt(s, drawnNow(s));
+      const x = drawnNow(s);
+      if (last === null || Math.abs(x - last) >= Math.min(1, s.width / 255)
+          || x === 0 || Math.abs(x) >= s.width || x * last < 0
+          || (Math.abs(x) >= s.width / 2) !== (Math.abs(last) >= s.width / 2)) {
+        blendAt(s, x);
+        last = x;
+      }
       s.blendFrame = requestAnimationFrame(step);
     };
     step();

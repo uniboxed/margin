@@ -567,6 +567,33 @@ function favoriteColumns(count: number): number {
   return 4;
 }
 
+// Shared with the page shown during a Space switch. It needs no tab rows, menus or archive.
+export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airTraffic'>, spaceId: string, ui: UiState, platform: ViewModelInput['platform'], settingsPage: boolean) {
+  // Settings as its own page: its categories, the one shown.
+  let settingsTab: ViewModel['settingsTab'] = null;
+  // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
+  // `features.appDock` on the Mac.)
+  const offered = settingsCategoriesOffered(platform?.features);
+  const named = categoryNamed(ui.settingsCategory);
+  const category = offered.some((c) => c.id === named) ? named : offered[0].id;
+  if (settingsPage) {
+    const categories = offered.map((c) => ({
+      id: c.id, label: c.label, help: c.help, selected: c.id === category,
+      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isKeyboard: c.id === 'keyboard',
+    }));
+    settingsTab = { title: 'Settings', categories, current: categories.find((c) => c.selected)! };
+  }
+  // Its Settings form, open (ui/settings-form.ts): on the Settings page of a theme that draws its categories, the
+  // category shown's fields only.
+  // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
+  const shownSpace = state.spaces.find((s) => s.id === spaceId) ?? null;
+  const spaceTheme = shownSpace && spaceThemesOn(platform?.features) ? spaceThemeId(shownSpace, state.settings, platform?.features) : null;
+  const all = settingsFields(state.settings, platform?.features ?? {}, { os: platform?.os, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
+  const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
+  const settingsForm = { fields, hasFields: fields.length > 0 };
+  return { settingsTab, settingsForm };
+}
+
 // ---------------------------------------------------------------------------
 // The model, fresh (every object new), then shared with the last one.
 
@@ -1012,31 +1039,9 @@ function fresh(input: ViewModelInput): ViewModel {
       hasSettings: !ui.appWindow,
     };
   }
-  // Settings as its own page: its categories, the one shown.
-  let settingsTab: ViewModel['settingsTab'] = null;
-  // (Themes, the theme store, only where Margin.app offers it: `features.themeStore`; Apps only in Margin.app's window:
-  // `features.appDock` on the Mac.)
-  const offered = settingsCategoriesOffered(input.platform?.features);
-  const named = categoryNamed(ui.settingsCategory);
-  const category = offered.some((c) => c.id === named) ? named : offered[0].id;
-  if (launcher && settingsPage) {
-    const categories = offered.map((c) => ({
-      id: c.id, label: c.label, help: c.help, selected: c.id === category,
-      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isKeyboard: c.id === 'keyboard',
-    }));
-    settingsTab = { title: 'Settings', categories, current: categories.find((c) => c.selected)! };
-  }
-  // Its Settings form, open (ui/settings-form.ts): on the Settings page of a theme that draws its categories, the
-  // category shown's fields only.
-  let settingsForm: ViewModel['settingsForm'] = null;
-  if (launcher && (settingsOpen || settingsPage)) {
-    // (Its Theme: the space this window shows, its own; ui/space-theme.ts.)
-    const shownSpace = state.spaces.find((s) => s.id === space.id) ?? null;
-    const spaceTheme = shownSpace && spaceThemesOn(input.platform?.features) ? spaceThemeId(shownSpace, state.settings, input.platform?.features) : null;
-    const all = settingsFields(state.settings, input.platform?.features ?? {}, { os: input.platform?.os, recording: ui.recording ?? null, status: ui.settingsStatus ?? {}, theme: ui.theme ?? null, spaceTheme, airTraffic: { rules: state.airTraffic ?? [], spaces: state.spaces } });
-    const fields = settingsPage && ui.settingsNav ? fieldsIn(all, category) : all;
-    settingsForm = { fields, hasFields: fields.length > 0 };
-  }
+  const { settingsTab, settingsForm } = launcher && (settingsOpen || settingsPage)
+    ? settingsContent(state, space.id, ui, input.platform, settingsPage)
+    : { settingsTab: null, settingsForm: null };
 
   // The background mini player (M2.4, shared/media.ts): only what plays in the background (or paused, within its
   // 30 s grace), never the tab or app in front of this window. Its sources: Margin.app's `media` push (ui.media),

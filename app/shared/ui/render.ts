@@ -833,8 +833,8 @@ class SlotBinding {
     const plan = this.view.parts.get(this.b.part) ?? this.b.fallback;
     if (!plan) return;
     if (this.leaving) this.stay();
-    if (!this.block) this.block = new Block(plan, this.view, scope);
-    else this.block.scope = scope;
+    if (!this.block) this.block = this.b.part === 'launcher' ? this.view.launcherBlock(plan, scope) : new Block(plan, this.view, scope);
+    this.block.scope = scope;
     this.block.update();
     if (!this.shown) { this.block.insertBefore(this.el, null); this.shown = true; }
   }
@@ -1246,6 +1246,8 @@ export type Layout = {
 };
 
 export type ViewOptions = {
+  /** Draw the page in isolation while the previous sidebar is still sliding. */
+  launcherOnly?: { root: Element, slot: Element },
   onAction?: (name: string, arg: any, info: { element: Element, event: Event }) => void,
   onInput?: (name: string, value: string) => void,
   onLayout?: (layout: Layout) => void,
@@ -1273,6 +1275,7 @@ export class View {
   declare block: Block | null;
   declare layout: Layout | null;
   holdLauncher = false;
+  private declare stagedLauncher?: Block;
   private libraryOffset = 0;
   private libraryTrim = 0;
   declare frame: number;
@@ -1307,9 +1310,33 @@ export class View {
     this.listeners = [];
     this.sheets = [];
     if (this.preview) return;
+    this.adoptSheets();
+  }
+
+  private adoptSheets() {
+    const { container, options } = this;
     const sheets = [baseSheet(this.doc), ...(options.sheets ?? [])];
     container.adoptedStyleSheets = [...container.adoptedStyleSheets.filter((s) => !sheets.includes(s)), ...sheets];
     this.sheets = sheets;
+  }
+
+  // Reuse the compiled parts, input and action bindings, and the actual form when the
+  // sidebar catches up. The caller supplies the very same sanitized theme.
+  complete(container: ShadowRoot | Document, template: DocumentFragment, options: ViewOptions) {
+    this.destroy();
+    this.container = container;
+    this.options = options;
+    this.warn = options.onWarn ?? null;
+    this.behaviors = [];
+    this.plan = this.compile(template);
+    this.adoptSheets();
+    return this;
+  }
+
+  launcherBlock(plan: Plan, scope: Scope) {
+    const block = this.stagedLauncher ?? new Block(plan, this, scope);
+    this.stagedLauncher = this.options.launcherOnly ? block : undefined;
+    return block;
   }
 
   private compile(template: DocumentFragment) {
@@ -1327,6 +1354,13 @@ export class View {
         findParts(el.childNodes);
       }
     };
+    const page = this.options.launcherOnly;
+    if (page) {
+      findParts(page.root.querySelectorAll('template[m-part="launcher"], template[m-part="settings"]'));
+      const root = page.root.cloneNode(false) as Element;
+      root.appendChild(page.slot.cloneNode(false));
+      return compileBlock([root], ctx, new Set<string>());
+    }
     findParts(template.childNodes);
     return compileBlock([...template.childNodes], ctx, new Set<string>());
   }
@@ -1342,6 +1376,7 @@ export class View {
     if (!this.block) {
       this.block = new Block(this.plan, this, this.rootScope);
       this.block.update();
+      if (this.stagedLauncher && !this.options.launcherOnly) this.stagedLauncher = undefined;
       const parent = this.container.nodeType === 9 ? (this.container as Document).body : this.container;
       this.block.insertBefore(parent, null);
       if (!this.preview) this.listen(parent);

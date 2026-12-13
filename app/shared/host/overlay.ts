@@ -26,6 +26,7 @@
 import { panelAt } from '../ui/panel-root.ts';
 import { createRuntime } from '../ui/runtime.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
+import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
 import { loadTheme, encodeStoredTheme } from '../ui/theme-loader.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
@@ -381,7 +382,9 @@ function measureNow() {
 // moved, `swipeFrame`). Said once it changes; the next full measure says it all again.
 let lastReport: Geometry | null = null;
 function followFills() {
-  if (!lastReport || !host?.appWindow || !runtime) return;
+  // A local page has no native hole to colour. The end of the slide and
+  // any return to hosting both get a full layout report.
+  if (!lastReport || !host?.appWindow || !runtime || localSettings()) return;
   const fills = cornerFill(runtime.view.pageEl, { ground: runtime.backgroundAt })?.fills ?? null;
   const under = runtime.pageLoaderColor() ?? null;
   const was = lastReport as { fills?: unknown, under?: unknown };
@@ -551,46 +554,55 @@ async function fallBack(id: string, why: string) {
 
 // The system's materials (macOS's Liquid Glass: `-apple-visual-effect`): on while the theme drawn or Edit Theme
 // Color's panel asks for them, each before its sheet is read (app/shared/host/materials.ts says why and how).
-const materials = createMaterials((on) => post('appearance', { system: on }),
-  () => typeof CSS !== 'undefined' && CSS.supports('-apple-visual-effect', '-apple-system-glass-material'));
+const knowsMaterials = () => typeof CSS !== 'undefined' && CSS.supports('-apple-visual-effect', '-apple-system-glass-material');
+const materials = createMaterials((on) => post('appearance', { system: on }), knowsMaterials);
 
 /** A package's files as bytes (the app sends each as base64). Throws: one isn't readable. */
 const filesOf = (pkg: any): { [k: string]: Uint8Array<ArrayBuffer> } => Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))]));
-// The theme the app sent last, read ahead of its swap's `mount` (`readEarly`): from when the app's been asked for the
-// cover, while it puts it up (app/shared/ui/space-switch-motion.ts moveCard), so drawing it is all that's left once it's
-// up (Tirth, 2026-12-10: Settings in a space switched to waits for its theme, and should show at once). Not as it comes:
-// a read takes the page 30-70 ms, a frame of a swipe still under way lost. Its read only: no style sheet adopted, nothing
-// drawn; its fonts are in the document's (its families its own). Taken by the swap's `mount` if it's that package with
-// the same settings; one not taken (another came first, it was drawn already) let go.
-let early: { pkg: any, key: string | null, read: ReturnType<typeof loadTheme> | null } | null = null;
+// Read the selected package once. Normally wait for the cover so the read
+// doesn't cost a frame under the fingers. With a confirmed local page we
+// can draw its form after lift while the outgoing sidebar is settling.
+let early: { pkg: any, key: string | null, read: ReturnType<typeof loadTheme> | null, materials: boolean } | null = null;
 function readEarly(pkg: any) {
   if (early?.pkg === pkg) return;
   dropEarly();
   if (!pkg || typeof pkg !== 'object' || typeof pkg.id !== 'string' || sameAsDrawn(pkg)) return;
-  early = { pkg, key: settingsKey(pkg), read: null };
+  early = { pkg, key: settingsKey(pkg), read: null, materials: false };
 }
 /** The theme to come read now (none: nothing to read, or read already). */
-function startEarly() {
+function startEarly(forSettings = false) {
   const e = early;
-  // (Not while a swipe is coming: the read would take one of its frames. Read by the swap's `mount` once it has landed.)
-  if (!e || e.read || swipeComing()) return;
+  if (!e || e.read || (!forSettings && swipeComing())) return;
   let files: ReturnType<typeof filesOf>;
   try { files = filesOf(e.pkg); } catch { early = null; return; }
+  e.materials = knowsMaterials();
   e.read = loadTheme({ manifest: e.pkg.manifest, html: e.pkg.html, css: e.pkg.css, files }, { document, settings: ownSettings(e.pkg) });
-  e.read.catch(() => {});
+  if (!forSettings) { void e.read.catch(() => {}); return; }
+  void e.read.then(loaded => {
+    if (early === e && loaded.ok && loaded.id === e.pkg.id && e.key === settingsKey(e.pkg)) runtime?.showSettings(loaded);
+  }).catch(() => log('warn', 'Settings will open with the full theme.'));
 }
-function takeEarly(pkg: any): ReturnType<typeof loadTheme> | null {
+
+// A local page can take its slot while the old sidebar finishes sliding. Only
+// the selected theme is read, and mount consumes the same checked package.
+function startSettings() {
+  if (!early || early.read || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
+  if (runtime?.needsSettings(early.pkg.id) && sliding()) startEarly(true);
+}
+function takeEarly(pkg: any) {
   const e = early;
   if (!e || e.pkg !== pkg || !e.read) return null;
-  early = null;
   // (Its settings changed since: read again with them.)
-  if (e.key !== settingsKey(pkg)) { void e.read.then((l: any) => l?.ok && l.unload(), () => {}); return null; }
-  return e.read;
+  if (e.key !== settingsKey(pkg)) { dropEarly(); return null; }
+  early = null;
+  return { read: e.read, materials: e.materials };
 }
 function dropEarly() {
   const e = early;
   early = null;
-  if (e?.read) void e.read.then((l: any) => l?.ok && l.unload(), () => {});
+  if (!e?.read) return;
+  runtime?.clearIncoming();
+  void e.read.then((l: any) => l?.ok && l.unload(), () => {});
 }
 /**
  * @param pkg the theme package (background/theme-package.ts ThemeMessage)
@@ -609,8 +621,18 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     if (!ahead) { try { files = filesOf(pkg); } catch { why = 'its files aren\'t readable'; } }
     if (ahead || files) {
       const read = files, settings = ownSettings(pkg);
-      loaded = await materials.readTheme(wantsSystemMaterials(pkg.manifest),
-        () => ahead ?? loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: read ?? {} }, { document, settings }));
+      loaded = await materials.readTheme(wantsSystemMaterials(pkg.manifest), async () => {
+        if (!ahead) return loadTheme({ manifest: pkg.manifest, html: pkg.html, css: pkg.css, files: read ?? {} }, { document, settings });
+        const ready = await ahead.read;
+        // The outgoing sidebar keeps its appearance until handoff. WebKit
+        // captures material support at sheet creation, even across replaceSync.
+        // Reuse the checked CSS in a fresh sheet only if that support changed.
+        if (ready.ok && ahead.materials !== knowsMaterials() && ready.report.css.includes('-apple-visual-effect')) {
+          ready.sheet = new CSSStyleSheet();
+          ready.sheet.replaceSync(ready.report.css);
+        }
+        return ready;
+      });
       if (!loaded.ok) why = `refused: ${(loaded as any).report.errors.length} problem(s) in ${reasonKinds((loaded as any).report.errors)}`;
     }
   }
@@ -626,6 +648,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     await new Promise((resolve) => setTimeout(resolve, 0));
     if (giveWay()) {
       stats.themesReadUnused++;
+      runtime?.clearIncoming(loaded);
       loaded.unload();
       void materials.restore(wantsSystemMaterials(drawn?.pkg?.manifest));
       return DEFERRED;
@@ -635,8 +658,10 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // What a preview puts back: this, Arcadia standing in included.
   // (A preview on screen: never the package drawn, whatever it is.)
   if (!previewing) { drawn = { pkg, fallback }; drawnSettings = settingsKey(pkg); } else drawnSettings = null;
+  const settingsView = loaded?.ok ? runtime?.takeSettings(loaded) : null;
   const keep = {
     ...(runtime ? {
+      ...(settingsView ? { prompt: runtime.ui.prompt } : {}),
       palette: runtime.ui.palette,
       settingsOpen: runtime.ui.settingsOpen,
       settingsStatus: runtime.ui.settingsStatus,
@@ -649,7 +674,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   theme?.unload?.();
   theme = loaded;
   runtime = createRuntime({
-    host, theme, container: document, ui: keep, onWarn: (message) => log('warn', message),
+    host, theme, container: document, ui: keep, settingsView, onWarn: (message) => log('warn', message),
     // A space's own theme still to come: the app's last isn't it (it sends one as it changes, after the state that
     // shows it), or one is being drawn. Not while a theme is previewed: the app's isn't the one drawn.
     ...(previewing ? {} : { themeComing: (id: string) => pendingTheme?.id !== id || swapsPending > 0 }),
@@ -1448,6 +1473,7 @@ function onMessage(msg: any) {
       if (host?.getState()) {
         readEarly(msg.theme);
         swapsPending++;
+        startSettings();
         // (Each swap over: drawn again, so a page waiting for a theme that turned out drawn already isn't left waiting.)
         mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; if (!swapsPending) runtime?.render(); });
       }
@@ -1589,7 +1615,11 @@ function onMessage(msg: any) {
 
 // ---- the keyboard -------------------------------------------------------------------------
 
-const editable = (el: any) => !!el && (el.localName === 'input' || el.localName === 'textarea' || el.localName === 'select' || el.isContentEditable || !!panelAt(el));
+const editable = (el: any) => {
+  // Focus inside a Settings page shown during a swipe is retargeted to its host.
+  const field = el?.shadowRoot?.activeElement ?? el;
+  return !!field && (field.localName === 'input' || field.localName === 'textarea' || field.localName === 'select' || field.isContentEditable || !!panelAt(el));
+};
 let hasKeys = false;
 // A field that has the keys and is then taken out of the page (an editor closed, the launcher gone) fires no focusout
 // in WebKit, which left the app thinking a field of Margin's still had them (seen 2026-11-15 in the hosted e2e: a
@@ -1678,6 +1708,7 @@ document.addEventListener('focusout', (e) => {
       const moves = typeof msg.dx === 'number' && typeof msg.n === 'number' && Array.isArray(msg.tail)
         ? { dx: msg.dx, dy: Number(msg.dy) || 0, n: msg.n, up: Number(msg.up), tail: msg.tail.filter((p: unknown) => Array.isArray(p) && p.length === 2).map((p: number[]) => [Number(p[0]), Number(p[1])] as [number, number]) } : undefined;
       if (phase) document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase, at, moves } }));
+      if (early && phase === 'ended') startSettings();
       return;
     }
     // The device a gesture over Margin's UI comes from (MarginWindowController.tellPointer): Edit Theme Color's ticks
@@ -1688,6 +1719,7 @@ document.addEventListener('focusout', (e) => {
     timed('taking the app\'s word', cause, () => {
       const before = !!host?.getState();
       host?.receive(msg);
+      if (early && (msg?.type === 'marginPage' || msg?.type === 'pageHosted' || msg?.type === 'state' || msg?.type === 'pageState')) startSettings();
       if (hostedWaiters.size && (msg?.type === 'pageHosted' || msg?.type === 'marginPage') && localSettings()) wakeHostedWaiters();
       // A notice about one tab's page goes once another tab is in front.
       if (msg?.type === 'windows' || msg?.type === 'state' || msg?.type === 'changes') notices.front(host?.frontTabId ?? null);

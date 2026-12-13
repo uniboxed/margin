@@ -797,6 +797,35 @@ func hostedScenario() async {
       let left = await js(c.webView, "return !document.querySelector('.settings-page')") as? Bool == true
       check("switching back hides Settings as soon as hosting resumes", left)
       await send(["type": "marginPage", "page": NSNull()])
+      // Start from a hosted page. The sidebar is still settling, so the
+      // incoming form can draw before the view changes system appearance.
+      _ = try? await c.webView.callAsyncJavaScript("""
+        marginApp.setMotion(false);
+        document.querySelector('m-launcher').parentElement.classList.add('m-settling');
+        const state = JSON.parse(snapshot);
+        const spaceId = marginApp.shownSpace() === 'home' ? 'work' : 'home';
+        state.spaces.find(s => s.id === spaceId).theme = 'liquid-glass';
+        (state.openTabs ?? state).activeSpaceByWindow = { [marginApp.windowId()]: spaceId };
+        marginApp.receive(JSON.stringify({ type: 'state', state }));
+        """, arguments: ["snapshot": source.stateText()], in: nil, contentWorld: .page)
+      await draw("liquid-glass", manifest)
+      await send(["type": "marginPage", "page": "settings"])
+      await send(["type": "pageHosted", "on": false])
+      let earlyForm = await waitJS(c.webView, """
+        const form = document.querySelector('m-launcher > div')?.shadowRoot?.querySelector('.lg .settings-page');
+        return !!form?.getBoundingClientRect().width && marginApp.stats().themeAfterSwipe === 'liquid-glass';
+        """)
+      _ = await js(c.webView, "document.querySelector('m-launcher').parentElement.classList.remove('m-settling'); return true")
+      let drawnForm = await waitJS(c.webView, "return !!document.querySelector('.lg .settings-page') && !marginApp.stats().swapsPending")
+      check("a website to Settings: the destination form before the sidebar lands and after", earlyForm && drawnForm,
+            "during \(earlyForm), after \(drawnForm)")
+      if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {
+        let glass = await js(c.webView, look) as? [Any] ?? []
+        check("the early Settings sheet keeps the system material at handoff",
+              glass.count == 3 && glass[1] as? String == "-apple-system-glass-material", "\(glass)")
+      }
+      await send(["type": "marginPage", "page": NSNull()])
+      await send(["type": "pageHosted", "on": true])
       if !wasHosted { await send(["type": "pageHosted", "on": false]) }
       _ = await js(c.webView, "marginApp.setMotion(true); return true")
     } else {

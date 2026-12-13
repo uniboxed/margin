@@ -19,7 +19,11 @@ const NAMES: Set<string | undefined> = new Set(['setting-number', 'setting-toggl
 // A colour well shows #rrggbb only: a theme's other colours show as their nearest it can.
 const wellColor = (v: string) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : /^#[0-9a-f]{3}$/i.test(v) ? `#${[...v.slice(1)].map((c) => c + c).join('')}`.toLowerCase() : '#000000');
 
-export function installSettings(rt: Rt) {
+type SettingsHost = Pick<Rt, 'view' | 'container' | 'doc' | 'host' | 'listen' | 'ui' | 'state' | 'setUi' | 'dispatch' | 'themeInfo'> & {
+  readonly vm: { space: { id: string }, settingsForm: NonNullable<Rt['vm']>['settingsForm'] } | null,
+};
+
+export function installSettings(rt: SettingsHost) {
   const { view, container, doc } = rt;
   // (`el`: an event's target, or an element: one of Margin's inputs if the view knows it.)
   const nameOf = (el: EventTarget | null) => view.inputs.get(el as Element);
