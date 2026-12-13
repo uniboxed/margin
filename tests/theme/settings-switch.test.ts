@@ -11,6 +11,7 @@ import { smallState, W } from '../ui/fixtures.ts';
 import { toStorage } from '../../extension/shared/stored.ts';
 import { CONDITIONS, themePackage } from '../../scripts/build.ts';
 import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
+import { checkImport } from '../../app/shared/ui/theme-import.ts';
 
 const script = buildSync({
   entryPoints: ['app/shared/host/overlay.ts'], conditions: [CONDITIONS.safari],
@@ -19,6 +20,29 @@ const script = buildSync({
 const html = readFileSync(new URL('../../app/shared/host/overlay.html', import.meta.url), 'utf8').replace(/<script.*?<\/script>/g, '');
 const home = themePackage(PACKAGE_THEMES[0]);
 const work = themePackage('pixel');
+
+// One older layout and one with its own strip, a nested page and a
+// side-dependent style. Reuse only the required prompt and notice parts.
+function imported(id: string, horizontal: boolean) {
+  const layout = horizontal ? { sides: ['left', 'right'], tabStrip: 'custom', toolbar: 'compact' } : {};
+  const manifest = JSON.stringify({ format: 2, id, name: id, version: '1.0.0', author: 'Test', modes: ['fullscreen'], layout });
+  const html = `<div class="sample" m-attr:data-side="{{window.side}}">
+    <nav m-swipe="spaces" m-drop="tabs" data-drop-axis="${horizontal ? 'x' : 'y'}">
+      <m-for each="space.rows" as="t"><button m-drag="tab" m-action="tab.activate" m-arg="{{t.id}}">{{t.title}}</button></m-for>
+    </nav>
+    <section m-attr:data-tabs="{{window.tabPosition}}"><m-page></m-page></section>
+    <m-launcher></m-launcher><m-prompt></m-prompt><m-notice></m-notice>${work.html.slice(work.html.indexOf('<template m-part="notice">'))}`;
+  const css = `.sample {position:absolute;inset:0}
+    nav {display:flex;flex-direction:${horizontal ? 'row' : 'column'};position:absolute;inset:0 auto auto 0}
+    m-page {position:absolute;inset:${horizontal ? '60px 0 0 0' : '0 0 0 210px'}}
+    m-page-toolbar {--m-toolbar-background:#218458;--m-toolbar-color:white}
+    .sample[data-side=right] section[data-tabs=top] > m-page > m-page-toolbar {--m-toolbar-background:#7434ae}`;
+  const pkg = { id, manifest, html, css, files: {} };
+  const checked = checkImport(pkg);
+  assert.deepEqual(checked.errors, []);
+  assert.deepEqual(checked.removed, []);
+  return pkg;
+}
 
 function stored(local: boolean) {
   const s = smallState();
@@ -35,6 +59,80 @@ function stored(local: boolean) {
 }
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test(`imported layouts keep their own tabs and incoming toolbar across a Space switch, ${name}`, { skip: absent(engine) }, async () => {
+    const a = imported('test-column', false), b = imported('test-row', true);
+    const state = (next: boolean) => {
+      const s = smallState();
+      Object.assign(s.settings, { pageToolbar: true, tabPosition: 'top', sidebarSides: { [b.id]: 'right' } });
+      Object.assign(s.spaces[0], { theme: a.id });
+      Object.assign(s.spaces[1], { theme: b.id });
+      s.tabs[13].active = !next;
+      s.tabs[21].active = next;
+      s.activeSpaceByWindow[W] = next ? 'work' : 'home';
+      return toStorage(s, ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], s.openTabsBy);
+    };
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.route('**/*', r => r.abort());
+      await page.setContent(html);
+      await page.evaluate(hello => {
+        const w = window as any;
+        w.webkit = { messageHandlers: { margin: { postMessage: async (m: any) => {
+          if (m.op === 'hello') return hello;
+          if (m.op === 'ready') w.ready = true;
+          if (m.op === 'cover') return true;
+          if (m.op === 'send') return JSON.stringify({ ok: true, result: {} });
+          return null;
+        } } } };
+      }, {
+        host: 'app-window', windowId: W, profile: 'P1', browser: 'safari', mode: 'fullscreen',
+        platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true } },
+        state: state(false), theme: a, themes: [a, b].map(pkg => JSON.parse(pkg.manifest)),
+        windows: [{ windowId: W, state: 'fullscreen', focused: true }], pageHosted: true,
+        pageState: 'shown', marginPage: null, hostedFrame: [210, 40, 1070, 680],
+      });
+      await page.addScriptTag({ content: script });
+      await page.waitForFunction(() => (window as any).ready);
+      const bar = page.getByRole('toolbar', { name: 'Page toolbar' });
+      const look = () => bar.evaluate(el => ({
+        color: getComputedStyle(el).backgroundColor, height: el.getBoundingClientRect().height,
+        label: el.querySelector('.m-tool-url')?.textContent, controls: [...el.querySelectorAll('button')].map(b => b.ariaLabel),
+      }));
+      assert.equal((await look()).color, 'rgb(33, 132, 88)');
+      assert.equal(await page.locator('nav [m-drag=tab]').count(), 4);
+      await page.evaluate(({ state, theme }) => {
+        const app = (window as any).marginApp;
+        app.setMotion(false);
+        document.querySelector('nav')!.classList.add('m-settling');
+        app.devDispatch('space.switch', 'work');
+        app.receive(JSON.stringify({ type: 'state', state }));
+        app.receive(JSON.stringify({ type: 'theme', theme }));
+      }, { state: state(true), theme: b });
+      await page.waitForFunction(() => !!document.querySelector('m-page-toolbar')?.shadowRoot, null, { timeout: 3000 });
+      const during = await look();
+      assert.equal(during.color, 'rgb(116, 52, 174)');
+      assert.equal(during.height, 32);
+      assert.equal(during.label, 'work.example');
+      assert.equal(during.controls.at(-1), 'Toggle sidebar');
+      assert.equal(await bar.evaluate(el => {
+        const button = el.querySelector('[data-tool=sidebar]')!;
+        const r = button.getBoundingClientRect();
+        const app = (window as any).marginApp;
+        app.receive(JSON.stringify({ type: 'hoverAt', x: r.left + r.width / 2, y: r.top + r.height / 2 }));
+        const hit = button.hasAttribute('m-hover');
+        app.receive(JSON.stringify({ type: 'hoverAt' }));
+        return hit && !button.hasAttribute('m-hover');
+      }), true, 'the pointer bridge reaches the staged toolbar');
+      await page.evaluate(() => document.querySelector('nav')!.classList.remove('m-settling'));
+      await page.waitForFunction(() => !(window as any).marginApp.stats().swapsPending);
+      assert.deepEqual(await look(), during);
+      assert.equal(await page.locator('m-tab-strip').count(), 0);
+      assert.equal(await page.locator('nav [m-drag=tab]').count(), 1);
+      assert.equal(await page.locator('m-page').evaluate(el => el.getBoundingClientRect().top), 60);
+    } finally { await browser.close(); }
+  });
+
   test(`Settings from a hosted site during a theme change, ${name}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

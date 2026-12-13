@@ -34,7 +34,11 @@ export async function settingsPageChecks(page: Page) {
   assert.equal(await count('.settings-category .category-icon svg'), 4, 'each with its icon');
   assert.deepEqual(await text('.settings-category.selected .category-label'), ['Appearance'], 'the first chosen');
   assert.deepEqual(await text('.pane-title'), ['Appearance']);
-  assert.equal(await count('.settings-form select'), 5);
+  assert.equal(await count('.settings-form select'), 6);
+  const position = page.locator('label.setting').filter({ hasText: 'Tab position' }).locator('select');
+  assert.equal(await position.inputValue(), 'sidebar');
+  await position.selectOption('top');
+  assert.deepEqual(await ev(() => T.rtSent().filter(([name]) => name === 'updateSettings').at(-1)?.[1].patch), { tabPosition: 'top' });
   const swipe = page.locator('label.setting').filter({ hasText: 'Swipe Feedback' }).locator('select');
   assert.equal(await swipe.inputValue(), 'subtle');
   await swipe.selectOption('enhanced');

@@ -387,9 +387,16 @@ layers all move together.
 
 Settings › Appearance › Show toolbar above the page applies to all themes. Developer Mode turns it on
 for a selected site. Margin gives your root the attribute `m-page-toolbar` and puts a `<m-page-toolbar>`
-inside `<m-page>`. Keep the page positioned and leave its top padding to Margin. The bar takes 40 px (32 px for the compact built-in layout)
-within the card, above the hosted page and any split panes. Use the root attribute to hide your own
-navigation group while keeping window controls and drag regions available.
+inside `<m-page>`. Keep the page positioned and leave its top padding to Margin. The bar takes 40 px
+within the card, above the hosted page and any split panes. Set `layout.toolbar` to `compact` for a 32 px bar
+with a centered address. Developer Mode uses 40 px for the full URL and tools. The default is `standard`.
+Margin hides your `.m-toolbar-nav` group and `.m-toolbar-address` while the bar is up. Keep window controls,
+the sidebar toggle and drag regions outside those groups.
+
+During a Space switch the incoming page toolbar can paint before the rest of the theme. Style it from the
+root, the page or the elements between them. Margin applies those elements' bindings, including theme
+settings, Space color, sidebar side and tab position. Selectors requiring siblings or rows elsewhere in the
+theme take effect only when the whole layout arrives.
 
 When enabled, the toolbar also appears above hosted apps, Settings and New Tab.
 Clicking a local address such as `app://notes` or `margin://settings` selects it in the
@@ -400,6 +407,8 @@ height above these slots and keeps their top edges square against the bar.
 To keep your sidebar toggle in its usual place, give the `m-action="sidebar.toggle"` button the
 class `m-toolbar-toggle`. Keep it in the sidebar header when the toolbar is on, including in Developer
 Mode. Margin provides a page toolbar toggle when the theme has no recognized sidebar control.
+If your layout has no sidebar, set `layout.reveal` to `none` and hide that fallback with
+`m-page-toolbar [data-tool="sidebar"] { display: none }`. Keep navigation available in your layout.
 
 For site controls in the sidebar, put the class `m-toolbar-address` on your `m-action="palette.open"`
 address button. Margin groups that button with its site controls when displaying a website.
@@ -743,7 +752,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | `m-resize` | `sidebar` | drags the `sidebarWidth` setting; double-click resets it |
 | `m-resize-box` | `width`, `inset` | optional shortcut for a docked sidebar and page aligned exactly at `sidebarWidth` |
 | `m-drag` | `tab`, `pin`, `folder`, `space` | the row can be dragged |
-| `m-drop` | `tabs`, `pins`, `folder`, `space` | where a drag can land |
+| `m-drop` | `tabs`, `pins`, `folder`, `space`, `favorites` | where a drag can land |
 | `m-rename` | `space`, `folder`, `tab` | double-click edits the name in place |
 | `m-scroll` | `tabs`, `palette`, `archive` | the list's scroll is remembered per window |
 | `m-swipe` | `spaces` | a sideways swipe moves between spaces |
@@ -854,6 +863,40 @@ Classes and variables Margin sets for you to style:
   `--m-<setting>` (your settings);
 - `m-background` and `m-appearance`, and `--m-bg`, `--m-fg`, `--m-fg-2`, `--m-accent`, `--m-hover`, `--m-selected`:
   a space's background, below.
+
+## Tab placement
+
+Settings → Appearance → Tab position is shared across Spaces and themes. `window.tabPosition` is
+`sidebar` by default, or `vertical`, `top` or `bottom`. It is independent of `window.side` and the page
+toolbar. Keep a single list in `space.rows` order so dragging, numbered shortcuts, splits and the
+selected item agree. Keep pins, folders and Space navigation available separately.
+
+Choose the behavior in `theme.json`. Omitting `layout.tabStrip` preserves an existing template's layout.
+
+- **Managed** (`"tabStrip": "managed"`). Give your template one unconditional `m-drop="tabs"` list
+  containing New Tab and the tab rows. Margin moves that same element into an `m-tab-strip` just outside
+  the page and puts it back when the user selects In sidebar. The vertical strip follows the sidebar side.
+  Keep `m-page` positioned, with visible overflow. Leave margins on it, `m-launcher` and `m-page-loader`
+  to Margin. Put fixed controls such as Clear outside the moving list. A window with a separate page
+  (`window.pageOutside`) keeps its list in place.
+- **Custom** (`"tabStrip": "custom"`). Place your own tab list and size the page using the same preference.
+  This works for a rail, a header, a footer or a layout without a sidebar. For example, bind
+  `m-attr:data-tabs="{{window.tabPosition}}"` on your root, then use `[data-tabs="top"]` in CSS. Only
+  the managed option moves DOM or reserves space. You can keep `m-swipe="spaces"` and
+  `data-swipe-pane` on the parts that should move with a Space gesture.
+
+In managed mode the root has `m-tab-position` while the list is separate. Set `--m-strip-size` on
+that root to change the space reserved (40 px top or bottom, 52 px vertical). Set `--m-strip-edge` to the
+page's border width on the strip. Style `m-tab-strip` and `m-tab-strip[horizontal]` directly. The shared
+rows use `--m-strip-ink`, `--m-strip-hover`, `--m-strip-selected`, `--m-strip-selected-ink`,
+`--m-strip-radius` and `--m-strip-shadow`. By default the strip can reuse your existing `--fg`, `--hover`,
+`--active` and `--active-shadow` colors and shadow. Give icon-only controls accessible labels and titles.
+Mark the selected item with `aria-current="true"` so it scrolls into view.
+
+In a custom list, set `data-drop-axis="x"` or `"y"` on `m-drop` to tell Margin where the next item lies.
+Use `"-x"` for right to left and `"-y"` for bottom to top. Margin also understands `aria-orientation`.
+The defaults are vertical for tabs and pins, horizontal for favorites. A managed strip chooses its own
+axis automatically. Set `m-scroll="tabs"` on the scrollable list for edge scrolling during a drag.
 
 ## The sidebar on the left or the right
 

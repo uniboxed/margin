@@ -10,6 +10,7 @@
 // log (development diagnostics). Pure: runs in Node.
 import { SWIPE_FEEDBACK, swipeFeedbackSetting } from './swipe-feedback.ts';
 import { SIDES, ownChoice, sidebarSide, themeSides } from './sidebar-side.ts';
+import { TAB_POSITIONS, tabPosition } from './tab-position.ts';
 import * as S from '../../../extension/shared/search.ts';
 import * as shortcuts from '../../../extension/shared/shortcuts.ts';
 import { appKeyCommand, appKeysFor, appKeyValue, combosOf, formatAppKey, isAppKey, isArrowKey, isDigitKey } from '../../../extension/shared/app-keys.ts';
@@ -183,6 +184,15 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     disabled: !!ui.theme && sides.length < 2,
     value: sideShown,
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
+  }));
+  const position = tabPosition(s.tabPosition);
+  const fixed = !!ui.theme && !ui.theme.layout?.tabStrip;
+  list.push(field({
+    id: 'tabPosition', kind: 'choice', label: 'Tab position',
+    help: fixed ? `“${name}” uses its own tab layout. This choice still applies to other supported themes.`
+      : 'Keep tabs in the sidebar or move them into a separate strip. A vertical strip follows the sidebar side.',
+    value: position,
+    options: Object.entries(TAB_POSITIONS).map(([id, label]) => ({ id, label, selected: id === position })),
   }));
   if (f.haptics) {
     const swipeFeedback = swipeFeedbackSetting(s.swipeFeedback);

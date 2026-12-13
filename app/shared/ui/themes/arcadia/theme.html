@@ -188,7 +188,7 @@
         </div>
 
         <div class="tabs" role="list" aria-label="Tabs" m-drop="tabs">
-          <a class="new-tab-row" role="button" aria-label="New Tab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" m-action="tab.new">
+          <a class="new-tab-row" role="button" aria-label="New Tab" m-class:active="{{space.newTab.active}}" m-attr:aria-current="{{space.newTab.active}}" title="New Tab" m-action="tab.new">
             <span class="plus" aria-hidden="true"><svg class="line-icon plus-icon" viewBox="0 0 11.813 11.813" aria-hidden="true"><path d="M5.907 0.781V11.032M0.781 5.907H11.032"></path></svg></span>
             <span class="title">New Tab</span>
           </a>
@@ -210,7 +210,7 @@
                 </button>
               </div>
             <m-else>
-            <a class="tab" data-tab-id="{{t.id}}" m-class:active="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" aria-label="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab" m-class:child-tab="{{t.nested}}" m-style:--tab-depth="{{t.depth}}">
+            <a class="tab" title="{{t.title}}" data-tab-id="{{t.id}}" m-class:active="{{t.active}}" m-class:behind="{{t.behind}}" m-class:away="{{t.away}}" m-class:muted="{{t.muted}}" m-class:asleep="{{t.asleep}}" m-class:busy="{{t.loading}}" m-class:not-open="{{t.notOpen}}" aria-label="{{t.title}}" m-action="tab.activate" m-arg="{{t.id}}" m-drag="tab" m-class:child-tab="{{t.nested}}" m-style:--tab-depth="{{t.depth}}">
                 <m-if test="t.icon">
                   <img class="avatar" alt="" m-class:app="{{t.isApp}}" m-icon="{{t.icon}}">
                   <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{t.color}}">{{t.letter}}</span></m-else>

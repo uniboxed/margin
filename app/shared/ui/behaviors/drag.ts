@@ -29,6 +29,31 @@ const LAND_WAIT_MS = 1200; // the new order not here by then: back where it was
 const EDGE_PX = 36; // the list scrolls with the pointer this close to its edge
 const MARKS = ['m-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end'];
 
+// The rules use fractions in list order. Keep direction and physical pixels
+// here, including in the gaps and when a theme draws the list in reverse.
+function dropAxis(el: Element, fallback = 'y') {
+  const axis = el.getAttribute('data-drop-axis');
+  if (axis === 'x' || axis === 'y' || axis === '-x' || axis === '-y') return axis;
+  if (el.closest('m-tab-strip[horizontal]')) return 'x';
+  const orientation = el.getAttribute('aria-orientation');
+  return orientation === 'horizontal' ? 'x' : orientation === 'vertical' ? 'y' : fallback;
+}
+
+function fraction(box: DOMRect, axis: string, x: number, y: number) {
+  const v = axis.endsWith('x') ? (x - box.left) / (box.width || 1) : (y - box.top) / (box.height || 1);
+  return axis.startsWith('-') ? 1 - v : v;
+}
+
+function gapRow(rows: (HTMLElement | SVGElement)[], axis: string, x: number, y: number) {
+  return rows.find((r) => {
+    const box = r.getBoundingClientRect();
+    if (!box.width || !box.height) return false;
+    if (axis === 'x') return x <= box.right + 2.5;
+    if (axis === '-x') return x >= box.left - 2.5;
+    return axis === '-y' ? y >= box.top - 2.5 : y <= box.bottom + 2.5;
+  });
+}
+
 export function installDrag(rt: Rt) {
   const { view, doc, container, win } = rt;
   let pending: { kind: string, id: any, el: Element, pointerId: number, x: number, y: number } | null = null; // pressed, not moved far enough yet
@@ -151,16 +176,16 @@ export function installDrag(rt: Rt) {
       const own = view.behaviorAt(under, 'm-drag', 'favorite')?.el;
       const tile = own && tiles.includes(own) ? own : null;
       const box = tile?.getBoundingClientRect();
-      return { zone: 'favorites', rows: tiles.map((r) => view.subjectOf(r)?.id), favorite: tile ? view.subjectOf(tile)?.id ?? null : null, x: box ? (x - box.left) / (box.width || 1) : 0, el: favs.el, rowEl: tile };
+      return { zone: 'favorites', rows: tiles.map((r) => view.subjectOf(r)?.id), favorite: tile ? view.subjectOf(tile)?.id ?? null : null, x: box ? fraction(box, dropAxis(favs.el, 'x'), x, y) : 0, el: favs.el, rowEl: tile };
     }
     const tabs = view.behaviorAt(under, 'm-drop', 'tabs');
     if (tabs) {
       const rows = view.marked('m-drag', 'tab').filter((r) => tabs.el.contains(r));
       const own = view.behaviorAt(under, 'm-drag', 'tab')?.el;
-      // The gap between rows, or below the last one: the nearest.
-      const row = own && rows.includes(own) ? own : rows.find((r) => y <= r.getBoundingClientRect().bottom + 2.5) ?? rows.at(-1) ?? null;
+      const axis = dropAxis(tabs.el);
+      const row = own && rows.includes(own) ? own : gapRow(rows, axis, x, y) ?? rows.at(-1) ?? null;
       const box = row?.getBoundingClientRect();
-      return { zone: 'tabs', rows: rows.map((r) => view.subjectOf(r)?.id), tab: row ? view.subjectOf(row)?.id ?? null : null, y: box ? (y - box.top) / (box.height || 1) : 0, el: tabs.el, rowEl: row };
+      return { zone: 'tabs', rows: rows.map((r) => view.subjectOf(r)?.id), tab: row ? view.subjectOf(row)?.id ?? null : null, y: box ? fraction(box, axis, x, y) : 0, el: tabs.el, rowEl: row };
     }
     const pins = view.behaviorAt(under, 'm-drop', 'pins');
     const folderZone = view.behaviorAt(under, 'm-drop', 'folder');
@@ -174,12 +199,13 @@ export function installDrag(rt: Rt) {
         if (f?.id != null) return { zone: 'folder', folder: f.id, el: folderZone.el };
       }
       // The gap between rows: the row below (so before it); below the last: the end.
-      row ??= rows.find((r) => y <= r.getBoundingClientRect().bottom + 2.5) ?? null;
+      const axis = dropAxis(pins.el);
+      row ??= gapRow(rows, axis, x, y) ?? null;
       if (!row) return { zone: 'pins', row: null, y: 0, el: pins.el };
       const item = view.subjectOf(row);
       const kind = kindOf(row);
       const box = row.getBoundingClientRect();
-      return { zone: 'pins', row: { kind, id: item.id, folder: kind === 'pin' ? item.folderId ?? null : item.parentFolderId ?? null }, y: (y - box.top) / (box.height || 1), el: pins.el, rowEl: row };
+      return { zone: 'pins', row: { kind, id: item.id, folder: kind === 'pin' ? item.folderId ?? null : item.parentFolderId ?? null }, y: fraction(box, axis, x, y), el: pins.el, rowEl: row };
     }
     if (folderZone) {
       const f = view.subjectOf(folderZone.el);
@@ -226,25 +252,30 @@ export function installDrag(rt: Rt) {
     autoScroll();
   }
 
-  // Near the top or bottom of the list, it scrolls (faster nearer the edge).
+  // Scroll only the list under the pointer, on its own axis.
   function autoScroll() {
     if (scrolling || !dragging) return;
     const step = () => {
       scrolling = 0;
       const d = dragging;
-      const list = rt.behaviors.scroll?.element();
+      const zone = d?.over?.el as Element | undefined;
+      const list = zone?.closest('m-tab-strip,[m-scroll="tabs"]') ?? rt.behaviors.scroll?.element();
       if (!d || !list) return;
       const box = list.getBoundingClientRect();
-      const top = d.y - box.top;
-      const bottom = box.bottom - d.y;
-      if (top < 0 || bottom < 0 || d.x < box.left || d.x > box.right) return; // not over the list
-      const speed = top < EDGE_PX ? -(EDGE_PX - top) / 2 : bottom < EDGE_PX ? (EDGE_PX - bottom) / 2 : 0;
+      if (d.y < box.top || d.y > box.bottom || d.x < box.left || d.x > box.right) return;
+      const horizontal = zone && dropAxis(zone).endsWith('x');
+      const start = horizontal ? d.x - box.left : d.y - box.top;
+      const end = horizontal ? box.right - d.x : box.bottom - d.y;
+      const speed = start < EDGE_PX ? -(EDGE_PX - start) / 2 : end < EDGE_PX ? (EDGE_PX - end) / 2 : 0;
       if (!speed) return;
-      const before = list.scrollTop;
-      list.scrollTop += Math.max(-16, Math.min(16, speed));
-      if (list.scrollTop === before) return;
-      move(d.x, d.y);
+      const offset = horizontal ? 'scrollLeft' : 'scrollTop';
+      const before = list[offset];
+      list[offset] += Math.max(-16, Math.min(16, speed));
+      if (list[offset] === before) return;
+      // move() also calls autoScroll. Book this frame first so holding a
+      // dragged tab at the edge cannot double the number of callbacks.
       scrolling = requestAnimationFrame(step);
+      move(d.x, d.y);
     };
     scrolling = requestAnimationFrame(step);
   }
@@ -342,9 +373,9 @@ export function installDrag(rt: Rt) {
     const r = el.getBoundingClientRect();
     const k = rt.scale?.() || 1;
     // Scrolled out of the list's view: it fades where it is.
-    const list = rt.behaviors.scroll?.element();
+    const list = el.closest('m-tab-strip,[m-scroll="tabs"]') ?? rt.behaviors.scroll?.element();
     const lb = list?.getBoundingClientRect();
-    if (list?.contains(el) && (r.bottom < lb.top || r.top > lb.bottom)) return fadeOut(ghost);
+    if (list?.contains(el) && (r.bottom < lb.top || r.top > lb.bottom || r.right < lb.left || r.left > lb.right)) return fadeOut(ghost);
     if (reduced() || typeof ghost.animate !== 'function') { ghost.remove(); return; }
     const startTransform = ghost.style.transform || 'none';
     const end = `${startTransform === 'none' ? '' : startTransform} translate(${(r.left - g.left) * k}px, ${(r.top - g.top) * k}px)`.trim();

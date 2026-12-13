@@ -13,6 +13,7 @@
    (-apple-visual-effect). Few glass layers, never one per row. Motion is
    transform and opacity only. */
 
+.lg m-tab-strip { --m-strip-edge: var(--edge); --m-strip-ink: var(--label); --m-strip-hover: var(--hover); --m-strip-selected: var(--lit-fill); --m-strip-shadow: var(--lit-edge); --m-strip-radius: var(--inner); }
 .lg {
   /* Measures. The panel's corner and its padding give the rows' corner: concentric. */
   --inset: 8px;                      /* the window's edge to the panel and to the page card */
@@ -255,7 +256,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; border-radius: 0; object-
 .new-tab.on { color: var(--label); }
 .plus { width: 16px; height: 16px; }
 .kbd { font: inherit; font-size: 11px; color: var(--tertiary); }
-.today-zone { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.today-group, .today-zone { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .today { display: flex; flex-direction: column; gap: 1px; }
 /* Long lists: rows off screen skip style and layout until they scroll in (never the lit one: it's a layer). */
 .today .tab:not(.on) { content-visibility: auto; contain-intrinsic-size: auto 32px; }
