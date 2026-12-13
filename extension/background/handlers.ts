@@ -16,7 +16,7 @@ import { mayLose } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
 import { iconInflight, iconUrlAllowed, sayIcon } from './site-icons.ts';
 import { THEMES } from '../../app/shared/ui/themes/index.ts';
-// This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
+// This engine's own modules, or null where a feature belongs to another engine.
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
 import { createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
@@ -261,7 +261,9 @@ export const handlers = {
   // `windowType: 'popup'` with `itemId` (the app's only: Windows' item windows, feat/item-popups): the item's own popup, made
   // around its tab (hosted.ts `popupFor`), answered with its type and its tab's title (the app finds it by them and its
   // bounds); the browser refusing: a window as below.
-  async newWindow({ fromWindowId, fullscreen, url, itemId, hosted, mark, windowType, background }: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string, background?: boolean } = {}, sender?: BrowserMessageSender) {
+  async newWindow(message: { fromWindowId?: number, fullscreen?: boolean, url?: string, itemId?: string, hosted?: boolean, mark?: string, windowType?: string, background?: boolean } = {}, sender?: BrowserMessageSender) {
+    const { fromWindowId, fullscreen, url, itemId, hosted, mark, windowType, background } =
+      sender?.app && engine.hostedNavigation ? engine.hostedNavigation(message) : message;
     const from = Number.isInteger(fromWindowId) ? await api.windows.get(fromWindowId as number).catch(() => null) : null;
     const full = fullscreen ?? from?.state === 'fullscreen';
     // (A web page's address only from Margin.app: its preview card window or a split's pane window, opened at its page
@@ -419,7 +421,7 @@ export const handlers = {
   async hostShow(message: { windowId?: number, itemId?: string, url?: string }, sender: BrowserMessageSender & { stopped?: () => boolean }) {
     if (!sender?.app) throw new Error('the app\'s request only');
     appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
-    return hostedTabs.show(message, sender.stopped);
+    return hostedTabs.show(engine.hostedNavigation?.(message) ?? message, sender.stopped);
   },
   // Margin's own page-feature settings (margin-core session/page_settings.rs: told at the link and when they change),
   // kept in this copy's settings, where its pages read them (the trackpad's gestures, full-screen-only, auto-preview,
@@ -470,7 +472,7 @@ export const handlers = {
   },
   async hostNavigate(message: { itemId?: string, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
-    return hostedTabs.navigate(message);
+    return hostedTabs.navigate(engine.hostedNavigation?.(message) ?? message);
   },
   async hostPromotePeek(message: { fromItemId?: string, toWindowId?: number, toItemId?: string, inPlace?: boolean }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');

@@ -197,3 +197,42 @@ test('a navigation command the person assigned, in a window Margin.app hosts: to
     appLink.push = push;
   }
 });
+
+test('in Safari the app opens the YouTube homepage directly for a new tab, an existing tab and a new window', async (t) => {
+  await setUp();
+  linkSays({ drawn: { 2: true }, hosts: true });
+  const app = { app: true } as BrowserMessageSender;
+  const home = 'https://www.youtube.com/';
+  const request = { windowId: 2, itemId: 't-home', url: 'https://youtube.com' };
+  const created = t.mock.method(chrome.tabs, 'create', async (props: { windowId: number, url: string }) => {
+    const tab = { ...props, id: 23 };
+    fake.tabs.set(tab.id, tab);
+    return tab;
+  });
+  const shown = await handlers.hostShow(request, app);
+  assert.equal(fake.tabs.get(shown.tabId).url, home);
+  assert.equal(request.url, 'https://youtube.com', 'the original request stays intact');
+  for (const url of ['https://YouTube.com/', 'http://youtube.com']) {
+    await handlers.hostNavigate({ itemId: request.itemId, url }, app);
+    assert.deepEqual(fake.updates.at(-1), { id: shown.tabId, props: { url: home, active: true } });
+  }
+
+  for (const url of [home, 'https://youtube.com/?a=b', 'https://youtube.com/#part', 'https://youtube.com/watch?v=a%2Bb',
+    'https://youtu.be/a', 'https://music.youtube.com/', 'https://youtube.com//', 'https://youtube.com./',
+    'https://youtube.com.example.org', 'https://youtube.com@other.test/', 'https://youtube.com:8443/',
+    'https://other.test/?url=https://youtube.com', 'https://other.test/download', 'about:blank']) {
+    await handlers.hostNavigate({ itemId: request.itemId, url }, app);
+    assert.equal(fake.updates.at(-1)?.props.url, url);
+  }
+
+  // The window opened at the destination can still have a blank address on its first show.
+  const opened = t.mock.method(chrome.windows, 'create', async () => {
+    fake.tabs.set(30, { id: 30, windowId: 3, active: true, url: '' });
+    return { id: 3 };
+  });
+  await handlers.newWindow({ url: request.url, hosted: true }, app);
+  assert.equal(opened.mock.calls[0].arguments[0]?.url, home);
+  const first = await handlers.hostShow({ ...request, windowId: 3, itemId: 't-first' }, app);
+  assert.equal(first.tabId, 30);
+  assert.equal(created.mock.callCount(), 1, 'the first show reuses the window’s loading tab');
+});

@@ -103,7 +103,7 @@ test('every built-in theme in dist/ is under the sanitizer\'s limits with at lea
 test('each build has its own engine\'s profile and modules, and none of the other\'s', () => {
   assert.deepEqual(DIST, { safari: 'webkit', chrome: 'chromium' }, 'named by engine');
   // A function only one engine's module has: [the engine whose build has it, its name].
-  const only = [['safari', 'newTabPageSeen'], ['safari', 'reportEvent'], ['chrome', 'toggleMarginFullscreen'], ['chrome', 'followFullscreen']];
+  const only = [['safari', 'newTabPageSeen'], ['safari', 'reportEvent'], ['safari', 'hostedNavigation'], ['chrome', 'toggleMarginFullscreen'], ['chrome', 'followFullscreen']];
   for (const target of TARGETS) {
     // (The sources aren't shipped: the profile is in the bundles.)
     const bundle = readFileSync(join(root, 'dist', DIST[target], 'background.bundle.js'), 'utf8');

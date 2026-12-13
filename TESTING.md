@@ -186,6 +186,9 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ### Page toolbar in Safari on Mac
 
+- [ ] In a profile that has used YouTube, enter `youtube.com` in the palette for a new tab, then in an
+  existing tab's address field. Repeat with the site already open. Check the homepage loads and no HTML
+  file appears in Downloads. Check a video link with a timestamp still opens at the requested time.
 - [ ] With the sidebar pinned, turn the page toolbar on and off, then enter and exit Developer Mode. Check that the sidebar toggle stays at the same spot in the sidebar header, appears only once and works after revealing an auto-hidden sidebar. Try both sides and a narrow window.
 - [ ] In Arcadia, enable the page toolbar and alternate between light, dark and saturated sites. Check the link and domain stay centered with pins on either side, the text stays readable and a site changing its colors leaves Site controls open. Try a page with no declared or solid top color under Light, Dark and Auto.
 - [ ] Enable Developer Mode for just one of those sites. Check the striped bar shows the Space color, protocol icon and full URL. Edit the Space background, switch to another site and return. Check the page meets the bar through both height changes, including in a split.

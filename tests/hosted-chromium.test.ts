@@ -223,3 +223,13 @@ test('the copy takes exactly what the app\'s checks let through (tests/fixtures/
     }
   }
 });
+
+test('a hosted YouTube homepage keeps the requested address in Chromium', async () => {
+  const url = 'https://youtube.com';
+  const { windowId } = (await handlers.newWindow({ url, hosted: true }, app))!;
+  assert.equal(fake.createdWith.at(-1)?.url, url);
+  const { tabId } = await handlers.hostShow({ windowId, itemId: 't-home', url }, app);
+  assert.equal(fake.tabs.get(tabId)?.url, url);
+  await handlers.hostNavigate({ itemId: 't-home', url: url + '/' }, app);
+  assert.equal(fake.tabs.get(tabId)?.url, url + '/');
+});
