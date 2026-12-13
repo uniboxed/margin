@@ -382,7 +382,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
   const c = look.box;
   const area = Math.max(0, c.width) * Math.max(0, c.height);
   const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'border-radius', 'transition'];
-  type Follower = { el: HTMLElement, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
+  type Follower = { el: HTMLElement, belowBar: boolean, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
   type Cleared = { el: HTMLElement, attr: boolean, had: readonly [string, string], rest: Box, own: number[] | null, last: string };
   const list: Follower[] = [];
   const cleared: Cleared[] = [];
@@ -410,10 +410,12 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
     const cs = win.getComputedStyle(el);
     const off = [r.left - c.left, r.top - c.top, c.left + c.width - r.right, c.top + c.height - r.bottom];
     const at = [cs.left, cs.top, cs.right, cs.bottom].map((v) => parseFloat(v));
-    const follows = (cs.position === 'absolute' || cs.position === 'fixed') && !off.some((o) => o < -0.5 || o > FOLLOW_INSET)
+    const belowBar = !!bar && el.matches('m-launcher,m-page-loader:not([m-default])');
+    const follows = (cs.position === 'absolute' || cs.position === 'fixed') && !off.some((o, i) =>
+      o < -0.5 || o > FOLLOW_INSET + (i === 1 && belowBar ? bar.rect.height : 0))
       && r.width * r.height >= area / 2 && at.every(Number.isFinite);
     if (!follows) { clear(null); continue; }
-    list.push({ el: h, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
+    list.push({ el: h, belowBar, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
   }
   // What each element the card is in draws itself in its ::before and ::after: a theme's ground over its whole window,
   // cut out at its own new card only (Pixel's and Neubrutalism's dots, Liquid Glass's lights). Cleared from the card in between as
@@ -455,7 +457,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
         const [ol, ot, or, ob] = f.off, r = f.rest;
         // (Where it goes: the card in between, its insets kept; its insets from where it is, in its own containing block.)
         const left = f.at[0] + (box.left + ol - r.left);
-        const top = f.at[1] + (box.top + ot - r.top);
+        const top = f.at[1] + ((f.belowBar && layout ? seam : box.top + ot) - r.top);
         const right = f.at[2] + ((r.left + r.width) - (box.left + box.width - or));
         const bottom = f.at[3] + ((r.top + r.height) - (box.top + box.height - ob));
         // (Its corners the card in between's, less its inset at each: they change as the card does, never the new

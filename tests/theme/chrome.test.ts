@@ -379,7 +379,10 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, hosted: true, container: 'document',
           platform: { browser: 'safari', os: 'mac', app: true }, replies: { pageTool: [{ id: 'org.test.extension', name: 'Reader' }] },
           settings: { sidebarSide: 'left', sidebarPinnedOpen: true },
-          prepare(mock) { mock.state.tabs[1000].url = 'http://localhost:3000/path?q=1#here'; },
+          prepare(mock) {
+            mock.state.tabs[1000].url = 'http://localhost:3000/path?q=1#here';
+            Object.assign(mock.state.tabs[1002], { url: 'app://com.example.Notes', title: 'Notes' });
+          },
         }));
         await frames(page);
         const bar = page.locator('m-page-toolbar');
@@ -486,6 +489,53 @@ for (const [name, engine] of ENGINES) {
         const above = sheet.shields.find((x) => x.side === 'top')!;
         assert.ok(near(above.top + above.height, sheet.page.top + (id === 'arcadia' ? 32 : 40) + 30), 'sheet hole follows the hosted window');
         await page.evaluate(() => T.rtHostChrome({}));
+        // An app has the same page inset without any of the last site's commands.
+        const checkLocal = async (title: string, content?: string) => {
+          await frames(page);
+          assert.equal(await bar.count(), 1);
+          assert.equal(await bar.locator('.m-tool-title').textContent(), title);
+          assert.equal(await bar.locator('[data-tool=controls],[data-tool=extensions],[data-tool=copy],[data-tool=camera],[data-tool=back]').count(), 0);
+          const seam = await bar.evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            const b = el.querySelector('.m-tool-title')!.getBoundingClientRect();
+            return { bottom: rect.bottom, hit: document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el };
+          });
+          assert.ok(seam.hit, title + ' toolbar takes clicks');
+          assert.ok(near(seam.bottom, topOfPage), 'stable hosted inset');
+          if (content) {
+            const top = await page.locator(content).evaluate(el => el.getBoundingClientRect().top);
+            assert.ok(near(top, seam.bottom), title + ' ' + content + ' starts at ' + top + ', toolbar ends at ' + seam.bottom);
+          }
+        };
+        const topOfPage = (await layout()).top;
+        await page.evaluate(() => T.rtApply('activate', 1002));
+        await checkLocal('Notes');
+        assert.equal((await layout()).top, topOfPage);
+        await bar.locator('.m-tool-title').click();
+        assert.equal(await page.evaluate(() => T.rtVm().palette), true);
+        await page.keyboard.press('Escape');
+        for (const state of ['loading', 'minimized', 'outside', 'elsewhere'] as const) {
+          await page.evaluate(state => T.rtPageState(state, 'Notes', 'com.example.Notes', null, true), state);
+          await checkLocal('Notes', 'm-page-loader');
+        }
+        await page.evaluate(() => T.rtPageState('empty'));
+        await checkLocal('New Tab', 'm-launcher');
+        await bar.getByRole('button', { name: 'Settings' }).click();
+        assert.equal(await page.evaluate(() => T.rtSent().at(-1)?.[0]), 'openLauncher');
+        await page.evaluate(() => T.rtSetUi({ settingsPage: true }));
+        await checkLocal('Settings', '.settings-page');
+        await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
+        await frames(page);
+        assert.equal(await bar.count(), 0);
+        assert.ok(near(await page.locator('.settings-page').evaluate(el => el.getBoundingClientRect().top), before.top));
+        await page.evaluate(() => {
+          T.rtSettings({ pageToolbar: true });
+          T.rtSetUi({ settingsPage: false });
+          T.rtPageState('shown');
+          T.rtApply('activate', 1001);
+        });
+        await frames(page);
+        assert.equal(await bar.locator('[data-tool=controls]').count(), 1);
         await page.evaluate(() => T.rtSplit(T.rtTodayIds(2) as number[]));
         await frames(page);
         const split = await page.evaluate(() => T.rtSplitTree());
@@ -502,7 +552,7 @@ for (const [name, engine] of ENGINES) {
         await toggle.click();
         assert.deepEqual(await patch(), { sidebarPinnedOpen: true }, 'the floating sidebar can be pinned again');
         await page.evaluate(() => T.rtPageState('empty'));
-        assert.equal(await bar.count(), 0);
+        assert.equal(await bar.count(), 1);
         assert.deepEqual(errors, []);
         await page.close();
       });

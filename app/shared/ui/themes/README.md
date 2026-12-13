@@ -391,6 +391,11 @@ inside `<m-page>`. Keep the page positioned and leave its top padding to Margin.
 within the card, above the hosted page and any split panes. Use the root attribute to hide your own
 navigation group while keeping window controls and drag regions available.
 
+When enabled, the toolbar also appears above hosted apps, Settings and New Tab.
+The title opens the command bar for a new tab. Website tools appear only on web pages.
+Keep `m-launcher` and `m-page-loader` aligned with the page as usual. Margin reserves the toolbar
+height above these slots and keeps their top edges square against the bar.
+
 To keep your sidebar toggle in its usual place, give the `m-action="sidebar.toggle"` button the
 class `m-toolbar-toggle`. Keep it in the sidebar header when the toolbar is on, including in Developer
 Mode. Margin provides a page toolbar toggle when the theme has no recognized sidebar control.

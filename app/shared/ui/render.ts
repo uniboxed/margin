@@ -45,8 +45,11 @@ ${CARD_CUT_CSS}
 :where([m-sidebar-side="right"]){--m-toward-page:-1;--m-toward-sidebar:1}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
 /* The outer card keeps the theme's border. Its content box, also a split's flex box, starts below the bar. */
-[m-page-toolbar] m-page{--m-bar-height:40px;padding-top:var(--m-bar-height)!important}
-[m-page-toolbar=compact] m-page{--m-bar-height:32px}
+[m-page-toolbar]{--m-bar-height:40px}
+[m-page-toolbar=compact]{--m-bar-height:32px}
+[m-page-toolbar] m-page{padding-top:var(--m-bar-height)!important}
+/* These theme slots are siblings of the card. The default loader is already measured inside its content box. */
+[m-page-toolbar] :is(m-launcher,m-page-loader:not([m-default])){margin-top:var(--m-bar-height)!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
 [m-page-toolbar] m-page>m-chrome:not([m-backdrop]){top:var(--m-bar-height)}
 [m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.sidebar .toolbar .nav){display:none!important}
 m-page-toolbar,m-site-tools,m-site-panel,m-site-row{display:flex;align-items:center;box-sizing:border-box;min-width:0;pointer-events:auto}
@@ -72,6 +75,7 @@ m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(
 :is(m-page-toolbar,m-site-tools,m-site-panel) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) span,m-site-panel strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 m-page-toolbar .m-tool-url{flex:1;justify-content:flex-start;padding:0 10px;background:color-mix(in srgb,currentColor 6%,transparent)}
+m-page-toolbar .m-tool-title img{width:16px;height:16px;object-fit:contain;flex:none}
 m-page-toolbar[m-developer] .m-tool-url{font:12px ui-monospace,monospace;box-shadow:inset 0 -2px var(--accent,#4384ee)}
 m-page-toolbar[m-developer] [data-tool="controls"],m-site-panel button[aria-pressed=true]{color:var(--accent,#4384ee)}
 m-site-panel{position:fixed;z-index:2147483630;width:min(272px,100vw - 12px);max-height:calc(100vh - 12px);overflow:auto;flex-direction:column;align-items:stretch;padding:6px;border-radius:12px;box-shadow:0 0 0 1px color-mix(in srgb,currentColor 14%,transparent),0 8px 32px #0003}

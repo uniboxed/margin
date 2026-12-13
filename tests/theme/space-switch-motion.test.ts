@@ -100,6 +100,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               T.rtMoveGround(now!, p === 0);
               T.rtGroundHoles([motion.holeOf(before)]);
               const r = document.querySelector('m-page-toolbar')!.getBoundingClientRect();
+              const loader = document.querySelector('m-page-loader')!.getBoundingClientRect();
+              if (Math.abs(loader.top - r.bottom) > 0.5) errors.push(themes[i].id + ' loader seam ' + JSON.stringify([p, loader.top, r.bottom]));
               const { left, top, right } = now!.insets;
               const cut = /Z\s*M\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
               if (Number(cut?.[1]) !== left) errors.push('delayed native report moved the background');

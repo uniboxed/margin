@@ -828,6 +828,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       view.update(vm);
       if (moving) motion.after();
     }
+    // The loader and page covers measure the content below this render's toolbar.
+    behaviors.toolbar.beforeLayout?.(vm);
     followPage();
     followBackground();
     followWait(waits ? pageSpace : null);

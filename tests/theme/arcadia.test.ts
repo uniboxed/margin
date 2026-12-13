@@ -164,9 +164,10 @@ for (const [name, engine] of ENGINES) {
                 }
               }
               const b = box('m-page');
-              for (const s of ['.card-edge', '.page-loader', ...(hosted ? ['m-page-toolbar'] : ['.launcher-slot', '.settings-page'])]) {
+              for (const s of ['.card-edge', '.page-loader', 'm-page-toolbar', ...(hosted ? [] : ['.launcher-slot', '.settings-page'])]) {
                 if (box(s).left !== b.left || box(s).right !== b.right || box(s).width !== width) errors.push(action + ' ' + s + ' edges');
               }
+              if (!hosted && box('.settings-page').top !== box('m-page-toolbar').bottom) errors.push(action + ' Settings seam');
               if (hosted) {
                 const cut = /Z\s*M\s*(-?[\d.]+)[ ,]+([\d.]+)\s*H\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
                 // At the far edge only the overlap with the reported tile can be exposed.

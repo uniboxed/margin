@@ -196,7 +196,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   if (f.pageToolbar) {
     list.push(field({
       id: 'pageToolbar', kind: 'toggle', label: 'Show toolbar above the page',
-      help: 'Applies to every theme. When off, controls stay in the sidebar. Developer Mode always shows the toolbar for that site.',
+      help: 'Keep the toolbar above websites, apps, Settings and new tabs in every theme. Developer Mode always shows it for that site.',
       checked: s.pageToolbar === true,
     }));
   }
