@@ -232,6 +232,7 @@ func behaviour(_ b: BehaviourScenario) -> Scenario {
     // (Primed: AppKit restored exactly the windows the switch made, nothing an earlier scenario left.)
     case .restored(let count): return [.expect(.said(n, " restored \(count) "))]
     case .expectDesired: return [.expect(.desired(d))]
+    case .expectDocument: return [.expect(.said(n, "chose document ")), .expect(.desired(Desired(target: .copy(n))))]
     case .showPlain: return [.show(.copy(plainCopy), maxMs: nil)]
     case .wait(let secs, let why): return [.wait(secs, why)]
     case .expectRunning: return [.expect(.running(.copy(n), true))]

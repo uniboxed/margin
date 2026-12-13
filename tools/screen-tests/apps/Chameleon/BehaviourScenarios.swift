@@ -32,6 +32,7 @@ enum BehaviourStep: Equatable {
   case host                        // Margin hosts it (a first open), its show waited for
   case switchesRead                // it read its switches (its launch line names them, `ChameleonSwitches.on`)
   case restored(Int)               // primed: it restored exactly that many windows, nothing an earlier run left
+  case expectDocument              // after the fixed launcher closes, a full page with no switch
   case expectDesired               // the desired state (`BehaviourRule.judge`)
   case showPlain                   // a switch to the plain copy (`plainCopy`): this one parked
   case wait(Double, String)        // that long, for that reason
@@ -96,7 +97,7 @@ let behaviourScenarios: [BehaviourScenario] = [
   BehaviourScenario(name: "windowless", title: "closes its own window 8 s after it's shown and runs on with none (Maps); its item closes", switches: ["windowless": "close:8"],
                     then: [.wait(10, "its window closed by itself")], end: .itemClosed(recheck: 10)),
   BehaviourScenario(name: "autoTerminate-attempt", title: "parked, attempts termination after 5 s and runs on (UIKit's, Maps)", switches: ["autoTerminate": "attempt:5"], then: parkAndBack),
-  BehaviourScenario(name: "autoTerminate-system", title: "AppKit's automatic termination on, parked (Margin launches it with -NSDisableAutomaticTermination YES)", switches: ["autoTerminate": "system"], then: parkAndBack),
+  BehaviourScenario(name: "autoTerminate-system", title: "AppKit's automatic termination on, parked", switches: ["autoTerminate": "system"], then: parkAndBack),
   BehaviourScenario(name: "dialogMain", title: "its main window is an AXDialog (the Phone's)", switches: ["dialogMain": "YES"]),
   BehaviourScenario(name: "ordersOut-untilActive", title: "never orders its window in until it's activated (the Phone's)", switches: ["ordersOut": "untilActive"]),
   BehaviourScenario(name: "ordersOut-after", title: "orders its shown window out 3 s after it's first on screen", switches: ["ordersOut": "after:3"]),
@@ -104,6 +105,9 @@ let behaviourScenarios: [BehaviourScenario] = [
   // change): AppKit keeps a window's top below the menu bar's band, so inside the page area, not at it.)
   BehaviourScenario(name: "replacesWindow-every", title: "closes and remakes its main window at the same frame every 4 s (Messages)", switches: ["replacesWindow": "every:4"],
                     outcome: BehaviourOutcome(framed: true, settles: BehaviourSettle(line: "replaced ", seconds: 1.0))),
+  BehaviourScenario(name: "replacesWindow-chooser", title: "a fixed chooser hands off to a resizable document",
+                    switches: ["replacesWindow": "chooser", "fixedSize": "480x632", "noFullScreen": "YES", "windowless": "YES"],
+                    outcome: BehaviourOutcome(framed: true), then: [.wait(8, "the chooser opens a document"), .expectDocument]),
   BehaviourScenario(name: "replacesWindow-twin", title: "keeps a twin window at its main window's frame (Messages)", switches: ["replacesWindow": "twin"]),
   BehaviourScenario(name: "axBusy", title: "Accessibility busy (-25200) for 2.5 s as its window first shows (Mail)", switches: ["axBusy": "2.5"]),
   BehaviourScenario(name: "strip", title: "a full-width toolbar strip of its own while in full screen, left after an exit (Mail)", switches: ["strip": "linger"]),

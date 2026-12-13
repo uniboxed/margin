@@ -63,7 +63,7 @@ protocol HostedEngine: AnyObject {
     // `wanted`: still the item asked for (asked while a new app's window is awaited; false: the open is given up,
     // `.failed(.superseded, …)`, for the item picked since). `asksFirst`: a window of the person's own isn't taken, the
     // open fails `.outside` instead (margin-core host/acquire.rs `asks_first`; the card's Open in Margin opens without).
-    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult
+    func open(app target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, asksFirst: Bool, takeOutside: Bool, wanted: (@MainActor () -> Bool)?) async -> HostResult
     func show(_ id: HostID) async -> HostResult
     func close(_ id: HostID) async
     // A row's close: answered once the host is out of sight and the engine's queue let go (an app's: the rest of its
@@ -275,7 +275,7 @@ extension HostedEngine {
     var preparesOutOfSight: Bool { false }
     // (A stand-in with one host at a time: main alone, the others not laid out.)
     func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> [HostID: HostResult] {
-        var out = [main.id: await open(app: main, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, asksFirst: false, wanted: nil)]
+        var out = [main.id: await open(app: main, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, asksFirst: false, takeOutside: false, wanted: nil)]
         for x in extras { out[x.target.id] = .failed(.place, "one host at a time") }
         return out
     }
@@ -788,7 +788,7 @@ final class HostedSession {
                 let space = (args["space"] as? NSNumber)?.uint64Value ?? 0, item = args["item"] as? String ?? ""
                 let number = held(wid)?.number ?? -1, asksFirst = args["asksFirst"] as? Bool == true
                 startNow {
-                    let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, wanted: {
+                    let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, takeOutside: args["takeOutside"] as? Bool == true, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
                     self.drive(self.core.answer(id, Self.json(result)))

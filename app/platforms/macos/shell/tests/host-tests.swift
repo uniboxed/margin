@@ -2096,6 +2096,24 @@ func hostTests() {
         check("host: \(what) fails: the marker gone, the screen revealed", !FileManager.default.fileExists(atPath: marker.path) && w.freezes == w.reveals && w.current == FakeHostWorld.marginSpace)
     }
     do {
+        let (w, e, marker) = world()
+        w.launchWindows = 0
+        w.onLaunch = { p in
+            w.onClock = {
+                guard w.clock >= 0.25 else { return }
+                w.apps[p] = nil
+                w.onClock = nil
+            }
+        }
+        let result = open(e, textEdit)
+        w.onLaunch = nil
+        w.onClock = nil
+        check("host: an app that exits before its first window leaves no stale launch or recovery marker",
+              { if case .failed(.window, _)? = result { return true }; return false }()
+              && w.clock < 1.5 && e.launched.isEmpty && !FileManager.default.fileExists(atPath: marker.path),
+              "\(String(describing: result)) \(w.clock) \(w.calls)")
+    }
+    do {
         let (w, e, _) = world()
         w.launchWindows = 0
         let r = open(e, textEdit)
@@ -4161,65 +4179,27 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         check("window mode: Calculator closed: back at its own place, then quit; its saved frame as it was", w.frameAtQuit["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408)
               && w.saved["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408) && w.apps[p] == nil && clean(w), "\(w.calls)")
     }
-    // ---- a window-mode app Margin started with no Dock icon, made a Dock app by the person's open of it (Tirth, 2026-12-07:
-    // the Dock took the display to its Desktop each time it came in front; host/gone.rs `redock_promoted`): quit and
-    // opened again with none, its item shown, unsaid to the session; never one made a Dock app with no open heard ----
-    do {
+    // A Finder open can carry a document. Never restart the app to remove a Dock icon.
+    for parked in [false, true] {
         let (w, e, _) = world()
         _ = wired(e)
         var events: [HostEvent] = []
         e.onEvent = { events.append($0) }
-        // (What's queued run: twice over, as the bring-forward tests.)
-        func settle() { for _ in 0..<2 { _ = hostRun { await e.repairCutOrder(0) } } }
-        // (Its quit listed a moment after its exit, a launch meanwhile refused: the real Mac's, 2026-12-07 20:13:21.)
-        w.listedAfterExit = ["com.apple.calculator"]
-        w.staleFor = 0.2
-        w.refusesWhileListed = true
         _ = open(e, calculator)
-        _ = open(e, notes) // (parked behind another)
-        let p = pid(w, "com.apple.calculator")
-        w.openFromOutside(p)
-        settle()
-        check("redock: the person's open of a parked one heard, its promotion said, nothing quit before its show", events.contains(.promoted(calculator.id)) && w.apps[p] != nil && e.hosts[calculator.id]?.pid == p, "\(events)")
+        if parked { _ = open(e, notes) }
+        let p = pid(w, "com.apple.calculator"), n = window(w, "com.apple.calculator")
         w.calls = []
-        events = []
-        let old = window(w, "com.apple.calculator")
-        let r = hostRun { await e.show(calculator.id) }
-        let p2 = pid(w, "com.apple.calculator")
-        check("redock: its window never closed before its quit (kept for its start again: an app keeping its windows restores it)",
-              at(w, "terminate \(p)") >= 0 && !w.calls.contains("close \(old)"), "\(w.calls)")
-        check("redock: shown from parked: quit and started again with no Dock icon, shown in window mode, the one before parked",
-              r == .shown(calculator.id, placed: true) && p2 != p && p2 != 0 && w.apps[p] == nil && w.apps[p2]?.policy == .accessory && e.mode(of: calculator.id) == .window
-              && e.hosts[calculator.id]?.pid == p2 && at(w, "terminate \(p)") >= 0 && at(w, "terminate \(p)") < at(w, "launch com.apple.calculator")
-              && e.hosts[notes.id]?.phase == .parked && clean(w), "\(String(describing: r)) \(w.calls)")
-        check("redock: unsaid to the session (no close, no quit, no failure)", !events.contains { if case .closed = $0 { return true }; if case .quitByUser = $0 { return true }; if case .failed = $0 { return true }; return false }, "\(events)")
-        // (Shown, made a Dock app by the person's open: no show follows, opened again now; its app in front, Margin made
-        // the front app before it's quit (else macOS gives the activation to another app, the display to its windows).)
-        events = []
-        w.front = p2
-        w.activeCalls = []
-        w.current = FakeHostWorld.desktop // (opened from the Desktop: taken to Margin's Space, where it's shown)
-        w.openFromOutside(p2)
-        settle()
-        let p3 = pid(w, "com.apple.calculator")
-        check("redock: the one shown opened from the Desktop: Margin's Space made the current one", w.current == FakeHostWorld.marginSpace, "\(w.calls)")
-        check("redock: its app in front: Margin made the front app before its quit", w.activeCalls.contains("makeFront \(ProcessInfo.processInfo.processIdentifier) \(FakeHostWorld.marginWindow)"), "\(w.activeCalls)")
-        check("redock: the one shown made a Dock app: opened again with none at once, shown", p3 != p2 && p3 != 0 && w.apps[p2] == nil && w.apps[p3]?.policy == .accessory
-              && e.hosts[calculator.id]?.pid == p3 && e.hosts[calculator.id]?.phase == .shown && clean(w), "\(events) \(w.calls)")
-        // (Its activation by the open not seen (one that came before LaunchServices' notices): quit all the same, once
-        // the wait for it is over.)
-        w.front = nil
-        w.openFromOutside(p3)
-        settle()
-        let p4 = pid(w, "com.apple.calculator")
-        check("redock: the one shown, no activation of it seen: opened again after the wait", p4 != p3 && p4 != 0 && w.apps[p4]?.policy == .accessory && e.hosts[calculator.id]?.pid == p4, "\(w.calls)")
-        // (A Dock app with no open of the person's heard: kept as it is, a loop's guard.)
-        w.apps[p4]?.policy = .regular
-        e.poll()
-        settle()
-        _ = hostRun { await e.show(notes.id) }
-        _ = hostRun { await e.show(calculator.id) }
-        check("redock: made a Dock app with no open heard: kept", pid(w, "com.apple.calculator") == p4 && events.contains(.promoted(calculator.id)), "\(events)")
+        if !parked { w.current = FakeHostWorld.desktop }
+        w.front = p
+        w.openFromOutside(p)
+        for _ in 0..<2 { _ = hostRun { await e.repairCutOrder(0) } }
+        if parked { _ = hostRun { await e.show(calculator.id) } }
+        check("outside open of a \(parked ? "parked" : "shown") app: keep the process, its window and any document being opened",
+              events.contains(.promoted(calculator.id)) && events.contains(.outsideOpen(calculator.id))
+              && e.hosts[calculator.id]?.pid == p && e.hosts[calculator.id]?.window == n && e.hosts[calculator.id]?.phase == .shown
+              && w.apps[p]?.policy == .regular && !w.calls.contains("terminate \(p)") && !w.calls.contains("close \(n)")
+              && !w.calls.contains(where: { $0.hasPrefix("launch com.apple.calculator") })
+              && w.current == FakeHostWorld.marginSpace && clean(w), "\(events) \(w.calls)")
         hostRun { await e.quitAll() }
     }
     do {
@@ -4761,6 +4741,10 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
     do {
         // ...and the real system's own launch (2026-11-20, Weather: its exit heard, its launch refused 2 ms on because
         // NSWorkspace still listed it): only an instance whose process runs stops a launch.
+        check("launch: command-line parsers outside the system apps get no AppKit defaults",
+              !RealHostSystem.acceptsDefaults(URL(fileURLWithPath: "/Applications/Editor.app"))
+              && !RealHostSystem.acceptsDefaults(URL(fileURLWithPath: "/System/Applications/../../Applications/Editor.app"))
+              && RealHostSystem.acceptsDefaults(URL(fileURLWithPath: "/System/Applications/TextEdit.app")))
         let ended = HostApp(pid: 41, bundleId: "com.apple.weather", launchedAt: 1), live = HostApp(pid: 42, bundleId: "com.apple.weather", launchedAt: 2)
         check("launch: an instance still listed whose process ended doesn't stop a new launch; a live one does; none listed: nothing stops it",
               !RealHostSystem.blocksLaunch([ended], runs: { $0 == 42 }) && RealHostSystem.blocksLaunch([ended, live], runs: { $0 == 42 }) && !RealHostSystem.blocksLaunch([], runs: { _ in true }))
@@ -5273,6 +5257,49 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
               && !w.calls.contains { $0.hasPrefix("move") || $0.hasPrefix("fullScreen") || $0.hasPrefix("frame") || $0.hasPrefix("tile") } && w.spaces(window: n) == theirs && w.wins[n]?.fullScreen == true && w.apps[p] != nil, "\(String(describing: r)) \(w.calls)")
     }
 
+    for split in [false, true] {
+        let (w, e, _) = world()
+        w.tilesOn = true
+        w.jumpOnFullScreen = false
+        w.axCurrentOnly = true
+        let pid = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+        let n = w.apps[pid]!.windows[0]
+        w.applyFullScreen(pid: pid, window: n, true)
+        let original = w.spaces(window: n)!.first!
+        if split { w.tiles[original]?.append(999999) }
+        w.calls = []
+        let result = hostRun { await e.open(app: textEdit, in: tiled(), marginWindow: FakeHostWorld.marginWindow,
+                                            marginSpace: FakeHostWorld.marginSpace, takeOutside: true, wanted: { true }) }
+        if split {
+            check("Open in Margin: an outside split is never dismantled", !e.isHosted(textEdit.id)
+                  && w.spaces(window: n) == [original] && w.wins[n]?.fullScreen == true && w.calls.isEmpty, "\(w.calls)")
+        } else {
+            let hosted = e.isHosted(textEdit.id) && e.hosts[textEdit.id]?.window == n && e.shown == textEdit.id
+            hostRun { await e.close(textEdit.id) }
+            check("Open in Margin: a solo full-screen document returns to the Desktop alive when its row closes",
+                  hosted && w.apps[pid] != nil && w.spaces(window: n) == [FakeHostWorld.desktop]
+                  && w.wins[n]?.fullScreen == false && w.current == FakeHostWorld.marginSpace && clean(w),
+                  "\(String(describing: result)) \(w.calls)")
+        }
+    }
+
+    do {
+        let (w, e, _) = world()
+        _ = open(e, textEdit)
+        let pid = e.hosts[textEdit.id]?.pid ?? 0
+        let original = e.hosts[textEdit.id]?.window ?? 0
+        let other = w.nextWindow
+        w.nextWindow += 1
+        w.wins[other] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop], frame: FakeHostWorld.defaultFrame)
+        w.apps[pid]?.windows.append(other)
+        w.calls = []
+        hostRun { await e.close(textEdit.id); await e.quitAll() }
+        check("closing an app with a second desktop document releases it even across Margin's quit",
+              !e.isHosted(textEdit.id) && w.apps[pid] != nil && w.spaces(window: original) == [FakeHostWorld.desktop]
+              && w.spaces(window: other) == [FakeHostWorld.desktop] && w.wins[other]?.frame == FakeHostWorld.defaultFrame
+              && !w.calls.contains("quit \(pid)") && clean(w), "\(w.calls)")
+    }
+
     // ---- Margin's window leaving full screen while a window is shown ----
     do {
         let (w, e, _) = world()
@@ -5553,6 +5580,36 @@ func refusedFullScreenTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
     }
 
     // ---- its window restored in full screen in a Space of its own (its app hidden): placed from there ----
+    do {
+        let (w, e, _) = world()
+        let bundle = "test.restoreLate", target = HostTarget.app(bundle)
+        w.installed.insert(bundle)
+        w.restoredAsMember = [bundle]
+        w.onLaunch = { pid in
+            guard let n = w.apps[pid]?.windows.first else { return }
+            let at = w.clock + 0.2
+            w.onClock = {
+                guard w.clock >= at else { return }
+                w.onClock = nil
+                let space = w.nextId, tile = space + 1
+                w.nextId += 2
+                w.tiles[space] = [tile]
+                w.owner[space] = pid
+                w.tileWindow[tile] = n
+                w.wins[n]?.member = false
+                w.wins[n]?.memberFrame = nil
+                w.wins[n]?.spaces = [space]
+            }
+        }
+        let result = open(e, target)
+        w.onClock = nil
+        w.onLaunch = nil
+        let n = window(w, bundle)
+        check("restoration: a late full-screen Space is placed once, without sending an exit during launch",
+              result == .shown(target.id, placed: true) && member(w, n) && clean(w) && at(w, "fullScreen false \(n)") < 0
+                && at(w, "fullScreen true \(n)") < 0, "\(String(describing: result)) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
     do {
         let (w, e, _) = world()
         w.installed.insert("com.apple.Maps")

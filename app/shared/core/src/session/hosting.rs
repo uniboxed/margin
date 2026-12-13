@@ -254,8 +254,9 @@ impl Core {
         // left where it is, asked first by its card, unless that card's Open in Margin asked for this open: outside.rs.)
         let mut args =
             json!({ "target": target.json(), "placement": placement, "space": space, "window": w, "item": item });
-        if matches!(target, HostTarget::App(..)) && self.open_asks_first(w, item) {
-            args["asksFirst"] = json!(true);
+        if matches!(target, HostTarget::App(..)) {
+            let action = if self.open_asks_first(w, item) { "asksFirst" } else { "takeOutside" };
+            args[action] = json!(true);
         }
         let hosts = [target.id()];
         self.opening(&hosts, Some(w));

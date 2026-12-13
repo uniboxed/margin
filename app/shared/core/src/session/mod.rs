@@ -1016,6 +1016,8 @@ pub(crate) struct Core {
     /// Margin asked for (Margin window, item), each used up by that open.
     outside: RefCell<std::collections::BTreeMap<i64, String>>,
     outside_taken: RefCell<std::collections::BTreeSet<(i64, String)>>,
+    /// The row closed while an app was opening, and the windows that need its successor.
+    closing_apps: RefCell<std::collections::BTreeMap<String, Vec<i64>>>,
     /// When Margin began to quit (`Input::Quitting`), on the caller's clock.
     quit_at: Cell<Option<f64>>,
     /// The profiles whose copy was found stalled at this quit (`ask_held`): nothing more asked of them.
@@ -1108,6 +1110,7 @@ impl Session {
             minimized: RefCell::new(std::collections::BTreeMap::new()),
             outside: RefCell::new(std::collections::BTreeMap::new()),
             outside_taken: RefCell::new(std::collections::BTreeSet::new()),
+            closing_apps: RefCell::default(),
             quit_at: Cell::new(None),
             quit_stalled: RefCell::new(std::collections::BTreeSet::new()),
             restart_ask: Cell::new(None),
@@ -1188,7 +1191,9 @@ impl Session {
     /// A new app's open, awaiting its window, still wanted for `item` in Margin window `window` (the engine's
     /// `wanted`): no other item asked for there since, and the window still there.
     pub fn open_wanted(&self, window: i64, item: &str) -> bool {
-        !self.0.superseded(window, item) && self.0.ports.window(Some(window)).is_some()
+        !self.0.closing_apps.borrow().contains_key(item)
+            && !self.0.superseded(window, item)
+            && self.0.ports.window(Some(window)).is_some()
     }
 
     // ---- commit 9's typed entries (the loading bar, the copies' messages, the UI's numbers and rows) ----

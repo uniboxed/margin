@@ -39,6 +39,35 @@ func appsTests() {
     check("apps: bundle ids as the page takes them", AppCatalog.isBundleId("org.old_style.App-2") && !AppCatalog.isBundleId("-a") && !AppCatalog.isBundleId("a b")
           && !AppCatalog.isBundleId("é.x") && !AppCatalog.isBundleId(String(repeating: "a", count: 256)))
 
+    // A service and its UI have different process ids. Only a single matching foreground app
+    // directly alongside its executable is eligible. The service is never a host target.
+    let suite = tmp.appendingPathComponent("Suite.app")
+    let bin = suite.appendingPathComponent("Contents/MacOS")
+    makeApp(tmp, "Suite", plain("test.service", ["LSUIElement": true, "CFBundleShortVersionString": "2"]))
+    func addUI(_ name: String, _ version: String, _ agent: Bool = false) {
+        makeApp(bin, name, plain("test.ui", ["CFBundleShortVersionString": version, "CFBundleExecutable": "ui", "LSUIElement": agent]))
+        let folder = bin.appendingPathComponent("\(name).app/Contents/MacOS")
+        try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = fm.createFile(atPath: folder.appendingPathComponent("ui").path, contents: Data(), attributes: [.posixPermissions: 0o755])
+    }
+    addUI("Suite Desktop", "1")
+    check("apps: mismatched versions don't identify a dashboard", AppCatalog.read(suite) == nil)
+    addUI("Suite Desktop", "2", true)
+    check("apps: a nested agent stays hidden", AppCatalog.read(suite) == nil)
+    addUI("Suite Desktop", "2")
+    let dashboard = AppCatalog.read(suite)
+    check("apps: foreground UI listed under its own identity", dashboard?.bundleId == "test.ui" && dashboard?.name == "Suite Desktop"
+          && dashboard?.path.hasSuffix("/Contents/MacOS/Suite Desktop.app") == true)
+    let ui = bin.appendingPathComponent("Suite Desktop.app/Contents/MacOS/ui")
+    let outsideUI = tmp.appendingPathComponent("external-ui")
+    try? fm.moveItem(at: ui, to: outsideUI)
+    try? fm.createSymbolicLink(at: ui, withDestinationURL: outsideUI)
+    check("apps: the dashboard executable cannot be linked outside the bundle", AppCatalog.read(suite) == nil)
+    try? fm.removeItem(at: ui)
+    try? fm.moveItem(at: outsideUI, to: ui)
+    addUI("Suite Viewer", "2")
+    check("apps: ambiguous foreground apps skipped", AppCatalog.read(suite) == nil)
+
     // ---- the folders ----
     let apps = tmp.appendingPathComponent("Applications", isDirectory: true)
     let more = tmp.appendingPathComponent("More", isDirectory: true)

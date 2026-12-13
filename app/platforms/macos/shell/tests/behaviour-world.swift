@@ -228,6 +228,16 @@ final class BehaviourWorld {
                 }
             case nil: break
             }
+            if s.replacesWindow?.chooser == true, let shownFor, shownFor >= 4, replacedAt[pid] == nil,
+               let old = mainWindow(pid), let bundle = world.apps[pid]?.bundle {
+                world.closeWindow(old)
+                world.notFullScreen.remove(bundle)
+                world.fixedSize[bundle] = nil
+                let new = addWindow(pid, frame: FakeHostWorld.defaultFrame, spaces: [world.current])
+                world.main[pid] = new
+                replacedAt[pid] = now
+                note(pid, "chose document \(new)")
+            }
             // replacesWindow every:<s>
             if let every = s.replacesWindow?.every, let first = firstShown[pid], now - (lastReplace[pid] ?? first) + 1e-9 >= every, let old = mainWindow(pid), let w = world.wins[old] {
                 lastReplace[pid] = now

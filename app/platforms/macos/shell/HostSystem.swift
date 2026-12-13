@@ -912,17 +912,33 @@ final class RealHostSystem: HostSystem {
         }
     }
 
+    // A foreground app shipped inside an agent may not have registered with LaunchServices yet.
+    var embeddedApp: ((String) -> URL?)?
+    private func applicationURL(_ bundleId: String) -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) ?? embeddedApp?(bundleId)
+    }
+
+    // Defaults on argv are an AppKit convention. Other runtimes can reject them or open them as
+    // document names. Use them only for apps on the system volume. The browser has its own contract.
+    nonisolated static func acceptsDefaults(_ url: URL) -> Bool {
+        url.resolvingSymlinksInPath().path.hasPrefix("/System/Applications/")
+    }
+
+    private func launchArguments(_ arguments: [String], for bundleId: String, at url: URL) -> [String] {
+        bundleId == safariIdentifier || Self.acceptsDefaults(url) ? arguments : []
+    }
+
     func launchDockless(bundleId: String, arguments: [String]) -> Bool {
         guard !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }),
-              let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else { return false }
-        return calls.launchDockless(url, arguments: arguments) { ok in
+              let url = applicationURL(bundleId) else { return false }
+        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url)) { ok in
             if !ok { Task { @MainActor in Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon") } }
         }
     }
 
     func launchDocked(bundleId: String, arguments: [String]) -> Bool {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else { return false }
-        return calls.launchDocked(url, arguments: arguments) { ok in
+        guard let url = applicationURL(bundleId) else { return false }
+        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url)) { ok in
             if !ok { Task { @MainActor in Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)") } }
         }
     }
@@ -986,7 +1002,7 @@ final class RealHostSystem: HostSystem {
         return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
     }
     func appVersion(bundleId: String) -> String? {
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId), let info = Bundle(url: url)?.infoDictionary else { return nil }
+        guard let url = applicationURL(bundleId), let info = Bundle(url: url)?.infoDictionary else { return nil }
         return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
     }
     func keepsWindowsAtQuit(pid: pid_t) -> Bool {

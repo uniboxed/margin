@@ -528,8 +528,24 @@ pub fn classify(windows: &[Window], app: &AppFacts, placement: &Placement) -> BT
     }
     // 8b. Made as its app launched, in an app Margin started, not hosted.
     if app.launched_by_margin && !app.hosted.is_empty() {
+        // A splash can overlap its successor by a frame. Recover only the single newer, visible
+        // standard main once the original is gone. Never promote a parked restore or a sheet.
+        let successor = !hosted_in_place
+            && app.hosted.len() == 1
+            && candidates.iter().filter(|w| !app.hosted.contains(&w.number) && w.placed_now()).count() == 1;
         candidates.retain(|w| {
             if app.hosted.contains(&w.number) || !app.launch_windows.contains(&w.number) || unread_here(w) {
+                return true;
+            }
+            if successor
+                && w.number > *app.hosted.first().unwrap()
+                && w.place == WindowPlace::Margin
+                && w.on_screen == Some(true)
+                && w.ax_main
+                && w.subrole.as_deref() == Some("AXStandardWindow")
+                && w.minimized != Some(true)
+                && w.ordered_in != Some(false)
+            {
                 return true;
             }
             out.insert(

@@ -201,6 +201,18 @@ impl Core {
             self.screen_at_pick(w, &item, r.item().is_none());
             picked.push((w, item));
         }
+        // Cancel a loading app now. The queued close runs behind its open, possibly still waiting
+        // for a window. Preserve the destination even if that open never became the shown item.
+        if matches!(r.kind.as_str(), "closeTab" | "unloadTab")
+            && let Some(item) = r.item()
+            && matches!(r.target(), Some(Target::App { .. }))
+        {
+            let pending: Vec<_> =
+                self.read(|s| s.requested.iter().filter_map(|(&w, i)| (i == item).then_some(w)).collect());
+            if !pending.is_empty() {
+                self.closing_apps.borrow_mut().insert(item.to_string(), pending);
+            }
+        }
         // (A row's close: the item shown after it, and a split shown again without it, decided as a pick's.)
         // (A pane closed along with its split's pane in front (`along`: library `close_split`): that close holds.)
         if matches!(r.kind.as_str(), "closeTab" | "unloadTab")
@@ -327,6 +339,12 @@ impl Core {
                     self.read(|s| s.shown.iter().filter(|(_, i)| *i == item).map(|(w, _)| *w).collect());
                 // (A window whose card is its (its app open outside Margin, or only minimized: outside.rs): nothing
                 // shown there, but the item's in front, so what comes next is shown there; nothing next: the card goes.)
+                let pending = self.closing_apps.borrow_mut().remove(item).unwrap_or_default();
+                for w in pending {
+                    if !windows.contains(&w) && self.ports.window(Some(w)).is_some() && self.requested_in(w).is_none() {
+                        windows.push(w);
+                    }
+                }
                 let carded = self.card_windows(item);
                 for &w in &carded {
                     if !windows.contains(&w) {
@@ -358,7 +376,9 @@ impl Core {
                 // (A web item's tab closed by its copy only once what comes next is shown: closed first, Safari made
                 // its neighbour the window's tab for a moment, and the copy's close went ahead of the next tab's show.)
                 let tab = self.close_but_its_tab(item, r.target()).await;
-                if let (Some(next), Some(&window)) = (next, windows.first()) {
+                if let (Some(next), Some(&window)) = (next, windows.first())
+                    && !self.superseded(window, next)
+                {
                     self.show(next, None, self.target_of(next), Some(window)).await;
                 } else if r.body.get("whole").and_then(Value::as_bool) == Some(true) {
                     // (A whole split closed with nothing next: its windows' layout goes with it, so their page draws
@@ -657,7 +677,9 @@ impl Core {
             self.note(format!("{item}: passed over by the tab keys ({bundle} not started)"));
             return Go::Stop;
         }
-        if !self.host(&HostTarget::App(bundle.to_string()), w, item).await {
+        if self.closing_apps.borrow().contains_key(item)
+            || !self.host(&HostTarget::App(bundle.to_string()), w, item).await
+        {
             return Go::Stop;
         }
         self.set_open(item, Some(OpenItem { host: id.to_string(), profile: None }));
@@ -1198,13 +1220,7 @@ impl Core {
         if let Some(space) = &space {
             payload.insert("spaceId".into(), json!(space));
         }
-        // Opening a different app from a hosted app keeps both as independent, switchable items.
-        if let Some(parent) = self.shown_in(w)
-            && matches!(self.target_of(&parent), Some(Target::App { .. }))
-            && self.nested_opener(&parent)
-        {
-            payload.insert("openerId".into(), json!(parent));
-        }
+        // A palette choice belongs to the Space. Only links opened by an app have it as their opener.
         let out = self.perform("addItem", payload);
         let made = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
         let Some(item) = made else {

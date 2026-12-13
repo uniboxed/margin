@@ -1161,6 +1161,7 @@ fn an_app_open_outside_margin_gets_its_card_and_open_in_margin_takes_it_in() {
     let mut answers = |c: &Command| match c {
         Command::Engine { op, args } if op == "open" => {
             let asks = json::flag(args.get("asksFirst")) == Some(true);
+            assert_eq!(json::flag(args.get("takeOutside")) == Some(true), !asks);
             asked.borrow_mut().push(asks);
             if asks {
                 json!({ "failed": "outside", "why": "com.apple.Notes is open outside Margin: asked first" })

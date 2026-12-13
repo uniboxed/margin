@@ -1187,11 +1187,10 @@ nonisolated extension HostCore {
     func heard(_ what: String, docked: Bool, launchedByMargin: Bool, promoted: Bool) -> String {
         call(["type": "heard", "what": what, "docked": docked, "launchedByMargin": launchedByMargin, "promoted": promoted])["act"] as? String ?? "nothing"
     }
-    // Whether a host made a Dock app by the person's open is quit and opened again with none, its item shown (core
-    // host/gone.rs `redock_promoted`).
-    func redockPromoted(isApp: Bool, windowMode: Bool, launchedByMargin: Bool, docked: Bool, promoted: Bool, openedFromOutside: Bool) -> Bool {
-        call(["type": "redockPromoted", "isApp": isApp, "windowMode": windowMode, "launchedByMargin": launchedByMargin, "docked": docked,
-              "promoted": promoted, "openedFromOutside": openedFromOutside])["redock"] as? Bool ?? false
+    // Whether an outside open can take a window-mode app away from the Space showing it.
+    func revealPromoted(isApp: Bool, windowMode: Bool, launchedByMargin: Bool, docked: Bool, promoted: Bool, openedFromOutside: Bool) -> Bool {
+        call(["type": "revealPromoted", "isApp": isApp, "windowMode": windowMode, "launchedByMargin": launchedByMargin, "docked": docked,
+              "promoted": promoted, "openedFromOutside": openedFromOutside])["reveal"] as? Bool ?? false
     }
     // The first of an app's windows Margin doesn't host that's outside Margin (core host/gone.rs `outside_window`):
     // `windows` each (number, its Spaces or nil: unread), `margin` Margin's Space and the hosted windows' own Spaces.

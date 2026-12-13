@@ -86,6 +86,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     var orderedOutByMe: Set<ObjectIdentifier> = []
     var attempting = false
     var policyBeforeAttempt: NSApplication.ActivationPolicy?
+    var choseDocument = false
     var noWindowSince: Date?
     var fullScreenQueue: [NSWindow] = []
     var primeDone = false
@@ -106,12 +107,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         let screen = CGRect(origin: .zero, size: screenFrame.size)
         let topLeft = frame ?? switches.mainFrame(index: index, screen: screen)
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
-        if switches.fixedSize != nil, kind == .main || kind == .twin { style.remove(.resizable) }
+        if switches.fixedSize != nil, !choseDocument, kind == .main || kind == .twin { style.remove(.resizable) }
         let w = NSWindow(contentRect: appKit(topLeft), styleMask: style, backing: .buffered, defer: false)
         w.title = "\(copyName) \(kind.rawValue)"
         w.isReleasedWhenClosed = false
         w.delegate = self
-        w.collectionBehavior = switches.noFullScreen ? [.fullScreenNone] : switches.implicitFullScreen ? [] : [.fullScreenPrimary]
+        w.collectionBehavior = switches.noFullScreen && !choseDocument ? [.fullScreenNone] : switches.implicitFullScreen ? [] : [.fullScreenPrimary]
         let tb = NSToolbar(identifier: "chameleon-\(kind.rawValue)"); tb.delegate = self; tb.displayMode = .iconOnly; w.toolbar = tb; w.toolbarStyle = .unified
         let g = Grid(frame: w.contentView!.bounds); g.label = "\(copyName) \(kind.rawValue)"; g.autoresizingMask = [.width, .height]; w.contentView!.addSubview(g)
         let field = NSTextField(string: ""); field.placeholderString = "type here"; field.frame = NSRect(x: 30, y: 150, width: 320, height: 28); field.delegate = self; g.addSubview(field)
@@ -128,7 +129,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         kinds[ObjectIdentifier(w)] = kind
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: w, queue: .main) { [weak self] _ in self?.occlusion(w) }
         if let exact { w.setFrame(exact, display: false) }
-        clog("window made \(w.windowNumber) kind \(kind.rawValue) frame \(r(topLeft)) subrole \(w.accessibilitySubrole()?.rawValue ?? "-") fullScreenable \(!switches.noFullScreen) resizable \(style.contains(.resizable)) min \(Int(w.minSize.width))x\(Int(w.minSize.height)) minFullScreen \(Int(w.minFullScreenContentSize.width))x\(Int(w.minFullScreenContentSize.height))")
+        clog("window made \(w.windowNumber) kind \(kind.rawValue) frame \(r(topLeft)) subrole \(w.accessibilitySubrole()?.rawValue ?? "-") fullScreenable \(!switches.noFullScreen || choseDocument) resizable \(style.contains(.resizable)) min \(Int(w.minSize.width))x\(Int(w.minSize.height)) minFullScreen \(Int(w.minFullScreenContentSize.width))x\(Int(w.minFullScreenContentSize.height))")
         if order { show(w) }
         return w
     }
@@ -233,6 +234,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
             let w = makeWindow(.main, index: 0, order: switches.ordersOut != .untilActive)
             if switches.ordersOut == .untilActive { clog("main window \(w.windowNumber) not ordered in until the app is activated") }
         }
+        if switches.replacesWindow?.chooser == true {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.chooseDocument() }
+        }
         if switches.replacesWindow?.twin == true, let m = main { twin(of: m) }
         if let every = switches.replacesWindow?.every { Timer.scheduledTimer(withTimeInterval: every, repeats: true) { [weak self] _ in self?.replaceMain() } }
         if case .every(let s)? = switches.ordersOut { Timer.scheduledTimer(withTimeInterval: s, repeats: true) { [weak self] _ in self?.hop() } }
@@ -297,6 +301,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         let w = makeWindow(.twin, index: 0, order: false, frame: chameleonFlip(m.frame, mainScreenHeight: screenFrame.height), exact: m.frame)
         w.order(.below, relativeTo: m.windowNumber)
         clog("twin \(w.windowNumber) behind \(m.windowNumber) at \(r(m.frame))")
+    }
+    func chooseDocument() {
+        guard let old = main, !choseDocument else { return }
+        choseDocument = true
+        kinds[ObjectIdentifier(old)] = .twin
+        old.close()
+        let new = makeWindow(.main, index: 0, frame: CGRect(x: 160, y: 120, width: 900, height: 620))
+        clog("chose document \(new.windowNumber)")
     }
     func replaceMain() {
         guard let old = main else { return }

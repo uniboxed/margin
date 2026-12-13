@@ -173,6 +173,7 @@ nonisolated struct HostSituation: Equatable, Sendable {
     var member = false
     var window: Int? = nil // the window Margin hosts (nil: none chosen yet)
     var windowGone = false // its bounds didn't read twice in a row: closed
+    var fixedLauncher = false
     var goneFor: Double? = nil // ...this long ago (the grace for a replacement main window)
     // Shown this show and being placed again (its phase preparing again: a re-placement into full screen): its window
     // going is the person's close, as when shown (the core's model, `was_shown`).
@@ -248,6 +249,7 @@ nonisolated enum HostReconciler {
     static var offScreenAfter: Int { Int(HostCore.shared.constant("offScreenAfter") ?? 2) }
     // How long a shown window that went is given for its app to show another main window before its item is closed.
     static var goneGrace: Double { HostCore.shared.constant("goneGrace") ?? 1.0 }
+    static var launcherGrace: Double { HostCore.shared.constant("launcherGrace") ?? 3.0 }
     // Reads in a row a shown member has to be off the page area before it's placed again.
     static var offPageAfter: Int { Int(HostCore.shared.constant("offPageAfter") ?? 2) }
 
@@ -280,6 +282,7 @@ nonisolated extension HostSituation {
         if let hidden { d["hidden"] = hidden }
         if let window { d["window"] = window }
         if let goneFor { d["goneFor"] = goneFor }
+        if fixedLauncher { d["fixedLauncher"] = true }
         if let onScreen { d["onScreen"] = onScreen }
         if let atPage { d["atPage"] = atPage }
         if let fullScreen { d["fullScreen"] = fullScreen }

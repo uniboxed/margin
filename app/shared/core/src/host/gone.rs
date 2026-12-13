@@ -106,14 +106,10 @@ pub fn outside_window(windows: &[(i64, Option<Vec<u64>>)], margin: &[u64]) -> Op
         .map(|(number, _)| *number)
 }
 
-/// Whether a host is quit and opened again with no Dock icon, its item shown (Tirth, 2026-12-07): an app's window
-/// (`is_app`) in window mode (`window_mode`: a full-screen one's Space is its own, the Dock never follows it), started
-/// by Margin with none (`launched_by_margin`, not `docked`), that became a Dock app (`promoted`) by the person's own
-/// open of it (`opened_from_outside`: LaunchServices makes a running app with no Dock icon a Dock app when it's asked to
-/// open, and nothing outside it can undo that). As a Dock app the Dock takes the display to its Desktop each time it
-/// comes in front (its window in Margin's Space isn't one the Dock sees). Its state is lost, as when it quits. One that
-/// became a Dock app with no open of the person's heard isn't: Margin's own start of it again never loops.
-pub fn redock_promoted(
+/// Opening a window-mode app from outside can send the display to its Desktop
+/// when LaunchServices promotes it. Return to the Space showing the app. The
+/// open may carry a document, so its original process must keep running.
+pub fn reveal_promoted(
     is_app: bool,
     window_mode: bool,
     launched_by_margin: bool,
@@ -129,18 +125,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_window_mode_app_margin_started_made_a_dock_app_by_the_persons_open_is_opened_again_with_none() {
-        assert!(redock_promoted(true, true, true, false, true, true), "promoted by the person's open: opened again");
-        assert!(!redock_promoted(false, true, true, false, true, true), "a browser's window: never");
+    fn an_external_open_can_reveal_a_promoted_app_in_place() {
         assert!(
-            !redock_promoted(true, false, true, false, true, true),
+            reveal_promoted(true, true, true, false, true, true),
+            "promoted by the person's open: reveal the existing host"
+        );
+        assert!(!reveal_promoted(false, true, true, false, true, true), "a browser's window: never");
+        assert!(
+            !reveal_promoted(true, false, true, false, true, true),
             "full screen (a tile): the Dock never follows it"
         );
-        assert!(!redock_promoted(true, true, false, false, true, true), "the person's own app: never quit");
-        assert!(!redock_promoted(true, true, true, true, true, true), "given its Dock icon by Margin: it needs it");
-        assert!(!redock_promoted(true, true, true, false, false, true), "still with no Dock icon");
+        assert!(!reveal_promoted(true, true, false, false, true, true), "the person's own app: leave alone");
+        assert!(!reveal_promoted(true, true, true, true, true, true), "given its Dock icon by Margin: it needs it");
+        assert!(!reveal_promoted(true, true, true, false, false, true), "still with no Dock icon");
         assert!(
-            !redock_promoted(true, true, true, false, true, false),
+            !reveal_promoted(true, true, true, false, true, false),
             "no open of the person's heard: not theirs (a loop's guard)"
         );
     }

@@ -220,6 +220,9 @@ func hostBehaviourTests() {
                 check("\(label): its switches read, none refused", s.parsed.errors.isEmpty && !s.parsed.on.isEmpty && r.b.switches[bundle] == s.parsed, "\(s.parsed.errors)")
             case .restored(let count):
                 check("\(label): it restored exactly \(count) window(s)", r.b.said.contains { $0.hasPrefix(bundle + " ") && $0.contains(" restored \(count) ") }, "\(r.b.said)")
+            case .expectDocument:
+                let d = desired(r, bundle)
+                check("\(label): the document fills the page immediately", d.ok && r.b.replacedAt[pid] != nil && r.e.mode(of: id) == .fullScreen, d.why)
             case .expectDesired:
                 let d = desired(r, bundle, s.outcome)
                 check("\(label): the desired state: \(d.why)", d.ok)
@@ -315,6 +318,66 @@ func hostBehaviourTests() {
         let others = (r.w.apps[pid]?.windows ?? []).filter { $0 != hosted }
         let d = desired(r, chameleon)
         check("behaviour restore-normal, its app discarding windows at quit: shown, its restored window out of sight: \(d.why)", shown(result) && d.ok, "\(others)")
+        finish(r)
+    }
+
+    // The launcher's fixed welcome window goes away while a document is loading. Its main
+    // window needs its own placement immediately, without another sidebar selection.
+    for delay in [0.0, 1.5] {
+        let (r, _) = scenario(["windowless": "YES", "noFullScreen": "YES", "fixedSize": "480x632"])
+        let done = listen(r)
+        let id = HostTarget.app(chameleon).id
+        let old = r.e.hosts[id]?.window ?? 0
+        let pid = r.w.wins[old]?.pid ?? 0
+        r.w.closeWindow(old)
+        run(r, delay)
+        let n = r.w.nextWindow
+        r.w.nextWindow += 1
+        r.w.notFullScreen.remove(chameleon)
+        r.w.fixedSize[chameleon] = nil
+        r.w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [margin], frame: FakeHostWorld.defaultFrame)
+        r.w.apps[pid]?.windows.append(n)
+        r.w.main[pid] = n
+        r.w.calls = []
+        run(r, 3)
+        done()
+        let h = r.e.hosts[id]
+        check("host: fixed chooser replaced after \(delay)s: one full-screen placement of the project on the same row",
+              h?.window == n && h?.mode == .fullScreen && h?.phase == .shown && h?.retryFullScreen == false
+              && r.w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1 && !r.events.contains(.windowClosed(id)),
+              "\(r.lines.suffix(12)) \(r.w.calls.suffix(15))")
+        finish(r)
+    }
+
+    // A project can be the only new main but in no Space while the old window
+    // is still listed. Activating or reopening the chooser here loses the project.
+    do {
+        let (r, _) = scenario(["windowless": "YES", "noFullScreen": "YES", "fixedSize": "480x632"])
+        let done = listen(r)
+        let id = HostTarget.app(chameleon).id
+        let old = r.e.hosts[id]?.window ?? 0
+        let pid = r.w.wins[old]?.pid ?? 0
+        r.w.calls = []
+        r.w.openFromOutside(pid)
+        r.w.orderedOut.insert(old)
+        run(r, 1)
+        r.w.closedWins.insert(old)
+        r.w.onDestroyed?(pid, old)
+        let n = r.w.nextWindow
+        r.w.nextWindow += 1
+        r.w.notFullScreen.remove(chameleon)
+        r.w.fixedSize[chameleon] = nil
+        r.w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [], frame: FakeHostWorld.defaultFrame)
+        r.w.apps[pid]?.windows.append(n)
+        r.w.main[pid] = n
+        run(r, 4)
+        done()
+        let h = r.e.hosts[id]
+        check("host: ordered-out chooser hands its row to the unplaced new main, with no reopen or restart",
+              h?.window == n && h?.pid == pid && h?.mode == .fullScreen && h?.phase == .shown
+              && !r.w.calls.contains(where: { $0.hasPrefix("reopen ") || $0.hasPrefix("terminate ") })
+              && r.w.spaces(window: n) == [margin] && !r.events.contains(.windowClosed(id)),
+              "\(r.lines.suffix(12)) \(r.w.calls.suffix(15))")
         finish(r)
     }
 

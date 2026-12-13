@@ -741,14 +741,16 @@ fn an_app_picked_in_the_palette() {
     assert!(made.starts_with("t-"));
     assert_eq!(s.done()[s.done().len() - 2], format!("com.c: item {made} added"));
 
-    for (bundle, settings, expected) in
-        [("com.d", json!({"nestWebTabs": false}), Some(made.as_str())), ("com.e", json!({"nestAppTabs": false}), None)]
-    {
+    for (bundle, settings) in [("com.d", json!({})), ("com.e", json!({"nestAppTabs": false}))] {
         *world.settings.borrow_mut() = settings;
-        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
-        pump(&s, &world, out, &mut usual);
-        let (_, row) = lib.lib.live("tabs").into_iter().find(|(_, v)| v["target"]["bundleId"] == bundle).unwrap();
-        assert_eq!(row["openerId"].as_str(), expected);
+        for _ in 0..2 {
+            let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": bundle, "window": 1 } }));
+            pump(&s, &world, out, &mut usual);
+        }
+        let mut rows = lib.lib.live("tabs").into_iter().filter(|(_, v)| v["target"]["bundleId"] == bundle);
+        let (_, row) = rows.next().unwrap();
+        assert!(row["openerId"].is_null(), "the palette never nests a new app");
+        assert!(rows.next().is_none(), "choosing it again reuses its row");
     }
 }
 
@@ -899,6 +901,54 @@ pub(super) fn tab_switch_world() -> (Session, Rc<World>, Rc<TestLibrary>) {
 
 pub(super) fn pick(s: &Session, item: &str, window: i64) -> Out {
     s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": item, "windowId": window } }))
+}
+
+#[test]
+fn closing_a_loading_app_cancels_its_open_and_never_closes_the_previous_page() {
+    for later in [false, true] {
+        let (s, world, lib) = session();
+        let target = json!({ "kind": "app", "bundleId": "com.a", "name": "A" });
+        item(&lib, "a1", json!({ "target": target }));
+        for id in ["old", "next", "later"] {
+            item(&lib, id, json!({ "target": { "kind": "app", "bundleId": id, "name": id } }));
+        }
+        pump(&s, &world, pick(&s, "old", 1), &mut usual);
+        let (_, held) = pump_holding(&s, &world, pick(&s, "a1", 1), 0, &mut |_| None);
+        assert_eq!(held.len(), 1);
+        assert!(s.open_wanted(1, "a1"));
+        let key = s.input(&json!({ "type": "ui", "kind": "closeTab", "payload": { "windowId": 1 } }));
+        assert_eq!(key.reply.unwrap()["payload"]["tabId"], "a1");
+        let close = s.input(&json!({ "type": "library", "request": {
+            "type": "closeTab", "item": "a1", "target": target, "next": "next"
+        } }));
+        assert!(close.start.is_empty() && !s.open_wanted(1, "a1"));
+        if later {
+            pick(&s, "later", 1);
+        }
+        let seen = pump(&s, &world, s.answer(held[0].0, json!({ "failed": "superseded" })), &mut usual);
+        assert_eq!(kinds(&seen), ["engine open"]);
+        assert_eq!(s.core().shown_in(1).as_deref(), Some(if later { "later" } else { "next" }));
+        assert!(s.core().open_item("a1").is_none() && s.core().open_item("old").is_some());
+        assert!(s.core().closing_apps.borrow().is_empty());
+    }
+}
+
+#[test]
+fn a_close_releases_the_app_only_after_the_last_open_row() {
+    let (s, world, lib) = session();
+    let target = json!({ "kind": "app", "bundleId": "com.a", "name": "A" });
+    for id in ["first", "second"] {
+        item(&lib, id, json!({ "target": target }));
+        pump(&s, &world, pick(&s, id, 1), &mut usual);
+    }
+    world.hosted.borrow_mut().push("app:com.a".into());
+    for (id, count) in [("first", 0), ("second", 1)] {
+        let close = s.input(&json!({ "type": "library", "request": {
+            "type": "closeTab", "item": id, "target": target
+        } }));
+        let commands = pump(&s, &world, close, &mut usual);
+        assert_eq!(kinds(&commands).iter().filter(|op| *op == "engine close").count(), count);
+    }
 }
 
 #[test]

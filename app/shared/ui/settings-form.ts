@@ -269,7 +269,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     list.push(field({ id: 'nestWebTabs', kind: 'toggle', label: 'Nest tabs opened by websites',
       help: 'Show new links and expanded previews under the page that opened them.', checked: s.nestWebTabs !== false }));
     list.push(field({ id: 'nestAppTabs', kind: 'toggle', label: 'Nest tabs opened from apps',
-      help: 'Open another app from the command bar or expand a link preview under the current app.', checked: s.nestAppTabs !== false }));
+      help: 'Show expanded link previews under the app that opened them.', checked: s.nestAppTabs !== false }));
   }
   list.push(field({ id: 'archiveAfterHours', kind: 'number', label: 'Archive tabs not used for (hours, 0 = never)', value: String(s.archiveAfterHours ?? 12), min: 0, max: 720, step: '1' }));
   if (f.sleepTabs) {

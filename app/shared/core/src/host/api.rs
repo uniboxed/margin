@@ -673,9 +673,9 @@ pub enum Request {
         launched_by_margin: bool,
         promoted: bool,
     },
-    /// Whether a host made a Dock app by the person's open is quit and opened again with none (gone.rs `redock_promoted`).
+    /// Whether the current app should be revealed after an outside open promotes it.
     #[serde(rename_all = "camelCase")]
-    RedockPromoted {
+    RevealPromoted {
         is_app: bool,
         window_mode: bool,
         launched_by_margin: bool,
@@ -1461,7 +1461,7 @@ impl HostCore {
                 let act = what.map_or(HeardDo::Nothing, |w| heard(w, docked, launched_by_margin, promoted));
                 json!({ "act": match act { HeardDo::OutsideOpen => "outsideOpen", HeardDo::ReadType => "readType", HeardDo::Nothing => "nothing" } })
             }
-            Request::RedockPromoted {
+            Request::RevealPromoted {
                 is_app,
                 window_mode,
                 launched_by_margin,
@@ -1469,7 +1469,7 @@ impl HostCore {
                 promoted,
                 opened_from_outside,
             } => {
-                json!({ "redock": super::gone::redock_promoted(is_app, window_mode, launched_by_margin, docked, promoted, opened_from_outside) })
+                json!({ "reveal": super::gone::reveal_promoted(is_app, window_mode, launched_by_margin, docked, promoted, opened_from_outside) })
             }
             Request::OutsideWindow { windows, margin } => {
                 let list: Vec<(i64, Option<Vec<u64>>)> = windows.into_iter().map(|w| (w.number, w.spaces)).collect();
@@ -1544,6 +1544,7 @@ impl HostCore {
                     "budgets": budgets,
                     "offScreenAfter": reconciler::OFF_SCREEN_AFTER,
                     "goneGrace": reconciler::GONE_GRACE,
+                    "launcherGrace": reconciler::LAUNCHER_GRACE,
                     "offPageAfter": reconciler::OFF_PAGE_AFTER,
                     "tinySide": kinds::TINY_SIDE,
                     "stripMaxHeight": kinds::STRIP_MAX_HEIGHT,
@@ -1665,9 +1666,9 @@ mod tests {
         let r = |core: &mut HostCore, opened: bool| {
             call(
                 core,
-                json!({ "type": "redockPromoted", "isApp": true, "windowMode": true, "launchedByMargin": true,
+                json!({ "type": "revealPromoted", "isApp": true, "windowMode": true, "launchedByMargin": true,
                         "docked": false, "promoted": true, "openedFromOutside": opened }),
-            )["redock"]
+            )["reveal"]
                 .clone()
         };
         assert_eq!(r(&mut core, true), json!(true));

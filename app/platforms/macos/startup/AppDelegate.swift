@@ -23,6 +23,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     // The app, as AppKit's own main would start it (the storyboard makes this delegate).
     static func main() {
         StartTrace.mark("Margin's own code runs")
+        // LaunchServices can inherit the environment of the tool that opened
+        // Margin. In an Electron GUI this flag runs the command-line runtime
+        // instead. Clear it once before AppKit starts any hosted applications.
+        unsetenv("ELECTRON_RUN_AS_NODE")
         _ = NSApplicationMain(CommandLine.argc, CommandLine.unsafeArgv)
     }
 

@@ -211,6 +211,11 @@ impl AcquireRun {
         if of.checks_wanted && !f.wanted {
             return self.end(AcquireStep::GivenUp);
         }
+        // A reopen goes to this process. Once it exits, waiting for a window or sending a reopen
+        // to its old pid cannot help. Disregard any stale windows still listed by the server.
+        if of.is_app && !f.runs {
+            return self.no_window(f);
+        }
         let server_has = of.personal || !of.is_app || !f.candidates.is_empty();
         let listed: &[(i64, bool)] = if server_has {
             match &f.listed {
@@ -621,14 +626,13 @@ mod tests {
         r.next(&facts(12.0));
         r.next(&AcquireFacts { reopened: Some(true), ..facts(12.0) });
         assert_eq!(r.next(&facts(14.0)), AcquireStep::NoWindow { minimized_only: false });
-        // (Its process gone, or only minimized windows: no ladder.)
+        // A dead process ends the wait on the first read, even before the first reopen.
         let mut r = AcquireRun::new(MARGINS, w, 0.0);
-        let f = AcquireFacts {
-            runs: false,
-            candidates: vec![cand(5, true, true)],
-            listed: Some(vec![(5, true)]),
-            ..facts(12.0)
-        };
+        let dead = AcquireFacts { runs: false, ..facts(0.2) };
+        assert_eq!(r.next(&dead), AcquireStep::NoWindow { minimized_only: false });
+        // Only minimized windows: no ladder.
+        let mut r = AcquireRun::new(MARGINS, w, 0.0);
+        let f = AcquireFacts { candidates: vec![cand(5, true, true)], listed: Some(vec![(5, true)]), ..facts(12.0) };
         assert_eq!(r.next(&f), AcquireStep::NoWindow { minimized_only: true });
         // (A reopen not sent: no window.)
         let mut r = AcquireRun::new(MARGINS, w, 0.0);

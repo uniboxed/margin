@@ -464,7 +464,8 @@ nonisolated struct HostPrivate: @unchecked Sendable {
               let uiElement = keys["_kLSOpenOptionUIElementLaunchKey"], let activate = keys["_kLSOpenOptionActivateKey"],
               let hide = keys["_kLSOpenOptionHideKey"], let recents = keys["_kLSOpenOptionAddToRecentsKey"],
               let args = keys["_kLSOpenOptionArgumentsKey"] else { return false }
-        let options: [String: Any] = [uiElement: true, activate: false, hide: true, recents: false, args: arguments]
+        var options: [String: Any] = [uiElement: true, activate: false, hide: true, recents: false]
+        if !arguments.isEmpty { options[args] = arguments }
         openURLs([] as CFArray, url as CFURL, options as CFDictionary) { _, ok, _ in done(ok) }
         return true
     }
@@ -476,7 +477,8 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     func launchDocked(_ url: URL, arguments: [String], done: @escaping @Sendable (Bool) -> Void) -> Bool {
         guard !refuses, let openURLs, let activate = keys["_kLSOpenOptionActivateKey"], let hide = keys["_kLSOpenOptionHideKey"],
               let recents = keys["_kLSOpenOptionAddToRecentsKey"], let args = keys["_kLSOpenOptionArgumentsKey"] else { return false }
-        let options: [String: Any] = [activate: false, hide: true, recents: false, args: arguments]
+        var options: [String: Any] = [activate: false, hide: true, recents: false]
+        if !arguments.isEmpty { options[args] = arguments }
         openURLs([] as CFArray, url as CFURL, options as CFDictionary) { _, ok, _ in done(ok) }
         return true
     }

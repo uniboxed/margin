@@ -20,7 +20,8 @@
 //   dialogMain     YES                    its main window's Accessibility subrole is AXDialog (the Phone's).
 //   ordersOut      untilActive | after:<s> | every:<s>   its main window never ordered in until the app is activated;
 //                  ordered out <s> after first on screen (back in at its next activation); out and back in every <s>.
-//   replacesWindow every:<s>[,twin] | twin   closes its main window and makes a new one at the same frame every <s>;
+//   replacesWindow chooser                replaces a fixed launcher with a resizable document once.
+//                  every:<s>[,twin] | twin   closes its main window and makes a new one at the same frame every <s>;
 //                  `twin`: a second window at the same frame, behind it (Messages).
 //   axBusy         <s>                    its main thread blocked <s> as its window first shows (Accessibility then
 //                  answers kAXErrorCannotComplete, -25200: Mail launching).
@@ -69,7 +70,7 @@ struct ChameleonSwitches: Equatable {
     enum Windowless: Equatable { case stays, closesAfter(Double) }
     enum AutoTerminate: Equatable { case system, attempt(after: Double), quit(after: Double) }
     enum OrdersOut: Equatable { case untilActive, after(Double), every(Double) }
-    struct Replaces: Equatable { var every: Double?; var twin: Bool }
+    struct Replaces: Equatable { var every: Double?; var twin: Bool; var chooser = false }
     enum Strip: Equatable { case attached, onFullScreen(linger: Bool), timed(at: Double, lasts: Double) }
     struct Auxiliary: Equatable {
         enum Place: Equatable { case settings, sidebar, rect(CGRect) }
@@ -190,6 +191,7 @@ struct ChameleonSwitches: Equatable {
             default: return false
             }
         case "replacesWindow":
+            if text == "chooser" { replacesWindow = Replaces(every: nil, twin: false, chooser: true); return true }
             var r = Replaces(every: nil, twin: false)
             for (k, v) in Self.tokens(text) {
                 switch k {
@@ -279,7 +281,7 @@ struct ChameleonSwitches: Equatable {
         }
         if dialogMain { out.append("dialogMain=YES") }
         switch ordersOut { case .untilActive?: out.append("ordersOut=untilActive"); case .after(let s)?: out.append("ordersOut=after:\(n(s))"); case .every(let s)?: out.append("ordersOut=every:\(n(s))"); case nil: break }
-        if let r = replacesWindow { out.append("replacesWindow=" + ([r.every.map { "every:\(n($0))" }, r.twin ? "twin" : nil].compactMap { $0 }.joined(separator: ","))) }
+        if let r = replacesWindow { out.append("replacesWindow=" + ([r.chooser ? "chooser" : nil, r.every.map { "every:\(n($0))" }, r.twin ? "twin" : nil].compactMap { $0 }.joined(separator: ","))) }
         if let b = axBusy { out.append("axBusy=\(n(b))") }
         switch strip {
         case .attached?: out.append("strip=attached")

@@ -676,6 +676,25 @@ fn with_the_hosted_window_gone_a_new_one_is_its_replacement_not_a_helper() {
 }
 
 #[test]
+fn only_a_visible_new_main_can_replace_the_splash_it_overlapped() {
+    let mut facts = app(true, &[100]);
+    facts.launch_windows.insert(101);
+    let mut next = std(101, DESK, Margin, Some(true), Some(true));
+    next.ax_main = true;
+    let splash = std(100, PAGE, Margin, Some(true), Some(false));
+    assert_eq!(classify(&[splash.clone(), next.clone()], &facts, &placement())[&101].kind, Leftover);
+    facts.closed.insert(100);
+    assert_eq!(classify(&[splash, next.clone()], &facts, &placement())[&101].kind, Main);
+    let other = std(102, PAGE, Margin, Some(true), Some(true));
+    assert_eq!(classify(&[other, next.clone()], &facts, &placement())[&101].kind, Leftover);
+    next.ax_main = false;
+    assert_eq!(classify(&[next.clone()], &facts, &placement())[&101].kind, Leftover);
+    next.ax_main = true;
+    next.minimized = Some(true);
+    assert_ne!(classify(&[next], &facts, &placement())[&101].kind, Main);
+}
+
+#[test]
 fn kept_behind_kinds() {
     assert!(Helper.kept_behind() && Transient.kept_behind() && Strip.kept_behind() && Leftover.kept_behind());
     assert!(!Main.kept_behind() && !Auxiliary.kept_behind() && !Dialog.kept_behind());

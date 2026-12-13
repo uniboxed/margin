@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 
 use serde_json::{Value, json};
 
+use super::target::Target;
 use super::unicode::{COMPOSED_EXTEND, GRAPHEME_EXTEND, contains_characters, has};
 use super::{Core, suggest, swift_int};
 use crate::json::{self, Object};
@@ -350,6 +351,16 @@ impl Core {
                 // (⌘W: the card in that window (or Quick Tab's field), never the item under it; else the item shown.)
                 if self.close_card_for_key(window) {
                     return ok();
+                }
+                // A loading app already owns the highlighted row. Never close the previous page behind it.
+                if let Some(item) = window.and_then(|w| self.requested_in(w))
+                    && matches!(self.target_of(&item), Some(Target::App { .. }))
+                {
+                    if self.split_of_item(&item).is_some() {
+                        payload.insert("split".into(), true.into());
+                    }
+                    payload.insert("tabId".into(), item.into());
+                    return perform(kind, payload);
                 }
                 let Some(item) = window.and_then(|w| self.shown_in(w)) else { return none() };
                 // (A split shown is one row of the tab list: ⌘W closes the whole of it, Tirth 2026-12-06.)
