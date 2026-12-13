@@ -72,9 +72,8 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
   }
 }
 
-// A space switch to a space with another theme (2026-12-10, Tirth): its Settings never drawn in the theme before, the
-// card bare until its own theme is drawn. As the switch is asked, before the state shows the space (a slide asks as it
-// sets off): the page area shows that space's item from then. A space's theme changed in place: Settings stays.
+// The destination's Settings waits for its own theme. When Settings is already visible, keep that page
+// in place through the wait without letting the outgoing controls edit the destination.
 for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   test(`Settings in a space switched to waits for its own theme, never drawn in the theme before, ${engineName}`, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
@@ -88,7 +87,7 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       assert.equal((await page.evaluate((pkg) => T.loadBuiltin(pkg, 'pixel'), themeForPage(PIXEL))).ok, true);
       await page.evaluate(() => {
         Object.assign(window, { __appTheme: 'pixel', __drawing: false });
-        T.mountRuntime({ container: 'document', width: 1280, height: 800, appWindow: true, themeComing: true, replies: { setSpace: true },
+        T.mountRuntime({ container: 'document', width: 1280, height: 800, appWindow: true, themeComing: true, replies: { setSpace: true }, settings: { pageToolbar: true },
           platform: { browser: 'safari', os: 'mac', features: { spaceThemes: true } } as any });
       });
       const setThemes = (themes: Record<string, string>) => page.evaluate((t) => {
@@ -96,7 +95,28 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
         r.host.setState({ ...r.host.getState(), spaces: r.host.getState().spaces.map((s: any) => (t[s.id] ? { ...s, theme: t[s.id] } : s)) });
       }, themes);
       await setThemes({ personal: 'pixel', work: 'material', studio: 'pixel' });
-      await page.evaluate(() => T.rtSetUi({ settingsPage: true }));
+      await page.evaluate(() => {
+        const r = (window as any).__rt;
+        r.host.settingsAsked = true;
+        r.runtime.render();
+        Object.assign(window, { originalSettings: document.querySelector('.settings-page') });
+      });
+      const visible = () => page.evaluate(() => {
+        const el = document.querySelector('.settings-page');
+        return {
+          same: !!el && el === (window as any).originalSettings && !!el.getBoundingClientRect().width,
+          held: !!el?.closest('[inert]'),
+          address: document.querySelector('m-page-toolbar .m-tool-title')?.textContent,
+        };
+      });
+      const live = { same: true, held: false, address: 'margin://settings' };
+      const canFocus = () => page.evaluate(() => {
+        const button = document.querySelector<HTMLButtonElement>('.settings-category[data-category="browsing"]')!;
+        button.focus();
+        return document.activeElement === button;
+      });
+      assert.deepEqual(await visible(), live);
+      assert.equal(await canFocus(), true);
       const settings = () => page.evaluate(() => { const vm = (window as any).__rt.runtime.vm; return { space: vm.space.id, page: vm.launcher?.settingsPage === true, tab: vm.settingsTab != null }; });
       assert.deepEqual(await settings(), { space: 'personal', page: true, tab: true }, 'its own theme drawn');
 
@@ -105,16 +125,16 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       // Asked for, before the state shows it: the page area's space already.
       await page.evaluate(() => (window as any).__rt.runtime.dispatch('space.switch', 'work'));
       assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'Material, its own, still to come: not drawn in Pixel, no slide first');
-      // (A click's switch to a space whose theme is to come: no slide first (the theme's switch is its motion), and the
-      // card meanwhile none of Pixel's (no launcher) but Material's own ground, the layer whole: never black (Margin.app's
-      // hole) nor the theme before's empty card (Tirth, 2026-12-10).)
+      assert.deepEqual(await visible(), { ...live, held: true }, 'the old form stays visible and inert');
+      assert.equal(await canFocus(), false, 'keyboard focus cannot enter the outgoing form');
+      // The destination ground still fills the area behind the old page.
       const ground = () => page.evaluate(() => {
         const rt = (window as any).__rt.runtime;
         const d = T.rtBackground();
         return { launcher: rt.vm.launcher != null, shown: d.shown, cut: (d.clip.match(/M/g) ?? []).length, colors: JSON.stringify(d.sets) };
       });
       const waiting = await ground();
-      assert.equal(waiting.launcher, false, 'no card of the theme before');
+      assert.equal(waiting.launcher, false, 'no destination form in the outgoing theme');
       assert.equal(waiting.shown, true, 'a ground drawn');
       assert.equal(waiting.cut, 1, `the layer whole, the card not cut out: ${JSON.stringify(waiting)}`);
       // (Material's own ground for that space (ui/theme-grounds.ts), its colour as the page resolves it.)
@@ -136,7 +156,11 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       // The app's word: Material is its theme, being drawn. Then drawn (here: no new runtime, as for a swap given up).
       await page.evaluate(() => { Object.assign(window, { __appTheme: 'material', __drawing: true }); T.rtSetUi({}); });
       assert.equal((await settings()).page, false, 'while it is drawn');
+      await page.evaluate(() => T.rtFrames(3));
+      assert.deepEqual(await visible(), { ...live, held: true }, 'no empty frame while waiting for the new theme');
       await page.evaluate(() => { Object.assign(window, { __drawing: false }); (window as any).__rt.runtime.render(); });
+      assert.deepEqual(await visible(), live, 'if the swap is abandoned, the same form works again');
+      assert.equal(await canFocus(), true);
       assert.deepEqual(await settings(), { space: 'work', page: true, tab: true }, 'no theme to come');
       const after = await ground();
       assert.equal(after.launcher, true, 'its card again');
@@ -150,6 +174,20 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       // Its theme changed in place (Settings' Theme of this space): Settings stays while the new one comes.
       await setThemes({ studio: 'material' });
       assert.deepEqual(await settings(), { space: 'studio', page: true, tab: true }, 'the space the theme is drawn for');
+
+      // A browser regains the page before delivery of the new theme.
+      await page.evaluate(() => (window as any).__rt.runtime.dispatch('space.switch', 'work'));
+      assert.deepEqual(await visible(), { ...live, held: true });
+      await page.evaluate(() => {
+        (window as any).__rt.host.settingsAsked = false;
+        T.rtPageState('shown');
+      });
+      assert.equal(await page.locator('.settings-page').count(), 0, 'a hosted window takes the page immediately');
+      await page.evaluate(() => {
+        (window as any).__rt.host.settingsAsked = true;
+        T.rtPageState('empty');
+      });
+      assert.equal(await page.locator('.settings-page').count(), 0, 'no cold Settings page in the outgoing theme');
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();

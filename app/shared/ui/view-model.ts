@@ -116,9 +116,8 @@ export type UiState = {
   theme?: { id: string, name: string, settings: Record<string, any>, layout?: Record<string, any> } | null,
   /**
    * Another space shown than the theme drawn is for, its own theme on its way (a space switch's, drawn once it's read:
-   * ui/runtime.ts): Margin's own pages in the card (Settings) wait for it, the card bare meanwhile, rather than drawn
-   * first in the theme before (2026-12-10, Tirth: Settings shown in the space before's theme, then in its own once the
-   * switch's motion was over).
+   * ui/runtime.ts). Build the destination form only in its own theme. The renderer can keep an already
+   * visible Settings page in place until the switch.
    * */
   themeComing?: boolean,
   /**
@@ -994,9 +993,8 @@ function fresh(input: ViewModelInput): ViewModel {
   const settingsPage = !!ui.settingsPage && !themeComing;
   const settingsOpen = !!ui.settingsOpen && !themeComing;
   const bare = !!ui.appWindow && !settingsPage;
-  // (None while the page's space's own theme is to come: its card's empty, not this theme's card with nothing in it, and
-  // the ground drawn there meanwhile is that theme's (ui/runtime.ts groundWhole): Tirth, 2026-12-10, "showing the empty
-  // page of the space first".)
+  // Leave the destination launcher out until its theme arrives. The renderer may still be showing
+  // the previous Settings page above the destination background (ui/runtime.ts groundWhole).
   if ((ui.inNewTab || ui.launcherPage) && !(themeComing && ui.appWindow)) {
     const tiles = pinned.flatMap((p) => (p.isFolder ? p.pins : [p as PinRow]));
     const all = ui.launcher?.allArchived;
@@ -1046,7 +1044,7 @@ function fresh(input: ViewModelInput): ViewModel {
   const activeBundleId = current ? appOfItem(current) : null;
   const bundle = loadingApp ?? activeBundleId;
   const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
-    : settingsPage ? 'margin://settings' : launcher ? 'margin://newtab'
+    : ui.settingsPage && ui.launcherPage ? 'margin://settings' : launcher ? 'margin://newtab'
     : bundle ? appAddress((state as { apps?: InstalledApp[] }).apps, bundle)
     : /^margin:\/\/settings\/?$/i.test(tab?.url ?? '') ? 'margin://settings' : '';
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');

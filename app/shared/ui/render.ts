@@ -816,6 +816,16 @@ class SlotBinding {
   }
   update(scope: Scope) {
     const on = Boolean(lookup(scope, this.b.test));
+    // Leave the existing form untouched while the next theme arrives. The old controls belong to
+    // the previous Space. A cancelled switch resumes the same block, including its scroll position.
+    if (this.b.part === 'launcher' && this.shown && !this.leaving) {
+      const el = this.el as HTMLElement;
+      if (this.view.holdLauncher) {
+        if (!el.inert) el.inert = true;
+        return;
+      }
+      if (on && el.inert) el.inert = false;
+    }
     if (!on) {
       if (this.shown && !this.leaving) this.leave(); // (shown: made)
       return;
@@ -1262,6 +1272,7 @@ export class View {
   declare rootScope: Scope;
   declare block: Block | null;
   declare layout: Layout | null;
+  holdLauncher = false;
   private libraryOffset = 0;
   private libraryTrim = 0;
   declare frame: number;

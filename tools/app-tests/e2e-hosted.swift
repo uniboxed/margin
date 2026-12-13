@@ -768,6 +768,31 @@ func hostedScenario() async {
       let settingsDrawn = await waitJS(c.webView, "return !!document.querySelector('.arcadia .settings-page') && !marginApp.stats().swapsPending")
       check("Settings takes the page during a theme switch, releasing the wait without a hosted frame",
             local && settingsDrawn, "released \(local), drawn \(settingsDrawn)")
+      // Both Spaces have Settings selected. There is no second marginPage message. After the slide,
+      // momentum alone should let the next theme start in this turn, even in a hidden web view.
+      let keptSettings = (try? await c.webView.callAsyncJavaScript("""
+        marginApp.devDispatch('settings.category', 'browsing');
+        const pane = document.querySelector('.settings-pane[data-category="browsing"]');
+        const state = JSON.parse(snapshot);
+        const spaceId = marginApp.shownSpace() === 'home' ? 'work' : 'home';
+        state.spaces.find(s => s.id === spaceId).theme = 'neubrutalism';
+        (state.openTabs ?? state).activeSpaceByWindow = { [marginApp.windowId()]: spaceId };
+        document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId } }));
+        marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentum' }));
+        marginApp.receive(JSON.stringify({ type: 'state', state }));
+        const held = marginApp.shownSpace() === spaceId && pane?.isConnected && !!pane.closest('[inert]');
+        marginApp.receive(theme);
+        await Promise.resolve();
+        return held && marginApp.stats().themeAfterSwipe === '';
+        """, arguments: ["snapshot": source.stateText(), "theme": jsonString(["type": "theme", "theme": neo]) ?? ""],
+        in: nil, contentWorld: .page)) as? Bool == true
+      await send(["type": "wheelPhase", "phase": "momentumEnd"])
+      let resumed = await waitJS(c.webView, """
+        const panes = document.querySelectorAll('.settings-pane');
+        return !marginApp.stats().swapsPending && panes.length === 1 && panes[0].matches('.nb [data-category="browsing"]') && !panes[0].closest('[inert]');
+        """)
+      check("Settings stays visible across Spaces and resumes the same category as soon as the next theme draws",
+            keptSettings && resumed, "kept \(keptSettings), resumed \(resumed)")
       await send(["type": "pageHosted", "on": true])
       let left = await js(c.webView, "return !document.querySelector('.settings-page')") as? Bool == true
       check("switching back hides Settings as soon as hosting resumes", left)

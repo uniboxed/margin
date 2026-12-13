@@ -822,10 +822,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         vm = selectPaletteRow(vm, at);
       }
     }
-    // Nothing changed (the same model): nothing to draw. Rows that came or went: the others slide to their places.
-    if (vm !== drawn) {
+    // Settings can stay selected across Spaces without another marginPage message. Leave the visible
+    // page in place through the swipe and theme change. Never create it in the outgoing theme or
+    // cover a returning hosted window, even if the two models otherwise compare equal.
+    const holdLauncher = waits && vm.ready && !!host.appWindow && !!host.launcher && !!host.settingsAsked
+      && (view.holdLauncher || !!drawn?.launcher?.settingsPage);
+    if (vm !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, vm);
       drawn = vm;
+      view.holdLauncher = holdLauncher;
       view.update(vm);
       if (moving) motion.after();
     }

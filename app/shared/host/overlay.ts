@@ -635,7 +635,15 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // What a preview puts back: this, Arcadia standing in included.
   // (A preview on screen: never the package drawn, whatever it is.)
   if (!previewing) { drawn = { pkg, fallback }; drawnSettings = settingsKey(pkg); } else drawnSettings = null;
-  const keep = { ...(runtime ? { palette: runtime.ui.palette, settingsOpen: runtime.ui.settingsOpen, settingsStatus: runtime.ui.settingsStatus } : {}), notice: notices.view(), gesture: gestures.shown };
+  const keep = {
+    ...(runtime ? {
+      palette: runtime.ui.palette,
+      settingsOpen: runtime.ui.settingsOpen,
+      settingsStatus: runtime.ui.settingsStatus,
+      settingsCategory: localSettings() ? runtime.ui.settingsCategory : null,
+    } : {}),
+    notice: notices.view(), gesture: gestures.shown,
+  };
   watcher.disconnect();
   runtime?.destroy();
   theme?.unload?.();
@@ -772,7 +780,9 @@ const MOMENTUM_HOLD_MS = 500;
  *  again, said SWIPE_WAIT_MS ago at most. */
 function swipeRun(): boolean {
   if (!swiped() || performance.now() - fingersSaidAt >= SWIPE_WAIT_MS) return false;
-  return fingersResting || (momentumOn && performance.now() - swipedTo!.at < MOMENTUM_HOLD_MS);
+  // Settings can take input as soon as the sidebar lands. Residual wheel momentum alone used
+  // to leave the controls waiting for the rest of the half second. A slide or touch still holds.
+  return fingersResting || (momentumOn && !localSettings() && performance.now() - swipedTo!.at < MOMENTUM_HOLD_MS);
 }
 /** The sidebar sliding: a swipe's slide under way or settling (ui/behaviors/swipe.ts `m-swiping`, `m-settling`). */
 function sliding(): boolean {
