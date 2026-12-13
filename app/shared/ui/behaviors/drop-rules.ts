@@ -25,7 +25,7 @@ import { MAX_FOLDER_DEPTH } from '../../../../extension/shared/pinned-rules.ts';
  */
 export type Drag = { kind: 'tab' | 'pin' | 'folder' | 'space' | 'favorite', id: number | string };
 export type Over = { zone: 'space', spaceId: string }
-  | { zone: 'tabs', rows: (string | number)[], tab: string | number | null, y: number }
+  | { zone: 'tabs', rows: number[], tab: number | null, y: number }
   | { zone: 'pins', row: { kind: 'pin' | 'folder', id: string, folder: string | null } | null, y: number }
   | { zone: 'folder', folder: string }
   | { zone: 'favorites', rows: string[], favorite: string | null, x: number }
@@ -37,7 +37,7 @@ export type Target = { space: string }
   | { unfavorite: true }
   | { favoriteAdd: true }
   | { favoriteBefore: string | null }
-  | { tab: string | number, side: 'before' | 'after' }
+  | { tab: number, side: 'before' | 'after' }
   | { into: string }
   | { folderId: string | null, beforeId: string | null, row?: { kind: 'pin' | 'folder', id: string }, side?: 'before' | 'after' }
   | { page: SplitDrop };
@@ -169,7 +169,7 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
     if (drag.kind !== 'tab' || over.tab == null) return null;
     const side = over.y < 0.5 ? 'before' : 'after';
     const at = over.rows.indexOf(over.tab);
-    const own = over.rows.indexOf(drag.id);
+    const own = over.rows.indexOf((drag.id as number));
     // Where it is already: nowhere to go.
     if (over.tab === drag.id || (side === 'before' && at === own + 1) || (side === 'after' && at === own - 1)) return null;
     return { tab: over.tab, side };

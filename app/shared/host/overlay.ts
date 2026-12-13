@@ -24,9 +24,9 @@
 // pointer there (hitRects keepEqual), it never says it's reconnecting to a browser, and with
 // no theme package from the app it draws Arcadia, bundled beside it, as its own (no notice: nothing failed).
 import { panelAt } from '../ui/panel-root.ts';
-import { HOVER_ATTR, HOVER_OFF, prepareHover } from '../ui/host-hover.ts';
 import { createRuntime } from '../ui/runtime.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
+import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
 import { loadTheme, encodeStoredTheme } from '../ui/theme-loader.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
@@ -206,19 +206,16 @@ const nextFrame = () => new Promise<any>((resolve) => { const t = setTimeout(res
 // WebKit restyles an element for a change of its own attributes at once, and was seen not to for a flag on the root.
 // In charge from Margin's first `hoverAt`, until WebKit itself dispatches a move to the page again (the panel key: its
 // :hover is current from that move on), when every mark goes.
+const HOVER_ATTR = 'm-hover';
+const HOVER_OFF = 'm-hover-off';
 let hoverChain: Element[] = [];
 let hoverOff: Element[] = [];
 let hoverOwn = false;
 const preparedPanels = new WeakSet<ShadowRoot>();
-// The incoming toolbar has an isolated stylesheet while the old frame is
-// sliding. It is a pointer target, but never a text input or a modal panel.
-function hoverPanel(host: Element) {
-  return host.localName === 'm-page-toolbar' ? host.shadowRoot : panelAt(host);
-}
 function stillWebKits() {
   const now = Array.from(document.querySelectorAll(':hover'));
   for (const host of now) {
-    const panel = hoverPanel(host);
+    const panel = panelAt(host);
     if (panel) now.push(...panel.querySelectorAll(':hover'));
   }
   const keep = new Set(now);
@@ -235,10 +232,9 @@ document.addEventListener('pointermove', (e) => {
 }, { capture: true, passive: true });
 function hoverAt(x: unknown, y: unknown) {
   const hostAtPoint = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y) ? document.elementFromPoint(x, y) : null;
-  const panel = hostAtPoint && hoverPanel(hostAtPoint);
+  const panel = hostAtPoint && panelAt(hostAtPoint);
   if (panel && !preparedPanels.has(panel)) {
-    for (const sheet of panel.styleSheets) prepareHover(sheet);
-    for (const sheet of panel.adoptedStyleSheets) prepareHover(sheet);
+    for (const sheet of panel.styleSheets) withHoverAttr(sheet.cssRules);
     preparedPanels.add(panel);
   }
   const at = panel?.elementFromPoint?.(x as number, y as number) ?? hostAtPoint;
@@ -258,6 +254,26 @@ function hoverAt(x: unknown, y: unknown) {
   for (let i = 0; i < fresh; i++) chain[i].setAttribute(HOVER_ATTR, '');
   hoverChain = chain;
 }
+// Every style rule's :hover becomes "WebKit's :hover where it isn't marked off, or [m-hover]", in place, in
+// the sheets the page draws with (nested rules, @media, @supports and @layer blocks included). Once per sheet: a rule
+// that already says [m-hover] is left as it is.
+const HOVER_PSEUDO = /:hover(?![\w-])/g;
+function withHoverAttr(rules: CSSRuleList) {
+  for (const rule of Array.from(rules)) {
+    if (rule instanceof CSSStyleRule && HOVER_PSEUDO.test(rule.selectorText) && !rule.selectorText.includes(`[${HOVER_ATTR}]`)) {
+      HOVER_PSEUDO.lastIndex = 0;
+      // ((hover or marked) and (not marked off, or marked)): hovered not marked off, or marked. Its specificity is a plain
+      // :hover's (:is() counts its weightiest part, one pseudo-class or attribute; :where() counts nothing), so the theme's
+      // own order decides as it does with WebKit's :hover: the row shown keeps its fill under the pointer (2026-11-20:
+      // ":is(:hover:not([m-hover-off]),[m-hover])" weighed two and outweighed the theme's `.active` rule).
+      rule.selectorText = rule.selectorText.replace(HOVER_PSEUDO, `:is(:hover,[${HOVER_ATTR}]):where(:not([${HOVER_OFF}]),[${HOVER_ATTR}])`);
+    }
+    HOVER_PSEUDO.lastIndex = 0;
+    const inner = (rule as CSSRule & { cssRules?: CSSRuleList }).cssRules;
+    if (inner) withHoverAttr(inner);
+  }
+}
+
 // ---- ⌃⇧= Add Split View (docs/PEEK-SPLIT.md §4, decided 2026-11-21) ----------------------------------------------
 // The space's item used most recently (not the one in front, nor a pane already: behaviors/split.ts nextSplitPane) is
 // added: to the split shown, else split with the item in front. Nothing else in the space: the palette opens for a new
@@ -569,7 +585,7 @@ function startEarly(forPage = false) {
 
 // Only the selected theme is read, and mount consumes the same checked package.
 function startIncoming() {
-  if (!early || early.read || fingersMoving || fingersResting) return;
+  if (!early || early.read || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
   if (runtime?.needsIncoming(early.pkg.id) && (sliding() || swipeRun())) startEarly(true);
 }
 function takeEarly(pkg: any) {
@@ -683,7 +699,7 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   // (Margin.app's holes as last said: the new runtime's background cut there too.)
   if (groundHoles) runtime.groundHoles(groundHoles);
   // (The page's own hover: the theme's sheets and Margin's own, every :hover also [m-hover]; the marks start again.)
-  for (const sheet of runtime.view.sheets ?? []) prepareHover(sheet);
+  for (const sheet of runtime.view.sheets ?? []) { try { withHoverAttr(sheet.cssRules); } catch { /* a sheet not readable: its :hover only */ } }
   hoverChain = [];
   const root = runtime.view.rootElement();
   // The pointer over the page slot is the page's (the app lets it through); what the theme draws there keeps it.

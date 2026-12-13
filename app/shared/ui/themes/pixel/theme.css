@@ -5,7 +5,6 @@
    the tiny labels (the 1-1 world tag, counts, keys); a ▶ cursor in the space's colour; pixel svg icons. Motion in
    steps (steps(2) / steps(3), about 120 ms), transform, opacity and paint only. */
 
-.pixel m-tab-strip { --m-strip-ink: var(--ink); --m-strip-selected: var(--on); --m-strip-shadow: var(--on-edge); --m-strip-radius: 0; --m-strip-font: 12px; }
 .pixel {
   /* Paper arcade (light). Text tokens and line/shadow tokens are apart: in the dark look the text turns light while the
      hard shadows stay near-black. */
@@ -273,7 +272,7 @@ img.fav.app { width: 20px; height: 20px; margin: -2px; background: none; object-
 .tab:hover .eq, .tab:hover .pin-mark { display: none; }
 
 /* The divider, TODAY, CLEAR, new tab, today */
-.today-group, .today-zone { flex-shrink: 0; display: flex; flex-direction: column; gap: 1px; }
+.today-zone { flex-shrink: 0; display: flex; flex-direction: column; gap: 1px; }
 .divider { display: flex; align-items: center; gap: 8px; min-height: 22px; margin: 0 4px 4px 6px; padding-top: 6px; background: repeating-linear-gradient(90deg, var(--line) 0 2px, transparent 2px 6px) 0 0 / 100% 2px no-repeat; }
 .today-label { flex: 1; font-family: 'Press Start 2P', monospace; font-size: 7px; line-height: 1; color: var(--muted); }
 .clear { height: 18px; padding: 0 6px; font-family: 'Press Start 2P', monospace; font-size: 7px; color: var(--muted); clip-path: var(--notch); }

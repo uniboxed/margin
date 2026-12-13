@@ -12,7 +12,6 @@
    Font License, fonts/). Colours are sRGB mixes, so Margin.app can read the
    ground for the page card's corners. */
 
-.m3 m-tab-strip { --m-strip-ground: var(--frame); --m-strip-ink: var(--on-surface); --m-strip-hover: var(--hover); --m-strip-selected: var(--secondary-container); --m-strip-selected-ink: var(--on-secondary-container); --m-strip-radius: 18px; }
 .m3 {
   --space-color: #6750a4;
   /* Elevation (M3's two-shadow levels). */

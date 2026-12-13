@@ -49,9 +49,9 @@ m-page{display:block;box-sizing:border-box;background:none!important;pointer-eve
 [m-page-toolbar=compact]{--m-bar-height:32px}
 [m-page-toolbar] m-page{padding-top:var(--m-bar-height)!important}
 /* These theme slots are siblings of the card. The default loader is already measured inside its content box. */
-[m-page-toolbar] :is(m-launcher,m-page-loader:not([m-default])){margin-top:calc(var(--m-bar-height) + var(--m-tabs-top,0px))!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
+[m-page-toolbar] :is(m-launcher,m-page-loader:not([m-default])){margin-top:var(--m-bar-height)!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
 [m-page-toolbar] m-page>m-chrome:not([m-backdrop]){top:var(--m-bar-height)}
-[m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.m-toolbar-nav,.margin-sidebar .top .nav,.sidebar .toolbar .nav){display:none!important}
+[m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.sidebar .toolbar .nav){display:none!important}
 m-page-toolbar,m-site-tools,m-site-panel,m-site-row{display:flex;align-items:center;box-sizing:border-box;min-width:0;pointer-events:auto}
 m-site-row{position:relative;flex:none}
 m-site-row>:first-child{width:100%;min-width:0}
@@ -1246,8 +1246,6 @@ export type Layout = {
 };
 
 export type ViewOptions = {
-  /** A detached presentation. Bind values without actions, listeners or observers. */
-  presentationOnly?: boolean,
   /** Draw the page in isolation while the previous sidebar is still sliding. */
   launcherOnly?: { root: Element, slot: Element },
   onAction?: (name: string, arg: any, info: { element: Element, event: Event }) => void,
@@ -1297,7 +1295,7 @@ export class View {
     this.warn = options.onWarn ?? null;
     // An inert swipe preview shares only the compiled template with this theme.
     // Block clones the plan's fragments. Scopes, bindings and DOM are always new.
-    this.preview = template instanceof View || options.presentationOnly === true;
+    this.preview = template instanceof View;
     if (template instanceof View) {
       this.parts = template.parts;
       this.plan = template.plan;

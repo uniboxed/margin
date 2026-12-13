@@ -172,11 +172,7 @@ export function installSwipe(rt: Rt) {
       const holder = doc.createElement('div');
       const root = holder.attachShadow({ mode: 'open' });
       const v = new View(root, view);
-      // A detached strip belongs to the page. Omit its rows (and New Tab)
-      // from the disposable sidebar, including the prepared neighbours.
-      const separate = view.rootElement()?.hasAttribute('m-tab-position');
-      v.update(separate ? { ...model, space: { ...model.space, rows: [] } } : model);
-      if (separate) root.querySelector('[m-drop="tabs"]')?.remove();
+      v.update(model);
       const top = v.rootElement() as HTMLElement | null;
       const props = top ? [...top.style].filter((name) => name.startsWith('--')).map((name) => [name, top.style.getPropertyValue(name)] as [string, string]) : [];
       // The preview is disposable. Take the panes themselves, without keeping

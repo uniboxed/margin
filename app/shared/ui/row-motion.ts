@@ -56,7 +56,7 @@ export function rowsChanged(prev: ViewModel | null, next: ViewModel | null) {
   return false;
 }
 
-type Box = { left: number, right: number, top: number, bottom: number };
+type Box = { left: number, top: number, bottom: number };
 
 /**
  * @param skip  true: nothing slides this time (a row being dragged)
@@ -85,9 +85,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       if (!keys.has(keyOf(el) ?? '')) continue;
       const parent = (el as HTMLElement).offsetParent;
       if (!parent) continue;
-      const r = el.getBoundingClientRect();
-      if ((r.right < 0 || r.left > win.innerWidth) && el.closest('m-tab-strip[horizontal]')) continue;
-      const pr = parent.getBoundingClientRect();
+      const r = el.getBoundingClientRect(), pr = parent.getBoundingClientRect();
       leaving.push({ copy: el.cloneNode(true) as Element, parent, left: r.left - pr.left - parent.clientLeft + parent.scrollLeft, top: r.top - pr.top - parent.clientTop + parent.scrollTop, width: r.width, height: r.height });
     }
   }
@@ -117,7 +115,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
   // they never were.
   let unpainted: Map<Element, Box> | null = null;
   let frame = 0;
-  const boxOf = (el: Element): Box => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  const boxOf = (el: Element): Box => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom }; };
   const play = (el: Element, frames: Keyframe | Keyframe[], timing: { duration: number, easing: string } = { duration, easing: MOTION_EASING }) => {
     let a: Animation;
     // One keyframe: from there to the row's own value (a theme's transform or opacity), whatever it is; or a row's own
@@ -164,8 +162,8 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       if (!old) return;
       // A slide still running: stopped, so the new boxes are the rows' own places.
       for (const a of [...running]) a.cancel();
-      const height = win.innerHeight, width = win.innerWidth;
-      const away = (b: Box) => b.bottom < 0 || b.top > height || b.right < 0 || b.left > width;
+      const height = win.innerHeight;
+      const away = (b: Box) => b.bottom < 0 || b.top > height;
       const gone = [...old].filter(([el]) => !el.isConnected).map(([, b]) => b);
       const moves: [Element, number, number][] = [];
       const fresh: Element[] = [];
@@ -179,7 +177,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
         }
         const dx = was.left - now.left;
         const dy = was.top - now.top;
-        if ((Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) || (away(was) && away(now)) || Math.abs(dy) > height || Math.abs(dx) > width) continue;
+        if ((Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) || (away(was) && away(now)) || Math.abs(dy) > height) continue;
         moves.push([el, dx, dy]);
       }
       const arc = arcRows();
@@ -199,7 +197,7 @@ export function createRowMotion(view: View, win: Window & typeof globalThis, { s
       if (arc && leaving.length) ghosts(timing);
       for (const [el, dx, dy] of moves) play(el, { transform: `translate(${Math.round(dx * 100) / 100}px, ${Math.round(dy * 100) / 100}px)` }, timing);
       for (const el of fresh) {
-        if (!reveal || el.closest('m-tab-strip[horizontal]')) { play(el, { opacity: 0 }, timing); continue; }
+        if (!reveal) { play(el, { opacity: 0 }, timing); continue; }
         // Out from under the block's edge: down the room with the rows after it, hidden above that edge (its clip
         // shrinking with it, to nothing once it's out: keyframes in the curve's progress, so it stays exact).
         const b = reveal.boxes.get(el)!;

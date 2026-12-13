@@ -187,8 +187,6 @@ export interface Settings {
   pickerFeedback?: 'auto' | 'haptics' | 'sound' | 'off';
   /** Which side Margin's sidebar is on, where the theme draws it there (app/shared/ui/sidebar-side.ts; default left). */
   sidebarSide?: 'left' | 'right';
-  /** Placement of the current Space's tabs, independent of sidebar side and page toolbar. */
-  tabPosition?: 'sidebar' | 'vertical' | 'top' | 'bottom';
   pageToolbar?: boolean;
   developerSites?: string[];
   toolbarPins?: string[];

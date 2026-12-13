@@ -46,7 +46,6 @@ import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
 import { installSplit } from './behaviors/split.ts';
 import { installToolbar } from './behaviors/toolbar.ts';
-import { installTabStrip } from './behaviors/tab-strip.ts';
 import { installChrome } from './behaviors/chrome.ts';
 import { installRename } from './behaviors/rename.ts';
 import { installEditor } from './behaviors/editor.ts';
@@ -832,10 +831,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function needsIncoming(id: string) {
-    // A form can use arbitrary parts of an imported layout. The page toolbar
-    // is app-owned and can use any checked theme, independently of the form.
-    return (needsSettings(id) && PACKAGE_THEMES.includes(id))
-      || (!!vm && !!behaviors.toolbar.wantsBar?.(vm) && id !== themeInfo.id && confirmed(id));
+    return needsSettings(id) || (!!vm && !!behaviors.toolbar.wantsBar?.(vm) && id !== themeInfo.id && confirmed(id));
   }
 
   function followToolbar(model: ViewModel) {
@@ -846,12 +842,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const target = host.getState()?.spaces?.[space.index];
     // Even with identical themes, the sidebar can still name the old profile
     // and its Developer Mode colours. Reuse the mounted sheets in that case.
-    const next = pageTheme ?? (space.id !== model.space.id && confirmed(themeInfo.id) ? theme : null);
+    const next = pageTheme ?? (space.id !== model.space.id && PACKAGE_THEMES.includes(themeInfo.id) && confirmed(themeInfo.id) ? theme : null);
     if (!next) {
       // Don't put a new address in the previous Space's controls while the
       // host is sending the package or its fonts are still being checked.
       const id = target?.theme;
-      if (waiting && id && id !== themeInfo.id) return toolbar.hold();
+      if (waiting && id && id !== themeInfo.id && PACKAGE_THEMES.includes(id)) return toolbar.hold();
       return toolbar.beforeLayout(model);
     }
     const bg = target?.background;
@@ -924,7 +920,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       drawn = vm;
       view.holdLauncher = holdLauncher;
       view.update(vm);
-      tabStrip?.place(vm);
       if (moving) motion.after();
     }
     // The loader and page covers measure the content below this render's toolbar.
@@ -1965,8 +1960,6 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     blendsSpaces: () => themeBlends || background.active(),
   } satisfies Omit<Rt, 'behaviors'> as Rt;
   const behaviors: Record<string, any> = {};
-  const tabStrip = installTabStrip(rt);
-  if (tabStrip) behaviors.tabStrip = tabStrip;
   rt.behaviors = behaviors;
   Object.assign(behaviors, {
     press: installPress(rt),

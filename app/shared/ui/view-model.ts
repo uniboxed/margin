@@ -18,7 +18,6 @@
 // update down to the rows that changed. Pure: no browser APIs, runs in Node.
 import { canonical, mapLeaves, storedTree, type SplitNode } from '../../../extension/shared/split-tree.ts';
 import { maxPanes } from './picks.ts';
-import { tabPosition, type TabPosition } from './tab-position.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from './space-theme.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
 import * as V from '../../../extension/shared/view.ts';
@@ -377,7 +376,6 @@ export type ViewModel = {
   window: {
     id: number | null, mode: WindowMode, focused: boolean, sidebar: SidebarState,
     sidebarOpen: boolean, peek: boolean, pinnedOpen: boolean, pageOutside: boolean, frameWhenHidden: boolean, side: 'left' | 'right',
-    tabPosition: TabPosition,
   },
   space: SpaceView,
   spaces: SpaceChip[],
@@ -630,7 +628,6 @@ function fresh(input: ViewModelInput): ViewModel {
     frameWhenHidden: state?.settings?.frameWhenHidden !== false,
     // Which side the sidebar is on (the runtime's: the person's choice where the theme draws it there; ui/sidebar-side.ts).
     side: ui.sidebarSide === 'right' ? 'right' as const : 'left' as const,
-    tabPosition: tabPosition(state?.settings?.tabPosition),
   };
   const paletteUi = ui.palette ?? {};
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;

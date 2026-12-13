@@ -2,10 +2,9 @@
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
 import type { Rt } from '../runtime.ts';
 import type { SpaceChip, ViewModel } from '../view-model.ts';
-import { resolveSettings, type LoadedTheme } from '../theme-loader.ts';
-import { baseSheet, View } from '../render.ts';
-import { themeOwnSettings } from '../theme-schema.ts';
-import { chosenSide, sidebarSide } from '../sidebar-side.ts';
+import type { LoadedTheme } from '../theme-loader.ts';
+import { baseSheet } from '../render.ts';
+import { checkCssValue } from '../sanitize.ts';
 import { toolbarInk } from '../toolbar-tint.ts';
 
 type Destination = {
@@ -14,43 +13,28 @@ type Destination = {
 
 // Keep one set of live buttons. The outer box still belongs to the page for
 // layout, clipping and motion. Only its contents take the incoming styles.
-function inDestination(bar: HTMLElement, next: Destination, compact: boolean, vm: ViewModel, side: string, rt: Rt) {
+function inDestination(bar: HTMLElement, next: Destination, compact: boolean) {
   const { theme, space, appearance, palette } = next;
   const doc = bar.ownerDocument;
   const slot = doc.createElement('m-page-toolbar');
   slot.style.cssText = 'padding:0;border:0;background:none;box-shadow:none;--m-space-blend:initial;--m-bg:initial;--m-fg:initial;--m-accent:initial';
   const shadow = slot.attachShadow({ mode: 'open' });
   shadow.adoptedStyleSheets = [baseSheet(doc), theme.sheet, theme.settingsSheet];
-  // Preserve the checked ancestor selectors and bindings of the destination's
-  // page. No sibling lists, interactive form, layout boxes or second toolbar.
-  const path = doc.createDocumentFragment();
-  for (let el = theme.template.querySelector('m-page'); el; el = el.parentElement) {
-    if (el.matches('m-if,m-else')) continue;
-    const parent = el.cloneNode(false) as Element;
-    parent.append(path);
-    path.append(parent);
-  }
-  const preview = new View(shadow, path, { presentationOnly: true });
-  preview.update({
-    ...vm, window: { ...vm.window, side }, space: { ...space, active: true },
-    settings: resolveSettings(theme.manifest, themeOwnSettings(rt.state?.settings, theme.manifest, theme.id)),
-  });
-  const root = shadow.firstElementChild as HTMLElement | null;
-  const page = shadow.querySelector<HTMLElement>('m-page');
-  if (!root || !page) return bar;
-  for (let el: HTMLElement | null = page; el; el = el.parentElement) el.style.setProperty('display', 'contents', 'important');
+  const root = doc.createElement('div');
+  root.className = theme.template.firstElementChild!.className;
   root.setAttribute('m-page-toolbar', compact ? 'compact' : '');
-  root.setAttribute('m-sidebar-side', side);
-  if (rt.host.pageState) root.setAttribute('m-page-state', rt.host.pageState);
-  if (theme.manifest.layout?.tabStrip === 'managed' && vm.window.tabPosition !== 'sidebar') {
-    root.setAttribute('m-tab-position', vm.window.tabPosition);
+  root.style.cssText = 'position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;border:0;background:none';
+  if (space.color && checkCssValue(space.color)) {
+    root.style.setProperty('--space', space.color);
+    root.style.setProperty('--space-color', space.color);
   }
   if (appearance) {
     root.setAttribute('m-background', '');
     root.setAttribute('m-appearance', appearance);
     for (const [name, value] of Object.entries(palette ?? {})) root.style.setProperty(name, value);
   }
-  page.append(bar);
+  root.append(bar);
+  shadow.append(root);
   return slot;
 }
 
@@ -172,12 +156,11 @@ export function installToolbar(rt: Rt) {
     }
     // Keep the theme's pin control in its header, including while the sidebar
     // is tucked away. Themes without one still get a way to pin the sidebar.
-    const position = next ? sidebarSide(next.theme.manifest.layout, chosenSide(rt.state?.settings, next.theme.id)) : vm.window.side;
-    const toggle = (next?.theme.template ?? root).querySelector('.margin-sidebar .top .keep-open, .sidebar .toolbar .side-toggle, .sidebar .toolbar .sidebar-toggle, .m-toolbar-toggle');
-    if (!toggle || (next ? toggle.getAttribute('m-action') : view.actionOf(toggle)?.name) !== 'sidebar.toggle') {
+    const toggle = root.querySelector('.margin-sidebar .top .keep-open, .sidebar .toolbar .side-toggle, .sidebar .toolbar .sidebar-toggle, .m-toolbar-toggle');
+    if (!next && (!toggle || view.actionOf(toggle)?.name !== 'sidebar.toggle')) {
       const side = button('Toggle sidebar', 'sidebar', () => rt.dispatch('sidebar.toggle', undefined, 'behavior'));
       side.setAttribute('aria-pressed', String(vm.window.pinnedOpen));
-      if (position === 'left') leading.unshift(side);
+      if (vm.window.side === 'left') leading.unshift(side);
       else trailing.push(side);
     }
     if (compact && !dev) {
@@ -189,7 +172,7 @@ export function installToolbar(rt: Rt) {
         bar.append(row);
       }
     } else bar.append(...leading, ...middle, ...trailing);
-    slot = next ? inDestination(bar, next, compact && !dev, vm, position, rt) : bar;
+    slot = next ? inDestination(bar, next, compact && !dev) : bar;
     page.append(slot);
   }
 
@@ -220,7 +203,7 @@ export function installToolbar(rt: Rt) {
     const tab = vm.tab, settings = rt.state?.settings;
     const web = tab && webPage(vm);
     const loading = host.pageState === 'loading' || !!tab?.loading;
-    const compact = (next?.theme.manifest ?? rt.themeInfo).layout?.toolbar === 'compact';
+    const compact = (next?.theme.id ?? rt.themeInfo.id) === 'arcadia';
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
     const profile = space?.profile || (host.platform as any).features?.profileNames?.fallback?.safari || '';
@@ -229,8 +212,7 @@ export function installToolbar(rt: Rt) {
     const key = web ? [tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : persistent
       ? ['local', vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
-    if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'],
-      vm.window.tabPosition, vm.window.sidebar, vm.window.mode, chosenSide(settings, next.theme.id));
+    if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg']);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
       return;
