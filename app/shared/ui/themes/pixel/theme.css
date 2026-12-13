@@ -179,6 +179,7 @@
 .grow { flex: 1; min-width: 0; }
 .left { text-align: left; }
 .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.palette-row .app-address { min-width: 0; font-size: .9em; opacity: .75; }
 /* The cursors (the active row's ▶, the selected palette row's, a notice's ▼, the address's block) stand still at rest: a
    blink kept the sidebar repainting, and WebKit's GPU process held about 57 MB more for it (2026-11-29). The address's
    block blinks only while the address is pointed at or focused. */

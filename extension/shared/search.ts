@@ -2,7 +2,7 @@
 import type { State } from '../../types/margin';
 import * as P from './capabilities.ts';
 import * as V from './view.ts';
-import type { InstalledApp } from './apps.ts';
+import { appAddress, appAddresses, type InstalledApp } from './apps.ts';
 import { websiteFor } from './websites.ts';
 import { siteById, siteUrl } from './site-search.ts';
 import { GO_KEY, learnedOf, matchOf, rankCandidates, typedText, type Candidate } from './ranking.ts';
@@ -92,11 +92,15 @@ const OPAQUE_SCHEME = /^(about|data|mailto|view-source):/i;
 const LOCAL = /^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[0-9a-f:]+\])(:\d+)?([/?#]\S*)?$/i;
 const DOMAIN = /^([a-z0-9-]+\.)+[a-z][a-z0-9-]*\.?(:\d+)?([/?#]\S*)?$/i;
 
+// Reserved for Margin's own fields. Never offer these to the browser or
+// search provider, including while typing an incomplete address.
+export const isLocalAddress = (input: string) => /^(?:app|margin):/i.test(input.trimStart());
+
 // Text typed into the launcher or palette → { kind: 'url', url } or
 // { kind: 'search', query } (run by the background with the browser's engine).
 function resolveInput(text: string): { kind: 'url', url: string } | { kind: 'search', query: string } | null {
   const input = (text ?? '').trim();
-  if (!input) return null;
+  if (!input || isLocalAddress(input)) return null;
   if (WITH_SCHEME.test(input) || OPAQUE_SCHEME.test(input)) return { kind: 'url', url: input };
   if (!/\s/.test(input)) {
     if (LOCAL.test(input)) return { kind: 'url', url: `http://${input}` };
@@ -128,6 +132,7 @@ export type PaletteItem = {
    * `subtitle` stays what the typed words are matched against (a page's whole address).
    */
   detail?: string, completion?: string,
+  requiresChoice?: boolean,
   /**
    * What a pick of it is learned by (the core's library/learned.rs): a tab's item (`tab:<item>`, the same open or not),
    * a pin's, an archived page's, an app's or a command's id; `go` for the typed text's own row and a suggestion.
@@ -327,17 +332,13 @@ function dottedRowId(kind: 'app' | 'website', value: string) {
   for (let i = 0; i < value.length; i++) h = Math.imul(h ^ value.charCodeAt(i), 0x01000193);
   return `${kind}-${(h >>> 0).toString(36)}-${value.length}`;
 }
-function appItems(state: State): Ranked[] {
-  const apps = (state as { apps?: InstalledApp[] | null }).apps;
-  if (!Array.isArray(apps)) return [];
-  return apps.map((a) => {
-    const id = dottedRowId('app', a.bundleId);
-    return {
-      id, kind: 'app', title: a.name, subtitle: '', favIconUrl: a.icon ?? undefined, badge: 'App',
-      key: id, rank: { key: id, kind: 'app', title: a.name },
-      action: { perform: 'app.open', arg: { bundleId: a.bundleId, name: a.name } },
-    };
-  });
+function appItem(a: InstalledApp): Ranked {
+  const id = dottedRowId('app', a.bundleId);
+  return {
+    id, kind: 'app', title: a.name, subtitle: '', favIconUrl: a.icon ?? undefined, badge: 'App',
+    key: id, rank: { key: id, kind: 'app', title: a.name },
+    action: { perform: 'app.open', arg: { bundleId: a.bundleId, name: a.name } },
+  };
 }
 
 // The search engine's suggestions for what's typed (Margin.app's, from the engine macOS names: core/session/suggest.rs),
@@ -500,8 +501,33 @@ function byKey(items: Ranked[]) {
 // commands: the Actions scope lists them). In the Actions scope (`ctx.site` ACTIONS_SCOPE): commands only, all of
 // them with nothing typed, in the core's order. `ctx.now`: the time recency is measured from (the clock's).
 type PaletteCtx = { windowId: number | null; tabId: number | null; inNewTab: boolean; site?: string | null; now?: number } & CommandCtx;
-function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
+function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40): PaletteItem[] {
   const q = (query ?? '').trim();
+  const apps = (state as { apps?: InstalledApp[] | null }).apps;
+  if (isLocalAddress(q)) {
+    if (/^app:/i.test(q)) {
+      const matches = appAddresses(apps, q);
+      if (!matches) return [];
+      return matches.rows.slice(0, limit).map(({ app, address }) => ({
+        ...asArc(appItem(app)), detail: address, completion: address, requiresChoice: matches.requiresChoice,
+      }));
+    }
+    if (/^margin:\/\/newtab\/?$/i.test(q)) return [{
+      id: 'launcher', kind: 'go', title: 'New Tab', subtitle: 'margin://newtab', search: false,
+      action: { type: 'openLauncher', windowId: ctx.windowId },
+    }];
+    const page = /^margin:\/\/(settings|newspace)\/?$/i.exec(q)?.[1].toLowerCase();
+    if (!page) return [];
+    const command = page === 'settings' ? 'settings' : 'new-space';
+    const rows = commandItems(state, ctx).filter(c => c.command === command).map(asArc);
+    if (rows.length || commandsOf(state)) return rows;
+    // The host may still be preparing its command list.
+    return [{
+      id: 'local-' + page, kind: 'go', title: page === 'settings' ? 'Settings' : 'New Space',
+      subtitle: 'margin://' + page, search: false,
+      action: { run: [{ name: page === 'settings' ? 'settings.open' : 'newSpace.open' }] },
+    }];
+  }
   const now = ctx.now ?? Date.now();
   const learned = learnedOf(state);
   if (ctx.site === ACTIONS_SCOPE) {
@@ -520,10 +546,9 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
     return [asArc({ id: 'site-go', kind: 'go', title: q, subtitle: '', emoji: '⌕', search: true, action })];
   }
   const commands = q ? commandItems(state, ctx) : [];
-  if (/^margin:\/\/settings\/?$/i.test(q)) return commands.filter((c) => c.command === 'settings').map(asArc);
   const own = paletteItems(state, ctx);
   const history = q ? historyItems(state, ctx, offeredPages(state, own)) : [];
-  const items = [...own, ...(q ? appItems(state) : []), ...commands, ...history];
+  const items = [...own, ...(q && Array.isArray(apps) ? apps.map(appItem) : []), ...commands, ...history];
   const found = byKey(items);
   const target = resolveInput(q);
   const isUrl = target?.kind === 'url';
@@ -571,7 +596,14 @@ function rankPalette(state: State, query: string, ctx: PaletteCtx, limit = 40) {
       action: ctx.inNewTab ? { local: 'navigate', url } : { type: 'newTab', windowId: ctx.windowId, url },
     });
   }
-  return visible.map(asArc);
+  return visible.map(item => {
+    const row = asArc(item);
+    if (row.kind === 'app' && apps) {
+      const address = appAddress(apps, row.action.arg.bundleId);
+      if (address.includes('/', 'app://'.length)) row.detail = address;
+    }
+    return row;
+  });
 }
 
 // The history's pages that came late for this text (`fresh`: with the answer to it, not offered before it): none once

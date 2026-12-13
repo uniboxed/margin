@@ -28,7 +28,7 @@ import { commandIcon, commandKeys } from './command-view.ts';
 import { contrast, hexToRgb } from './color.ts';
 import { siteById, siteFor, siteInk, siteVerb } from '../../../extension/shared/site-search.ts';
 import { checkIconUrl } from './sanitize.ts';
-import { appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
+import { appAddress, appIcon, appOfItem, isBundleId } from '../../../extension/shared/apps.ts';
 import { spaceKeyCaps } from '../../../extension/shared/app-keys.ts';
 import type { InstalledApp } from '../../../extension/shared/apps.ts';
 import { CONFIRM_LABEL, SPACE_COLORS, menuItems } from './behaviors/menu-items.ts';
@@ -382,6 +382,8 @@ export type ViewModel = {
   spaces: SpaceChip[],
   favorites: FavoritesView,
   tab: ActiveTab | null,
+  /** Display and copy address for the local page, independent of the stored item URL. */
+  localAddress: string,
   archive: ArchiveRow[],
   hasArchive: boolean,
   palette: {
@@ -633,7 +635,7 @@ function fresh(input: ViewModelInput): ViewModel {
     return {
       version: VM_VERSION, ready: false, window: win,
       space: { id: '', name: '', emoji: '', color: '', abbr: '', index: 0, number: 1, active: true, tabCount: 0, label: '', iconless: true, keys: [], hasKeys: false, profile: '', hasProfile: false, pinsExpanded: true, pinned: [], pinnedFlat: [], folders: [], pins: [], splits: [], hasSplits: false, today: [], hasToday: false, rows: [], hasRows: false, hasPinned: false, newTab: { active: false }, background: null },
-      spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, archive: [], hasArchive: false,
+      spaces: [], favorites: { items: [], hasItems: false, columns: 3 }, tab: null, localAddress: '', archive: [], hasArchive: false,
       palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows: [], hasRows: false, selected: null, completion: '', fieldIcon: null, site: null, siteHint: null, noMatches: false },
       menu: null, picker: null, editing, editor: null, notice, prompt, toast, media: null, mediaDeck: [], preview: null, split: null, gesture, launcher: null, pageLoader, settingsForm: null, settingsTab: null, settings, platform,
       library: libraryView(ui.library, [], Date.now(), [], ui.theme?.id === 'arcadia'), newSpace: null,
@@ -897,7 +899,8 @@ function fresh(input: ViewModelInput): ViewModel {
   let fieldIcon: string | null = null;
   if (paletteUi.open) {
     const items = rankPalette(state, paletteUi.query ?? '', paletteContext(ui, input.platform, state));
-    const at = items.length ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
+    const choose = items[0]?.requiresChoice && paletteUi.selected == null;
+    const at = items.length && !choose ? Math.min(Math.max(0, paletteUi.selected ?? 0), items.length - 1) : -1;
     const typed = paletteUi.noComplete ? '' : paletteUi.query ?? '';
     const prefix = typed.toLowerCase();
     rows = items.map((item, i) => {
@@ -1041,6 +1044,11 @@ function fresh(input: ViewModelInput): ViewModel {
   // 30 s grace), never the tab or app in front of this window. Its sources: Margin.app's `media` push (ui.media),
   // and a tab the state says is audible that none of them is.
   const activeBundleId = current ? appOfItem(current) : null;
+  const bundle = loadingApp ?? activeBundleId;
+  const localAddress = !ui.appWindow ? '' : newSpace ? 'margin://newspace'
+    : settingsPage ? 'margin://settings' : launcher ? 'margin://newtab'
+    : bundle ? appAddress((state as { apps?: InstalledApp[] }).apps, bundle)
+    : /^margin:\/\/settings\/?$/i.test(tab?.url ?? '') ? 'margin://settings' : '';
   const mediaSources: MediaSource[] = (Array.isArray(ui.media) ? ui.media : ui.media ? [ui.media] : []).filter((m) => !!m && typeof m === 'object');
   const reported = new Set(mediaSources.filter((m) => m.source === 'tab').map((m) => m.tabId));
   for (const t of Object.values(state.tabs)) {
@@ -1155,6 +1163,7 @@ function fresh(input: ViewModelInput): ViewModel {
     spaces,
     favorites,
     tab,
+    localAddress,
     archive,
     hasArchive: !ui.settingsPage && archive.length > 0,
     palette: { open: !!paletteUi.open, query: paletteUi.query ?? '', newTab: !!paletteUi.newTab, rows, hasRows: rows.length > 0, selected, completion, fieldIcon, ...siteOf(paletteUi, space.color), noMatches: !!paletteUi.open && rows.length === 0 && !siteById(paletteUi.site) },

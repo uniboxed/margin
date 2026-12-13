@@ -33,6 +33,86 @@ const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * t
 const contrast = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 for (const [name, engine] of ENGINES) {
+  test('the first toolbar colour arrives before the body, then in the next frame in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.setContent('<meta name="theme-color" content="#123"><style>body{margin:0}header{height:50px}</style>');
+      await page.addScriptTag({ content: tintScript });
+      const reports = await page.evaluate(async () => {
+        const body = document.body;
+        body.remove();
+        const seen: (string | null)[] = [];
+        const next = async () => {
+          await Promise.resolve(); // let the mutation observers schedule their frame first
+          await new Promise(requestAnimationFrame);
+          return seen.splice(0);
+        };
+        const update = tint.watchToolbarTint(() => true, async (_, color) => { seen.push(color); return true; });
+        update();
+        const first = seen.splice(0);
+        document.querySelector('meta')!.remove();
+        body.innerHTML = '<main></main>';
+        document.documentElement.append(body);
+        await next();
+        body.firstElementChild!.innerHTML = '<header style="background:#abcdef"></header>';
+        const inserted = await next();
+        const header = document.querySelector('header')!;
+        for (const color of ['red', 'green', '#654321']) header.style.background = color;
+        const burst = await next();
+        header.outerHTML = '<header style="background:#cc0033"></header>';
+        const replaced = await next();
+        document.querySelector('header')!.style.background = 'black';
+        window.dispatchEvent(new Event('pagehide'));
+        const hidden = await next();
+        window.dispatchEvent(new Event('pageshow'));
+        return { first, inserted, burst, replaced, hidden, restored: seen };
+      });
+      assert.deepEqual(reports, {
+        first: ['#112233'], inserted: ['#abcdef'], burst: ['#654321'], replaced: ['#cc0033'], hidden: [], restored: ['#000000'],
+      });
+    } finally { await browser.close(); }
+  });
+
+  test('the address field waits for a choice between namesakes and keeps local routes private in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.route('**/*', route => route.abort());
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      await page.evaluate(pkg => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
+      await page.evaluate(() => T.mountRuntime({ container: 'document', hosted: true,
+        platform: { os: 'mac', browser: 'safari', app: true }, settings: { pageToolbar: true },
+        prepare(mock) {
+          Object.assign(mock.state, { apps: ['first', 'second'].map(id => ({ bundleId: 'org.' + id, name: 'Notes', icon: null })) });
+          Object.assign(mock.state.tabs[1000], { url: 'app://org.second', title: 'Custom title' });
+        },
+      }));
+      await frames(page);
+      const label = page.locator('m-page-toolbar .m-tool-title');
+      assert.equal(await label.textContent(), 'app://notes/org.second');
+      await label.click();
+      const input = page.locator('[m-input=palette]');
+      await input.fill('app://notes');
+      await input.press('Enter');
+      assert.equal(await page.evaluate(() => T.rtVmFull().selected), null);
+      assert.equal(await page.evaluate(() => T.rtPerformed().includes('app.open')), false);
+      await input.press('ArrowDown');
+      await input.press('ArrowDown');
+      await input.press('Enter');
+      assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['app.open', { bundleId: 'org.second', name: 'Notes' }]);
+      await label.click();
+      await input.fill('app://unknown');
+      await input.press('Enter');
+      assert.equal(await page.evaluate(() => T.rtVm().palette), true);
+      await input.fill('margin://settings');
+      await input.press('Enter');
+      assert.deepEqual(await page.evaluate(() => T.rtSent().at(-1)), ['openLauncher', { windowId: 1, settings: true }]);
+      assert.deepEqual(await page.evaluate(() => T.rtHistoryAsked()), []);
+    } finally { await browser.close(); }
+  });
+
   test('site colours follow the visible header and the page colour scheme in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
@@ -382,6 +462,11 @@ for (const [name, engine] of ENGINES) {
           prepare(mock) {
             mock.state.tabs[1000].url = 'http://localhost:3000/path?q=1#here';
             Object.assign(mock.state.tabs[1002], { url: 'app://com.example.Notes', title: 'Notes' });
+            Object.assign(mock.state, { apps: [
+              { bundleId: 'com.example.Notes', name: 'Notes', icon: null },
+              { bundleId: 'org.first', name: 'Mail', icon: null },
+              { bundleId: 'org.second', name: 'Mail', icon: null },
+            ] });
           },
         }));
         await frames(page);
@@ -494,7 +579,8 @@ for (const [name, engine] of ENGINES) {
           await frames(page);
           assert.equal(await bar.count(), 1);
           assert.equal(await bar.locator('.m-tool-title').textContent(), title);
-          assert.equal(await bar.locator('[data-tool=controls],[data-tool=extensions],[data-tool=copy],[data-tool=camera],[data-tool=back]').count(), 0);
+          assert.equal(await bar.locator('[data-tool=controls],[data-tool=extensions],[data-tool=camera],[data-tool=back]').count(), 0);
+          assert.equal(await bar.locator('[data-tool=copy]').count(), 1);
           const seam = await bar.evaluate(el => {
             const rect = el.getBoundingClientRect();
             const b = el.querySelector('.m-tool-title')!.getBoundingClientRect();
@@ -509,21 +595,37 @@ for (const [name, engine] of ENGINES) {
         };
         const topOfPage = (await layout()).top;
         await page.evaluate(() => T.rtApply('activate', 1002));
-        await checkLocal('Notes');
+        await checkLocal('app://notes');
         assert.equal((await layout()).top, topOfPage);
+        await bar.locator('[data-tool=copy]').click();
+        assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['copyUrl', { url: 'app://notes' }]);
         await bar.locator('.m-tool-title').click();
         assert.equal(await page.evaluate(() => T.rtVm().palette), true);
+        assert.equal(await page.evaluate(() => T.rtVmFull().query), 'app://notes');
+        assert.equal(await page.evaluate(() => {
+          const f = document.activeElement as HTMLInputElement;
+          return f.value.slice(f.selectionStart!, f.selectionEnd!);
+        }), 'app://notes');
+        await page.keyboard.press('Enter');
+        assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['app.open', { bundleId: 'com.example.Notes', name: 'Notes' }]);
+        await bar.locator('.m-tool-title').click();
+        await page.locator('[m-input=palette]').fill('app://mail');
+        await frames(page);
+        for (const id of ['org.first', 'org.second']) {
+          const detail = page.getByText('app://mail/' + id);
+          assert.ok(await detail.isVisible(), 'duplicate app addresses are visible');
+        }
         await page.keyboard.press('Escape');
         for (const state of ['loading', 'minimized', 'outside', 'elsewhere'] as const) {
           await page.evaluate(state => T.rtPageState(state, 'Notes', 'com.example.Notes', null, true), state);
-          await checkLocal('Notes', 'm-page-loader');
+          await checkLocal('app://notes', 'm-page-loader');
         }
         await page.evaluate(() => T.rtPageState('empty'));
-        await checkLocal('New Tab', 'm-launcher');
+        await checkLocal('margin://newtab', 'm-launcher');
         await bar.getByRole('button', { name: 'Settings' }).click();
         assert.equal(await page.evaluate(() => T.rtSent().at(-1)?.[0]), 'openLauncher');
         await page.evaluate(() => T.rtSetUi({ settingsPage: true }));
-        await checkLocal('Settings', '.settings-page');
+        await checkLocal('margin://settings', '.settings-page');
         await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
         await frames(page);
         assert.equal(await bar.count(), 0);

@@ -31,6 +31,7 @@ import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
 import { BEHAVIOR_ONLY, checkAction, contextFromState, requestFor } from './actions.ts';
 import { paletteWay, type PaletteWay } from '../../../extension/shared/palette-ways.ts';
+import { isLocalAddress } from '../../../extension/shared/search.ts';
 import { resolveSettings } from './theme-loader.ts';
 import { themeOwnSettings } from './theme-schema.ts';
 import { menuItems } from './behaviors/menu-items.ts';
@@ -1531,12 +1532,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
         setUi({ hiddenMedia: [...others, { id: m.id, title: m.title }] });
         return true;
       }
-      case 'palette.open':
+      case 'palette.open': {
+        const address = !arg?.newTab && arg?.query == null ? vm?.localAddress : '';
         setUi({
-          palette: { open: true, query: typeof arg?.query === 'string' ? arg.query : '', selected: 0, newTab: !!arg?.newTab, selectAll: !!arg?.selectAll },
+          palette: { open: true, query: typeof arg?.query === 'string' ? arg.query : address || '', newTab: !!arg?.newTab || !!address, selectAll: !!arg?.selectAll || !!address },
           menu: null, newTabPending: false,
         });
         return true;
+      }
       case 'palette.close':
         if (!ui.palette.open) return true;
         setUi({ palette: CLOSED_PALETTE });
@@ -1547,6 +1550,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       case 'tab.markdown':
       case 'tab.easel':
       case 'tab.copyUrl': {
+        if (name === 'tab.copyUrl' && (arg == null || arg === '') && vm?.localAddress) {
+          return copyText(vm.localAddress, 'Copied Current URL');
+        }
         const state = host.getState();
         const targetId = arg !== undefined && arg !== null && arg !== '' ? arg : frontTab();
         const item = typeof targetId === 'string' ? state?.keptTabs?.[targetId] : targetId != null ? state?.tabs?.[targetId] : null;
@@ -1741,11 +1747,13 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!text) return false;
     const state = host.getState();
     const items = paletteItems(viewState(state), { ...fullUi(), palette: { open: true, query: text, selected: 0 } }, host.platform);
-    const row = items.find((i) => i.kind === 'go');
+    const row = isLocalAddress(text) ? items[0] : items.find((i) => i.kind === 'go');
     if (!row) return false;
+    if (row.requiresChoice) return local('palette.open', { query: text, newTab: true }, null);
     const request = requestFor('palette.run', row.id, { state, ui: { windowId: windowId(), sidebar: vm?.window.sidebar ?? null }, platform: host.platform, row });
     if (request.kind === 'send') { void send(request.type, request.payload); return true; }
     if (request.kind === 'local') return local(request.name, request.arg, null);
+    if (request.kind === 'host') return !!host.perform?.(request.name, request.arg);
     return false;
   }
 

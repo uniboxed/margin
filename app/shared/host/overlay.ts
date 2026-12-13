@@ -1471,7 +1471,7 @@ function onMessage(msg: any) {
       else if (msg.name === 'copy-url') runtime?.dispatch('tab.copyUrl', undefined, 'behavior');
       else if (msg.name === 'focus-address') {
         const cur = runtime?.vm?.tab;
-        const url = cur?.url && /^https?:\/\//i.test(cur.url) ? cur.url : '';
+        const url = runtime?.vm?.localAddress || (cur?.url && /^https?:\/\//i.test(cur.url) ? cur.url : '');
         openPaletteTimed({ newTab: false, query: url, selectAll: true }, '⌘L');
       } else if (msg.name === 'toggle-pin') {
         // The pin bound to the row in front, in a folder or not; the toast once the request has come back.

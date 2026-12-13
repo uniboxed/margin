@@ -18,7 +18,7 @@
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { siteFor } from '../../../../extension/shared/site-search.ts';
-import { ACTIONS_SCOPE } from '../../../../extension/shared/search.ts';
+import { ACTIONS_SCOPE, isLocalAddress } from '../../../../extension/shared/search.ts';
 
 export function installPalette(rt: Rt) {
   const { view, container } = rt;
@@ -43,10 +43,16 @@ export function installPalette(rt: Rt) {
     const rows = rt.vm?.palette.rows ?? [];
     if (!rows.length) return;
     const at = rows.findIndex((r) => r.selected);
-    const next = ((at < 0 ? 0 : at) + delta + rows.length) % rows.length;
+    const next = at < 0 ? (delta > 0 ? 0 : rows.length - 1) : (at + delta + rows.length) % rows.length;
     reveal = true;
     navigated = true;
     rt.selectPalette(next);
+  }
+
+  function suggest(text: string) {
+    if (isLocalAddress(text)) return;
+    rt.host.suggest?.(text);
+    rt.host.searchHistory?.(text);
   }
 
   // The new-tab launcher's field (`m-input="launcher"`, Arcadia's #query):
@@ -65,8 +71,7 @@ export function installPalette(rt: Rt) {
       const field = e.target as HTMLInputElement;
       if (field.selectionEnd === field.value.length && field.selectionStart === (rt.ui.palette.query ?? '').length) {
         rt.setUi({ palette: { ...rt.ui.palette, query: field.value, noComplete: true } });
-        rt.host.suggest?.(field.value);
-        rt.host.searchHistory?.(field.value);
+        suggest(field.value);
       }
       return;
     }
@@ -75,8 +80,7 @@ export function installPalette(rt: Rt) {
       const p = rt.ui.palette;
       const text = restore ? p.before ?? '' : '';
       rt.setUi({ palette: { ...p, site: null, query: text, before: undefined, selected: 0, noComplete: true } });
-      rt.host.suggest?.(text);
-      rt.host.searchHistory?.(text);
+      suggest(text);
     };
     // Site search (Arc's): Tab on a site's name or domain searches that site (its pill in the field, what was typed
     // kept to come back to); a Backspace in the empty field leaves it, what was typed back; Escape leaves it with the
@@ -156,14 +160,10 @@ export function installPalette(rt: Rt) {
       // (What's typed now: a character typed over the completion replaced it; a Backspace took it, or a character, and
       // no completion comes back until the next one typed, as Arc's.)
       const shrank = value.length <= (rt.ui.palette.query ?? '').length;
-      rt.setUi({ palette: { ...rt.ui.palette, query: value, selected: 0, noComplete: shrank } });
+      rt.setUi({ palette: { ...rt.ui.palette, query: value, selected: undefined, noComplete: shrank } });
       // (The engine's suggestions, where the host has them: Margin.app's window; none while a site is searched, as Arc's.)
       navigated = false;
-      if (!rt.ui.palette.site) {
-        rt.host.suggest?.(value);
-        // (Margin's own history's pages for it, the core's: Margin.app's window. None while a site is searched.)
-        rt.host.searchHistory?.(value);
-      }
+      if (!rt.ui.palette.site) suggest(value);
     },
     afterRender(vm: ViewModel) {
       // The launcher's field has the focus as the new-tab page shows it

@@ -1360,11 +1360,19 @@ test('toolbar reports are local to this window, tab and URL and never redraw its
   assert.equal(tint.get(123, msg.url), msg.color);
   assert.equal(tint.get(124, msg.url), null);
   assert.equal(tint.get(123, msg.url + 'next'), null);
+  assert.equal(tint.get(123, msg.url + 'next', true), msg.color);
+  for (const url of ['https://other.example/', 'http://site.example/', 'https://site.example:8443/', 'https://site.example@other.example/']) {
+    assert.equal(tint.get(123, url, true), null, url);
+  }
+  assert.equal(tint.get(124, msg.url, true), null);
   assert.deepEqual(changes, [123]);
   host.receive({ ...msg, color: '' });
   assert.equal(tint.get(123, msg.url), null);
   off();
   host.receive(msg);
+  host.receive({ ...msg, url: msg.url + 'next', color: null });
+  assert.equal(tint.get(123, msg.url + 'next', true), null, 'an explicit clear overrides the same-origin preview');
+  assert.equal(tint.get(123, msg.url), msg.color, 'a late clear is scoped to its own document');
   assert.deepEqual(changes, [123, 123]);
   assert.equal(renders, 0);
   for (let id = 1000; id < 1130; id++) host.receive({ ...msg, tabId: id });

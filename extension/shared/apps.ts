@@ -59,3 +59,61 @@ export function appOfItem(item: { url?: unknown, target?: unknown } | null | und
   const m = typeof item?.url === 'string' ? /^app:\/\/([^/?#]+)\/?$/.exec(item.url) : null;
   return m && isBundleId(m[1]) ? m[1] : null;
 }
+
+// Display names can change or collide. Keep the model's bundle ids intact,
+// and derive the friendly addresses once per installed-app catalogue.
+type AppAddress = { app: InstalledApp, address: string };
+const addresses = new WeakMap<readonly InstalledApp[], Map<string, AppAddress>>();
+function addressIndex(apps: readonly InstalledApp[]) {
+  const cached = addresses.get(apps);
+  if (cached) return cached;
+  const byId = new Map<string, AppAddress>();
+  const counts = new Map<string, number>();
+  for (const app of apps) {
+    if (!isBundleId(app?.bundleId) || typeof app.name !== 'string') continue;
+    const id = app.bundleId.toLowerCase();
+    if (byId.has(id)) continue;
+    const slug = app.name.normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu)?.join('-');
+    const address = 'app://' + (slug || id);
+    counts.set(address, (counts.get(address) ?? 0) + 1);
+    byId.set(id, { app, address });
+  }
+  for (const [id, entry] of byId) {
+    if (counts.get(entry.address)! > 1) entry.address += '/' + id;
+  }
+  addresses.set(apps, byId);
+  return byId;
+}
+
+export function appAddress(apps: readonly InstalledApp[] | null | undefined, bundleId: string) {
+  const id = bundleId.toLowerCase();
+  return (apps && addressIndex(apps).get(id)?.address) || 'app://' + id;
+}
+
+/** Only resolve entries from the current catalogue. A qualified address
+ * still works after its namesake is removed. Never guess among namesakes. */
+export function appAddresses(apps: readonly InstalledApp[] | null | undefined, input: string) {
+  if (!apps) return null;
+  const match = /^app:\/\/([\p{L}\p{N}\p{M}._-]*)(?:\/([a-z0-9._-]+))?\/?$/u.exec(input.normalize('NFC').toLowerCase());
+  if (!match) return null;
+  const [, slug, qualifier] = match;
+  if (!slug && input.toLowerCase() !== 'app://') return null;
+  const index = addressIndex(apps);
+  const base = 'app://' + slug;
+  if (qualifier) {
+    const entry = index.get(qualifier);
+    return entry && (entry.address === base || entry.address === base + '/' + qualifier)
+      ? { rows: [entry], requiresChoice: false } : null;
+  }
+  const exact: AppAddress[] = [], prefix: AppAddress[] = [];
+  for (const entry of index.values()) {
+    if (entry.address === base || entry.address.startsWith(base + '/')) exact.push(entry);
+    else if (entry.address.startsWith(base)) prefix.push(entry);
+  }
+  // Also accept the original app://<bundle id> from saved items.
+  const original = index.get(slug);
+  if (exact.length) return { rows: exact, requiresChoice: exact.length > 1 };
+  if (original) return { rows: [original], requiresChoice: false };
+  // Removing Notes must never silently redirect app://notes to Notes Pro.
+  return { rows: prefix, requiresChoice: true };
+}

@@ -37,25 +37,63 @@ export function toolbarTint(doc: Document, win: Window, watchBand?: (element: El
 export function watchToolbarTint(active: () => boolean, report: (url: string, color: string | null) => Promise<unknown>) {
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   const navigation = (window as Window & { navigation?: EventTarget }).navigation;
-  const attributeFilter = ['class', 'dark', 'data-theme', 'data-color-mode', 'data-bs-theme', 'data-color-scheme'];
+  const attributeFilter = ['class', 'style', 'dark', 'data-theme', 'data-color-mode', 'data-bs-theme', 'data-color-scheme'];
   // Some sites recolour just the top bar. Watch only the sampled elements,
   // dropping them as soon as a new band is sampled or the tab is hidden.
   const band = new MutationObserver(schedule);
-  const bandOptions = { attributeFilter: [...attributeFilter, 'style'] };
-  let last = '', pending = 0, observing = false;
+  const targets = new Set<Element>();
+  let last = '', retry = '', pending: number | null = null, observing = false;
+  let head: Element | null = null, body: Element | null = null;
+  // At document_start the parser may have supplied only the head. Read its
+  // theme immediately, then pick up the body without waiting for page scripts.
+  function watchDocument() {
+    changes.disconnect();
+    head = document.head;
+    body = document.body;
+    if (!document.documentElement) changes.observe(document, { childList: true });
+    else changes.observe(document.documentElement, { childList: true, attributeFilter });
+    if (head) changes.observe(head, { childList: true, subtree: true, attributeFilter: ['name', 'content', 'media'] });
+    if (body) changes.observe(body, { childList: true, attributeFilter });
+  }
   function read() {
-    pending = 0;
+    pending = null;
     if (!observing || !active() || document.hidden) return;
+    if (head !== document.head || body !== document.body || !body) watchDocument();
     const url = location.href;
     band.disconnect();
-    const color = toolbarTint(document, window, el => band.observe(el, bandOptions));
+    targets.clear();
+    const color = toolbarTint(document, window, el => {
+      if (targets.has(el)) return;
+      targets.add(el);
+      if (el !== body && el !== document.documentElement) band.observe(el, { attributeFilter });
+      // A single-page app can replace the whole header in place.
+      if (el.parentElement && el.parentElement !== body && el.parentElement !== document.documentElement)
+        band.observe(el.parentElement, { childList: true, attributeFilter });
+    });
+    // A client-rendered page can mount inside an initially empty shell
+    // long after load. Observe just that first container until it fills.
+    const shell = body?.firstElementChild;
+    if (shell && !shell.firstChild) band.observe(shell, { childList: true, attributeFilter });
+    if (!color && (!body || (document.readyState === 'loading' && !shell))) return;
     const key = url + '\n' + color;
     if (key === last) return;
     last = key;
-    void report(url, color).then(ok => { if (!ok && last === key) last = ''; });
+    void report(url, color).then(ok => {
+      if (ok || last !== key) return;
+      last = '';
+      // A first sample can beat the hosted tab binding or a URL change.
+      // Retry the current value once, never an old page's colour.
+      if (retry !== key) { retry = key; schedule(); }
+    });
   }
   function schedule() {
-    if (!pending && observing) pending = window.setTimeout(read, 100);
+    if (pending === null && observing) pending = window.requestAnimationFrame(read);
+  }
+  function settled(e: TransitionEvent) {
+    if (e.propertyName === 'background-color' && targets.has(e.target as Element)) schedule();
+  }
+  function stylesheet(e: Event) {
+    if ((e.target as Element)?.tagName === 'LINK') schedule();
   }
   const changes = new MutationObserver(schedule);
   function stop() {
@@ -63,21 +101,26 @@ export function watchToolbarTint(active: () => boolean, report: (url: string, co
     band.disconnect();
     scheme.removeEventListener('change', schedule);
     navigation?.removeEventListener('currententrychange', schedule);
-    window.clearTimeout(pending);
-    pending = 0;
-    last = '';
+    document.removeEventListener('transitionend', settled, true);
+    document.removeEventListener('load', stylesheet, true);
+    if (pending !== null) window.cancelAnimationFrame(pending);
+    pending = null;
+    targets.clear();
+    head = body = null;
+    last = retry = '';
     observing = false;
   }
   function update() {
-    if (!active() || document.hidden || !document.body) return stop();
+    if (!active() || document.hidden) return stop();
     if (!observing) {
       observing = true;
-      for (const el of [document.documentElement, document.body]) changes.observe(el, { attributeFilter });
-      if (document.head) changes.observe(document.head, { childList: true, subtree: true, attributeFilter: ['content', 'media'] });
+      watchDocument();
       scheme.addEventListener('change', schedule);
       navigation?.addEventListener('currententrychange', schedule);
+      document.addEventListener('transitionend', settled, true);
+      document.addEventListener('load', stylesheet, true);
     }
-    window.clearTimeout(pending);
+    if (pending !== null) window.cancelAnimationFrame(pending);
     read();
   }
   document.addEventListener('visibilitychange', update);

@@ -392,7 +392,8 @@ within the card, above the hosted page and any split panes. Use the root attribu
 navigation group while keeping window controls and drag regions available.
 
 When enabled, the toolbar also appears above hosted apps, Settings and New Tab.
-The title opens the command bar for a new tab. Website tools appear only on web pages.
+Clicking a local address such as `app://notes` or `margin://settings` selects it in the
+command bar. Website tools appear only on web pages.
 Keep `m-launcher` and `m-page-loader` aligned with the page as usual. Margin reserves the toolbar
 height above these slots and keeps their top edges square against the bar.
 
@@ -649,6 +650,9 @@ host. Immutable: rows that didn't change are the same objects.
   has no words of its own), `pointer-events: none`, and let it come in with
   the progress; keep the per-frame part to `transform`, `opacity` and the
   like, which don't lay anything out.
+- Show a palette app row's `{{r.subtitle}}` when present. It carries the local address,
+  including the bundle id when multiple apps share a name. An ambiguous address
+  has no selected row until the person chooses one.
 - `palette.rows[]` also have `section` and `sectionStart`: rows from one
   place come as a run with a heading, after Margin's own rows. Draw
   `{{r.section}}` before a row whose `sectionStart` is true, inside the
