@@ -159,7 +159,7 @@ for (const [name, engine] of ENGINES) {
       await page.setContent('<!doctype html><body style="margin:0"></body>');
       await page.addScriptTag({ content: script });
       await page.evaluate(pkg => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
-      const url = 'https://example.org/test?q=1#top';
+      const url = 'https://www.example.org/test?q=1#top';
       await page.evaluate(url => T.mountRuntime({ container: 'document', hosted: true,
         platform: { os: 'mac', browser: 'safari', app: true },
         settings: { pageToolbar: true, sidebarSide: 'right', toolbarPins: [JSON.stringify({ id: 'com.test', name: 'Reader', profile: '' })] },
@@ -195,7 +195,7 @@ for (const [name, engine] of ENGINES) {
       await page.evaluate(() => T.rtApply('activate', 1000));
       await frames(page);
       assert.equal(await background(), 'rgb(204, 0, 51)');
-      await page.evaluate(() => T.rtSettings({ developerSites: ['example.org'] }));
+      await page.evaluate(() => T.rtSettings({ developerSites: ['www.example.org'] }));
       await frames(page);
       assert.equal(await bar.locator('.m-tool-url').textContent(), url);
       assert.equal(await background(), 'rgb(17, 105, 128)');
@@ -461,6 +461,7 @@ for (const [name, engine] of ENGINES) {
           settings: { sidebarSide: 'left', sidebarPinnedOpen: true },
           prepare(mock) {
             mock.state.tabs[1000].url = 'http://localhost:3000/path?q=1#here';
+            mock.state.tabs[1001].url = 'https://www.docs.example.org:8443/www.path?q=www.test#here';
             Object.assign(mock.state.tabs[1002], { url: 'app://com.example.Notes', title: 'Notes' });
             Object.assign(mock.state, { apps: [
               { bundleId: 'com.example.Notes', name: 'Notes', icon: null },
@@ -555,6 +556,12 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtSettings({ pageToolbar: true }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
+        const full = 'https://www.docs.example.org:8443/www.path?q=www.test#here';
+        const address = bar.locator('.m-tool-url');
+        assert.equal(await address.textContent(), id === 'arcadia' ? 'docs.example.org:8443' : 'https://docs.example.org:8443/www.path?q=www.test#here');
+        assert.equal(await address.getAttribute('title'), full);
+        await bar.locator('[data-tool=copy]').click();
+        assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['copyUrl', { url: full }]);
         await checkToggle(right);
         assert.deepEqual(await bar.locator('[data-tool=back], [data-tool=forward], [data-tool=reload]').evaluateAll(
           els => els.map(el => el.getAttribute('data-tool'))), ['back', 'forward', 'reload']);

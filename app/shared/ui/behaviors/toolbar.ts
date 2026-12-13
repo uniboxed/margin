@@ -427,7 +427,10 @@ export function installToolbar(rt: Rt) {
       return;
     }
     const scheme = compact && dev ? (url.protocol === 'https:' ? 'permissions' : 'warning') : null;
-    const address = button('Search or enter address', scheme, () => dispatch('palette.open'), compact && !dev ? url.host : url.href);
+    const display = compact && !dev ? url.host : url.href;
+    // Only shorten a leading host label. Keep domains like www.com intact.
+    const label = !dev && /^www\.[^.]+\.[^.]/.test(url.hostname) ? display.replace('www.', '') : display;
+    const address = button('Search or enter address', scheme, () => dispatch('palette.open'), label);
     address.title = url.href;
     address.dir = 'ltr';
     address.className = 'm-tool-url';
