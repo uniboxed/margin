@@ -55,12 +55,13 @@ Each row was fixed where it hurt, and the next app found the next gap.
 
    | Observed vs desired | Correction |
    |---|---|
+   | no `main` window, selected launch | give the application one activation. Pause acquisition while it asks a question, up to 60 s. A switch, close or timeout leaves the alert with its app. |
    | no `main` window, app running | ask the app to reopen (as a Dock-icon click: `kAEReopenApplication` / LaunchServices open), then wait for one |
-   | app not running | launch it (no Dock icon) |
+   | app not running | follow the user's Dock preference and the full-screen result for this app version |
    | `main` in its own full-screen Space | place it from there (reserve, move, destroy) |
    | `main` full screen with no Space of its own | take it out, then ask again |
    | `main` not full screen and the app can go full screen | ask, from a Space where macOS takes it |
-   | `main` can't go full screen | window mode: frame it into the page area (first, when it refuses only for having no Dock icon: its app given its Dock icon and shown full screen, `host/docked.rs`) |
+   | `main` can't go full screen | check whether it needs its Dock icon in place or from launch (`host/docked.rs`). Use window mode inside the page for apps that still decline. |
    | `main` in no Space / another Space while shown | put it back in Margin's Space (after macOS's transition is over) |
    | `main` in Margin's current Space but off screen | bring the app forward (activate, raise), then look again |
    | `main` replaced (a new `main`-kind window appeared, the old one went or is ordered out) | adopt the new one; never fight the app |
@@ -127,12 +128,14 @@ Classes from the table above, to start:
 | restores windows (normal / full screen / both, n of them) | `restore` | Safari, Maps, WhatsApp, Mail |
 | outlives its window (runs with none after its window closes) | `windowless` | Maps |
 | attempts automatic termination when hidden | `autoTerminate` | Maps |
+| first document waits for a modal alert | `asks=launch` | first-run questions |
 | main window is a dialog-role window | `dialogMain` | Phone |
-| orders its window out / never orders it in until activated | `ordersOut` | Phone |
-| replaces its main window periodically / keeps a twin | `replacesWindow` | Messages |
+| orders its window out / only creates or shows it after activation | `ordersOut` | Phone |
+| replaces a chooser or splash with a document / remakes its window / keeps a twin | `replacesWindow` | Xcode, Messages |
 | AX busy for N s after launch | `axBusy` | Mail |
-| leaves a toolbar strip after full screen | `strip` | Mail |
+| leaves a strip after full screen / attached second row / title row clipped until resize | `strip` | Mail, Music |
 | extra auxiliary window (settings) / over the sidebar | `auxiliary` | Mail |
+| requires the Dock icon at launch or while running | `implicitFullScreen` | Games, Reminders |
 | can't go full screen / fixed size | `noFullScreen`, `fixedSize` | Calculator, Phone |
 | opens extra windows on demand (like a profile wake) | `extraWindow` | Safari |
 
@@ -224,8 +227,11 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
   parking a remaining strip, check whether macOS groups it with a hosted window of the same app.
   A positive match stops the move before it can consume a retry. An independent visible strip
   left after a failed full-screen entry can still be parked.
-- **Replaced:** adopted as a window-mode window (fast, no full-screen change), its full screen tried again at its next
-  show from parked. A replacement is a window at the hosted one's frame (in it in no Space, or Accessibility's main
+  A visible attached title row that straddles its settled tile's upper edge can require a layout pass.
+  Under a freeze, grow the parent tile two points and restore it once. Skip other rows, drags, splits and browser windows.
+- **Replaced:** fit a resizable main document replacing a fixed chooser or the first full-screen splash as part
+  of that selection. Other replacements use window mode and can try full screen on the next show from parked.
+  A replacement is a window at the hosted one's frame (in it in no Space, or Accessibility's main
   window), or, off its frame, a newer window on screen that's Accessibility's main window while the hosted one is off
   screen in Margin's Space (closed by its app; the window server lists a closed window a while).
 - **A closed window** is known by Accessibility's destroyed notification (the observer follows every window it reads),

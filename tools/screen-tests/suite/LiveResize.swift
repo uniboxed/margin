@@ -239,8 +239,7 @@ extension Runner {
     gate("quitting Margin with tiles in its Space")
     let pids = ns.compactMap { copyApp($0)?.processIdentifier }
     let mark = LogMark()
-    m.terminate()
-    let quit = spin(25) { self.m.isTerminated }
+    let quit = quitMarginAndWait(m)
     spin(8) { ns.allSatisfy { copyApp($0) == nil } }
     spin(1.5)
     let left = fullScreenSpaces().subtracting(startFullScreen)

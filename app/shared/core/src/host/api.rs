@@ -191,6 +191,8 @@ pub enum Request {
         bundle: String,
         version: String,
         needs: bool,
+        #[serde(default = "yes", rename = "testedAtLaunch")]
+        tested_at_launch: bool,
     },
     /// What the model's decisions read of the engine's options (sent whenever they change).
     #[serde(rename_all = "camelCase")]
@@ -1013,13 +1015,15 @@ impl HostCore {
             },
             Request::SaveDocked => json!({ "docked": self.driver.docked.to_json() }),
             Request::StartsDocked { bundle, version, hide_from_dock } => {
-                json!({ "docked": self.driver.docked.starts_docked(&bundle, version.as_deref(), hide_from_dock) })
+                let apps = &self.driver.docked;
+                json!({ "docked": apps.starts_docked(&bundle, version.as_deref(), hide_from_dock),
+                        "trial": hide_from_dock && apps.needs_trial(&bundle, version.as_deref()) })
             }
             Request::GiveDockIcon { bundle, version, facts } => {
                 json!({ "give": self.driver.docked.give_dock_icon(&bundle, version.as_deref(), &facts) })
             }
-            Request::DockedResult { bundle, version, needs } => {
-                json!({ "remembered": self.driver.docked.remember(&bundle, &version, needs) })
+            Request::DockedResult { bundle, version, needs, tested_at_launch } => {
+                json!({ "remembered": self.driver.docked.remember(&bundle, &version, needs, tested_at_launch) })
             }
             Request::Configure { tolerance, toolbar_room, returns_max, returns_within } => {
                 self.model.opts = ModelOptions { tolerance, toolbar_room };

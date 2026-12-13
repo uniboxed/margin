@@ -9,6 +9,8 @@ Never in CI: it needs the real screen.
 npm run test:screen -- --dry-run              # the plan: every part, scenario and step, what it touches. Touches nothing.
 npm run test:screen                           # every Chameleon part (about 30 min), each part its own process
 npm run test:screen -- --part behaviours-2    # one part
+npm run test:screen -- --part app-startup     # first launch, document handoff and toolbar placement
+npm run test:screen -- --part app-question    # a question before the first window
 npm run test:screen -- --real-apps            # adds the part with the person's own apps (opt-in)
 npm run test:screen -- --margin /path/Margin.app   # default: xcode/build/Build/Products/Release/Margin.app (npm run safari's build)
 npm run test:screen -- --restore              # put the Mac back after a part that was killed (from build/state.json)
@@ -26,7 +28,7 @@ today's engine: that's the baseline stage 3 (the reconciler) turns green.
   done); before each step it checks 60 s of idle (the suite's own posted events left out, also across parts through
   `build/handoff.json`); at the first sign of the person it stops and puts everything back (exit 6).
 - **Own test apps only** in the Chameleon parts: clicks and plain keys go only to a Chameleon copy or Margin's own
-  window, after the window list says the point is theirs; Accessibility presses (close-asks: a question's buttons, its
+  window, after the window list says the point is theirs; Accessibility presses (app-question and close-asks: a question's buttons, its
   close button) only in a Chameleon copy's own windows, its pid checked first. ⌃←/⌃→ only if Mission Control's keys are the default and only
   Desktops lie between; Control and Fn checked released after every press (else stop and restore, exit 11).
 - **Watchdog:** no word for 5 minutes, or 9¼ minutes in all, and the part restores and exits (12); SIGTERM, SIGINT and
@@ -53,15 +55,16 @@ as a launch argument: no window, no window-server connection). Switches are its 
 | `windowless` | runs on with no window (default: quits after its last); `close:<s>` also closes its own window |
 | `autoTerminate` | `system` AppKit's automatic termination; `attempt:<s>` with no window on screen it attempts to terminate and stays (background-only meanwhile); `quit:<s>` really quits |
 | `dialogMain` | its main window's subrole AXDialog |
-| `ordersOut` | `untilActive`, `after:<s>`, `every:<s>` |
+| `ordersOut` | `untilActive`, `after:<s>`, `every:<s>` or `createOnActivation` for a window that does not exist until activation |
+| `implicitFullScreen` | `YES` uses the current Dock policy. With `launch` only a process that started with a Dock icon can go full screen. |
 | `replacesWindow` | `every:<s>` closes and remakes its main window at the same frame; `twin` a second one behind it |
 | `axBusy` | its main thread blocked <s> as its window first shows (Accessibility answers -25200) |
-| `strip` | a full-width 88-tall window across the top while in full screen (`linger`: left after the exit), or `at:<s>,for:<s>` |
+| `strip` | a 32-point child row (`attached`), a 52-point child starting 40 points too high until the parent resizes (`clipped`), a full-width 88-tall window across the top while in full screen (`linger`: left after the exit), or `at:<s>,for:<s>` |
 | `auxiliary` | a settings-like window (`settings`, `sidebar` over Margin's sidebar, or `WxH+X+Y`), `at`/`for`/`borderless` |
 | `noFullScreen`, `fixedSize` | no full-screen button; not resizable (400×300 or `WxH`) |
 | `minSize` | its main window's own minimum content size `WxH` (a full-screen tile narrower than it can't hold it: Weather's) |
 | `extraWindow` | another window on File › New Window, on its `test.margin.chameleon.extraWindow` notification, or `at:<s>` |
-| `asks` | unsaved work: its window's close answered with "Save changes?" (Save / Don't Save / Cancel): `sheet` a document-modal sheet, `app` an app-modal alert, `now[:<s>]` the sheet already up <s> s (3) after its first show; Save or Don't Save closes it (the app quits), Cancel keeps it; a quit asks first; its buttons pressed by the suite through Accessibility (their identifiers), only in its own window |
+| `asks` | `launch` shows an app-modal question before the first document. The other modes simulate unsaved work: its window's close answered with "Save changes?" (Save / Don't Save / Cancel): `sheet` a document-modal sheet, `app` an app-modal alert, `now[:<s>]` the sheet already up <s> s (3) after its first show; Save or Don't Save closes it (the app quits), Cancel keeps it; a quit asks first; its buttons pressed by the suite through Accessibility (their identifiers), only in its own window |
 
 It logs every window event it makes and gets (made, ordered in/out, closed, key/main, full screen, occlusion, Space
 changes, reopen and terminate asks, key codes, clicks with their count, its grid's drags and releases, the field's
@@ -73,6 +76,12 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
 
 - `core`: check10's steps L, 0, d1-d4, a1-a4, m1-m2, b1-b2, k1-k3, c1-c2, e1-e6, f, s0-s5, w, x1-x2, R, with Chameleon 1
   and 2 as its two test panes.
+- `app-question` leaves a disposable app's first alert unanswered for 15 seconds. It checks that the
+  alert is visible in the page with keyboard focus, presses Cancel in that copy only and verifies that its
+  document fills the page without a second selection.
+- `app-startup` checks the first launch with a Dock icon, activation before the first window, fixed and resizable
+  windows replaced by documents, a clipped title row and a second attached toolbar row. Copy 4 isolates the remembered launch policy. The toolbar check reads
+  the exact child window the copy made and checks its position throughout the hold.
 - `behaviours-1…4`: the behaviour scenarios are defined ONCE, for this suite and the off-screen stand-in tests alike, in
   `apps/Chameleon/BehaviourScenarios.swift` (`behaviourScenarios`: name, switches, world-neutral steps, the outcome
   wanted; `BehaviourRule.judge` the desired state's rule both read by). Add or change a scenario there, not in

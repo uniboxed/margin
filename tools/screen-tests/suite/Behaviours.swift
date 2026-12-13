@@ -48,7 +48,7 @@ extension Runner {
       log("  \(t.text)'s item removed; running \(app(t.id) != nil)")
     case .quitMargin:
       gate("quitting Margin")
-      if let m { m.terminate(); spin(25) { m.isTerminated }; log("  Margin quit: \(m.isTerminated)") }
+      if let m { let quit = quitMarginAndWait(m); log("  Margin quit: \(quit)") }
     case .liveDrag(let n, let dx, let st, let parked): liveDrag(n, dx: dx, steps: st, parked: parked)
     case .liveDragApp(let t, let dx, let st, let parked): liveDrag(t, dx: dx, steps: st, parked: parked)
     case .switchSized(let n): switchSized(n)
@@ -84,6 +84,7 @@ extension Runner {
       // never decides the close's path. Put back with the copy's defaults at the end.)
       sh("/usr/bin/defaults", ["write", copy(n).id, "NSQuitAlwaysKeepsWindows", "-bool", "NO"])
       try? FileManager.default.removeItem(atPath: copy(n).logPath)
+    case .asksLaunch(let n): host(.copy(n), launchQuestion: n)
     case .asksQuestionUp(let n): asksQuestionUp(n)
     case .asksClose(let n, let atOnce): asksClose(n, atOnce: atOnce)
     case .asksAnswer(let n, let b, let q): asksAnswer(n, b, quits: q)
@@ -117,13 +118,14 @@ extension Runner {
   // Hosts through the dev hook, waits for Margin's word that it's shown (full screen or window mode). A failure line
   // ends the wait only when no shown line follows within 3 s (a fallback says it's shown right after its failure line:
   // "full screen failed … backed out, shown in window mode", 2026-11-17). Margin's log read once a look.
-  func host(_ t: Target) {
+  func host(_ t: Target, launchQuestion: Int? = nil) {
     gate("hosting \(t.text)")
     let mark = LogMark()
     let ids = hostIds(t)
     let safari = t.id == "com.apple.Safari"
     if safari { environment() }
     hook(["app": t.id])
+    if let n = launchQuestion { checkLaunchQuestion(n, since: mark.at) }
     var shown: String?, failed: String?, failedAt: Date?, seen: [String] = []
     let bound = within(t)
     spin(bound) {
@@ -261,7 +263,7 @@ extension Runner {
     guard let a = app(d.target.id) else { return (false, "\(d.target.text) isn't running", "gone") }
     let pid = a.processIdentifier
     let list = onScreen()
-    let all = windowsOf(pid).filter { $0.layer == 0 }
+    let all = windowsOf(pid, minSide: d.attachedStrip ? 30 : 40).filter { $0.layer == 0 }
     let user = userSpaces()
     // (A window its app closed and the window server still lists, off screen: gone, as Margin's model takes it by
     // Accessibility's destroyed. A copy says which it closed.)
@@ -280,12 +282,18 @@ extension Runner {
     }
     // Check the exact child the copy created. A missing, parked or displaced
     // child fails this scenario even if the main window stayed put.
-    if d.attachedStrip, case .copy(let n) = d.target {
-      guard let child = copyWindows(n, "attached strip window").last,
+    if d.attachedStrip || d.clippedStrip, case .copy(let n) = d.target {
+      let wanted = d.clippedStrip ? ChameleonSwitches.titleFrame(page, flipped: true, clipped: false)
+          : ChameleonSwitches.attachedFrame(page, flipped: true)
+      let child = copyWindows(n, "attached strip window").last
+      guard let child,
             let i = facts.windows.firstIndex(where: { $0.n == child }),
             facts.windows[i].onScreen, facts.windows[i].visible, facts.windows[i].spaces == [marginSpace],
-            BehaviourRule.near(facts.windows[i].frame, ChameleonSwitches.attachedFrame(page, flipped: true))
-      else { return (false, "attached toolbar row missing or away from the page", "attached row missing") }
+            BehaviourRule.near(facts.windows[i].frame, wanted)
+      else {
+        let actual = all.first(where: { $0.n == child }).map { "\(rect($0.r)), on \($0.on), spaces \($0.spaces)" } ?? "missing"
+        return (false, "attached toolbar row \(child ?? 0) \(actual), wanted \(rect(wanted))", "attached row missing")
+      }
       facts.windows[i].ownToolbar = true
     }
     let j = BehaviourRule.judge(facts, BehaviourOutcome(framed: d.framed, auxiliary: d.auxiliary))

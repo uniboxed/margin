@@ -18,14 +18,16 @@
 //                  `attempt`: after <s> with no window on screen it attempts to terminate (logged), background-only
 //                  meanwhile, and stays running (UIKit's "isAttemptingTermination", Maps); `quit`: it really quits then.
 //   dialogMain     YES                    its main window's Accessibility subrole is AXDialog (the Phone's).
-//   ordersOut      untilActive | after:<s> | every:<s>   its main window never ordered in until the app is activated;
+//   ordersOut      createOnActivation     the first window is created only when its app becomes active.
+//                  untilActive | after:<s> | every:<s>   its main window never ordered in until the app is activated;
 //                  ordered out <s> after first on screen (back in at its next activation); out and back in every <s>.
-//   replacesWindow chooser                replaces a fixed launcher with a resizable document once.
+//   replacesWindow chooser                replaces its initial window with a resizable document once.
 //                  every:<s>[,twin] | twin   closes its main window and makes a new one at the same frame every <s>;
 //                  `twin`: a second window at the same frame, behind it (Messages).
 //   axBusy         <s>                    its main thread blocked <s> as its window first shows (Accessibility then
 //                  answers kAXErrorCannotComplete, -25200: Mail launching).
-//   strip          attached: a second 32 pt band below a full-screen window's 52 pt toolbar, attached to the window.
+//   strip          clipped: a title band 40 points too high until the window changes size.
+//                  attached: a second 32 pt band below a full-screen window's 52 pt toolbar, attached to the window.
 //                  fullscreen | linger | at:<s>,for:<s>   a full-width window 88 tall across the screen's top: made as
 //                  its main window enters full screen (gone as it leaves; `linger`: left after the exit, gone at the
 //                  next change); `at`/`for`: made <s> after launch for <s> (check10's step x).
@@ -33,7 +35,8 @@
 //                  settings one: centred 520×420, or 1000×800 at the screen's top left (over Margin's sidebar), or
 //                  that frame (top-left coordinates); at launch or <s> after, for <s> or for good.
 //   noFullScreen   YES                    its windows can't go full screen (no full-screen button).
-//   implicitFullScreen YES                its windows leave full screen to AppKit's implicit rule (no collection
+//   implicitFullScreen launch             decides at launch whether the window can enter full screen.
+//                      YES                its windows leave full screen to AppKit's implicit rule (no collection
 //                  behaviour of their own: Music, Reminders, App Store): refused while it has no Dock icon, allowed with
 //                  one (Margin gives it its Dock icon: the hosting core's docked.rs).
 //   fixedSize      YES | <w>x<h>          its main window can't be resized (400×300 by default).
@@ -43,7 +46,8 @@
 //   extraWindow    menu | at:<s>          another main-kind window opened on demand: File › New Window (⌘N), a
 //                  `test.margin.chameleon.extraWindow` distributed notification naming its bundle id (the suite's
 //                  way: no permission), or by itself <s> after launch (like Safari's window woken for a profile).
-//   asks           sheet | app | now[:<s>]   unsaved work (TextEdit's): its main window answers a close (its close
+//   asks           launch              wait for an app-modal alert's answer before making the first window.
+//                  sheet | app | now[:<s>]   unsaved work (TextEdit's): its main window answers a close (its close
 //                  button pressed by Accessibility, File › Close, performClose) with a question, "Save changes?" Save /
 //                  Don't Save / Cancel. `sheet`: a document-modal sheet on its window (an NSAlert as a sheet: AppKit
 //                  disables the window's close button under it); `app`: an app-modal alert (its close button stays
@@ -69,9 +73,9 @@ struct ChameleonSwitches: Equatable {
     }
     enum Windowless: Equatable { case stays, closesAfter(Double) }
     enum AutoTerminate: Equatable { case system, attempt(after: Double), quit(after: Double) }
-    enum OrdersOut: Equatable { case untilActive, after(Double), every(Double) }
+    enum OrdersOut: Equatable { case untilActive, createOnActivation, after(Double), every(Double) }
     struct Replaces: Equatable { var every: Double?; var twin: Bool; var chooser = false }
-    enum Strip: Equatable { case attached, onFullScreen(linger: Bool), timed(at: Double, lasts: Double) }
+    enum Strip: Equatable { case attached, clipped, onFullScreen(linger: Bool), timed(at: Double, lasts: Double) }
     struct Auxiliary: Equatable {
         enum Place: Equatable { case settings, sidebar, rect(CGRect) }
         var place: Place
@@ -80,7 +84,7 @@ struct ChameleonSwitches: Equatable {
         var borderless: Bool
     }
     enum Extra: Equatable { case menu, at(Double) }
-    enum Asks: Equatable { case sheet, app, now(after: Double) }
+    enum Asks: Equatable { case launch, sheet, app, now(after: Double) }
 
     var restore: Restore?
     var windowless: Windowless?
@@ -93,6 +97,7 @@ struct ChameleonSwitches: Equatable {
     var auxiliary: Auxiliary?
     var noFullScreen = false
     var implicitFullScreen = false
+    var launchFullScreen = false
     var fixedSize: CGSize?
     var minSize: CGSize?
     var extraWindow: Extra?
@@ -186,6 +191,7 @@ struct ChameleonSwitches: Equatable {
             guard let (k, v) = Self.tokens(text).first else { return false }
             switch k {
             case "untilactive": ordersOut = .untilActive
+            case "createonactivation": ordersOut = .createOnActivation
             case "after": guard let s = Self.seconds(v) else { return false }; ordersOut = .after(s)
             case "every": guard let s = Self.seconds(v), s >= 0.5 else { return false }; ordersOut = .every(s)
             default: return false
@@ -207,6 +213,7 @@ struct ChameleonSwitches: Equatable {
         case "strip":
             let t = Self.tokens(text)
             if t.count == 1, t[0].0 == "attached" { strip = .attached; return true }
+            if t.count == 1, t[0].0 == "clipped" { strip = .clipped; return true }
             if t.count == 1, t[0].0 == "fullscreen" { strip = .onFullScreen(linger: false); return true }
             if t.count == 1, t[0].0 == "linger" { strip = .onFullScreen(linger: true); return true }
             let d = Dictionary(t, uniquingKeysWith: { a, _ in a })
@@ -240,6 +247,7 @@ struct ChameleonSwitches: Equatable {
             guard Self.isYes(text) else { return false }
             noFullScreen = true
         case "implicitFullScreen":
+            if text == "launch" { launchFullScreen = true; return true }
             guard Self.isYes(text) else { return false }
             implicitFullScreen = true
         case "fixedSize":
@@ -257,6 +265,7 @@ struct ChameleonSwitches: Equatable {
             let t = Self.tokens(text)
             guard t.count == 1 else { return false }
             switch t[0] {
+            case ("launch", ""): asks = .launch
             case ("sheet", ""): asks = .sheet
             case ("app", ""): asks = .app
             case ("now", let v): guard let s = v.isEmpty ? Self.asksNow : Self.seconds(v) else { return false }; asks = .now(after: s)
@@ -280,11 +289,12 @@ struct ChameleonSwitches: Equatable {
         case nil: break
         }
         if dialogMain { out.append("dialogMain=YES") }
-        switch ordersOut { case .untilActive?: out.append("ordersOut=untilActive"); case .after(let s)?: out.append("ordersOut=after:\(n(s))"); case .every(let s)?: out.append("ordersOut=every:\(n(s))"); case nil: break }
+        switch ordersOut { case .createOnActivation?: out.append("ordersOut=createOnActivation"); case .untilActive?: out.append("ordersOut=untilActive"); case .after(let s)?: out.append("ordersOut=after:\(n(s))"); case .every(let s)?: out.append("ordersOut=every:\(n(s))"); case nil: break }
         if let r = replacesWindow { out.append("replacesWindow=" + ([r.chooser ? "chooser" : nil, r.every.map { "every:\(n($0))" }, r.twin ? "twin" : nil].compactMap { $0 }.joined(separator: ","))) }
         if let b = axBusy { out.append("axBusy=\(n(b))") }
         switch strip {
         case .attached?: out.append("strip=attached")
+        case .clipped?: out.append("strip=clipped")
         case .onFullScreen(let l)?: out.append("strip=\(l ? "linger" : "fullscreen")")
         case .timed(let a, let f)?: out.append("strip=at:\(n(a)),for:\(n(f))")
         case nil: break
@@ -299,10 +309,11 @@ struct ChameleonSwitches: Equatable {
         }
         if noFullScreen { out.append("noFullScreen=YES") }
         if implicitFullScreen { out.append("implicitFullScreen=YES") }
+        if launchFullScreen { out.append("implicitFullScreen=launch") }
         if let f = fixedSize { out.append("fixedSize=\(Int(f.width))x\(Int(f.height))") }
         if let m = minSize { out.append("minSize=\(Int(m.width))x\(Int(m.height))") }
         switch extraWindow { case .menu?: out.append("extraWindow=menu"); case .at(let s)?: out.append("extraWindow=at:\(n(s))"); case nil: break }
-        switch asks { case .sheet?: out.append("asks=sheet"); case .app?: out.append("asks=app"); case .now(let s)?: out.append("asks=now:\(n(s))"); case nil: break }
+        switch asks { case .launch?: out.append("asks=launch"); case .sheet?: out.append("asks=sheet"); case .app?: out.append("asks=app"); case .now(let s)?: out.append("asks=now:\(n(s))"); case nil: break }
         return out
     }
 
@@ -312,6 +323,10 @@ struct ChameleonSwitches: Equatable {
 
     // ---- geometry, in the window server's top-left coordinates of a screen `screen` (its whole frame) with a menu bar
     // `menuBar` tall ----
+    static func titleFrame(_ window: CGRect, flipped: Bool, clipped: Bool) -> CGRect {
+        let offset: CGFloat = clipped ? 40 : 0
+        return CGRect(x: window.minX, y: flipped ? window.minY - offset : window.maxY - 52 + offset, width: window.width, height: 52)
+    }
     static func attachedFrame(_ window: CGRect, flipped: Bool) -> CGRect {
         CGRect(x: window.minX, y: flipped ? window.minY + 52 : window.maxY - 52 - 32, width: window.width, height: 32)
     }

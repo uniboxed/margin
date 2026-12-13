@@ -25,6 +25,8 @@ protocol HostSystem: AnyObject {
     // running) was heard as quit while its process went on: "quit" is only ever this saying no.
     func processRuns(pid: pid_t) -> Bool
     func policy(pid: pid_t) -> HostPolicy?
+    // Only the catalog's verified foreground UI inside an agent's bundle.
+    func dashboardURL(_ app: HostApp) -> URL?
     // Started with no Dock icon (only a fresh launch). True: asked; the engine waits for its pid.
     func launchDockless(bundleId: String, arguments: [String]) -> Bool
     // Opened with its Dock icon (docked.rs): a fresh launch, or a running instance started with no Dock icon made a
@@ -262,6 +264,7 @@ extension HostSystem {
     // (A stand-in that doesn't play it: unread.)
     func launchArguments(pid: pid_t) -> [String]? { nil }
     func appVersion(pid: pid_t) -> String? { nil }
+    func dashboardURL(_ app: HostApp) -> URL? { nil }
     func appVersion(bundleId: String) -> String? { nil }
     // (A stand-in that doesn't play it: never given.)
     func launchDocked(bundleId: String, arguments: [String]) -> Bool { false }
@@ -383,7 +386,8 @@ nonisolated final class HostAX: @unchecked Sendable {
         func loose(_ w: AXUIElement) -> HostWindow {
             let role = [attr(w, kAXRoleAttribute) as? String, attr(w, kAXSubroleAttribute) as? String].compactMap { $0 }.joined(separator: "/")
             return HostWindow(number: number, fullScreen: (attr(w, "AXFullScreen") as? Bool) == true, canFullScreen: settable(w, "AXFullScreen"),
-                              resizable: settable(w, kAXSizeAttribute), zoomable: zoomable(w), minimized: (attr(w, kAXMinimizedAttribute) as? Bool) == true, role: role.isEmpty ? nil : role)
+                              resizable: settable(w, kAXSizeAttribute), zoomable: zoomable(w), minimized: (attr(w, kAXMinimizedAttribute) as? Bool) == true, role: role.isEmpty ? nil : role,
+                              modal: role == "AXWindow/AXDialog" && (attr(w, "AXModal") as? Bool) == true)
         }
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, timeout(pid))
@@ -581,6 +585,7 @@ nonisolated final class HostAX: @unchecked Sendable {
         return await withCheckedContinuation { c in
             queue.async {
                 let app = AXUIElementCreateApplication(pid)
+                if self.launchingUntil[pid] != nil { AXUIElementSetMessagingTimeout(app, self.timeout(pid)) }
                 c.resume(returning: AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success)
             }
         }
@@ -914,6 +919,12 @@ final class RealHostSystem: HostSystem {
 
     // A foreground app shipped inside an agent may not have registered with LaunchServices yet.
     var embeddedApp: ((String) -> URL?)?
+    func dashboardURL(_ app: HostApp) -> URL? {
+        guard let expected = embeddedApp?(app.bundleId), let running = runningApp(app.pid),
+              app.matches(Self.hostApp(running)), let url = running.bundleURL,
+              url.resolvingSymlinksInPath() == expected.resolvingSymlinksInPath() else { return nil }
+        return expected
+    }
     private func applicationURL(_ bundleId: String) -> URL? {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) ?? embeddedApp?(bundleId)
     }

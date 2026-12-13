@@ -32,7 +32,7 @@ enum BehaviourStep: Equatable {
   case host                        // Margin hosts it (a first open), its show waited for
   case switchesRead                // it read its switches (its launch line names them, `ChameleonSwitches.on`)
   case restored(Int)               // primed: it restored exactly that many windows, nothing an earlier run left
-  case expectDocument              // after the fixed launcher closes, a full page with no switch
+  case expectDocument              // after the startup window closes, a full page with no switch
   case expectDesired               // the desired state (`BehaviourRule.judge`)
   case showPlain                   // a switch to the plain copy (`plainCopy`): this one parked
   case wait(Double, String)        // that long, for that reason
@@ -67,6 +67,7 @@ struct BehaviourScenario {
     if prime { s.append(.prime) }
     s += [.host, .switchesRead]
     if prime, let r = parsed.restore { s.append(.restored(r.count)) }
+    if parsed.strip == .clipped { s.append(.wait(3, "the toolbar is attached and laid out")) }
     s.append(.expectDesired)
     s += then
     switch end {
@@ -99,6 +100,7 @@ let behaviourScenarios: [BehaviourScenario] = [
   BehaviourScenario(name: "autoTerminate-attempt", title: "parked, attempts termination after 5 s and runs on (UIKit's, Maps)", switches: ["autoTerminate": "attempt:5"], then: parkAndBack),
   BehaviourScenario(name: "autoTerminate-system", title: "AppKit's automatic termination on, parked", switches: ["autoTerminate": "system"], then: parkAndBack),
   BehaviourScenario(name: "dialogMain", title: "its main window is an AXDialog (the Phone's)", switches: ["dialogMain": "YES"]),
+  BehaviourScenario(name: "createOnActivation", title: "creates its first window only after activation", switches: ["ordersOut": "createOnActivation"]),
   BehaviourScenario(name: "ordersOut-untilActive", title: "never orders its window in until it's activated (the Phone's)", switches: ["ordersOut": "untilActive"]),
   BehaviourScenario(name: "ordersOut-after", title: "orders its shown window out 3 s after it's first on screen", switches: ["ordersOut": "after:3"]),
   // (Each new window adopted as a window in the page area, the design's way for a replacement (fast, no full-screen
@@ -108,9 +110,14 @@ let behaviourScenarios: [BehaviourScenario] = [
   BehaviourScenario(name: "replacesWindow-chooser", title: "a fixed chooser hands off to a resizable document",
                     switches: ["replacesWindow": "chooser", "fixedSize": "480x632", "noFullScreen": "YES", "windowless": "YES"],
                     outcome: BehaviourOutcome(framed: true), then: [.wait(8, "the chooser opens a document"), .expectDocument]),
+  BehaviourScenario(name: "replacesWindow-startup", title: "a full-screen startup window hands off to a new main window",
+                    switches: ["replacesWindow": "chooser", "windowless": "YES"],
+                    then: [.wait(8, "the startup window is replaced"), .expectDocument]),
   BehaviourScenario(name: "replacesWindow-twin", title: "keeps a twin window at its main window's frame (Messages)", switches: ["replacesWindow": "twin"]),
   BehaviourScenario(name: "axBusy", title: "Accessibility busy (-25200) for 2.5 s as its window first shows (Mail)", switches: ["axBusy": "2.5"]),
   BehaviourScenario(name: "strip", title: "a full-width toolbar strip of its own while in full screen, left after an exit (Mail)", switches: ["strip": "linger"]),
+  BehaviourScenario(name: "clipped-strip", title: "a toolbar that starts above its tile must align after one layout",
+                    switches: ["strip": "clipped"]),
   BehaviourScenario(name: "attached-strip", title: "a second toolbar row attached below the full-screen title bar (Music)", switches: ["strip": "attached"]),
   BehaviourScenario(name: "auxiliary-settings", title: "a settings window beside its main one (Mail)", switches: ["auxiliary": "settings"], outcome: BehaviourOutcome(auxiliary: true)),
   BehaviourScenario(name: "dialogMain-settings", title: "a hosted AXDialog opens a separate settings window", switches: ["dialogMain": "YES", "auxiliary": "settings,at:3"], outcome: BehaviourOutcome(auxiliary: true)),
@@ -122,8 +129,9 @@ let behaviourScenarios: [BehaviourScenario] = [
   // (The extra window is the person's, asked of the app: kept beside the main one, never over the sidebar in front.)
   BehaviourScenario(name: "extraWindow", title: "opens another window on demand, like Safari's profile wake", switches: ["extraWindow": "menu"], outcome: BehaviourOutcome(auxiliary: true),
                     then: [.askExtraWindow, .wait(3, "its extra window made")]),
-  // (Started with no Dock icon its window can't go full screen; Margin gives it its Dock icon in place and shows it full
-  // screen (the hosting core's docked.rs, 2026-11-28). Last, and on copy 2: Margin remembers what a Dock icon did per copy and version (noFullScreen teaches it "no" for copy 3), so it never decides another scenario's start.)
+  // Margin remembers the Dock policy by bundle and version. Keep each launch policy on a separate copy.
+  BehaviourScenario(name: "launchFullScreen", title: "decides whether full screen is available when the process starts",
+                    switches: ["implicitFullScreen": "launch"], copy: 4),
   BehaviourScenario(name: "implicitFullScreen", title: "goes full screen only with its Dock icon (Music, Reminders, App Store): given it, shown full screen", switches: ["implicitFullScreen": "YES"], copy: 2),
 ]
 

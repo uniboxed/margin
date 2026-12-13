@@ -221,6 +221,7 @@ final class HostEngine {
         var reopenWait = HostCore.wait("reopenWait", 2.0)
         var forwardWait = HostCore.wait("forwardWait", 0.5)
         var reopenAfter = HostCore.wait("reopenAfter", 1.5)
+        var startupQuestionWait = 60.0 // a confirmed app-modal question, while its row is still selected
         var every = HostCore.wait("every", 0.02)
         var tolerance: CGFloat = CGFloat(HostCore.wait("tolerance", 1))
         var safariBundle = safariIdentifier
@@ -324,6 +325,7 @@ final class HostEngine {
         // Given its Dock icon by Margin (docked.rs): started with it, or made a regular app in place so its window goes
         // full screen. Its own open and type change are Margin's, never said as an open from outside or a promotion.
         var docked = false
+        var dockTrial = false
         var dockSaid = false // (why it wasn't given its Dock icon, said once)
         var outsideOpens = 0
         // Polls in a row its window's bounds didn't read.
@@ -360,6 +362,7 @@ final class HostEngine {
             if case .app = target { return mode == .window && !resizable }
             return false
         }
+        var fittedReplacement = false
         // Set only while a visible fixed-size window is ordered out during handoff.
         var launcherOffScreenAt: Double?
         var lastLauncherScan: Double?
@@ -373,6 +376,7 @@ final class HostEngine {
         var wasShown: Bool { model.flag(handle, .wasShown) }
         // Its full-screen window's own toolbar windows (`ownToolbar`): left as they are while they're where it is.
         var toolbars: Set<Int> = []
+        var toolbarFitAttempted = false
         // Live resize: its window's own tile, moved into Margin's Space (its window sized by the tile's rect, shown or
         // parked; `placedPage` the page area that rect was set for and seen taken). Nil: a plain member, or window mode.
         // (The tile's id is the Mac's; whether it has one, the core's `tiled`, set with it.)
@@ -1740,7 +1744,7 @@ final class HostEngine {
             }
         }
         observe()
-        traceToolbars()
+        checkToolbars()
         keepChromeWatch()
         keepChromeTick()
         // (While a Safari window is shown, not only when a toolbar's out or a cover's up: an event of Safari's missed (the
@@ -1752,19 +1756,24 @@ final class HostEngine {
         reconcile()
     }
 
-    // Diagnostics (2026-11-20, Tirth: now and then, back in Margin from another app with a Safari tab shown, Safari's
-    // full-screen toolbar showed half covered, in the menu bar's place or over the page's top; cause unknown, Margin's log
-    // had nothing of it): the shown host's own full-screen toolbar windows (in its window's Spaces, at its top edge),
-    // said whenever one changes (its bounds, alpha, layer, on screen or not) with what's around it then: the front app,
-    // the pointer, its window's bounds. Read from the model this poll already fed: nothing more read but the pointer.
+    // Use the poll's existing window list. AppKit can leave an otherwise visible toolbar at
+    // the display's top after the tile has landed lower down. Never move a grouped strip.
     private var toolbarSaid: [Int: String] = [:]
-    private func traceToolbars() {
+    private func checkToolbars() {
         guard let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .fullScreen, let app = observer.model.apps[host.pid],
               let mine = app.windows[host.window], let spaces = mine.spaces, !spaces.isEmpty else { return }
         let f = mine.bounds
         var seen: [Int: String] = [:]
         for w in app.windows.values where w.kind == .strip && w.spaces == spaces && WindowKinds.toolbarOf(w.bounds, window: f) {
             seen[w.number] = Self.toolbarState(w.bounds, alpha: w.alpha, layer: w.layer, onScreen: w.onScreen, window: f)
+            if !host.toolbarFitAttempted, Self.clippedToolbar(w.bounds, window: f), w.alpha == 1, w.layer == 0,
+               w.onScreen == true, w.misses == 0, mine.onScreen == true, mine.misses == 0, spaces == [marginSpace],
+               !liveOn, !isSafari(host), host.tile != nil, alone(id), !asking(host),
+               HostLayout.near(f, frame(host), within: options.tolerance) {
+                host.toolbarFitAttempted = true
+                let window = host.window, strip = w.number
+                Task { await self.serial { await self.fitToolbar(host, window: window, strip: strip) } }
+            }
         }
         for (n, state) in seen.sorted(by: { $0.key < $1.key }) where toolbarSaid[n] != state {
             let front = sys.frontApp().map { $0 == host.pid ? "its app" : $0 == ownPid ? "Margin" : "pid \($0)" } ?? "unread"
@@ -2326,8 +2335,48 @@ final class HostEngine {
         return nil
     }
 
-    // How a toolbar sits: resting (its bottom at its window's top or above: hidden), or out over its window by so many
-    // points (its bottom below the window's top); its alpha, layer, on screen.
+    // Fully hidden toolbars (resting just above the window) and correctly aligned ones are both normal.
+    static func clippedToolbar(_ b: CGRect, window f: CGRect) -> Bool {
+        b.minY < f.minY - 2 && b.maxY > f.minY + 2 && abs(b.minX - f.minX) <= 2 && abs(b.width - f.width) <= 2
+    }
+
+    // The first real width change lays out both windows. Grow into the edge by two points
+    // and return under the same freeze, never shrinking below an app's minimum.
+    private func fitToolbar(_ host: Host, window: Int, strip: Int) async {
+        guard !quitting, !liveOn, isShown(host), host.phase == .shown, host.mode == .fullScreen,
+              host.window == window, alone(host.id), !asking(host), !isCut(host),
+              let tile = host.tile, sys.tileWindow(tile) == window, let rect = tileRect(for: host),
+              sys.tileRect(tile) == rect, let home = tileHome, rect.width + 2 <= home.width,
+              sys.spaces(window: window) == [marginSpace], sys.spaces(window: strip) == [marginSpace],
+              sys.windowOwner(strip) == host.pid, sys.associatedWindows(strip)?.contains(window) == true,
+              let f = sys.bounds(window: window), HostLayout.near(f, frame(host), within: 1),
+              let b = sys.bounds(window: strip), Self.clippedToolbar(b, window: f),
+              let state = sys.windowOnScreen(strip), state.onScreen, state.alpha == 1,
+              holdFreeze() else { return }
+        defer { releaseFreeze(true) }
+        var wide = rect
+        wide.size.width += 2
+        if wide.maxX > home.maxX { wide.origin.x -= 2 }
+        sized(host, [wide, rect])
+        guard sys.setTileRect(tile, wide) else { return }
+        _ = await wait(options.liveWait, every: options.tileEvery) {
+            self.sys.bounds(window: window).map { abs($0.width - wide.width) < 1 } ?? true
+        }
+        // The frame read can lag the request. Always undo the change while the tile is still
+        // ours, using the current layout if the page area changed during the wait.
+        guard host.tile == tile, host.window == window, sys.tileWindow(tile) == window else {
+            sizeTilesSoon()
+            return
+        }
+        let restored = sys.setTileRect(tile, tileRect(for: host) ?? rect)
+        if restored {
+            _ = await wait(options.liveWait, every: options.tileEvery) {
+                self.sys.bounds(window: window).map { HostLayout.near($0, f, within: 1) } ?? true
+            }
+        } else { sizeTilesSoon() }
+        Diagnostics.note("host: \(host.id): resized once for clipped toolbar \(strip), restored tile: \(restored)")
+    }
+
     static func toolbarState(_ b: CGRect, alpha: Double, layer: Int, onScreen: Bool?, window f: CGRect) -> String {
         let over = Int((b.maxY - f.minY).rounded())
         let place = over <= 2 ? "resting above its window" : "OUT over its window by \(over) pt"
@@ -2879,6 +2928,10 @@ final class HostEngine {
     private func adopt(_ host: Host, _ n: Int) async {
         let old = host.window
         let replacingLauncher = host.fixedLauncher
+        // Some splash windows are themselves resizable and can enter full screen.
+        // Let the first replacement use the same immediate fit as a chooser's document.
+        let replacingStartup = !host.fittedReplacement && host.launchedByMargin && !isSafari(host)
+            && host.mode == .fullScreen && host.outsideOpens == 0
         if replacingLauncher, host.phase == .shown, sys.spaces(window: n) == [] {
             let main = await sys.mainWindow(pid: host.pid)
             guard !quitting, hosts[host.id] === host, isVisible(host.id), !quickOnItsWay,
@@ -2912,6 +2965,11 @@ final class HostEngine {
         // show when its window can and it never failed. Its mode: the core's, per host and per run.)
         let asFull = core.adopted(host.handle, canFullScreen: info?.canFullScreen ?? true, fullScreen: isFull)
         host.window = n
+        host.windowMin = nil
+        host.ownFrameFor = nil
+        host.draggedIn = nil
+        host.toolbars.removeAll()
+        host.toolbarFitAttempted = false
         host.unread = 0
         host.gone = false
         host.offScreenReads = 0
@@ -2951,9 +3009,9 @@ final class HostEngine {
                 _ = sys.move(window: n, to: marginSpace)
                 _ = await wait(options.parkWait, every: options.memberEvery) { self.sys.spaces(window: n) == [self.marginSpace] }
             }
-            // A project replacing a fixed-size chooser is already the selected page. Consume
+            // The new document replacing a chooser or splash is already the selected page. Consume
             // the ordinary retry here, without a second open, relaunch or a switch away and back.
-            if replacingLauncher, host.retryFullScreen, isVisible(host.id), !quitting,
+            if replacingLauncher || replacingStartup, host.retryFullScreen, isVisible(host.id), !quitting, !preparing,
                sys.spaces(window: n) == [marginSpace] {
                 var project = info
                 if project == nil {
@@ -2962,14 +3020,17 @@ final class HostEngine {
                         return project != nil || self.quitting || self.sys.windowOwner(n) != host.pid
                     }
                 }
-                if let project, project.canFullScreen, project.resizable, !project.minimized, !quitting,
+                if let project, project.canFullScreen, project.resizable, !project.minimized, !project.modal,
+                   project.role?.hasSuffix("AXStandardWindow") != false, !(await isAsking(host)),
+                   !quitting, hosts[host.id] === host, isVisible(host.id), host.window == n,
                    sys.windowOwner(n) == host.pid, sys.spaces(window: n) == [marginSpace],
                    core.bringIn(host.handle, .route, isNew: false, retrying: false, preparing: preparing) == .fullScreenAgain {
+                    host.fittedReplacement = true
                     host.resizable = true
                     hostedSaid = nil
                     saveMarker()
                     let result = await placeFullScreen(host, isNew: false, retrying: false)
-                    Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) in \(ms(since: t0)) ms (replaced a fixed window, \(host.mode.rawValue): \(result))")
+                    Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) in \(ms(since: t0)) ms (fitted replacement, \(host.mode.rawValue): \(result))")
                     return
                 }
             }
@@ -3720,9 +3781,12 @@ final class HostEngine {
             previous = was
         }
         var result = await openNew(target)
-        // (Given its Dock icon for nothing and quit: opened again at once, with none; docked.rs remembers it, `redocked`
-        // keeps it to once a session.)
-        if case .failed(.redock, _) = result { result = await openNew(target) }
+        // At most one fresh regular launch, then (only if that also failed) the original window route.
+        for _ in 0..<2 {
+            guard case .failed(.redock, _) = result, hosts[id] == nil else { break }
+            if quitting || openWanted?() == false { return .failed(.superseded, "another item was picked") }
+            result = await openNew(target)
+        }
         // (Given up for another item: that one's open is next, so the one before isn't shown again in between.)
         if case .failed(let step, _) = result, let previous,
            core.showRules(superseded: step == .superseded, previousReady: previousReady(previous), isApp: true, preparing: false,
@@ -3882,6 +3946,7 @@ final class HostEngine {
         let personal = !launchedByMargin
         var isApp = false
         if case .app = target { isApp = true }
+        let dashboard = isApp && startedNow && !preparing ? sys.dashboardURL(app) : nil
         var info: HostWindow?
         var minimizedOnly = false
         var minimizedWindow: Int? // (its first minimized window, when it has only those: the card's to bring back)
@@ -3898,7 +3963,11 @@ final class HostEngine {
         defer { if startedNow { sys.launching(pid: app.pid, for: 0) } }
         // The order of the evidence, its time gates and the reopen ladder after the wait: the core's (host/acquire.rs);
         // what's read and done: here.
-        let run = core.acquireBegin(isApp: isApp, personal: personal, checksWanted: wanted != nil, waits: options, now: sys.now())
+        func beginSearch() -> UInt64 {
+            core.acquireBegin(isApp: isApp, personal: personal, checksWanted: wanted != nil, waits: options, now: sys.now())
+        }
+        var run = beginSearch()
+        var waitedForAnswer = false, leftQuestion = false
         let looked = sys.now()
         reading: while true {
             let pid = app.pid
@@ -3941,6 +4010,39 @@ final class HostEngine {
                         Diagnostics.note("host: \(id): its app hidden with no window yet: unhidden")
                     }
                 case "reopen":
+                    // Some hidden launches create nothing before their first activation. Reuse
+                    // the existing no-window gate. Only the active selection may take focus.
+                    if startedNow, isApp, candidates.isEmpty, serverSeenAt == nil {
+                        let current = !preparing && !quitting && wanted?() != false && !sys.screenAway()
+                            && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
+                        if current, !waitedForAnswer, step["ladder"] as? Bool != true, app.matches(sys.app(pid: pid)) {
+                            _ = await sys.frontmost(pid: pid)
+                            Diagnostics.note("host: \(id): no window at first reopen, requested activation")
+                        }
+                        if app.matches(sys.app(pid: pid)), await sys.asking(pid: pid, window: 0) == true {
+                            // Don't spend the first-window budget while the person reads an alert.
+                            // One bounded wait, with no repeated window-server scans or reopens.
+                            if current, !waitedForAnswer {
+                                waitedForAnswer = true
+                                await presentStartupQuestion(app)
+                                core.acquireEnd(run)
+                                if await answeredStartupQuestion(app) {
+                                    run = beginSearch()
+                                    continue reading
+                                }
+                                leftQuestion = true
+                                givenUp = quitting || wanted?() == false
+                                break reading
+                            }
+                            facts["reopened"] = false
+                            continue
+                        }
+                        if waitedForAnswer || quitting || wanted?() == false || !app.matches(sys.app(pid: pid)) ||
+                            !hostable(pid: pid, excluded: { self.isHosted(window: $0) }).isEmpty {
+                            facts["reopened"] = false
+                            continue
+                        }
+                    }
                     let sent = sys.reopen(pid: pid)
                     facts["reopened"] = sent
                     if sent { reopensSent += 1 }
@@ -3973,6 +4075,20 @@ final class HostEngine {
         // Margin started for it, with nothing of it hosted, is asked to quit and not waited for (Tirth, 2026-11-20: an
         // app only passed over holds no memory), as a row's close asks it: the next open goes on at once, and an open of
         // this app meanwhile waits for that exit (`makeReady`). The person's own app is left as it is.
+        if isApp, startedNow, number == nil, sys.processRuns(pid: app.pid) {
+            // A question can outlive the open. Never quit its process at timeout or on cancellation.
+            let same = app.matches(sys.app(pid: app.pid))
+            if same, !waitedForAnswer { leftQuestion = await sys.asking(pid: app.pid, window: 0) == true }
+            if !same || leftQuestion || waitedForAnswer {
+                if app.matches(launched[app.pid]) {
+                    launched[app.pid] = nil
+                    saveMarker()
+                }
+                if givenUp || quitting || wanted?() == false { return .failed(.superseded, "another item was picked") }
+                return fail(id, .window, leftQuestion && same ? "\(bundle) needs an answer in the app. Answer it, then try again."
+                                                             : "\(bundle) did not provide a main window")
+            }
+        }
         if givenUp {
             let quits = launchedByMargin && !hosts.values.contains(where: { $0.pid == app.pid })
             if quits { askQuitWatched(app.pid, bundle: bundle, id: id) }
@@ -3984,6 +4100,20 @@ final class HostEngine {
                 // A short-lived app can exit before its termination observer is
                 // registered. Don't retain that process id for cleanup at quit.
                 appQuit(app.pid)
+                if let dashboard, serverSeenAt == nil, sys.now() - windowStarted < 3 {
+                    if let next = await dashboardReplacement(app, at: dashboard) {
+                        // The agent started the successor. Borrow its one new window, never own the service.
+                        let host = Host(model: core, app: appKey(target), id: id, target: target, pid: next.app.pid,
+                                        window: next.window.number, launchedByMargin: false, madeByMargin: false)
+                        host.bundleId = bundle
+                        host.appLaunchedAt = next.app.launchedAt
+                        host.mode = next.window.canFullScreen ? .fullScreen : .window
+                        host.resizable = next.window.resizable
+                        times.append("dashboard handed off from pid \(app.pid) to \(next.app.pid)")
+                        return await opened(host, started: started, times: times)
+                    }
+                    if quitting || openWanted?() == false { return .failed(.superseded, "another item was picked") }
+                }
                 return fail(id, .window, "\(bundle) exited before opening a window")
             }
             // (Only minimized windows: not a failure the person is left with: Margin's window says so, with Show it here when
@@ -4011,10 +4141,94 @@ final class HostEngine {
         host.bundleId = bundle
         host.appLaunchedAt = app.launchedAt
         host.docked = startedDocked
+        host.dockTrial = startedNow && ready.trial
         if case .app = target {
             if let info { host.mode = info.canFullScreen ? .fullScreen : .window; host.resizable = info.resizable } else { host.unseen = true }
         }
         return await opened(host, started: started, times: times)
+    }
+
+    // While the dialog owns the keys, watch only its app. Stop on cancellation, exit or
+    // timeout. A transiently unreadable alert is never taken as permission to quit.
+    private func answeredStartupQuestion(_ app: HostApp) async -> Bool {
+        let until = sys.now() + options.startupQuestionWait
+        while !quitting, openWanted?() != false, sys.now() < until {
+            await sys.sleep(0.2)
+            guard !quitting, openWanted?() != false, app.matches(sys.app(pid: app.pid)) else { break }
+            if await sys.asking(pid: app.pid, window: 0) == false {
+                return !quitting && openWanted?() != false && app.matches(sys.app(pid: app.pid))
+            }
+        }
+        return false
+    }
+
+    // Only a single, independently movable app-modal window belongs here. Never move a sheet,
+    // another process's permission prompt, an off-screen proxy, or a window group.
+    private func presentStartupQuestion(_ app: HostApp) async {
+        let pid = app.pid
+        guard let n = await sys.focusedWindow(pid: pid), let read = await sys.window(pid: pid, number: n),
+              read.role == "AXWindow/AXDialog", read.modal, !read.minimized, !read.canFullScreen, !read.fullScreen,
+              !quitting, openWanted?() != false, !sys.screenAway(), sys.currentSpace(onDisplayOf: marginSpace) == marginSpace,
+              app.matches(sys.app(pid: pid)), sys.windowOwner(n) == pid,
+              sys.associatedWindows(n) == [n], let spaces = sys.spaces(window: n), spaces.count == 1,
+              spaces[0] == marginSpace || sys.spaceType(spaces[0]) == ManagedSpace.desktopType,
+              let item = sys.serverWindows(pid: pid)?.first(where: { $0.number == n && $0.pid == pid }),
+              item.layer == Int(CGWindowLevelForKey(.modalPanelWindow)), item.alpha > 0,
+              sys.orderedIn(window: n) == true, !isHosted(window: n), !quickWindows.contains(n),
+              revealedWindows[n] == nil, placement.page.width >= item.bounds.width,
+              placement.page.height >= item.bounds.height else { return }
+        if spaces[0] == marginSpace, placement.page.contains(item.bounds) { return }
+        if spaces[0] != marginSpace {
+            guard sys.move(window: n, to: marginSpace) else { return }
+            _ = await wait(options.parkWait) {
+                self.quitting || self.openWanted?() == false || self.sys.spaces(window: n) == [self.marginSpace]
+            }
+            guard !quitting, openWanted?() != false, sys.spaces(window: n) == [marginSpace],
+                  await sys.focusedWindow(pid: pid) == n, app.matches(sys.app(pid: pid)),
+                  sys.windowOwner(n) == pid, sys.associatedWindows(n) == [n] else { return }
+        }
+        let page = placement.page, size = item.bounds.size
+        let rect = CGRect(x: (page.midX - size.width / 2).rounded(), y: (page.midY - size.height / 2).rounded(),
+                          width: size.width, height: size.height)
+        _ = await sys.setFrame(pid: pid, window: n, rect, size: false)
+    }
+
+    // A dashboard may ask its agent for a fresh process and exit before creating a window.
+    // No relaunch or reopen here. Only the verified, freshly started copy can continue this open.
+    private func dashboardReplacement(_ first: HostApp, at url: URL) async -> (app: HostApp, window: HostWindow)? {
+        guard let launch = first.launchedAt else { return nil }
+        let until = sys.now() + 3
+        var successor: HostApp?
+        while !quitting, openWanted?() != false, sys.now() < until {
+            let live = liveInstances(of: first.bundleId)
+            if let next = live.first {
+                guard live.count == 1, next.pid != first.pid, let date = next.launchedAt,
+                      date > launch, date - launch <= 5, !core.exitsHas(next.pid), launched[next.pid] == nil,
+                      !hosts.values.contains(where: { $0.pid == next.pid }) else { return nil }
+                if let successor {
+                    guard successor.matches(next) else { return nil }
+                } else {
+                    guard sys.dashboardURL(next) == url else { return nil }
+                    successor = next
+                }
+                let candidates = hostable(pid: next.pid) { _ in false }
+                if candidates.count > 1 { return nil }
+                if let n = candidates.first?.number, let window = await sys.window(pid: next.pid, number: n) {
+                    guard !window.modal, !window.minimized, !window.fullScreen, window.resizable, window.zoomable,
+                          window.role == "AXWindow/AXStandardWindow",
+                          await sys.asking(pid: next.pid, window: n) == false else { return nil }
+                    let current = liveInstances(of: first.bundleId)
+                    guard !quitting, openWanted?() != false, current.count == 1, next.matches(current.first),
+                          hostable(pid: next.pid, excluded: { _ in false }).map(\.number) == [n],
+                          sys.windowOwner(n) == next.pid, let spaces = sys.spaces(window: n), spaces.count == 1,
+                          spaces[0] == marginSpace || sys.spaceType(spaces[0]) == ManagedSpace.desktopType,
+                          !quickWindows.contains(n), revealedWindows[n] == nil, !isHosted(window: n) else { return nil }
+                    return (next, window)
+                }
+            } else if successor != nil { return nil }
+            await sys.sleep(0.1)
+        }
+        return nil
     }
 
     private func opened(_ host: Host, started: Double, times: [String]) async -> HostResult {
@@ -4029,7 +4243,15 @@ final class HostEngine {
         }
         emit(.opened(id, ms: ms(since: started)))
         Diagnostics.note("host: \(id) opened (pid \(pid), window \(host.window)\(host.safariWindow.map { ", the copy's \($0)" } ?? "")): \(times.joined(separator: ", "))")
+        let trial = host.dockTrial
         let result = await bringIn(host, isNew: true)
+        // Individual window reads can miss a fresh window on a different Desktop.
+        // A successful, page-sized placement confirms this version's launch policy.
+        if trial, case .shown(_, true) = result, hosts[id] === host, host.mode == .fullScreen,
+           host.launchedByMargin, let bundle = host.bundleId, let version = version(of: pid) {
+            rememberDock(bundle, version: version, needs: true, testedAtLaunch: true)
+            Diagnostics.note("host: \(id): full screen confirmed from a normal launch")
+        }
         // (The freeze from a born window's ask, if its placing never took it: let go now, whatever happened.)
         if host.bornFrozen { host.bornFrozen = false; releaseFreeze(true) }
         host.bornBefore = nil
@@ -4624,24 +4846,24 @@ final class HostEngine {
     // How a host is shown: each of its points decided by the core (host/model/visible.rs `bring_in`), in turn, between
     // the same waits as before (a reopen, a take, a tile's sizing).
     // An app started for hosting: with no Dock icon (the person's default: `hidesFromDock`), or with its Dock icon when
-    // they turned that off or the core knows it goes full screen only so at this version (docked.rs). (asked, docked)
+    // they turned that off, or when a regular launch is needed or still to be tested at this version (docked.rs).
     // An app made ready for hosting (margin-core host/launch.rs, the order there): each instance a row's close asked to
     // quit waited for (taken back at its cap), a running one reused, else started once the keys it reads as it starts
     // are let go (given up if `wanted` says the open isn't any more), its process listed within `launchWait`. What's
     // read and done is here; what's next is the core's. A started one is Margin's (`launched`, the marker saved).
     enum ReadyFail { case superseded, notStarted, noProcess }
     enum ReadyOutcome { case reused(HostApp), launched(HostApp), failed(ReadyFail) }
-    struct Ready { var outcome: ReadyOutcome; var docked = false; var exitsWaited: Int? }
+    struct Ready { var outcome: ReadyOutcome; var docked = false; var trial = false; var exitsWaited: Int? }
     private func makeReady(_ id: HostID?, bundle: String, wanted: (@MainActor () -> Bool)?) async -> Ready {
         let run = core.launchBegin(bundle, quitWait: options.quitWait, keysWait: options.keysWait, keysEvery: options.keysEvery,
                                    launchWait: options.launchWait, every: options.every)
         var asked: Bool?
-        var docked = false
+        var docked = false, trial = false
         var exitsFrom: Double?
         var keysFrom: Double?
         var live: [HostApp] = []
         func done(_ outcome: ReadyOutcome) -> Ready {
-            Ready(outcome: outcome, docked: docked, exitsWaited: exitsFrom.map { ms(since: $0) })
+            Ready(outcome: outcome, docked: docked, trial: trial, exitsWaited: exitsFrom.map { ms(since: $0) })
         }
         var closingFrom: Double?
         var closingSaid = false
@@ -4705,6 +4927,7 @@ final class HostEngine {
                 let launch = launchForHosting(bundle, arguments: arguments)
                 asked = launch.asked
                 docked = launch.docked
+                trial = launch.trial
             case "launched":
                 guard let pid, let app = live.first(where: { $0.pid == pid }) else { core.launchEnd(run); return done(.failed(.noProcess)) }
                 launched[app.pid] = app
@@ -4728,25 +4951,84 @@ final class HostEngine {
     // ⌥⌘, the person still holding ⌘⌥↑): told as they change (its loader says to let go), nil once the wait is over
     // (`makeReady`, the core's run).
     var onKeysHeld: ((HostID?, String, [String]?) -> Void)?
-    private func launchForHosting(_ bundle: String, arguments: [String]) -> (asked: Bool, docked: Bool) {
+    private func launchForHosting(_ bundle: String, arguments: [String]) -> (asked: Bool, docked: Bool, trial: Bool) {
         let hide = hidesFromDock()
-        // (Its version on disk read only when it matters: apps hidden from the Dock, the core's memory per version.)
-        let docked = core.startsDocked(bundle, version: hide ? sys.appVersion(bundleId: bundle) : nil, hideFromDock: hide)
-        return (docked ? sys.launchDocked(bundleId: bundle, arguments: arguments) : sys.launchDockless(bundleId: bundle, arguments: arguments), docked)
+        let plan = core.dockLaunch(bundle, version: hide ? sys.appVersion(bundleId: bundle) : nil, hideFromDock: hide)
+        if plan.docked, sys.launchDocked(bundleId: bundle, arguments: arguments) { return (true, true, plan.trial) }
+        guard !plan.docked || plan.trial else { return (false, true, false) }
+        return (sys.launchDockless(bundleId: bundle, arguments: arguments), false, false)
     }
 
-    // A window that can't go full screen only because Margin started its app with no Dock icon (the hosting core's
-    // docked.rs: an app's standard, resizable window, its app Margin's and dockless): the app given its Dock icon in
-    // place (LaunchServices' open of the running app), its window read again, full screen from now if it can; what it
-    // did kept for the app's version, so its next start is with its Dock icon (or, still unable, never given it again).
-    // Window mode as before when it doesn't take.
+    // A launch-time policy can work even when changing it on the running process did nothing.
+    // Never cycle a borrowed app, a document handoff, or an app waiting for an answer.
+    private func canRetryLaunch(_ host: Host, window: HostWindow?) async -> Bool {
+        func keep(_ reason: String) -> Bool {
+            Diagnostics.note("host: \(host.id): keeping the original process after Dock change (\(reason))")
+            return false
+        }
+        guard !preparing, !quitting, host.launchedByMargin, !host.promoted, host.outsideOpens == 0 else {
+            return keep("no longer a new launch")
+        }
+        guard let window, window.number == host.window, window.resizable, !window.minimized, !window.modal else {
+            return keep("window changed or unreadable")
+        }
+        guard window.zoomable else { return keep("no enabled green button") }
+        guard let windows = await sys.windows(pid: host.pid), windows.allSatisfy({ $0.number == host.window }) else {
+            return keep("other or unreadable windows")
+        }
+        guard await sys.asking(pid: host.pid, window: host.window) == false, !asking(host) else {
+            return keep("question or unreadable app")
+        }
+        guard let app = launched[host.pid], let current = sys.app(pid: host.pid), app.matches(current),
+              app.bundleId == host.bundleId, app.launchedAt != nil, current.launchedAt != nil else { return keep("process changed or unreadable") }
+        // While LaunchServices changes the policy, an off-screen window may be absent from a
+        // single-window read. Check its owner and any other documents in one all-Spaces read.
+        guard let candidates = sys.serverWindows(pid: host.pid),
+              candidates.contains(where: { $0.pid == host.pid && $0.number == host.window && $0.layer == 0 }),
+              !closedByItsApp(host) else { return keep("original window gone") }
+        guard !candidates.contains(where: { $0.number != host.window && $0.layer == 0 && $0.alpha > 0
+            && $0.bounds.width >= 100 && $0.bounds.height >= 100
+            && ($0.onScreen || sys.spaces(window: $0.number) != []) }) else { return keep("another document on server") }
+        guard !quitting, openWanted?() != false, hosts[host.id] === host, host.launchedByMargin,
+              !host.promoted, host.outsideOpens == 0, hidesFromDock(),
+              !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }) else { return keep("open changed") }
+        return true
+    }
+
+    private func rememberDock(_ bundle: String, version: String, needs: Bool, testedAtLaunch: Bool) {
+        if core.dockedResult(bundle, version: version, needs: needs, testedAtLaunch: testedAtLaunch), let dockedURL {
+            core.saveDocked(to: dockedURL)
+        }
+    }
+
     enum DockOutcome { case none, fullScreen, useless }
     // Apps quit and opened again with no Dock icon this session (never given one again before Margin's next launch,
     // whatever docked.json says: a loop's guard).
     private var redocked: Set<String> = []
-    private func dockForFullScreen(_ host: Host) async -> DockOutcome {
-        // (Cheap first: a window-mode app's every switch passes here; only one Margin started with no Dock icon is read.)
-        // (Its version read: what it did is remembered, so one given its icon for nothing is never given it again.)
+    private func dockForFullScreen(_ host: Host, isNew: Bool) async -> DockOutcome {
+        if host.dockTrial {
+            host.dockTrial = false
+            // Only wait for late support if the normal acquisition saw a resizable window
+            // that could not yet go full screen.
+            guard isNew, host.mode == .window, host.resizable, let bundle = host.bundleId,
+                  host.launchedByMargin, let version = version(of: host.pid),
+                  sys.policy(pid: host.pid) == .regular else { return .none }
+            var read: HostWindow?
+            let can = await wait(options.dockReadWait) {
+                read = await self.sys.window(pid: host.pid, number: host.window)
+                return read?.canFullScreen == true
+            }
+            guard let read, read.number == host.window, read.resizable, !read.minimized, !read.modal else { return .none }
+            if can {
+                host.mode = .fullScreen
+                return .fullScreen
+            }
+            guard await canRetryLaunch(host, window: read) else { return .none }
+            rememberDock(bundle, version: version, needs: false, testedAtLaunch: true)
+            redocked.insert(bundle)
+            return .useless
+        }
+        // Only check the policy of a window-mode app that Margin started without its Dock icon.
         guard let bundle = host.bundleId, host.launchedByMargin, !host.docked, !redocked.contains(bundle), sys.policy(pid: host.pid) == .accessory,
               let version = version(of: host.pid), let read = await sys.window(pid: host.pid, number: host.window) else { return .none }
         guard core.giveDockIcon(bundle, version: version, launchedByMargin: host.launchedByMargin, dockless: true, window: read) else {
@@ -4784,10 +5066,11 @@ final class HostEngine {
             }
             saveMarker()
         }
-        if core.dockedResult(bundle, version: version, needs: can), let dockedURL { core.saveDocked(to: dockedURL) }
-        if !can { redocked.insert(bundle) }
-        Diagnostics.note("host: \(host.id): its window couldn't go full screen with no Dock icon: \(bundle) \(version) given its Dock icon \(ms(since: t0)) ms" + (can ? ", full screen from now (started with its Dock icon from its next start)" : ", still not full screen: quit and opened again with none (never given it again at this version)"))
-        return can ? .fullScreen : .useless
+        rememberDock(bundle, version: version, needs: can, testedAtLaunch: false)
+        Diagnostics.note("host: \(host.id): \(bundle) \(version) given its Dock icon in \(ms(since: t0)) ms, full screen available: \(can)")
+        if can { return .fullScreen }
+        guard isNew, await canRetryLaunch(host, window: now) else { return .none }
+        return .useless
     }
 
     private func bringIn(_ host: Host, isNew: Bool, retrying: Bool = false) async -> HostResult {
@@ -4821,8 +5104,8 @@ final class HostEngine {
             }
             return await giveUp(host, isNew: isNew, failed, why, previous: nil)
         }
-        if isApp, host.mode == .window, await dockForFullScreen(host) == .useless {
-            await redockClose(host, why: "given its Dock icon, its window still couldn't go full screen: opened again with none")
+        if isApp, host.mode == .window || host.dockTrial, await dockForFullScreen(host, isNew: isNew) == .useless {
+            await redockClose(host, why: "full screen still unavailable, trying the next launch policy")
             return .failed(.redock, "its Dock icon didn't let it go full screen")
         }
         switch core.bringIn(host.handle, .route, isNew: isNew, retrying: retrying, preparing: preparing) {
@@ -5606,7 +5889,13 @@ final class HostEngine {
         let t0 = sys.now()
         var tries = 1
         var how = ""
+        var closed = false
         let ok = await wait(options.axSettleWait, every: options.axSettleEvery) {
+            if self.closedByItsApp(host) {
+                closed = true
+                how = "the app closed this window"
+                return true
+            }
             if let owners = self.sys.fullScreenSpaceOwners(), owners.contains(where: { !listed.contains($0.key) && $0.key != self.marginSpace && $0.value == host.pid }) {
                 how = "it went into full screen all the same (its new Space listed)"
                 return true
@@ -5620,7 +5909,7 @@ final class HostEngine {
             return false
         }
         Diagnostics.note("host: \(host.id): Accessibility didn't take its full screen at first (its app may still be launching): \(ok ? how : "refused \(tries) times") in \(ms(since: t0)) ms")
-        return ok
+        return ok && !closed
     }
 
     // A full-screen ask macOS refused (neither a full-screen Space of its own nor its AXFullScreen came), asked once
@@ -8486,7 +8775,7 @@ final class HostEngine {
         emit(.promoted(host.id))
     }
 
-    // Closed to be opened again at once with no Dock icon (the caller's open next), unsaid to the session. Margin made
+    // Closed for a fresh launch with the next Dock policy, unsaid to the session. Margin made
     // the front app first when its app is: macOS gives the activation to another app as the front one quits, and the
     // display goes where that one's windows are (the real screen, 2026-12-07 20:36:59: Finder, the Desktop, 0.8 s
     // there until the new instance was shown).

@@ -163,9 +163,23 @@ func hostBehaviourTests() {
                                          "\(p.r.lines.filter { $0.contains("bring forward") || $0.contains("failed") })") },
         "ordersOut-after": { p in ("ordered out by its app while shown (in Margin's Space, off screen; its app the front app): its app's reopen ordering it in again, on screen, full screen by the early path twice", said(p.r, "on screen 0 ms after reopen") == 1 && said(p.r, "full screen by the early path") == 2,
                                    "\(p.r.lines.filter { $0.contains("→") || $0.contains("after activate") || $0.contains("after reopen") || $0.contains("placed again") } + p.r.b.said.filter { $0.contains("ordered") })") },
+        "launchFullScreen": { p in
+            let bundle = chameleonBundle(4)
+            return ("one in-place attempt and one normal launch", p.r.e.mode(of: p.id) == .fullScreen
+                    && p.r.w.calls.filter { $0 == "dock \(bundle)" }.count == 2, "\(p.r.w.calls.suffix(12))")
+        },
         "replacesWindow-every": { p in ("each new window adopted in place of the old one (\(said(p.r, "adopted in place of")) times), still hosted", said(p.r, "adopted in place of") >= 3 && p.r.e.isHosted(p.id),
                                         "\(p.r.lines.filter { $0.contains("adopt") || $0.contains("→") }.suffix(6))") },
         "strip": { p in ("its full-width strip parked out of sight", said(p.r, "→ park strip") >= 1, "\(p.r.lines.filter { $0.contains("strip") })") },
+        "clipped-strip": { p in
+            let w = p.r.w
+            let main = p.r.e.hosts[p.id]?.window ?? 0
+            let child = w.toolbarOf[main] ?? 0
+            let fits = w.bounds(window: child) == ChameleonSwitches.titleFrame(page, flipped: true, clipped: false)
+            return ("the clipped toolbar fitted once with its window and held", fits && w.bounds(window: main) == page
+                    && said(p.r, "resized once for clipped toolbar") == 1 && said(p.r, "→ park strip") == 0
+                    && w.belowMinimum == 0, "\(p.r.lines.suffix(14)) \(w.calls.suffix(12))")
+        },
         "attached-strip": { p in
             let lines = p.r.lines.filter { $0.contains("strip") }
             return ("its attached toolbar moved only with its window", lines.contains { $0.contains("×32") }
@@ -194,7 +208,11 @@ func hostBehaviourTests() {
         let id = HostTarget.app(bundle).id
         // (The real Mac's window mode, 2026-11-17: a window that can't go full screen stays off screen in Margin's Space
         // until its app is made the front app (AXFrontmost): the world as it is, for every scenario.)
-        let r = make(bundle, s.switches) { $0.windowedHiddenInFullScreen = true; $0.frontShows = true }
+        let r = make(bundle, s.switches) {
+            $0.windowedHiddenInFullScreen = true
+            $0.frontShows = true
+            if s.parsed.strip == .clipped { $0.tilesOn = true }
+        }
         keep.append(r)
         let done = listen(r)
         let label = "behaviour \(s.name) (\(s.parsed.on.joined(separator: " ")))"
@@ -241,7 +259,8 @@ func hostBehaviourTests() {
             case .askExtraWindow:
                 check("\(label): its extra window asked of it, made", r.b.openExtra(bundle: bundle) != nil)
             case .holdDesired(let secs):
-                let h = held(r, bundle, secs, s.outcome, except: except)
+                let last = s.then.contains(.expectDocument) ? BehaviourOutcome() : s.outcome
+                let h = held(r, bundle, secs, last, except: except)
                 check("\(label): held \(Int(secs)) s: \(h.why)", h.ok)
             case .expectItemClosed:
                 let onScreen = r.b.inUserSpaces(pid).filter { r.w.shows($0) }

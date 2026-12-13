@@ -89,7 +89,7 @@ log("idle \(Int(userIdle())) s; this suite \(canPost ? "may" : "may NOT") post e
 let marginBefore = app(marginId)
 if part.realApps, let m = marginBefore {
   log("quitting the running Margin before recording the person's apps")
-  m.terminate(); spin(20) { m.isTerminated }
+  guard quitMarginAndWait(m, timeout: 20) else { log("ABORT: Margin did not exit. No test apps opened."); exit(7) }
   spin(3)
 }
 recordBefore(part: part.name, built: builtMargin, realApps: part.realApps ? part.personsApps : [])

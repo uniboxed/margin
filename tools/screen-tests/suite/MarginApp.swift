@@ -7,6 +7,15 @@ let marginId = "com.unibox.margin"
 // all one bundle id, 2026-11-18: `app(marginId)` took the wrong one, and a step meant for the one hosting went to another).
 func allMargins() -> [NSRunningApplication] { NSRunningApplication.runningApplications(withBundleIdentifier: marginId).filter { !$0.isTerminated } }
 func quitAllMargins() { for a in allMargins() { a.terminate() }; spin(20) { allMargins().isEmpty } }
+
+// A retained NSRunningApplication can still say "running" after the kernel reports the
+// process gone. Check the PID we asked to quit. Signal zero never sends a signal.
+func quitMarginAndWait(_ m: NSRunningApplication, timeout: Double = 25) -> Bool {
+  let pid = m.processIdentifier
+  guard pid > 0, m.bundleIdentifier == marginId else { return false }
+  m.terminate()
+  return spin(timeout) { kill(pid, 0) == -1 && errno == ESRCH }
+}
 // The person's own Margin among them (~/Applications), else the first.
 func personsMargin() -> NSRunningApplication? { let all = allMargins(); return all.first { $0.bundleURL?.path == home("Applications/Margin.app") } ?? all.first }
 nonisolated(unsafe) var logStart = Date()

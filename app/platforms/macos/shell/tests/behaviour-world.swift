@@ -77,7 +77,12 @@ final class BehaviourWorld {
         if let busy = s.axBusy { world.axBusyFor[bundle] = busy }
         if case .onFullScreen(let linger)? = s.strip { world.stripOnFullScreen.insert(bundle); if linger { world.stripLingers.insert(bundle) } }
         if s.strip == .attached { world.attachedToolbar.insert(bundle) }
-        if s.implicitFullScreen { world.dockFullScreen.insert(bundle) } // (full screen only once it has its Dock icon: docked.rs)
+        if s.strip == .clipped { world.clippedToolbar.insert(bundle) }
+        if s.launchFullScreen {
+            world.coldDockOnly.insert(bundle)
+            world.appVersions[bundle] = "1.0 (1)"
+        }
+        if s.implicitFullScreen || s.launchFullScreen { world.dockFullScreen.insert(bundle) } // (full screen only once it has its Dock icon: docked.rs)
     }
     func add(_ bundle: String, _ raw: [String: String]) { add(bundle, ChameleonSwitches.parse(raw)) }
 
@@ -140,6 +145,11 @@ final class BehaviourWorld {
             let t = addWindow(pid, frame: w.frame ?? FakeHostWorld.defaultFrame, spaces: w.spaces)
             note(pid, "twin \(t) of \(m)")
         }
+        if s.ordersOut == .createOnActivation {
+            for n in a.windows { world.wins[n] = nil }
+            world.apps[pid]?.windows = []
+            world.main[pid] = nil
+        }
         if s.ordersOut == .untilActive, let m = mainWindow(pid) {
             world.wins[m]?.spaces = []
             world.orderedOut.insert(m)
@@ -152,7 +162,7 @@ final class BehaviourWorld {
 
     // A Dock-icon click: its main window ordered in (the current Space), or a new one made if it has none.
     @discardableResult func reopen(pid: pid_t) -> Int? {
-        guard world.apps[pid] != nil else { return nil }
+        guard world.apps[pid] != nil, switchesOf(pid)?.ordersOut != .createOnActivation else { return nil }
         if let m = mainWindow(pid), world.wins[m] != nil {
             if world.orderedOut.remove(m) != nil || world.wins[m]?.spaces.isEmpty == true, world.wins[m]?.priv == nil {
                 if world.wins[m]?.spaces.isEmpty == true { world.wins[m]?.spaces = [world.current] }
@@ -206,6 +216,11 @@ final class BehaviourWorld {
             }
             // ordersOut
             switch s.ordersOut {
+            case .createOnActivation?:
+                if windows.isEmpty, world.frontedApps.contains(pid) {
+                    world.main[pid] = addWindow(pid, frame: FakeHostWorld.defaultFrame, spaces: [world.current])
+                    note(pid, "created main on activation")
+                }
             case .untilActive?:
                 if let o = orderedOut[pid], activations(pid) > o.activations { orderIn(o.window); orderedOut[pid] = nil; note(pid, "activated: \(o.window) ordered in") }
             case .after(let after)?:
@@ -549,7 +564,7 @@ func switchesParsingTests() {
     check("chameleon switches: off by default, NO and 0 off, a single-window app quits after its last window", ChameleonSwitches.parse([:]) == ChameleonSwitches() && ChameleonSwitches.parse(["dialogMain": "NO", "axBusy": "0"]) == ChameleonSwitches()
           && ChameleonSwitches().quitsAfterLastWindow && !ChameleonSwitches.parse(["windowless": "YES"]).quitsAfterLastWindow)
     check("chameleon switches: asks (a sheet, an app-modal alert, a question already asked, by default 3 s after its first show)",
-          ChameleonSwitches.parse(["asks": "sheet"]).asks == .sheet && ChameleonSwitches.parse(["asks": "app"]).asks == .app && ChameleonSwitches.parse(["asks": "now"]).asks == .now(after: 3)
+          ChameleonSwitches.parse(["asks": "launch"]).asks == .launch && ChameleonSwitches.parse(["asks": "sheet"]).asks == .sheet && ChameleonSwitches.parse(["asks": "app"]).asks == .app && ChameleonSwitches.parse(["asks": "now"]).asks == .now(after: 3)
           && ChameleonSwitches.parse(["asks": "later"]).errors == ["asks=later"] && ChameleonSwitches.parse(["asks": "sheet,app"]).asks == nil)
     let bad = ChameleonSwitches.parse(["restore": "9", "axBusy": "soon", "ordersOut": "sometimes", "strip": "at:6", "fixedSize": "10x10", "autoTerminate": "never"])
     check("chameleon switches: values that don't parse are off and named", bad.restore == nil && bad.axBusy == nil && bad.ordersOut == nil && bad.strip == nil && bad.fixedSize == nil && bad.autoTerminate == nil && bad.errors.count == 6, "\(bad.errors)")

@@ -41,6 +41,7 @@ final class FakeHostWorld: HostSystem {
     // Apps whose windows go full screen only with their Dock icon (AppKit's implicit rule, docked.rs): refused while the
     // app is an accessory one, allowed once it's a regular one (started so, or made so by an open: `launchDocked`).
     var dockFullScreen: Set<String> = []
+    var coldDockOnly: Set<String> = []
     var fixedSize: [String: CGSize] = ["com.apple.calculator": CGSize(width: 230, height: 408)]
     // Apps whose window keeps an aspect ratio (width / height): a size asked of it is fitted inside what was asked at
     // that ratio (FaceTime, its video's: asked 1254×933, it took 1253×783, the real Mac 2026-12-07).
@@ -412,6 +413,8 @@ final class FakeHostWorld: HostSystem {
     // A row inside the frame below the title bar, with the same window-server attachment.
     var attachedToolbar: Set<String> = []
     var toolbarOffset: CGFloat = 0
+    var clippedToolbar: Set<String> = []
+    var laidOutToolbar: Set<Int> = []
     var transparentWindows: Set<Int> = []
     var associationReads: [Int] = []
     func associatedWindows(_ window: Int) -> [Int]? {
@@ -429,7 +432,7 @@ final class FakeHostWorld: HostSystem {
     func isToolbarOut(_ window: Int) -> Bool { toolbarOut.contains(window) && !(toolbarRestsAt[window].map { clock >= $0 } ?? false) }
     func makeToolbar(for window: Int) {
         guard let w = wins[window], toolbarOf[window] == nil, let bundle = apps[w.pid]?.bundle,
-              toolbarAbove.contains(bundle) || attachedToolbar.contains(bundle) else { return }
+              toolbarAbove.contains(bundle) || attachedToolbar.contains(bundle) || clippedToolbar.contains(bundle) else { return }
         let n = nextWindow
         nextWindow += 1
         var t = Win(pid: w.pid, spaces: w.spaces, priv: w.priv)
@@ -499,6 +502,8 @@ final class FakeHostWorld: HostSystem {
     var moveLosesFrame = 0 // the next N moves of a pending window into Margin's Space leave it at the display's whole size
     // Each app's version (its bundle's), as the engine reads it for the routes and the minimums kept per version.
     var appVersions: [String: String] = [:]
+    var dashboardPaths: [pid_t: URL] = [:]
+    func dashboardURL(_ app: HostApp) -> URL? { dashboardPaths[app.pid] }
     func appVersion(pid: pid_t) -> String? { apps[pid].flatMap { appVersions[$0.bundle] } }
     // macOS's switches to another Space while the screen wasn't frozen (seen by the person), and how long each freeze held.
     var switchesSeen = 0
@@ -783,7 +788,7 @@ final class FakeHostWorld: HostSystem {
         lastArguments = arguments
         if let running = apps.values.first(where: { $0.bundle == bundleId && !lsGone.contains($0.pid) }) {
             apps[running.pid]?.policy = .regular
-            for n in running.windows { wins[n]?.canFullScreen = !notFullScreen.contains(bundleId) }
+            for n in running.windows { wins[n]?.canFullScreen = !notFullScreen.contains(bundleId) && !coldDockOnly.contains(bundleId) }
             return true
         }
         let pid = start(bundleId, policy: .regular, windows: launchWindows)
@@ -904,7 +909,7 @@ final class FakeHostWorld: HostSystem {
         guard !fail.contains("ax"), let a = apps[pid], a.windows.contains(number), spareOf[number] == nil ? axLists(number) : spareListed(number), !axHides(pid), let w = wins[number] else { return nil }
         axSeen.insert(number)
         let dialog = spares[a.bundle] != nil && !activated.contains(pid)
-        return HostWindow(number: number, fullScreen: w.fullScreen, canFullScreen: w.canFullScreen, resizable: w.resizable, minimized: w.minimized, role: dialog ? "AXWindow/AXDialog" : w.axRole ?? "AXWindow/AXStandardWindow")
+        return HostWindow(number: number, fullScreen: w.fullScreen, canFullScreen: w.canFullScreen, resizable: w.resizable, minimized: w.minimized, role: dialog ? "AXWindow/AXDialog" : w.axRole ?? "AXWindow/AXStandardWindow", modal: appModal[pid] == number)
     }
     func frame(pid: pid_t, window: Int) async -> CGRect? {
         guard !fail.contains("ax"), let w = wins[window], w.pid == pid, !axCurrentOnly || onCurrent(window), !w.fullScreen else { return nil }
@@ -1086,6 +1091,9 @@ final class FakeHostWorld: HostSystem {
         guard let w = wins[window] else { return nil }
         if let h = toolbarHost(window) {
             guard let frame = bounds(window: h) else { return nil }
+            if let app = apps[w.pid], clippedToolbar.contains(app.bundle) {
+                return ChameleonSwitches.titleFrame(frame, flipped: true, clipped: !laidOutToolbar.contains(h))
+            }
             if let app = apps[w.pid], attachedToolbar.contains(app.bundle) {
                 return ChameleonSwitches.attachedFrame(frame, flipped: true).offsetBy(dx: 0, dy: toolbarOffset)
             }
@@ -1197,7 +1205,7 @@ final class FakeHostWorld: HostSystem {
     // (No owner, its tiles or not; never the person's own.)
     func unownedFullScreenSpaces() -> [UInt64]? { tiles.keys.filter { owner[$0] == nil && !theirSpaces.contains($0) }.sorted() }
     // (A placeholder's window is no app's: not listed here, as the window server's own isn't a running app's.)
-    func windowOwner(_ window: Int) -> pid_t? { wins[window]?.pid }
+    func windowOwner(_ window: Int) -> pid_t? { fail.contains("windowOwner") ? nil : wins[window]?.pid }
     func destroyFullScreenSpace(_ space: UInt64) -> Bool {
         calls.append("destroy \(space)")
         guard !fail.contains("destroy") else { return true }
@@ -1399,6 +1407,8 @@ final class FakeHostWorld: HostSystem {
         guard tilesOn else { return false }
         tileRectTimes.append((tile, clock))
         if let n = tileWindow[tile], let lag = tileLag[n], let old = bounds(window: n) { lagging[n] = (old, clock + lag) }
+        if !rectsIgnored, let n = tileWindow[tile], toolbarOf[n] != nil, let old = tileRects[tile],
+           old.width != rect.width, old.width > Self.tileDisplay.width / 2 { laidOutToolbar.insert(n) }
         if !rectsIgnored { tileRects[tile] = rect }
         if let n = tileWindow[tile], let pid = wins[n]?.pid, let bundle = apps[pid]?.bundle, answersResize.contains(bundle),
            let space = tiles.first(where: { $0.value.contains(tile) })?.key {
@@ -2094,6 +2104,104 @@ func hostTests() {
         check("host: \(what) fails: the app Margin started quit again, out of full screen first, nothing left", w.apps.isEmpty && clean(w) && w.privates.isEmpty && e.hosts.isEmpty && e.launched.isEmpty,
               "\(w.tiles) \(w.apps.keys) \(w.calls)")
         check("host: \(what) fails: the marker gone, the screen revealed", !FileManager.default.fileExists(atPath: marker.path) && w.freezes == w.reveals && w.current == FakeHostWorld.marginSpace)
+    }
+    for response in ["quick", "slow", "cancelled", "timeout", "proxy"] {
+        let answered = response == "quick" || response == "slow" || response == "proxy"
+        let (w, e, _) = world()
+        w.launchWindows = 0
+        let proxy = response == "proxy"
+        if response == "timeout" { w.moveLag = 0.1 }
+        var prompt = 0, owner: pid_t = 0
+        w.onLaunch = { pid in
+            owner = pid
+            if proxy {
+                let pair = w.question(pid: pid, over: 0, role: "AXWindow/AXDialog")
+                prompt = pair.1
+                w.layers[pair.0] = Int(CGWindowLevelForKey(.modalPanelWindow))
+                w.layers[pair.1] = Int(CGWindowLevelForKey(.modalPanelWindow))
+            } else {
+                prompt = w.nextWindow
+                w.nextWindow += 1
+                var win = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop], frame: CGRect(x: 0, y: 90, width: 400, height: 240))
+                win.axRole = "AXWindow/AXDialog"
+                win.canFullScreen = false
+                win.resizable = false
+                w.layers[prompt] = Int(CGWindowLevelForKey(.modalPanelWindow))
+                w.wins[prompt] = win
+                w.apps[pid]?.windows = [prompt]
+            }
+            w.focused[pid] = prompt
+            w.appModal[pid] = prompt
+            if answered {
+                w.onClock = {
+                    guard w.clock >= (response == "slow" ? 18 : 3) else { return }
+                    w.onClock = nil
+                    if proxy, let pair = w.lastQuestion { w.unask(pid: pid, pair) }
+                    w.appModal[pid] = nil
+                    w.wins[prompt] = nil
+                    let n = w.nextWindow
+                    w.nextWindow += 1
+                    w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.marginSpace], frame: FakeHostWorld.defaultFrame)
+                    w.apps[pid]?.windows = [n]
+                    w.main[pid] = n
+                    w.focused[pid] = n
+                }
+            }
+        }
+        let result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow,
+                                              marginSpace: FakeHostWorld.marginSpace, wanted: { response != "cancelled" || w.clock < 4 }) }
+        w.onLaunch = nil
+        w.onClock = nil
+        let moved = w.calls.contains("move \(prompt) \(FakeHostWorld.marginSpace)")
+        check("host: a first-run question is never answered, reopened or quit (\(response))",
+              w.apps[owner] != nil && !w.calls.contains("reopen \(owner)") && !w.calls.contains("terminate \(owner)")
+              && !w.calls.contains("close \(prompt)") && moved != proxy && w.calls.contains("frontmost \(owner)"),
+              "\(String(describing: result)) \(w.calls)")
+        if answered {
+            check("host: main window after a first-run question fills the page", result == .shown(textEdit.id, placed: true)
+                  && e.mode(of: textEdit.id) == .fullScreen, "\(String(describing: result)) \(w.calls)")
+            hostRun { await e.close(textEdit.id) }
+        } else {
+            let cancelled = response == "cancelled"
+            let abandoned: Bool = { if case .failed(.superseded, _)? = result { return true }; return false }()
+            check("host: waiting on a launch question stops with the selection or its bound (\(response))",
+                  abandoned == cancelled && (cancelled ? w.clock < 4.5 : w.clock >= e.options.startupQuestionWait && w.clock < 63))
+            check("host: an unanswered launch question remains intact (\(response))", e.launched.isEmpty && e.hosts.isEmpty
+                  && w.bounds(window: prompt).map(page.contains) == true, "\(String(describing: result)) \(w.calls)")
+        }
+    }
+    for kind in ["one", "unrelated", "multiple", "cancelled"] {
+        let (w, e, _) = world()
+        let url = URL(fileURLWithPath: "/tmp/stub.app/Contents/MacOS/UI.app")
+        var next: pid_t = 0
+        w.launchWindows = 0
+        w.onLaunch = { p in
+            w.dashboardPaths[p] = url
+            w.onClock = {
+                if w.clock >= 0.25 { w.apps[p] = nil }
+                guard w.clock >= 1.8 else { return }
+                w.onClock = nil
+                next = w.start("com.apple.TextEdit", policy: .regular, windows: kind == "multiple" ? 2 : 1)
+                w.dashboardPaths[next] = kind == "unrelated" ? url.deletingLastPathComponent() : url
+            }
+        }
+        let result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow,
+                                            marginSpace: FakeHostWorld.marginSpace, asksFirst: true,
+                                            wanted: { kind != "cancelled" || w.clock < 0.6 }) }
+        w.onLaunch = nil
+        w.onClock = nil
+        if kind == "one" {
+            check("host: a dashboard's new main is borrowed on the first selection",
+                  result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.pid == next
+                  && e.hosts[textEdit.id]?.launchedByMargin == false && e.launched.isEmpty, "\(String(describing: result)) \(w.calls)")
+            hostRun { await e.close(textEdit.id) }
+            check("host: closing the handed-off dashboard leaves the service's process alone",
+                  w.apps[next] != nil && !w.calls.contains("terminate \(next)") && w.apps[next]?.windows.count == 1, "\(w.calls)")
+        } else {
+            check("host: \(kind) dashboard never taken or restarted", e.hosts.isEmpty && e.launched.isEmpty
+                  && !w.calls.contains { $0.hasPrefix("terminate ") || $0.hasPrefix("fullScreen ") }
+                  && w.calls.filter { $0.hasPrefix("launch ") }.count == 1 && (kind != "cancelled" || w.clock < 1), "\(w.calls)")
+        }
     }
     do {
         let (w, e, marker) = world()
@@ -4023,6 +4131,65 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         check("dock for full screen: another version learnt again (started with no Dock icon, given it in place)", w.calls.contains("launch com.apple.Notes") && w.calls.contains("dock com.apple.Notes") && e.mode(of: notes.id) == .fullScreen, "\(w.calls)")
         hostRun { await e.close(notes.id) }
     }
+    // Some apps choose full-screen capability only at launch. Simulate LaunchServices
+    // refining the date and the single-window query missing a hidden window.
+    do {
+        let (w, e, marker) = world()
+        w.dockFullScreen = ["com.apple.Notes"]
+        w.coldDockOnly = w.dockFullScreen
+        w.appVersions["com.apple.Notes"] = "4.12 (2700)"
+        w.fail.insert("windowOwner")
+        w.onClock = {
+            guard let p = w.apps.values.first(where: { $0.policy == .regular })?.pid else { return }
+            w.onClock = nil
+            w.apps[p]?.launchedAt = 1_000_000 + Double(p) + 0.03
+        }
+        let r = open(e, notes)
+        w.onClock = nil
+        w.fail.remove("windowOwner")
+        let data = try? Data(contentsOf: marker.deletingLastPathComponent().appendingPathComponent("docked.json"))
+        let saved = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [String: Any]] }
+        check("dock for full screen: successful launch replaces the provisional result even if the individual window read misses",
+              saved?["com.apple.Notes"]?["needs"] as? Bool == true)
+        check("dock for full screen: promotion is inconclusive, a single fresh regular start fills the page",
+              r == .shown(notes.id, placed: true) && e.mode(of: notes.id) == .fullScreen
+              && w.calls.filter { $0 == "launch com.apple.Notes" }.count == 1
+              && w.calls.filter { $0 == "dock com.apple.Notes" }.count == 2, "\(String(describing: r)) \(w.calls)")
+        hostRun { await e.close(notes.id) }
+        w.calls = []
+        _ = open(e, notes)
+        check("dock for full screen: launch-only result reused with no promotion or restart",
+              e.mode(of: notes.id) == .fullScreen && !w.calls.contains("launch com.apple.Notes")
+              && w.calls.filter { $0 == "dock com.apple.Notes" }.count == 1, "\(w.calls)")
+        hostRun { await e.close(notes.id) }
+    }
+    for obstacle in ["question", "another window", "minimized document", "reused pid", "unread launch time"] {
+        let (w, e, _) = world()
+        w.dockFullScreen = ["com.apple.Notes"]
+        w.coldDockOnly = w.dockFullScreen
+        w.appVersions["com.apple.Notes"] = "4.12 (2700)"
+        w.launchWindows = obstacle == "another window" || obstacle == "minimized document" ? 2 : 1
+        var first: pid_t = 0
+        w.onLaunch = { p in
+            first = p
+            guard let n = w.apps[p]?.windows.last else { return }
+            if obstacle == "question" { w.sheetOn[n] = n + 100 }
+            if obstacle == "minimized document" { w.wins[n]?.minimized = true }
+            if obstacle == "reused pid" || obstacle == "unread launch time" {
+                w.onClock = {
+                    guard w.apps[p]?.policy == .regular else { return }
+                    w.onClock = nil
+                    w.apps[p]?.launchedAt = obstacle == "reused pid" ? 1_000_000 + Double(p) + 10 : nil
+                }
+            }
+        }
+        _ = open(e, notes)
+        w.onLaunch = nil
+        w.onClock = nil
+        check("dock for full screen: keep the first process with a \(obstacle)",
+              first != 0 && w.apps[first] != nil && !w.calls.contains("terminate \(first)")
+              && w.calls.filter { $0 == "dock com.apple.Notes" }.count == 1, "\(w.calls)")
+    }
     // A window that can't go full screen even with its Dock icon: window mode, never given it again at that version.
     do {
         let (w, e, marker) = world()
@@ -4035,11 +4202,11 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         let p = pid(w, "com.apple.Notes")
         check("dock for full screen, still unable: quit and opened again with no Dock icon, shown in window mode (never said as a failure)",
               r == .shown(notes.id, placed: true) && e.mode(of: notes.id) == .window && w.apps[p]?.policy == .accessory
-              && w.calls.filter { $0 == "launch com.apple.Notes" }.count == 2 && w.calls.filter { $0 == "dock com.apple.Notes" }.count == 1
+              && w.calls.filter { $0 == "launch com.apple.Notes" }.count == 2 && w.calls.filter { $0 == "dock com.apple.Notes" }.count == 2
               && at(w, "dock com.apple.Notes") < (w.calls.lastIndex(of: "launch com.apple.Notes") ?? -1), "\(String(describing: r)) \(w.calls)")
         check("dock for full screen, still unable: its quit never said to the session as a close or a failure", !events.contains(.closed(notes.id)) && !events.contains { if case .failed = $0 { return true }; return false }, "\(events)")
         let saved = (try? Data(contentsOf: marker.deletingLastPathComponent().appendingPathComponent("docked.json"))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [String: Any]] }
-        check("dock for full screen, still unable: remembered as no use", saved?["com.apple.Notes"]?["needs"] as? Bool == false, "\(String(describing: saved))")
+        check("dock for full screen, still unable: remembered as no use", saved?["com.apple.Notes"]?["needs"] as? Bool == false && saved?["com.apple.Notes"]?["testedAtLaunch"] as? Bool == true, "\(String(describing: saved))")
         hostRun { await e.close(notes.id) }
         w.calls.removeAll()
         _ = open(e, notes)
@@ -4061,7 +4228,7 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL)) {
         let p = pid(w, "com.apple.FaceTime")
         check("dock for full screen, a UIKit app still unable: its exit waited for, then started again with no Dock icon (a new process), shown in window mode",
               r == .shown(faceTime.id, placed: true) && e.mode(of: faceTime.id) == .window && w.apps[p]?.policy == .accessory
-              && w.calls.filter { $0 == "launch com.apple.FaceTime" }.count == 2 && w.calls.filter { $0 == "dock com.apple.FaceTime" }.count == 1
+              && w.calls.filter { $0 == "launch com.apple.FaceTime" }.count == 2 && w.calls.filter { $0 == "dock com.apple.FaceTime" }.count == 2
               && w.apps.values.filter { $0.bundle == "com.apple.FaceTime" }.count == 1, "\(String(describing: r)) \(w.calls)")
         check("dock for full screen, a UIKit app still unable: never a failure said", !events.contains { if case .failed = $0 { return true }; return false }, "\(events)")
         hostRun { await e.close(faceTime.id) }

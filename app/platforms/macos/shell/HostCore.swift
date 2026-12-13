@@ -236,16 +236,17 @@ nonisolated final class HostCore: @unchecked Sendable {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: url, options: .atomic)
     }
-    func startsDocked(_ bundle: String, version: String?, hideFromDock: Bool) -> Bool {
-        call(["type": "startsDocked", "bundle": bundle, "version": version as Any? ?? NSNull(), "hideFromDock": hideFromDock])["docked"] as? Bool ?? false
+    func dockLaunch(_ bundle: String, version: String?, hideFromDock: Bool) -> (docked: Bool, trial: Bool) {
+        let plan = call(["type": "startsDocked", "bundle": bundle, "version": version as Any? ?? NSNull(), "hideFromDock": hideFromDock])
+        return (plan["docked"] as? Bool ?? false, plan["trial"] as? Bool ?? false)
     }
     func giveDockIcon(_ bundle: String, version: String?, launchedByMargin: Bool, dockless: Bool, window w: HostWindow) -> Bool {
         let facts: [String: Any] = ["app": true, "launchedByMargin": launchedByMargin, "dockless": dockless, "canFullScreen": w.canFullScreen,
                                     "resizable": w.resizable, "zoomable": w.zoomable, "minimized": w.minimized]
         return call(["type": "giveDockIcon", "bundle": bundle, "version": version as Any? ?? NSNull(), "facts": facts])["give"] as? Bool ?? false
     }
-    func dockedResult(_ bundle: String, version: String, needs: Bool) -> Bool {
-        call(["type": "dockedResult", "bundle": bundle, "version": version, "needs": needs])["remembered"] as? Bool ?? false
+    func dockedResult(_ bundle: String, version: String, needs: Bool, testedAtLaunch: Bool) -> Bool {
+        call(["type": "dockedResult", "bundle": bundle, "version": version, "needs": needs, "testedAtLaunch": testedAtLaunch])["remembered"] as? Bool ?? false
     }
 
     // minimums.json beside routes.json: read at launch, written after a change (as the routes are; the core's JSON).
@@ -1145,6 +1146,7 @@ nonisolated extension HostCore {
                          "reopenAfter": o.reopenAfter, "reopen": o.reopenWait, "every": o.every],
                "now": now])["run"] as? NSNumber)?.uint64Value ?? 0
     }
+    func acquireEnd(_ run: UInt64) { _ = call(["type": "acquireEnd", "run": run]) }
     func acquireNext(_ run: UInt64, facts: [String: Any]) -> [String: Any] {
         call(["type": "acquireNext", "run": run, "facts": facts])
     }

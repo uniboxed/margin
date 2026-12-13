@@ -113,9 +113,7 @@ nonisolated enum HostStep: String, Sendable, Codable {
     case quit
     case windowMode = "window mode" // its window into Margin's Space as a window (one that can't go full screen)
     case superseded // its first open given up while its window was awaited: another item was picked in the meantime
-    // Given its Dock icon for full screen and still unable (docked.rs): quit and opened again with none (an app with a Dock
-    // icon whose window can't go full screen isn't shown in Margin's full-screen Space: seen 2026-11-28). Never said:
-    // the open goes on at once.
+    // Internal retry with a different launch policy. Keep its original wire value.
     case redock = "opened again with no Dock icon"
     // Its app has only minimized windows (Tirth, 2026-12-03): not shown; Margin's window says so (margin-core
     // session/minimized.rs), with Show it here when Accessibility can bring the window back (`minimized`), else not.
@@ -173,6 +171,12 @@ nonisolated struct HostApp: Equatable, Sendable {
     let pid: pid_t
     let bundleId: String
     let launchedAt: Double?
+
+    // LaunchServices can refine the launch time while an application starts.
+    func matches(_ current: HostApp?) -> Bool {
+        guard let current, current.pid == pid, current.bundleId == bundleId else { return false }
+        return HostExits.sameLaunch(launchedAt, current.launchedAt)
+    }
 }
 
 // One of an app's windows, as Accessibility lists it (a standard window, or one whose AXFullScreen is settable).
@@ -186,7 +190,8 @@ nonisolated struct HostWindow: Equatable, Sendable {
     // the subrole can't tell (seen 2026-11-28, the real-screen suite's implicitFullScreen).
     var zoomable = true
     var minimized = false
-    var role: String? = nil // its role and subrole, when found by its number (for the log)
+    var role: String? = nil // its role and subrole, when found by its number
+    var modal = false // a dialog confirmed modal by Accessibility
 }
 
 // A Safari window a profile's copy made for Margin (its `newWindow` answer): the copy's id for it, and its bounds as

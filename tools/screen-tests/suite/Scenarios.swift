@@ -18,12 +18,13 @@ struct Desired: Equatable {
   var framed = false
   var auxiliary = false
   var attachedStrip = false
+  var clippedStrip = false
   // A read within this long of the copy's last line saying it (its own change: a window replaced) isn't counted: the
   // design leaves the moment between an app's change and its adoption to the app ("never fight the app").
   var settles: (String, Double)? = nil
-  static func == (a: Desired, b: Desired) -> Bool { a.target == b.target && a.framed == b.framed && a.auxiliary == b.auxiliary && a.attachedStrip == b.attachedStrip && a.settles?.0 == b.settles?.0 && a.settles?.1 == b.settles?.1 }
+  static func == (a: Desired, b: Desired) -> Bool { a.target == b.target && a.framed == b.framed && a.auxiliary == b.auxiliary && a.attachedStrip == b.attachedStrip && a.clippedStrip == b.clippedStrip && a.settles?.0 == b.settles?.0 && a.settles?.1 == b.settles?.1 }
   var text: String {
-    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; \(attachedStrip ? "only its attached toolbar row" : "no strip"); the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
+    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; \(clippedStrip ? "title row aligned with the page" : attachedStrip ? "only its attached toolbar row" : "no strip"); the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
   }
 }
 enum Expect: Equatable {
@@ -109,6 +110,7 @@ enum Step: Equatable {
   case panesActiveCrash(Int, Int)                 // Margin killed: the kept one still active; opened again: let go first
   // a close's question revealed (Asks.swift; DECISIONS.md "A close's window revealed on the Mac")
   case asksSwitches(Int, String)                  // the copy's `asks` switch, NSQuitAlwaysKeepsWindows NO in its own defaults
+  case asksLaunch(Int)
   case asksQuestionUp(Int)                        // its question up by itself (asks now)
   case asksClose(Int, atOnce: Bool)               // its row closed from Margin: revealed in front with its keys, the next item under it
   case asksAnswer(Int, String, quits: Bool)       // a button of its question pressed (Accessibility, its own window)
@@ -181,6 +183,7 @@ enum Step: Equatable {
     case .panesActiveQuit(let a, let b): return "panes active: quit Margin with Chameleon \(a) and \(b) in a split: Margin's `(Margin quits` let-go line, the kept copy's own resign logged before it's quit"
     case .panesActiveCrash(let a, let b): return "panes active: Margin killed (SIGKILL) with Chameleon \(a) and \(b) in a split: the kept copy still says it's active; Margin opened again: `a crashed Margin kept 1 app active: 1 let go`, the copy's resign logged before its quit"
     case .asksSwitches(let n, let mode): return "Chameleon \(n)'s switches: asks=\(mode) (\(asksText(mode))); NSQuitAlwaysKeepsWindows NO in its own defaults (macOS's default, whatever the person's: Margin's close presses its close button before its quit)"
+    case .asksLaunch(let n): return "host Chameleon \(n) once, leave its launch alert up for 15 s, check it in the page, press Cancel only in that copy and wait for its main window"
     case .asksQuestionUp(let n): return "Chameleon \(n)'s question up by itself (asks now: its own log says it, its sheet on screen), before Margin's close"
     case .asksClose(let n, let atOnce): return "close Chameleon \(n)'s row from Margin (dev hook `ui tab.close` with its item, as the row's menu): Margin says it revealed its window \(atOnce ? "at once (its app asking as its row closes), its close never pressed" : "after its close's one press (its question then up)"); its window in front of Margin's window and of every hosted window in the window server's order, in Margin's Space, its question on screen, its app the front one; the next item (another copy) shown under it at the page area; its row gone from the sidebar (dev hook `say: row`)"
     case .asksAnswer(let n, let b, let q): return "press \"\(b)\" in Chameleon \(n)'s question (Accessibility, only in its own window): \(q ? "its window closed, its app quit, never hosted again" : "its window left where it is, in front with its keys, its question gone, its app never asked to quit; Margin says it left it to the person")"
@@ -220,7 +223,7 @@ let core = Scenario(name: "core", title: "check10's steps: Margin's window in fr
 let hold = behaviourHold
 func behaviour(_ b: BehaviourScenario) -> Scenario {
   let n = b.copy
-  let d = Desired(target: .copy(n), framed: b.outcome.framed, auxiliary: b.outcome.auxiliary, attachedStrip: b.parsed.strip == .attached, settles: b.outcome.settles.map { ($0.line, $0.seconds) })
+  let d = Desired(target: .copy(n), framed: b.outcome.framed, auxiliary: b.outcome.auxiliary, attachedStrip: b.parsed.strip == .attached, clippedStrip: b.parsed.strip == .clipped, settles: b.outcome.settles.map { ($0.line, $0.seconds) })
   // (It read its switches: its launch line names them, as Switches.swift writes them.)
   let on = b.parsed.on.joined(separator: " ")
   func steps(_ s: BehaviourStep) -> [Step] {
@@ -238,7 +241,9 @@ func behaviour(_ b: BehaviourScenario) -> Scenario {
     case .expectRunning: return [.expect(.running(.copy(n), true))]
     case .showAgain(let ms): return [.show(.copy(n), maxMs: ms)]
     case .askExtraWindow: return [.trigger(n)]
-    case .holdDesired(let secs): return [.hold(.desired(d), seconds: secs)]
+    case .holdDesired(let secs):
+      let last = b.then.contains(.expectDocument) ? Desired(target: .copy(n)) : d
+      return [.hold(.desired(last), seconds: secs)]
     case .expectItemClosed: return [.expect(.itemClosed(n))]
     case .forget: return [.forget(.copy(n))]
     }
@@ -475,12 +480,17 @@ let panesActiveCrashScenario = Scenario(name: "panes-active-crash", title: "Marg
 // revealed window is up: left alone. Its question's buttons pressed by Accessibility, only in Chameleon's own window.
 func asksText(_ mode: String) -> String {
   switch ChameleonSwitches.parse(["asks": mode]).asks {
+  case .launch?: return "its first window waits for a question"
   case .sheet?: return "its close answered with a \"Save changes?\" sheet"
   case .app?: return "its close answered with a \"Save changes?\" app-modal alert"
   case .now(let s)?: return "a \"Save changes?\" sheet already up \(Int(s)) s after its first show"
   case nil: return "unread"
   }
 }
+let asksLaunch = Scenario(name: "asks-launch", title: "an application asks a question before making its first window", copies: [3], steps: [
+  .setSwitches(3, ["asks": "launch"]), .openMargin, .asksLaunch(3), .expect(.said(3, " on asks=launch")),
+  .expect(.desired(Desired(target: .copy(3)))), .hold(.desired(Desired(target: .copy(3))), seconds: hold), .forget(.copy(3)),
+], estimate: 90)
 let asksSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 and 2 hosted plain (the items a close shows next)", copies: [1, 2], steps: [
   .setSwitches(1, [:]), .setSwitches(2, [:]), .openMargin, .host(.copy(1)), .host(.copy(2)), .expect(.desired(Desired(target: .copy(2)))),
 ], estimate: 55)
@@ -512,11 +522,16 @@ func parts(realApps withReal: Bool) -> [Part] {
   // (As many parts as 6 minutes each need, in order: room under the 10-minute limit for slow log reads.)
   let room = 360 - behaviourSetup.estimate
   var chunk: [Scenario] = [], budget = 0.0
-  for s in behaviours {
+  // Exercise the launch regressions together in one idle session with one restore.
+  let startup = ["launchFullScreen", "createOnActivation", "replacesWindow-startup", "replacesWindow-chooser", "clipped-strip", "attached-strip"]
+  for s in behaviours where !startup.contains(s.name) {
     if budget + s.estimate > room, !chunk.isEmpty { out.append(Part(name: "behaviours-\(out.count)", scenarios: [behaviourSetup] + chunk, realApps: false)); chunk = []; budget = 0 }
     chunk.append(s); budget += s.estimate
   }
   if !chunk.isEmpty { out.append(Part(name: "behaviours-\(out.count)", scenarios: [behaviourSetup] + chunk, realApps: false)) }
+  let launches = startup.map { name in behaviours.first { $0.name == name }! }
+  out.append(Part(name: "app-question", scenarios: [asksLaunch], realApps: false))
+  out.append(Part(name: "app-startup", scenarios: [behaviourSetup] + launches, realApps: false))
   out.append(Part(name: "live-resize", scenarios: [liveResize], realApps: false))
   out.append(Part(name: "live-resize-crash", scenarios: [liveResizeCrash], realApps: false))
   out.append(Part(name: "live-resize-min", scenarios: [liveResizeMin], realApps: false))

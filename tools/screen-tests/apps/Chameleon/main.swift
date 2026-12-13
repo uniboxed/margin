@@ -91,7 +91,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     var fullScreenQueue: [NSWindow] = []
     var primeDone = false
     // `asks`: its work unsaved until a Save or Don't Save; the question up now (one at a time).
-    var unsaved = switches.asks != nil
+    var unsaved = switches.asks != nil && switches.asks != .launch
     var question: NSAlert?
 
     var screenFrame: CGRect { NSScreen.screens.first?.frame ?? CGRect(x: 0, y: 0, width: 1512, height: 982) }
@@ -112,7 +112,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         w.title = "\(copyName) \(kind.rawValue)"
         w.isReleasedWhenClosed = false
         w.delegate = self
-        w.collectionBehavior = switches.noFullScreen && !choseDocument ? [.fullScreenNone] : switches.implicitFullScreen ? [] : [.fullScreenPrimary]
+        let refusesFullScreen = switches.noFullScreen || (switches.launchFullScreen && NSApp.activationPolicy() != .regular)
+        w.collectionBehavior = refusesFullScreen && !choseDocument ? [.fullScreenNone] : switches.implicitFullScreen ? [] : [.fullScreenPrimary]
         let tb = NSToolbar(identifier: "chameleon-\(kind.rawValue)"); tb.delegate = self; tb.displayMode = .iconOnly; w.toolbar = tb; w.toolbarStyle = .unified
         let g = Grid(frame: w.contentView!.bounds); g.label = "\(copyName) \(kind.rawValue)"; g.autoresizingMask = [.width, .height]; w.contentView!.addSubview(g)
         let field = NSTextField(string: ""); field.placeholderString = "type here"; field.frame = NSRect(x: 30, y: 150, width: 320, height: 28); field.delegate = self; g.addSubview(field)
@@ -129,7 +130,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         kinds[ObjectIdentifier(w)] = kind
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: w, queue: .main) { [weak self] _ in self?.occlusion(w) }
         if let exact { w.setFrame(exact, display: false) }
-        clog("window made \(w.windowNumber) kind \(kind.rawValue) frame \(r(topLeft)) subrole \(w.accessibilitySubrole()?.rawValue ?? "-") fullScreenable \(!switches.noFullScreen || choseDocument) resizable \(style.contains(.resizable)) min \(Int(w.minSize.width))x\(Int(w.minSize.height)) minFullScreen \(Int(w.minFullScreenContentSize.width))x\(Int(w.minFullScreenContentSize.height))")
+        clog("window made \(w.windowNumber) kind \(kind.rawValue) frame \(r(topLeft)) subrole \(w.accessibilitySubrole()?.rawValue ?? "-") fullScreenable \(!refusesFullScreen || choseDocument) resizable \(style.contains(.resizable)) min \(Int(w.minSize.width))x\(Int(w.minSize.height)) minFullScreen \(Int(w.minFullScreenContentSize.width))x\(Int(w.minFullScreenContentSize.height))")
         if order { show(w) }
         return w
     }
@@ -176,7 +177,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     // and its question shown; with a question up already, refused (AppKit disables the button under a sheet, not under
     // an app-modal alert). Every ask logged, so the suite counts the presses.
     func windowShouldClose(_ w: NSWindow) -> Bool {
-        guard let asks = switches.asks, kinds[ObjectIdentifier(w)] == .main else { return true }
+        guard let asks = switches.asks, asks != .launch, kinds[ObjectIdentifier(w)] == .main else { return true }
         clog("asks: close asked window \(w.windowNumber) (unsaved \(unsaved), question \(question == nil ? "none" : "up"))")
         guard unsaved else { return true }
         if question != nil { clog("asks: close refused: its question is up"); return false }
@@ -205,6 +206,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         let i = r.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         let title = ChameleonSwitches.asksButtons.indices.contains(i) ? ChameleonSwitches.asksButtons[i].title : "response \(r.rawValue)"
         clog("asks: answered \(title) (\(why))")
+        if why == "launch" {
+            if main == nil { makeWindow(.main, index: 0) }
+            return
+        }
         let cancelled = title == "Cancel"
         if !cancelled { unsaved = false }
         if why == "quit" { NSApp.reply(toApplicationShouldTerminate: !cancelled); return }
@@ -226,6 +231,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
             fullScreenQueue = zip(windows, r.fullScreen).filter { $0.1 }.map { $0.0 }
             nextFullScreen()
             if priming, fullScreenQueue.isEmpty { primeQuit() }
+        } else if switches.asks == .launch {
+            ask("launch", on: nil, appModal: true)
+        } else if switches.ordersOut == .createOnActivation {
+            if NSApp.isActive, main == nil { makeWindow(.main, index: 0) }
         } else if switches.restore != nil, restored > 0 {
             clog("restore: \(restored) window(s) restored by AppKit")
             for w in windows where !w.isVisible { show(w) }
@@ -337,7 +346,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     }
     func attachStrip(to parent: NSWindow) {
         guard strip == nil else { return }
-        let f = ChameleonSwitches.attachedFrame(parent.frame, flipped: false)
+        let f = switches.strip == .clipped ? ChameleonSwitches.titleFrame(parent.frame, flipped: false, clipped: true)
+            : ChameleonSwitches.attachedFrame(parent.frame, flipped: false)
         let x = NSWindow(contentRect: f, styleMask: .borderless, backing: .buffered, defer: false)
         x.isReleasedWhenClosed = false
         x.collectionBehavior = [.fullScreenAuxiliary]
@@ -429,11 +439,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         clog("reopen asked (visible windows \(flag), main \(main.map { "\($0.windowNumber) visible \($0.isVisible)" } ?? "none"), hidden \(NSApp.isHidden), active \(NSApp.isActive))")
+        if switches.ordersOut == .createOnActivation || question != nil { return false }
         if let m = main { if !m.isVisible { orderedOutByMe.remove(ObjectIdentifier(m)); show(m) } } else { makeWindow(.main, index: 0) }
         return false
     }
     func applicationDidBecomeActive(_ n: Notification) {
         clog("appDidBecomeActive")
+        if switches.ordersOut == .createOnActivation, main == nil { makeWindow(.main, index: 0) }
         guard let m = main, !m.isVisible else { return }
         if switches.ordersOut == .untilActive || orderedOutByMe.contains(ObjectIdentifier(m)) {
             orderedOutByMe.remove(ObjectIdentifier(m))
@@ -453,7 +465,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     func windowDidResize(_ n: Notification) {
         let w = n.object as! NSWindow
         if let strip, strip.parent === w {
-            strip.setFrame(ChameleonSwitches.attachedFrame(w.frame, flipped: false), display: true)
+            let f = switches.strip == .clipped ? ChameleonSwitches.titleFrame(w.frame, flipped: false, clipped: false)
+                : ChameleonSwitches.attachedFrame(w.frame, flipped: false)
+            strip.setFrame(f, display: true)
         }
         clog("didResize \(w.windowNumber) \(Int(w.frame.width))x\(Int(w.frame.height)) live=\(w.inLiveResize)")
     }
@@ -466,6 +480,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         let w = n.object as! NSWindow
         clog("didEnterFullScreen \(w.windowNumber)")
         if switches.strip == .attached, kinds[ObjectIdentifier(w)] == .main { attachStrip(to: w) }
+        if switches.strip == .clipped, kinds[ObjectIdentifier(w)] == .main {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self, weak w] in
+                if let w, w.styleMask.contains(.fullScreen) { self?.attachStrip(to: w) }
+            }
+        }
         if case .onFullScreen? = switches.strip, kinds[ObjectIdentifier(w)] == .main {
             if stripLingering { closeStrip("the next full screen") }
             makeStrip("its window in full screen")

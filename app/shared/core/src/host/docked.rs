@@ -4,10 +4,9 @@
 //! app first: Music, Calculator's kind, App Store, Reminders…; Maps, Weather, Photos allow it themselves). Such an app is
 //! given its Dock icon in place (LaunchServices' open of the running app makes it a regular one at once, and AppKit
 //! asks again at every full-screen request), shown full screen, and remembered per version of it, so from the next
-//! start on it's started with its Dock icon and goes full screen as fast as any app. One whose window still can't go
-//! full screen with its Dock icon (its own setting switches full screen off: nothing outside the app can tell before)
-//! is quit and opened again with none (macOS doesn't show a Dock app's window that can't go full screen in Margin's
-//! full-screen Space), remembered, and never given it again at that version (window mode, as before).
+//! start on it's started with its Dock icon. Some apps decide this only at launch. A failed promotion in place
+//! is provisional until a normal launch confirms it. A confirmed negative uses the dockless window route from
+//! then on at that version. The OS side guards any restart by ownership, other windows and pending questions.
 //!
 //! The person's setting (Settings › Apps, "Hide apps from the Dock when Margin opens them", on by default) is the rule's
 //! first input: off, every app Margin starts is started with its Dock icon, as any app.
@@ -25,9 +24,10 @@ use serde_json::Value;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DockedApp {
     pub version: String,
-    /// True: its windows go full screen only with its Dock icon (started with it). False: given it once, its window
-    /// still couldn't go full screen (never given it again).
     pub needs: bool,
+    /// Old negatives came from changing the policy of a running process. They get one normal launch.
+    #[serde(default, rename = "testedAtLaunch", skip_serializing_if = "std::ops::Not::not")]
+    pub tested_at_launch: bool,
 }
 
 /// Every app's entry, by its bundle id.
@@ -77,15 +77,19 @@ impl DockedApps {
         Some(e.needs)
     }
 
-    /// Whether `app` (its version on disk: `version`, None when unread) is started with its Dock icon: every app when
-    /// the person doesn't hide apps from the Dock (`hide_from_dock` false), else one known to need it at that version.
-    pub fn starts_docked(&self, app: &str, version: Option<&str>, hide_from_dock: bool) -> bool {
-        !hide_from_dock || (version.is_some() && self.known(app, version) == Some(true))
+    pub fn needs_trial(&self, app: &str, version: Option<&str>) -> bool {
+        self.by_app.get(app).is_some_and(|e| !e.needs && !e.tested_at_launch && version == Some(e.version.as_str()))
     }
 
-    /// What its Dock icon did for `app` at `version`. True: new (the caller saves the file and says it).
-    pub fn remember(&mut self, app: &str, version: &str, needs: bool) -> bool {
-        let e = DockedApp { version: version.to_string(), needs };
+    pub fn starts_docked(&self, app: &str, version: Option<&str>, hide_from_dock: bool) -> bool {
+        !hide_from_dock
+            || (version.is_some() && self.known(app, version) == Some(true))
+            || self.needs_trial(app, version)
+    }
+
+    /// A successful promotion is sufficient. Only a negative needs its launch context saved.
+    pub fn remember(&mut self, app: &str, version: &str, needs: bool, tested_at_launch: bool) -> bool {
+        let e = DockedApp { version: version.to_string(), needs, tested_at_launch: !needs && tested_at_launch };
         if self.by_app.get(app) == Some(&e) {
             return false;
         }
@@ -142,6 +146,21 @@ mod tests {
     }
 
     #[test]
+    fn a_negative_from_promotion_is_provisional_until_a_normal_launch() {
+        let mut d = DockedApps::load(&json!({"app": {"version": "1", "needs": false}})).unwrap();
+        assert!(d.needs_trial("app", Some("1")));
+        assert!(d.starts_docked("app", Some("1"), true));
+        assert!(!d.needs_trial("app", None));
+        assert!(!d.starts_docked("app", Some("2"), true));
+        assert!(!d.remember("app", "1", false, false));
+        assert!(d.remember("app", "1", false, true));
+        let d = DockedApps::load(&d.to_json()).unwrap();
+        assert!(!d.starts_docked("app", Some("1"), true));
+        assert!(d.starts_docked("app", Some("1"), false));
+        assert!(!d.give_dock_icon("app", Some("1"), &music()));
+    }
+
+    #[test]
     fn remembered_per_version() {
         let mut d = DockedApps::default();
         assert!(!d.starts_docked("com.apple.Music", Some("1.6"), true), "nothing known: no Dock icon");
@@ -150,13 +169,13 @@ mod tests {
             "apps not hidden from the Dock: every app with its icon"
         );
         assert!(d.starts_docked("com.apple.Safari", None, false), "any app, its version read or not");
-        assert!(d.remember("com.apple.Music", "1.6", true));
-        assert!(!d.remember("com.apple.Music", "1.6", true), "the same: not kept again");
+        assert!(d.remember("com.apple.Music", "1.6", true, true));
+        assert!(!d.remember("com.apple.Music", "1.6", true, true), "the same: not kept again");
         assert!(d.starts_docked("com.apple.Music", Some("1.6"), true));
         assert!(!d.starts_docked("com.apple.Music", Some("1.7"), true), "another version: learnt again");
         assert!(!d.starts_docked("com.apple.Music", None, true), "its version unread: as before");
         // Given it once and still unable: never given it again for that version, and never started with it.
-        assert!(d.remember("com.example.Odd", "2", false));
+        assert!(d.remember("com.example.Odd", "2", false, true));
         assert!(!d.give_dock_icon("com.example.Odd", Some("2"), &music()));
         assert!(!d.starts_docked("com.example.Odd", Some("2"), true));
         assert!(d.give_dock_icon("com.example.Odd", Some("3"), &music()), "a new version: tried again");
@@ -165,12 +184,12 @@ mod tests {
     #[test]
     fn the_file() {
         let mut d = DockedApps::default();
-        d.remember("com.apple.Music", "1.6 (16)", true);
-        d.remember("com.example.Odd", "2", false);
+        d.remember("com.apple.Music", "1.6 (16)", true, true);
+        d.remember("com.example.Odd", "2", false, true);
         let v = d.to_json();
         assert_eq!(
             v,
-            json!({"com.apple.Music": {"version": "1.6 (16)", "needs": true}, "com.example.Odd": {"version": "2", "needs": false}})
+            json!({"com.apple.Music": {"version": "1.6 (16)", "needs": true}, "com.example.Odd": {"version": "2", "needs": false, "testedAtLaunch": true}})
         );
         assert_eq!(DockedApps::load(&v), Some(d));
         for bad in [json!({"a": {"version": "1"}}), json!({"a": {"version": 1, "needs": true}}), json!([1]), json!("x")]

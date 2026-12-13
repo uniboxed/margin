@@ -65,6 +65,31 @@ func questionWindows(_ pid: pid_t, main: Int) -> [Win] {
 }
 
 extension Runner {
+  // The first document must follow the person's answer within the same selection. Only
+  // operate on the disposable copy's own alert, after observing it untouched past reopen.
+  func checkLaunchQuestion(_ n: Int, since start: Date) {
+    let label = "launch question in Chameleon \(n)"
+    guard canPost, spin(5, { questionUp(n) }), let a = copyApp(n) else {
+      return step(label, false, "no accessible question")
+    }
+    let pid = a.processIdentifier
+    // Deliberately leave it unanswered beyond the ordinary 12-second first-window wait.
+    for _ in 0..<5 { spin(3); gate(label) }
+    let page = rectIn(front(), "page area")
+    let q = questionWindows(pid, main: 0)
+    let aligned = q.contains { w in
+      page?.contains(w.r) == true && spacesOf(w.n) == [marginSpace] && revealedNow(n, w.n).ok
+    }
+    let untouched = questionUp(n) && copySaid(n, "reopen asked") == 0 && quitAskedSince(n, start).isEmpty
+    step(label, aligned && untouched,
+         "untouched \(untouched), page \(rect(page)), windows \(windowsOf(pid).map { "#\($0.n) \(rect($0.r)) layer \($0.layer) alpha \($0.alpha) spaces \($0.spaces) on \($0.on)" }), front \(NSWorkspace.shared.frontmostApplication?.processIdentifier == pid)")
+    guard questionUp(n), copyApp(n)?.processIdentifier == pid else { return }
+    gate("answering \(label)")
+    let press = pressAsksButton(pid, "Cancel")
+    let answered = press.ok && spin(3) { copySaid(n, "asks: answered Cancel (launch)") == 1 }
+    step("the same copy continues after Cancel", answered && copyApp(n)?.processIdentifier == pid, press.text)
+  }
+
   // The copy shown in Margin's page area now (its window on screen in Margin's Space at the page area), but `n`.
   func shownCopy(except n: Int) -> (n: Int, window: Int)? {
     guard let page = rectIn(front(), "page area") else { return nil }
@@ -241,8 +266,7 @@ extension Runner {
     guard let st = asksClosed[n], let a = copyApp(n) else { return step(name, false, "Chameleon \(n) isn't running or its row wasn't closed") }
     let pid = a.processIdentifier
     let mark = LogMark(), t = Date()
-    m.terminate()
-    let quit = spin(25) { self.m.isTerminated }
+    let quit = quitMarginAndWait(m)
     spin(8) { others.allSatisfy { copyApp($0) == nil } }
     spin(2.0)
     let alive = copyApp(n)?.processIdentifier == pid && kill(pid, 0) == 0

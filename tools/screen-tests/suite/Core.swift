@@ -572,8 +572,7 @@ final class Runner {
     let last = match(f, #", last (\S+)"#)?.first ?? "?"
     guard last == "app:\(copy(n).id)" else { return skip("R Margin opened again with its last item", "the item Margin would show by itself isn't Chameleon \(n) (its dev hook says: last \(last)): Margin not opened again, nothing of the person's shown") }
     let oldPid = m.processIdentifier
-    m.terminate()
-    guard spin(25, { m.isTerminated }) else { restore("Margin didn't quit for the relaunch"); exit(10) }
+    guard quitMarginAndWait(m) else { restore("Margin didn't quit for the relaunch"); exit(10) }
     guard spin(10, { kill(oldPid, 0) != 0 && app(marginId) == nil }) else { restore("the Margin that quit was still there 10 s later"); exit(10) }
     spin(2)
     spin(6) { copies.allSatisfy { app($0.id) == nil } } // (Margin's quit quits the apps it started)

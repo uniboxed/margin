@@ -169,6 +169,17 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 `npm run test:screen` (tools/screen-tests/README.md): Margin hosting the behaviour test app, Chameleon, on the real window server, one scenario per behaviour class of docs/HOSTING-CORE.md plus check10's steps; opt-in, the person's own apps (`-- --real-apps`). Required before every install; never in CI. It refuses to start unless the Mac has been idle 180 s and isn't locked, prints its whole plan first, stops at the first sign of the person and puts everything back (Margin's defaults, the test apps removed, the starting Space). `-- --dry-run` prints the plan and touches nothing. Each part runs under a hard 10-minute limit; all the Chameleon parts take about half an hour. Many behaviour scenarios fail against today's engine: that's the baseline the reconciler turns green. Rule: a real-screen bug isn't fixed until its behaviour class exists in Chameleon, the stand-in world (`app/platforms/macos/shell/tests/behaviour-world.swift`) and the suite, and the suite fails without the fix. The behaviour scenarios are defined once for both worlds, in `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift`: one added there is played by the real-screen suite and by the off-screen stand-in tests (`host-behaviour-tests.swift`, `tools/app-tests/run.sh unit`) alike.
 
+### Starting hosted apps on Mac
+
+- [ ] With a page toolbar, open a resizable app from a cold start, then close and reopen it.
+  Check the whole title row and controls on the built-in and external displays. Resize the sidebar.
+- [ ] From a project chooser or splash, open a temporary document. Check it fills the page without a second selection.
+- [ ] Leave a first-run question up for 15 seconds. Check the app has the keys and the question stays visible.
+  Answer it and check the first document lands in the page. On a separate run switch away while the alert is up.
+  The question must remain unanswered and its app must stay open.
+- [ ] Check an app started separately goes back to its desktop when its Margin row closes. Keep any second document
+  and background service running. Check a fixed-size app stays inside the page at its supported size.
+
 ### Page toolbar in Safari on Mac
 
 - [ ] With the sidebar pinned, turn the page toolbar on and off, then enter and exit Developer Mode. Check that the sidebar toggle stays at the same spot in the sidebar header, appears only once and works after revealing an auto-hidden sidebar. Try both sides and a narrow window.
