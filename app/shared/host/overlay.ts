@@ -560,8 +560,8 @@ const materials = createMaterials((on) => post('appearance', { system: on }), kn
 /** A package's files as bytes (the app sends each as base64). Throws: one isn't readable. */
 const filesOf = (pkg: any): { [k: string]: Uint8Array<ArrayBuffer> } => Object.fromEntries(Object.entries(pkg.files ?? {}).map(([p, b64]) => [p, decode(String(b64))]));
 // Read the selected package once. Normally wait for the cover so the read
-// doesn't cost a frame under the fingers. With a confirmed local page we
-// can draw its form after lift while the outgoing sidebar is settling.
+// doesn't cost a frame under the fingers. After lift the confirmed page
+// can draw its toolbar and local form while the old sidebar settles.
 let early: { pkg: any, key: string | null, read: ReturnType<typeof loadTheme> | null, materials: boolean } | null = null;
 function readEarly(pkg: any) {
   if (early?.pkg === pkg) return;
@@ -570,24 +570,23 @@ function readEarly(pkg: any) {
   early = { pkg, key: settingsKey(pkg), read: null, materials: false };
 }
 /** The theme to come read now (none: nothing to read, or read already). */
-function startEarly(forSettings = false) {
+function startEarly(forPage = false) {
   const e = early;
-  if (!e || e.read || (!forSettings && swipeComing())) return;
+  if (!e || e.read || (!forPage && swipeComing())) return;
   let files: ReturnType<typeof filesOf>;
   try { files = filesOf(e.pkg); } catch { early = null; return; }
   e.materials = knowsMaterials();
   e.read = loadTheme({ manifest: e.pkg.manifest, html: e.pkg.html, css: e.pkg.css, files }, { document, settings: ownSettings(e.pkg) });
-  if (!forSettings) { void e.read.catch(() => {}); return; }
+  if (!forPage) { void e.read.catch(() => {}); return; }
   void e.read.then(loaded => {
-    if (early === e && loaded.ok && loaded.id === e.pkg.id && e.key === settingsKey(e.pkg)) runtime?.showSettings(loaded);
-  }).catch(() => log('warn', 'Settings will open with the full theme.'));
+    if (early === e && loaded.ok && loaded.id === e.pkg.id && e.key === settingsKey(e.pkg)) runtime?.showIncoming(loaded);
+  }).catch(() => log('warn', 'Page controls will open with the full theme.'));
 }
 
-// A local page can take its slot while the old sidebar finishes sliding. Only
-// the selected theme is read, and mount consumes the same checked package.
-function startSettings() {
+// Only the selected theme is read, and mount consumes the same checked package.
+function startIncoming() {
   if (!early || early.read || fingersMoving || fingersResting || !PACKAGE_THEMES.includes(early.pkg.id)) return;
-  if (runtime?.needsSettings(early.pkg.id) && sliding()) startEarly(true);
+  if (runtime?.needsIncoming(early.pkg.id) && (sliding() || swipeRun())) startEarly(true);
 }
 function takeEarly(pkg: any) {
   const e = early;
@@ -1473,7 +1472,7 @@ function onMessage(msg: any) {
       if (host?.getState()) {
         readEarly(msg.theme);
         swapsPending++;
-        startSettings();
+        startIncoming();
         // (Each swap over: drawn again, so a page waiting for a theme that turned out drawn already isn't left waiting.)
         mounting = mounting.then(() => swapTheme(msg.theme)).finally(() => { swapsPending--; if (!swapsPending) runtime?.render(); });
       }
@@ -1708,7 +1707,7 @@ document.addEventListener('focusout', (e) => {
       const moves = typeof msg.dx === 'number' && typeof msg.n === 'number' && Array.isArray(msg.tail)
         ? { dx: msg.dx, dy: Number(msg.dy) || 0, n: msg.n, up: Number(msg.up), tail: msg.tail.filter((p: unknown) => Array.isArray(p) && p.length === 2).map((p: number[]) => [Number(p[0]), Number(p[1])] as [number, number]) } : undefined;
       if (phase) document.dispatchEvent(new CustomEvent('m-wheel-phase', { detail: { phase, at, moves } }));
-      if (early && phase === 'ended') startSettings();
+      if (early && phase === 'ended') startIncoming();
       return;
     }
     // The device a gesture over Margin's UI comes from (MarginWindowController.tellPointer): Edit Theme Color's ticks
@@ -1719,7 +1718,7 @@ document.addEventListener('focusout', (e) => {
     timed('taking the app\'s word', cause, () => {
       const before = !!host?.getState();
       host?.receive(msg);
-      if (early && (msg?.type === 'marginPage' || msg?.type === 'pageHosted' || msg?.type === 'state' || msg?.type === 'pageState')) startSettings();
+      if (early && (msg?.type === 'marginPage' || msg?.type === 'pageHosted' || msg?.type === 'state' || msg?.type === 'pageState')) startIncoming();
       if (hostedWaiters.size && (msg?.type === 'pageHosted' || msg?.type === 'marginPage') && localSettings()) wakeHostedWaiters();
       // A notice about one tab's page goes once another tab is in front.
       if (msg?.type === 'windows' || msg?.type === 'state' || msg?.type === 'changes') notices.front(host?.frontTabId ?? null);

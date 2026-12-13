@@ -22,9 +22,12 @@ const work = themePackage('pixel');
 
 function stored(local: boolean) {
   const s = smallState();
-  Object.assign(s.settings, { pageToolbar: true, sidebarPinnedOpen: true });
-  Object.assign(s.spaces[0], { theme: home.id });
-  Object.assign(s.spaces[1], { theme: work.id });
+  Object.assign(s.settings, {
+    pageToolbar: true, sidebarPinnedOpen: true,
+    toolbarPins: ['personal', 'office'].map(profile => JSON.stringify({ profile, name: profile, id: profile })),
+  });
+  Object.assign(s.spaces[0], { theme: home.id, profile: 'personal' });
+  Object.assign(s.spaces[1], { theme: work.id, profile: 'office' });
   s.activeSpaceByWindow[W] = local ? 'work' : 'home';
   s.tabs[13].active = !local;
   Object.assign(s.tabs[21], { active: local, url: 'margin://settings', title: 'Settings' });
@@ -60,6 +63,21 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       }, { state: stored(false), theme: home, windowId: W });
       await page.addScriptTag({ content: script });
       await page.waitForFunction(() => (window as any).ready);
+      const bar = page.getByRole('toolbar', { name: 'Page toolbar' });
+      const appearance = () => bar.evaluate(el => {
+        const address = el.querySelector('.m-tool-url')!;
+        const style = getComputedStyle(el);
+        return {
+          address: address.textContent, border: getComputedStyle(address).borderLeftWidth,
+          height: el.getBoundingClientRect().height, color: style.color, background: style.backgroundColor,
+          buttons: [...el.querySelectorAll('button')].map(b => b.getAttribute('aria-label')),
+        };
+      }, undefined, { timeout: 2000 });
+      await page.evaluate(() => (window as any).send('toolbarTint', { tabId: 13, url: 'https://docs.example/x', color: '#182030' }));
+      const website = await appearance();
+      assert.equal(website.address, 'docs.example');
+      assert.equal(website.background, 'rgb(24, 32, 48)');
+      assert.ok(website.buttons.includes('personal') && !website.buttons.includes('office'));
       const begin = (late: boolean) => page.evaluate(({ state, theme, late }) => {
         const w = window as any;
         w.marginApp.setMotion(false);
@@ -74,6 +92,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         w.send('pageState', { state: 'empty' });
         if (late) {
           if (document.querySelector('.settings-page')) throw new Error('Settings appeared with the outgoing theme');
+          if (document.querySelector('m-page-toolbar:not([inert])')) throw new Error('Old controls stayed active while awaiting the package');
           select();
         }
       }, { state: stored(true), theme: work, late });
@@ -84,6 +103,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const form = page.locator('.pixel .settings-page');
       await begin(false);
       await form.waitFor({ timeout: 3000 });
+      const settings = await appearance();
+      assert.equal(settings.address, 'margin://settings');
+      assert.equal(settings.border, '2px');
+      assert.equal(settings.height, 40);
       assert.equal(await form.locator('select').first().inputValue(), work.id);
       assert.equal(await page.evaluate(() => (window as any).marginApp.stats().themeAfterSwipe), work.id);
       // A real edit during the slide belongs to the target, even if its
@@ -102,6 +125,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.equal(await page.locator('.settings-page').count(), 0);
       await finish();
       assert.equal(await page.evaluate(() => (window as any).marginApp.stats().themeDrawn), home.id);
+      assert.deepEqual(await appearance(), website, 'reversing the switch restores the original toolbar');
 
       await begin(true);
       await form.waitFor({ timeout: 3000 });
@@ -118,6 +142,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         w.scrollYBefore = el.querySelector('.settings-pane')!.scrollTop;
       });
       await finish();
+      assert.deepEqual(await appearance(), settings, 'landing must not restyle or resize the Settings toolbar');
       assert.deepEqual(await page.evaluate(() => {
         const w = window as any;
         const pane = document.querySelector('.settings-pane')!;
@@ -132,6 +157,39 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await form.locator('textarea').blur();
       assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((m: any) => m.type === 'updateSettings').map((m: any) => m.payload.patch)),
         [{ neverSleepSites: ['test.example'] }], 'only the new listener saves the field, once');
+
+      // The return to a hosted site can wait longer than the slide. Hold the
+      // sidebar in its old theme and compare the live controls across handoff.
+      await page.evaluate(({ state, theme }) => {
+        const w = window as any;
+        w.sidebar = document.querySelector('m-launcher')!.parentElement!;
+        w.sidebar.classList.add('m-settling');
+        w.marginApp.devDispatch('space.switch', 'home');
+        w.send('state', { state });
+        w.send('theme', { theme });
+        w.send('pageHosted', { on: true });
+        w.send('marginPage', { page: null });
+        w.send('pageState', { state: 'shown' });
+        w.send('hostedFrame', { rect: [260, 40, 1012, 632] });
+      }, { state: stored(false), theme: home });
+      await bar.locator('.m-tool-url').filter({ hasText: 'docs.example' }).waitFor({ timeout: 2000 });
+      assert.equal(await page.evaluate(() => (window as any).marginApp.stats().themeDrawn), work.id);
+      assert.deepEqual(await appearance(), website, 'use the destination layout, profile and cached tint during the slide');
+      await page.evaluate(() => {
+        const w = window as any;
+        w.send('toolbarTint', { tabId: 13, url: 'https://docs.example/x', color: '#103060' });
+        w.send('toolbarTint', { tabId: 21, url: 'https://work.example/', color: '#ffffff' });
+      });
+      const updated = await appearance();
+      assert.equal(updated.background, 'rgb(16, 48, 96)', 'a late tint follows only the current website');
+      assert.notEqual(updated.color, website.color, 'foreground contrast follows the new tint');
+      await bar.getByRole('button', { name: 'personal' }).click({ timeout: 2000 });
+      assert.deepEqual(await page.evaluate(() => (window as any).requests.filter((m: any) => m.type === 'pageTool')
+        .map(({ payload: { action, id, tabId, url } }: any) => ({ action, id, tabId, url }))),
+        [{ action: 'extension', id: 'personal', tabId: 13, url: 'https://docs.example/x' }]);
+      await finish();
+      assert.deepEqual(await appearance(), updated);
+      assert.equal(await bar.count(), 1);
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }
   });

@@ -364,7 +364,12 @@ function readToolbar(page: HTMLElement) {
   const el = page.querySelector(':scope > m-page-toolbar');
   const win = page.ownerDocument.defaultView;
   if (!el || !win) return null;
-  const rect = el.getBoundingClientRect(), style = win.getComputedStyle(el);
+  const rect = el.getBoundingClientRect();
+  // A held bar belongs to the previous page. A staged one already has the
+  // destination colours. In both cases keep live site tints free to change
+  // during motion instead of painting over them with a sampled colour.
+  if (el.hasAttribute('inert') || el.shadowRoot) return { rect, colors: null };
+  const style = win.getComputedStyle(el);
   const background = parseColor(style.backgroundColor), color = parseColor(style.color);
   // Interpolating dark text into light while the surface does the reverse
   // makes both disappear into the same grey halfway through.

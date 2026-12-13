@@ -552,6 +552,10 @@ export function createBackground({ doc, container, onChange }: {
     },
     /** Whether a space sliding in has its background drawn (`blend`). */
     sliding: () => !!preview,
+    // The toolbar can belong to the next Space before the sidebar does.
+    // Use the palette we already drew, including any sampled picture.
+    paletteFor: (id: string) => id === shownId ? look?.vars ?? null
+      : preview?.spaceId === id && !preview.ground ? preview.vars : null,
     /** Whether a space sliding in has another theme's ground drawn (`blend` with `ground`). */
     groundSliding: () => !!preview?.ground,
     /**

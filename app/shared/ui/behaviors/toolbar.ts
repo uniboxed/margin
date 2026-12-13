@@ -1,8 +1,42 @@
 // The app's own controls. The page content box (including split panes) starts below the bar.
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
 import type { Rt } from '../runtime.ts';
-import type { ViewModel } from '../view-model.ts';
+import type { SpaceChip, ViewModel } from '../view-model.ts';
+import type { LoadedTheme } from '../theme-loader.ts';
+import { baseSheet } from '../render.ts';
+import { checkCssValue } from '../sanitize.ts';
 import { toolbarInk } from '../toolbar-tint.ts';
+
+type Destination = {
+  theme: LoadedTheme, space: SpaceChip, appearance: 'light' | 'dark' | null, palette: Record<string, string> | null,
+};
+
+// Keep one set of live buttons. The outer box still belongs to the page for
+// layout, clipping and motion. Only its contents take the incoming styles.
+function inDestination(bar: HTMLElement, next: Destination, compact: boolean) {
+  const { theme, space, appearance, palette } = next;
+  const doc = bar.ownerDocument;
+  const slot = doc.createElement('m-page-toolbar');
+  slot.style.cssText = 'padding:0;border:0;background:none;box-shadow:none;--m-space-blend:initial;--m-bg:initial;--m-fg:initial;--m-accent:initial';
+  const shadow = slot.attachShadow({ mode: 'open' });
+  shadow.adoptedStyleSheets = [baseSheet(doc), theme.sheet, theme.settingsSheet];
+  const root = doc.createElement('div');
+  root.className = theme.template.firstElementChild!.className;
+  root.setAttribute('m-page-toolbar', compact ? 'compact' : '');
+  root.style.cssText = 'position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;border:0;background:none';
+  if (space.color && checkCssValue(space.color)) {
+    root.style.setProperty('--space', space.color);
+    root.style.setProperty('--space-color', space.color);
+  }
+  if (appearance) {
+    root.setAttribute('m-background', '');
+    root.setAttribute('m-appearance', appearance);
+    for (const [name, value] of Object.entries(palette ?? {})) root.style.setProperty(name, value);
+  }
+  root.append(bar);
+  shadow.append(root);
+  return slot;
+}
 
 const paths = {
   sidebar: 'M4 4h16v16H4z M10 4v16',
@@ -35,9 +69,10 @@ export function installToolbar(rt: Rt) {
   if (!rt.host.appWindow || rt.host.platform.os !== 'mac') return {};
   const { view, doc, host } = rt;
   let bar: HTMLElement | null = null, panel: HTMLElement | null = null, anchor: HTMLElement | null = null;
+  let slot: HTMLElement | null = null;
   let tintTab: { id: number, url: string, loading: boolean } | null = null;
   function paintTint() {
-    if (!bar || !tintTab) return;
+    if (!bar || slot?.inert || !tintTab) return;
     const color = host.toolbarTints?.get(tintTab.id, tintTab.url, tintTab.loading);
     bar.style.setProperty('--m-tab-color', color ?? '');
     bar.style.setProperty('--m-tab-ink', color ? toolbarInk(color) : '');
@@ -60,7 +95,7 @@ export function installToolbar(rt: Rt) {
     rt.panelChanged();
   }
   rt.listen(rt.container, 'pointerdown', (e: PointerEvent) => {
-    if (panel && !panel.contains(e.target as Node) && !anchor?.contains(e.target as Node)) close();
+    if (panel && !panel.contains(e.target as Node) && (!anchor || !e.composedPath().includes(anchor))) close();
   }, true);
   rt.listen(rt.win, 'blur', close);
   rt.listen(rt.win, 'resize', close);
@@ -106,8 +141,7 @@ export function installToolbar(rt: Rt) {
     return el;
   }
 
-  const compact = rt.themeInfo.id === 'arcadia';
-  function showBar(vm: ViewModel, root: Element, page: Element, dev: boolean,
+  function showBar(vm: ViewModel, root: Element, page: Element, next: Destination | undefined, compact: boolean, dev: boolean,
     leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) {
     root.setAttribute('m-page-toolbar', compact && !dev ? 'compact' : '');
     bar = doc.createElement('m-page-toolbar');
@@ -115,7 +149,7 @@ export function installToolbar(rt: Rt) {
     bar.setAttribute('aria-label', 'Page toolbar');
     if (dev) {
       bar.setAttribute('m-developer', '');
-      if (compact) bar.style.setProperty('--m-space-ink', toolbarInk(vm.space.color));
+      if (compact) bar.style.setProperty('--m-space-ink', toolbarInk((next?.space ?? vm.space).color));
     } else {
       if (typeof host.systemDark === 'boolean') bar.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
       paintTint();
@@ -123,7 +157,7 @@ export function installToolbar(rt: Rt) {
     // Keep the theme's pin control in its header, including while the sidebar
     // is tucked away. Themes without one still get a way to pin the sidebar.
     const toggle = root.querySelector('.margin-sidebar .top .keep-open, .sidebar .toolbar .side-toggle, .sidebar .toolbar .sidebar-toggle, .m-toolbar-toggle');
-    if (!toggle || view.actionOf(toggle)?.name !== 'sidebar.toggle') {
+    if (!next && (!toggle || view.actionOf(toggle)?.name !== 'sidebar.toggle')) {
       const side = button('Toggle sidebar', 'sidebar', () => rt.dispatch('sidebar.toggle', undefined, 'behavior'));
       side.setAttribute('aria-pressed', String(vm.window.pinnedOpen));
       if (vm.window.side === 'left') leading.unshift(side);
@@ -138,31 +172,55 @@ export function installToolbar(rt: Rt) {
         bar.append(row);
       }
     } else bar.append(...leading, ...middle, ...trailing);
-    page.append(bar);
+    slot = next ? inDestination(bar, next, compact && !dev) : bar;
+    page.append(slot);
   }
 
-  function beforeLayout(vm: ViewModel) {
+  function webPage(vm: ViewModel) {
+    return vm.tab && !vm.localAddress && !vm.window.pageOutside && /^https?:\/\//i.test(vm.tab.url)
+      && (host.pageState === 'shown' || host.pageState === 'loading');
+  }
+
+  function wantsBar(vm: ViewModel) {
+    if (vm.window.pageOutside) return false;
+    const settings = rt.state?.settings;
+    if (settings?.pageToolbar) return true;
+    if (!Array.isArray(settings?.developerSites) || !settings.developerSites.length || !vm.tab || !webPage(vm)) return false;
+    try { return settings.developerSites.includes(new URL(vm.tab.url).hostname); } catch { return false; }
+  }
+
+  function hold() {
+    if (!slot || slot.inert) return;
+    close();
+    generation++;
+    slot.inert = true;
+  }
+
+  function beforeLayout(vm: ViewModel, next?: Destination) {
     const page = view.pageEl, root = view.rootElement();
     if (!page || !root) return;
     if (vm.menu || vm.prompt || vm.palette.open || vm.picker || vm.preview || vm.editor) close();
     const tab = vm.tab, settings = rt.state?.settings;
-    const web = tab && !vm.localAddress && !vm.window.pageOutside && /^https?:\/\//i.test(tab.url)
-      && (host.pageState === 'shown' || host.pageState === 'loading');
+    const web = tab && webPage(vm);
     const loading = host.pageState === 'loading' || !!tab?.loading;
-    const space = rt.state?.spaces?.[vm.space.index];
+    const compact = (next?.theme.id ?? rt.themeInfo.id) === 'arcadia';
+    const shown = next?.space ?? vm.space;
+    const space = rt.state?.spaces?.[shown.index];
     const profile = space?.profile || (host.platform as any).features?.profileNames?.fallback?.safari || '';
     const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
-    const key = web ? [tab.id, tab.url, profile, vm.space.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
+    const key = web ? [tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : persistent
       ? ['local', vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
-    if (key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
+    if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg']);
+    if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
       return;
     }
     previous = key;
     close();
-    bar?.remove();
+    slot?.remove();
+    slot = null;
     bar = null;
     tintTab = null;
     const token = ++generation;
@@ -183,7 +241,7 @@ export function installToolbar(rt: Rt) {
       label.dir = 'ltr';
       label.title = localTitle + ' — Search or enter address';
       const middle = vm.localAddress ? [button('Copy URL', 'copy', () => dispatch('tab.copyUrl')), label] : [label];
-      showBar(vm, root, page, false, [], middle, []);
+      showBar(vm, root, page, next, compact, false, [], middle, []);
       return;
     }
     url.username = url.password = '';
@@ -409,7 +467,8 @@ export function installToolbar(rt: Rt) {
       bar = doc.createElement('m-site-tools');
       for (const pin of pins.slice(0, 2)) bar.append(pinButton(pin));
       bar.append(siteButton);
-      wrapper.append(bar);
+      slot = bar;
+      wrapper.append(slot);
       return;
     }
     const scheme = compact && dev ? (url.protocol === 'https:' ? 'permissions' : 'warning') : null;
@@ -423,7 +482,7 @@ export function installToolbar(rt: Rt) {
     const link = button('Copy URL', 'copy', copy);
     const pinned = pins.slice(0, 4).map(pinButton);
     if (!dev) tintTab = { id: tabId, url: currentUrl, loading };
-    if (compact && !dev) return showBar(vm, root, page, false, navigation(), [link, address], [...pinned, siteButton]);
+    if (compact && !dev) return showBar(vm, root, page, next, compact, false, navigation(), [link, address], [...pinned, siteButton]);
     const actions = [link];
     if (dev) {
       actions.push(button('Web Inspector', 'inspector', () => void perform('inspector')),
@@ -435,7 +494,7 @@ export function installToolbar(rt: Rt) {
     extensions.setAttribute('aria-expanded', 'false');
     if (compact) actions.push(extensions, ...pinned, siteButton);
     else actions.push(...pinned, extensions);
-    showBar(vm, root, page, dev, compact ? [] : [...navigation(), siteButton], [address], actions);
+    showBar(vm, root, page, next, compact, dev, compact ? [] : [...navigation(), siteButton], [address], actions);
   }
-  return { beforeLayout, close, busy: () => !!panel, destroy() { offTint?.(); close(); } };
+  return { beforeLayout, wantsBar, hold, close, busy: () => !!panel, destroy() { offTint?.(); close(); } };
 }

@@ -1664,7 +1664,7 @@ const sameLayout = (a: Layout, b: Layout | null) => b && (['left', 'top', 'right
   && a.split === b.split && JSON.stringify(a.panes ?? null) === JSON.stringify(b.panes ?? null);
 
 const bases: WeakMap<Document, CSSStyleSheet> = new WeakMap();
-function baseSheet(doc: Document) {
+export function baseSheet(doc: Document) {
   let sheet = bases.get(doc);
   if (!sheet) {
     sheet = new doc.defaultView!.CSSStyleSheet(); // (a shown document's)

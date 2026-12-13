@@ -805,6 +805,7 @@ func hostedScenario() async {
         const state = JSON.parse(snapshot);
         const spaceId = marginApp.shownSpace() === 'home' ? 'work' : 'home';
         state.spaces.find(s => s.id === spaceId).theme = 'liquid-glass';
+        state.settings.pageToolbar = true;
         (state.openTabs ?? state).activeSpaceByWindow = { [marginApp.windowId()]: spaceId };
         marginApp.receive(JSON.stringify({ type: 'state', state }));
         """, arguments: ["snapshot": source.stateText()], in: nil, contentWorld: .page)
@@ -815,8 +816,20 @@ func hostedScenario() async {
         const form = document.querySelector('m-launcher > div')?.shadowRoot?.querySelector('.lg .settings-page');
         return !!form?.getBoundingClientRect().width && marginApp.stats().themeAfterSwipe === 'liquid-glass';
         """)
+      let toolbarLook = """
+        const slot = document.querySelector('m-page > m-page-toolbar');
+        const bar = slot?.shadowRoot?.querySelector('[role=toolbar]') ?? slot;
+        const address = bar?.querySelector('.m-tool-url');
+        if (!address || slot.inert || address.textContent !== 'margin://settings') return null;
+        const style = getComputedStyle(address);
+        return [bar.offsetHeight, address.offsetHeight, style.borderRadius, style.paddingLeft].join('/');
+        """
+      let earlyBar = await js(c.webView, toolbarLook) as? String
       _ = await js(c.webView, "document.querySelector('m-launcher').parentElement.classList.remove('m-settling'); return true")
       let drawnForm = await waitJS(c.webView, "return !!document.querySelector('.lg .settings-page') && !marginApp.stats().swapsPending")
+      let finalBar = await js(c.webView, toolbarLook) as? String
+      check("the Settings toolbar already has its final controls and dimensions while the sidebar settles",
+            earlyBar != nil && earlyBar == finalBar, "during \(earlyBar ?? "missing"), after \(finalBar ?? "missing")")
       check("a website to Settings: the destination form before the sidebar lands and after", earlyForm && drawnForm,
             "during \(earlyForm), after \(drawnForm)")
       if ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 26 {

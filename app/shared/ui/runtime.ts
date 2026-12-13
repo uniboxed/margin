@@ -15,6 +15,7 @@
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
 import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
+import { PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
 import { pageTranslation, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
@@ -812,15 +813,48 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   let incoming: ReturnType<typeof startSettingsPage> = null;
+  let pageTheme: LoadedTheme | null = null;
+  let pageSpace: string | null = null;
   let settingsSpace: string | null = null;
   // The sidebar may still show the previous Space. Wait for confirmation from
   // the host before enabling any controls belonging to the destination.
-  function needsSettings(id: string) {
+  function confirmed(id: string) {
     const state = host.getState();
     const w = windowId();
-    return !!settingsSpace && !destroyed && !!host.settingsAsked && !!host.launcher && w != null
-      && state?.activeSpaceByWindow?.[w] === settingsSpace
-      && state.spaces?.some(s => s.id === settingsSpace && s.theme === id) === true;
+    if (!pageSpace || destroyed || w == null || state?.activeSpaceByWindow?.[w] !== pageSpace) return false;
+    const space = state.spaces?.find(s => s.id === pageSpace);
+    return !!space && (space.theme || spaceThemeId(space, state.settings, (host.platform as any).features)) === id;
+  }
+
+  function needsSettings(id: string) {
+    return !!settingsSpace && !!host.settingsAsked && !!host.launcher && confirmed(id);
+  }
+
+  function needsIncoming(id: string) {
+    return needsSettings(id) || (!!vm && !!behaviors.toolbar.wantsBar?.(vm) && id !== themeInfo.id && confirmed(id));
+  }
+
+  function followToolbar(model: ViewModel) {
+    const toolbar = behaviors.toolbar;
+    if (!(waiting || pageTheme || spaceAsked) || !toolbar.wantsBar?.(model)) return toolbar.beforeLayout?.(model);
+    const space = model.spaces.find(s => s.id === pageSpace);
+    if (!space) return toolbar.beforeLayout(model);
+    const target = host.getState()?.spaces?.[space.index];
+    // Even with identical themes, the sidebar can still name the old profile
+    // and its Developer Mode colours. Reuse the mounted sheets in that case.
+    const next = pageTheme ?? (space.id !== model.space.id && PACKAGE_THEMES.includes(themeInfo.id) && confirmed(themeInfo.id) ? theme : null);
+    if (!next) {
+      // Don't put a new address in the previous Space's controls while the
+      // host is sending the package or its fonts are still being checked.
+      const id = target?.theme;
+      if (waiting && id && id !== themeInfo.id && PACKAGE_THEMES.includes(id)) return toolbar.hold();
+      return toolbar.beforeLayout(model);
+    }
+    const bg = target?.background;
+    const appearance = drawsBackground(bg) ? appearanceOf(bg, systemDark()) : null;
+    toolbar.beforeLayout(model, {
+      theme: next, space, appearance, palette: appearance ? background.paletteFor(space.id) : null,
+    });
   }
 
   function settingsAction(info: { element?: Element } | null) {
@@ -828,10 +862,22 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
 
   function clearIncoming(only?: LoadedTheme) {
-    if (only && incoming?.theme !== only) return;
+    if (only && pageTheme !== only) return;
+    if (pageTheme) behaviors.toolbar.hold?.();
+    pageTheme = null;
+    clearForm();
+  }
+
+  function clearForm() {
     const previous = incoming;
     incoming = null;
     previous?.remove();
+  }
+
+  function showForm() {
+    if (!pageTheme || !settingsSpace || incoming || !needsSettings(pageTheme.id)) return;
+    const slot = view.rootElement()?.querySelector<HTMLElement>('m-launcher');
+    if (slot) incoming = startSettingsPage(rt, slot, pageTheme, settingsSpace, whole?.spaceId === settingsSpace ? whole : null);
   }
 
   function render() {
@@ -844,7 +890,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // (The page area's space: the one asked for, till it's shown; else the one shown.)
     const shownSpace = typeof vm.space?.id === 'string' ? vm.space.id : null;
     if (spaceAsked && (spaceAsked === shownSpace || !state?.spaces?.some((sp: { id: string }) => sp.id === spaceAsked))) spaceAsked = null;
-    const pageSpace = spaceAsked ?? shownSpace;
+    pageSpace = spaceAsked ?? shownSpace;
     const waits = waitsFor(state, pageSpace);
     if (!waits && pageSpace) themeSpace = pageSpace;
     if (waits !== waiting) {
@@ -865,7 +911,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     // page in place through the swipe and theme change. Never create it in the outgoing theme or
     // cover a returning hosted window, even if the two models otherwise compare equal.
     settingsSpace = waits && vm.ready && host.appWindow && host.launcher && host.settingsAsked ? pageSpace : null;
-    if (incoming && (!needsSettings(incoming.theme.id) || settingsSpace !== incoming.spaceId)) clearIncoming();
+    if (pageTheme && !confirmed(pageTheme.id)) clearIncoming();
+    if (incoming && (!needsSettings(incoming.theme.id) || settingsSpace !== incoming.spaceId)) clearForm();
+    if (view.holdLauncher) showForm();
     const holdLauncher = !!settingsSpace && !incoming && (view.holdLauncher || !!drawn?.launcher?.settingsPage);
     if (vm !== drawn || holdLauncher !== view.holdLauncher) {
       const moving = motion.before(drawn, vm);
@@ -875,10 +923,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (moving) motion.after();
     }
     // The loader and page covers measure the content below this render's toolbar.
-    behaviors.toolbar.beforeLayout?.(vm);
+    followToolbar(vm);
     followPage();
     followBackground();
     followWait(waits ? pageSpace : null);
+    if (pageTheme && !incoming) showForm();
     incoming?.update();
     followToast();
     if (vm.ready) firstRender = false;
@@ -1955,15 +2004,18 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   return {
     /** The view model last drawn. */
     get vm() { return vm; },
-    needsSettings,
+    needsIncoming,
     clearIncoming,
-    showSettings(next: LoadedTheme) {
-      if (!settingsSpace || !needsSettings(next.id) || incoming?.theme === next) return;
-      const slot = view.rootElement()?.querySelector<HTMLElement>('m-launcher');
-      if (!slot) return;
+    showIncoming(next: LoadedTheme) {
+      if (!vm || !needsIncoming(next.id) || pageTheme === next) return;
       clearIncoming();
-      incoming = startSettingsPage(rt, slot, next, settingsSpace, whole?.spaceId === settingsSpace ? whole : null);
+      pageTheme = next;
+      showForm();
       if (incoming && view.holdLauncher) render();
+      else if (behaviors.toolbar.wantsBar?.(vm)) {
+        followToolbar(vm);
+        view.scheduleLayout();
+      }
     },
     takeSettings(next: LoadedTheme) {
       if (!incoming || incoming.theme !== next || !needsSettings(next.id)) return null;
