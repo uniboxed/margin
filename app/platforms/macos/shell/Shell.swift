@@ -232,7 +232,7 @@ final class Shell: ExtensionLinkDelegate {
     // Quitting: every hosted app given back first, while the copies' links are still up (Safari windows Margin made
     // are closed by them), then the rest.
     func stop(then: @escaping () -> Void) {
-        if let host, host.hasHosts || host.hasLeftSafariWindows, !hostQuitting { return stopHost { [weak self] in self?.stop(then: then) } }
+        if let host, host.needsQuitCleanup, !hostQuitting { return stopHost { [weak self] in self?.stop(then: then) } }
         stopped = true
         pollTimer?.invalidate()
         shortcuts.set(active: false)

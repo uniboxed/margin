@@ -489,8 +489,10 @@ func asksText(_ mode: String) -> String {
 }
 let asksLaunch = Scenario(name: "asks-launch", title: "an application asks a question before making its first window", copies: [3], steps: [
   .setSwitches(3, ["asks": "launch"]), .openMargin, .asksLaunch(3), .expect(.said(3, " on asks=launch")),
-  .expect(.desired(Desired(target: .copy(3)))), .hold(.desired(Desired(target: .copy(3))), seconds: hold), .forget(.copy(3)),
-], estimate: 90)
+  .expect(.desired(Desired(target: .copy(3)))), .hold(.desired(Desired(target: .copy(3))), seconds: hold),
+  // The last hosted app exits first. Margin must still release the empty tiles when it quits.
+  .forget(.copy(3)), .marginQuitTiles([3]),
+], estimate: 100)
 let asksSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 and 2 hosted plain (the items a close shows next)", copies: [1, 2], steps: [
   .setSwitches(1, [:]), .setSwitches(2, [:]), .openMargin, .host(.copy(1)), .host(.copy(2)), .expect(.desired(Desired(target: .copy(2)))),
 ], estimate: 55)

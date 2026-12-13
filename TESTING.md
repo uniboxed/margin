@@ -179,6 +179,7 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
   The question must remain unanswered and its app must stay open.
 - [ ] Check an app started separately goes back to its desktop when its Margin row closes. Keep any second document
   and background service running. Check a fixed-size app stays inside the page at its supported size.
+- [ ] Quit the last hosted app from its own menu, then quit Margin. Check Mission Control for an empty full-screen Space.
 
 ### Page toolbar in Safari on Mac
 

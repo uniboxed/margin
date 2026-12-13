@@ -158,6 +158,34 @@ func loopGuardTests() {
               e.anchorTiles.isEmpty && !(w.tiles[FakeHostWorld.marginSpace] ?? []).contains(where: { anchors.contains($0) }), "\(String(describing: w.tiles[FakeHostWorld.marginSpace]))")
     }
     do {
+        let (w, e) = world("quit-empty")
+        let marker = folder.appendingPathComponent("quit-empty/\(HostMarker.fileName)")
+        w.anchorsOn = true
+        check("anchors: no shutdown work before the first app", !e.needsQuitCleanup)
+        _ = open(e, notes)
+        let anchors = e.anchorTiles
+        if let pid = e.hosts[notes.id]?.pid { w.quitNow(pid) }
+        run(w, e, 1)
+        check("anchors: the last app quit on its own, no host to poll, tiles still need cleanup",
+              anchors.count == 2 && !e.hasHosts && e.nextPoll(links: false) == nil && e.needsQuitCleanup
+                && FileManager.default.fileExists(atPath: marker.path))
+        // Exercise the shell's actual quit decision. Calling quitAll directly would always clean up.
+        var options = Shell.Options()
+        options.harness = true
+        options.root = URL(fileURLWithPath: "../../dist/app")
+        options.dataRoot = folder
+        let shell = Shell(link: SocketLink(), apps: StubApps(), hotKeys: FakeRegistrar(), options: options)
+        shell.host = e
+        var stopped = false
+        shell.stop { stopped = true }
+        let until = Date().addingTimeInterval(3)
+        while !stopped, Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        check("anchors: quitting the empty shell destroys the tiles and clears the recovery marker",
+              stopped && e.quitting && e.anchorTiles.isEmpty && !e.needsQuitCleanup
+                && !(w.tiles[FakeHostWorld.marginSpace] ?? []).contains(where: { anchors.contains($0) })
+                && !FileManager.default.fileExists(atPath: marker.path), "\(String(describing: w.tiles[FakeHostWorld.marginSpace]))")
+    }
+    do {
         let (w, e) = world("anchors-off")
         w.anchorsOn = true
         w.createRefused = true

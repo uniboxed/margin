@@ -78,7 +78,8 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
   and 2 as its two test panes.
 - `app-question` leaves a disposable app's first alert unanswered for 15 seconds. It checks that the
   alert is visible in the page with keyboard focus, presses Cancel in that copy only and verifies that its
-  document fills the page without a second selection.
+  document fills the page without a second selection. Then the app exits first. Quitting Margin must
+  leave no extra full-screen Space.
 - `app-startup` checks the first launch with a Dock icon, activation before the first window, fixed and resizable
   windows replaced by documents, a clipped title row and a second attached toolbar row. Copy 4 isolates the remembered launch policy. The toolbar check reads
   the exact child window the copy made and checks its position throughout the hold.

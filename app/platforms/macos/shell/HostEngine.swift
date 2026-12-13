@@ -732,6 +732,12 @@ final class HostEngine {
     deinit { if let activeTerminate { NotificationCenter.default.removeObserver(activeTerminate) } }
 
     var hasHosts: Bool { !hosts.isEmpty || !launched.isEmpty }
+    // An app can quit before Margin, leaving only empty tiles in Mission Control. Give quitAll
+    // the chance to release them without keeping the host poll alive after the last app exits.
+    var needsQuitCleanup: Bool {
+        hasHosts || hasLeftSafariWindows || closingInBackground || !anchorTiles.isEmpty || !goneTiles.isEmpty
+            || !leftSpaces.isEmpty || !retired.isEmpty || !woken.isEmpty || !startup.isEmpty
+    }
     // The pid of a running app of this bundle that Margin started itself (no Dock icon), if any.
     func launchedPid(bundleId: String) -> pid_t? { launched.first { $0.value.bundleId == bundleId }?.key }
     var hasLeftSafariWindows: Bool { !leftSafariWindows.isEmpty }
