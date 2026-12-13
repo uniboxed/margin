@@ -10,7 +10,7 @@
   "tests/theme/favorites-drop.test.ts": 1,
   "tests/theme/feedback.test.ts": 2,
   "tests/theme/history-rows.test.ts": 1,
-  "tests/theme/intents.test.ts": 4,
+  "tests/theme/intents.test.ts": 3,
   "tests/theme/liquid-glass.test.ts": 1,
   "tests/theme/nested-indent.test.ts": 2,
   "tests/theme/neubrutalism.test.ts": 8,

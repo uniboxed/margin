@@ -1860,7 +1860,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (behaviors.rename?.editingContains(event?.target)) return;
     if ((event as MouseEvent)?.ctrlKey && ROW_ACTIONS.has(name)) return;
     if (behaviors.drag?.justDropped()) return;
-    if (behaviors.press?.consumes(name, arg, event)) return;
+    if (behaviors.press?.consumes(name, arg, info.element, event)) return;
     if (name === 'folder.toggle' && (event as MouseEvent)?.detail > 1) return;
     dispatch(name, arg, 'theme', info);
   }

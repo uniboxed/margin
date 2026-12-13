@@ -155,6 +155,43 @@ func hostedScenario() async {
   _ = target.perform(action, with: newTab)
   check("New Tab again: the palette closes", await waitJS(c.webView, "return marginApp.appWindow().palette === false"))
 
+  // The non-key panel gets its hover separately from its press. A tiny movement between
+  // down and up used to hide the ×, so WebKit sent the click to the tab itself.
+  do {
+    let selector = ".tab[data-tab-id='t-aaaaaaaaaa'] .close"
+    if let b = rect(await js(c.webView, "const r = document.querySelector(\"\(selector)\")?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height] : null")) {
+      func button(_ type: NSEvent.EventType, _ dx: CGFloat) {
+        let loc = c.webView.convert(CGPoint(x: b.midX + dx, y: b.midY), to: nil)
+        if let e = NSEvent.mouseEvent(with: type, location: loc, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                     windowNumber: c.panel.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) {
+          switch type {
+          case .leftMouseDown: c.webView.mouseDown(with: e)
+          case .leftMouseDragged: c.webView.mouseDragged(with: e)
+          default: c.webView.mouseUp(with: e)
+          }
+        }
+      }
+      let at = CGPoint(x: content.minX + b.midX, y: content.minY + b.midY)
+      c.pointerMoved(at, buttonsDown: false)
+      let visible = await waitJS(c.webView, "return getComputedStyle(document.querySelector(\"\(selector)\")).visibility === 'visible'")
+      let rested = await until(2) { !c.hoverClockRunning }
+      let start = source.asked.count, pushes = c.hoverPushes
+      button(.leftMouseDown, 0)
+      _ = await js(c.webView, "return true")
+      c.pointerMoved(CGPoint(x: at.x + 1, y: at.y), buttonsDown: true)
+      button(.leftMouseDragged, 1)
+      _ = await js(c.webView, "return true")
+      let kept = c.hoverPushes == pushes && !c.hoverClockRunning
+      button(.leftMouseUp, 1)
+      _ = await until(2) { source.asked.count > start }
+      let asks = source.asked.dropFirst(start)
+      check("moving one point while pressing × closes just that row once without activating it or starting the hover clock",
+            visible && rested && kept && asks.map(\.type) == ["closeTab"] && asks.first?.payload["tabId"] as? String == "t-aaaaaaaaaa",
+            "visible \(visible) rested \(rested) kept \(kept) requests \(asks)")
+      c.pointerMoved(CGPoint(x: page.midX, y: page.midY), buttonsDown: false)
+    } else { check("a tab with a close button in the sidebar", false) }
+  }
+
   // ---- a press on a pin: the source's request, for this window ----
   if let pin = rect(await js(c.webView, "const r = document.querySelector('[data-pin-id=\"p1\"]')?.getBoundingClientRect(); return r ? [r.x, r.y, r.width, r.height] : null")) {
     let activationsBefore = c.activations.count

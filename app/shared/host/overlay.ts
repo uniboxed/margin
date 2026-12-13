@@ -194,7 +194,7 @@ const nextFrame = () => new Promise<any>((resolve) => { const t = setTimeout(res
 // ---- the page's own hover, while a hosted app has the keys (Tirth, 2026-11-20) --------------------------------
 // WebKit hit-tests a pointer's move for :hover only in a page whose window is active (its window key), and Margin's
 // panel isn't key while the app it hosts has the keys: its sidebar lit nothing under the pointer. Margin.app says where
-// the pointer is over its UI then (`hoverAt`, CSS pixels; none: it left, a button went down, or the panel became key);
+// the pointer is over its UI then (`hoverAt`, CSS pixels; none: it left or the panel became key);
 // the element there and each of its ancestors carry `m-hover`, and every rule of the theme's (and Margin's own) that
 // says :hover also says [m-hover] (`withHoverAttr`, as the theme is drawn). Changed only where the element under the
 // pointer changes. With the panel key, WebKit's own :hover does it, and the marks are cleared.

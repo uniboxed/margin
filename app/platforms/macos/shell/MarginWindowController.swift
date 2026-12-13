@@ -1467,7 +1467,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (`hoverAt`, in its CSS pixels), at most once per frame of its display (the last place wins: the first move after
     // a pause at once, only the latest point kept while WebKit is busy), which marks the element
     // there and its ancestors `m-hover` (app/shared/host/overlay.ts), and every theme's :hover also matches [m-hover].
-    // Cleared as the pointer leaves for the hosted app or the window, a button goes down, or the panel becomes key
+    // Cleared as the pointer leaves for the hosted app or the window, or the panel becomes key
     // (WebKit's own hover from then on). Nothing private, nothing per move but a point kept.
     private var hoverLit = false
     private var hoverPending: CGPoint?
@@ -1482,8 +1482,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     var hoverClockRunning: Bool { hoverLink?.isPaused == false || hoverWatchPending }
     private func hover(_ at: CGPoint, content: CGRect, inside: Bool, buttonsDown: Bool) {
-        let wanted = inside && !ignoring && !buttonsDown && !isClosed && !panel.isKeyWindow && (options.harness || window.isVisible)
+        let wanted = inside && !ignoring && !isClosed && !panel.isKeyWindow && (options.harness || window.isVisible)
         if wanted {
+            // Keep hover-only controls in the hit test through mouse-up. Even a one-point drag
+            // can otherwise hide a pressed × and turn the click into its parent row's action.
+            // The release is a fresh move, so no work is needed while the button stays down.
+            if buttonsDown { return }
             hoverPending = CGPoint(x: at.x - content.minX, y: at.y - content.minY)
         } else {
             hoverPending = nil

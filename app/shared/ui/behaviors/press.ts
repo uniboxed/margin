@@ -18,7 +18,7 @@ const PRESSED_ROWS = new Set(['tab.activate', 'pin.open', 'folder.toggle', 'tab.
 
 export function installPress(rt: Rt) {
   const { view, doc } = rt;
-  let pressed: { name: string, arg: any } | null = null; // a press switched: its click is the same switch
+  let pressed: { name: string, arg: unknown, close?: Element } | null = null;
   let away = false; // and this page is on its way out (in pages: a drag can't start)
   let pressedEl: Element | null = null;
   // The tab shown before a press switched to another (null: the press switched nothing).
@@ -38,6 +38,10 @@ export function installPress(rt: Rt) {
     if (rt.behaviors.rename?.editingContains(e.target) || rt.behaviors.drag?.active()) return;
     const hit = view.actionAt(e.target);
     if (!hit) return;
+    if (hit.name === 'tab.close' && e.pointerType === 'mouse') {
+      pressed = { name: hit.name, arg: hit.arg, close: hit.el };
+      return;
+    }
     if (PRESSED_ROWS.has(hit.name)) {
       pressedEl = hit.el;
       hit.el.classList.add('m-pressed');
@@ -60,15 +64,20 @@ export function installPress(rt: Rt) {
     away = own != null && ((tabId != null && tabId !== own) || (rt.ui.switchingTo != null && rt.ui.switchingTo !== own));
     rt.dispatch(hit.name, hit.arg, 'theme', { element: hit.el, event: e });
   });
-  for (const type of ['pointerup', 'pointercancel']) rt.listen(doc, type, release, true);
-  rt.listen(rt.win, 'blur', release);
+  const cancel = () => { release(); if (pressed?.close) pressed = null; };
+  rt.listen(doc, 'pointerup', release, true);
+  rt.listen(doc, 'pointercancel', cancel, true);
+  rt.listen(rt.win, 'blur', cancel);
 
   return {
-    /** Whether a click is the one after a press that switched already. */
-    consumes(name: string, arg: unknown, event: Event | undefined) {
-      if (!pressed || pressed.name !== name || pressed.arg !== arg || !((event as UIEvent)?.detail > 0)) return false;
+    /** A switch already ran on press. A close runs on click, only on the same button
+     * and tab. Dragging off × can otherwise produce a click on the parent row. */
+    consumes(name: string, arg: unknown, element: Element, event: Event) {
+      if (!pressed || !((event as UIEvent).detail > 0)) return false;
+      const down = pressed;
       pressed = null;
-      return true;
+      const same = name === down.name && arg === down.arg;
+      return down.close ? !same || element !== down.close : same;
     },
     /** This page is on its way out after a press (a drag can't start). */
     away: () => away,

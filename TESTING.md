@@ -171,6 +171,9 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ### Starting hosted apps on Mac
 
+- [ ] With a hosted app or Safari focused, press × on a tab, move slightly within the button and release.
+  Just that tab should close. Repeat over a background tab. Drag off × onto the title before releasing and
+  check neither tab closes or switches. Compare closing a selected tab with ⌘W.
 - [ ] With a page toolbar, open a resizable app from a cold start, then close and reopen it.
   Check the whole title row and controls on the built-in and external displays. Resize the sidebar.
 - [ ] From a project chooser or splash, open a temporary document. Check it fills the page without a second selection.
