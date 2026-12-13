@@ -391,6 +391,10 @@ inside `<m-page>`. Keep the page positioned and leave its top padding to Margin.
 within the card, above the hosted page and any split panes. Use the root attribute to hide your own
 navigation group while keeping window controls and drag regions available.
 
+To keep your sidebar toggle in its usual place, give the `m-action="sidebar.toggle"` button the
+class `m-toolbar-toggle`. Keep it in the sidebar header when the toolbar is on, including in Developer
+Mode. Margin provides a page toolbar toggle when the theme has no recognized sidebar control.
+
 For site controls in the sidebar, put the class `m-toolbar-address` on your `m-action="palette.open"`
 address button. Margin groups that button with its site controls when displaying a website.
 Use `--m-toolbar-background`, `--m-toolbar-color` and `--m-toolbar-radius` to style the bar, menu and

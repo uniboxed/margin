@@ -378,11 +378,20 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(([p, i]) => T.loadBuiltin(p, i), [themeForPage(dir), id] as const);
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, hosted: true, container: 'document',
           platform: { browser: 'safari', os: 'mac', app: true }, replies: { pageTool: [{ id: 'org.test.extension', name: 'Reader' }] },
+          settings: { sidebarSide: 'left', sidebarPinnedOpen: true },
           prepare(mock) { mock.state.tabs[1000].url = 'http://localhost:3000/path?q=1#here'; },
         }));
         await frames(page);
         const bar = page.locator('m-page-toolbar');
         const panel = page.locator('m-site-panel');
+        const toggle = page.locator('.keep-open, .side-toggle, .sidebar-toggle');
+        const left = await toggle.boundingBox();
+        assert.ok(left && left.x < 320);
+        const checkToggle = async (expected: NonNullable<typeof left>) => {
+          assert.equal(await bar.locator('[data-tool=sidebar]').count(), 0, 'the toolbar never duplicates the sidebar toggle');
+          assert.deepEqual(await toggle.boundingBox(), expected, 'the same corner and hit target');
+          assert.equal(await page.locator('.margin-sidebar .top .nav:visible, .sidebar .toolbar .nav:visible').count(), 0);
+        };
         const layout = () => page.evaluate(() => T.rtLayouts().at(-1)!);
         const before = await layout();
         const corners = await page.evaluate(() => T.rtRadii()!);
@@ -408,6 +417,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await patch(), { developerSites: ['localhost'] });
         await page.evaluate(() => T.rtSettings({ developerSites: ['localhost'] }));
         await frames(page);
+        await checkToggle(left);
         assert.equal(await bar.locator('.m-tool-url').textContent(), 'http://localhost:3000/path?q=1#here');
         assert.equal((await layout()).top, before.top + 40);
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...corners.slice(2)], 'straight join below Developer Mode');
@@ -450,10 +460,18 @@ for (const [name, engine] of ENGINES) {
         assert.equal(await bar.count(), 0, 'leaving the enabled site restores the sidebar');
         assert.equal((await layout()).top, before.top);
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), corners, 'leaving the site restores the corners');
-        await page.evaluate(() => T.rtSettings({ pageToolbar: true, sidebarSide: 'right' }));
+        await page.evaluate(() => T.rtSettings({ sidebarSide: 'right' }));
+        await frames(page);
+        const right = await toggle.boundingBox();
+        assert.ok(right && right.x > 960);
+        await page.evaluate(() => T.rtSettings({ pageToolbar: true }));
         await frames(page);
         assert.equal(await bar.locator('[data-tool=inspector]').count(), 0);
-        assert.equal(await bar.locator('button').last().getAttribute('data-tool'), 'sidebar');
+        await checkToggle(right);
+        assert.deepEqual(await bar.locator('[data-tool=back], [data-tool=forward], [data-tool=reload]').evaluateAll(
+          els => els.map(el => el.getAttribute('data-tool'))), ['back', 'forward', 'reload']);
+        await toggle.click();
+        assert.deepEqual(await patch(), { sidebarPinnedOpen: false });
         await bar.locator('[data-tool=controls]').click();
         await click('Site Boosts');
         await page.locator('[data-boosts]').waitFor({ state: 'attached' });
@@ -475,6 +493,14 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(await page.evaluate(() => T.rtRadii()), [0, 0, ...corners.slice(2)], 'straight join above both panes');
         const top = (await layout()).top;
         assert.ok(split.panes.every((p) => p.top >= top - 1), 'split panes start below the toolbar');
+        await page.evaluate(() => {
+          T.rtSettings({ sidebarPinnedOpen: false });
+          T.rtSetUi({ sidebarDocked: false, sidebar: 'peek' });
+        });
+        await frames(page);
+        assert.equal(await bar.locator('[data-tool=sidebar]').count(), 0);
+        await toggle.click();
+        assert.deepEqual(await patch(), { sidebarPinnedOpen: true }, 'the floating sidebar can be pinned again');
         await page.evaluate(() => T.rtPageState('empty'));
         assert.equal(await bar.count(), 0);
         assert.deepEqual(errors, []);

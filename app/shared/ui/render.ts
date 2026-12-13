@@ -48,7 +48,7 @@ m-page{display:block;box-sizing:border-box;background:none!important;pointer-eve
 [m-page-toolbar] m-page{--m-bar-height:40px;padding-top:var(--m-bar-height)!important}
 [m-page-toolbar=compact] m-page{--m-bar-height:32px}
 [m-page-toolbar] m-page>m-chrome:not([m-backdrop]){top:var(--m-bar-height)}
-[m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.margin-sidebar .keep-open,.sidebar .toolbar){display:none!important}
+[m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.sidebar .toolbar .nav){display:none!important}
 m-page-toolbar,m-site-tools,m-site-panel,m-site-row{display:flex;align-items:center;box-sizing:border-box;min-width:0;pointer-events:auto}
 m-site-row{position:relative;flex:none}
 m-site-row>:first-child{width:100%;min-width:0}

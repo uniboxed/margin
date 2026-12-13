@@ -140,6 +140,25 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.ok(bar.fits && bar.hits && bar.labels[0] === 'Back' && bar.labels.at(-1) === 'Toggle', JSON.stringify(bar));
         } finally { await page.evaluate(() => T.unmountRuntime()); }
       });
+      await t.test('an imported theme can keep its sidebar button or use the page toolbar fallback', async () => {
+        const pkg = themeForPage(ARCADIA);
+        pkg.manifest = JSON.stringify({ ...JSON.parse(pkg.manifest), id: 'sidebar-button', name: 'Sidebar button' });
+        pkg.css = 'm-page { position:absolute; inset:8px 8px 8px 240px }';
+        for (const own of [false, true]) {
+          const toggle = own ? '<button class="m-toolbar-toggle" m-action="sidebar.toggle">Sidebar</button>' : '';
+          pkg.html = '<main><aside>' + toggle + '</aside><m-page></m-page></main>';
+          assert.ok((await page.evaluate(p => T.loadPackage(p), pkg)).ok);
+          await page.evaluate(() => T.mountRuntime({ container: 'document', hosted: true,
+            platform: { os: 'mac', browser: 'safari', app: true }, settings: { pageToolbar: true, sidebarPinnedOpen: true } }));
+          try {
+            const selector = own ? '.m-toolbar-toggle' : 'm-page-toolbar [data-tool=sidebar]';
+            assert.equal(await page.locator('m-page-toolbar [data-tool=sidebar]').count(), own ? 0 : 1);
+            await page.locator(selector).click({ timeout: 3000 });
+            assert.deepEqual(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch),
+              { sidebarPinnedOpen: false });
+          } finally { await page.evaluate(() => T.unmountRuntime()); }
+        }
+      });
       await t.test('an imported theme can use both directions without binding data-side', async () => {
         const pkg = themeForPage(ARCADIA);
         pkg.manifest = JSON.stringify({ ...JSON.parse(pkg.manifest), id: 'side-vars', name: 'Side variables' });

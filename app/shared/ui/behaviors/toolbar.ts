@@ -360,8 +360,12 @@ export function installToolbar(rt: Rt) {
     bar = doc.createElement('m-page-toolbar');
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Page toolbar');
-    const side = button('Toggle sidebar', 'sidebar', () => dispatch('sidebar.toggle'));
-    side.setAttribute('aria-pressed', String(vm.window.pinnedOpen));
+    // Keep the theme's pin control in its header, including while the sidebar
+    // is tucked away. Themes without one still get a way to pin the sidebar.
+    const toggle = root.querySelector('.margin-sidebar .top .keep-open, .sidebar .toolbar .side-toggle, .sidebar .toolbar .sidebar-toggle, .m-toolbar-toggle');
+    const side = toggle && view.actionOf(toggle)?.name === 'sidebar.toggle'
+      ? null : button('Toggle sidebar', 'sidebar', () => dispatch('sidebar.toggle'));
+    side?.setAttribute('aria-pressed', String(vm.window.pinnedOpen));
     const scheme = compactBar && dev ? (url.protocol === 'https:' ? 'permissions' : 'warning') : null;
     const address = button('Search or enter address', scheme, () => dispatch('palette.open'), compactBar && !dev ? url.host : url.href);
     address.title = url.href;
@@ -376,18 +380,18 @@ export function installToolbar(rt: Rt) {
     }
     if (compactBar && !dev) {
       const leading = doc.createElement('div'), middle = doc.createElement('div'), trailing = doc.createElement('div');
-      if (vm.window.side === 'left') leading.append(side);
+      if (side && vm.window.side === 'left') leading.append(side);
       leading.append(...navigation());
       middle.append(link, address);
       trailing.append(...pinned, siteButton);
-      if (vm.window.side === 'right') trailing.append(side);
+      if (side && vm.window.side === 'right') trailing.append(side);
       // Reserve the larger wing on both sides so pins never shift the domain.
       bar.style.setProperty('--m-tool-slots', String(Math.max(leading.childElementCount, trailing.childElementCount)));
       bar.append(leading, middle, trailing);
       page.append(bar);
       return;
     }
-    if (vm.window.side === 'left') bar.append(side);
+    if (side && vm.window.side === 'left') bar.append(side);
     if (!compactBar) bar.append(...navigation(), siteButton);
     bar.append(address, link);
     if (dev) {
@@ -402,7 +406,7 @@ export function installToolbar(rt: Rt) {
     extensions.setAttribute('aria-expanded', 'false');
     if (compactBar) bar.append(extensions, ...pinned, siteButton);
     else bar.append(...pinned, extensions);
-    if (vm.window.side === 'right') bar.append(side);
+    if (side && vm.window.side === 'right') bar.append(side);
     page.append(bar);
   }
   return { afterRender, close, busy: () => !!panel, destroy() { offTint?.(); close(); } };
