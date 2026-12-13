@@ -553,6 +553,11 @@ export const handlers = {
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return false;
     return hostedTabs.pageColor(tab.id as number, color);
   },
+  async toolbarTint({ color, url }: { color?: string | null, url?: string }, sender: BrowserMessageSender) {
+    const tab = sender.tab;
+    if (sender.app || sender.frameId || !tab || url !== (tab.url ?? sender.url)) return false;
+    return hostedTabs.toolbarTint(tab, url, color);
+  },
   // What a page plays (content/media.ts): the mini player's sources (background/media.ts).
   async downloadRequested(_message: object, sender: BrowserMessageSender) {
     if (!sender?.app && sender?.tab) hostedTabs.activity(sender.tab, 'download');

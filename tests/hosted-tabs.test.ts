@@ -757,6 +757,26 @@ test('pageColor, issue #43: an item\'s page\'s colour kept for its tab and given
   assert.equal('color' in (await k.show({ windowId: 7, itemId: CARD_ITEM, url: 'https://c.example/', role: 'card' })), false);
 });
 
+test('toolbar colours belong to hosted item tabs and leave the quiet loader alone', async () => {
+  const url = 'https://a.example/';
+  const f = fakeTabs([{ id: 1, windowId: 9, url, active: true }]);
+  const pushed: unknown[] = [];
+  const h = createHostedTabs(() => f.api, undefined, (w, msg) => pushed.push([w, msg]));
+  const tab = { id: 1, windowId: 9 };
+  assert.equal(h.toolbarTint(tab, url, '#cc0033'), false);
+  const show = () => h.show({ windowId: 9, itemId: 'a', url });
+  assert.equal((await show()).tabId, 1);
+  h.pageColor(1, '#ffffff');
+  assert.equal(h.toolbarTint({ ...tab, incognito: true }, url, '#cc0033'), false);
+  assert.equal(h.toolbarTint({ ...tab, windowId: 8 }, url, '#cc0033'), false);
+  assert.equal(h.toolbarTint(tab, 'about:blank', '#cc0033'), false);
+  assert.equal(h.toolbarTint(tab, url, '#FFF'), false);
+  assert.equal(h.toolbarTint(tab, url, '#cc0033'), true);
+  assert.equal(h.toolbarTint(tab, url, null), true);
+  assert.deepEqual(pushed, ['#cc0033', null].map(color => [9, { type: 'toolbarTint', itemId: 'a', tabId: 1, url, color }]));
+  assert.deepEqual(await show(), { tabId: 1, created: false, color: '#ffffff' });
+});
+
 test('pageColor: at most 500 tabs\' kept, the oldest said first gone', async () => {
   const list = Array.from({ length: 502 }, (_, i) => ({ id: i + 1, windowId: 9, url: `https://p${i}.example/`, active: i === 0 }));
   const f = fakeTabs(list);

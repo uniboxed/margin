@@ -84,6 +84,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await mount(0);
         for (let i = 1; i < themes.length; i++) {
           const before = T.rtLayoutNow()!;
+          const oldHeight = themes[i - 1].id === 'arcadia' ? 32 : 40;
+          const newHeight = themes[i].id === 'arcadia' ? 32 : 40;
           let to: MotionLayout, mid = 0;
           const hooks: MoveHooks = {
             draw: () => mount(i),
@@ -101,7 +103,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               const { left, top, right } = now!.insets;
               const cut = /Z\s*M\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
               if (Number(cut?.[1]) !== left) errors.push('delayed native report moved the background');
-              if (r.left !== left || r.right !== innerWidth - right || r.bottom !== top || r.height !== 40)
+              if (r.left !== left || r.right !== innerWidth - right || r.bottom !== top || r.height !== Math.round(oldHeight + (newHeight - oldHeight) * p))
                 errors.push(themes[i].id + ' ' + JSON.stringify([p, r.left, r.right, r.bottom, left, innerWidth - right, top]));
               if (JSON.stringify(T.rtLayoutNow()!.insets) !== JSON.stringify(to.insets)) errors.push('feedback into the destination');
             },

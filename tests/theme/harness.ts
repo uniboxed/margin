@@ -503,6 +503,7 @@ const withRuntime = Object.assign(T, {
     rt.mock.state = { ...rt.mock.state, settings: { ...rt.mock.state.settings, ...patch } };
     rt.host.setState(rt.mock.state);
   },
+  rtToolbarTint(tabId: number, url: string, color: string | null) { rt.host.toolbarTints.receive({ tabId, url, color }); },
   rtSent() { return rt.host.sent.map((s): [string, any] => [s.type, s.payload]); }, // (a request's type and payload, as the host has it)
   rtPalettePicks() { return rt.host.picks.map((p): [string, string] => [p[0], p[1]]); }, // (the palette's picks told to the host)
   /** Margin's history in the state (the core's answer for `query`, ui/host-app.ts `history`): its pages, `fresh` none. */

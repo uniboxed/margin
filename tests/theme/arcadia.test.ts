@@ -117,7 +117,7 @@ for (const [name, engine] of ENGINES) {
           const width = box('m-page').width;
           const hole = () => {
             const b = box('m-page');
-            return { left: b.left, top: b.top + 40, width, height: b.height - 40, radii: [0, 0, 6, 6] };
+            return { left: b.left, top: b.top + 32, width, height: b.height - 32, radii: [0, 0, 6, 6] };
           };
           const errors: string[] = [];
           let led = false;
@@ -173,7 +173,7 @@ for (const [name, engine] of ENGINES) {
                 const sidebarRight = root.getAttribute('data-side') === 'right';
                 const start = Math.max(0, b.left, sidebarRight ? reported : 0);
                 const end = Math.min(innerWidth, b.right, sidebarRight ? innerWidth : reported + width);
-                if (!cut || Math.max(0, Number(cut[1])) !== start || Number(cut[2]) !== b.top + 40
+                if (!cut || Math.max(0, Number(cut[1])) !== start || Number(cut[2]) !== b.top + 32
                   || Math.min(innerWidth, Number(cut[3])) !== end) errors.push(action + ' cut ' + T.rtBackground().clip + ' at ' + start + '..' + end);
               }
               if (!moving) break;

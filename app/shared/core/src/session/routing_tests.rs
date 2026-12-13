@@ -107,6 +107,33 @@ fn media(sources: Value) -> Value {
 }
 
 #[test]
+fn toolbar_colour_is_only_for_the_named_hosted_tab() {
+    let (s, world, lib) = session();
+    item(&lib, "a", json!({ "url": "https://a.example/", "spaceId": "home" }));
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "open": { "put": [["a", "safari:s-default", "s-default"]] },
+                "safariWindows": { "put": [["s-default", "main", 90]] }, "safariTabs": { "put": [["a", 500]] } }),
+    );
+    let tint = |tab: i64, color: Value| json!({"type":"toolbarTint", "tabId":tab, "itemId":"a", "url":"https://a.example/", "color":color});
+    message(&s, "s-default", Some(90), tint(501, json!("#cc0033")));
+    message(&s, "s-default", Some(90), tint(500, json!("#cc0033extra")));
+    message(&s, "s-work", Some(90), tint(500, json!("#cc0033")));
+    message(&s, "s-default", Some(91), tint(500, json!("#cc0033")));
+    assert!(named(&acts(&world), "push").is_empty());
+    for color in [json!("#cc0033"), Value::Null] {
+        message(&s, "s-default", Some(90), tint(500, color.clone()));
+        let pushed = named(&acts(&world), "push");
+        assert_eq!(pushed.len(), 1);
+        let page: Value = serde_json::from_str(pushed[0][2].as_str().unwrap_or("")).unwrap_or_default();
+        assert_eq!(
+            page,
+            json!({"type":"toolbarTint","tabId":s.number("a"),"url":"https://a.example/","color":color.as_str().unwrap_or("")})
+        );
+    }
+}
+
+#[test]
 fn the_mini_players_window_and_its_standing_push_taken_back() {
     let (s, world, lib) = session();
     world.windows.borrow_mut().push(2);

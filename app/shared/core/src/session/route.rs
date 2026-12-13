@@ -157,10 +157,33 @@ impl Core {
         if !ours {
             return;
         }
+        // A late colour must never reassign a tab by its address (two items may show the same page).
+        let tint_item = if kind == "toolbarTint" {
+            let Some(item) = json::string(msg.get("itemId")) else { return };
+            let Some(tab) = swift_int(msg.get("tabId")) else { return };
+            let Some(url) = json::string(msg.get("url")) else { return };
+            if url.len() > 8192
+                || !(url.starts_with("https://") || url.starts_with("http://"))
+                || (msg.get("color") != Some(&Value::Null) && super::quiet_loader::color(msg.get("color")).is_none())
+                || !self.read(|s| {
+                    s.open.get(item).is_some_and(|o| o.profile.as_deref() == Some(profile))
+                        && s.safari_tabs.get(item) == Some(&tab)
+                })
+            {
+                return;
+            }
+            Some(item)
+        } else {
+            None
+        };
         let mut items: Vec<String> = Vec::new();
         let mut playing: Vec<String> = Vec::new();
         let mut videos: Vec<(String, Option<i64>)> = Vec::new();
         let Some(page) = push::page(msg, &mut |entry| {
+            if let Some(item) = tint_item {
+                items.push(item.to_string());
+                return Some(self.number(item));
+            }
             let (item, n) = self.ui_number(profile, entry)?;
             if json::flag(entry.get("playing")) == Some(true) {
                 playing.push(item.clone());

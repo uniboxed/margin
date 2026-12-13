@@ -1,6 +1,7 @@
 // A mock host (app/shared/ui/host.ts Host), for the theme tests: a state set
 // by hand, every request, layout and host action recorded.
 import type { Geometry } from '../../app/shared/ui/host.ts';
+import { createToolbarTints } from '../../app/shared/ui/toolbar-tint.ts';
 
 /**
  * @param options `replies`: what a request of each type answers
@@ -15,6 +16,7 @@ export function createMockHost({ state = null, windowId = 1, tabId = null, platf
   let current = state;
   const listeners = new Set<any>();
   const host = {
+    toolbarTints: createToolbarTints(),
     sent: [] as { type: string, payload: any }[],
     layouts: [] as Geometry[],
     performed: [] as { name: string, arg: any }[],

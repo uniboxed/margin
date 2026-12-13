@@ -19,6 +19,7 @@ import { startPageScale } from './page-scale.ts';
 import { startMedia } from './media.ts';
 import { createPipSource } from './pip.ts';
 import { readPageColor } from './page-color.ts';
+import { watchToolbarTint } from './toolbar-tint.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek, startQuickKeys } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
 import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
@@ -200,6 +201,8 @@ export function startCore() {
   function updateBoost() {
     applyBoost(active() && marginHere() ? state?.settings?.siteBoosts : undefined);
   }
+  const updateTint = capabilities?.name === 'safari'
+    ? watchToolbarTint(marginHere, (url, color) => send('toolbarTint', { url, color })) : null;
   function setAppLink(next: any) { // (storage's appLink: shared/app-link.ts)
     const value = next && typeof next === 'object' ? next : { state: 'off' };
     if (value.state === 'linked' && value.epoch != null && value.epoch !== linkedEpoch) {
@@ -212,6 +215,7 @@ export function startCore() {
     mark(marks, 'app', String(appLink.state ?? 'off')); // test/debug hook
     sayApp();
     updateBoost();
+    updateTint?.();
     trackpad.update(); // (the gestures follow whether Margin acts here: marginHere)
   }
   Margin.content.appDraws = () => appUi();
@@ -270,6 +274,7 @@ export function startCore() {
   function standDown() {
     if (dormant) return;
     dormant = true;
+    updateTint?.();
     console.info('[margin] a newer copy of Margin runs here: this one stays out of the way');
     updateBoost();
     trackpad.update();
@@ -438,6 +443,7 @@ export function startCore() {
     pageScale.check();
     render(); // its window is known now
     reportColor(); // (and whether it's one Margin.app draws: below)
+    updateTint?.();
   });
 
   // Safari gives extensions no favicons: tell the background which icon this

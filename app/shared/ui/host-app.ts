@@ -73,6 +73,7 @@ import { deviceOf } from './picker/feedback.ts';
 import { USER_THEME_ID } from './themes/packages.ts';
 import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, clearedText } from './settings-form.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
+import { createToolbarTints } from './toolbar-tint.ts';
 
 // The engine as the app names it: `{ id, name }` (short words), else null.
 function engineOf(v: any): { id: string, name: string } | null {
@@ -656,6 +657,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // it is. Each fill an item (a split's pane's) and its page's colour (`#rrggbb`; null: not known). Never in the hello:
   // a page drawn again meanwhile shows the loader.
   let pageQuiet: PageQuiet | null = null;
+  const toolbarTints = createToolbarTints();
   // Installed apps, as the app read them (null: none read yet).
   let apps = appsOf(hello?.apps);
   // The palette's search (core/session/suggest.rs): the engine macOS names and its suggestions for what was typed
@@ -987,6 +989,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pagePicture() { return pageState === 'elsewhere' ? pagePicture : null; },
     /** The quiet loader's fills (Margin's own window; null: none). */
     get pageQuiet() { return appWindow ? pageQuiet : null; },
+    toolbarTints,
     /**
      * The sidebar kept docked whatever its setting: only beside another app's window (`pageOutside`: Margin's window is
      * the sidebar alone then). An app's window in the page area (`pageHosted`) leaves it as the person keeps it: hidden,
@@ -1360,6 +1363,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           pageStarting = starting;
           return emit();
         }
+        case 'toolbarTint':
+          if (appWindow) toolbarTints.receive(msg);
+          return;
         case 'pageQuiet': {
           if (!appWindow) return;
           const next = pageQuietOf(msg);

@@ -414,6 +414,16 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (colors.size > COLORS_KEPT) colors.delete(colors.keys().next().value!);
       return true;
     },
+    // The page touching the toolbar can differ from the canvas used by the loader.
+    // No entry in the loader's cache, even when a site clears its colour.
+    toolbarTint(tab: Tab & { incognito?: boolean }, url: unknown, color: unknown) {
+      if (tab.incognito || tab.id == null || tab.windowId == null || !hostedWindow(tab.windowId)
+        || typeof url !== 'string' || url.length > 8192 || !/^https?:\/\//i.test(url)
+        || (color !== null && (typeof color !== 'string' || !PAGE_COLOR.test(color)))) return false;
+      const itemId = this.itemOf(tab.id);
+      if (!itemId || itemId === CARD_ITEM) return false;
+      return !!push(tab.windowId, { type: 'toolbarTint', itemId, tabId: tab.id, url, color });
+    },
     activity(tab: { id?: number, windowId?: number, incognito?: boolean, url?: string, status?: string }, activity: Activity) {
       if (tab.incognito || tab.id == null || tab.windowId == null || !hostedItemTab(tab.id, tab.windowId)) return;
       const url = tab.url;

@@ -7,6 +7,7 @@
 // theme tests use a mock (tests/theme/mock-host.ts).
 import type { State } from '../../../types/margin';
 import type { FeedbackDevice } from './picker/feedback.ts';
+import type { createToolbarTints } from './toolbar-tint.ts';
 
 /**
  * Where the theme put the page (ui/render.ts View.measure): `<m-page>`'s
@@ -142,6 +143,7 @@ export type Host = {
   readonly pagePicture?: string | null,
   /** The quiet loader (`loading` only a browser bringing an open tab in front, margin-core session/quiet_loader.rs): each item's page's colour (`#rrggbb`, null: not known) drawn over the loader for `after` seconds. Null: the loader as it is. */
   readonly pageQuiet?: { after: number, fills: { item: string, color: string | null }[] } | null,
+  readonly toolbarTints?: ReturnType<typeof createToolbarTints>,
   readonly focusLauncherAtMount?: boolean,
   /** The last layout reported (the page's place), where the host keeps it. */
   readonly layout?: Geometry | null,

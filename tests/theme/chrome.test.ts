@@ -8,6 +8,7 @@
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { buildSync } from 'esbuild';
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
@@ -16,10 +17,14 @@ import type { Harness } from './harness.ts';
 import { frames } from '../support/frames.ts';
 
 declare const T: Harness;
+declare const tint: typeof import('../../extension/content/toolbar-tint.ts');
 
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const THEMES = [['arcadia', ARCADIA], ['liquid-glass', GLASS], ['material', MATERIAL], ['neubrutalism', NEO], ['pixel', PIXEL]] as const;
 const script = harnessScript();
+const tintScript = buildSync({
+  entryPoints: ['extension/content/toolbar-tint.ts'], bundle: true, write: false, format: 'iife', globalName: 'tint',
+}).outputFiles[0].text;
 const near = (a: number, b: number, e = 1) => Math.abs(a - b) <= e;
 const readable = (p: { background: string, color: string } | null) => !!p && p.background !== 'rgba(0, 0, 0, 0)' && p.color !== p.background;
 // WCAG contrast of sRGB colours, the text over its ground and the ground over the scheme's (what's under it).
@@ -28,6 +33,111 @@ const over = (top: number[], under: number[]) => [0, 1, 2].map((i) => top[i] * t
 const contrast = (a: number[], b: number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 
 for (const [name, engine] of ENGINES) {
+  test('site colours follow the visible header and the page colour scheme in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ colorScheme: 'light' });
+      await page.setContent('<style>body{margin:0}header{height:60px;background:#cc0033}.dark header{background:#0d1010}</style><header></header>');
+      await page.addScriptTag({ content: tintScript });
+      const read = () => page.evaluate(() => tint.toolbarTint(document, window));
+      assert.equal(await read(), '#cc0033');
+      await page.evaluate(() => {
+        const update = tint.watchToolbarTint(() => true, async (_, color) => {
+          document.body.dataset.report = String(color);
+          return true;
+        });
+        update();
+        document.documentElement.className = 'dark';
+      });
+      const reported = (color: string) => page.waitForFunction(value => document.body.dataset.report === value, color, { timeout: 2500 });
+      await reported('#0d1010');
+      await page.evaluate(() => { document.querySelector('header')!.style.background = '#116980'; });
+      await reported('#116980');
+      await page.evaluate(() => document.head.insertAdjacentHTML('beforeend',
+        '<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#123"><meta name="theme-color" content="rgb(247, 247, 247)">'));
+      await reported('#f7f7f7');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await reported('#112233');
+      await page.evaluate(() => document.querySelector('meta')!.setAttribute('content', '#00AA66'));
+      await reported('#00aa66');
+      await page.evaluate(() => {
+        document.querySelectorAll('meta').forEach(el => el.remove());
+        document.querySelector('header')!.style.background = 'linear-gradient(red, blue)';
+      });
+      await reported('null');
+      await page.evaluate(() => document.querySelector('header')!.remove());
+      assert.equal(await read(), null, 'transparent default leaves appearance to Margin');
+      await page.evaluate(() => { document.body.style.background = 'white'; });
+      assert.equal(await read(), '#ffffff', 'explicit white is a real page colour');
+    } finally { await browser.close(); }
+  });
+  test('the compact toolbar follows only its current page, then the Space in Developer Mode in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ colorScheme: 'light', viewport: { width: 1280, height: 800 } });
+      await page.route('**/*', route => route.abort());
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      await page.evaluate(pkg => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
+      const url = 'https://example.org/test?q=1#top';
+      await page.evaluate(url => T.mountRuntime({ container: 'document', hosted: true,
+        platform: { os: 'mac', browser: 'safari', app: true },
+        settings: { pageToolbar: true, sidebarSide: 'right', toolbarPins: [JSON.stringify({ id: 'com.test', name: 'Reader', profile: '' })] },
+        prepare(mock) { mock.state.tabs[1000].url = url; mock.state.spaces[0].color = '#116980'; },
+      }), url);
+      await frames(page);
+      const bar = page.locator('m-page-toolbar');
+      const background = () => bar.evaluate(el => getComputedStyle(el).backgroundColor);
+      const say = (color: string | null) => page.evaluate(({ url, color }) => T.rtToolbarTint(1000, url, color), { url, color });
+      const light = await background();
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await frames(page);
+      const dark = await background();
+      assert.notEqual(light, dark);
+      assert.equal(await bar.locator('.m-tool-url').textContent(), 'example.org');
+      assert.ok(await bar.evaluate(el => {
+        const a = el.getBoundingClientRect(), b = el.querySelector('[data-tool=copy]')!.getBoundingClientRect();
+        const c = el.querySelector('.m-tool-url')!.getBoundingClientRect();
+        return a.height === 32 && Math.abs(b.left + c.right - a.left - a.right) < 2;
+      }));
+      await say('#cc0033');
+      assert.equal(await background(), 'rgb(204, 0, 51)');
+      await bar.locator('[data-tool=controls]').click();
+      await say('#f7f7f7');
+      assert.equal(await background(), 'rgb(247, 247, 247)');
+      assert.equal(await page.locator('m-site-panel').count(), 1, 'a colour update leaves controls open');
+      await page.keyboard.press('Escape');
+      await page.evaluate(() => T.rtApply('activate', 1001));
+      await frames(page);
+      assert.equal(await background(), dark);
+      await say('#cc0033');
+      assert.equal(await background(), dark, 'late report from a hidden tab');
+      await page.evaluate(() => T.rtApply('activate', 1000));
+      await frames(page);
+      assert.equal(await background(), 'rgb(204, 0, 51)');
+      await page.evaluate(() => T.rtSettings({ developerSites: ['example.org'] }));
+      await frames(page);
+      assert.equal(await bar.locator('.m-tool-url').textContent(), url);
+      assert.equal(await background(), 'rgb(17, 105, 128)');
+      assert.match(await bar.evaluate(el => getComputedStyle(el).backgroundImage), /repeating-linear-gradient/);
+      await say('#ffffff');
+      assert.equal(await background(), 'rgb(17, 105, 128)');
+      await page.evaluate(() => T.rtChange('setBackground', 'personal', { colors: ['#ffddee', '#334477'], intensity: 0.7, appearance: 'light' }));
+      await frames(page);
+      assert.ok(await bar.evaluate(el => {
+        const expected = document.createElement('div');
+        expected.style.background = 'var(--m-bg)';
+        el.append(expected);
+        const same = getComputedStyle(el).backgroundColor === getComputedStyle(expected).backgroundColor;
+        expected.remove();
+        return same;
+      }), 'custom Space background');
+      await say(null);
+      await page.evaluate(() => T.rtSettings({ developerSites: [] }));
+      await frames(page);
+      assert.equal(await background(), light, 'forced light appearance overrides dark system');
+    } finally { await browser.close(); }
+  });
   for (const [id, dir] of themesInScope(THEMES)) {
     test(`${id}: Margin's covers over Safari's chrome in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
@@ -356,7 +466,7 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const sheet = await page.evaluate(() => T.rtChromeBackdrop()[0]);
         const above = sheet.shields.find((x) => x.side === 'top')!;
-        assert.ok(near(above.top + above.height, sheet.page.top + 40 + 30), 'sheet hole follows the hosted window');
+        assert.ok(near(above.top + above.height, sheet.page.top + (id === 'arcadia' ? 32 : 40) + 30), 'sheet hole follows the hosted window');
         await page.evaluate(() => T.rtHostChrome({}));
         await page.evaluate(() => T.rtSplit(T.rtTodayIds(2) as number[]));
         await frames(page);

@@ -387,7 +387,7 @@ layers all move together.
 
 Settings › Appearance › Show toolbar above the page applies to all themes. Developer Mode turns it on
 for a selected site. Margin gives your root the attribute `m-page-toolbar` and puts a `<m-page-toolbar>`
-inside `<m-page>`. Keep the page positioned and leave its top padding to Margin. The bar takes 40 px
+inside `<m-page>`. Keep the page positioned and leave its top padding to Margin. The bar takes 40 px (32 px for the compact built-in layout)
 within the card, above the hosted page and any split panes. Use the root attribute to hide your own
 navigation group while keeping window controls and drag regions available.
 
@@ -396,6 +396,9 @@ address button. Margin groups that button with its site controls when displaying
 Use `--m-toolbar-background`, `--m-toolbar-color` and `--m-toolbar-radius` to style the bar, menu and
 buttons. Keep the address readable, including long URLs. Margin handles presses and the Safari requests.
 Style the address with `m-page-toolbar .m-tool-url` and check the full URL in `[m-developer]`.
+On a normal page toolbar, `--m-tab-color` and `--m-tab-ink` give the active page's solid color and contrasting text when available.
+Use a fallback for each, such as `--m-toolbar-background: var(--m-tab-color, Canvas)` and
+`--m-toolbar-color: var(--m-tab-ink, CanvasText)`. Developer Mode leaves both unset.
 Keep the bar opaque in light and dark appearances. Leave its position, height and motion to Margin
 so its sides and lower edge stay attached to the page as the layout changes.
 

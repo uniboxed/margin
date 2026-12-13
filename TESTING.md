@@ -171,6 +171,9 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ### Page toolbar in Safari on Mac
 
+- [ ] In Arcadia, enable the page toolbar and alternate between light, dark and saturated sites. Check the link and domain stay centered with pins on either side, the text stays readable and a site changing its colors leaves Site controls open. Try a page with no declared or solid top color under Light, Dark and Auto.
+- [ ] Enable Developer Mode for just one of those sites. Check the striped bar shows the Space color, protocol icon and full URL. Edit the Space background, switch to another site and return. Check the page meets the bar through both height changes, including in a split.
+
 - [ ] With a contrasting page and Space background, open Library by clicking and with a short trackpad swipe. Watch the far edge as the page leaves the window. The rounded frame should give way directly to the page, with no flash below the toolbar. Check the right edge for a left sidebar, then the left edge for a right sidebar. Repeat with the toolbar off.
 - [ ] With a contrasting space background, open Library, expand Spaces, then close and reverse midway. The toolbar and page should travel together without a stripe of background between them. Check both sidebar sides, a split and Settings. The page should meet the toolbar with square upper corners and keep its rounded bottom corners. Turn the toolbar off and check that the top corners return.
 

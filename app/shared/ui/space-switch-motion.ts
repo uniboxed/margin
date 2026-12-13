@@ -377,7 +377,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
   const win = card.ownerDocument.defaultView;
   const bar = readToolbar(card);
   const from = previousBar?.colors, to = bar?.colors;
-  const toolbarProps = ['--m-tools-inset', '--m-tools-radius', '--m-tools-cut', '--m-tools-bg', '--m-tools-fg'];
+  const toolbarProps = ['--m-tools-inset', '--m-tools-height', '--m-tools-radius', '--m-tools-cut', '--m-tools-bg', '--m-tools-fg'];
   const savedTools = bar ? toolbarProps.map(k => [k, card.style.getPropertyValue(k), card.style.getPropertyPriority(k)] as const) : [];
   const c = look.box;
   const area = Math.max(0, c.width) * Math.max(0, c.height);
@@ -435,11 +435,13 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
       if (bar && layout) {
         const r = bar.rect;
         const { left, top, right } = layout.insets;
-        const y = top - r.height;
+        const height = previousBar ? Math.round(previousBar.rect.height + (r.height - previousBar.rect.height) * progress) : r.height;
+        const y = top - height;
         const end = layout.container.width - right;
         const tl = Math.max(0, radii[0] - (left - box.left));
         const tr = Math.max(0, radii[1] - (box.left + box.width - end));
         const s = card.style;
+        s.setProperty('--m-tools-height', height + 'px');
         s.setProperty('--m-tools-inset', `${round2(y - r.top)}px ${round2(r.right - end)}px auto ${round2(left - r.left)}px`);
         s.setProperty('--m-tools-radius', `${round2(tl)}px ${round2(tr)}px 0 0`);
         s.setProperty('--m-tools-cut', `${round2(Math.max(0, box.top - y))}px`);

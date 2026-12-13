@@ -2,6 +2,7 @@
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
+import { toolbarInk } from '../toolbar-tint.ts';
 
 const paths = {
   sidebar: 'M4 4h16v16H4z M10 4v16',
@@ -13,7 +14,8 @@ const paths = {
   markdown: 'M3 6h18v12H3zM6 15V9l3 4 3-4v6m5-6v6m-2-2 2 2 2-2',
   easel: 'M2 15 12 5c3-3 6-1 4 2L8 17c-2 3 0 5 3 2l6-6c3-3 5-1 3 2l-2 3q-3 5 4 2',
   boost: 'M3 18L15 6L18 9L6 21Z M12 9L15 12M5 3V9M2 6H8M18 16V20M16 18H20',
-  copy: 'M9 9h11v12H9zM5 15H3V3h11v2',
+  copy: 'M10 7l2.5-2.5a5 5 0 0 1 7 7L17 14a5 5 0 0 1-7 0M14 17l-2.5 2.5a5 5 0 0 1-7-7L7 10a5 5 0 0 1 7 0',
+  warning: 'M12 3 2 21h20ZM12 9v5m0 3v.3',
   camera: 'M3 7h4l2-3h6l2 3h4v13H3zM8.5 13a3.5 3.5 0 1 0 7 0 3.5 3.5 0 1 0-7 0',
   extensions: 'M4 5h5a3 3 0 1 1 6 0h4v5a3 3 0 1 1 0 6v4h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 0 0-6z',
   developer: 'm7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
@@ -33,6 +35,14 @@ export function installToolbar(rt: Rt) {
   if (!rt.host.appWindow || rt.host.platform.os !== 'mac') return {};
   const { view, doc, host } = rt;
   let bar: HTMLElement | null = null, panel: HTMLElement | null = null, anchor: HTMLElement | null = null;
+  let tintTab: { id: number, url: string } | null = null;
+  function paintTint() {
+    if (!bar || !tintTab) return;
+    const color = host.toolbarTints?.get(tintTab.id, tintTab.url);
+    bar.style.setProperty('--m-tab-color', color ?? '');
+    bar.style.setProperty('--m-tab-ink', color ? toolbarInk(color) : '');
+  }
+  const offTint = host.toolbarTints?.onChange(id => { if (id === tintTab?.id) paintTint(); });
   let previous: unknown[] = [], generation = 0;
   // State pushes often repeat the same values in new arrays. Skip rebuilding controls, parsing
   // addresses or serializing the user's site list during gestures and unrelated tab updates.
@@ -103,13 +113,14 @@ export function installToolbar(rt: Rt) {
       && (host.pageState === 'shown' || host.pageState === 'loading');
     const space = rt.state?.spaces?.[vm.space.index];
     const profile = space?.profile || (host.platform as any).features?.profileNames?.fallback?.safari || '';
-    const key = web ? [tab.id, tab.url, profile, vm.window.side, vm.window.pinnedOpen, host.pageState,
+    const key = web ? [tab.id, tab.url, profile, vm.space.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : [];
     if (key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) return;
     previous = key;
     close();
     bar?.remove();
     bar = null;
+    tintTab = null;
     const token = ++generation;
     root.removeAttribute('m-page-toolbar');
     root.removeAttribute('m-site-tools');
@@ -173,6 +184,8 @@ export function installToolbar(rt: Rt) {
     const pinButton = (pin: Pin) => button(pin.name, null, () => void perform('extension', pin.id), Array.from(pin.name)[0]?.toUpperCase());
     const camera = () => void perform('screenshot');
     const copy = () => dispatch('tab.copyUrl');
+    const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
+      button(name[0].toUpperCase() + name.slice(1), name, () => dispatch('nav.' + name)));
     const tools = (where: HTMLElement, extensions = false) => {
       const again = anchor === where;
       close();
@@ -207,6 +220,12 @@ export function installToolbar(rt: Rt) {
         if (!visible('[data-tool=camera]')) actions.append(button('Copy screenshot', 'camera', camera));
         actions.append(button('New Easel from Tab', 'easel', () => dispatch('tab.easel', tabId)));
         popup.append(actions);
+        if (dev) {
+          const nav = doc.createElement('section');
+          nav.className = 'site-actions';
+          nav.append(...navigation());
+          popup.append(nav);
+        }
 
         // Use saved, profile-scoped pins immediately. Only ask Safari to
         // enumerate its toolbar when the user opens the extension manager.
@@ -336,37 +355,55 @@ export function installToolbar(rt: Rt) {
       wrapper.append(bar);
       return;
     }
-    root.setAttribute('m-page-toolbar', '');
+    const compactBar = rt.themeInfo.id === 'arcadia';
+    root.setAttribute('m-page-toolbar', compactBar && !dev ? 'compact' : '');
     bar = doc.createElement('m-page-toolbar');
     bar.setAttribute('role', 'toolbar');
     bar.setAttribute('aria-label', 'Page toolbar');
     const side = button('Toggle sidebar', 'sidebar', () => dispatch('sidebar.toggle'));
     side.setAttribute('aria-pressed', String(vm.window.pinnedOpen));
-    if (vm.window.side === 'left') bar.append(side);
-    for (const name of ['back', 'forward', 'reload'] as const) {
-      bar.append(button(name[0].toUpperCase() + name.slice(1), name, () => dispatch('nav.' + name)));
-    }
-    const compactBar = rt.themeInfo.id === 'arcadia';
-    const address = button('Search or enter address', null, () => dispatch('palette.open'), compactBar && !dev ? url.host : url.href);
+    const scheme = compactBar && dev ? (url.protocol === 'https:' ? 'permissions' : 'warning') : null;
+    const address = button('Search or enter address', scheme, () => dispatch('palette.open'), compactBar && !dev ? url.host : url.href);
     address.title = url.href;
     address.dir = 'ltr';
     address.className = 'm-tool-url';
-    if (!compactBar) bar.append(siteButton);
-    bar.append(address, button('Copy URL', 'copy', copy));
+    const link = button('Copy URL', 'copy', copy);
+    const pinned = pins.slice(0, 4).map(pinButton);
+    if (!dev) {
+      if (typeof host.systemDark === 'boolean') bar.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
+      tintTab = { id: tabId, url: currentUrl };
+      paintTint();
+    }
+    if (compactBar && !dev) {
+      const leading = doc.createElement('div'), middle = doc.createElement('div'), trailing = doc.createElement('div');
+      if (vm.window.side === 'left') leading.append(side);
+      leading.append(...navigation());
+      middle.append(link, address);
+      trailing.append(...pinned, siteButton);
+      if (vm.window.side === 'right') trailing.append(side);
+      // Reserve the larger wing on both sides so pins never shift the domain.
+      bar.style.setProperty('--m-tool-slots', String(Math.max(leading.childElementCount, trailing.childElementCount)));
+      bar.append(leading, middle, trailing);
+      page.append(bar);
+      return;
+    }
+    if (vm.window.side === 'left') bar.append(side);
+    if (!compactBar) bar.append(...navigation(), siteButton);
+    bar.append(address, link);
     if (dev) {
       bar.setAttribute('m-developer', '');
+      if (compactBar) bar.style.setProperty('--m-space-ink', toolbarInk(vm.space.color));
       bar.append(button('Web Inspector', 'inspector', () => void perform('inspector')),
         button('JavaScript Console', 'console', () => void perform('console')));
     }
     bar.append(button('Copy screenshot', 'camera', camera));
-    for (const pin of pins.slice(0, 4)) bar.append(pinButton(pin));
     const extensions = button('Extensions', 'extensions', (b) => tools(b, true));
     extensions.setAttribute('aria-haspopup', 'dialog');
     extensions.setAttribute('aria-expanded', 'false');
-    bar.append(extensions);
-    if (compactBar) bar.append(siteButton);
+    if (compactBar) bar.append(extensions, ...pinned, siteButton);
+    else bar.append(...pinned, extensions);
     if (vm.window.side === 'right') bar.append(side);
     page.append(bar);
   }
-  return { afterRender, close, busy: () => !!panel, destroy: close };
+  return { afterRender, close, busy: () => !!panel, destroy() { offTint?.(); close(); } };
 }

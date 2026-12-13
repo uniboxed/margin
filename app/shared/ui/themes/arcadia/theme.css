@@ -258,11 +258,32 @@
 }
 .page { box-shadow: 0 0 0 100vmax var(--ground); }
 m-page-toolbar, m-site-panel { --m-toolbar-background: var(--panel); --m-toolbar-color: var(--panel-fg); }
-m-page-toolbar { border-bottom-color: var(--panel-line); }
-m-page-toolbar .m-tool-url { height: 30px; border-radius: 9px; }
-m-page-toolbar:not([m-developer]) .m-tool-url {
-  justify-content: center; margin-inline: 5px; background: var(--panel-hover);
-  font-weight: 500; letter-spacing: -.01em;
+m-page-toolbar[m-system="light"], .arcadia[m-appearance="light"] m-page-toolbar { --bar-base: #f6f6f7; --bar-ink: #555558; }
+m-page-toolbar[m-system="dark"], .arcadia[m-appearance="dark"] m-page-toolbar { --bar-base: #242426; --bar-ink: #d1d1d5; }
+m-page-toolbar {
+  --m-toolbar-background: var(--m-tab-color, var(--bar-base, var(--panel)));
+  --m-toolbar-color: var(--m-tab-ink, var(--bar-ink, var(--panel-fg)));
+  border-bottom-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+m-page-toolbar button { width: 32px; height: 26px; border-radius: 6px; }
+m-page-toolbar button svg { width: 17px; height: 17px; stroke-width: 1.9; }
+m-page-toolbar .m-tool-url {
+  background: none; font-weight: 570; letter-spacing: -.01em;
+}
+m-page-toolbar[m-developer] {
+  --m-toolbar-background: var(--m-bg, var(--space-color));
+  --m-toolbar-color: var(--m-fg, var(--m-space-ink, white));
+  background-image: repeating-linear-gradient(45deg, transparent 0 18px, rgba(255,255,255,.04) 18px 36px);
+}
+m-page-toolbar[m-developer] .m-tool-url {
+  box-shadow: none; font: 550 12px ui-monospace, monospace; gap: 10px; letter-spacing: 0;
+}
+m-page-toolbar[m-developer] button[data-tool="controls"] { color: inherit; }
+m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"]) {
+  margin-left: 10px; position: relative;
+}
+m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="extensions"])::before {
+  content: ""; position: absolute; left: -6px; top: 4px; bottom: 4px; width: 1px; background: currentColor; opacity: .2;
 }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .page { box-shadow: none; }
 /* The card's depth, above the sidebar so it also falls on its edge: Arc's one shadow, no hairline (docs/ARC-SIDEBAR.md:

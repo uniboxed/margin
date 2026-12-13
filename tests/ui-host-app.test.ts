@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { applyChanges, chromeRects, clipPathBox, cornerFill, createAppHost, hitRects, modeOf, sidebarFixed, splitShadows, type HitStyle } from '../app/shared/ui/host-app.ts';
 import { toStorage } from '../extension/shared/stored.ts';
 import { pageTranslation } from '../app/shared/ui/host.ts';
+import { toolbarInk } from '../app/shared/ui/toolbar-tint.ts';
+import { contrast, hexToRgb } from '../app/shared/ui/color.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { APP_FILES, BUILTIN_THEMES, buildApp, builtinThemeFile } from '../scripts/build.ts';
 import { PACKAGE_THEMES } from '../app/shared/ui/themes/packages.ts';
@@ -1342,6 +1344,40 @@ test("the app host in Margin's own window: the covered strip over a split's pane
   assert.equal(host.hostChrome['t-a'].bar, 21);
   host.reportLayout(g);
   assert.deepEqual(Object.keys(host.hostChrome), ['m-page'], 'no split: the page area\'s');
+});
+test('toolbar reports are local to this window, tab and URL and never redraw its page', () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: bridge().post });
+  const tint = host.toolbarTints!;
+  const msg = { type: 'toolbarTint', tabId: 123, url: 'https://site.example/', color: '#cc0033' };
+  const changes: number[] = [];
+  let renders = 0;
+  host.onState(() => { renders++; });
+  const off = tint.onChange(id => changes.push(id));
+  host.receive(msg);
+  host.receive(msg);
+  host.receive({ ...msg, color: 'url(https://invalid)' });
+  host.receive({ ...msg, url: 'file:///bad' });
+  assert.equal(tint.get(123, msg.url), msg.color);
+  assert.equal(tint.get(124, msg.url), null);
+  assert.equal(tint.get(123, msg.url + 'next'), null);
+  assert.deepEqual(changes, [123]);
+  host.receive({ ...msg, color: '' });
+  assert.equal(tint.get(123, msg.url), null);
+  off();
+  host.receive(msg);
+  assert.deepEqual(changes, [123, 123]);
+  assert.equal(renders, 0);
+  for (let id = 1000; id < 1130; id++) host.receive({ ...msg, tabId: id });
+  assert.equal(tint.get(123, msg.url), null, 'old tabs age out');
+});
+test('toolbar text keeps contrast over site colours, including middle greys', () => {
+  assert.equal(toolbarInk('var(--invalid)'), null);
+  for (let i = 0; i <= 255; i++) {
+    const c = i.toString(16).padStart(2, '0');
+    for (const bg of ['#' + c.repeat(3), '#' + c + '0033', '#00' + c + 'ff']) {
+      assert.ok(contrast(hexToRgb(bg)!, hexToRgb(toolbarInk(bg)!)!) >= 4.5, bg);
+    }
+  }
 });
 test("the app host in Margin's own window: the quiet loader's fills (`pageQuiet`, issue #43), each an item and a `#rrggbb` colour or none; drawn again only while loading; none over a browser", () => {
   const b = bridge();

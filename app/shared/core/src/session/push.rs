@@ -49,6 +49,7 @@ const SOURCE: &[(&str, Field)] = &[
 pub const FORWARDED: &[(&str, &[(&str, Field)])] = &[
     // The background mini player's sources for one of the copy's windows (background/media.ts, M2.4).
     ("media", &[("sources", Field::List(8, SOURCE))]),
+    ("toolbarTint", &[("tabId", Field::Tab), ("url", Field::Text(8192)), ("color", Field::Text(7))]),
     // A word of Margin's in the theme's toast (overlay.ts `toast`).
     ("toast", &[("text", Field::Text(140))]),
 ];
