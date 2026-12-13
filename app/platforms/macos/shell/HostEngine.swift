@@ -2408,8 +2408,7 @@ final class HostEngine {
     }
 
     // A strip of a hosted full-screen window's app that is that window's own toolbar: in exactly the same user Spaces as
-    // it, and at its top edge (its width, from its frame's top inward: Chameleon's 1154×52 inside it; or resting just
-    // above it: Safari's toolbar window with its toolbar hidden in full screen, its bottom at the page's top, y −11),
+    // it, across its top band (including a second row below its title bar), or resting just above its top edge,
     // or once seen so, wherever it is as long as it's where its window is (the window server moves the two together).
     // Never parked, moved or reordered (the real-apps run of 2026-11-17 19:17: Safari's 74772, parked as a strip, took
     // its window 74770 out of Margin's Space each time, until its show was given up; the person's Safari on 2026-11-07:
@@ -2436,8 +2435,10 @@ final class HostEngine {
         guard let mine, let spaces = mine.spaces, !spaces.isEmpty, w.spaces == spaces else { return false }
         if host.toolbars.contains(w.number) { return true }
         guard host.mode == .fullScreen || mine.ax?.fullScreen == true else { return false }
-        let f = mine.bounds, b = w.bounds, e: CGFloat = 2
-        guard f.width > 0, abs(b.minX - f.minX) <= e, abs(b.width - f.width) <= e, b.minY <= f.minY + e, b.maxY >= f.minY - e else { return false }
+        // Use the same band as the window classifier and non-hosted check.
+        // Requiring every row to touch the top pixel parked Music's second
+        // row separately and took the whole window out of its Space.
+        guard WindowKinds.toolbarOf(w.bounds, window: mine.bounds) else { return false }
         host.toolbars.insert(w.number)
         return true
     }

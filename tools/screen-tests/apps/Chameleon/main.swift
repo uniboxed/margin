@@ -323,10 +323,24 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         windows.append(x); kinds[ObjectIdentifier(x)] = .strip
         clog("extra strip window \(x.windowNumber) pid \(pid) frame \(r(f)) (\(why))")
     }
+    func attachStrip(to parent: NSWindow) {
+        guard strip == nil else { return }
+        let f = ChameleonSwitches.attachedFrame(parent.frame, flipped: false)
+        let x = NSWindow(contentRect: f, styleMask: .borderless, backing: .buffered, defer: false)
+        x.isReleasedWhenClosed = false
+        x.collectionBehavior = [.fullScreenAuxiliary]
+        x.backgroundColor = .systemTeal
+        x.ignoresMouseEvents = true
+        strip = x
+        windows.append(x); kinds[ObjectIdentifier(x)] = .strip
+        parent.addChildWindow(x, ordered: .above)
+        clog("attached strip window \(x.windowNumber) pid \(pid) frame \(r(f))")
+    }
     func closeStrip(_ why: String) {
         guard let x = strip else { return }
         strip = nil
         stripLingering = false
+        x.parent?.removeChildWindow(x)
         x.close()
         clog("strip window \(x.windowNumber) closed (\(why))")
     }
@@ -424,7 +438,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     func windowDidResignKey(_ n: Notification) { clog("resignedKey \((n.object as! NSWindow).windowNumber)") }
     func windowDidBecomeMain(_ n: Notification) { clog("becameMain \((n.object as! NSWindow).windowNumber)") }
     func windowDidResignMain(_ n: Notification) { clog("resignedMain \((n.object as! NSWindow).windowNumber)") }
-    func windowDidResize(_ n: Notification) { let w = n.object as! NSWindow; clog("didResize \(w.windowNumber) \(Int(w.frame.width))x\(Int(w.frame.height)) live=\(w.inLiveResize)") }
+    func windowDidResize(_ n: Notification) {
+        let w = n.object as! NSWindow
+        if let strip, strip.parent === w {
+            strip.setFrame(ChameleonSwitches.attachedFrame(w.frame, flipped: false), display: true)
+        }
+        clog("didResize \(w.windowNumber) \(Int(w.frame.width))x\(Int(w.frame.height)) live=\(w.inLiveResize)")
+    }
     func windowDidMove(_ n: Notification) { let w = n.object as! NSWindow; clog("didMove \(w.windowNumber) \(Int(w.frame.minX)),\(Int(w.frame.minY))") }
     func windowDidChangeScreen(_ n: Notification) { clog("didChangeScreen \((n.object as! NSWindow).windowNumber)") }
     func windowDidMiniaturize(_ n: Notification) { clog("didMiniaturize \((n.object as! NSWindow).windowNumber)") }
@@ -433,6 +453,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     func windowDidEnterFullScreen(_ n: Notification) {
         let w = n.object as! NSWindow
         clog("didEnterFullScreen \(w.windowNumber)")
+        if switches.strip == .attached, kinds[ObjectIdentifier(w)] == .main { attachStrip(to: w) }
         if case .onFullScreen? = switches.strip, kinds[ObjectIdentifier(w)] == .main {
             if stripLingering { closeStrip("the next full screen") }
             makeStrip("its window in full screen")
@@ -443,6 +464,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     func windowWillExitFullScreen(_ n: Notification) {
         let w = n.object as! NSWindow
         clog("willExitFullScreen \(w.windowNumber)")
+        if strip?.parent === w { closeStrip("its window out of full screen") }
         if case .onFullScreen(let linger)? = switches.strip, kinds[ObjectIdentifier(w)] == .main {
             if linger, !stripLingering { stripLingering = true; clog("strip left behind (linger)") } else { closeStrip("its window out of full screen") }
         }

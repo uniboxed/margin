@@ -24,7 +24,8 @@
 //                  `twin`: a second window at the same frame, behind it (Messages).
 //   axBusy         <s>                    its main thread blocked <s> as its window first shows (Accessibility then
 //                  answers kAXErrorCannotComplete, -25200: Mail launching).
-//   strip          fullscreen | linger | at:<s>,for:<s>   a full-width window 88 tall across the screen's top: made as
+//   strip          attached: a second 32 pt band below a full-screen window's 52 pt toolbar, attached to the window.
+//                  fullscreen | linger | at:<s>,for:<s>   a full-width window 88 tall across the screen's top: made as
 //                  its main window enters full screen (gone as it leaves; `linger`: left after the exit, gone at the
 //                  next change); `at`/`for`: made <s> after launch for <s> (check10's step x).
 //   auxiliary      settings | sidebar | <w>x<h>+<x>+<y> [,at:<s>][,for:<s>][,borderless]   an extra window like a
@@ -69,7 +70,7 @@ struct ChameleonSwitches: Equatable {
     enum AutoTerminate: Equatable { case system, attempt(after: Double), quit(after: Double) }
     enum OrdersOut: Equatable { case untilActive, after(Double), every(Double) }
     struct Replaces: Equatable { var every: Double?; var twin: Bool }
-    enum Strip: Equatable { case onFullScreen(linger: Bool), timed(at: Double, lasts: Double) }
+    enum Strip: Equatable { case attached, onFullScreen(linger: Bool), timed(at: Double, lasts: Double) }
     struct Auxiliary: Equatable {
         enum Place: Equatable { case settings, sidebar, rect(CGRect) }
         var place: Place
@@ -203,6 +204,7 @@ struct ChameleonSwitches: Equatable {
             axBusy = s
         case "strip":
             let t = Self.tokens(text)
+            if t.count == 1, t[0].0 == "attached" { strip = .attached; return true }
             if t.count == 1, t[0].0 == "fullscreen" { strip = .onFullScreen(linger: false); return true }
             if t.count == 1, t[0].0 == "linger" { strip = .onFullScreen(linger: true); return true }
             let d = Dictionary(t, uniquingKeysWith: { a, _ in a })
@@ -279,7 +281,12 @@ struct ChameleonSwitches: Equatable {
         switch ordersOut { case .untilActive?: out.append("ordersOut=untilActive"); case .after(let s)?: out.append("ordersOut=after:\(n(s))"); case .every(let s)?: out.append("ordersOut=every:\(n(s))"); case nil: break }
         if let r = replacesWindow { out.append("replacesWindow=" + ([r.every.map { "every:\(n($0))" }, r.twin ? "twin" : nil].compactMap { $0 }.joined(separator: ","))) }
         if let b = axBusy { out.append("axBusy=\(n(b))") }
-        switch strip { case .onFullScreen(let l)?: out.append("strip=\(l ? "linger" : "fullscreen")"); case .timed(let a, let f)?: out.append("strip=at:\(n(a)),for:\(n(f))"); case nil: break }
+        switch strip {
+        case .attached?: out.append("strip=attached")
+        case .onFullScreen(let l)?: out.append("strip=\(l ? "linger" : "fullscreen")")
+        case .timed(let a, let f)?: out.append("strip=at:\(n(a)),for:\(n(f))")
+        case nil: break
+        }
         if let a = auxiliary {
             var t: String
             switch a.place { case .settings: t = "settings"; case .sidebar: t = "sidebar"; case .rect(let r): t = "\(Int(r.width))x\(Int(r.height))+\(Int(r.minX))+\(Int(r.minY))" }
@@ -303,6 +310,10 @@ struct ChameleonSwitches: Equatable {
 
     // ---- geometry, in the window server's top-left coordinates of a screen `screen` (its whole frame) with a menu bar
     // `menuBar` tall ----
+    static func attachedFrame(_ window: CGRect, flipped: Bool) -> CGRect {
+        CGRect(x: window.minX, y: flipped ? window.minY + 52 : window.maxY - 52 - 32, width: window.width, height: 32)
+    }
+
     // The strip: the screen's whole width, 88 tall, right under the menu bar (Mail's 1512×88).
     static func stripFrame(screen: CGRect, menuBar: CGFloat) -> CGRect {
         CGRect(x: screen.minX, y: screen.minY + menuBar, width: screen.width, height: stripHeight)

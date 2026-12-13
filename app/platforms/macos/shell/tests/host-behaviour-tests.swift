@@ -166,6 +166,11 @@ func hostBehaviourTests() {
         "replacesWindow-every": { p in ("each new window adopted in place of the old one (\(said(p.r, "adopted in place of")) times), still hosted", said(p.r, "adopted in place of") >= 3 && p.r.e.isHosted(p.id),
                                         "\(p.r.lines.filter { $0.contains("adopt") || $0.contains("→") }.suffix(6))") },
         "strip": { p in ("its full-width strip parked out of sight", said(p.r, "→ park strip") >= 1, "\(p.r.lines.filter { $0.contains("strip") })") },
+        "attached-strip": { p in
+            let lines = p.r.lines.filter { $0.contains("strip") }
+            return ("its attached toolbar moved only with its window", lines.contains { $0.contains("×32") }
+                    && said(p.r, "→ park strip") == 0 && said(p.r, "out of Margin's Space") == 0, "\(lines.prefix(6))")
+        },
         "noFullScreen": { p in ("window mode, its app made the front app (AXFrontmost) as it's shown, no rung of bring forward needed", p.r.e.mode(of: p.id) == .window && said(p.r, "→ bring forward") == 0 && p.r.w.calls.contains("frontmost \(p.pid)"),
                                 "\(p.r.lines.filter { $0.contains("→") || $0.contains("screen") })") },
         "fixedSize": { p in ("window mode, its app made the front app (AXFrontmost) as it's shown, no rung of bring forward needed", p.r.e.mode(of: p.id) == .window && said(p.r, "→ bring forward") == 0 && p.r.w.calls.contains("frontmost \(p.pid)"),

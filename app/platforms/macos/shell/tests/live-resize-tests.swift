@@ -43,6 +43,34 @@ func liveResizeTests() {
         return (l, { Diagnostics.echo = was })
     }
 
+    // A second toolbar row follows the main window. Parking the row pulls
+    // both out of the Space and can cost the app its resizable tile.
+    do {
+        let (w, e, _) = world()
+        w.attachedToolbar = ["com.apple.TextEdit"]
+        let (lines, done) = listen()
+        let result = open(e, textEdit)
+        let main = window(w, "com.apple.TextEdit")
+        let tile = w.tileOf(main)
+        let row = w.toolbarOf[main] ?? 0
+        for _ in 0..<8 { w.clock += 0.25; e.poll(); settle(e, 276) }
+        let follows = e.dragging(true)
+        var together = true
+        for left: CGFloat in [300, 340, 392, 340, 276] {
+            e.follow(placed(left))
+            _ = hostRun { await w.sleep(0.009); return true }
+            if w.bounds(window: main) != page(left) || w.bounds(window: row) != ChameleonSwitches.attachedFrame(page(left), flipped: true) { together = false }
+        }
+        _ = e.dragging(false)
+        settle(e, 276)
+        done()
+        check("live resize: an attached toolbar row stays with its tile on every step, including a reversal",
+              result == .shown(textEdit.id, placed: true) && row != 0 && tile != nil && follows && together
+              && e.hosts[textEdit.id]?.tile == tile && w.spaces(window: row) == [FakeHostWorld.marginSpace]
+              && !lines.all.contains { $0.contains("→ park strip") || $0.contains("moved from tiles") } && clean(w),
+              "follows \(follows), together \(together), \(lines.all.filter { $0.contains("strip") }.prefix(4))")
+    }
+
     // ---- the first open: its tile into Margin's Space, sized to the page area, under the freeze; its own Space destroyed ----
     do {
         let (w, e, marker) = world()

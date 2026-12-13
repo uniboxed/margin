@@ -409,6 +409,8 @@ final class FakeHostWorld: HostSystem {
     // band"): the frame's width, `toolbarHeight` tall, its bottom at the frame's top, in the window's Space; the window
     // server moves the two together (a move of either takes both: Margin's park of 74772 took 74770 out of Margin's Space).
     var toolbarAbove: Set<String> = []
+    // A row inside the frame below the title bar, with the same window-server attachment.
+    var attachedToolbar: Set<String> = []
     var toolbarOf: [Int: Int] = [:] // the window → its toolbar
     func toolbarHost(_ n: Int) -> Int? { toolbarOf.first { $0.value == n }?.key }
     static let toolbarHeight: CGFloat = 52
@@ -418,7 +420,8 @@ final class FakeHostWorld: HostSystem {
     var toolbarRestsAt: [Int: Double] = [:] // ...back up (resting) from then on (Safari's slide once the keys left its field)
     func isToolbarOut(_ window: Int) -> Bool { toolbarOut.contains(window) && !(toolbarRestsAt[window].map { clock >= $0 } ?? false) }
     func makeToolbar(for window: Int) {
-        guard let w = wins[window], toolbarOf[window] == nil, let bundle = apps[w.pid]?.bundle, toolbarAbove.contains(bundle) else { return }
+        guard let w = wins[window], toolbarOf[window] == nil, let bundle = apps[w.pid]?.bundle,
+              toolbarAbove.contains(bundle) || attachedToolbar.contains(bundle) else { return }
         let n = nextWindow
         nextWindow += 1
         var t = Win(pid: w.pid, spaces: w.spaces, priv: w.priv)
@@ -1073,7 +1076,11 @@ final class FakeHostWorld: HostSystem {
     // doesn't take it); a member: the frame it had as it came in; Margin's window: the whole area.
     func bounds(window: Int) -> CGRect? {
         guard let w = wins[window] else { return nil }
-        if let h = toolbarHost(window) { return bounds(window: h).map { CGRect(x: $0.minX, y: $0.minY - (isToolbarOut(h) ? 0 : Self.toolbarHeight), width: $0.width, height: Self.toolbarHeight) } }
+        if let h = toolbarHost(window) {
+            guard let frame = bounds(window: h) else { return nil }
+            if let app = apps[w.pid], attachedToolbar.contains(app.bundle) { return ChameleonSwitches.attachedFrame(frame, flipped: true) }
+            return CGRect(x: frame.minX, y: frame.minY - (isToolbarOut(h) ? 0 : Self.toolbarHeight), width: frame.width, height: Self.toolbarHeight)
+        }
         if let lag = lagging[window], clock < lag.until { return lag.frame }
         if window == Self.marginWindow { return tilesOn ? tileBounds(Self.marginTile) : Self.display }
         if w.tiled, w.fullScreen, let t = tileOf(window) { return tileBounds(t) }

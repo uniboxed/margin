@@ -17,12 +17,13 @@ struct Desired: Equatable {
   var target: Target
   var framed = false
   var auxiliary = false
+  var attachedStrip = false
   // A read within this long of the copy's last line saying it (its own change: a window replaced) isn't counted: the
   // design leaves the moment between an app's change and its adoption to the app ("never fight the app").
   var settles: (String, Double)? = nil
-  static func == (a: Desired, b: Desired) -> Bool { a.target == b.target && a.framed == b.framed && a.auxiliary == b.auxiliary && a.settles?.0 == b.settles?.0 && a.settles?.1 == b.settles?.1 }
+  static func == (a: Desired, b: Desired) -> Bool { a.target == b.target && a.framed == b.framed && a.auxiliary == b.auxiliary && a.attachedStrip == b.attachedStrip && a.settles?.0 == b.settles?.0 && a.settles?.1 == b.settles?.1 }
   var text: String {
-    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; no strip; the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
+    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; \(attachedStrip ? "only its attached toolbar row" : "no strip"); the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
   }
 }
 enum Expect: Equatable {
@@ -219,7 +220,7 @@ let core = Scenario(name: "core", title: "check10's steps: Margin's window in fr
 let hold = behaviourHold
 func behaviour(_ b: BehaviourScenario) -> Scenario {
   let n = b.copy
-  let d = Desired(target: .copy(n), framed: b.outcome.framed, auxiliary: b.outcome.auxiliary, settles: b.outcome.settles.map { ($0.line, $0.seconds) })
+  let d = Desired(target: .copy(n), framed: b.outcome.framed, auxiliary: b.outcome.auxiliary, attachedStrip: b.parsed.strip == .attached, settles: b.outcome.settles.map { ($0.line, $0.seconds) })
   // (It read its switches: its launch line names them, as Switches.swift writes them.)
   let on = b.parsed.on.joined(separator: " ")
   func steps(_ s: BehaviourStep) -> [Step] {

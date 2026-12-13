@@ -76,6 +76,7 @@ final class BehaviourWorld {
         if s.dialogMain { world.axRoles[bundle] = "AXWindow/AXDialog" }
         if let busy = s.axBusy { world.axBusyFor[bundle] = busy }
         if case .onFullScreen(let linger)? = s.strip { world.stripOnFullScreen.insert(bundle); if linger { world.stripLingers.insert(bundle) } }
+        if s.strip == .attached { world.attachedToolbar.insert(bundle) }
         if s.implicitFullScreen { world.dockFullScreen.insert(bundle) } // (full screen only once it has its Dock icon: docked.rs)
     }
     func add(_ bundle: String, _ raw: [String: String]) { add(bundle, ChameleonSwitches.parse(raw)) }

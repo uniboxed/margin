@@ -216,12 +216,12 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
   button only when surely harmless: made before the hosted window, its app discards windows at quit, Accessibility reads
   it in Margin's Space; any other is parked (one private Space per app, its emptied full-screen Space destroyed) and
   moved to its Desktop before its app is asked to quit. No `spare` kind was needed (transient stays nothing to do).
-- **Strips** are parked, not taken out of full screen. A hosted full-screen window's own toolbar window is the app's
-  and is never parked, moved or reordered: a strip of its app's in exactly the same user Spaces as the hosted window,
-  at its width and at its top edge (inside it: Chameleon's 1154×52; or resting just above it: Safari's with its
-  toolbar hidden, its bottom at the page's top), and once seen so, wherever it is while it's where its window is (the
-  window server moves the two together: parking Safari's 74772 took its window 74770 out of Margin's Space each time,
-  19:17). Only strips of its other windows (another Space, not at its frame: Mail's 1512×88) are parked.
+- **Strips** belonging to a full-screen window stay with it. Check for the same app, exactly the same
+  nonempty set of Spaces, and a match for the window's left edge, width and top band (`toolbar_of`).
+  This includes the hidden toolbar resting just above the page and a second row below the title bar.
+  Once recognized, a row stays with its window while their Spaces agree. Moving the row independently
+  can take the whole window out of its Space. An orphan strip left after a failed full-screen entry
+  can still be parked.
 - **Replaced:** adopted as a window-mode window (fast, no full-screen change), its full screen tried again at its next
   show from parked. A replacement is a window at the hosted one's frame (in it in no Space, or Accessibility's main
   window), or, off its frame, a newer window on screen that's Accessibility's main window while the hosted one is off

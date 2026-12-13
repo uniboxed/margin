@@ -107,6 +107,7 @@ let behaviourScenarios: [BehaviourScenario] = [
   BehaviourScenario(name: "replacesWindow-twin", title: "keeps a twin window at its main window's frame (Messages)", switches: ["replacesWindow": "twin"]),
   BehaviourScenario(name: "axBusy", title: "Accessibility busy (-25200) for 2.5 s as its window first shows (Mail)", switches: ["axBusy": "2.5"]),
   BehaviourScenario(name: "strip", title: "a full-width toolbar strip of its own while in full screen, left after an exit (Mail)", switches: ["strip": "linger"]),
+  BehaviourScenario(name: "attached-strip", title: "a second toolbar row attached below the full-screen title bar (Music)", switches: ["strip": "attached"]),
   BehaviourScenario(name: "auxiliary-settings", title: "a settings window beside its main one (Mail)", switches: ["auxiliary": "settings"], outcome: BehaviourOutcome(auxiliary: true)),
   BehaviourScenario(name: "dialogMain-settings", title: "a hosted AXDialog opens a separate settings window", switches: ["dialogMain": "YES", "auxiliary": "settings,at:3"], outcome: BehaviourOutcome(auxiliary: true)),
   BehaviourScenario(name: "auxiliary-sidebar", title: "a window of its own over Margin's sidebar 3 s after launch (Mail)", switches: ["auxiliary": "sidebar,at:3"], outcome: BehaviourOutcome(auxiliary: true)),

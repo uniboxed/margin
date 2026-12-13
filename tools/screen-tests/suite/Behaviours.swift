@@ -278,6 +278,16 @@ extension Runner {
       else { auxiliary = Set(BehaviourRule.mainKind(facts).filter { $0.frame.width * $0.frame.height < 0.3 * page.width * page.height }.map(\.n)) }
       for i in facts.windows.indices { facts.windows[i].kept = auxiliary.contains(facts.windows[i].n) }
     }
+    // Check the exact child the copy created. A missing, parked or displaced
+    // child fails this scenario even if the main window stayed put.
+    if d.attachedStrip, case .copy(let n) = d.target {
+      guard let child = copyWindows(n, "attached strip window").last,
+            let i = facts.windows.firstIndex(where: { $0.n == child }),
+            facts.windows[i].onScreen, facts.windows[i].visible, facts.windows[i].spaces == [marginSpace],
+            BehaviourRule.near(facts.windows[i].frame, ChameleonSwitches.attachedFrame(page, flipped: true))
+      else { return (false, "attached toolbar row missing or away from the page", "attached row missing") }
+      facts.windows[i].ownToolbar = true
+    }
     let j = BehaviourRule.judge(facts, BehaviourOutcome(framed: d.framed, auxiliary: d.auxiliary))
     var problems: [String] = []
     if j.mains.count != 1 { problems.append("\(j.mains.count) main windows \(d.framed ? "inside" : "at") the page area \(rect(page)) in Margin's Space") }
