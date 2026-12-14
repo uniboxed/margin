@@ -1,4 +1,5 @@
 import { commandKeys } from '../command-view.ts';
+import { hoverSelector } from '../hover-marks.ts';
 import { panelAt } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
 
@@ -9,6 +10,7 @@ export function installHints(rt: Rt) {
   const compact = rt.themeInfo.id === 'arcadia';
   if (!compact && !view.options.controlHints) return {};
   const selector = compact ? '[data-help], .spaces[m-crowded] button.chip' : '[data-help]';
+  const hover = hoverSelector(rt.host.windowHover);
   let hint: HTMLElement | null = null;
   let owner: HTMLElement | null = null;
   let waiting: ReturnType<typeof setTimeout> | null = null;
@@ -32,7 +34,7 @@ export function installHints(rt: Rt) {
     const button = owner;
     const root = view.rootElement();
     if (!root || !button || blocked(button) || !button.dataset.help
-      || !button.matches(':hover:not([m-hover-off]),[m-hover]')) return hide();
+      || !button.matches(hover)) return hide();
     // Only a real dwell reads layout or looks up a binding. A disabled or
     // unknown shortcut gets no badge, and the label remains accessible.
     const rect = button.getBoundingClientRect();

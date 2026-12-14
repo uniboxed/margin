@@ -12,6 +12,7 @@
 // anywhere else, the window losing focus, or the row going away closes it.
 // An item that asks first (Delete Space) says "Really delete?" on its
 // first press.
+import { hoverSelector } from '../hover-marks.ts';
 import type { Rt } from '../runtime.ts';
 import type { ViewModel } from '../view-model.ts';
 import { drawMenuIcons } from './menu-glyphs.ts';
@@ -31,6 +32,7 @@ export function installMenus(rt: Rt) {
   const slot = () => ((view.rootElement()?.querySelector('m-menu') ?? null) as HTMLElement | null);
   const open = () => !!rt.ui.menu;
   const compact = rt.themeInfo.id === 'arcadia';
+  const hover = hoverSelector(rt.host.windowHover);
   let hoverTimer: ReturnType<typeof setTimeout> | null = null;
   function stopHover() {
     if (hoverTimer != null) rt.cancel(hoverTimer);
@@ -123,7 +125,7 @@ export function installMenus(rt: Rt) {
     if (e.key === 'Escape') { e.preventDefault(); close(); return; }
     let current = container.activeElement;
     if (compact) {
-      const pointed = !s.hasAttribute('m-keyboard') && s.querySelector('.menu-item[m-hover],.menu-item:hover:not([m-hover-off])');
+      const pointed = !s.hasAttribute('m-keyboard') && s.querySelector('.menu-item' + hover);
       if (pointed) current = pointed;
       const hit = view.actionAt(current);
       if (hit?.name === 'menu.run' && ((e.key === 'ArrowRight' && String(hit.arg).startsWith('group-'))
@@ -176,7 +178,7 @@ export function installMenus(rt: Rt) {
     hoverTimer = rt.later(() => {
       hoverTimer = null;
       if (rt.ui.menu !== menu || keyboardMenu || !row.isConnected || row !== pointedRow
-        || !row.matches(':hover:not([m-hover-off]),[m-hover]')) return;
+        || !row.matches(hover)) return;
       rt.dispatch('menu.run', group ? hit.arg : 'return', 'behavior');
     }, menu.group ? 180 : 105);
   }

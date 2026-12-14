@@ -30,17 +30,17 @@ export function stored(local: boolean, extraSpaces = 0) {
   return toStorage(s, ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], s.openTabsBy);
 }
 
-export async function mountOverlay(page: Page, extraSpaces = 0) {
+export async function mountOverlay(page: Page, extraSpaces = 0, os: 'mac' | 'win' = 'mac') {
   await page.route('**/*', route => route.abort());
   await page.setContent(html);
-  await page.evaluate(({ state, theme, windowId }) => {
+  await page.evaluate(({ state, theme, windowId, os }) => {
     const w = window as any;
     w.requests = [];
     w.send = (type: string, data: object) => w.marginApp.receive(JSON.stringify({ type, ...data }));
     w.webkit = { messageHandlers: { margin: { postMessage: async (m: any) => {
       if (m.op === 'hello') return {
         host: 'app-window', windowId, profile: 'P1', browser: 'safari', mode: 'fullscreen',
-        platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
+        platform: { browser: 'safari', os, app: true, features: { spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
         state, theme, windows: [{ windowId, state: 'fullscreen', focused: true }],
         pageHosted: true, pageState: 'shown', marginPage: null, hostedFrame: [260, 40, 1012, 632],
       };
@@ -50,7 +50,7 @@ export async function mountOverlay(page: Page, extraSpaces = 0) {
       if (m.op === 'log' && m.level === 'error') throw new Error(m.text);
       return null;
     } } } };
-  }, { state: stored(false, extraSpaces), theme: home, windowId: W });
+  }, { state: stored(false, extraSpaces), theme: home, windowId: W, os });
   await page.addScriptTag({ content: script });
   await page.waitForFunction(() => (window as any).ready);
 }

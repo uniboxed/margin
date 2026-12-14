@@ -99,7 +99,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.clock.pauseAt(101000);
       await mount(page);
       await page.evaluate(size => {
-        T.mountRuntime({ ...size, container: 'document', closed: false, hosted: true, appWindow: true,
+        T.mountRuntime({ ...size, container: 'document', closed: false, hosted: true, appWindow: true, windowHover: true,
           platform: { os: 'mac', browser: 'safari', app: true, features: { shortcuts: {
             defaults: { 'toggle-sidebar': 'Alt+KeyS', 'copy-url': 'Shift+Meta+KeyC' }
           } } }, settings: { pageToolbar: true, sidebarShortcut: 'Ctrl+KeyB' } });

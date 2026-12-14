@@ -1,33 +1,25 @@
-// The pointer over a page in a panel that's never key (picture in picture's, the quick window's bar): WebKit's own
-// :hover follows no move there (its window isn't key) and stays where a press left it, so Margin.app says where the
-// pointer is (the panel's points, top left; none: it left) and the element there and each of its ancestors carry
-// `m-hover`, the page's rules saying [m-hover] where they'd say :hover. Changed only where the element under it
-// changes. (Margin's own window has more, for a panel that is key at times: host/overlay.ts "the page's own hover".)
+// A caller with a native pointer source marks just the path to its latest
+// hit. WebKit's own :hover can be one frame late or stay on the last click
+// indefinitely while a hosted app has focus.
 export const HOVER_ATTR = 'm-hover';
-export const HOVER_OFF = 'm-hover-off';
-
-// None of these changes the measured contents of a bar or the page's hit regions.
-export function hoverAttribute(name: string | null) {
-  return name === HOVER_ATTR || name === HOVER_OFF || name === 'm-hover-hint' || name === 'm-hover-away';
+export function hoverSelector(windowHover?: boolean) {
+  return windowHover ? '[m-hover]' : ':hover';
 }
 
-// Every style rule's :hover becomes "WebKit's :hover where it isn't marked off, or [m-hover]", in place, in
-// the sheets the page draws with (nested rules, @media, @supports and @layer blocks included). Once per sheet: a rule
-// that already handles [m-hover-off] is left as it is. A never-key panel uses the host alone.
+export function hoverAttribute(name: string | null) {
+  return name === HOVER_ATTR || name === 'm-hover-hint' || name === 'm-hover-away';
+}
+
+// Keep selector specificity and nesting intact. Only rewrite sheets owned
+// by a window that supplies pointer positions. Safe to run again on remount.
 const HOVER_PSEUDO = /:hover(?![\w-])/g;
-export function withHoverAttr(rules: CSSRuleList, hostOnly = false) {
+export function withHoverAttr(rules: CSSRuleList) {
   for (const rule of Array.from(rules)) {
-    if (rule instanceof CSSStyleRule && HOVER_PSEUDO.test(rule.selectorText) && !rule.selectorText.includes(`[${HOVER_OFF}]`)) {
-      HOVER_PSEUDO.lastIndex = 0;
-      // ((hover or marked) and (not marked off, or marked)): hovered not marked off, or marked. Its specificity is a plain
-      // :hover's (:is() counts its weightiest part, one pseudo-class or attribute; :where() counts nothing), so the theme's
-      // own order decides as it does with WebKit's :hover: the row shown keeps its fill under the pointer (2026-11-20:
-      // ":is(:hover:not([m-hover-off]),[m-hover])" weighed two and outweighed the theme's `.active` rule).
-      rule.selectorText = rule.selectorText.replace(HOVER_PSEUDO, hostOnly ? `[${HOVER_ATTR}]` : `:is(:hover,[${HOVER_ATTR}]):where(:not([${HOVER_OFF}]),[${HOVER_ATTR}])`);
+    if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) {
+      rule.selectorText = rule.selectorText.replace(HOVER_PSEUDO, `[${HOVER_ATTR}]`);
     }
-    HOVER_PSEUDO.lastIndex = 0;
     const inner = (rule as CSSRule & { cssRules?: CSSRuleList }).cssRules;
-    if (inner) withHoverAttr(inner, hostOnly);
+    if (inner) withHoverAttr(inner);
   }
 }
 

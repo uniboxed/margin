@@ -169,7 +169,7 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     onAction: (name, arg) => press(name, arg),
   });
   // This page never takes the keys. Ignore the :hover left by the last click.
-  if (part) for (const sheet of theme?.sheets ?? []) withHoverAttr(sheet.cssRules, true);
+  if (part) for (const sheet of theme?.sheets ?? []) withHoverAttr(sheet.cssRules);
   const hover = hoverMarks(doc);
   const draw = () => {
     view.update({ quickBar: quickBarModel(bar, { profiles, menuOpen, copied, focused }) });

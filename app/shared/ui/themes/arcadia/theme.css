@@ -1202,6 +1202,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia .site-card button.site-setting {
   gap: 8px; padding: 4px 0; height: 43px; font-size: 14px; line-height: 16px; font-weight: 580; color: inherit;
 }
+.arcadia .site-setting > * { pointer-events: none; }
 .arcadia .site-setting small { font-size: 13px; font-weight: 450; padding: 0; opacity: .66; }
 .arcadia .site-setting svg {
   box-sizing: border-box; width: 32px; height: 32px; padding: 8px;

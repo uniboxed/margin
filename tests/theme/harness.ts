@@ -389,7 +389,7 @@ const withRuntime = Object.assign(T, {
 
   // `replies`: what the host answers a request of each type with (values);
   // `settings`: the stored settings changed first.
-  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, materials = null, pictures = false, keepPhases = false, prepare = null, themeComing = false }: {
+  mountRuntime({ width = 1440, height = 900, container = 'shadow', closed = true, platform = { browser: 'chrome', os: 'linux', marginFullscreen: true }, replies = {}, settings = null, mode = 'fullscreen', inNewTab = false, focusLauncherAtMount = undefined, warnings = null, staysOnScreen = false, appWindow = false, hosted = false, windowHover = false, materials = null, pictures = false, keepPhases = false, prepare = null, themeComing = false }: {
     width?: number, height?: number, container?: 'shadow' | 'document', closed?: boolean,
     platform?: { browser: string, os: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, unknown> }, replies?: Record<string, unknown>,
     settings?: Record<string, unknown> | null, mode?: 'fullscreen' | 'windowed' | 'inpage', inNewTab?: boolean,
@@ -401,6 +401,8 @@ const withRuntime = Object.assign(T, {
     // launcher, the theme's root marked as the app's page marks it (app/shared/host/overlay.ts followOutside), the
     // page card `shown` (ui/host-app.ts pageState: `rtPageState` changes it).
     hosted?: boolean,
+    // The test drives hover through runtime.hostHover, like the Mac overlay.
+    windowHover?: boolean,
     // A host with the system's materials (Margin.app's, for Edit Theme Color's glass): it answers each ask after this
     // many ms (no glass here: Playwright's browsers don't know the property); the asks, in order: `rtMaterials`.
     materials?: number | null,
@@ -425,7 +427,7 @@ const withRuntime = Object.assign(T, {
     if (settings) mock.state = { ...mock.state, settings: { ...mock.state.settings, ...settings } };
     prepare?.(mock);
     const answers = { createSpace: () => ({ spaceId: 'studio' }), ...Object.fromEntries(Object.entries(replies).map(([k, v]) => [k, () => v])) };
-    const host = Object.assign(createMockHost({ state: mock.state, windowId: 1, platform, mode, inNewTab, focusLauncherAtMount, replies: answers }), { staysOnScreen }, hosted ? { appWindow: true, pageHosted: true, pageOutside: false, sidebarDocked: true, launcher: false, inNewTab: false, pageState: 'shown' as const, pageOpening: null }
+    const host = Object.assign(createMockHost({ state: mock.state, windowId: 1, platform, mode, inNewTab, focusLauncherAtMount, replies: answers }), { staysOnScreen, windowHover }, hosted ? { appWindow: true, pageHosted: true, pageOutside: false, sidebarDocked: true, launcher: false, inNewTab: false, pageState: 'shown' as const, pageOpening: null }
       : appWindow ? { appWindow: true, launcher: true, inNewTab: false, pageState: 'empty' as const, pageOpening: null } : {});
     // (Each word of a width change to the host, with the page's left inset it had last been told by then.)
     const perform = host.perform;

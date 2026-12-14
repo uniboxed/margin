@@ -23,7 +23,7 @@
 // draws the window's buttons and its drag regions (`chrome`), a layer over the whole window (the palette's) takes the
 // pointer there (hitRects keepEqual), it never says it's reconnecting to a browser, and with
 // no theme package from the app it draws Arcadia, bundled beside it, as its own (no notice: nothing failed).
-import { HOVER_OFF, hoverAttribute, markHover, withHoverAttr } from '../ui/hover-marks.ts';
+import { hoverAttribute, markHover, withHoverAttr } from '../ui/hover-marks.ts';
 import { panelAt } from '../ui/panel-root.ts';
 import { createRuntime } from '../ui/runtime.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
@@ -192,77 +192,37 @@ try {
 const decode = (text: string) => { const bin = atob(text); const out = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; };
 const nextFrame = () => new Promise<any>((resolve) => { const t = setTimeout(resolve, 100); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); resolve(undefined); })); });
 
-// ---- the page's own hover, while a hosted app has the keys (Tirth, 2026-11-20) --------------------------------
-// WebKit hit-tests a pointer's move for :hover only in a page whose window is active (its window key), and Margin's
-// panel isn't key while the app it hosts has the keys: its sidebar lit nothing under the pointer. Margin.app says where
-// the pointer is over its UI then (`hoverAt`, CSS pixels; none: it left);
-// the element there and each of its ancestors carry `m-hover`, and every rule of the theme's (and Margin's own) that
-// says :hover also says [m-hover] (`withHoverAttr`, as the theme is drawn). Changed only where the element under the
-// pointer changes. With the panel key, WebKit's own :hover does it, and the marks are cleared.
-// WebKit's own :hover stays where it last was once the panel isn't key (it follows no move then): the row the pointer
-// was over as a hosted app took the keys back stayed lit beside the one under the pointer (Tirth's recording,
-// 2026-11-20). So while Margin's marks are in charge, each element WebKit still has as :hover carries `m-hover-off`
-// (read again on native pointer changes, including a press while the panel is inactive), and the rules
-// take WebKit's :hover only where it isn't marked off. A mark on the element itself, never a condition on an ancestor:
-// WebKit restyles an element for a change of its own attributes at once, and was seen not to for a flag on the root.
-// In charge from Margin's first `hoverAt`, until WebKit itself dispatches a move to the page again (the panel key: its
-// :hover is current from that move on), when every mark goes.
+// ---- the Mac window's pointer --------------------------------------------------------------
+// The window reports its latest point in CSS pixels, even when a menu has
+// the keyboard. Keep using the same point for CSS, menus and hints. Ordinary
+// WebView2 input and the browser runtime keep their own pointer events.
 let hoverChain: Element[] = [];
-let hoverOff: Element[] = [];
 let hoverX = NaN, hoverY = NaN;
-let directAt = 0;
+let ignoreBefore = 0;
 let pressed = false;
-// Native :hover is frozen while the hosted window has focus. Only check for
-// changes on a handoff or a press, never for every row crossed by the host.
-let nativeHoverChanged = true;
-for (const type of ['pointerover', 'pointerout', 'pointerdown', 'pointerup', 'pointercancel'] as const) {
-  document.addEventListener(type, e => {
-    if (!e.isTrusted) return;
-    nativeHoverChanged = true;
-    if (type === 'pointerdown' || type === 'pointerup') {
-      pressed = !!e.buttons;
-      if (pressed) directAt = performance.timeOrigin + e.timeStamp;
-    }
-    if (type === 'pointercancel') leaveHover();
-  }, { capture: true, passive: true });
-}
 const preparedPanels = new WeakSet<ShadowRoot>();
-function stillWebKits() {
-  const now = Array.from(document.querySelectorAll(':hover'));
-  for (const host of now) {
-    const panel = panelAt(host);
-    if (panel) now.push(...panel.querySelectorAll(':hover'));
-  }
-  const keep = new Set(now);
-  for (const el of hoverOff) if (!keep.has(el)) el.removeAttribute(HOVER_OFF);
-  for (const el of now) if (!el.hasAttribute(HOVER_OFF)) el.setAttribute(HOVER_OFF, '');
-  hoverOff = now;
-}
-document.addEventListener('pointermove', e => {
-  if (!e.isTrusted || e.buttons || e.pointerType === 'touch') return;
-  directAt = performance.timeOrigin + e.timeStamp;
-  pressed = false;
-  if (Number.isNaN(hoverX) && !hoverOff.length) return;
-  // The runtime receives this very move. Don't send it an intervening
-  // leave or it can cancel the dwell on the control just entered.
-  hoverX = hoverY = NaN;
-  clearHoverMarks();
-}, { capture: true, passive: true });
-
-function clearHoverMarks() {
-  hoverChain = markHover(hoverChain, null);
-  for (const el of hoverOff) el.removeAttribute(HOVER_OFF);
-  hoverOff = [];
-  nativeHoverChanged = true;
-}
 
 function leaveHover() {
   pressed = false;
-  directAt = Date.now();
+  ignoreBefore = Math.max(ignoreBefore, Date.now());
   hoverAt(null, null);
 }
-addEventListener('blur', leaveHover);
-document.addEventListener('visibilitychange', () => { if (document.hidden) leaveHover(); });
+
+function trackWindowHover() {
+  // A point sampled before a press, dismissal or keyboard selection can be
+  // waiting for the next display tick. Only a subsequent move can take over.
+  for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) {
+    document.addEventListener(type, e => {
+      if (!e.isTrusted) return;
+      if ('buttons' in e) pressed = !!e.buttons;
+      ignoreBefore = Math.max(ignoreBefore, performance.timeOrigin + e.timeStamp);
+    }, { capture: true, passive: true });
+  }
+  document.addEventListener('pointercancel', leaveHover, true);
+  addEventListener('blur', leaveHover);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) leaveHover(); });
+  document.addEventListener('scroll', queueScroll, { capture: true, passive: true });
+}
 
 function hoverAt(x: unknown, y: unknown, refresh = false) {
   const valid = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y);
@@ -280,13 +240,8 @@ function hoverAt(x: unknown, y: unknown, refresh = false) {
     preparedPanels.add(panel);
   }
   const at = panel?.elementFromPoint?.(hoverX, hoverY) ?? hostAtPoint;
-  if (nativeHoverChanged) {
-    nativeHoverChanged = false;
-    stillWebKits();
-  }
   if (at === (hoverChain[0] ?? null) && !refresh) {
-    // Even with no marks a leave can dismiss a native hint. After a
-    // dismissal the next real move can be within the very same control.
+    // After dismissal a move can be within the very same control.
     if (!valid || moved) runtime?.hostHover(at);
     return;
   }
@@ -307,7 +262,6 @@ function queueScroll() {
     if (!hitsQueued) refreshHover();
   });
 }
-document.addEventListener('scroll', queueScroll, { capture: true, passive: true });
 
 // ---- ⌃⇧= Add Split View (docs/PEEK-SPLIT.md §4, decided 2026-11-21) ----------------------------------------------
 // The space's item used most recently (not the one in front, nor a pane already: behaviors/split.ts nextSplitPane) is
@@ -742,9 +696,12 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   });
   // (Margin.app's holes as last said: the new runtime's background cut there too.)
   if (groundHoles) runtime.groundHoles(groundHoles);
-  // (The page's own hover: the theme's sheets and Margin's own, every :hover also [m-hover]; the marks start again.)
-  for (const sheet of runtime.view.sheets ?? []) { try { withHoverAttr(sheet.cssRules); } catch { /* a sheet not readable: its :hover only */ } }
-  clearHoverMarks();
+  if (host.windowHover) {
+    for (const sheet of runtime.view.sheets ?? []) {
+      try { withHoverAttr(sheet.cssRules); } catch { /* An unreadable sheet keeps its native selectors. */ }
+    }
+    hoverChain = markHover(hoverChain, null);
+  }
   const root = runtime.view.rootElement();
   // The pointer over the page slot is the page's (the app lets it through); what the theme draws there keeps it.
   root?.setAttribute('m-passthrough', '');
@@ -1710,10 +1667,10 @@ document.addEventListener('focusout', (e) => {
     let msg;
     try { msg = JSON.parse(json); } catch { return; }
     if (!host) return;
-    // Where the pointer is over Margin's UI while a hosted app has the keys (the app's, MarginWindowController.hover):
-    // the page's own hover, before anything else (it's many a second, and nothing else needs it).
     if (msg?.type === 'hoverAt') {
-      if (sampledAt == null || sampledAt >= directAt) hoverAt(msg.x, msg.y);
+      if (!host.windowHover || (sampledAt != null && sampledAt < ignoreBefore)) return;
+      if (sampledAt != null) ignoreBefore = sampledAt;
+      hoverAt(msg.x, msg.y);
       return;
     }
     // The hosted window's bounds in this page, as they change (MarginWindowController.readHosted): a theme with a bigger
@@ -1884,6 +1841,7 @@ async function start() {
   if (!hello) return log('warn', 'no window for this overlay');
   saidText = hello.host === 'app-window' && hello.saidText === true;
   host = createAppHost({ hello, post, onMessage, onNotice: (arg) => notices.run(arg), warn: (...args) => log('warn', ...args), note: (...args) => log('note', ...args) });
+  if (host.windowHover) trackWindowHover();
   hostedFrameSaid(hello?.hostedFrame);
   // (Several visible as it starts: the preview card, a split's panes. `hostedFrames` pushes keep it as they change.)
   hostedFramesSaid(hello?.hostedFrames);

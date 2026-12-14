@@ -6,8 +6,8 @@ import { panelAt } from '../panel-root.ts';
 // row underneath it, but cannot take the selection away from the keyboard.
 export function installHover(rt: Rt) {
   const { container, behaviors } = rt;
+  const fromWindow = rt.host.windowHover;
   let target: Element | null = null;
-  let hosted = false;
   let lastX = NaN, lastY = NaN;
   let dismissed = false;
 
@@ -39,20 +39,20 @@ export function installHover(rt: Rt) {
     // The document sees only the outer host. Its closed root gets the
     // same event with the real target, even between adjacent controls.
     if (e.target instanceof Element && panelAt(e.target)) return;
-    // WebKit can dispatch crossings during a redraw at its frozen position.
-    // Only a real move hands control back, even if there was no pointerover.
-    if (hosted && (e.type !== 'pointermove' || !e.isTrusted)) return;
-    const moved = hosted || e.clientX !== lastX || e.clientY !== lastY;
-    hosted = false;
+    const moved = e.clientX !== lastX || e.clientY !== lastY;
     lastX = e.clientX;
     lastY = e.clientY;
     point(e.target instanceof Element ? e.target : null, moved);
   }
-  rt.listen(container, 'pointerover', direct, true);
-  rt.listen(container, 'pointermove', direct, true);
-  rt.listen(container, 'pointerout', (e: PointerEvent) => {
-    if (!hosted && (!(e.relatedTarget instanceof Node) || !container.contains(e.relatedTarget))) leave();
-  }, true);
+  // Never let a delayed browser crossing change a host selection, start
+  // a second dwell or activate a submenu after the pointer has left.
+  if (!fromWindow) {
+    rt.listen(container, 'pointerover', direct, true);
+    rt.listen(container, 'pointermove', direct, true);
+    rt.listen(container, 'pointerout', (e: PointerEvent) => {
+      if (!(e.relatedTarget instanceof Node) || !container.contains(e.relatedTarget)) leave();
+    }, true);
+  }
 
   function leave() {
     lastX = lastY = NaN;
@@ -72,12 +72,13 @@ export function installHover(rt: Rt) {
     dismiss,
     panel(root: ShadowRoot) {
       // The root owns these listeners so closing the panel releases them.
-      root.addEventListener('pointerover', direct as EventListener, true);
-      root.addEventListener('pointermove', direct as EventListener, true);
+      if (!fromWindow) {
+        root.addEventListener('pointerover', direct as EventListener, true);
+        root.addEventListener('pointermove', direct as EventListener, true);
+      }
       root.addEventListener('scroll', scrolled, { capture: true, passive: true });
     },
     hostHover(next: Element | null, refresh = false) {
-      hosted = true;
       point(next, !refresh);
     },
     afterRender() {

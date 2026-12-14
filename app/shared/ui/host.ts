@@ -86,6 +86,8 @@ export type Host = {
   readonly launcher?: boolean,
   /** Drawn in Margin.app's own window (ui/host-app.ts): Settings is a tab of its own there (margin://settings). */
   readonly appWindow?: boolean,
+  /** The window supplies hover points even when a field or menu has the keys. */
+  readonly windowHover?: boolean,
   /**
    * Where a space's picture is served, by its id (M2.9 step 7): Margin.app's `margin-app://app/background/<id>`; none
    * in a browser's extension (the background drawn without it there).

@@ -33,19 +33,22 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await chip.locator('.chip-tip').isVisible(), false);
       };
 
-      await t.test('the newest point wins, even without another pointerover', async () => {
+      await t.test('late browser events and older samples cannot reclaim a hint', async () => {
         const a = await centre(add);
         const b = await centre(library);
         await page.mouse.move(a.x, a.y);
-        await host(b);
-        assert.equal(await add.getAttribute('m-hover-off'), '');
+        await host(b, await page.evaluate(() => Date.now()));
+        assert.equal(await add.evaluate(el => el.matches(':hover')), true);
+        assert.equal(await library.getAttribute('m-hover'), '');
         assert.equal(await hint.textContent(), 'Library');
         await page.mouse.move(a.x + 1, a.y);
-        await host(b, 1); // queued before the direct move
+        await host(b, 1); // queued before the latest point
         await host(undefined, 1);
-        assert.equal(await page.locator('[m-hover],[m-hover-off]').count(), 0);
+        assert.equal(await hint.textContent(), 'Library');
+        await host(a);
         assert.equal(await hint.textContent(), 'Create new…');
-        await host(); // host has no previous marked element to clear
+        await host();
+        await page.mouse.move(a.x + 2, a.y);
         await none();
         await host(b, await page.evaluate(() => Date.now()));
         assert.equal(await hint.textContent(), 'Library');
@@ -69,6 +72,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await hint.textContent(), 'Library');
         await page.mouse.move(500, 300);
         await chip.hover();
+        await host(await centre(chip));
         await chip.locator('.chip-tip').waitFor({ state: 'visible' });
         assert.equal(await hint.count(), 0);
         await page.keyboard.press('Escape');
@@ -91,6 +95,50 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await host();
       });
 
+      for (const [button, selector] of [
+        ['.bar-button.add', 'm-menu .menu-item'],
+        ['m-page-toolbar [data-tool=controls]', 'm-site-panel .site-setting'],
+      ]) {
+        await t.test('rapid sweeps and reversals in ' + selector, async () => {
+          await page.locator(button).click();
+          const rows = page.locator(selector);
+          await rows.first().waitFor();
+          const points = await rows.evaluateAll(els => els.map(el => {
+            const r = el.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+          }));
+          assert.ok(points.length >= 2);
+          // The window already knows the next row when an older mouse move
+          // reaches the browser. Check immediately and again on the next frame.
+          const lit = () => rows.evaluateAll(els => els.flatMap((el, i) =>
+            getComputedStyle(el).backgroundColor === 'rgba(0, 0, 0, 0)' ? [] : [i]));
+          const indices = points.map((_, i) => i);
+          for (const i of [...indices, ...indices.reverse()]) {
+            const expected = await rows.nth(i).isEnabled() ? [i] : [];
+            await host(points[i]);
+            assert.deepEqual(await lit(), expected);
+            const delayed = points[(i + 1) % points.length];
+            await page.mouse.move(delayed.x, delayed.y);
+            await page.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => resolve())));
+            assert.deepEqual(await lit(), expected);
+            assert.equal(await rows.nth(i).getAttribute('m-hover'), '');
+          }
+          await host();
+          await page.mouse.move(points[1].x, points[1].y + 1);
+          assert.deepEqual(await lit(), []);
+          if (selector.startsWith('m-menu')) {
+            // Keyboard navigation starts from the row that is actually lit.
+            await host(points[0]);
+            await page.keyboard.press('ArrowDown');
+            await host(points[2], 1);
+            assert.equal(await rows.nth(1).evaluate(el => el === document.activeElement), true);
+            assert.deepEqual(await lit(), [1]);
+          }
+          await page.keyboard.press('Escape');
+          await rows.first().waitFor({ state: 'detached' });
+        });
+      }
+
       await t.test('crossing a submenu gap clears its old fill on the first frame', async () => {
         await page.locator('.tab').first().click({ button: 'right' });
         const main = page.locator('m-menu .tab-menu:not(.child)');
@@ -98,21 +146,18 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const top = main.locator('button').first();
         const child = page.locator('m-menu .tab-menu.child');
         await group.hover();
+        await host(await centre(group));
         await child.waitFor();
-        await page.mouse.move(1000, 650);
+        await host({ x: 1000, y: 650 });
         const point = await centre(top);
-        await page.evaluate(() => {
-          document.addEventListener('pointerover', () => {
-            (window as any).first = new Promise(resolve => requestAnimationFrame(() => {
-              const menu = document.querySelector('m-menu .tab-menu')!;
-              const bg = (el: Element) => getComputedStyle(el).backgroundColor;
-              const old = menu.querySelector('[data-icon=group-more]')!;
-              resolve([old.getAttribute('aria-expanded'), bg(old), bg(menu.querySelector('button')!)]);
-            }));
-          }, { once: true, capture: true });
-        });
-        await page.mouse.move(point.x, point.y);
-        const [open, old, current] = await page.evaluate(() => (window as any).first);
+        const [open, old, current] = await page.evaluate(async p => {
+          (window as any).send('hoverAt', p);
+          await new Promise(requestAnimationFrame);
+          const menu = document.querySelector('m-menu .tab-menu')!;
+          const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+          const old = menu.querySelector('[data-icon=group-more]')!;
+          return [old.getAttribute('aria-expanded'), bg(old), bg(menu.querySelector('button')!)];
+        }, point);
         assert.equal(open, 'true', 'the grace period is still active');
         assert.equal(old, 'rgba(0, 0, 0, 0)');
         assert.notEqual(current, old);
@@ -148,10 +193,26 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await page.waitForFunction(() => document.querySelector('m-menu .tab-menu')!.scrollTop < 57);
         assert.equal(await list.locator('button').first().evaluate(el => el === document.activeElement), true);
         await host(point);
+        await page.mouse.move(point.x, point.y);
+        await host({ x: point.x + 2, y: point.y }, 1);
         assert.equal(await page.locator('m-menu[m-keyboard]').count(), 1);
         await host({ x: point.x + 1, y: point.y });
         assert.equal(await page.locator('m-menu[m-keyboard]').count(), 0);
         await page.keyboard.press('Escape');
+      });
+      await t.test('a window without pointer reports keeps browser hover', async () => {
+        const direct = await browser.newPage({ reducedMotion: 'reduce' });
+        try {
+          await mountOverlay(direct, 0, 'win');
+          await direct.locator('.bar-button.add').click();
+          const rows = direct.locator('m-menu .menu-item');
+          await rows.first().hover();
+          await rows.nth(1).hover();
+          const fills = await rows.evaluateAll(els => els.map(el => getComputedStyle(el).backgroundColor));
+          assert.equal(fills[0], 'rgba(0, 0, 0, 0)');
+          assert.notEqual(fills[1], fills[0]);
+          assert.equal(await direct.locator('[m-hover]').count(), 0);
+        } finally { await direct.close(); }
       });
       assert.deepEqual(errors, []);
     } finally { await browser.close(); }

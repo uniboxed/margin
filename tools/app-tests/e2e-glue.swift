@@ -1625,7 +1625,7 @@ func glueScenario() async {
         _ = c.webView.perform(sel, with: e) // (WebKit's own hover, as a key panel's move gives it: the test's way to get one)
         let webKitHover = await waitJS(c.webView, "return document.querySelectorAll('\(rowSelector)')[0].matches(':hover')")
         c.pointerMoved(CGPoint(x: display.minX + rows[1][0], y: display.minY + rows[1][1]), buttonsDown: false)
-        let marked = await waitJS(c.webView, "return document.querySelectorAll('\(rowSelector)')[1].hasAttribute('m-hover') && document.querySelectorAll('\(rowSelector)')[0].hasAttribute('m-hover-off')")
+        let marked = await waitJS(c.webView, "return document.querySelectorAll('\(rowSelector)')[1].hasAttribute('m-hover') && !document.querySelectorAll('\(rowSelector)')[0].hasAttribute('m-hover')")
         let stale = await js(c.webView, fillOf(0)) as? String, lit = await js(c.webView, fillOf(1)) as? String
         let closeShown = await js(c.webView, "return [0, 1].map((i) => getComputedStyle(document.querySelectorAll('\(rowSelector)')[i].querySelector('.icon')).visibility)") as? [String]
         let stillWebKits = await js(c.webView, "return document.querySelectorAll('\(rowSelector)')[0].matches(':hover')") as? Bool
@@ -1636,8 +1636,8 @@ func glueScenario() async {
         _ = await waitJS(c.webView, "return !document.querySelector('[m-hover]')")
       } else { check("WebKit's test hook for its own hover", false) }
     } else { check("two sidebar rows for the old hover", false) }
-    let rewritten = await js(c.webView, "let n = 0, m = 0; const walk = (rules) => { for (const r of rules) { if (r.selectorText) { if (/:hover/.test(r.selectorText)) n++; if (/:hover/.test(r.selectorText) && r.selectorText.includes('[m-hover]')) m++; } if (r.cssRules) walk(r.cssRules); } }; for (const s of document.adoptedStyleSheets) walk(s.cssRules); return [n, m]") as? [Int]
-    check("hover: every :hover rule of the theme's and Margin's own also says [m-hover]", (rewritten?.first ?? 0) > 0 && rewritten?.first == rewritten?.last, "\(String(describing: rewritten))")
+    let rewritten = await js(c.webView, "let n = 0, m = 0; const walk = (rules) => { for (const r of rules) { if (r.selectorText) { if (/:hover/.test(r.selectorText)) n++; if (r.selectorText.includes('[m-hover]')) m++; } if (r.cssRules) walk(r.cssRules); } }; for (const s of document.adoptedStyleSheets) walk(s.cssRules); return [n, m]") as? [Int]
+    check("hover: the window alone owns the theme's and Margin's hover fills, including while the panel has the keys", rewritten?.first == 0 && (rewritten?.last ?? 0) > 0, "\(String(describing: rewritten))")
 
     // The "+" pressed (a real press, the web view's own): its menu up, and still up after the press's hand-back.
     guard let plus = await centre(".margin-sidebar .add") else { return check("the sidebar's + button", false) }
@@ -1655,6 +1655,24 @@ func glueScenario() async {
     let stillUp = await waitJS(c.webView, "return !!document.querySelector('m-menu .tab-menu')")
     check("the + menu: up at the press, the keys taken for it as a field takes them (its arrows, Return, Escape), so the press's hand-back gives nothing back; still up",
           menuUp && wants && stillUp && c.handBacks.count == handBacks, "up \(menuUp) wants \(wants) still \(stillUp) handBacks \(c.handBacks.count - handBacks)")
+    // Keep the menu open throughout. The final crossing wins, including
+    // when the first move is still on its way to the web process.
+    let folder = "m-menu .menu-item[data-icon=folder]"
+    if let first = await centre("m-menu .menu-item"), let last = await centre(folder), first != last {
+      let start = c.hoverPushes
+      for p in [first, last, first, last] {
+        c.pointerMoved(CGPoint(x: display.minX + p.x, y: display.minY + p.y), buttonsDown: false)
+      }
+      let marked = await waitJS(c.webView, """
+        const row = document.querySelector('\(folder)[m-hover]');
+        return !!row && document.querySelectorAll('m-menu .menu-item[m-hover]').length === 1
+          && getComputedStyle(row).backgroundColor !== 'rgba(0, 0, 0, 0)';
+        """)
+      let rested = await until(2) { !c.hoverClockRunning }
+      check("the + menu: rapid reversals leave only the final row lit and the clock at rest",
+            marked && rested && c.pageWantsKeyboard && c.hoverPushes - start <= 2,
+            "marked \(marked) rested \(rested) pushes \(c.hoverPushes - start)")
+    } else { check("two distinct rows in the + menu to hover", false) }
     _ = await js(c.webView, "const m = document.querySelector('m-menu .tab-menu'); (m?.querySelector('[m-action]') ?? m)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); return true")
     let closed = await waitJS(c.webView, "return !document.querySelector('m-menu .tab-menu')")
     let given = await until(2, { !c.pageWantsKeyboard && c.handBacks.count == handBacks + 1 })

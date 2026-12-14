@@ -1464,17 +1464,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
     }
 
-    // The pointer over Margin's UI while its panel isn't key (the app it hosts has the keys, Tirth 2026-11-20: "hovering
-    // the sidebar highlights nothing"). WebKit hit-tests a move for hover only in a page whose window is active
-    // (WebFrame::handleMouseEvent: with no button down and the page not active, the move goes to the scrollbars alone;
-    // active is its window key, PageClientImpl::isViewWindowActive), and Margin's panel is key only while a field or
-    // menu of Margin's has the keys. So Margin's page does it itself: where the pointer is, said to the page
-    // (`hoverAt`, in its CSS pixels), at most once per frame of its display (the last place wins: the first move after
-    // a pause at once, only the latest point kept while WebKit is busy), which marks the element
-    // there and its ancestors `m-hover` (app/shared/host/overlay.ts), and every theme's :hover also matches [m-hover].
-    // Cleared as the pointer leaves for the hosted app or the window, or the panel becomes key
-    // (WebKit's own hover from then on). Nothing private, nothing per move but a point kept.
-    private var hoverLit = false // A direct or hosted hover still needs a leave.
+    // Use the same current pointer with a menu or field open as when the
+    // hosted app has the keys. WebKit can coalesce its own mouse moves
+    // until after the frame that could have shown the new row. Keep native
+    // event delivery for clicks, drags, cursors and editing in the web view.
+    private var hoverLit = false
     private var hoverPending: CGPoint?
     private var hoverSampledAt = 0.0
     private var hoverQueued = false
@@ -1489,14 +1483,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     var hoverClockRunning: Bool { hoverLink?.isPaused == false || hoverWatchPending }
     private func hover(_ at: CGPoint, content: CGRect, inside: Bool, buttonsDown: Bool) {
         let wanted = inside && !ignoring && !isClosed && (options.harness || window.isVisible)
-        // WebKit already has this move. Sending a queued "left" for the same
-        // event could erase the row it just lit. Still send a real exit once.
-        if wanted && panel.isKeyWindow {
-            hoverLit = true
-            hoverPending = nil
-            hoverQueued = false
-            return
-        }
         if wanted {
             // Keep hover-only controls in the hit test through mouse-up. Even a one-point drag
             // can otherwise hide a pressed × and turn the click into its parent row's action.
@@ -1507,19 +1493,26 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             hoverPending = nil
             guard hoverLit else { return }
         }
-        // Carry the time of the latest sample, even if WebKit is still handling
-        // an earlier move. A newer direct event in the panel takes precedence.
+        // Carry the actual sample time so a queued point cannot take over
+        // after a press, keyboard selection or dismissal.
         hoverSampledAt = Date().timeIntervalSince1970 * 1000
         guard !hoverQueued else { return }
         hoverQueued = true
         if !hoverSending { scheduleHover() }
     }
     private func scheduleHover() {
-        guard !isClosed, hoverLink?.isPaused != false else { return }
-        // Respond immediately after a rest. During a burst let this view's display
-        // pace us, including variable refresh and windows moving between displays.
+        guard !isClosed else { return }
+        // AppKit often delivers one move per refresh, with a little jitter.
+        // Waiting for another tick on a move just shy of a full interval adds
+        // an entire frame. Use the display link only for faster bursts.
         let hz = hoverHz
-        if ProcessInfo.processInfo.systemUptime - hoverSaidAt >= 1 / Double(hz) { flushHover(); return }
+        let frame = 1 / Double(hz)
+        if ProcessInfo.processInfo.systemUptime - hoverSaidAt >= frame - min(0.001, frame / 10) {
+            hoverLink?.isPaused = true
+            flushHover()
+            return
+        }
+        guard hoverLink?.isPaused != false else { return }
         if hoverLink == nil {
             let link = webView.displayLink(target: self, selector: #selector(hoverTick(_:)))
             link.isPaused = true
@@ -1557,8 +1550,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private func flushHover() {
         hoverQueued = false
         guard !isClosed, asked else { return }
-        // The panel may have taken the keys or ceded the pointer while waiting.
-        if panel.isKeyWindow && hoverPending != nil { return }
+        // Crossing into the page can also happen while waiting for a frame.
         let point = !ignoring && (options.harness || window.isVisible) ? hoverPending : nil
         guard point != nil || hoverLit else { return }
         hoverLit = point != nil
