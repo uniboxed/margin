@@ -1,0 +1,159 @@
+// Drive both sources through the shipping overlay. In particular, the
+// browser keeps a real :hover while the host reports a different point.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit, type Locator } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { elapse, scaled } from '../support/wait.ts';
+import { mountOverlay } from './overlay-fixture.ts';
+
+type Point = { x: number, y: number };
+const centre = (item: Locator) => item.evaluate(el => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+});
+
+for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test('pointer ownership in the app overlay in ' + name, { skip: absent(engine) }, async t => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'reduce' });
+      page.setDefaultTimeout(scaled(4500));
+      const errors: string[] = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await mountOverlay(page, 10);
+      const host = (point?: Point, sampledAt?: number) => page.evaluate(({ point, sampledAt }) =>
+        (window as any).marginApp.receive(JSON.stringify({ type: 'hoverAt', ...point }), sampledAt), { point, sampledAt });
+      const add = page.locator('.bar-button.add');
+      const library = page.locator('.bar-button.archive');
+      const chip = page.locator('.spaces[m-crowded] .chip').nth(3);
+      const hint = page.locator('m-tool-hint');
+      const none = async () => {
+        assert.equal(await page.locator('m-tool-hint,[m-hover-hint]').count(), 0);
+        assert.equal(await chip.locator('.chip-tip').isVisible(), false);
+      };
+
+      await t.test('the newest point wins, even without another pointerover', async () => {
+        const a = await centre(add);
+        const b = await centre(library);
+        await page.mouse.move(a.x, a.y);
+        await host(b);
+        assert.equal(await add.getAttribute('m-hover-off'), '');
+        assert.equal(await hint.textContent(), 'Library');
+        await page.mouse.move(a.x + 1, a.y);
+        await host(b, 1); // queued before the direct move
+        await host(undefined, 1);
+        assert.equal(await page.locator('[m-hover],[m-hover-off]').count(), 0);
+        assert.equal(await hint.textContent(), 'Create new…');
+        await host(); // host has no previous marked element to clear
+        await none();
+        await host(b, await page.evaluate(() => Date.now()));
+        assert.equal(await hint.textContent(), 'Library');
+        await page.evaluate(() => (window as any).send('pressOutside', {}));
+        await none();
+        assert.equal(await page.locator('[m-hover]').count(), 0);
+      });
+
+      await t.test('space and control hints share cancellation and keep layout stable', async () => {
+        await page.evaluate(() => {
+          const w = window as any;
+          w.measures = 0;
+          w.changes = new MutationObserver(rs => { w.measures += rs.length; });
+          w.changes.observe(document.querySelector('.spaces'), { attributeFilter: ['m-crowded'] });
+        });
+        const b = await centre(library);
+        await host(await centre(chip));
+        await chip.locator('.chip-tip').waitFor({ state: 'visible' });
+        await host(b);
+        assert.equal(await chip.locator('.chip-tip').isVisible(), false);
+        assert.equal(await hint.textContent(), 'Library');
+        await page.mouse.move(500, 300);
+        await chip.hover();
+        await chip.locator('.chip-tip').waitFor({ state: 'visible' });
+        assert.equal(await hint.count(), 0);
+        await page.keyboard.press('Escape');
+        await none();
+        assert.equal(await page.evaluate(() => {
+          const w = window as any;
+          w.changes.disconnect();
+          return w.measures;
+        }), 0, 'hover alone never remeasures the strip');
+        await host(b);
+        await page.evaluate(() => (window as any).send('blur', {}));
+        await elapse(600, 'the pending 550 ms hint must stay dismissed after a host blur');
+        await none();
+        await host(b);
+        assert.equal(await hint.textContent(), 'Library');
+        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await none();
+        await host({ x: b.x + 1, y: b.y });
+        assert.equal(await hint.textContent(), 'Library', 'movement inside a dismissed control re-arms it');
+        await host();
+      });
+
+      await t.test('crossing a submenu gap clears its old fill on the first frame', async () => {
+        await page.locator('.tab').first().click({ button: 'right' });
+        const main = page.locator('m-menu .tab-menu:not(.child)');
+        const group = main.locator('[data-icon=group-more]');
+        const top = main.locator('button').first();
+        const child = page.locator('m-menu .tab-menu.child');
+        await group.hover();
+        await child.waitFor();
+        await page.mouse.move(1000, 650);
+        const point = await centre(top);
+        await page.evaluate(() => {
+          document.addEventListener('pointerover', () => {
+            (window as any).first = new Promise(resolve => requestAnimationFrame(() => {
+              const menu = document.querySelector('m-menu .tab-menu')!;
+              const bg = (el: Element) => getComputedStyle(el).backgroundColor;
+              const old = menu.querySelector('[data-icon=group-more]')!;
+              resolve([old.getAttribute('aria-expanded'), bg(old), bg(menu.querySelector('button')!)]);
+            }));
+          }, { once: true, capture: true });
+        });
+        await page.mouse.move(point.x, point.y);
+        const [open, old, current] = await page.evaluate(() => (window as any).first);
+        assert.equal(open, 'true', 'the grace period is still active');
+        assert.equal(old, 'rgba(0, 0, 0, 0)');
+        assert.notEqual(current, old);
+        await child.waitFor({ state: 'hidden' });
+        await host(await centre(group));
+        await child.waitFor();
+        await host(point);
+        assert.equal(await group.evaluate(el => getComputedStyle(el).backgroundColor), old);
+        await host(await centre(child.locator('button:visible').first()));
+        assert.notEqual(await group.evaluate(el => getComputedStyle(el).backgroundColor), old);
+        await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+        await host();
+      });
+
+      await t.test('scrolling retargets a still host pointer without taking keyboard selection', async () => {
+        await page.setViewportSize({ width: 950, height: 271 });
+        await add.click();
+        await page.mouse.move(515, 44);
+        const list = page.locator('m-menu .tab-menu').first();
+        const folder = list.locator('[data-icon=folder]');
+        const point = await centre(folder);
+        await host(point);
+        assert.equal(await folder.getAttribute('m-hover'), '');
+        await list.evaluate(el => { el.scrollTop = 57; });
+        await page.waitForFunction(p => {
+          const row = document.elementFromPoint(p.x, p.y)?.closest('.menu-item');
+          return row?.hasAttribute('m-hover') && row.getAttribute('data-icon') !== 'folder';
+        }, point);
+        assert.equal(await folder.getAttribute('m-hover'), null);
+        assert.equal(await list.locator('.menu-item[m-hover]').count(), 1);
+        await page.keyboard.press('Home');
+        await page.waitForFunction(() => document.querySelector('m-menu .tab-menu')!.scrollTop < 57);
+        assert.equal(await list.locator('button').first().evaluate(el => el === document.activeElement), true);
+        await host(point);
+        assert.equal(await page.locator('m-menu[m-keyboard]').count(), 1);
+        await host({ x: point.x + 1, y: point.y });
+        assert.equal(await page.locator('m-menu[m-keyboard]').count(), 0);
+        await page.keyboard.press('Escape');
+      });
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+}

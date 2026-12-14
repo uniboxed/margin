@@ -35,7 +35,7 @@ export function createPickerPart({ rt, spaceId, state: start, point, events, pic
   pictures?: PictureRequests | null,
 }) {
   const win = rt.win;
-  const s = createSession({ win, state: start, events });
+  const s = createSession({ win, state: start, events, controlHints: rt.view.options.controlHints });
   let ui: PickerUi = { spaceId, state: start, page: pageOf(start), all: false, pictures: !!pictures, note: '', dropping: false };
   let offDrop: (() => void) | null = null;
   let allTimer: ReturnType<typeof setTimeout> | null = null;

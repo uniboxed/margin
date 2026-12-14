@@ -993,7 +993,7 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .quick-bar .quick-field { flex: 1 1 0; min-width: 0; justify-content: flex-start; font-family: 'Pixelify Sans', ui-monospace, monospace; font-size: 13px; text-transform: none; }
 .quick-bar .quick-field.copied { background: var(--go); color: var(--on-go); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .2); }
 .quick-bar .quick-open kbd { font: inherit; opacity: .8; }
-.quick-bar-menu { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; background: var(--panel); box-shadow: inset 0 -2px 0 var(--line); }
+.quick-bar-menu { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--panel); box-shadow: inset 0 -2px 0 var(--line); }
 .quick-bar-menu .quick-menu-item { font-family: 'Pixelify Sans', ui-monospace, monospace; font-size: 13px; text-transform: none; }
 
 /* Split View (docs/PEEK-SPLIT.md §4): Margin's own <m-pane>s, flexed by the split's ratios, and an <m-divider> between

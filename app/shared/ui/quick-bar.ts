@@ -14,7 +14,7 @@
 // - **Hover**: `[m-hover]` on what's under the pointer as the app says it (`hover`; ui/hover-marks.ts): the bar's panel
 //   is never key, and WebKit's own :hover sticks in a window that isn't (picture in picture's finding, PipPanel.swift).
 import { View } from './render.ts';
-import { hoverMarks } from './hover-marks.ts';
+import { hoverMarks, withHoverAttr } from './hover-marks.ts';
 
 export type QuickBarSpace = { id: string, name: string, emoji?: string, color?: string };
 export type QuickBar = {
@@ -123,7 +123,7 @@ m-quick-bar .quick-open{flex:none;white-space:nowrap}
 m-quick-bar .quick-open kbd{font:inherit;opacity:.75;margin-left:4px}
 m-quick-bar .quick-more{flex:none}
 .quick-bar-menu{align-self:flex-end;display:flex;flex-direction:column;gap:2px;margin:4px 10px 0;min-width:200px;max-height:calc(100% - var(--qb-height,47px) - 8px);overflow:auto;padding:4px;border-radius:10px;background:var(--panel,Canvas);color:var(--panel-fg,CanvasText);box-shadow:0 0 0 .5px color-mix(in srgb,CanvasText 18%,transparent),0 10px 30px rgba(0,0,0,.25)}
-m-quick-bar .quick-menu-item{justify-content:flex-start;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+m-quick-bar .quick-menu-item{flex:none;justify-content:flex-start;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 `;
 
 /** A theme's quick-bar part, if it has one: its `<template m-part="quick-bar">`. */
@@ -168,9 +168,13 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     sheets: theme?.sheets ?? [],
     onAction: (name, arg) => press(name, arg),
   });
+  // This page never takes the keys. Ignore the :hover left by the last click.
+  if (part) for (const sheet of theme?.sheets ?? []) withHoverAttr(sheet.cssRules, true);
+  const hover = hoverMarks(doc);
   const draw = () => {
     view.update({ quickBar: quickBarModel(bar, { profiles, menuOpen, copied, focused }) });
     doc.documentElement.style.setProperty('--qb-height', `${height}px`);
+    if (hover.marked().length) hover.refresh();
   };
   const room = () => resize(menuOpen ? height + 8 + Math.min(MENU_ROWS, bar?.spaces?.length ?? 0) * MENU_ROW + 8 : height);
   function press(name: string, arg?: unknown) {
@@ -190,10 +194,12 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     perform(name);
     draw();
   }
-  const hover = hoverMarks(doc);
+  // A scroll can put a different space under an unmoving pointer.
+  doc.addEventListener('scroll', hover.refresh, { capture: true, passive: true });
   return {
     /** The core's bar for it (null: gone). */
     show(next: QuickBar | null) {
+      if (!next || next.quickId !== bar?.quickId) hover.at();
       if (next && bar && next.quickId !== bar.quickId) { menuOpen = false; copied = false; }
       bar = next;
       if (!bar && menuOpen) { menuOpen = false; room(); }
@@ -204,12 +210,12 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     /** The toolbar's height it covers (the panel's own), at least Little Arc's. */
     height(h: number) { if (Number.isFinite(h) && h > 0) { height = Math.max(20, Math.min(200, h)); draw(); } },
     /** Whether its window has the keys (its lights coloured, as a key window's are). */
-    focus(on: boolean) { focused = on; draw(); },
+    focus(on: boolean) { if (!on) hover.at(); focused = on; draw(); },
     /** A press outside the bar (its menu closes). */
-    pressOutside() { if (menuOpen) { menuOpen = false; room(); draw(); } },
+    pressOutside() { hover.at(); if (menuOpen) { menuOpen = false; room(); draw(); } },
     /** The pointer at that place on the bar (points, top left), none: it left. `[m-hover]` on what's under it and its
      *  ancestors (ui/hover-marks.ts). */
-    hoverAt(x?: unknown, y?: unknown) { hover.at(x, y); },
+    hoverAt(x?: unknown, y?: unknown) { if (bar) hover.at(x, y); },
     /** Whether a point of the bar is one of its buttons (a press there is the page's; elsewhere it drags the window). */
     buttonAt(x: number, y: number) { return !!doc.elementFromPoint(x, y)?.closest?.('button'); },
     press,

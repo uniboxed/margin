@@ -64,7 +64,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
   }
   const container = mount.attachShadow({ mode: 'open' });
   const view = new View(container, theme.template, {
-    launcherOnly: { root: target, slot: page }, sheets: [theme.sheet, theme.settingsSheet],
+    controlHints: !!host.appWindow, launcherOnly: { root: target, slot: page }, sheets: [theme.sheet, theme.settingsSheet],
     onAction(name, arg, info) {
       if (name === 'settings.category' || name === 'settings.run') rt.dispatch(name, arg, 'theme', info);
     },

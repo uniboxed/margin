@@ -227,7 +227,7 @@ export function installBackgroundPicker(rt: Rt, { feedback, materials }: {
     const pictures = picturesFor(spaceId);
     const panel: Picker = themed
       ? createPickerPart({ rt, spaceId, state: stateOf(origin), point, events, pictures })
-      : createPickerPanel({ doc: rt.doc, container: rt.container, state: stateOf(origin), point, events, scale: () => rt.scale?.() || 1, pictures });
+      : createPickerPanel({ rt, state: stateOf(origin), point, events, scale: () => rt.scale?.() || 1, pictures });
     // (Only a colour the action takes, `#rgb` or `#rrggbb`: another would have every save refused.)
     open = { spaceId, panel, origin, color: typeof color === 'string' && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color) ? color : null, saved: origin, undo: [] };
     rt.panelChanged();

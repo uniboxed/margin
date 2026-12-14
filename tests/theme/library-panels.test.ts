@@ -183,7 +183,12 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await rail.locator('.lib-section').first().getAttribute('data-icon'), 'routing');
         for (const id of ['downloads', 'media']) {
           await select(id);
-          await panel.getByText('Page from ' + id, { exact: true }).waitFor();
+          const entry = panel.getByText('Page from ' + id, { exact: true });
+          await entry.hover();
+          assert.equal(await panel.locator('m-tool-hint').textContent(), 'Preview page');
+          assert.equal(await page.evaluate(() => document.querySelectorAll('m-tool-hint').length), 0, 'panel hints stay private');
+          await rail.locator('[data-icon=routing]').hover();
+          assert.equal(await panel.locator('m-tool-hint').count(), 0);
           assert.equal(await rail.isVisible(), true);
           assert.equal(await page.locator('dialog:modal').count(), 0);
           assert.equal(await page.evaluate(() => JSON.stringify((window as any).__rt.runtime.vm.library).includes('Page from')), false);
@@ -210,6 +215,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await select('easels');
         await panel.getByRole('button', { name: /Ideas/ }).click();
         await page.locator('[data-easels]').getByLabel('Easel name').waitFor();
+        await page.locator('[data-easels]').getByRole('button', { name: 'Easels', exact: true }).hover();
+        assert.equal(await page.locator('[data-easels] dialog m-tool-hint').textContent(), 'Easels');
         await page.locator('[data-easels]').getByRole('button', { name: 'Easels', exact: true }).click();
         await panel.getByRole('button', { name: /Ideas/ }).waitFor();
         await select('boosts');

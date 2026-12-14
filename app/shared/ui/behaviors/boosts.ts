@@ -119,7 +119,7 @@ export function installBoosts(rt: Rt) {
     const compact = rt.themeInfo.id === 'arcadia';
     const host = el('div');
     host.setAttribute('data-boosts', '');
-    const shadow = panelRoot(host);
+    const shadow = panelRoot(host, rt);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Site Boosts');
     dialog.dataset.theme = rt.themeInfo.id;
@@ -168,8 +168,8 @@ export function installBoosts(rt: Rt) {
     if (compact) {
       const reset = el('button');
       reset.className = 'reset';
-      reset.title = 'Reset style';
-      reset.setAttribute('aria-label', reset.title);
+      rt.view.help(reset, 'Reset style');
+      reset.setAttribute('aria-label', 'Reset style');
       reset.onclick = () => { load(initialBoost(sites.value)); publish.textContent = 'Publish…'; };
       header.append(reset);
       for (const field of [tone, font]) {
@@ -178,7 +178,7 @@ export function installBoosts(rt: Rt) {
         for (const option of field.options) {
           const value = option.value;
           const button = el('button');
-          button.title = value;
+          rt.view.help(button, value);
           button.setAttribute('aria-label', value + (field === tone ? ' tone' : ' font'));
           if (field === tone) {
             const swatch = el('i');
@@ -262,7 +262,7 @@ export function installBoosts(rt: Rt) {
       };
       const named = (b: HTMLButtonElement, label: string, d: string) => {
         b.setAttribute('aria-label', label);
-        b.title = label;
+        rt.view.help(b, label);
         b.replaceChildren(glyph(d));
       };
       const dismissButton = el('button');
@@ -321,7 +321,7 @@ export function installBoosts(rt: Rt) {
         button.className = 'well';
         button.disabled = true;
         button.setAttribute('aria-description', 'Unavailable');
-        button.title = 'Unavailable';
+        rt.view.help(button, 'Unavailable');
         if (d) button.append(glyph(d, solid));
         return button;
       };
@@ -337,10 +337,10 @@ export function installBoosts(rt: Rt) {
       updateSwatches = () => {
         power.classList.toggle('on', !enabled.checked);
         power.setAttribute('aria-pressed', String(!enabled.checked));
-        power.title = enabled.checked ? 'Disable Boost' : 'Enable Boost';
+        rt.view.help(power, enabled.checked ? 'Disable Boost' : 'Enable Boost');
         sizeText.textContent = size.value === '100' ? 'Size' : size.value + '%';
-        sizeLabel.title = 'Page size ' + size.value + '%';
-        tone.parentElement!.title = 'Color · ' + tone.value;
+        rt.view.help(sizeLabel, 'Page size ' + size.value + '%');
+        rt.view.help(tone.parentElement!, 'Color · ' + tone.value);
         sample.classList.toggle('empty', !!orb.hidden);
         sample.classList.toggle('plain', enabled.checked && (tone.value === 'Mono' || tone.value === 'Dim'));
       };

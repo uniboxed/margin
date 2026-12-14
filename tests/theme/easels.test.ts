@@ -121,8 +121,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           const on = boost.getByRole('button', { name: 'Disable Boost' });
           await on.click();
           assert.equal(await on.getAttribute('aria-pressed'), 'true');
+          assert.equal(await on.getAttribute('data-help'), 'Enable Boost');
           await on.click();
           assert.equal(await on.getAttribute('aria-pressed'), 'false');
+          assert.equal(await on.getAttribute('data-help'), 'Disable Boost');
           await boost.getByRole('button', { name: 'Baskerville font' }).click();
           assert.equal(await boost.getByLabel('Typeface').inputValue(), 'Baskerville');
           await boost.getByRole('button', { name: 'Cool tone' }).click();

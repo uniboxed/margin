@@ -28,7 +28,6 @@ export function installPalette(rt: Rt) {
   let reveal = false; // the selection moved by a key: keep it in view
   let editing = false;
   let composing = false;
-  let lastX = NaN, lastY = NaN;
   let list: HTMLElement | null = null;
   let reserved = 0;
   let release: ReturnType<typeof setTimeout> | null = null;
@@ -159,15 +158,6 @@ export function installPalette(rt: Rt) {
     e.preventDefault();
   });
   // The pointer over a row selects it; a press on one keeps the field focused.
-  rt.listen(container, 'pointermove', (e: PointerEvent) => {
-    if (!rt.ui.palette.open || composing || e.buttons) return;
-    // Layout changes can deliver another move at the same point. Do not
-    // replace keyboard selection while the mouse is resting over results.
-    if (lastX === e.clientX && lastY === e.clientY) return;
-    lastX = e.clientX;
-    lastY = e.clientY;
-    pointAt(e.target);
-  });
   function pointAt(target: EventTarget | null) {
     if (!target || !rt.ui.palette.open || composing) return;
     const hit = view.actionAt(target);
@@ -225,7 +215,7 @@ export function installPalette(rt: Rt) {
   }, true);
 
   return {
-    hostHover: pointAt,
+    pointAt,
     onInput(name: string, value: string) {
       if (name === 'palette') edit(value);
     },
@@ -278,7 +268,6 @@ export function installPalette(rt: Rt) {
       } else if (wasOpen) {
         settle();
         composing = false;
-        lastX = lastY = NaN;
         list = null;
         if (field) field.value = '';
       }

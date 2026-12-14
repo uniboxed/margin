@@ -11,6 +11,7 @@
 //   the theme's hover rules off and on, restarting the dot's tooltip delay under the pointer).
 // - A bar that's not laid out (hidden: no width) is never crowded.
 import type { Rt } from '../runtime.ts';
+import { hoverAttribute } from '../hover-marks.ts';
 
 /** The bar's items overflow it laid out roomy (the caller took `m-crowded` off). */
 export function overflows(el: { scrollWidth: number, clientWidth: number }): boolean {
@@ -29,7 +30,8 @@ export function installFit(rt: Rt) {
     ? new MutationObserver((records) => {
       const bars = new Set<HTMLElement>();
       for (const r of records) {
-        if (r.type === 'attributes' && r.attributeName === 'm-crowded' && watched.has(r.target as HTMLElement)) continue;
+        if (r.type === 'attributes' && (hoverAttribute(r.attributeName)
+          || (r.attributeName === 'm-crowded' && watched.has(r.target as HTMLElement)))) continue;
         const at = r.target.nodeType === 1 ? r.target as Element : r.target.parentElement;
         const bar = at?.closest(BAR) as HTMLElement | null;
         if (bar && watched.has(bar)) bars.add(bar);

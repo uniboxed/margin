@@ -931,7 +931,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .tip-profile { flex: none; max-width: 120px; height: 21px; padding: 0 9px; overflow: hidden; border-radius: 10.5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; line-height: 21px; text-overflow: ellipsis; }
 .margin-sidebar .tip-keys { display: flex; gap: 3px; }
 .margin-sidebar .tip-key { display: grid; place-items: center; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 5px; background: color-mix(in srgb, var(--space-color) 18%, #f4efe1); color: color-mix(in srgb, var(--space-color) 35%, #2b2810); font-size: 12px; font-weight: 700; box-shadow: inset 0 -1.5px 0 rgba(0, 0, 0, 0.18); }
-.margin-sidebar .spaces[m-crowded] .chip:hover .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
+.margin-sidebar .spaces[m-crowded] .chip[m-hover-hint] .chip-tip { visibility: visible; transition: visibility 0s linear 470ms; }
 @media (prefers-reduced-motion: reduce) {
   .margin-sidebar .chip-icon, .margin-sidebar .chip-face::after { transition: none; }
 }
@@ -1071,10 +1071,9 @@ m-menu[m-stacked] .tab-menu.child { visibility: visible; }
 .tab-menu .menu-item.inert { opacity: .55; }
 .tab-menu .menu-item.confirming { background: color-mix(in srgb, currentColor 11%, transparent); font-weight: 600; }
 .tab-menu .menu-keys { flex: none; color: var(--key); font-size: 13px; font-weight: 500; letter-spacing: .04em; }
-m-menu .menu-item[aria-expanded=true],
+m-menu .menu-item[aria-expanded=true]:not([m-hover-away]),
 m-menu:not([m-keyboard]) .tab-menu .menu-item:hover:not(.inert),
 m-menu[m-keyboard] .tab-menu .menu-item:focus { background: var(--selection); }
-m-menu:not([m-keyboard]) .tab-menu:has(.menu-item:hover) .menu-item[aria-expanded=true]:not(:hover) { background: none; }
 m-menu .tab-menu .menu-item:enabled:active:not(.inert) { background: color-mix(in srgb, var(--space-color) 18%, var(--selection)); }
 .menu-separator { height: 1px; margin: 4px 6px; background: var(--selection); }
 m-menu[m-closing] { --m-exit: 1; }

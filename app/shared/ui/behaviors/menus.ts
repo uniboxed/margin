@@ -24,6 +24,8 @@ const ROW_OF_ACTION: Record<string, MenuTarget['kind']> = { 'tab.activate': 'tab
 export function installMenus(rt: Rt) {
   const { view, container, doc } = rt;
   let keyboardMenu: HTMLElement | null = null;
+  let pointedRow: Element | null = null;
+  let expandedRow: HTMLElement | null = null;
   let placed = ''; // the menu placed last (kind, id, point, size)
 
   const slot = () => ((view.rootElement()?.querySelector('m-menu') ?? null) as HTMLElement | null);
@@ -95,14 +97,16 @@ export function installMenus(rt: Rt) {
       && (!nested || s.hasAttribute('m-stacked') || view.actionOf(el)?.arg !== 'return')) as HTMLElement[];
   }
   function keyboard(s: HTMLElement) {
+    pointedRow = null;
+    expandedRow?.removeAttribute('m-hover-away');
     keyboardMenu = s;
-    s.setAttribute('m-keyboard', '');
+    if (compact) s.setAttribute('m-keyboard', '');
     stopHover();
   }
   function pointer() {
     if (!keyboardMenu) return;
     keyboardMenu.removeAttribute('m-keyboard');
-    keyboardMenu.focus({ preventScroll: true });
+    if (compact) keyboardMenu.focus({ preventScroll: true });
     keyboardMenu = null;
   }
   rt.listen(container, 'keydown', (e: KeyboardEvent) => {
@@ -132,7 +136,7 @@ export function installMenus(rt: Rt) {
     }
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && !(compact && ['Home', 'End', 'Tab'].includes(e.key))) return;
     e.preventDefault();
-    if (compact) keyboard(s);
+    keyboard(s);
     const list = items(s, !!menu.group);
     if (!list.length) return;
     const at = list.findIndex(el => el === current);
@@ -144,49 +148,38 @@ export function installMenus(rt: Rt) {
   // Highlight by CSS on every pointer crossing. Delay only opening a group
   // so crossing multiple rows never builds a stack of unwanted menus. Moving
   // diagonally into an open child gets extra time before its parent changes.
-  function pointAt(target: EventTarget | null, previous: EventTarget | null) {
-    const menu = rt.ui.menu;
-    if (!compact || menu?.look !== 'compact') return;
+  function pointAt(target: Element | null, moved: boolean) {
+    if (keyboardMenu && !moved) return;
+    if (moved) pointer();
     const hit = view.actionAt(target);
-    if (hit && previous instanceof Node && hit.el.contains(previous)) return;
+    const row = hit?.name === 'menu.run' && hit.el.closest('m-menu') ? hit.el : null;
+    if (!compact) {
+      // Themes that paint :focus see the same changes from either source.
+      const active = container.activeElement;
+      if (row && row !== active) row.focus({ preventScroll: true });
+      else if (!row && active && view.actionOf(active)?.name === 'menu.run') {
+        active.closest<HTMLElement>('m-menu')?.focus({ preventScroll: true });
+      }
+      return;
+    }
+    const menu = rt.ui.menu;
+    if (menu?.look !== 'compact' || (row === pointedRow && hoverTimer != null)) return;
+    pointedRow = row;
     stopHover();
-    if (hit?.name !== 'menu.run' || hit.el.closest('.tab-menu.child') || !hit.el.closest('m-menu')) return;
+    const parent = row && !row.closest('.tab-menu.child');
+    // Retain the open path in the gap and in the child. In the parent,
+    // invalidate the old fill directly, even while the child stays open.
+    expandedRow?.toggleAttribute('m-hover-away', !!parent && row !== expandedRow);
+    if (!parent || !hit || !moved) return;
     const group = String(hit.arg).startsWith('group-') ? String(hit.arg).slice(6) : undefined;
     if (menu.group === group) return;
     hoverTimer = rt.later(() => {
       hoverTimer = null;
-      if (rt.ui.menu !== menu || keyboardMenu || !hit.el.isConnected || !hit.el.matches(':hover:not([m-hover-off]),[m-hover]')) return;
+      if (rt.ui.menu !== menu || keyboardMenu || !row.isConnected || row !== pointedRow
+        || !row.matches(':hover:not([m-hover-off]),[m-hover]')) return;
       rt.dispatch('menu.run', group ? hit.arg : 'return', 'behavior');
     }, menu.group ? 180 : 105);
   }
-  if (compact) {
-    rt.listen(container, 'pointermove', (e: PointerEvent) => {
-      if (keyboardMenu && (e.movementX || e.movementY)) pointer();
-    });
-    rt.listen(container, 'pointerover', (e: PointerEvent) => {
-      if (!e.buttons && e.pointerType !== 'touch') pointAt(e.target, e.relatedTarget);
-    });
-    rt.listen(container, 'pointerout', (e: PointerEvent) => {
-      if (hoverTimer == null) return;
-      if (!(e.relatedTarget instanceof Node) || !view.actionAt(e.target)?.el.contains(e.relatedTarget)) stopHover();
-    });
-  }
-  // Other themes can still rely on the focused item as their highlight.
-  if (!compact) rt.listen(container, 'pointerover', (e: PointerEvent) => {
-    if (!open()) return;
-    const hit = view.actionAt(e.target);
-    if (hit?.name !== 'menu.run' || hit.el === container.activeElement || !hit.el.closest('m-menu')) return;
-    hit.el.focus({ preventScroll: true });
-  });
-  // Leave a gap or the area outside the menu unlit. Going straight to
-  // another item (or a child of this one) never focuses the slot in between.
-  if (!compact) rt.listen(container, 'pointerout', (e: PointerEvent) => {
-    if (!open() || view.actionAt(e.relatedTarget)?.name === 'menu.run') return;
-    const hit = view.actionAt(e.target);
-    if (hit?.name === 'menu.run' && hit.el === container.activeElement) {
-      hit.el.closest<HTMLElement>('m-menu')?.focus({ preventScroll: true });
-    }
-  });
   // Any press outside the menu closes it. Presses in the UI are judged here
   // (in a closed shadow root a document listener sees only the host).
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
@@ -207,10 +200,7 @@ export function installMenus(rt: Rt) {
   return {
     open: (target: { kind: string, id?: any }, point: { x: number, y: number }, options: { above?: boolean }) => show(target, point, options),
     close,
-    hostHover(target: Element | null, previous: Element | null) {
-      if (target) pointer();
-      pointAt(target, previous);
-    },
+    pointAt, stopHover,
     /** An item chosen: its action, checked; one that asks first, asked. */
     run(itemId: string) {
       const menu = rt.ui.menu;
@@ -250,6 +240,9 @@ export function installMenus(rt: Rt) {
         stopHover();
         keyboardMenu?.removeAttribute('m-keyboard');
         keyboardMenu = null;
+        pointedRow = null;
+        expandedRow?.removeAttribute('m-hover-away');
+        expandedRow = null;
         placed = '';
         return;
       }
@@ -264,10 +257,16 @@ export function installMenus(rt: Rt) {
       if (compact) {
         s.toggleAttribute('m-creation', creation);
         drawMenuIcons(s);
+        let current: HTMLElement | null = null;
         for (const item of s.querySelectorAll<HTMLElement>('.menu-item[data-icon^="group-"]')) {
           if (!item.hasAttribute('aria-haspopup')) item.setAttribute('aria-haspopup', 'menu');
           const expanded = String(item.dataset.icon === 'group-' + rt.ui.menu?.group);
           if (item.getAttribute('aria-expanded') !== expanded) item.setAttribute('aria-expanded', expanded);
+          if (expanded === 'true') current = item;
+        }
+        if (expandedRow !== current) {
+          expandedRow?.removeAttribute('m-hover-away');
+          expandedRow = current;
         }
       }
       // At the pointer, kept inside the window (`above`: its bottom there).
@@ -289,7 +288,7 @@ export function installMenus(rt: Rt) {
       s.style.setProperty('--m-menu-x', `${Math.round(x)}px`);
       s.style.setProperty('--m-menu-y', `${Math.round(y)}px`);
       if (child) {
-        const row = s.querySelector<HTMLElement>('.menu-item[aria-expanded=true]');
+        const row = expandedRow;
         const cw = child.offsetWidth;
         const room = win.innerWidth * k;
         const parentY = row ? (row.getBoundingClientRect().top - s.getBoundingClientRect().top) * k : 0;

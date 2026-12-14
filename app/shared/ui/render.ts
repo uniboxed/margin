@@ -39,11 +39,16 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
  *  drawn over its whole window, cut at its own card only) cleared from the card in between, as its other parts are: the
  *  clip path each is given, in its own box. Nothing at rest. */
 export const CARD_CUT_CSS = '[m-card-moving]::before{clip-path:var(--m-card-cut-before,none)!important}[m-card-moving]::after{clip-path:var(--m-card-cut-after,none)!important}';
+export const HINT_STYLE = `
+:where(m-tool-hint){position:fixed;z-index:2147483632;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(260px,100vw - 10px);max-height:calc(100vh - 10px);overflow:hidden;overflow-wrap:anywhere;white-space:normal;padding:5px 9px;border-radius:7px;font:12px system-ui;text-align:center;background:Canvas;color:CanvasText;box-shadow:0 2px 10px #0003,0 0 0 1px #8885}
+:where(m-tool-hint kbd){margin-left:6px;font:inherit;opacity:.8}
+`;
 const BASE_CSS = `
 ${CARD_CUT_CSS}
 :where([m-sidebar-side="left"]){--m-toward-page:1;--m-toward-sidebar:-1}
 :where([m-sidebar-side="right"]){--m-toward-page:-1;--m-toward-sidebar:1}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
+${HINT_STYLE}
 /* The outer card keeps the theme's border. Its content box, also a split's flex box, starts below the bar. */
 [m-page-toolbar]{--m-bar-height:40px}
 [m-page-toolbar=compact]{--m-bar-height:32px}
@@ -429,7 +434,7 @@ type IfPlan = Extract<BindingPlan, { kind: 'if' }>;
 type SlotPlan = Extract<BindingPlan, { kind: 'slot' }>;
 export type Plan = { frag: DocumentFragment, bindings: BindingPlan[], heads: Set<string>, single: boolean };
 // What compiling carries: `guard` inside Margin's own words (GUARDED).
-type CompileCtx = { doc: Document, behaviors: { name: string, value: string }[], guard: boolean, warn: (message: string) => void };
+type CompileCtx = { controlHints?: boolean, doc: Document, behaviors: { name: string, value: string }[], guard: boolean, warn: (message: string) => void };
 
 function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>): Plan {
   const frag = ctx.doc.createDocumentFragment();
@@ -492,11 +497,27 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
       const own: Own[] = [];
       const guarded = ctx.guard || (el.namespaceURI !== SVG_NS && GUARDED_SLOT.has(name));
       for (const attr of [...el.attributes]) {
-        const a = attr.name;
+        let a = attr.name;
         let value = attr.value;
         if (guarded && TEXT_ATTR.has(a)) {
           const g = guardText(value);
           if (g.removed) { ctx.warn?.(`static ${a} in a guarded part, not shown: ${JSON.stringify(g.removed.slice(0, 60))}`); value = g.text; if (!value) continue; }
+        }
+        // Bind after the text guard, once when compiling the bundled UI.
+        // WebKit's separate title timer cannot be dismissed by a host leave.
+        if (ctx.controlHints && (a === 'title' || a === 'm-attr:title')) {
+          const bound = a === 'm-attr:title';
+          a = bound ? 'm-attr:data-help' : 'data-help';
+          // A title may have been the only name of an icon-only control.
+          if (!el.hasAttribute('aria-label') && !el.hasAttribute('m-attr:aria-label')
+            && (el.getAttribute('role') === 'radio' || (name === 'button' && !el.textContent?.trim()))) {
+            if (bound) own.push({ kind: 'attr', name: 'aria-label', p: splitPath(value.replace(HOLE, '$1')) });
+            else {
+              const parts = interpolation(value);
+              if (parts) own.push({ kind: 'interp', name: 'aria-label', parts });
+              else copy.setAttribute('aria-label', value);
+            }
+          }
         }
         if (a.startsWith('m-attr:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'attr', name: a.slice(7), p }); continue; }
         if (a.startsWith('m-class:')) {
@@ -1233,6 +1254,8 @@ export type Layout = {
 };
 
 export type ViewOptions = {
+  /** Show title text through the desktop window's shared hint owner. */
+  controlHints?: boolean,
   /** Draw the page in isolation while the previous sidebar is still sliding. */
   launcherOnly?: { root: Element, slot: Element },
   onAction?: (name: string, arg: any, info: { element: Element, event: Event }) => void,
@@ -1327,7 +1350,7 @@ export class View {
   }
 
   private compile(template: DocumentFragment) {
-    const ctx: CompileCtx = { doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m) };
+    const ctx: CompileCtx = { controlHints: this.options.controlHints, doc: this.doc, behaviors: this.behaviors, guard: false, warn: (m) => this.warn?.(m) };
     // The theme's parts, compiled once, before the template that shows them.
     const findParts = (nodes: NodeListOf<ChildNode>) => {
       for (const n of nodes) {
@@ -1408,6 +1431,12 @@ export class View {
   }
 
   // --- What behaviors ask of the view (ui/behaviors/) -------------------------
+
+  /** Keep native titles where this view has no desktop hint owner. */
+  help(el: HTMLElement, label: string) {
+    if (this.options.controlHints) el.dataset.help = label;
+    else el.title = label;
+  }
 
   /** The theme's root element (the template's one root). */
   rootElement(): Element | null {

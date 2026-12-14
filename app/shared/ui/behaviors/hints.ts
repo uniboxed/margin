@@ -1,29 +1,38 @@
 import { commandKeys } from '../command-view.ts';
+import { panelAt } from '../panel-root.ts';
 import type { Rt } from '../runtime.ts';
-import type { ViewModel } from '../view-model.ts';
 
-// Both native pointer events and the host's inactive-window hover use one
-// dwell timer. Crossing an icon or a keycap within one control leaves it alone.
+// One owner for both the label over a space and the floating control hint.
+// Crossing an icon or keycap inside that control keeps the original dwell.
 export function installHints(rt: Rt) {
-  if (rt.themeInfo.id !== 'arcadia') return {};
   const { view, doc } = rt;
+  const compact = rt.themeInfo.id === 'arcadia';
+  if (!compact && !view.options.controlHints) return {};
+  const selector = compact ? '[data-help], .spaces[m-crowded] button.chip' : '[data-help]';
   let hint: HTMLElement | null = null;
   let owner: HTMLElement | null = null;
   let waiting: ReturnType<typeof setTimeout> | null = null;
   function hide() {
     if (waiting != null) rt.cancel(waiting);
     waiting = null;
+    owner?.removeAttribute('m-hover-hint');
     hint?.remove();
     hint = owner = null;
   }
 
+  function blocked(button: HTMLElement) {
+    return !button.isConnected || rt.vm?.prompt
+      || (rt.ui.menu && !button.closest('m-menu'))
+      || (rt.ui.palette.open && !view.actionOf(button)?.name.startsWith('palette.'))
+      || button.closest('[hidden], [inert], [m-closing], .m-dragging, .m-resizing, [aria-haspopup][aria-expanded=true]')
+      || (rt.behaviors.toolbar.busy?.() && !button.closest('m-site-panel'));
+  }
   function show() {
     waiting = null;
     const button = owner;
     const root = view.rootElement();
-    if (!root || !button?.isConnected || !button.matches(':hover:not([m-hover-off]),[m-hover]')
-      || button.matches('[aria-haspopup][aria-expanded=true]') || root.classList.contains('m-dragging')
-      || (rt.behaviors.toolbar.busy?.() && !button.closest('m-site-panel'))) return hide();
+    if (!root || !button || blocked(button) || !button.dataset.help
+      || !button.matches(':hover:not([m-hover-off]),[m-hover]')) return hide();
     // Only a real dwell reads layout or looks up a binding. A disabled or
     // unknown shortcut gets no badge, and the label remains accessible.
     const rect = button.getBoundingClientRect();
@@ -42,38 +51,40 @@ export function installHints(rt: Rt) {
         tip.append(badge);
       }
     }
-    root.append(tip);
-    const k = rt.scale() || 1;
+    // Keep private labels in the same closed root as their controls. A
+    // modal also has to draw its hint inside the browser's top layer.
+    const tree = button.getRootNode();
+    const panel = tree instanceof ShadowRoot && panelAt(tree.host) === tree ? tree : null;
+    const parent = panel ? button.closest('dialog:modal') ?? panel : root;
+    // A transformed Library can be the fixed-position containing block.
+    if (panel) tip.style.left = tip.style.top = '0px';
+    parent.append(tip);
+    const k = panel ? 1 : rt.scale() || 1;
+    const origin = panel ? tip.getBoundingClientRect() : null;
     const w = tip.offsetWidth, h = tip.offsetHeight;
     const x = (rect.left + rect.width / 2) * k - w / 2;
-    tip.style.left = Math.max(5, Math.min(Math.round(x), rt.win.innerWidth * k - w - 5)) + 'px';
+    tip.style.left = Math.max(5, Math.min(Math.round(x), rt.win.innerWidth * k - w - 5)) - (origin?.left ?? 0) + 'px';
     const below = rect.bottom * k + 6;
     const y = below + h + 5 < rt.win.innerHeight * k ? below : rect.top * k - h - 6;
-    tip.style.top = Math.max(5, Math.round(y)) + 'px';
+    tip.style.top = Math.max(5, Math.min(Math.round(y), rt.win.innerHeight * k - h - 5)) - (origin?.top ?? 0) + 'px';
     hint = tip;
   }
-  function pointAt(target: Element | null) {
-    if (owner && owner.contains(target)) return;
+  function pointAt(target: Element | null, moved: boolean) {
+    // Nested controls (e.g. Reset in a pinned row) have their own label.
+    const button = target?.closest<HTMLElement>(selector);
+    if (owner && button === owner) return;
     if (owner) hide();
-    if (rt.ui.menu || rt.ui.palette.open || rt.vm?.prompt) return;
-    const button = target?.closest<HTMLElement>('button[data-help]');
-    if (!button) return;
+    if (!moved) return;
+    if (!button || blocked(button)) return;
+    if (button.dataset.help) waiting = rt.later(show, 550);
+    else if (compact && button.classList.contains('chip')) button.setAttribute('m-hover-hint', '');
+    else return;
     owner = button;
-    waiting = rt.later(show, 550);
   }
-  rt.listen(rt.container, 'pointerover', (event: PointerEvent) => {
-    if (!event.buttons && event.pointerType !== 'touch' && event.target instanceof Element) pointAt(event.target);
-  }, true);
-  rt.listen(rt.container, 'pointerout', (event: PointerEvent) => {
-    if (owner && (!(event.relatedTarget instanceof Node) || !owner.contains(event.relatedTarget))) hide();
-  }, true);
-  for (const type of ['scroll', 'pointerdown', 'pointercancel', 'keydown']) rt.listen(rt.container, type, hide, true);
-  rt.listen(rt.win, 'blur', hide);
-  rt.listen(rt.win, 'resize', hide);
   return {
-    hide, hostHover: pointAt, destroy: hide,
-    afterRender(vm: ViewModel) {
-      if (owner && (!owner.isConnected || vm.menu || vm.prompt || vm.palette.open)) hide();
+    hide, pointAt, destroy: hide,
+    afterRender() {
+      if (owner && (blocked(owner) || (hint && hint.firstChild?.textContent !== owner.dataset.help))) hide();
     },
   };
 }

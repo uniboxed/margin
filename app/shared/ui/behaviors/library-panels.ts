@@ -102,7 +102,7 @@ export function installLibraryPanels(rt: Rt) {
       return;
     }
     if (section !== 'easels' && section !== 'routing' && section !== 'boosts') return;
-    const root = panelRoot(node);
+    const root = panelRoot(node, rt);
     const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text = '') => {
       const child = doc.createElement(tag);
       child.textContent = text;
@@ -147,7 +147,7 @@ export function installLibraryPanels(rt: Rt) {
     const item = (title: string, detail: string, action: () => void) => {
       const b = button('', action), text = el('span', title), mark = el('i');
       b.className = 'item';
-      b.title = title;
+      rt.view.help(b, title);
       mark.append(icon());
       text.append(el('small', detail));
       b.append(mark, text);
@@ -238,7 +238,7 @@ export function installLibraryPanels(rt: Rt) {
         list.replaceChildren();
         for (const r of rules) {
           const row = el('section'), info = el('span', r.pattern);
-          info.title = r.pattern;
+          rt.view.help(info, r.pattern);
           info.append(el('small', spaces.find(s => s.id === r.spaceId)?.name ?? 'Missing space'));
           const toggle = button('', () => rt.dispatch('linkRules.toggle', r.id));
           toggle.setAttribute('role', 'switch');

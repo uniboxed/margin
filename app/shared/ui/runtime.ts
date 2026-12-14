@@ -44,6 +44,7 @@ import { installPeek } from './behaviors/peek.ts';
 import { installCard } from './behaviors/card.ts';
 import { installResize } from './behaviors/resize.ts';
 import { installMenus } from './behaviors/menus.ts';
+import { installHover } from './behaviors/hover.ts';
 import { installHints } from './behaviors/hints.ts';
 import { installPrompts } from './behaviors/prompts.ts';
 import { installSplit } from './behaviors/split.ts';
@@ -384,6 +385,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // (A space's picture loaded, or failed: drawn again.)
   const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); } });
   const viewOptions: ViewOptions = {
+    controlHints: !!host.appWindow && PACKAGE_THEMES.includes(themeInfo.id),
     sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
     onAction: (name, arg, info) => { themeClick(name, arg, info); },
     onInput: (name, value) => { for (const b of list) b.onInput?.(name, value); },
@@ -1985,7 +1987,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       followBackground();
       if (!held) expireLater();
     },
-    panelChanged() { onPanel?.(); },
+    panelChanged() { behaviors.hover?.dismiss(); onPanel?.(); },
     /** The model with space `id` shown in this window (one of vm.spaces), for a swipe drawing it beside the current
      *  one; null if it isn't one. */
     spaceView,
@@ -2001,6 +2003,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     peek: installPeek(rt),
     card: installCard(rt),
     resize: installResize(rt),
+    hover: installHover(rt),
     hints: installHints(rt),
     toolbar: installToolbar(rt),
     split: installSplit(rt),
@@ -2080,11 +2083,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     pointer: (point: { x: number, y: number }) => behaviors.peek.pagePointer(point),
     // The panel can paint CSS hover while another app has focus. Give dwell
     // handlers the same target changes, without synthesizing pointer events.
-    hostHover(target: Element | null, previous: Element | null) {
-      if (destroyed) return;
-      if (ui.menu) behaviors.menus.hostHover(target, previous);
-      else if (ui.palette.open) behaviors.palette.hostHover(target);
-      else behaviors.hints.hostHover?.(target, previous);
+    hostHover(target: Element | null, refresh = false) {
+      if (!destroyed) behaviors.hover.hostHover(target, refresh);
     },
     /** The pointer left the window (`x`, `y`: where it was last). */
     pointerLeft: (point: { x: number; y: number; }) => behaviors.peek.pageLeft(point),

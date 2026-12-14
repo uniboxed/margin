@@ -1435,12 +1435,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Margin's without a move (the real screen, 2026-11-21: the preview card opened under a still pointer, which was last
     // over the page's hole, and Safari's toolbar resting under Margin's card bar showed its tooltip there). Only when
     // the slot changes, never in a drag's frames (the page area followed live) nor with a button held (a drag keeps its
-    // way); nothing said to the page.
+    // way). Only a change of ownership needs a new hover sample.
     private func pointerAgain() {
         guard !followingPage, window.isVisible || options.harness else { return }
         let now = options.harness ? lastPointer : (at: PointerWatch.location, buttonsDown: PointerWatch.buttonsDown)
         guard let now, !now.buttonsDown else { return }
-        setIgnoring(core.again(now.at, content: contentFrame))
+        let wasIgnoring = ignoring
+        let content = contentFrame
+        setIgnoring(core.again(now.at, content: content))
+        if wasIgnoring != ignoring {
+            hover(now.at, content: content, inside: content.contains(now.at), buttonsDown: false)
+        }
     }
 
     // Each pointer event: its way, its hover, the cut pane it's over and the position its page wants (one typed call).
@@ -1469,8 +1474,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // there and its ancestors `m-hover` (app/shared/host/overlay.ts), and every theme's :hover also matches [m-hover].
     // Cleared as the pointer leaves for the hosted app or the window, or the panel becomes key
     // (WebKit's own hover from then on). Nothing private, nothing per move but a point kept.
-    private var hoverLit = false
+    private var hoverLit = false // A direct or hosted hover still needs a leave.
     private var hoverPending: CGPoint?
+    private var hoverSampledAt = 0.0
     private var hoverQueued = false
     private var hoverSending = false
     private var hoverSaidAt = -Double.infinity
@@ -1482,7 +1488,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     var hoverClockRunning: Bool { hoverLink?.isPaused == false || hoverWatchPending }
     private func hover(_ at: CGPoint, content: CGRect, inside: Bool, buttonsDown: Bool) {
-        let wanted = inside && !ignoring && !isClosed && !panel.isKeyWindow && (options.harness || window.isVisible)
+        let wanted = inside && !ignoring && !isClosed && (options.harness || window.isVisible)
+        // WebKit already has this move. Sending a queued "left" for the same
+        // event could erase the row it just lit. Still send a real exit once.
+        if wanted && panel.isKeyWindow {
+            hoverLit = true
+            hoverPending = nil
+            hoverQueued = false
+            return
+        }
         if wanted {
             // Keep hover-only controls in the hit test through mouse-up. Even a one-point drag
             // can otherwise hide a pressed × and turn the click into its parent row's action.
@@ -1493,6 +1507,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             hoverPending = nil
             guard hoverLit else { return }
         }
+        // Carry the time of the latest sample, even if WebKit is still handling
+        // an earlier move. A newer direct event in the panel takes precedence.
+        hoverSampledAt = Date().timeIntervalSince1970 * 1000
         guard !hoverQueued else { return }
         hoverQueued = true
         if !hoverSending { scheduleHover() }
@@ -1541,7 +1558,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         hoverQueued = false
         guard !isClosed, asked else { return }
         // The panel may have taken the keys or ceded the pointer while waiting.
-        let point = !panel.isKeyWindow && !ignoring && (options.harness || window.isVisible) ? hoverPending : nil
+        if panel.isKeyWindow && hoverPending != nil { return }
+        let point = !ignoring && (options.harness || window.isVisible) ? hoverPending : nil
         guard point != nil || hoverLit else { return }
         hoverLit = point != nil
         let json = point.map { PageCore.pushMessage(.hoverAt, x: Double($0.x), y: Double($0.y)) } ?? PageCore.pushMessage(.hoverAt)
@@ -1550,7 +1568,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         hoverPushes += 1
         // One message in flight. A move or a leave while the page draws a
         // theme replaces the pending point, without queuing more WebKit calls.
-        webView.callAsyncJavaScript("return marginApp.receive(m)", arguments: ["m": json], in: nil, in: .page) { [weak self] _ in
+        webView.callAsyncJavaScript("return marginApp.receive(m, sampledAt)", arguments: ["m": json, "sampledAt": hoverSampledAt], in: nil, in: .page) { [weak self] _ in
             guard let self else { return }
             self.hoverSending = false
             if self.hoverQueued { self.scheduleHover() }

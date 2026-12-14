@@ -93,7 +93,6 @@ export function installToolbar(rt: Rt) {
 
   function close() {
     if (!panel) return;
-    rt.behaviors.hints?.hide?.();
     panel.remove();
     panel = null;
     anchor?.setAttribute('aria-expanded', 'false');
@@ -183,11 +182,14 @@ export function installToolbar(rt: Rt) {
       svg.append(path);
       return svg;
     };
+    const help = (el: HTMLElement, label: string) => {
+      if (next) el.title = label;
+      else view.help(el, label);
+    };
     const button = (label: string, icon: ToolIcon | null, run: (el: HTMLButtonElement) => void, text = '') => {
       const el = doc.createElement('button');
       el.type = 'button';
-      if (compact && !next && !text) el.setAttribute('data-help', label);
-      else el.title = label;
+      help(el, label);
       el.setAttribute('aria-label', label);
       if (icon) {
         el.append(iconOnly(icon));
@@ -251,7 +253,7 @@ export function installToolbar(rt: Rt) {
       const label = button('Search or enter address', null, () => dispatch(vm.localAddress ? 'palette.open' : 'tab.new'), localTitle);
       label.className = 'm-tool-url m-tool-title';
       label.dir = 'ltr';
-      label.title = localTitle + ' — Search or enter address';
+      help(label, localTitle + ' — Search or enter address');
       const middle = vm.localAddress ? [button('Copy URL', 'copy', () => dispatch('tab.copyUrl')), label] : [label];
       showBar(false, [], middle, []);
       return;
@@ -317,8 +319,7 @@ export function installToolbar(rt: Rt) {
     const placeholder = (label: string, icon: ToolIcon) => {
       const b = button(label, icon, () => {});
       b.disabled = true;
-      if (b.hasAttribute('data-help')) b.setAttribute('data-help', label + ' is not available yet');
-      else b.title = label + ' is not available yet';
+      help(b, label + ' is not available yet');
       b.setAttribute('aria-description', 'Unavailable');
       return b;
     };
@@ -406,7 +407,7 @@ export function installToolbar(rt: Rt) {
         const secure = url.protocol === 'https:';
         const status = doc.createElement('div');
         status.className = 'site-host';
-        status.title = url.origin;
+        help(status, url.origin);
         status.append(iconOnly(secure ? 'lock' : 'warning'));
         const hostLabel = doc.createElement('span');
         hostLabel.dir = 'ltr';
@@ -417,8 +418,7 @@ export function installToolbar(rt: Rt) {
           const open = more.getAttribute('aria-expanded') !== 'true';
           more.setAttribute('aria-expanded', String(open));
           const label = open ? 'Fewer site actions' : 'More site actions';
-          if (more.hasAttribute('data-help')) more.setAttribute('data-help', label);
-          else more.title = label;
+          help(more, label);
           origin.hidden = !open;
           for (const item of additional) item.hidden = !open;
           place();
@@ -546,7 +546,7 @@ export function installToolbar(rt: Rt) {
     // Only shorten a leading host label. Keep domains like www.com intact.
     const label = !dev && /^www\.[^.]+\.[^.]/.test(url.hostname) ? display.replace('www.', '') : display;
     const address = button('Search or enter address', scheme, () => dispatch('palette.open'), label);
-    address.title = url.href;
+    help(address, url.href);
     address.dir = 'ltr';
     address.className = 'm-tool-url';
     const link = button('Copy URL', 'copy', copy);

@@ -112,7 +112,25 @@ for (const [name, engine] of ENGINES) {
           const c = read.close!;
           await ev(({ x, y }) => (window as any).bar.hoverAt(x, y), { x: c.x + c.w / 2, y: c.y + c.h / 2 });
           assert.equal(await ev((s) => document.querySelector(`m-quick-bar ${s}`)?.hasAttribute('m-hover'), sel.close), true);
-          await ev(() => (window as any).bar.hoverAt());
+          await ev(() => (window as any).bar.pressOutside());
+          assert.equal(await ev(() => document.querySelectorAll('[m-hover]').length), 0);
+          await ev(b => (window as any).bar.show({ ...b, spaces: Array.from({ length: 16 }, (_, i) => ({ id: String(i), name: 'Space ' + i })) }), BAR);
+          await click(sel.more);
+          const rows = page.locator('m-quick-bar ' + sel.item);
+          await rows.first().evaluate(el => {
+            const r = el.getBoundingClientRect();
+            (window as any).bar.hoverAt(r.left + r.width / 2, r.top + r.height / 2);
+          });
+          assert.equal(await rows.first().getAttribute('m-hover'), '');
+          const distance = await rows.first().evaluate(el => {
+            const list = el.parentElement!;
+            list.scrollTop = el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().top;
+            return list.scrollTop;
+          });
+          assert.ok(distance > 0, 'a long menu scrolls down one row');
+          await page.waitForFunction(s => document.querySelectorAll('m-quick-bar ' + s)[1]?.hasAttribute('m-hover'), sel.item);
+          assert.equal(await rows.first().getAttribute('m-hover'), null);
+          await ev(() => (window as any).bar.focus(false));
           assert.equal(await ev(() => document.querySelectorAll('[m-hover]').length), 0);
           // Gone: nothing drawn.
           await ev(() => (window as any).bar.show(null));

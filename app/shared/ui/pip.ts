@@ -596,6 +596,7 @@ export function createPip({ doc, perform, screens, moveTo, shown = () => {}, pla
   /** Gone: faded out, then the panel taken away (`ask`: the person's close, told to the core). */
   function close(ask: boolean) {
     if (ask) perform('pip.close');
+    hover.at();
     stopMotion();
     view = null;
     drag = null; scrubbing = null; pinchStart = null; wheel = null;

@@ -61,7 +61,7 @@ export function installActivity(rt: Rt) {
     };
     const host = el('div');
     host.setAttribute('data-activity', '');
-    const shadow = panelRoot(host);
+    const shadow = panelRoot(host, rt);
     const dialog = el('dialog');
     dialog.setAttribute('aria-label', 'Media and downloads');
     dialog.dataset.theme = rt.themeInfo.id;
@@ -128,8 +128,9 @@ export function installActivity(rt: Rt) {
         const glyph = el('b', ({ video:'▶', audio:'♫', music:'♫', movie:'▶', image:'▧', request:'↓' } as Record<string,string>)[row.kind] ?? '▤');
         glyph.setAttribute('aria-hidden','true');
         b.append(glyph, text);
-        b.title = row.id ? 'Show in Finder' : 'Preview page';
-        if (!dock) b.append(el('small', b.title));
+        const help = row.id ? 'Show in Finder' : 'Preview page';
+        rt.view.help(b, help);
+        if (!dock) b.append(el('small', help));
         result.append(b);
       }
       if (!found.length) result.append(el('p', query || filter !== 'all' ? 'No matches' : off ? 'Keep history is off in Settings.' :

@@ -727,7 +727,7 @@ export function installSplit(rt: Rt) {
     if (at.back !== a.hasAttribute('m-opened')) { if (at.back) a.setAttribute('m-opened', ''); else a.removeAttribute('m-opened'); }
     const name = pane.title || pane.host || '';
     const label = at.back ? 'Back to the split’s sizes' : name ? `Open to fit ${name}` : 'Open to fit its app';
-    if (a.getAttribute('aria-label') !== label) { a.setAttribute('aria-label', label); a.setAttribute('title', label); }
+    if (a.getAttribute('aria-label') !== label) { a.setAttribute('aria-label', label); view.help(a, label); }
   }
 
   // ---- drawn ----

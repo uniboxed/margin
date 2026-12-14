@@ -3,36 +3,9 @@
 // threshold, even on a busy runner.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { buildSync } from 'esbuild';
 import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
-import { smallState, W } from '../ui/fixtures.ts';
-import { toStorage } from '../../extension/shared/stored.ts';
-import { CONDITIONS, themePackage } from '../../scripts/build.ts';
-import { PACKAGE_THEMES } from '../../app/shared/ui/themes/packages.ts';
-
-const script = buildSync({
-  entryPoints: ['app/shared/host/overlay.ts'], conditions: [CONDITIONS.safari],
-  bundle: true, target: 'esnext', format: 'iife', write: false,
-}).outputFiles[0].text;
-const html = readFileSync(new URL('../../app/shared/host/overlay.html', import.meta.url), 'utf8').replace(/<script.*?<\/script>/g, '');
-const home = themePackage(PACKAGE_THEMES[0]);
-const work = themePackage('pixel');
-
-function stored(local: boolean) {
-  const s = smallState();
-  Object.assign(s.settings, {
-    pageToolbar: true, sidebarPinnedOpen: true,
-    toolbarPins: ['personal', 'office'].map(profile => JSON.stringify({ profile, name: profile, id: profile })),
-  });
-  Object.assign(s.spaces[0], { theme: home.id, profile: 'personal' });
-  Object.assign(s.spaces[1], { theme: work.id, profile: 'office' });
-  s.activeSpaceByWindow[W] = local ? 'work' : 'home';
-  s.tabs[13].active = !local;
-  Object.assign(s.tabs[21], { active: local, url: 'margin://settings', title: 'Settings' });
-  return toStorage(s, ['spaces', 'pins', 'folders', 'archive', 'settings', 'tabs', 'tabSpace', 'activeSpaceByWindow', 'favicons'], s.openTabsBy);
-}
+import { home, work, mountOverlay, stored } from './overlay-fixture.ts';
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
   test(`Settings from a hosted site during a theme change, ${name}`, { skip: absent(engine) }, async () => {
@@ -41,28 +14,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const page = await browser.newPage({ viewport: { width: 1280, height: 480 } });
       const errors: string[] = [];
       page.on('pageerror', e => errors.push(e.message));
-      await page.route('**/*', route => route.abort());
-      await page.setContent(html);
-      await page.evaluate(({ state, theme, windowId }) => {
-        const w = window as any;
-        w.requests = [];
-        w.send = (type: string, data: object) => w.marginApp.receive(JSON.stringify({ type, ...data }));
-        w.webkit = { messageHandlers: { margin: { postMessage: async (m: any) => {
-          if (m.op === 'hello') return {
-            host: 'app-window', windowId, profile: 'P1', browser: 'safari', mode: 'fullscreen',
-            platform: { browser: 'safari', os: 'mac', app: true, features: { spaceThemes: true, nestedTabs: true, sleepTabs: 'close' } },
-            state, theme, windows: [{ windowId, state: 'fullscreen', focused: true }],
-            pageHosted: true, pageState: 'shown', marginPage: null, hostedFrame: [260, 40, 1012, 632],
-          };
-          if (m.op === 'ready') w.ready = true;
-          if (m.op === 'cover') return true;
-          if (m.op === 'send') { w.requests.push(m); return JSON.stringify({ ok: true, result: {} }); }
-          if (m.op === 'log' && m.level === 'error') throw new Error(m.text);
-          return null;
-        } } } };
-      }, { state: stored(false), theme: home, windowId: W });
-      await page.addScriptTag({ content: script });
-      await page.waitForFunction(() => (window as any).ready);
+      await mountOverlay(page);
       const bar = page.getByRole('toolbar', { name: 'Page toolbar' });
       const appearance = () => bar.evaluate(el => {
         const address = el.querySelector('.m-tool-url')!;

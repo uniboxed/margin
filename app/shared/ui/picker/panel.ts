@@ -25,6 +25,8 @@ import { WORDS, createSession, dialControl, fieldControl, sliderControl } from '
 import type { PanelEvents } from './controls.ts';
 import { pictureDrop } from './picture.ts';
 import type { PictureRequests } from './picture.ts';
+import { panelRoot } from '../panel-root.ts';
+import type { Rt } from '../runtime.ts';
 
 export { WORDS };
 export type { PanelEvents, TickKind } from './controls.ts';
@@ -129,15 +131,15 @@ const ICONS: Record<string, { fill?: boolean, d: string[] }> = {
 
 export type PickerPanel = ReturnType<typeof createPickerPanel>;
 
-export function createPickerPanel({ doc, container, state: start, point, events, scale = () => 1, pictures = null }: {
-  doc: Document, container: ShadowRoot | Document, state: PickerState, point: { x: number, y: number }, events: PanelEvents,
+export function createPickerPanel({ rt, state: start, point, events, scale = () => 1, pictures = null }: {
+  rt: Rt, state: PickerState, point: { x: number, y: number }, events: PanelEvents,
   /** Margin's pixels per page pixel (the runtime's `scale`: the page's zoom, which the in-page host scales Margin back from). */
   scale?: () => number,
   /** Where the host serves pictures (Margin.app): how one comes in. None: no picture's controls. */
   pictures?: PictureRequests | null,
 }) {
-  const win = doc.defaultView!; // (a page that draws has a window)
-  const s = createSession({ win, state: start, events });
+  const { doc, container, win, view } = rt;
+  const s = createSession({ win, state: start, events, controlHints: view.options.controlHints });
   let page = Math.max(0, PRESET_PAGES.findIndex((p) => start.colors[0] && p.includes(start.colors[0])));
   const offs: (() => void)[] = [];
   const listen = (target: EventTarget, type: string, fn: (e: any) => void, options?: AddEventListenerOptions | boolean) => {
@@ -169,12 +171,16 @@ export function createPickerPanel({ doc, container, state: start, point, events,
     }
     return svg;
   };
-  const button = (cls: string, label: string, ...kids: (Node | string)[]) => el('button', cls, { type: 'button', 'aria-label': label, title: label }, ...kids);
+  const button = (cls: string, label: string, ...kids: (Node | string)[]) => {
+    const b = el('button', cls, { type: 'button', 'aria-label': label }, ...kids);
+    view.help(b, label);
+    return b;
+  };
 
   const host = doc.createElement(TAG);
   host.setAttribute('style', PINNED);
   host.setAttribute('popover', 'manual');
-  const shadow = host.attachShadow({ mode: 'closed' });
+  const shadow = panelRoot(host, rt);
   const style = el('style');
   style.textContent = CSS;
   const place = el('style'); // (where it is: from inside, after the pin)

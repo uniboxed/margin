@@ -613,7 +613,14 @@ for (const [name, engine] of ENGINES) {
         const full = 'https://www.docs.example.org:8443/www.path?q=www.test#here';
         const address = bar.locator('.m-tool-url');
         assert.equal(await address.textContent(), id === 'arcadia' ? 'docs.example.org:8443' : 'https://docs.example.org:8443/www.path?q=www.test#here');
-        assert.equal(await address.getAttribute('title'), full);
+        assert.equal(await address.getAttribute('data-help'), full);
+        assert.equal(await address.getAttribute('title'), null, 'one tooltip source on the app toolbar');
+        await address.hover();
+        const urlHint = page.locator('m-tool-hint');
+        assert.equal(await urlHint.textContent(), full);
+        assert.equal(await urlHint.evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+        await page.keyboard.press('Escape');
+        assert.equal(await urlHint.count(), 0);
         await bar.locator('[data-tool=copy]').click();
         assert.deepEqual(await page.evaluate(() => T.rtPerformedFull().at(-1)), ['copyUrl', { url: full }]);
         await checkToggle(right);

@@ -1586,9 +1586,10 @@ func glueScenario() async {
       for leave in [false, true] {
         _ = await js(c.webView, """
           const receive = marginApp.receive;
-          marginApp.receive = (m) => {
-            const result = receive(m);
+          marginApp.receive = (m, sampledAt) => {
+            const result = receive(m, sampledAt);
             if (JSON.parse(m).type !== 'hoverAt') return result;
+            window.hoverStamped = Number.isFinite(sampledAt) && sampledAt >= performance.timeOrigin;
             marginApp.receive = receive;
             return new Promise(resolve => window.releaseHover = () => { delete window.releaseHover; resolve(); });
           };
@@ -1598,7 +1599,7 @@ func glueScenario() async {
           c.pointerMoved(CGPoint(x: display.minX + rows[i][0], y: display.minY + rows[i][1]), buttonsDown: false)
         }
         move(0)
-        let held = await waitJS(c.webView, "return !!window.releaseHover")
+        let held = await waitJS(c.webView, "return !!window.releaseHover && window.hoverStamped")
         for i in 0..<4 {
           move(i % 2)
           try? await Task.sleep(for: .milliseconds(20)) // longer than a 60 Hz frame while the first delivery is held

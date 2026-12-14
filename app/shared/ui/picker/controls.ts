@@ -33,7 +33,7 @@ const SVG = 'http://www.w3.org/2000/svg';
 export type Session = ReturnType<typeof createSession>;
 
 /** The state a picker edits and what a gesture does with it; `draw` hears each change (`live` while one runs). */
-export function createSession({ win, state: start, events }: { win: Window, state: PickerState, events: PanelEvents }) {
+export function createSession({ win, state: start, events, controlHints }: { win: Window, state: PickerState, events: PanelEvents, controlHints?: boolean }) {
   let state = start;
   let frame = 0;
   let restTimer: ReturnType<typeof setTimeout> | null = null;
@@ -43,6 +43,7 @@ export function createSession({ win, state: start, events }: { win: Window, stat
   const draw = (live: boolean) => { for (const d of drawers) d(live); };
 
   const s = {
+    help: controlHints ? 'data-help' : 'title',
     get state() { return state; },
     /** Drawn at each change (`live`: during a gesture, once a frame). */
     onDraw(fn: (live: boolean) => void) { drawers.add(fn); return () => drawers.delete(fn); },
@@ -255,7 +256,7 @@ export function sliderControl(s: Session, el: HTMLElement, { value = 'intensity'
   const listen = listener(offs);
   const added: Element[] = [];
   const label = value === 'amount' ? WORDS.amount : WORDS.intensity;
-  for (const [k, v] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100', title: label, 'm-value': value, 'm-variant': variant })) el.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100', [s.help]: label, 'm-value': value, 'm-variant': variant })) el.setAttribute(k, v);
   const get = (st: PickerState) => (value === 'amount' ? st.amount : st.intensity);
   const put = (st: PickerState, v: number) => (value === 'amount' ? setAmount(st, v) : setIntensity(st, v));
   // (Intensity ticks at each tenth; the amount at each of its steps.)
@@ -377,7 +378,7 @@ export function dialControl(s: Session, el: HTMLElement) {
   const doc = el.ownerDocument;
   const offs: Off[] = [];
   const listen = listener(offs);
-  for (const [k, v] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': WORDS.texture, 'aria-valuemin': '0', 'aria-valuemax': '100', title: WORDS.textureHint })) el.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ role: 'slider', tabindex: '0', 'aria-label': WORDS.texture, 'aria-valuemin': '0', 'aria-valuemax': '100', [s.help]: WORDS.textureHint })) el.setAttribute(k, v);
   const dots = Array.from({ length: AMOUNT_STEPS + 1 }, () => make(doc, 'i', { 'm-dot': '' }));
   const pointer = make(doc, 'i', { 'm-pointer': '' });
   const face = make(doc, 'div', { 'm-face': '' });

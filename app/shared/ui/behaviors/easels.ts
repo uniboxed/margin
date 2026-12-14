@@ -57,7 +57,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   };
   const button = (label: string, run: () => void, glyph = '', caption = !glyph) => {
     const b = el('button');
-    b.title = label;
+    rt.view.help(b, label);
     b.setAttribute('aria-label', label);
     if (glyph) b.append(icon(glyph));
     if (caption) b.append(el('span', '', label));
@@ -66,7 +66,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   };
   const host = el('div');
   host.setAttribute('data-easels', '');
-  const shadow = panelRoot(host);
+  const shadow = panelRoot(host, rt);
   const style = el('style', '', EASEL_STYLE);
   const dialog = el('dialog');
   dialog.setAttribute('aria-label', 'Easels');
@@ -136,7 +136,8 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
       else { control.focus(); rename(question); }
     });
     const rename = (value: string) => {
-      control.textContent = control.title = value;
+      control.textContent = value;
+      rt.view.help(control, value);
       control.setAttribute('aria-label', value);
     };
     control.className = 'danger';
@@ -225,7 +226,7 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
   const more = el('details', 'more');
   const summary = el('summary', '', '•••');
   summary.setAttribute('aria-label', 'Easel actions');
-  summary.title = 'Easel actions';
+  rt.view.help(summary, 'Easel actions');
   const actionsMenu = el('div');
   more.append(summary, actionsMenu);
   dialog.addEventListener('pointerdown', e => {
@@ -469,8 +470,9 @@ function createPanel(rt: Rt, closed: () => void, inLibrary: boolean) {
     typing = null;
     identify(board, uid);
     remove.hidden = !!shared;
-    share.textContent = share.title = shared ? 'Sharing' : 'Share';
-    share.setAttribute('aria-label', share.title);
+    share.textContent = shared ? 'Sharing' : 'Share';
+    rt.view.help(share, share.textContent);
+    share.setAttribute('aria-label', share.textContent);
     report(shared ? 'Shared · Saved' : data.revision ? 'Saved' : '');
     dialog.classList.remove('joining');
     more.open = false;

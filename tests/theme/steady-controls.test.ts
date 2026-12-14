@@ -110,7 +110,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const next = selector ? document.querySelector(selector) : null;
         if (selector && !next) throw new Error('No target for ' + selector);
         next?.setAttribute('m-hover', '');
-        __rt.runtime.hostHover(next, before);
+        __rt.runtime.hostHover(next);
       }, target);
       await mark('.margin-sidebar .keep-open');
       await page.clock.runFor(400);
@@ -130,6 +130,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.equal(await page.locator('m-tool-hint').count(), 0);
       await page.locator('.tab').first().click({ button: 'right' });
       await mark('m-menu [data-icon=group-more]');
+      await page.evaluate(() => document.querySelector('.tabs-section')!.dispatchEvent(new Event('scroll')));
       await page.clock.runFor(120);
       assert.equal(await page.locator('m-menu .child').count(), 1);
       await mark('');
@@ -137,7 +138,13 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       await page.keyboard.press('Escape');
       await page.evaluate(() => T.rtDispatch('palette.open'));
       await mark('.palette .result:nth-of-type(2)');
-      assert.equal(await page.locator('.palette .result').nth(1).getAttribute('aria-selected'), 'true');
+      const second = page.locator('.palette .result').nth(1);
+      assert.equal(await second.getAttribute('aria-selected'), 'true');
+      await page.clock.runFor(560);
+      assert.equal(await hint.textContent(), await second.getAttribute('data-help'));
+      await page.keyboard.press('ArrowUp');
+      assert.equal(await hint.count(), 0);
+      assert.equal(await second.getAttribute('aria-selected'), 'false');
       await mark('');
       await page.keyboard.press('Escape');
       const update = page.locator('.release-card');
