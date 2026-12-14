@@ -191,7 +191,7 @@ final class Shell: ExtensionLinkDelegate {
         options.devHooksOn = { DevHooks.appDefault() } // DEV-HOOK
         options.asksBeforeQuit = { UserDefaults.standard.object(forKey: Shell.askBeforeQuitKey) as? Bool ?? true }
         options.setAskBeforeQuit = { UserDefaults.standard.set($0, forKey: Shell.askBeforeQuitKey) }
-        options.quit = { NSApp.terminate(nil) }
+        options.quit = { Shell.requestTermination() }
         options.safariAX = true
         SafariAX.askOnce()
         Diagnostics.note(SafariAX.trusted ? "Accessibility: on" : "Accessibility: not granted")

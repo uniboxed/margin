@@ -13,8 +13,8 @@
 //     app in front: QuitChoice `left`), but then nothing is given back: the hosted app activated would bring Margin's
 //     Space back over the one the person went to (2026-11-25, a swipe with the prompt up came back to Margin).
 //   Always quit: quits, and stops asking (`MarginAskBeforeQuit` NO in the app's defaults, the key it always had).
-// With asking off the guard isn't held at all: ⌘Q is the front app's own, as in any app Margin doesn't host (Margin's
-// own menu item when Margin is in front). To ask again: `defaults delete com.unibox.margin MarginAskBeforeQuit`.
+// With asking off, a hosted app's ⌘Q still quits Margin. In Margin itself its menu handles the key.
+// To ask again: `defaults delete com.unibox.margin MarginAskBeforeQuit`.
 // A quit that isn't the person's key (the Dock's Quit, the menu item clicked, a new build, logging out) never asks.
 //
 // What the prompt says is numbers and Margin's own words only (QuitSummary): never a title, an address or an app's name.
@@ -37,6 +37,12 @@ struct QuitSummary: Equatable {
 
 extension Shell {
     static let askBeforeQuitKey = "MarginAskBeforeQuit"
+
+    // A second ⌘Q can confirm the prompt inside CarbonHotKeys' main-queue callback.
+    // Let it return before AppKit waits for Shell.stop. Both host cleanup and its timeout need that queue.
+    static func requestTermination() {
+        RunLoop.main.perform { NSApp.terminate(nil) }
+    }
 
     // What's hosted now, counted for the prompt.
     func quitSummary() -> QuitSummary {

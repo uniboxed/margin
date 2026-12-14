@@ -161,6 +161,17 @@ func same(_ a: Any?, _ b: Any?) -> Bool {
 }
 
 final class Runner: NSObject, NSApplicationDelegate {
+  // Exercise AppKit's real wait for hosted cleanup. Decline the final exit so the suite can continue.
+  var quitShell: Shell?
+  func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+    guard let shell = quitShell else { return .terminateNow }
+    shell.stop {
+      self.quitShell = nil
+      sender.reply(toApplicationShouldTerminate: false)
+    }
+    return .terminateLater
+  }
+
   func applicationDidFinishLaunching(_ notification: Notification) {
     if env["MARGIN_APP_VERBOSE"] != nil { Diagnostics.echo = { print("  app:", $0) } }
     Task { @MainActor in

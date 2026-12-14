@@ -293,12 +293,12 @@ func glueScenario() async {
   host.every = 0.01
   host.privateRetire = 0
   options.hostOptions = host
-  // (Margin's quit, as the app's terminate would come back to the shell's stop; asking, kept here.)
-  final class Quit { var asks = true; var asked = 0; var stopped = false; var run: () -> Void = {} }
+  // Keep the preference local. The final key goes through AppKit as it does in Margin.
+  final class Quit { var asks = true; var asked = 0 }
   let quit = Quit()
   options.asksBeforeQuit = { quit.asks }
   options.setAskBeforeQuit = { quit.asks = $0 }
-  options.quit = { quit.asked += 1; quit.run() }
+  options.quit = { quit.asked += 1; Shell.requestTermination() }
   let link = SocketLink(dispatch: FakeDispatch(), safariSince: { nil }, wake: Notification.Name("com.unibox.margin.test.glue.\(ProcessInfo.processInfo.processIdentifier)"))
   let apps = ScriptedApps()
   let keys = FakeKeys()
@@ -1700,12 +1700,17 @@ func glueScenario() async {
   check("quit: the hosted app in front again: the prompt again", shell.quitPrompt?.isUp == true && untouched())
 
   // ---- Quit (⌘Q again): Margin quits as it always does: the hosted apps given back while the link is up ----
-  var done = false
+  guard let runner = NSApp.delegate as? Runner else { return check("quit: test delegate", false) }
+  runner.quitShell = shell
+  // Carbon delivers this key on the main queue. Terminating inline blocks both cleanup and its
+  // main-queue timeout, so bound this check independently of the main thread.
+  let watchdog = DispatchWorkItem { print("FAIL quit: ⌘Q blocked AppKit waiting for cleanup"); exit(1) }
+  DispatchQueue.global().asyncAfter(deadline: .now() + 12 * slow, execute: watchdog)
+  defer { watchdog.cancel(); runner.quitShell = nil }
+  DispatchQueue.main.async { keys.press("Meta+KeyQ") }
+  guard await until(10, { runner.quitShell == nil }) else { return check("quit: hosted cleanup finished", false) }
   stopped = true
-  quit.run = { shell.stop { done = true } }
-  keys.press("Meta+KeyQ")
   check("quit: ⌘Q again with the prompt up: Quit, asked of the app once; still asking next time (not Always quit)", quit.asked == 1 && shell.quitsAsked == 1 && shell.quitPrompt == nil && quit.asks)
-  guard await until(10, { done }) else { return check("quit", false) }
   check("quit: ⌘Q is the front app's again while Margin quits", !shell.shortcuts.guardsQuit && !keys.held.values.contains(Combo.parse("Meta+KeyQ")!))
   check("quit: nothing hosted: the page card empty, no hole, the window's own ground again", c.pageState == .empty && c.hole == nil && !c.ground.isShown && c.pageGround == nil && c.panel.backgroundColor == .windowBackgroundColor)
   check("quit: Calculator back at its own frame before it was quit", world.frameAtQuit[GlueHostWorld.calculator] == GlueHostWorld.calculatorFrame, "\(world.frameAtQuit)")
