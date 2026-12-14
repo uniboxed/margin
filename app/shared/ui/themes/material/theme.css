@@ -672,7 +672,6 @@ m-page-toolbar button[aria-expanded="true"], m-page-toolbar .m-tool-url:enabled:
 }
 .m-drag-ghost:not(.active) { background: var(--field-hover); }
 .m-drag-ghost .icon { visibility: hidden; }
-.margin-sidebar .m-landing { visibility: hidden; }
 .m3.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active) { background: none; }
 .margin-sidebar .m-drop-before::before, .margin-sidebar .m-drop-after::after, .margin-sidebar .pins.m-drop-end::after {
   content: "";

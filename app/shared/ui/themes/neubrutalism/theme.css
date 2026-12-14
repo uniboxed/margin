@@ -542,7 +542,6 @@ m-page-toolbar button svg { stroke-width: 2.1; }
 .chip.m-drop-into { outline: 1.5px dashed var(--fg); outline-offset: 3px; }
 .today-zone.m-drop-into .today { outline: 1.5px dashed var(--fg); outline-offset: 2px; border-radius: 9px; }
 .folders.m-drop-end { box-shadow: 0 2px 0 var(--fg); }
-.m-landing { visibility: hidden; }
 .nb.m-drag-tab .folders:empty { min-height: 30px; border: 1.5px dashed var(--fg); border-radius: 9px; }
 
 /* A name edited in place (Margin's m-rename). */

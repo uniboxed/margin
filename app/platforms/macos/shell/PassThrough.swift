@@ -190,11 +190,17 @@ struct PointerWant: Equatable {
 // The pointer, wherever it is (no Accessibility): every move and drag, and
 // each press (a press in the browser re-orders the overlays above it).
 final class PointerWatch {
-    var onMove: ((CGPoint) -> Void)? // top-left coordinates
+    var onMove: ((CGPoint, Bool) -> Void)? // top-left coordinates, a button held
     var onPress: ((CGPoint, Int) -> Void)? // (and the press's event number: the window server's, its CGEvent's mouseEventNumber)
     private var monitors: [Any] = []
 
     var isStarted: Bool { !monitors.isEmpty }
+
+    // A drag delivered directly to the panel can have an empty window
+    // server button mask. Its event type still records the held button.
+    static func held(_ type: NSEvent.EventType, buttons: Int) -> Bool {
+        buttons != 0 || type == .leftMouseDragged || type == .rightMouseDragged || type == .otherMouseDragged
+    }
 
     func start() {
         guard monitors.isEmpty else { return }
@@ -202,7 +208,8 @@ final class PointerWatch {
         let presses: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         let handle: (NSEvent) -> Void = { [weak self] event in
             let at = ScreenGeometry.topLeftPoint(NSEvent.mouseLocation)
-            if presses.contains(NSEvent.EventTypeMask(rawValue: 1 << event.type.rawValue)) { self?.onPress?(at, event.eventNumber) } else { self?.onMove?(at) }
+            if presses.contains(NSEvent.EventTypeMask(rawValue: 1 << event.type.rawValue)) { self?.onPress?(at, event.eventNumber) }
+            else { self?.onMove?(at, Self.held(event.type, buttons: NSEvent.pressedMouseButtons)) }
         }
         if let global = NSEvent.addGlobalMonitorForEvents(matching: moves.union(presses), handler: { event in MainActor.assumeIsolated { handle(event) } }) {
             monitors.append(global)

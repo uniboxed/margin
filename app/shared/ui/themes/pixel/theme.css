@@ -402,7 +402,6 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .chip.m-drop-into { transform: translateY(-3px); box-shadow: inset 0 0 0 2px var(--chip-ink), inset 0 0 0 4px #fff; }
 .today-zone.m-drop-into .today { outline: 2px dashed var(--focus); outline-offset: 2px; }
 .folders.m-drop-end { box-shadow: 0 2px 0 var(--focus); }
-.m-landing { visibility: hidden; }
 .pixel.m-drag-tab .folders:empty { display: block; min-height: 28px; outline: 2px dashed var(--line); outline-offset: -2px; }
 
 /* A name edited in place (Margin's m-rename). */

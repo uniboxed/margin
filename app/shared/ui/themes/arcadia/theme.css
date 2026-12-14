@@ -811,7 +811,6 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 }
 .m-drag-ghost:not(.active) { background: var(--field-hover); }
 .m-drag-ghost .icon { visibility: hidden; }
-.margin-sidebar .m-landing { visibility: hidden; }
 .arcadia.m-dragging .margin-sidebar :is(.tab, .pin, .folder, .new-tab-row):hover:not(.active):not(.m-drag-ghost) { background: none; }
 .arcadia.m-dragging .margin-sidebar :is(.tab, .pin):hover .icon, .arcadia .margin-sidebar .m-drag-ghost .icon { visibility: hidden; }
 .arcadia.m-dragging .margin-sidebar :is(.tab, .pin):hover:has(> .icon) { padding-right: 10px; }

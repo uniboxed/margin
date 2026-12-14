@@ -216,12 +216,27 @@ function trackWindowHover() {
   for (const type of ['pointerdown', 'pointerup', 'keydown'] as const) {
     document.addEventListener(type, e => {
       if (!e.isTrusted) return;
-      if ('buttons' in e) pressed = !!e.buttons;
-      ignoreBefore = Math.max(ignoreBefore, performance.timeOrigin + e.timeStamp);
+      const at = performance.timeOrigin + e.timeStamp;
+      if ('buttons' in e) {
+        // Replayed panel presses can have buttons === 0 even on down.
+        // The final native sample can precede WebKit's release and be
+        // filtered out below. Retain the release point for the next hit
+        // pass, without rearming a hint or retargeting the click.
+        if (pressed && type === 'pointerup' && e.pointerType === 'mouse' && at >= ignoreBefore
+            && (hoverX !== e.clientX || hoverY !== e.clientY)) {
+          hoverX = e.clientX;
+          hoverY = e.clientY;
+          queueScroll();
+        }
+        pressed = type === 'pointerdown' || !!e.buttons;
+      }
+      ignoreBefore = Math.max(ignoreBefore, at);
     }, { capture: true, passive: true });
   }
   document.addEventListener('pointercancel', leaveHover, true);
-  addEventListener('blur', leaveHover);
+  // Switching tabs can give the keyboard to a hosted app without moving
+  // the mouse. The window still owns hover. Its exit, outside press and
+  // explicit dismissal clear the point. The UI dismisses hints on blur.
   document.addEventListener('visibilitychange', () => { if (document.hidden) leaveHover(); });
   document.addEventListener('scroll', queueScroll, { capture: true, passive: true });
 }
@@ -1570,6 +1585,7 @@ function onMessage(msg: any) {
       return;
     case 'pressOutside':
       leaveHover();
+      runtime?.resetDrag();
       runtime?.clearSelection();
       runtime?.closeSiteControls();
       // A press on the page or another app: the palette goes, the field lets go of the keyboard.
@@ -1578,6 +1594,7 @@ function onMessage(msg: any) {
       return;
     case 'blur':
       leaveHover();
+      runtime?.resetDrag();
       runtime?.clearSelection();
       runtime?.closeSiteControls();
       // The app put the overlay away, or showed it without the keyboard (not over the front window,

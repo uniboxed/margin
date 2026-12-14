@@ -2938,7 +2938,9 @@ final class MarginWindows {
         source.onChange = { [weak self] in self?.sourceChanged() }
         menuTarget.handle = { [weak self] action in self?.perform(action) }
         menuTarget.enabled = { [weak self] action in action == .newWindow || self?.front != nil }
-        pointer.onMove = { [weak self] at in for c in self?.controllers ?? [] { c.pointerMoved(at) } }
+        pointer.onMove = { [weak self] at, held in
+            for c in self?.controllers ?? [] { c.pointerMoved(at, buttonsDown: held) }
+        }
         if !options.harness { startKeyRelay(); startWheelPhases(); startPointers() }
         pointer.onPress = { [weak self] at, number in for c in self?.controllers ?? [] { c.pressed(at, number: number) } }
         // Margin activated (its Dock icon, ⌘-Tab): each window in front of what it hosts (the `order` mechanism orders

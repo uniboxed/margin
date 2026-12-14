@@ -31,9 +31,10 @@ const MARKS = ['m-drop-before', 'm-drop-after', 'm-drop-into', 'm-drop-end'];
 
 export function installDrag(rt: Rt) {
   const { view, doc, container, win } = rt;
-  let pending: { kind: string, id: any, el: Element, pointerId: number, x: number, y: number } | null = null; // pressed, not moved far enough yet
+  let pending: { kind: string, id: any, el: Element, pointerId: number, pointerType: string, x: number, y: number } | null = null;
   let dragging: any = null;
   let landing: any = null;
+  let finishReturn: (() => void) | null = null;
   let droppedAt = -Infinity;
   let scrolling = 0;
   let marked: Element | null = null;
@@ -43,7 +44,7 @@ export function installDrag(rt: Rt) {
   // and release, else AppKit's own), and WebKit's `buttons` reads none on the tap's moves (it asks the window server,
   // which the tap took the press from: the real screen, 2026-11-28). Elsewhere a release can go to another page first.
   const held = (e: PointerEvent) => !!(e.buttons & 1) || !!(rt.host as { appWindow?: boolean }).appWindow;
-  // A line in the host's log (Margin.app's; none elsewhere): a drag started, or a press's move with no button held.
+  // Only the gesture and its outcome. No tab identifiers, titles or pointer positions.
   const note = (text: string) => (rt.host as { note?: (text: string) => void }).note?.(text);
   const reduced = () => !!win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   const kindOf = (el: HTMLElement | SVGElement) => view.behaviorOf(el)?.attrs['m-drag'];
@@ -66,9 +67,18 @@ export function installDrag(rt: Rt) {
     if (marked && cls) marked.classList.add(cls);
   }
 
+  // The press behavior switches the tab on down. Before it runs, retire the
+  // previous gesture, even if its release was lost or its edit is still in
+  // flight. Stopping the visual return never cancels or repeats an edit.
+  rt.listen(doc, 'pointerdown', (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    const previous = dragging ?? pending;
+    if (previous && previous.pointerType !== e.pointerType) return;
+    reset();
+    droppedAt = -Infinity;
+  }, true);
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
-    pending = null;
-    if (e.button !== 0 || e.ctrlKey || e.defaultPrevented || !e.isPrimary || dragging || landing) return;
+    if (e.button !== 0 || e.ctrlKey || e.defaultPrevented || !e.isPrimary || dragging || pending) return;
     if (rt.behaviors.rename?.active() || rt.behaviors.press?.away()) return;
     const target = (e.target as Element);
     if (!view.owns(target) || target.closest?.('input, [contenteditable]')) return;
@@ -79,7 +89,7 @@ export function installDrag(rt: Rt) {
     // A control in the row (its close button): not a drag.
     const action = view.actionAt(target);
     if (action && action.el !== hit.el && hit.el.contains(action.el)) return;
-    pending = { ...row, el: hit.el, pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+    pending = { ...row, el: hit.el, pointerId: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY };
   });
   rt.listen(container, 'pointermove', (e: PointerEvent) => {
     // No button down any more: its release went elsewhere.
@@ -89,32 +99,48 @@ export function installDrag(rt: Rt) {
     if (Math.hypot(e.clientX - pending.x, e.clientY - pending.y) * (rt.scale?.() || 1) < DRAG_START_PX) return;
     start(e);
   });
-  rt.listen(container, 'pointerup', (e: PointerEvent) => {
+  rt.listen(doc, 'pointerup', (e: PointerEvent) => {
     if (dragging && e.pointerId === dragging.pointerId) drop(e.clientX, e.clientY);
-    pending = null;
-  });
+    if (pending?.pointerId === e.pointerId) pending = null;
+  }, true);
+  // A mouse release without its pointerup is only a cancellation. There
+  // is no safe target for a reorder if the pointer stream broke.
+  rt.listen(doc, 'mouseup', (e: MouseEvent) => {
+    if (e.button === 0 && (dragging ?? pending)?.pointerType === 'mouse') reset();
+  }, true);
   // A press on a row that can move, and the drag after it: no text selected, whatever the theme lets be selected
   // (Neubrutalism's and Pixel's rows can be). WebKit selected the titles the pointer went over, Chromium on Linux let the
   // selection take the gesture over (the copy left where the drag began, no drop: CI, 2026-12-03).
   rt.listen(container, 'selectstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
-  rt.listen(container, 'pointercancel', () => { pending = null; if (dragging) cancel(); });
-  rt.listen(container, 'lostpointercapture', () => { if (dragging) cancel(); });
-  // The page hidden or left mid-drag (a key switching tabs, ⌘Tab): over.
-  const dropEverything = () => { pending = null; if (dragging) cancel(); };
-  rt.listen(doc, 'visibilitychange', () => { if (doc.hidden) dropEverything(); });
-  rt.listen(win, 'blur', dropEverything);
-  rt.listen(win, 'pagehide', dropEverything);
+  rt.listen(container, 'dragstart', (e: Event) => { if (pending || dragging) e.preventDefault(); });
+  rt.listen(doc, 'pointercancel', (e: PointerEvent) => {
+    if (pending?.pointerId === e.pointerId) pending = null;
+    if (dragging?.pointerId === e.pointerId) cancel();
+  }, true);
+  rt.listen(container, 'lostpointercapture', (e: PointerEvent) => {
+    if (dragging?.pointerId === e.pointerId && e.target === view.rootElement()) cancel();
+  });
+  rt.listen(doc, 'visibilitychange', () => { if (doc.hidden) reset(); });
+  rt.listen(win, 'blur', () => {
+    // The Mac panel hands the keyboard to the activated tab. Its mouse
+    // press still belongs to this window, including the eventual release.
+    if (rt.host.windowHover && (dragging ?? pending)?.pointerType === 'mouse') return;
+    reset();
+  });
+  rt.listen(win, 'pagehide', reset);
   rt.listen(doc, 'keydown', (e: KeyboardEvent) => {
-    if (dragging && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+    if (e.key !== 'Escape') return;
+    pending = null;
+    if (dragging) { e.preventDefault(); e.stopPropagation(); cancel(); }
   }, true);
 
   function start(e: PointerEvent) {
     const from = pending;
     pending = null;
     if (!from) return;
-    note(`sidebar drag: a ${from.kind}'s row`);
     const el = from.el.isConnected ? from.el : rowEl(from.kind, from.id); // drawn again meanwhile
     if (!el?.parentNode) return;
+    note(`sidebar drag: a ${from.kind}'s row`);
     // (A selection made before the press, or one an engine began anyway: gone, as the copy takes over.)
     try { doc.getSelection?.()?.removeAllRanges(); } catch {}
     // Boxes and the pointer are in the page's pixels, the copy's place in
@@ -142,7 +168,7 @@ export function installDrag(rt: Rt) {
     el.classList.add('m-dragging');
     const root = view.rootElement();
     root?.classList.add('m-dragging', `m-drag-${from.kind}`);
-    dragging = { kind: from.kind, id: from.id, selection, groupPins, el, pointerId: from.pointerId, ghost, x0: from.x, y0: from.y, x: e.clientX, y: e.clientY, where: null, over: null, k };
+    dragging = { ...from, selection, groupPins, el, ghost, x0: from.x, y0: from.y, x: e.clientX, y: e.clientY, where: null, over: null, k };
     // Its moves and its release come here wherever the pointer goes (and
     // the click after it lands on the theme's root: no row's action).
     try { root?.setPointerCapture(from.pointerId); } catch {}
@@ -258,8 +284,7 @@ export function installDrag(rt: Rt) {
       const before = list.scrollTop;
       list.scrollTop += Math.max(-16, Math.min(16, speed));
       if (list.scrollTop === before) return;
-      move(d.x, d.y);
-      scrolling = requestAnimationFrame(step);
+      move(d.x, d.y); // schedules the next step, once
     };
     scrolling = requestAnimationFrame(step);
   }
@@ -280,7 +305,24 @@ export function installDrag(rt: Rt) {
   }
   function cancel() {
     const d = endDrag();
-    if (d) glideBack(d.ghost, d.kind, d.id);
+    if (!d) return;
+    note('sidebar drag: cancelled');
+    droppedAt = Date.now();
+    glideBack(d.ghost, d.kind, d.id);
+  }
+  function reset() {
+    pending = null;
+    if (dragging) {
+      note('sidebar drag: interrupted');
+      droppedAt = Date.now();
+      endDrag().ghost.remove();
+    }
+    if (landing) {
+      rt.cancel(landing.timer);
+      landing.ghost.remove();
+      landing = null;
+    }
+    finishReturn?.();
   }
 
   function drop(x: number, y: number) {
@@ -289,6 +331,7 @@ export function installDrag(rt: Rt) {
     if (!d) return;
     droppedAt = Date.now();
     const where = (d.where as any);
+    note(where ? 'sidebar drag: dropped on a target' : 'sidebar drag: returned in place');
     if (!where) return glideBack(d.ghost, d.kind, d.id);
     const { name, arg } = dropAction({ kind: d.kind, id: d.id }, where);
     if (d.selection) {
@@ -356,6 +399,26 @@ export function installDrag(rt: Rt) {
     landing = null;
     glideBack(l.ghost, l.kind, l.id);
   }
+  // A hidden WebKit view can pause an animation at frame zero indefinitely.
+  // Do not start one there. Also bound its lifetime if the clock stalls
+  // later, and finish synchronously on the next press or teardown.
+  function settle(ghost: HTMLElement, frames: Keyframe[], duration: number, easing: string, row?: Element) {
+    if (doc.hidden || !ghost.isConnected || reduced() || typeof ghost.animate !== 'function') { ghost.remove(); return; }
+    const animation = ghost.animate(frames, { duration, easing, fill: 'forwards' });
+    row?.classList.add('m-landing');
+    const done = () => {
+      if (finishReturn !== done) return;
+      finishReturn = null;
+      rt.cancel(timer);
+      animation.onfinish = animation.oncancel = null;
+      animation.cancel();
+      ghost.remove();
+      row?.classList.remove('m-landing');
+    };
+    const timer = rt.later(done, duration + 100);
+    finishReturn = animation.onfinish = animation.oncancel = done;
+  }
+
   // The copy into a row's place, the row shown once it's there.
   function glideTo(ghost: HTMLElement, el: Element) {
     const g = ghost.getBoundingClientRect();
@@ -365,14 +428,9 @@ export function installDrag(rt: Rt) {
     const list = rt.behaviors.scroll?.element();
     const lb = list?.getBoundingClientRect();
     if (list?.contains(el) && (r.bottom < lb.top || r.top > lb.bottom)) return fadeOut(ghost);
-    if (reduced() || typeof ghost.animate !== 'function') { ghost.remove(); return; }
     const startTransform = ghost.style.transform || 'none';
     const end = `${startTransform === 'none' ? '' : startTransform} translate(${(r.left - g.left) * k}px, ${(r.top - g.top) * k}px)`.trim();
-    el.classList.add('m-landing');
-    const done = () => { ghost.remove(); el.classList.remove('m-landing'); };
-    const glide = ghost.animate([{ transform: startTransform, opacity: 0.9 }, { transform: end, opacity: 1 }], { duration: GLIDE_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'forwards' });
-    glide.onfinish = done;
-    glide.oncancel = done;
+    settle(ghost, [{ transform: startTransform, opacity: 0.9 }, { transform: end, opacity: 1 }], GLIDE_MS, 'cubic-bezier(0.2, 0.8, 0.2, 1)', el);
   }
   function glideBack(ghost: HTMLElement, kind: string, id: string | number) {
     const el = rowEl(kind, id);
@@ -380,11 +438,8 @@ export function installDrag(rt: Rt) {
     else fadeOut(ghost);
   }
   function fadeOut(ghost: HTMLElement) {
-    if (reduced() || typeof ghost.animate !== 'function') { ghost.remove(); return; }
     const t = ghost.style.transform || 'none';
-    const fade = ghost.animate([{ transform: t, opacity: 0.9 }, { transform: `${t === 'none' ? '' : t} scale(0.9)`.trim(), opacity: 0 }], { duration: FADE_MS, easing: 'ease-out', fill: 'forwards' });
-    fade.onfinish = () => ghost.remove();
-    fade.oncancel = () => ghost.remove();
+    settle(ghost, [{ transform: t, opacity: 0.9 }, { transform: `${t === 'none' ? '' : t} scale(0.9)`.trim(), opacity: 0 }], FADE_MS, 'ease-out');
   }
 
   return {
@@ -398,6 +453,7 @@ export function installDrag(rt: Rt) {
     justDropped: () => Date.now() - droppedAt < 400,
     /** Where the drag would drop now (tests, the theme's own checks). */
     where: () => dragging?.where ?? null,
-    destroy() { const d = endDrag(); d?.ghost.remove(); if (landing) { landing.ghost.remove(); landing = null; } },
+    reset,
+    destroy: reset,
   };
 }

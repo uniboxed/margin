@@ -253,6 +253,10 @@ final class FakeRegistrar: HotKeyRegistrar {
   }
 
   static func passThrough() {
+    check("a remade drag keeps its target with an empty button mask until release",
+          PointerWatch.held(.leftMouseDragged, buttons: 0) && PointerWatch.held(.rightMouseDragged, buttons: 0)
+          && PointerWatch.held(.otherMouseDragged, buttons: 0) && !PointerWatch.held(.leftMouseUp, buttons: 0)
+          && PointerWatch.held(.leftMouseUp, buttons: 2) && !PointerWatch.held(.mouseMoved, buttons: 0))
     let frame = CGRect(x: 100, y: 50, width: 1280, height: 800)
     let layout = PageLayout(left: 260, top: 8, right: 8, bottom: 8, radius: 10, radii: [10, 10, 10, 10], width: 1280, height: 800, mode: "fullscreen")
     let slot = PassThrough.slot(in: frame, layout: layout)

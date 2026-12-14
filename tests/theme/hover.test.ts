@@ -14,6 +14,91 @@ const centre = (item: Locator) => item.evaluate(el => {
 });
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test('another tab is draggable immediately after a missed drop in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, reducedMotion: 'no-preference' });
+      page.setDefaultTimeout(scaled(4500));
+      const errors: string[] = [];
+      page.on('pageerror', e => errors.push(e.message));
+      await mountOverlay(page);
+      const rows = page.locator('.tabs [m-drag=tab]:not(.m-drag-ghost)');
+      const clear = page.locator('.today-split .clear');
+      const ghost = page.locator('.m-drag-ghost');
+      const moving = page.locator('.arcadia.m-dragging');
+      const send = (type: string, point?: Point) => page.evaluate(({ type, point }) => (window as any).send(type, point ?? {}), { type, point });
+      const move = async (p: Point) => { await page.mouse.move(p.x, p.y); await send('hoverAt', p); };
+      const blur = () => page.evaluate(() => window.dispatchEvent(new Event('blur')));
+      const actions = () => page.evaluate(() => (window as any).requests.map((m: any) => m.type)
+        .filter((type: string) => ['moveTab', 'pinTab', 'closeTab', 'moveTabToSpace'].includes(type)));
+      const a = await centre(rows.first()), b = await centre(rows.nth(1)), c = await centre(rows.nth(2));
+      const empty = await centre(page.locator('.today-split .rule'));
+      await page.evaluate(() => {
+        // Freeze only the returning copy, as can happen in a suspended web view.
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (...args) {
+          const animation = animate.apply(this, args);
+          if (this.classList.contains('m-drag-ghost')) animation.pause();
+          return animation;
+        };
+        // A reorder accepted, with the new order still on its way.
+        const bridge = (window as any).webkit.messageHandlers.margin;
+        const post = bridge.postMessage;
+        bridge.postMessage = async (m: any) => {
+          const result = await post(m);
+          return m.op === 'send' && m.type === 'moveTab' ? JSON.stringify({ ok: true, result: true }) : result;
+        };
+      });
+      await move(a);
+      await page.mouse.down();
+      await page.mouse.move(empty.x, empty.y);
+      assert.equal(await moving.count(), 1);
+      await page.mouse.up();
+      assert.deepEqual(await actions(), []);
+      assert.equal(await rows.first().evaluate((el, p) => el.contains(document.elementFromPoint(p.x, p.y)), a), true);
+      await move(b);
+      await page.mouse.down();
+      await blur(); // the new page takes the keyboard
+      assert.equal(await clear.isVisible(), true);
+      await page.mouse.move(c.x, c.y + 9);
+      assert.equal(await moving.count(), 1);
+      assert.equal(await ghost.count(), 1);
+      assert.equal(await page.locator('.m-landing').count(), 0);
+      await page.mouse.up();
+      await blur();
+      assert.deepEqual(await actions(), ['moveTab']);
+      assert.equal(await clear.isVisible(), true);
+      await move(a);
+      await page.mouse.down();
+      await page.mouse.move(a.x + 12, a.y);
+      assert.equal(await moving.count(), 1, 'no waiting for the previous reorder');
+      await page.mouse.up();
+      // The same row accepts another drag, even during a paused return.
+      await move(a);
+      await page.mouse.down();
+      await page.mouse.move(a.x - 10, a.y);
+      assert.equal(await moving.count(), 1);
+      await page.mouse.up();
+      await move(b);
+      const close = await centre(rows.nth(1).locator('.close'));
+      await move(close);
+      await page.mouse.down();
+      await page.mouse.up();
+      assert.deepEqual(await actions(), ['moveTab', 'closeTab'], 'the next click is never swallowed');
+      assert.equal(await ghost.count(), 0);
+      await send('hoverAt');
+      assert.equal(await clear.isVisible(), false);
+      await move(a);
+      await page.mouse.down();
+      await page.mouse.move(empty.x, empty.y);
+      await page.mouse.up();
+      await ghost.waitFor({ state: 'detached' });
+      assert.equal(await page.locator('.m-dragging,.m-landing,.m-drop-after,.m-drop-before').count(), 0);
+      assert.deepEqual(await actions(), ['moveTab', 'closeTab']);
+      assert.deepEqual(errors, []);
+    } finally { await browser.close(); }
+  });
+
   test('pointer ownership in the app overlay in ' + name, { skip: absent(engine) }, async t => {
     const browser = await engine.launch({ headless: true });
     try {
@@ -32,6 +117,36 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await page.locator('m-tool-hint,[m-hover-hint]').count(), 0);
         assert.equal(await chip.locator('.chip-tip').isVisible(), false);
       };
+
+      await t.test('a stationary mouse keeps the divider through keyboard handoff and a missed hover sample', async () => {
+        const row = page.locator('.tabs [m-drag=tab]').first();
+        const p = await centre(row);
+        const clear = page.locator('.today-split .clear');
+        const rule = page.locator('.today-split .rule');
+        await page.mouse.move(p.x, p.y);
+        await host(p);
+        const width = await rule.evaluate(el => el.getBoundingClientRect().width);
+        const handoff = () => page.evaluate(() => window.dispatchEvent(new Event('blur')));
+        await page.mouse.down();
+        await handoff();
+        assert.equal(await clear.isVisible(), true);
+        await page.mouse.up();
+        await handoff();
+        await host(undefined, 1);
+        assert.equal(await clear.isVisible(), true);
+        assert.equal(await rule.evaluate(el => el.getBoundingClientRect().width), width);
+        // No sample at all for the next press. Its own release recovers
+        // the point even if the mouse doesn't move again.
+        await host();
+        assert.equal(await clear.isVisible(), false);
+        await page.mouse.down();
+        await page.mouse.up();
+        await handoff();
+        await clear.waitFor({ state: 'visible' });
+        await none();
+        await page.evaluate(() => (window as any).send('pressOutside', {}));
+        assert.equal(await clear.isVisible(), false);
+      });
 
       await t.test('late browser events and older samples cannot reclaim a hint', async () => {
         const a = await centre(add);

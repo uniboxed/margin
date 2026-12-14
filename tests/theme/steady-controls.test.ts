@@ -91,6 +91,65 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     } finally { await browser.close(); }
   });
 
+  test('edge scrolling and interrupted sidebar presses end with their gesture in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+      await mount(page);
+      const result = await page.evaluate(async () => {
+        const list = document.querySelector<HTMLElement>('[m-scroll=tabs]')!;
+        list.style.cssText += ';height:270px!important;flex:0 0 270px!important';
+        const [first, second] = document.querySelectorAll<HTMLElement>('.tabs [data-tab-id]');
+        first.scrollIntoView({ block: 'center' });
+        const frame = () => new Promise<void>(done => requestAnimationFrame(() => done()));
+        await frame();
+        const fire = (el: Element, type: string, y: number, id = 1) =>
+          el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: id, pointerType: 'mouse',
+            clientX: 93, clientY: y, button: 0, buttons: 0 }));
+        const take = (row: Element) => {
+          const y = row.getBoundingClientRect().top + 12;
+          fire(row, 'pointerdown', y);
+          fire(row, 'pointermove', y + 7);
+        };
+        const count = () => document.querySelectorAll('.m-drag-ghost').length;
+        T.rtSentClear();
+        take(first);
+        const started = count();
+        // The release of the first press never arrived. No pointerup, no
+        // lostpointercapture. An unrelated pointer cannot end its replacement.
+        take(second);
+        fire(second, 'pointercancel', 0, 7);
+        fire(document.querySelector('.arcadia')!, 'lostpointercapture', 0, 7);
+        const replaced = [first.classList.contains('m-dragging'), second.classList.contains('m-dragging'), count()];
+        list.scrollTop = 0;
+        const edge = list.getBoundingClientRect().bottom - 2;
+        fire(second, 'pointermove', edge);
+        const steps = [list.scrollTop];
+        for (let i = 0; i < 4; i++) { await frame(); steps.push(list.scrollTop); }
+        document.dispatchEvent(new MouseEvent('mouseup', { button: 0 }));
+        const stop = list.scrollTop;
+        await frame();
+        await frame();
+        const stopped = [count(), list.scrollTop - stop];
+        take(first);
+        const again = count();
+        fire(first, 'pointercancel', edge);
+        return { started, replaced, steps, stopped, again, marks: T.rtMarked(),
+          edits: T.rtSent().filter(([type]) => ['moveTab', 'pinTab', 'closeTab', 'moveTabToSpace'].includes(type)) };
+      });
+      assert.equal(result.started, 1);
+      assert.deepEqual(result.replaced, [false, true, 1]);
+      assert.ok(result.steps.at(-1)! > result.steps[0], 'the list scrolled');
+      for (let i = 1; i < result.steps.length; i++) {
+        assert.ok(result.steps[i] - result.steps[i - 1] <= 16, 'one scroll step per frame: ' + result.steps);
+      }
+      assert.deepEqual(result.stopped, [0, 0]);
+      assert.equal(result.again, 1);
+      assert.deepEqual(result.marks, []);
+      assert.deepEqual(result.edits, []);
+    } finally { await browser.close(); }
+  });
+
   test('host hover reaches menus, tools and results and the release card needs a signal in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

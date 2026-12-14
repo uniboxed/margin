@@ -478,7 +478,6 @@ m-page-toolbar button:enabled:hover { background: var(--lit-fill); box-shadow: v
 .chip.m-drop-into { outline: 2px solid var(--accent); outline-offset: 1px; }
 .today-zone.m-drop-into .today { outline: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 2px; border-radius: var(--inner); }
 .folders.m-drop-end { box-shadow: 0 2px 0 var(--accent); }
-.m-landing { visibility: hidden; }
 .lg.m-drag-tab .folders:empty { min-height: 32px; border: 1.5px dashed var(--separator); border-radius: var(--inner); }
 
 /* A name edited in place (Margin's m-rename): a field with the accent's ring. */

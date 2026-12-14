@@ -69,7 +69,7 @@ export function installPress(rt: Rt) {
     const shown = vm?.tab?.id ?? null;
     before = tabId != null && shown != null && shown !== tabId ? shown : null;
     const own = rt.ownTab();
-    away = own != null && ((tabId != null && tabId !== own) || (rt.ui.switchingTo != null && rt.ui.switchingTo !== own));
+    away = !rt.host.appWindow && own != null && ((tabId != null && tabId !== own) || (rt.ui.switchingTo != null && rt.ui.switchingTo !== own));
     rt.dispatch(hit.name, hit.arg, 'theme', { element: hit.el, event: e });
   });
   const cancel = () => { release(); if (pressed?.close) pressed = null; };

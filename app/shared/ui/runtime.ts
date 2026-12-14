@@ -2107,6 +2107,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     hostHover(target: Element | null, refresh = false) {
       if (!destroyed) behaviors.hover.hostHover(target, refresh);
     },
+    resetDrag: () => behaviors.drag.reset(),
     /** The pointer left the window (`x`, `y`: where it was last). */
     pointerLeft: (point: { x: number; y: number; }) => behaviors.peek.pageLeft(point),
     /**

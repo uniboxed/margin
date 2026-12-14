@@ -193,6 +193,36 @@ func hostedScenario() async {
     let ids = (requests.first?.payload["selection"] as? [JSONObject])?.compactMap { $0["tabId"] as? String }
     check("File › Close Tab sends the selected group once and releases the keyboard",
           closed && requests.count == 1 && ids == ["t-aaaaaaaaaa", "t-bbbbbbbbbb"], "\(requests)")
+    // The panel can lose keyboard focus to the page it just activated. Return a
+    // tab to its own row, then take the next one before the first copy lands.
+    let dragStart = source.asked.count
+    let clear = "return document.querySelector('.today-split .clear')?.getBoundingClientRect().width > 0"
+    let dragging = "return document.querySelectorAll('.arcadia.m-dragging .m-drag-ghost').length === 1"
+    for i in 0...1 {
+      let box = await js(c.webView, "const b = document.querySelectorAll('\(selector):not(.m-drag-ghost)')[\(i)].getBoundingClientRect(); return [b.x,b.y,b.width,b.height]")
+      guard let r = rect(box) else { check("tab \(i) for a second drag", false); break }
+      func mouse(_ type: NSEvent.EventType, _ dx: CGFloat) {
+        let p = c.webView.convert(CGPoint(x: r.midX + dx, y: r.midY), to: nil)
+        if let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                     windowNumber: c.panel.windowNumber, context: nil, eventNumber: 42+i, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) {
+          c.panel.sendEvent(e)
+        }
+      }
+      c.pointerMoved(CGPoint(x: content.minX + r.midX, y: content.minY + r.midY), buttonsDown: false)
+      let shown = await waitJS(c.webView, clear)
+      mouse(.leftMouseDown, 0)
+      _ = await js(c.webView, i == 1 ? "window.dispatchEvent(new Event('blur'))" : "return true")
+      mouse(.leftMouseDragged, 18)
+      let held = await waitJS(c.webView, dragging)
+      mouse(.leftMouseUp, 18)
+      let released = await waitJS(c.webView, "return !document.querySelector('.m-dragging, .m-drop-before, .m-drop-after')")
+      let steady = await js(c.webView, clear) as? Bool == true
+      check("drag \(i+1) starts independently and keeps Clear through release", shown && held && released && steady,
+            "shown \(shown), held \(held), released \(released), steady \(steady)")
+    }
+    let returned = await waitJS(c.webView, "return !document.querySelector('.m-drag-ghost, .m-landing')")
+    let edits = source.asked.dropFirst(dragStart).filter { ["moveTab", "pinTab", "closeTab"].contains($0.type) }
+    check("both tabs return without a reorder, pin or close", returned && edits.isEmpty, "\(edits)")
     source.state = saved
     source.onChange?()
     _ = await waitJS(c.webView, "return document.querySelectorAll('\(selector)').length === 1")

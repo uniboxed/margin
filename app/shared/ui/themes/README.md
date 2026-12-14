@@ -799,7 +799,8 @@ Classes and variables Margin sets for you to style:
 - `m-dragging` (the row, and the root), `m-drag-tab|pin|folder|space` (the
   root), `m-drag-ghost` (the copy under the pointer), `m-drop-before`,
   `m-drop-after`, `m-drop-into`, `m-drop-end` (where it lands), `m-landing`
-  (a dropped row while its copy glides in);
+  (the original stays in the hit test at zero opacity as its copy
+  glides in, so keep the row and its pointer events enabled);
 - `m-resizing` (the handle, and the root);
 - `m-crowded` (an `m-fit` bar while its items don't fit at their roomy size);
 - `m-row-ghost` (with `--m-rows-feel: arc`: a closed row's copy fading where it was, inert, none of its ids; a
