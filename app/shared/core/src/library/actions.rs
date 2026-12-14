@@ -34,6 +34,8 @@ use super::state::{
 };
 use super::values::{Change, diff};
 
+mod selection;
+
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
 pub const ACTION_NAMES: [&str; 59] = [
@@ -225,6 +227,9 @@ fn done(s: LibState) -> Done {
 
 /// The action named, or none (`Object.hasOwn(ACTIONS, action)`, LT:817).
 fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
+    if cx.get("selection").is_some() {
+        return Some(selection::apply(s, action, cx));
+    }
     Some(match action {
         "setSpace" => set_space(s, cx),
         "createSpace" => create_space(s, cx),
@@ -917,10 +922,14 @@ fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
     {
         return close_split(s, k, &group.clone(), cx);
     }
+    // (Picked before it leaves: its split's next pane, else its space's item used last but it.)
+    let after = picks::after_close(s, k, cx.compare).map(|a| &*a.id);
+    close_item(s, k, after, cx)
+}
+
+fn close_item(s: &LibState, k: &Item, after: Option<&str>, cx: &mut Cx) -> Done {
     let sticky = bound_elsewhere(s, k, &k.space_id, None, None);
     let existing = splits::split_for_item(s, &k.id);
-    // (Picked before it leaves: its split's next pane, else its space's item used last but it.)
-    let after = picks::after_close(s, k, cx.compare).map(|a| a.id.clone());
     let mut next = match existing {
         Some(g) => splits::remove_from_split(s, &g.id, &k.id),
         None => s.clone(),
@@ -933,7 +942,7 @@ fn close_tab(s: &LibState, cx: &mut Cx) -> Done {
     };
     cx.push(json!({
         "type": "closeTab", "item": &*k.id, "url": &*k.url, "target": target_json(&target_of_item(k)),
-        "spaceId": &*k.space_id, "next": after.as_deref(),
+        "spaceId": &*k.space_id, "next": after,
     }));
     done(next)
 }
@@ -1171,6 +1180,10 @@ fn unpin(s: &LibState, cx: &mut Cx) -> Done {
     let Some(pin) = cx.str("pinId").and_then(|id| s.pins.iter().find(|x| *x.id == *id)) else {
         return refuse("no such pin");
     };
+    remove_pin(s, pin, cx)
+}
+
+fn remove_pin(s: &LibState, pin: &Pin, cx: &mut Cx) -> Done {
     cx.push(json!({
         "type": "unpin", "pin": &*pin.id, "url": &*pin.url, "target": target_of_json(pin.target.as_ref()),
         "spaceId": &*pin.space_id,

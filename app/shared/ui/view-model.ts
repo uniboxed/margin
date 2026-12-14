@@ -68,7 +68,7 @@ export type UiState = {
   // `query` Quick Tab's field; `from` the clicked link's box in the page area (ui/card-motion.ts), `growing` while it
   // grows out of it, `intoLink` while it closes back into it. Themes see it as `preview` (PreviewView).
   peek?: { url: string, title?: string, spaceId?: string | null, littleArc?: boolean, choice?: number, loading?: boolean, closing?: boolean, canGoBack?: boolean | null, canGoForward?: boolean | null, query?: string, from?: { x: number, y: number, width: number, height: number } | null, growing?: boolean, intoLink?: boolean } | null,
-  menu?: { kind: MenuTarget['kind'], id?: string | number | null, x?: number, y?: number, above?: boolean, confirming?: string | null, group?: string, look?: string | null } | null,
+  menu?: (MenuTarget & { x?: number, y?: number, above?: boolean, confirming?: string | null }) | null,
   // Edit Theme Color drawn by the theme (its `background-picker` part, M2.9 step 5b: ui/picker/part.ts); null with
   // Margin's own panel or none open. Themes see it as `picker` (ui/picker/view.ts PickerVm).
   picker?: PickerUi | null,
@@ -925,7 +925,7 @@ function fresh(input: ViewModelInput): ViewModel {
   if (ui.menu) {
     const items = menuItems((ui.menu as any), { state, space, favorites, features: input.platform?.features ?? null });
     if (items.length) {
-      const label = MENU_LABELS[ui.menu.kind] ?? 'Menu';
+      const label = ui.menu.selection ? ui.menu.selection.picks.length + ' Selected Tabs' : MENU_LABELS[ui.menu.kind] ?? 'Menu';
       const rows = items.map((i) => {
         const confirming = !!i.confirm && ui.menu?.confirming === i.id;
         const icon = ui.theme?.id === 'arcadia' ? (i.group ? i.id : i.icon ?? i.action) : i.icon;

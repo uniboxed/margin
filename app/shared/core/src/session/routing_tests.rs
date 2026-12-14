@@ -393,6 +393,8 @@ fn the_uis_requests_routed() {
     let (s, world, _) = session();
     set(&s, json!({ "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.a", null]] } }));
     let n = s.number("a");
+    let selection = json!({ "windowId": 1, "sourceSpace": "one", "selection": [{"tabId":"b"}, {"tabId":"c"}] });
+    assert_eq!(ui(&s, "closeTab", selection.clone())["payload"], selection, "leave the foreground item alone");
     let r = ui(&s, "closeTab", json!({ "windowId": 1, "tabId": n, "nextTo": n, "hint": "x" }));
     assert_eq!(
         r,

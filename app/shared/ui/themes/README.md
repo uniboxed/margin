@@ -758,6 +758,15 @@ Right-clicking a row with `m-drag` (or an action's row, or the space's
 name) opens its menu. A mouse press on a tab, an open pin or a chip
 switches at once.
 
+In a desktop window, use `tab.activate` and `pin.open` on the corresponding
+rows in the Space. Margin handles ⌘-click (Ctrl-click on Windows), Shift-click
+for a range, and both together for an extra range. The first element of each
+selected row gets `m-selected` and `aria-selected="true"`. Style that state
+separately from the active tab so the page in front stays identifiable. With
+`m-drag`, dragging a selection uses one copy of the row with an `[m-drag-count]`
+badge. Keep the usual drop zones and menu actions. The menu and command bar
+automatically offer operations that apply to the whole selection.
+
 For a layout like Arcadia's, mark the sidebar with `m-resize-box="width"` and the page, its edge, loader and
 launcher with `m-resize-box="inset"`. During a hosted drag Margin writes the width in pixels to those elements
 directly, using `left` or `right` for the inset. This avoids updating the styles of every tab. Keep your usual

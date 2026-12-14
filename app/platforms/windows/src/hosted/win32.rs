@@ -2285,6 +2285,9 @@ impl Runner {
             margin_core::shortcuts::app_key_combo(key, Os::Windows).map_or_else(|| key.name().to_owned(), |c| c.text());
         match super::keys::app_key_reply(out.reply.as_ref().unwrap_or(&Value::Null)) {
             AppKeyDo::CloseTab { window } => {
+                if self.desk.window(window).is_some_and(|w| w.close_selection()) {
+                    return;
+                }
                 let answer =
                     self.ui("closeTab", json!({ "windowId": window }).as_object().cloned().unwrap_or_default());
                 log::note(format!("hosted: {name} in the hosted app: Margin's Close Tab ({answer})"));
@@ -2307,6 +2310,9 @@ impl Runner {
     /// Ctrl+W in Margin's own page: its Close Tab in its window, as the Mac's menu asks its source (`closeTab` with the
     /// window only: the session closes the item it shows, margin-core session/ui.rs).
     fn close_key(self: &Rc<Self>, window: i64) {
+        if self.desk.window(window).is_some_and(|w| w.close_selection()) {
+            return;
+        }
         let answer = self.ui("closeTab", json!({ "windowId": window }).as_object().cloned().unwrap_or_default());
         log::note(format!("hosted: Ctrl+W in Margin's window: its Close Tab ({answer})"));
     }

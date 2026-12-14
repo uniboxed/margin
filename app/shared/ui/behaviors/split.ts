@@ -1190,6 +1190,15 @@ export function installSplit(rt: Rt) {
     afterRender(vm: ViewModel) { pair = null; if (!drag) sync(vm); },
     focusToward,
     moveToward,
+    selectionAxis(panes: { id: string, url: string }[]) {
+      const urls = Object.fromEntries(panes.map(p => [p.id, p.url]));
+      const kids = panes.map(p => p.id);
+      const ratios = kids.map(() => 1 / kids.length);
+      for (const axis of ['horizontal', 'vertical'] as const) {
+        if (fits({ axis, kids, ratios }, urls)) return axis;
+      }
+      return null;
+    },
     dropAt,
     onPage,
     markDrop,

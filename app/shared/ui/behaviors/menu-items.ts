@@ -7,6 +7,8 @@
 
 import type { State } from '../../../../types/margin';
 import type { FavoriteRow, FolderRow, PinRow, SpaceView } from '../view-model.ts';
+import type { Selection } from './tab-selection.ts';
+import { commandKeys } from '../command-view.ts';
 import { FAVORITES_CAP, MAX_FOLDER_DEPTH, favoriteScopeOf, folderDepth } from '../../../../extension/shared/pinned-rules.ts';
 import { normalizeUrl } from '../../../../extension/shared/view.ts';
 import { themeChoices, spaceThemeId, spaceThemesOn } from '../space-theme.ts';
@@ -25,7 +27,7 @@ export type MenuItem = { id: string, label: string, separator: boolean, danger: 
   /** Its key, shown at its right (`⌘T`); its glyph's name, for a theme that draws one (`space`, `folder`, `boost`, `split`, `tab`). */
   keys?: string, icon?: string };
 /** `look`: the theme's way of drawing it (`arc`: Arc's "+" menu, the theme's `--m-add-menu`; ui/behaviors/menus.ts). */
-export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile', id?: string | number | null, look?: string | null, group?: string };
+export type MenuTarget = { kind: 'tab' | 'pin' | 'favorite' | 'folder' | 'folderIcon' | 'preview' | 'space' | 'add' | 'profile', id?: string | number | null, look?: string | null, group?: string, selection?: Selection };
 
 /**
  * The items of the menu for `target`, from the stored state and the space
@@ -59,6 +61,36 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
     }
     return (folder.emoji || '📁') + ' ' + path.join(' › ');
   };
+  if (target.selection) {
+    const group = target.selection;
+    if (space?.id !== group.sourceSpace) return [];
+    const tabs = group.picks.length + ' Tabs';
+    const keys = (command: string) => commandKeys(command, state.settings, features?.shortcuts);
+    // Name each command by its operation and destination. A state push that
+    // removes a destination must never turn the same click into another edit.
+    const add = (label: string, action: string, arg?: { folder?: string | null, space?: string }, shortcut?: string) => {
+      item(label, action, arg, { id: action.replace('.', '-') + (arg?.folder || arg?.space ? ':' + (arg.folder || arg.space) : ''), keys: shortcut });
+    };
+    if (group.loose) add('Pin ' + tabs, 'tab.pin', undefined, keys('toggle-pin'));
+    if (group.pinned) add('Unpin ' + tabs, 'tab.unpin', undefined, keys('toggle-pin'));
+    add('New Folder with ' + tabs, 'folder.new');
+    for (const f of folders) add((group.loose ? 'Pin to ' : 'Move to ') + destination(f),
+      group.loose ? 'tab.pinAt' : 'pin.move', { folder: f.id });
+    if (group.pinned && group.inFolder) add('Remove from Folder', 'pin.move', { folder: null });
+    if (group.loose) for (const sp of state.spaces ?? []) {
+      if (sp.id !== space.id) add('Move to ' + (sp.emoji ? sp.emoji + ' ' : '') + sp.name, 'tab.moveToSpace', { space: sp.id });
+    }
+    if (group.canSplit) add('Open in Split View', 'split.add', undefined, splitKeys(state.settings));
+    separator();
+    if (group.web) {
+      add('Copy ' + group.picks.length + ' URLs', 'tab.copyUrl', undefined, keys('copy-url'));
+      add('Copy as Markdown', 'tab.markdown');
+    }
+    if (group.canSleep) add('Sleep ' + tabs, 'tab.unload');
+    if (group.canClose) { separator(); add('Close ' + tabs, 'tab.close', undefined, group.closeKeys); }
+    if (list.at(-1)?.separator) list.pop();
+    return target.look === 'compact' ? grouped(list, target) : list;
+  }
   const shownPins: PinRow[] = flat
     ? flat.filter((p): p is PinRow => !p.isFolder)
     : pinned.flatMap((p) => (p.isFolder ? p.pins : [p]));

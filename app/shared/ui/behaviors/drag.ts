@@ -68,7 +68,7 @@ export function installDrag(rt: Rt) {
 
   rt.listen(container, 'pointerdown', (e: PointerEvent) => {
     pending = null;
-    if (e.button !== 0 || e.ctrlKey || !e.isPrimary || dragging || landing) return;
+    if (e.button !== 0 || e.ctrlKey || e.defaultPrevented || !e.isPrimary || dragging || landing) return;
     if (rt.behaviors.rename?.active() || rt.behaviors.press?.away()) return;
     const target = (e.target as Element);
     if (!view.owns(target) || target.closest?.('input, [contenteditable]')) return;
@@ -124,6 +124,15 @@ export function installDrag(rt: Rt) {
     const ghost = (el.cloneNode(true) as HTMLElement);
     ghost.classList.remove('m-pressed', 'm-dragging', 'm-landing', ...MARKS);
     ghost.classList.add('m-drag-ghost');
+    const selection = rt.behaviors.selection.menuFor(from.kind, from.id);
+    const groupPins = selection ? new Set<string>() : undefined;
+    if (selection) {
+      for (const pick of selection.picks) if (pick.pinId) groupPins!.add(pick.pinId);
+      const count = doc.createElement('span');
+      count.setAttribute('m-drag-count', '');
+      count.textContent = String(selection.picks.length);
+      ghost.appendChild(count);
+    }
     ghost.setAttribute('aria-hidden', 'true');
     ghost.inert = true;
     for (const n of [ghost, ...ghost.querySelectorAll('[id]')]) n.removeAttribute('id');
@@ -133,7 +142,7 @@ export function installDrag(rt: Rt) {
     el.classList.add('m-dragging');
     const root = view.rootElement();
     root?.classList.add('m-dragging', `m-drag-${from.kind}`);
-    dragging = { kind: from.kind, id: from.id, el, pointerId: from.pointerId, ghost, x0: from.x, y0: from.y, x: e.clientX, y: e.clientY, where: null, over: null, k };
+    dragging = { kind: from.kind, id: from.id, selection, groupPins, el, pointerId: from.pointerId, ghost, x0: from.x, y0: from.y, x: e.clientX, y: e.clientY, where: null, over: null, k };
     // Its moves and its release come here wherever the pointer goes (and
     // the click after it lands on the theme's root: no row's action).
     try { root?.setPointerCapture(from.pointerId); } catch {}
@@ -209,8 +218,9 @@ export function installDrag(rt: Rt) {
     d.y = y;
     d.ghost.style.transform = `translate(${(x - d.x0) * d.k}px, ${(y - d.y0) * d.k}px)`;
     const side = overAt(x, y);
-    const over = side ?? pageAt(x, y, d);
-    const where = dropTarget({ kind: d.kind, id: d.id }, (over as any), rt.vm?.space);
+    const over = side ?? (d.selection ? null : pageAt(x, y, d));
+    let where = dropTarget(d, (over as any), rt.vm?.space);
+    if (d.selection && where && !rt.behaviors.selection.canDrop(d.selection, where)) where = null;
     d.over = over;
     d.where = where;
     // (A drop target only over something: dropTarget says none over nothing.)
@@ -281,6 +291,11 @@ export function installDrag(rt: Rt) {
     const where = (d.where as any);
     if (!where) return glideBack(d.ghost, d.kind, d.id);
     const { name, arg } = dropAction({ kind: d.kind, id: d.id }, where);
+    if (d.selection) {
+      if (!rt.behaviors.selection.run(d.selection, name, arg)) return glideBack(d.ghost, d.kind, d.id);
+      return fadeOut(d.ghost);
+    }
+    rt.behaviors.selection.clear();
     const from = d.el.getBoundingClientRect();
     const space = rt.vm?.space;
     const pins = space?.pinnedFlat

@@ -33,6 +33,18 @@ test('the fixture: Home\'s pinned area and its tabs, as the sidebar shows them',
   assert.deepEqual(today, [15, 14, 12, 16], 'the tabs no pin shows, newest first (16: the other window\'s, the list is the space\'s)');
 });
 
+test('drop rules: selected pins move together even when the first pin is already beside the target', () => {
+  const group = { ...pin('pd'), groupPins: new Set(['pd', 'pb']) };
+  assert.deepEqual(dropTarget(group, pinsOver(pinRow('pa', 'f1'), 0.9), space), {
+    folderId: 'f1', beforeId: null, row: pin('pa'), side: 'after',
+  });
+  assert.equal(dropTarget(group, pinsOver(pinRow('pb', 'f1'), 0.9), space), null);
+  assert.deepEqual(dropTarget({ ...group, id: 'pb' }, pinsOver(folderRow('f1'), 0.5), space), { into: 'f1' });
+  assert.deepEqual(dropTarget(group, pinsOver(folderRow('f2'), 0.1), space), {
+    folderId: null, beforeId: 'f2', row: folder('f2'), side: 'before',
+  });
+});
+
 test('drop rules: a tab on another space\'s chip moves there; nothing else drops on a chip', () => {
   assert.deepEqual(dropTarget(tab(14), { zone: 'space', spaceId: 'work' }, space), { space: 'work' });
   assert.equal(dropTarget(tab(14), { zone: 'space', spaceId: 'home' }, space), null, 'its own space');

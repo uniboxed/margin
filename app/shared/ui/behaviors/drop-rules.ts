@@ -23,7 +23,7 @@ import { MAX_FOLDER_DEPTH } from '../../../../extension/shared/pinned-rules.ts';
 /**
  * What a drag holds: a row's kind and id.
  */
-export type Drag = { kind: 'tab' | 'pin' | 'folder' | 'space' | 'favorite', id: number | string };
+export type Drag = { kind: 'tab' | 'pin' | 'folder' | 'space' | 'favorite', id: number | string, groupPins?: ReadonlySet<string> };
 export type Over = { zone: 'space', spaceId: string }
   | { zone: 'tabs', rows: number[], tab: number | null, y: number }
   | { zone: 'pins', row: { kind: 'pin' | 'folder', id: string, folder: string | null } | null, y: number }
@@ -120,7 +120,7 @@ export function levelIds(space: SpaceView | null | undefined, folderId: string |
 
 // The id after `id` at its level, not counting what's being dragged.
 const after = (space: SpaceView | null | undefined, drag: Drag, folderId: null | string, id: string) => {
-  const ids = levelIds(space, folderId).filter((x) => x !== drag.id);
+  const ids = levelIds(space, folderId).filter((x) => x !== drag.id && !drag.groupPins?.has(x));
   return ids[ids.indexOf(id) + 1] ?? null;
 };
 
@@ -128,7 +128,7 @@ const after = (space: SpaceView | null | undefined, drag: Drag, folderId: null |
  * Whether a pin or folder put at `level` before `beforeId` stays where it is.
  * */
 export function stays(space: SpaceView | null | undefined, drag: Drag, level: string | null, beforeId: string | null) {
-  if (drag.kind === 'tab') return false;
+  if (drag.kind === 'tab' || drag.groupPins) return false;
   const ids = levelIds(space, level);
   const at = ids.indexOf(String(drag.id));
   return at >= 0 && (ids[at + 1] ?? null) === (beforeId ?? null);
@@ -171,7 +171,7 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
     const at = over.rows.indexOf(over.tab);
     const own = over.rows.indexOf((drag.id as number));
     // Where it is already: nowhere to go.
-    if (over.tab === drag.id || (side === 'before' && at === own + 1) || (side === 'after' && at === own - 1)) return null;
+    if (over.tab === drag.id || (!drag.groupPins && ((side === 'before' && at === own + 1) || (side === 'after' && at === own - 1)))) return null;
     return { tab: over.tab, side };
   }
   if (over.zone === 'folder') {
@@ -180,7 +180,7 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
       if (!canNestFolder(space, id, over.folder)) return null;
       return levelIds(space, over.folder).includes(id) ? null : { into: over.folder };
     }
-    return drag.kind === 'pin' && levelIds(space, over.folder).includes(String(drag.id)) ? null : { into: over.folder };
+    return !drag.groupPins && drag.kind === 'pin' && levelIds(space, over.folder).includes(String(drag.id)) ? null : { into: over.folder };
   }
   if (over.zone !== 'pins') return null;
   const row = over.row;
@@ -205,12 +205,12 @@ export function dropTarget(drag: Drag, over: Over | null, space: SpaceView | nul
     }
     // Its top edge: before it; the rest: into it (Arc).
     if (y < 0.25) return stays(space, drag, level, folderId) ? null : { folderId: level, beforeId: folderId, row: at, side: 'before' };
-    return drag.kind === 'pin' && levelIds(space, folderId).includes(String(drag.id)) ? null : { into: folderId };
+    return !drag.groupPins && drag.kind === 'pin' && levelIds(space, folderId).includes(String(drag.id)) ? null : { into: folderId };
   }
   const pinId = row.id;
   const level = row.folder || null;
   if (drag.kind === 'folder' && !canNestFolder(space, String(drag.id), level)) return null;
-  if (drag.kind === 'pin' && pinId === drag.id) return null;
+  if ((drag.kind === 'pin' && pinId === drag.id) || drag.groupPins?.has(pinId)) return null;
   const at = { kind: ('pin' as 'pin'), id: pinId };
   const place: Target = y < 0.5 ? { folderId: level, beforeId: pinId, row: at, side: 'before' } : { folderId: level, beforeId: after(space, drag, level, pinId), row: at, side: 'after' };
   return stays(space, drag, level, (place as any).beforeId) ? null : place;

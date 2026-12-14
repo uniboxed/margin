@@ -468,3 +468,142 @@ fn url_costs() {
         eprintln!("{n} items (+200 archived, 50 pins, 12 favorites, 99 rules): {}", line.join(", "));
     }
 }
+
+fn selection_library() -> LibState {
+    lib(json!({
+        "windows": { "1": { "spaceId": "a" }, "2": { "spaceId": "b" } },
+        "spaces": { "a": { "order": 0 }, "b": { "order": 1 } },
+        "folders": { "f-read": { "name": "Reading", "spaceId": "a", "open": true },
+                     "f-work": { "name": "Work", "spaceId": "b" } },
+        "pins": { "p-read": { "spaceId": "a", "url": "https://read.test/", "folderId": "f-read" },
+                  "p-later": { "spaceId": "a", "url": "https://later.test/", "folderId": "f-read" } },
+        "tabs": {
+            "t-1": { "url": "https://a.test/", "spaceId": "a", "order": 1, "lastUsed": 90 },
+            "t-2": { "url": "https://b.test/", "spaceId": "a", "order": 2, "lastUsed": 80 },
+            "t-3": { "url": "https://c.test/", "spaceId": "a", "order": 3, "lastUsed": 70 },
+            "t-4": { "url": "https://a.test/", "spaceId": "a", "order": 4, "lastUsed": 20 },
+            "t-5": { "url": "https://read.test/", "spaceId": "a", "order": 5, "pinnedBy": "p-read" },
+            "t-6": { "url": "https://work.test/", "spaceId": "b", "order": 8 },
+        },
+    }))
+}
+
+#[test]
+fn selection_close_picks_one_survivor_and_keeps_pins() {
+    let s = selection_library();
+    let payload = json!({ "sourceSpace": "a", "windowId": 1, "selection": [
+        { "pinId": "p-read", "tabId": "t-5" }, { "tabId": "t-2" }, { "tabId": "t-1" }
+    ]});
+    for action in ["closeTab", "unloadTab"] {
+        let out = run(&s, action, payload.clone(), &["aaaa", "bbbb"]);
+        assert!(out.ok, "{:?}", out.error);
+        assert_eq!(out.requests.len(), 3);
+        for (r, id) in out.requests.iter().zip(["t-5", "t-2", "t-1"]) {
+            assert_eq!(r["item"], id);
+            assert_eq!(r["next"], "t-3");
+        }
+        if action == "closeTab" {
+            let count = |name| out.changes.iter().filter(|c| c.collection() == name).count();
+            assert_eq!((count("archive"), count("tabs"), count("pins")), (2, 3, 0));
+        } else {
+            assert!(out.changes.is_empty());
+        }
+    }
+}
+
+#[test]
+fn selection_rejects_stale_bindings_splits_and_destinations_atomically() {
+    let s = selection_library();
+    for (action, patch) in [
+        ("closeTab", json!({ "windowId": 2 })),
+        ("closeTab", json!({ "selection": [{ "tabId":"t-1" }, { "tabId":"gone" }] })),
+        ("closeTab", json!({ "selection": [{ "tabId":"t-1" }, { "tabId":"t-6" }] })),
+        ("closeTab", json!({ "selection": [{ "tabId":"t-1" }, { "tabId":"t-1" }] })),
+        ("closeTab", json!({ "selection": [{ "pinId":"p-read", "tabId":"t-1" }] })),
+        ("closeTab", json!({ "selection": [{ "pinId":"p-later" }, { "tabId":"t-2" }] })),
+        ("closeTab", json!({ "selection": [] })),
+        ("unpin", json!({ "selection": [{ "pinId":"p-read" }, { "tabId":"t-2" }] })),
+        ("moveTabToSpace", json!({ "spaceId": "gone" })),
+        ("moveTab", json!({ "nextTo": "t-1", "side": "before" })),
+        ("pinTab", json!({ "folderId": "f-work" })),
+        ("pinTab", json!({ "beforeId": "gone" })),
+        ("createFolder", json!({ "selection": [{ "tabId":"t-1" }, { "tabId":"t-4" }] })),
+        ("clearToday", json!({})),
+    ] {
+        let mut payload =
+            json!({ "sourceSpace": "a", "windowId": 1, "selection": [{ "tabId":"t-1" }, { "tabId":"t-2" }] });
+        payload.as_object_mut().unwrap().extend(patch.as_object().unwrap().clone());
+        let out = run(&s, action, payload, &[]);
+        assert!(!out.ok && out.changes.is_empty() && out.requests.is_empty(), "{action} {patch}");
+    }
+    let split = lib(json!({
+        "spaces": { "a": { "order": 0 } },
+        "tabs": { "t-1": { "url":"https://a/", "spaceId":"a" }, "t-2": { "url":"https://b/", "spaceId":"a" } },
+        "splits": { "spv-a": { "panes":["t-1","t-2"], "spaceId":"a", "axis":"horizontal" } }
+    }));
+    assert!(!run(&split, "closeTab", json!({"sourceSpace":"a", "selection":[{"tabId":"t-1"}]}), &[]).ok);
+}
+
+#[test]
+fn selection_groups_pins_and_loose_tabs_in_sidebar_order() {
+    let s = selection_library();
+    let group = json!({ "sourceSpace": "a", "windowId": 1, "selection": [
+        { "pinId":"p-read", "tabId":"t-5" }, { "tabId":"t-3" }, { "tabId":"t-1" }
+    ]});
+    let out = run(&s, "createFolder", group, &["group", "first", "second"]);
+    assert!(out.ok, "{:?}", out.error);
+    let value = |id| out.changes.iter().find(|c| c.id() == id).unwrap().to_json()["value"].clone();
+    assert_eq!(out.result, "f-group");
+    for (i, id) in ["p-read", "p-first", "p-second"].iter().enumerate() {
+        let pin = value(*id);
+        assert_eq!(pin["folderId"], "f-group");
+        assert_eq!(pin["pos"], i);
+    }
+    assert_eq!(value("t-3")["pinnedBy"], "p-first");
+    assert_eq!(value("t-1")["pinnedBy"], "p-second");
+    let loose = json!({ "sourceSpace":"a", "windowId": 1, "selection":[{"tabId":"t-2"},{"tabId":"t-1"}],
+        "folderId":"f-read", "beforeId":"p-later" });
+    let bound = run(&s, "pinTab", loose, &["first", "second"]);
+    assert!(bound.ok, "{:?}", bound.error);
+    let pin = |id| bound.changes.iter().find(|c| c.id() == id).unwrap().to_json()["value"].clone();
+    assert_eq!(pin("p-first")["folderId"], "f-read");
+    assert_eq!(pin("p-second")["pos"].as_i64(), pin("p-first")["pos"].as_i64().map(|n| n + 1));
+    assert_eq!(pin("p-later")["pos"].as_i64(), pin("p-second")["pos"].as_i64().map(|n| n + 1));
+}
+
+#[test]
+fn selection_preserves_display_order_for_moves_split_and_nested_folder() {
+    let s = selection_library();
+    let mut p = json!({ "sourceSpace": "a", "windowId": 1, "selection": [{ "tabId":"t-2" }, { "tabId":"t-1" }],
+        "spaceId":"b", "nextTo":"t-3", "side":"before" });
+    for action in ["moveTab", "moveTabToSpace"] {
+        let out = run(&s, action, p.clone(), &[]);
+        assert!(out.ok, "{:?}", out.error);
+        let value = |id| {
+            out.changes.iter().find(|c| c.collection() == "tabs" && c.id() == id).unwrap().to_json()["value"].clone()
+        };
+        assert!(value("t-2")["order"].as_f64() > value("t-1")["order"].as_f64());
+        if action == "moveTab" {
+            assert!(value("t-1")["order"].as_f64().unwrap() > 3.);
+            assert!(value("t-2")["order"].as_f64().unwrap() < 4.);
+        } else {
+            assert_eq!(value("t-1")["spaceId"], "b");
+            assert!(value("t-1")["order"].as_f64().unwrap() > 8.);
+        }
+    }
+    p["spaceId"] = json!("a");
+    let out = run(&s, "createSplit", p.clone(), &["xxxx"]);
+    assert!(out.ok, "{:?}", out.error);
+    assert_eq!(out.requests[0]["panes"][0]["item"], "t-2");
+    assert_eq!(out.requests[0]["panes"][1]["item"], "t-1");
+    p["selection"] = json!([{ "pinId": "p-later" }, { "pinId": "p-read", "tabId": "t-5" }]);
+    let out = run(&s, "unpin", p.clone(), &[]);
+    assert!(out.ok && out.requests.len() == 2);
+    let out = run(&s, "createFolder", p, &["nest"]);
+    assert_eq!(out.result, "f-nest");
+    let value = |id| out.changes.iter().find(|c| c.id() == id).unwrap().to_json()["value"].clone();
+    assert_eq!(value("f-nest")["parentId"], "f-read");
+    assert_eq!(value("p-read")["folderId"], "f-nest");
+    assert_eq!(value("p-later")["pos"], 0);
+    assert_eq!(value("p-read")["pos"], 1);
+}

@@ -45,10 +45,10 @@ final class FakeWindowSource: MarginWindowSource {
 // A real press (an NSEvent to the window, which is never key) at a point of its content (from the top left).
 // (`number`: the press's event number, its release's too, as the window server's; `clicks`: its click count, 2 for a
 // double-click's second press.)
-func press(_ window: NSWindow, at p: CGPoint, number: Int = 0, clicks: Int = 1) {
+func press(_ window: NSWindow, at p: CGPoint, number: Int = 0, clicks: Int = 1, modifiers: NSEvent.ModifierFlags = []) {
   let at = NSPoint(x: p.x, y: window.frame.height - p.y)
   for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-    if let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+    if let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                   context: nil, eventNumber: number, clickCount: clicks, pressure: type == .leftMouseDown ? 1 : 0) {
       window.sendEvent(e)
     }
@@ -158,6 +158,45 @@ func hostedScenario() async {
   } else { check("the palette's box reported over the page", false, "\(String(describing: palette)) \(c.hits)") }
   _ = target.perform(action, with: newTab)
   check("New Tab again: the palette closes", await waitJS(c.webView, "return marginApp.appWindow().palette === false"))
+
+  // Kept rows in a real, off-screen web view. The source only records requests.
+  do {
+    let saved = source.state
+    var openTabs = drawn["openTabs"] as? JSONObject ?? [:]
+    var more = openTabs["keptTabs"] as? JSONObject ?? [:]
+    var second = more["t-aaaaaaaaaa"] as? JSONObject ?? [:]
+    second["id"] = "t-bbbbbbbbbb"
+    second["url"] = "https://another.example/"
+    second["title"] = "Another Page"
+    second["order"] = 2
+    more["t-bbbbbbbbbb"] = second
+    openTabs["keptTabs"] = more
+    source.state["openTabs"] = openTabs
+    source.onChange?()
+    let start = source.asked.count
+    let selector = ".tab[data-tab-id]"
+    let ready = await waitJS(c.webView, "return document.querySelectorAll('\(selector)').length === 2")
+    if ready {
+      for i in 0...1 {
+        let box = await js(c.webView, "const b = document.querySelectorAll('\(selector)')[\(i)].getBoundingClientRect(); return [b.x,b.y,b.width,b.height]")
+        if let r = rect(box) {
+          press(c.panel, at: CGPoint(x: r.midX, y: r.midY), number: 40+i, modifiers: i == 0 ? .command : .shift)
+          _ = await waitJS(c.webView, "return document.querySelectorAll('[m-selected]').length === \(i+1)")
+        }
+      }
+    }
+    let selected = await until(2) { c.pageWantsKeyboard }
+    check("⌘-click then Shift-click selects two kept tabs without switching", ready && selected && !source.asked.dropFirst(start).contains { $0.type == "activateTab" })
+    windows.perform(.closeTab)
+    let closed = await until(3) { source.asked.dropFirst(start).contains { $0.type == "closeTab" } && !c.pageWantsKeyboard }
+    let requests = source.asked.dropFirst(start).filter { $0.type == "closeTab" }
+    let ids = (requests.first?.payload["selection"] as? [JSONObject])?.compactMap { $0["tabId"] as? String }
+    check("File › Close Tab sends the selected group once and releases the keyboard",
+          closed && requests.count == 1 && ids == ["t-aaaaaaaaaa", "t-bbbbbbbbbb"], "\(requests)")
+    source.state = saved
+    source.onChange?()
+    _ = await waitJS(c.webView, "return document.querySelectorAll('\(selector)').length === 1")
+  }
 
   // The non-key panel gets its hover separately from its press. A tiny movement between
   // down and up used to hide the ×, so WebKit sent the click to the tab itself.

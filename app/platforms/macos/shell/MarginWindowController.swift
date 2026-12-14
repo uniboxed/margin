@@ -158,6 +158,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var isReady = false
     private(set) var isShown = false
     private var asked = false // its page asked for its hello: pushes reach it
+    private var hasTabSelection = false
     private(set) var isFullScreen = false { didSet { core.setButtons(controls, fullScreen: isFullScreen); core.setFullScreen(isFullScreen) } }
     // Its page's layout, as the core keeps it (PageCore.swift: its report parsed there).
     var layout: PageLayout? { core.layout }
@@ -2290,6 +2291,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func run(_ action: MarginMenuAction) {
         switch action.effect {
         case .page(let json): push(json)
+        case .source("closeTab") where hasTabSelection:
+            // The page owns the exact selection. A late command after it changed must
+            // never fall through to closing an unrelated foreground tab.
+            push(#"{"type":"command","name":"close-selection"}"#)
         case .source(let type): ask(type, [:])
         case .newWindow: _ = owner?.open()
         }
@@ -2385,6 +2390,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     func pageHello() -> String {
+        hasTabSelection = false
         asked = true
         // (Its page's script runs: its first entry into full screen asked now, after this answer, so the slide comes while
         // the page draws: `enterFirst`.)
@@ -2661,6 +2667,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private var libraryPresentation = LibraryPresentation()
 
     func pageSaid(_ op: String, _ body: JSONObject) {
+        if op == "tabSelection" {
+            hasTabSelection = body["active"] as? Bool == true
+            return
+        }
         if op == "layout" {
             if body["afterPaint"] as? Bool == true, pageResizing, !isClosed {
                 let id = libraryPresentation.queue(body)
@@ -2816,6 +2826,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         pages.pageStopped(at: now, sinceLoad: now - loadAsked) // (soon after its load, with the JIT off: OverlayJIT)
         cover.endNow()
         isReady = false
+        hasTabSelection = false
         asked = false
         revealMark = nil
         sidebarResizing(false)

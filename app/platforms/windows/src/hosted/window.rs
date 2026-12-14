@@ -81,6 +81,7 @@ pub struct MarginWindow<S: Surface> {
     ready: Cell<bool>,
     /// Its page asked for its hello (MarginWindowController `asked`): told from then on.
     asked: Cell<bool>,
+    tab_selection: Cell<bool>,
     /// The theme's package its page was last told (MarginWindowController `themeSent`).
     theme_sent: RefCell<Option<String>>,
     /// The theme's ground last known (its page's last layout, or kept from before it).
@@ -115,6 +116,7 @@ impl<S: Surface> MarginWindow<S> {
             }),
             ready: Cell::new(false),
             asked: Cell::new(false),
+            tab_selection: Cell::new(false),
             theme_sent: RefCell::new(None),
             ground: Cell::new(None),
             margin_page: RefCell::new(None),
@@ -148,6 +150,7 @@ impl<S: Surface> MarginWindow<S> {
     /// The reply to its page's `{ op: 'hello' }` (a page loaded, or loaded again: its state comes with it).
     pub fn hello(&self, f: &Facts) -> String {
         self.asked.set(true);
+        self.tab_selection.set(false);
         *self.theme_sent.borrow_mut() = f.theme.map(str::to_owned);
         let windows = self.windows_json();
         let margin_page = self.margin_page.borrow();
@@ -177,6 +180,11 @@ impl<S: Surface> MarginWindow<S> {
 
     /// An op its page said (its body's JSON as the page sent it), read by the core and carried out.
     pub fn said(&self, op: &str, body: &[u8]) -> Heard {
+        if op == "tabSelection" {
+            let active = serde_json::from_slice::<Value>(body).is_ok_and(|v| v["active"] == true);
+            self.tab_selection.set(active);
+            return Heard::Done;
+        }
         let content = self.surface.content();
         // (The core's answer taken, the page let go, before the window is called: it may call back in.)
         let (said, rects, laid) = {
@@ -272,6 +280,15 @@ impl<S: Surface> MarginWindow<S> {
         if self.asked.get() {
             self.surface.push(json);
         }
+    }
+
+    /// While a group is selected, only the page can identify the items to close.
+    pub fn close_selection(&self) -> bool {
+        if !self.tab_selection.get() {
+            return false;
+        }
+        self.tell(r#"{"type":"command","name":"close-selection"}"#);
+        true
     }
 
     /// Margin's own page in its page area (None: the launcher): told once each change.
@@ -598,6 +615,22 @@ mod tests {
     }
 
     const FACTS: Facts = Facts { state: "{\"spaces\":[]}", themes: "[]", apps: "[]", theme: None, browser: "" };
+
+    #[test]
+    fn close_selection_stays_in_its_window_and_ends_on_reload() {
+        let w = window();
+        w.hello(&FACTS);
+        assert!(!w.close_selection());
+        said(&w, "tabSelection", json!({ "active": true }));
+        assert!(w.close_selection());
+        assert!(!window().close_selection());
+        assert_eq!(*w.surface.pushed.borrow(), [r#"{"type":"command","name":"close-selection"}"#]);
+        said(&w, "tabSelection", json!({ "active": false }));
+        assert!(!w.close_selection());
+        said(&w, "tabSelection", json!({ "active": true }));
+        w.hello(&FACTS);
+        assert!(!w.close_selection());
+    }
 
     #[test]
     fn its_hello_is_the_cores_with_its_own_facts() {

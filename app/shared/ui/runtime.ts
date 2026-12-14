@@ -62,6 +62,7 @@ import { installDrag } from './behaviors/drag.ts';
 import { installScroll } from './behaviors/scroll.ts';
 import { installSwipe } from './behaviors/swipe.ts';
 import { installPress } from './behaviors/press.ts';
+import { installTabSelection } from './behaviors/tab-selection.ts';
 import { installSettings } from './behaviors/settings.ts';
 import { installEmpty } from './behaviors/empty.ts';
 import { installFit } from './behaviors/fit.ts';
@@ -255,6 +256,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return (Object.values(state.tabs).find((t) => (t as any).windowId === w && (t as any).active) as any)?.id ?? null;
   };
 
+  const behaviors: Record<string, any> = {};
   // The state as the UI shows it: the stored one, with what's shown ahead of it.
   function viewState(raw: HostState): HostState {
     if (!raw?.spaces) return raw;
@@ -292,7 +294,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     const predicted = intents.apply(raw, state);
     front = predicted.front;
-    return predicted.state;
+    return ui.palette.open ? behaviors.selection?.paletteState(predicted.state) ?? predicted.state : predicted.state;
   }
 
   // ---- the switch highlight (shared/switching.ts) ---------------------------------
@@ -389,6 +391,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     controlHints: !!host.appWindow,
     sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
     onAction: (name, arg, info) => { themeClick(name, arg, info); },
+    onWindowRows: () => behaviors.selection?.paint(),
     onInput: (name, value) => { for (const b of list) b.onInput?.(name, value); },
     onLayout: (geometry) => {
       placeLoader();
@@ -1498,6 +1501,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const pickerIds = vm?.picker ? pickerItemIds(vm.picker) : [];
     const verdict = checkAction(name, arg, contextFromState(state, items.map((i) => i.id), { menuIds: menu.filter((i) => !i.separator).map((i) => i.id), colorIds: colors, noticeIds, promptIds, settingIds, themeIds, pickerIds }));
     if (!verdict.ok) return refuse(name, arg, (verdict as any).reason);
+    if (name === 'space.switch' || name === 'tab.activate' || name === 'pin.open' || name === 'favorite.open') behaviors.selection?.clear();
     // A pane that can't fit in Margin's window's page area beside the others (each one's minimum): not added, said.
     if (name === 'split.add' || name === 'split.addPane') {
       const why = behaviors.split?.refusesAdd?.(arg);
@@ -1553,6 +1557,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (wasNewTab && shows) holdNewTab();
       behaviors.palette?.closed(opens);
       onPalette?.('run', request);
+      if (request.kind === 'local' && request.name === 'palette.command' && request.arg?.[0]?.name === 'selection.run') {
+        const group = behaviors.selection.current();
+        const step = request.arg[0].arg;
+        return !!group && behaviors.selection.run(group, step.action, step.arg);
+      }
+      behaviors.selection.clear();
     }
     switch (request.kind) {
       case 'send': return sent(name, arg, request.type, request.payload, info);
@@ -1903,9 +1913,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function themeClick(name: string, arg: unknown, info: { element: Element; event: Event; }) {
     const event = info?.event;
     if (behaviors.rename?.editingContains(event?.target)) return;
-    if ((event as MouseEvent)?.ctrlKey && ROW_ACTIONS.has(name)) return;
+    if ((event as MouseEvent)?.ctrlKey && (!host.appWindow || host.platform.os === 'mac') && ROW_ACTIONS.has(name)) return;
     if (behaviors.drag?.justDropped()) return;
     if (behaviors.press?.consumes(name, arg, info.element, event)) return;
+    if (behaviors.selection.press(name, arg, info.element, event as MouseEvent, false)) return;
+    if ((event as MouseEvent)?.ctrlKey && ROW_ACTIONS.has(name)) return;
     if (name === 'folder.toggle' && (event as MouseEvent)?.detail > 1) return;
     dispatch(name, arg, 'theme', info);
   }
@@ -2004,9 +2016,9 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     slidePage,
     blendsSpaces: () => themeBlends || background.active(),
   } satisfies Omit<Rt, 'behaviors'> as Rt;
-  const behaviors: Record<string, any> = {};
   rt.behaviors = behaviors;
   Object.assign(behaviors, {
+    selection: installTabSelection(rt, copyText),
     press: installPress(rt),
     palette: installPalette(rt),
     peek: installPeek(rt),
@@ -2129,8 +2141,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     openPalette: ({ newTab = false, query = '', selectAll = false }: { newTab?: boolean, query?: string, selectAll?: boolean } = {}) => local('palette.open', { newTab, query, selectAll }, null),
     closePalette: () => { if (ui.palette.open) local('palette.close', undefined, null); },
     get paletteOpen() { return !!ui.palette.open; },
+    get selectingTabs() { return !!behaviors.selection.current(); },
     /** The palette's key's choice (a new tab or not: `openPaletteAsKey`'s), for the host's own key. */
     paletteKeyOptions,
+    selectionCommand: (name: string): boolean => behaviors.selection.command(name),
+    clearSelection: () => behaviors.selection.clear(),
     /** An empty point of the sidebar (ui/empty.ts `emptySpot`), in the container's coordinates; null: none. */
     emptySpot: () => emptySpot(view, container as unknown as { elementFromPoint(x: number, y: number): Element | null }, win.innerHeight),
     showToast,

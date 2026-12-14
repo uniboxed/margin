@@ -347,7 +347,7 @@ impl Core {
                     || json!({ "route": "answer", "value": { "ok": false, "error": "no such quick window" } }),
                 );
             }
-            "closeTab" if !payload.contains_key("tabId") => {
+            "closeTab" if !payload.contains_key("tabId") && !payload.contains_key("selection") => {
                 // (⌘W: the card in that window (or Quick Tab's field), never the item under it; else the item shown.)
                 if self.close_card_for_key(window) {
                     return ok();

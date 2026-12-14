@@ -34,10 +34,18 @@ export function installPress(rt: Rt) {
     pressed = null;
     away = false;
     before = null;
-    if (e.button !== 0 || e.ctrlKey || !e.isPrimary || !view.owns(e.target)) return;
+    if (e.button !== 0 || (e.ctrlKey && (!rt.host.appWindow || rt.host.platform.os === 'mac')) || !e.isPrimary || !view.owns(e.target)) return;
     if (rt.behaviors.rename?.editingContains(e.target) || rt.behaviors.drag?.active()) return;
     const hit = view.actionAt(e.target);
     if (!hit) return;
+    const selecting = e.pointerType === 'mouse' && rt.behaviors.selection.press(hit.name, hit.arg, hit.el, e, true);
+    if (selecting) {
+      // A modified press already selected the row. A plain press on a selected
+      // row waits for click, so dragging it never activates the page.
+      if (selecting === 'select') pressed = { name: hit.name, arg: hit.arg };
+      return;
+    }
+    if (e.ctrlKey) return;
     if (hit.name === 'tab.close' && e.pointerType === 'mouse') {
       pressed = { name: hit.name, arg: hit.arg, close: hit.el };
       return;

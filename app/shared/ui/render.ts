@@ -299,6 +299,8 @@ template{display:none!important}
 [m-sidebar-fixed] [m-resize]{display:none!important}
 [m-away] :is(m-notice,m-prompt){visibility:visible!important}
 .m-drag-ghost{position:fixed!important;margin:0!important;pointer-events:none!important;z-index:2147483601!important;box-sizing:border-box}
+[m-selected][aria-selected=true]{outline:2px solid var(--accent,var(--m-accent,#2876dc));outline-offset:-2px;background-color:color-mix(in srgb,var(--accent,var(--m-accent,#2876dc)) 17%,transparent)}
+.m-drag-ghost [m-drag-count]{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;box-sizing:border-box;min-width:21px;height:21px;padding:0 6px;border-radius:12px;background:#1765cb;color:white;background:AccentColor;color:AccentColorText;box-shadow:0 1px 4px #0003;font:600 12px system-ui}
 [contenteditable].m-renaming{cursor:text;user-select:text;-webkit-user-select:text}
 `;
 
@@ -1171,12 +1173,14 @@ class ListWindow {
     this.drawn(this.from, this.to, this.offsets());
   }
   drawn(from: number, to: number, offs: number[] | null) {
+    const changed = this.from !== from || this.to !== to;
     this.list.draw(from, to);
     this.from = from;
     this.to = to;
     const o = offs ?? this.offsets();
     this.top.style.height = `${o[from]}px`;
     this.bottom.style.height = `${o[o.length - 1] - o[to]}px`;
+    if (changed) this.list.view.options.onWindowRows?.();
   }
   // A scroll: the rows drawn again only when the view comes within one of its heights of the drawn rows' edge.
   scrolled() {
@@ -1218,7 +1222,9 @@ function firstElement(block: Block): Element | null {
 function collectRows(block: Block, out: Element[]) {
   for (const part of block.parts) {
     if (part instanceof ForBinding) {
-      const rows = part.rows.length && isRow(part.rows[0].item);
+      const first = part.rows[0]?.item;
+      // The mixed list may begin with a split before its first tab.
+      const rows = isRow(first) || (first as { isSplit?: boolean } | null)?.isSplit;
       for (const row of part.rows) {
         if (rows) { const el = firstElement(row); if (el) out.push(el); }
         collectRows(row, out);
@@ -1264,6 +1270,7 @@ export type Layout = {
 };
 
 export type ViewOptions = {
+  onWindowRows?: () => void,
   /** Show title text through the desktop window's shared hint owner. */
   controlHints?: boolean,
   /** Draw the page in isolation while the previous sidebar is still sliding. */

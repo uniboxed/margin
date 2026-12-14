@@ -711,6 +711,17 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar :is(.tab, .pin, .new-tab-row).behind { --row: var(--behind); box-shadow: none; }
 /* Chosen here, live in another window (docs/BROWSER-WINDOWS.md §9): still highlighted, faded. */
 .margin-sidebar :is(.tab, .pin).away { opacity: 0.55; }
+.margin-sidebar :is(.tab, .pin)[m-selected] {
+  --row: color-mix(in srgb, var(--accent) 20%, var(--active));
+  outline: 1px solid color-mix(in srgb, var(--accent) 58%, transparent);
+  outline-offset: -1px;
+}
+.margin-sidebar :is(.tab, .pin)[m-selected]:is(.active, :hover) {
+  --row: color-mix(in srgb, var(--accent) 31%, var(--active));
+}
+@media (prefers-contrast: more) {
+  .margin-sidebar :is(.tab, .pin)[m-selected] { outline: 2px solid currentColor; outline-offset: -2px; }
+}
 
 /* A folder: its glyph, then its name (semibold); its pins indented 16 pt
    beneath. Arc's (measured): a 22 × 16 glyph 8.5 pt into the row, the space's

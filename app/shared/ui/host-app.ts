@@ -1086,6 +1086,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'window.fullscreen':
           void post('perform', { name, arg: arg ?? null }).catch(() => {});
           return true;
+        case 'tabSelection':
+          if (!appWindow || typeof arg?.active !== 'boolean') return false;
+          void post('tabSelection', { active: arg.active }).catch(() => {});
+          return true;
         case 'copyUrl':
           if (typeof arg?.url !== 'string' || !arg.url) return false;
           void post('perform', { name, arg: { url: arg.url } }).catch(() => {});

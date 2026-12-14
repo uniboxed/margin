@@ -69,7 +69,8 @@ export function installMenus(rt: Rt) {
   function show(target: { kind: any; id: any; } | { kind: string; id?: any; }, point: { x: number; y: number; }, { above = false } = {}) {
     stopHover();
     if (compact && target.kind === 'add' && rt.ui.menu?.kind === 'add') { close(); return true; }
-    rt.setUi({ menu: { kind: target.kind, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind) } });
+    const selection = rt.behaviors.selection.menuFor(target.kind, target.id);
+    rt.setUi({ menu: { kind: target.kind, id: target.id ?? null, x: point.x, y: point.y, above, confirming: null, look: lookOf(target.kind), selection } });
     if (!rt.vm?.menu) { rt.setUi({ menu: null }); return false; }
     return true;
   }
@@ -233,7 +234,9 @@ export function installMenus(rt: Rt) {
         return true;
       }
       close();
+      if (menu.selection) return rt.behaviors.selection.run(menu.selection, item.action, item.arg);
       // (Where the menu was: what opens from it opens there, Edit Theme Color's panel.)
+      rt.behaviors.selection.clear();
       return rt.dispatch(item.action as string, item.arg, 'menu', { point: { x: menu.x, y: menu.y } }); // (not a separator: it has an action)
     },
     afterRender(vm: ViewModel) {

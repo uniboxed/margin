@@ -54,7 +54,7 @@ const bridge = pickBridge(globalThis);
 // as it comes, no object made of it first): each op's body as its text then, but the hello's, a request's (`send`,
 // answered), the appearance's and a layout report's (its own text already: `layoutText`).
 let saidText = false;
-const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'cover']);
+const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'cover', 'tabSelection']);
 const post = (op: string, body: Record<string, any> = {}): Promise<any> => {
   if (!bridge) return Promise.reject(new Error('no app'));
   return bridge(saidText && !OWN_BODY.has(op) ? { op, json: JSON.stringify(body) } : { op, ...body });
@@ -1492,6 +1492,7 @@ function onMessage(msg: any) {
       // The app's keys (app/platforms/macos/shell/Shortcuts.swift, following the Settings shortcuts). None while the
       // start screen is up (Margin's default browser getting ready: nothing of Margin's usable yet).
       if (host?.pageStarting) return;
+      if (runtime?.selectionCommand(msg.name)) return;
       if (msg.name === 'palette') {
         if (runtime?.paletteOpen) runtime.closePalette();
         else if (runtime) openPaletteTimed(runtime.paletteKeyOptions(), 'the app\'s key');
@@ -1569,6 +1570,7 @@ function onMessage(msg: any) {
       return;
     case 'pressOutside':
       leaveHover();
+      runtime?.clearSelection();
       runtime?.closeSiteControls();
       // A press on the page or another app: the palette goes, the field lets go of the keyboard.
       runtime?.closePalette();
@@ -1576,6 +1578,7 @@ function onMessage(msg: any) {
       return;
     case 'blur':
       leaveHover();
+      runtime?.clearSelection();
       runtime?.closeSiteControls();
       // The app put the overlay away, or showed it without the keyboard (not over the front window,
       // or a field focused too long before): nothing of Margin's keeps the focus, and the app hears so
@@ -1644,7 +1647,7 @@ let keysCheck = false;
 // made the page lose its focus and the menu close as it came. The hosted app stays the front app throughout: Margin's
 // panel takes the keys without making Margin active. Closed: the keys back to the app.)
 const popupOpen = () => !!(runtime?.vm?.menu || runtime?.vm?.prompt || runtime?.panelOpen);
-const stillHasKeys = () => editable(document.activeElement) || preview.bar.shown || popupOpen();
+const stillHasKeys = () => editable(document.activeElement) || preview.bar.shown || popupOpen() || !!runtime?.selectingTabs;
 const setKeys = (on: boolean) => {
   if (on === hasKeys) return;
   hasKeys = on;
