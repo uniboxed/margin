@@ -1838,11 +1838,15 @@ for (const [engineName, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtComputed('.arcadia', '--m-rows-feel')))?.trim(), 'arc');
         const folderId = await ev(() => document.querySelector('.folder')!.getAttribute('data-folder-id')!);
         const setOpen = (open: boolean) => ev(([id, o]) => { const rt = (window as any).__rt; rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map((f: any) => (f.id === id ? { ...f, open: o } : f)) }; rt.host.setState(rt.mock.state); }, [folderId, open] as const);
-        // (The rows' motion: an icon's poses held still between its moves, a paused animation, and what moves them, a
-        // custom property's transition (Arcadia's folder glyph, its --fold), aren't the rows'.)
+        // Row placement and the folder glyph have separate timelines.
         // (Read in the task that changes the folder, `fold(open)`: what started, on any machine; the state is drawn in the
         // task that sets it.)
-        await ev(() => { (window as any).__rowAnims = () => document.getAnimations().filter((a) => a.playState !== 'paused' && !String((a as Animation & { transitionProperty?: string }).transitionProperty ?? '').startsWith('--') && (a.effect as KeyframeEffect)?.target instanceof Element && ((a.effect as KeyframeEffect).target as Element).closest('.margin-sidebar')).map((a) => {
+        await ev(() => { (window as any).__rowAnims = () => document.getAnimations().filter(a => {
+          const el = (a.effect as KeyframeEffect)?.target;
+          const property = (a as CSSTransition).transitionProperty ?? '';
+          return a.playState !== 'paused' && !property.startsWith('--') && el instanceof Element
+            && el.closest('.margin-sidebar') && !el.closest('.folder-icon');
+        }).map(a => {
           const e = a.effect as KeyframeEffect;
           const t = e.getTiming();
           const k = e.getKeyframes();

@@ -123,7 +123,14 @@ for (const [engineName, engine] of enginesInScope([['webkit', webkit], ['chromiu
       // (Margin.app's hole in its ground where the page card is, as it says it (`groundHoles`).)
       await page.evaluate(() => (window as any).__rt.runtime.groundHoles([{ left: 300, top: 8, width: 972, height: 784, radii: [10, 10, 10, 10] }]));
       // Asked for, before the state shows it: the page area's space already.
-      await page.evaluate(() => (window as any).__rt.runtime.dispatch('space.switch', 'work'));
+      const focusedWhileHeld = await page.evaluate(() => {
+        const button = document.querySelector<HTMLButtonElement>('.settings-category[data-category="browsing"]')!;
+        (window as any).__rt.runtime.dispatch('space.switch', 'work');
+        const retained = document.activeElement === button;
+        button.focus();
+        return [retained, document.activeElement === button];
+      });
+      assert.deepEqual(focusedWhileHeld, [false, false], 'the outgoing form releases focus before the next paint');
       assert.deepEqual(await settings(), { space: 'work', page: false, tab: false }, 'Material, its own, still to come: not drawn in Pixel, no slide first');
       assert.deepEqual(await visible(), { ...live, held: true }, 'the old form stays visible and inert');
       assert.equal(await canFocus(), false, 'keyboard focus cannot enter the outgoing form');

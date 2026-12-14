@@ -63,7 +63,7 @@ m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
 [m-site-tools] .address-bar .address-tool.inert{display:none!important}
 [m-site-tools] .address-bar .address-tools{right:34px}
 [m-site-tools] .address-bar .address{padding-right:38px}
-[m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address-tools{display:none!important}
+[m-site-tools]:not(.arcadia) .address-bar:has(m-site-tools>button:nth-child(2)) .address-tools{display:none!important}
 [m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address{padding-right:94px}
 m-page-toolbar,m-site-panel{color-scheme:light dark;--tool-bg:var(--m-toolbar-background,Canvas);--tool-fg:var(--m-toolbar-color,CanvasText);background:var(--tool-bg);color:var(--tool-fg);font:13px/1.3 system-ui,sans-serif}
 m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(--m-bar-height));gap:2px;padding:2px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
@@ -87,9 +87,6 @@ m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
 m-site-panel button[data-tool="pin"]{width:32px}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
-.arcadia[m-site-tools] .address-bar .address-tool.site{display:none}
-.arcadia[m-site-tools] .address-bar:hover .host{mask-image:linear-gradient(to left,transparent 20px,#000 34px)}
-.arcadia[m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .host{mask-image:none}
 [m-page-toolbar=compact] m-page-toolbar>div{display:flex;align-items:center;min-width:0;gap:2px;flex:1 1 0}
 [m-page-toolbar=compact] m-page-toolbar>div:last-child{justify-content:flex-end}
 [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:0 1 auto;gap:0;max-width:calc(100cqw - var(--m-tool-slots)*68px - 4px)}
@@ -413,7 +410,7 @@ const joinParts = (parts: Parts, scope: Scope) => {
 
 // An element's own bindings (ElementBinding).
 type Own =
-  | { kind: 'attr' | 'class' | 'style', name: string, p: Path }
+  | { kind: 'attr' | 'class' | 'style' | 'motion', name: string, p: Path }
   | { kind: 'icon', p: Path }
   | { kind: 'action', name: string, p: Path | null, literal: string | null }
   | { kind: 'input', name: string }
@@ -502,7 +499,12 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
           if (g.removed) { ctx.warn?.(`static ${a} in a guarded part, not shown: ${JSON.stringify(g.removed.slice(0, 60))}`); value = g.text; if (!value) continue; }
         }
         if (a.startsWith('m-attr:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'attr', name: a.slice(7), p }); continue; }
-        if (a.startsWith('m-class:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'class', name: a.slice(8), p }); continue; }
+        if (a.startsWith('m-class:')) {
+          const p = splitPath(value.replace(HOLE, '$1')), name = a.slice(8);
+          usePath(p);
+          own.push({ kind: el.getAttribute('data-motion-class') === name ? 'motion' : 'class', name, p });
+          continue;
+        }
         if (a.startsWith('m-style:')) { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'style', name: a.slice(8), p }); continue; }
         if (a === 'm-icon') { const p = splitPath(value.replace(HOLE, '$1')); usePath(p); own.push({ kind: 'icon', p }); continue; }
         if (a === 'm-action') {
@@ -701,9 +703,18 @@ class ElementBinding {
           if (v !== this.last[i]) { this.last[i] = v; if (v === null) el.removeAttribute(o.name); else el.setAttribute(o.name, v as string); }
           break;
         }
-        case 'class': {
+        case 'class':
+        case 'motion': {
           const v = Boolean(lookup(scope, o.p));
-          if (v !== this.last[i]) { this.last[i] = v; el.classList.toggle(o.name, v); }
+          if (v !== this.last[i]) {
+            // Let a theme distinguish an actual state change from first paint,
+            // a remounted list item, or an inert destination during a swipe.
+            if (o.kind === 'motion' && this.last[i] !== undefined && !this.view.preview && !el.hasAttribute('m-changed')) {
+              el.setAttribute('m-changed', '');
+            }
+            this.last[i] = v;
+            el.classList.toggle(o.name, v);
+          }
           break;
         }
         case 'style': {
@@ -791,7 +802,13 @@ class SlotBinding {
     if (this.b.part === 'launcher' && this.shown && !this.leaving) {
       const el = this.el as HTMLElement;
       if (this.view.holdLauncher) {
-        if (!el.inert) el.inert = true;
+        if (!el.inert) {
+          el.inert = true;
+          // Both engines can retain focus until the next paint. Release only
+          // a control in the outgoing form, never the sidebar or command bar.
+          const focused = this.view.container.activeElement;
+          if (focused && el.contains(focused)) (focused as HTMLElement).blur?.();
+        }
         return;
       }
       if (on && el.inert) el.inert = false;

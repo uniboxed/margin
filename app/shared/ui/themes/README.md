@@ -119,6 +119,7 @@ What Margin does with it:
 | `title="{{t.title}}"` | a bound attribute: `aria-*`, `data-*`, `title`, `alt`, `hidden`, `disabled`, `lang`, `dir`, an input's `placeholder` |
 | `m-attr:aria-pressed="{{s.active}}"` | the same, one value (`false`/null removes it) |
 | `m-class:active="{{t.active}}"` | a class while the value is true |
+| `data-motion-class="active"` | with the class binding above, the element gains `[m-changed]` after the first change to `active` and keeps it for its lifetime. Use `.item.active[m-changed]` for an animation that skips the initial draw and inert swipe previews. Respect reduced motion. |
 | `m-style:--chip="{{s.color}}"` | a CSS variable (checked: no `url()`, strings, escapes) |
 | `<img m-icon="{{t.icon}}">` | a stored `data:` icon, nothing else |
 | `m-action="tab.activate" m-arg="{{t.id}}"` | on a `button` or `a`: a click runs one of Margin's actions |

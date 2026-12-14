@@ -24,6 +24,39 @@ async function mount(page: Page) {
 }
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
+  test('Copy URL is reachable beside zero, one or two extension pins in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport, reducedMotion: 'reduce' });
+      await mount(page);
+      await page.evaluate(size => T.mountRuntime({
+        ...size, container: 'document', closed: false, hosted: true, staysOnScreen: true, appWindow: true,
+        platform: { browser: 'safari', os: 'mac', app: true }, settings: { themes: { arcadia: { sidebarWidth: 160 } } },
+      }), viewport);
+      const row = page.locator('.address-bar');
+      const copy = row.getByRole('button', { name: 'Copy URL' });
+      const controls = row.locator('m-site-tools button');
+      const positions = () => controls.evaluateAll(els => els.map(el => el.getBoundingClientRect().x));
+      for (const count of [0, 1, 2]) {
+        await page.mouse.move(550, 450);
+        await page.evaluate(n => T.rtSettings({ toolbarPins: Array.from({ length: n }, (_, i) =>
+          JSON.stringify({ id: 'com.test.' + i, name: 'Reader ' + i, profile: '' })) }), count);
+        const rest = await positions();
+        assert.equal(rest.length, count + 1);
+        await row.hover();
+        const box = (await copy.boundingBox())!;
+        assert.ok(box.x > (await row.boundingBox())!.x + 16 && box.x + box.width <= rest[0]);
+        assert.deepEqual(await positions(), rest);
+        await page.mouse.move(550, 450);
+        await row.locator('.address').focus();
+        await page.keyboard.press('Tab');
+        assert.equal(await copy.evaluate(el => el === document.activeElement), true);
+        await page.keyboard.press('Tab');
+        assert.equal(await controls.first().evaluate(el => el === document.activeElement), true);
+      }
+    } finally { await browser.close(); }
+  });
+
   test('a captured drag keeps Clear steady and the gaps between rows interactive in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

@@ -60,7 +60,7 @@
             <svg class="line-icon addr-link" viewBox="0 0 14.698 14.716" aria-hidden="true"><path stroke-width="1.34" d="M6.22 13.33A3.47 3.47 0 0 1 1.75 8.04L2.74 7.07M7.88 5.1A3.47 3.47 0 0 1 8.9 10.74L6.62 12.99A3.47 3.47 0 0 1 0.89 11.6M8.48 1.39A3.47 3.47 0 0 1 12.95 6.68L11.96 7.65M6.81 9.62A3.47 3.47 0 0 1 5.8 3.97L8.08 1.73A3.47 3.47 0 0 1 13.81 3.11"/></svg>
           </button>
           <button class="address-tool site" data-help="Site Boosts" aria-label="Site Boosts" m-action="boost.open">
-            <svg class="line-icon addr-boost" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.3 10.1 8 8.4l1.3 1.3 2.2-2.2.9-4.1q.5-2 2-.5l6.7 6.7q1.5 1.5-.5 2l-4.1.9-2.2 2.2 1.3 1.3-1.7 1.7-2.5-2.5-4 5.1a2.6 2.6 0 1 1-3.7-3.7l5.1-4ZM9.3 9.7l5 5M18.4 7.2l-2 3M5.6 18.5v.1M5 2v4.6M2.7 4.3h4.6" stroke-width="1.75"></path></svg>
+            <svg class="line-icon addr-boost" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 9.3 9.5 7.6q.5-.5 1.1.1l.4.4.8-1.5 1.3-4.2q.4-1.2 1.3-.3l7.7 8q.9.9-.2 1.5l-4.8 3.3.7.7q.6.6.1 1.2l-1.4 1.4q-.6.6-1.2 0l-2.5-2.5-4.1 5.7a2.7 2.7 0 1 1-3.8-3.8l5.6-4.1-2.7-2.9q-.7-.7 0-1.3ZM11 8.1l6.1 6.8m2.6-7.1q-.3 2.7-2.8 4.1M6.8 19.5v.1M4.2 2.1q.1 2.7 2.6 2.9-2.5.2-2.6 2.9Q4 5.2 1.5 5q2.5-.2 2.7-2.9Z" stroke-width="1.5"></path></svg>
           </button>
         </span>
       </m-if>
@@ -148,9 +148,9 @@
           <div class="pins" m-class:expanded="{{space.pinsExpanded}}" role="list" aria-label="Pinned" m-class:has="{{space.hasPinned}}" m-drop="pins">
             <m-for each="space.pinnedFlat" as="g">
               <m-if test="g.isFolder">
-                <a class="folder" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">
+                <a class="folder" data-motion-class="open" role="button" tabindex="0" data-folder-id="{{g.id}}" m-class:open="{{g.open}}" m-style:--depth="{{g.depth}}" m-attr:aria-expanded="{{g.open}}" m-action="folder.toggle" m-arg="{{g.id}}" m-drag="folder" m-drop="folder">
                   <span class="folder-toggle">
-                    <span class="folder-icon" aria-hidden="true"><i class="bo"></i><i class="bi"></i><i class="fo"></i><i class="fi"></i><i class="fs"></i><m-if test="g.emoji"><span class="folder-mark">{{g.emoji}}</span></m-if></span>
+                    <span class="folder-icon" aria-hidden="true"><i class="bo"></i><i class="bi"></i><i class="fo"></i><i class="fi"></i><i class="fs"></i><m-if test="g.emoji"><span class="folder-mark" m-attr:data-mark="{{g.emoji}}">{{g.emoji}}</span></m-if></span>
                     <span class="title" m-rename="folder">{{g.name}}</span>
                   </span>
                 </a>
@@ -160,18 +160,18 @@
                         <img class="avatar" alt="" m-class:app="{{g.isApp}}" m-icon="{{g.icon}}">
                         <m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{g.color}}">{{g.letter}}</span></m-else>
                       </m-if>
-                      <m-if test="g.drifted"><span class="pin-slash" aria-hidden="true"></span></m-if><span class="title" m-rename="pin">{{g.title}}</span>
                     <m-if test="g.drifted">
-                      <button class="icon reset" data-help="Reset to pinned URL" aria-label="Reset to pinned URL" m-action="pin.reset" m-arg="{{g.id}}">
+                      <button class="pin-slash reset" data-help="Reset to pinned URL" aria-label="Reset to pinned URL" m-action="pin.reset" m-arg="{{g.id}}">
                         <svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M2.5 7a4.5 4.5 0 1 1 1.3 3.2M2.5 3.5v3.5h3.5"></path></svg>
                       </button>
                     </m-if>
+                    <span class="title" m-rename="pin">{{g.title}}</span>
                     <m-if test="g.audible">
                       <svg class="audible-icon" viewBox="0 0 16 16" aria-label="Playing audio"><path class="speaker" d="M2.5 6h2l3-2.5v9L4.5 10h-2Z"></path><path d="M10 5.5a3.5 3.5 0 0 1 0 5M11.8 3.7a6 6 0 0 1 0 8.6"></path></svg>
                     </m-if>
                     <m-if test="g.open">
                       <button class="icon close" data-help="Close and keep pinned" aria-label="Close tab (stays pinned)" m-action="tab.close" m-arg="{{g.tabId}}">
-                        <svg class="line-icon close-icon" viewBox="0 0 12 12" aria-hidden="true"><path d="M1.5 6h9"></path></svg>
+                        <svg class="line-icon close-icon" viewBox="0 0 14 14" aria-hidden="true"><path d="M1 7h12"></path></svg>
                       </button>
                     </m-if>
                   </a>
@@ -339,7 +339,7 @@
     <aside class="library" aria-label="Library" m-swipe="spaces">
       <nav class="lib-rail" aria-label="Library sections">
         <m-for each="library.sections" as="sec">
-          <button class="lib-section" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
+          <button class="lib-section" data-motion-class="active" m-attr:data-icon="{{sec.id}}" m-class:active="{{sec.active}}" m-attr:aria-pressed="{{sec.active}}" m-attr:title="{{sec.label}}" m-action="library.section" m-arg="{{sec.id}}">
             <m-if test="sec.easels"><svg class="li lib-symbol" viewBox="0 0 24 24" aria-hidden="true">
               <g class="pk easels" stroke-width="1.42">
                 <rect class="s" x="3.95" y="5.04" width="16.1" height="14.76" rx="1.8"/>
@@ -426,7 +426,7 @@
                 <div class="lc-list">
                   <m-for each="sp.pinned" as="r">
                     <m-if test="r.isFolder">
-                      <div class="lc-row lc-folder" m-style:--depth="{{r.depth}}"><m-if test="r.emoji"><span class="folder-mark" aria-hidden="true">{{r.emoji}}</span><m-else><svg class="lc-folder-icon" viewBox="0 0 22 16" aria-hidden="true"><path class="folder-back" d="M1.6 13.3V2.7a1.1 1.1 0 0 1 1.1-1.1h4.25a1.1 1.1 0 0 1 .86.41l.98 1.24h8.05a1.1 1.1 0 0 1 1.1 1.1v8.95a1.1 1.1 0 0 1-1.1 1.1H2.7a1.1 1.1 0 0 1-1.1-1.1Z"></path><path class="folder-front" d="M1.6 6h17.35v7.3a1.1 1.1 0 0 1-1.1 1.1H2.7a1.1 1.1 0 0 1-1.1-1.1Z"></path></svg></m-else></m-if><span class="lc-title">{{r.name}}</span></div>
+                      <div class="lc-row lc-folder" m-style:--depth="{{r.depth}}"><span class="folder-icon" aria-hidden="true"><i class="bo"></i><i class="bi"></i><i class="fo"></i><i class="fi"></i><m-if test="r.emoji"><span class="folder-mark" m-attr:data-mark="{{r.emoji}}">{{r.emoji}}</span></m-if></span><span class="lc-title">{{r.name}}</span></div>
                       <m-else>
                         <a class="lc-row" m-style:--depth="{{r.depth}}" title="{{r.title}}" m-action="pin.open" m-arg="{{r.id}}"><m-if test="r.icon"><img class="fav" alt="" m-class:app="{{r.isApp}}" m-icon="{{r.icon}}"><m-else><span class="avatar letter" aria-hidden="true" m-style:--letter="{{r.color}}">{{r.letter}}</span></m-else></m-if><span class="lc-title">{{r.title}}</span></a>
                       </m-else>

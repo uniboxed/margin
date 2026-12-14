@@ -52,10 +52,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.deepEqual(icons, [1, 1, 1, 1, 1, 1, 1], 'no hidden copies in another section');
       const board = rail.locator('[data-icon=easels]');
       await board.hover();
-      assert.equal(await board.evaluate(el => getComputedStyle(el).getPropertyValue('--sel').trim()), '0');
-      // Step the shared selection clock without relying on runner frame rate.
+      assert.equal(await board.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+      // Seek the actual animations created by selecting a section. Hover and
+      // the initial draw of the current choice must leave every layer still.
       const sample = (phase: number) => board.evaluate(async (el, value) => {
-        el.style.setProperty('--sel', String(value));
+        for (const animation of el.getAnimations({ subtree: true })) {
+          animation.pause();
+          animation.currentTime = Number(animation.effect!.getTiming().duration) * value;
+        }
         await new Promise(requestAnimationFrame);
         const transform = (selector: string) => {
           const m = getComputedStyle(el.querySelector(selector)!).transform;
@@ -63,21 +67,121 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         };
         return [transform('.easels').b, transform('.sketch').a];
       }, phase);
+      assert.equal(await rail.locator('.active').evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+      await board.click();
       const [tip, scale] = await sample(10 / 34);
-      assert.ok(tip > .09 && tip < .12 && scale > .76 && scale < .8);
+      assert.ok(tip > .09 && tip < .12 && scale > .76 && scale < .8, 'first tilt and sketch compression');
       assert.ok((await sample(.5))[0] < -.05);
       assert.deepEqual(await sample(1), [0, 1]);
-      const branch = rail.locator('[data-icon=routing] .branch');
-      await rail.locator('[data-icon=routing]').evaluate(el => {
-        el.style.setProperty('--sel', '.36');
-        return new Promise(requestAnimationFrame);
+      const routing = rail.locator('[data-icon=routing]');
+      await routing.click();
+      const angle = await routing.locator('.branch').evaluate(async el => {
+        const [turn] = el.getAnimations();
+        turn.pause();
+        turn.currentTime = Number(turn.effect!.getTiming().duration) * .36;
+        await new Promise(requestAnimationFrame);
+        return new DOMMatrix(getComputedStyle(el).transform).b;
       });
-      assert.ok(await branch.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).b < -.35));
+      assert.ok(angle < -.35);
       await page.emulateMedia({ reducedMotion: 'reduce' });
+      await board.click();
       assert.deepEqual(await sample(10 / 34), [0, 1]);
+      assert.equal(await rail.evaluate(el => el.getAnimations({ subtree: true }).length), 0);
       assert.deepEqual(errors, []);
     } finally {
       await browser.close();
     }
+  });
+  test('icon movement starts on change and reverses from the visible pose in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const container of ['document', 'shadow'] as const) {
+        const page = await browser.newPage({ viewport: { width: 1050, height: 810 }, reducedMotion: 'no-preference' });
+        await page.route('**/*', route => route.abort());
+        await page.setContent('<!doctype html><body style="margin:0"></body>');
+        await page.addScriptTag({ content: script });
+        await page.evaluate(pkg => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
+        await page.evaluate(container => T.mountRuntime({
+          container, width: 1050, height: 810, closed: false, hosted: true, staysOnScreen: true,
+          prepare(mock) { mock.state.folders[0].emoji = '❤️'; },
+        }), container);
+        const folder = page.locator('.folder').first();
+        const glyph = folder.locator('.folder-icon');
+        assert.equal(await glyph.evaluate(el => el.getAnimations({ subtree: true }).length), 0, 'static on mount');
+        const mark = glyph.locator('.folder-mark');
+        assert.match(await mark.evaluate(el => getComputedStyle(el).clipPath), /^path\(/);
+        const layers = await folder.evaluate(el => {
+          const rt = (window as any).__rt;
+          const id = el.getAttribute('data-folder-id');
+          rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map((f: { id: string }) =>
+            f.id === id ? { ...f, open: false, emoji: '🐟' } : f) };
+          rt.host.setState(rt.mock.state);
+          return el.querySelector('.folder-icon')!.getAnimations({ subtree: true }).map(a => (a as CSSAnimation).animationName);
+        });
+        assert.ok(layers.includes('fold-close-bo') && layers.includes('fold-close-op'), container + ' folder pieces');
+        assert.deepEqual(await mark.evaluate(el => [el.textContent, getComputedStyle(el).clipPath, getComputedStyle(el).fontSize]),
+          ['🐟', 'none', '9px'], 'non-preset symbols still render');
+        const button = page.locator('.bar-button.archive');
+        await button.hover({ position: { x: 4, y: 5 } });
+        const star = button.locator('.lb-star');
+        const start = await star.evaluate(async el => {
+          const rotation = el.getAnimations().find(a => (a as CSSTransition).transitionProperty === 'rotate')!;
+          rotation.pause();
+          rotation.currentTime = 232;
+          await new Promise(requestAnimationFrame);
+          return parseFloat(getComputedStyle(el).rotate);
+        });
+        assert.ok(start > 65 && start < 82, container + ' halfway through the turn ' + start);
+        await page.mouse.move(401, 401);
+        const end = await star.evaluate(el => {
+          const rotation = el.getAnimations().find(a => (a as CSSTransition).transitionProperty === 'rotate')!;
+          const [first, last] = (rotation.effect as KeyframeEffect).getKeyframes();
+          return [parseFloat(String(first.rotate)), parseFloat(String(last.rotate))];
+        });
+        assert.ok(Math.abs(end[0] - start) < 2 && Math.abs(end[1]) < 1, container + ' reverses without a jump ' + end);
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await button.hover();
+        assert.equal(await button.locator('.archive-icon').evaluate(el => el.getAnimations({ subtree: true }).length), 0);
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
+
+  test('drifted pins have separate, working reset and close targets in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1100, height: 820 }, reducedMotion: 'reduce' });
+      await page.route('**/*', route => route.abort());
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      await page.evaluate(pkg => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
+      for (const sidebarSide of ['left', 'right']) {
+        await page.evaluate(sidebarSide => T.mountRuntime({
+          width: 1100, height: 820, container: 'document', closed: false, hosted: true, staysOnScreen: true,
+          settings: { sidebarSide },
+          prepare(mock) {
+            const tab = mock.state.tabs[1000];
+            tab.pinnedBy = mock.state.pins[0].id;
+            tab.url += '/story';
+          },
+        }), sidebarSide);
+        const pin = page.locator('.pin.drifted').first();
+        await pin.locator('.title').dblclick();
+        assert.equal(await pin.locator('.title.m-renaming').count(), 1);
+        await page.keyboard.press('Escape');
+        assert.equal(await pin.locator('.m-renaming').count(), 0);
+        await pin.hover();
+        const reset = pin.locator('.reset'), close = pin.locator('.close');
+        const targets = await pin.evaluate(el => ['.avatar', '.reset', '.title', '.close'].map(selector => {
+          const node = el.querySelector(selector)!, box = node.getBoundingClientRect();
+          return [box.left, box.right, node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))];
+        }));
+        assert.ok(targets.every(([x, , hit], i) => hit && (!i || targets[i - 1][1] <= x)), JSON.stringify(targets));
+        await reset.click();
+        assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'resetPin').at(-1)?.[1].pinId), 'pin-1000');
+        await close.click();
+        assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'closeTab').at(-1)?.[1].tabId), 1000);
+      }
+    } finally { await browser.close(); }
   });
 }

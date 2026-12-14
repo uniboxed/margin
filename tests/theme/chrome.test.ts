@@ -530,10 +530,9 @@ for (const [name, engine] of ENGINES) {
           await more.click();
           assert.equal(await copy.isVisible(), false);
           assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'pageTool').length), 0);
-          assert.ok(await dev.evaluate(el => {
-            const track = getComputedStyle(el, '::after');
-            return parseFloat(track.width) > parseFloat(track.height);
-          }), 'the switch has room for its thumb to travel');
+          assert.equal(await dev.locator('small').innerText(), 'Off');
+          assert.equal(await dev.evaluate(el => getComputedStyle(el, '::after').content), 'none',
+            'the label and badge show state without a second switch');
         }
         await click('Developer Mode');
         const patch = () => page.evaluate(() => T.rtSent().filter(([k]) => k === 'updateSettings').at(-1)?.[1].patch);
@@ -589,6 +588,8 @@ for (const [name, engine] of ENGINES) {
         await bar.locator('[data-tool=controls]').click();
         if (id === 'arcadia') {
           assert.equal(await dev.getAttribute('aria-pressed'), 'true');
+          assert.equal(await dev.locator('small').innerText(), 'On');
+          assert.equal(await dev.locator('svg').evaluate(el => getComputedStyle(el).opacity), '1');
           assert.equal(await panel.locator('.site-pin').getAttribute('aria-label'), 'Reader');
           const unpin = panel.getByRole('button', { name: 'Unpin Reader' });
           assert.equal(await unpin.getAttribute('aria-pressed'), 'true');
