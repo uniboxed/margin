@@ -85,6 +85,10 @@ func hostedScenario() async {
   let windows = MarginWindows(pages: pages, source: source, options: .init(harness: true, alwaysFullScreen: false))
   defer { windows.closeAll() }
   let c = windows.open()
+  func buttons(_ w: MarginWindowController) -> [NSButton] {
+    [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.window.standardWindowButton($0) }
+  }
+  check("a windowed launch keeps the three standard controls", buttons(c).count == 3 && buttons(c).allSatisfy { !$0.isHidden })
   var published: [CGRect?] = []
   c.window.onPageRectChange = { published.append($0) }
   check("its window off every display, not key, the app not active",
@@ -240,16 +244,34 @@ func hostedScenario() async {
     o.harnessEnters = { macOSEnters }
     o.harnessReady = { ready }
     let w = always.open(o)
+    check("before the first entry the transparent base has no visible traffic lights, its panel is still unseen",
+          buttons(w).count == 3 && buttons(w).allSatisfy { $0.isHidden } && w.window.alphaValue == 0 && w.panel.alphaValue == 0 && !w.isShown)
     check("always full screen, its window not on the current Space yet: nothing asked (macOS would refuse it), waiting", w.fullScreenAsks == 0 && !w.isFullScreen && w.fullScreenWaits >= 1, "\(w.fullScreenAsks) \(w.fullScreenWaits)")
     w.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: w.window))
     w.windowDidBecomeMain(Notification(name: NSWindow.didBecomeMainNotification, object: w.window))
     NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
     check("its window key and main, Margin active, still not on the current Space: still nothing asked; Margin brought forward once for it, not at every event",
           w.fullScreenAsks == 0 && !w.isFullScreen && w.fullScreenForwards == 1 && w.forwardWays == [.both], "\(w.fullScreenAsks) \(w.fullScreenForwards)")
+    // The real page measures even off every display, but WebKit may suspend animation frames there.
+    // Give the controller the compositor's acknowledgement only when the test asks for it.
+    func acknowledge(_ controller: MarginWindowController) {
+      if let seq = controller.layoutMark() { controller.pageSaid("drawn", ["seq": seq]) }
+    }
+    func probes(_ controller: MarginWindowController) -> Int {
+      controller.pushed.filter { $0.hasPrefix(#"{"seq":"#) && $0.contains(#""type":"pageState""#) }.count
+    }
+    let prepared = await until(5) { w.isReady && w.layout?.mode == "fullscreen" && probes(w) == 1 }
+    acknowledge(w)
+    check("the first full-screen layout draws during the wait without advancing the real window or the host",
+          prepared && !w.isFullScreen && !w.isShown && !w.window.ignoresMouseEvents && buttons(w).allSatisfy { $0.isHidden } && w.panel.alphaValue == 0,
+          "ready \(w.isReady) layout \(String(describing: w.layout)) probes \(probes(w))")
     ready = true
     NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
     let spaceIn = await until(1, { w.isFullScreen })
     check("the Space changes and its window is on the current one: asked at once, in full screen", spaceIn && w.fullScreenAsks == 1, "\(w.fullScreenAsks)")
+    check("a matching draw is reused on entry, with the base, page and backdrop together and the controls restored",
+          w.isShown && w.window.alphaValue == 1 && w.panel.alphaValue == 1 && w.backdrop?.alphaValue == 1 &&
+            buttons(w).allSatisfy { !$0.isHidden } && probes(w) == 1, "shown \(w.isShown), probes \(probes(w))")
     NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
     w.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: w.window))
     await watch(0.8)
@@ -263,6 +285,9 @@ func hostedScenario() async {
     let lookedIn = await until(3, { quiet.isFullScreen })
     check("no event as its window comes onto the current Space: its own look (0.3 s, then doubling) asks, in full screen", asksAtOpen == 0 && lookedIn && quiet.fullScreenAsks == 1,
           "\(asksAtOpen) \(quiet.fullScreenAsks)")
+    _ = await until(4) { quiet.isReady && probes(quiet) > 0 }
+    acknowledge(quiet)
+    check("a draw after entry can finish the reveal", quiet.isShown)
 
     // macOS refuses it though everything looks right: asked again with the back-off, not in a loop, until it's in.
     macOSEnters = false
@@ -270,9 +295,43 @@ func hostedScenario() async {
     await watch(1.6)
     let refused = stubborn.fullScreenAsks
     check("macOS refuses the toggle: asked again and again with a back-off (after 1.6 s: the first ask and the looks at 0.3 and 0.9 s, not a loop), still not in", !stubborn.isFullScreen && (2...4).contains(refused), "\(refused)")
+    stubborn.showWindowedFallback()
+    check("the windowed fallback restores its buttons, the theme's controls and its visible panel",
+          await until(3, { stubborn.layout?.mode == "windowed" && stubborn.controls != nil }) && stubborn.isShown &&
+            buttons(stubborn).allSatisfy { !$0.isHidden } && stubborn.panel.alphaValue == 1 && stubborn.window.alphaValue == 1)
     macOSEnters = true
     let tookIt = await until(4, { stubborn.isFullScreen })
     check("… and in as soon as macOS takes it (never given up while its window is open)", tookIt, "\(stubborn.fullScreenAsks)")
+    check("a later successful entry after a windowed fallback keeps the page on screen",
+          await until(3, { stubborn.layout?.mode == "fullscreen" }) && stubborn.isShown && stubborn.panel.alphaValue == 1)
+    if let b = stubborn.backdrop {
+      func verify(_ first: Int, _ second: Int?, _ expected: Int?, reads: Int) -> Bool {
+        var count = 0
+        let unsafe = b.layerAboveApps { _ in
+          count += 1
+          return count == 1 ? first : second
+        }
+        return count == reads && unsafe == expected
+      }
+      check("the backdrop's confirmed order needs just one read, a transient raised layer gets one correction",
+            verify(-1, nil, nil, reads: 1) && verify(1, -1, nil, reads: 2) &&
+              b.parent === stubborn.window && b.level == MarginBackdrop.level && stubborn.backdropOff == nil)
+      check("an unsafe or unconfirmed backdrop is rejected after that correction",
+            verify(1, 0, 0, reads: 2) && verify(1, nil, 1, reads: 2))
+    } else { check("the full-screen fallback retry attached a backdrop", false) }
+
+    ready = false
+    let resized = always.open(o)
+    let firstSize = await until(5) { resized.isReady && resized.layout?.mode == "fullscreen" && probes(resized) == 1 }
+    acknowledge(resized)
+    resized.window.setFrame(ScreenGeometry.appKitRect(bigger), display: false)
+    resized.fullScreenChanged(true)
+    check("the page drawn before a resize cannot reveal the new full-screen size",
+          firstSize && !resized.isShown && resized.panel.alphaValue == 0 && buttons(resized).allSatisfy { $0.isHidden } && probes(resized) == 2)
+    let measured = await until(4) { resized.layout?.width == bigger.width }
+    acknowledge(resized)
+    check("the resized launch is shown after WebKit draws at the right size",
+          measured && resized.isShown && resized.panel.alphaValue == 1)
   }
 
   // ---- the source changed: drawn ----

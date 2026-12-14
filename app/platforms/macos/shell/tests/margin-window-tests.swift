@@ -21,7 +21,7 @@ func marginWindowTests() {
     check("Library: an out of order paint cannot go backwards", slides.accept(fast) && !slides.accept(slow))
 
     // Its first entry into full screen (issue #32): asked as its page's script starts, the window is shown only once
-    // its page is ready and has said it drew a push numbered after the entry (MarginWindowController.revealStep).
+    // its page is ready and has acknowledged the push at the final size (MarginWindowController.revealStep).
     do {
         let step = MarginWindowController.revealStep
         check("first entry: shown only once its page is ready and has asked for its hello (pushes reach it)",

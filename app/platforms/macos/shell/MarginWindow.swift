@@ -66,6 +66,22 @@ final class MarginWindow: NSWindow {
 
     var onADisplay: Bool { NSScreen.screens.contains { $0.frame.intersects(frame) } }
 
+    // AppKit can draw the title bar separately during its full-screen slide, even with the base at
+    // alpha zero. It can also replace the buttons. Restore only the ones we actually hid.
+    private var launchButtons: [NSButton] = []
+    func hideLaunchButtons() {
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = standardWindowButton(type), !button.isHidden else { continue }
+            if !launchButtons.contains(where: { $0 === button }) { launchButtons.append(button) }
+            button.isHidden = true
+        }
+    }
+
+    func restoreLaunchButtons() {
+        for button in launchButtons { button.isHidden = false }
+        launchButtons.removeAll()
+    }
+
     override func toggleFullScreen(_ sender: Any?) {
         if locksFullScreen, styleMask.contains(.fullScreen) {
             refusedToggles += 1
@@ -365,8 +381,13 @@ final class MarginBackdrop: NSWindow {
     // its glass showed the wallpaper there (2026-11-19, the second look). A window with no display (a test's): its frame.
     static func frame(window: NSRect, screen: NSRect?) -> NSRect { screen ?? window }
 
-    // Its layer as the window server has it now; nil: unread (not ordered in).
-    var serverLayer: Int? { windowNumber > 0 ? MarginWindowController.serverLayer(windowNumber) : nil }
+    // An unsafe layer to report, if the one correction on attachment didn't take.
+    func layerAboveApps(read: (Int) -> Int?) -> Int? {
+        guard windowNumber > 0, let first = read(windowNumber), first >= 0 else { return nil }
+        level = Self.level
+        let confirmed = read(windowNumber) ?? first
+        return confirmed >= 0 ? confirmed : nil
+    }
 }
 
 // The window's ground, with the page area cut out of it (MarginWindowController: Margin's window is in front of what it

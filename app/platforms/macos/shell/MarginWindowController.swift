@@ -317,8 +317,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var panelAttached = 0 // times the panel was made this window's child (once, unless macOS lost it)
     private(set) var lastResorts = 0 // the panel not key a moment after it asked: Margin made frontmost instead
     private var pageResizing = false // its page said a change of the sidebar's width began, and not yet that it's over
-    // Always full screen: its first entry (the window see-through until it's in), and the times it went back in.
-    private var enteringFirst = false
+    // While a new window is unseen, its page can already draw for full screen. Only AppKit's
+    // confirmation changes isFullScreen, the mouse, the host's placement and the window's level.
+    private var enteringFirst: Bool
     // Asked into full screen before it was ever ordered in (`show`), and not seen on its way in yet: ordered in
     // see-through and asked as before only on evidence the ask wasn't taken (`unseenAskNotTaken`).
     private(set) var askedUnseen = false
@@ -343,6 +344,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         self.id = id
         self.pages = pages
         self.options = options
+        // The ordinary off-display harness starts already in its simulated Space. Only tests
+        // supplying a transition exercise the invisible slide (off-display WebKit can suspend draws).
+        enteringFirst = options.alwaysFullScreen && (!options.harness || options.harnessEnters != nil)
         core = PageCore(pointerEvery: options.pointerEvery)
         core.configure(grace: options.loaderGrace, switchGrace: options.switchGrace, startupLabel: HostedSession.startupLabel, order: options.front == .order,
                        raised: FrontMechanism.raised.rawValue, normal: NSWindow.Level.normal.rawValue)
@@ -377,6 +381,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         content.addSubview(webView)
         panel.contentView = content
         window.locksFullScreen = options.alwaysFullScreen
+        if enteringFirst {
+            window.hideLaunchButtons()
+            setAlpha(0)
+        }
         window.delegate = self
         // Said, not left to the default (which passes the pointer through fully transparent pixels). The base takes
         // the mouse only windowed (its buttons, where the panel lets the pointer through: `pointerMoved`).
@@ -444,10 +452,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // after the page had drawn; asked at its hello, about 0.45 s sooner, the page's own drawing then under the slide).
     // Or when it's drawn, or its time to be shown has come, if that's first.
     private func enterFirst(_ why: String) {
-        guard options.alwaysFullScreen, !options.harness, !isClosed, !isFullScreen, !enteringFirst, !firstAsked else { return }
-        enteringFirst = true
+        guard enteringFirst, !options.harness, !isClosed, !isFullScreen, !firstAsked else { return }
+        firstAsked = true
         Diagnostics.note("Margin's window \(id): into full screen before it's seen (\(why))")
-        setAlpha(0)
         // Asked before it's ever ordered in: macOS makes its full-screen Space at once and the window zooms into it,
         // nothing of it on the Desktop first. Ordered in first (see-through), Margin's activation had Stage Manager
         // move the person's windows aside into its strip before the slide (Tirth, 2026-11-25). AppKit takes the ask
@@ -458,50 +465,83 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // see-through and asked as before. (Asked as the window was made, its page not drawn yet, and shown as it
         // entered, its first frame at its new size showed plain white for 66-100 ms, 2026-11-25: so it's shown only
         // once its page is drawn at that size, `revealIfDrawn`.)
-        activate("its first entry into full screen")
-        firstAsked = true
         askedUnseen = true
+        activate("its first entry into full screen")
         lastAskAt = Date()
         enterFullScreen()
         StartTrace.mark("full screen asked")
         Diagnostics.note("Margin's window \(id): its first ask, before it's ordered in")
         lookAgain()
         DispatchQueue.main.asyncAfter(deadline: .now() + options.fullScreenWithin) { [weak self] in
-            guard let self, !self.isClosed, !self.isFullScreen, self.window.alphaValue == 0 else { return }
+            guard let self, !self.isClosed, !self.isFullScreen, self.enteringFirst else { return }
             Diagnostics.warn("Margin's window \(self.id): not in full screen within \(Int(self.options.fullScreenWithin)) s (\(self.fullScreenState)): shown as it is, and asked until it's in")
             self.unseenAskNotTaken("not in within \(Int(self.options.fullScreenWithin)) s") // (ordered in first, if it never was)
-            self.revealing = false
-            self.setAlpha(1)
-            self.isShown = true
+            self.showWindowedFallback()
         }
     }
 
-    // In full screen for the first time (`fullScreenChanged`), shown only once its page is drawn at that size: its page
-    // ready, then a push numbered after the resize (its card's state again: nothing changes) and its page's word that
-    // it drew it (page/drawn.rs: two frames after). Until then the full-screen Space's own black, never the panel's
-    // fill or a frame of the page at its size before. Not drawn within `showWithin` of its entry: shown as it is, said.
+    // A refused first entry can still be retried. The visible window needs its real mode and buttons meanwhile.
+    func showWindowedFallback() {
+        guard enteringFirst, !isFullScreen, !isClosed else { return }
+        enteringFirst = false
+        revealMark = nil
+        push(#"{"type":"windows","list":"# + windowsJSON + "}")
+        setAlpha(1)
+        isShown = true
+        placeButtons()
+    }
+
+    // Ask for the existing two-frame acknowledgement during the slide if the theme has measured
+    // the full-screen layout at the actual new size. A windowed or stale frame never qualifies.
     private var revealing = false
     private var revealMark: UInt64?
     private var showAfterReveal = false
+
+    private var atLaunchSize: Bool {
+        guard let layout, layout.mode == "fullscreen", webView.window === panel,
+              webView.bounds.size == window.frame.size, panel.frame.size == window.frame.size else { return false }
+        return MarginWindowGeometry.measuredAt(layout, window.frame.size)
+    }
+
+    private func prepareFirstFrame() {
+        guard enteringFirst, asked, !isClosed else { return }
+        guard atLaunchSize else { revealMark = nil; return }
+        guard revealMark == nil else { return }
+        if !options.harness {
+            guard window.styleMask.contains(.fullScreen), window.isVisible, let screen = window.screen,
+                  MarginWindowGeometry.fullScreenArea(screen).size == window.frame.size else { return }
+        }
+        // WebKit can suspend animation frames in an unordered panel. Only join the already ordered
+        // parent, still invisible, never order the base onto the desktop to start drawing.
+        if panel.parent !== window { attachPanel("drawing its first full-screen frame") }
+        guard panel.parent === window, panel.isVisible else { return }
+        revealMark = probeFirstFrame()
+    }
+
+    private func probeFirstFrame() -> UInt64? {
+        let before = core.drawnMark
+        pushLayout(pageStateJSON)
+        return core.drawnMark > before ? core.drawnMark : nil
+    }
+
+    // Shown only after entry and readiness. Without a matching early draw, use the same post-entry
+    // probe as before. The showWithin deadline still bounds a stopped or slow page.
     private func revealIfDrawn() {
         guard revealing, !isClosed else { return }
         switch Self.revealStep(ready: isReady, asked: asked, mark: revealMark, drawnThrough: { core.drawnThrough($0) }) {
         case .wait:
             return
         case .probe:
-            let before = core.drawnMark
-            pushLayout(pageStateJSON)
             // (Not numbered: nothing to wait for, shown now.)
-            revealMark = core.drawnMark > before ? core.drawnMark : 0
+            revealMark = probeFirstFrame() ?? 0
             revealIfDrawn()
         case .show:
             reveal()
         }
     }
     enum RevealStep: Equatable { case wait, probe, show }
-    // What a window waiting to be shown in full screen does next (the tests read it): its page not ready, or not asked
-    // for its hello yet (no push reaches it): wait; ready, no probe pushed yet: push one (`mark` nil); pushed: shown
-    // once the page said it drew it (a mark of 0: none was numbered, shown now), else wait.
+    // Wait for the page's hello and readiness, then its draw. A matching draw during the slide
+    // suffices. With no usable probe, ask now (a mark of 0 means none was numbered).
     static func revealStep(ready: Bool, asked: Bool, mark: UInt64?, drawnThrough: (UInt64) -> Bool) -> RevealStep {
         guard ready, asked else { return .wait }
         guard let mark else { return .probe }
@@ -527,6 +567,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if window.alphaValue != a { window.alphaValue = a }
         if panel.alphaValue != a { panel.alphaValue = a }
         if let backdrop, backdrop.alphaValue != a { backdrop.alphaValue = a }
+        if a == 1 { window.restoreLaunchButtons() }
     }
 
     // The panel over this window, its child, at its frame and level (what AppKit keeps: in its Space, moving with it,
@@ -538,6 +579,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Its page out while it was hidden, and it's visible now: back in, whatever told it. The occlusion change does too.)
         if pageOut, visible() { pageIn(why) }
         guard !isClosed, window.isVisible || options.harness else { return }
+        if enteringFirst || revealing { setAlpha(0) }
         let frame = window.frame
         if panel.frame != frame { panel.setFrame(frame, display: false) }
         if panel.level != window.level { panel.level = window.level }
@@ -604,8 +646,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             window.addChildWindow(b, ordered: .below)
             Diagnostics.warn("Margin's window \(id): its backdrop wasn't in Margin's Space (\(why)): made its child again there")
         }
-        // Below every normal window, as the window server has it, or never used again by this window.
-        if let layer = b.serverLayer, layer >= 0 {
+        // When joining a window that has already been raised, the server can still report the
+        // parent's level even though AppKit reports the requested one. Reassert it once. After an
+        // unsafe read, keep the backdrop only with positive confirmation that it is below the apps.
+        if let layer = b.layerAboveApps(read: serverLevel) {
             window.removeChildWindow(b)
             b.orderOut(nil)
             backdropOff = "its layer \(layer) (\(why))"
@@ -1409,6 +1453,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // The window's buttons where the theme draws its window controls (AppKit's own place when it draws none).
     func placeButtons() {
+        if enteringFirst || revealing { return window.hideLaunchButtons() }
         guard let controls, !isFullScreen,
               let close = window.standardWindowButton(.closeButton), let mini = window.standardWindowButton(.miniaturizeButton),
               let zoom = window.standardWindowButton(.zoomButton), let bar = close.superview else { return }
@@ -1865,9 +1910,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // ---- the window ----
 
-    var mode: String { isFullScreen ? "fullscreen" : "windowed" }
+    private var drawsFullScreen: Bool { isFullScreen || enteringFirst }
+    var mode: String { drawsFullScreen ? "fullscreen" : "windowed" }
     // (The core's: page/push.rs `windows_list`.)
-    var windowsJSON: String { PageCore.windowsList(window: id, fullScreen: isFullScreen, focused: window.isKeyWindow || panel.isKeyWindow) }
+    var windowsJSON: String { PageCore.windowsList(window: id, fullScreen: drawsFullScreen, focused: window.isKeyWindow || panel.isKeyWindow) }
 
     func fullScreenChanged(_ on: Bool) {
         guard on != isFullScreen else { return }
@@ -1886,8 +1932,16 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             retryTimer = nil
             retry.entered()
             waitingSaid = nil
+            if enteringFirst, panel.parent !== window || !panel.isVisible { revealMark = nil }
             attachPanel("in full screen")
             if enteringFirst {
+                if let mark = revealMark {
+                    if isReady, atLaunchSize, mark == core.drawnMark, core.drawnThrough(mark) {
+                        StartTrace.mark("its first full-screen layout drawn during the slide")
+                    } else {
+                        revealMark = nil
+                    }
+                }
                 enteringFirst = false
                 revealing = true
                 revealIfDrawn()
@@ -2115,6 +2169,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func windowDidChangeScreen(_ notification: Notification) { displayChanged("its window moved to another display") }
 
     func windowDidResize(_ notification: Notification) {
+        if (enteringFirst || revealing) && panel.frame.size != window.frame.size { revealMark = nil }
         if panel.frame != window.frame { panel.setFrame(window.frame, display: true) }
         // (Out of its window, its page follows the size all the same: laid out at it when it's back.)
         if pageOut, let content = panel.contentView, webView.frame != content.bounds { webView.frame = content.bounds }
@@ -2186,7 +2241,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         Diagnostics.note("Margin's window \(id): its page back in its window (\(why))")
     }
     func windowDidMove(_ notification: Notification) { if panel.frame != window.frame { panel.setFrame(window.frame, display: false) }; updatePage() }
-    func windowWillEnterFullScreen(_ notification: Notification) { willEnterAt = Date(); StartTrace.mark("macOS's slide begins (will enter full screen)") }
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        if enteringFirst { window.hideLaunchButtons() }
+        willEnterAt = Date()
+        StartTrace.mark("macOS's slide begins (will enter full screen)")
+    }
     func windowDidEnterFullScreen(_ notification: Notification) { willEnterAt = nil; StartTrace.mark("its window in full screen"); fullScreenChanged(true) }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
         willEnterAt = nil
@@ -2648,6 +2707,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
             guard taken else { return }
+            if enteringFirst { prepareFirstFrame() }
             // (Not each frame of a drag of the sidebar's edge: its last layout, once it's let go.)
             if hosting, !pageResizing, let layout {
                 let said = "\(layout.mode) \(Int(layout.left))/\(Int(layout.top))/\(Int(layout.right))/\(Int(layout.bottom)) in \(Int(layout.width))×\(Int(layout.height))"
@@ -2757,6 +2817,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         cover.endNow()
         isReady = false
         asked = false
+        revealMark = nil
         sidebarResizing(false)
         pages.ready { [weak self] in self?.loadPage() }
     }
