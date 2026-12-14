@@ -66,6 +66,20 @@ for (const [name, engine] of ENGINES) {
           const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
           assert.equal(await ev(() => document.querySelectorAll('m-quick-bar button').length), 0, 'no bar: nothing drawn');
           await ev(({ b, p }) => { (window as any).bar.names(p); (window as any).bar.height(52); (window as any).bar.show(b); }, { b: BAR, p: PROFILES });
+          assert.deepEqual(await ev(() => {
+            const button = document.querySelector('m-quick-bar button')!;
+            const style = document.createElement('style');
+            style.textContent = 'm-quick-bar button { transition: background-color 2s 1s !important }';
+            document.head.append(style);
+            const timing = () => getComputedStyle(button).transitionDelay;
+            const before = timing();
+            (window as any).bar.instantHighlights(true);
+            const instant = timing();
+            (window as any).bar.instantHighlights(false);
+            const after = timing();
+            style.remove();
+            return [before, instant, after, button.isConnected];
+          }), ['1s', '0s', '1s', true], 'change the timing on the live bar without replacing its buttons');
           const root = id === 'default' ? '.qb-root' : '.quick-bar-root';
           const bar = id === 'default' ? '.qb-bar' : '.quick-bar';
           const sel = id === 'default'

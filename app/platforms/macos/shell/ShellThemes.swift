@@ -138,6 +138,15 @@ final class FolderWatch {
 }
 
 extension Shell {
+    // Check the same stored copy that Share will upload, including when another
+    // theme is currently drawn. Only a local theme can be shared.
+    func shareableTheme(_ id: String) -> String? {
+        guard ThemeStore.idOK(id),
+              let entry = userThemes.store.list().first(where: { $0["id"] as? String == id }),
+              entry["store"] == nil else { return nil }
+        return userThemes.store.message(id)
+    }
+
     // A Margin window's page asked (the core's `theme` route): its replies go to that window's page; a theme chosen is
     // set in Margin's own settings, as Settings' Theme choice sets it.
     func themeAsked(_ name: String, _ payload: JSONObject, window: Int?) {
@@ -209,8 +218,7 @@ extension Shell {
             // One of the person's themes (a copy or linked, never one from the store) uploaded as it's stored.
             guard let id = arg["id"] as? String, ThemeStore.idOK(id) else { return }
             let key = "themeShare:\(id)"
-            guard let entry = userThemes.store.list().first(where: { $0["id"] as? String == id }), entry["store"] == nil,
-                  let message = userThemes.store.message(id) else {
+            guard let message = shareableTheme(id) else {
                 return reply(storeResult(key, ["ok": false, "message": "Only a theme of your own can be shared."]))
             }
             Task { [weak self] in

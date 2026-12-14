@@ -299,6 +299,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   let switchAskedAt = 0;
   let lastShownAt = doc.hidden ? 0 : Date.now();
   let firstRender = true;
+  let instantHighlights = false;
   const onVisibility = () => { if (!doc.hidden) lastShownAt = Date.now(); };
   doc.addEventListener('visibilitychange', onVisibility);
   offs.push(() => doc.removeEventListener('visibilitychange', onVisibility));
@@ -385,7 +386,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // (A space's picture loaded, or failed: drawn again.)
   const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); } });
   const viewOptions: ViewOptions = {
-    controlHints: !!host.appWindow && PACKAGE_THEMES.includes(themeInfo.id),
+    controlHints: !!host.appWindow,
     sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
     onAction: (name, arg, info) => { themeClick(name, arg, info); },
     onInput: (name, value) => { for (const b of list) b.onInput?.(name, value); },
@@ -938,6 +939,14 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       view.holdLauncher = holdLauncher;
       view.update(vm);
       if (moving) motion.after();
+    }
+    const instant = raw?.settings?.instantHighlights === true;
+    if (instant !== instantHighlights) {
+      const root = view.rootElement();
+      if (root) {
+        root.toggleAttribute('m-instant-highlights', instant);
+        instantHighlights = instant;
+      }
     }
     // The loader and page covers measure the content below this render's toolbar.
     followToolbar(vm);

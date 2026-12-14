@@ -1068,6 +1068,11 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get windows() { return windows; },
     /** Margin.app's index of imported themes. */
     get userThemes() { return (platform.features as any).userThemes; },
+    shareCSS: appWindow && platform.os === 'mac' ? async (id: string) => {
+      if (!USER_THEME_ID.test(id)) return;
+      const css = await send('theme.shareCSS', { id });
+      return typeof css === 'string' ? css : undefined;
+    } : undefined,
     get themeStore() { return (platform.features as any).themeStore; },
     perform(name: string, arg: any) {
       switch (name) {

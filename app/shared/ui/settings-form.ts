@@ -184,6 +184,11 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     value: sideShown,
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
   }));
+  list.push(field({
+    id: 'instantHighlights', kind: 'toggle', label: 'Instant highlights',
+    help: 'Skip transitions on tabs, menu rows and buttons in every theme. Leave off to use the theme’s timing.',
+    checked: s.instantHighlights === true,
+  }));
   if (f.haptics) {
     const swipeFeedback = swipeFeedbackSetting(s.swipeFeedback);
     list.push(field({

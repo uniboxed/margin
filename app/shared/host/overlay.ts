@@ -23,7 +23,8 @@
 // draws the window's buttons and its drag regions (`chrome`), a layer over the whole window (the palette's) takes the
 // pointer there (hitRects keepEqual), it never says it's reconnecting to a browser, and with
 // no theme package from the app it draws Arcadia, bundled beside it, as its own (no notice: nothing failed).
-import { hoverAttribute, markHover, withHoverAttr } from '../ui/hover-marks.ts';
+import { hoverAttribute, markHover } from '../ui/hover-marks.ts';
+import { prepareControlRules } from '../ui/control-rules.ts';
 import { panelAt } from '../ui/panel-root.ts';
 import { createRuntime } from '../ui/runtime.ts';
 import { createGestureMotion } from '../ui/gesture-motion.ts';
@@ -31,6 +32,7 @@ import { PACKAGE_THEMES } from '../ui/themes/packages.ts';
 import { loadTheme, encodeStoredTheme } from '../ui/theme-loader.ts';
 import { themeOwnSettings, wantsSystemMaterials } from '../ui/theme-schema.ts';
 import { readThemeFile } from '../ui/theme-import.ts';
+import { motionSummary } from '../ui/theme-motion.ts';
 import { createPreviewBar } from '../ui/theme-preview.ts';
 import { storeKey, storeWords } from '../ui/settings-form.ts';
 import { chromeRects, cornerFill, createAppHost, hitRects, sidebarFixed } from '../ui/host-app.ts';
@@ -235,7 +237,7 @@ function hoverAt(x: unknown, y: unknown, refresh = false) {
   const hostAtPoint = valid ? document.elementFromPoint(hoverX, hoverY) : null;
   const panel = hostAtPoint && panelAt(hostAtPoint);
   if (panel && !preparedPanels.has(panel)) {
-    for (const sheet of panel.styleSheets) withHoverAttr(sheet.cssRules);
+    for (const sheet of panel.styleSheets) prepareControlRules(sheet.cssRules);
     panel.addEventListener('scroll', queueScroll, { capture: true, passive: true });
     preparedPanels.add(panel);
   }
@@ -410,7 +412,13 @@ const REVEAL_ZONE_MAX = 24;
 // session's recording 2026-11-07 2:11), and a moment after any change (an animation that ends unheard).
 let hitsLater: Timer | 0 = 0;
 function hitsAfter(ms: number) { clearTimeout(hitsLater); hitsLater = setTimeout(hitsSoon, ms); }
+// A sweep over animated buttons can finish/cancel a fill on every move.
+// These properties never change a control's hit area. Keep measuring after
+// geometry, transform, visibility and unknown transitions as before.
+const paintOnly = new Set(['background-color', 'color', 'outline-color', 'text-decoration-color',
+  'border-top-color', 'border-right-color', 'border-bottom-color', 'border-left-color', 'text-shadow', 'box-shadow']);
 for (const type of ['transitionend', 'transitioncancel', 'animationend']) addEventListener(type, e => {
+  if (e instanceof TransitionEvent && paintOnly.has(e.propertyName)) return;
   if (!(e.target instanceof Element && e.target.matches('m-tool-hint, .chip-tip'))) hitsSoon();
 }, true);
 // The space the sidebar shows, told to the app when it changes (its window's, by the view model: theme-blind), for the
@@ -696,12 +704,12 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
   });
   // (Margin.app's holes as last said: the new runtime's background cut there too.)
   if (groundHoles) runtime.groundHoles(groundHoles);
-  if (host.windowHover) {
+  if (host.windowHover || runtime.view.options.controlHints) {
     for (const sheet of runtime.view.sheets ?? []) {
-      try { withHoverAttr(sheet.cssRules); } catch { /* An unreadable sheet keeps its native selectors. */ }
+      try { prepareControlRules(sheet.cssRules, !!host.windowHover, runtime.view.options.controlHints); } catch { /* An unreadable sheet keeps its native selectors. */ }
     }
-    hoverChain = markHover(hoverChain, null);
   }
+  if (host.windowHover) hoverChain = markHover(hoverChain, null);
   const root = runtime.view.rootElement();
   // The pointer over the page slot is the page's (the app lets it through); what the theme draws there keeps it.
   root?.setAttribute('m-passthrough', '');
@@ -1349,7 +1357,8 @@ async function themeFile(msg: any) {
   const shown = await (mounting = mounting.then(() => mount(message, { preview: true })));
   if (!shown || preview.pkg !== read.pkg) return;
   const installed = (host?.userThemes ?? []).find((e) => e?.id === m.id);
-  preview.bar.show({ name: m.name, version: m.version, author: m.author, replaces: installed && installed.version !== m.version ? String(installed.version) : null });
+  preview.bar.show({ name: m.name, version: m.version, author: m.author, motion: motionSummary(read.pkg.css),
+    replaces: installed && installed.version !== m.version ? String(installed.version) : null });
   setKeys(true);
   hitsSoon();
   importStatus(read.removed.length ? `Previewing. Margin removed: ${read.removed.join('; ')}.` : 'Previewing. Use it or cancel from the bar at the top.');
@@ -1399,7 +1408,8 @@ async function linkedChanged(msg: any) {
   host?.perform('theme.save', { value: stored, link: id });
   const at = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
   log('note', `linked folder: stored again (${Object.keys(read.pkg.files).length} files, ${read.removed.length} kind(s) of thing removed)`);
-  themeStatus('themeLink', read.removed.length ? `Drawn at ${at}. Margin removed: ${read.removed.join('; ')}.` : `Drawn at ${at}.`);
+  const changes = read.removed.length ? `Margin removed: ${read.removed.join('; ')}.` : '';
+  themeStatus('themeLink', [`Drawn at ${at}.`, changes, motionSummary(read.pkg.css)].filter(Boolean).join(' '));
 }
 /** No package for the theme came in time: the theme from before back, and why. */
 function saveUnanswered(id: string) {

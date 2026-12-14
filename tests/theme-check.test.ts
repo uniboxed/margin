@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkTheme } from '../scripts/check-theme.ts';
+import { packTheme } from '../scripts/pack-theme.ts';
 
 const PIXEL = fileURLToPath(new URL('../app/shared/ui/themes/pixel/', import.meta.url));
 
@@ -28,6 +29,19 @@ test('theme:check: a usable folder passes with its words; what isn\'t a package\
     assert.equal(r.ok, true, r.errors.join('; '));
     assert.deepEqual([r.manifest?.id, r.manifest?.name], ['my-pixel', 'Pixel']);
     assert.ok(r.left.includes('notes.psd'), `left out: ${r.left}`);
+  } finally { done(); }
+});
+
+test('theme:check and theme:pack give the same advice and keep intentional motion', () => {
+  const { dir, done } = copy(d => writeFileSync(join(d, 'theme.css'),
+    'button { transition: background-color .2s ease .1s; }\nbutton:hover { animation: glow 1s infinite; }'));
+  try {
+    const result = checkTheme(dir);
+    assert.ok(result.ok, result.errors.join('; '));
+    assert.deepEqual(result.motion.map(n => [n.reason, n.line]), [['delay', 1], ['loop', 2]]);
+    const packed = packTheme(dir);
+    assert.ok(packed.bytes.length);
+    assert.deepEqual(packed.motion, result.motion);
   } finally { done(); }
 });
 

@@ -14,7 +14,8 @@
 // - **Hover**: `[m-hover]` on what's under the pointer as the app says it (`hover`; ui/hover-marks.ts): the bar's panel
 //   is never key, and WebKit's own :hover sticks in a window that isn't (picture in picture's finding, PipPanel.swift).
 import { View } from './render.ts';
-import { hoverMarks, withHoverAttr } from './hover-marks.ts';
+import { hoverMarks } from './hover-marks.ts';
+import { prepareControlRules } from './control-rules.ts';
 
 export type QuickBarSpace = { id: string, name: string, emoji?: string, color?: string };
 export type QuickBar = {
@@ -169,7 +170,7 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
     onAction: (name, arg) => press(name, arg),
   });
   // This page never takes the keys. Ignore the :hover left by the last click.
-  if (part) for (const sheet of theme?.sheets ?? []) withHoverAttr(sheet.cssRules);
+  if (part) for (const sheet of theme?.sheets ?? []) prepareControlRules(sheet.cssRules);
   const hover = hoverMarks(doc);
   const draw = () => {
     view.update({ quickBar: quickBarModel(bar, { profiles, menuOpen, copied, focused }) });
@@ -197,6 +198,7 @@ export function createQuickBar({ doc, theme = null, perform, resize = () => {}, 
   // A scroll can put a different space under an unmoving pointer.
   doc.addEventListener('scroll', hover.refresh, { capture: true, passive: true });
   return {
+    instantHighlights(on: boolean) { doc.documentElement.toggleAttribute('m-instant-highlights', on); },
     /** The core's bar for it (null: gone). */
     show(next: QuickBar | null) {
       if (!next || next.quickId !== bar?.quickId) hover.at();

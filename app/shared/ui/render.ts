@@ -43,8 +43,18 @@ export const HINT_STYLE = `
 :where(m-tool-hint){position:fixed;z-index:2147483632;pointer-events:none;box-sizing:border-box;width:max-content;max-width:min(260px,100vw - 10px);max-height:calc(100vh - 10px);overflow:hidden;overflow-wrap:anywhere;white-space:normal;padding:5px 9px;border-radius:7px;font:12px system-ui;text-align:center;background:Canvas;color:CanvasText;box-shadow:0 2px 10px #0003,0 0 0 1px #8885}
 :where(m-tool-hint kbd){margin-left:6px;font:inherit;opacity:.8}
 `;
+const CONTROL = '[m-instant-highlights] :is(button,a,input,select,textarea,summary,m-chrome-button,' +
+  '[role=button],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=switch],[role=treeitem],[data-highlight])';
 const BASE_CSS = `
 ${CARD_CUT_CSS}
+/* Apply on both entry and exit. The first layer lets this user preference
+   win over a theme's important transitions, including transition: all.
+   Descendant artwork, keyframes and the popup itself keep their motion. */
+@layer margin-input {
+  ${CONTROL},${CONTROL}::before,${CONTROL}::after {
+    transition:none!important
+  }
+}
 :where([m-sidebar-side="left"]){--m-toward-page:1;--m-toward-sidebar:-1}
 :where([m-sidebar-side="right"]){--m-toward-page:-1;--m-toward-sidebar:1}
 m-page{display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
@@ -503,7 +513,7 @@ function compileBlock(nodes: ChildNode[], ctx: CompileCtx, locals: Set<string>):
           const g = guardText(value);
           if (g.removed) { ctx.warn?.(`static ${a} in a guarded part, not shown: ${JSON.stringify(g.removed.slice(0, 60))}`); value = g.text; if (!value) continue; }
         }
-        // Bind after the text guard, once when compiling the bundled UI.
+        // Bind after the text guard, once when compiling the desktop UI.
         // WebKit's separate title timer cannot be dismissed by a host leave.
         if (ctx.controlHints && (a === 'title' || a === 'm-attr:title')) {
           const bound = a === 'm-attr:title';

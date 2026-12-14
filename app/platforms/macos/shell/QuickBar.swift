@@ -268,7 +268,8 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     func pageHello() -> String {
         let theme = owner?.theme() ?? "null"
         let profiles = owner?.profiles() ?? "null"
-        return #"{"theme":\#(theme),"profiles":\#(profiles)}"#
+        let instant = owner?.instantHighlights() == true
+        return #"{"theme":\#(theme),"profiles":\#(profiles),"instantHighlights":\#(instant)}"#
     }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject { ["ok": false, "error": "not a request of this page"] }
@@ -513,6 +514,12 @@ final class QuickBars {
     var sky: () -> SkyLight? = { nil }
     // The theme package its page draws with (JSON; nil: Arcadia), and Margin's profiles' names (JSON).
     var theme: () -> String? = { nil }
+    var instantHighlights: () -> Bool = { false }
+    func highlightsChanged() {
+        guard !bars.isEmpty else { return }
+        let message = #"{"type":"quickBarHighlights","instant":\#(instantHighlights())}"#
+        for bar in bars.values { bar.push(message) }
+    }
     var profiles: () -> String = { "null" }
     // Its buttons for the core: `quickBar.close`, `quickBar.copy`, `quickBar.open` (and its space).
     var perform: ((String, String, JSONObject) -> Void)?

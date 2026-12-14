@@ -1,8 +1,9 @@
-// The theme packer's motion notes (scripts/theme-motion.ts): animation that re-runs layout each frame.
+// Motion advice shared by the theme tools, preview and Share.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { motionAdvice, motionNotes } from '../scripts/theme-motion.ts';
+import { motionSummary } from '../app/shared/ui/theme-motion.ts';
 
 test('motion: transitions and keyframes of layout properties are noted, with their lines', () => {
   const css = [
@@ -21,14 +22,53 @@ test('motion: transitions and keyframes of layout properties are noted, with the
     [4, 'transition', 'all'],
     [5, 'animation', 'height'],
     [5, 'animation', 'margin-left'],
+    [8, 'transition', 'box-shadow'],
   ]);
   assert.match(motionAdvice(motionNotes(css))[0], /^ {2}theme\.css:1: a transition of `left`: .*`transform`/);
 });
 
 test('motion: the built-in themes animate layout only where it\'s deliberate', () => {
-  const notes = (id: string) => motionNotes(readFileSync(new URL(`../app/shared/ui/themes/${id}/theme.css`, import.meta.url), 'utf8'));
+  const notes = (id: string) => motionNotes(readFileSync(new URL(`../app/shared/ui/themes/${id}/theme.css`, import.meta.url), 'utf8')).filter(n => n.reason === 'layout');
   assert.deepEqual(notes('neubrutalism'), []);
   assert.deepEqual(notes('pixel'), [], 'the playing bars scale, not grow');
   // (Arcadia's card edge used to follow the sidebar by its left side; with Margin's own window the sidebar stays docked.)
   assert.deepEqual(notes('arcadia'), []);
+});
+
+test('motion: list timing, nested hovers, keyframes, delayed fills and continuous effects', () => {
+  const css = [
+    '/* transition: width 1s; */',
+    '.row { transition: 100ms cubic-bezier(.1,0,.2,1) background-color 20ms, transform 1s; }',
+    '@media (hover: hover) { .row { &:hover { transition: transform .2s 40ms; } } }',
+    'button:hover { animation: pop 80ms steps(4, start) .4s; }',
+    '.shade { transition-property: opacity, backdrop-filter; }',
+    'a { transition-delay: 0s, 2ms; }',
+    '.spin { animation: 1s linear infinite turn, appear 2s; }',
+    '.caption { animation-iteration-count: infinite; }',
+    '@keyframes change { 0% {box-shadow: none} 50% {filter: blur(2px)} to {box-shadow: none} }',
+    '.x { transition: 2s ease; }',
+    '@media (hover:hover) { .slide { transition: transform 100ms 10ms; } }',
+  ].join('\r\n');
+  const notes = motionNotes(css);
+  assert.deepEqual(notes.map(n => [n.line, n.reason, n.property]), [
+    [2, 'delay', 'transition-delay'], [3, 'delay', 'transition-delay'], [4, 'delay', 'animation-delay'],
+    [5, 'paint', 'backdrop-filter'], [6, 'delay', 'transition-delay'], [7, 'loop', 'infinite'],
+    [8, 'loop', 'infinite'], [9, 'paint', 'box-shadow'], [9, 'paint', 'filter'], [10, 'layout', 'all'],
+  ]);
+  assert.match(motionSummary(css), /delayed feedback.*looping animations.*line 2/);
+  assert.ok(motionAdvice(notes).every(line => /theme\.css:\d+:/.test(line)));
+});
+
+test('motion: no false warnings for strings, static effects, finite icons or immediate transitions', () => {
+  const css = [
+    '.row { content: "transition: width 2s"; box-shadow: 0 3px 7px; filter: blur(2px); }',
+    '.row:hover { transition: background .2s 0ms, transform 500ms -30ms; animation: bounce 1s ease; }',
+    '.row { transition: all 0s; animation: none; transition-property: color, transform; }',
+    '.icon { transition: opacity var(--duration, 80ms), transform 100ms steps(2, start); }',
+    '.gesture.done { transition: opacity 200ms ease 160ms, translate 300ms ease; }',
+    '/* .other:hover { transition-delay: 1s; } */',
+    '@media (prefers-reduced-motion: reduce) { .x { animation: none !important; transition: none } }',
+  ].join('\n');
+  assert.deepEqual(motionNotes(css), []);
+  assert.equal(motionSummary(css), '');
 });

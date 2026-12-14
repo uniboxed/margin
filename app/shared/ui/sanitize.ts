@@ -440,7 +440,7 @@ const SLOT_ELEMENTS = new Set(['m-palette', 'm-notice', 'm-menu', 'm-editor', 'm
 export const GUARDED_SLOTS = Object.freeze(['m-menu', 'm-notice', 'm-editor', 'm-prompt', 'm-settings', 'm-page-loader', 'm-toast', 'm-preview', 'm-quick-bar', PICKER_SLOT]);
 // Attributes whose value is shown (a tooltip, a placeholder, an image's
 // stand-in) or spoken (a screen reader's label).
-export const TEXT_ATTRS = Object.freeze(['title', 'alt', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription',
+export const TEXT_ATTRS = Object.freeze(['title', 'data-help', 'alt', 'placeholder', 'aria-label', 'aria-description', 'aria-roledescription',
   'aria-valuetext', 'aria-placeholder', 'aria-braillelabel', 'aria-brailleroledescription']);
 const GUARDED_PART_SET: Set<string | undefined> = new Set(GUARDED_PARTS); // (asked of a template with no part too)
 const GUARDED_SLOT_SET = new Set(GUARDED_SLOTS);

@@ -86,6 +86,8 @@ final class DataSetWindowSource {
     // A setting was kept (any of `updateSettings`/`updateThemeSettings`): the session tells the core, whose copies'
     // page features follow Margin's own settings (core session/page_settings.rs).
     var onSettings: (() -> Void)?
+    // Quick windows draw independently of the full settings page.
+    var onHighlights: (() -> Void)?
     // The theme chosen in Margin's own Settings (nil: none chosen).
     var chosenTheme: String? { drawnSettings["theme"] as? String }
 
@@ -142,6 +144,7 @@ final class DataSetWindowSource {
         edits += 1
         onChange?()
         onKeys?()
+        onHighlights?()
     }
 
     // What each draw of the library's takes: the settings, with each theme's own under `themes`, and the site icons.
@@ -200,7 +203,10 @@ final class DataSetWindowSource {
         edits += 1
         onChange?()
         onSettings?()
-        if type == "updateSettings" { onKeys?() }
+        if type == "updateSettings" {
+            onKeys?()
+            if (payload["patch"] as? JSONObject)?["instantHighlights"] != nil { onHighlights?() }
+        }
         return nil
     }
 }
@@ -251,6 +257,11 @@ extension Shell {
         let windows = MarginWindows(pages: pages, source: source, options: o)
         windows.theme = { [weak self] _, own in self?.hostedTheme(spaceTheme: own) }
         windows.themes = { [weak self] in self?.themesListJSON ?? "[]" }
+        windows.shareCSS = { [weak self] id in
+            guard let message = self?.shareableTheme(id),
+                  let theme = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? JSONObject else { return nil }
+            return theme["css"] as? String
+        }
         windows.profiles = { [weak self] in self?.profilesJSON() ?? "null" }
         windows.background = { [weak self] type, payload in await self?.performBackground(type, payload) ?? ["ok": false, "error": "Pictures aren’t available here."] }
         windows.browser = options.lastBrowser()
@@ -259,6 +270,8 @@ extension Shell {
         // (The quick windows' bars, QuickBar.swift: the theme and the profiles' names their page draws with, their
         // buttons for the core (margin-core session/quick.rs), their windows never the host's.)
         let bars = windows.quickBars
+        bars.instantHighlights = { [weak self] in self?.hostedSettings?.drawnSettings["instantHighlights"] as? Bool == true }
+        hostedSettings?.onHighlights = { [weak bars] in bars?.highlightsChanged() }
         bars.sky = { [weak self] in self?.skyLight }
         bars.excluded = { [weak self] in Set(self?.host?.hosts.values.map(\.window) ?? []) }
         bars.theme = { [weak windows] in

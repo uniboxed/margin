@@ -107,6 +107,10 @@ func storeScenario() async {
   let store = shell.userThemes.store
   let id = "e2e-shared"
   let entry = { store.list().first { $0["id"] as? String == id } }
+  check("instant highlights start off", !made.quickBars.instantHighlights())
+  _ = made.source.perform("updateSettings", ["patch": ["instantHighlights": true]])
+  let enabled = await waitPage(c.webView, "return !!document.querySelector('[m-instant-highlights]')")
+  check("the window and a new quick bar read the same preference", enabled && made.quickBars.instantHighlights())
   let status = { (key: String) async -> String in await js(c.webView, "return JSON.stringify(marginApp.storeStatus(\(jsonString(key) ?? "''")))") as? String ?? "" }
 
   // ---- a theme of the person's own: Pixel's package under an id of its own, imported ----
@@ -135,9 +139,18 @@ func storeScenario() async {
   shell.userThemes.pick = { folder }
   shell.themeAsked("theme.import", [:], window: c.id)
   _ = await waitPage(c.webView, "return marginApp.preview().shown === true")
+  let motion = await js(c.webView, "return marginApp.preview().text?.includes('looping animations')") as? Bool
+  check("a theme with continuous animations gets a motion note and can still be installed", motion == true)
+  let optedIn = await js(c.webView, "return !!document.querySelector('[m-instant-highlights]')") as? Bool
+  check("a preview inherits the preference on its first draw", optedIn == true)
+  _ = made.source.perform("updateSettings", ["patch": ["instantHighlights": false]])
+  let disabled = await waitPage(c.webView, "return !document.querySelector('[m-instant-highlights]')")
+  check("the theme’s own timing returns while previewing", disabled && !made.quickBars.instantHighlights())
   _ = await js(c.webView, "marginApp.previewPress('use'); return true")
   let imported = await until(5, { entry()?["version"] as? String == "1.0.0" })
   check("one of the person's own imported (a copy: no store record)", imported && entry()?["store"] == nil, "\(entry() ?? [:])")
+  let saved = try? await c.pageSend(type: "theme.shareCSS", payload: ["id": id])
+  check("Share checks the saved CSS locally before uploading", saved?["result"] as? String == css)
 
   // ---- Share: the key registered (its work done), the theme uploaded, waiting for review ----
   shell.themeAsked("theme.share", ["id": id], window: c.id)
@@ -201,6 +214,8 @@ func storeScenario() async {
   let notOwn = await waitPage(c.webView, "return /Only a theme of your own/.test(marginApp.storeStatus('themeShare:\(id)')?.text ?? '')")
   line = await status("themeShare:\(id)")
   check("sharing a theme from the store: refused by Margin", notOwn, line)
+  let fromStore = try? await c.pageSend(type: "theme.shareCSS", payload: ["id": id])
+  check("the local Share check excludes store themes", fromStore?["result"] as? String == "")
   var refusals: [String] = []
   var value = (try? JSONSerialization.jsonObject(with: Data((store.message(id) ?? "{}").utf8))) as? JSONObject ?? [:]
   value["format"] = 2

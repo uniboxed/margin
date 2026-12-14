@@ -10,6 +10,7 @@
 // and Margin's own shortcuts wait meanwhile (`ui.recording`).
 import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
+import { motionSummary } from '../theme-motion.ts';
 import type { Rt } from '../runtime.ts';
 import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
@@ -55,6 +56,10 @@ export function installSettings(rt: SettingsHost) {
           break;
         case 'setting-toggle':
           if (input.checked !== f.checked) input.checked = f.checked;
+          if (f.id === 'instantHighlights' && input.getAttribute('aria-description') !== f.help) {
+            input.setAttribute('aria-description', f.help);
+            if (view.options.controlHints) input.dataset.help = f.help;
+          }
           break;
         case 'setting-choice': {
           const key = f.options.map((o) => `${o.id}=${o.label}`).join('\n');
@@ -147,6 +152,19 @@ export function installSettings(rt: SettingsHost) {
 
   // Settings' Themes drawn for the first time (its Refresh shown, the store not asked yet): Margin.app asked for its list.
   let storeAsked = false;
+  let shareRequest = 0;
+  async function confirmShare(id: string, prompt: NonNullable<ReturnType<typeof storePrompt>>) {
+    const request = shareRequest;
+    const space = rt.vm?.space.id;
+    const themes = rt.host.userThemes;
+    const root = view.rootElement();
+    const css = await rt.host.shareCSS?.(prompt.id.slice('share-theme:'.length)).catch(() => undefined);
+    // Never open a late confirmation over a new dialog or a different page.
+    if (request !== shareRequest || !root?.isConnected || rt.ui.prompt || space !== rt.vm?.space.id || themes !== rt.host.userThemes ||
+        !rt.vm?.settingsForm?.fields.some(row => row.id === id && row.isButton)) return;
+    const advice = css && motionSummary(css);
+    rt.setUi({ prompt: advice ? { ...prompt, text: prompt.text + ' ' + advice } : prompt });
+  }
   function askStore() {
     if (storeAsked || !rt.vm?.settingsForm?.fields.some((x) => x.id === 'storeRefresh')) return;
     if (rt.host.themeStore?.state) return; // (told already)
@@ -158,6 +176,7 @@ export function installSettings(rt: SettingsHost) {
     afterRender() { sync(); askStore(); },
     /** A button of the form (settings.run). */
     run(id: string) {
+      shareRequest++;
       const f = rt.vm?.settingsForm?.fields.find((x) => x.id === id && x.isButton);
       // Themes (Margin.app): Import asks the app for its file picker; Remove asks first, in Margin's prompt.
       if (id === 'themeImport') {
@@ -195,6 +214,10 @@ export function installSettings(rt: SettingsHost) {
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }
       const prompt = f ? removePrompt(id, rt.host.userThemes ?? []) ?? storePrompt(id, { userThemes: rt.host.userThemes ?? [], themeStore: rt.host.themeStore }) : null;
+      if (prompt?.id.startsWith('share-theme:') && rt.host.shareCSS) {
+        void confirmShare(id, prompt);
+        return true;
+      }
       if (prompt) { rt.setUi({ prompt }); return true; }
       const request = runField(f, (rt.host.platform as any)?.features?.shortcuts);
       if (!request) return false;

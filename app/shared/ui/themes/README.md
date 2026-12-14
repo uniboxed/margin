@@ -1012,20 +1012,38 @@ sliders and chips; a chunky bar and tiles; cells, blocks and a stepper); Arcadia
 
 ## Motion
 
+Margin leaves your timing, easing, delays and effects in place by default. The pointer target can change
+mid-animation. Test a rapid sweep in both directions, including leaving the list with a transition in progress.
+
+Use `title` for a control hint. In the main desktop window, Margin shows one hint at a time after a dwell,
+clears it on exit and keeps `[title]` selectors working. Include an `aria-label` on icon-only buttons. Themes
+that draw a custom tooltip can use a separate element and a data attribute of their own.
+
 For a sidebar row, use an ordinary `:hover` rule. Margin.app also applies it while the hosted browser has the
-keyboard. Let the fill appear and clear immediately so it follows a fast pointer. Keep the close button's space
-reserved and animate just the press, for example
+keyboard. For immediate feedback with an animated icon, put the fill on the row and the motion on its child.
 
 ```css
-.tab { transition: transform 100ms ease-out; }
 .tab:hover { background-color: var(--m-hover); }
-.tab:active { transform: scale(.98); }
+.tab .icon { transition: transform 100ms ease-out; }
+.tab:hover .icon { transform: scale(1.06); }
+@media (prefers-reduced-motion: reduce) {
+  .tab .icon { transition: none; }
+  .tab:hover .icon { transform: none; }
+}
 ```
 
 For menu items, style `:focus` for the highlight. Margin moves focus with the pointer and arrow keys so only
 one item lights up. For the palette, use the row’s `selected` flag. Keep fills, text and selection markers
 instant on both entry and exit. The same applies to toolbar controls and favorites. A transition on `all`
 can make highlights trail behind the pointer even on a high-refresh display.
+
+**Settings → Appearance → Instant highlights** lets someone skip CSS transitions directly on controls in
+every theme, including their `::before` and `::after` layers. It applies on entry and exit, including keyboard
+focus and press transitions. Buttons, links, form controls and elements with common control roles such as
+`tab`, `menuitem` and `option` participate automatically. If a separate element draws the highlight, mark it
+with `data-highlight="true"`. The theme root has `m-instant-highlights` while this option is on. Use that
+attribute to adapt any custom feedback. Child artwork, popup containers and CSS keyframes keep their own
+timing. Changing this setting leaves the saved theme untouched.
 
 For space swipes, put `m-swipe="spaces"` on the sidebar. Set `--m-swipe-feel: dia` there for Dia's response.
 Group the moving rows in one `.space-pane` or use sibling `.swipes` elements for parts that move separately.
@@ -1038,15 +1056,15 @@ fades in; after one that went they close up). Set `--m-rows-feel: arc` on your r
 does): its measured curves for opening and closing, and new rows coming out from under the row above them, as a folder's
 do in Arc.
 
-Animate `transform`, `translate`, `scale`, `rotate` and `opacity`: the browser moves those on its compositor, and
-they stay smooth even on a busy machine. Animating `left`, `width`, `height`, `margin`, `padding` and the like (or
-`transition: all`) makes the browser lay the theme out again on every frame, which drops frames. Colours and
-shadows only repaint: fine on small elements.
+The browser can often animate `transform`, `translate`, `scale`, `rotate` and `opacity` on its compositor.
+For a growing bar, try `scaleY(…)` with `transform-origin: bottom`. For a slide, try `translate`. Pause loops
+when idle and respect `prefers-reduced-motion: reduce`.
 
-`npm run theme:pack` lists the transitions and keyframes that animate layout, with their lines (it packs the theme
-anyway). For a bar that grows, scale it from one end (`transform: scaleY(…)` with `transform-origin: bottom`, as
-Pixel's playing bars do); for something that slides, `translate` it. Keep a `prefers-reduced-motion: reduce` rule
-that stops what loops.
+`npm run theme:check -- <folder>` and `npm run theme:pack -- <folder>` give line numbers for possible delays,
+layout changes, animated filters or shadows, and continuous loops. Margin also shows a summary in the import
+preview, after a linked folder changes, and before sharing a saved theme on macOS. These are suggestions and
+never block a valid theme. The scan reads CSS declarations. It cannot resolve every variable, tell when an
+animation actually runs or measure its frame rate.
 
 ## The system's materials (Liquid Glass)
 
@@ -1128,7 +1146,7 @@ same rules again.
   visible text must come from
   Margin's bound labels (`{{i.label}}`, `{{notice.text}}`,
   `{{editor.labels.save}}`…). Text the theme writes there is removed and
-  reported, and so are static `title`, `alt`, `placeholder`, `aria-label`
+  reported, and so are static `title`, `data-help`, `alt`, `placeholder`, `aria-label`
   (and the other text-bearing `aria-*`) values. Icons (svg shapes), images
   and decoration stay. So a theme can't make a menu item say "Delete" over
   "Close Tab", or a notice ask for a password.

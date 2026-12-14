@@ -251,6 +251,10 @@ can update the search words and cannot supply or replace the hostname. This adds
 
 ### User themes (the app's own data, to its overlays)
 
+On macOS the main window can ask `send theme.shareCSS { id }` when preparing a Share confirmation.
+It returns the saved CSS of a locally owned theme or an empty string. This stays on the Mac. A confirmed
+Share checks ownership again before sending the package.
+
 The themes the person imported belong to the Mac, not a profile: the app keeps them (margin-core's `data/themes.rs`, the Mac's through `app/platforms/macos/shell/ThemeStore.swift`; `~/Library/Application Support/Margin/themes/`: `<id>.json`, the stored package, and `index.json`). A copy gets only the index, never a package. `DECISIONS.md` "Margin 2, Phase 6: user themes".
 
 - **To the copy:** `req userThemes { list }` (`link.ts APP_REQUESTS`) after each `snapshot` and whenever the index changes: `list` is `[{ id, name, version, author, bytes, savedAt }]`. The copy keeps `{ id, name, version, author }` of each in `storage.local` `userThemes`, so `updateSettings { theme }` and `updateThemeSettings` take an imported id.

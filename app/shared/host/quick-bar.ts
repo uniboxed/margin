@@ -51,6 +51,7 @@ function receive(json: string) {
   let msg: any;
   try { msg = JSON.parse(json); } catch { return; }
   switch (msg?.type) {
+    case 'quickBarHighlights': bar.instantHighlights(msg.instant === true); return;
     case 'quickBar': bar.show(msg.bar && typeof msg.bar === 'object' ? msg.bar as QuickBar : null); break;
     case 'quickBarRoom': {
       if (typeof msg.radius === 'number' && Number.isFinite(msg.radius)) document.documentElement.style.setProperty('--qb-radius', `${Math.max(0, Math.min(40, msg.radius))}px`);
@@ -83,6 +84,7 @@ void (async () => {
     perform: (name, arg) => { void post('perform', { name, arg: arg ?? {} }); },
     resize: (height) => { void post('size', { height }); },
   });
+  bar.instantHighlights(said?.instantHighlights === true);
   bar.names((said?.profiles ?? null) as ProfileNames);
   const early = waiting;
   waiting = [];

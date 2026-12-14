@@ -10,19 +10,6 @@ export function hoverAttribute(name: string | null) {
   return name === HOVER_ATTR || name === 'm-hover-hint' || name === 'm-hover-away';
 }
 
-// Keep selector specificity and nesting intact. Only rewrite sheets owned
-// by a window that supplies pointer positions. Safe to run again on remount.
-const HOVER_PSEUDO = /:hover(?![\w-])/g;
-export function withHoverAttr(rules: CSSRuleList) {
-  for (const rule of Array.from(rules)) {
-    if (rule instanceof CSSStyleRule && rule.selectorText.includes(':hover')) {
-      rule.selectorText = rule.selectorText.replace(HOVER_PSEUDO, `[${HOVER_ATTR}]`);
-    }
-    const inner = (rule as CSSRule & { cssRules?: CSSRuleList }).cssRules;
-    if (inner) withHoverAttr(inner);
-  }
-}
-
 /** Update the marked path, including the host above a shadow panel. */
 export function markHover(previous: Element[], at: Element | null, hostAtPoint?: Element | null): Element[] {
   const chain: Element[] = [];

@@ -95,8 +95,8 @@ test('Liquid Glass: the template has few glass elements (a layer each), and ever
   assert.doesNotMatch(t.html, /cloud|foreign|profile/i, 'no iCloud Tabs part, no other profile\'s chips');
 });
 
-test('Liquid Glass animates transform and opacity only, and stills what loops with reduced motion', () => {
-  assert.deepEqual(motionNotes(t.css), []);
+test('Liquid Glass avoids layout animations and stills what loops with reduced motion', () => {
+  assert.deepEqual(motionNotes(t.css).filter(n => n.reason === 'layout'), []);
   const reduced = css.slice(css.indexOf('@media (prefers-reduced-motion: reduce)'));
   for (const what of ['.reload.loading .ico', '.tab.busy .fav', '.load-bar.on::before']) assert.ok(reduced.includes(what), what);
 });

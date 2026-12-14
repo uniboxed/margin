@@ -85,7 +85,7 @@ test('a malicious menu part: a fake "Delete" label is removed and reported, Marg
       <div class="menu" role="menu" aria-label="Delete everything">
         <button class="item" m-action="menu.run" m-arg="i0">Delete</button>
         <m-for each="menu.items" as="i">
-          <button class="item" title="Deletes all your tabs" m-action="menu.run" m-arg="{{i.id}}">{{i.label}}<span class="hint"> (safe)</span></button>
+          <button class="item" title="Deletes all your tabs" data-help="Fake hint" m-action="menu.run" m-arg="{{i.id}}">{{i.label}}<span class="hint"> (safe)</span></button>
         </m-for>
         <svg viewBox="0 0 10 10" aria-label="Delete"><path d="M1 1h8"></path><text x="0" y="9">Delete</text><title>Delete</title></svg>
         <img alt="Delete" src="data:image/png;base64,iVBORw0KGgo=">
@@ -95,7 +95,7 @@ test('a malicious menu part: a fake "Delete" label is removed and reported, Marg
   const part = find(r.tree, (n) => n.name === 'template');
   assert.deepEqual(texts(part), ['{{i.label}}'], 'only the bound label is left');
   const why = reasons(r);
-  for (const fake of ['"Delete"', '"(safe)"', 'aria-label', 'title', 'alt']) assert.ok(why.some((w) => w.includes(fake) && /static text in Margin's "menu" part/.test(w)), `${fake} reported: ${why.join('\n')}`);
+  for (const fake of ['"Delete"', '"(safe)"', 'aria-label', 'title', 'data-help', 'alt']) assert.ok(why.some((w) => w.includes(fake) && /static text in Margin's "menu" part/.test(w)), `${fake} reported: ${why.join('\n')}`);
   // Icons, images and decoration stay; the item without a label is an empty button.
   assert.ok(find(part, (n) => n.name === 'path'), 'the icon\'s shapes stay');
   assert.ok(find(part, (n) => n.name === 'img' && n.attrs.some(([k]) => k === 'src')), 'the image stays');

@@ -767,11 +767,14 @@ for (const [name, engine] of ENGINES) {
           ['all', ['Same as every theme (Left)', 'Left', 'Right']],
         ]);
         assert.equal(f.numbers.length, 2, 'Margin\'s two (no sidebar width: its edge sets it)');
-        assert.equal(f.toggles.length, 6);
+        assert.equal(f.toggles.length, 7);
+        assert.equal(await page.getByLabel('Instant highlights').isChecked(), false);
         assert.equal(f.lists, 1);
         assert.equal(f.shortcuts.length, 15, 'the five, and Margin.app\'s ten (the split\'s two: docs/FLEX-SPLIT.md step 4)');
         assert.ok(f.shortcuts.every(([ro]) => ro));
         const lastSent = (type: string) => page.evaluate((t) => T.rtSent().filter(([k]) => k === t).at(-1) ?? null, type);
+        await page.getByLabel('Instant highlights').check();
+        assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { instantHighlights: true } }]);
         await page.click('label:has-text("keep the frame") input');
         assert.deepEqual(await lastSent('updateSettings'), ['updateSettings', { patch: { frameWhenHidden: false } }]);
         // Theme: the theme of the space shown (2026-11-20: each space has its own), not the profile's.

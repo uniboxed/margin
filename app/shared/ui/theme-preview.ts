@@ -55,7 +55,7 @@ export function createPreviewBar({ doc = globalThis.document, onUse, onCancel, m
     shadow = null;
   }
   return {
-    show(what: { name: string, version: string, author?: string, replaces?: string | null }) {
+    show(what: { name: string, version: string, author?: string, replaces?: string | null, motion?: string }) {
       hide();
       host = doc.createElement(TAG);
       host.setAttribute('style', HOST_STYLE);
@@ -79,6 +79,12 @@ export function createPreviewBar({ doc = globalThis.document, onUse, onCancel, m
         const note = doc.createElement('span');
         note.className = 'note';
         note.textContent = `Replaces version ${themeText(what.replaces, 16)}.`;
+        text.append(note);
+      }
+      if (what.motion) {
+        const note = doc.createElement('span');
+        note.className = 'note';
+        note.textContent = what.motion;
         text.append(note);
       }
       const use = doc.createElement('button');

@@ -14,7 +14,7 @@ type Destination = {
 
 // Keep one set of live buttons. The outer box still belongs to the page for
 // layout, clipping and motion. Only its contents take the incoming styles.
-function inDestination(bar: HTMLElement, next: Destination, compact: boolean) {
+function inDestination(bar: HTMLElement, next: Destination, compact: boolean, instant: boolean) {
   const { theme, space, appearance, palette } = next;
   const doc = bar.ownerDocument;
   const slot = doc.createElement('m-page-toolbar');
@@ -24,6 +24,7 @@ function inDestination(bar: HTMLElement, next: Destination, compact: boolean) {
   const root = doc.createElement('div');
   root.className = theme.template.firstElementChild!.className;
   root.setAttribute('m-page-toolbar', compact ? 'compact' : '');
+  root.toggleAttribute('m-instant-highlights', instant);
   root.style.cssText = 'position:absolute;inset:0;width:auto;height:auto;margin:0;padding:0;border:0;background:none';
   if (space.color && checkCssValue(space.color)) {
     root.style.setProperty('--space', space.color);
@@ -155,7 +156,7 @@ export function installToolbar(rt: Rt) {
     const key = web ? [compact, tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : persistent
       ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
-    if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg']);
+    if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
       return;
@@ -237,7 +238,7 @@ export function installToolbar(rt: Rt) {
           bar.append(row);
         }
       } else bar.append(...leading, ...middle, ...trailing);
-      slot = next ? inDestination(bar, next, compact && !dev) : bar;
+      slot = next ? inDestination(bar, next, compact && !dev, settings?.instantHighlights === true) : bar;
       page.append(slot);
     };
 

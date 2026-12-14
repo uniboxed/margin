@@ -30,6 +30,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       assert.equal(website.address, 'docs.example');
       assert.equal(website.background, 'rgb(24, 32, 48)');
       assert.ok(website.buttons.includes('personal') && !website.buttons.includes('office'));
+      const destination = stored(true);
+      Object.assign(destination.settings, { instantHighlights: true });
       const begin = (late: boolean) => page.evaluate(({ state, theme, late }) => {
         const w = window as any;
         w.marginApp.setMotion(false);
@@ -47,7 +49,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           if (document.querySelector('m-page-toolbar:not([inert])')) throw new Error('Old controls stayed active while awaiting the package');
           select();
         }
-      }, { state: stored(true), theme: work, late });
+      }, { state: destination, theme: work, late });
       const finish = async () => {
         await page.evaluate(() => (window as any).sidebar.classList.remove('m-settling'));
         await page.waitForFunction(() => !(window as any).marginApp.stats().swapsPending);
@@ -55,6 +57,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const form = page.locator('.pixel .settings-page');
       await begin(false);
       await form.waitFor({ timeout: 3000 });
+      assert.ok(await form.evaluate(el => !!el.closest('[m-instant-highlights]')), 'staged form follows the preference');
+      assert.ok(await bar.evaluate(el => !!el.closest('[m-instant-highlights]')), 'staged toolbar follows the preference');
       const settings = await appearance();
       assert.equal(settings.address, 'margin://settings');
       assert.equal(settings.border, '2px');

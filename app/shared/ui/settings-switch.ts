@@ -91,6 +91,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     el.style.setProperty('margin', '0', 'important');
   }
   root.setAttribute('m-page-state', 'empty');
+  root.toggleAttribute('m-instant-highlights', state?.settings?.instantHighlights === true);
   if (ground?.appearance) {
     root.setAttribute('m-background', '');
     root.setAttribute('m-appearance', ground.appearance);
@@ -104,6 +105,7 @@ export function startSettingsPage(rt: Rt, slot: HTMLElement, theme: LoadedTheme,
     update() {
       if (state === rt.state && ui.settingsCategory === rt.ui.settingsCategory && ui.recording === rt.ui.recording && ui.settingsStatus === rt.ui.settingsStatus) return;
       state = rt.state;
+      root.toggleAttribute('m-instant-highlights', state?.settings?.instantHighlights === true);
       ui = rt.ui;
       model = modelFor();
       view.update(model);

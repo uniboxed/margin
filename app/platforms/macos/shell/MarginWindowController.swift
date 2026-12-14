@@ -2481,6 +2481,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     func pageSend(type: String, payload: JSONObject) async throws -> JSONObject {
+        if type == "theme.shareCSS" {
+            let css = (payload["id"] as? String).flatMap { owner?.shareCSS($0) }
+            return ["ok": true, "result": css ?? ""]
+        }
         if type == "workspace" { return ["ok": true, "result": await workspace.request(payload)] }
         if type == "downloads" { return ["ok": true, "result": await workspace.downloads(payload)] }
         if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
@@ -2802,6 +2806,7 @@ final class MarginWindows {
     // `spaceTheme`, nil: none of its own), nil for Arcadia; the imported themes' index (JSON).
     var theme: (Int, String?) -> String? = { _, _ in nil }
     var themes: () -> String = { "[]" }
+    var shareCSS: (String) -> String? = { _ in nil }
     // The profiles' names (JSON: `{ names: { browser: { id: name } }, fallback: { browser: id } }`; "null": none known),
     // for a space's tooltip (M2.10, Arc's: its profile's chip; ui/view-model.ts): told to each page as it's drawn and
     // again as they change (`tellProfiles`).

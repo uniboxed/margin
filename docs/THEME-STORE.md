@@ -69,6 +69,8 @@ Margin.app ──────────────► themes server (Cloudfla
   rule, the same words the import uses).
 - **Unlink** goes back to the theme from before. A linked theme is per Mac, like imports.
 - `npm run theme:check <folder>`: the same check from the command line (for people writing themes and for the skill).
+- The checker and packer list potential motion issues with line numbers. Import previews and linked folder
+  updates show a summary. These suggestions leave the CSS intact and never block a valid theme.
 
 ## 2. No accounts: an anonymous key per install
 
@@ -99,6 +101,8 @@ update a theme, so each install has a key of its own:
 
 ## 3. Upload from inside Margin
 
+- On macOS the Share confirmation checks the saved theme’s CSS locally, even while a different theme is
+  on screen. Any motion advice appears before confirmation. Cancelling sends nothing to the store.
 - **Share Theme…** on an imported, linked or generated theme: name, description, tags, then upload.
 - The app sends the `.margintheme` package. The server, in order:
   1. checks the signature, and the key's and the network's rates (5 uploads a day per key, 20 per network);
