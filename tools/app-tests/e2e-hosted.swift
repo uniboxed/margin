@@ -301,6 +301,11 @@ func hostedScenario() async {
   check("full screen: a page area still", await until(3, { c.window.pageRect != nil }))
   c.toggleFullScreen()
   check("windowed again", await waitJS(c.webView, "return marginApp.appWindow().mode === 'windowed'") && c.mode == "windowed")
+  c.setHosting(true)
+  check("a desktop shell can measure a hosted page without entering full screen",
+        await until(5) { c.layout?.mode == "windowed" && c.hostedPlacement?.area == c.contentFrame &&
+          (c.hostedPlacement?.page.width ?? 0) > 0 } && !c.isFullScreen)
+  c.setHosting(false)
 
   // ---- always full screen, opened while macOS wouldn't take the toggle (Margin not active; its window not on the
   // current Space yet: opened from another app's full-screen Space, 2026-11-17): asked only once it would, and until it's in ----
@@ -335,7 +340,7 @@ func hostedScenario() async {
           prepared && !w.isFullScreen && !w.isShown && !w.window.ignoresMouseEvents && buttons(w).allSatisfy { $0.isHidden } && w.panel.alphaValue == 0,
           "ready \(w.isReady) layout \(String(describing: w.layout)) probes \(probes(w))")
     ready = true
-    NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
+    always.workspaceEvents.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
     let spaceIn = await until(1, { w.isFullScreen })
     check("the Space changes and its window is on the current one: asked at once, in full screen", spaceIn && w.fullScreenAsks == 1, "\(w.fullScreenAsks)")
     check("a matching draw is reused on entry, with the base, page and backdrop together and the controls restored",

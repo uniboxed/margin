@@ -475,6 +475,19 @@ fn the_last_item_behind_the_loader_then_shown_once_the_window_is_up() {
 }
 
 #[test]
+fn windowed_start_restores_the_selected_app_from_a_measured_page() {
+    let (s, world, lib) = session();
+    selected(&lib, "n", notes(), "");
+    input(&s, json!({ "type": "options", "options": { "preparesBrowser": false, "hostsWindowed": true } }));
+    world.not_full_screen.borrow_mut().push(1);
+    *world.layout_mode.borrow_mut() = Some("windowed".into());
+    let out = input(&s, json!({ "type": "windowOpened", "window": 1 }));
+    assert_eq!(kinds(&pump(&s, &world, out, 100, &mut shows(&world))), ["engine open"]);
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("n"));
+    assert!(named(&acts(&world), "toFullScreen").is_empty());
+}
+
+#[test]
 fn settings_last_drawn_at_once_with_nothing_hosted() {
     let (s, world, lib) = session();
     selected(&lib, "m", json!({ "kind": "margin", "page": "settings" }), "");

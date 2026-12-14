@@ -443,8 +443,9 @@ impl Core {
         let own = matches!(target, Target::Margin { .. });
         let ready = own || {
             let wait = self.options.borrow().prepare_window_wait;
+            let hosts_windowed = self.options.borrow().hosts_windowed;
             let up = || {
-                (self.ports.window_full_screen(w) && self.ports.has_hosted_placement(w))
+                ((hosts_windowed || self.ports.window_full_screen(w)) && self.ports.has_hosted_placement(w))
                     || self.requested_in(w).as_deref() != Some(item)
             };
             self.wait(wait, up).await

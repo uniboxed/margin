@@ -19,10 +19,56 @@ final class SafariWaker {
     private func secs(since t: Double) -> String { session.secs(since: t) }
 
     private(set) var wokenByMenu: [String: [Int]] = [:] // a profile woken through Safari's menu: the windows it had then
-    // Profiles Safari's menu has no item for by the names Margin has (Safari's profiles unreadable: its own names
-    // unknown): not pressed again; a page of theirs opens in the default profile (`profileFallback`). Forgotten when
-    // Safari's names are read (the person allowed Safari's folder, SafariFolderGrant).
-    private(set) var unopenable: Set<String> = []
+    // A missing menu item is evidence about this run only. The core consults this set
+    // before calling linked(), including while Safari is between processes.
+    private var menuRun: pid_t?
+    private var misses: Set<String> = []
+    private var pending: [String: UInt64] = [:]
+    private var pressID: UInt64 = 0
+    var unopenable: Set<String> {
+        guard !misses.isEmpty else { return [] }
+        refreshMenuRun()
+        misses.subtract(links.safariProfiles())
+        return misses
+    }
+
+    private func refreshMenuRun() {
+        let pid = engine.launchedPid(bundleId: safariIdentifier) ?? engine.safariRun()?.pid
+        if pid != menuRun {
+            namesChanged()
+            if menuRun != nil {
+                wokenByMenu.removeAll()
+                wokenLinkedAt.removeAll()
+                wokenAtLink.removeAll()
+                wokenHeld = false
+            }
+            menuRun = pid
+        }
+    }
+
+    private func linkedProfile(_ profile: String) {
+        pending[profile] = nil
+        misses.remove(profile)
+    }
+
+    private func pressMenu(_ p: String) -> Bool {
+        refreshMenuRun()
+        pressID &+= 1
+        let id = pressID
+        pending[p] = id
+        let sent = links.openProfileWindow(p) { [weak self] ok in
+            guard let self else { return }
+            self.refreshMenuRun()
+            guard self.pending[p] == id else { return }
+            self.pending[p] = nil
+            if !ok, !self.links.safariProfiles().contains(p) {
+                self.misses.insert(p)
+                if self.wokenByMenu[p]?.isEmpty == true { self.wokenByMenu[p] = nil }
+            }
+        }
+        if !sent, pending[p] == id { pending[p] = nil }
+        return sent
+    }
     private var wokenLinkedAt: [String: Double] = [:] // ...and when its copy linked
     // ...and the windows its copy had then. A copy can link through a window Safari restored before the press's window is
     // reported (2026-11-20 11:17:35: linked through restored 96 at .340, the press's 152 reported at .642): the press's
@@ -39,7 +85,7 @@ final class SafariWaker {
     private var closingRestored: [String: Set<Int>] = [:]
 
     // Safari's profile names read (the folder grant): every profile may be pressed for again.
-    func namesChanged() { unopenable = [] }
+    func namesChanged() { misses.removeAll(); pending.removeAll() }
 
     // Decided by Tirth (2026-11-15): when Safari was started by Margin (no Dock icon), the windows Safari restored from its
     // last session are closed, so they don't come back next time (a restored full-screen one stood as its own Space in
@@ -50,6 +96,9 @@ final class SafariWaker {
     // is never touched, nor any of a Safari the person opened. Called from the shell's poll
     // (HostedSession.sweepRestoredSafariWindows).
     func sweep() {
+        if !misses.isEmpty || !pending.isEmpty {
+            for p in links.safariProfiles() { linkedProfile(p) }
+        }
         // (A window opened to wake a profile, still open `wokenGrace` after its copy linked with nothing asked of it: what
         // it was for went another way. Closed, whoever started Safari.)
         for (p, at) in wokenLinkedAt.sorted(by: { $0.key < $1.key }) where now() - at >= options.wokenGrace && !session.requesting.contains(p) {
@@ -139,7 +188,9 @@ final class SafariWaker {
     // `wakeIf`: asked right before each press and at each look; false: not woken, or no longer waited for.
     func linked(_ profile: String?, wakeIf wanted: (() -> Bool)? = nil) async -> Bool {
         let p = session.resolve(profile)
+        if menuRun != nil { refreshMenuRun() }
         if links.safariProfiles().contains(p) {
+            linkedProfile(p)
             await closeRestored(p)
             return true
         }
@@ -173,7 +224,13 @@ final class SafariWaker {
         while !links.safariProfiles().contains(p) {
             // (Safari's menu has no item by the name Margin has for it: pressing again can't open it. Said at once, not after
             // four presses and 15 s: the caller opens the default profile instead, `profileFallback`.)
-            if unopenable.contains(p) {
+            // The default profile can link without a menu item. A cold launch on
+            // 27.3 took 14.8 s. Allow one extra startup interval, without pressing
+            // again, only while this first connection is still outstanding.
+            let missed = unopenable.contains(p)
+            let starting = missed && presses > 0 && p == HostedSession.defaultSafariProfile && links.safariProfiles().isEmpty
+                && now() - started < 2 * options.firstCopiesPace
+            if missed && !starting {
                 note("a Safari profile with no window: Safari's menu has no item by the name Margin has for it (Safari's profiles not readable: its own names unknown): not woken, \(secs(since: started)) s")
                 if wokenByMenu.isEmpty { engine.releaseWoken(bundleId: safariIdentifier) }
                 return false
@@ -207,7 +264,7 @@ final class SafariWaker {
             let press: Bool
             if presses == 0 { press = !relinking && (!links.safariProfiles().isEmpty || t - started >= options.firstCopiesPace) }
             else { press = opened == 0 && t - pressedAt >= options.pressPace * Double(presses) }
-            if press {
+            if press && !starting {
                 guard presses < options.wakePresses else {
                     note("a Safari profile with no window: \(presses) presses of Safari's menu opened no window (\(secs(since: started)) s): given up")
                     return false
@@ -229,11 +286,11 @@ final class SafariWaker {
                 // in a Space of its own, and macOS slid there (HostEngine `pressAway`).)
                 engine.hideWoken(bundleId: safariIdentifier)
                 let pressedNow = await engine.pressAway(bundleId: safariIdentifier) {
-                    self.links.openProfileWindow(p, pressed: { [weak self] ok in if !ok { self?.unopenable.insert(p) } })
+                    self.pressMenu(p)
                 }
                 if pressedNow {
                     note("a Safari profile with no window: one opened from Safari's menu so its copy links (press \(presses)\(presses > 1 ? ": no window came of the one before" : ""))")
-                    if wokenByMenu[p] == nil { wokenByMenu[p] = [] }
+                    if !misses.contains(p), wokenByMenu[p] == nil { wokenByMenu[p] = [] }
                 } else {
                     note("a Safari profile with no window: Safari's menu couldn't be pressed (press \(presses))")
                     if wokenByMenu.isEmpty { engine.releaseWoken(bundleId: safariIdentifier) } // (nothing pressed: nothing to hide)
@@ -245,6 +302,7 @@ final class SafariWaker {
             }
             await session.sleep(options.every)
         }
+        linkedProfile(p)
         note("a Safari profile linked in \(secs(since: started)) s\(presses == 0 ? "" : " (\(presses) press\(presses == 1 ? "" : "es") of Safari's menu)")")
         if wokenByMenu[p] != nil {
             // (Its windows listed by its copy, or the window it listed at its link already being closed by the poll's

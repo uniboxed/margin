@@ -65,14 +65,17 @@ enum Diagnostics {
 // once is never said again. Only Margin.app's own (never a test's harness, which makes shells and windows too).
 enum StartTrace {
     // When macOS started this process (its kernel's start time), on the wall clock; nil: unread.
-    static let processStart: Date? = {
+    static let processStart = started(getpid())
+    nonisolated static func started(_ pid: pid_t) -> Date? {
+        guard pid > 0 else { return nil }
         var info = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
-        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0 else { return nil }
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size == MemoryLayout<kinfo_proc>.stride,
+              info.kp_proc.p_pid == pid, info.kp_proc.p_starttime.tv_sec > 0 else { return nil }
         let t = info.kp_proc.p_starttime
         return Date(timeIntervalSince1970: TimeInterval(t.tv_sec) + TimeInterval(t.tv_usec) / 1_000_000)
-    }()
+    }
     private(set) static var on = Bundle.main.bundleIdentifier == "com.unibox.margin"
     private static var said: Set<String> = []
 

@@ -117,6 +117,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         var pointerEvery: TimeInterval = 1.0 / 30 // the pointer handed to a page that wants it
         var showWithin: TimeInterval = 1.5 // shown by then even if its page hasn't said it's drawn
         var alwaysFullScreen = false // (MarginWindows sets it) shown only in full screen, never leaving it
+        var hostsWindowed = false
         var fullScreenWithin: TimeInterval = 10 // shown as it is by then if full screen still hasn't come (never left invisible); still asked
         // A test's stand-in for macOS's answer to a full-screen ask: false, ignored; nil: in at once. And for whether
         // macOS would take one now (Margin active, its window on the current Space); nil: yes.
@@ -349,6 +350,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // supplying a transition exercise the invisible slide (off-display WebKit can suspend draws).
         enteringFirst = options.alwaysFullScreen && (!options.harness || options.harnessEnters != nil)
         core = PageCore(pointerEvery: options.pointerEvery)
+        core.setHostsWindowed(options.hostsWindowed)
         core.configure(grace: options.loaderGrace, switchGrace: options.switchGrace, startupLabel: HostedSession.startupLabel, order: options.front == .order,
                        raised: FrontMechanism.raised.rawValue, normal: NSWindow.Level.normal.rawValue)
         let frame = options.harness ? (options.frame ?? Self.harnessFrame) : (options.frame ?? Self.centred())
@@ -2853,6 +2855,9 @@ final class MarginWindows {
         var harness = false
         var installsMenu = true
         var alwaysFullScreen = true // (Tirth, 2026-11-15) every Margin window full screen, never leaving it
+        var hostsWindowed: Bool {
+            !alwaysFullScreen && (harness || HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion))
+        }
         var front = FrontMechanism.level // how each window is kept in front of what it hosts
         // Hidden this long, a window's page is taken out of it (MarginWindowController `pageOut`); nil: never. A test's
         // windows never, unless one asks for it in its own options.
@@ -2928,6 +2933,8 @@ final class MarginWindows {
     private var lastKey: MarginWindowController?
     private var nextId = 1
     private let pointer = PointerWatch()
+    // Keep real desktop/activation events out of simulated Space changes.
+    let workspaceEvents: NotificationCenter
     let menuTarget = MarginMenuTarget()
     private(set) lazy var menu: NSMenu = MarginMenu.build(target: menuTarget, fullScreenItem: !options.alwaysFullScreen)
 
@@ -2935,6 +2942,7 @@ final class MarginWindows {
         self.pages = pages
         self.source = source
         self.options = options
+        workspaceEvents = options.harness ? NotificationCenter() : NSWorkspace.shared.notificationCenter
         source.onChange = { [weak self] in self?.sourceChanged() }
         menuTarget.handle = { [weak self] action in self?.perform(action) }
         menuTarget.enabled = { [weak self] action in action == .newWindow || self?.front != nil }
@@ -2964,7 +2972,7 @@ final class MarginWindows {
         ]
         // Another Space current, or another app in front (a hosted app activated: its window may have come over
         // Margin's at the same level): in front of it again (a window not on the current Space: nothing, `keepFront`).
-        let workspace = NSWorkspace.shared.notificationCenter
+        let workspace = workspaceEvents
         frontObservers = [
             workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.spaceChanged(); c.keepFront() }; self?.paneSceneChanged() }
@@ -2994,7 +3002,7 @@ final class MarginWindows {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         if let quitObserver { NotificationCenter.default.removeObserver(quitObserver) }
         paneTap?.stop()
-        for o in frontObservers { NSWorkspace.shared.notificationCenter.removeObserver(o) }
+        for o in frontObservers { workspaceEvents.removeObserver(o) }
     }
 
     var anyVisible: Bool { controllers.contains { $0.window.isVisible } }
@@ -3093,6 +3101,7 @@ final class MarginWindows {
         var o = windowOptions ?? MarginWindowController.Options()
         o.harness = o.harness || options.harness
         o.alwaysFullScreen = o.alwaysFullScreen || options.alwaysFullScreen
+        o.hostsWindowed = options.hostsWindowed && !o.alwaysFullScreen
         if windowOptions == nil { o.front = options.front }
         if windowOptions == nil, !o.harness { o.pageOutAfter = options.pageOutAfter }
         let controller = MarginWindowController(id: nextId, pages: pages, options: o)

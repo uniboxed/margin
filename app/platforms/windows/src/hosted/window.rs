@@ -174,6 +174,7 @@ impl<S: Surface> MarginWindow<S> {
             hosted_frames: "[]",
             theme: f.theme,
             pane_unopened: "[]",
+            outside_activates: false,
         };
         self.page.borrow().hello(&facts)
     }

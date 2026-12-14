@@ -163,10 +163,12 @@ final class FakeHostedLinks: HostedLinks {
     var windowsOf: [String: [Int]] = [:]
     var onMenuOpen: ((String) -> Void)? // (the window Safari's menu opens, in the stand-in world)
     var notInMenu: Set<String> = [] // profiles Safari's menu has no item for (their names unknown to Margin)
+    var deferMenuAnswer: ((@escaping @MainActor (Bool) -> Void) -> Void)?
     func openProfileWindow(_ profile: String, pressed: @escaping @MainActor (Bool) -> Void) -> Bool {
         menuOpens.append(profile)
         let has = !notInMenu.contains(profile)
-        DispatchQueue.main.async { MainActor.assumeIsolated { pressed(has) } }
+        if let deferMenuAnswer { deferMenuAnswer(pressed) }
+        else { DispatchQueue.main.async { MainActor.assumeIsolated { pressed(has) } } }
         guard has else { return true }
         onMenuOpen?(profile)
         if wakes.contains(profile) { profiles.append(profile); windowsOf[profile, default: []].append(77) }
@@ -277,7 +279,7 @@ final class StubLaunchEngine: HostedEngine {
     func mode(of id: HostID) -> HostMode? { nil }
     var shownWindow: Int? { nil }
     func activateShown(at point: CGPoint?) async {}
-    func fullScreenSpace(ofWindow number: Int) -> UInt64? { nil }
+    func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? { nil }
     func target(ofWindow number: Int) -> HostTarget? { nil }
     func launchedPid(bundleId: String) -> pid_t? { bundleId == safariIdentifier ? safariPid : nil }
 }
@@ -897,6 +899,48 @@ func safariWakeTests(_ library: Library) {
         check("wake: … asked again: not pressed again", !again && links.menuOpens == ["s-nameless"])
         s.profileNamesChanged()
         check("wake: … Safari's names read (the folder allowed): it may be opened again", !s.unopenable.contains("s-nameless"))
+    }
+    do {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        links.notInMenu = ["s-default"]
+        at(14.8) { links.profiles = ["s-default"] }
+        let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 16 }) }
+        check("wake: the default copy links late despite a missing menu item, with just one press",
+              ok == true && links.menuOpens == ["s-default"] && elapsed() >= 14.8 && elapsed() < 15.3 && s.unopenable.isEmpty)
+        links.profiles = []
+        check("wake: a successful link invalidated the missing item", s.unopenable.isEmpty)
+    }
+    do {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        s.options.firstCopiesPace = 1
+        links.notInMenu = ["s-test"]
+        let missed = hostRun { await s.safariLinked("s-test") }
+        check("wake: original run remembers its own menu failure", missed == false && s.unopenable.contains("s-test"))
+        stub.safariPid = 202
+        check("wake: a new run can try the intended profile before core fallback", s.unopenable.isEmpty)
+        let start = elapsed()
+        at(start + 0.35) { links.profiles = ["s-test"] }
+        let retry = hostRun { await s.safariLinked("s-test") }
+        check("wake: the new Safari process gets time to connect without another menu press",
+              retry == true && elapsed() - start < 1 && links.menuOpens == ["s-test"])
+    }
+    for reset in ["run", "names", "linked"] {
+        let (s, links, stub, elapsed, _) = rig(windowsPerPress: 0)
+        stub.safariPid = 101
+        var reply: (@MainActor (Bool) -> Void)?
+        links.deferMenuAnswer = { reply = $0 }
+        _ = hostRun { await s.safariLinked("s-test", wakeIf: { elapsed() < 0.3 }) }
+        if reset == "run" { stub.safariPid = 202 }
+        if reset == "names" { s.profileNamesChanged() }
+        if reset == "linked" {
+            links.profiles.append("s-test")
+            _ = hostRun { await s.safariLinked("s-test") }
+            links.profiles = []
+        }
+        reply?(false)
+        check("wake: ignore late menu failure after \(reset)", reply != nil && s.unopenable.isEmpty)
     }
     do {
         // What it was for no longer wanted (another item picked): no longer waited for, at once.

@@ -1023,7 +1023,19 @@ pub unsafe extern "C" fn margin_page_panes(
     need as isize
 }
 
-/// Hosting another app's window in its page area, or not: 0 no change; bit 1 changed, bit 2 several hosts were
+/// Permit placement from a measured windowed layout for a shell that can host on a desktop.
+///
+/// # Safety
+/// Null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_hosts_windowed(page: *mut MarginPage, on: bool) {
+    // SAFETY: the contract above.
+    if let Some(p) = unsafe { page.as_mut() } {
+        p.page.set_hosts_windowed(on);
+    }
+}
+
+/// Hosting another app's window in its page area, or not: 0 no change; bit 1 changed, 2 several hosts were
 /// visible (none now).
 ///
 /// # Safety
@@ -1993,6 +2005,7 @@ pub struct MarginHelloFacts {
     pub hosted_frames: MarginBytes,
     pub theme: MarginBytes,
     pub pane_unopened: MarginBytes,
+    pub outside_activates: bool,
 }
 
 /// The page's hello: its JSON text (freed with `margin_buffer_free`); null for a null page or facts.
@@ -2031,6 +2044,7 @@ pub unsafe extern "C" fn margin_page_hello(
         hosted_frames: f.hosted_frames.text().unwrap_or("[]"),
         theme: f.theme.text(),
         pane_unopened: f.pane_unopened.text().unwrap_or(""),
+        outside_activates: f.outside_activates,
     };
     let text = p.page.hello(&facts).into_bytes().into_boxed_slice();
     // SAFETY: writable (the contract).

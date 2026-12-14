@@ -195,6 +195,8 @@ protocol HostSystem: AnyObject {
     // Into `space`, out of every other (the bridge, options 7): parking, a window-mode window into Margin's Space, and a
     // full-screen window into Margin's Space as a plain member (it stays full screen, at its frame).
     func move(window: Int, to space: UInt64) -> Bool
+    func assign(_ app: HostApp, to space: UInt64) -> Bool
+    func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool
     func destroyPrivateSpace(_ space: UInt64) -> Bool
 
     // ---- the freeze ----
@@ -252,6 +254,8 @@ protocol HostSystem: AnyObject {
 }
 
 extension HostSystem {
+    func assign(_ app: HostApp, to space: UInt64) -> Bool { false }
+    func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool { false }
     // On a real clock: the deadline's time taken now, slept out when awaited (the stand-in's virtual clock registers it
     // as a sleeper now instead).
     func deadline(_ seconds: Double) -> () async -> Void {
@@ -616,6 +620,23 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
+    // The accessory policy can refuse NSRunningApplication.hide(). Change visibility
+    // on the AX queue, with a bounded timeout and a fresh check of the launch.
+    func setHidden(_ hidden: Bool, for launch: HostApp) async -> Bool {
+        guard !refuses, launch.pid > 1, launch.pid != getpid(), AXIsProcessTrusted() else { return false }
+        return await withCheckedContinuation { c in
+            queue.async {
+                guard let running = NSRunningApplication(processIdentifier: launch.pid),
+                      launch.identifies(RealHostSystem.hostApp(running))
+                else { return c.resume(returning: false) }
+                let app = AXUIElementCreateApplication(launch.pid)
+                AXUIElementSetMessagingTimeout(app, 0.35)
+                let ok = AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, hidden ? kCFBooleanTrue : kCFBooleanFalse)
+                c.resume(returning: ok == .success)
+            }
+        }
+    }
+
     // Its close button pressed (an action, never a click): Accessibility's answer (`.success`: taken), or `.noValue`
     // when the window or its close button isn't found.
     func close(pid: pid_t, window: Int) async -> AXError {
@@ -894,9 +915,12 @@ final class RealHostSystem: HostSystem {
     func now() -> Double { ProcessInfo.processInfo.systemUptime }
     func sleep(_ seconds: Double) async { try? await Task.sleep(nanoseconds: UInt64(max(0, seconds) * 1_000_000_000)) }
 
-    nonisolated private static func hostApp(_ a: NSRunningApplication) -> HostApp? {
+    nonisolated fileprivate static func hostApp(_ a: NSRunningApplication) -> HostApp? {
         guard !a.isTerminated, let bundle = a.bundleIdentifier else { return nil }
-        return HostApp(pid: a.processIdentifier, bundleId: bundle, launchedAt: a.launchDate?.timeIntervalSince1970)
+        // LaunchServices doesn't always publish launchDate for accessory
+        // apps. A PID and bundle alone aren't enough for a whole-app write.
+        let started = a.launchDate ?? StartTrace.started(a.processIdentifier)
+        return HostApp(pid: a.processIdentifier, bundleId: bundle, launchedAt: started?.timeIntervalSince1970)
     }
 
     func running(bundleId: String) -> [HostApp] {
@@ -1066,6 +1090,10 @@ final class RealHostSystem: HostSystem {
     func isHidden(pid: pid_t) -> Bool? {
         guard let a = runningApp(pid) else { return nil }
         return a.isHidden
+    }
+
+    func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool {
+        await ax.setHidden(hidden, for: app)
     }
 
     func unhide(pid: pid_t) -> Bool {
@@ -1330,8 +1358,16 @@ final class RealHostSystem: HostSystem {
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool { slots.reserve(edges, space: space) }
     func reserved(space: UInt64) -> SlotEdges? { slots.reserved(space: space) }
 
-    func createPrivateSpace() -> UInt64? { spacesRW.createSpace() }
-    func move(window: Int, to space: UInt64) -> Bool { spacesRW.add(window, to: space) }
+    // The bridge is still exported on 27.3 but WindowManager rejects the operations.
+    let usesProcessPlacement = HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
+    func assign(_ launch: HostApp, to space: UInt64) -> Bool {
+        guard usesProcessPlacement, !PrivateCalls.inTests, launch.launchedAt != nil,
+              let kind = spaceType(space), kind == ManagedSpace.desktopType || kind == ManagedSpace.fullScreenType,
+              launch.identifies(app(pid: launch.pid)) else { return false }
+        return sky.assignProcess(launch.pid, to: space)
+    }
+    func createPrivateSpace() -> UInt64? { usesProcessPlacement ? nil : spacesRW.createSpace() }
+    func move(window: Int, to space: UInt64) -> Bool { !usesProcessPlacement && spacesRW.add(window, to: space) }
     func destroyPrivateSpace(_ space: UInt64) -> Bool { spacesRW.destroySpace(space) }
 
     func freeze() -> Bool {

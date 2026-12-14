@@ -214,6 +214,7 @@ fn commit_nines_calls_cost() {
         hosted_frames: bytes("[]"),
         theme: MarginBytes { ptr: std::ptr::null(), len: 0 },
         pane_unopened: bytes("[]"),
+        outside_activates: false,
     };
     let hello = per_call(5_000, || {
         let mut n = 0;

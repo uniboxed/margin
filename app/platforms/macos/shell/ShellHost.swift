@@ -30,6 +30,11 @@ extension Shell {
         system.embeddedApp = { [weak self] in self?.appCatalog?.embeddedURL($0) }
         system.screenHeld = { [weak self] on in self?.marginWindows?.screenHeld(on) }
         let engine = HostEngine(system: system, marker: hostMarkerURL, observation: RealHostObservation())
+        if system.usesProcessPlacement {
+            engine.options.processPlacement = true
+            engine.options.tiles = false
+            Diagnostics.note("host: ordinary windows in Margin's Space, process placement for owned launches")
+        }
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
         engine.options.safariScalingOffSince = SafariScaling.offSince
         // Settings › Apps, "Hide apps from the Dock when Margin opens them" (on unless turned off in Margin's window:

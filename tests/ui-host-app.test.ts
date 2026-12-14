@@ -1254,6 +1254,9 @@ test("the app host in Margin's own window: the outside card and its Open in Marg
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', pageState: 'outside', pageOpening: 'Notes', pageOpeningBundleId: 'com.apple.Notes' }), post: b.post });
   assert.deepEqual([host.pageState, host.pageOpening, host.pageOpeningBundleId, host.pageRestorable, host.launcher], ['outside', 'Notes', 'com.apple.Notes', false, false], 'its hello has the card');
   assert.equal(host.perform('outside.take'), true, 'Open in Margin: asked of the app');
+  assert.equal(host.outsideActivates, false);
+  const desktop = createAppHost({ hello: hello({ host: 'app-window', pageState: 'outside', outsideActivates: true }), post: bridge().post });
+  assert.equal(desktop.outsideActivates, true);
   assert.equal(host.perform('minimized.restore'), false, 'not the minimized card: no Show it here');
   await Promise.resolve();
   assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => p.name), ['outside.take']);

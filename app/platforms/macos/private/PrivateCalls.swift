@@ -313,6 +313,7 @@ nonisolated struct SkyLight: @unchecked Sendable {
     typealias CopySpacesForWindows = @convention(c) (UInt32, Int32, CFArray) -> Unmanaged<CFArray>?
     typealias CopyManagedDisplaySpaces = @convention(c) (UInt32) -> Unmanaged<CFArray>?
     typealias SpaceCreate = @convention(c) (UInt32, Int32, CFDictionary?) -> UInt64
+    typealias ProcessAssignToSpace = @convention(c) (UInt32, pid_t, UInt64) -> Int32
     typealias SpaceDestroy = @convention(c) (UInt32, UInt64) -> Void
     // (connection, Space, edge mask, left, right, top, bottom): mask bits 1 left, 2 top, 4 right,
     // 8 bottom. Returns nothing; the Space's values and the window's bounds are the check.
@@ -347,6 +348,7 @@ nonisolated struct SkyLight: @unchecked Sendable {
     private var copySpacesForWindows: CopySpacesForWindows?
     private var copyManagedDisplaySpaces: CopyManagedDisplaySpaces?
     private var spaceCreate: SpaceCreate?
+    private var processAssignToSpace: ProcessAssignToSpace?
     private var spaceDestroy: SpaceDestroy?
     private var spaceSetEdgeReservation: SpaceSetEdgeReservation?
     private var spaceCopyValues: SpaceCopyValues?
@@ -395,6 +397,7 @@ nonisolated struct SkyLight: @unchecked Sendable {
             releaseTransition = fn("SLSReleaseTransition", ReleaseTransition.self)
         }
         if availability.spaces {
+            processAssignToSpace = fn("SLSProcessAssignToSpace", ProcessAssignToSpace.self)
             copySpacesForWindows = fn("SLSCopySpacesForWindows", CopySpacesForWindows.self)
             copyManagedDisplaySpaces = fn("SLSCopyManagedDisplaySpaces", CopyManagedDisplaySpaces.self)
         }
@@ -559,6 +562,14 @@ nonisolated struct SkyLight: @unchecked Sendable {
         guard canPark, let cid = connection(), let spaceDestroy else { return false }
         spaceDestroy(cid, space)
         return true
+    }
+
+    // This moves the whole launch, including future windows. A zero return
+    // only acknowledges submission. The caller verifies the window's Space.
+    func assignProcess(_ pid: pid_t, to space: UInt64) -> Bool {
+        guard pid > 1, pid != getpid(), space != 0, let cid = connection(), cid != 0,
+              let processAssignToSpace else { return false }
+        return processAssignToSpace(cid, pid, space) == 0
     }
 
     // The windows into `space`, out of the Spaces they were in (options 7, as every lab parked).

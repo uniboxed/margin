@@ -79,7 +79,7 @@ protocol HostedEngine: AnyObject {
     func mode(of id: HostID) -> HostMode? // how a host is shown (nil: not hosted)
     var shownWindow: Int? { get } // the window of the host shown in Margin's Space (Margin's window in front of it)
     func activateShown(at point: CGPoint?) async // that app in front (a press in Margin's page area around its window; top-left)
-    func fullScreenSpace(ofWindow number: Int) -> UInt64?
+    func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64?
     func target(ofWindow number: Int) -> HostTarget?
     func launchedPid(bundleId: String) -> pid_t?
     // The person's default browser at Margin's launch: started with no Dock icon if it isn't running (the person's
@@ -510,6 +510,7 @@ final class HostedSession {
         var wakePresses = 4 // ...this many presses at most, each opening nothing: given up
         var linkSayEvery = 5.0 // a profile's copy still not linked: said this often
         var fullScreenWait = 6.0 // Margin's window into full screen
+        var hostsWindowed = false
         var pageWait = 3.0 // its page area measured (its layout in full screen, hosting)
         var every = 0.05
         var safariBundles: Set<String> = [safariIdentifier, "com.apple.SafariTechnologyPreview"]
@@ -1050,7 +1051,8 @@ final class HostedSession {
             for r in [p.page, p.area, p.display] { for v in Self.json(r) { margin_port_out_float(out, v) } }
             return Int64(keep(p))
         case .setHosting?: held(w)?.setHosting(a.flag)
-        case .fullScreenSpace?: return w.flatMap { engine.fullScreenSpace(ofWindow: $0) }.map { Int64(bitPattern: $0) } ?? none
+        case .fullScreenSpace?:
+            return w.flatMap { engine.hostingSpace(ofWindow: $0, allowDesktop: options.hostsWindowed) }.map { Int64(bitPattern: $0) } ?? none
         case .knownAppMinimums?:
             for (bundle, m) in engine.knownAppMinimums {
                 SessionCore.give(bundle, out)
@@ -1324,7 +1326,9 @@ final class HostedSession {
     }
 
     // Margin's window in full screen again (after macOS took it out): the item it showed hosted again (the core's).
-    func enteredFullScreen(_ w: HostedWindow) {
+    func enteredFullScreen(_ w: HostedWindow) { pageAreaBack(w) }
+
+    func pageAreaBack(_ w: HostedWindow) {
         hold(w)
         drive(core.input(["type": "pageAreaBack", "window": w.id]))
     }
@@ -2003,7 +2007,7 @@ extension HostedSession.Options {
     // As the core takes them (core/session/mod.rs `Options`: it reads the ones its flows use).
     var json: JSONObject {
         ["firstCopiesPace": firstCopiesPace, "pressPace": pressPace, "wakePresses": wakePresses, "linkSayEvery": linkSayEvery,
-         "fullScreenWait": fullScreenWait, "pageWait": pageWait, "every": every, "safariBundles": safariBundles.sorted(),
+         "hostsWindowed": hostsWindowed, "fullScreenWait": fullScreenWait, "pageWait": pageWait, "every": every, "safariBundles": safariBundles.sorted(),
          "closesRestoredSafariWindows": closesRestoredSafariWindows, "preparesBrowser": preparesBrowser,
          "prepareWindowWait": prepareWindowWait, "refitRetryAfter": refitRetryAfter, "resumesLast": resumesLast,
          "startupWait": startupWait, "pictureWait": pictureWait, "wokenLate": wokenLate, "wokenGrace": wokenGrace,

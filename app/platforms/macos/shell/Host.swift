@@ -173,6 +173,10 @@ nonisolated struct HostApp: Equatable, Sendable {
     let launchedAt: Double?
 
     // LaunchServices can refine the launch time while an application starts.
+    func identifies(_ current: HostApp?) -> Bool {
+        launchedAt != nil && current?.launchedAt != nil && matches(current)
+    }
+
     func matches(_ current: HostApp?) -> Bool {
         guard let current, current.pid == pid, current.bundleId == bundleId else { return false }
         return HostExits.sameLaunch(launchedAt, current.launchedAt)
@@ -209,6 +213,19 @@ nonisolated enum HostSidebar: Equatable, Sendable { case open, closed, unknown }
 // the Spaces it made or was leaving. Numbers, bundle ids and launch times only.
 nonisolated struct HostMarker: Codable, Equatable, Sendable {
     static let fileName = "hosted.json"
+    // A process assignment applies to future windows too. It survives the
+    // window which prompted it, so record it once per launch, not per tab.
+    struct Assignment: Codable, Equatable, Sendable {
+        var pid: Int32
+        var bundleId: String
+        var launchedAt: Double
+        var desktop: UInt64
+        var destination: UInt64?
+        var moved = false
+        var hidden = false
+        var launch: HostApp { HostApp(pid: pid, bundleId: bundleId, launchedAt: launchedAt) }
+    }
+    var assignments: [Assignment]? = nil
     struct App: Codable, Equatable, Sendable {
         var pid: Int32
         var bundleId: String
@@ -273,7 +290,7 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
     var anchors: [UInt64]? = nil // Margin's own empty tiles at its Space's front (a killed Margin leaves them there)
     var keptActive: [Kept]? = nil // (optional: a marker from before them reads)
 
-    var isEmpty: Bool { apps.isEmpty && windows.isEmpty && leftSpaces.isEmpty && (leftSafariWindows ?? []).isEmpty && marginSpace == nil && (goneTiles ?? []).isEmpty && (anchors ?? []).isEmpty && (keptActive ?? []).isEmpty }
+    var isEmpty: Bool { apps.isEmpty && windows.isEmpty && (assignments ?? []).isEmpty && leftSpaces.isEmpty && (leftSafariWindows ?? []).isEmpty && marginSpace == nil && (goneTiles ?? []).isEmpty && (anchors ?? []).isEmpty && (keptActive ?? []).isEmpty }
 
     static func read(_ url: URL) -> HostMarker? {
         guard let data = try? Data(contentsOf: url) else { return nil }

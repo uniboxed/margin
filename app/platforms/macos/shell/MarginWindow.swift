@@ -384,6 +384,9 @@ final class MarginBackdrop: NSWindow {
     // An unsafe layer to report, if the one correction on attachment didn't take.
     func layerAboveApps(read: (Int) -> Int?) -> Int? {
         guard windowNumber > 0, let first = read(windowNumber), first >= 0 else { return nil }
+        // A child can inherit its parent's server layer while AppKit still
+        // caches the requested level. Force a change entirely below normal.
+        if level == Self.level { level = NSWindow.Level(rawValue: Self.level.rawValue + 1) }
         level = Self.level
         let confirmed = read(windowNumber) ?? first
         return confirmed >= 0 ? confirmed : nil

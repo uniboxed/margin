@@ -119,6 +119,7 @@ import MarginCore
 final class HostEngine {
     // (The OS-neutral waits' defaults: the core's, host/waits.rs; a test sets its own.)
     struct Options {
+        var processPlacement = false
         var launchWait = HostCore.wait("launchWait", 10.0) // the app's process after it's asked to start
         // While a hosted Safari window is visible and Safari's in front: its own toolbar window's place read this often
         // (Safari's chrome: a sheet brings it down, `chromeTicked`); nil: never (the stand-in's tests: the poll's alone).
@@ -344,6 +345,7 @@ final class HostEngine {
         var frameChanged = false // Margin set its frame (window mode) and hasn't put it back yet
         var windowMin: CGSize? // window mode, resizable: its own minimum as learnt from a placing (margin-core's `learn_window_min`)
         var draggedIn: CGRect? // A placement the user chose, valid for this pane only.
+        var guestFullScreen: UInt64? // A user-initiated native Space. Never manage its tiles or destroy it.
         var ownFrameFor: CGRect? // window mode, resizable: the page area it keeps a frame of its own in (`learn_own_frame`: FaceTime's aspect ratio)
         var exitUnconfirmed = false // its last exit from full screen wasn't confirmed (Accessibility neither took nor read it)
         var axRefused = false // Accessibility didn't take its frame as it was given back: its close button isn't pressed either
@@ -444,6 +446,7 @@ final class HostEngine {
     // whenever they change (a test's change after init too): one call each.
     var options: Options { didSet { core.configure(tolerance: options.tolerance, toolbarRoom: options.toolbarRoom, returnsMax: options.returnsMax, returnsWithin: options.returnsWithin) } }
     private let sys: HostSystem
+    private var assignments: [pid_t: HostMarker.Assignment] = [:]
     private let markerURL: URL?
     private let ownPid: Int32
     // All panes active (PanesActive.swift, the section below): the kept set, the scene Margin's window last told, the
@@ -735,7 +738,7 @@ final class HostEngine {
     // An app can quit before Margin, leaving only empty tiles in Mission Control. Give quitAll
     // the chance to release them without keeping the host poll alive after the last app exits.
     var needsQuitCleanup: Bool {
-        hasHosts || hasLeftSafariWindows || closingInBackground || !anchorTiles.isEmpty || !goneTiles.isEmpty
+        hasHosts || !assignments.isEmpty || hasLeftSafariWindows || closingInBackground || !anchorTiles.isEmpty || !goneTiles.isEmpty
             || !leftSpaces.isEmpty || !retired.isEmpty || !woken.isEmpty || !startup.isEmpty
     }
     // The pid of a running app of this bundle that Margin started itself (no Dock icon), if any.
@@ -1093,7 +1096,8 @@ final class HostEngine {
     // of it now. Nil: none runs. (Whether to ask, and what an answer does, are the core's.)
     func safariRun() -> HostSafariRun? {
         guard let app = liveInstances(of: options.safariBundle).first else { return nil }
-        let hosting = launched[app.pid] != nil || Self.hasHostingArguments(sys.launchArguments(pid: app.pid), options.safariArguments)
+        let hosting = options.processPlacement ? launched[app.pid]?.identifies(app) == true :
+            launched[app.pid] != nil || Self.hasHostingArguments(sys.launchArguments(pid: app.pid), options.safariArguments)
         return HostSafariRun(pid: app.pid, hosting: hosting, hosted: hosts.values.contains { $0.pid == app.pid })
     }
     // Whether a launch's arguments have the menu bar one of Margin's hosting arguments (its key, then its value).
@@ -1126,7 +1130,9 @@ final class HostEngine {
             switch await self.makeReady(nil, bundle: bundle, wanted: nil).outcome {
             case .launched(let app): found = app
             case .reused(let app):
-                // (Another Safari started meanwhile: that one, Margin's from now as a restart's is.)
+                // A different launch can win the race after the quit. Its
+                // windows and future documents must stay on its desktop.
+                if self.options.processPlacement { return .notRestarted("Safari was opened independently during the restart") }
                 found = app
                 self.launched[app.pid] = app
                 self.saveMarker()
@@ -1138,7 +1144,7 @@ final class HostEngine {
         }
     }
 
-    var preparesOutOfSight: Bool { options.earlyFullScreen && sys.fullScreenSpaceOwners() != nil }
+    var preparesOutOfSight: Bool { !options.processPlacement && options.earlyFullScreen && sys.fullScreenSpaceOwners() != nil }
 
     // Made ready out of sight (the person's default browser's window, at Margin's launch, Tirth 2026-11-16): opened as a
     // first open is, never shown: no loading bar, covered by Margin's window (`cover`) while it's a member of Margin's
@@ -1150,7 +1156,7 @@ final class HostEngine {
             let id = target.id
             if self.hosts[id] != nil { return .shown(id, placed: true) }
             guard self.shown == nil else { return .failed(.park, "something is shown in Margin's Space: not prepared out of sight") }
-            guard self.options.earlyFullScreen, self.sys.fullScreenSpaceOwners() != nil else { return .failed(.fullScreen, "the early full screen isn't available: not prepared out of sight") }
+            guard self.preparesOutOfSight else { return .failed(.fullScreen, "the early full screen isn't available: not prepared out of sight") }
             self.placement = placement
             self.marginWindow = marginWindow
             self.marginSpace = marginSpace
@@ -1303,6 +1309,9 @@ final class HostEngine {
                     // (The one shown first, then the others by id, each in a run of its own, all at once.)
                     order = (next["ids"] as? [String] ?? []).map { HostID(raw: $0) }
                     await self.closeAtOnce(order)
+                    for pid in Array(self.assignments.keys) {
+                        await self.releaseProcess(pid, window: nil)
+                    }
                 case "tidy":
                     // (Live resize: a window out of full screen leaves its tile in Margin's Space, empty, until its app quits
                     // (the real Mac, 2026-11-17 23:32): destroyed now, under the freeze, or Margin's Space outlives Margin's
@@ -1336,7 +1345,7 @@ final class HostEngine {
                 }
             }
             // (A reservation on Margin's own Space is never made now; one left by an older build is given back.)
-            if self.marginSpace > 0, let r = self.sys.reserved(space: self.marginSpace), !r.isZero { _ = self.sys.reserve(.zero, space: self.marginSpace) }
+            if !self.options.processPlacement, self.marginSpace > 0, let r = self.sys.reserved(space: self.marginSpace), !r.isZero { _ = self.sys.reserve(.zero, space: self.marginSpace) }
             await self.destroyLeftSpaces()
             // (The windows left out of sight for their app's exit: gone with it, or on the Desktop by now.)
             for p in self.quitParked { self.retirePrivate(p.space) }
@@ -1419,6 +1428,7 @@ final class HostEngine {
     private var startup: [String: Woken] = [:]
     var startupHideFor = 30.0
     func hideStartup(bundleId: String, pid: pid_t) {
+        guard !options.processPlacement else { return }
         startup[bundleId] = Woken(pid: pid, known: [], until: sys.now() + startupHideFor, space: nil, budget: 64)
         Diagnostics.note("host: \(bundleId): the windows it orders in before Margin asks it for one parked out of sight as they come (pid \(pid))")
     }
@@ -1543,6 +1553,7 @@ final class HostEngine {
                 guard !was.isEmpty else { continue } // (not ordered in yet: looked at again)
                 w.known.insert(win.number)
                 w.seen += 1
+                if options.processPlacement { w.budget -= 1; continue }
                 if w.space == nil { w.space = sys.createPrivateSpace() }
                 guard let space = w.space, sys.move(window: win.number, to: space) else {
                     Diagnostics.warn("host: \(bundle): the window \(win.number) it opened only to wake a profile couldn't be parked out of sight")
@@ -1647,7 +1658,10 @@ final class HostEngine {
     // host's window's Spaces and Margin's own window's, the window lists, the managed Spaces. The shell's, just before
     // each `poll`.
     var prefetches: Bool { sys.prefetches }
-    func prefetchPoll() async { await sys.prefetch(windows: hosts.values.map(\.window) + (marginWindow > 0 ? [marginWindow] : [])) }
+    func prefetchPoll() async {
+        let windows = hosts.values.compactMap { options.processPlacement && $0.phase == .parked ? nil : $0.window }
+        await sys.prefetch(windows: windows + (marginWindow > 0 ? [marginWindow] : []))
+    }
 
     private func pollNow() {
         if !picks.isEmpty { dropStalePicks() }
@@ -1678,10 +1692,20 @@ final class HostEngine {
         for host in hosts.values {
             // (The process gone: its app quit. kill(pid, 0) alone: a running-app lookup is a LaunchServices request a poll.)
             if !sys.processRuns(pid: host.pid) { appQuit(host.pid); continue }
+            // AXHidden can remove a window from both lists until the app is shown again.
+            if options.processPlacement && host.phase == .parked { continue }
             if host.launchedByMargin, !host.promoted, !host.docked, sys.policy(pid: host.pid) == .regular { promote(host, why: "its policy reads regular"); revealPromoted(host) }
             // (Closed and still listed by the window server, in no Space or off screen: gone at once, as two reads that
             // missed. Its unread reads counted by the core: twice in a row gone, one read can miss mid-transition.)
             let read: HostCore.PollRead = closedByItsApp(host) ? .closed : sys.bounds(window: host.window) == nil ? .unread : .read
+            // The extension targets a specific Safari window. Waiting for a
+            // replacement document after a confirmed close leaves the next
+            // tab targeting a dead ID. An unread frame alone is insufficient.
+            if options.processPlacement, host.safariWindow != nil, host.phase == .shown,
+               read == .closed, sys.bounds(window: host.window) == nil || sys.spaces(window: host.window)?.isEmpty == true {
+                windowGone(host)
+                continue
+            }
             switch core.pollRead(host.handle, read) {
             case .gone:
                 // (Shown, its app still running: the reconciler adopts another main window of its app's that comes within
@@ -1713,6 +1737,21 @@ final class HostEngine {
             // Space destroyed under it. Brought back at the first read. (The core's count.)
             let spaces = sys.spaces(window: host.window)
             sayRead(host, spaces: spaces, marginHere: marginHere)
+            if options.processPlacement, host.phase == .shown, marginHere {
+                // A video or the green button can put an ordinary guest into
+                // its own Space. Leave it alone until macOS returns the window.
+                if let native = host.guestFullScreen, spaces == [native] { continue }
+                if let native = guestSpace(host, spaces) {
+                    host.guestFullScreen = native
+                    continue
+                }
+                if host.guestFullScreen != nil {
+                    guard let spaces, !spaces.isEmpty else { continue }
+                    host.guestFullScreen = nil
+                    host.ownFrameFor = nil
+                    host.offScreenReads = 0
+                }
+            }
             if core.pollPlace(host.handle, place(spaces), marginHere: marginHere) {
                 let id = host.id
                 Task { await serial { await self.strayed(id, marginHere: marginHere) } }
@@ -2549,6 +2588,8 @@ final class HostEngine {
         // (The one shown first: its corrections are the ones seen.)
         for id in hosts.keys.sorted(by: { (rank($0), $0.raw) < (rank($1), $1.raw) }) {
             guard let host = hosts[id], host.phase != .preparing else { continue }
+            if options.processPlacement && host.phase == .parked { continue }
+            if host.guestFullScreen != nil && !host.gone { continue }
             // (Its window moved for its print or save sheet: left where it is until the sheet's gone, then put back.)
             if movedForSheet.contains(id) { host.offPageReads = 0; continue }
             // (A member too once the show's late watch is over: right after a show, a member off screen is placed again,
@@ -2798,6 +2839,8 @@ final class HostEngine {
         case .frameWindow:
             // (Its hole read again with its new place: never the place it had before, the window cut by Margin's.)
             if host.mode == .window, host.phase == .shown {
+                if options.processPlacement, host.guestFullScreen != nil || sys.spaces(window: host.window) != [marginSpace] ||
+                    sys.windowOnScreen(host.window)?.onScreen == false { return }
                 _ = await placeWindow(host)
                 if isVisible(host.id) { hostedSaid = nil; announceHosted() }
             }
@@ -2830,6 +2873,7 @@ final class HostEngine {
     // A leftover or a strip of a hosted app's out of sight in a private Space of its app's (one for all of them), and a
     // full-screen Space of its own it leaves behind destroyed (owned by its app: never one of the person's).
     private func parkOther(_ n: Int, of host: Host) async {
+        guard !options.processPlacement else { return }
         let spaces = sys.spaces(window: n) ?? []
         let owners = sys.fullScreenSpaceOwners() ?? [:]
         let own = spaces.filter { $0 != marginSpace && sys.spaceType($0) == ManagedSpace.fullScreenType && owners[$0] == host.pid }
@@ -2884,6 +2928,7 @@ final class HostEngine {
 
     // Parked, found in a user Space (macOS put it on a Desktop, its app took it to full screen): parked again.
     private func parkAgain(_ host: Host) async {
+        guard !options.processPlacement else { return }
         guard host.phase == .parked, let spaces = sys.spaces(window: host.window), !spaces.isEmpty else { return }
         let own = spaces.filter { $0 != marginSpace && sys.spaceType($0) == ManagedSpace.fullScreenType }
         if !host.member, !own.isEmpty {
@@ -2969,10 +3014,11 @@ final class HostEngine {
         let isFull = info?.fullScreen == true || ownFull != nil
         // (A shown member's failures forgotten: not a failure, its app's own doing. Full screen tried again at its next
         // show when its window can and it never failed. Its mode: the core's, per host and per run.)
-        let asFull = core.adopted(host.handle, canFullScreen: info?.canFullScreen ?? true, fullScreen: isFull)
+        let asFull = core.adopted(host.handle, canFullScreen: !options.processPlacement && (info?.canFullScreen ?? true), fullScreen: !options.processPlacement && isFull)
         host.window = n
         host.windowMin = nil
         host.ownFrameFor = nil
+        host.guestFullScreen = nil
         host.draggedIn = nil
         host.toolbars.removeAll()
         host.toolbarFitAttempted = false
@@ -3011,13 +3057,15 @@ final class HostEngine {
                 Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) in \(ms(since: t0)) ms (in full screen \(inMargin ? "in Margin's Space" : ownFull != nil ? "in a Space of its own" : "unread where"): placed in full screen\(placedNow ? "" : ", NOT shown"))")
             }
         case .shown:
-            if sys.spaces(window: n) != [marginSpace] {
+            if options.processPlacement {
+                guard await placeProcess(host) else { return }
+            } else if sys.spaces(window: n) != [marginSpace] {
                 _ = sys.move(window: n, to: marginSpace)
                 _ = await wait(options.parkWait, every: options.memberEvery) { self.sys.spaces(window: n) == [self.marginSpace] }
             }
             // The new document replacing a chooser or splash is already the selected page. Consume
             // the ordinary retry here, without a second open, relaunch or a switch away and back.
-            if replacingLauncher || replacingStartup, host.retryFullScreen, isVisible(host.id), !quitting, !preparing,
+            if !options.processPlacement, replacingLauncher || replacingStartup, host.retryFullScreen, isVisible(host.id), !quitting, !preparing,
                sys.spaces(window: n) == [marginSpace] {
                 var project = info
                 if project == nil {
@@ -3255,7 +3303,7 @@ final class HostEngine {
     // screen not locked or asleep, neither app hidden. Nil: it doesn't apply (the person is on another Space), or no list.
     // (`of`: a visible host's, the one shown when none is given.)
     private func screenLook(_ list: [ServerWindow]?, of given: Host? = nil) -> (margin: Bool, host: Bool)? {
-        guard let host = given ?? shown.flatMap({ hosts[$0] }), host.phase == .shown, marginWindow != 0, marginSpace > 0, !quitting,
+        guard let host = given ?? shown.flatMap({ hosts[$0] }), host.guestFullScreen == nil, host.phase == .shown, marginWindow != 0, marginSpace > 0, !quitting,
               sys.spaces(window: marginWindow)?.contains(marginSpace) != false,
               let current = sys.currentSpace(onDisplayOf: marginSpace), current == marginSpace || sys.spaceExists(current) == false,
               !sys.screenAway(), sys.isHidden(pid: ownPid) != true, sys.isHidden(pid: host.pid) != true, let list else { return nil }
@@ -3707,8 +3755,13 @@ final class HostEngine {
     func target(ofWindow number: Int) -> HostTarget? { hosts.values.first { $0.window == number }?.target }
 
     // The full-screen Space `number` (Margin's window) is in, nil if it's in none.
-    func fullScreenSpace(ofWindow number: Int) -> UInt64? {
-        sys.spaces(window: number)?.first { sys.spaceType($0) == ManagedSpace.fullScreenType }
+    func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? {
+        guard let spaces = sys.spaces(window: number) else { return nil }
+        if allowDesktop && options.processPlacement {
+            guard spaces.count == 1, let id = spaces.first else { return nil }
+            return HostDestination(system: sys, window: number, space: id, allowDesktop: true)?.space
+        }
+        return spaces.first { sys.spaceType($0) == ManagedSpace.fullScreenType }
     }
 
     // ---- one at a time ----
@@ -3759,8 +3812,8 @@ final class HostEngine {
 
     private func openNow(_ target: HostTarget) async -> HostResult {
         let id = target.id
-        guard sys.spaceType(marginSpace) == ManagedSpace.fullScreenType, sys.spaces(window: marginWindow)?.contains(marginSpace) == true else {
-            return fail(id, .margin, "Margin's window isn't in a full-screen Space of its own (\(marginSpace))")
+        guard destination != nil else {
+            return fail(id, .margin, "Margin's window isn't in the requested Space (\(marginSpace))")
         }
         // (Live resize: Margin's window in another full-screen Space now: its hosts' tiles taken over from the old one.)
         if tilesFor != 0, tilesFor != marginSpace, hosts.values.contains(where: { $0.tile != nil }) { await adoptTiles(from: tilesFor) }
@@ -3840,8 +3893,20 @@ final class HostEngine {
 
         let windowStarted = sys.now()
         let launchedByMargin = launched[app.pid] != nil
+        if options.processPlacement {
+            // An assignment would include every window of an outside app.
+            guard launchedByMargin, launched[app.pid]?.identifies(app) == true else {
+                if takingOutside == id, case .app = target, app.identifies(sys.app(pid: app.pid)) {
+                    _ = await sys.frontmost(pid: app.pid)
+                }
+                return fail(id, .outside, "\(bundle) is already open outside Margin. Its windows were left in place.")
+            }
+            if assignments[app.pid]?.hidden == true, await !showProcess(app.pid) {
+                return fail(id, .windowMode, "\(bundle) couldn't be shown again")
+            }
+        }
         var number: Int?
-        if case .safariWindow(let profile, let role) = target, !launchedByMargin || profile != nil || role != .main || hosts.values.contains(where: { $0.pid == app.pid }) {
+        if case .safariWindow(let profile, let role) = target, options.processPlacement || !launchedByMargin || profile != nil || role != .main || hosts.values.contains(where: { $0.pid == app.pid }) {
             // A window of Margin's own in Safari: asked of its extension, known as the window that wasn't there before.
             if !launchedByMargin {
                 switch sys.safariAutoShowsToolbar() {
@@ -3893,7 +3958,7 @@ final class HostEngine {
             // real screen: a search's window asked with Contacts in front came up in a Space of its own, and macOS slid
             // to it for ~0.1 s, Margin's window off the display).
             let fullScreenHosted = hosts.values.contains { $0.pid == app.pid && $0.mode == .fullScreen && $0.phase != .preparing }
-            let born = (role != .main || sys.frontApp() == app.pid || fullScreenHosted) && !preparing
+            let born = !options.processPlacement && (role != .main || sys.frontApp() == app.pid || fullScreenHosted) && !preparing
             let bornBefore: Set<UInt64>? = born ? sys.fullScreenSpaceOwners().map { Set($0.keys) } : nil
             let bornFrozen = born && holdFreeze()
             // Out of sight: Margin's Space kept current while Safari makes its window (asked focused, Safari comes to the
@@ -3941,6 +4006,10 @@ final class HostEngine {
             }
             times.append("window \(ms(since: windowStarted)) (by the window server\(bornFrozen ? ", under the freeze from its ask" : ""))")
             let host = Host(model: core, app: appKey(target), id: id, target: target, pid: app.pid, window: window, launchedByMargin: launchedByMargin, madeByMargin: !launchedByMargin, safariWindow: asked.id)
+            if options.processPlacement {
+                host.appLaunchedAt = app.launchedAt
+                host.bundleId = bundle
+            }
             host.bornBefore = bornBefore
             host.bornFrozen = bornFrozen
             host.bornSwitched = undone > 0
@@ -4171,6 +4240,7 @@ final class HostEngine {
     // Only a single, independently movable app-modal window belongs here. Never move a sheet,
     // another process's permission prompt, an off-screen proxy, or a window group.
     private func presentStartupQuestion(_ app: HostApp) async {
+        guard !options.processPlacement else { return }
         let pid = app.pid
         guard let n = await sys.focusedWindow(pid: pid), let read = await sys.window(pid: pid, number: n),
               read.role == "AXWindow/AXDialog", read.modal, !read.minimized, !read.canFullScreen, !read.fullScreen,
@@ -4556,6 +4626,208 @@ final class HostEngine {
     // A window-mode host shown: the one shown before out of Margin's Space first (a member parked, still full screen;
     // a window its frame given back, then parked), then its window into Margin's Space (out of its private Space, or off
     // its Desktop) and placed in the page area, under Margin's window, its app in front. Under the freeze.
+    private var destination: HostDestination? {
+        HostDestination(system: sys, window: marginWindow, space: marginSpace, allowDesktop: options.processPlacement)
+    }
+
+    // Assignment and AXHidden affect an entire process. Only the launch we
+    // started and only windows we can account for are eligible. Recheck the
+    // server list after the asynchronous AX reads, immediately before writing.
+    private func controlledLaunch(_ host: Host) async -> HostApp? {
+        let pid = host.pid
+        let own = Set(hosts.values.filter { $0.pid == pid && $0.launchedByMargin }.map(\.window))
+        guard host.launchedByMargin, let app = launched[pid], app.launchedAt != nil,
+              app.identifies(sys.app(pid: pid)), sys.windowOwner(host.window) == pid,
+              !asking(host), await sys.asking(pid: pid, window: host.window) == false,
+              await accountedWindows(pid, known: own), hosts[host.id] === host,
+              app.identifies(sys.app(pid: pid)), sys.windowOwner(host.window) == pid else { return nil }
+        return app
+    }
+
+    private func accountedWindows(_ pid: pid_t, known: Set<Int>) async -> Bool {
+        guard let windows = await sys.windows(pid: pid), windows.allSatisfy({ known.contains($0.number) }),
+              let list = sys.serverWindows(pid: pid) else { return false }
+        return !list.contains { w in
+            w.pid == pid && !known.contains(w.number) && w.layer == 0 && w.alpha > 0 &&
+                w.bounds.width >= 100 && w.bounds.height >= 100 &&
+                (w.onScreen || sys.orderedIn(window: w.number) != false)
+        }
+    }
+
+    private func showProcess(_ pid: pid_t, restoring window: Int? = nil) async -> Bool {
+        guard let entry = assignments[pid], entry.hidden else { return true }
+        guard entry.launch.identifies(sys.app(pid: pid)) else { return false }
+        if await !sys.setHidden(false, for: entry.launch), entry.launch.identifies(sys.app(pid: pid)) {
+            _ = sys.unhide(pid: pid)
+        }
+        // Accessory apps can report isHidden == false throughout a successful
+        // AX hide. Wait for the window server to list a guest again instead.
+        let numbers = window.map { [$0] } ?? hosts.values.filter { $0.pid == pid }.map(\.window)
+        guard await wait(options.parkWait, every: options.memberEvery, {
+            if numbers.isEmpty { return self.sys.isHidden(pid: pid) == false }
+            return numbers.contains { self.sys.windowOwner($0) == pid && self.sys.bounds(window: $0) != nil }
+        }), entry.launch.identifies(sys.app(pid: pid)) else { return false }
+        assignments[pid]?.hidden = false
+        return true
+    }
+
+    private func guestSpace(_ host: Host, _ spaces: [UInt64]?) -> UInt64? {
+        guard let spaces, spaces.count == 1, let space = spaces.first, space != marginSpace,
+              host.launchedByMargin, sys.spaceType(space) == ManagedSpace.fullScreenType,
+              sys.fullScreenSpaceOwners()?[space] == host.pid, sys.windowOwner(host.window) == host.pid,
+              launched[host.pid]?.identifies(sys.app(pid: host.pid)) == true else { return nil }
+        return space
+    }
+
+    private func placeProcess(_ host: Host) async -> Bool {
+        let pid = host.pid
+        guard let target = destination, let app = launched[pid], app.launchedAt != nil,
+              app.identifies(sys.app(pid: pid)), host.launchedByMargin else { return false }
+        if assignments[pid]?.hidden == true {
+            guard await showProcess(pid), await wait(options.parkWait, every: options.memberEvery, {
+                self.sys.windowOwner(host.window) == pid && self.sys.bounds(window: host.window) != nil
+            }) else { return false }
+        } else if !host.taken && sys.isHidden(pid: pid) == true {
+            if await !unhideIfHidden(host), app.identifies(sys.app(pid: pid)) {
+                _ = await sys.setHidden(false, for: app)
+            }
+            // NSRunningApplication can refuse an unhide even as the window
+            // is being ordered in. Its server record can arrive a little later.
+            guard await wait(options.unhideWait, every: options.lookEvery, {
+                self.sys.isHidden(pid: pid) != true && self.sys.windowOwner(host.window) == pid &&
+                    self.sys.bounds(window: host.window) != nil && self.sys.spaces(window: host.window)?.isEmpty == false
+            }) else {
+                Diagnostics.note("host: \(host.id): hidden launch did not become visible")
+                return false
+            }
+        }
+        guard app.identifies(sys.app(pid: pid)), sys.windowOwner(host.window) == pid else { return false }
+        // A new launch may have restored its previous full-screen window.
+        // Only normalize that single, verified launch on initial acquisition.
+        if !host.taken, let space = guestSpace(host, sys.spaces(window: host.window)) {
+            guard await controlledLaunch(host) != nil, await isFullScreen(host) == true,
+                  guestSpace(host, sys.spaces(window: host.window)) == space, !quitting,
+                  await setFullScreen(host, false), await wait(options.lookWait, {
+                      guard let places = self.sys.spaces(window: host.window), places.count == 1,
+                            let place = places.first else { return false }
+                      return place == target.space || self.sys.spaceType(place) == ManagedSpace.desktopType
+                  }), app.identifies(sys.app(pid: pid)), sys.windowOwner(host.window) == pid else { return false }
+        }
+        if !host.taken {
+            host.original = sys.bounds(window: host.window)
+            host.originalSpace = assignments[pid]?.desktop ?? sys.spaces(window: host.window)?.first {
+                sys.spaceType($0) == ManagedSpace.desktopType
+            } ?? sys.desktop(onDisplayOf: target.space)
+            guard host.original != nil, host.originalSpace != nil else { return false }
+            host.taken = true
+        }
+        // A new window of an assigned app generally arrives in the right
+        // place on its own. A switch back requires no further Space writes.
+        if sys.spaces(window: host.window) != [target.space] || assignments[pid]?.destination != target.space {
+            guard let launch = await controlledLaunch(host), let date = launch.launchedAt,
+                  let desktop = host.originalSpace, destination == target, !quitting else {
+                Diagnostics.note("host: \(host.id): could not confirm sole control of the launch for placement")
+                return false
+            }
+            if let existing = assignments[pid], !existing.launch.identifies(launch) { return false }
+            var entry = assignments[pid] ?? HostMarker.Assignment(pid: pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
+            let spaces = sys.spaces(window: host.window)
+            if spaces != [target.space] {
+                // The shell can change modes while a guest stays open. Only
+                // its previously verified destination is ours to leave.
+                guard let spaces, spaces.count == 1, let source = spaces.first,
+                      source == entry.destination || sys.spaceType(source) == ManagedSpace.desktopType else {
+                    Diagnostics.note("host: \(host.id): no single desktop or previous destination for placement")
+                    return false
+                }
+                entry.moved = true
+                assignments[pid] = entry
+                host.away = true
+                saveMarker()
+                guard sys.assign(launch, to: target.space),
+                      await wait(options.parkWait, every: options.memberEvery, {
+                          self.sys.spaces(window: host.window) == [target.space]
+                      }) else {
+                    Diagnostics.warn("host: \(host.id): process placement did not reach Space \(target.space)")
+                    return false
+                }
+            }
+            entry.destination = target.space
+            assignments[pid] = entry
+        }
+        if host.unseen || host.safariWindow != nil && !host.frameChanged {
+            host.resizable = await sys.window(pid: pid, number: host.window)?.resizable ?? true
+            host.unseen = false
+        }
+        guard destination == target, app.identifies(sys.app(pid: pid)), sys.windowOwner(host.window) == pid,
+              sys.spaces(window: host.window) == [target.space], sys.bounds(window: host.window) != nil else { return false }
+        host.guestFullScreen = nil
+        return true
+    }
+
+    private func parkProcess(_ host: Host, emitting: Bool = true) async -> Bool {
+        if host.phase == .parked { return true }
+        let pid = host.pid
+        // A split or card may still need another window of this launch.
+        // The extension orders those windows individually when focus changes.
+        let sharesPage = hosts.values.contains { $0 !== host && $0.pid == pid && $0.phase == .shown }
+        if !sharesPage {
+            guard let entry = assignments[pid], let app = await controlledLaunch(host),
+                  entry.launch.identifies(app) else { return false }
+            assignments[pid]?.hidden = true
+            saveMarker()
+            guard await sys.setHidden(true, for: app),
+                  await wait(options.parkWait, every: options.memberEvery, {
+                      if self.sys.isHidden(pid: pid) == true { return true }
+                      if let state = self.sys.windowOnScreen(host.window) { return !state.onScreen }
+                      return self.sys.onScreenWindows()?.contains { $0.number == host.window } == false
+                  }) else {
+                _ = await showProcess(pid)
+                saveMarker()
+                return false
+            }
+        }
+        host.phase = .parked
+        if shown == host.id { shown = nil }
+        saveMarker()
+        if emitting { emit(.parked(host.id)) }
+        return true
+    }
+
+    private func releaseProcessIfLast(_ host: Host) async {
+        guard !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }) else { return }
+        await releaseProcess(host.pid, window: host.window)
+        host.away = false
+    }
+
+    private func releaseProcess(_ pid: pid_t, window: Int?) async {
+        guard let entry = assignments[pid] else { return }
+        guard entry.launch.identifies(sys.app(pid: pid)) else {
+            if !sys.processRuns(pid: pid) || sys.app(pid: pid) != nil { assignments[pid] = nil }
+            return
+        }
+        if entry.hidden, await !showProcess(pid, restoring: window) {
+            Diagnostics.warn("host: could not make pid \(pid) visible again")
+            return
+        }
+        if entry.moved {
+            guard let desktop = home(entry.desktop, display: marginSpace),
+                  sys.spaceType(desktop) == ManagedSpace.desktopType else { return }
+            let homeAlready = entry.destination == desktop && window.map { sys.spaces(window: $0) == [desktop] } == true
+            guard homeAlready || sys.assign(entry.launch, to: desktop) else {
+                Diagnostics.warn("host: couldn't return pid \(pid) to its desktop")
+                return
+            }
+            if let window, await !wait(options.parkWait, every: options.memberEvery, {
+                self.sys.windowOwner(window).map { $0 != pid } == true || self.sys.spaces(window: window) == [desktop]
+            }) {
+                Diagnostics.warn("host: window \(window) didn't return to desktop \(desktop)")
+                return
+            }
+        }
+        assignments[pid] = nil
+    }
+
     private func bringInWindow(_ host: Host, isNew: Bool, retrying: Bool) async -> HostResult {
         let started = sys.now()
         var times: [String] = []
@@ -4571,6 +4843,7 @@ final class HostEngine {
         var answers: [String: Any] = [:]
         var t0 = sys.now()
         var placed = false
+        var frontedBeforeFit = false
         showing: while true {
             if let previous { answers["previousReady"] = previousReady(previous) }
             let next = core.showNext(run, answers)
@@ -4584,7 +4857,9 @@ final class HostEngine {
                 // Into Margin's Space, as a window (the bridge, options 7: out of every other Space).
                 t0 = sys.now()
                 var ok = true
-                if sys.spaces(window: host.window) != [marginSpace] {
+                if options.processPlacement {
+                    ok = await placeProcess(host)
+                } else if sys.spaces(window: host.window) != [marginSpace] {
                     host.away = true
                     ok = sys.move(window: host.window, to: marginSpace)
                     if ok { ok = await wait(options.parkWait, { self.sys.spaces(window: host.window) == [self.marginSpace] }) }
@@ -4600,6 +4875,13 @@ final class HostEngine {
                 host.phase = .shown
                 shown = host.id // (Margin's window in front of it from now: hostedWindow)
                 saveMarker()
+                // An inactive app can still constrain its first resize to the
+                // desktop it just left. Activate once in the verified Space.
+                if options.processPlacement, isNew, host.resizable, frozen,
+                   let b = sys.bounds(window: host.window), b.height < windowArea(host).height {
+                    frontedBeforeFit = await front(host)
+                    step("activate", t0)
+                }
                 t0 = sys.now()
                 let ok = await placeWindow(host)
                 step("place", t0)
@@ -4627,6 +4909,24 @@ final class HostEngine {
             case "giveUp":
                 let failed = next["failed"] as? String
                 let showPrevious = next["showPrevious"] as? Bool == true ? previous : nil
+                if options.processPlacement, isNew {
+                    // Declining a process move must never turn into a quit
+                    // request to a launch with an unaccounted-for document.
+                    await releaseProcessIfLast(host)
+                    if let ext = host.safariWindow, launched[host.pid]?.identifies(sys.app(pid: host.pid)) == true {
+                        await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: "placement failed")
+                    }
+                    setHost(host.id, nil)
+                    if !hosts.values.contains(where: { $0.pid == host.pid }) {
+                        launched[host.pid] = nil
+                        sys.stopWatchingOpens(pid: host.pid)
+                    }
+                    saveMarker()
+                    if let showPrevious, previousReady(showPrevious) {
+                        _ = await bringIn(showPrevious, isNew: false, retrying: true)
+                    }
+                    return fail(host.id, .windowMode, "Could not safely place this app in Margin. Its other windows were left alone.")
+                }
                 if failed == "park" {
                     return await giveUp(host, isNew: isNew, .park, "the one shown before (\(previous?.id.description ?? "")) couldn't leave Margin's Space", previous: nil)
                 }
@@ -4640,26 +4940,37 @@ final class HostEngine {
         let total = ms(since: started)
         emit(.shown(host.id, ms: total))
         t0 = sys.now()
-        let fronted = await front(host)
+        let fronted = frontedBeforeFit ? true : await front(host)
         let frontMs = ms(since: t0)
         // (Its hole is its window's bounds: the freeze let go once Margin's window has drawn it, as a layout's switch.)
         let drawnSaid = await untilDrawn(frozen)
         releaseFreeze(frozen)
         released = true
         // (Shown again from parked: a switch, said as one.)
-        Diagnostics.note("host: \(host.id) \(isNew ? "shown in window mode" : "switched in") \(total) ms (\(isNew ? "" : "window mode: ")\(times.joined(separator: ", "))\(frozen ? "; under the freeze\(drawnSaid.map { ", \($0)" } ?? "")" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted ? "; its app in front \(frontMs) ms after" : "")")
+        Diagnostics.note("host: \(host.id) \(isNew ? "shown in window mode" : "switched in") \(total) ms (\(isNew ? "" : "window mode: ")\(times.joined(separator: ", "))\(frozen ? "; under the freeze\(drawnSaid.map { ", \($0)" } ?? "")" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted && !frontedBeforeFit ? "; its app in front \(frontMs) ms after" : "")")
         return .shown(host.id, placed: placed)
     }
 
     // The page area for a window-mode host (Margin's own layout's, its window its whole width).
     private func windowArea(_ host: Host) -> CGRect { pageOf(host) }
 
+    // macOS may cap an ordinary window at the desktop's usable height.
+    // If it fills the width, keep its top edge flush with Margin's toolbar.
+    private func heightLimitedFrame(_ host: Host, _ page: CGRect, _ size: CGSize) -> CGRect? {
+        guard options.processPlacement, host.resizable, let measured = host.ownFrameFor,
+              HostLayout.near(measured, page, within: options.tolerance),
+              abs(size.width - page.width) <= options.tolerance, size.height < page.height - options.tolerance else { return nil }
+        return CGRect(origin: page.origin, size: size)
+    }
+
     // Whether a window-mode host's window is where `placeWindow` puts it: the page area, or its own size centred in it
     // (a fixed size, or a resizable one at its own limits). The core's: `at_page_area`.
     private func atPageArea(_ host: Host) -> Bool {
         let area = windowArea(host)
         guard let b = sys.bounds(window: host.window) else { return false }
-        return keepPlacement(host, frame: b, page: area) || HostLayout.atPageArea(b, area, ownFor: host.resizable ? host.ownFrameFor : nil, within: options.tolerance)
+        if keepPlacement(host, frame: b, page: area) { return true }
+        if let fit = heightLimitedFrame(host, area, b.size) { return HostLayout.near(b, fit, within: options.tolerance) }
+        return HostLayout.atPageArea(b, area, ownFor: host.resizable ? host.ownFrameFor : nil, within: options.tolerance)
     }
 
 
@@ -4668,7 +4979,7 @@ final class HostEngine {
     // its top left in the page area when it's bigger); a fixed size, centred. Checked by the window server's bounds.
     // Its frame is recorded (and `frameChanged` saved) before anything is set.
     @discardableResult private func placeWindow(_ host: Host) async -> Bool {
-        guard host.phase == .shown, host.mode == .window else { return false }
+        guard host.phase == .shown, host.mode == .window, host.guestFullScreen == nil else { return false }
         let page = windowArea(host)
         guard page.width >= 1, page.height >= 1 else {
             emit(.failed(host.id, .place, "no page area"))
@@ -4680,10 +4991,14 @@ final class HostEngine {
         }
         if keepPlacement(host, frame: now, page: page) { return true }
         host.draggedIn = nil
-        func centred(_ size: CGSize) -> CGRect { HostLayout.inside(page, size) }
         // (There already, or placed by Margin before and still there: at its own limits, centred. A switch to it sets
         // nothing. The core's: `window_frame`.)
-        guard var want = HostLayout.windowFrame(page, now: now, resizable: host.resizable, ownFor: host.ownFrameFor, placedBefore: host.frameChanged, within: options.tolerance) else { return true }
+        // A centred frame from a smaller desktop window is not evidence of
+        // a size limit in a larger page. Honour actual measured limits only.
+        let placedHere = host.frameChanged && !options.processPlacement
+        guard var want = heightLimitedFrame(host, page, now.size) ??
+            HostLayout.windowFrame(page, now: now, resizable: host.resizable, ownFor: host.ownFrameFor, placedBefore: placedHere, within: options.tolerance),
+            !HostLayout.near(now, want, within: options.tolerance) else { return true }
         if host.original == nil { host.original = now }
         host.frameChanged = true
         saveMarker()
@@ -4692,7 +5007,8 @@ final class HostEngine {
         for attempt in 1...2 {
             // (Sized only when asked another size than its own: one keeping a frame of its own is only moved.)
             let sized = host.resizable && attempt == 1 && !(abs(want.width - got.width) <= options.tolerance && abs(want.height - got.height) <= options.tolerance)
-            _ = await setFrame(host, want, size: sized, refresh: &refresh)
+            if await !setFrame(host, want, size: sized, refresh: &refresh), options.processPlacement,
+               sys.spaces(window: host.window) != [marginSpace] || sys.windowOnScreen(host.window)?.onScreen == false { return false }
             got = await settled(host, at: want, from: got)
             // (Resizable, asked for its page area: a size it took past it is its own minimum there, its pane's floor in a
             // split, `floor`; a new one told to its page at once. Less than asked and more along no axis: a frame of its
@@ -4712,7 +5028,7 @@ final class HostEngine {
             }
             if HostLayout.near(got, want, within: options.tolerance) { return true }
             // Its own size limits (or a position it adjusted): the size it took, centred, set once more (position only).
-            want = centred(got.size)
+            want = heightLimitedFrame(host, page, got.size) ?? HostLayout.inside(page, got.size)
             if HostLayout.near(got, want, within: options.tolerance) { return true }
         }
         func r(_ c: CGRect) -> String { "\(Int(c.minX)),\(Int(c.minY)) \(Int(c.width))×\(Int(c.height))" }
@@ -4751,7 +5067,7 @@ final class HostEngine {
             return true
         }
         let display = host.originalSpace ?? marginSpace
-        if let current = sys.currentSpace(onDisplayOf: display), sys.spaces(window: host.window)?.contains(current) != true {
+        if !options.processPlacement, let current = sys.currentSpace(onDisplayOf: display), sys.spaces(window: host.window)?.contains(current) != true {
             host.away = true
             if sys.move(window: host.window, to: current) {
                 _ = await wait(options.parkWait) { self.sys.spaces(window: host.window)?.contains(current) == true }
@@ -4784,10 +5100,17 @@ final class HostEngine {
             // (Its app busy, still launching: asked again a moment, as a full-screen ask is.)
             let t0 = sys.now()
             var tries = 1
+            var interrupted = false
             let ok = await wait(options.axSettleWait, every: options.axSettleEvery) {
+                if self.options.processPlacement, host.phase == .shown,
+                   self.sys.spaces(window: host.window) != [self.marginSpace] || self.sys.windowOnScreen(host.window)?.onScreen == false {
+                    interrupted = true
+                    return true
+                }
                 tries += 1
                 return await self.sys.setFrame(pid: host.pid, window: host.window, frame, size: size)
             }
+            if interrupted { return false }
             Diagnostics.note("host: \(host.id): Accessibility refused its frame (error \(Self.axCannotComplete): its app busy): asked again for \(ms(since: t0)) ms, \(ok ? "taken at try \(tries)" : "refused \(tries) times")")
             if ok { return true }
         }
@@ -4808,6 +5131,10 @@ final class HostEngine {
 
     // A window Margin took out of its Space (window mode, the person's own app) back in it, out of any private Space.
     private func returnHome(_ host: Host) async {
+        if options.processPlacement {
+            await releaseProcessIfLast(host)
+            return
+        }
         guard host.away || host.privateSpace != nil else { return }
         if let dest = home(host.originalSpace, display: host.originalSpace ?? marginSpace), sys.spaces(window: host.window) != [dest] {
             if sys.move(window: host.window, to: dest) {
@@ -4830,6 +5157,7 @@ final class HostEngine {
     // recovery: the marker has it), so a switch to it and away from it is a move each way, with no frame set and no
     // freeze (2026-11-17's real apps: 214-519 ms a switch, its frame given back and set again under the freeze).
     private func retireWindow(_ host: Host) async -> Bool {
+        if options.processPlacement { return await parkProcess(host) }
         guard let priv = sys.createPrivateSpace() else { return false }
         guard sys.move(window: host.window, to: priv), await wait(options.parkWait, { self.sys.spaces(window: host.window) == [] }) else {
             retirePrivate(priv)
@@ -4929,6 +5257,12 @@ final class HostEngine {
                 let end = step["end"] as? String
                 Diagnostics.note("host: \(id?.description ?? bundle): \(end == "givenUp" ? "another item picked while keys were held: \(bundle) not started" : end == "letGo" ? "the keys let go after \(keysFrom.map { ms(since: $0) } ?? 0) ms: \(bundle) started" : "keys still held after \(Int(options.keysWait)) s: \(bundle) started all the same")")
             case "launch":
+                // LaunchServices can find a new instance while we wait for
+                // modifier keys to be released. Never claim that launch.
+                if options.processPlacement, let other = live.first {
+                    core.launchEnd(run)
+                    return done(.reused(other))
+                }
                 let arguments = bundle == options.safariBundle ? options.safariArguments : options.appArguments
                 let launch = launchForHosting(bundle, arguments: arguments)
                 asked = launch.asked
@@ -5098,6 +5432,10 @@ final class HostEngine {
         }
         // A new app's window as it was (its frame, its Space) before anything moves it; then how it's shown.
         defer { say(cover: nil) } // (the window taken in to be read: shown by now, or given back)
+        if options.processPlacement {
+            host.mode = .window
+            return await bringInWindow(host, isNew: isNew, retrying: retrying)
+        }
         let isApp: Bool = { if case .app = host.target { return true }; return false }()
         if core.bringIn(host.handle, .take, isNew: isNew, isApp: isApp, taken: host.taken) == .take, let (failed, why) = await take(host) {
             guard host.taken else {
@@ -6218,6 +6556,7 @@ final class HostEngine {
 
     // A window out of sight in a private Space, as it is (a member stays full screen there, ready to come back).
     @discardableResult private func parkMember(_ host: Host, emitting: Bool = true) async -> Bool {
+        if options.processPlacement { return await parkProcess(host, emitting: emitting) }
         guard let priv = sys.createPrivateSpace() else { return false }
         guard sys.move(window: host.window, to: priv), await wait(options.parkWait, every: options.memberEvery, { self.sys.spaces(window: host.window) == [] }) else {
             retirePrivate(priv)
@@ -6331,7 +6670,11 @@ final class HostEngine {
     // placed again (out of full screen and in, with the loading animation).
     @discardableResult private func place(_ host: Host) async -> Bool {
         guard host.phase == .shown else { return false }
-        if host.mode == .window { return await placeWindow(host) }
+        if host.mode == .window {
+            if options.processPlacement, assignments[host.pid]?.destination != marginSpace,
+               await !placeProcess(host) { return false }
+            return await placeWindow(host)
+        }
         if let placed = host.placedPage, HostLayout.near(placed, pageOf(host), within: options.tolerance), host.tile == nil || sys.bounds(window: host.window).map({ HostLayout.near($0, frame(host), within: options.tolerance) }) == true { return true }
         // (Live resize: its tile's rect, no full-screen change; failing that, placed again the old way. Its window gone (closed,
         // its item about to close): nothing placed.)
@@ -6368,6 +6711,11 @@ final class HostEngine {
         if actives.kept[host.pid] != nil { _ = sys.makeFront(pid: host.pid, window: host.window) }
         let asked = await sys.frontmost(pid: host.pid)
         let fronted = await sys.activate(pid: host.pid, window: host.window) || asked
+        if options.processPlacement, let ext = host.safariWindow, let safariFocus,
+           hosts.values.contains(where: { $0.pid == host.pid && $0 !== host }) {
+            // Raising an app cannot select between two of its own windows.
+            _ = await safariFocus(host.profile, ext)
+        }
         if !revealedWindows.isEmpty { await keepRevealedInFront() }
         return fronted
     }
@@ -7445,6 +7793,10 @@ final class HostEngine {
         for h in visibleHosts.reversed() where h.id != shown && (only == nil || h === only) {
             let t0 = sys.now()
             if await !retire(h) {
+                if options.processPlacement {
+                    Diagnostics.note("host: \(h.id) remains visible after a refused hide (\(why))")
+                    continue
+                }
                 let frozen = holdFreeze()
                 await backOut(h)
                 releaseFreeze(frozen)
@@ -7464,6 +7816,10 @@ final class HostEngine {
         // (Strayed, it may be in a full-screen Space of its own by now: given back once it's left.)
         let was = (sys.spaces(window: host.window) ?? []).filter { $0 != marginSpace && sys.spaceType($0) == ManagedSpace.fullScreenType && ownSpaces.contains($0) }
         if await !retire(host) {
+            if options.processPlacement {
+                Diagnostics.note("host: \(host.id) remains visible after a refused hide (\(why))")
+                return
+            }
             let frozen = holdFreeze()
             await backOut(host)
             releaseFreeze(frozen)
@@ -7474,7 +7830,7 @@ final class HostEngine {
         for space in was where sys.spaceExists(space) == true {
             if await !destroyOwn(space) { leftSpaces.insert(space) }
         }
-        if marginSpace > 0, sys.spaceExists(marginSpace) == true, sys.spaces(window: marginWindow)?.contains(marginSpace) == false {
+        if !options.processPlacement, marginSpace > 0, sys.spaceExists(marginSpace) == true, sys.spaces(window: marginWindow)?.contains(marginSpace) == false {
             ownSpaces.insert(marginSpace)
             if await destroyOwn(marginSpace) { Diagnostics.note("host: Margin's old Space, left with no window of Margin's, destroyed") }
         }
@@ -7525,6 +7881,10 @@ final class HostEngine {
             // (The core's, with its returns' budget: past it parked alone. Bringing it back is the guard's "put back", a
             // reaction it counts.)
             let marginNow = marginWindow == 0 || sys.spaces(window: marginWindow).map { $0.contains(marginSpace) } ?? true
+            if options.processPlacement, marginNow, let native = guestSpace(host, spaces) {
+                host.guestFullScreen = native
+                return
+            }
             switch core.stray(host.handle, now: sys.now(), place: place(spaces), marginHere: marginHere, marginNow: marginNow) {
             case .nothing: return
             case .park:
@@ -7535,6 +7895,11 @@ final class HostEngine {
                 return await parkShownNow(why: "its window keeps leaving Margin's Space", only: host)
             case .putBack:
                 guard guarded(host, "put back") else { return }
+                if options.processPlacement {
+                    if await placeProcess(host) { _ = await placeWindow(host) }
+                    else { await parkShownNow(why: "its window could not follow Margin", only: host) }
+                    return
+                }
                 Diagnostics.note("host: \(id): shown, found out of Margin's Space (\(seen)): brought back")
                 await bringBack(host, from: spaces ?? [])
             }
@@ -7742,6 +8107,7 @@ final class HostEngine {
     // Out of sight in a private Space (not in Mission Control); a window-mode one's frame given back first (while it's
     // on the current Space).
     private func park(_ host: Host) async {
+        if options.processPlacement { _ = await parkProcess(host, emitting: false); return }
         if host.mode == .window { await restoreFrame(host) }
         if host.privateSpace == nil { _ = await parkMember(host, emitting: false) }
         host.phase = .parked
@@ -7775,7 +8141,22 @@ final class HostEngine {
     // as for any operation), its host in `closingHosts` until it's over.
     private func closeNow(_ id: HostID, why: String, exit: CloseExit = .waited, quiet: Bool = false, detached: HostGate? = nil) async {
         guard let host = hosts[id] else { return }
-        var checkDocuments = exit == .watched && host.launchedByMargin && !isSafari(host)
+        if options.processPlacement {
+            if let entry = assignments[host.pid], !entry.launch.identifies(sys.app(pid: host.pid)) {
+                // Never press, move or terminate a recycled pid.
+                assignments[host.pid] = nil
+                launched[host.pid] = nil
+                setHost(id, nil)
+                saveMarker()
+                return
+            }
+            if assignments[host.pid]?.hidden == true { _ = await showProcess(host.pid) }
+            // Accessibility can lose the window as soon as it moves to a
+            // different desktop. Restore its saved frame while it is here.
+            if host.frameChanged && sys.windowOwner(host.window) == host.pid { await restoreFrame(host) }
+            await releaseProcessIfLast(host)
+        }
+        var checkDocuments = (exit == .watched || options.processPlacement) && host.launchedByMargin && !isSafari(host)
         let kind: HostClose.Exit = exit == .watched ? .watched : exit == .atQuit ? .atQuit : .waited
         let run = core.closeBegin(kind, waits: options)
         let started = sys.now()
@@ -7964,7 +8345,7 @@ final class HostEngine {
                 pressFrom = sys.now()
                 pressFrozen = next["freeze"] as? Bool == false ? false : holdFreeze()
             case "bring":
-                guard let current else { answer = false; continue closing }
+                guard !options.processPlacement, let current else { answer = false; continue closing }
                 host.away = true
                 guard sys.move(window: host.window, to: current), await wait(options.parkWait, every: options.memberEvery, { self.sys.spaces(window: host.window)?.contains(current) == true }) else {
                     Diagnostics.note("host: \(id): its window didn't come to the current Space to be closed: quit with it open")
@@ -8020,6 +8401,7 @@ final class HostEngine {
                 // 2026-11-15: Dictionary's window over Margin while it quit). One that doesn't quit goes to the Desktop then.
                 if await parkMember(host, emitting: false) { Diagnostics.note("host: \(id): its window out of sight before its quit") }
             case "toNormal":
+                if options.processPlacement { break }
                 // A window a copy made for Margin: a normal window first (a member parked and out of full screen through its
                 // copy, then out of its private Space onto the Desktop), then closed by that copy and confirmed (before its
                 // Safari is quit, if Margin started it: a window closed isn't one Safari restores). Seen 2026-11-15: asked to
@@ -8036,6 +8418,7 @@ final class HostEngine {
                 step(closed ? "closed by its copy" : "not closed by its copy")
                 answer = closed
             case "toDesktop":
+                if options.processPlacement { await releaseProcessIfLast(host); break }
                 guard let desktop = sys.desktop(onDisplayOf: marginSpace) else { continue closing }
                 // (From its private Space, landed before that Space is retired, as `unpark` has it: never taken with it.)
                 if sys.move(window: host.window, to: desktop), host.privateSpace != nil {
@@ -8477,6 +8860,7 @@ final class HostEngine {
 
     // Heard: an app asked to quit by its row's close is gone. Out of the marker.
     private func exited(_ pid: pid_t) {
+        assignments[pid] = nil
         guard let entry = core.exitsExited(pid) else { return }
         heardExit(entry)
     }
@@ -8681,6 +9065,16 @@ final class HostEngine {
     }
 
     private func windowGone(_ host: Host) {
+        // The assignment also applies to a future window opened from the Dock.
+        // Drop it as soon as there are no remaining hosts of this launch.
+        if options.processPlacement, assignments[host.pid] != nil {
+            let pid = host.pid
+            Task { await serial {
+                guard !self.hosts.values.contains(where: { $0.pid == pid }) else { return }
+                await self.releaseProcess(pid, window: nil)
+                self.saveMarker()
+            } }
+        }
         if let tile = host.tile { goneTiles.insert(tile); host.tile = nil; lookAtTiles(force: true) } // (its placeholder: destroyed now)
         if let priv = host.privateSpace { retirePrivate(priv) }
         if let own = host.fullScreenSpace, sys.spaceExists(own) == true { leftSpaces.insert(own) }
@@ -8812,6 +9206,7 @@ final class HostEngine {
     }
 
     private func checkOrphans(_ when: String) {
+        guard !options.processPlacement else { return }
         guard let list = sys.ownerlessFullScreenSpaces(), !list.isEmpty else { return }
         Diagnostics.warn("host: \(list.count) ownerless full-screen Space\(list.count == 1 ? "" : "s") \(when): \(list.map(String.init).joined(separator: ", "))")
         emit(.orphans(list))
@@ -8829,6 +9224,7 @@ final class HostEngine {
     // The tiles of `space` holding no live window (none, or a closed one's placeholder), but `keeping`, destroyed through
     // the bridge. True: none of them left (or none there).
     @discardableResult private func dropDeadTiles(in space: UInt64, keeping: Set<UInt64>) async -> Bool {
+        guard !options.processPlacement else { return false }
         guard space > 0, let list = sys.tiles(of: space) else { return true }
         let dead = list.filter { !keeping.contains($0) && !liveWindow(sys.tileWindow($0)) }
         guard !dead.isEmpty else { return true }
@@ -8862,6 +9258,7 @@ final class HostEngine {
     // Outside a first open or a placing again, Mission Control lists Margin's Space only: a hosted window's own
     // full-screen Space still listed after an operation is said (a destroy that didn't take is tried again: leftSpaces).
     private func checkListed(_ when: String) {
+        guard !options.processPlacement else { return }
         guard let listed = sys.listedFullScreenSpaces() else { return }
         for s in ownSpaces where !listed.contains(s) { ownSpaces.remove(s) }
         let still = listed.filter { ownSpaces.contains($0) && $0 != marginSpace }.sorted()
@@ -9048,6 +9445,7 @@ final class HostEngine {
         announceHosted()
         guard let markerURL else { return }
         var m = HostMarker(pid: ownPid, marginSpace: hosts.isEmpty && closingHosts.isEmpty && leftWindows.isEmpty && goneTiles.isEmpty && anchorTiles.isEmpty ? nil : marginSpace)
+        if !assignments.isEmpty { m.assignments = assignments.values.sorted { $0.pid < $1.pid } }
         m.apps = launched.values.sorted { $0.pid < $1.pid }.map {
             HostMarker.App(pid: $0.pid, bundleId: $0.bundleId, launchedAt: $0.launchedAt, quitAsked: quitting && quitAsked.contains($0.pid) ? true : nil)
         } + core.exitsAll().map { HostMarker.App(pid: $0.app.pid, bundleId: $0.app.bundleId, launchedAt: $0.app.launchedAt, quitAsked: true) }
@@ -9110,7 +9508,26 @@ final class HostEngine {
         ]
         guard let plan = core.recoveryPlan(facts) else { Diagnostics.warn("host: recovery: the crash marker's facts were refused (kept for the next launch)"); return }
         if plan.anotherMargins { return } // another Margin's, running
-        let alive = plan.alive
+        var alive = plan.alive
+        for entry in m.assignments ?? [] where options.processPlacement {
+            let pid = entry.pid
+            // A failed return can outlive the launch record. This permits
+            // restoring the desktop only. The core still decides who may quit.
+            guard entry.launch.identifies(sys.app(pid: pid)) else {
+                alive.removeAll { $0 == pid }
+                continue
+            }
+            let known = Set(m.windows.filter { $0.pid == pid }.map(\.number))
+            assignments[pid] = entry
+            await releaseProcess(pid, window: known.sorted().first)
+            if assignments[pid] != nil || known.isEmpty {
+                alive.removeAll { $0 == pid }
+            } else if await !accountedWindows(pid, known: known) || !entry.launch.identifies(sys.app(pid: pid)) {
+                // A document opened outside Margin after the crash can
+                // belong to this exact same process.
+                alive.removeAll { $0 == pid }
+            }
+        }
         let letGo = await releaseCrashedActives(m.keptActive ?? [], ours: plan.kept)
         // The Space showing on that window's display (Accessibility acts only there).
         func current(_ w: HostMarker.Window) -> UInt64? {
@@ -9173,7 +9590,7 @@ final class HostEngine {
         // (Margin's own tile too: a killed Margin's stays in its old Space with no window, which keeps that Space from being
         // empty and ownerless: the real Mac, 2026-11-18 01:15, its old Space left listed.)
         var tilesDestroyed = 0
-        if let old = m.marginSpace, !tileIds.isEmpty, sys.spaceExists(old) == true {
+        if let old = m.marginSpace, !tileIds.isEmpty, sys.spaceType(old) == ManagedSpace.fullScreenType, sys.spaceExists(old) == true {
             let stillIn = Set(m.windows.filter { sys.bounds(window: $0.number) != nil && sys.spaces(window: $0.number)?.contains(old) == true }.map(\.number))
             let left = (sys.tiles(of: old) ?? []).filter { t in tileIds.contains(t) && !(sys.tileWindow(t).map { stillIn.contains($0) } ?? false) }
             for t in left where sys.destroyTile(t) { tilesDestroyed += 1 }
@@ -9183,12 +9600,13 @@ final class HostEngine {
         let ownerless = Set(sys.ownerlessFullScreenSpaces() ?? [])
         var destroyed = 0
         for space in Set(m.leftSpaces + m.windows.compactMap(\.fullScreenSpace) + [m.marginSpace].compactMap { $0 }).sorted()
-        where ownerless.contains(space) || (space != m.marginSpace && sys.spaceExists(space) == true && !m.windows.contains { sys.spaces(window: $0.number)?.contains(space) == true }) {
+        where sys.spaceType(space) == ManagedSpace.fullScreenType && (ownerless.contains(space) || (space != m.marginSpace && sys.spaceExists(space) == true && !m.windows.contains { sys.spaces(window: $0.number)?.contains(space) == true })) {
             if let desktop = sys.desktop(onDisplayOf: space), sys.currentSpace(onDisplayOf: space) == space { _ = sys.setCurrentSpace(desktop) }
             if sys.destroyFullScreenSpace(space), await wait(options.destroyWait, { self.sys.spaceExists(space) == false }) { destroyed += 1 }
         }
-        if let s = m.marginSpace, sys.spaceExists(s) == true, let r = sys.reserved(space: s), !r.isZero { _ = sys.reserve(.zero, space: s) }
-        try? FileManager.default.removeItem(at: markerURL)
+        if let s = m.marginSpace, sys.spaceType(s) == ManagedSpace.fullScreenType, sys.spaceExists(s) == true, let r = sys.reserved(space: s), !r.isZero { _ = sys.reserve(.zero, space: s) }
+        if assignments.isEmpty { try? FileManager.default.removeItem(at: markerURL) }
+        else { saveMarker() }
         // Safari windows Margin asked for: closed by their copies now if linked, else kept in the marker for the poll.
         if !leftSafariWindows.isEmpty { await closeLeftSafariWindows() }
         // (Only apps asked to quit at Margin's last quit, nothing else left: that quit was clean, they were still finishing.)

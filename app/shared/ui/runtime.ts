@@ -1097,7 +1097,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       restoreNote.append(button);
     }
     const button = restoreNote.firstChild as HTMLElement;
-    const words = outside ? OUTSIDE_WORDS : RESTORE_WORDS;
+    const words = outside ? (host.outsideActivates ? 'Show on Desktop' : OUTSIDE_WORDS) : RESTORE_WORDS;
     if (button.textContent !== words) button.textContent = words;
     if (!root.hasAttribute('m-page-restore')) root.setAttribute('m-page-restore', '');
     if (restoreNote.parentNode !== root) root.appendChild(restoreNote);

@@ -41,6 +41,8 @@ pub struct HelloFacts<'a> {
     pub theme: Option<&'a str>,
     /// A split's panes kept in it whose window didn't open (`[]`: none, not said).
     pub pane_unopened: &'a str,
+    /// An outside app can be brought forward but its windows must stay on their desktop.
+    pub outside_activates: bool,
 }
 
 /// A string as JSONSerialization writes it, quoted.
@@ -101,6 +103,9 @@ impl Page {
         let slides = self.page_slides();
         self.slides_said.set(slides);
         o.push_str(if slides { ",\"pageSlides\":true" } else { ",\"pageSlides\":false" });
+        if f.outside_activates {
+            o.push_str(",\"outsideActivates\":true");
+        }
         o.push_str(",\"layoutText\":true,\"saidText\":true,\"marginPage\":");
         opt(&mut o, f.margin_page);
         o.push_str(",\"pageMinWidth\":");
@@ -196,11 +201,15 @@ mod tests {
             hosted_frames: "[]",
             theme: None,
             pane_unopened: "[]",
+            outside_activates: false,
         };
         let h = p.hello(&f);
         let v: serde_json::Value = serde_json::from_str(&h).unwrap_or_default();
         assert_eq!(v["windowId"], 3);
         assert_eq!(v["platform"]["os"], "mac");
+        assert!(v.get("outsideActivates").is_none());
+        let external = p.hello(&HelloFacts { outside_activates: true, ..f.clone() });
+        assert!(external.contains("\"outsideActivates\":true"));
         let on_windows: serde_json::Value =
             serde_json::from_str(&p.hello(&HelloFacts { os: "windows", ..f.clone() })).unwrap_or_default();
         assert_eq!(on_windows["platform"]["os"], "windows", "the platform's own OS, never a fixed one");

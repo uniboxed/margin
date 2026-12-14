@@ -142,6 +142,7 @@ export type Host = {
   readonly pageSlow?: boolean,
   /** The minimized card's window can be brought back (its Show it here): only while `pageState` is `minimized`. */
   readonly pageRestorable?: boolean,
+  readonly outsideActivates?: boolean,
   /** Its item in another Margin window (`elsewhere`), a web page: that page as Safari last showed it (a JPEG or PNG data URL), drawn faded under the card's words. */
   readonly pagePicture?: string | null,
   /** The quiet loader (`loading` only a browser bringing an open tab in front, margin-core session/quiet_loader.rs): each item's page's colour (`#rrggbb`, null: not known) drawn over the loader for `after` seconds. Null: the loader as it is. */

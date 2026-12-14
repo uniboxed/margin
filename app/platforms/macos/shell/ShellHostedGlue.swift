@@ -46,6 +46,12 @@ final class ShellHostedLinks: HostedLinks {
     func request(profile: String, _ type: String, _ payload: JSONObject, asked: UInt64?) async -> (result: JSONObject?, error: String?) {
         guard let entry = shell?.links["safari:\(profile)"], entry.connection.isUp else { return (nil, "not linked") }
         let connection = entry.connection
+        var payload = payload
+        // Cards and split panes must also start as ordinary windows. A window
+        // born in native full screen cannot follow a process assignment.
+        if type == "newWindow", shell?.host?.options.processPlacement == true {
+            payload["fullscreen"] = false
+        }
         defer { if let asked { asking[asked] = nil } }
         do {
             let reply = try await connection.request(type: type, payload: payload, windowId: nil, asked: { [weak self] id in
@@ -81,7 +87,7 @@ final class NoHostEngine: HostedEngine {
     func mode(of id: HostID) -> HostMode? { nil }
     var shownWindow: Int? { nil }
     func activateShown(at point: CGPoint?) async {}
-    func fullScreenSpace(ofWindow number: Int) -> UInt64? { nil }
+    func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? { nil }
     func target(ofWindow number: Int) -> HostTarget? { nil }
     func launchedPid(bundleId: String) -> pid_t? { nil }
 }
@@ -107,7 +113,9 @@ final class LateHostEngine: HostedEngine {
     func mode(of id: HostID) -> HostMode? { engine.mode(of: id) }
     var shownWindow: Int? { engine.shownWindow }
     func activateShown(at point: CGPoint?) async { await engine.activateShown(at: point) }
-    func fullScreenSpace(ofWindow number: Int) -> UInt64? { engine.fullScreenSpace(ofWindow: number) }
+    func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? {
+        engine.hostingSpace(ofWindow: number, allowDesktop: allowDesktop)
+    }
     func target(ofWindow number: Int) -> HostTarget? { engine.target(ofWindow: number) }
     func launchedPid(bundleId: String) -> pid_t? { resolve()?.launchedPid(bundleId: bundleId) }
     var preparesOutOfSight: Bool { resolve()?.preparesOutOfSight ?? false }
@@ -284,6 +292,7 @@ extension Shell {
     // Margin's windows joined to the session: which window is which, their page areas, the first run's editor.
     func joinHosted(_ windows: MarginWindows) {
         guard let session = hosted else { return }
+        session.options.hostsWindowed = windows.options.hostsWindowed
         // (A Margin window brought in front takes back its item from another one; one closed forgets its card.)
         windows.onKey = { [weak session] id in session?.focused(id) }
         windows.onClosing = { [weak session] controller, done in
@@ -300,7 +309,10 @@ extension Shell {
         windows.onPageRect = { [weak session] controller, _ in session?.pageRectChanged(controller) }
         windows.onReady = { [weak session] controller in session?.pageDrawn(controller) }
         windows.onLeavingFullScreen = { [weak session] controller in session?.leavingFullScreen(controller) }
-        windows.onLeftFullScreen = { [weak session] controller in session?.leftFullScreen(controller) }
+        windows.onLeftFullScreen = { [weak session] controller in
+            session?.leftFullScreen(controller)
+            if session?.options.hostsWindowed == true { session?.pageAreaBack(controller) }
+        }
         windows.onEnteredFullScreen = { [weak session] controller in session?.enteredFullScreen(controller) }
         windows.onPagePress = { [weak session] controller, at in session?.pagePressed(controller, at: at) }
         windows.onPaneClick = { [weak session] controller, result in session?.paneClicked(controller, result) }

@@ -988,6 +988,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pageStuck() { return pageStarting ? pageStuck : null; },
     get pageSlow() { return pageSlow; },
     get pageRestorable() { return pageRestorable; },
+    outsideActivates: appWindow && hello?.outsideActivates === true,
     get pagePicture() { return pageState === 'elsewhere' ? pagePicture : null; },
     /** The quiet loader's fills (Margin's own window; null: none). */
     get pageQuiet() { return appWindow ? pageQuiet : null; },

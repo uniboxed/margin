@@ -277,6 +277,26 @@ final class FakeHostWorld: HostSystem {
     var windowOnlyUnhidden: Set<String> = []
     var needsEnhanced: Set<String> = []
     var hidden: Set<pid_t> = []
+    var assignments: [(pid_t, UInt64)] = []
+    var hiddenBoundsDisappear = false
+    var hiddenFlagStale = false
+    func assign(_ app: HostApp, to space: UInt64) -> Bool {
+        guard app.identifies(self.app(pid: app.pid)) else { return false }
+        assignments.append((app.pid, space))
+        guard !fail.contains("assign") else { return false }
+        if !fail.contains("assignNoOp") {
+            for n in apps[app.pid]?.windows ?? [] where wins[n]?.fullScreen == false {
+                wins[n]?.spaces = [space]
+            }
+        }
+        return true
+    }
+    func setHidden(_ value: Bool, for app: HostApp) async -> Bool {
+        guard app.identifies(self.app(pid: app.pid)), !fail.contains("AXHidden") else { return false }
+        if value { hidden.insert(app.pid) }
+        else if hidden.remove(app.pid) != nil { unhiddenAt[app.pid] = clock }
+        return true
+    }
     // Windows with no window-server window while their app is hidden (a hidden Safari's unfocused new window, the
     // real Mac 2026-11-16; or a restored one): ordered in `orderInAfterUnhide` after their app is unhidden.
     var madeOnUnhide: Set<Int> = []
@@ -309,7 +329,7 @@ final class FakeHostWorld: HostSystem {
     func axHides(_ pid: pid_t) -> Bool {
         hidden.contains(pid) || (apps[pid].map { needsEnhanced.contains($0.bundle) } == true && enhanced[pid] != true)
     }
-    func isHidden(pid: pid_t) -> Bool? { apps[pid] == nil ? nil : hidden.contains(pid) }
+    func isHidden(pid: pid_t) -> Bool? { apps[pid] == nil ? nil : !hiddenFlagStale && hidden.contains(pid) }
     func unhide(pid: pid_t) -> Bool {
         calls.append("unhide \(pid)")
         guard let a = apps[pid], !unhideRefused else { return false }
@@ -1089,6 +1109,7 @@ final class FakeHostWorld: HostSystem {
     // doesn't take it); a member: the frame it had as it came in; Margin's window: the whole area.
     func bounds(window: Int) -> CGRect? {
         guard let w = wins[window] else { return nil }
+        if hiddenBoundsDisappear && hidden.contains(w.pid) { return nil }
         if let h = toolbarHost(window) {
             guard let frame = bounds(window: h) else { return nil }
             if let app = apps[w.pid], clippedToolbar.contains(app.bundle) {
@@ -1752,6 +1773,266 @@ func hostTests() {
         e.hostedWindow = { s.above.append($0) }
         e.hostedTile = { s.tiled.append($0) }
         return s
+    }
+
+    func ordinary() -> (FakeHostWorld, HostEngine, URL) {
+        let (w, e, url) = world()
+        e.options.processPlacement = true
+        e.options.tiles = false
+        return (w, e, url)
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.launchesHidden.insert("com.apple.TextEdit")
+        w.unhideRefused = true
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("a hidden owned launch can be shown through Accessibility when unhide is refused",
+              w.hidden.isEmpty && w.shows(n) && w.bounds(window: n) == page && w.assignments.count == 1, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        let size = CGSize(width: page.width, height: page.height - 70)
+        w.maxSize["com.apple.TextEdit"] = size
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let asked = w.calls.filter { $0.hasPrefix("frame ") }
+        for _ in 0..<4 { e.poll(); hostRun { await w.sleep(0.25) } }
+        hostRun { await e.pageRectChanged(placed(page)) }
+        check("a window capped at desktop height stays flush with the toolbar without repeated resize attempts",
+              w.bounds(window: n) == CGRect(origin: page.origin, size: size) && w.calls.filter { $0.hasPrefix("frame ") } == asked, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.restoredFullScreen.insert("com.apple.TextEdit")
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        check("an owned launch restored into native full screen is normalized once", e.shown == textEdit.id &&
+              w.shows(n) && w.wins[n]?.fullScreen == false && w.bounds(window: n) == page, "\(w.calls)")
+        let placed = w.assignments.count
+        w.jumpOnFullScreen = false
+        _ = w.applyFullScreen(pid: p, window: n, true)
+        let before = w.calls.filter { $0.hasPrefix("frame ") }
+        for _ in 0..<8 { e.poll(); hostRun { await w.sleep(0.25) } }
+        check("a guest entering its own full screen stays there without placement retries", w.wins[n]?.fullScreen == true &&
+              e.shown == textEdit.id && w.assignments.count == placed && w.calls.filter { $0.hasPrefix("frame ") } == before, "\(w.calls)")
+        _ = w.applyFullScreen(pid: p, window: n, false)
+        for _ in 0..<5 { e.poll(); hostRun { await w.sleep(0.25) } }
+        check("when native full screen ends the guest returns to its pane", w.shows(n) && w.bounds(window: n) == page &&
+              e.shown == textEdit.id && w.assignments.count == placed + 1, "\(w.calls)")
+    }
+    do {
+        func uses(_ major: Int, _ minor: Int) -> Bool {
+            HostDestination.requiresProcessPlacement(OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
+        }
+        check("ordinary hosting starts with the affected OS", !uses(27, 2) && uses(27, 3) && uses(28, 0))
+        let (w, e, url) = ordinary()
+        w.hiddenBoundsDisappear = true
+        w.hiddenFlagStale = true
+        w.autoOnScreen = true
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        check("owned app goes into Margin without a native full-screen guest", e.shown == textEdit.id && w.shows(n) && w.bounds(window: n) == page &&
+              w.assignments.map(\.1) == [100] && w.wins[n]?.fullScreen == false && !e.preparesOutOfSight, "\(String(describing: result)) \(w.calls)")
+        let other = open(e, notes)
+        let m = window(w, "com.apple.Notes")
+        for _ in 0..<5 { e.poll() }
+        check("hidden app missing from server metadata stays parked", w.hidden.contains(p) && w.shows(m) && !w.shows(n) && e.hosts[textEdit.id] != nil &&
+              HostMarker.read(url)?.assignments?.first(where: { $0.pid == p })?.hidden == true, "\(String(describing: other)) \(w.calls)")
+        _ = open(e, textEdit)
+        let narrower = page.insetBy(dx: 50, dy: 30)
+        hostRun { await e.pageRectChanged(placed(narrower)) }
+        check("return and resize use the live window with no second assignment", w.shows(n) && !w.shows(m) && w.bounds(window: n) == narrower && w.assignments.count == 2, "\(w.calls)")
+        w.apps[p]?.refusesQuit = true
+        hostRun { await e.quitAll() }
+        check("quit releases hidden apps and returns a surviving launch to its desktop", w.hidden.isEmpty && w.assignments.filter { $0.1 == 1 }.count == 2 &&
+              !w.assignments.isEmpty && w.wins.values.allSatisfy { $0.pid != p || $0.spaces == [1] } && !w.frozen, "\(w.assignments) \(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.marginLeavesFullScreen()
+        let r = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 1) }
+        let n = window(w, "com.apple.TextEdit")
+        check("desktop destination fits an ordinary window without taking over the desktop", w.shows(n) && w.bounds(window: n) == page && w.assignments.isEmpty,
+              "\(String(describing: r)) \(w.calls)")
+        hostRun { await e.quitAll() }
+        check("the desktop is never destroyed or reserved", w.spaceType(1) == ManagedSpace.desktopType && w.assignments.isEmpty && !w.frozen)
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.marginLeavesFullScreen()
+        let inset = page.insetBy(dx: 68, dy: 40)
+        check("a desktop is offered only to a windowed session", e.hostingSpace(ofWindow: 1, allowDesktop: true) == 1 &&
+              e.hostingSpace(ofWindow: 1, allowDesktop: false) == nil)
+        _ = hostRun { await e.open(app: textEdit, in: placed(inset), marginWindow: 1, marginSpace: 1) }
+        let n = window(w, "com.apple.TextEdit")
+        w.marginEntersFullScreen()
+        _ = open(e, textEdit)
+        check("the same window follows entry into full screen", w.shows(n) && w.bounds(window: n) == page &&
+              w.spaces(window: n) == [100] && w.assignments.map(\.1) == [100], "\(w.calls) \(w.assignments) \(String(describing: w.bounds(window: n)))")
+        w.marginLeavesFullScreen()
+        _ = hostRun { await e.open(app: textEdit, in: placed(inset), marginWindow: 1, marginSpace: 1) }
+        check("the same window follows the shell back to its desktop", w.shows(n) && w.bounds(window: n) == inset &&
+              w.spaces(window: n) == [1] && w.assignments.map(\.1) == [100, 1], "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("already home, no further assignment at quit", w.assignments.count == 2 && !w.frozen)
+    }
+    for failure in ["assignNoOp", "assign", "windowOwner"] {
+        let (w, e, _) = ordinary()
+        w.fail.insert(failure)
+        let r = open(e, notes)
+        check("an unverified transfer is never shown or retried in a loop (\(failure))", e.shown == nil && e.hosts.isEmpty && w.assignments.count <= 2 &&
+              w.hidden.isEmpty && !w.frozen && !w.apps.isEmpty, "\(String(describing: r)) \(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        let p = w.start("com.apple.Notes", policy: .regular, windows: 2)
+        let result = open(e, notes)
+        check("outside documents stay in place", w.assignments.isEmpty && e.shown == nil && w.apps[p]?.windows.count == 2 && w.hidden.isEmpty, "\(String(describing: result))")
+        hostRun { await e.open(app: notes, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        check("the outside card can bring the app forward without moving or quitting it", w.front == p && w.assignments.isEmpty && e.launched.isEmpty)
+    }
+    do {
+        let (w, e, _) = ordinary()
+        let original = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        let observer = w.onAppQuit
+        var replacement: pid_t = 0
+        w.onAppQuit = { [weak w] p in
+            observer?(p)
+            if p == original { replacement = w?.start("com.apple.Safari", policy: .regular, windows: 1) ?? 0 }
+        }
+        let result = hostRun { await e.restartSafari(pid: original) }
+        hostRun { await e.quitAll() }
+        check("an independent Safari launch during restart stays outside Margin and survives quit",
+              { if case .notRestarted? = result { return true }; return false }() &&
+              replacement > 0 && w.apps[replacement] != nil && !w.calls.contains("terminate \(replacement)") && w.assignments.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.held = ["command"]
+        w.onClock = { [weak w] in
+            guard let w, !w.held.isEmpty else { return }
+            w.held = []
+            w.start("com.apple.Notes", policy: .regular, windows: 1)
+        }
+        _ = open(e, notes)
+        check("an outside app started during the key wait is never claimed", w.apps.count == 1 &&
+              e.launched.isEmpty && w.assignments.isEmpty && !w.calls.contains("launch com.apple.Notes"), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit")
+        w.appModal[p] = 398
+        _ = open(e, notes)
+        check("an app's question is never hidden by a switch", w.hidden.isEmpty && w.assignments.count == 1 && e.shown == textEdit.id)
+        hostRun { await e.parkShown(why: "page area left") }
+        check("a refused hide cannot be reported as a parked window", e.shown == textEdit.id && w.hidden.isEmpty && w.shows(window(w, "com.apple.TextEdit")))
+        w.appModal[p] = nil
+        w.fail.insert("AXHidden")
+        _ = open(e, notes)
+        check("a refused hide leaves the current window usable", e.shown == textEdit.id && w.hidden.isEmpty && !w.frozen)
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.launchesHidden.insert("com.apple.TextEdit")
+        let left = CGRect(x: 276, y: 41, width: 610, height: 933)
+        let right = CGRect(x: 894, y: 41, width: 610, height: 933)
+        let extra = HostExtra(target: notes, role: .pane, rect: right)
+        hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [extra], in: placed(page), marginWindow: 1, marginSpace: 100) }
+        let n = window(w, "com.apple.TextEdit"), m = window(w, "com.apple.Notes")
+        check("a split fits both launches and leaves both visible", w.bounds(window: n) == left && w.bounds(window: m) == right && w.shows(n) && w.shows(m), "\(w.calls)")
+        _ = open(e, textEdit)
+        check("leaving the split hides only the departing launch", w.shows(n) && !w.shows(m) && w.bounds(window: n) == page, "\(w.calls)")
+    }
+    do {
+        let (w, e, url) = ordinary()
+        _ = open(e, notes)
+        let p = pid(w, "com.apple.Notes")
+        w.onAppQuit = nil
+        w.wins[FakeHostWorld.marginWindow] = nil
+        w.wins[9912] = .init(pid: p, spaces: [1])
+        w.apps[p]?.windows.append(9912)
+        let next = HostEngine(system: w, marker: url, pid: 2)
+        next.options.processPlacement = true
+        hostRun { await next.recover() }
+        check("recovery leaves a launch with an extra document running", w.apps[p] != nil &&
+              w.spaces(window: 9912) == [1] && !w.calls.contains("terminate \(p)"), "\(w.calls)")
+    }
+    for reused in [false, true] {
+        let (w, e, url) = ordinary()
+        _ = open(e, notes)
+        let p = pid(w, "com.apple.Notes"), n = window(w, "com.apple.Notes")
+        hostRun { await e.parkShown(why: "recovery") }
+        w.onAppQuit = nil
+        w.wins[FakeHostWorld.marginWindow] = nil
+        w.apps[p]?.refusesQuit = true
+        if reused { w.apps[p]?.launchedAt = 2_000_001 }
+        w.assignments.removeAll()
+        w.calls.removeAll()
+        let next = HostEngine(system: w, marker: url, pid: 2)
+        next.options.processPlacement = true
+        hostRun { await next.recover() }
+        if reused {
+            check("a recycled PID cannot be unhidden, reassigned, resized or quit", w.assignments.isEmpty && w.hidden.contains(p) &&
+                  !w.calls.contains("terminate \(p)") && w.bounds(window: n) == page, "\(w.calls)")
+        } else {
+            check("a crash returns even a hidden window to its original desktop and frame", !w.hidden.contains(p) && w.assignments.map(\.1) == [1] &&
+                  w.spaces(window: n) == [1] && w.bounds(window: n) == FakeHostWorld.defaultFrame, "\(w.calls) \(w.assignments)")
+        }
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.launchWindows = 2
+        _ = open(e, textEdit)
+        hostRun { await e.quitAll() }
+        check("ambiguous launches never transfer, hide or quit another document", w.assignments.isEmpty && w.hidden.isEmpty && !w.apps.isEmpty && e.hosts.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        var focus: [Int] = []
+        e.safariFocus = { _, id in focus.append(id); return true }
+        let a = HostTarget.safariWindow(nil), b = HostTarget.safariWindow("Work")
+        let one = open(e, a)
+        copy.opensIn = 100
+        let two = open(e, b)
+        _ = open(e, a)
+        check("a single Safari launch switches profiles using the copy, with no extra full screen", e.shown == a.id && e.hosts.count == 2 &&
+              focus.last == 7914 && copy.fullScreens.isEmpty && copy.asked.count == 2 && w.hidden.isEmpty && w.assignments.count == 1,
+              "\(String(describing: one)) \(String(describing: two)) \(w.assignments) \(focus) \(w.calls)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+
+    do {
+        let w = FakeHostWorld()
+        let ax = FakeObservation(w)
+        let e = HostEngine(system: w, marker: nil, pid: 1, observation: ax)
+        e.options.processPlacement = true
+        e.options.tiles = false
+        e.observer.schedule = { _, run in run() }
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        let a = HostTarget.safariWindow(nil)
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        _ = open(e, a)
+        e.poll()
+        let p = pid(w, "com.apple.Safari"), n = copy.windowOf[7914] ?? 0
+        _ = copy.close(7914)
+        ax.post(p, .destroyed, n)
+        e.poll()
+        check("a confirmed Safari close drops the extension ID before the document replacement grace",
+              events.contains(.windowClosed(a.id)) && e.hosts[a.id] == nil && w.apps[p] != nil, "\(events)")
+        _ = open(e, a)
+        check("a new request immediately after the close gets a fresh Safari window", e.shown == a.id &&
+              copy.isOpen(7915) && copy.asked.count == 2 && pid(w, "com.apple.Safari") == p, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
     }
 
     // ---- a first open while another is shown: the page area's cover on the screen before that one leaves (2026-12-09:

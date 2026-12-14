@@ -742,6 +742,7 @@ uint8_t margin_page_update(MarginPage *page, MarginRect content, const MarginRec
 bool margin_page_hosted_placement(const MarginPage *page, MarginRect content, const MarginRect *display, MarginPlacement *out);
 bool margin_page_idle_placement(const MarginPage *page, MarginRect content, MarginPlacement *out);
 ptrdiff_t margin_page_panes(const MarginPage *page, MarginRect content, MarginPagePanes *out, uint8_t *text, size_t cap); // -1: none
+void margin_page_set_hosts_windowed(MarginPage *page, bool on);
 uint8_t margin_page_set_hosting(MarginPage *page, bool on); // 0 no change; bits 1 changed, 2 several were visible
 void margin_page_set_hosted_tile(MarginPage *page, bool on); // the hosted window in a tile of Margin's Space
 uint8_t margin_page_slides_change(MarginPage *page); // pageSlides: 0 no change, 1 now no, 2 now yes
@@ -782,6 +783,7 @@ typedef struct MarginHelloFacts {
     MarginBytes browser; MarginBytes mode; MarginBytes state; MarginBytes windows; MarginBytes themes; MarginBytes apps;
     MarginBytes margin_page; MarginBytes pane_min; MarginBytes app_min; MarginBytes pane_loading;
     MarginBytes picture; MarginBytes hosted_frame; MarginBytes hosted_frames; MarginBytes theme; MarginBytes pane_unopened;
+    bool outside_activates;
 } MarginHelloFacts;
 uint8_t margin_page_said(MarginPage *page, const uint8_t *op, size_t op_len, const uint8_t *body, size_t body_len, MarginRect content, MarginSaid *out);
 size_t margin_page_said_rects(const MarginPage *page, MarginRect *out, size_t cap);
