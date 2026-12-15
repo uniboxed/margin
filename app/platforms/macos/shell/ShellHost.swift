@@ -33,7 +33,8 @@ extension Shell {
         if system.usesProcessPlacement {
             engine.options.processPlacement = true
             engine.options.tiles = false
-            Diagnostics.note("host: ordinary windows in Margin's Space, process placement for owned launches")
+            engine.options.directTiles = system.directTilesAvailable
+            Diagnostics.note("host: owned launches, direct full-screen tiles \(engine.options.directTiles ? "available" : "unavailable"), process placement for ordinary windows")
         }
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
         engine.options.safariScalingOffSince = SafariScaling.offSince
@@ -47,6 +48,7 @@ extension Shell {
         // Space, sized as it's shown: the screen suite's `--members` measures that route beside the tiles'.)
         if UserDefaults.standard.object(forKey: "MarginTiles") as? Bool == false {
             engine.options.tiles = false
+            engine.options.directTiles = false
             Diagnostics.note("host: tiles off (MarginTiles is NO): hosted windows are plain members of Margin's Space")
         }
         if hasMarker { Task { await engine.recover() } }

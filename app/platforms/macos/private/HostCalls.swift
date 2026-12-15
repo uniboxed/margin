@@ -8,8 +8,8 @@
 //   destroyed through the window manager's bridge once its window is a member of Margin's Space
 //   (`SLSBridgedSpaceDestroyOperation -initWithSpaceID:`, then `-performWithWMBridgeDelegate`). The window's move into
 //   Margin's Space is the parker's bridge (PrivateCalls' park part), its edges the slot's reservation (the slot part).
-//   (The tile calls of the first build, `SLSSpaceCopyTileSpaces`, `SLSSpaceTileMoveToSpaceAtIndex` and
-//   `SLSSpaceSetInterTileSpacing`, went with the tiles on 2026-11-15; the tiles came back on 2026-11-17, below.)
+//   From 27.3 a verified pair uses direct tile transfer and spacing. The original
+//   full-screen Space stays available for the return. See docs/PRIVATE-APIS.md.
 // - The tiles (live resize, docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space"; a part of its own): a hosted
 //   window's own tile moved into Margin's Space (`SLSBridgedSpaceTileMoveToSpaceAtIndexOperation`), Margin's Space's
 //   tile limit and each tile's rect set (`SLSBridgedSpaceSetValuesOperation`: `Max Tile Config`, `TileRect`,
@@ -51,6 +51,8 @@ enum HostCalls {
     nonisolated static let initDestroy = "initWithSpaceID:"
     // The tiles (their own part): a Space's tiles read, the two bridged operations.
     nonisolated static let tileFunctions = ["SLSSpaceCopyTileSpaces", "SLSSpaceCopyValues"]
+    nonisolated static let directFunctions = ["SLSSpaceTileMoveToSpaceAtIndex", "SLSSpaceGetInterTileSpacing",
+                                               "SLSSpaceSetInterTileSpacing", "SLSTileSpaceMoveSpacersForSize"]
     nonisolated static let setValuesClass = "SLSBridgedSpaceSetValuesOperation"
     nonisolated static let initSetValues = "initWithSpaceID:values:"
     nonisolated static let tileMoveClass = "SLSBridgedSpaceTileMoveToSpaceAtIndexOperation"
@@ -85,6 +87,7 @@ enum HostCalls {
         var host = false // launch, Spaces' types, the current Space, destroy: everything the engine needs of its own
         var opens = false // the outside-open notifications
         var tiles = false // live resize: a hosted window's tile in Margin's Space, sized by its rect
+        var directTiles = false // native pair, independent of the bridge's tile setters
         var anchors = false // the layout's first two tiles Margin's own, empty
         var panesActive = false // a split's panes of other apps kept active (their records' layout checked at launch)
         var missing: [String] = []
@@ -156,6 +159,9 @@ enum HostCalls {
         var tileProblems: [String] = []
         for name in tileFunctions where sky {
             if resolver.function(name, in: .skyLight) == nil { tileProblems.append("\(name) missing") }
+        }
+        a.directTiles = a.host && sky && tileProblems.isEmpty && directFunctions.allSatisfy {
+            resolver.function($0, in: .skyLight) != nil
         }
         for cls in tileClasses where sky && resolver.objcClass(cls) == nil { tileProblems.append("\(cls) missing") }
         for s in tileSelectors where sky && resolver.objcClass(s.className) != nil {
@@ -233,6 +239,10 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     typealias ASNCreateWithPid = @convention(c) (CFAllocator?, pid_t) -> Unmanaged<AnyObject>?
     // The tiles: a Space's tiles and values read; the bridged set-values and tile-move operations (alloc'd object in,
     // +1 out, as the destroy's).
+    typealias Transfer = @convention(c) (UInt32, UInt64, UInt64, UInt64) -> Void
+    typealias ReadSpacing = @convention(c) (UInt32, UInt64) -> CGSize
+    typealias WriteSpacing = @convention(c) (UInt32, UInt64, CGSize) -> Void
+    typealias SizeTile = @convention(c) (UInt64, CGSize) -> Void
     typealias CopyTileSpaces = @convention(c) (UInt32, UInt64) -> Unmanaged<CFArray>?
     typealias SpaceCopyValues = @convention(c) (UInt32, UInt64) -> Unmanaged<CFDictionary>?
     typealias InitSetValues = @convention(c) (UnsafeMutableRawPointer, ObjectiveC.Selector, UInt64, NSDictionary) -> Unmanaged<AnyObject>?
@@ -266,6 +276,10 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     private var schedule: ScheduleNotification?
     private var modify: ModifyNotification?
     private var asnCreate: ASNCreateWithPid?
+    private var transfer: Transfer?
+    private var readSpacing: ReadSpacing?
+    private var writeSpacing: WriteSpacing?
+    private var sizeTile: SizeTile?
     private var copyTileSpaces: CopyTileSpaces?
     private var spaceCopyValues: SpaceCopyValues?
     private var setValuesClass: AnyClass?
@@ -307,9 +321,17 @@ nonisolated struct HostPrivate: @unchecked Sendable {
                 if let p = resolver.function(key, in: .launchServices) { keys[key] = p.assumingMemoryBound(to: CFString.self).pointee as String }
             }
         }
-        if availability.tiles {
+        if availability.directTiles {
+            transfer = fn("SLSSpaceTileMoveToSpaceAtIndex", .skyLight, Transfer.self)
+            readSpacing = fn("SLSSpaceGetInterTileSpacing", .skyLight, ReadSpacing.self)
+            writeSpacing = fn("SLSSpaceSetInterTileSpacing", .skyLight, WriteSpacing.self)
+            sizeTile = fn("SLSTileSpaceMoveSpacersForSize", .skyLight, SizeTile.self)
+        }
+        if availability.tiles || availability.directTiles {
             copyTileSpaces = fn("SLSSpaceCopyTileSpaces", .skyLight, CopyTileSpaces.self)
             spaceCopyValues = fn("SLSSpaceCopyValues", .skyLight, SpaceCopyValues.self)
+        }
+        if availability.tiles {
             setValuesClass = resolver.objcClass(HostCalls.setValuesClass)
             initSetValues = resolver.implementation(HostCalls.setValuesClass, HostCalls.initSetValues).map { unsafeBitCast($0, to: InitSetValues.self) }
             performSetValues = resolver.implementation(HostCalls.setValuesClass, PrivateCalls.perform).map { unsafeBitCast($0, to: SkyLight.Perform.self) }
@@ -367,6 +389,38 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     }
 
     // ---- the tiles (live resize) ----
+
+    var hasDirectTiles: Bool {
+        !refuses && copyTileSpaces != nil && spaceCopyValues != nil &&
+            transfer != nil && readSpacing != nil && writeSpacing != nil && sizeTile != nil
+    }
+
+    func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool {
+        guard hasDirectTiles, tile > 0, space > 0, tile != space, let cid = connection(), let transfer else { return false }
+        transfer(cid, tile, space, afterBase ? 1 : 0)
+        return true
+    }
+
+    func spacing(_ space: UInt64) -> CGSize? {
+        guard hasDirectTiles, space > 0, let cid = connection(), let readSpacing else { return nil }
+        let value = readSpacing(cid, space)
+        guard value.width.isFinite, value.height.isFinite, value.width >= 0, value.height >= 0 else { return nil }
+        return value
+    }
+
+    func setSpacing(_ value: CGSize, space: UInt64) -> Bool {
+        guard hasDirectTiles, space > 0, value.width.isFinite, value.height.isFinite, value.height >= 0,
+              let cid = connection(), let writeSpacing else { return false }
+        writeSpacing(cid, space, value)
+        return true
+    }
+
+    func sizeBase(_ tile: UInt64, to size: CGSize) -> Bool {
+        guard hasDirectTiles, tile > 0, size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0, let sizeTile else { return false }
+        sizeTile(tile, size)
+        return true
+    }
 
     // A Space's tiles, in its layout's order (a full-screen Space's: its windows' tiles, the first its owner's). Nil: unread.
     func tiles(of space: UInt64) -> [UInt64]? {
@@ -459,12 +513,12 @@ nonisolated struct HostPrivate: @unchecked Sendable {
 
     // The app at `url` started with no Dock icon, not activated, hidden, not in Recents, with `arguments`. Only a
     // fresh launch: an app already running is only asked to open (and keeps its Dock icon). True: asked.
-    func launchDockless(_ url: URL, arguments: [String], done: @escaping @Sendable (Bool) -> Void) -> Bool {
+    func launchDockless(_ url: URL, arguments: [String], hidden: Bool = true, done: @escaping @Sendable (Bool) -> Void) -> Bool {
         guard !refuses, let openURLs,
               let uiElement = keys["_kLSOpenOptionUIElementLaunchKey"], let activate = keys["_kLSOpenOptionActivateKey"],
               let hide = keys["_kLSOpenOptionHideKey"], let recents = keys["_kLSOpenOptionAddToRecentsKey"],
               let args = keys["_kLSOpenOptionArgumentsKey"] else { return false }
-        var options: [String: Any] = [uiElement: true, activate: false, hide: true, recents: false]
+        var options: [String: Any] = [uiElement: true, activate: false, hide: hidden, recents: false]
         if !arguments.isEmpty { options[args] = arguments }
         openURLs([] as CFArray, url as CFURL, options as CFDictionary) { _, ok, _ in done(ok) }
         return true
@@ -474,10 +528,10 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     // never activated, kept hidden. A running instance started with no Dock icon is made a regular app by it at once
     // (proven on the real Mac with a test app: same process, LaunchServices' type UIElement → Foreground, AppKit's
     // full-screen check passing from the next ask); a fresh launch starts as any app does. True: asked.
-    func launchDocked(_ url: URL, arguments: [String], done: @escaping @Sendable (Bool) -> Void) -> Bool {
+    func launchDocked(_ url: URL, arguments: [String], hidden: Bool = true, done: @escaping @Sendable (Bool) -> Void) -> Bool {
         guard !refuses, let openURLs, let activate = keys["_kLSOpenOptionActivateKey"], let hide = keys["_kLSOpenOptionHideKey"],
               let recents = keys["_kLSOpenOptionAddToRecentsKey"], let args = keys["_kLSOpenOptionArgumentsKey"] else { return false }
-        var options: [String: Any] = [activate: false, hide: true, recents: false]
+        var options: [String: Any] = [activate: false, hide: hidden, recents: false]
         if !arguments.isEmpty { options[args] = arguments }
         openURLs([] as CFArray, url as CFURL, options as CFDictionary) { _, ok, _ in done(ok) }
         return true

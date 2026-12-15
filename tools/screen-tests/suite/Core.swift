@@ -48,8 +48,16 @@ final class Runner {
     spin(40) { f = front(); return word(f, "full screen") == "true" }
     step("L Margin's window in full screen, opened from \(startedInFullScreenOfAnother ? "another app's full-screen Space" : "a Desktop")", word(f, "full screen") == "true",
          "full screen \(word(f, "full screen") ?? "?") after \(String(format: "%.1f", Date().timeIntervalSince(from))) s; Margin waited \(said("full screen not asked yet").count) time(s) before asking, was refused \(said("macOS didn't take it to full screen").count) time(s), asked again \(said("asked again (").count) time(s); in front \(cameFront)")
+    // The launch and several log reads above take seconds. If the person
+    // switched away meanwhile, stop before touching their newly active Space.
+    gate("checking Margin's full-screen window")
     f = front()
-    guard word(f, "full screen") == "true", let mw = win(baseN) ?? big(m.processIdentifier) else { restore("Margin's window didn't go full screen (\(f?.suffix(160) ?? "no answer from its dev hook"))"); exit(8) }
+    gate("reading Margin's window on screen")
+    guard word(f, "full screen") == "true", let mw = win(baseN) ?? big(m.processIdentifier) else {
+      log("   DIAG \(diag(m.processIdentifier, baseN))")
+      restore("Margin's full-screen window unavailable (\(f?.suffix(160) ?? "no answer from its dev hook"))")
+      exit(8)
+    }
     marginWindow = mw
     marginSpace = spacesOf(mw.n).first ?? active(cid)
     log("Margin's window \(mw.n) \(rect(mw.r)) layer \(mw.layer), its panel \(panelN.map(String.init) ?? "?") \(win(panelN).map { "\(rect($0.r)) layer \($0.layer)" } ?? "not on screen"); page \(word(f, "page") ?? "?"), mechanism \(word(f, "mechanism") ?? "?"); its Space \(marginSpace)")

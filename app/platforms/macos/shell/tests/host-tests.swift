@@ -278,13 +278,43 @@ final class FakeHostWorld: HostSystem {
     var needsEnhanced: Set<String> = []
     var hidden: Set<pid_t> = []
     var assignments: [(pid_t, UInt64)] = []
+    var assignAfterActivation = false
     var hiddenBoundsDisappear = false
     var hiddenFlagStale = false
+    var spacing = CGSize(width: 12, height: 12)
+    var directMoves = 0
+    var directBaseWidth: CGFloat?
+    var directLayoutChanges = 0
+    func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool {
+        directMoves += 1
+        return moveTile(tile, to: space, index: afterBase ? 1 : 0)
+    }
+    func tileSpacing(_ space: UInt64) -> CGSize? { tilesOn ? spacing : nil }
+    func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool {
+        spacing = value
+        applyDirectLayout(space)
+        return true
+    }
+    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool {
+        guard tile == Self.marginTile else { return false }
+        directBaseWidth = size.width
+        applyDirectLayout(Self.marginSpace)
+        return true
+    }
+    func applyDirectLayout(_ space: UInt64) {
+        guard let width = directBaseWidth, space == Self.marginSpace, let pair = tiles[space],
+              pair.count == 2, pair[0] == Self.marginTile, !fail.contains("directFit") else { return }
+        directLayoutChanges += 1
+        var edges = reservation[space] ?? .zero
+        edges.left += width + spacing.width
+        tileRects[pair[1]] = edges.inset(Self.tileDisplay)
+    }
+
     func assign(_ app: HostApp, to space: UInt64) -> Bool {
         guard app.identifies(self.app(pid: app.pid)) else { return false }
         assignments.append((app.pid, space))
         guard !fail.contains("assign") else { return false }
-        if !fail.contains("assignNoOp") {
+        if !fail.contains("assignNoOp"), !assignAfterActivation || frontedApps.contains(app.pid) {
             for n in apps[app.pid]?.windows ?? [] where wins[n]?.fullScreen == false {
                 wins[n]?.spaces = [space]
             }
@@ -1250,6 +1280,7 @@ final class FakeHostWorld: HostSystem {
         calls.append("reserve \(edges.text)")
         reservation[space] = edges
         reserves.append((space, edges))
+        applyDirectLayout(space)
         for (n, p) in pending where p.space == space && p.reservedAt == nil { pending[n]?.reservedAt = clock; if p.deliveredAt == nil { reservedEarly.insert(n) } }
         return true
     }
@@ -1710,7 +1741,7 @@ final class HostFakeResolver: PrivateResolver, @unchecked Sendable {
     var build: String? = "26B131"
     var frameworks = Set(PrivateFramework.allCases)
     var functions = Set(HostCalls.skyFunctions + HostCalls.launchFunctions + HostCalls.launchKeys + HostCalls.noteFunctions + HostCalls.tileFunctions
-                        + HostCalls.activeFunctions + HostCalls.processFunctions)
+                        + HostCalls.activeFunctions + HostCalls.processFunctions + HostCalls.directFunctions)
     var encodings = Dictionary(uniqueKeysWithValues: (HostCalls.selectors + HostCalls.tileSelectors + HostCalls.anchorSelectors).map { ($0.label, $0.encoding) })
     var hasClass = true
     var tileClasses = Set(HostCalls.tileClasses + [HostCalls.createTileClass])
@@ -1780,6 +1811,252 @@ func hostTests() {
         e.options.processPlacement = true
         e.options.tiles = false
         return (w, e, url)
+    }
+    func nativePair() -> (FakeHostWorld, HostEngine, URL) {
+        let (w, e, url) = ordinary()
+        w.tilesOn = true
+        e.options.directTiles = true
+        return (w, e, url)
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("an owned full-screen guest occupies the page without a process assignment",
+              e.mode(of: textEdit.id) == .fullScreen && e.shownFillsPage && w.assignments.isEmpty &&
+              w.shows(n) && w.bounds(window: n) == page && w.directMoves == 1, "\(String(describing: result)) \(w.calls)")
+        let changes = w.directLayoutChanges
+        for _ in 0..<6 { e.poll(); hostRun { await w.sleep(0.25) } }
+        hostRun { await e.pageRectChanged(placed(page)) }
+        check("unchanged native layout does no work", w.directLayoutChanges == changes && w.directMoves == 1, "\(w.calls)")
+        let right = CGRect(x: 8, y: 74, width: 1234, height: 900)
+        let drag = e.dragging(true)
+        e.follow(placed(right))
+        hostRun { await w.sleep(0.1) }
+        _ = e.dragging(false)
+        check("live resize positions a native guest with the sidebar on the right and a toolbar",
+              drag && w.bounds(window: n) == right && w.directMoves == 1, "\(w.calls)")
+        hostRun { await e.pageRectChanged(placed(right)) }
+        _ = open(e, notes)
+        let m = window(w, "com.apple.Notes")
+        check("a second native guest reuses the only available slot", w.shows(m) && !w.shows(n) &&
+              w.directMoves == 3 && w.bounds(window: m) == page, "\(w.calls)")
+        hostRun { await e.show(textEdit.id) }
+        check("switching back reuses the original tile without another full-screen request",
+              w.shows(n) && !w.shows(m) && w.bounds(window: n) == page && w.directMoves == 5 &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
+        hostRun { await e.parkShown(why: "test") }
+        check("parking restores the owner's layout and does not leave an empty Space",
+              w.spacing == CGSize(width: 12, height: 12) && w.reserved(space: 100) == .zero &&
+              w.tiles[100] == [101] && w.tiles.values.allSatisfy { !$0.isEmpty }, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("quitting from parked gives all native Spaces back", clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        w.fail.insert("AXHidden")
+        _ = open(e, notes)
+        let m = window(w, "com.apple.Notes")
+        check("a native switch never depends on a process hide", !w.shows(n) && w.shows(m) &&
+              w.directMoves == 3 && e.shownFillsPage, "\(w.calls)")
+        w.applyFullScreen(pid: p, window: n, false)
+        hostRun { await e.show(textEdit.id) }
+        check("a guest returned to the desktop can re-enter full screen without relaunching",
+              w.shows(n) && !w.shows(m) && e.shownFillsPage && w.bounds(window: n) == page &&
+              pid(w, "com.apple.TextEdit") == p && w.calls.filter { $0 == "fullScreen true \(n)" }.count == 2, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("a re-entered guest leaves no native tile behind", clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+        let n = window(w, "com.apple.TextEdit")
+        let before = w.bounds(window: n)
+        _ = open(e, textEdit)
+        check("outside windows require the card action", w.directMoves == 0 && e.hosts.isEmpty && w.assignments.isEmpty)
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        check("the card can host one desktop window without taking the launch",
+              w.shows(n) && e.shownFillsPage && e.launched.isEmpty && w.assignments.isEmpty, "\(w.calls)")
+        hostRun { await e.close(textEdit.id) }
+        check("closing an outside window's tab releases it without pressing close or quitting",
+              w.apps[p] != nil && w.spaces(window: n) == [1] && w.bounds(window: n) == before && clean(w) &&
+              w.assignments.isEmpty && w.hidden.isEmpty && !w.calls.contains("terminate \(p)"), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let p = w.start("com.apple.TextEdit", policy: .regular, windows: 2)
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        check("the card cannot borrow an ambiguous launch", e.hosts.isEmpty && w.assignments.isEmpty &&
+              w.directMoves == 0 && w.apps[p]?.windows.count == 2 && e.launched.isEmpty, "\(w.calls)")
+    }
+    for replaced in [false, true] {
+        let (w, e, _) = ordinary()
+        w.fail.insert("assignNoOp")
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        w.fail.remove("assignNoOp")
+        if replaced { w.apps[p]?.launchedAt = 2_000_001 }
+        _ = open(e, textEdit)
+        if replaced {
+            check("a new launch reusing a failed pid stays outside", e.shown == nil && e.launched.isEmpty && !w.shows(n), "\(w.calls)")
+        } else {
+            check("a click after a failed placement retries only the same launch and window",
+                  w.shows(n) && e.shown == textEdit.id && e.launched[p] != nil && w.apps.count == 1, "\(w.calls)")
+        }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let p = pid(w, "com.apple.TextEdit")
+        w.appModal[p] = 129
+        hostRun { await e.parkShown(why: "question") }
+        check("native guests retain a modal question", w.shows(n) && e.shownFillsPage && w.directMoves == 1)
+        w.appModal[p] = nil
+        hostRun { await e.parkShown(why: "leaving full screen") }
+        w.marginLeavesFullScreen()
+        let inset = page.insetBy(dx: 80, dy: 60)
+        _ = hostRun { await e.open(app: textEdit, in: placed(inset), marginWindow: 1, marginSpace: 1) }
+        check("the parked guest returns to ordinary placement with a desktop shell",
+              w.shows(n) && w.bounds(window: n) == inset && w.wins[n]?.fullScreen == false && !e.shownFillsPage, "\(w.calls)")
+        w.marginEntersFullScreen()
+        _ = open(e, textEdit)
+        check("returning the shell to full screen restores native placement",
+              w.shows(n) && e.shownFillsPage && w.bounds(window: n) == page && w.apps.count == 1, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        // A display change can remove the shell's Space before the park runs.
+        // AppKit has already returned the document to the desktop in this case.
+        w.applyFullScreen(pid: pid(w, "com.apple.TextEdit"), window: n, false)
+        w.marginLeavesFullScreen()
+        w.tiles[100] = nil
+        hostRun { await e.parkShown(why: "display disconnected") }
+        let inset = page.insetBy(dx: 80, dy: 60)
+        _ = hostRun { await e.open(app: textEdit, in: placed(inset), marginWindow: 1, marginSpace: 1) }
+        check("a verified desktop return outlives the deleted shell Space",
+              w.shows(n) && !e.shownFillsPage && w.bounds(window: n) == inset && w.directMoves == 1, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.launchesHidden.insert("com.apple.TextEdit")
+        w.hiddenFlagStale = true
+        w.hiddenBoundsDisappear = true
+        w.unhideRefused = true
+        _ = open(e, textEdit)
+        check("a stale hidden flag cannot drop a new native launch", e.shownFillsPage && w.hidden.isEmpty &&
+              w.shows(window(w, "com.apple.TextEdit")), "\(w.calls)")
+    }
+    for late in [true, false] {
+        let (w, e, _) = nativePair()
+        w.axBusyFor["com.apple.TextEdit"] = 0.40
+        if late { w.takesLate.insert("com.apple.TextEdit") }
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("a busy app gets a bounded full-screen ask and no duplicate transition (late \(late))",
+              e.shownFillsPage && w.shows(n) && w.directMoves == 1 &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == (late ? 1 : 2), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.staged = true
+        w.stageMember = 0.32
+        w.stageEnter = 0.32
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("membership and tile identity must both arrive before transfer", w.shows(n) && e.shownFillsPage &&
+              w.bounds(window: n) == page && w.directMoves == 1 && w.clock >= 0.32, "\(w.calls)")
+    }
+    for failed in ["move", "layout"] {
+        let (w, e, _) = nativePair()
+        if failed == "move" { w.moveRefused = true } else { w.fail.insert("directFit") }
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("a refused native \(failed) rolls back before the normal window is placed",
+              e.mode(of: textEdit.id) == .window && w.shows(n) && w.bounds(window: n) == page &&
+              w.tiles[100] == [101] && w.spacing.width == 12 && w.reserved(space: 100) == .zero && !w.frozen, "\(w.calls)")
+    }
+    for replacing in [false, true] {
+        let (w, e, _) = nativePair()
+        w.fixedSize["com.apple.TextEdit"] = CGSize(width: 480, height: 632)
+        w.notFullScreen.insert("com.apple.TextEdit")
+        w.frontShowsDesktop = true
+        if replacing {
+            w.fail.insert("assignNoOp")
+            w.onClock = {
+                guard w.now() >= 1.4, let p = w.apps.values.first?.pid, let n = w.apps[p]?.windows.first else { return }
+                w.onClock = nil
+                w.closeWindow(n)
+                let document = w.nextWindow
+                w.nextWindow += 1
+                w.wins[document] = FakeHostWorld.Win(pid: p, spaces: [1])
+                w.apps[p]?.windows.append(document)
+            }
+        } else {
+            w.assignAfterActivation = true
+        }
+        let result = open(e, textEdit)
+        w.onClock = nil
+        let n = window(w, "com.apple.TextEdit")
+        check("a fixed chooser can finish its first placement after activation or hand off to its document (replacement \(replacing))",
+              result == .shown(textEdit.id, placed: true) && w.shows(n) && w.current == 100 &&
+              e.shownFillsPage == replacing && w.assignments.count == 2 && !w.frozen &&
+              w.calls.filter { $0 == "launch com.apple.TextEdit" }.count == 1, "\(String(describing: result)) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for hasOtherDocument in [false, true] {
+        let (w, e, _) = nativePair()
+        w.dockFullScreen = ["com.apple.Notes"]
+        w.coldDockOnly = w.dockFullScreen
+        w.appVersions["com.apple.Notes"] = "4.12 (2700)"
+        w.launchWindows = hasOtherDocument ? 2 : 1
+        w.fail.insert("assign")
+        let result = open(e, notes)
+        if hasOtherDocument {
+            check("a second document blocks the native launch retry",
+                  w.apps.count == 1 && w.apps.values.first?.windows.count == 2 &&
+                  !w.calls.contains { $0.hasPrefix("terminate ") }, "\(w.calls)")
+        } else {
+            check("a full-screen policy fixed at launch gets one fresh regular start before ordinary placement",
+                  result == .shown(notes.id, placed: true) && e.shownFillsPage &&
+                  w.calls.filter { $0 == "launch com.apple.Notes" }.count == 1 &&
+                  w.calls.filter { $0 == "dock com.apple.Notes" }.count == 2 &&
+                  w.assignments.isEmpty, "\(String(describing: result)) \(w.calls)")
+            hostRun { await e.close(notes.id) }
+            w.calls = []
+            _ = open(e, notes)
+            check("the next native open uses the verified launch policy without a restart",
+                  e.shownFillsPage && !w.calls.contains("launch com.apple.Notes") &&
+                  w.calls.filter { $0 == "dock com.apple.Notes" }.count == 1, "\(w.calls)")
+        }
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.restoredFullScreen.insert("com.apple.TextEdit")
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("a restored owned tile is reused", w.shows(n) && e.shownFillsPage && !w.calls.contains("fullScreen true \(n)"), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.tiles[100] = [101, 202]
+        _ = open(e, textEdit)
+        check("a split somebody else owns is never changed", w.directMoves == 0 && w.tiles[100] == [101, 202] && w.reserves.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.notFullScreen.insert("com.apple.TextEdit")
+        w.fixedSize["com.apple.TextEdit"] = CGSize(width: 320, height: 240)
+        _ = open(e, textEdit)
+        check("fixed-size apps retain ordinary placement", w.directMoves == 0 && e.mode(of: textEdit.id) == .window &&
+              w.shows(window(w, "com.apple.TextEdit")), "\(w.calls)")
     }
     do {
         let (w, e, _) = ordinary()
@@ -5934,11 +6211,18 @@ func hostCallsTests() {
     }
     check("host calls: the tiles on (live resize)", all.tiles && all.reasons["tiles"] == nil, "\(all)")
     // The tiles are a part of their own: anything of theirs missing or changed turns them off, never the host.
+    check("host calls: the native pair is available", all.directTiles)
+    for name in HostCalls.directFunctions {
+        let r = HostFakeResolver()
+        r.functions.remove(name)
+        let a = HostCalls.evaluate(r, base: base)
+        check("host calls: no \(name) disables only the native pair", a.host && a.tiles && !a.directTiles)
+    }
     for name in HostCalls.tileFunctions {
         let r = HostFakeResolver()
         r.functions.remove(name)
         let a = HostCalls.evaluate(r, base: base)
-        check("host calls: no \(name): the host on, the tiles off", a.host && !a.tiles && a.reasons["tiles"] == "\(name) missing", "\(a)")
+        check("host calls: no \(name): the host on, the tiles off", a.host && !a.tiles && !a.directTiles && a.reasons["tiles"] == "\(name) missing", "\(a)")
     }
     for cls in HostCalls.tileClasses {
         let r = HostFakeResolver()

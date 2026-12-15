@@ -195,6 +195,10 @@ protocol HostSystem: AnyObject {
     // Into `space`, out of every other (the bridge, options 7): parking, a window-mode window into Margin's Space, and a
     // full-screen window into Margin's Space as a plain member (it stays full screen, at its frame).
     func move(window: Int, to space: UInt64) -> Bool
+    func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool
+    func tileSpacing(_ space: UInt64) -> CGSize?
+    func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool
+    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool
     func assign(_ app: HostApp, to space: UInt64) -> Bool
     func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool
     func destroyPrivateSpace(_ space: UInt64) -> Bool
@@ -254,6 +258,10 @@ protocol HostSystem: AnyObject {
 }
 
 extension HostSystem {
+    func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool { false }
+    func tileSpacing(_ space: UInt64) -> CGSize? { nil }
+    func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool { false }
+    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool { false }
     func assign(_ app: HostApp, to space: UInt64) -> Bool { false }
     func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool { false }
     // On a real clock: the deadline's time taken now, slept out when awaited (the stand-in's virtual clock registers it
@@ -963,17 +971,19 @@ final class RealHostSystem: HostSystem {
         bundleId == safariIdentifier || Self.acceptsDefaults(url) ? arguments : []
     }
 
+    // Since 27.3 we cannot move an individually hidden launch out of its Space.
+    // Keep activation off, but let the app order in its first window.
     func launchDockless(bundleId: String, arguments: [String]) -> Bool {
         guard !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }),
               let url = applicationURL(bundleId) else { return false }
-        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url)) { ok in
+        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: !usesProcessPlacement) { ok in
             if !ok { Task { @MainActor in Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon") } }
         }
     }
 
     func launchDocked(bundleId: String, arguments: [String]) -> Bool {
         guard let url = applicationURL(bundleId) else { return false }
-        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url)) { ok in
+        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: !usesProcessPlacement) { ok in
             if !ok { Task { @MainActor in Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)") } }
         }
     }
@@ -1360,6 +1370,17 @@ final class RealHostSystem: HostSystem {
 
     // The bridge is still exported on 27.3 but WindowManager rejects the operations.
     let usesProcessPlacement = HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
+    var directTilesAvailable: Bool { usesProcessPlacement && calls.hasDirectTiles }
+    func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool {
+        directTilesAvailable && calls.transferTile(tile, to: space, afterBase: afterBase)
+    }
+    func tileSpacing(_ space: UInt64) -> CGSize? { directTilesAvailable ? calls.spacing(space) : nil }
+    func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool {
+        directTilesAvailable && calls.setSpacing(value, space: space)
+    }
+    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool {
+        directTilesAvailable && calls.sizeBase(tile, to: size)
+    }
     func assign(_ launch: HostApp, to space: UInt64) -> Bool {
         guard usesProcessPlacement, !PrivateCalls.inTests, launch.launchedAt != nil,
               let kind = spaceType(space), kind == ManagedSpace.desktopType || kind == ManagedSpace.fullScreenType,

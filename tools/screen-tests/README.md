@@ -10,6 +10,7 @@ npm run test:screen -- --dry-run              # the plan: every part, scenario a
 npm run test:screen                           # every Chameleon part (about 30 min), each part its own process
 npm run test:screen -- --part behaviours-2    # one part
 npm run test:screen -- --part app-startup     # first launch, document handoff and toolbar placement
+npm run test:screen -- --part app-switching   # switch two full-screen apps away and back twice
 npm run test:screen -- --part app-question    # a question before the first window
 npm run test:screen -- --real-apps            # adds the part with the person's own apps (opt-in)
 npm run test:screen -- --margin /path/Margin.app   # default: xcode/build/Build/Products/Release/Margin.app (npm run safari's build)

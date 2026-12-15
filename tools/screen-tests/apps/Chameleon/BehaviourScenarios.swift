@@ -90,6 +90,10 @@ let parkAndBack: [BehaviourStep] = [.showPlain, .wait(15, "parked: its windows i
 
 // ---- the scenarios: one per behaviour class (docs/HOSTING-CORE.md's table), Chameleon 3 with that switch ----
 let behaviourScenarios: [BehaviourScenario] = [
+  BehaviourScenario(name: "switch-fullscreen", title: "a resizable document fills the page through two switches away and back",
+                    switches: ["minSize": "380x300"],
+                    then: [.showPlain, .expectRunning, .showAgain(maxMs: nil), .expectDesired,
+                           .showPlain, .expectRunning, .showAgain(maxMs: nil), .expectDesired]),
   BehaviourScenario(name: "restore-normal", title: "restores 2 normal windows (AppKit's state restoration, primed)", switches: ["restore": "2:normal"], prime: true),
   BehaviourScenario(name: "restore-fullscreen", title: "restores its window in full screen, in a Space the Dock made as it launched (Maps)", switches: ["restore": "1:fullscreen"], prime: true),
   BehaviourScenario(name: "restore-both", title: "restores 3 windows, one in full screen (Safari's 15:19)", switches: ["restore": "3:both"], prime: true),

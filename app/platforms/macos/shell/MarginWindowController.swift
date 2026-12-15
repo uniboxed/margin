@@ -583,7 +583,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if pageOut, visible() { pageIn(why) }
         guard !isClosed, window.isVisible || options.harness else { return }
         if enteringFirst || revealing { setAlpha(0) }
-        let frame = window.frame
+        let frame = interfaceFrame
         if panel.frame != frame { panel.setFrame(frame, display: false) }
         if panel.level != window.level { panel.level = window.level }
         if panel.alphaValue != window.alphaValue { panel.alphaValue = window.alphaValue }
@@ -631,7 +631,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if let b = backdrop { if b.parent != nil { window.removeChildWindow(b) }; if b.isVisible { b.orderOut(nil) } }
             return
         }
-        let frame = MarginBackdrop.frame(window: window.frame, screen: window.screen?.frame)
+        let frame = MarginBackdrop.frame(window: interfaceFrame, screen: window.screen?.frame)
         let b = backdrop ?? MarginBackdrop(frame: frame)
         backdrop = b
         if b.frame != frame { b.setFrame(frame, display: false) }
@@ -696,8 +696,31 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // ---- the page area ----
 
+    // The system can resize the transparent base along with a second full-screen tile.
+    // The panel and page layout stay in display coordinates throughout that transition.
+    private var interfaceFrame: CGRect {
+        guard hosting, isFullScreen, usesDirectLayout, let screen = window.screen else { return window.frame }
+        var frame = screen.frame
+        frame.size.height -= screen.safeAreaInsets.top
+        // The safe inset can drift by a point when the active Space changes
+        // on a notched display. Keep the original window's measurement until
+        // the display or its resolution changes.
+        if let display = hostDisplay {
+            let current = MarginWindowGeometry.content(of: frame)
+            if current.minX == display.minX, current.maxY == display.maxY,
+               current.width == display.width, abs(current.height - display.height) <= 1 {
+                frame.size.height = display.height
+            }
+        }
+        return frame
+    }
+    private let supportsDirectLayout = HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
+    private var usesDirectLayout: Bool {
+        supportsDirectLayout && !options.harness && window.styleMask.contains(.fullScreen)
+    }
+
     // The content's frame, top left.
-    var contentFrame: CGRect { MarginWindowGeometry.content(of: window.frame) }
+    var contentFrame: CGRect { MarginWindowGeometry.content(of: interfaceFrame) }
 
     // The page area again (the layout, the window's frame or what's over the page changed), and the hole with it. (The
     // core's: none without a layout; left as it was while laid out as a split's half for a moment by a tile change in
@@ -718,7 +741,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func setHosting(_ on: Bool) {
         guard let hadVisible = core.setHosting(on) else { return }
         if on {
-            hostDisplay = window.screen.map { MarginWindowGeometry.fullScreenArea($0) } ?? contentFrame
+            let display = window.screen.map { MarginWindowGeometry.fullScreenArea($0) }
+            let actual = MarginWindowGeometry.content(of: window.frame)
+            if usesDirectLayout, isFullScreen, let display, actual.width == display.width,
+               actual.maxY == display.maxY, abs(actual.height - display.height) <= 1 {
+                hostDisplay = actual
+            } else {
+                hostDisplay = display ?? contentFrame
+            }
             Diagnostics.note("Margin's window \(id): hosting in its page area\(hostDisplay.map { " (the display's full-screen area \(Int($0.width))×\(Int($0.height)))" } ?? "")")
         } else {
             // (What it hosted and its loaders forgotten by the core.)
@@ -1462,7 +1492,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
               let zoom = window.standardWindowButton(.zoomButton), let bar = close.superview else { return }
         let step = mini.frame.minX - close.frame.minX
         let origins = MarginWindowGeometry.buttonOrigins(controls: controls, button: close.frame.size, step: step > 0 ? step : 20)
-        let height = window.frame.height
+        let height = interfaceFrame.height
         for (button, origin) in zip([close, mini, zoom], origins) {
             // Top left in the content (the window) → the button's superview's own coordinates.
             let inWindow = NSRect(x: origin.x, y: height - origin.y - button.frame.height, width: button.frame.width, height: button.frame.height)
@@ -2173,7 +2203,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func windowDidResize(_ notification: Notification) {
         if (enteringFirst || revealing) && panel.frame.size != window.frame.size { revealMark = nil }
-        if panel.frame != window.frame { panel.setFrame(window.frame, display: true) }
+        if panel.frame != interfaceFrame { panel.setFrame(interfaceFrame, display: true) }
         // (Out of its window, its page follows the size all the same: laid out at it when it's back.)
         if pageOut, let content = panel.contentView, webView.frame != content.bounds { webView.frame = content.bounds }
         updatePage()
@@ -2243,7 +2273,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         pageOut = false
         Diagnostics.note("Margin's window \(id): its page back in its window (\(why))")
     }
-    func windowDidMove(_ notification: Notification) { if panel.frame != window.frame { panel.setFrame(window.frame, display: false) }; updatePage() }
+    func windowDidMove(_ notification: Notification) { if panel.frame != interfaceFrame { panel.setFrame(interfaceFrame, display: false) }; updatePage() }
     func windowWillEnterFullScreen(_ notification: Notification) {
         if enteringFirst { window.hideLaunchButtons() }
         willEnterAt = Date()

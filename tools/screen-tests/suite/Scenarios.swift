@@ -526,7 +526,8 @@ func parts(realApps withReal: Bool) -> [Part] {
   var chunk: [Scenario] = [], budget = 0.0
   // Exercise the launch regressions together in one idle session with one restore.
   let startup = ["launchFullScreen", "createOnActivation", "replacesWindow-startup", "replacesWindow-chooser", "clipped-strip", "attached-strip"]
-  for s in behaviours where !startup.contains(s.name) {
+  let switching = behaviours.filter { $0.name == "switch-fullscreen" }
+  for s in behaviours where !startup.contains(s.name) && s.name != "switch-fullscreen" {
     if budget + s.estimate > room, !chunk.isEmpty { out.append(Part(name: "behaviours-\(out.count)", scenarios: [behaviourSetup] + chunk, realApps: false)); chunk = []; budget = 0 }
     chunk.append(s); budget += s.estimate
   }
@@ -534,6 +535,7 @@ func parts(realApps withReal: Bool) -> [Part] {
   let launches = startup.map { name in behaviours.first { $0.name == name }! }
   out.append(Part(name: "app-question", scenarios: [asksLaunch], realApps: false))
   out.append(Part(name: "app-startup", scenarios: [behaviourSetup] + launches, realApps: false))
+  out.append(Part(name: "app-switching", scenarios: [behaviourSetup] + switching, realApps: false))
   out.append(Part(name: "live-resize", scenarios: [liveResize], realApps: false))
   out.append(Part(name: "live-resize-crash", scenarios: [liveResizeCrash], realApps: false))
   out.append(Part(name: "live-resize-min", scenarios: [liveResizeMin], realApps: false))
