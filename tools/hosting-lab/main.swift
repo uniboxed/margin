@@ -4,9 +4,11 @@ import AppKit
 
 enum Mode: String {
     case desktop = "--desktop", fullScreen = "--full-screen", regular = "--regular"
+    case joined = "--joined", release = "--joined-release"
     case early = "--early", sizeFirst = "--size-first", activeHost = "--active-host"
     case local = "--local", inset = "--inset-control"
-    var beforeFirstWindow: Bool { self != .desktop && self != .fullScreen && self != .regular }
+    var nativePair: Bool { self == .joined || self == .release }
+    var beforeFirstWindow: Bool { !nativePair && self != .desktop && self != .fullScreen && self != .regular }
     var needsFocus: Bool { !beforeFirstWindow || self == .activeHost }
 }
 
@@ -60,12 +62,12 @@ struct ScreenState: Equatable {
         }
         return result
     }
-    func matches(_ baseline: ScreenState, desktop: UInt64, added: UInt64?) -> Bool {
+    func matches(_ baseline: ScreenState, desktop: UInt64, added: UInt64?, owner: pid_t? = getpid()) -> Bool {
         var expected = baseline.spaces, expectedOwners = baseline.owners
         if let added {
             guard expected[added] == nil else { return false }
             expected[added] = 4
-            expectedOwners[added] = getpid()
+            expectedOwners[added] = owner
         }
         return current == (added ?? desktop) && expected == spaces && expectedOwners == owners
     }
@@ -88,7 +90,10 @@ func preflight(_ mode: Mode) throws {
     var required = ["SLSMainConnectionID", "SLSCopyManagedDisplaySpaces",
                     "SLSManagedDisplaySetCurrentSpace", "SLSCopySpacesForWindows"]
     if mode.needsFocus { required.append("SLSCopyActiveMenuBarDisplayIdentifier") }
-    if mode != .desktop { required.append("SLSProcessAssignToSpace") }
+    if mode.nativePair {
+        required += ["SLSSpaceCopyTileSpaces", "SLSSpaceCopyValues", "SLSSpaceSetEdgeReservation",
+                     "SLSSpaceSetInterTileSpacing", "SLSTileSpaceMoveSpacersForSize"]
+    } else if mode != .desktop { required.append("SLSProcessAssignToSpace") }
     for symbol in required {
         try require(dlsym(sky, symbol) != nil, "missing \(symbol)")
     }
@@ -202,6 +207,8 @@ final class Lab {
     var logs = [pid_t: URL]()
     var full: UInt64?
     var shell: NSWindow?
+    var nativeGuest: Guest?
+    var pair: NativePair?
     var mayRestore = false
     let userInput = inputCount()
 
@@ -239,7 +246,12 @@ final class Lab {
         let state = ScreenState.read()
         try require(display == CGMainDisplayID() && state.count == base.count &&
                     base.allSatisfy { $0.key == primary || state[$0.key] == $0.value }, "display configuration changed")
-        try require(state[primary]?.matches(home, desktop: desktop, added: full) == true, "unexpected Space change on display 1")
+        // A native split has no single owner. Require both exact windows in
+        // the expected order before accepting that change to the new Space.
+        let owner = pair == nil ? (nativeGuest?.pid ?? getpid()) : nil
+        try require(state[primary]?.matches(home, desktop: desktop, added: full, owner: owner) == true,
+                    "unexpected Space change on display 1")
+        if let pair { try pair.verify() }
         if let full, let shell {
             try require(spacesOf(shell.windowNumber) == [full], "host left its full-screen Space")
         }
@@ -350,8 +362,7 @@ final class Lab {
         return w
     }
 
-    func enterFullScreen(activate: Bool) throws {
-        try safe()
+    func makeShell() -> NSWindow {
         let w = NSWindow(contentRect: appKit(CGRect(x: 60, y: 140, width: 1100, height: 600)),
                          styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         w.title = "Margin · Display 1 test"
@@ -362,6 +373,12 @@ final class Lab {
         w.backgroundColor = .windowBackgroundColor
         w.titlebarAppearsTransparent = true
         w.titleVisibility = .hidden
+        return w
+    }
+
+    func enterFullScreen(activate: Bool) throws {
+        try safe()
+        let w = makeShell()
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { w.standardWindowButton(button)?.isHidden = true }
         shell = w
         windows.append(w)
@@ -566,7 +583,7 @@ final class Lab {
     }
 
     func restore() -> Bool {
-        var ok = true
+        var ok = restoreNative()
         for g in moved where g.child.isRunning {
             do {
                 guard display == CGMainDisplayID(), let row = ScreenState.read()[primary], row.spaces[desktop] == 0,
@@ -607,6 +624,11 @@ func selfCheck() throws {
     try require(full.matches(home, desktop: 1, added: 15), "host space")
     try require(!leak.matches(home, desktop: 1, added: 15), "leaked space")
     try require(!wrongOwner.matches(home, desktop: 1, added: 15), "wrong host owner")
+    let split = ScreenState(current: 15, spaces: full.spaces)
+    try require(split.matches(home, desktop: 1, added: 15, owner: nil) &&
+                !split.matches(home, desktop: 1, added: 15) &&
+                !full.matches(home, desktop: 1, added: 15, owner: nil), "shared owner")
+    try NativePair.selfCheck()
     try require(!home.matches(home, desktop: 1, added: 11), "reused space")
     try require(!full.matches(home, desktop: 1, added: nil), "wrong current space")
     let r = CGRect(x: 5, y: 8, width: 700, height: 450)
@@ -624,6 +646,8 @@ do {
     Display 1 only, existing permissions, temporary Chameleon processes. No browser, installed app or settings.
     --desktop       Switch 20 times, recheck after 300 ms, then move both documents. Keys only to the child.
     --full-screen   Enter native full screen with the test host, place one ordinary guest and verify four fits.
+    --joined        Join a test document in one native Space. Check four layouts and local page switches.
+    --joined-release  Check if the document can leave while the shell's Space stays current.
     --early         Assign the fresh child before its only window is created, then check the same fits.
     --size-first    As --early, set size, position, then size.
     --regular       As --full-screen with an ordinary Dock application.
@@ -643,7 +667,8 @@ do {
     var result = 0
     do {
         try lab.start()
-        if mode == .desktop { try lab.exerciseDesktop() }
+        if mode.nativePair { try lab.exerciseJoined() }
+        else if mode == .desktop { try lab.exerciseDesktop() }
         else { try lab.exerciseFullScreen() }
     } catch { print("STOP \(error)"); result = 1 }
     if !lab.restore() { result = 3 }

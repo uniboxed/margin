@@ -1,7 +1,8 @@
-# Ordinary window hosting experiment
+# Desktop and native full-screen hosting experiments
 
 Can two documents switch inside one desktop page without moving a third window of the same app?
 Can a regular document fill a native full-screen host without creating its own Space?
+Can the shell instead join a native document, show a local page and stay put on release?
 
 This is a disposable test host. It uses [Chameleon](../screen-tests/apps/Chameleon/) and
 [the screen suite's window metadata](../screen-tests/suite/WindowServer.swift). Neither the host
@@ -25,6 +26,8 @@ tolerance and hit points. Unknown arguments fail closed. Use one of the followin
 | --- | --- |
 | `--desktop` | Alternate two already open documents 20 times. Check a third document, the backing surface and toolbar. Move the pair and restore. |
 | `--full-screen` | Move a fresh, single-window accessory process into the host's full-screen Space. Activate the guest and check left/right sidebar and toolbar on/off. |
+| `--joined` | Enter full screen with the document first. Join with a new shell, check the four full-height layouts, switch to a local surface and back three times, then close the shell first. |
+| `--joined-release` | Repeat the four layouts. Release the document first. Fail if the desktop becomes current, even when cleanup works. |
 | `--regular` | Repeat with a regular Dock app. A temporary icon may appear. |
 | `--early` | Assign the accessory launch before its first document exists. No explicit activation. |
 | `--active-host` | Same early placement with the host made key. |
@@ -34,7 +37,7 @@ tolerance and hit points. Unknown arguments fail closed. Use one of the followin
 
 Display 1 means the non-mirrored primary display, confirmed against the first AppKit screen.
 The fixture needs 2400 × 900 points for the desktop case, 1500 × 900 for the rest, separate
-Spaces on multiple displays and existing Accessibility access. The desktop run also needs existing
+Spaces on multiple displays and existing Accessibility access. The desktop and joined runs need existing
 event posting permission. Foreground runs require the active menu bar and a front document on
 display 1. The lab never enables permissions, moves the pointer, records the screen, opens Mission
 Control, changes Dock settings or operates a user's app. It does temporarily change the primary
@@ -119,11 +122,42 @@ All rectangles below use top-left screen coordinates.
 - With a regular Dock launch, the placement call returned zero but the window stayed on the original
   desktop throughout the 750 ms verification window. No second placement was attempted.
 
+### Joining a native full-screen document
+
+On the same OS and display, Chameleon entered full screen first. The lab asked AppKit to
+join that Space with its own new shell window. Only the test host uses these private AppKit
+methods. It checks their signatures and verifies the child, Space and tile identities before
+layout. The split lost its single reported owner, so an absent owner by itself cannot identify
+an empty Space. The shell has to occupy the first tile. In the other order the document was
+only 1006 points wide. A transparent or mouse-ignoring shell before joining could be refused.
+
+With the shell first, reserve the right, top and bottom insets, change spacing for the left
+edge and size the base once. Raising the document after resizing matters. An earlier trial
+had a guest-owned overlay over all five points despite correct frame dimensions. Reject
+that outcome. Accept a separate title bar only at the two top points, with matching process,
+Space, width, position and strip height. The center and bottom hits must be the document.
+
+Both joined modes measured 2292 × 1390 at x 260 and x 8 with the toolbar inset, then
+2292 × 1424 on each side without it. Each returned to the initial layout. Directed keys
+reached the document at every size. In `--joined`, a local test panel covered the page and
+the shell took focus. All three returns kept the same Space and tile identities and delivered
+a key to the document. The local panel represents a page such as Settings. It does not load
+Margin or test a second external app. These are settled frame and input checks, with no
+claim about first visible paint, switching latency or actual Mission Control previews.
+
+**Release still fails.** Closing the shell first let the guest return to its original
+900 × 560 frame and desktop. In `--joined-release`, the document also returned to that frame,
+but macOS switched the display to its desktop while the shell remained full screen. This
+happened even after making the shell key. The run correctly failed and restored the original
+Spaces on both displays. In separate trials, hiding the test process left a visible strip,
+and requesting full screen from inside the shell created a second Space. Neither solves
+switching to another native app.
+
 ## Decision
 
 Keep ordinary placement experimental. Do not trade the current full height for a blank strip or
 move an entire shared app to place a single document. The current tile implementation can still
-leave an empty source Space. The next work is to verify the first visible frame and independent
-concealment on desktop, and investigate full-height placement without a guest-owned source Space.
+leave an empty source Space. Prioritize replacing a native document in place without switching
+desktops. Keep the joined experiment isolated until that and prompt handling are verified.
 See the [release criteria](../../docs/MACOS-HOSTING-PLAN.md#implementation-order-and-exit-criteria)
 and [manual checks](../../TESTING.md#independent-window-hosting-prototype-2026-12-14).

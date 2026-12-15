@@ -1098,8 +1098,10 @@ final class FakeHostWorld: HostSystem {
         return true
     }
     var fullScreenUnread: Set<Int> = [] // windows whose AXFullScreen doesn't read (set, it's taken)
+    var fullScreenReportDelay: Double = 0 // Space listed before AXFullScreen reflects the change
     func isFullScreen(pid: pid_t, window: Int) async -> Bool? {
         guard axReads(window), !fullScreenUnread.contains(window), !fail.contains("ax") else { return nil }
+        if let started = askedAt[window], clock - started < fullScreenReportDelay { return false }
         return wins[window].flatMap { $0.pid == pid ? $0.fullScreen : nil }
     }
     var main: [pid_t: Int] = [:] // the app's main window; none set: its last window
@@ -1973,14 +1975,90 @@ func hostTests() {
         check("membership and tile identity must both arrive before transfer", w.shows(n) && e.shownFillsPage &&
               w.bounds(window: n) == page && w.directMoves == 1 && w.clock >= 0.32, "\(w.calls)")
     }
+    for signal in ["AX", "Space", "unknown"] {
+        let (w, e, _) = nativePair()
+        w.staged = true
+        w.stageList = signal == "Space" ? 0.2 : 1.9
+        w.stageMember = 2
+        w.stageEnter = 2
+        let n = w.nextWindow
+        if signal == "unknown" { w.fullScreenUnread.insert(n) }
+        if signal == "Space" { w.fullScreenReportDelay = 2 }
+        _ = open(e, textEdit)
+        check("slow full screen keeps its budget with \(signal) evidence", e.shownFillsPage &&
+              w.shows(n) && w.clock >= 2 && w.directMoves == 1 && w.assignments.isEmpty &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
+    }
     for failed in ["move", "layout"] {
         let (w, e, _) = nativePair()
         if failed == "move" { w.moveRefused = true } else { w.fail.insert("directFit") }
+        let fallback = CGRect(origin: page.origin, size: CGSize(width: page.width, height: page.height - 103))
+        if failed == "layout" { w.maxSize["com.apple.TextEdit"] = fallback.size }
         _ = open(e, textEdit)
         let n = window(w, "com.apple.TextEdit")
         check("a refused native \(failed) rolls back before the normal window is placed",
-              e.mode(of: textEdit.id) == .window && w.shows(n) && w.bounds(window: n) == page &&
+              e.mode(of: textEdit.id) == .window && w.shows(n) && w.bounds(window: n) == (failed == "layout" ? fallback : page) &&
               w.tiles[100] == [101] && w.spacing.width == 12 && w.reserved(space: 100) == .zero && !w.frozen, "\(w.calls)")
+        w.moveRefused = false
+        w.fail.remove("directFit")
+        hostRun { await e.pageRectChanged(placed(page)) }
+        e.poll()
+        check("geometry and reconciliation never retry a refused \(failed)", !e.shownFillsPage &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
+        hostRun { await e.parkShown(why: "switch away") }
+        hostRun { await e.show(textEdit.id) }
+        check("selecting the same window can recover a failed \(failed)", e.shownFillsPage &&
+              w.shows(n) && w.bounds(window: n) == page && w.calls.filter { $0 == "fullScreen true \(n)" }.count == 2 &&
+              w.apps.count == 1 && !w.frozen, "\(w.calls)")
+        let original = e.hosts[textEdit.id]?.original
+        let p = pid(w, "com.apple.TextEdit")
+        w.apps[p]?.refusesQuit = true
+        hostRun { await e.quitAll() }
+        check("recovered \(failed) releases its native Space and restores the document",
+              clean(w) && original != nil && w.bounds(window: n) == original &&
+              w.spaces(window: n) == [1] && w.wins[n]?.fullScreen == false, "\(w.calls)")
+    }
+    for permanent in [false, true] {
+        let (w, e, _) = nativePair()
+        // Accept the request without actually entering full screen. A window
+        // that requires the active Space can succeed once placed in Margin.
+        if permanent { w.fail.insert("fullScreen") } else { w.currentOnlyFullScreen = true }
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("an idle full-screen refusal avoids the full transition timeout", !e.shownFillsPage &&
+              w.shows(n) && w.clock < 3, "\(w.clock) \(w.calls)")
+        for _ in 0..<3 {
+            hostRun { await e.parkShown(why: "another selection") }
+            hostRun { await e.show(textEdit.id) }
+        }
+        check("a parked app gets just one new request (permanent refusal \(permanent))",
+              e.shownFillsPage == !permanent && w.shows(n) && w.bounds(window: n) == page &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 2 && !w.frozen, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("a retried request cleans up (permanent refusal \(permanent))", clean(w), "\(w.calls)")
+    }
+    for blocked in ["document", "question", "freeze", "another Space", "user frame", "outside open"] {
+        let (w, e, _) = nativePair()
+        w.moveRefused = true
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        w.moveRefused = false
+        hostRun { await e.parkShown(why: "switch away") }
+        if blocked == "document" {
+            let other = w.nextWindow
+            w.nextWindow += 1
+            w.wins[other] = FakeHostWorld.Win(pid: p, spaces: [1])
+            w.apps[p]?.windows.append(other)
+        } else if blocked == "another Space" { w.current = 1 }
+        else if blocked == "user frame" { e.hosts[textEdit.id]?.draggedIn = page.insetBy(dx: 80, dy: 60) }
+        else if blocked == "outside open" { e.hosts[textEdit.id]?.outsideOpens = 1 }
+        else if blocked == "question" { w.appModal[p] = 129 }
+        else { w.fail.insert("freeze") }
+        let moves = w.assignments.count
+        hostRun { await e.show(textEdit.id) }
+        check("skip native retry with an unsafe \(blocked)", !e.shownFillsPage && !w.frozen &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1 &&
+              w.assignments.count == moves && !w.calls.contains("terminate \(p)"), "\(w.calls)")
     }
     for replacing in [false, true] {
         let (w, e, _) = nativePair()

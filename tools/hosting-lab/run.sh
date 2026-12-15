@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 case "${1:---dry-run}" in
-  --dry-run|--self-check|--desktop|--full-screen|--early|--size-first|--regular|--active-host|--local|--inset-control) ;;
+  --dry-run|--self-check|--desktop|--full-screen|--joined|--joined-release|--early|--size-first|--regular|--active-host|--local|--inset-control) ;;
   *) echo "Use $0 --dry-run to list supported tests." >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || exit 2
@@ -29,6 +29,6 @@ if [ "${1:-}" = --regular ]; then
   plutil -replace LSUIElement -bool NO "$out/Guest.app/Contents/Info.plist"
 fi
 codesign --force --sign - "$out/Guest.app"
-swiftc -swift-version 5 -O -target arm64-apple-macos27.0 ../screen-tests/suite/WindowServer.swift main.swift -o "$out/probe"
+swiftc -swift-version 5 -O -target arm64-apple-macos27.0 ../screen-tests/suite/WindowServer.swift Joined.swift main.swift -o "$out/probe"
 "$out/Chameleon" --describe -ChameleonRestore 3:normal:code
 "$out/probe" "${1:---dry-run}"

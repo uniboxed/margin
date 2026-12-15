@@ -5,11 +5,15 @@
 Build for macOS 27.0 and later on Apple silicon. Keep the current host available until the replacement
 passes the checks below. This proposal leaves the installed app and current release minimum unchanged.
 
-**First physical display results, 27.3 (26C62).** The [disposable prototype](../tools/hosting-lab/README.md)
-switched two documents on one desktop while a third stayed put. A separate run stopped on corner
-interference. Full-screen placement failed the height requirement by 103 points. Only the reduced
-desktop-sized control fitted all four layouts. Continue desktop testing independently. Keep full-height
-ordinary hosting blocked on this configuration and retain the existing tile path during development.
+**Full screen comes first.** Keep Margin in native full screen and use a full-height guest whenever
+the system supports it. A document must fill its page up to the toolbar and sidebar insets. A smaller
+desktop-sized rectangle is a fallback. Windowed Margin remains an independent destination.
+
+On display 1 with 27.3 (26C62), ordinary placement lost 103 points of height. The
+[single-Space prototype](../tools/hosting-lab/README.md#joining-a-native-full-screen-document)
+kept full height through four layouts and three round trips to a local surface. Releasing the
+guest made its desktop current. Keep the current production tile path until a second native
+document can take the first one's place without a desktop jump, extra Space or hidden prompt.
 
 ## The user experience
 
@@ -21,8 +25,9 @@ either window to another display. Returning to the first should need only focus 
 pane layouts inside that window. Changing it should usually mean selecting a browser tab or ordering
 an existing native window. Only the user putting Margin into native full screen should create a
 [full-screen macOS Space](https://support.apple.com/en-sg/guide/mac-help/mh14112/27/mac/27).
-A guest is the actual app or browser window that receives input in a pane. Keep it ordinary whenever
-the OS lets us place, order and restore it safely.
+A guest is the actual app or browser window that receives input in a pane. Use native full screen
+for a full-screen destination when the guest can fill the page and return safely. Use ordinary
+placement on a desktop or as a verified fallback.
 
 - **Windowed.** Two or more Margin windows can be visible on one desktop, including overlapping
   windows. A click goes to the topmost visible pane. Moving or minimizing one leaves the others alone.
@@ -63,11 +68,13 @@ Use only test windows and stop on a bad restore. Test these in increasing order 
    Try two documents in one process and an unrelated third document. Check overlap, dragging,
    minimizing, hiding Margin, switching apps, Mission Control and Stage Manager. An opaque surface
    alone cannot hide a window extending outside it or keep the pair together when reordered.
-2. **Native full screen.** Enter full screen with the shell alone. Try an ordinary guest already in
-   the destination if one exists. Then test placement of a fresh, exclusively owned process in that
-   Space. Keep the guest out of native full screen. Include toolbar on/off, both sidebar edges,
-   full available height, minimum size, a fixed chooser replaced by a document, sheets and a second
-   display. Compare against the existing full-height tile path on the same OS.
+2. **Native full screen.** Reproduce the ordinary guest height limit as a control. For a fresh
+   full-screen guest, test joining its existing Space with the shell. Treat a single-owner Space
+   and a split as different states. Verify the split by both window IDs, process identities and
+   the exact two tiles. Preserve one Space and stable shell identity through local pages,
+   guest replacement and release. Include toolbar on/off, both sidebar edges, minimum size,
+   a fixed chooser replaced by a document, sheets and a second display. Compare against the
+   existing full-height tile path on the same OS.
 3. **Switch and release.** Try A → B → A, rapid A → B → C, two destinations on one display, then
    one on each display. Move the shell during a pending launch. Disconnect a screen, close a pane,
    quit and simulate a crash of the test host. Verify every original document and desktop afterward.
