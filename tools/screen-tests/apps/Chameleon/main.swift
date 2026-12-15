@@ -105,7 +105,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     // off the old frame and were never taken for replacements).
     @discardableResult func makeWindow(_ kind: Kind, index: Int, order: Bool = true, frame: CGRect? = nil, exact: NSRect? = nil) -> NSWindow {
         let screen = CGRect(origin: .zero, size: screenFrame.size)
-        let topLeft = frame ?? switches.mainFrame(index: index, screen: screen)
+        let start = switches.otherDisplay && kind == .main && windows.isEmpty && frame == nil && exact == nil
+            ? NSScreen.screens.dropFirst().first?.visibleFrame : nil
+        let topLeft: CGRect
+        if let start {
+            let size = CGSize(width: min(start.width, 960), height: min(start.height, 660))
+            topLeft = chameleonFlip(CGRect(x: start.midX - size.width / 2, y: start.midY - size.height / 2,
+                                           width: size.width, height: size.height), mainScreenHeight: screenFrame.height)
+        } else {
+            topLeft = frame ?? switches.mainFrame(index: index, screen: screen)
+        }
         var style: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
         if switches.fixedSize != nil, !choseDocument, kind == .main || kind == .twin { style.remove(.resizable) }
         let w = NSWindow(contentRect: appKit(topLeft), styleMask: style, backing: .buffered, defer: false)
@@ -130,6 +139,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         kinds[ObjectIdentifier(w)] = kind
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: w, queue: .main) { [weak self] _ in self?.occlusion(w) }
         if let exact { w.setFrame(exact, display: false) }
+        if let start, start.contains(CGPoint(x: w.frame.midX, y: w.frame.midY)) {
+            clog("first document on display 2")
+        }
         clog("window made \(w.windowNumber) kind \(kind.rawValue) frame \(r(topLeft)) subrole \(w.accessibilitySubrole()?.rawValue ?? "-") fullScreenable \(!refusesFullScreen || choseDocument) resizable \(style.contains(.resizable)) min \(Int(w.minSize.width))x\(Int(w.minSize.height)) minFullScreen \(Int(w.minFullScreenContentSize.width))x\(Int(w.minFullScreenContentSize.height))")
         if order { show(w) }
         return w

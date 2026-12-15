@@ -90,6 +90,8 @@ let parkAndBack: [BehaviourStep] = [.showPlain, .wait(15, "parked: its windows i
 
 // ---- the scenarios: one per behaviour class (docs/HOSTING-CORE.md's table), Chameleon 3 with that switch ----
 let behaviourScenarios: [BehaviourScenario] = [
+  BehaviourScenario(name: "restore-display", title: "restore a document from display 2 into Margin on display 1",
+                    switches: ["otherDisplay": "YES"], end: .holds(seconds: 4)),
   BehaviourScenario(name: "switch-fullscreen", title: "a resizable document fills the page through two switches away and back",
                     switches: ["minSize": "380x300"],
                     then: [.showPlain, .expectRunning, .showAgain(maxMs: nil), .expectDesired,

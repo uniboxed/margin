@@ -34,6 +34,7 @@
 //   auxiliary      settings | sidebar | <w>x<h>+<x>+<y> [,at:<s>][,for:<s>][,borderless]   an extra window like a
 //                  settings one: centred 520×420, or 1000×800 at the screen's top left (over Margin's sidebar), or
 //                  that frame (top-left coordinates); at launch or <s> after, for <s> or for good.
+//   otherDisplay   YES                    start the first document on the second display (opt-in suite only).
 //   noFullScreen   YES                    its windows can't go full screen (no full-screen button).
 //   implicitFullScreen launch             decides at launch whether the window can enter full screen.
 //                      YES                its windows leave full screen to AppKit's implicit rule (no collection
@@ -90,6 +91,7 @@ struct ChameleonSwitches: Equatable {
     var windowless: Windowless?
     var autoTerminate: AutoTerminate?
     var dialogMain = false
+    var otherDisplay = false
     var ordersOut: OrdersOut?
     var replacesWindow: Replaces?
     var axBusy: Double?
@@ -104,7 +106,7 @@ struct ChameleonSwitches: Equatable {
     var asks: Asks?
     var errors: [String] = []
 
-    static let names = ["restore", "windowless", "autoTerminate", "dialogMain", "ordersOut", "replacesWindow", "axBusy",
+    static let names = ["restore", "windowless", "autoTerminate", "dialogMain", "otherDisplay", "ordersOut", "replacesWindow", "axBusy",
                         "strip", "auxiliary", "noFullScreen", "implicitFullScreen", "fixedSize", "minSize", "extraWindow", "asks"]
     // The defaults key of a switch: `Chameleon` and its name with a capital (ChameleonAxBusy).
     static func key(_ name: String) -> String { "Chameleon" + name.prefix(1).uppercased() + name.dropFirst() }
@@ -184,6 +186,9 @@ struct ChameleonSwitches: Equatable {
             case ("quit", let a?): autoTerminate = .quit(after: a)
             default: return false
             }
+        case "otherDisplay":
+            guard Self.isYes(text) else { return false }
+            otherDisplay = true
         case "dialogMain":
             guard Self.isYes(text) else { return false }
             dialogMain = true
@@ -289,6 +294,7 @@ struct ChameleonSwitches: Equatable {
         case nil: break
         }
         if dialogMain { out.append("dialogMain=YES") }
+        if otherDisplay { out.append("otherDisplay=YES") }
         switch ordersOut { case .createOnActivation?: out.append("ordersOut=createOnActivation"); case .untilActive?: out.append("ordersOut=untilActive"); case .after(let s)?: out.append("ordersOut=after:\(n(s))"); case .every(let s)?: out.append("ordersOut=every:\(n(s))"); case nil: break }
         if let r = replacesWindow { out.append("replacesWindow=" + ([r.chooser ? "chooser" : nil, r.every.map { "every:\(n($0))" }, r.twin ? "twin" : nil].compactMap { $0 }.joined(separator: ","))) }
         if let b = axBusy { out.append("axBusy=\(n(b))") }

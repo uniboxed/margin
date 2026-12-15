@@ -112,7 +112,17 @@ func hostBehaviourTests() {
             let i = (w.bounds(window: n) ?? .zero).intersection(side)
             if !r.b.kept.contains(n) || (!i.isNull && i.width > 8 && i.height > 8) { problems.append("\(n) let in front of Margin's window") }
         }
-        if !w.listsMarginOnly { problems.append("Mission Control lists \(w.tiles.keys.sorted())") }
+        if r.e.options.processPlacement {
+            // Each direct guest keeps its own return Space. No extras or
+            // unidentified owners are allowed, even for the parked copy.
+            let homes = r.e.hosts.values.compactMap { host -> UInt64? in
+                guard let source = host.directHome, w.owner[source] == host.pid else { return nil }
+                return source
+            }
+            if homes.count != r.e.hosts.count || Set(w.tiles.keys) != w.theirSpaces.union(homes).union([margin]) {
+                problems.append("unexpected full-screen Spaces \(w.tiles.keys.sorted()), guest homes \(homes)")
+            }
+        } else if !w.listsMarginOnly { problems.append("Mission Control lists \(w.tiles.keys.sorted())") }
         if w.frozen { problems.append("the screen frozen") }
         return (problems.isEmpty, problems.isEmpty ? "main \(j.mains[0].n)" : problems.joined(separator: "; "))
     }
@@ -157,6 +167,12 @@ func hostBehaviourTests() {
     // got there, which only this world can read. Each names a shared scenario (checked).
     struct Played { let r: Run; let bundle: String; let pid: pid_t; let id: HostID }
     let engineChecks: [String: (Played) -> (String, Bool, String)] = [
+        "restore-display": { p in
+            let w = p.r.w
+            return ("the document crossed displays and the other app stayed put",
+                    said(p.r, "positioned launch window") == 1 && w.tiles[701] == [702] &&
+                    w.tileWindow[702] == 703 && w.otherCurrent == 701, "\(w.calls)")
+        },
         "windowless": { p in ("its app left running, its item closed once (the engine's close its item), never a reopen", p.r.w.processRuns(pid: p.pid) && said(p.r, "→ close its item") == 1 && said(p.r, "→ reopen") == 0,
                               "\(p.r.events) \(p.r.lines.filter { $0.contains("→") || $0.contains("gone") })") },
         "ordersOut-untilActive": { p in ("its window not listed by Accessibility until its app is brought forward: activated once, found, hosted", said(p.r, "→ bring forward (activate)") == 1,
@@ -212,6 +228,12 @@ func hostBehaviourTests() {
             $0.windowedHiddenInFullScreen = true
             $0.frontShows = true
             if s.parsed.strip == .clipped { $0.tilesOn = true }
+        }
+        if s.parsed.otherDisplay {
+            r.e.options.processPlacement = true
+            r.e.options.directTiles = true
+            r.w.staged = false
+            r.w.tilesOn = true
         }
         keep.append(r)
         let done = listen(r)
@@ -292,6 +314,10 @@ func hostBehaviourTests() {
                           "\(count) \(given) \(r.w.calls) \(r.w.privates)")
                 } else {
                     finish(r)
+                    if s.parsed.otherDisplay {
+                        check("\(label): both displays restored on quit", r.w.listsMarginOnly &&
+                              r.w.otherCurrent == 701 && r.w.frameAtQuit[bundle] == FakeHostWorld.remoteFrame, "\(r.w.calls)")
+                    }
                 }
             }
         }

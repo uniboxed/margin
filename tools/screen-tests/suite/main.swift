@@ -20,7 +20,7 @@ statePath = buildDir + "/state.json"
 handoffPath = buildDir + "/handoff.json"
 builtApps = value("--apps") ?? buildDir + "/apps.noindex" // (a .noindex folder: Spotlight never lists the copies)
 let builtMargin = value("--margin") ?? ""
-let allParts = parts(realApps: withReal)
+let allParts = parts(realApps: withReal, twoDisplays: value("--part") == "app-displays")
 
 if args.contains("--list-parts") { for p in allParts { print(p.name) }; exit(0) }
 // The verdict rules that need no screen (Verdicts.swift), against lines of real runs: nothing touched.
@@ -74,6 +74,10 @@ if args.contains("--restore") {
 // ---- a part ----
 guard let part = selected.first, value("--part") != nil else { print("give --part <name> (one of \(allParts.map(\.name).joined(separator: ", "))), --dry-run, --list-parts or --restore"); exit(64) }
 plan(part)
+if part.name == "app-displays", NSScreen.screens.count != 2 || !NSScreen.screensHaveSeparateSpaces {
+  print("REFUSED: app-displays requires two displays with separate Spaces (nothing done)")
+  exit(3)
+}
 guard FileManager.default.fileExists(atPath: builtMargin + "/Contents/MacOS") else { print("ABORT: no Margin.app at '\(builtMargin)' (--margin): nothing done"); exit(64) }
 loadHandoff(handoffPath)
 guard !locked() else { log("REFUSED: the Mac is locked (nothing done)"); exit(3) }

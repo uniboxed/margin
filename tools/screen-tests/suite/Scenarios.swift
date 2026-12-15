@@ -233,7 +233,10 @@ func behaviour(_ b: BehaviourScenario) -> Scenario {
     case .setSwitches: return [.setSwitches(n, b.switches)]
     case .prime: return [.prime(n)]
     case .host: return [.host(.copy(n))]
-    case .switchesRead: return [.expect(.said(n, "options pid")), .expect(.said(n, " on \(on)"))]
+    case .switchesRead:
+      var steps: [Step] = [.expect(.said(n, "options pid")), .expect(.said(n, " on \(on)"))]
+      if b.parsed.otherDisplay { steps.append(.expect(.said(n, "first document on display 2"))) }
+      return steps
     // (Primed: AppKit restored exactly the windows the switch made, nothing an earlier scenario left.)
     case .restored(let count): return [.expect(.said(n, " restored \(count) "))]
     case .expectDesired: return [.expect(.desired(d))]
@@ -526,7 +529,11 @@ let asksMarginQuitScenario = asksScenario("asks-margin-quit", "(d) Margin's quit
 
 // The parts: core; the behaviour scenarios in parts of about 6 minutes each (each from its own Margin launch);
 // the real apps' (opt-in).
-func parts(realApps withReal: Bool) -> [Part] {
+func parts(realApps withReal: Bool, twoDisplays: Bool = false) -> [Part] {
+  // Never put a test window on a second display during the ordinary suite.
+  if twoDisplays {
+    return [Part(name: "app-displays", scenarios: [behaviourSetup] + behaviours.filter { $0.name == "restore-display" }, realApps: false)]
+  }
   var out = [Part(name: "core", scenarios: [core], realApps: false)]
   // (As many parts as 6 minutes each need, in order: room under the 10-minute limit for slow log reads.)
   let room = 360 - behaviourSetup.estimate
@@ -534,7 +541,7 @@ func parts(realApps withReal: Bool) -> [Part] {
   // Exercise the launch regressions together in one idle session with one restore.
   let startup = ["launchFullScreen", "createOnActivation", "replacesWindow-startup", "replacesWindow-chooser", "clipped-strip", "attached-strip"]
   let switching = behaviours.filter { $0.name == "switch-fullscreen" }
-  for s in behaviours where !startup.contains(s.name) && s.name != "switch-fullscreen" {
+  for s in behaviours where !startup.contains(s.name) && s.name != "switch-fullscreen" && s.name != "restore-display" {
     if budget + s.estimate > room, !chunk.isEmpty { out.append(Part(name: "behaviours-\(out.count)", scenarios: [behaviourSetup] + chunk, realApps: false)); chunk = []; budget = 0 }
     chunk.append(s); budget += s.estimate
   }

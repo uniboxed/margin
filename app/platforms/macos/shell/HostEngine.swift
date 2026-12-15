@@ -3953,12 +3953,32 @@ final class HostEngine {
         }
 
         let windowStarted = sys.now()
-        if options.processPlacement, let previous = failedPlacements.removeValue(forKey: app.pid),
-           !startedNow, !preparing, !quitting, openWanted?() != false, case .app = target,
-           sys.now() - previous.at <= options.returnsWithin, previous.app.identifies(app),
-           await soleDesktopWindow(app)?.number == previous.window {
-            launched[app.pid] = app
-            Diagnostics.note("host: \(id): retrying the same launch after a failed placement")
+        if options.processPlacement, let previous = failedPlacements[app.pid] {
+            // A first click while the window is still settling (or asking a
+            // question) must not turn every later retry into an outside open.
+            if startedNow || !previous.app.identifies(app) || sys.now() - previous.at > options.returnsWithin {
+                failedPlacements[app.pid] = nil
+            } else if case .app = target, !preparing, !quitting, openWanted?() != false,
+                      let window = await soleDocument(app), window.number == previous.window,
+                      let dest = destination, launchSource(window.number, pid: app.pid, in: dest) != nil,
+                      sys.isHidden(pid: app.pid) == false, !sys.screenAway(), !isHosted(window: window.number),
+                      !quickWindows.contains(window.number), revealedWindows[window.number] == nil,
+                      !quitting, openWanted?() != false, sys.now() - previous.at <= options.returnsWithin,
+                      failedPlacements[app.pid]?.window == previous.window {
+                // Use the checked window directly. A second search could
+                // reopen the app or adopt a different document.
+                failedPlacements[app.pid] = nil
+                launched[app.pid] = app
+                let host = Host(model: core, app: appKey(target), id: id, target: target, pid: app.pid,
+                                window: window.number, launchedByMargin: true, madeByMargin: false)
+                host.bundleId = bundle
+                host.appLaunchedAt = app.launchedAt
+                host.docked = startedDocked
+                host.mode = window.canFullScreen ? .fullScreen : .window
+                host.resizable = window.resizable
+                Diagnostics.note("host: \(id): retrying the same launch after a failed placement")
+                return await opened(host, started: started, times: times)
+            }
         }
         let launchedByMargin = launched[app.pid] != nil
         if options.processPlacement {
@@ -4749,13 +4769,18 @@ final class HostEngine {
         return app
     }
 
-    private func soleDesktopWindow(_ app: HostApp) async -> HostWindow? {
+    private func soleDocument(_ app: HostApp) async -> HostWindow? {
         let pid = app.pid
         guard app.identifies(sys.app(pid: pid)), let windows = await sys.windows(pid: pid),
               windows.count == 1, let window = windows.first, !window.modal, !window.minimized, !window.fullScreen,
               await sys.asking(pid: pid, window: window.number) == false,
               await accountedWindows(pid, known: [window.number]),
-              app.identifies(sys.app(pid: pid)), sys.windowOwner(window.number) == pid,
+              app.identifies(sys.app(pid: pid)), sys.windowOwner(window.number) == pid else { return nil }
+        return window
+    }
+
+    private func soleDesktopWindow(_ app: HostApp) async -> HostWindow? {
+        guard let window = await soleDocument(app),
               let places = sys.spaces(window: window.number), places.count == 1, let home = places.first,
               sys.spaceType(home) == ManagedSpace.desktopType else { return nil }
         return window
@@ -5278,7 +5303,7 @@ final class HostEngine {
                       sys.bounds(window: host.window) != nil else { return .failed }
             }
             guard wanted(), ownsWindow(host), destination == target else { return .failed }
-            if !host.taken {
+            if !host.taken && !host.frameChanged {
                 host.original = sys.bounds(window: host.window)
                 host.originalSpace = sys.spaceType(desktop) == ManagedSpace.desktopType ? desktop : sys.desktop(onDisplayOf: space)
             }
@@ -5513,6 +5538,96 @@ final class HostEngine {
         return false
     }
 
+    // Accessory apps can restore an ordinary window over the current
+    // full-screen app on a second display. It is safe to position that one
+    // window only if it is demonstrably not a tile of the other Space.
+    private func launchSource(_ number: Int, pid: pid_t, in target: HostDestination) -> UInt64? {
+        guard let spaces = sys.spaces(window: number), spaces.count == 1, let source = spaces.first else { return nil }
+        if source == target.space || sys.spaceType(source) == ManagedSpace.desktopType { return source }
+        guard sys.spaceType(source) == ManagedSpace.fullScreenType,
+              let owners = sys.fullScreenSpaceOwners(), let owner = owners[source], owner > 0,
+              owner != ownPid, !owners.values.contains(pid),
+              sys.currentSpace(onDisplayOf: source) == source,
+              let tiles = sys.tiles(of: source), !tiles.isEmpty,
+              tiles.allSatisfy({ tile in
+                  guard let w = sys.tileWindow(tile), w > 0, w != number, let p = sys.windowOwner(w) else { return false }
+                  return p > 0 && p != pid
+              }) else { return nil }
+        return source
+    }
+
+    // macOS creates the native Space on the display containing the document.
+    // Move just its position before asking for full screen. Never change the
+    // current Space of the display it came from or transfer someone else's tile.
+    private func alignLaunch(_ host: Host, in target: HostDestination, app: HostApp) async -> Bool {
+        let n = host.window, pid = host.pid
+        func wanted() -> Bool {
+            !quitting && !preparing && openWanted?() != false && host.window == n && ownsWindow(host) &&
+                host.outsideOpens == 0 && !asking(host) && destination == target
+        }
+        func settled() -> UInt64? {
+            guard let places = sys.spaces(window: n), places.count == 1, let s = places.first,
+                  s == target.space || sys.spaceType(s) != nil else { return nil }
+            return s
+        }
+        // An ordered-in window can still be between Spaces for a few frames.
+        // Do not delay a normal launch or activate an ambiguous window.
+        var landing = settled()
+        if landing == nil {
+            _ = await wait(options.unhideWait, every: options.lookEvery) {
+                landing = settled()
+                return landing != nil || !wanted()
+            }
+            guard wanted() else { return false }
+        }
+        guard let source = landing else {
+            Diagnostics.note("host: \(host.id): launch window \(n) did not settle in one Space (\(String(describing: sys.spaces(window: n))))")
+            return false
+        }
+        if source == target.space { return true }
+        guard let original = sys.bounds(window: n) else { return false }
+        let area = placement.area
+        func onDisplay(_ r: CGRect) -> Bool { area.contains(CGPoint(x: r.midX, y: r.midY)) }
+        let desktop = sys.spaceType(source) == ManagedSpace.desktopType
+        if desktop && onDisplay(original) { return true }
+        if !desktop && guestSpace(host, [source]) != nil { return true }
+        guard let home = sys.desktop(onDisplayOf: source), let here = sys.desktop(onDisplayOf: target.space) else { return false }
+        if home == here { return true }
+        guard !area.isEmpty, !original.isEmpty, wanted(), !sys.screenAway(),
+              let window = await soleDocument(app), window.number == n,
+              let info = await sys.window(pid: pid, number: n), info.number == n,
+              !info.modal, !info.minimized, !info.fullScreen,
+              info.canFullScreen || info.zoomable || info.role == "AXWindow/AXStandardWindow",
+              wanted(), !sys.screenAway(), sys.currentSpace(onDisplayOf: target.space) == target.space,
+              sys.desktop(onDisplayOf: source) == home, sys.desktop(onDisplayOf: target.space) == here,
+              sys.orderedIn(window: n) == true, sys.isHidden(pid: pid) == false, sys.bounds(window: n) == original,
+              sys.associatedWindows(n) == [n], launchSource(n, pid: pid, in: target) == source else {
+            Diagnostics.note("host: \(host.id): could not verify launch window \(n) in Space \(source) for display change to \(target.space)")
+            return false
+        }
+        host.original = original
+        host.originalSpace = desktop ? source : home
+        host.frameChanged = true
+        saveMarker()
+        let position = CGPoint(x: (area.midX - original.width / 2).rounded(), y: (area.midY - original.height / 2).rounded())
+        _ = await sys.setFrame(pid: pid, window: n, CGRect(origin: position, size: original.size), size: false)
+        func arrived() -> Bool {
+            guard let frame = sys.bounds(window: n), onDisplay(frame), let s = settled() else { return false }
+            return s == target.space || (sys.spaceType(s) == ManagedSpace.desktopType && sys.desktop(onDisplayOf: s) == here)
+        }
+        _ = await wait(options.parkWait, every: options.memberEvery) {
+            arrived() || self.quitting || self.openWanted?() == false || host.window != n
+        }
+        guard wanted(), arrived(), await controlledLaunch(host) != nil, wanted(), arrived(),
+              !sys.screenAway(), sys.currentSpace(onDisplayOf: target.space) == target.space,
+              sys.desktop(onDisplayOf: target.space) == here, sys.orderedIn(window: n) == true else {
+            Diagnostics.note("host: \(host.id): launch window \(n) did not reach display of \(target.space) from \(source) (\(String(describing: sys.spaces(window: n))))")
+            return false
+        }
+        Diagnostics.note("host: \(host.id): positioned launch window \(n) on Margin's display from Space \(source)")
+        return true
+    }
+
     private func placeProcess(_ host: Host, retryDirect: Bool = false) async -> Bool {
         let pid = host.pid
         guard let target = destination, let app = host.borrowed ?? launched[pid], app.launchedAt != nil,
@@ -5534,6 +5649,9 @@ final class HostEngine {
             }
             guard await returnDirect(host) else { return false }
         }
+        if !host.taken, host.borrowed == nil, host.native == nil, host.directHome == nil,
+           host.launchedByMargin, host.role == .main, case .app = host.target, assignments[pid] == nil,
+           await !alignLaunch(host, in: target, app: app) { return false }
         switch await tryDirect(host, in: target, launch: app, retry: retryDirect) {
         case .placed: return true
         case .failed: return false
@@ -5558,8 +5676,8 @@ final class HostEngine {
                   }), app.identifies(sys.app(pid: pid)), sys.windowOwner(host.window) == pid else { return false }
         }
         if !host.taken {
-            host.original = sys.bounds(window: host.window)
-            host.originalSpace = assignments[pid]?.desktop ?? sys.spaces(window: host.window)?.first {
+            host.original = host.original ?? sys.bounds(window: host.window)
+            host.originalSpace = host.originalSpace ?? assignments[pid]?.desktop ?? sys.spaces(window: host.window)?.first {
                 sys.spaceType($0) == ManagedSpace.desktopType
             } ?? sys.desktop(onDisplayOf: target.space)
             guard host.original != nil, host.originalSpace != nil else { return false }
@@ -5582,7 +5700,7 @@ final class HostEngine {
                 // its previously verified destination is ours to leave.
                 guard let spaces, spaces.count == 1, let source = spaces.first,
                       source == entry.destination || sys.spaceType(source) == ManagedSpace.desktopType else {
-                    Diagnostics.note("host: \(host.id): no single desktop or previous destination for placement")
+                    Diagnostics.note("host: \(host.id): no single desktop or previous destination for placement (window \(host.window), Spaces \(String(describing: spaces)), target \(target.space))")
                     return false
                 }
                 entry.moved = true
@@ -5784,8 +5902,12 @@ final class HostEngine {
                     // Declining a process move must never turn into a quit
                     // request to a launch with an unaccounted-for document.
                     if host.direct != nil || host.directHome != nil { await releaseDirect(host) }
+                    if case .app = host.target, host.frameChanged, ownsWindow(host), !asking(host),
+                       await sys.asking(pid: host.pid, window: host.window) == false, ownsWindow(host) {
+                        await restoreFrame(host)
+                    }
                     if case .app = host.target, let launch = launched[host.pid], host.launchedByMargin,
-                       !quitting, !preparing, launch.identifies(sys.app(pid: host.pid)), sys.windowOwner(host.window) == host.pid {
+                       host.outsideOpens == 0, !quitting, !preparing, ownsWindow(host) {
                         failedPlacements[host.pid] = (launch, host.window, sys.now())
                     }
                     await releaseProcessIfLast(host)
@@ -10422,7 +10544,7 @@ final class HostEngine {
     private func markerWindow(_ h: Host) -> HostMarker.Window {
         var w = HostMarker.Window(number: h.window, pid: h.pid, ownSafariWindow: h.madeByMargin, privateSpace: h.privateSpace, fullScreenSpace: h.fullScreenSpace,
                                   safariWindow: h.safariWindow, profile: h.profile, appLaunchedAt: h.safariWindow == nil ? nil : sys.app(pid: h.pid)?.launchedAt)
-        if h.mode == .window || h.personApp || h.directHome != nil {
+        if h.mode == .window || h.personApp || h.directHome != nil || h.frameChanged {
             w.mode = h.mode
             w.bundleId = h.bundleId
             w.personApp = h.personApp
@@ -10431,7 +10553,7 @@ final class HostEngine {
             w.frameChanged = h.frameChanged
             w.resizable = h.resizable
         }
-        if h.mode == .window || h.personApp || h.member || h.directHome != nil { w.originalSpace = h.originalSpace }
+        if h.mode == .window || h.personApp || h.member || h.directHome != nil || h.frameChanged { w.originalSpace = h.originalSpace }
         if h.member { w.member = true }
         w.tile = h.tile
         w.documentSpace = h.native?.tile.source

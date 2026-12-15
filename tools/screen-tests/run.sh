@@ -48,7 +48,7 @@ if [ "$SELF" = 1 ]; then exec "${SUITE[@]}" --self-check; fi
 # What it will do, first.
 "${SUITE[@]}" --dry-run ${ONLY:+--part "$ONLY"}
 [ "$DRY" = 1 ] && exit 0
-PARTS=$("${SUITE[@]}" --list-parts)
+PARTS=$("${SUITE[@]}" --list-parts ${ONLY:+--part "$ONLY"})
 [ -n "$ONLY" ] && PARTS=$(echo "$PARTS" | grep -x "$ONLY")
 [ -z "$PARTS" ] && { echo "no such part: $ONLY" >&2; exit 64; }
 status=0

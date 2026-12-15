@@ -11,6 +11,7 @@ npm run test:screen                           # every Chameleon part (about 30 m
 npm run test:screen -- --part behaviours-2    # one part
 npm run test:screen -- --part app-startup     # first launch, document handoff and toolbar placement
 npm run test:screen -- --part app-switching   # switch two full-screen apps away and back twice
+npm run test:screen -- --part app-displays    # opt in to restoring a test document from display 2 onto display 1
 npm run test:screen -- --part app-question    # a question before the first window
 npm run test:screen -- --real-apps            # adds the part with the person's own apps (opt-in)
 npm run test:screen -- --margin /path/Margin.app   # default: xcode/build/Build/Products/Release/Margin.app (npm run safari's build)
@@ -43,6 +44,10 @@ today's engine: that's the baseline stage 3 (the reconciler) turns green.
 - Window-server writes select Margin's Space or restore the starting Space. The app-switching
   part can also select a live Chameleon document on display 1, after verifying the two
   test processes, app-owned tiles, display and starting selection. It never opens the overview.
+- Only `--part app-displays` starts a test document on display 2. Use two displays with separate
+  Spaces, Margin on the primary display and an unrelated full-screen window on the second.
+  Check that the second display keeps its selection and that the test window returns to its
+  original position when released. This part is excluded from an ordinary suite run.
 
 ## Chameleon (`apps/Chameleon`)
 
@@ -58,6 +63,7 @@ as a launch argument: no window, no window-server connection). Switches are its 
 | `windowless` | runs on with no window (default: quits after its last); `close:<s>` also closes its own window |
 | `autoTerminate` | `system` AppKit's automatic termination; `attempt:<s>` with no window on screen it attempts to terminate and stays (background-only meanwhile); `quit:<s>` really quits |
 | `dialogMain` | its main window's subrole AXDialog |
+| `otherDisplay` | restore the first main window on display 2 for the opt-in two-display check |
 | `ordersOut` | `untilActive`, `after:<s>`, `every:<s>` or `createOnActivation` for a window that does not exist until activation |
 | `implicitFullScreen` | `YES` uses the current Dock policy. With `launch` only a process that started with a Dock icon can go full screen. |
 | `replacesWindow` | `every:<s>` closes and remakes its main window at the same frame; `twin` a second one behind it |

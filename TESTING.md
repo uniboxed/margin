@@ -225,6 +225,13 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ### Starting hosted apps on Mac
 
+- [ ] With two displays using separate Spaces, put an unrelated app full screen on display 2
+  and start on display 1. Run `npm run test:screen -- --part app-displays` on an idle Mac.
+  The test document should open on display 2, appear in Margin on display 1 on the first
+  selection and leave the other full-screen window and its Space unchanged. Confirm the
+  launch position is restored on close. Repeat with a desktop on display 2.
+- [ ] Block placement briefly with a startup prompt. Retry the same document after dismissing
+  it. A second document, an unrelated launch or a different window must stay outside.
 - [ ] With a hosted app or Safari focused, press × on a tab, move slightly within the button and release.
   Just that tab should close. Repeat over a background tab. Drag off × onto the title before releasing and
   check neither tab closes or switches. Compare closing a selected tab with ⌘W.

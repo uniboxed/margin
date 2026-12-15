@@ -632,6 +632,24 @@ final class FakeHostWorld: HostSystem {
     }
     func fullScreenSpaceOwners() -> [UInt64: pid_t]? { Dictionary(uniqueKeysWithValues: tiles.keys.map { ($0, owner[$0] ?? 0) }) }
     var otherDisplay = Set<UInt64>()
+    func restoreOnOtherDisplay(_ n: Int, overFullScreen: Bool) {
+        otherDisplay = [700, 701]
+        otherCurrent = overFullScreen ? 701 : 700
+        if overFullScreen {
+            theirSpaces.insert(701)
+            tiles[701] = [702]
+            tileWindow[702] = 703
+            owner[701] = 704
+            wins[703] = .init(pid: 704, fullScreen: true, spaces: [701])
+        }
+        followsPosition = true
+        wins[n]?.spaces = [overFullScreen ? 701 : 700]
+        wins[n]?.frame = Self.remoteFrame
+    }
+    static let remoteFrame = CGRect(x: 312, y: -852, width: 960, height: 660)
+    var otherCurrent: UInt64?
+    var onStartedWindow: ((Int) -> Void)?
+    var followsPosition = false
     func nativeSpaces(source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {
         guard source != shell, tiles[source] != nil, tiles[shell] != nil,
               otherDisplay.contains(source) == otherDisplay.contains(shell) else { return nil }
@@ -836,6 +854,7 @@ final class FakeHostWorld: HostSystem {
             list.append(n)
         }
         apps[pid] = App(pid: pid, bundle: bundle, launchedAt: 1_000_000 + Double(pid), policy: policy, windows: list)
+        for n in list { onStartedWindow?(n) }
         return pid
     }
     // (Only an app of `dockFullScreen` plays it: any other answers no, as the protocol's default.)
@@ -992,6 +1011,10 @@ final class FakeHostWorld: HostSystem {
             }
         }
         if frameLag > 0 { lagging[window] = (w.frame ?? Self.defaultFrame, clock + frameLag) }
+        if followsPosition, let source = w.spaces.first, let otherCurrent,
+           Self.display.contains(CGPoint(x: frame.midX, y: frame.midY)) == otherDisplay.contains(source) {
+            w.spaces = [otherDisplay.contains(source) ? current : otherCurrent]
+        }
         w.frame = CGRect(origin: frame.origin, size: extent)
         wins[window] = w
         if let bundle = apps[pid]?.bundle { saved[bundle] = w.frame }
@@ -1243,9 +1266,11 @@ final class FakeHostWorld: HostSystem {
         if let l = landing[window], clock < l.until { return l.spaces }
         return wins[window].map { $0.priv != nil ? [] : $0.spaces }
     }
-    func spaceType(_ space: UInt64) -> Int? { tiles[space] != nil ? 4 : (space == Self.desktop ? 0 : nil) }
-    func spaceExists(_ space: UInt64) -> Bool? { tiles[space] != nil || space == Self.desktop }
-    func currentSpace(onDisplayOf space: UInt64) -> UInt64? { current }
+    func spaceType(_ space: UInt64) -> Int? { tiles[space] != nil ? 4 : (space == Self.desktop || (otherCurrent != nil && space == 700) ? 0 : nil) }
+    func spaceExists(_ space: UInt64) -> Bool? { spaceType(space) != nil }
+    func currentSpace(onDisplayOf space: UInt64) -> UInt64? {
+        otherDisplay.contains(space) ? otherCurrent ?? current : current
+    }
     func setCurrentSpace(_ space: UInt64) -> Bool {
         calls.append("current \(space)")
         guard !fail.contains("setCurrent") else { return false }
@@ -1254,7 +1279,9 @@ final class FakeHostWorld: HostSystem {
         if space == Self.marginSpace, !blankUntilPlaced { blank = false }
         return true
     }
-    func desktop(onDisplayOf space: UInt64) -> UInt64? { Self.desktop }
+    func desktop(onDisplayOf space: UInt64) -> UInt64? {
+        otherCurrent != nil && otherDisplay.contains(space) ? 700 : Self.desktop
+    }
     // (No owner and no window in it: an emptied Space, or Margin's after its window went.)
     func ownerlessFullScreenSpaces() -> [UInt64]? {
         // (A placeholder tile in it, an app's or a killed Margin's, keeps it from reading as ownerless: the real read counts tiles.)
@@ -1861,6 +1888,97 @@ func hostTests() {
             e.nativeHome = { _, _ in self.home += 1; return true }
         }
     }
+    // An app can restore a regular document on another display, including over
+    // that display's active full-screen app. Only the document may be moved.
+    let remoteFrame = FakeHostWorld.remoteFrame
+    func restoreOnOtherDisplay(_ w: FakeHostWorld, overFullScreen: Bool) {
+        w.onStartedWindow = { [unowned w] n in w.restoreOnOtherDisplay(n, overFullScreen: overFullScreen) }
+    }
+    for overFullScreen in [false, true] {
+        let (w, e, url) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        restoreOnOtherDisplay(w, overFullScreen: overFullScreen)
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let moved = w.calls.firstIndex { $0.hasPrefix("frame \(n) ") && $0.hasSuffix("(moved)") }
+        let asked = w.calls.firstIndex(of: "fullScreen true \(n)")
+        check("restore on another display before the first native request (full screen \(overFullScreen))",
+              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.native != nil &&
+              (moved ?? Int.max) < (asked ?? 0) && w.assignments.isEmpty && w.directMoves == 0 &&
+              HostMarker.read(url)?.windows.contains { $0.number == n && $0.frame == remoteFrame && $0.originalSpace == 700 } == true,
+              "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("the original display and frame survive a native visit (full screen \(overFullScreen))",
+              w.frameAtQuit["com.apple.TextEdit"] == remoteFrame &&
+              (!overFullScreen || (w.tiles[701] == [702] && w.tileWindow[702] == 703 && w.otherCurrent == 701)), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.notFullScreen.insert("com.apple.TextEdit")
+        restoreOnOtherDisplay(w, overFullScreen: true)
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("a cross-display window without native full screen still reaches the page",
+              w.shows(n) && w.bounds(window: n) == page && e.shown == textEdit.id && w.otherCurrent == 701, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("the windowed fallback remembers the first frame", w.frameAtQuit["com.apple.TextEdit"] == remoteFrame, "\(w.calls)")
+    }
+    for blocked in ["shared", "tile", "unknown owner", "display changed", "outside", "sheet"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        if blocked == "shared" { w.launchWindows = 2 }
+        w.onStartedWindow = { [unowned w] n in
+            w.restoreOnOtherDisplay(n, overFullScreen: true)
+            if blocked == "tile" { w.tileWindow[702] = n }
+            if blocked == "unknown owner" { w.owner[701] = nil }
+            if blocked == "display changed" { w.otherCurrent = 700 }
+            if blocked == "sheet" { w.sheetOn[n] = 808 }
+        }
+        if blocked == "outside" { w.start("com.apple.TextEdit", policy: .regular, windows: 1) }
+        _ = open(e, textEdit)
+        check("no write to an unverified cross-display launch (\(blocked))",
+              e.shown == nil && e.launched.isEmpty && w.assignments.isEmpty && w.apps.count == 1 &&
+              !w.calls.contains { $0.hasPrefix("frame ") || $0.hasPrefix("fullScreen ") || $0.hasPrefix("current ") },
+              "\(w.calls)")
+    }
+    for failure in ["position only", "cancelled", "reused pid"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        var wanted = true
+        w.onStartedWindow = { [unowned w] n in
+            w.restoreOnOtherDisplay(n, overFullScreen: true)
+            if failure == "position only" { w.followsPosition = false }
+            w.onSetFrame = { [unowned w] in
+                w.onSetFrame = nil
+                if failure == "cancelled" { wanted = false }
+                if failure == "reused pid", let p = w.wins[n]?.pid { w.apps[p]?.launchedAt = 2_000_001 }
+            }
+        }
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, wanted: { wanted }) }
+        let n = window(w, "com.apple.TextEdit")
+        let frames = w.calls.filter { $0.hasPrefix("frame \(n) ") }
+        check("a failed display move rolls back only the same launch (\(failure))",
+              e.shown == nil && w.assignments.isEmpty && e.launched.isEmpty && w.apps.count == 1 &&
+              !w.calls.contains { $0.hasPrefix("fullScreen ") } &&
+              (failure == "reused pid" ? frames.count == 1 : w.wins[n]?.frame == remoteFrame && w.wins[n]?.spaces == [701]),
+              "\(w.calls)")
+    }
+    for settles in [true, false] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        w.onStartedWindow = { [unowned w] n in
+            w.landing[n] = ([1, 100], w.clock + (settles ? 0.12 : 10))
+        }
+        _ = open(e, textEdit)
+        check("a new launch waits for unambiguous membership and never guesses (settles \(settles))",
+              w.assignments.isEmpty && (settles ? e.hosts[textEdit.id]?.native != nil :
+                  e.shown == nil && !w.calls.contains { $0.hasPrefix("fullScreen true") || $0.hasPrefix("frame ") }),
+              "\(w.calls)")
+    }
     let aTab = HostEngine.NativeTab(window: 4, item: "t-first")
     let bTab = HostEngine.NativeTab(window: 4, item: "t-second")
     do {
@@ -2253,6 +2371,40 @@ func hostTests() {
         _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
         check("the card cannot borrow an ambiguous launch", e.hosts.isEmpty && w.assignments.isEmpty &&
               w.directMoves == 0 && w.apps[p]?.windows.count == 2 && e.launched.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = ordinary()
+        w.fail.insert("assignNoOp")
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        w.fail.remove("assignNoOp")
+        w.appModal[p] = 129
+        _ = open(e, textEdit)
+        check("a prompt prevents a placement retry", e.shown == nil && e.launched.isEmpty, "\(w.calls)")
+        w.appModal[p] = nil
+        w.wins[n]?.spaces = [100]
+        _ = open(e, textEdit)
+        check("a blocked retry did not lose the exact launch that subsequently reached Margin",
+              e.shown == textEdit.id && e.launched[p] != nil && w.apps.count == 1 && w.shows(n), "\(w.calls)")
+    }
+    for blocked in ["expired", "different window", "extra document"] {
+        let (w, e, _) = ordinary()
+        w.fail.insert("assignNoOp")
+        _ = open(e, textEdit)
+        w.fail.remove("assignNoOp")
+        let p = pid(w, "com.apple.TextEdit")
+        if blocked == "expired" { w.clock += e.options.returnsWithin + 1 }
+        else {
+            w.wins[800] = .init(pid: p, spaces: [1])
+            if blocked == "different window" {
+                w.wins[window(w, "com.apple.TextEdit")] = nil
+                w.apps[p]?.windows = [800]
+            } else { w.apps[p]?.windows.append(800) }
+        }
+        let moves = w.assignments.count
+        _ = open(e, textEdit)
+        check("a placement record cannot reclaim an unrelated window (\(blocked))",
+              e.shown == nil && e.launched.isEmpty && w.assignments.count == moves && w.apps.count == 1, "\(w.calls)")
     }
     for replaced in [false, true] {
         let (w, e, _) = ordinary()
