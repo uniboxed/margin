@@ -2,6 +2,9 @@
 
 Status: approved 2026-11-18, in progress on `refactor/host-core` (progress at the end). New features are paused until this is done.
 
+For the proposed changes to Mac window ownership and placement, see
+[Independent window hosting on macOS 27 and later](MACOS-HOSTING-PLAN.md).
+
 ## What we're fixing
 
 The bugs since live resize (blinking parked tiles, the push-out of a window below its minimum size, Weather's loop)
