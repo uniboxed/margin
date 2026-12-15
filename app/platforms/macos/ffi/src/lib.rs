@@ -21,6 +21,7 @@ mod model;
 mod order;
 mod page;
 mod panes;
+mod presentation;
 mod profiles;
 mod session;
 mod session_rules;

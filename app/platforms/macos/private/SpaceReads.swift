@@ -33,6 +33,26 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
     var desktops: [UInt64] { spaces.filter { $0.type == ManagedSpace.desktopType }.map(\.id) }
     var fullScreen: [UInt64] { spaces.filter { $0.type == ManagedSpace.fullScreenType }.map(\.id) }
 
+    // A transfer may only use a pair on one display. A current Space read
+    // from a different snapshot could match after a display change.
+    static func nativePair(_ raw: [[String: Any]], source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {
+        guard source != shell, source > 0, shell > 0, let displays = parse(raw) else { return nil }
+        var result: (UInt64, pid_t)?
+        for (index, display) in displays.enumerated() {
+            let matches = display.spaces.filter { $0.id == source || $0.id == shell }
+            if matches.isEmpty { continue }
+            guard result == nil, matches.count == 2, matches[0].id != matches[1].id,
+                  matches.allSatisfy({ $0.type == ManagedSpace.fullScreenType }),
+                  let current = display.current, current > 0, display.spaces.contains(where: { $0.id == current }),
+                  let entries = raw[index]["Spaces"] as? [[String: Any]],
+                  let i = display.spaces.firstIndex(where: { $0.id == source }) else { return nil }
+            let pid = entries[i]["pid"]
+            guard pid == nil || pid is NSNumber else { return nil }
+            result = (current, (pid as? NSNumber)?.int32Value ?? 0)
+        }
+        return result
+    }
+
     // SLSCopyManagedDisplaySpaces' answer, as macOS 27.2 gives it. Any entry that isn't a display
     // with an identifier and a list of Spaces makes the whole read unknown: a half-read list isn't trusted.
     static func parse(_ raw: [[String: Any]]) -> [DisplaySpaces]? {

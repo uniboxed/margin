@@ -9,6 +9,7 @@
 // refusing under MARGIN_APP_TESTS.
 import AppKit
 import Foundation
+import MarginCore
 
 final class FakeHostWorld: HostSystem {
     struct App { var pid: pid_t; var bundle: String; var launchedAt: Double?; var policy: HostPolicy; var windows: [Int]; var refusesQuit = false; var sidebarOpen = false; var hidesOnClose = false }
@@ -630,6 +631,12 @@ final class FakeHostWorld: HostSystem {
         }
     }
     func fullScreenSpaceOwners() -> [UInt64: pid_t]? { Dictionary(uniqueKeysWithValues: tiles.keys.map { ($0, owner[$0] ?? 0) }) }
+    var otherDisplay = Set<UInt64>()
+    func nativeSpaces(source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {
+        guard source != shell, tiles[source] != nil, tiles[shell] != nil,
+              otherDisplay.contains(source) == otherDisplay.contains(shell) else { return nil }
+        return (current, owner[source] ?? 0)
+    }
 
     init() { wins[Self.marginWindow] = Win(pid: 1, spaces: [Self.marginSpace]) }
 
@@ -1819,6 +1826,125 @@ func hostTests() {
         w.tilesOn = true
         e.options.directTiles = true
         return (w, e, url)
+    }
+    do {
+        let first: [String: Any] = ["id64": 100, "type": 4]
+        let second: [String: Any] = ["id64": 200, "type": 4, "pid": 42]
+        func row(_ name: String, _ current: UInt64, _ spaces: [[String: Any]]) -> [String: Any] {
+            ["Display Identifier": name, "Current Space": ["id64": current], "Spaces": spaces]
+        }
+        let valid = row("one", 100, [first, second])
+        let read = DisplaySpaces.nativePair([valid], source: 200, shell: 100)
+        check("native transfer reads one display and the guest's owner", read?.current == 100 && read?.owner == 42)
+        for invalid in [[row("one", 100, [first]), row("two", 200, [second])], [valid, valid],
+                        [row("one", 0, [first, second])], [row("one", 100, [first, ["id64": 200, "type": 0]])],
+                        [row("one", 100, [first, ["id64": 200, "type": 4, "pid": "unknown"]])]] {
+            check("a missing, ambiguous or cross-display pair is never writable",
+                  DisplaySpaces.nativePair(invalid, source: 200, shell: 100) == nil)
+        }
+    }
+    do {
+        let shared = HostPresentations()
+        let other = HostPresentations.Window(shared)
+        let a = MarginGuest(launch: 12, pid: 15, window: 70)
+        var old: HostPresentations.Window? = HostPresentations.Window(shared)
+        var ticket = old?.reserve(a, pane: 1)
+        let stale = ticket
+        check("layout and request generations survive the Swift boundary",
+              ticket?.resize() == true && ticket?.ticket.request == stale?.ticket.request &&
+              stale?.confirm(a) == false && ticket?.confirm(a) == true && other.reserve(a, pane: 0) == nil)
+        old = nil
+        let new = other.reserve(a, pane: 0)
+        check("closing a shell invalidates its pending callbacks without holding its guest",
+              new?.confirm(a) == true && ticket?.retire() == false && new?.retire() == true)
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let shared = HostPresentations()
+        e.presentations = HostPresentations.Window(shared)
+        _ = open(e, textEdit)
+        let first = e.hosts[textEdit.id]?.direct?.request
+        _ = open(e, notes)
+        let second = e.hosts[notes.id]?.direct?.request
+        hostRun { await e.show(textEdit.id) }
+        let again = e.hosts[textEdit.id]?.direct?.request
+        check("the optional observer follows A to B to A without more native transitions",
+              first != nil && second != nil && again != nil && first?.ticket.request != again?.ticket.request &&
+              first?.retire() == false && second?.retire() == false && w.directMoves == 5 &&
+              w.calls.filter { $0.hasPrefix("fullScreen true ") }.count == 2, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("the observer releases the last native guest", again?.retire() == false && clean(w), "\(w.calls)")
+    }
+    for change in ["display", "owner", "window", "shell"] {
+        let (w, e, _) = nativePair()
+        _ = open(e, textEdit)
+        guard let d = e.hosts[textEdit.id]?.direct else { check("expected native tile", false); continue }
+        switch change {
+        case "display": w.otherDisplay.insert(d.source)
+        case "owner": w.owner[d.source] = 91
+        case "window": w.tileWindow[d.tile] = 902
+        default: w.tileWindow[d.base] = 903
+        }
+        hostRun { await e.parkShown(why: "test") }
+        check("a changed \(change) blocks native return without hiding or replacing the document",
+              w.directMoves == 1 && e.shownFillsPage && w.hidden.isEmpty && !w.frozen, "\(w.calls)")
+        w.otherDisplay.removeAll()
+        w.owner[d.source] = pid(w, "com.apple.TextEdit")
+        w.tileWindow[d.tile] = d.document
+        w.tileWindow[d.base] = d.shell
+        hostRun { await e.quitAll() }
+        check("a later valid return still works after a changed \(change)", clean(w), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.moveLag = 0.05
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100,
+                                   wanted: { w.directMoves == 0 }) }
+        check("a selection superseded during transfer returns only its own tile before any layout write",
+              w.directMoves == 2 && w.directLayoutChanges == 0 && e.shown == nil && !w.frozen &&
+              w.tiles[100] == [101] && w.apps.count == 1, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.moveLag = 0.05
+        w.onClock = {
+            guard w.directMoves == 1, let tile = w.tiles[100]?.last else { return }
+            w.onClock = nil
+            w.tileWindow[tile] = 808
+        }
+        _ = open(e, textEdit)
+        w.onClock = nil
+        check("a tile changing documents during a move cannot be fitted, moved back or used to quit the app",
+              w.directMoves == 1 && w.directLayoutChanges == 0 && e.shown == nil && !w.frozen &&
+              !w.calls.contains { $0.hasPrefix("terminate ") } && w.apps.count == 1, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit")
+        hostRun { await e.parkShown(why: "test") }
+        w.appModal[p] = 811
+        hostRun { await e.show(textEdit.id) }
+        check("a parked app with a new prompt cannot replace the page", w.directMoves == 2 &&
+              w.tiles[100] == [101] && !w.frozen && !w.calls.contains("terminate \(p)"), "\(w.calls)")
+        w.appModal[p] = nil
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+        let n = window(w, "com.apple.TextEdit")
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        let host = e.hosts[textEdit.id]
+        host?.frameChanged = true
+        host?.original = page.insetBy(dx: 100, dy: 50)
+        w.fail.insert("exitFullScreen")
+        hostRun { await e.close(textEdit.id) }
+        check("a borrowed app that acknowledged but ignored exit gets no desktop frame writes",
+              host?.directHome != nil && w.wins[n]?.fullScreen == true && w.apps[p] != nil &&
+              w.calls.contains("fullScreen false \(n)") && !w.calls.contains { $0.hasPrefix("frame \(n) ") } &&
+              !w.calls.contains("terminate \(p)") && !w.frozen, "\(w.calls)")
     }
     do {
         let (w, e, _) = nativePair()

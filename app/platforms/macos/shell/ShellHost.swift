@@ -34,6 +34,9 @@ extension Shell {
             engine.options.processPlacement = true
             engine.options.tiles = false
             engine.options.directTiles = system.directTilesAvailable
+            if engine.options.directTiles && ProcessInfo.processInfo.environment["MARGIN_OBSERVE_PRESENTATIONS"] == "1" {
+                engine.presentations = HostPresentations.Window()
+            }
             Diagnostics.note("host: owned launches, direct full-screen tiles \(engine.options.directTiles ? "available" : "unavailable"), process placement for ordinary windows")
         }
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier

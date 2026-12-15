@@ -7,6 +7,15 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 Run the [display 1 lab](tools/hosting-lab/README.md) separately on a test desktop. Its automatic
 checks use window metadata and directed keys. The following need a live review before rollout.
 
+- [ ] Run `tools/hosting-lab/run.sh --joined-return` on an idle primary display. Confirm the
+  shell stays frontmost, the child regains its original desktop frame, the temporary Space
+  disappears and both displays return to their starting selections after cleanup.
+- [ ] Run `tools/hosting-lab/run.sh --exchange` separately. Verify 20 handoffs with the
+  page and title strip receiving input and both test apps released. This control needs one
+  occupied background Space. Count it when comparing against the single-Space goal.
+- [ ] Compare the same native switches with and without `MARGIN_OBSERVE_PRESENTATIONS=1` on
+  launch. Check for a presentation disagreement in diagnostics. Confirm identical writes,
+  stable input through rapid reversals, and safe handling of a save prompt and a display change.
 - [ ] Watch the first visible frame, switch to a smaller document, drag and resize. Check for
   an exposed old edge, blank frame or detached toolbar. Click all four page corners.
 - [ ] With a second independent window open, overlap, minimize, restore and quit the first.

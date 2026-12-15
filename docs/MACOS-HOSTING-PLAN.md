@@ -11,9 +11,11 @@ desktop-sized rectangle is a fallback. Windowed Margin remains an independent de
 
 On display 1 with 27.3 (26C62), ordinary placement lost 103 points of height. The
 [single-Space prototype](../tools/hosting-lab/README.md#joining-a-native-full-screen-document)
-kept full height through four layouts and three round trips to a local surface. Releasing the
-guest made its desktop current. Keep the current production tile path until a second native
-document can take the first one's place without a desktop jump, extra Space or hidden prompt.
+kept full height through four layouts and three round trips to a local surface. Asking the guest
+to exit first made its desktop current. In a [follow-up experiment](../tools/hosting-lab/README.md#separating-and-exchanging-native-documents)
+the shell expanded first and the document returned to its desktop in the background. The current
+production tile path remains until a second native document can take the first one's place without
+a desktop jump, extra Space, input obstruction or hidden prompt.
 
 ## The user experience
 
@@ -96,6 +98,15 @@ full-screen support. Decide the unresolved configurations before changing defaul
 
 Keep policy and transactions in Rust. Swift observes macOS and executes validated actions. Extend
 the existing host incrementally so observers, browser links, scheduling and recovery stay shared.
+
+The first [presentation model](../app/shared/core/src/host/presentation.rs) runs only when
+`MARGIN_OBSERVE_PRESENTATIONS=1` is set at launch. The [Mac adapter](../app/platforms/macos/shell/HostPresentations.swift)
+shares a single coordinator across participating windows. It observes the main native app slot
+during placement and return. The existing host executes the writes. A discrepancy logs a diagnostic
+and cannot redirect input. Tests can drive separate panes and independent windows through the same
+typed interface. The production shell still has one main slot per engine. Browser connections,
+local pages, independent session routing, draw acknowledgements and crash recovery remain to be
+connected before the coordinator can direct placements.
 
 | Identity | Lifetime and responsibility |
 | --- | --- |

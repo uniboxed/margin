@@ -28,6 +28,8 @@ tolerance and hit points. Unknown arguments fail closed. Use one of the followin
 | `--full-screen` | Move a fresh, single-window accessory process into the host's full-screen Space. Activate the guest and check left/right sidebar and toolbar on/off. |
 | `--joined` | Enter full screen with the document first. Join with a new shell, check the four full-height layouts, switch to a local surface and back three times, then close the shell first. |
 | `--joined-release` | Repeat the four layouts. Release the document first. Fail if the desktop becomes current, even when cleanup works. |
+| `--joined-return` | Expand the shell first. Verify the detached document is alone on its new Space, release it in the background and check the shell stays key. |
+| `--exchange` | Stage a second independent child in an occupied Space. Exchange their tiles 20 times in the foreground shell, check input, then return both children. |
 | `--regular` | Repeat with a regular Dock app. A temporary icon may appear. |
 | `--early` | Assign the accessory launch before its first document exists. No explicit activation. |
 | `--active-host` | Same early placement with the host made key. |
@@ -145,13 +147,60 @@ a key to the document. The local panel represents a page such as Settings. It do
 Margin or test a second external app. These are settled frame and input checks, with no
 claim about first visible paint, switching latency or actual Mission Control previews.
 
-**Release still fails.** Closing the shell first let the guest return to its original
+**Document-first release failed.** Closing the shell first let the guest return to its original
 900 × 560 frame and desktop. In `--joined-release`, the document also returned to that frame,
 but macOS switched the display to its desktop while the shell remained full screen. This
 happened even after making the shell key. The run correctly failed and restored the original
 Spaces on both displays. In separate trials, hiding the test process left a visible strip,
 and requesting full screen from inside the shell created a second Space. Neither solves
 switching to another native app.
+
+### Separating and exchanging native documents
+
+On 2026-12-15, on the same 27.3 build and primary display, a disposable shell kept its
+original Space, tile and keyboard focus by asking AppKit to expand **the shell** first.
+The lab checks the signature of `_maximizeTileToFillScreen` on its own window. Once the
+document occupies a separate, newly created Space by itself, the lab asks that child to
+leave full screen. In one instrumented trial the split separated at 277 ms. After a
+deliberate observation interval the child was back at its original 900 × 560 frame on its
+desktop by 617 ms. The temporary Space disappeared. Both displays returned to their starting
+selections in cleanup. This is a prototype timing including the observation interval.
+An earlier cleanup raced the last Space closing. Cleanup now waits for the Space set to
+settle and yields to user input before restoring a selection.
+
+**Starting another app is a separate problem.** The second child accepted a background
+full-screen request, then became current at 582 ms. Moving its tile after membership
+settled still visited its Space and left the source empty. In a separate, early-transfer
+experiment, the tile's window ID appeared at 79 ms. Moving at 81 ms still took the display
+to the empty Space at 597 ms and the desktop at 721 ms. Even the correct final frame and
+hit targets cannot rescue this route. The early transfer is excluded from the lab driver.
+
+**Warm control.** The lab builds two bundles with distinct identifiers and launches one
+document per process. It uses `SLSTransactionCreate`, two
+`SLSTransactionSpaceTileMoveToSpaceAtIndex` calls and `SLSTransactionCommit` after checking
+both exact documents, the base tile, all Space owners and both displays. It verifies
+membership and ownership again before sizing or raising the incoming document. Establish
+which window actually accepts input, then recheck it after 350 ms. The first exchange
+reached the expected tiles but a different window intercepted all five hits. In another
+run the first switch delivered a key in 85 ms and the return lost all five points after
+initial success. Both attempts failed and cleaned up. The revised test waits for the
+frame before activation and reports obstruction metadata without recording any screen content.
+
+Four exchanges completed in a short run. Both documents returned to the desktop, the
+joined document in 651 ms, with the shell still key and full screen. The trace revealed
+a brief obstruction on the third exchange. The center hit the document at 92 ms,
+another window at 100 ms and the document again at 111 ms. A control omitting layout
+writes lost track of a test window. A width observed during cleanup cannot establish
+what caused the obstruction.
+
+The longer trial targeted 20 exchanges. The first two delivered directed keys in 95 and
+77 ms. On the third, a key arrived but a different layer-zero window took the center
+at 91 ms and held it through the 1.4 second deadline. Both children exited and both
+displays were restored. The lab now fails even if input returns after a brief interruption.
+The time to a first key excludes the subsequent stability check. A directed key does
+not establish that a physical click or key will reach the right document. The control
+also retains an occupied background Space, so a clean run would still leave a separate
+single-Space design problem.
 
 ## Decision
 

@@ -184,6 +184,8 @@ protocol HostSystem: AnyObject {
     // Space listed here, owned by its app, ~40 ms after the ask, well before the window server says the window is in it
     // (~600 ms, at macOS's Space switch): measured 2026-11-16 (/tmp/margin-toolbar-test/fsopen/early2.swift). Nil: unread.
     func fullScreenSpaceOwners() -> [UInt64: pid_t]?
+    // One display snapshot, immediately before a native tile transfer.
+    func nativeSpaces(source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)?
 
     // ---- a full-screen Space's edges, and its destroy ----
     func destroyFullScreenSpace(_ space: UInt64) -> Bool
@@ -311,6 +313,7 @@ extension HostSystem {
     func asking(pid: pid_t, window: Int) async -> Bool? { nil }
     // (A stand-in that doesn't play it: unread, so the engine's early full screen isn't tried.)
     func fullScreenSpaceOwners() -> [UInt64: pid_t]? { nil }
+    func nativeSpaces(source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? { nil }
     // (A stand-in that doesn't play it: no list, so no other window is ever let in front.)
     func onScreenWindows() -> [ServerWindow]? { nil }
     // (A stand-in that doesn't play them: the app's word is the process's; no window's own read.)
@@ -1351,6 +1354,11 @@ final class RealHostSystem: HostSystem {
     }
 
     func listedFullScreenSpaces() -> [UInt64]? { readDisplays()?.flatMap(\.fullScreen) }
+
+    func nativeSpaces(source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {
+        guard let rows = sky.managedDisplaySpaces() else { return nil }
+        return DisplaySpaces.nativePair(rows, source: source, shell: shell)
+    }
 
     func fullScreenSpaceOwners() -> [UInt64: pid_t]? {
         guard let raw = sky.managedDisplaySpaces() else { return nil }

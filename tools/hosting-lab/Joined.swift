@@ -12,9 +12,9 @@ private func tileWindow(_ tile: UInt64) -> Int? {
     return (read(UInt32(cid), tile)?.takeRetainedValue() as? [String: Any])?["TileWindowID"] as? Int
 }
 
-private func sole(_ guest: Guest, in space: UInt64) -> Bool {
+func sole(_ guest: Guest, in space: UInt64, tile expected: UInt64? = nil) -> Bool {
     guard let list = tiles(space), list.count == 1, let tile = list.first else { return false }
-    return tileWindow(tile) == guest.id && spacesOf(guest.id) == [space]
+    return (expected == nil || expected == tile) && tileWindow(tile) == guest.id && spacesOf(guest.id) == [space]
 }
 
 private func reserve(_ space: UInt64, left: CGFloat = 0, right: CGFloat = 0, top: CGFloat = 0, bottom: CGFloat = 0) {
@@ -171,9 +171,79 @@ extension Lab {
         try safe()
     }
 
-    func exerciseJoined() throws {
-        try require(CGPreflightPostEventAccess(), "need existing permission to post to the test app")
-        let g = try launch(count: 1)[0]
+    // Don't let a successful final snapshot hide a trip through the desktop.
+    // A short-lived extra Space is permitted only on display 1, during separation.
+    private func observe(_ seconds: Double, in space: UInt64, until done: (ScreenState) throws -> Bool) throws {
+        var failure: Error?
+        let finished = spin(seconds) {
+            do {
+                let row = try checkedDisplay()
+                try require(row.current == space && row.spaces[space] == 4, "shell Space lost focus")
+                return try done(row)
+            } catch { failure = error; return true }
+        }
+        if let failure { throw failure }
+        try require(finished, "native transition timed out")
+    }
+
+    private func separate(_ p: NativePair) throws {
+        let action = NSSelectorFromString("_maximizeTileToFillScreen")
+        guard let method = class_getInstanceMethod(NSWindow.self, action),
+              let signature = method_getTypeEncoding(method), String(cString: signature) == "v16@0:8" else {
+            throw Failure("incompatible full-screen separation method")
+        }
+        let expand = unsafeBitCast(method_getImplementation(method), to: (@convention(c) (AnyObject, Selector) -> Void).self)
+        try focusShell(p)
+        try p.verify()
+        try safe()
+        try require(parked == nil && full == p.space && home.spaces[p.space] == nil, "unexpected presentation")
+        let g = p.guest, start = now()
+        expand(p.shell, action)
+        var detached: UInt64?
+        func shellAlone(_ row: ScreenState) -> Bool {
+            row.owners[p.space] == getpid() && tiles(p.space) == [p.base] && tileWindow(p.base) == p.shell.windowNumber &&
+                spacesOf(p.shell.windowNumber) == [p.space] && NSApp.isActive && p.shell.isKeyWindow
+        }
+        try observe(2.5, in: p.space) { row in
+            let extra = row.spaces.keys.filter { $0 != p.space && home.spaces[$0] == nil }
+            try require(extra.count <= 1 && home.spaces.allSatisfy { row.spaces[$0.key] == $0.value },
+                        "unexpected Space during separation")
+            guard let space = extra.first, shellAlone(row), sole(g, in: space),
+                  row.matches(try home.adding(space, owner: g.pid), desktop: desktop, added: p.space) else { return false }
+            detached = space
+            return true
+        }
+        guard let other = detached else { throw Failure("missing detached Space") }
+        try g.validate()
+        let row = try checkedDisplay(), expected = try home.adding(other, owner: g.pid)
+        try require(row.matches(expected, desktop: desktop, added: p.space) && shellAlone(row) && sole(g, in: other),
+                    "cannot confirm both single tiles")
+        reserve(p.space)
+        let spacing = fn("SLSSpaceSetInterTileSpacing", (@convention(c) (UInt32, UInt64, CGSize) -> Void).self)
+        spacing(UInt32(cid), p.space, CGSize(width: 12, height: 0))
+        p.shell.ignoresMouseEvents = false
+        try require(AXUIElementSetAttributeValue(g.ax, "AXFullScreen" as CFString, kCFBooleanFalse) == .success,
+                    "background exit refused")
+        var restored: Double?
+        try observe(2.5, in: p.space) { row in
+            try require(shellAlone(row) && row.spaces.keys.allSatisfy { $0 == p.space || expected.spaces[$0] != nil },
+                        "shell changed during return")
+            guard row.matches(home, desktop: desktop, added: p.space), spacesOf(g.id) == [desktop],
+                  g.frame().map({ near($0, g.original) }) == true else {
+                try require(restored == nil, "return did not hold")
+                return false
+            }
+            if restored == nil { restored = now() }
+            return now() - (restored ?? now()) >= 0.35
+        }
+        try g.validate()
+        pair = nil
+        nativeGuest = nil
+        try safe()
+        print("document returned in \(Int(((restored ?? now()) - start) * 1000)) ms, shell stayed key and full screen")
+    }
+
+    private func enter(_ g: Guest) throws -> UInt64 {
         try g.focus()
         try safe()
         try g.validate()
@@ -191,6 +261,121 @@ extension Lab {
         try safe()
         try g.validate()
         try require(sole(g, in: space), "guest no longer exclusive")
+        return space
+    }
+
+    // A separate, occupied Space is a control for warm switching. This
+    // experiment doesn't count it as a single-Space solution.
+    private func prepareSecond(_ g: Guest) throws {
+        let space = try enter(g)
+        guard let tile = tiles(space)?.first, sole(g, in: space, tile: tile) else { throw Failure("no second tile") }
+        parked = (g, space, tile)
+        full = nil
+        nativeGuest = nil
+        setCurrent(cid, primary as CFString, desktop)
+        spin(0.6)
+        try safe()
+    }
+
+    private func exchange(_ p: NativePair, page: CGRect) throws -> NativePair {
+        let create = fn("SLSTransactionCreate", (@convention(c) (UInt32) -> Unmanaged<CFTypeRef>?).self)
+        let move = fn("SLSTransactionSpaceTileMoveToSpaceAtIndex",
+                      (@convention(c) (CFTypeRef, UInt64, UInt64, UInt64) -> Void).self)
+        let commit = fn("SLSTransactionCommit", (@convention(c) (CFTypeRef, Int32) -> Void).self)
+        guard let other = parked, let tx = create(UInt32(cid))?.takeRetainedValue() else { throw Failure("no exchange") }
+        let g = other.guest
+        try safe()
+        try p.verify()
+        try require(other.space != p.space && p.guest.pid != g.pid && p.guest.id != g.id &&
+                    p.document != other.tile && p.base != other.tile, "reused identity")
+        let start = now()
+        move(tx, p.document, other.space, 1)
+        move(tx, other.tile, p.space, 1)
+        commit(tx, 0)
+        let next = NativePair(space: p.space, shell: p.shell, guest: g, base: p.base, document: other.tile)
+        let expected = try home.adding(other.space, owner: p.guest.pid)
+        try observe(1, in: p.space) { row in
+            try require(row.spaces.count == expected.spaces.count + 1 && row.spaces[other.space] == 4,
+                        "Space set changed during exchange")
+            return row.matches(expected, desktop: desktop, added: p.space, owner: nil) &&
+                sole(p.guest, in: other.space, tile: p.document) && tiles(p.space) == [p.base, other.tile] &&
+                spacesOf(g.id) == [p.space]
+        }
+        parked = (p.guest, other.space, p.document)
+        nativeGuest = g
+        pair = next
+        try safe()
+        try next.layout(page, first: true)
+        try observe(1, in: p.space) { _ in
+            g.frame().map { near($0, page) } == true
+        }
+        try safe()
+        try g.focus()
+        var first: Double?
+        var stable: Double?
+        var interrupted = false
+        var obstruction: Int?
+        let point = CGPoint(x: page.midX, y: page.midY)
+        // Test-only observation window. A correct initial hit can still be
+        // intercepted by another window a few frames later. Keep its time
+        // separate from the time spent checking stability.
+        try observe(1.4, in: p.space) { _ in
+            let center = hit(point)
+            if center != g.id {
+                if stable != nil { interrupted = true }
+                stable = nil
+                if obstruction != center {
+                    let w = onScreen().first { $0.n == center }
+                    let owner = w?.pid == g.pid ? "incoming" : (w?.pid == p.guest.pid ? "outgoing" : "other")
+                    print("obstruction at \(Int((now() - start) * 1000)) ms, \(owner), layer \(w?.layer ?? -1), \(w.map { rect($0.r) } ?? "unlisted")")
+                    obstruction = center
+                }
+                return false
+            }
+            if let stable { return now() - stable >= 0.10 }
+            stable = now()
+            if first == nil {
+                try next.check(page)
+                try keyReceipt(g)
+                first = now()
+            }
+            return false
+        }
+        try safe()
+        try next.check(page)
+        guard let first, let stable else { throw Failure("no input measurement") }
+        try observe(0.6, in: p.space) { _ in
+            try require(hit(point) == g.id, "lost input after settling")
+            return now() - stable >= 0.35
+        }
+        try safe()
+        try next.check(page)
+        try keyReceipt(g)
+        print("switched to \(g.pid), first key \(Int((first - start) * 1000)) ms, stable center from \(Int((stable - start) * 1000)) ms, interrupted \(interrupted)")
+        try require(!interrupted, "center intercepted after first valid input")
+        return next
+    }
+
+    private func releaseParked(_ p: NativePair) throws {
+        guard let other = parked else { throw Failure("missing background guest") }
+        try safe()
+        let g = other.guest
+        try require(AXUIElementSetAttributeValue(g.ax, "AXFullScreen" as CFString, kCFBooleanFalse) == .success,
+                    "background document exit refused")
+        try observe(2.5, in: p.space) { row in
+            row.matches(home, desktop: desktop, added: p.space, owner: nil) && spacesOf(g.id) == [desktop] &&
+                g.frame().map { near($0, g.original) } == true
+        }
+        try g.validate()
+        parked = nil
+        try safe()
+    }
+
+    func exerciseJoined() throws {
+        try require(CGPreflightPostEventAccess(), "need existing permission to post to the test app")
+        let g = try launch(count: 1)[0]
+        if mode == .exchange { try prepareSecond(launch(count: 1)[0]) }
+        let space = try enter(g)
         reserve(space, left: 260, right: 8, top: 42, bottom: 8)
         spin(0.35)
         try safe()
@@ -212,8 +397,16 @@ extension Lab {
             try keyReceipt(g)
             print("joined \(rect(frame)), document and title bar hits verified, key received")
         }
-        if mode == .release { try releaseDocument(p) }
-        else { try switchLocal(p, page: page) }
+        switch mode {
+        case .release: try releaseDocument(p)
+        case .separate: try separate(p)
+        case .exchange:
+            var current = p
+            for _ in 0..<20 { current = try exchange(current, page: page) }
+            try releaseParked(current)
+            try separate(current)
+        default: try switchLocal(p, page: page)
+        }
     }
 
     func restoreNative() -> Bool {
@@ -222,17 +415,28 @@ extension Lab {
         // tile. Never clear a reservation with a third party in that Space.
         for w in windows.reversed() { w.orderOut(nil); w.close() }
         windows.removeAll()
-        guard let g = nativeGuest else { return true }
-        spin(2) {
-            spacesOf(g.id) == [desktop] || full.map { sole(g, in: $0) && ScreenState.read()[primary]?.owners[$0] == g.pid } == true
+        // The transaction may have completed after a timeout. Locate each
+        // child again without assuming which of the new Spaces it owns.
+        var ok = true
+        for g in [parked?.guest, nativeGuest].compactMap({ $0 }) {
+            guard restoreChild(g) else { ok = false; continue }
         }
+        return ok
+    }
+
+    private func restoreChild(_ g: Guest) -> Bool {
+        func owned() -> UInt64? {
+            guard let f = spacesOf(g.id).first, home.spaces[f] == nil, ScreenState.read()[primary]?.owners[f] == g.pid,
+                  sole(g, in: f) else { return nil }
+            return f
+        }
+        spin(2) { spacesOf(g.id) == [desktop] || owned() != nil }
         guard display == CGMainDisplayID(), (try? g.validate()) != nil else { return false }
         if spacesOf(g.id) != [desktop] {
-            guard let f = full, home.spaces[f] == nil, ScreenState.read()[primary]?.owners[f] == g.pid,
-                  sole(g, in: f) else { return false }
+            guard let f = owned() else { return false }
             reserve(f)
             _ = AXUIElementSetAttributeValue(g.ax, "AXFullScreen" as CFString, kCFBooleanFalse)
-            spin(3) { spacesOf(g.id) == [desktop] && ScreenState.read()[primary]?.spaces == home.spaces }
+            spin(3) { spacesOf(g.id) == [desktop] && ScreenState.read()[primary]?.spaces[f] == nil }
         }
         spin(0.35)
         return spacesOf(g.id) == [desktop] && g.frame().map { near($0, g.original) } == true

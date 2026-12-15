@@ -4,10 +4,10 @@ import AppKit
 
 enum Mode: String {
     case desktop = "--desktop", fullScreen = "--full-screen", regular = "--regular"
-    case joined = "--joined", release = "--joined-release"
+    case joined = "--joined", release = "--joined-release", separate = "--joined-return", exchange = "--exchange"
     case early = "--early", sizeFirst = "--size-first", activeHost = "--active-host"
     case local = "--local", inset = "--inset-control"
-    var nativePair: Bool { self == .joined || self == .release }
+    var nativePair: Bool { self == .joined || self == .release || self == .separate || self == .exchange }
     var beforeFirstWindow: Bool { !nativePair && self != .desktop && self != .fullScreen && self != .regular }
     var needsFocus: Bool { !beforeFirstWindow || self == .activeHost }
 }
@@ -71,6 +71,16 @@ struct ScreenState: Equatable {
         }
         return current == (added ?? desktop) && expected == spaces && expectedOwners == owners
     }
+
+    // The only temporary Space permitted during separation is the one
+    // occupied by the outgoing child. Never adopt a pre-existing Space.
+    func adding(_ id: UInt64, owner: pid_t) throws -> ScreenState {
+        try require(id > 0 && spaces[id] == nil && owner > 0, "invalid additional Space")
+        var types = spaces, pids = owners
+        types[id] = 4
+        pids[id] = owner
+        return ScreenState(current: current, spaces: types, owners: pids)
+    }
 }
 
 func appKit(_ r: CGRect) -> CGRect {
@@ -93,6 +103,9 @@ func preflight(_ mode: Mode) throws {
     if mode.nativePair {
         required += ["SLSSpaceCopyTileSpaces", "SLSSpaceCopyValues", "SLSSpaceSetEdgeReservation",
                      "SLSSpaceSetInterTileSpacing", "SLSTileSpaceMoveSpacersForSize"]
+        if mode == .exchange {
+            required += ["SLSTransactionCreate", "SLSTransactionSpaceTileMoveToSpaceAtIndex", "SLSTransactionCommit"]
+        }
     } else if mode != .desktop { required.append("SLSProcessAssignToSpace") }
     for symbol in required {
         try require(dlsym(sky, symbol) != nil, "missing \(symbol)")
@@ -209,6 +222,7 @@ final class Lab {
     var shell: NSWindow?
     var nativeGuest: Guest?
     var pair: NativePair?
+    var parked: (guest: Guest, space: UInt64, tile: UInt64)?
     var mayRestore = false
     let userInput = inputCount()
 
@@ -240,16 +254,29 @@ final class Lab {
         print("display 1 \(rect(mainDisplay())), \(s.maximumFramesPerSecond) Hz, \(one.spaces.count) Spaces, \(base.count - 1) other display(s)")
     }
 
-    func safe() throws {
+    func checkedDisplay() throws -> ScreenState {
         try require(interrupted == 0 && now() - started < 30 && unlocked() && Lab.inputCount() == userInput,
                     "input, interruption, lock or timeout")
         let state = ScreenState.read()
-        try require(display == CGMainDisplayID() && state.count == base.count &&
-                    base.allSatisfy { $0.key == primary || state[$0.key] == $0.value }, "display configuration changed")
+        guard display == CGMainDisplayID(), state.count == base.count, let row = state[primary],
+              base.allSatisfy({ $0.key == primary || state[$0.key] == $0.value }) else {
+            throw Failure("display configuration changed")
+        }
+        return row
+    }
+
+    func safe() throws {
+        let row = try checkedDisplay()
+        var expected = home
+        if let parked {
+            try parked.guest.validate()
+            try require(sole(parked.guest, in: parked.space, tile: parked.tile), "background tile changed")
+            expected = try home.adding(parked.space, owner: parked.guest.pid)
+        }
         // A native split has no single owner. Require both exact windows in
         // the expected order before accepting that change to the new Space.
         let owner = pair == nil ? (nativeGuest?.pid ?? getpid()) : nil
-        try require(state[primary]?.matches(home, desktop: desktop, added: full, owner: owner) == true,
+        try require(row.matches(expected, desktop: desktop, added: full, owner: owner),
                     "unexpected Space change on display 1")
         if let pair { try pair.verify() }
         if let full, let shell {
@@ -283,7 +310,8 @@ final class Lab {
     func launch(count: Int, into destination: UInt64? = nil) throws -> [Guest] {
         try safe()
         let p = Process()
-        p.executableURL = location.appendingPathComponent("Guest.app/Contents/MacOS/Chameleon")
+        let bundle = mode == .exchange && !children.isEmpty ? "Other.app" : "Guest.app"
+        p.executableURL = location.appendingPathComponent(bundle + "/Contents/MacOS/Chameleon")
         let log = location.appendingPathComponent("guest-\(UUID().uuidString).log")
         let pipe = Pipe()
         p.standardInput = pipe
@@ -603,12 +631,18 @@ final class Lab {
             spin(2.5) { !w.styleMask.contains(.fullScreen) && ScreenState.read()[self.primary]?.spaces == self.home.spaces }
         }
         for w in windows.reversed() { w.orderOut(nil); w.close() }
-        spin(0.3)
-        if mayRestore, display == CGMainDisplayID(), let s = ScreenState.read()[primary],
-           s.current == desktop, s.current != home.current, s.spaces[home.current] == home.spaces[home.current] {
+        // The last native Space may disappear well after close() returns.
+        // Don't race that transition or override a later user selection.
+        if mode.nativePair { spin(3) { ScreenState.read()[primary]?.spaces == home.spaces } }
+        spin(mode.nativePair ? 0.55 : 0.3)
+        if mayRestore, display == CGMainDisplayID(), unlocked(), Lab.inputCount() == userInput,
+           let s = ScreenState.read()[primary], s.current == desktop, s.current != home.current,
+           s.spaces == home.spaces, s.owners == home.owners {
             setCurrent(cid, primary as CFString, home.current)
         }
-        let back = spin(2) { ScreenState.read() == base }
+        spin(2) { ScreenState.read() == base }
+        spin(0.35)
+        let back = ScreenState.read() == base
         print("cleanup: guests exited \(children.allSatisfy { !$0.isRunning }), display Spaces restored \(back), release \(ok)")
         return ok && back
     }
@@ -629,6 +663,12 @@ func selfCheck() throws {
                 !split.matches(home, desktop: 1, added: 15) &&
                 !full.matches(home, desktop: 1, added: 15, owner: nil), "shared owner")
     try NativePair.selfCheck()
+    let parked = try home.adding(16, owner: 42)
+    let pair = try split.adding(16, owner: 42)
+    try require(pair.matches(parked, desktop: 1, added: 15, owner: nil) &&
+                !pair.matches(home, desktop: 1, added: 15, owner: nil) &&
+                (try? parked.adding(16, owner: 42)) == nil && (try? parked.adding(17, owner: 0)) == nil,
+                "temporary Space ownership")
     try require(!home.matches(home, desktop: 1, added: 11), "reused space")
     try require(!full.matches(home, desktop: 1, added: nil), "wrong current space")
     let r = CGRect(x: 5, y: 8, width: 700, height: 450)
@@ -648,6 +688,8 @@ do {
     --full-screen   Enter native full screen with the test host, place one ordinary guest and verify four fits.
     --joined        Join a test document in one native Space. Check four layouts and local page switches.
     --joined-release  Check if the document can leave while the shell's Space stays current.
+    --joined-return   Expand the shell first, then return the separated document in the background.
+    --exchange        Exchange two native documents in distinct test apps and release both.
     --early         Assign the fresh child before its only window is created, then check the same fits.
     --size-first    As --early, set size, position, then size.
     --regular       As --full-screen with an ordinary Dock application.

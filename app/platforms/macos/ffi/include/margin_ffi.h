@@ -38,6 +38,21 @@ typedef struct MarginHostCore MarginHostCore;
 MarginHostCore *margin_host_new(void);
 void margin_host_free(MarginHostCore *core);
 
+// Optional cross-window observer. One coordinator per shell process.
+// All calls serialized. Zero lifetime or request means refused.
+typedef struct MarginPresentations MarginPresentations;
+typedef struct { uint64_t lifetime; uint32_t pane; } MarginDestination;
+typedef struct { uint64_t launch; uint32_t pid, window; } MarginGuest;
+typedef struct { uint64_t request, layout; } MarginTicket;
+MarginPresentations *margin_presentations_new(void);
+void margin_presentations_free(MarginPresentations *core);
+uint64_t margin_presentations_open(MarginPresentations *core);
+void margin_presentations_close(MarginPresentations *core, uint64_t lifetime);
+MarginTicket margin_presentations_reserve(MarginPresentations *core, MarginDestination at, MarginGuest guest);
+MarginTicket margin_presentations_resize(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
+bool margin_presentations_confirm(MarginPresentations *core, MarginDestination at, MarginTicket ticket, MarginGuest guest);
+bool margin_presentations_retire(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
+
 // One request (UTF-8 JSON, host/api.rs `Request`) → its answer (UTF-8 JSON, *out_len bytes, not NUL-terminated),
 // freed with margin_buffer_free. Null: a null core, request or out_len. One thread at a time per core.
 uint8_t *margin_host_call(MarginHostCore *core, const uint8_t *request, size_t len, size_t *out_len);
