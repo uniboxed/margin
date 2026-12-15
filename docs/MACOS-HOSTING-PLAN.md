@@ -5,6 +5,12 @@
 Build for macOS 27.0 and later on Apple silicon. Keep the current host available until the replacement
 passes the checks below. This proposal leaves the installed app and current release minimum unchanged.
 
+**First physical display results, 27.3 (26C62).** The [disposable prototype](../tools/hosting-lab/README.md)
+switched two documents on one desktop while a third stayed put. A separate run stopped on corner
+interference. Full-screen placement failed the height requirement by 103 points. Only the reduced
+desktop-sized control fitted all four layouts. Continue desktop testing independently. Keep full-height
+ordinary hosting blocked on this configuration and retain the existing tile path during development.
+
 ## The user experience
 
 Two Margin windows should behave like two independent windows. Keep a document open on the left,

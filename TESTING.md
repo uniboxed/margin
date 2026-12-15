@@ -2,6 +2,19 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Independent window hosting prototype (2026-12-14)
+
+Run the [display 1 lab](tools/hosting-lab/README.md) separately on a test desktop. Its automatic
+checks use window metadata and directed keys. The following need a live review before rollout.
+
+- [ ] Watch the first visible frame, switch to a smaller document, drag and resize. Check for
+  an exposed old edge, blank frame or detached toolbar. Click all four page corners.
+- [ ] With a second independent window open, overlap, minimize, restore and quit the first.
+  Verify the other document stays usable. Repeat with a sheet, an external app and a browser profile.
+- [ ] On a dedicated setup, check Mission Control previews and selection during hosting and after
+  release, including a host crash. Look for empty Spaces or focus bouncing back to Margin.
+  Repeat across the [OS, display and performance matrix](docs/MACOS-HOSTING-PLAN.md#release-matrix).
+
 ## Arcadia pointer movement and command bar (2026-12-13)
 
 Use a test Space and disposable tabs. The automated checks in `tests/theme/steady-controls.test.ts`

@@ -223,6 +223,37 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         clog("launching \(bundleId) policy \(NSApp.activationPolicy().rawValue) priming \(priming)")
     }
     func applicationDidFinishLaunching(_ n: Notification) {
+        #if MARGIN_HOSTING_LAB
+        // The placement lab can assign its child before the first window exists.
+        // Never leave a test app behind if its parent disappears.
+        let labParent = getppid()
+        let deadline = ProcessInfo.processInfo.systemUptime + 40
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
+            if getppid() != labParent || ProcessInfo.processInfo.systemUptime > deadline { exit(3) }
+        }
+        if CommandLine.arguments.contains("--wait-for-placement") {
+            clog("waiting for placement")
+            var fd = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
+            guard poll(&fd, 1, 3000) == 1, readLine() == "placed", getppid() == labParent else { exit(4) }
+        }
+        // Control experiment. The fixture follows the exact same rectangles as
+        // the AX driver, except it makes the resize itself through AppKit.
+        if CommandLine.arguments.contains("--resize-locally") {
+            DispatchQueue.global().async {
+                while let line = readLine() {
+                    let values = line.split(separator: " ").compactMap { Double($0) }
+                    guard values.count == 4, values.allSatisfy(\.isFinite) else { return }
+                    let bounds = CGRect(x: values[0], y: values[1], width: values[2], height: values[3])
+                    DispatchQueue.main.async {
+                        guard let w = self.main, let display = NSScreen.screens.first,
+                              w.screen === display, display.frame.contains(self.appKit(bounds)) else { return }
+                        clog("AppKit requested \(r(bounds))")
+                        w.setFrame(self.appKit(bounds), display: true, animate: false)
+                    }
+                }
+            }
+        }
+        #endif
         let restored = windows.count
         clog("options pid \(pid) on \(switches.on.isEmpty ? "none" : switches.on.joined(separator: " "))\(switches.errors.isEmpty ? "" : " unread \(switches.errors.joined(separator: " "))") restored \(restored) NSDisableAutomaticTermination \(UserDefaults.standard.string(forKey: "NSDisableAutomaticTermination") ?? "unset") NSQuitAlwaysKeepsWindows \(UserDefaults.standard.object(forKey: "NSQuitAlwaysKeepsWindows").map { "\($0)" } ?? "unset")")
         if let r = switches.restore, r.via == .code || priming {
@@ -463,6 +494,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     func windowDidBecomeMain(_ n: Notification) { clog("becameMain \((n.object as! NSWindow).windowNumber)") }
     func windowDidResignMain(_ n: Notification) { clog("resignedMain \((n.object as! NSWindow).windowNumber)") }
     func windowDidResize(_ n: Notification) {
+        #if MARGIN_HOSTING_LAB
+        if let screen = (n.object as? NSWindow)?.screen {
+            clog("display frame \(r(screen.frame)) usable \(r(screen.visibleFrame))")
+        }
+        #endif
         let w = n.object as! NSWindow
         if let strip, strip.parent === w {
             let f = switches.strip == .clipped ? ChameleonSwitches.titleFrame(w.frame, flipped: false, clipped: false)
