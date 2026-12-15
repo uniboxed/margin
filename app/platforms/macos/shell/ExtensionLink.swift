@@ -432,6 +432,13 @@ final class SocketLink {
         perform(call(["type": "woken", "json": json ?? NSNull()]))
     }
 
+    // The listener may have started before Safari existed. A cold launch with
+    // no linked copy can ask once more through the same native message.
+    func inviteSafari() {
+        guard !stopped, port != nil, !links.values.contains(where: { $0.isUp && $0.hello.browser == "safari" }) else { return }
+        sayAppUp()
+    }
+
     // Safari open before the app: its copies are told to ask (the core waits until Safari has run 2 s).
     private func sayAppUp() {
         let runningFor: Any = safariSince().map { Date().timeIntervalSince($0) } ?? NSNull()

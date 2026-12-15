@@ -111,14 +111,35 @@ for (const id of UNLOADED) fake.noPage.add(id);
 // Busy from the start: the background starts and starts the repair (a fresh session).
 fake.callMs = 15;
 
+const { appLink } = await import('../extension/background/app-link.ts');
+const realStart = appLink.start;
+let release!: () => void;
+const connecting = new Promise<void>((resolve) => { release = resolve; });
+let linking = false;
+appLink.start = async () => { linking = true; await connecting; };
 await import('../extension/background.ts');
 const store = await import('../extension/background/store.ts');
 const { injectIntoOpenTabs, tabShown } = await import('../extension/background/tabs.ts');
 
 const scripts = (id: number, name: string | null = null) => fake.calls.filter((c) => c.what === 'script' && c.tabId === id && (name == null || c.name === name));
 
+test('a fresh launch and a concurrent update give the first link priority over the open-tab repair', async () => {
+  await untilOr(() => linking, { timeout: 1000, interval: 10 });
+  const updating = fire('onInstalled', { reason: 'update' });
+  try {
+    await elapse(45, 'three serial browser calls while the first link is still busy');
+    assert.ok(linking);
+    assert.ok(!fake.calls.some((c) => c.what === 'query all' || c.what === 'script'));
+  } finally {
+    appLink.start = realStart;
+    release();
+  }
+  await untilOr(() => fake.calls.some((c) => c.what === 'script'), { timeout: 1000, interval: 10 });
+  assert.ok(fake.calls.some((c) => c.what === 'script'));
+  await Promise.all(updating);
+});
+
 test('the repair asks each unloaded tab once (not twice per pass, over four passes), and no pass after the first asks them again', async () => {
-  await injectIntoOpenTabs(); // the one under way since the start
   fake.callMs = 0;
   for (const id of UNLOADED) assert.equal(scripts(id).length, 1, `tab ${id}: ${scripts(id).map((c) => c.name).join(', ')}`);
   const contains = fake.calls.filter((c) => c.what === 'contains').length;

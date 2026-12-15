@@ -276,6 +276,7 @@ extension Shell {
             NSApp.activate()
             if let host = self?.host, host.marginWindow != 0 { _ = host.makeMarginFront(window: host.marginWindow) }
         }
+        session.inviteSafari = { [weak self] in self?.link.inviteSafari() }
         session.safariActive = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier == safariIdentifier }
         if let host { wire(host, to: session); prepareBrowserOnce() }
         openApp = { [weak session] id in session?.openApp(id, windowId: nil) }
@@ -330,6 +331,14 @@ extension Shell {
         windows.onLeftFullScreen = { [weak session] controller in
             session?.leftFullScreen(controller)
             if session?.options.hostsWindowed == true { session?.pageAreaBack(controller) }
+        }
+        windows.onFirstEntry = { [weak self, weak session] controller in
+            guard let self, !self.options.harness, let host = self.host,
+                  UserDefaults.standard.object(forKey: "MarginPrepareBrowser") as? Bool != false else { return }
+            Task { [weak controller, weak session] in
+                guard let controller, !controller.isClosed else { return }
+                await session?.startSafariDuringEntry(controller, host: host)
+            }
         }
         windows.onEnteredFullScreen = { [weak session] controller in session?.enteredFullScreen(controller) }
         windows.onPagePress = { [weak session] controller, at in session?.pagePressed(controller, at: at) }

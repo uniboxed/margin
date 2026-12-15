@@ -28,10 +28,10 @@ protocol HostSystem: AnyObject {
     // Only the catalog's verified foreground UI inside an agent's bundle.
     func dashboardURL(_ app: HostApp) -> URL?
     // Started with no Dock icon (only a fresh launch). True: asked; the engine waits for its pid.
-    func launchDockless(bundleId: String, arguments: [String]) -> Bool
+    func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool
     // Opened with its Dock icon (docked.rs): a fresh launch, or a running instance started with no Dock icon made a
     // regular app in place. True: asked.
-    func launchDocked(bundleId: String, arguments: [String]) -> Bool
+    func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool
     // An installed app's version on disk ("short (build)", as `appVersion(pid:)`; nil: unread), before it runs.
     func appVersion(bundleId: String) -> String?
     func terminate(pid: pid_t) -> Bool // a polite quit (the app may ask about unsaved work), never a forced one
@@ -281,7 +281,7 @@ extension HostSystem {
     func dashboardURL(_ app: HostApp) -> URL? { nil }
     func appVersion(bundleId: String) -> String? { nil }
     // (A stand-in that doesn't play it: never given.)
-    func launchDocked(bundleId: String, arguments: [String]) -> Bool { false }
+    func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool { false }
     func launching(pid: pid_t, for seconds: Double) {}
     // (A stand-in that doesn't play it: not sent.)
     func reopen(pid: pid_t) -> Bool { false }
@@ -975,18 +975,19 @@ final class RealHostSystem: HostSystem {
     }
 
     // Since 27.3 we cannot move an individually hidden launch out of its Space.
-    // Keep activation off, but let the app order in its first window.
-    func launchDockless(bundleId: String, arguments: [String]) -> Bool {
+    // Keep activation off. An early Safari launch stays hidden until its
+    // normal open, which asks the extension for a new window of our own.
+    func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
         guard !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }),
               let url = applicationURL(bundleId) else { return false }
-        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: !usesProcessPlacement) { ok in
+        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden || !usesProcessPlacement) { ok in
             if !ok { Task { @MainActor in Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon") } }
         }
     }
 
-    func launchDocked(bundleId: String, arguments: [String]) -> Bool {
+    func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
         guard let url = applicationURL(bundleId) else { return false }
-        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: !usesProcessPlacement) { ok in
+        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden || !usesProcessPlacement) { ok in
             if !ok { Task { @MainActor in Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)") } }
         }
     }

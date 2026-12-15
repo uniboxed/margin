@@ -2,6 +2,19 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Safari launch and theme switching (2026-12-15)
+
+- [ ] With Safari closed, resume a web item. Compare the start of the full-screen slide, Safari launch,
+  extension connection, first window and first usable tab in the log. Check the window stays inside
+  Margin and there is only one launch. Repeat with a restored full-screen Safari window.
+- [ ] Switch to Settings during startup. Check that an unused launch exits. Reopen with Settings
+  selected, then with Safari already running outside Margin. Check the outside windows stay untouched.
+- [ ] Switch between spaces with different themes, including Settings, a split and a hosted page.
+  Try Fade, Circle, Off, Reduce Motion and one longer effect. Interrupt a fade with another switch.
+  Check that the final toolbar, page, active row and hit targets agree and no old layer remains.
+- [ ] Lift after a fast swipe, then try consecutive swipes and reverse direction. Check the last selected
+  theme appears promptly after landing without replacing the sidebar while fingers are still moving.
+
 ## Independent window hosting prototype (2026-12-14)
 
 Run the [display 1 lab](tools/hosting-lab/README.md) separately on a test desktop. Its automatic

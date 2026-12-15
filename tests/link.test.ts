@@ -645,6 +645,32 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
   }
 });
 
+test('link: no old drawing to match skips a Safari window read and sends the initial snapshot first', async () => {
+  const app = await startFakeApp();
+  const api = browser({ app, local: { ...STATE, [APP_LINK_KEY]: { state: 'off', drawn: { 7: true } } } });
+  const { link } = makeLink(api);
+  let reads = 0;
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  api.windows.getAll = async () => { reads++; await held; return api.windowList; };
+  let started = false;
+  const starting = link.start({ route: async () => ({ ok: true }) }).then(() => { started = true; });
+  try {
+    assert.ok(await untilOr(() => reads > 0, { timeout: 1000 }));
+    assert.ok(api.native.some((m) => m.type === 'wantLink'), 'a window read did not delay the native handshake');
+    assert.equal(started, false, 'the open-tab repair still waits for the snapshot');
+    release();
+    await starting;
+    assert.equal(reads, 1, 'one list for the snapshot');
+    assert.equal((await app.next('snapshot'))?.windows.length, 1);
+  } finally {
+    release();
+    await starting;
+    link.stop();
+    await app.close();
+  }
+});
+
 test('link: a background started again keeps what the one before said of the windows Safari still lists, and nothing while off', async () => {
   // (Margin.app running but sending no link: the state stays as read for a while, then off.)
   const api = browser({ appOpen: () => true, local: { ...STATE, [APP_LINK_KEY]: { state: 'linked', epoch: 'e0', drawn: { 7: true, 41: false } } } });
@@ -955,11 +981,20 @@ test('link: the background\'s start and each try of the kept link are noted, wit
     const began = logLines(api).filter((l) => l.startsWith('background started')).at(-1);
     assert.match(began, /^background started \(kept link: yes, page state before: linked, last stop: none since linked at \d\d:\d\d:\d\d\.\d{3} \(the background before was torn down while linked\)\)$/);
     assert.ok(logLines(api).some((l) => /^kept link at the background's start \(port \d+\): open in \d+ ms$/.test(l)), `${logLines(api)}`);
+    const ends: string[] = [];
+    const save = api.storage.session.set.bind(api.storage.session);
+    api.storage.session.set = async (values) => {
+      for (const value of Object.values(values)) {
+        if (value?.what) ends.push(value.what);
+      }
+      return save(values);
+    };
     second.stop('turned off');
     link.stop();
     const third = start(api, { timing: { ...FAST, dead: 10_000 } });
     await third.start({ route: async () => ({ ok: true }) });
     assert.match(logLines(api).filter((l) => l.startsWith('background started')).at(-1), /last stop: stopped at \d\d:\d\d:\d\d\.\d{3}: turned off\)$/);
+    assert.ok(!ends.includes('dropped'), 'stopping writes only the final reason');
     third.stop();
     await app.close();
     closed = true;

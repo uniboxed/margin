@@ -328,6 +328,25 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       });
       assert.deepEqual(after, { ends: 1, frame: false, vars: '', transitions: 0 });
 
+      // A new swipe or selection while a fade is waiting for the native
+      // window must finish immediately, even if neither reply comes back.
+      for (const started of [false, true]) {
+        await page.evaluate(() => (globalThis as any).begin(true, {}, 'fade'));
+        await page.waitForFunction(() => (globalThis as any).grow && (globalThis as any).under, null, { timeout: 5000 });
+        if (started) {
+          await page.evaluate(() => (globalThis as any).under(true));
+          await page.waitForFunction(() => (globalThis as any).frames.some(([p]: number[]) => p > 0));
+        }
+        const interrupted = await page.evaluate(async () => {
+          const w = globalThis as any;
+          const duration = w.log.find(([op]: string[]) => op === 'reveal')[2];
+          w.run.finish();
+          const done = await Promise.race([w.run.done.then(() => true), new Promise((r) => setTimeout(() => r(false), 1000))]);
+          return { done, duration, up: w.up, last: w.frames.at(-1)[0], frame: !!document.getElementById('m-theme-card') };
+        });
+        assert.deepEqual(interrupted, { done: true, duration: 180, up: false, last: 1, frame: false });
+      }
+
       // ---- the old theme taken apart (an effect, longer than the card moves): the card kept at the picture's own until
       // the effect is under way, then moved while it goes on, over before it ends; the circle said as the circle, moving
       // meanwhile as above ----

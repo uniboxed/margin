@@ -566,6 +566,7 @@ final class HostedSession {
     // Whether Margin is the active app, and making it so again (a browser's window made ready may take the focus).
     var marginActive: () -> Bool = { false }
     var activateMargin: () -> Void = {}
+    var inviteSafari: () -> Void = {}
     // Whether Safari is the active app (one of its windows shown, the keys in it).
     var safariActive: () -> Bool = { false }
 
@@ -747,7 +748,12 @@ final class HostedSession {
         }
         // (Nothing under way any more: the windows closed meanwhile are let go, as the Swift flows let go of theirs.)
         if core.idle, calls.isEmpty, !seen.isEmpty { seen = seen.filter { window($0.key) != nil } }
-        if let o = opened, resuming != o.id, !startupShown { opened = nil }
+        if let o = opened, resuming != o.id, !startupShown {
+            opened = nil
+            let release = afterResume
+            afterResume = nil
+            release?()
+        }
         if core.idle, !idleWaiters.isEmpty {
             let waiting = idleWaiters
             idleWaiters = []
@@ -1518,6 +1524,27 @@ final class HostedSession {
         if opened == nil { opened = w } // (as given: held while the core resumes it or its start screen is up)
         drive(core.input(["type": "windowOpened", "window": w.id]))
     }
+    // A web item already requested by resumeLast can start its process
+    // during the slide. The regular show still owns the link and the window.
+    private var afterResume: (() -> Void)?
+    func startSafariDuringEntry(_ w: HostedWindow, host: HostEngine) async {
+        guard options.preparesBrowser, options.resumesLast, !options.hostsWindowed,
+              resuming == w.id, opened === w, let item = requested[w.id],
+              case .web("safari", _)? = library.target(ofItem: item) else { return }
+        let started = await host.startSafariDuringEntry { [weak self, weak w] in
+            guard let self, let w, !w.isFullScreen, self.window(w.id) === w else { return false }
+            return self.resuming == w.id && self.requested[w.id] == item && self.links.safariProfiles().isEmpty
+        }
+        guard let app = started else { return }
+        // The session queue can be idle while the resume gate is still up.
+        // Release only when that resume ends, including a cancellation during launch.
+        if resuming == w.id, opened === w {
+            afterResume = { Task { await host.releaseUnusedStart(app) } }
+        } else {
+            await host.releaseUnusedStart(app)
+        }
+    }
+
     // The Margin window whose last item is being shown at launch (it keeps hosting meanwhile): the core's.
     var resuming: Int? { field(.resuming) { $0.first?.i0 } }
     // The window given to `resumeLast`, held as the Swift flow held it (`held`), let go once it's no longer resumed.

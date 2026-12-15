@@ -99,7 +99,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         StartTrace.mark("AppKit's launch: did finish")
         shell.linkFront.start() // (where the person is as a link from another app comes)
         bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
-        registration.heal("launch")
+        registration.heal("launch", force: false)
         // How it started goes in the log, and is kept: only a start in the background may end in a quit by itself
         // (IdleQuit.swift), and only while the person hasn't opened Margin since. The set-up window isn't made at
         // launch (issue #32: about 300 ms of every start, the storyboard's initial window made, ordered in and out

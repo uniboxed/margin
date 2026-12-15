@@ -18,6 +18,7 @@ final class SafariWaker {
     private func note(_ line: String) { session.note(line) }
     private func secs(since t: Double) -> String { session.secs(since: t) }
 
+    private var invitedRun: pid_t?
     private(set) var wokenByMenu: [String: [Int]] = [:] // a profile woken through Safari's menu: the windows it had then
     // A missing menu item is evidence about this run only. The core consults this set
     // before calling linked(), including while Safari is between processes.
@@ -159,10 +160,12 @@ final class SafariWaker {
     // not listed by the window server (gone?)" at its place, the open failed, Safari quit). Each wait ends on its evidence.
     private func closeRestored(_ p: String) async {
         guard options.closesRestoredSafariWindows, let bundle = startedSafari() else { return }
-        let spaces = engine.ownFullScreenSpaces(bundleId: bundle) ?? []
+        guard let pid = startedRun() else { return }
+        var spaces = engine.ownFullScreenSpaces(bundleId: bundle) ?? []
         let started = now()
         // (Its copy's first look since the link, which says the restored windows, comes a moment after the link.)
         _ = await session.wait(options.restoredWait) { self.links.restoredWindowIds(of: p) != nil }
+        guard startedRun() == pid else { return }
         if let close = restoredToClose(p) {
             closingRestored[p, default: []].formUnion(close)
             for id in close { _ = await links.request(profile: p, "closeWindow", ["windowId": id]) }
@@ -170,6 +173,10 @@ final class SafariWaker {
         guard let closing = closingRestored[p], !closing.isEmpty else { return }
         let left = { max(0, self.options.restoredWait - (self.now() - started)) }
         let gone = await session.wait(left()) { Set(self.links.windowIds(of: p)).isDisjoint(with: closing) }
+        guard startedRun() == pid else { return }
+        // macOS can finish creating a restored Space *during* the close.
+        // A new window opened there would lose its Space a moment later.
+        spaces.formUnion(engine.ownFullScreenSpaces(bundleId: bundle) ?? [])
         closingRestored[p] = nil // (waited for once: a later link of the profile isn't held up by one that stayed)
         let spacesGone = spaces.isEmpty ? true : await session.wait(left()) { (self.engine.fullScreenSpacesListed(spaces) ?? []).isEmpty }
         note("Safari started by Margin: \(closing.count) window(s) it restored from its last session closed\(gone ? "" : " (not all gone)"), "
@@ -214,6 +221,7 @@ final class SafariWaker {
             note("a Safari profile not linked: Safari wasn't running: started (no Dock icon)")
             ranAtStart = true
         }
+        var coldPid = engine.launchedPid(bundleId: safariIdentifier)
         let seenBefore = engine.wokenWindows(bundleId: safariIdentifier)
         var presses = 0, pressedAt = started, saidAt = started
         var relinkSaid = false
@@ -257,6 +265,19 @@ final class SafariWaker {
             // press's window and the link it brought cost Margin's own hosted window, 2026-12-01 00:12:06. The rule is
             // margin-core's, `relink_expected`.)
             let relinking = presses == 0 && t - started < options.firstCopiesPace && session.relinkExpected(p)
+            // Safari started after the native listener. If the extension has
+            // stayed asleep, ask for its link once without opening a window.
+            // Reuse this wait's clock and never target a replacement process.
+            if let pid = coldPid, t - started >= 2 {
+                coldPid = nil
+                if invitedRun != pid, presses == 0, !relinking, t - started < options.firstCopiesPace,
+                   links.safariProfiles().isEmpty, engine.launchedPid(bundleId: safariIdentifier) == pid,
+                   engine.safariRun() == HostSafariRun(pid: pid, hosting: true, hosted: false) {
+                    invitedRun = pid
+                    session.inviteSafari()
+                    if links.safariProfiles().contains(p) { break }
+                }
+            }
             if relinking, !relinkSaid {
                 relinkSaid = true
                 note("a Safari profile's copy relinking (a window Margin made of it still hosted): its own link waited for, Safari's menu not pressed (\(Int(options.firstCopiesPace)) s at most)")

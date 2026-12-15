@@ -858,7 +858,7 @@ final class FakeHostWorld: HostSystem {
         return pid
     }
     // (Only an app of `dockFullScreen` plays it: any other answers no, as the protocol's default.)
-    func launchDocked(bundleId: String, arguments: [String]) -> Bool {
+    func launchDocked(bundleId: String, arguments: [String], hidden startHidden: Bool = false) -> Bool {
         guard !fail.contains("launch"), installed.contains(bundleId), dockFullScreen.contains(bundleId) else { return false }
         calls.append("dock \(bundleId)")
         lastArguments = arguments
@@ -868,11 +868,12 @@ final class FakeHostWorld: HostSystem {
             return true
         }
         let pid = start(bundleId, policy: .regular, windows: launchWindows)
+        if startHidden { hidden.insert(pid) }
         argumentsOf[pid] = arguments
         return true
     }
     func appVersion(bundleId: String) -> String? { appVersions[bundleId] }
-    func launchDockless(bundleId: String, arguments: [String]) -> Bool {
+    func launchDockless(bundleId: String, arguments: [String], hidden startHidden: Bool = false) -> Bool {
         calls.append("launch \(bundleId)")
         lastArguments = arguments
         // (A `stale` listing stops a launch only when it's played: `refusesWhileListed`.)
@@ -904,7 +905,7 @@ final class FakeHostWorld: HostSystem {
             main[pid] = real
             focused[pid] = real
         }
-        if launchesHidden.contains(bundleId) || windowOnlyUnhidden.contains(bundleId) { hidden.insert(pid) }
+        if startHidden || launchesHidden.contains(bundleId) || windowOnlyUnhidden.contains(bundleId) { hidden.insert(pid) }
         if let busy = axBusyFor[bundleId] { axBusyUntil[pid] = clock + busy }
         if restoredFullScreen.contains(bundleId) {
             for n in apps[pid]?.windows ?? [] {
@@ -2855,6 +2856,76 @@ func hostTests() {
         _ = open(e, textEdit)
         hostRun { await e.quitAll() }
         check("ambiguous launches never transfer, hide or quit another document", w.assignments.isEmpty && w.hidden.isEmpty && !w.apps.isEmpty && e.hosts.isEmpty, "\(w.calls)")
+    }
+    for why in ["existing", "keys", "cancelled", "window manager", "quit"] {
+        let (w, e, _) = nativePair()
+        switch why {
+        case "existing": _ = w.start(safariIdentifier, policy: .regular, windows: 1)
+        case "keys": w.held = ["option"]
+        case "window manager": e.options.processPlacement = false
+        case "quit": hostRun { await e.quitAll() }
+        default: break
+        }
+        let early = hostRun { await e.startSafariDuringEntry { why != "cancelled" } }
+        check("no early Safari launch for \(why)", (early ?? nil) == nil && e.launched.isEmpty &&
+              !w.calls.contains("launch com.apple.Safari") && w.hidden.isEmpty)
+        hostRun { await e.quitAll() }
+        if why == "existing" {
+            check("an outside browser is never taken by early launch", w.running(bundleId: safariIdentifier).count == 1)
+        }
+    }
+    for why in ["question", "active", "slow quit"] {
+        let (w, e, _) = nativePair()
+        var early: HostApp?
+        hostRun { early = await e.startSafariDuringEntry { true } }
+        guard let app = early else { check("early Safari start for \(why)", false); continue }
+        switch why {
+        case "question": w.appModal[app.pid] = 123
+        case "active": w.front = app.pid; w.hidden.remove(app.pid)
+        default: w.quitsAfter[safariIdentifier] = 2
+        }
+        let t = w.clock
+        hostRun { await e.releaseUnusedStart(app) }
+        check("early Safari release for \(why) does not block another selection",
+              e.launched.isEmpty && w.clock - t < 1 && w.apps[app.pid] != nil)
+        if why != "slow quit" {
+            hostRun { await e.quitAll() }
+            check("early Safari release preserves a takeover or question at quit",
+                  w.apps[app.pid] != nil && !w.hidden.contains(app.pid))
+        }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, safariIdentifier) }
+        copy.wire(e)
+        let old: UInt64 = 9287
+        copy.opensIn = old
+        e.requestSafariWindow = { profile in
+            let made = copy.request(profile)
+            w.owner[old] = pid(w, safariIdentifier)
+            w.tiles[old] = [9288]
+            w.tileWindow[9288] = 0
+            w.onClock = {
+                guard let n = copy.windowOf[7914], w.wins[n]?.spaces == [old] else { return }
+                w.onClock = nil
+                w.tiles[old] = nil
+                w.owner[old] = nil
+                w.tileWindow[9288] = nil
+                w.wins[n]?.spaces = [FakeHostWorld.desktop]
+            }
+            return made
+        }
+        let a = HostTarget.safariWindow(nil)
+        let before = w.clock
+        let result = open(e, a)
+        check("a new Safari window loses its restored Space: full screen requested once on landing without the long tile wait",
+              e.shown == a.id && e.hosts[a.id]?.direct != nil && copy.asked.count == 1 &&
+              copy.fullScreens == ["7914 on"] && w.clock - before < e.options.fullScreenWait,
+              "\(String(describing: result)) \(copy.fullScreens) \(w.clock - before) \(w.calls.suffix(12))")
+        w.onClock = nil
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
     }
     do {
         let (w, e, _) = ordinary()

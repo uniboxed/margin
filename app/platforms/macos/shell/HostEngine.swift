@@ -1119,6 +1119,48 @@ final class HostEngine {
     // core's rule); nil: unread, or one of them not in it.
     private func serverOrder(of list: [Host]) -> [Int]? { core.serverOrder(windows: list.map(\.window), screen: sys.onScreenWindows()?.map(\.number)) }
 
+    // In process placement there is no spare Space for a prepared window.
+    // Only overlap a cold, hidden launch with the first display transition.
+    // Serialize this with openNew so even a slow launch is taken just once.
+    private var enteringSafari: HostApp?
+    func startSafariDuringEntry(_ wanted: @escaping @MainActor () -> Bool) async -> HostApp? {
+        await serial(planned: true) {
+            guard self.options.processPlacement, self.options.safariBundle == safariIdentifier,
+                  !self.quitting, self.hosts.isEmpty, self.launched.isEmpty, self.enteringSafari == nil,
+                  self.sys.heldModifierKeys().isEmpty, self.sys.running(bundleId: safariIdentifier).isEmpty,
+                  wanted() else { return nil }
+            let ready = await self.makeReady(nil, bundle: safariIdentifier, wanted: wanted, hidden: true)
+            guard case .launched(let app) = ready.outcome else { return nil }
+            self.enteringSafari = app
+            Diagnostics.note("host: Safari started during first full-screen entry (pid \(app.pid))")
+            return app
+        }
+    }
+
+    // A cancelled resume must not leave a second, idle browser. Only the
+    // exact, unclaimed launch is ours to release. Never quit a replacement.
+    func releaseUnusedStart(_ app: HostApp) async {
+        guard enteringSafari == app else { return }
+        await serial(planned: true) {
+            guard self.enteringSafari == app else { return }
+            self.enteringSafari = nil
+            guard !self.quitting, app.identifies(self.launched[app.pid]), app.identifies(self.sys.app(pid: app.pid)),
+                  !self.hosts.values.contains(where: { $0.pid == app.pid }) else { return }
+            let asking = await self.sys.asking(pid: app.pid, window: 0)
+            guard !self.quitting, app.identifies(self.launched[app.pid]), app.identifies(self.sys.app(pid: app.pid)),
+                  !self.hosts.values.contains(where: { $0.pid == app.pid }) else { return }
+            if self.sys.frontApp() == app.pid || asking == true {
+                // A person took over the launch or Safari needs an answer.
+                // Relinquish it, including at Margin's next quit.
+                self.launched[app.pid] = nil
+                self.saveMarker()
+                if asking == true, self.sys.isHidden(pid: app.pid) == true { _ = self.sys.unhide(pid: app.pid) }
+                return
+            }
+            self.askQuitWatched(app.pid, bundle: app.bundleId, id: HostTarget.safariWindow(nil).id)
+        }
+    }
+
     // An app (the person's default browser, at Margin's launch) started with no Dock icon if it isn't running, as a
     // first open starts it (it counts as Margin's: quit at Margin's quit, its restored windows swept); running already
     // (the person's): used as it is, never started again. Nil: it couldn't be started.
@@ -3938,6 +3980,12 @@ final class HostEngine {
         case .reused(let first):
             // (An app the person opened is hosted as it is: never started again or quit, its Dock icon left.)
             app = first
+            if case .safariWindow = target, let pending = enteringSafari, pending.identifies(first) {
+                enteringSafari = nil
+                startedNow = true
+                times.append("launch during full-screen entry")
+                if sys.isHidden(pid: first.pid) == true { _ = sys.unhide(pid: first.pid) }
+            }
         case .failed(.superseded):
             return .failed(.superseded, "another item was picked")
         case .failed(.notStarted):
@@ -5334,9 +5382,20 @@ final class HostEngine {
         // Wait for membership AND the tile's own window ID. A late system
         // switch may only be undone from that specific guest Space.
         var pair: (UInt64, UInt64)?
+        var lostRestoredSpace = false
         _ = await wait(options.fullScreenWait, every: options.every) {
             if self.quitting || !self.sys.processRuns(pid: host.pid) || self.hosts[host.id] !== host { return true }
             guard let src = source() else {
+                // Safari can create our normal window in a restored Space
+                // while macOS removes it. That Space can never yield a tile.
+                // Require both the disappearance and a known landing place.
+                if let restored, !retry, !host.taken, host.launchedByMargin, host.safariWindow != nil,
+                   let now = self.sys.spaces(window: document), now.count == 1, let next = now.first,
+                   next == space || self.sys.spaceType(next) == ManagedSpace.desktopType,
+                   self.sys.listedFullScreenSpaces()?.contains(restored) == false {
+                    lostRestoredSpace = true
+                    return true
+                }
                 // AX can acknowledge without starting a transition. Check
                 // once, only after the refusal deadline. Any progress or
                 // uncertain read keeps the full native transition budget.
@@ -5361,6 +5420,14 @@ final class HostEngine {
         guard host.window == document, hosts[host.id] === host else { return .failed }
         if let (src, _) = pair, restored == nil { host.directHome = src }
         guard wanted() else { return .failed }
+        if lostRestoredSpace {
+            guard ownsWindow(host), destination == target, launch.identifies(sys.app(pid: host.pid)),
+                  sys.tiles(of: space) == [base], sys.tileWindow(base) == shell else { return .failed }
+            request?.retire()
+            request = nil
+            Diagnostics.note("host: restored Safari Space retired under a new window, requesting full screen on its current display")
+            return await tryDirect(host, in: target, launch: launch, retry: true)
+        }
         guard let (src, tile) = pair, !quitting, ownsWindow(host), destination == target,
               sys.tiles(of: space) == [base], sys.tileWindow(base) == marginWindow else {
             Diagnostics.note("host: \(host.id): no verified single native tile after the full-screen request")
@@ -6190,7 +6257,7 @@ final class HostEngine {
     enum ReadyFail { case superseded, notStarted, noProcess }
     enum ReadyOutcome { case reused(HostApp), launched(HostApp), failed(ReadyFail) }
     struct Ready { var outcome: ReadyOutcome; var docked = false; var trial = false; var exitsWaited: Int? }
-    private func makeReady(_ id: HostID?, bundle: String, wanted: (@MainActor () -> Bool)?) async -> Ready {
+    private func makeReady(_ id: HostID?, bundle: String, wanted: (@MainActor () -> Bool)?, hidden: Bool = false) async -> Ready {
         let run = core.launchBegin(bundle, quitWait: options.quitWait, keysWait: options.keysWait, keysEvery: options.keysEvery,
                                    launchWait: options.launchWait, every: options.every)
         var asked: Bool?
@@ -6266,7 +6333,11 @@ final class HostEngine {
                     return done(.reused(other))
                 }
                 let arguments = bundle == options.safariBundle ? options.safariArguments : options.appArguments
-                let launch = launchForHosting(bundle, arguments: arguments)
+                if hidden, quitting || wanted?() == false {
+                    core.launchEnd(run)
+                    return done(.failed(.superseded))
+                }
+                let launch = launchForHosting(bundle, arguments: arguments, hidden: hidden)
                 asked = launch.asked
                 docked = launch.docked
                 trial = launch.trial
@@ -6293,12 +6364,12 @@ final class HostEngine {
     // ⌥⌘, the person still holding ⌘⌥↑): told as they change (its loader says to let go), nil once the wait is over
     // (`makeReady`, the core's run).
     var onKeysHeld: ((HostID?, String, [String]?) -> Void)?
-    private func launchForHosting(_ bundle: String, arguments: [String]) -> (asked: Bool, docked: Bool, trial: Bool) {
+    private func launchForHosting(_ bundle: String, arguments: [String], hidden: Bool) -> (asked: Bool, docked: Bool, trial: Bool) {
         let hide = hidesFromDock()
         let plan = core.dockLaunch(bundle, version: hide ? sys.appVersion(bundleId: bundle) : nil, hideFromDock: hide)
-        if plan.docked, sys.launchDocked(bundleId: bundle, arguments: arguments) { return (true, true, plan.trial) }
+        if plan.docked, sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: hidden) { return (true, true, plan.trial) }
         guard !plan.docked || plan.trial else { return (false, true, false) }
-        return (sys.launchDockless(bundleId: bundle, arguments: arguments), false, false)
+        return (sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: hidden), false, false)
     }
 
     // A launch-time policy can work even when changing it on the running process did nothing.
@@ -6383,7 +6454,7 @@ final class HostEngine {
         }
         let t0 = sys.now()
         host.docked = true
-        guard sys.launchDocked(bundleId: bundle, arguments: options.appArguments) else {
+        guard sys.launchDocked(bundleId: bundle, arguments: options.appArguments, hidden: false) else {
             host.docked = false
             Diagnostics.note("host: \(host.id): its window can't go full screen with no Dock icon, and LaunchServices couldn't be asked to give \(bundle) its Dock icon: window mode")
             return .none

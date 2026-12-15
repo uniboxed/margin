@@ -904,18 +904,22 @@ func hostedScenario() async {
         check("… then drawn with the transition chosen (none here: the circle), never a fade of its own, its card moved",
               run?["drawn"] as? Bool == true && said.first == ["show"] && said.contains { $0.first == "reveal" } && said.allSatisfy { $0.first != "reveal" || $0[1] == "circle" }
               && last?["id"] as? String == "neubrutalism" && last?["motion"] as? String == "card", "\(said) \(String(describing: last))")
-        // A hard flick's momentum, its end not come yet: held 0.5 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
+        // A hard flick's momentum, its end not come yet: held 0.32 s from its lift at most (overlay.ts MOMENTUM_HOLD_MS),
         // then drawn anyway, with the transition chosen. Told again as it lands (no touch since): still from the lift.
         // (No upper bound on its time here: this page is off every display, a hidden page to WebKit, whose timers it runs
         // about once a second after a while, each of the swap's steps a timer's turn: 2026-12-11, measured 1 s for a
-        // setTimeout(0). On screen: about 0.5 s from the lift, decisions/2026-12-11-swipe-transition.md.)
+        // setTimeout(0). The lower bound is checked at the first request for the cover.)
         let n8 = (await swaps()).count
         let flick = (try? await c.webView.callAsyncJavaScript("""
           const handler = window.webkit.messageHandlers.margin, own = handler.postMessage;
-          const reveals = [];
-          handler.postMessage = function (m) { if (m && m.op === 'cover' && m.step === 'reveal') reveals.push(m.style + ' ' + m.ms); return own.apply(this, arguments); };
+          const reveals = [], from = performance.now();
+          let asked;
+          handler.postMessage = function (m) {
+            if (m && m.op === 'cover' && m.step === 'show') asked ??= performance.now() - from;
+            if (m && m.op === 'cover' && m.step === 'reveal') reveals.push(m.style + ' ' + m.ms);
+            return own.apply(this, arguments);
+          };
           try {
-            const from = performance.now();
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'began' }));
             document.dispatchEvent(new CustomEvent('m-swipe-switch', { detail: { spaceId: marginApp.shownSpace() } }));
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'ended' }));
@@ -929,13 +933,13 @@ func hostedScenario() async {
             }
             const ms = Math.round(performance.now() - from);
             marginApp.receive(JSON.stringify({ type: 'wheelPhase', phase: 'momentumEnd' }));
-            return { ms, reveals };
+            return { ms, asked, reveals };
           } catch (e) { return { error: String(e) }; } finally { handler.postMessage = own; }
           """, arguments: ["theme": jsonString(["type": "theme", "theme": arcadia]) ?? "", "before": n8, "deadline": 8000 * slow], in: nil, contentWorld: .page)) as? [String: Any]
         _ = await until(2, { !c.cover.isUp })
-        let flickMs = (flick?["ms"] as? NSNumber)?.intValue ?? -1
-        check("a theme come as a hard flick's momentum still came, its end never said: drawn once 0.5 s from its lift had passed, with the transition chosen",
-              flickMs >= 450 && (flick?["reveals"] as? [String])?.count == 1 && (flick?["reveals"] as? [String])?.first?.hasPrefix("circle ") == true, "\(String(describing: flick))")
+        let flickMs = (flick?["asked"] as? NSNumber)?.intValue ?? -1
+        check("a theme come as a hard flick's momentum still came, its end never said: requested after the 320 ms hold from lift, with the transition chosen",
+              flickMs >= 310 && (flick?["reveals"] as? [String])?.count == 1 && (flick?["reveals"] as? [String])?.first?.hasPrefix("circle ") == true, "\(String(describing: flick))")
         // (A switch of no swipe's, after: the transition chosen, as before.)
         let n7 = (await swaps()).count
         let plain = (try? await c.webView.callAsyncJavaScript("""

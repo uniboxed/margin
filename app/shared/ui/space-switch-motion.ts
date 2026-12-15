@@ -45,10 +45,12 @@ export type MotionLayout = {
 
 /** The card's spring (docs/ARC-MOTION.md's form: response, damping): critically damped, no overshoot past the new card
  *  (the hosted window is never asked to be bigger than it), at rest in `CARD_MS`. */
-export const CARD_SPRING = { response: 0.32, damping: 1 } as const;
+export const CARD_SPRING = { response: 0.16, damping: 1 } as const;
 export const CARD_MS = Math.round(springRest(CARD_SPRING.response, CARD_SPRING.damping) * 1000);
 /** The circle's time and curve: a little longer than the card's, so the window's far corners turn last. */
-export const REVEAL_MS = Math.max(560, CARD_MS + 80);
+export const REVEAL_MS = CARD_MS + 40;
+// Fade while the card moves. The native effects have their own timelines.
+export function revealDuration(style: string): number { return style === 'fade' ? 180 : REVEAL_MS; }
 export const REVEAL_EASE = 'cubic-bezier(0.4, 0, 0.2, 1)';
 
 /** The card's progress `ms` after it started: 0 to 1, 1 from `CARD_MS` on. */
@@ -838,14 +840,16 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
       // the picture had visibly begun to go, which then went on around the old sidebar; moved once it had all gone, the
       // new theme was shown around a card not yet in its place: 2026-12-09, Tirth.)
       const style = cover!.pick?.() ?? 'circle';
-      const grown = cover!.reveal(c, REVEAL_MS, style).catch(() => false);
+      const grown = cover!.reveal(c, revealDuration(style), style).catch(() => false);
       if (end) {
-        if (style !== 'circle' && cover!.underway) await cover!.underway().catch(() => false);
+        if (style !== 'circle' && cover!.underway) await Promise.race([cover!.underway().catch(() => false), finished]);
         motion = cardMotion(win, from, end, say);
         if (over) motion.finish();
         await motion.done;
       }
-      await grown;
+      // A replacement theme or swipe ends the cover. Its native callbacks
+      // can be late or lost when a window closes during presentation.
+      await Promise.race([grown, finished]);
     } else if (end) {
       say(end, 1);
     }
@@ -897,6 +901,7 @@ export function moveCard(win: Window, page: HTMLElement, hooks: MoveHooks, cover
   })();
   return {
     finish() {
+      if (over) return;
       over = true;
       wake();
       (motion as ReturnType<typeof cardMotion> | null)?.finish();

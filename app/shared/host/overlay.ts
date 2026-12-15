@@ -44,7 +44,7 @@ import { pickBridge } from '../ui/overlay-bridge.ts';
 import { createMaterials } from './materials.ts';
 import { numberedAction, numberedRows, togglePin } from '../ui/shortcut-targets.ts';
 import { nextSplitPane } from '../ui/behaviors/split.ts';
-import { circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, REVEAL_MS, type Cover } from '../ui/space-switch-motion.ts';
+import { circleAt, holeOf, keptSize, mixLayout, motionBegins, motionOver, moveCard, revealCircle, sharedCard, revealDuration, type Cover } from '../ui/space-switch-motion.ts';
 import { pickTransition, usesEffects } from '../ui/space-transitions.ts';
 import { edgeOn } from '../ui/sidebar-side.ts';
 
@@ -823,13 +823,13 @@ function swiped(): boolean {
 // doesn't keep its space's theme, and its transition, from coming. Fingers down again hold it however long, as said
 // (`mayBegin`: the next swipe comes). (0.7 s before, restarted as the swipe landed: the transition came ~0.4 s after
 // it landed; Tirth, 2026-12-11: "don't delay too much".)
-const MOMENTUM_HOLD_MS = 500;
+const MOMENTUM_HOLD_MS = 320;
 /** A run of swipes may go on: after a swipe, its momentum (MOMENTUM_HOLD_MS from its lift at most) or the fingers resting
  *  again, said SWIPE_WAIT_MS ago at most. */
 function swipeRun(): boolean {
   if (!swiped() || performance.now() - fingersSaidAt >= SWIPE_WAIT_MS) return false;
   // Settings can take input as soon as the sidebar lands. Residual wheel momentum alone used
-  // to leave the controls waiting for the rest of the half second. A slide or touch still holds.
+  // to leave the controls waiting for the rest of the momentum hold. A slide or touch still holds.
   return fingersResting || (momentumOn && !localSettings() && performance.now() - swipedTo!.at < MOMENTUM_HOLD_MS);
 }
 /** The sidebar sliding: a swipe's slide under way or settling (ui/behaviors/swipe.ts `m-swiping`, `m-settling`). */
@@ -918,11 +918,14 @@ const covers = (a: Box, b: Box, e = 2) => a.left <= b.left + e && a.top <= b.top
 // the page, there is no replacement frame. While leaving Settings, pageHosted takes precedence as usual.
 const localSettings = () => !!host?.appWindow && host.settingsAsked;
 /** Wait for a hosted window (covering the new slot when given), or the local page taking its place. */
-function waitForHostedFrame(slot?: Box): Promise<boolean> {
+function waitForHostedFrame(pkg: unknown, slot?: Box): Promise<boolean> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const finish = (ok: boolean) => { hostedWaiters.delete(check); if (timer) clearTimeout(timer); resolve(ok); };
-    function check() { if (localSettings() || (hostedBox && (!slot || covers(hostedBox, slot)))) finish(true); }
+    function check() {
+      if (pkg !== pendingTheme) finish(false);
+      else if (localSettings() || (hostedBox && (!slot || covers(hostedBox, slot)))) finish(true);
+    }
     hostedWaiters.add(check);
     timer = setTimeout(() => finish(false), HOSTED_WAIT_MS);
     check();
@@ -1015,7 +1018,7 @@ async function swapLanded(pkg: any): Promise<unknown> {
   // (Nor for one that isn't coming: minimized, in another window, out of Margin's.)
   if (hostedBox == null && host?.pageHosted && !hostedBoxes.length && !['minimized', 'elsewhere', 'outside'].includes(String(host.pageState))) {
     stats.themeComing = String(pkg?.id ?? ''); // (its id while it waits: the app's tests wait for it)
-    await waitForHostedFrame();
+    await waitForHostedFrame(pkg);
     stats.themeComing = '';
     if (pkg !== pendingTheme) return skipped(pkg, 'superseded');
     if (sameAsDrawn(pkg)) return skipped(pkg, 'drawn');
@@ -1070,8 +1073,10 @@ async function heldSwap(pkg: any, circle: boolean) {
     const from = performance.now();
     const before = circle ? runtime?.view.measurePageOuter() ?? null : null;
     let cancelled = false;
-    // (Finished meanwhile, another theme: the cover gone at once, no circle.)
-    if (circle) moving = { finish: () => { cancelled = true; appCover.end(); } };
+    let finish!: () => void;
+    const interrupted = circle ? new Promise<void>((resolve) => { finish = resolve; }) : null;
+    // A newer request no longer needs this cover's native reply.
+    if (circle) moving = { finish: () => { cancelled = true; finish(); appCover.end(); } };
     let shown: boolean | 'none' = false;
     try {
       shown = await appCover.show();
@@ -1090,7 +1095,9 @@ async function heldSwap(pkg: any, circle: boolean) {
             // as when the card moves. Before, the circle went over the card too: 2026-12-09, Tirth.)
             const hole = before && to ? sharedCard(before, to) : null;
             if (hole) appCover.cut(hole);
-            await appCover.reveal(revealCircle(before ?? to ?? centre, to ?? centre, viewport), REVEAL_MS);
+            const style = appCover.pick!();
+            const reveal = appCover.reveal(revealCircle(before ?? to ?? centre, to ?? centre, viewport), revealDuration(style), style);
+            await Promise.race([reveal, interrupted]);
           }
           return result;
         } finally {
@@ -1143,7 +1150,7 @@ async function drawHeld(pkg: any): Promise<{ result: unknown, waitMs: number, co
   const t = performance.now();
   // (The theme held for the hosted window: its id while it waits, '' again after. The app's tests wait for it.)
   stats.themeHolding = String(pkg?.id ?? '');
-  const covered = await waitForHostedFrame(slot);
+  const covered = await waitForHostedFrame(pkg, slot);
   stats.themeHolding = '';
   const waitMs = Math.round(performance.now() - t);
   return { result, waitMs, covered, waited: localSettings() ? null : covered ? `the hosted window took its page area in ${waitMs} ms first` : `the hosted window not at its page area within ${HOSTED_WAIT_MS} ms: shown anyway` };
@@ -1225,7 +1232,7 @@ async function movingSwap(pkg: any, page: HTMLElement) {
       measureNow();
       // (Held for the hosted window as without the motion: a bigger page area shown once it's there, at most 300 ms.)
       const slot = slotBox();
-      if (slot && hostedBox && !covers(hostedBox, slot)) await waitForHostedFrame(slot);
+      if (slot && hostedBox && !covers(hostedBox, slot)) await waitForHostedFrame(pkg, slot);
     },
     layout: p => to && mixLayout(before, to, p),
     frame(_look, p, now) {
@@ -1493,6 +1500,7 @@ function onMessage(msg: any) {
         if (ok) importStatus(statusOf === 'themeLink' ? 'Loaded. Margin follows its folder: each save is drawn once it passes Margin’s checks.' : 'Saved. This profile uses it now; choose it in other profiles’ Settings.');
       }
       pendingTheme = msg.theme;
+      wakeHostedWaiters();
       // (A switch's motion under way: at its end at once, the next theme drawn after it.)
       moving?.finish();
       if (host?.getState()) {

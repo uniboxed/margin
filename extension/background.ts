@@ -49,17 +49,17 @@ const owned = <A extends any[]>(fn: (...args: A) => unknown): (...args: A) => Pr
 
 api.runtime.onInstalled.addListener(owned((details) => {
   console.log('[margin] installed', details.reason);
-  if (details.reason === 'install' || details.reason === 'update') injectIntoOpenTabs();
+  if (details.reason === 'install' || details.reason === 'update') return repairAfterLink();
 }));
 
 // A browser starting a fresh session (where there's no storage.session to tell it: below): its open pages repaired.
 if (!api.storage.session) {
-  api.runtime.onStartup.addListener(owned(() => injectIntoOpenTabs()));
+  api.runtime.onStartup.addListener(owned(repairAfterLink));
 }
 
 // This copy's start, once per background start: whether it owns the state, which it then marks as this copy's
 // (shared/stored.ts: the pages' word on whose tab ids they read). A Safari relaunch can restore pages before it
-// injects extensions into them: a fresh session's already-open pages are repaired at once (tabs.ts
+// injects extensions into them: a fresh session's already-open pages are repaired after the first link attempt (tabs.ts
 // injectIntoOpenTabs). Tried again if it fails (a storage error), a few times.
 const started = (async () => {
   for (let tries = 0; ; tries++) {
@@ -68,7 +68,7 @@ const started = (async () => {
       if (!isOwner()) return;
       await load();
       await markSynced();
-      if (await freshSession()) void injectIntoOpenTabs();
+      if (await freshSession()) void repairAfterLink();
       return;
     } catch (err) {
       // A storage error, also while deciding who owns the state (still not
@@ -229,11 +229,25 @@ function route(message: any, sender: any) {
 
 // ---- Margin.app (background/link.ts) ---------------------------------------------
 // Started once this copy knows it owns the state, with the settings it has.
-started.then(async () => {
+const initialLink = started.then(async () => {
   if (!isOwner()) return;
   const s = await load().catch(() => null);
   await appLink.start({ route, settings: s?.settings ?? null });
 }).catch((err) => console.warn('[margin] link', err?.message ?? err));
+
+// Restored tabs can take seconds to answer. Give the native handshake and
+// window snapshot first use of the browser, even on an extension update.
+// Never strand existing tabs if the native host is missing or unresponsive.
+let repairReady: Promise<void> | undefined;
+async function repairAfterLink() {
+  repairReady ??= new Promise<void>((resolve) => {
+    const timer = setTimeout(resolve, 1500);
+    void initialLink.then(() => { clearTimeout(timer); resolve(); });
+  });
+  await repairReady;
+  if (isOwner()) return injectIntoOpenTabs();
+}
+
 api.storage.onChanged.addListener((changes, area) => { if (area === 'local' && isOwner()) appLink.onStorage(changes); });
 api.windows?.onCreated?.addListener((win) => appLink.windowCreated(win?.id));
 api.windows?.onRemoved?.addListener((windowId) => appLink.windowClosed(windowId));

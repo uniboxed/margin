@@ -246,6 +246,7 @@ final class FakeHostedLinks: HostedLinks {
 // An engine that only says which app Margin started (the restored-window sweep's one question).
 final class StubLaunchEngine: HostedEngine {
     var safariPid: pid_t?
+    func safariRun() -> HostSafariRun? { safariPid.map { HostSafariRun(pid: $0, hosting: true, hosted: false) } }
     // (A wake's evidence, as the engine gives it: the windows each press of Safari's menu opens, and whether Safari runs.)
     var windowsPerPress = 0
     var presses = 0
@@ -336,10 +337,10 @@ func restoredSweepTests(_ library: Library) {
     // Space gone from the window server's list, before it's said linked, so Margin's own window is asked only then. Left to
     // the poll's sweep, Safari opened Margin's window in that Space, still there, and it never got one of its own
     // (2026-11-25 12:50:14-22).
-    do {
+    for late in [false, true] {
         let stub = StubLaunchEngine()
         stub.safariPid = 4242
-        stub.fullScreen = [3327]
+        stub.fullScreen = late ? [] : [3327]
         let links = FakeHostedLinks()
         links.profiles = ["s-default"]
         links.restored = ["s-default": [96]]
@@ -348,13 +349,14 @@ func restoredSweepTests(_ library: Library) {
         links.onCloseWindow = { id in
             order.append("close \(id)")
             links.windowsOf["s-default"]?.removeAll { $0 == id }
+            stub.fullScreen = late ? [3327] : []
             stub.listedLooks = 3 // (listed a while longer as macOS takes it down)
         }
         let s = HostedSession(library: library, engine: stub, links: links)
         s.sleep = { _ in await Task.yield() }
         let linked = hostRun { await s.safariLinked("s-default") }
         order.append("linked")
-        check("hosted restored: a full-screen Space of Safari's at the link: its restored windows closed and gone, the Space gone, then linked",
+        check("hosted restored: a full-screen Space of Safari's appearing late \(late): its restored windows closed and gone, the Space gone, then linked",
               linked == true && order == ["close 96", "linked"] && stub.listedReads >= 4 && stub.listedLooks == 0, "\(order) reads \(stub.listedReads)")
         links.asked = []
         s.sweepRestoredSafariWindows()
@@ -832,6 +834,28 @@ func safariWakeTests(_ library: Library) {
             await Task.yield()
         }
         return (s, links, stub, { clock.t - 100 }, { t, f in clock.due.append((100 + t, f)) })
+    }
+    do {
+        let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)
+        stub.safariPid = 101
+        var invitations = 0
+        s.inviteSafari = { invitations += 1; links.profiles = ["s-default"] }
+        let ok = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 4 }) }
+        check("wake: a cold start with no extension is invited before any menu press",
+              ok == true && invitations == 1 && links.menuOpens.isEmpty && elapsed() >= 2 && elapsed() < 2.5)
+        links.profiles = []
+        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < 5 }) }
+        check("wake: one invitation per cold run", invitations == 1)
+    }
+    for scenario in ["outside", "replaced", "another copy", "cancelled"] {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        if scenario != "outside" { stub.safariPid = 101 }
+        if scenario == "replaced" { at(1) { stub.safariPid = 202 } }
+        if scenario == "another copy" { at(1) { links.profiles = ["s-work"] } }
+        var invitations = 0
+        s.inviteSafari = { invitations += 1 }
+        _ = hostRun { await s.safariLinked("s-default", wakeIf: { elapsed() < (scenario == "cancelled" ? 1 : 3) }) }
+        check("wake: no startup invitation for \(scenario)", invitations == 0 && (scenario == "another copy" || links.menuOpens.isEmpty))
     }
     do {
         // Its window opened at the press; its copy links 35 s later (Safari refusing its native messages while another
@@ -1707,9 +1731,44 @@ func hostedResumeTests() {
         run { await engine.quitAll() }
     }
 
+    for cancel in [false, true] {
+        let links = FakeHostedLinks()
+        links.profiles = []
+        let (w, engine, session, window, run) = launch(links: links)
+        engine.options.processPlacement = true
+        engine.options.tiles = false
+        w.launchWindows = 0
+        session.options.preparesBrowser = true
+        window.isFullScreen = false
+        session.resumeLast(window)
+        hostRun { await session.startSafariDuringEntry(window, host: engine) }
+        let early = w.running(bundleId: safariIdentifier).first
+        check("resume: Safari starts hidden while the first window enters full screen, no browser window requested",
+              early != nil && early.map { w.isHidden(pid: $0.pid) == true } == true &&
+              links.asked.isEmpty && engine.shown == nil, "\(w.calls) \(session.done.suffix(3))")
+        if cancel {
+            session.requested = [:]
+        } else {
+            links.profiles = ["s-default"]
+            window.isFullScreen = true
+        }
+        run { session.preparationOver() }
+        hostRun { for _ in 0..<20 { await Task.yield() } }
+        if cancel {
+            check("resume: a superseded early launch is released", w.running(bundleId: safariIdentifier).isEmpty && links.asked.isEmpty)
+        } else {
+            check("resume: the normal open takes that launch once and keeps it",
+                  w.calls.filter { $0 == "launch com.apple.Safari" }.count == 1 &&
+                  links.asked.filter { $0.type == "newWindow" }.count == 1 &&
+                  early.map { w.isHidden(pid: $0.pid) == false } == true && engine.shown == HostTarget.safariWindow("s-default").id,
+                  "\(w.calls.suffix(12)) \(session.done.suffix(5))")
+        }
+        run { await engine.quitAll() }
+    }
+
     // ---- Settings last (its own tab, margin://settings): drawn again from the window's first frame, nothing hosted ----
     do {
-        let (_, engine, session, window, run) = launch()
+        let (_, engine, _, window, run) = launch()
         run { _ = library.perform("openMarginPage", ["windowId": 1, "page": "settings"]) }
         check("resume: (Settings opened: its item selected in the space, its page in Margin's window)", window.marginPage == "settings" && engine.shown == nil)
         run { await engine.quitAll() }
@@ -1718,7 +1777,10 @@ func hostedResumeTests() {
     do {
         let (w, engine, session, window, run) = launch()
         window.isFullScreen = false // (just made)
+        engine.options.processPlacement = true
+        session.options.preparesBrowser = true
         session.resumeLast(window)
+        hostRun { await session.startSafariDuringEntry(window, host: engine) }
         check("resume: Settings last: its page at once as the window is made, the one shown, no hosting, no loader, nothing launched",
               !settingsLast.isEmpty && window.marginPage == "settings" && session.shown[1] == settingsLast && !window.hosting && window.showings.isEmpty
               && session.hostingWindow == nil && session.resuming == nil && w.calls.isEmpty, "\(String(describing: window.marginPage)) \(window.showings) \(session.done.suffix(3))")

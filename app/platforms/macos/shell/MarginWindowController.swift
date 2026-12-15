@@ -2381,6 +2381,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if enteringFirst { window.hideLaunchButtons() }
         willEnterAt = Date()
         StartTrace.mark("macOS's slide begins (will enter full screen)")
+        if enteringFirst { owner?.onFirstEntry?(self) }
     }
     func windowDidEnterFullScreen(_ notification: Notification) { willEnterAt = nil; StartTrace.mark("its window in full screen"); fullScreenChanged(true) }
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
@@ -3031,6 +3032,7 @@ final class MarginWindows {
     var onReady: ((MarginWindowController) -> Void)?
     var onLeavingFullScreen: ((MarginWindowController) -> Void)? // about to leave full screen while hosting
     var onLeftFullScreen: ((MarginWindowController) -> Void)? // left full screen while hosting
+    var onFirstEntry: ((MarginWindowController) -> Void)?
     var onEnteredFullScreen: ((MarginWindowController) -> Void)? // in full screen (again)
     var onPagePress: ((MarginWindowController, CGPoint) -> Void)? // a press in its page area around a window-mode host's window
     var onCaughtPress: ((MarginWindowController, CGPoint) -> Void)? // a card open: a press on the page area around its content (docs/PEEK-SPLIT.md §2)

@@ -688,6 +688,12 @@ final class FakeRegistrar: HotKeyRegistrar {
                      "/Users/u/Library/Developer/Xcode/DerivedData/Margin-x/Build/Products/Debug/Margin.app",
                      "/Users/u/.Trash/Margin.app", "/private/tmp/t/Margin.app", "/Users/u/Old/Margin.app"], "\(strays)")
     check("registration: never this copy, nor another install in an Applications folder", !strays.contains(me.path) && !strays.contains("/Applications/Margin.app"))
+    check("registration: a normal launch leaves the installed extension alone",
+          !Registration.needsRepair([me, URL(fileURLWithPath: "/Applications/Margin.app")], me: me, strays: [], force: false))
+    check("registration: a missing app, duplicate build or repeated dispatch refusal still repairs the record",
+          Registration.needsRepair([], me: me, strays: [], force: false) &&
+          Registration.needsRepair(registered, me: me, strays: [registered[1]], force: false) &&
+          Registration.needsRepair([me], me: me, strays: [], force: true))
     // The executable's identity, read from a real file (in a temporary folder) as scripts/safari.sh swaps the bundle.
     let fm = FileManager.default
     let dir = fm.temporaryDirectory.appendingPathComponent("margin-bundle-\(UUID().uuidString)", isDirectory: true)

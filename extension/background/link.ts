@@ -1032,7 +1032,8 @@ export function createLink({
     heldReqs = []; // (this epoch's: the app decides again what it still wants of a new link)
     holding = false;
     note('dropped:', why);
-    setLast('dropped', why);
+    // stop() writes the final reason itself. Avoid racing it with a transient drop.
+    if (on) setLast('dropped', why);
     if (bye || !on) {
       gone();
       void Promise.resolve(session()?.remove(SESSION_KEY)).catch(() => {});
@@ -1419,10 +1420,12 @@ export function createLink({
     const before = got?.[APP_LINK_KEY];
     const was = before && typeof before === 'object' ? String(before.state ?? '?') + (before.why ? ` (${before.why})` : '') : 'none';
     if (before && typeof before === 'object') {
-      const wins = await Promise.resolve(api.windows?.getAll?.()).catch(() => null);
+      const off = before.state === 'off';
+      // Only a stored per-window drawing needs to be matched against live IDs.
+      const check = !off && before.drawn && typeof before.drawn === 'object' && Object.keys(before.drawn).length > 0;
+      const wins = check ? await Promise.resolve(api.windows?.getAll?.()).catch(() => null) : null;
       const ids = Array.isArray(wins) ? new Set(wins.map((w) => String(w?.id))) : null;
       const listed = (o: unknown) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {}).filter(([id]) => !ids || ids.has(id)));
-      const off = before.state === 'off';
       pageState = { state: off ? 'off' : 'reconnecting', epoch: null, at: Date.now(), drawn: off ? {} : listed(before.drawn), ...(!off && before.ownKeys === true ? { ownKeys: true } : {}), ...(!off && before.hosts === true ? { hosts: true } : {}) };
     }
     if (pageState.state !== 'off') writePageState(0);
@@ -1439,14 +1442,18 @@ export function createLink({
     settingsNow = options.settings ?? null;
     if (on || !enabled() || !isOwner()) return;
     on = true;
-    await readMeta();
-    const before = await readPageState();
+    const [, before] = await Promise.all([readMeta(), readPageState()]);
+    if (!on || !isOwner()) return;
     ensurePort();
+    // A preceding background may still be writing its final session record.
     const [kept, last] = await Promise.all([keptLink(), Promise.resolve(session()?.get(LAST_KEY)).then((g) => g?.[LAST_KEY], () => null)]);
+    if (!on || !isOwner()) return;
     note(`background started (kept link: ${kept ? 'yes' : 'no'}, page state before: ${before}, last stop: ${lastStop(last)})`);
     pingTimer = setInterval(() => { ping(); watch(); }, T.ping);
     ping();
     await link();
+    // Give the app the list of restored windows before the background repairs their tabs.
+    if (snapshotting) await snapshotting.catch(() => {});
   }
   function stop(why = 'turned off') {
     if (!on) return;
