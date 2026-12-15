@@ -33,6 +33,7 @@ extension Runner {
            "\(what); its log: \(copyLines(n, "priming done").last.map { String($0.suffix(120)) } ?? "nothing"); the current Space \(active(cid)) (Margin's \(marginSpace))")
     case .host(let t): host(t)
     case .show(let t, let ms): show(t, maxMs: ms)
+    case .selectDocument(let from, let to): selectDocument(from: from, to: to)
     case .trigger(let n): gate("Chameleon \(n)'s extra window"); triggerExtraWindow(n)
     case .wait(let secs, _):
       var left = secs
@@ -254,6 +255,53 @@ extension Runner {
     }
   }
 
+  private func occupiedSpace(pid: pid_t, document: Int) -> UInt64? {
+    let spaces = spacesOf(document)
+    guard spaces.count == 1, let space = spaces.first, space != marginSpace,
+          displaySpaces(containing: marginSpace).contains(where: { $0.id == space && $0.type == 4 && $0.pid == Int(pid) }),
+          !startFullScreen.contains(space), tilesOf(marginSpace).count == 1 else { return nil }
+    let tiles = tilesOf(space)
+    guard tiles.count == 1, (tileValues(tiles[0])["TileWindowID"] as? NSNumber)?.intValue == document else { return nil }
+    return space
+  }
+
+  // Exercise the same system notification as a swipe. No overview, global
+  // key or synthetic click. Both ends must be this part's own Chameleons.
+  private func selectDocument(from: Int, to: Int) {
+    let label = "follow Chameleon \(to) from Chameleon \(from) without a second switch"
+    gate(label)
+    let line = front()
+    guard let current = documentSpace else { return skip(label, "the shared-Space host is in use") }
+    guard let source = copyApp(from), let target = copyApp(to), let document = documentWindow,
+          let display = before.display, let uuid = CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())?.takeRetainedValue(),
+          (NSScreen.screens.count == 1 || (NSScreen.screensHaveSeparateSpaces && display == CFUUIDCreateString(nil, uuid)! as String)),
+          mainDisplay().contains(marginWindow.r), active(cid) == current, word(line, "page") == "shown",
+          occupiedSpace(pid: source.processIdentifier, document: document) == current else {
+      return step(label, false, "unverified starting document or display")
+    }
+    let destinations = windowsOf(target.processIdentifier).filter { $0.layer == 0 }.compactMap { w in
+      occupiedSpace(pid: target.processIdentifier, document: w.n).map { ($0, w.n) }
+    }
+    guard destinations.count == 1, let (space, number) = destinations.first, space != current else {
+      return step(label, false, "expected one separate occupied test Space")
+    }
+    gate(label)
+    guard !source.isTerminated, !target.isTerminated, active(cid) == current,
+          occupiedSpace(pid: target.processIdentifier, document: number) == space else {
+      return step(label, false, "the test destination changed")
+    }
+    setCurrent(cid, display as CFString, space)
+    let arrived = spin(3) { active(cid) == space && NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier }
+    spin(0.5)
+    guard arrived, let (page, f) = pageNow(), documentSpace == space, documentWindow == number,
+          word(f, "page") == "shown", f?.contains("last app:\(copy(to).id)") == true,
+          active(cid) == space, NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier else {
+      return step(label, false, "selection, focus or active Space disagrees")
+    }
+    let result = evaluate(Desired(target: .copy(to)), page: page)
+    step(label, result.ok, result.why)
+  }
+
   // Margin's page area and its front line now.
   func pageNow() -> (CGRect, String?)? { let f = front(); return rectIn(f, "page area").map { ($0, f) } }
   // The desired state, once: (ok, what's wrong or what's there, a signature of the state for the hold's stability).
@@ -269,7 +317,18 @@ extension Runner {
     // Accessibility's destroyed. A copy says which it closed.)
     let closed: Set<Int> = { if case .copy(let n) = d.target { return closedWindows(copyLog(n).split(separator: "\n").map(String.init)) }; return [] }()
     let preexisting = Set(before.realApps.first { $0.bundle == d.target.id }?.windows.map(\.n) ?? [])
-    var facts = BehaviourFacts(running: true, page: page, marginSpace: marginSpace, stripWidth: marginWindow.r.width, windows: all.map { w in
+    // A panel on a document must be visible above the exact live window,
+    // each in the same single-tile Space with Margin's base left alone.
+    if let space = documentSpace {
+      guard let panel = win(panelN), panel.pid == m.processIdentifier, panel.alpha > 0,
+            spacesOf(panel.n) == [space], space != marginSpace, spacesOf(marginWindow.n) == [marginSpace],
+            let document = documentWindow, all.contains(where: { $0.n == document && $0.on && $0.alpha > 0 }),
+            occupiedSpace(pid: pid, document: document) == space, active(cid) == space else {
+        return (false, "panel, document, owner or active Space disagrees", "unverified document")
+      }
+    }
+    let expectedSpace = documentSpace ?? marginSpace
+    var facts = BehaviourFacts(running: true, page: page, marginSpace: expectedSpace, stripWidth: marginWindow.r.width, windows: all.map { w in
       BehaviourWindow(n: w.n, frame: w.r, onScreen: w.on, visible: w.alpha > 0, spaces: w.spaces, inUserSpace: !w.spaces.filter(user.contains).isEmpty,
                       gone: !w.on && closed.contains(w.n), preexisting: preexisting.contains(w.n))
     })
@@ -288,7 +347,7 @@ extension Runner {
       let child = copyWindows(n, "attached strip window").last
       guard let child,
             let i = facts.windows.firstIndex(where: { $0.n == child }),
-            facts.windows[i].onScreen, facts.windows[i].visible, facts.windows[i].spaces == [marginSpace],
+            facts.windows[i].onScreen, facts.windows[i].visible, facts.windows[i].spaces == [expectedSpace],
             BehaviourRule.near(facts.windows[i].frame, wanted)
       else {
         let actual = all.first(where: { $0.n == child }).map { "\(rect($0.r)), on \($0.on), spaces \($0.spaces)" } ?? "missing"
@@ -298,7 +357,8 @@ extension Runner {
     }
     let j = BehaviourRule.judge(facts, BehaviourOutcome(framed: d.framed, auxiliary: d.auxiliary))
     var problems: [String] = []
-    if j.mains.count != 1 { problems.append("\(j.mains.count) main windows \(d.framed ? "inside" : "at") the page area \(rect(page)) in Margin's Space") }
+    if j.mains.count != 1 { problems.append("\(j.mains.count) main windows \(d.framed ? "inside" : "at") the page area \(rect(page)) in Space \(expectedSpace)") }
+    if documentSpace != nil, j.main?.n != documentWindow { problems.append("the page shows a different document") }
     let main = j.main
     let panelIndex = (panelN.flatMap { p in list.firstIndex { $0.n == p } }) ?? (big(m.processIdentifier).flatMap { b in list.firstIndex { $0.n == b.n } })
     if let main, let pi = panelIndex, let wi = list.firstIndex(where: { $0.n == main.n }), wi < pi { problems.append("its window #\(main.n) in front of Margin's panel") }

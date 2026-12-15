@@ -210,6 +210,19 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 `npm run test:screen` (tools/screen-tests/README.md): Margin hosting the behaviour test app, Chameleon, on the real window server, one scenario per behaviour class of docs/HOSTING-CORE.md plus check10's steps; opt-in, the person's own apps (`-- --real-apps`). Required before every install; never in CI. It refuses to start unless the Mac has been idle 180 s and isn't locked, prints its whole plan first, stops at the first sign of the person and puts everything back (Margin's defaults, the test apps removed, the starting Space). `-- --dry-run` prints the plan and touches nothing. Each part runs under a hard 10-minute limit; all the Chameleon parts take about half an hour. Many behaviour scenarios fail against today's engine: that's the baseline the reconciler turns green. Rule: a real-screen bug isn't fixed until its behaviour class exists in Chameleon, the stand-in world (`app/platforms/macos/shell/tests/behaviour-world.swift`) and the suite, and the suite fails without the fix. The behaviour scenarios are defined once for both worlds, in `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift`: one added there is played by the real-screen suite and by the off-screen stand-in tests (`host-behaviour-tests.swift`, `tools/app-tests/run.sh unit`) alike.
 
+### Following native full-screen apps on Mac
+
+- [ ] On macOS 27.3 or later run `npm run test:screen -- --part app-switching` on an idle Mac.
+  Check that both Chameleon documents occupy separate Spaces and that selecting either one
+  brings its exact tab and the controls together, with the app still receiving keys.
+- [ ] Launch two full-screen-capable apps from different Margin Spaces in one Margin window.
+  Switch between their actual thumbnails in Mission Control, swipe between them, then select
+  the Margin thumbnail. Check the sidebar selection, toolbar and keyboard focus. The last
+  selection should stay on Margin until you choose a tab or press the return card.
+- [ ] Repeat with the toolbar off and the sidebar on the right. Resize it, open a split,
+  return to a desktop window and quit. Check for gaps, stranded panels or changed insets.
+  Leave a second display and an unrelated document open and verify both keep their placement.
+
 ### Starting hosted apps on Mac
 
 - [ ] With a hosted app or Safari focused, press × on a tab, move slightly within the button and release.

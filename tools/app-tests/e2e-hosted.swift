@@ -406,6 +406,31 @@ func hostedScenario() async {
     acknowledge(resized)
     check("the resized launch is shown after WebKit draws at the right size",
           measured && resized.isShown && resized.panel.alphaValue == 1)
+
+    let home = resized.panel
+    let view = resized.webView
+    let root = home.contentView
+    let visits = await js(view, "window.__documentVisits = 1; return document.readyState;")
+    if let first = resized.prepareNativePanel(space: 900), first.ready(), first.attach(),
+       let second = resized.prepareNativePanel(space: 901), second.ready(), second.attach() {
+      if let stale = resized.prepareNativePanel(space: 902), stale.ready(), stale.attach() {
+        stale.dismiss()
+        check("a refused selection rolls the live interface back to the exact previous document",
+              resized.panel.windowNumber == second.number && resized.documentSpace == 901 &&
+              view.window === resized.panel && resized.panel.contentView === root)
+      } else { check("a temporary third document can prepare an empty panel", false) }
+      first.dismiss()
+      resized.spaceChanged()
+      check("late dismissal cannot detach the selected document or move the home window",
+            resized.panel.windowNumber == second.number && resized.documentSpace == 901 &&
+            resized.panel.contentView === root && view.window === resized.panel && home.parent === resized.window &&
+            !resized.panel.onADisplay && !home.onADisplay)
+      second.dismiss()
+      let remained = await js(view, "return window.__documentVisits === 1")
+      check("the same theme and renderer return to the home panel without a navigation",
+            visits != nil && remained as? Bool == true && resized.panel === home && resized.documentSpace == nil &&
+            view.window === home && view.superview === root && resized.isReady)
+    } else { check("the off-screen document panels are ready for handoff", false) }
   }
 
   // ---- the source changed: drawn ----

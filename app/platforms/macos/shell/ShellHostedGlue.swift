@@ -170,6 +170,24 @@ extension Shell {
     func wire(_ host: HostEngine, to session: HostedSession) {
         // (At quit the session waits for a copy's answer no longer than the engine's own quit does: its quitWait.)
         session.options.quitWait = host.options.quitWait
+        if host.options.processPlacement, host.options.directTiles, !options.harness,
+           ProcessInfo.processInfo.environment["MARGIN_INDEPENDENT_APPS"] != "0" {
+            session.confirmedNative = { [weak host] id, shell, tab in host?.confirmNative(id, shell: shell, tab: tab) }
+            host.makeNativePanel = { [weak self] number, space in
+                self?.marginWindows?.controllers.first { $0.number == number }?.prepareNativePanel(space: space)
+            }
+            host.nativeArrival = { [weak session, weak host] tab, id, commit in
+                guard let session, let host, let window = session.window(tab.window),
+                      window.number == host.marginWindow, window.isFullScreen else { return false }
+                return session.nativeArrival(tab, host: id, commit: commit)
+            }
+            host.nativeHome = { [weak session, weak host] tab, id in
+                guard let session, let host, let window = session.window(tab.window) as? MarginWindowController,
+                      window.number == host.marginWindow, session.nativeHome(tab, host: id) else { return false }
+                window.waitForReturnPress = true
+                return true
+            }
+        }
         host.requestSafariWindow = { [weak session] profile in await session?.requestSafariWindow(profile) }
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
@@ -319,6 +337,7 @@ extension Shell {
         // All panes active (PanesActive.swift): the split and the front app to the engine, its front process to the tap.
         windows.onPanesActive = { [weak self] scene in self?.host?.panesShown(scene) }
         windows.onFrontApp = { [weak self] pid in self?.host?.frontChanged(pid) }
+        windows.onSpaceChange = { [weak self] in self?.host?.nativeSpaceChanged() }
         windows.showSpace = { [weak self] window in self?.host?.showSpace(of: window) ?? false }
         windows.paneFronting = { [weak self] in self?.host?.paneFronting }
         windows.paneDelivery = { [weak self] in self?.host?.paneDelivery }
@@ -354,7 +373,7 @@ extension Shell {
         let own = ProcessInfo.processInfo.processIdentifier
         let windows = marginWindows?.controllers ?? []
         let hostedPids = Set(host?.hosts.values.map(\.pid) ?? [])
-        let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.window.isOnActiveSpace }
+        let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.onCurrentSpace() }
         let active = ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if active { rebindHostedKeys() }
         // (Which app took the front is said by its bundle id: 2026-11-17's log let go and held the keys again and again
@@ -413,7 +432,7 @@ extension Shell {
         }
         let front = Self.presenceFront(frontPid: pid, ownPid: ProcessInfo.processInfo.processIdentifier, hostedPids: hostedPids, hostedBundles: bundles,
                                        bundle: app?.bundleIdentifier, regular: app?.activationPolicy == .regular)
-        let shown = NSApp.isHidden ? [] : windows.filter { $0.window.isVisible && !$0.window.isMiniaturized && $0.window.isOnActiveSpace }.map(\.id)
+        let shown = NSApp.isHidden ? [] : windows.filter { $0.window.isVisible && !$0.window.isMiniaturized && $0.onCurrentSpace() }.map(\.id)
         // (Margin placing a hosted window: its own Space can leave the screen for a moment then, its doing.)
         let preparing = host?.hosts.values.contains { $0.phase == .preparing } ?? false
         hosted.presence(front: front, shown: shown, app: app?.bundleIdentifier, preparing: preparing)

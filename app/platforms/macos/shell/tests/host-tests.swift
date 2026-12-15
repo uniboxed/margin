@@ -1827,6 +1827,241 @@ func hostTests() {
         e.options.directTiles = true
         return (w, e, url)
     }
+    final class Interface {
+        var visits: [HostEngine.NativeTab] = []
+        var attached: [Int: UInt64] = [:]
+        var refuse = false
+        var refuseCommit = false
+        var interrupted: (() -> Void)?
+        var seq = 50000
+        var home = 0
+
+        func connect(_ w: FakeHostWorld, _ e: HostEngine) {
+            e.makeNativePanel = { shell, space in
+                guard !self.refuse, shell == FakeHostWorld.marginWindow else { return nil }
+                self.seq += 1
+                let number = self.seq
+                w.serverSpaces[number] = [space]
+                return HostEngine.NativePanel(number: number, ready: {
+                    self.interrupted?()
+                    return true
+                }, attach: {
+                    self.attached[number] = space
+                    return true
+                }, dismiss: {
+                    self.attached[number] = nil
+                    w.serverSpaces[number] = nil
+                })
+            }
+            e.nativeArrival = { tab, _, commit in
+                if commit && self.refuseCommit { return false }
+                if commit { self.visits.append(tab) }
+                return !self.refuse
+            }
+            e.nativeHome = { _, _ in self.home += 1; return true }
+        }
+    }
+    let aTab = HostEngine.NativeTab(window: 4, item: "t-first")
+    let bTab = HostEngine.NativeTab(window: 4, item: "t-second")
+    do {
+        let (w, e, url) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        let first = open(e, textEdit)
+        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
+        let second = open(e, notes)
+        e.confirmNative(notes.id, shell: FakeHostWorld.marginWindow, tab: bTab)
+        check("two occupied native Spaces, no split or empty return Space",
+              first == .shown(textEdit.id, placed: true) && second == .shown(notes.id, placed: true) &&
+              w.directMoves == 0 && w.tiles.count == 3 && w.tiles.values.allSatisfy { $0.count == 1 } &&
+              ui.attached.count == 1 && w.directBaseWidth == nil, "\(w.calls)")
+        if let a = e.hosts[textEdit.id]?.native?.tile, let b = e.hosts[notes.id]?.native?.tile {
+            check("a native reservation belongs only to the exact document, including in the crash record",
+                  w.reserved(space: a.source) == edges && w.reserved(space: b.source) == edges &&
+                  w.reserved(space: a.space) == .zero && HostMarker.read(url)?.windows.contains(where: {
+                      $0.documentSpace == a.source && $0.documentTile == a.tile && $0.tile == nil
+                  }) == true)
+            w.appModal[e.hosts[textEdit.id]!.pid] = 777
+            let was = w.calls.count
+            _ = hostRun { await e.show(textEdit.id) }
+            check("a parked app's prompt cannot displace the current panel on a sidebar selection",
+                  e.shown == notes.id && Array(ui.attached.values) == [b.source] && w.current == b.source &&
+                  !w.calls.dropFirst(was).contains { $0.hasPrefix("current ") }, "\(w.calls.dropFirst(was))")
+            w.appModal[e.hosts[textEdit.id]!.pid] = nil
+            let before = w.calls.count
+            w.current = a.source
+            ui.refuseCommit = true
+            hostRun { await e.followNativeSelection() }
+            check("a stale library selection leaves the other document and its controls intact",
+                  ui.visits.isEmpty && e.shown == notes.id && Array(ui.attached.values) == [b.source] &&
+                  e.hosts[textEdit.id]?.direct == nil)
+            ui.refuseCommit = false
+            hostRun { await e.followNativeSelection(); await e.followNativeSelection() }
+            e.poll()
+            check("a system selection follows the original document once, without another switch, transfer or activation",
+                  e.shown == textEdit.id && ui.visits == [aTab] && Array(ui.attached.values) == [a.source] &&
+                  e.hosts[notes.id]?.phase == .parked && w.current == a.source && w.directMoves == 0 &&
+                  !w.calls.dropFirst(before).contains { $0.hasPrefix("current ") || $0.hasPrefix("frontmost ") || $0.hasPrefix("activate ") },
+                  "\(w.calls.dropFirst(before)) \(ui.visits)")
+            let p = CGRect(x: 8, y: 75, width: 1228, height: 899)
+            let resized = hostRun { await e.pageRectChanged(placed(p)) }
+            check("resize applies the right sidebar and toolbar to the document only",
+                  resized == true && w.bounds(window: a.document) == p && w.reserved(space: b.source) == edges &&
+                  w.reserved(space: a.space) == .zero, "\(w.calls)")
+            let notesPID = e.hosts[notes.id]!.pid
+            w.front = notesPID
+            w.focused[notesPID] = b.document + 100
+            let count = w.calls.count
+            let again = hostRun { await e.show(notes.id) }
+            check("switching between confirmed apps goes straight to its one destination",
+                  again == .shown(notes.id, placed: true) && w.current == b.source &&
+                  w.calls.dropFirst(count).filter { $0.hasPrefix("current ") } == ["current \(b.source)"] &&
+                  w.directMoves == 0 && Array(ui.attached.values) == [b.source], "\(w.calls.dropFirst(count))")
+            check("a frontmost app with another window focused still receives the exact selection",
+                  w.calls.dropFirst(count).contains("activate \(notesPID) \(b.document)") &&
+                  !w.calls.dropFirst(count).contains("frontmost \(notesPID)"), "\(w.calls.dropFirst(count))")
+            w.current = b.space
+            hostRun { await e.followNativeSelection() }
+            check("selecting Margin leaves the document parked, with no jump back",
+                  ui.home == 1 && e.shown == nil && w.current == b.space && ui.attached.isEmpty)
+            w.current = a.source
+            hostRun { await e.followNativeSelection() }
+            check("returning from the shell accepts the same occupied Space", e.shown == textEdit.id && ui.visits == [aTab, aTab])
+            hostRun { await e.parkShown(why: "local page") }
+            check("a local page takes the interface back to Margin", w.current == a.space && ui.attached.isEmpty)
+        } else { check("independent app registration survived parking", false, "\(w.calls)") }
+        hostRun { await e.quitAll() }
+        check("quit gives back all reservations and removes the last panel", ui.attached.isEmpty &&
+              w.reservation.values.allSatisfy(\.isZero) && clean(w), "\(w.calls)")
+    }
+    for change in ["desktop", "overview", "display", "shell", "reused", "replacement", "shared", "prompt", "modal",
+                   "unknown", "interrupted", "noTab", "reservation"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        guard let h = e.hosts[textEdit.id], let d = h.native?.tile else { check("native host for \(change)", false); continue }
+        if change != "noTab" { e.confirmNative(h.id, shell: d.shell, tab: aTab) }
+        hostRun { await e.parkShown(why: "a local page") }
+        w.current = d.source
+        switch change {
+        case "desktop": w.current = FakeHostWorld.desktop
+        case "overview": w.current = 999_999
+        case "display": w.otherDisplay.insert(d.source)
+        case "shell": w.tileWindow[d.base] = 973
+        case "reused": w.apps[h.pid]?.launchedAt = 80000
+        case "replacement": w.tileWindow[d.tile] = 900
+        case "shared": w.tiles[d.source]?.append(333)
+        case "reservation": w.reservation[d.source] = SlotEdges(left: 77)
+        case "prompt":
+            w.showSheet(h.window)
+            w.sheetOn[h.window] = w.question(pid: h.pid, over: h.window, role: "AXSheet").1
+        case "modal": w.appModal[h.pid] = w.question(pid: h.pid, over: h.window, role: "AXDialog").1
+        case "unknown": w.fail.insert("ax")
+        case "interrupted": ui.interrupted = { w.current = FakeHostWorld.desktop }
+        default: break
+        }
+        let count = w.calls.count
+        hostRun { await e.followNativeSelection() }
+        check("ignore an unconfirmed native selection (\(change))", e.shown == nil && ui.visits.isEmpty &&
+              ui.attached.isEmpty && w.serverSpaces.isEmpty && !w.calls.dropFirst(count).contains { $0.hasPrefix("current ") },
+              "\(w.calls.dropFirst(count)) \(ui.visits)")
+    }
+    do {
+        let (w, e, url) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        let p = CGRect(x: 300, y: 41, width: 1204, height: 933)
+        _ = hostRun { await e.pageRectChanged(placed(p)) }
+        let recorded = HostMarker.read(url)?.windows.first?.documentInsets
+        check("a committed resize records its reservation for recovery", recorded == [300, 8, 8, 8], "\(String(describing: recorded))")
+        let left = CGRect(x: 276, y: 41, width: 610, height: 933)
+        let right = CGRect(x: 894, y: 41, width: 610, height: 933)
+        let extra = HostExtra(target: notes, role: .pane, rect: right)
+        hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [extra], in: placed(page), marginWindow: 1, marginSpace: 100) }
+        let a = window(w, "com.apple.TextEdit"), b = window(w, "com.apple.Notes")
+        check("opening a split brings both panes and the controls back into the same Space",
+              w.spaces(window: a) == [100] && w.spaces(window: b) == [100] && w.current == 100 &&
+              w.bounds(window: a) == left && w.bounds(window: b) == right && ui.attached.isEmpty &&
+              w.reservation.values.allSatisfy(\.isZero) && w.directMoves == 0, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
+        let doc = window(w, "com.apple.TextEdit")
+        w.marginLeavesFullScreen()
+        let windowed = page.insetBy(dx: 68, dy: 40)
+        _ = hostRun { await e.open(app: textEdit, in: placed(windowed), marginWindow: 1, marginSpace: 1) }
+        check("returning to a desktop releases only the app's own reservation and keeps the same window",
+              w.spaces(window: doc) == [1] && w.bounds(window: doc) == windowed && ui.attached.isEmpty &&
+              w.reservation.values.allSatisfy(\.isZero) && e.hosts[textEdit.id]?.native == nil, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for change in ["other window", "reservation", "sheet", "reused process", "split"] {
+        let (w, e, url) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        guard let h = e.hosts[textEdit.id], let d = h.native?.tile else { check("native recovery fixture", false); continue }
+        let other = SlotEdges(left: 65)
+        switch change {
+        case "reservation": w.reservation[d.source] = other
+        case "sheet": w.sheetOn[h.window] = h.window + 100
+        case "reused process": w.apps[h.pid]?.launchedAt = 80000
+        case "split": w.tiles[d.source]?.append(333)
+        default:
+            w.wins[9912] = .init(pid: h.pid, spaces: [1])
+            w.apps[h.pid]?.windows.append(9912)
+        }
+        w.wins[FakeHostWorld.marginWindow] = nil
+        let next = HostEngine(system: w, marker: url, pid: 2)
+        next.options.processPlacement = true
+        hostRun { await next.recover() }
+        let expected: SlotEdges = change == "reservation" ? other : ["sheet", "other window"].contains(change) ? .zero : edges
+        check("crash recovery respects a surviving document (\(change))",
+              w.reserved(space: d.source) == expected && w.tiles[d.source]?.first == d.tile &&
+              !w.calls.contains("fullScreen false \(h.window)") && w.apps[h.pid] != nil, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
+        guard let d = e.hosts[textEdit.id]?.native?.tile else { check("mixed placement fixture", false); return }
+        ui.refuse = true
+        _ = open(e, notes)
+        ui.refuse = false
+        w.current = d.source
+        ui.interrupted = { w.current = d.space }
+        hostRun { await e.followNativeSelection() }
+        check("a cancelled arrival leaves the shell pair in place", e.shown == notes.id && w.directMoves == 1 &&
+              ui.visits.isEmpty && ui.attached.isEmpty, "\(w.calls)")
+        ui.interrupted = nil
+        w.current = d.source
+        hostRun { await e.followNativeSelection() }
+        check("a confirmed arrival parks a previous shell pair only after its panel was verified",
+              e.shown == textEdit.id && w.current == d.source && ui.visits == [aTab] &&
+              w.tiles[d.space] == [d.base] && Array(ui.attached.values) == [d.source], "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.refuse = true
+        ui.connect(w, e)
+        let result = open(e, textEdit)
+        check("if the controls cannot attach, undo the reservation before falling back to the verified pair",
+              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.native == nil && w.directMoves == 1 &&
+              w.reservation.allSatisfy { $0.key == FakeHostWorld.marginSpace || $0.value.isZero }, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("panel fallback releases cleanly", clean(w))
+    }
     do {
         let first: [String: Any] = ["id64": 100, "type": 4]
         let second: [String: Any] = ["id64": 200, "type": 4, "pid": 42]

@@ -40,7 +40,9 @@ today's engine: that's the baseline stage 3 (the reconciler) turns green.
   (MarginDevHooks, MarginPrepareBrowser, MarginResumeLast, MarginFront, the theme's settings) as they were, Margin
   opened again with `--background` if it was running, the starting Space made current and read back (three tries),
   the pointer back, the modifiers checked released.
-- Only window-server write: making Margin's Space or the starting Space current again.
+- Window-server writes select Margin's Space or restore the starting Space. The app-switching
+  part can also select a live Chameleon document on display 1, after verifying the two
+  test processes, app-owned tiles, display and starting selection. It never opens the overview.
 
 ## Chameleon (`apps/Chameleon`)
 

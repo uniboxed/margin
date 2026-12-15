@@ -295,7 +295,7 @@ extension Shell {
     // Where the person is as a link from another app comes (LinkFront.swift): in Margin when one of its windows is on
     // the active Space and they were in Margin or an app it shows there; and the display area they're on.
     func linkFacts() -> LinkFacts {
-        let onScreen = marginWindows?.controllers.contains { $0.window.isVisible && $0.window.isOnActiveSpace } ?? false
+        let onScreen = marginWindows?.controllers.contains { $0.window.isVisible && $0.onCurrentSpace() } ?? false
         let shown = Set((host?.visible.keys).map { keys in keys.compactMap { host?.hosts[$0]?.pid } } ?? [])
         return LinkFacts(front: linkFront.front(marginOnScreen: onScreen, shownApps: shown), area: LinkFront.area())
     }

@@ -127,6 +127,7 @@ final class MarginPanel: NSPanel {
     static let behavior: NSWindow.CollectionBehavior = [.fullScreenAuxiliary, .ignoresCycle]
     var harness = false
     var allowKey = false
+    var followsDocument = false
     weak var base: MarginWindow?
     // Where a press moves the window (the theme's <m-drag-region>s), top left in the content.
     var dragRegions: [CGRect] = []
@@ -169,7 +170,7 @@ final class MarginPanel: NSPanel {
     }
 
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        harness ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        harness || followsDocument ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {

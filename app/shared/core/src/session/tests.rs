@@ -647,6 +647,10 @@ impl LibraryView for Rc<TestLibrary> {
 }
 
 impl LibraryEdit for Rc<TestLibrary> {
+    fn select_arrived(&self, window: i64, item: &str) -> bool {
+        self.lib.select_arrived(window, item)
+    }
+
     fn perform(&self, action: &str, payload: &Object) -> Performed {
         (**self).perform(action, payload)
     }

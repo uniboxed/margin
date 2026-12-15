@@ -51,8 +51,12 @@ func ask(_ info: [String: String], answer: String, within: Double = 8) -> String
 // Margin's two windows as its dev hook says them: `window`, the full-screen base that owns its Space; `panel`, its UI.
 nonisolated(unsafe) var baseN: Int?
 nonisolated(unsafe) var panelN: Int?
+nonisolated(unsafe) var documentSpace: UInt64?
+nonisolated(unsafe) var documentWindow: Int?
 func front() -> String? {
   let line = ask(["say": "front"], answer: "dev hook: front:")
+  documentSpace = word(line, "documentSpace").flatMap(UInt64.init).flatMap { $0 == 0 ? nil : $0 }
+  documentWindow = word(line, "hosted").flatMap(Int.init)
   if let w = match(line, #"window (\d+),"#).flatMap({ Int($0[0]) }) { baseN = w }
   if let p = match(line, #"panel (\d+) \("#).flatMap({ Int($0[0]) }) { panelN = p }
   return line

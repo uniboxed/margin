@@ -818,6 +818,10 @@ impl LibraryView for LibraryRef {
 }
 
 impl LibraryEdit for LibraryRef {
+    fn select_arrived(&self, window: i64, item: &str) -> bool {
+        crate::data::library(self.0).is_some_and(|l| l.select_arrived(window, item))
+    }
+
     // SAFETY: as the reads'. The perform calls out (the env, its observers: Swift's, which draw Margin's windows again
     // and may call the session and the library back; then its requests to the sink, this session), holding nothing.
     fn perform(&self, action: &str, payload: &Map<String, Value>) -> Performed {

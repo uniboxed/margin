@@ -48,7 +48,8 @@ func plan(_ p: Part) {
       print("  close-asks: rows closed through Margin's dev hook only (`ui tab.close`); Accessibility presses ONLY in a Chameleon copy's own windows (its question's Save / Don't Save / Cancel buttons, by their identifiers, and its own close button to put it back); a copy whose question holds its quit is force-quit (the suite's own test app); its own defaults get NSQuitAlwaysKeepsWindows NO (put back with them)")
     }
   }
-  print("  window-server writes: none, except making Margin's Space or the starting Space current again (as check10)")
+  let selection = p.name == "app-switching" ? ", or a verified Chameleon document on display 1" : ""
+  print("  window-server writes: select Margin's Space or restore the starting Space\(selection)")
   for s in p.scenarios {
     print("  SCENARIO \(s.name): \(s.title)\(s.copies.isEmpty ? "" : " [Chameleon \(s.copies.map(String.init).joined(separator: ", "))]")")
     for (i, st) in s.steps.enumerated() { print("    \(i + 1). \(st.text)") }

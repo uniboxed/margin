@@ -10,7 +10,7 @@ enum Target: Equatable {
 }
 // The design's desired state for a shown app (docs/HOSTING-CORE.md, principle 3), read from the window server:
 // exactly one main window at the page area (full screen as a member of Margin's Space, or a window placed there), on
-// screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; no strip; nothing of the app over
+// screen in the verified Space under Margin's panel; no leftover in any user Space; no strip; nothing of the app over
 // the sidebar in front of Margin's panel. `framed`: the app can't fill the page (a fixed size): its main window inside
 // the page area is enough. `auxiliary`: small windows of its own allowed beside it (never over the sidebar).
 struct Desired: Equatable {
@@ -24,7 +24,7 @@ struct Desired: Equatable {
   var settles: (String, Double)? = nil
   static func == (a: Desired, b: Desired) -> Bool { a.target == b.target && a.framed == b.framed && a.auxiliary == b.auxiliary && a.attachedStrip == b.attachedStrip && a.clippedStrip == b.clippedStrip && a.settles?.0 == b.settles?.0 && a.settles?.1 == b.settles?.1 }
   var text: String {
-    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in Margin's Space only, under Margin's panel; no leftover in any user Space; \(clippedStrip ? "title row aligned with the page" : attachedStrip ? "only its attached toolbar row" : "no strip"); the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
+    "\(target.text): one main window \(framed ? "inside" : "at") the page area, on screen, in the same Space as Margin's panel and under it; no leftover in any user Space; \(clippedStrip ? "title row aligned with the page" : attachedStrip ? "only its attached toolbar row" : "no strip"); the sidebar never covered\(auxiliary ? "; its auxiliary window allowed if not over the sidebar" : "")"
   }
 }
 enum Expect: Equatable {
@@ -64,6 +64,7 @@ enum Step: Equatable {
   case setSwitches(Int, [String: String])
   case prime(Int)
   case host(Target)
+  case selectDocument(from: Int, to: Int)
   case show(Target, maxMs: Int?)                  // a switch to an item already prepared (its time asserted if given)
   case trigger(Int)                               // the copy's extra window, asked by its notification
   case wait(Double, String)
@@ -137,6 +138,7 @@ enum Step: Equatable {
     case .setSwitches(let n, let s): return "Chameleon \(n)'s switches: \(s.isEmpty ? "none" : s.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))"
     case .prime(let n): return "prime Chameleon \(n)'s restored windows: open it on its own (its windows on screen, its full-screen ones in Spaces of their own), let it quit keeping them; back to Margin's Space"
     case .host(let t): return "host \(t.text) through Margin's dev hook (`app \(t.id)`); wait for shown, window mode or failure (30 s)"
+    case .selectDocument(let from, let to): return "select Chameleon \(to)'s existing full-screen Space from \(from)'s on display 1, verify Margin follows"
     case .show(let t, let ms): return "show \(t.text) again (a switch)\(ms.map { ": switched in \($0) ms or less" } ?? "")"
     case .trigger(let n): return "ask Chameleon \(n) for an extra window (its notification, no permission)"
     case .wait(let s, let why): return "wait \(Int(s)) s (\(why))"
@@ -238,7 +240,12 @@ func behaviour(_ b: BehaviourScenario) -> Scenario {
     case .expectDocument: return [.expect(.said(n, "chose document ")), .expect(.desired(Desired(target: .copy(n))))]
     case .showPlain: return [.show(.copy(plainCopy), maxMs: nil)]
     case .wait(let secs, let why): return [.wait(secs, why)]
-    case .expectRunning: return [.expect(.running(.copy(n), true))]
+    case .expectRunning:
+      var steps: [Step] = [.expect(.running(.copy(n), true))]
+      if b.name == "switch-fullscreen" {
+        steps += [.selectDocument(from: plainCopy, to: n), .selectDocument(from: n, to: plainCopy)]
+      }
+      return steps
     case .showAgain(let ms): return [.show(.copy(n), maxMs: ms)]
     case .askExtraWindow: return [.trigger(n)]
     case .holdDesired(let secs):

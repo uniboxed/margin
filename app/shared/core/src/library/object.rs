@@ -719,6 +719,20 @@ impl crate::session::LibraryView for Library {
 /// The session's edits (step 4 part 7): the perform, its requests given to the sink inside it, the outcome as the
 /// session reads it (a refusal with no words: "refused", as Library.swift's `LibraryOutcome` had it).
 impl crate::session::LibraryEdit for Library {
+    fn select_arrived(&self, window: i64, item: &str) -> bool {
+        // Use activateTab's complete selection rules, including the item's current space.
+        // Only apply the changes. Its hosting request has already been fulfilled.
+        let payload = serde_json::json!({ "windowId": window, "tabId": item });
+        let state = self.state();
+        let outcome = actions::perform(&state, "activateTab", &payload, self.host.env(), &*self.compare);
+        drop(state);
+        if !outcome.ok || outcome.result["shown"] != item {
+            return false;
+        }
+        self.commit(&outcome.changes);
+        true
+    }
+
     fn perform(&self, action: &str, payload: &Map<String, Value>) -> crate::session::Performed {
         Library::perform(self, action, &Value::Object(payload.clone())).session()
     }
