@@ -34,6 +34,8 @@ extension Runner {
     case .host(let t): host(t)
     case .show(let t, let ms): show(t, maxMs: ms)
     case .selectDocument(let from, let to): selectDocument(from: from, to: to)
+    case .selectedCopy(let n): selectedCopy(n)
+    case .closeParked(let n, let shown): closeParked(n, shown: shown)
     case .trigger(let n): gate("Chameleon \(n)'s extra window"); triggerExtraWindow(n)
     case .wait(let secs, _):
       var left = secs
@@ -255,6 +257,60 @@ extension Runner {
     }
   }
 
+  // Save the exact row while it is selected. Looking up a parked item by
+  // showing it again would turn the background close into a foreground one.
+  private func selectedCopy(_ n: Int) {
+    let label = "Chameleon \(n) selected with the same process, tab and key window"
+    gate(label)
+    guard let a = copyApp(n), a.bundleURL?.resolvingSymlinksInPath().path == URL(fileURLWithPath: copy(n).installed).resolvingSymlinksInPath().path,
+          let (page, f) = pageNow(), word(f, "page") == "shown", f?.contains("last app:\(copy(n).id)") == true,
+          let w = documentWindow, win(w)?.pid == a.processIdentifier,
+          let item = shownItem(layoutLine()), item != "none", Int(item) == nil,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == a.processIdentifier else {
+      return step(label, false, "unverified app, shown tab, window or focus")
+    }
+    let state = copyState(n)
+    let result = evaluate(Desired(target: .copy(n)), page: page)
+    let original = switchCopies[n]
+    let same = original.map { !$0.app.isTerminated && $0.app.processIdentifier == a.processIdentifier &&
+      $0.item == item && $0.window == w && $0.space == documentSpace } ?? true
+    let ok = result.ok && same && state?.active == true && state?.key == w
+    step(label, ok, "\(result.why), same \(same), \(stateText(state))")
+    if ok && original == nil { switchCopies[n] = (a, item, w, documentSpace) }
+  }
+
+  // Only Margin gets to close this copy. Regular harness cleanup can quit a
+  // leftover process, so the verdict must be recorded before any cleanup.
+  private func closeParked(_ n: Int, shown: Int) {
+    let label = "close parked Chameleon \(n) while \(shown) keeps focus"
+    gate(label)
+    guard let target = switchCopies[n], let selected = switchCopies[shown], target.item != selected.item,
+          shownItem(layoutLine()) == selected.item, !target.app.isTerminated, !selected.app.isTerminated,
+          copyApp(n)?.processIdentifier == target.app.processIdentifier,
+          NSWorkspace.shared.frontmostApplication?.processIdentifier == selected.app.processIdentifier,
+          active(cid) == (selected.space ?? marginSpace) else {
+      return step(label, false, "unverified background tab or selection")
+    }
+    let resigns = copySaid(shown, "resignedKey \(selected.window)")
+    let pid = target.app.processIdentifier
+    let said = ask(["ui": "tab.close", "arg": target.item], answer: "dev hook: ui tab.close:")
+    let gone = spin(10) {
+      guard copyApp(n) == nil, kill(pid, 0) == -1, errno == ESRCH else { return false }
+      guard let space = target.space else { return true }
+      let current = fullScreenSpaces()
+      return current.contains(self.marginSpace) && !current.contains(space)
+    }
+    let survivors = switchCopies.allSatisfy { i, held in
+      i == n || (!held.app.isTerminated && copyApp(i)?.processIdentifier == held.app.processIdentifier)
+    }
+    let kept = copySaid(shown, "resignedKey \(selected.window)") == resigns &&
+      NSWorkspace.shared.frontmostApplication?.processIdentifier == selected.app.processIdentifier &&
+      active(cid) == (selected.space ?? marginSpace)
+    step(label, said?.contains("dispatched: true") == true && gone && survivors && kept,
+         "quit \(gone), survivors \(survivors), focus \(kept), \(said.map { String($0.suffix(80)) } ?? "no answer")")
+    if gone { switchCopies[n] = nil }
+  }
+
   private func occupiedSpace(pid: pid_t, document: Int) -> UInt64? {
     let spaces = spacesOf(document)
     guard spaces.count == 1, let space = spaces.first, space != marginSpace,
@@ -271,7 +327,13 @@ extension Runner {
     let label = "follow Chameleon \(to) from Chameleon \(from) without a second switch"
     gate(label)
     let line = front()
-    guard let current = documentSpace else { return skip(label, "the shared-Space host is in use") }
+    guard let current = documentSpace else {
+      guard word(line, "documentSpace") == "0", word(line, "page") == "shown",
+            let document = documentWindow, spacesOf(document) == [marginSpace] else {
+        return step(label, false, "could not verify the shared-Space host")
+      }
+      return skip(label, "the shared-Space host is in use")
+    }
     guard let source = copyApp(from), let target = copyApp(to), let document = documentWindow,
           let display = before.display, let uuid = CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())?.takeRetainedValue(),
           (NSScreen.screens.count == 1 || (NSScreen.screensHaveSeparateSpaces && display == CFUUIDCreateString(nil, uuid)! as String)),

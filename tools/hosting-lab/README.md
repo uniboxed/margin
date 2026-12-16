@@ -202,6 +202,51 @@ not establish that a physical click or key will reach the right document. The co
 also retains an occupied background Space, so a clean run would still leave a separate
 single-Space design problem.
 
+### Three through five full-height documents, 2026-12-16
+
+On 27.3 (26C62), a separate disposable fixture placed a host and up to five
+independent Chameleon apps on one full-screen Space. The host occupied the first
+tile. The divider resized the leading pair only. Cycling each document through
+the second tile, then checking the physical frame, let multiple documents occupy
+the same 2292 × 1390 page below a toolbar on display 1. Admission still went
+through temporary full-screen Spaces and the desktop.
+
+After setup the three-, four- and five-app runs completed 9, 20 and 20 timed
+selections respectively without a reported active Space change. The five-app
+run measured 16.6 ms median to focus, 32.0 ms to verify pointer targets and
+42.1 ms to receive a directed test key. These cumulative fixture timings exclude
+first paint and admission. The membership checks did not inspect overview previews.
+
+**Release failed.** Closing a parked document independently left a placeholder
+even when its process reported leaving full screen. Keeping the process alive
+or disabling the fixture's close animation did not fix it. Moving a live document
+into a temporary inactive helper before exit restored the original frame and
+preserved the current Space in the five-app run. During those four removals,
+the selected guest lacked focus in 24 of 40 intermediate samples and one pointer
+check failed. A final refocus would hide that regression.
+
+All test Spaces were removed. Recovery of an inactive fixture whose windows
+are all known and gone is unsuitable for a live Space with surviving documents.
+The expanded tile experiment is disabled and absent from Margin. Reconsider it
+only after proving spontaneous close, process death, prompt cancellation, exit
+and host crash without lost input or residual Spaces. The release check must
+include intermediate focus and pointer routing as well as final membership.
+
+### Five ordinary documents, 2026-12-16
+
+Five fresh single-window accessory apps shared the temporary full-screen host
+without extra guest Spaces. Each stopped at 2292 × 1287 when asked for
+2292 × 1390 at (260, 42). The desktop's usable area ended at y = 1330.
+The 103-point loss is specific to this display and configuration.
+
+At the reduced height, 24 selections passed. After selection 20 the third app
+quit with the fifth selected. The fixture checked focus, frames, pointer targets
+and directed input before continuing with four survivors. No active Space
+changes were reported during placement or switching. A system overlay blocked
+the first run. The repeat checked the window beneath Notification Center at the
+upper-right corner. Both runs restored both displays and exited all test apps.
+The full-height check still failed. A smaller rectangle does not qualify.
+
 ## Decision
 
 Keep ordinary placement experimental. Do not trade the current full height for a blank strip or

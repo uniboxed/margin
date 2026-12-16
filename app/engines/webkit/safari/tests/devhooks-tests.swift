@@ -49,6 +49,15 @@ func devHooksTests() {
         check("dev hook: host, on: asked of the shell, the address never in the line", line.contains("refused: not in the fake") && !line.contains("example") && world.hosted == ["url"], line)
         let forget = hooks.heard(.host, ["forget": "test", "apps": "com.example.a,bad/id"])
         check("dev hook: host forget: only bundle ids handed on", forget.contains("host forget test items") && world.hosted.last == "forget com.example.a", "\(world.hosted)")
+        check("dev hook: an invalid app filter cannot turn into a web cleanup",
+              hooks.heard(.host, ["forget": "test", "apps": "bad/id"]).contains("refused") && world.hosted.last == "forget com.example.a")
+        let copy: Set<String> = ["test.margin.chameleon.2"]
+        check("dev hook: app cleanup leaves other apps and local web tabs intact",
+              DevHooks.testItem(["target": ["bundleId": "test.margin.chameleon.2"]], apps: copy) &&
+              !DevHooks.testItem(["target": ["bundleId": "test.margin.pane"]], apps: copy) &&
+              !DevHooks.testItem(["url": "http://localhost:8080"], apps: copy) &&
+              !DevHooks.testItem(["url": "https://example.com"], apps: copy) &&
+              DevHooks.testItem(["url": "https://example.com"], apps: []))
         check("dev hook: host key: the palette's key and a press outside only", hooks.heard(.host, ["key": "palette"]).contains("host key palette") && hooks.heard(.host, ["key": "close"]).contains("host key close")
               && hooks.heard(.host, ["key": "quit"]).contains("refused: no such key") && world.hosted.suffix(2) == ["key palette", "key close"], "\(world.hosted)")
         check("dev hook: host sidebar: a width in points, within reason", hooks.heard(.host, ["sidebar": "300"]).contains("host sidebar 300") && hooks.heard(.host, ["sidebar": "9000"]).contains("refused: not a width")

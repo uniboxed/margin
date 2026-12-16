@@ -13,9 +13,15 @@ On display 1 with 27.3 (26C62), ordinary placement lost 103 points of height. Th
 [single-Space prototype](../tools/hosting-lab/README.md#joining-a-native-full-screen-document)
 kept full height through four layouts and three round trips to a local surface. Asking the guest
 to exit first made its desktop current. In a [follow-up experiment](../tools/hosting-lab/README.md#separating-and-exchanging-native-documents)
-the shell expanded first and the document returned to its desktop in the background. The current
-production tile path remains until a second native document can take the first one's place without
-a desktop jump, extra Space, input obstruction or hidden prompt.
+the shell expanded first and the document returned to its desktop in the background.
+
+The [three-to-five-document experiments](../tools/hosting-lab/README.md#three-through-five-full-height-documents-2026-12-16)
+preserved full height while switching. Independent closure left placeholders, and controlled
+release interrupted focus. Keep eligible documents in their own occupied Spaces on the
+[27.3 route](../decisions/2026-12-15-occupied-app-spaces.md) until a single Space can survive
+an unexpected guest exit and preserve input throughout release. This leaves extra entries in
+Mission Control. A warm selection can hand the existing controls directly from one verified
+document to another without visiting the base window.
 
 ## The user experience
 

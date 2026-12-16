@@ -42,10 +42,22 @@ struct Pane {
     pending: Option<Claim>,
 }
 
+/// An admitted document can stay in its destination while another is shown.
+/// A fresh generation distinguishes successive admissions of the same guest.
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+struct Resident {
+    at: Destination,
+    guest: Guest,
+    generation: u64,
+}
+
 #[derive(Debug, Default)]
 pub struct Presentations {
     serial: u64,
     windows: BTreeMap<u64, BTreeMap<u32, Pane>>,
+    // Index by native window number to block reuse until the exact owner
+    // releases it. Never authorize a release by the number alone.
+    residents: BTreeMap<u32, Resident>,
 }
 
 impl Presentations {
@@ -61,23 +73,63 @@ impl Presentations {
     }
 
     pub fn close(&mut self, lifetime: u64) {
-        self.windows.remove(&lifetime);
+        if self.windows.remove(&lifetime).is_some() && !self.residents.is_empty() {
+            self.residents.retain(|_, resident| resident.at.lifetime != lifetime);
+        }
+    }
+
+    fn available(&self, at: Destination, guest: Guest, admitting: bool) -> bool {
+        if guest.launch == 0 || guest.pid == 0 || guest.window == 0 || !self.windows.contains_key(&at.lifetime) {
+            return false;
+        }
+        if let Some(resident) = self.residents.get(&guest.window) {
+            // Admission already checked all panes. No competing reservation can
+            // succeed while this owner holds the window, so warm selection is a lookup.
+            return !admitting && resident.at == at && resident.guest == guest;
+        }
+        for (&lifetime, panes) in &self.windows {
+            for (&id, pane) in panes {
+                let other = (lifetime, id) != (at.lifetime, at.pane);
+                if !other && !admitting {
+                    continue;
+                }
+                if [pane.shown, pane.pending].iter().flatten().any(|claim| {
+                    // An old incarnation must be retired before admitting a reused number.
+                    (other && claim.guest == guest)
+                        || (admitting && claim.guest.window == guest.window && claim.guest != guest)
+                }) {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// Claim before admission. No pane or selection is created or displaced.
+    pub fn claim(&mut self, at: Destination, guest: Guest) -> Option<u64> {
+        if !self.available(at, guest, true) {
+            return None;
+        }
+        let generation = self.issue()?;
+        self.residents.insert(guest.window, Resident { at, guest, generation });
+        Some(generation)
+    }
+
+    /// Release only this admission, after the adapter verifies the return.
+    /// Selection tickets have their own lifetime and still require retirement.
+    pub fn release(&mut self, at: Destination, guest: Guest, generation: u64) -> bool {
+        if self.residents.get(&guest.window) != Some(&Resident { at, guest, generation }) {
+            return false;
+        }
+        self.residents.remove(&guest.window);
+        true
     }
 
     /// A refused reservation changes nothing. Keep the previous occupant
     /// until the replacement has actually reached its pane.
     pub fn reserve(&mut self, at: Destination, guest: Guest) -> Option<Ticket> {
-        if guest.launch == 0 || guest.pid == 0 || guest.window == 0 || !self.windows.contains_key(&at.lifetime) {
+        if !self.available(at, guest, false) {
             return None;
-        }
-        for (&lifetime, panes) in &self.windows {
-            for (&id, pane) in panes {
-                if (lifetime, id) != (at.lifetime, at.pane)
-                    && [pane.shown, pane.pending].iter().flatten().any(|claim| claim.guest == guest)
-                {
-                    return None;
-                }
-            }
         }
         let ticket = Ticket { request: self.issue()?, layout: 1 };
         self.windows.get_mut(&at.lifetime)?.entry(at.pane).or_default().pending = Some(Claim { guest, ticket });
@@ -199,13 +251,121 @@ mod tests {
     }
 
     #[test]
+    fn residents_survive_selection_and_resize_without_extra_panes() {
+        let (mut p, one, two) = setup();
+        let docs = (1..=64)
+            .map(|id| {
+                let guest = Guest { launch: u64::from(id), pid: id, window: id };
+                (guest, p.claim(one, guest).unwrap())
+            })
+            .collect::<Vec<_>>();
+        assert!(p.windows[&one.lifetime].is_empty());
+        for &(guest, _) in &docs {
+            let ticket = p.reserve(one, guest).unwrap();
+            let next = p.resize(one, ticket).unwrap();
+            assert!(p.confirm(one, next, guest));
+            assert_eq!(p.windows[&one.lifetime].len(), 1);
+        }
+        for &(guest, _) in &docs {
+            assert!(p.claim(one, guest).is_none());
+            assert!(p.claim(two, guest).is_none());
+            assert!(p.reserve(two, guest).is_none());
+        }
+        let (first, generation) = docs[0];
+        assert!(p.release(one, first, generation));
+        assert!(p.claim(two, first).is_some());
+        p.close(one.lifetime);
+        assert_eq!(p.residents.len(), 1);
+        assert!(p.reserve(two, first).is_some());
+        assert!(!p.release(one, docs[1].0, docs[1].1));
+    }
+
+    #[test]
+    fn shown_pending_and_resident_ownership_are_independent() {
+        let (mut p, one, two) = setup();
+        let pane = Destination { pane: 1, ..one };
+        let shown = p.reserve(one, A).unwrap();
+        assert!(p.confirm(one, shown, A));
+        let pending = p.reserve(one, B).unwrap();
+        for destination in [pane, two] {
+            assert!(p.claim(destination, A).is_none());
+            assert!(p.claim(destination, B).is_none());
+        }
+        let a = p.claim(one, A).unwrap();
+        let b = p.claim(one, B).unwrap();
+        // A second document of this launch can belong to another pane.
+        assert!(p.claim(pane, Guest { window: 22, ..A }).is_some());
+        assert!(p.release(one, B, b));
+        assert!(p.reserve(pane, B).is_none());
+        assert!(p.confirm(one, pending, B));
+        assert!(!p.retire(one, shown));
+        assert!(p.claim(pane, B).is_none());
+        assert!(p.retire(one, pending));
+        assert!(p.claim(pane, B).is_some());
+        assert!(p.reserve(pane, A).is_none());
+        assert!(p.reserve(two, A).is_none());
+        assert!(p.release(one, A, a));
+        assert!(p.reserve(pane, A).is_some());
+    }
+
+    #[test]
+    fn releases_match_the_exact_destination_guest_and_admission() {
+        let (mut p, one, two) = setup();
+        let pane = Destination { pane: 1, ..one };
+        let old = p.claim(one, A).unwrap();
+        assert!(p.release(one, A, old));
+        let current = p.claim(one, A).unwrap();
+        assert_ne!(old, current);
+        assert!(!p.release(one, A, old));
+        assert!(!p.release(one, A, 0));
+        assert!(!p.release(two, A, current));
+        assert!(!p.release(pane, A, current));
+        for wrong in [Guest { launch: 99, ..A }, Guest { pid: 16, ..A }, Guest { window: 25, ..A }] {
+            assert!(!p.release(one, wrong, current));
+        }
+        assert!(p.claim(two, A).is_none());
+        p.close(one.lifetime);
+        assert!(p.claim(one, A).is_none());
+        let reopened = Destination { lifetime: p.open().unwrap(), ..one };
+        let new = p.claim(reopened, A).unwrap();
+        assert!(!p.release(one, A, current));
+        assert!(!p.release(reopened, A, current));
+        assert!(p.release(reopened, A, new));
+        assert!(!p.release(reopened, A, new));
+    }
+
+    #[test]
+    fn a_different_launch_cannot_take_over_a_live_window_number() {
+        let (mut p, one, two) = setup();
+        let recycled = Guest { launch: 99, ..A };
+        let ticket = p.reserve(one, A).unwrap();
+        assert!(p.claim(one, recycled).is_none());
+        assert!(p.claim(two, recycled).is_none());
+        let old = p.claim(one, A).unwrap();
+        assert!(p.retire(one, ticket));
+        for destination in [one, two] {
+            assert!(p.claim(destination, recycled).is_none());
+            assert!(p.reserve(destination, recycled).is_none());
+        }
+        assert!(p.release(one, A, old));
+        let new = p.claim(two, recycled).unwrap();
+        assert!(!p.release(one, A, old));
+        assert!(!p.release(two, A, new));
+        assert!(p.reserve(one, A).is_none());
+        assert!(p.release(two, recycled, new));
+    }
+
+    #[test]
     fn invalid_and_exhausted_handles_are_never_recycled() {
         let (mut p, one, _) = setup();
         for bad in [Guest { launch: 0, ..A }, Guest { pid: 0, ..A }, Guest { window: 0, ..A }] {
             assert!(p.reserve(one, bad).is_none());
+            assert!(p.claim(one, bad).is_none());
         }
         p.serial = u64::MAX;
         assert!(p.open().is_none());
         assert!(p.reserve(one, A).is_none());
+        assert!(p.claim(one, A).is_none());
+        assert!(p.residents.is_empty());
     }
 }

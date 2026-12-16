@@ -134,7 +134,11 @@ final class GlueHostWorld: HostSystem {
     wins[window] = w
     return true
   }
-  func activate(pid: pid_t, window: Int) async -> Bool { calls.append("activate \(apps[pid]?.bundle ?? "?")"); return apps[pid] != nil }
+  func activate(pid: pid_t, window: Int, stillWanted: () -> Bool) async -> Bool {
+    guard stillWanted() else { return false }
+    calls.append("activate \(apps[pid]?.bundle ?? "?")")
+    return apps[pid] != nil
+  }
   func close(pid: pid_t, window: Int) async -> Bool { false }
   func isHidden(pid: pid_t) -> Bool? { apps[pid] == nil ? nil : false }
   func unhide(pid: pid_t) -> Bool { apps[pid] != nil }

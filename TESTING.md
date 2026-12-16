@@ -232,8 +232,10 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 ### Following native full-screen apps on Mac
 
 - [ ] On macOS 27.3 or later run `npm run test:screen -- --part app-switching` on an idle Mac.
-  Check that both Chameleon documents occupy separate Spaces and that selecting either one
+  Check that three Chameleon documents occupy separate Spaces and selecting each one
   brings its exact tab and the controls together, with the app still receiving keys.
+  Close the middle app while it is parked. Check the selection and input again, then
+  switch both ways between the remaining apps.
 - [ ] Launch two full-screen-capable apps from different Margin Spaces in one Margin window.
   Switch between their actual thumbnails in Mission Control, swipe between them, then select
   the Margin thumbnail. Check the sidebar selection, toolbar and keyboard focus. The last

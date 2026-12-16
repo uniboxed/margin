@@ -25,11 +25,31 @@ nonisolated final class HostPresentations: @unchecked Sendable {
             owner.lock.withLock { margin_presentations_close(owner.core, lifetime) }
         }
 
+        func claim(_ guest: MarginGuest, pane: UInt32) -> Resident? {
+            let at = MarginDestination(lifetime: lifetime, pane: pane)
+            let generation = owner.lock.withLock { margin_presentations_claim(owner.core, at, guest) }
+            guard generation != 0 else { return nil }
+            return Resident(owner: owner, destination: at, guest: guest, generation: generation)
+        }
+
         func reserve(_ guest: MarginGuest, pane: UInt32) -> Request? {
             let at = MarginDestination(lifetime: lifetime, pane: pane)
             let ticket = owner.lock.withLock { margin_presentations_reserve(owner.core, at, guest) }
             guard ticket.request != 0 else { return nil }
             return Request(owner: owner, destination: at, ticket: ticket)
+        }
+    }
+
+    // Keep the token with the hosted document across selections. Release only
+    // after a verified return. Closing the window invalidates outstanding tokens.
+    struct Resident {
+        fileprivate let owner: HostPresentations
+        fileprivate let destination: MarginDestination
+        fileprivate let guest: MarginGuest
+        fileprivate let generation: UInt64
+
+        @discardableResult func release() -> Bool {
+            owner.lock.withLock { margin_presentations_release(owner.core, destination, guest, generation) }
         }
     }
 

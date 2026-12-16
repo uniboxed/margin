@@ -65,6 +65,8 @@ enum Step: Equatable {
   case prime(Int)
   case host(Target)
   case selectDocument(from: Int, to: Int)
+  case selectedCopy(Int)
+  case closeParked(Int, shown: Int)
   case show(Target, maxMs: Int?)                  // a switch to an item already prepared (its time asserted if given)
   case trigger(Int)                               // the copy's extra window, asked by its notification
   case wait(Double, String)
@@ -139,6 +141,8 @@ enum Step: Equatable {
     case .prime(let n): return "prime Chameleon \(n)'s restored windows: open it on its own (its windows on screen, its full-screen ones in Spaces of their own), let it quit keeping them; back to Margin's Space"
     case .host(let t): return "host \(t.text) through Margin's dev hook (`app \(t.id)`); wait for shown, window mode or failure (30 s)"
     case .selectDocument(let from, let to): return "select Chameleon \(to)'s existing full-screen Space from \(from)'s on display 1, verify Margin follows"
+    case .selectedCopy(let n): return "verify Chameleon \(n)'s original process, tab, page placement and key window"
+    case .closeParked(let n, let shown): return "close Chameleon \(n)'s parked tab through Margin, verify it quits and Chameleon \(shown) keeps focus"
     case .show(let t, let ms): return "show \(t.text) again (a switch)\(ms.map { ": switched in \($0) ms or less" } ?? "")"
     case .trigger(let n): return "ask Chameleon \(n) for an extra window (its notification, no permission)"
     case .wait(let s, let why): return "wait \(Int(s)) s (\(why))"
@@ -275,6 +279,21 @@ extension Step {
 let behaviours: [Scenario] = behaviourScenarios.map(behaviour)
 // The part every behaviour part starts with: Margin open, Chameleon 1 hosted plain (what a park shows instead).
 let behaviourSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 hosted plain", copies: [1], steps: [.setSwitches(1, [:]), .openMargin, .host(.copy(1)), .expect(.desired(Desired(target: .copy(1))))], estimate: 45)
+
+// Start and end with only the plain app. Check the selected window after a
+// middle document goes away, then switch both ways between the survivors.
+let switchThree = Scenario(name: "switch-three", title: "Three apps, system selection and a background close", copies: [1, 2, 3], steps: [
+  .selectedCopy(1), .setSwitches(2, [:]), .setSwitches(3, [:]),
+  .host(.copy(2)), .selectedCopy(2),
+  .host(.copy(3)), .selectedCopy(3),
+  // The two system selections skip together on the shared-Space route.
+  .selectDocument(from: 3, to: 2), .selectDocument(from: 2, to: 3),
+  .show(.copy(1), maxMs: nil), .selectedCopy(1),
+  .closeParked(2, shown: 1), .selectedCopy(1),
+  .show(.copy(3), maxMs: nil), .selectedCopy(3),
+  .show(.copy(1), maxMs: nil), .selectedCopy(1),
+  .closeParked(3, shown: 1), .selectedCopy(1),
+], estimate: 110)
 
 // ---- the person's own apps (opt-in) ----
 func realAppsScenario(_ apps: [RealApp]) -> Scenario {
@@ -549,7 +568,7 @@ func parts(realApps withReal: Bool, twoDisplays: Bool = false) -> [Part] {
   let launches = startup.map { name in behaviours.first { $0.name == name }! }
   out.append(Part(name: "app-question", scenarios: [asksLaunch], realApps: false))
   out.append(Part(name: "app-startup", scenarios: [behaviourSetup] + launches, realApps: false))
-  out.append(Part(name: "app-switching", scenarios: [behaviourSetup] + switching, realApps: false))
+  out.append(Part(name: "app-switching", scenarios: [behaviourSetup, switchThree] + switching, realApps: false))
   out.append(Part(name: "live-resize", scenarios: [liveResize], realApps: false))
   out.append(Part(name: "live-resize-crash", scenarios: [liveResizeCrash], realApps: false))
   out.append(Part(name: "live-resize-min", scenarios: [liveResizeMin], realApps: false))

@@ -93,7 +93,7 @@ protocol HostSystem: AnyObject {
     // Its app in front and the window raised and made its main one (AXRaise, AXMain): never a click. True: asked.
     // (NSRunningApplication.activate(from: Margin): macOS 14's cooperative activation takes it only while Margin is the
     // active app, which it never is since its UI is a panel (2026-11-17): `frontmost` is what brings the app forward.)
-    func activate(pid: pid_t, window: Int) async -> Bool
+    func activate(pid: pid_t, window: Int, stillWanted: () -> Bool) async -> Bool
     // The app made the front app by Accessibility (AXFrontmost on its application element: the app activates itself,
     // as an app does at a Dock-icon click, so Margin needn't be active). An app started hidden (LaunchServices' hide
     // option) is unhidden by it; its windows ordered in while it was hidden come on screen only so (2026-11-17, the
@@ -260,6 +260,10 @@ protocol HostSystem: AnyObject {
 }
 
 extension HostSystem {
+    func activate(pid: pid_t, window: Int) async -> Bool {
+        await activate(pid: pid, window: window, stillWanted: { true })
+    }
+
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool { false }
     func tileSpacing(_ space: UInt64) -> CGSize? { nil }
     func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool { false }
@@ -1169,9 +1173,11 @@ final class RealHostSystem: HostSystem {
     func frameError(window: Int) -> Int32? { frameErrors[window] }
     func refreshWindow(pid: pid_t, window: Int) async -> Bool { await ax.refresh(pid: pid, window: window) }
 
-    func activate(pid: pid_t, window: Int) async -> Bool {
+    func activate(pid: pid_t, window: Int, stillWanted: () -> Bool) async -> Bool {
         guard !PrivateCalls.inTests, let a = NSRunningApplication(processIdentifier: pid), !a.isTerminated else { return false }
         let raised = await ax.raise(pid: pid, window: window)
+        // AX can yield long enough for a user to select another Space.
+        guard stillWanted(), !a.isTerminated else { return false }
         return a.activate(from: NSRunningApplication.current, options: []) || raised
     }
     func frontmost(pid: pid_t) async -> Bool {

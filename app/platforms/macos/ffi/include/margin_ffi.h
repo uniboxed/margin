@@ -48,6 +48,10 @@ MarginPresentations *margin_presentations_new(void);
 void margin_presentations_free(MarginPresentations *core);
 uint64_t margin_presentations_open(MarginPresentations *core);
 void margin_presentations_close(MarginPresentations *core, uint64_t lifetime);
+// Residency survives selection changes until explicit release or lifetime close.
+// Claim returns a generation (zero on refusal). Release requires the same coordinator, destination and guest.
+uint64_t margin_presentations_claim(MarginPresentations *core, MarginDestination at, MarginGuest guest);
+bool margin_presentations_release(MarginPresentations *core, MarginDestination at, MarginGuest guest, uint64_t generation);
 MarginTicket margin_presentations_reserve(MarginPresentations *core, MarginDestination at, MarginGuest guest);
 MarginTicket margin_presentations_resize(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
 bool margin_presentations_confirm(MarginPresentations *core, MarginDestination at, MarginTicket ticket, MarginGuest guest);

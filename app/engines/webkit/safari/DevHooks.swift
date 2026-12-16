@@ -10,7 +10,7 @@
 // - Off unless `defaults write com.unibox.margin MarginDevHooks -bool YES`. Read at each notification, never kept:
 //   turned off, the next one is refused.
 // - `host { app: bundle id }` or `host { url: http(s) address }`: what a palette pick does, in Margin's front window;
-//   `host { forget: test, apps? }`: the items the checks themselves added, removed from the library.
+//   `host { forget: test, apps? }`: remove only the named app items. Omit apps for the legacy web fixture.
 // - For the check of Margin's window in front of what it hosts (2026-11-17, /tmp/margin-toolbar-test/hosted/check10):
 //   `host { key: palette }`: Margin's palette key, as its hot key runs it; `host { key: close }`: what a press outside a
 //   field of Margin's does (the palette goes); `host { sidebar: <points> }`: the front window's sidebar that wide, as a
@@ -57,6 +57,15 @@ protocol DevHookWorld: AnyObject {
 
 // DEV-HOOK: the hook itself.
 final class DevHooks {
+    // App-only checks can share the library with someone's localhost tabs.
+    static func testItem(_ item: JSONObject, apps: Set<String>) -> Bool {
+        let bundle = (item["target"] as? JSONObject)?["bundleId"] as? String
+        if !apps.isEmpty { return bundle.map(apps.contains) == true }
+        if let bundle { return bundle == "test.margin.pane" }
+        guard let url = item["url"] as? String, let host = URL(string: url)?.host else { return false }
+        return ["example.com", "example.org", "127.0.0.1", "localhost"].contains(host)
+    }
+
     // A `ui` action's argument as the page takes it: a number, or an open item's row number for its library id (the UI
     // names an open item by its row's number: a pane's id from `say: state` was refused, 2026-11-21), else the id.
     static func uiArgument(_ arg: String?, row: (String) -> Int?) -> Any {
@@ -110,10 +119,12 @@ final class DevHooks {
         guard let world else { return refuse("no shell") }
         switch kind {
         case .host:
-            // `forget`: the items the on-screen checks themselves added, removed from the library (only these test
-            // targets: the kit's test app, example.com / example.org).
             if fields["forget"] == "test" {
-                if let why = world.devForgetTestItems(also: (fields["apps"] ?? "").split(separator: ",").map(String.init).filter { id in id.count <= 155 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") } }) { return refuse(why) }
+                let apps = (fields["apps"] ?? "").split(separator: ",").map(String.init).filter { id in
+                    id.count <= 155 && id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-") }
+                }
+                guard fields["apps"] == nil || !apps.isEmpty else { return refuse("no valid app to forget") }
+                if let why = world.devForgetTestItems(also: apps) { return refuse(why) }
                 return say("dev hook: host forget test items \(asked)")
             }
             if let key = fields["key"] {
@@ -219,14 +230,8 @@ final class DevHooks {
 // DEV-HOOK: the shell's side.
 extension Shell: DevHookWorld {
     func devForgetTestItems(also apps: [String]) -> String? {
-        let bundles = Set(["test.margin.pane"] + apps)
-        let test: (JSONObject) -> Bool = { v in
-            let target = v["target"] as? JSONObject
-            if let b = target?["bundleId"] as? String, bundles.contains(b) { return true }
-            guard let url = v["url"] as? String, let host = URL(string: url)?.host else { return false }
-            return host == "example.com" || host == "example.org" || host == "127.0.0.1" || host == "localhost"
-        }
-        let ids = library.items().filter { test($0.value) }.map(\.id)
+        let bundles = Set(apps)
+        let ids = library.items().filter { DevHooks.testItem($0.value, apps: bundles) }.map(\.id)
         for id in ids { library.perform("removeItem", ["tabId": id]) }
         Diagnostics.note("dev hook: \(ids.count) test item(s) removed from the library")
         return nil

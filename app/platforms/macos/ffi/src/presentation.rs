@@ -1,5 +1,5 @@
 //! One optional, shared presentation coordinator across shell windows.
-//! All calls are synchronous and serialized by the Swift main actor.
+//! All calls are synchronous and serialized by the Swift coordinator's lock.
 
 use margin_core::host::presentation::{Destination, Guest, Presentations, Ticket};
 
@@ -34,6 +34,27 @@ pub unsafe extern "C" fn margin_presentations_close(core: *mut Presentations, li
     if let Some(core) = unsafe { core.as_mut() } {
         core.close(lifetime);
     }
+}
+
+/// # Safety
+/// Null or a live coordinator used by one thread at a time.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_presentations_claim(core: *mut Presentations, at: Destination, guest: Guest) -> u64 {
+    // SAFETY: the caller serializes access.
+    unsafe { core.as_mut() }.and_then(|p| p.claim(at, guest)).unwrap_or_default()
+}
+
+/// # Safety
+/// Null or a live coordinator used by one thread at a time.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_presentations_release(
+    core: *mut Presentations,
+    at: Destination,
+    guest: Guest,
+    generation: u64,
+) -> bool {
+    // SAFETY: the caller serializes access.
+    unsafe { core.as_mut() }.is_some_and(|p| p.release(at, guest, generation))
 }
 
 /// # Safety
@@ -90,6 +111,33 @@ mod tests {
     use super::*;
 
     #[test]
+    fn claims_outlive_requests_and_reject_stale_releases() {
+        // SAFETY: calls use the single live coordinator until its one free.
+        unsafe {
+            let core = margin_presentations_new();
+            let at = Destination { lifetime: margin_presentations_open(core), pane: 1 };
+            let other = Destination { pane: 0, ..at };
+            let guest = Guest { launch: 500, pid: 6, window: 9 };
+            let generation = margin_presentations_claim(core, at, guest);
+            assert_ne!(generation, 0);
+            let ticket = margin_presentations_reserve(core, at, guest);
+            assert!(margin_presentations_confirm(core, at, ticket, guest));
+            assert!(margin_presentations_retire(core, at, ticket));
+            assert_eq!(margin_presentations_claim(core, other, guest), 0);
+            assert_eq!(margin_presentations_reserve(core, other, guest), Ticket::default());
+            assert!(!margin_presentations_release(core, other, guest, generation));
+            assert!(margin_presentations_release(core, at, guest, generation));
+            let next = margin_presentations_claim(core, at, guest);
+            assert_ne!(next, 0);
+            assert!(!margin_presentations_release(core, at, guest, generation));
+            margin_presentations_close(core, at.lifetime);
+            assert!(!margin_presentations_release(core, at, guest, next));
+            assert_eq!(margin_presentations_claim(core, at, guest), 0);
+            margin_presentations_free(core);
+        }
+    }
+
+    #[test]
     fn late_or_null_calls_cannot_change_another_presentation() {
         // SAFETY: calls use null or the single live coordinator until its one free.
         unsafe {
@@ -105,6 +153,8 @@ mod tests {
             assert!(!margin_presentations_retire(core, at, latest));
             margin_presentations_free(core);
             assert_eq!(margin_presentations_open(null), 0);
+            assert_eq!(margin_presentations_claim(null, at, g), 0);
+            assert!(!margin_presentations_release(null, at, g, 1));
             assert_eq!(margin_presentations_reserve(null, at, g), Ticket::default());
             assert_eq!(margin_presentations_resize(null, at, latest), Ticket::default());
             assert!(!margin_presentations_confirm(null, at, latest, g));
