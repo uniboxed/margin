@@ -134,8 +134,9 @@ final class GlueHostWorld: HostSystem {
     wins[window] = w
     return true
   }
-  func activate(pid: pid_t, window: Int, stillWanted: () -> Bool) async -> Bool {
-    guard stillWanted() else { return false }
+  func activate(pid: pid_t, window: Int, focus: NativeFocus?, stillWanted: () -> Bool) async -> Bool {
+    // This stand-in models shared tiles only. It cannot verify a separate native Space.
+    guard focus == nil, stillWanted() else { return false }
     calls.append("activate \(apps[pid]?.bundle ?? "?")")
     return apps[pid] != nil
   }
@@ -163,6 +164,7 @@ final class GlueHostWorld: HostSystem {
   func spaceExists(_ space: UInt64) -> Bool? { fullScreenSpaces.contains(space) || space == Self.desktop }
   func currentSpace(onDisplayOf space: UInt64) -> UInt64? { current }
   func setCurrentSpace(_ space: UInt64) -> Bool { current = space; if space == Self.marginSpace { blank = false }; return true }
+  func setCurrentSpace(_ space: UInt64, from origin: UInt64) -> Bool { current == origin && setCurrentSpace(space) }
   // The window server's on-screen list (`lists`: played; else none, and the engine's on-screen look doesn't apply):
   // Margin's window and the windows of the current Space; none while the display shows a Space that's gone (`blank`).
   // `extraOnScreen`: windows only the list has (another app's, the hosted app's own extra one), right behind Margin's,

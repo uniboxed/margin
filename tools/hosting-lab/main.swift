@@ -3,12 +3,13 @@
 import AppKit
 
 enum Mode: String {
-    case desktop = "--desktop", fullScreen = "--full-screen", regular = "--regular"
+    case desktop = "--desktop", fullScreen = "--full-screen", regular = "--regular", regularEarly = "--regular-early"
     case joined = "--joined", release = "--joined-release", separate = "--joined-return", exchange = "--exchange"
     case early = "--early", sizeFirst = "--size-first", activeHost = "--active-host"
     case local = "--local", inset = "--inset-control"
     var nativePair: Bool { self == .joined || self == .release || self == .separate || self == .exchange }
     var beforeFirstWindow: Bool { !nativePair && self != .desktop && self != .fullScreen && self != .regular }
+    var dockApp: Bool { self == .regular || self == .regularEarly }
     var needsFocus: Bool { !beforeFirstWindow || self == .activeHost }
 }
 
@@ -366,7 +367,7 @@ final class Lab {
             return Guest(child: p, id: g.id, ax: g.ax, original: r)
         }
         let policy = NSRunningApplication(processIdentifier: pid)?.activationPolicy
-        try require(policy == (mode == .regular ? .regular : .accessory),
+        try require(policy == (mode.dockApp ? .regular : .accessory),
                     "unexpected launch policy \(String(describing: policy))")
         print("verified \(settled.count) new ordinary window(s) on display 1, \(settled.map { rect($0.original) })")
         return settled.sorted { $0.original.minX < $1.original.minX }
@@ -693,6 +694,7 @@ do {
     --early         Assign the fresh child before its only window is created, then check the same fits.
     --size-first    As --early, set size, position, then size.
     --regular       As --full-screen with an ordinary Dock application.
+    --regular-early As --early with an ordinary Dock application.
     --active-host   As --early, with a focused native full-screen host.
     --local         As --early, let the guest resize its own window through AppKit.
     --inset-control As --early, restrict placement to the desktop's usable bounds. Diagnostic only.

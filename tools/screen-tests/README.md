@@ -42,9 +42,9 @@ today's engine: that's the baseline stage 3 (the reconciler) turns green.
   opened again with `--background` if it was running, the starting Space made current and read back (three tries),
   the pointer back, the modifiers checked released.
 - Window-server writes select Margin's Space or restore the starting Space. The app-switching
-  part can also select a live Chameleon document on display 1, after verifying the two
+  part can also select a live Chameleon document on the display where the test started, after verifying the two
   test processes, app-owned tiles, display and starting selection. It never opens the overview.
-- Only `--part app-displays` starts a test document on display 2. Use two displays with separate
+- Only `--part app-displays` asks a test document to start on a different display. Use two displays with separate
   Spaces, Margin on the primary display and an unrelated full-screen window on the second.
   Check that the second display keeps its selection and that the test window returns to its
   original position when released. This part is excluded from an ordinary suite run.

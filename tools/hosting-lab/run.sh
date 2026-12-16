@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 case "${1:---dry-run}" in
-  --dry-run|--self-check|--desktop|--full-screen|--joined|--joined-release|--joined-return|--exchange|--early|--size-first|--regular|--active-host|--local|--inset-control) ;;
+  --dry-run|--self-check|--desktop|--full-screen|--joined|--joined-release|--joined-return|--exchange|--early|--size-first|--regular|--regular-early|--active-host|--local|--inset-control) ;;
   *) echo "Use $0 --dry-run to list supported tests." >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || exit 2
@@ -25,7 +25,7 @@ cat > "$out/Guest.app/Contents/Info.plist" <<'PLIST'
 <key>LSMinimumSystemVersion</key><string>27.0</string>
 </dict></plist>
 PLIST
-if [ "${1:-}" = --regular ]; then
+if [ "${1:-}" = --regular ] || [ "${1:-}" = --regular-early ]; then
   plutil -replace LSUIElement -bool NO "$out/Guest.app/Contents/Info.plist"
 fi
 codesign --force --sign - "$out/Guest.app"

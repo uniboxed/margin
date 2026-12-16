@@ -236,6 +236,10 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
   brings its exact tab and the controls together, with the app still receiving keys.
   Close the middle app while it is parked. Check the selection and input again, then
   switch both ways between the remaining apps.
+- [ ] With a disposable app that restores a full-screen document, repeat the launch with
+  and without a sheet attached to that document. Check that Margin reuses the original
+  Space only after the sheet is gone. Leave the sheet pending and select another tab.
+  Verify the prompt stays unanswered, the app stays open, and Margin leaves focus alone.
 - [ ] Launch two full-screen-capable apps from different Margin Spaces in one Margin window.
   Switch between their actual thumbnails in Mission Control, swipe between them, then select
   the Margin thumbnail. Check the sidebar selection, toolbar and keyboard focus. The last

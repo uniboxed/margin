@@ -236,6 +236,53 @@ func marginWindowTests() {
     check("backdrop: the whole display (the menu bar's band too: hosted toolbars reach into it), a window with no display its own frame",
           MarginBackdrop.frame(window: NSRect(x: 0, y: 0, width: 1512, height: 949), screen: NSRect(x: 0, y: 0, width: 1512, height: 982)) == NSRect(x: 0, y: 0, width: 1512, height: 982)
           && MarginBackdrop.frame(window: NSRect(x: -20000, y: -20000, width: 1200, height: 800), screen: nil) == NSRect(x: -20000, y: -20000, width: 1200, height: 800))
+
+    // Its layer as the window server says (MarginBackdrop.layer): below the apps on the first read, never told again;
+    // its parent's layer first (a child joining a raised window), its level told once and read again.
+    do {
+        let below = Int(CGWindowLevelForKey(.desktopIconWindow)) + 1
+        func run(_ number: Int, _ reads: [Int?]) -> (layer: Int?, reads: Int, told: Int) {
+            var left = reads, asked = 0, told = 0
+            let layer = MarginBackdrop.layer(number: number, read: { _ in asked += 1; return left.isEmpty ? nil : left.removeFirst() }, reassert: { told += 1 })
+            return (layer, asked, told)
+        }
+        let first = run(7, [below]), fixed = run(7, [1, below]), held = run(7, [1, 1]), gone = run(7, [1, nil])
+        let none = run(0, [below]), unlisted = run(7, [nil])
+        check("backdrop: read below the apps at once: that layer, its level never told again",
+              first.layer == below && first.reads == 1 && first.told == 0)
+        check("backdrop: read at its raised parent's layer (1), told its level once, read below then: the second read's",
+              fixed.layer == below && fixed.reads == 2 && fixed.told == 1)
+        check("backdrop: still at its parent's layer after being told: that layer; nothing on the second read keeps the first's (never taken as below)",
+              held.layer == 1 && held.told == 1 && gone.layer == 1)
+        check("backdrop: no window number, or not in the window server's list: unread (never below), its level not told",
+              none.layer == nil && none.reads == 0 && unlisted.layer == nil && unlisted.told == 0)
+    }
+
+    // What a read means (MarginBackdrop.verdict, alpha): shown only below the apps; at or above them taken out until a
+    // later look (a Space change's transient read, 2026-12-16), out for good only `offAfter` reads in a row.
+    do {
+        let v = MarginBackdrop.verdict
+        check("backdrop: below the apps shown; nothing read: unread (left see-through), whatever came before",
+              v(-2147483627, 0) == .below && v(-1, 2) == .below && v(nil, 0) == .unread && v(nil, 2) == .unread)
+        check("backdrop: at or above the apps (the normal layer 0, a raised parent's 1): taken out until a later read, off for good only at the \(MarginBackdrop.offAfter)rd in a row",
+              MarginBackdrop.offAfter == 3 && v(1, 0) == .out && v(0, 1) == .out && v(1, 2) == .off && v(25, 5) == .off)
+        // A Space change's run of reads as syncBackdrop counts them: a read below resets the run.
+        var misses = 0, said: [MarginBackdrop.Verdict] = []
+        for layer in [1, 1, -2147483627, 1, nil, 1, -2147483627] as [Int?] {
+            let verdict = v(layer, misses)
+            said.append(verdict)
+            if verdict == .below { misses = 0 } else if verdict != .unread { misses += 1 }
+        }
+        check("backdrop: two transient reads at its parent's layer then one below: shown again, never off; a read below starts the run again",
+              said == [.out, .out, .below, .out, .unread, .out, .below] && misses == 0, "\(said)")
+        let a = MarginBackdrop.alpha
+        check("backdrop: see-through until a read says below the apps, whatever its window's alpha; then its window's",
+              a(false, 1) == 0 && a(false, 0) == 0 && a(true, 1) == 1 && a(true, 0) == 0 && a(true, 0.5) == 0.5)
+        let b = MarginBackdrop(frame: NSRect(x: -20000, y: -20000, width: 400, height: 300))
+        check("backdrop: never takes the mouse, the keys or main, below every normal window",
+              b.ignoresMouseEvents && !b.canBecomeKey && !b.canBecomeMain && b.level.rawValue < NSWindow.Level.normal.rawValue)
+        b.close()
+    }
     check("hosted: New Window makes a window", MarginMenuAction.newWindow.effect == .newWindow)
 
     // Margin's own settings source (the core's session/app_settings.rs: kept in the library's set): a setting changed

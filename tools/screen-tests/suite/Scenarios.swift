@@ -140,7 +140,7 @@ enum Step: Equatable {
     case .setSwitches(let n, let s): return "Chameleon \(n)'s switches: \(s.isEmpty ? "none" : s.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " "))"
     case .prime(let n): return "prime Chameleon \(n)'s restored windows: open it on its own (its windows on screen, its full-screen ones in Spaces of their own), let it quit keeping them; back to Margin's Space"
     case .host(let t): return "host \(t.text) through Margin's dev hook (`app \(t.id)`); wait for shown, window mode or failure (30 s)"
-    case .selectDocument(let from, let to): return "select Chameleon \(to)'s existing full-screen Space from \(from)'s on display 1, verify Margin follows"
+    case .selectDocument(let from, let to): return "select Chameleon \(to)'s existing full-screen Space from \(from)'s on the starting display, verify Margin follows"
     case .selectedCopy(let n): return "verify Chameleon \(n)'s original process, tab, page placement and key window"
     case .closeParked(let n, let shown): return "close Chameleon \(n)'s parked tab through Margin, verify it quits and Chameleon \(shown) keeps focus"
     case .show(let t, let ms): return "show \(t.text) again (a switch)\(ms.map { ": switched in \($0) ms or less" } ?? "")"

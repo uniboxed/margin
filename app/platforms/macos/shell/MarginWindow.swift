@@ -382,16 +382,40 @@ final class MarginBackdrop: NSWindow {
     // its glass showed the wallpaper there (2026-11-19, the second look). A window with no display (a test's): its frame.
     static func frame(window: NSRect, screen: NSRect?) -> NSRect { screen ?? window }
 
-    // An unsafe layer to report, if the one correction on attachment didn't take.
-    func layerAboveApps(read: (Int) -> Int?) -> Int? {
-        guard windowNumber > 0, let first = read(windowNumber), first >= 0 else { return nil }
-        // A child can inherit its parent's server layer while AppKit still
-        // caches the requested level. Force a change entirely below normal.
-        if level == Self.level { level = NSWindow.Level(rawValue: Self.level.rawValue + 1) }
-        level = Self.level
-        let confirmed = read(windowNumber) ?? first
-        return confirmed >= 0 ? confirmed : nil
+    // Its layer as the window server has it, told its level once more if the first read isn't below the apps.
+    func serverLayer(read: (Int) -> Int?) -> Int? {
+        Self.layer(number: windowNumber, read: read) {
+            // A child can inherit its parent's server layer while AppKit still
+            // caches the requested level. Force a change entirely below normal.
+            if self.level == Self.level { self.level = NSWindow.Level(rawValue: Self.level.rawValue + 1) }
+            self.level = Self.level
+        }
     }
+
+    // `read` the window server's layer for `number`: negative is below every normal window; at or above 0, one
+    // `reassert` of its level and read again (a second read with nothing keeps the first). nil: not on the window
+    // server (no number yet, or not in its list), never taken as below the apps.
+    static func layer(number: Int, read: (Int) -> Int?, reassert: () -> Void) -> Int? {
+        guard number > 0, let first = read(number) else { return nil }
+        guard first >= 0 else { return first }
+        reassert()
+        return read(number) ?? first
+    }
+
+    // What a read (`layer`) means for it. It's see-through (alpha 0, and it never takes the mouse) until a read says
+    // below the apps, so an unverified backdrop never covers one. At or above them: taken out until a later sync reads
+    // it below (a read during a Space change or right after its parent's level changed can still say its parent's
+    // layer, 2026-12-16), and out for good only when that's the read `offAfter` times in a row.
+    enum Verdict: Equatable { case below, unread, out, off }
+    static let offAfter = 3
+    static func verdict(layer: Int?, misses: Int) -> Verdict {
+        guard let layer else { return .unread }
+        if layer < 0 { return .below }
+        return misses + 1 >= offAfter ? .off : .out
+    }
+
+    // Its alpha: its window's once a read said below the apps, see-through until then.
+    static func alpha(below: Bool, window: CGFloat) -> CGFloat { below ? window : 0 }
 }
 
 // The window's ground, with the page area cut out of it (MarginWindowController: Margin's window is in front of what it

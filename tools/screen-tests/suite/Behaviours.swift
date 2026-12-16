@@ -334,10 +334,19 @@ extension Runner {
       }
       return skip(label, "the shared-Space host is in use")
     }
+    func stillOnDisplay(_ display: String) -> Bool {
+      let screens = NSScreen.screens
+      let frames: [(String, CGRect)] = screens.compactMap { screen in
+        guard let id = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
+              let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue() else { return nil }
+        return (CFUUIDCreateString(nil, uuid)! as String, CGDisplayBounds(id))
+      }
+      guard frames.count == screens.count, let activeDisplay = dispIdent(cid)?.takeRetainedValue() else { return false }
+      return selectionDisplayMatches(start: display, active: activeDisplay as String, window: marginWindow.r,
+                                     screens: frames, separate: NSScreen.screensHaveSeparateSpaces)
+    }
     guard let source = copyApp(from), let target = copyApp(to), let document = documentWindow,
-          let display = before.display, let uuid = CGDisplayCreateUUIDFromDisplayID(CGMainDisplayID())?.takeRetainedValue(),
-          (NSScreen.screens.count == 1 || (NSScreen.screensHaveSeparateSpaces && display == CFUUIDCreateString(nil, uuid)! as String)),
-          mainDisplay().contains(marginWindow.r), active(cid) == current, word(line, "page") == "shown",
+          let display = before.display, stillOnDisplay(display), active(cid) == current, word(line, "page") == "shown",
           occupiedSpace(pid: source.processIdentifier, document: document) == current else {
       return step(label, false, "unverified starting document or display")
     }
@@ -348,7 +357,8 @@ extension Runner {
       return step(label, false, "expected one separate occupied test Space")
     }
     gate(label)
-    guard !source.isTerminated, !target.isTerminated, active(cid) == current,
+    guard !source.isTerminated, !target.isTerminated, stillOnDisplay(display), active(cid) == current,
+          occupiedSpace(pid: source.processIdentifier, document: document) == current,
           occupiedSpace(pid: target.processIdentifier, document: number) == space else {
       return step(label, false, "the test destination changed")
     }

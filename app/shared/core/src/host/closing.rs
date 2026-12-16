@@ -177,13 +177,14 @@ pub enum CloseStep {
     },
     /// A row's close of an app: out of sight at once, before anything else (the Mac: Margin's window over it, no
     /// longer the window shown in its page area), and no longer a host for anything else (said closed);
-    /// `finishing`: its app is asked to quit by this close (decided now, kept to the end), so it's finishing from now
+    /// `finishing`: the close intends to quit this app, so it is finishing from now
     /// (exits.rs: an open of that app meanwhile waits for it).
     Hide {
         finishing: bool,
     },
     /// The rest of the close goes on in the background: the engine's queue let go (whatever is asked next, the next
-    /// item's show first, never waits for the slow part).
+    /// item's show first, never waits for the slow part). If the shell finds a second document while
+    /// checking an ambiguous exit, it can withdraw a pending quit with an explicit false answer.
     Detach,
     /// Hold the freeze until the run is over (its giving back is seen).
     Freeze,
@@ -435,6 +436,12 @@ impl CloseRun {
                     }
                 },
                 Phase::Freeze => {
+                    // Only the first step after a hidden detach can withdraw a quit.
+                    // Keep the ordinary give-back and release of parked windows.
+                    if self.hidden && self.quits && answer.take() == Some(false) {
+                        self.quits = false;
+                        self.shares |= h.shares_app;
+                    }
                     self.phase = Phase::GiveBack;
                     if close::freeze(h) || close::quit_exit_freeze(self.exit, h) {
                         return CloseStep::Freeze;

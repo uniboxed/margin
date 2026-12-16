@@ -581,7 +581,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private func setAlpha(_ a: CGFloat) {
         if window.alphaValue != a { window.alphaValue = a }
         if panel.alphaValue != a { panel.alphaValue = a }
-        if let backdrop, backdrop.alphaValue != a { backdrop.alphaValue = a }
+        if let backdrop {
+            let b = MarginBackdrop.alpha(below: backdropBelow, window: a) // (see-through until read below the apps)
+            if backdrop.alphaValue != b { backdrop.alphaValue = b }
+        }
         if a == 1 { window.restoreLaunchButtons() }
     }
 
@@ -714,43 +717,82 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var backdrop: MarginBackdrop?
     private(set) var backdropAttached = 0 // times made this window's child
     // Why it isn't used for the rest of this window's life: its layer read at or above a normal window's (it would cover
-    // what Margin hosts). Never expected; said once.
+    // what Margin hosts) at `MarginBackdrop.offAfter` syncs in a row. Never expected; said once.
     private(set) var backdropOff: String?
+    // Its last read below the apps since it was last put in: at its window's alpha; until then see-through (`setAlpha`).
+    private(set) var backdropBelow = false
+    // Reads at or above the apps in a row (each taken out until a later sync reads it below them).
+    private(set) var backdropMisses = 0
+    private var backdropCheck = 0
+
+    // Out of Margin's Space and see-through: shown again only once a read says below the apps.
+    private func takeOutBackdrop(_ b: MarginBackdrop) {
+        backdropCheck &+= 1
+        backdropBelow = false
+        if b.alphaValue != 0 { b.alphaValue = 0 }
+        if b.parent != nil { window.removeChildWindow(b) }
+        if b.isVisible { b.orderOut(nil) }
+    }
 
     // In full screen: behind everything in Margin's Space, at the window's frame, this window's child (in its Space);
-    // out of full screen (or closing): out. Asked with the panel (attachPanel) and after a level change.
-    func syncBackdrop(_ why: String) {
+    // out of full screen (or closing): out. Asked with the panel (attachPanel) and when its display changes. Put in
+    // see-through and shown only once the window server's read of its layer says below the apps (MarginBackdrop.verdict).
+    func syncBackdrop(_ why: String, retryUnread: Bool = true) {
+        backdropCheck &+= 1
         guard backdropOff == nil else { return }
         guard !isClosed, isFullScreen, window.isVisible || options.harness else {
-            if let b = backdrop { if b.parent != nil { window.removeChildWindow(b) }; if b.isVisible { b.orderOut(nil) } }
+            if let b = backdrop { takeOutBackdrop(b) }
             return
         }
         let frame = MarginBackdrop.frame(window: interfaceFrame, screen: window.screen?.frame)
         let b = backdrop ?? MarginBackdrop(frame: frame)
         backdrop = b
         if b.frame != frame { b.setFrame(frame, display: false) }
-        if b.alphaValue != window.alphaValue { b.alphaValue = window.alphaValue } // (see-through with it: `setAlpha`)
+        let alpha = MarginBackdrop.alpha(below: backdropBelow, window: window.alphaValue)
+        if b.alphaValue != alpha { b.alphaValue = alpha } // (see-through with its window: `setAlpha`)
         if b.level != MarginBackdrop.level { b.level = MarginBackdrop.level }
         if b.parent !== window {
-            let lost = b.isVisible // (taken out on purpose when this window left full screen: not on screen then)
+            let lost = b.isVisible // (taken out on purpose when this window left full screen or after a read: not on screen then)
+            takeOutBackdrop(b)
             window.addChildWindow(b, ordered: .below)
             backdropAttached += 1
             if b.level != MarginBackdrop.level { b.level = MarginBackdrop.level }
             if lost { Diagnostics.warn("Margin's window \(id): its backdrop wasn't its child any more (\(why)): made its child again") }
         } else if !options.harness, window.isOnActiveSpace, !b.isOnActiveSpace {
-            window.removeChildWindow(b)
-            b.orderOut(nil)
+            takeOutBackdrop(b)
             window.addChildWindow(b, ordered: .below)
             Diagnostics.warn("Margin's window \(id): its backdrop wasn't in Margin's Space (\(why)): made its child again there")
         }
-        // When joining a window that has already been raised, the server can still report the
-        // parent's level even though AppKit reports the requested one. Reassert it once. After an
-        // unsafe read, keep the backdrop only with positive confirmation that it is below the apps.
-        if let layer = b.layerAboveApps(read: serverLevel) {
-            window.removeChildWindow(b)
-            b.orderOut(nil)
-            backdropOff = "its layer \(layer) (\(why))"
-            Diagnostics.warn("Margin's window \(id): its backdrop read at layer \(layer), not below the apps' (\(why)): taken out for good")
+        // When joining a window that has already been raised, the server can still report the parent's level even
+        // though AppKit reports the requested one: reasserted once (serverLayer). Shown only on a read below the apps.
+        let layer = b.serverLayer(read: serverLevel)
+        switch MarginBackdrop.verdict(layer: layer, misses: backdropMisses) {
+        case .below:
+            backdropMisses = 0
+            backdropBelow = true
+            if b.alphaValue != window.alphaValue { b.alphaValue = window.alphaValue }
+        case .unread: // (not on the window server: nothing on screen to cover; see-through until a read says below)
+            backdropBelow = false
+            if b.alphaValue != 0 { b.alphaValue = 0 }
+            // A newly ordered transparent child may not be listed until
+            // AppKit commits this frame. Recheck once, never poll at rest.
+            guard retryUnread else { return }
+            let check = backdropCheck
+            let hz = max(1, window.screen?.maximumFramesPerSecond ?? 60)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1 / Double(hz)) { [weak self, weak b] in
+                guard let self, let b, self.backdropCheck == check, !self.isClosed, self.isFullScreen,
+                      self.backdrop === b, b.parent === self.window, self.documentPanel == nil else { return }
+                self.syncBackdrop("its first frame", retryUnread: false)
+            }
+        case .out:
+            backdropMisses += 1
+            takeOutBackdrop(b)
+            Diagnostics.note("Margin's window \(id): its backdrop read at layer \(layer ?? 0), not below the apps' (\(why)): taken out until a later look reads it below them (\(backdropMisses) in a row)")
+        case .off:
+            backdropMisses += 1
+            takeOutBackdrop(b)
+            backdropOff = "its layer \(layer ?? 0) (\(why))"
+            Diagnostics.warn("Margin's window \(id): its backdrop read at layer \(layer ?? 0), not below the apps' (\(why)), \(backdropMisses) times in a row: taken out for good")
         }
     }
 
@@ -781,7 +823,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         documentSpace = nil
         if homePanel.parent != nil { window.removeChildWindow(homePanel) }
         homePanel.orderOut(nil)
-        if let b = backdrop { if b.parent != nil { window.removeChildWindow(b) }; b.orderOut(nil) }
+        if let b = backdrop { takeOutBackdrop(b); b.orderOut(nil) }
     }
 
     func close() {
@@ -2445,12 +2487,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard asked else { return }
         push(core.tagPush(json) ?? json)
     }
-    // The last layout push its page hasn't said it drew yet, to wait for (`drawnThrough`); nil: nothing to wait for (no
-    // push numbered, or every one drawn) or a page whose frames won't come (not up, closed, not on screen).
+    // During a handoff the base window can still be ordered in on the old
+    // Space. Only the panel containing WebKit can supply the two frames the
+    // layout acknowledgement needs. Keep its mark pending while occluded.
+    lazy var panelCanDraw: (MarginPanel) -> Bool = { [harness = options.harness] panel in
+        harness || (panel.isVisible && panel.isOnActiveSpace && panel.occlusionState.contains(.visible))
+    }
+
     func layoutMark() -> Int? {
-        guard asked, isReady, !isClosed, options.harness || window.isVisible else { return nil }
+        guard asked, isReady, !isClosed, !pageOut, webView.window === panel else { return nil }
         let mark = core.drawnMark
-        return mark > 0 && !core.drawnThrough(mark) ? Int(mark) : nil
+        guard mark > 0, !core.drawnThrough(mark) else { return nil }
+        guard panelCanDraw(panel) else {
+            Diagnostics.note("Margin's window \(id): layout pending on a hidden panel (active \(panel.isOnActiveSpace), ordered \(panel.isVisible))")
+            return nil
+        }
+        return Int(mark)
     }
     // Whether its page said it drew every layout push up to `mark` (`layoutMark`'s).
     func drawnThrough(_ mark: Int) -> Bool { mark <= 0 || core.drawnThrough(UInt64(mark)) }

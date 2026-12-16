@@ -8,6 +8,35 @@
 import AppKit
 import ApplicationServices
 
+// Recheck the exact document on the AX queue, including after AX calls that
+// can block. A main-thread check made before entering that queue can go stale.
+nonisolated struct NativeFocus: Sendable {
+    let launch: HostApp
+    let window: Int
+    let tile: UInt64
+    let source: UInt64
+    let shell: UInt64
+
+    // LaunchServices can omit a running accessory app for one lookup during
+    // a Space change. Retry only a missing record or time, never a mismatch.
+    // Never substitute a previous sample for a current one.
+    static func currentLaunch(_ expected: HostApp, read: () -> HostApp?) -> HostApp? {
+        guard expected.launchedAt != nil else { return nil }
+        let first = read()
+        if let first, first.pid != expected.pid || first.bundleId != expected.bundleId || first.launchedAt != nil {
+            return first
+        }
+        return read()
+    }
+
+    func matches(pid: pid_t, window number: Int, app: HostApp?, spaces: [UInt64]?,
+                 tiles: [UInt64]?, document: Int?, pair: (current: UInt64, owner: pid_t)?) -> Bool {
+        pid == launch.pid && number == window && launch.identifies(app) &&
+            spaces == [source] && tiles == [tile] && document == window &&
+            pair?.current == source && pair?.owner == pid
+    }
+}
+
 protocol HostSystem: AnyObject {
     // ---- time ----
     func now() -> Double // seconds, monotonic
@@ -93,12 +122,12 @@ protocol HostSystem: AnyObject {
     // Its app in front and the window raised and made its main one (AXRaise, AXMain): never a click. True: asked.
     // (NSRunningApplication.activate(from: Margin): macOS 14's cooperative activation takes it only while Margin is the
     // active app, which it never is since its UI is a panel (2026-11-17): `frontmost` is what brings the app forward.)
-    func activate(pid: pid_t, window: Int, stillWanted: () -> Bool) async -> Bool
+    func activate(pid: pid_t, window: Int, focus: NativeFocus?, stillWanted: () -> Bool) async -> Bool
     // The app made the front app by Accessibility (AXFrontmost on its application element: the app activates itself,
     // as an app does at a Dock-icon click, so Margin needn't be active). An app started hidden (LaunchServices' hide
     // option) is unhidden by it; its windows ordered in while it was hidden come on screen only so (2026-11-17, the
     // Phone: off screen in Margin's Space until its own reopen made it the front process). True: Accessibility took it.
-    func frontmost(pid: pid_t) async -> Bool
+    func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool
     // The front app's pid now (NSWorkspace's), for the log; nil: unread.
     func frontApp() -> pid_t?
     // A window's web page given the keys within its window (Accessibility's AXFocused on its AXWebArea): Safari's keys
@@ -171,6 +200,7 @@ protocol HostSystem: AnyObject {
     func spaceExists(_ space: UInt64) -> Bool? // listed by the managed displays (what Mission Control shows)
     func currentSpace(onDisplayOf space: UInt64) -> UInt64?
     func setCurrentSpace(_ space: UInt64) -> Bool
+    func setCurrentSpace(_ space: UInt64, from origin: UInt64) -> Bool
     func desktop(onDisplayOf space: UInt64) -> UInt64?
     func ownerlessFullScreenSpaces() -> [UInt64]?
     // Every full-screen Space with no owner (no pid), its tiles or not: an emptied one, or one whose tiles hold only
@@ -261,7 +291,10 @@ protocol HostSystem: AnyObject {
 
 extension HostSystem {
     func activate(pid: pid_t, window: Int) async -> Bool {
-        await activate(pid: pid, window: window, stillWanted: { true })
+        await activate(pid: pid, window: window, focus: nil, stillWanted: { true })
+    }
+    func frontmost(pid: pid_t) async -> Bool {
+        await frontmost(pid: pid, focus: nil)
     }
 
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool { false }
@@ -290,7 +323,7 @@ extension HostSystem {
     // (A stand-in that doesn't play it: not sent.)
     func reopen(pid: pid_t) -> Bool { false }
     // (A stand-in that doesn't play it: not taken, front app unread.)
-    func frontmost(pid: pid_t) async -> Bool { false }
+    func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool { false }
     func frontApp() -> pid_t? { nil }
     func focusPage(pid: pid_t, window: Int) async -> Bool { false }
     // (A stand-in that doesn't play the keyboard: nothing held.)
@@ -599,12 +632,13 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     // The app made the front app: AXFrontmost on its application element (an attribute, never a click).
-    func frontmost(pid: pid_t) async -> Bool {
+    func frontmost(pid: pid_t, allowed: @escaping @Sendable () -> Bool) async -> Bool {
         guard !refuses, AXIsProcessTrusted() else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 let app = AXUIElementCreateApplication(pid)
                 if self.launchingUntil[pid] != nil { AXUIElementSetMessagingTimeout(app, self.timeout(pid)) }
+                guard allowed() else { return c.resume(returning: false) }
                 c.resume(returning: AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success)
             }
         }
@@ -623,12 +657,14 @@ nonisolated final class HostAX: @unchecked Sendable {
     }
 
     // The window raised and made its app's main one (actions and attributes, never a click).
-    func raise(pid: pid_t, window: Int) async -> Bool {
+    func raise(pid: pid_t, window: Int, allowed: @escaping @Sendable () -> Bool) async -> Bool {
         guard !refuses, AXIsProcessTrusted() else { return false }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: false) }
+                guard allowed() else { return c.resume(returning: false) }
                 let raised = AXUIElementPerformAction(e, kAXRaiseAction as CFString) == .success
+                guard allowed() else { return c.resume(returning: false) }
                 _ = AXUIElementSetAttributeValue(e, kAXMainAttribute as CFString, kCFBooleanTrue)
                 c.resume(returning: raised)
             }
@@ -1173,16 +1209,32 @@ final class RealHostSystem: HostSystem {
     func frameError(window: Int) -> Int32? { frameErrors[window] }
     func refreshWindow(pid: pid_t, window: Int) async -> Bool { await ax.refresh(pid: pid, window: window) }
 
-    func activate(pid: pid_t, window: Int, stillWanted: () -> Bool) async -> Bool {
-        guard !PrivateCalls.inTests, let a = NSRunningApplication(processIdentifier: pid), !a.isTerminated else { return false }
-        let raised = await ax.raise(pid: pid, window: window)
+    func activate(pid: pid_t, window: Int, focus: NativeFocus?, stillWanted: () -> Bool) async -> Bool {
+        guard !PrivateCalls.inTests, let a = NSRunningApplication(processIdentifier: pid), !a.isTerminated,
+              stillWanted() else { return false }
+        let raised = await ax.raise(pid: pid, window: window, allowed: focusCheck(focus, pid, window))
         // AX can yield long enough for a user to select another Space.
         guard stillWanted(), !a.isTerminated else { return false }
         return a.activate(from: NSRunningApplication.current, options: []) || raised
     }
-    func frontmost(pid: pid_t) async -> Bool {
+    func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool {
         guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
-        return await ax.frontmost(pid: pid)
+        return await ax.frontmost(pid: pid, allowed: focusCheck(focus, pid, focus?.window ?? 0))
+    }
+
+    private func focusCheck(_ focus: NativeFocus?, _ pid: pid_t, _ window: Int) -> @Sendable () -> Bool {
+        guard let focus else { return { true } }
+        return { [calls, sky] in
+            guard let id = UInt32(exactly: window), id > 0 else { return false }
+            let app = NativeFocus.currentLaunch(focus.launch) {
+                NSRunningApplication(processIdentifier: pid).flatMap(Self.hostApp)
+            }
+            guard let rows = sky.managedDisplaySpaces() else { return false }
+            return focus.matches(pid: pid, window: window, app: app,
+                                 spaces: sky.spaces(forWindows: [id]), tiles: calls.tiles(of: focus.source),
+                                 document: (calls.values(of: focus.tile)?["TileWindowID"] as? NSNumber)?.intValue,
+                                 pair: DisplaySpaces.nativePair(rows, source: focus.source, shell: focus.shell))
+        }
     }
     func frontApp() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
 
@@ -1324,6 +1376,14 @@ final class RealHostSystem: HostSystem {
     func setCurrentSpace(_ space: UInt64) -> Bool {
         guard let d = display(of: space) else { return false }
         return calls.setCurrent(space, display: d.display)
+    }
+
+    // Check the origin in the very same fresh read that names the display.
+    // A gesture or a display change can supersede the engine's earlier read.
+    func setCurrentSpace(_ space: UInt64, from origin: UInt64) -> Bool {
+        guard let rows = sky.managedDisplaySpaces(),
+              let display = DisplaySpaces.selectionDisplay(rows, from: origin, to: space) else { return false }
+        return calls.setCurrent(space, display: display)
     }
 
     func desktop(onDisplayOf space: UInt64) -> UInt64? { display(of: space)?.desktops.first }

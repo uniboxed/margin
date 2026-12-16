@@ -31,6 +31,7 @@ tolerance and hit points. Unknown arguments fail closed. Use one of the followin
 | `--joined-return` | Expand the shell first. Verify the detached document is alone on its new Space, release it in the background and check the shell stays key. |
 | `--exchange` | Stage a second independent child in an occupied Space. Exchange their tiles 20 times in the foreground shell, check input, then return both children. |
 | `--regular` | Repeat with a regular Dock app. A temporary icon may appear. |
+| `--regular-early` | Assign a regular Dock app before its first document exists, without activating it. A temporary icon may appear. |
 | `--early` | Assign the accessory launch before its first document exists. No explicit activation. |
 | `--active-host` | Same early placement with the host made key. |
 | `--size-first` | Same early placement with size, position, size instead of position, size, position. |
@@ -123,6 +124,14 @@ All rectangles below use top-left screen coordinates.
   1284 without it. This would waste screen space as a product fallback.
 - With a regular Dock launch, the placement call returned zero but the window stayed on the original
   desktop throughout the 750 ms verification window. No second placement was attempted.
+- On 2026-12-16, `--regular-early` also returned zero. The 900 × 560 document was off screen
+  with no reported Space membership at the readiness deadline. This run also logged a sandbox
+  extension warning for the temporary bundle. It stopped before sizing or input checks, the
+  fixture exited and both displays returned to their starting Spaces. A successful assignment
+  call alone is insufficient evidence to admit a regular app.
+- The primary desktop reserved 110 points at the bottom and 30 at the top on this setup.
+  The ordinary guest's lower edge at about 1330 points fits that reservation. This is a
+  possible explanation for the 103-point gap. No Dock preference was changed to test it.
 
 ### Joining a native full-screen document
 

@@ -19,6 +19,23 @@ fn drive(r: &mut CloseRun, now: f64, host: Facts, answers: &[Option<bool>]) -> V
 const W: CloseWaits = CloseWaits { quit: 6.0, close: 0.6, close_press: 0.3, every: 0.02, look_every: 0.05 };
 
 #[test]
+fn a_second_document_after_detach_cancels_the_quit_but_still_releases_parked_windows() {
+    for shared in [false, true] {
+        let mut r = CloseRun::new(Exit::Watched, W);
+        let old = Facts { window_mode: true, ..app() };
+        let given_back = Facts { launched_by_margin: false, shares_app: shared, ..old };
+        assert_eq!(r.next(&at(0.0, old, None)), CloseStep::Hide { finishing: true });
+        assert_eq!(r.next(&at(0.0, old, None)), CloseStep::Detach);
+        assert_eq!(r.next(&at(0.2, given_back, Some(false))), CloseStep::GiveBack(GiveBack::Frame));
+        assert_eq!(r.next(&at(0.2, given_back, None)), CloseStep::Home);
+        if !shared {
+            assert_eq!(r.next(&at(0.2, given_back, None)), CloseStep::ReleaseOthers);
+        }
+        assert_eq!(r.next(&at(0.2, given_back, None)), CloseStep::Closed);
+    }
+}
+
+#[test]
 fn a_row_closed_window_mode_its_frame_back_its_close_button_then_asked_to_quit_and_watched() {
     let f = Facts { shown: true, window_mode: true, frame_changed: true, ..app() };
     let mut r = CloseRun::new(Exit::Watched, W);

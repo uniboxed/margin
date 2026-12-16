@@ -33,6 +33,22 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
     var desktops: [UInt64] { spaces.filter { $0.type == ManagedSpace.desktopType }.map(\.id) }
     var fullScreen: [UInt64] { spaces.filter { $0.type == ManagedSpace.fullScreenType }.map(\.id) }
 
+    // Never select a destination on another display or from an overview,
+    // desktop, duplicate membership or a stale description of the origin.
+    static func selectionDisplay(_ raw: [[String: Any]], from origin: UInt64, to destination: UInt64) -> String? {
+        guard origin != destination, origin > 0, destination > 0, let displays = parse(raw) else { return nil }
+        var result: String?
+        for display in displays {
+            let matches = display.spaces.filter { $0.id == origin || $0.id == destination }
+            if matches.isEmpty { continue }
+            guard result == nil, display.current == origin, !display.display.isEmpty,
+                  matches.count == 2, matches[0].id != matches[1].id,
+                  matches.allSatisfy({ $0.type == ManagedSpace.fullScreenType }) else { return nil }
+            result = display.display
+        }
+        return result
+    }
+
     // A transfer may only use a pair on one display. A current Space read
     // from a different snapshot could match after a display change.
     static func nativePair(_ raw: [[String: Any]], source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {

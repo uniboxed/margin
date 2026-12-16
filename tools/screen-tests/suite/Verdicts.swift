@@ -2,6 +2,16 @@
 // pluginkit's list), checked by `screen-suite --self-check` against the lines of the real-screen run of 2026-11-17 20:20.
 import Foundation
 
+// The menu bar and Margin can be on either display. Require a unique
+// match for the starting display and the entire test window on it.
+func selectionDisplayMatches(start: String, active: String?, window: CGRect,
+                             screens: [(String, CGRect)], separate: Bool) -> Bool {
+  guard !start.isEmpty, start == active, !window.isEmpty,
+        screens.count == 1 || separate else { return false }
+  let matches = screens.filter { $0.0 == start || $0.1.intersects(window) }
+  return matches.count == 1 && matches[0].0 == start && matches[0].1.contains(window)
+}
+
 // A Chameleon copy's windows it closed itself ("closed 76030 kind twin"): a closed NSWindow its app keeps stays listed by
 // the window server at its last frame, in Margin's Space, off screen, for good (replacesWindow-every, 20:34: 76009,
 // 76012, … each counted as a leftover after its app replaced it, though Margin had adopted the new one in ~180 ms).
@@ -61,6 +71,16 @@ func selfCheck() -> Bool {
     print("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail())")")
     if !ok { failures += 1 }
   }
+  let first = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+  let other = CGRect(x: 265, y: -1080, width: 1920, height: 1080)
+  let displays = [("first", first), ("second", other)]
+  func matches(_ rect: CGRect, _ active: String?, separate: Bool = true) -> Bool {
+    selectionDisplayMatches(start: "second", active: active, window: rect, screens: displays, separate: separate)
+  }
+  expect("selection follows the original display above the primary", matches(other, "second"))
+  expect("selection refuses a different display, overlap, linked displays or a changed active display",
+         !matches(first, "second") && !matches(other.offsetBy(dx: 0, dy: 1), "second") &&
+         !matches(other, "second", separate: false) && !matches(other, "first") && !matches(other, nil))
   // A drag past a window's minimum (2026-11-18 10:31, Arcadia's sidebar 160-500 in steps of 10, Chameleon 3's minimum
   // 1100): the edge stops at the floor (the sidebar 404, the page area 1100) and lets go at the step under it (400: 1104).
   let a = arcadia

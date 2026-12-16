@@ -342,10 +342,17 @@ func hostedScenario() async {
     ready = true
     always.workspaceEvents.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
     let spaceIn = await until(1, { w.isFullScreen })
+    func backdropStatus(_ c: MarginWindowController) -> String {
+      guard let b = c.backdrop else { return "no backdrop" }
+      let layer = MarginWindowController.serverLayer(b.windowNumber)
+      return "child \(b.parent === c.window) level \(b.level.rawValue) layer \(String(describing: layer)) alpha \(b.alphaValue) confirmed \(c.backdropBelow) misses \(c.backdropMisses)"
+    }
     check("the Space changes and its window is on the current one: asked at once, in full screen", spaceIn && w.fullScreenAsks == 1, "\(w.fullScreenAsks)")
-    check("a matching draw is reused on entry, with the base, page and backdrop together and the controls restored",
-          w.isShown && w.window.alphaValue == 1 && w.panel.alphaValue == 1 && w.backdrop?.alphaValue == 1 &&
-            buttons(w).allSatisfy { !$0.isHidden } && probes(w) == 1, "shown \(w.isShown), probes \(probes(w))")
+    check("a matching draw is reused on entry, with the base and page together and the controls restored",
+          w.isShown && w.window.alphaValue == 1 && w.panel.alphaValue == 1 &&
+            buttons(w).allSatisfy { !$0.isHidden } && probes(w) == 1, "shown \(w.isShown), probes \(probes(w)), \(backdropStatus(w))")
+    check("the backdrop joins the first draw once its order is confirmed",
+          await until(0.2) { w.backdropBelow && w.backdrop?.alphaValue == 1 } && probes(w) == 1, backdropStatus(w))
     NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
     w.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification, object: w.window))
     await watch(0.8)
@@ -379,19 +386,37 @@ func hostedScenario() async {
     check("a later successful entry after a windowed fallback keeps the page on screen",
           await until(3, { stubborn.layout?.mode == "fullscreen" }) && stubborn.isShown && stubborn.panel.alphaValue == 1)
     if let b = stubborn.backdrop {
-      func verify(_ first: Int, _ second: Int?, _ expected: Int?, reads: Int) -> Bool {
+      func verify(_ first: Int?, _ second: Int?, _ expected: Int?, reads: Int) -> Bool {
         var count = 0
-        let unsafe = b.layerAboveApps { _ in
+        let layer = b.serverLayer { _ in
           count += 1
           return count == 1 ? first : second
         }
-        return count == reads && unsafe == expected
+        return count == reads && layer == expected
       }
+      let confirmed = await until(0.2) { stubborn.backdropBelow }
       check("the backdrop's confirmed order needs just one read, a transient raised layer gets one correction",
-            verify(-1, nil, nil, reads: 1) && verify(1, -1, nil, reads: 2) &&
-              b.parent === stubborn.window && b.level == MarginBackdrop.level && stubborn.backdropOff == nil)
+            confirmed && verify(-1, nil, -1, reads: 1) && verify(1, -1, -1, reads: 2) &&
+              b.parent === stubborn.window && b.level == MarginBackdrop.level && stubborn.backdropOff == nil &&
+              b.alphaValue == stubborn.window.alphaValue, backdropStatus(stubborn))
       check("an unsafe or unconfirmed backdrop is rejected after that correction",
-            verify(1, 0, 0, reads: 2) && verify(1, nil, 1, reads: 2))
+            verify(1, 0, 0, reads: 2) && verify(1, nil, 1, reads: 2) && verify(nil, nil, nil, reads: 1))
+      let readLayer = stubborn.serverLevel
+      var missed = 0
+      stubborn.serverLevel = { _ in missed += 1; return nil }
+      stubborn.syncBackdrop("missing layer")
+      await watch(0.1)
+      check("an unverified backdrop stays transparent and retries only once",
+            missed == 2 && b.alphaValue == 0 && !stubborn.backdropBelow && stubborn.backdropOff == nil)
+      stubborn.serverLevel = { _ in 1 }
+      stubborn.syncBackdrop("ordering in progress")
+      check("an unsafe backdrop is detached while the page stays visible",
+            b.alphaValue == 0 && b.parent == nil && !b.isVisible && stubborn.panel.alphaValue == 1 && stubborn.backdropOff == nil)
+      stubborn.serverLevel = readLayer
+      stubborn.syncBackdrop("order settled")
+      check("a later confirmed order restores the same backdrop",
+            await until(0.2) { stubborn.backdropBelow } && b === stubborn.backdrop && b.parent === stubborn.window && b.alphaValue == 1 &&
+            stubborn.backdropMisses == 0 && stubborn.backdropOff == nil, backdropStatus(stubborn))
     } else { check("the full-screen fallback retry attached a backdrop", false) }
 
     ready = false
@@ -421,6 +446,17 @@ func hostedScenario() async {
       } else { check("a temporary third document can prepare an empty panel", false) }
       first.dismiss()
       resized.spaceChanged()
+      let draw = resized.panelCanDraw
+      resized.stateChanged()
+      let pending = resized.layoutMark()
+      resized.panelCanDraw = { $0 === home }
+      check("the visible home window cannot draw the document panel's pending layout",
+            pending != nil && resized.layoutMark() == nil && !resized.drawnThrough(pending ?? 0))
+      resized.panelCanDraw = { $0.windowNumber == second.number }
+      check("the document panel still needs that same acknowledgement when it becomes visible",
+            pending != nil && resized.layoutMark() == pending)
+      resized.panelCanDraw = draw
+      acknowledge(resized)
       check("late dismissal cannot detach the selected document or move the home window",
             resized.panel.windowNumber == second.number && resized.documentSpace == 901 &&
             resized.panel.contentView === root && view.window === resized.panel && home.parent === resized.window &&

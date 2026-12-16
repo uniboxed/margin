@@ -48,7 +48,7 @@ func plan(_ p: Part) {
       print("  close-asks: rows closed through Margin's dev hook only (`ui tab.close`); Accessibility presses ONLY in a Chameleon copy's own windows (its question's Save / Don't Save / Cancel buttons, by their identifiers, and its own close button to put it back); a copy whose question holds its quit is force-quit (the suite's own test app); its own defaults get NSQuitAlwaysKeepsWindows NO (put back with them)")
     }
   }
-  let selection = p.name == "app-switching" ? ", or a verified Chameleon document on display 1" : ""
+  let selection = p.name == "app-switching" ? ", or a verified Chameleon document on the starting display" : ""
   print("  window-server writes: select Margin's Space or restore the starting Space\(selection)")
   for s in p.scenarios {
     print("  SCENARIO \(s.name): \(s.title)\(s.copies.isEmpty ? "" : " [Chameleon \(s.copies.map(String.init).joined(separator: ", "))]")")
@@ -74,6 +74,12 @@ if args.contains("--restore") {
 // ---- a part ----
 guard let part = selected.first, value("--part") != nil else { print("give --part <name> (one of \(allParts.map(\.name).joined(separator: ", "))), --dry-run, --list-parts or --restore"); exit(64) }
 plan(part)
+// Before AppKit is initialized, screensHaveSeparateSpaces can report
+// false even with two independent Space lists. No window or activation.
+if part.name == "app-switching" || part.name == "app-displays" {
+  _ = NSApplication.shared
+  NSApp.setActivationPolicy(.accessory)
+}
 if part.name == "app-displays", NSScreen.screens.count != 2 || !NSScreen.screensHaveSeparateSpaces {
   print("REFUSED: app-displays requires two displays with separate Spaces (nothing done)")
   exit(3)
