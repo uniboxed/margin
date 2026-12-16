@@ -115,7 +115,7 @@ impl Presentations {
         Some(generation)
     }
 
-    /// Recheck before detaching a background document from a shared layout.
+    /// Recheck before changing a background document in a shared layout.
     /// Both admissions must predate the selection we are protecting. A new
     /// selection, even of the same document, invalidates the old removal plan.
     /// This neither releases the claim nor replaces the adapter's OS checks.
@@ -164,6 +164,24 @@ impl Presentations {
         let pending = self.pane(at)?.pending.as_mut().filter(|claim| claim.ticket == ticket)?;
         pending.ticket.layout = ticket.layout.checked_add(1)?;
         Some(pending.ticket)
+    }
+
+    /// Advance a live layout without reserving the window again. Old fits
+    /// and removals must stop, even if the same app is still in front.
+    /// A switch in progress owns the next layout through `resize` instead.
+    pub fn resize_shown(&mut self, at: Destination, ticket: Ticket, guest: Guest, generation: u64) -> Option<Ticket> {
+        if generation >= ticket.request
+            || self.residents.get(&guest.window) != Some(&Resident { at, guest, generation })
+        {
+            return None;
+        }
+        let pane = self.pane(at)?;
+        if pane.pending.is_some() || pane.shown != Some(Claim { guest, ticket }) {
+            return None;
+        }
+        let next = Ticket { layout: ticket.layout.checked_add(1)?, ..ticket };
+        pane.shown = Some(Claim { guest, ticket: next });
+        Some(next)
     }
 
     /// Called only after fresh, positive evidence from the adapter. Late
@@ -306,6 +324,43 @@ mod tests {
         assert!(!p.can_detach(one, B, replacement, fresh));
         p.close(one.lifetime);
         assert!(!p.can_detach(one, B, replacement, fresh));
+    }
+
+    #[test]
+    fn live_layout_rejects_old_fits_without_reselecting_the_app() {
+        let (mut p, one, two) = setup();
+        let a = p.claim(one, A).unwrap();
+        let b = p.claim(one, B).unwrap();
+        let mut current = p.reserve(one, A).unwrap();
+        assert!(p.confirm(one, current, A));
+        let other = p.reserve(two, Guest { window: 24, ..B }).unwrap();
+        for _ in 0..300 {
+            let old = current;
+            assert!(p.can_detach(one, B, b, old));
+            current = p.resize_shown(one, old, A, a).unwrap();
+            assert_eq!(current.request, old.request);
+            assert_eq!(current.layout, old.layout + 1);
+            assert!(!p.can_detach(one, B, b, old));
+            assert!(!p.retire(one, old));
+            assert!(p.resize_shown(one, old, A, a).is_none());
+        }
+        assert!(p.confirm(two, other, Guest { window: 24, ..B }));
+        assert!(p.resize_shown(one, current, B, b).is_none());
+        assert!(p.resize_shown(two, current, A, a).is_none());
+        let switch = p.reserve(one, B).unwrap();
+        assert!(p.resize_shown(one, current, A, a).is_none());
+        assert!(!p.can_detach(one, B, b, current));
+        assert!(p.retire(one, switch));
+        let updated = p.resize_shown(one, current, A, a).unwrap();
+        assert!(p.release(one, A, a));
+        let fresh = p.claim(one, A).unwrap();
+        assert!(p.resize_shown(one, updated, A, a).is_none());
+        assert!(p.resize_shown(one, updated, A, fresh).is_none());
+        let next = p.reserve(one, A).unwrap();
+        assert!(p.confirm(one, next, A));
+        assert!(p.resize_shown(one, next, A, fresh).is_some());
+        p.close(one.lifetime);
+        assert!(p.resize_shown(one, next, A, fresh).is_none());
     }
 
     #[test]

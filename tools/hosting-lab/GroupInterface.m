@@ -6,12 +6,14 @@
 @property(strong) WKWebView *view;
 @property(strong) NSPanel *panel;
 @property(strong) NSDictionary *hello, *insets;
-@property int width;
+@property int width, grip;
 @property unsigned removed;
 @property(strong) NSMutableArray<NSNumber *> *times;
 @property BOOL ready, failed;
 @property NSInteger sent, drawn;
 @property BOOL offscreen;
+@property BOOL dragDone;
+@property double edgeAt;
 @property double started;
 @end
 
@@ -21,8 +23,10 @@
                  replyHandler:(void (^)(id, NSString *))reply {
   NSDictionary *body = message.body;
   NSString *op = body[@"op"];
-  if ([op isEqual:@"layout"])
+  if ([op isEqual:@"layout"]) {
     self.insets = body[@"geometry"][@"insets"];
+    self.edgeAt = now();
+  }
   if ([op isEqual:@"hello"])
     return reply(self.hello, nil);
   if ([op isEqual:@"ready"])
@@ -109,6 +113,32 @@
                  }
                }];
 }
+// Drive the same pointer events as MarginWindowController.devDrag. Keep
+// them inside this page, even if another app takes keyboard focus.
+- (void)dragBy:(int)dx frames:(int)frames {
+  self.dragDone = NO;
+  NSString *script = @"const h = document.querySelector('[m-resize]');"
+                      "const r = h.getBoundingClientRect(), x = r.left+r.width/2, y = r.top+r.height/2;"
+                      "const ev = (type, offset, buttons) => h.dispatchEvent(new PointerEvent(type, {"
+                      "bubbles:true, cancelable:true, composed:true, button:0, buttons, clientX:x+offset,"
+                      "clientY:y, pointerId:7, isPrimary:true}));"
+                      "ev('pointerdown',0,1);"
+                      "for(let i=1; i<=frames; i++) { await new Promise(requestAnimationFrame);"
+                      "ev('pointermove',dx*i/frames,1); }"
+                      "ev('pointerup',dx,0);";
+  [self.view callAsyncJavaScript:script
+                       arguments:@{@"dx" : @(dx), @"frames" : @(frames)}
+                         inFrame:nil
+                  inContentWorld:WKContentWorld.pageWorld
+               completionHandler:^(id result, NSError *error) {
+                 (void)result;
+                 if (error) {
+                   NSLog(@"Sidebar drag failed: %@", error);
+                   self.failed = YES;
+                 }
+                 self.dragDone = YES;
+               }];
+}
 - (BOOL)matches:(int)index {
   if (self.failed || (!self.offscreen && self.drawn != self.sent)) {
     NSLog(@"Interface missed frame %ld, last drawn %ld", self.sent, self.drawn);
@@ -121,7 +151,7 @@
        "const r=bar?.getBoundingClientRect(), b=row?.getBoundingClientRect();"
        "return {count:rows.length, id:row?.dataset.tabId, title:row?.querySelector('.title')?.textContent,"
        "address:bar?.textContent, visible:!!(r?.width && r?.height && b?.width && b?.height ), "
-       "hidden:document.hidden,"
+       "hidden:document.hidden, gripRight:document.querySelector('[m-resize]')?.getBoundingClientRect()?.right,"
        "total:document.querySelectorAll('.tab[data-tab-id]').length, "
        "sidebar:document.querySelector('.margin-sidebar')?.getBoundingClientRect()?.width};";
   [self.view callAsyncJavaScript:read
@@ -131,6 +161,7 @@
                completionHandler:^(id report, NSError *error) {
                  NSString *title = [NSString stringWithFormat:@"Document %d", index + 1];
                  NSString *url = [NSString stringWithFormat:@"app://test.margin.doc%d", index + 1];
+                 self.grip = MAX(0, (int)floor([report[@"gripRight"] doubleValue]) - self.width);
                  valid = !error && [report[@"sidebar"] intValue] == self.width &&
                          [report[@"total"] intValue] == 5 - __builtin_popcount(self.removed) &&
                          [report[@"count"] intValue] == 1 && [report[@"id"] intValue] == index + 11 &&

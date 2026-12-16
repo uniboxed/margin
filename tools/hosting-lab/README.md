@@ -247,7 +247,7 @@ include intermediate focus and pointer routing as well as final membership.
 ### Five documents with verified removal
 
 Run `tools/hosting-lab/run.sh` with `--group`, `--group-abrupt`, `--group-interrupted`,
-`--group-return`, `--group-interface`, `--group-overview` or `--group-recover` separately on an idle
+`--group-return`, `--group-interface`, `--group-drag`, `--group-overview` or `--group-recover` separately on an idle
 arm64 test Mac with build 26C62, separate Spaces and existing Accessibility and
 event posting access. These opt-in cases use [Group.m](Group.m) with Margin's
 [shared presentation coordinator](../../app/shared/core/src/host/presentation.rs).
@@ -432,6 +432,64 @@ seconds through full-screen entry. The 42 selections took 21.41 ms median,
 times for directed keys were 37.80, 47.07 and 52.41 ms. The external
 display check passed. Keep the real-screen run separate from off-screen
 app tests. Adding and removing the display can invalidate their layouts.
+
+#### Live resize in one Space
+
+`--group-drag` drives the bundled page's resize handle in both directions,
+120 points over 120 animation frames and 60 over 30. Keep one resize in
+flight for the selected document. Coalesce changed insets until it arrives.
+After release refit the other four documents, then recheck all five together.
+Time from the page's layout message to the observed document bounds. Require
+at least one change per three steps, p95 within 25 ms, the final rectangle
+and a fit for every background window within one second. Check 45 selections
+including the first switch after resizing and switches after each removal.
+
+The display is 1×. Check the last sidebar pixel, each pixel of the handle
+over the page and the first document pixel beyond it at mid-height. While
+dragging, only the controls and the selected document can own the handle.
+Check both adjacent pixels at the exact page edge again on release. The
+events are local DOM events. The window server reports potential click
+targets separately. This does not send physical clicks or measure paint.
+
+On 26C62 the first edge test found a background app at the last
+sidebar pixel in 209 samples. Waiting for exact adjacency
+on every step cost up to 48.45 ms at p95. The bundled theme's handle
+extends four points into the page. Moving the input panel to the middle
+of this overlap during the drag let its frame and the foreground app
+update independently, with strict checks on both sides of the overlap.
+
+Three runs with layout tracking in the shared coordinator issued 898
+size changes across 900 pointer moves. All 898 arrived. Over 12 drags,
+p95 ranged from 12.91 to 22.87 ms. No sampled drag hit went to another
+app. The other four documents reached the released size in 52.59–67.30
+ms. Directed keys for 135 selections took 32.09 ms median, 49.91 ms p95
+and 83.70 ms maximum. Admission still took 1.58–1.74 s per document.
+
+Only the second of those runs passed every check. The active display
+changed after the supervisor exited on the first and was restored
+separately. On the third, one of 1,653 removal samples across the three
+runs showed the remaining app 48 points too narrow and lost a hit target.
+This happened when removing the penultimate document, after the drag
+and the subsequent switches. Keep the removal and external display
+checks independent of the drag timings.
+
+In the drag case, when only the shell and the dead tile precede the
+remaining document, release the dead tile's 48-point reservation first.
+Recheck ownership and order before promoting the survivor. Three runs
+after that change passed all 1,703 removal samples, all 899 size changes
+from 900 pointer moves and all 135 selections. Across the twelve drags
+p95 was 12.87–22.94 ms. Directed keys took 36.92 ms median, 50.02 ms p95
+and 88.10 ms maximum. Admission took 1.56–1.69 s per app. Retirement
+took 1.35–1.50 s each. This covers one order of removal in five test apps.
+
+The second run again failed the separate active-display check. The original
+monitor was restored and both selections verified. Removing an empty test
+display alone passed three trials. For the last group run, also log the
+active display before removal and observe the original selection for
+300 ms before leaving the supervisor. The original display was inactive
+immediately before display removal, then stayed active through the external
+check. This last pass cannot establish reliable restoration. Keep exit 49
+as a failure and investigate any later display change before another run.
 
 ### Five ordinary documents, 2026-12-16
 

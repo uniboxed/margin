@@ -98,6 +98,20 @@ pub unsafe extern "C" fn margin_presentations_resize(
 /// # Safety
 /// Null or a live coordinator used by one thread at a time.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_presentations_resize_shown(
+    core: *mut Presentations,
+    at: Destination,
+    ticket: Ticket,
+    guest: Guest,
+    generation: u64,
+) -> Ticket {
+    // SAFETY: the caller serializes access.
+    unsafe { core.as_mut() }.and_then(|p| p.resize_shown(at, ticket, guest, generation)).unwrap_or_default()
+}
+
+/// # Safety
+/// Null or a live coordinator used by one thread at a time.
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_presentations_confirm(
     core: *mut Presentations,
     at: Destination,
@@ -138,7 +152,14 @@ mod tests {
             assert!(margin_presentations_confirm(core, at, ticket, guest));
             assert!(!margin_presentations_can_detach(std::ptr::null(), at, guest, generation, ticket));
             assert!(!margin_presentations_can_detach(core, at, guest, generation, ticket));
-            assert!(margin_presentations_retire(core, at, ticket));
+            let resized = margin_presentations_resize_shown(core, at, ticket, guest, generation);
+            assert_eq!(resized, Ticket { layout: ticket.layout + 1, ..ticket });
+            assert_eq!(
+                margin_presentations_resize_shown(std::ptr::null_mut(), at, resized, guest, generation),
+                Ticket::default()
+            );
+            assert!(!margin_presentations_retire(core, at, ticket));
+            assert!(margin_presentations_retire(core, at, resized));
             assert_eq!(margin_presentations_claim(core, other, guest), 0);
             assert_eq!(margin_presentations_reserve(core, other, guest), Ticket::default());
             assert!(!margin_presentations_release(core, other, guest, generation));

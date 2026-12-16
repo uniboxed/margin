@@ -3,6 +3,7 @@
 // Only this executable and its children are moved on a new empty display.
 #include "margin_ffi.h"
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <dlfcn.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -317,10 +318,10 @@ static BOOL idle(void) {
   }
   return YES;
 }
-static BOOL safe(NSDictionary *before, NSString *key, unsigned display) {
+static BOOL isolated(NSDictionary *before, NSString *key, unsigned display) {
   NSDictionary *rows = spaces();
-  if (!idle() || !screen(display) || CGDisplayIsInMirrorSet(display) || display == CGMainDisplayID() ||
-      !rows[key] || rows.count != before.count + 1)
+  if (!NSScreen.screensHaveSeparateSpaces || !screen(display) || CGDisplayIsInMirrorSet(display) ||
+      display == CGMainDisplayID() || before[key] || !rows[key] || rows.count != before.count + 1)
     return NO;
   for (NSString *other in before) {
     if (![[rows[other][@"Spaces"] valueForKey:@"id64"]
@@ -329,6 +330,9 @@ static BOOL safe(NSDictionary *before, NSString *key, unsigned display) {
       return NO;
   }
   return YES;
+}
+static BOOL safe(NSDictionary *before, NSString *key, unsigned display) {
+  return idle() && isolated(before, key, display);
 }
 static NSWindow *window(NSScreen *s) {
   NSWindow *w =
@@ -1228,26 +1232,204 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             select(4, initial, "resumed"));
       puts("Close cancelled, the original window still accepts input, switching resumed.");
     }
-    for (int j = 0; j < 5; j++) {
-      int i = 4 - j;
-      unsigned w = ids[i].intValue;
-      GUARD(SAFE && current(key) == dst &&
-            matches(w, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier) &&
-            [readTiles(dst).firstObject isEqual:@(base)]);
-      if (j)
-        moveTile(cid, ts[i].unsignedLongLongValue, dst, 1);
-      if (!j)
-        reserve(cid, dst, 15, 364, 200, top, 8);
-      divide(cid, dst, 1, 0, CGPointMake(originX + 412, area.origin.y), 1);
-      GUARD(waitFor(.4, ^BOOL {
-        CGRect r;
-        return !bounds(cid, w, &r) &&
-               CGRectEqualToRect(CGRectMake(originX + 364, area.origin.y + top, 1028, 892 - top), r);
-      }));
-      frame("resized", w);
+    BOOL drag = ui && getenv("MARGIN_LAB_DRAG");
+    // The normal resize case ends at 364. The live drag returns to 260.
+    const int finalWidth = drag ? 260 : 364;
+    CGRect (^pageAt)(int) = ^CGRect(int width) {
+      return CGRectMake(originX + width, area.origin.y + top, 1392 - width, 892 - top);
+    };
+    if (drag) {
+      int deltas[] = {120, -120, 60, -60}, frames[] = {120, 120, 30, 30}, picks[] = {4, 0, 1, 1};
+      for (int pass = 0; pass < 4; pass++) {
+        const int active = picks[pass];
+        int width = (int)sidebarFrame.size.width;
+        const int goal = width + deltas[pass];
+        const unsigned visible = ids[active].unsignedIntValue;
+        const Sid tile = ts[active].unsignedLongLongValue;
+        const pid_t process = tasks[active].processIdentifier;
+        if (selected != active)
+          GUARD(select(active, pageAt(width), "after-drag"));
+        BOOL (^valid)(void) = ^BOOL {
+          return SAFE && current(key) == dst && front() == process && matches(visible, tile, dst, process) &&
+                 matches(shell, base, dst, ownerPID) && [readTiles(dst).firstObject isEqual:@(base)] &&
+                 readTiles(dst).count == 6;
+        };
+        GUARD(valid() && focused(process, visible) && prompt(tasks[active], visible) == Clear);
+        if (![readTiles(dst)[1] isEqual:@(tile)])
+          moveTile(cid, tile, dst, 1);
+        GUARD(valid() && [readTiles(dst)[1] isEqual:@(tile)]);
+        // If the page grows, leave the old sidebar hit area in place until
+        // the foreground document actually covers the newly exposed strip.
+        // On shrink, cover the strip before changing the reservation.
+        NSInteger (^target)(CGFloat) = ^NSInteger(CGFloat offset) {
+          CGFloat y = floor(NSMidY(appKitFrame(sidebarFrame)));
+          return [NSWindow windowNumberAtPoint:NSMakePoint(originX + offset, y)
+                   belowWindowWithWindowNumber:0];
+        };
+        // A theme's resize handle already owns part of the page. While
+        // dragging, aim for its midpoint. Only the handle can absorb a
+        // delayed panel frame. Check *every* pixel there for a third owner.
+        // With no overlap the two adjacent pixels must match exactly.
+        const int grip = ui.grip;
+        printf("drag handle extends %d points into the page\n", grip);
+        GUARD(grip >= 0 && grip < 20);
+        NSInteger bar = sidebar.windowNumber;
+        // -1 is a misrouted hit. 0 means the old panel still covers
+        // the edge. 1 means the new edge has taken effect.
+        int (^edgeState)(int, int) = ^int(int x, int overlap) {
+          int settled = 1;
+          for (int j = -1; j <= overlap; j++) {
+            NSInteger hit = target(x + j);
+            if (hit != bar && hit != visible) {
+              printf("unexpected owner %ld at %d (controls %ld, page %u)\n", hit, x + j, bar, visible);
+              return -1;
+            }
+            if ((j == -1 && hit != bar) || (j == overlap && hit != visible))
+              settled = 0;
+          }
+          return settled;
+        };
+        BOOL (^coverTo)(int, int) = ^BOOL(int x, int overlap) {
+          int edge = x + overlap / 2;
+          if (sidebarFrame.size.width != edge) {
+            sidebarFrame.size.width = edge;
+            [sidebar setFrame:appKitFrame(sidebarFrame) display:YES];
+            [sidebar displayIfNeeded];
+            [CATransaction flush];
+          }
+          // Never shrink the page until its vacated area is covered.
+          // On expansion the previous hit panel can lag only inside
+          // the grip. A third owner at any time fails the test.
+          const double until = now() + .1;
+          do {
+            int state = edgeState(x, overlap);
+            if (state != 0)
+              return state == 1;
+            tick(.001);
+          } while (now() < until && valid());
+          return NO;
+        };
+        GUARD(edgeState(width, 0) == 1 && coverTo(width, grip));
+        int guardedEdge = width;
+        [ui dragBy:deltas[pass] frames:frames[pass]];
+        NSMutableArray<NSNumber *> *latencies = [NSMutableArray array];
+        int writes = 0, misses = 0;
+        BOOL pending = NO;
+        double requested = 0, end = now() + 6;
+        while (now() < end) {
+          @autoreleasepool {
+            tick(.0015);
+            GUARD(!ui.failed && valid());
+            CGRect actual;
+            GUARD(!bounds(cid, visible, &actual));
+            if (pending && CGRectEqualToRect(actual, pageAt(width))) {
+              if (guardedEdge != width) {
+                GUARD(coverTo(width, grip));
+                guardedEdge = width;
+              }
+              [latencies addObject:@((now() - requested) * 1000)];
+              pending = NO;
+            }
+            GUARD(edgeState(guardedEdge, grip) == 1);
+            if (pending)
+              continue;
+            if (!hits(visible, actual) || !controlsReady())
+              misses++;
+            int left = [ui.insets[@"left"] intValue];
+            if (left == width) {
+              if (ui.dragDone && width == goal)
+                break;
+              continue;
+            }
+            GUARD(left >= MIN(width, goal) && left <= MAX(width, goal) &&
+                  [ui.insets[@"top"] intValue] == top && [ui.insets[@"right"] intValue] == 8 &&
+                  [ui.insets[@"bottom"] intValue] == 8 && [readTiles(dst)[1] isEqual:@(tile)]);
+            width = left;
+            requested = ui.edgeAt;
+            if (width > guardedEdge) {
+              GUARD(coverTo(width, grip) && valid());
+              guardedEdge = width;
+            }
+            MarginTicket updated = margin_presentations_resize_shown(core, pane, selection, admitted[active],
+                                                                     claims[active]);
+            GUARD(updated.request && updated.request == selection.request &&
+                  updated.layout == selection.layout + 1);
+            selection = updated;
+            pending = YES;
+            writes++;
+            reserve(cid, dst, 15, width, 200, top, 8);
+            divide(cid, dst, 1, 0, CGPointMake(originX + width + 48, area.origin.y), 1);
+          }
+        }
+        double released = now();
+        GUARD(valid() && coverTo(width, 0) && edgeState(width, 0) == 1);
+        NSArray *ranked = [latencies sortedArrayUsingSelector:@selector(compare:)];
+        double p95 = ranked.count ? [ranked[(95 * ranked.count - 1) / 100] doubleValue] : INFINITY;
+        printf("drag %d: %d frames, %d writes, %lu followed, p95 %.2f ms, misses %d, edge %d wanted %d, done "
+               "%d\n",
+               pass, frames[pass], writes, ranked.count, p95, misses, width, goal, ui.dragDone);
+        GUARD(width == goal && !pending && ui.dragDone && valid() && !misses && hits(visible, pageAt(width)));
+        if (p95 > 25 || writes < frames[pass] / 3 || ranked.count * 10 < (unsigned)writes * 9)
+          step = 24;
+        ui.width = width;
+        GUARD([ui matches:active]);
+        MarginTicket layout = selection;
+        for (int i = 0; i < 5; i++) {
+          if (i == active)
+            continue;
+          Sid otherTile = ts[i].unsignedLongLongValue;
+          unsigned w = ids[i].unsignedIntValue;
+          uint64_t generation = claims[i];
+          BOOL (^currentFit)(void) = ^BOOL {
+            return valid() && matches(w, otherTile, dst, tasks[i].processIdentifier) &&
+                   margin_presentations_can_detach(core, pane, admitted[i], generation, layout);
+          };
+          GUARD(prompt(tasks[i], w) == Clear && currentFit());
+          moveTile(cid, otherTile, dst, 1);
+          GUARD(currentFit() && [readTiles(dst)[1] isEqual:@(otherTile)]);
+          divide(cid, dst, 1, 0, CGPointMake(originX + width + 48, area.origin.y), 1);
+          GUARD(waitFor(.4, ^BOOL {
+            CGRect r;
+            return !bounds(cid, w, &r) && CGRectEqualToRect(r, pageAt(goal));
+          }));
+          GUARD(currentFit() && controlsReady() && hits(visible, pageAt(width)) && edgeState(width, 0) == 1);
+        }
+        // Reordering one tile can disturb an earlier one. Read all five
+        // together after the last background adjustment, before switching.
+        for (int i = 0; i < 5; ++i) {
+          CGRect r;
+          unsigned w = ids[i].unsignedIntValue;
+          GUARD(matches(w, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier) &&
+                !bounds(cid, w, &r) && CGRectEqualToRect(r, pageAt(goal)));
+        }
+        double ms = (now() - released) * 1000;
+        printf("background %d: four fitted in %.2f ms, foreground retained %d\n", pass, ms,
+               focused(process, visible));
+        GUARD(ms <= 1000 && focused(process, visible));
+      }
+      GUARD(select(2, pageAt(finalWidth), "after-drag"));
+    } else {
+      for (int j = 0; j < 5; j++) {
+        int i = 4 - j;
+        unsigned w = ids[i].intValue;
+        GUARD(SAFE && current(key) == dst &&
+              matches(w, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier) &&
+              [readTiles(dst).firstObject isEqual:@(base)]);
+        if (j)
+          moveTile(cid, ts[i].unsignedLongLongValue, dst, 1);
+        if (!j)
+          reserve(cid, dst, 15, 364, 200, top, 8);
+        divide(cid, dst, 1, 0, CGPointMake(originX + 412, area.origin.y), 1);
+        GUARD(waitFor(.4, ^BOOL {
+          CGRect r;
+          return !bounds(cid, w, &r) &&
+                 CGRectEqualToRect(CGRectMake(originX + 364, area.origin.y + top, 1028, 892 - top), r);
+        }));
+        frame("resized", w);
+      }
+      sidebarFrame.size.width = 364;
+      [sidebar setFrame:appKitFrame(sidebarFrame) display:YES];
     }
-    sidebarFrame.size.width = 364;
-    [sidebar setFrame:appKitFrame(sidebarFrame) display:YES];
     tick(.2);
     GUARD(controlsReady());
     if (crash) {
@@ -1413,7 +1595,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       unsigned old = ids[leave].unsignedIntValue, chosen = ids[lead].unsignedIntValue;
       pid_t expected = tasks[lead].processIdentifier;
       NSString *uuid = [val(middle)[@"uuid"] description];
-      CGRect wanted = CGRectMake(originX + 364, area.origin.y + top, 1028, 892 - top);
+      CGRect wanted = pageAt(finalWidth);
       int active = interactive ? leave : lead;
       GUARD(select(active, wanted, "before-close"));
       if (!ui)
@@ -1530,8 +1712,10 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             hitsLost++;
         } while (now() < deadline);
       };
-      void (^fit)(int) = ^(int count) {
-        reserve(cid, dst, 15, 364, 8 + 48 * (count - 2), top, 8);
+      void (^insets)(int) = ^(int count) {
+        reserve(cid, dst, 15, finalWidth, 8 + 48 * (count - 2), top, 8);
+      };
+      void (^fit)(void) = ^{
         divide(cid, dst, 1, 0, CGPointMake(area.origin.x + 1392, area.origin.y), 1);
       };
       observe(.1);
@@ -1551,7 +1735,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         transfer(exchange, helper, dst, 2);
         commit(exchange, 0);
         CFRelease(exchange);
-        fit(6 - pass);
+        insets(6 - pass);
+        fit();
         observe(.50);
         printf("exchange focus %d misses %d frame changes %d membership %d helper %d sole %d\n", focusChanged,
                hitsLost, bad, matches(old, middle, spare, pid), matches(anchor, helper, dst, holder),
@@ -1612,6 +1797,21 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             placeholder(old, middle, uuid, dst) && matches(aux.windowNumber, helper, spare, getpid()) &&
             matches(shell, base, dst, ownerPID) &&
             matches(chosen, ts[lead].unsignedLongLongValue, dst, expected));
+      // With only the shell and the dead tile ahead of the survivor,
+      // let that pair absorb the 48-point reservation change. Otherwise
+      // the new leading pair can lay out once with the old reservation.
+      NSArray *order = readTiles(dst);
+      BOOL prepare = drag && order.count == 3 && [order.lastObject isEqual:ts[lead]] &&
+                     [order containsObject:@(middle)] && [order containsObject:@(base)];
+      if (prepare) {
+        insets(2);
+        observe(.05);
+        printf("final reservation before removal: %d frame changes, %d misses\n", bad, hitsLost);
+        GUARD(detachable() && SAFE && current(key) == dst && front() == expected &&
+              [readTiles(dst) isEqual:order] && placeholder(old, middle, uuid, dst) &&
+              matches(aux.windowNumber, helper, spare, getpid()) && matches(shell, base, dst, ownerPID) &&
+              matches(chosen, ts[lead].unsignedLongLongValue, dst, expected));
+      }
       CFTypeRef batch = create(cid);
       GUARD(batch);
       // Protect the current guest by putting it first in the same transaction
@@ -1621,7 +1821,9 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       transfer(batch, middle, spare, 1);
       commit(batch, 0);
       CFRelease(batch);
-      fit(5 - pass);
+      if (!prepare)
+        insets(5 - pass);
+      fit();
       observe(.07);
       GUARD(readTiles(dst).count == 5U - pass && [readTiles(dst).firstObject isEqual:ts[lead]] &&
             [readTiles(dst)[1] isEqual:@(base)]);
@@ -1767,7 +1969,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         GUARD(select(round % 2 ? lead : other, wanted, "switch"));
       }
     }
-    GUARD(times.count == 42 + (crash ? 5 : 0) + (interactive ? 7 : 0));
+    GUARD(times.count == 42 + (drag ? 3 : 0) + (crash ? 5 : 0) + (interactive ? 7 : 0));
     if (ui) {
       GUARD(ui.times.count == times.count);
       puts("WebKit drawn after two frames, before checking the active row and toolbar:");
@@ -1804,7 +2006,21 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       show(cid, (__bridge CFStringRef)key, desk);
       tick(.45);
     }
-    for (int n = 0; ids.count == 5 && n < 3 && SAFE && current(key) == desk; n++) {
+    // User input stops the run, including any request to change Spaces.
+    // Don't strand an inactive, empty fixture tile on a physical display
+    // when the test display goes away. The last cleanup is allowed only
+    // on our original isolated display, already back on its empty desktop.
+    BOOL (^canClean)(void) = ^BOOL {
+      if (d.displayID != ident || !isolated(before, key, ident) || current(key) != desk ||
+          !CGRectEqualToRect(CGDisplayBounds(ident), area) || CGDisplayIsAsleep(CGMainDisplayID()))
+        return NO;
+      for (NSTask *task in tasks)
+        if (task.running)
+          return NO;
+      NSDictionary *session = CFBridgingRelease(CGSessionCopyCurrentDictionary());
+      return session && ![session[@"CGSSessionScreenIsLocked"] boolValue] && !owner.running;
+    };
+    for (int n = 0; ids.count == 5 && n < 3 && canClean(); n++) {
       BOOL tried = NO;
       for (NSDictionary *space in spaces()[key][@"Spaces"]) {
         NSNumber *i = space[@"id64"];
@@ -1831,8 +2047,11 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             byName(cid, (__bridge CFStringRef)token) != tile)
           continue;
         NSWindow *clean = window(screen(ident));
-        if (SAFE && current(key) == desk && clean.screen == screen(ident) && !clean.visible &&
-            [readTiles(parent) isEqual:left] && placeholder(past, tile, labels[left.firstObject], parent)) {
+        if (canClean() && clean.screen == screen(ident) && !clean.visible &&
+            [labels[i] isEqual:[val(parent)[@"uuid"] description]] &&
+            [[spaces()[key][@"Spaces"] valueForKey:@"id64"] containsObject:i] &&
+            byName(cid, (__bridge CFStringRef)token) == tile && [readTiles(parent) isEqual:left] &&
+            placeholder(past, tile, labels[left.firstObject], parent)) {
           BOOL ok = replace(clean, replaceS, token);
           tick(.66);
           BOOL own = matches(clean.windowNumber, tile, parent, getpid());
@@ -1914,6 +2133,7 @@ int main(int argc, const char **argv) {
         if (d)
           result = probe(d, before, @(argv[0]));
       } @finally {
+        printf("Original display active before removing test display: %d\n", activeSpace(cid) == active);
         d = nil;
       }
     }
@@ -1930,11 +2150,21 @@ int main(int argc, const char **argv) {
       printf("Original display: start=%llu now=%llu\n",
              [before[key][@"Current Space"][@"id64"] unsignedLongLongValue], current(key));
     }
-    // Both displays can still show their original Spaces while the active
-    // display has changed. Do not activate any of the person's windows here.
+    // Display removal is asynchronous. A single matching read here can
+    // precede a late menu bar change. Observe without activating anything,
+    // and keep run.sh's independent check after this process has exited.
+    __block double since = 0;
+    __block BOOL changed = NO;
     BOOL restored = original && waitFor(2, ^BOOL {
-                      return activeSpace(cid) == active;
+                      if (activeSpace(cid) != active) {
+                        changed = YES;
+                        since = 0;
+                      } else if (!since)
+                        since = now();
+                      return since && now() - since >= .3;
                     });
+    if (changed)
+      puts("Active display changed while removing the test display.");
     printf("Test result %d; original displays=%d, original Spaces active=%d, active display restored=%d\n",
            result, clean, original, restored);
     return result ? result : (restored ? 0 : 49);

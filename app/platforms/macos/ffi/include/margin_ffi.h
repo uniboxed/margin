@@ -57,6 +57,9 @@ bool margin_presentations_can_detach(const MarginPresentations *core, MarginDest
 bool margin_presentations_release(MarginPresentations *core, MarginDestination at, MarginGuest guest, uint64_t generation);
 MarginTicket margin_presentations_reserve(MarginPresentations *core, MarginDestination at, MarginGuest guest);
 MarginTicket margin_presentations_resize(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
+// Advance a confirmed resident's layout only while no selection is pending.
+MarginTicket margin_presentations_resize_shown(MarginPresentations *core, MarginDestination at, MarginTicket ticket,
+                                               MarginGuest guest, uint64_t generation);
 bool margin_presentations_confirm(MarginPresentations *core, MarginDestination at, MarginTicket ticket, MarginGuest guest);
 bool margin_presentations_retire(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
 

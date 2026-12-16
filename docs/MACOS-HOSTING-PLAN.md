@@ -34,11 +34,22 @@ enabling it for users, handle a focus refusal after publishing a selection,
 an intervening click, or a guest showing a sheet during the change. A stale
 completion must never undo a later selection.
 
-Keep eligible documents in their own occupied Spaces on the
-[27.3 route](../decisions/2026-12-15-occupied-app-spaces.md) while testing real applications,
-interruption during admission and cleanup, and recovery across an actual Margin
-relaunch. That route still has extra entries in Mission Control. A warm selection can hand the
-existing controls directly from one verified document to another without visiting the base window.
+**Target one native full-screen Space per full-screen Margin window.** Select an
+admitted app by changing focus inside that group. Keep its sidebar and toolbar
+in place. The [per-app Space implementation](../decisions/2026-12-15-occupied-app-spaces.md)
+is temporary. Retire it once the signed replacement passes the release matrix
+and can recover sessions written by the old host. Do not maintain two competing
+implementations of full-screen switching or create a separate Space on a failed
+warm switch. Windowed mode and the browser connections have separate responsibilities.
+
+Use the [live drag case](../tools/hosting-lab/README.md#live-resize-in-one-space)
+to test the shared group. In the signed app, compare the selected document's
+first correct frame and input against the same deadlines. A background document
+in this design stays in the group. Prove it is behind the foreground document,
+fits the final page, receives no unintended input and creates no extra Space.
+An empty Space list is only a valid parking check for a host that actually
+removes inactive documents from all Spaces. Keep those older checks intact
+until the replacement can be tested independently.
 
 ## The user experience
 
