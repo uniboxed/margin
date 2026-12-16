@@ -1156,7 +1156,9 @@ final class FakeHostWorld: HostSystem {
         guard !axAppUnread, !axHides(pid), let n = main[pid] ?? apps[pid]?.windows.last(where: { toolbarHost($0) == nil }) else { return nil }
         return !axCurrentOnly || onCurrent(n) ? n : nil
     }
+    var onFocusedRead: ((pid_t) -> Void)?
     func focusedWindow(pid: pid_t) async -> Int? {
+        onFocusedRead?(pid)
         guard !axAppUnread, !axHides(pid), let n = focused[pid] else { return nil }
         return !axCurrentOnly || onCurrent(n) ? n : nil
     }
@@ -1314,7 +1316,13 @@ final class FakeHostWorld: HostSystem {
     // (No owner, its tiles or not; never the person's own.)
     func unownedFullScreenSpaces() -> [UInt64]? { tiles.keys.filter { owner[$0] == nil && !theirSpaces.contains($0) }.sorted() }
     // (A placeholder's window is no app's: not listed here, as the window server's own isn't a running app's.)
-    func windowOwner(_ window: Int) -> pid_t? { fail.contains("windowOwner") ? nil : wins[window]?.pid }
+    var ownerRead: ((Int, pid_t?) -> pid_t?)?
+    func windowOwner(_ window: Int) -> pid_t? {
+        guard !fail.contains("windowOwner") else { return nil }
+        let pid = wins[window]?.pid
+        if let ownerRead { return ownerRead(window, pid) }
+        return pid
+    }
     func destroyFullScreenSpace(_ space: UInt64) -> Bool {
         calls.append("destroy \(space)")
         guard !fail.contains("destroy") else { return true }
@@ -1336,6 +1344,10 @@ final class FakeHostWorld: HostSystem {
     }
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool {
         calls.append("reserve \(edges.text)")
+        if let old = reservation[space], old.left + old.right != edges.left + edges.right,
+           let tile = tiles[space]?.first, let n = tileWindow[tile], toolbarOf[n] != nil {
+            laidOutToolbar.insert(n)
+        }
         reservation[space] = edges
         reserves.append((space, edges))
         applyDirectLayout(space)
@@ -2109,6 +2121,82 @@ func hostTests() {
     }
     let aTab = HostEngine.NativeTab(window: 4, item: "t-first")
     let bTab = HostEngine.NativeTab(window: 4, item: "t-second")
+    for state in ["released", "another window", "another owner", "another Space", "foreign reservation", "outside open"] {
+        let (w, e, url) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
+        _ = open(e, notes)
+        e.confirmNative(notes.id, shell: FakeHostWorld.marginWindow, tab: bTab)
+        guard let h = e.hosts[textEdit.id], let parked = h.native,
+              let selected = e.hosts[notes.id]?.native, e.dragging(true) else {
+            check("native drag has two documents", false); continue
+        }
+        let a = parked.tile, b = selected.tile
+        let start = w.reserves.count
+        let target = placed(CGRect(x: 8, y: 75, width: 1228, height: 899))
+        e.follow(target)
+        hostRun { await w.sleep(0.1) }
+        _ = e.dragging(false)
+        check("no parked resize per frame or before the final placement (\(state))", w.reserved(space: a.source) == edges)
+        switch state {
+        case "another window": parked.tab = HostEngine.NativeTab(window: 5, item: "elsewhere")
+        case "another owner": w.tileWindow[a.tile] = 9999
+        case "another Space": w.current = FakeHostWorld.desktop
+        case "foreign reservation": w.reservation[a.source] = SlotEdges(left: 48)
+        case "outside open": h.outsideOpens += 1
+        default: break
+        }
+        let before = w.reserved(space: a.source)
+        _ = hostRun { await e.pageRectChanged(target) }
+        let edits = w.reserves.dropFirst(start).filter { $0.space == a.source }
+        let expected = HostLayout.plan(target)
+        let saved = HostMarker.read(url)?.windows.first { $0.documentSpace == a.source }?.documentInsets
+        check("only parked documents of this window follow a completed drag once (\(state))",
+              state == "released" ? (edits.count == 1 && parked.applied == expected && w.bounds(window: a.document) == target.page &&
+                                     saved == [8, 276, 42, 8] && w.current == b.source && e.shown == notes.id) :
+                                    (edits.isEmpty && w.reserved(space: a.source) == before),
+              "\(edits), \(String(describing: saved)), \(w.calls.suffix(14))")
+        w.current = b.source
+        w.tileWindow[a.tile] = a.document
+        w.reservation[a.source] = parked.applied
+        h.outsideOpens = 0
+        hostRun { await e.quitAll() }
+    }
+    for state in ["clipped", "aligned", "other group", "other Space", "foreign reservation", "no freeze"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        guard let h = e.hosts[textEdit.id], let d = h.direct else { check("toolbar test has a native host", false); continue }
+        w.autoOnScreen = true
+        w.clippedToolbar.insert("com.apple.TextEdit")
+        w.makeToolbar(for: d.document)
+        guard let strip = w.toolbarOf[d.document] else { check("toolbar test has a strip", false); continue }
+        switch state {
+        case "aligned": w.laidOutToolbar.insert(d.document)
+        case "other group": w.readGroup = { [$0] }
+        case "other Space": w.current = FakeHostWorld.desktop
+        case "foreign reservation": w.reservation[d.source] = SlotEdges(left: 46)
+        case "no freeze": w.fail.insert("freeze")
+        default: break
+        }
+        let start = w.reserves.count, held = w.reservation, current = w.current
+        for _ in 0..<5 {
+            w.clock += 0.25
+            w.advance()
+            e.poll()
+            hostRun { await e.repairCutOrder(0) }
+        }
+        let changes = w.reserves.dropFirst(start)
+        check("independent document title row (\(state)): correct only a clipped child once",
+              (state == "clipped" ? changes.count == 2 && changes.allSatisfy { $0.0 == d.source } &&
+                w.bounds(window: strip)?.minY == page.minY : changes.isEmpty) &&
+              w.reservation == held && w.current == current && !w.frozen,
+              "\(w.calls.suffix(15)), \(changes), \(String(describing: w.bounds(window: strip)))")
+        hostRun { await e.quitAll() }
+    }
     do {
         let (w, e, url) = nativePair()
         let ui = Interface()
@@ -2179,6 +2267,20 @@ func hostTests() {
         hostRun { await e.quitAll() }
         check("quit gives back all reservations and removes the last panel", ui.attached.isEmpty &&
               w.reservation.values.allSatisfy(\.isZero) && clean(w), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        let before = w.calls.count, attached = ui.attached
+        w.beforeSelection = { [unowned w] in w.current = FakeHostWorld.desktop }
+        hostRun { await e.parkShown(why: "local page during a Space gesture") }
+        w.beforeSelection = nil
+        check("a desktop selection during a return to Margin is never reversed",
+              w.current == FakeHostWorld.desktop && !w.calls.dropFirst(before).contains { $0.hasPrefix("current ") } &&
+              !attached.isEmpty && ui.attached == attached && e.shown == textEdit.id, "\(w.calls.dropFirst(before))")
+        hostRun { await e.quitAll() }
     }
     for change in ["desktop", "overview", "display", "shell", "reused", "replacement", "shared", "prompt", "modal",
                    "unknown", "interrupted", "noTab", "reservation"] {
@@ -2526,6 +2628,60 @@ func hostTests() {
               transferred.count == 4 && transferred.allSatisfy { $0.release() })
     }
     fiveNativeGuests()
+    // Quit while the middle app's full-screen exit temporarily removes
+    // its real window from the single-window lookup.
+    for state in ["returns", "missing", "conflict", "reused", "second document", "prompt"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        w.installed.insert("test.margin.third")
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        _ = open(e, .app("test.margin.third"))
+        guard let middle = e.hosts[notes.id], let tile = middle.native?.tile, e.hosts.count == 3 else {
+            check("three-app quit fixture", false)
+            continue
+        }
+        let pid = middle.pid, doc = tile.document, extra = 9913
+        var exitStarted: Double?
+        w.onCall = { call in
+            guard call == "fullScreen false \(doc)", exitStarted == nil else { return }
+            exitStarted = w.clock
+            w.ownerRead = { [unowned w] number, real in
+                guard number == doc else { return real }
+                if state == "conflict" {
+                    w.ownerRead = nil // even one conflicting read stops this quit
+                    return 900
+                }
+                return nil
+            }
+            if state == "conflict" { return }
+            w.serverExtra = [ServerWindow(number: extra, pid: pid, bounds: FakeHostWorld.display)]
+            w.serverSpaces[extra] = [FakeHostWorld.desktop]
+        }
+        w.onClock = {
+            guard let start = exitStarted, w.clock - start >= 0.08, !w.serverExtra.isEmpty else { return }
+            if state != "missing" { w.ownerRead = nil }
+            if state == "prompt" { w.sheetOn[doc] = extra + 1 }
+            if state == "reused" { w.apps[pid]?.launchedAt = 2_000_001 }
+            if state == "second document" {
+                w.wins[extra + 1] = .init(pid: pid, spaces: [FakeHostWorld.desktop])
+                w.apps[pid]?.windows.append(extra + 1)
+            }
+            w.serverExtra.removeAll()
+            w.serverSpaces[extra] = nil
+        }
+        hostRun { await e.quitAll() }
+        w.onCall = nil
+        w.onClock = nil
+        w.ownerRead = nil
+        let shouldQuit = state == "returns"
+        check("quit with three native apps and a gap in the middle document's owner (\(state))",
+              exitStarted != nil && w.calls.contains("terminate \(pid)") == shouldQuit &&
+              w.calls.filter { $0.hasPrefix("terminate ") }.count == (shouldQuit ? 3 : 2) &&
+              (shouldQuit || !w.calls.contains("close \(doc)")) && w.clock - (exitStarted ?? 0) < 1.5,
+              "\(w.calls.suffix(16))")
+    }
     // A row's close: out of sight and the queue let go before the exit surface is waited for (never its `tileMoveWait`
     // in front of the next item), its app quit only on proof read again just before the quit. "replaced": the document's
     // window gone, another in its place; "late document": a real one after the proof, before the quit.
@@ -2760,6 +2916,38 @@ func hostTests() {
         hostRun { await e.followNativeSelection() }
         check("the third document receives the controls after \(interruption)",
               e.shown == third.id && w.current == c.source && Array(ui.attached.values) == [c.source])
+        hostRun { await e.quitAll() }
+    }
+    for focus in ["selected", "other", "unknown", "left", "replaced", "cancelled sheet", "left after cancel"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        guard let h = e.hosts[textEdit.id], let d = h.native?.tile else {
+            check("native foreground fixture", false)
+            hostRun { await e.quitAll() }
+            continue
+        }
+        let alreadyFront = focus == "cancelled sheet" || focus == "left after cancel"
+        w.front = alreadyFront ? h.pid : nil
+        w.focused[h.pid] = focus == "unknown" || alreadyFront ? nil : (focus == "other" ? 9921 : d.document)
+        let start = w.calls.count
+        w.onFocusedRead = { pid in
+            guard pid == h.pid, w.front == pid else { return }
+            if focus == "left" || focus == "left after cancel" { w.front = 9999 }
+            if focus == "replaced" { w.tileWindow[d.tile] = 9922 }
+        }
+        hostRun { await e.show(textEdit.id) }
+        w.onFocusedRead = nil
+        let calls = w.calls.dropFirst(start)
+        let needed = focus == "other" || focus == "unknown" || focus == "cancelled sheet"
+        check("native activation rechecks the focused window and selection (\(focus))",
+              calls.contains("frontmost \(h.pid)") == !alreadyFront &&
+              calls.contains("activate \(h.pid) \(d.document)") == needed &&
+              (!focus.hasPrefix("left") || w.front == 9999) &&
+              (focus != "replaced" || w.tileWindow[d.tile] == 9922), "\(calls)")
+        w.tileWindow[d.tile] = d.document
         hostRun { await e.quitAll() }
     }
     for interruptAt in ["frontmost", "activate"] {

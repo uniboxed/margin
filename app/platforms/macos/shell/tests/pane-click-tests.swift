@@ -20,6 +20,7 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
     var readCost = 0.0003
     var unread = false
     var cover: PaneClickCover?
+    var onPanelHit: (@Sendable (CGPoint, PaneClickScene.Panel) -> Bool)?
     var log: [String] = []
     private(set) var keyReads = 0
     private(set) var coverAsks = 0
@@ -55,6 +56,9 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
     func cover(at point: CGPoint, above window: Int, except: [Int]) -> PaneClickCover? {
         coverAsks += 1
         return cover.flatMap { except.contains($0.window) ? nil : $0 }
+    }
+    func panelHit(at point: CGPoint, panel: PaneClickScene.Panel) -> Bool {
+        onPanelHit?(point, panel) == true
     }
     func warm(_ panes: [PaneClickScene.Pane]) { warmed.append(panes.map(\.window)) }
     // A cut pane's (docs/PEEK-SPLIT.md §4b): focus without a raise (its window key `keyAfter` later, as a focus), each

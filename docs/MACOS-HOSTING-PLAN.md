@@ -17,11 +17,28 @@ the shell expanded first and the document returned to its desktop in the backgro
 
 The [three-to-five-document experiments](../tools/hosting-lab/README.md#three-through-five-full-height-documents-2026-12-16)
 preserved full height while switching. Independent closure left placeholders, and controlled
-release interrupted focus. Keep eligible documents in their own occupied Spaces on the
-[27.3 route](../decisions/2026-12-15-occupied-app-spaces.md) until a single Space can survive
-an unexpected guest exit and preserve input throughout release. This leaves extra entries in
-Mission Control. A warm selection can hand the existing controls directly from one verified
-document to another without visiting the base window.
+release interrupted focus. A [five-document follow-up](../tools/hosting-lab/README.md#five-documents-with-verified-removal)
+removed a verified placeholder after each background process exited and rebuilt ownership after
+the base process died. A separate case returned four live documents to their
+original desktop frames while the fifth kept focus. With all five apps
+present, Mission Control showed the desktop and one full-screen group on
+the disposable display. These tests used controlled AppKit documents.
+The group depends on private behavior verified on 26C62. Its creation
+and cleanup use temporary Spaces and are slower than a change of focus.
+
+In the [bundled interface case](../tools/hosting-lab/README.md#timing-the-bundled-sidebar-and-toolbar)
+keep one panel and one web view in place, and change focus and publish the
+selected document in parallel. Check both the address and the active tab
+against the same selection. This worked for the controlled group. Before
+enabling it for users, handle a focus refusal after publishing a selection,
+an intervening click, or a guest showing a sheet during the change. A stale
+completion must never undo a later selection.
+
+Keep eligible documents in their own occupied Spaces on the
+[27.3 route](../decisions/2026-12-15-occupied-app-spaces.md) while testing real applications,
+interruption during admission and cleanup, and recovery across an actual Margin
+relaunch. That route still has extra entries in Mission Control. A warm selection can hand the
+existing controls directly from one verified document to another without visiting the base window.
 
 ## The user experience
 

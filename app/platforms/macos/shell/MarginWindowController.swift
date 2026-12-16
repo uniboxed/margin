@@ -594,6 +594,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard !isClosed, isFullScreen, options.harness || (isShown && window.isVisible && !NSApp.isHidden),
               !pageWantsKeyboard, !hasKeys, levelBeforeLift == nil, space != 0 else { return nil }
         let frame = interfaceFrame
+        let start = ProcessInfo.processInfo.systemUptime
         let destination = MarginPanel(frame: MarginWindowGeometry.content(of: frame), harness: options.harness)
         destination.followsDocument = true
         destination.isRestorable = false
@@ -601,7 +602,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         destination.ignoresMouseEvents = true
         destination.backgroundColor = .clear
         destination.setFrame(frame, display: false)
+        let made = ProcessInfo.processInfo.systemUptime
         destination.orderFrontRegardless()
+        let ordered = ProcessInfo.processInfo.systemUptime
+        if ordered - start > 0.010 {
+            Diagnostics.note("host: document panel created in \(Int(1000 * (made - start))) ms, ordered in \(Int(1000 * (ordered - made))) ms")
+        }
         let priorSpace = documentSpace
         return HostEngine.NativePanel(number: destination.windowNumber, ready: { [weak self] in
             guard let self, !self.isClosed, self.isFullScreen, self.interfaceFrame == frame else { return false }

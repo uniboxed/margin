@@ -82,6 +82,13 @@ func selfCheck() -> Bool {
     print("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail())")")
     if !ok { failures += 1 }
   }
+  expect("behaviours: verify the original plain tab before quitting a copy between scenarios",
+         behaviourSetup.steps.last == .selectedCopy(plainCopy) && !behaviours.isEmpty && behaviours.allSatisfy { scenario in
+           guard let n = scenario.copies.first, n != plainCopy else { return false }
+           return scenario.steps.suffix(3).elementsEqual([.show(.copy(plainCopy), maxMs: nil), .selectedCopy(plainCopy), .forget(.copy(n))])
+         })
+  expect("launch question: the last app still exits before Margin",
+         asksLaunch.steps.suffix(2).elementsEqual([.forget(.copy(3)), .marginQuitTiles([3])]))
   expect("restore: a new empty full-screen Space stops the next part even if the count did not change",
          newOwnerlessSpaces(since: [1, 2, 3, 4], now: ["1/t0/pid-", "2/t4/pid-", "5/t4/pid-", "6/t4/pid0"]) == [5, 6])
   expect("restore: leave pre-existing Spaces, desktops and newly occupied Spaces alone",

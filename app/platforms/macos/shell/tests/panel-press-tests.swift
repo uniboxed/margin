@@ -170,6 +170,26 @@ private func panelPressPipeTests() {
     f.cover = PaneClickCover(window: 99, pid: 9, layer: 101)
     check("panel press: another window over the panel at the point: goes on as it came (that window's), nothing delivered",
           !core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar)) && !core.event(.leftMouseUp, ev(.leftMouseUp, inSidebar)) && f.log.isEmpty, "\(f.log)")
+    // The same system window can cover a whole display yet accept clicks
+    // only where it draws a notification. Missing or stale hits never count.
+    f.cover = PaneClickCover(window: 88, pid: 8, layer: 23, bounds: CGRect(x: 0, y: 0, width: 1512, height: 982))
+    check("panel press: no positive hit through a display-sized cover leaves the click with the system",
+          !core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar)) && f.log.isEmpty)
+    let spot = inSidebar, expected = panel()
+    f.onPanelHit = { point, candidate in point == spot && candidate == expected }
+    check("panel press: a click through a transparent part goes to the verified panel exactly once",
+          core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar, number: 81)) &&
+          core.event(.leftMouseUp, ev(.leftMouseUp, inSidebar, number: 81)) && core.claimedPanel(number: 81) &&
+          f.log == ["panel 1 to 6 at 120,467", "panel 2 to 6 at 120,467"], "\(f.log)")
+    f.log = []
+    f.cover?.bounds = CGRect(x: 90, y: 490, width: 180, height: 100)
+    check("panel press: a smaller popup still blocks the press even if the hit test would allow it",
+          !core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar)) && f.log.isEmpty)
+    f.cover?.bounds = content
+    f.onPanelHit = { [weak core] _, _ in core?.update(nil); return true }
+    check("panel press: a Space change during the hit test cancels delivery",
+          !core.event(.leftMouseDown, ev(.leftMouseDown, inSidebar)) && f.log.isEmpty)
+    f.onPanelHit = nil
     f.cover = nil
     // A field of Margin's has the keys: as before (routed: the panel takes the press and keeps the keys).
     core.update(panelScene(panel(keysStay: false)))

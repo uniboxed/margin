@@ -259,12 +259,16 @@ func behaviour(_ b: BehaviourScenario) -> Scenario {
       let last = b.then.contains(.expectDocument) ? Desired(target: .copy(n)) : d
       return [.hold(.desired(last), seconds: secs)]
     case .expectItemClosed: return [.expect(.itemClosed(n))]
-    case .forget: return [.forget(.copy(n))]
+    case .forget:
+      // All assertions about this fixture, including independent closure,
+      // have finished. Quitting a selected full-screen copy from outside
+      // Margin can take the display to Finder for the next scenario.
+      return [.show(.copy(plainCopy), maxMs: nil), .selectedCopy(plainCopy), .forget(.copy(n))]
     }
   }
   let ends: Double = { switch b.end { case .holds(let secs): return secs; case .itemClosed: return 14 } }()
   return Scenario(name: b.name, title: b.title, copies: [n], steps: b.steps.flatMap(steps),
-                  estimate: 22 + ends + (b.prime ? 15 : 0) + b.then.flatMap(steps).reduce(0) { $0 + $1.estimate })
+                  estimate: 28 + ends + (b.prime ? 15 : 0) + b.then.flatMap(steps).reduce(0) { $0 + $1.estimate })
 }
 extension Step {
   var estimate: Double {
@@ -278,13 +282,16 @@ extension Step {
 }
 let behaviours: [Scenario] = behaviourScenarios.map(behaviour)
 // The part every behaviour part starts with: Margin open, Chameleon 1 hosted plain (what a park shows instead).
-let behaviourSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 hosted plain", copies: [1], steps: [.setSwitches(1, [:]), .openMargin, .host(.copy(1)), .expect(.desired(Desired(target: .copy(1))))], estimate: 45)
+let behaviourSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 hosted plain", copies: [plainCopy], steps: [
+  .setSwitches(plainCopy, [:]), .openMargin, .host(.copy(plainCopy)),
+  .expect(.desired(Desired(target: .copy(plainCopy)))), .selectedCopy(plainCopy),
+], estimate: 47)
 
 // Start and end with only the plain app. Check the selected window after a
 // middle document goes away, then switch both ways between the survivors.
 func switchThree(otherDisplay: Bool = false) -> Scenario {
   var steps: [Step] = [
-    .selectedCopy(1), .setSwitches(2, [:]), .setSwitches(3, otherDisplay ? ["otherDisplay": "YES"] : [:]),
+    .setSwitches(2, [:]), .setSwitches(3, otherDisplay ? ["otherDisplay": "YES"] : [:]),
     .host(.copy(2)), .selectedCopy(2), .host(.copy(3)),
   ]
   if otherDisplay { steps.append(.expect(.said(3, "first document on display 2"))) }

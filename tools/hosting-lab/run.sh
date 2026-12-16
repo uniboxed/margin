@@ -3,13 +3,52 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 case "${1:---dry-run}" in
-  --dry-run|--self-check|--desktop|--full-screen|--joined|--joined-release|--joined-return|--exchange|--early|--size-first|--regular|--regular-early|--active-host|--local|--inset-control) ;;
+  --group|--group-interface|--group-abrupt|--group-recover|--group-overview|--group-return|--group-interrupted|--dry-run|--self-check|--desktop|--full-screen|--joined|--joined-release|--joined-return|--exchange|--early|--size-first|--regular|--regular-early|--active-host|--local|--inset-control) ;;
   *) echo "Use $0 --dry-run to list supported tests." >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || exit 2
 out="$(mktemp -d "${TMPDIR:-/tmp}/margin-placement.XXXXXXXX")"
 trap 'rm -rf "$out"' EXIT
 export CLANG_MODULE_CACHE_PATH="${CLANG_MODULE_CACHE_PATH:-$out/modules}"
+case "${1:---dry-run}" in
+  --dry-run|--self-check)
+    xcrun clang -fobjc-arc -fmodules -Wall -Wextra -fsyntax-only -I../../app/platforms/macos/ffi/include Group.m
+    echo "--group, --group-abrupt, --group-interrupted, --group-return, --group-overview, --group-interface and --group-recover check five native documents on an idle Mac"
+    ;;
+  --group|--group-interface|--group-abrupt|--group-overview|--group-return|--group-interrupted|--group-recover)
+    if [ "$(uname -m)" != arm64 ] || [ "$(sw_vers -buildVersion)" != 26C62 ]; then
+      echo "Group test requires the verified build (arm64, 26C62)." >&2
+      exit 2
+    fi
+    cargo build --quiet --locked --release -p margin-ffi
+    xcrun clang -fobjc-arc -fmodules -Wall -Wextra -framework Cocoa -framework Security -framework WebKit \
+      -I../../app/platforms/macos/ffi/include Group.m "${CARGO_TARGET_DIR:-../../target}/release/libmargin_ffi.a" -o "$out/lab"
+    unset MARGIN_LAB_INTERFACE MARGIN_LAB_ABRUPT MARGIN_LAB_OWNER MARGIN_LAB_INTERRUPTED MARGIN_LAB_RETURN MARGIN_LAB_OVERVIEW
+    case "$1" in
+      --group-interface)
+        mkdir "$out/interface"
+        (cd ../.. && node scripts/build.ts && node tools/hosting-lab/group-interface.mts "$out/interface")
+        export MARGIN_LAB_INTERFACE="$out/interface"
+        "$out/lab" --check-interface
+        ;;
+      --group-recover) export MARGIN_LAB_OWNER=1 ;;
+      --group-overview) export MARGIN_LAB_OVERVIEW=1 ;;
+      --group-return) export MARGIN_LAB_RETURN=1 ;;
+      --group-interrupted) export MARGIN_LAB_INTERRUPTED=1 MARGIN_LAB_ABRUPT=1 ;;
+      --group-abrupt) export MARGIN_LAB_ABRUPT=1 ;;
+    esac
+    "$out/lab" --session-state >"$out/before"
+    result=0
+    MARGIN_LAB_RUN=1 "$out/lab" --run || result=$?
+    # The last ordered window can change the active display on process exit.
+    sleep 1
+    if ! "$out/lab" --session-state >"$out/after" || ! cmp -s "$out/before" "$out/after"; then
+      echo "Display or Space selection changed after the test process exited." >&2
+      exit 49
+    fi
+    exit "$result"
+    ;;
+esac
 testApp="../screen-tests/apps/Chameleon"
 swiftc -swift-version 5 -O -target arm64-apple-macos27.0 -D MARGIN_HOSTING_LAB "$testApp/Switches.swift" "$testApp/main.swift" -o "$out/Chameleon"
 mkdir -p "$out/Guest.app/Contents/MacOS"

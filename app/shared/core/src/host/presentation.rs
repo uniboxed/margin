@@ -115,6 +115,26 @@ impl Presentations {
         Some(generation)
     }
 
+    /// Recheck before detaching a background document from a shared layout.
+    /// Both admissions must predate the selection we are protecting. A new
+    /// selection, even of the same document, invalidates the old removal plan.
+    /// This neither releases the claim nor replaces the adapter's OS checks.
+    pub fn can_detach(&self, at: Destination, guest: Guest, generation: u64, protecting: Ticket) -> bool {
+        let Some(pane) = self.windows.get(&at.lifetime).and_then(|panes| panes.get(&at.pane)) else {
+            return false;
+        };
+        let Some(shown) = pane.shown else { return false };
+        pane.pending.is_none()
+            && shown.ticket == protecting
+            && shown.guest.window != guest.window
+            && generation < protecting.request
+            && self.residents.get(&guest.window) == Some(&Resident { at, guest, generation })
+            && self
+                .residents
+                .get(&shown.guest.window)
+                .is_some_and(|r| r.at == at && r.guest == shown.guest && r.generation < protecting.request)
+    }
+
     /// Release only this admission, after the adapter verifies the return.
     /// Selection tickets have their own lifetime and still require retirement.
     pub fn release(&mut self, at: Destination, guest: Guest, generation: u64) -> bool {
@@ -248,6 +268,44 @@ mod tests {
         assert!(!p.confirm(reopened, new, A));
         assert!(p.retire(reopened, new));
         assert!(!p.retire(reopened, new));
+    }
+
+    #[test]
+    fn background_detach_protects_the_current_selection_and_both_admissions() {
+        let (mut p, one, two) = setup();
+        let a = p.claim(one, A).unwrap();
+        let b = p.claim(one, B).unwrap();
+        let original = p.reserve(one, A).unwrap();
+        assert!(!p.can_detach(one, B, b, original));
+        assert!(p.confirm(one, original, A));
+        assert!(p.can_detach(one, B, b, original));
+        assert!(!p.can_detach(one, A, a, original));
+        assert!(!p.can_detach(two, B, b, original));
+        assert!(!p.can_detach(Destination { pane: 1, ..one }, B, b, original));
+        assert!(!p.can_detach(one, Guest { launch: 42, ..B }, b, original));
+        let pending = p.reserve(one, B).unwrap();
+        assert!(!p.can_detach(one, B, b, original));
+        assert!(p.confirm(one, pending, B));
+        assert!(!p.can_detach(one, B, b, original));
+        let again = p.reserve(one, A).unwrap();
+        let sized = p.resize(one, again).unwrap();
+        assert!(p.confirm(one, sized, A));
+        assert!(!p.can_detach(one, B, b, original));
+        assert!(!p.can_detach(one, B, b, again));
+        assert!(p.can_detach(one, B, b, sized));
+        assert!(p.release(one, A, a));
+        assert!(!p.can_detach(one, B, b, sized));
+        p.claim(one, A).unwrap();
+        assert!(!p.can_detach(one, B, b, sized));
+        let fresh = p.reserve(one, A).unwrap();
+        assert!(p.confirm(one, fresh, A));
+        assert!(p.can_detach(one, B, b, fresh));
+        assert!(p.release(one, B, b));
+        let replacement = p.claim(one, B).unwrap();
+        assert!(!p.can_detach(one, B, b, fresh));
+        assert!(!p.can_detach(one, B, replacement, fresh));
+        p.close(one.lifetime);
+        assert!(!p.can_detach(one, B, replacement, fresh));
     }
 
     #[test]

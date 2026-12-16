@@ -7,6 +7,7 @@
 
 import AppKit
 import ApplicationServices
+import os
 
 // Recheck the exact document on the AX queue, including after AX calls that
 // can block. A main-thread check made before entering that queue can go stale.
@@ -902,9 +903,33 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
             guard let b = w[kCGWindowBounds as String], CFGetTypeID(b as CFTypeRef) == CFDictionaryGetTypeID(),
                   let r = CGRect(dictionaryRepresentation: b as! CFDictionary), r.contains(point) else { continue }
             return PaneClickCover(window: number, pid: (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value ?? 0,
-                                  layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0)
+                                  layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0, bounds: r)
         }
         return nil
+    }
+
+    // The tap runs off the main thread. A busy app must never block the
+    // pointer indefinitely. A late reply only signals this one lookup and
+    // cannot deliver an event or approve a subsequent click.
+    func panelHit(at point: CGPoint, panel: PaneClickScene.Panel) -> Bool {
+        guard !refuses, panel.pid == getpid(), panel.window > 0, !Thread.isMainThread else { return false }
+        let done = DispatchSemaphore(value: 0)
+        let hit = OSAllocatedUnfairLock(initialState: false)
+        let until = DispatchTime.now() + .milliseconds(4)
+        let main = CFRunLoopGetMain()
+        CFRunLoopPerformBlock(main, CFRunLoopMode.commonModes.rawValue) {
+            defer { done.signal() }
+            MainActor.assumeIsolated {
+                guard DispatchTime.now() < until,
+                      let target = NSApp.window(withWindowNumber: panel.window) as? MarginPanel,
+                      target.isVisible, target.isOnActiveSpace, !target.ignoresMouseEvents,
+                      MarginWindowGeometry.content(of: target.frame) == panel.content,
+                      NSWindow.windowNumber(at: ScreenGeometry.topLeftPoint(point), belowWindowWithWindowNumber: 0) == panel.window else { return }
+                hit.withLock { $0 = true }
+            }
+        }
+        CFRunLoopWakeUp(main)
+        return done.wait(timeout: until) == .success && hit.withLock { $0 }
     }
 
     func warm(_ panes: [PaneClickScene.Pane]) {

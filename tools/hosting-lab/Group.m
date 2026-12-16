@@ -1,0 +1,1942 @@
+// Disposable full-screen group test. Never link this into Margin.
+// run.sh pins the live test to the OS build where the private calls were checked.
+// Only this executable and its children are moved on a new empty display.
+#include "margin_ffi.h"
+#import <Cocoa/Cocoa.h>
+#import <dlfcn.h>
+#import <objc/message.h>
+#import <objc/runtime.h>
+#import <signal.h>
+#include <sys/sysctl.h>
+#import <unistd.h>
+@interface DisplaySetup : NSObject
+@property unsigned maxPixelsWide, maxPixelsHigh, serialNum, serialNumber, productID, vendorID;
+@property(strong) id queue;
+@property(copy) NSString *name;
+@property CGPoint whitePoint, redPrimary, greenPrimary, bluePrimary;
+@property CGSize sizeInMillimeters;
+@end
+@interface DisplayMode : NSObject
+- (id)initWithWidth:(unsigned)w height:(unsigned)h refreshRate:(double)hz;
+@end
+@interface Settings : NSObject
+@property(copy) NSArray *modes;
+@property unsigned hiDPI;
+@end
+@interface TestDisplay : NSObject
+- (id)initWithDescriptor:(id)d;
+- (BOOL)applySettings:(id)s;
+@property(readonly) unsigned displayID;
+@end
+typedef uint64_t Sid;
+static unsigned cid;
+static CFArrayRef (*tiles)(unsigned, Sid);
+static int (*moveTile)(unsigned, Sid, Sid, Sid);
+static CFDictionaryRef (*values)(unsigned, Sid);
+static void (*setVals)(unsigned, Sid, CFDictionaryRef);
+static NSArray *readTiles(Sid sid) { return CFBridgingRelease(tiles(cid, sid)); }
+static NSDictionary *val(Sid sid) { return CFBridgingRelease(values(cid, sid)); }
+static CFArrayRef (*displayList)(unsigned);
+static Sid (*activeSpace)(unsigned);
+static CFArrayRef (*spaceList)(unsigned, int, CFArrayRef);
+static int (*bounds)(unsigned, unsigned, CGRect *);
+static void (*reserve)(unsigned, Sid, Sid, double, double, double, double);
+static void (*show)(unsigned, CFStringRef, Sid);
+static BOOL load(void) {
+  void *lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LOCAL | RTLD_LAZY);
+  if (!lib)
+    return NO;
+  unsigned (*get)(void) = dlsym(lib, "SLSMainConnectionID");
+  tiles = dlsym(lib, "SLSSpaceCopyTileSpaces");
+  moveTile = dlsym(lib, "SLSSpaceTileMoveToSpaceAtIndex");
+
+  values = dlsym(lib, "SLSSpaceCopyValues");
+  setVals = dlsym(lib, "SLSSpaceSetValues");
+  if (!tiles || !moveTile || !values)
+    return NO;
+  displayList = dlsym(lib, "SLSCopyManagedDisplaySpaces");
+  activeSpace = dlsym(lib, "SLSGetActiveSpace");
+  spaceList = dlsym(lib, "SLSCopySpacesForWindows");
+  bounds = dlsym(lib, "SLSGetWindowBounds");
+  reserve = dlsym(lib, "SLSSpaceSetEdgeReservation");
+  show = dlsym(lib, "SLSManagedDisplaySetCurrentSpace");
+  return get && displayList && activeSpace && spaceList && bounds && reserve && show && (cid = get());
+}
+static void tick(double t) {
+  NSDate *end = [NSDate dateWithTimeIntervalSinceNow:t];
+  while (end.timeIntervalSinceNow > 0) {
+    @autoreleasepool {
+      NSEvent *e = [NSApp nextEventMatchingMask:NSEventMaskAny
+                                      untilDate:end
+                                         inMode:NSDefaultRunLoopMode
+                                        dequeue:YES];
+      if (e)
+        [NSApp sendEvent:e];
+      [NSApp updateWindows];
+    }
+  }
+}
+static double now(void) { return NSProcessInfo.processInfo.systemUptime; }
+static BOOL waitFor(double t, BOOL (^check)(void)) {
+  double end = now() + t;
+  do {
+    if (check())
+      return YES;
+    tick(0.0015);
+  } while (now() < end);
+  return check();
+}
+static NSScreen *screen(unsigned ident) {
+  for (NSScreen *s in NSScreen.screens)
+    if ([s.deviceDescription[@"NSScreenNumber"] unsignedIntValue] == ident)
+      return s;
+  return nil;
+}
+static NSDictionary *spaces(void) {
+  NSMutableDictionary *d = [NSMutableDictionary dictionary];
+  for (NSDictionary *item in CFBridgingRelease(displayList(cid)))
+    if (item[@"Display Identifier"])
+      d[item[@"Display Identifier"]] = item;
+  return d;
+}
+static NSArray *on(unsigned wid) {
+  return CFBridgingRelease(spaceList(cid, 7, (__bridge CFArrayRef) @[ @(wid) ]));
+}
+static Sid current(NSString *key) { return [spaces()[key][@"Current Space"][@"id64"] unsignedLongLongValue]; }
+static BOOL owns(unsigned wid, pid_t child) {
+  NSArray *list = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, wid));
+  return [list.firstObject[(__bridge id)kCGWindowOwnerPID] intValue] == child;
+}
+static Sid isFull(NSString *key, unsigned wid, pid_t child) {
+  if (!owns(wid, child))
+    return 0;
+  NSArray *where = on(wid);
+  if (where.count != 1)
+    return 0;
+  for (NSDictionary *item in spaces()[key][@"Spaces"])
+    if ([item[@"id64"] isEqual:where.firstObject] && [item[@"type"] intValue] == 4)
+      return [item[@"id64"] unsignedLongLongValue];
+  return 0;
+}
+static volatile sig_atomic_t stop;
+static void term(int sig) {
+  (void)sig;
+  stop = 1;
+}
+// Test keys are posted to a verified child pid, never the global event stream.
+// Report the actual key window from inside that child.
+static unsigned received;
+// A real, cancellable AppKit close. Only the fixture that opened this sheet
+// can dismiss it. No global key or accessibility action touches a dialog.
+@interface CloseQuestion : NSObject <NSWindowDelegate>
+@property(strong) NSAlert *alert;
+@property BOOL cancelled;
+@end
+@implementation CloseQuestion
+- (BOOL)windowShouldClose:(NSWindow *)window {
+  if (!self.alert) {
+    self.alert = [NSAlert new];
+    self.alert.messageText = @"Close the test document?";
+    [self.alert addButtonWithTitle:@"Cancel"];
+    __weak CloseQuestion *question = self;
+    [self.alert beginSheetModalForWindow:window
+                       completionHandler:^(NSModalResponse result) {
+                         question.cancelled = result == NSAlertFirstButtonReturn;
+                         printf("cancel completion %ld\n", (long)result);
+                       }];
+  }
+  return NO;
+}
+@end
+
+static int childMain(unsigned ident, pid_t parent, NSString *path) {
+  signal(SIGTERM, term);
+  [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown
+                                        handler:^NSEvent *(NSEvent *event) {
+                                          if (event.keyCode == 0 && NSApp.active &&
+                                              event.window == NSApp.keyWindow &&
+                                              event.window.screen == screen(ident) && getppid() == parent) {
+                                            NSString *reply =
+                                                [path stringByAppendingFormat:@"-received-%u", ++received];
+                                            [@(event.window.windowNumber).stringValue
+                                                writeToFile:reply
+                                                 atomically:YES
+                                                   encoding:NSUTF8StringEncoding
+                                                      error:NULL];
+                                            return nil;
+                                          }
+                                          return event;
+                                        }];
+  if (!ident || ident == CGMainDisplayID() || !screen(ident) || CGDisplayIsInMirrorSet(ident) ||
+      !NSScreen.screensHaveSeparateSpaces || getppid() != parent || parent <= 1)
+    return 11;
+  NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
+  CloseQuestion *question = nil;
+  BOOL dismissing = NO;
+  double end = now() + 86;
+  while (!stop && getppid() == parent && screen(ident) && now() < end) {
+    @autoreleasepool {
+      NSString *next = [path stringByAppendingFormat:@"-%lu", (unsigned long)windows.count];
+      if ([[NSFileManager defaultManager] fileExistsAtPath:[next stringByAppendingString:@"-go"]]) {
+        NSScreen *s = screen(ident);
+        if (!s || !NSScreen.screensHaveSeparateSpaces || getppid() != parent || windows.count >= 1)
+          return 12;
+        NSRect rect = NSMakeRect(NSMinX(s.frame) + 70, NSMinY(s.frame) + 70, 760, 535);
+        NSWindow *w =
+            [[NSWindow alloc] initWithContentRect:rect
+                                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                                                  NSWindowStyleMaskResizable
+                                          backing:NSBackingStoreBuffered
+                                            defer:NO];
+        w.collectionBehavior =
+            NSWindowCollectionBehaviorFullScreenPrimary | NSWindowCollectionBehaviorFullScreenAllowsTiling;
+        w.releasedWhenClosed = NO;
+        w.restorable = NO;
+        w.title = @"Temporary test window";
+        w.animationBehavior = NSWindowAnimationBehaviorNone;
+        w.tabbingMode = NSWindowTabbingModeDisallowed;
+        [w setFrameOrigin:rect.origin];
+        if (w.screen != s || !NSContainsRect(s.frame, w.frame))
+          return 13;
+        [w orderFrontRegardless];
+        tick(.18);
+        if (!screen(ident) || w.screen != screen(ident))
+          return 14;
+        [windows addObject:w];
+        CGRect r = CGRectZero;
+        if (!load() || bounds(cid, (unsigned)w.windowNumber, &r))
+          return 18;
+        [@{@"window" : @(w.windowNumber), @"frame" : NSStringFromRect(r)} writeToFile:next atomically:YES];
+        if (windows.count == 1) {
+          if (getenv("MARGIN_LAB_INTERFACE")) {
+            [NSNotificationCenter.defaultCenter
+                addObserverForName:NSWindowDidEnterFullScreenNotification
+                            object:w
+                             queue:nil
+                        usingBlock:^(NSNotification *note) {
+                          if (getppid() == parent && screen(ident) && [note.object screen] == screen(ident))
+                            [[NSData data] writeToFile:[next stringByAppendingString:@"-entered"]
+                                            atomically:YES];
+                        }];
+          }
+          [w toggleFullScreen:nil];
+        }
+      }
+      if (windows.count && !question &&
+          [NSFileManager.defaultManager fileExistsAtPath:[path stringByAppendingString:@"-ask"]]) {
+        NSWindow *w = windows.firstObject;
+        if (!w.keyWindow || w.screen != screen(ident) || w.attachedSheet)
+          return 16;
+        question = [CloseQuestion new];
+        w.delegate = question;
+        [w performClose:nil];
+      }
+      if (question && !dismissing && question.alert.window.isKeyWindow &&
+          [NSFileManager.defaultManager fileExistsAtPath:[path stringByAppendingString:@"-cancel"]]) {
+        NSWindow *w = windows.firstObject;
+        if (!w.attachedSheet || w.attachedSheet != question.alert.window || w.screen != screen(ident))
+          return 17;
+        dismissing = YES;
+        [question.alert.buttons.firstObject performClick:nil];
+      }
+      if (dismissing && question.cancelled && !windows.firstObject.attachedSheet && question.alert) {
+        windows.firstObject.delegate = nil;
+        question.alert = nil;
+        [@{} writeToFile:[path stringByAppendingString:@"-answered"] atomically:YES];
+      }
+      if (windows.count &&
+          [[NSFileManager defaultManager] fileExistsAtPath:[path stringByAppendingString:@"-quit"]]) {
+        NSWindow *w = windows.firstObject;
+        if (w.screen == screen(ident) && w.isVisible && getppid() == parent && !w.attachedSheet) {
+          if (getenv("MARGIN_LAB_ABRUPT"))
+            _exit(0);
+          [w close];
+          tick(.24);
+          return 0;
+        }
+        return 15;
+      }
+      tick(.012);
+    }
+  }
+  for (NSWindow *w in windows.reverseObjectEnumerator) {
+    if (w.styleMask & NSWindowStyleMaskFullScreen) {
+      [w toggleFullScreen:nil];
+      tick(.60);
+    }
+    [w orderOut:nil];
+    [w close];
+    tick(.12);
+  }
+  return 0;
+}
+static TestDisplay *makeDisplay(void) {
+  DisplaySetup *cfg = [NSClassFromString(@"CGVirtualDisplayDescriptor") new];
+  if (!cfg)
+    return nil;
+  cfg.name = @"Temporary Margin display";
+  cfg.queue = dispatch_get_main_queue();
+  cfg.vendorID = 472;
+  cfg.productID = 4319;
+  cfg.serialNum = 773801;
+  cfg.serialNumber = 773801;
+  cfg.maxPixelsWide = 1400;
+  cfg.maxPixelsHigh = 900;
+  cfg.sizeInMillimeters = CGSizeMake(320, 206);
+  cfg.redPrimary = CGPointMake(.64, .33);
+  cfg.greenPrimary = CGPointMake(.30, .60);
+  cfg.bluePrimary = CGPointMake(.15, .06);
+  cfg.whitePoint = CGPointMake(.3127, .3290);
+  DisplayMode *mode = [[NSClassFromString(@"CGVirtualDisplayMode") alloc] initWithWidth:1400
+                                                                                 height:900
+                                                                            refreshRate:60];
+  Settings *settings = [NSClassFromString(@"CGVirtualDisplaySettings") new];
+  if (!mode || !settings)
+    return nil;
+  settings.modes = @[ mode ];
+  settings.hiDPI = 0;
+  TestDisplay *d = [[NSClassFromString(@"CGVirtualDisplay") alloc] initWithDescriptor:cfg];
+  if (![d applySettings:settings])
+    return nil;
+  return d;
+}
+static void frame(const char *label, unsigned wid) {
+  CGRect r = CGRectZero;
+  int err = bounds(cid, wid, &r);
+  printf("%s window=%u bounds=%s err=%d\n", label, wid, NSStringFromRect(r).UTF8String, err);
+}
+static BOOL idle(void) {
+  if (stop || CGDisplayIsAsleep(CGMainDisplayID()))
+    return NO;
+  NSDictionary *session = CFBridgingRelease(CGSessionCopyCurrentDictionary());
+  if (!session || [session[@"CGSSessionScreenIsLocked"] boolValue])
+    return NO;
+  for (NSNumber *n in @[ @1, @3, @5, @6, @7, @10, @22, @25 ]) {
+    if (CGEventSourceSecondsSinceLastEventType(kCGEventSourceStateHIDSystemState, n.intValue) < 180)
+      return NO;
+  }
+  return YES;
+}
+static BOOL safe(NSDictionary *before, NSString *key, unsigned display) {
+  NSDictionary *rows = spaces();
+  if (!idle() || !screen(display) || CGDisplayIsInMirrorSet(display) || display == CGMainDisplayID() ||
+      !rows[key] || rows.count != before.count + 1)
+    return NO;
+  for (NSString *other in before) {
+    if (![[rows[other][@"Spaces"] valueForKey:@"id64"]
+            isEqual:[before[other][@"Spaces"] valueForKey:@"id64"]] ||
+        ![rows[other][@"Current Space"][@"id64"] isEqual:before[other][@"Current Space"][@"id64"]])
+      return NO;
+  }
+  return YES;
+}
+static NSWindow *window(NSScreen *s) {
+  NSWindow *w =
+      [[NSWindow alloc] initWithContentRect:NSMakeRect(NSMinX(s.frame) + 65, NSMinY(s.frame) + 65, 590, 490)
+                                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskResizable |
+                                            NSWindowStyleMaskClosable | NSWindowStyleMaskFullSizeContentView
+                                    backing:NSBackingStoreBuffered
+                                      defer:NO];
+  w.collectionBehavior =
+      NSWindowCollectionBehaviorFullScreenPrimary | NSWindowCollectionBehaviorFullScreenAllowsTiling;
+  w.releasedWhenClosed = NO;
+  w.restorable = NO;
+  w.tabbingMode = NSWindowTabbingModeDisallowed;
+  w.ignoresMouseEvents = YES;
+  w.title = @"Disposable test panel";
+  w.opaque = NO;
+  w.backgroundColor = NSColor.clearColor;
+  [w setFrameOrigin:NSMakePoint(NSMinX(s.frame) + 65, NSMinY(s.frame) + 65)];
+  return w;
+}
+// The supervisor owns the temporary display and all fixture processes.
+// Losing the process that owns the base must not also destroy the display.
+static int ownerMain(unsigned ident, pid_t parent, NSString *channel) {
+  if (parent <= 1 || parent != getppid() || !ident || ident == CGMainDisplayID() ||
+      CGDisplayIsInMirrorSet(ident) || !screen(ident))
+    return 10;
+  NSWindow *w = window(screen(ident));
+  if (w.screen != screen(ident))
+    return 11;
+  if ([channel hasSuffix:@"-exchange"]) {
+    SEL bg = NSSelectorFromString(@"_enterFullScreenModeForRestoration");
+    Method method = class_getInstanceMethod(NSWindow.class, bg);
+    if (!method || strcmp(method_getTypeEncoding(method), "v16@0:8"))
+      return 13;
+    void (*restore)(id, SEL) = (void *)method_getImplementation(method);
+    restore(w, bg);
+    tick(.55);
+    [@{@"window" : @(w.windowNumber)} writeToFile:channel atomically:YES];
+    double deadline = now() + 18;
+    while (!stop && parent == getppid() && screen(ident) && now() < deadline) {
+      if ([[NSFileManager defaultManager] fileExistsAtPath:[channel stringByAppendingString:@"-exit"]])
+        _exit(47);
+      tick(.012);
+    }
+    [w close];
+    return 0;
+  }
+  w.minFullScreenContentSize = NSMakeSize(48, 32);
+  w.maxFullScreenContentSize = NSMakeSize(48, 900);
+  [w orderFrontRegardless];
+  tick(.1);
+  if (w.screen != screen(ident) || !screen(ident) || parent != getppid())
+    return 12;
+  [w toggleFullScreen:nil];
+  tick(1);
+  if (!load() || !idle() || !setVals || !screen(ident) || screen(ident) != w.screen ||
+      !owns(w.windowNumber, getpid()))
+    return 14;
+  NSArray *local = on(w.windowNumber);
+  Sid parentSpace = [local.firstObject unsignedLongLongValue];
+  Sid tile = [readTiles(parentSpace).firstObject unsignedLongLongValue];
+  if (!parentSpace || local.count != 1 || readTiles(parentSpace).count != 1 ||
+      [val(tile)[@"TileWindowID"] intValue] != w.windowNumber || [val(parentSpace)[@"type"] intValue] != 4)
+    return 15;
+  setVals(
+      cid, parentSpace,
+      (__bridge CFDictionaryRef)
+          @{@"Max Tile Config" : @{@"Width" : @6, @"Height" : @1}});
+  tick(.12);
+  [@{@"window" : @(w.windowNumber)} writeToFile:channel atomically:YES];
+  double deadline = now() + 70;
+  while (!stop && parent == getppid() && screen(ident) && now() < deadline) {
+    if ([[NSFileManager defaultManager] fileExistsAtPath:[channel stringByAppendingString:@"-exit"]])
+      _exit(47);
+    tick(.02);
+  }
+  [w close];
+  return 0;
+}
+static pid_t front(void) { return NSWorkspace.sharedWorkspace.frontmostApplication.processIdentifier; }
+static BOOL trigger(NSString *channel, NSString *suffix) {
+  return [[NSData data] writeToFile:[channel stringByAppendingString:suffix] atomically:YES];
+}
+static BOOL matches(unsigned wid, Sid tile, Sid space, pid_t owner) {
+  return wid && tile && owns(wid, owner) && [on(wid) isEqual:@[ @(space) ]] &&
+         [val(tile)[@"TileWindowID"] unsignedIntValue] == wid && [readTiles(space) containsObject:@(tile)];
+}
+static BOOL placeholder(unsigned wid, Sid tile, NSString *uuid, Sid space) {
+  NSDictionary *v = val(tile);
+  unsigned snap = [v[@"TileWindowID"] unsignedIntValue];
+  if (!v || !uuid || ![readTiles(space) containsObject:@(tile)])
+    return NO;
+  if (!snap && v[@"TileWindowID"] == nil && ([v[@"fs_wid"] isEqual:@0] || [v[@"fs_wid"] isEqual:@(wid)]) &&
+      [v[@"appName"] isEqual:@"lab"] && [[v[@"uuid"] description] isEqual:uuid] &&
+      [readTiles(space) containsObject:@(tile)]) {
+    NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, wid));
+    return windows && windows.count == 0;
+  }
+  if (!snap || wid == snap || ([v[@"fs_wid"] unsignedIntValue] != wid && ![v[@"fs_wid"] isEqual:@0]) ||
+      ![[v[@"uuid"] description] isEqual:uuid] || ![on(snap) isEqual:@[ @(space) ]])
+    return NO;
+  NSArray *l = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionIncludingWindow, snap));
+  return l.count == 1 && [l.firstObject[(__bridge id)kCGWindowOwnerName] isEqual:@"Window Server"] &&
+         [l.firstObject[(__bridge id)kCGWindowLayer] intValue] == 0;
+}
+
+static NSMutableDictionary *windows;
+static BOOL resolveGuest(unsigned wid, pid_t target) {
+  if (!owns(wid, target))
+    return NO;
+  if (!AXIsProcessTrusted())
+    return NO;
+  AXUIElementRef app = AXUIElementCreateApplication(target);
+  AXUIElementSetMessagingTimeout(app, .22);
+  AXError (*number)(AXUIElementRef, unsigned *) = dlsym(RTLD_DEFAULT, "_AXUIElementGetWindow");
+  if (!windows)
+    windows = [NSMutableDictionary dictionary];
+  if (!windows[@(wid)]) {
+    CFTypeRef ls = NULL;
+    AXError e = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute, &ls);
+    if (!e && number && ls && CFGetTypeID(ls) == CFArrayGetTypeID())
+      for (id w in (__bridge NSArray *)ls) {
+        AXUIElementRef win = (__bridge AXUIElementRef)w;
+        unsigned n = 0;
+        if (!number(win, &n) && n == wid && owns(wid, target)) {
+          windows[@(wid)] = w;
+          break;
+        }
+      }
+    if (ls)
+      CFRelease(ls);
+  }
+  AXUIElementRef w = (__bridge AXUIElementRef)windows[@(wid)];
+  pid_t actual = 0;
+  unsigned num = 0;
+  CFRelease(app);
+  if (!number || !w || AXUIElementGetPid(w, &actual) || target != actual || number(w, &num) || num != wid ||
+      !owns(wid, target))
+    return NO;
+  AXUIElementSetMessagingTimeout(w, .22);
+  return YES;
+}
+static BOOL selectGuest(unsigned wid, pid_t target) {
+  if (!resolveGuest(wid, target))
+    return NO;
+  AXUIElementRef app = AXUIElementCreateApplication(target);
+  AXUIElementSetMessagingTimeout(app, .22);
+  BOOL ok = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute, kCFBooleanTrue) == kAXErrorSuccess;
+  CFRelease(app);
+  return ok;
+}
+static BOOL focused(pid_t pid, unsigned w) {
+  AXUIElementRef a = AXUIElementCreateApplication(pid);
+  AXUIElementSetMessagingTimeout(a, .15);
+  CFTypeRef f = NULL;
+  AXError err = AXUIElementCopyAttributeValue(a, kAXFocusedWindowAttribute, &f);
+  BOOL ok = !err && f && windows[@(w)] && CFEqual(f, (__bridge CFTypeRef)windows[@(w)]);
+  if (f)
+    CFRelease(f);
+  CFRelease(a);
+  return ok;
+}
+
+static id attribute(AXUIElementRef element, CFStringRef name) {
+  CFTypeRef value = NULL;
+  if (AXUIElementCopyAttributeValue(element, name, &value) != kAXErrorSuccess)
+    return nil;
+  return CFBridgingRelease(value);
+}
+
+// Open the system overview only in the explicit overview case. Inspect
+// identifiers, positions and counts only. Never select any windows or read
+// the labels on the person's other displays.
+static NSArray *axChildren(AXUIElementRef item) {
+  NSArray *children = attribute(item, kAXChildrenAttribute);
+  return [children isKindOfClass:NSArray.class] ? children : nil;
+}
+static BOOL identified(id item, NSString *name) {
+  return [attribute((__bridge AXUIElementRef)item, kAXIdentifierAttribute) isEqual:name];
+}
+static id childNamed(AXUIElementRef item, NSString *name) {
+  for (id child in axChildren(item))
+    if (identified(child, name))
+      return child;
+  return nil;
+}
+static NSArray *overviewDisplays(NSArray *services) {
+  NSMutableArray *displays = [NSMutableArray array];
+  BOOL read = NO;
+  for (id service in services) {
+    AXUIElementRef app = (__bridge AXUIElementRef)service;
+    NSArray *roots = axChildren(app);
+    if (!roots)
+      continue;
+    read = YES;
+    for (id root in roots) {
+      if (identified(root, @"mc.display"))
+        [displays addObject:root];
+      if (identified(root, @"mc"))
+        for (id node in axChildren((__bridge AXUIElementRef)root))
+          if (identified(node, @"mc.display"))
+            [displays addObject:node];
+    }
+    if (displays.count)
+      return displays;
+  }
+  return read ? displays : nil;
+}
+static BOOL elementCenter(id item, CGPoint *center) {
+  if (!item)
+    return NO;
+  AXUIElementRef e = (__bridge AXUIElementRef)item;
+  id position = attribute(e, kAXPositionAttribute), size = attribute(e, kAXSizeAttribute);
+  CGPoint p;
+  CGSize s;
+  if (!position || !size || CFGetTypeID((__bridge CFTypeRef)position) != AXValueGetTypeID() ||
+      CFGetTypeID((__bridge CFTypeRef)size) != AXValueGetTypeID() ||
+      !AXValueGetValue((__bridge AXValueRef)position, kAXValueCGPointType, &p) ||
+      !AXValueGetValue((__bridge AXValueRef)size, kAXValueCGSizeType, &s) || s.width <= 0 || s.height <= 0)
+    return NO;
+  *center = CGPointMake(p.x + s.width / 2, p.y + s.height / 2);
+  return YES;
+}
+static BOOL overviewShortcut(BOOL open) {
+  // Use the standard system shortcut only with a known test app key. No
+  // event is posted if another key is held or the overview is already up.
+  CGEventFlags held = CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState);
+  if (held & (kCGEventFlagMaskControl | kCGEventFlagMaskSecondaryFn | kCGEventFlagMaskCommand |
+              kCGEventFlagMaskAlternate | kCGEventFlagMaskShift))
+    return NO;
+  CGKeyCode code = open ? 126 : 53;
+  CGEventRef down = CGEventCreateKeyboardEvent(NULL, code, true);
+  CGEventRef up = CGEventCreateKeyboardEvent(NULL, code, false);
+  BOOL ok = down && up && idle();
+  if (ok) {
+    CGEventFlags flags =
+        open ? kCGEventFlagMaskControl | kCGEventFlagMaskNumericPad | kCGEventFlagMaskSecondaryFn : 0;
+    CGEventSetFlags(down, flags);
+    CGEventSetFlags(up, flags);
+    CGEventPost(kCGSessionEventTap, down);
+    CGEventPost(kCGSessionEventTap, up);
+    if (open) {
+      // Key-up with Control still set can otherwise leave the shortcut active.
+      for (NSNumber *code in @[ @59, @63 ]) {
+        if (CGEventSourceFlagsState(kCGEventSourceStateHIDSystemState) &
+            (kCGEventFlagMaskControl | kCGEventFlagMaskSecondaryFn | kCGEventFlagMaskCommand |
+             kCGEventFlagMaskAlternate | kCGEventFlagMaskShift))
+          break;
+        CGEventRef lift = CGEventCreateKeyboardEvent(NULL, code.unsignedShortValue, false);
+        if (!lift)
+          continue;
+        CGEventSetType(lift, kCGEventFlagsChanged);
+        CGEventSetFlags(lift, 0);
+        CGEventPost(kCGSessionEventTap, lift);
+        CFRelease(lift);
+        tick(.06);
+      }
+    }
+    tick(.06);
+    if (open)
+      printf("Overview shortcut modifiers released %d\n",
+             !(CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState) &
+               (kCGEventFlagMaskControl | kCGEventFlagMaskSecondaryFn)));
+  }
+  if (down)
+    CFRelease(down);
+  if (up)
+    CFRelease(up);
+  return ok;
+}
+static BOOL checkOverview(CGRect area, NSUInteger screens, NSTask *task, unsigned window) {
+  NSMutableArray *services = [NSMutableArray array];
+  for (NSString *service in @[ @"com.apple.dock", @"com.apple.WindowManager" ]) {
+    NSArray *running = [NSRunningApplication runningApplicationsWithBundleIdentifier:service];
+    for (NSRunningApplication *app in running) {
+      AXUIElementRef a = AXUIElementCreateApplication(app.processIdentifier);
+      AXUIElementSetMessagingTimeout(a, .15);
+      [services addObject:CFBridgingRelease(a)];
+    }
+  }
+  NSArray *initial = overviewDisplays(services);
+  printf("Overview check: services %lu readable %d visible before %lu flags %llu\n", services.count,
+         initial != nil, initial.count, CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState));
+  if (!initial || initial.count || !task.running || !focused(task.processIdentifier, window) ||
+      !owns(window, task.processIdentifier) || front() != task.processIdentifier || !overviewShortcut(YES))
+    return NO;
+  puts("Overview shortcut dispatched");
+  BOOL verified = NO;
+  @try {
+    if (!waitFor(1.6, ^BOOL {
+          return overviewDisplays(services).count > 0;
+        }))
+      return NO;
+    tick(.68);
+    NSArray *displays = overviewDisplays(services);
+    printf("Overview displays %lu expected %lu\n", displays.count, screens);
+    for (id display in displays) {
+      CGPoint pt;
+      if (!elementCenter(display, &pt) || !CGRectContainsPoint(area, pt))
+        continue;
+      id g = childNamed((__bridge AXUIElementRef)display, @"mc.spaces");
+      if (!g)
+        continue;
+      id row = childNamed((__bridge AXUIElementRef)g, @"mc.spaces.list");
+      if (!row)
+        continue;
+      NSArray *buttons = axChildren((__bridge AXUIElementRef)row);
+      printf("Overview test display: %lu thumbnails including the desktop\n", buttons.count);
+      CGPoint a, b;
+      verified = displays.count == screens && buttons.count == 2 && elementCenter(buttons[0], &a) &&
+                 elementCenter(buttons[1], &b) && CGRectContainsPoint(area, a) &&
+                 CGRectContainsPoint(area, b) && a.x < b.x;
+      break;
+    }
+  } @finally {
+    printf("Overview finished reading: idle %d visible %lu\n", idle(), overviewDisplays(services).count);
+    if (idle() && overviewDisplays(services).count) {
+      BOOL sent = overviewShortcut(NO);
+      printf("Overview Escape sent %d, held flags %llu\n", sent,
+             CGEventSourceFlagsState(kCGEventSourceStateCombinedSessionState));
+    }
+  }
+  BOOL dismissed = waitFor(2, ^BOOL {
+    NSArray *rows = overviewDisplays(services);
+    return rows && !rows.count;
+  });
+  if (!dismissed && idle() && overviewDisplays(services).count && overviewShortcut(NO)) {
+    dismissed = waitFor(1, ^BOOL {
+      NSArray *rows = overviewDisplays(services);
+      return rows && !rows.count;
+    });
+  }
+  printf("Overview count and positions verified %d dismissed %d\n", verified, dismissed);
+  tick(.6);
+  return verified && dismissed;
+}
+
+// Check for the same two kinds of prompt as the host's AX reader. Require
+// positive evidence of the document and of the sheet appearing and leaving.
+typedef enum { Unknown, Clear, Asking } Prompt;
+static Prompt prompt(NSTask *task, unsigned wid) {
+  AXUIElementRef document = (__bridge AXUIElementRef)windows[@(wid)];
+  pid_t pid = 0;
+  if (!task.running || !document || AXUIElementGetPid(document, &pid) || pid != task.processIdentifier ||
+      !owns(wid, pid))
+    return Unknown;
+  AXUIElementRef app = AXUIElementCreateApplication(pid);
+  AXUIElementSetMessagingTimeout(app, .22);
+  NSArray *list = attribute(app, kAXWindowsAttribute);
+  CFRelease(app);
+  if (![list isKindOfClass:NSArray.class])
+    return Unknown;
+  for (id item in list) {
+    AXUIElementRef w = (__bridge AXUIElementRef)item;
+    if (!CFEqual(w, document) && ([attribute(w, kAXRoleAttribute) isEqual:(__bridge id)kAXSheetRole] ||
+                                  [attribute(w, kAXModalAttribute) boolValue]))
+      return Asking;
+  }
+  NSArray *children = attribute(document, kAXChildrenAttribute);
+  if (![children isKindOfClass:NSArray.class])
+    return Unknown;
+  for (id item in children)
+    if ([attribute((__bridge AXUIElementRef)item, kAXRoleAttribute) isEqual:(__bridge id)kAXSheetRole])
+      return Asking;
+  // A parked window can be missing from AXWindows. Require its exact AX
+  // identity, readable children, nonmodal state and live owner in that case.
+  if (![list containsObject:windows[@(wid)]]) {
+    AXError (*number)(AXUIElementRef, unsigned *) = dlsym(RTLD_DEFAULT, "_AXUIElementGetWindow");
+    unsigned n = 0;
+    if (!number || number(document, &n) || n != wid ||
+        ![attribute(document, kAXRoleAttribute) isEqual:(__bridge id)kAXWindowRole] ||
+        ![attribute(document, kAXModalAttribute) isEqual:@NO] || !owns(n, pid))
+      return Unknown;
+  }
+  return Clear;
+}
+
+static BOOL sendKey(NSTask *task, unsigned wid, NSString *path, int index) {
+  pid_t pid = task.processIdentifier;
+  if (!task.running || front() != pid || !focused(pid, wid) || !owns(wid, pid) || !idle())
+    return NO;
+  CGEventRef down = CGEventCreateKeyboardEvent(NULL, 0, true);
+  CGEventRef up = CGEventCreateKeyboardEvent(NULL, 0, false);
+  BOOL deliver = down && up && task.running && owns(wid, pid) && front() == pid;
+  if (deliver) {
+    CGEventSetFlags(down, 0);
+    CGEventSetFlags(up, 0);
+    CGEventPostToPid(pid, down);
+    CGEventPostToPid(pid, up);
+  }
+  if (down)
+    CFRelease(down);
+  if (up)
+    CFRelease(up);
+  NSString *reply = [path stringByAppendingFormat:@"-received-%d", index];
+  return deliver && waitFor(.4, ^BOOL {
+           return [[NSString stringWithContentsOfFile:reply encoding:NSUTF8StringEncoding
+                                                error:NULL] intValue] == (int)wid;
+         });
+}
+// All five points must hit the same window, including after a resize.
+// Use midpoints inset from each corner to avoid the system corner radius.
+static BOOL hits(unsigned wid, CGRect rect) {
+  double top = NSMaxY(NSScreen.screens.firstObject.frame);
+  double x = CGRectGetMinX(rect) + 20, x2 = CGRectGetMaxX(rect) - 20;
+  double y = top - CGRectGetMinY(rect) - 20, y2 = top - CGRectGetMaxY(rect) + 20;
+  NSPoint points[] = {{CGRectGetMidX(rect), top - CGRectGetMidY(rect)}, {x, y}, {x2, y}, {x, y2}, {x2, y2}};
+  for (int i = 0; i < 5; i++)
+    if ([NSWindow windowNumberAtPoint:points[i] belowWindowWithWindowNumber:0] != wid)
+      return NO;
+  return YES;
+}
+
+// A persistent, nonactivating sidebar and toolbar. Keeping the controls in
+// the group should avoid ordering a new panel on every Space change. Verify
+// their hit targets independently from the five targets in the document.
+static NSRect appKitFrame(CGRect r) {
+  r.origin.y = NSMaxY(NSScreen.screens.firstObject.frame) - CGRectGetMaxY(r);
+  return r;
+}
+// Match MarginPanel when followsDocument is set. AppKit otherwise shifts
+// the toolbar below the desktop's menu bar even in a full-screen Space.
+@interface DocumentControls : NSPanel
+@end
+@implementation DocumentControls
+- (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {
+  return frame;
+}
+@end
+static NSPanel *controls(CGRect frame) {
+  NSPanel *p = [[DocumentControls alloc]
+      initWithContentRect:appKitFrame(frame)
+                styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+                  backing:NSBackingStoreBuffered
+                    defer:NO];
+  p.releasedWhenClosed = NO;
+  p.restorable = NO;
+  p.hasShadow = NO;
+  p.hidesOnDeactivate = NO;
+  p.floatingPanel = NO;
+  p.animationBehavior = NSWindowAnimationBehaviorNone;
+  p.collectionBehavior =
+      NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorIgnoresCycle;
+  p.level = NSNormalWindowLevel + 1;
+  [p setFrame:appKitFrame(frame) display:NO];
+  return p;
+}
+static void reportControl(NSPanel *p, CGRect area) {
+  NSRect wanted = appKitFrame(area);
+  NSPoint center = NSMakePoint(NSMidX(wanted), NSMidY(wanted));
+  NSLog(@"panel %ld visible %d active %d hit %ld spaces %@ frame %@ wanted %@", p.windowNumber, p.visible,
+        p.onActiveSpace, [NSWindow windowNumberAtPoint:center belowWindowWithWindowNumber:0],
+        on((unsigned)p.windowNumber), NSStringFromRect(p.frame), NSStringFromRect(wanted));
+}
+static BOOL controlHit(NSPanel *p, CGRect area, Sid parent) {
+  NSPoint center =
+      NSMakePoint(CGRectGetMidX(area), NSMaxY(NSScreen.screens.firstObject.frame) - CGRectGetMidY(area));
+  return p.visible && p.onActiveSpace && !p.ignoresMouseEvents &&
+         CGRectEqualToRect(p.frame, appKitFrame(area)) &&
+         [on((unsigned)p.windowNumber) isEqual:@[ @(parent) ]] &&
+         [NSWindow windowNumberAtPoint:center belowWindowWithWindowNumber:0] == p.windowNumber;
+}
+#include "GroupInterface.m"
+
+static int checkInterface(void) {
+  [NSApplication sharedApplication];
+  [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
+  [NSApp finishLaunching];
+  LabInterface *ui = [LabInterface new];
+  ui.offscreen = YES;
+  @try {
+    if (![ui start:CGRectMake(-20000, -20000, 1400, 900)])
+      return 21;
+    for (int j = 0; j < 10; j++) {
+      int i = j % 5;
+      [ui select:i width:j < 5 ? 260 : 364 started:now()];
+      if (![ui matches:i]) {
+        printf("UI check failed at %d, ready %d, drawn %ld of %ld\n", j, ui.ready, ui.drawn, ui.sent);
+        return 22;
+      }
+    }
+    puts("Ten interface selections passed off screen.");
+    return 0;
+  } @finally {
+    [ui finish];
+  }
+}
+static BOOL timedSelections(NSArray<NSNumber *> *times) {
+  NSUInteger n = times.count;
+  if (!n)
+    return NO;
+  NSArray<NSNumber *> *sorted = [times sortedArrayUsingSelector:@selector(compare:)];
+  double median = (sorted[(n - 1) / 2].doubleValue + sorted[n / 2].doubleValue) / 2;
+  NSUInteger slow = 0;
+  for (NSNumber *t in times)
+    if (t.doubleValue > 99)
+      slow++;
+  printf("%lu stable selections: median %.2f ms, p95 %.2f ms, worst %.2f ms, above 99 ms %lu\n", n, median,
+         sorted[(95 * n - 1) / 100].doubleValue, sorted.lastObject.doubleValue, slow);
+  return !slow;
+}
+
+// Match Margin's PID, window and launch timestamp with a fresh read. A PID by
+// itself is never enough, even though only children of this process can join.
+static MarginGuest identity(NSTask *task, unsigned wid) {
+  pid_t pid = task.processIdentifier;
+  // The fixture children are bare executables. LaunchServices can omit
+  // their launch dates, so use the same kernel source as StartTrace.started.
+  struct kinfo_proc info = {0};
+  size_t size = sizeof(info);
+  int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, pid};
+  if (pid <= 0 || !task.running || sysctl(mib, 4, &info, &size, NULL, 0) || size != sizeof(info) ||
+      info.kp_proc.p_pid != pid || info.kp_proc.p_starttime.tv_sec <= 0 || !owns(wid, pid))
+    return (MarginGuest){0};
+  double start = info.kp_proc.p_starttime.tv_sec + info.kp_proc.p_starttime.tv_usec / 1000000.;
+  uint64_t launch;
+  memcpy(&launch, &start, sizeof(launch));
+  return (MarginGuest){launch, (unsigned)pid, wid};
+}
+static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
+  unsigned ident = d.displayID;
+  if (!ident || ident == CGMainDisplayID() ||
+      !waitFor(3,
+               ^BOOL {
+                 return screen(ident) != nil && spaces().count == before.count + 1;
+               }) ||
+      CGDisplayIsInMirrorSet(ident))
+    return 22;
+  NSScreen *s = screen(ident);
+  tick(.42);
+  NSDictionary *map = spaces();
+  NSMutableSet *delta = [NSMutableSet setWithArray:map.allKeys];
+  [delta minusSet:[NSSet setWithArray:before.allKeys]];
+  if (delta.count != 1 || !NSScreen.screensHaveSeparateSpaces)
+    return 23;
+  NSString *key = delta.anyObject;
+  Sid desk = current(key);
+  if (!desk || [map[key][@"Spaces"] count] != 1 || [map[key][@"Current Space"][@"type"] intValue] != 0)
+    return 24;
+  CGRect area = CGDisplayBounds(ident);
+  if (area.size.width != 1400 || area.size.height != 900 ||
+      CGRectIntersectsRect(area, CGDisplayBounds(CGMainDisplayID())))
+    return 25;
+  printf("Isolated test display (%u), bounds %s, new desktop %llu\n", ident,
+         NSStringFromRect(area).UTF8String, desk);
+  // A 48-point fixed shell counterbalances the negative spacing.
+  // Each extra guest adds another 48 points to the trailing reservation.
+  int step = 0;
+  NSMutableArray<NSTask *> *tasks = [NSMutableArray array];
+  NSMutableArray<NSString *> *ch = [NSMutableArray array];
+  NSMutableArray<NSDictionary *> *origins = [NSMutableArray array];
+  NSMutableArray<NSNumber *> *ids = [NSMutableArray array], *ts = [NSMutableArray array];
+  NSMutableArray<NSWindow *> *shells = [NSMutableArray array];
+  BOOL crash = getenv("MARGIN_LAB_OWNER") != NULL;
+  BOOL interactive = getenv("MARGIN_LAB_INTERRUPTED") != NULL;
+  BOOL returning = getenv("MARGIN_LAB_RETURN") != NULL;
+  LabInterface *ui = getenv("MARGIN_LAB_INTERFACE") ? [LabInterface new] : nil;
+  const int top = ui ? 40 : 42;
+  // Only the new interface case varies timing. Other cases retain their
+  // original delays as a control. Check the actual layout for three successive
+  // intervals, at most during a bounded operation. No idle work.
+  BOOL (^settled)(double, BOOL (^)(void)) = ^BOOL(double baseline, BOOL (^ready)(void)) {
+    if (!ui) {
+      tick(baseline);
+      return YES;
+    }
+    double until = now() + 2;
+    for (int n = 0; now() < until && safe(before, key, ident);) {
+      n = ready() ? n + 1 : 0;
+      if (n == 4)
+        return YES;
+      tick(1.0 / 60);
+    }
+    return NO;
+  };
+  NSTask *owner = [NSTask new];
+  NSString *record =
+      [name.stringByDeletingLastPathComponent stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+  NSWindow *host = window(s);
+  [shells addObject:host];
+  host.minFullScreenContentSize = NSMakeSize(48, 32);
+  host.maxFullScreenContentSize = NSMakeSize(48, 900);
+#define SAFE (safe(before, key, ident))
+#define GUARD(cond)                                                                                          \
+  do {                                                                                                       \
+    if (!(cond)) {                                                                                           \
+      printf("stopped at line %d\n", __LINE__);                                                              \
+      return __LINE__ % 200 + 30;                                                                            \
+    }                                                                                                        \
+  } while (0)
+  void *lib = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LOCAL | RTLD_LAZY);
+  void (*gap)(unsigned, Sid, CGSize) = dlsym(lib, "SLSSpaceSetInterTileSpacing");
+  void (*divide)(unsigned, Sid, Sid, Sid, CGPoint, Sid) = dlsym(lib, "SLSSpaceMoveSpacersToPoint");
+  SEL bg = NSSelectorFromString(@"_enterFullScreenModeForRestoration");
+  Method method = class_getInstanceMethod(NSWindow.class, bg);
+  GUARD(method && !strcmp(method_getTypeEncoding(method), "v16@0:8") && gap && divide && setVals && SAFE);
+  void (*restore)(id, SEL) = (void *)method_getImplementation(method);
+  NSMutableDictionary<NSNumber *, NSString *> *labels = [NSMutableDictionary dictionary];
+  CFStringRef (*readName)(unsigned, Sid) = dlsym(lib, "SLSSpaceCopyName");
+  Sid (*byName)(unsigned, CFStringRef) = dlsym(lib, "SLSSpaceWithName");
+  SEL replaceS = NSSelectorFromString(@"_enterFullScreenModeOnTileSpaceWithName:");
+  Method replaceM = class_getInstanceMethod(NSWindow.class, replaceS);
+  GUARD(replaceM && !strcmp(method_getTypeEncoding(replaceM), "B24@0:8@16") && byName && readName);
+  BOOL (*replace)(id, SEL, id) = (void *)method_getImplementation(replaceM);
+  __block MarginPresentations *core = margin_presentations_new();
+  __block MarginDestination pane = {margin_presentations_open(core), 0};
+  MarginDestination otherPane = {margin_presentations_open(core), 0};
+  MarginGuest guests[5] = {0};
+  uint64_t claims[5] = {0};
+  unsigned crashedShell = 0;
+  Sid crashedBase = 0;
+  @try {
+    GUARD(pane.lifetime && otherPane.lifetime);
+    GUARD(host.screen == screen(ident) && SAFE);
+    unsigned shell;
+    pid_t ownerPID;
+    if (crash) {
+      owner.executableURL = [NSURL fileURLWithPath:name];
+      owner.arguments = @[ @"--owner", @(ident).stringValue, @(getpid()).stringValue, record ];
+      GUARD([owner launchAndReturnError:NULL] && waitFor(4, ^BOOL {
+              return [[NSFileManager defaultManager] fileExistsAtPath:record];
+            }));
+      shell = [[[NSDictionary dictionaryWithContentsOfFile:record] objectForKey:@"window"] unsignedIntValue];
+      ownerPID = owner.processIdentifier;
+      GUARD(owner.running && owns(shell, ownerPID));
+    } else {
+      [host orderFrontRegardless];
+      tick(.1);
+      [host toggleFullScreen:nil];
+      tick(1);
+      shell = host.windowNumber;
+      ownerPID = getpid();
+    }
+    Sid dst = isFull(key, shell, ownerPID);
+    GUARD(dst && current(key) == dst && readTiles(dst).count == 1 && SAFE);
+    Sid base = [readTiles(dst).firstObject unsignedLongLongValue];
+    GUARD(matches(shell, base, dst, ownerPID));
+    labels[@(dst)] = [val(dst)[@"uuid"] description];
+    labels[@(base)] = [val(base)[@"uuid"] description];
+    printf("owner limits %s\n", [val(base)[@"SizeConstraints"] description].UTF8String);
+    if (!crash)
+      setVals(cid, dst, (__bridge CFDictionaryRef) @{@"Max Tile Config" : @{@"Width" : @6, @"Height" : @1}});
+    GUARD(settled(.12, ^BOOL {
+      return [val(dst)[@"TileLayoutManager"][@"Max Tile Config"][@"Width"] intValue] == 6;
+    }));
+    GUARD([val(dst)[@"TileLayoutManager"][@"Max Tile Config"][@"Width"] intValue] == 6);
+    for (int i = 0; i < 5; i++) {
+      GUARD(SAFE && current(key) == dst && matches(shell, base, dst, ownerPID));
+      double admission = now();
+      show(cid, (__bridge CFStringRef)key, desk);
+      GUARD(settled(.32, ^BOOL {
+        return current(key) == desk;
+      }));
+      GUARD(current(key) == desk && SAFE);
+      NSString *path =
+          [name.stringByDeletingLastPathComponent stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+      NSTask *p = [NSTask new];
+      [tasks addObject:p];
+      [ch addObject:path];
+      p.executableURL = [NSURL fileURLWithPath:name];
+      if (i == 2 && getenv("MARGIN_LAB_ABRUPT")) {
+        NSMutableDictionary *env = [NSProcessInfo.processInfo.environment mutableCopy];
+        [env removeObjectForKey:@"MARGIN_LAB_ABRUPT"];
+        p.environment = env;
+      }
+      p.arguments = @[ @"--child", @(ident).stringValue, @(getpid()).stringValue, path ];
+      GUARD([p launchAndReturnError:nil] && trigger(path, @"-0-go"));
+      NSString *file = [path stringByAppendingString:@"-0"];
+      GUARD(waitFor(2, ^BOOL {
+        return [[NSFileManager defaultManager] fileExistsAtPath:file];
+      }));
+      [origins addObject:[NSDictionary dictionaryWithContentsOfFile:file]];
+      unsigned wid =
+          [[[NSDictionary dictionaryWithContentsOfFile:file] objectForKey:@"window"] unsignedIntValue];
+      GUARD(wid && p.running && waitFor(2, ^BOOL {
+              return isFull(key, wid, p.processIdentifier) > 0;
+            }));
+      GUARD(settled(.83, ^BOOL {
+        return p.running && isFull(key, wid, p.processIdentifier) == current(key) &&
+               [NSFileManager.defaultManager fileExistsAtPath:[file stringByAppendingString:@"-entered"]];
+      }));
+      double entered = now();
+      Sid source = isFull(key, wid, p.processIdentifier);
+      GUARD(SAFE && source && source != dst && current(key) == source && readTiles(source).count == 1);
+      Sid tile = [readTiles(source).firstObject unsignedLongLongValue];
+      GUARD(matches(wid, tile, source, p.processIdentifier) && matches(shell, base, dst, ownerPID));
+      labels[@(tile)] = [val(tile)[@"uuid"] description];
+      [ids addObject:@(wid)];
+      [ts addObject:@(tile)];
+      guests[i] = identity(p, wid);
+      claims[i] = margin_presentations_claim(core, pane, guests[i]);
+      GUARD(claims[i] && !margin_presentations_reserve(core, otherPane, guests[i]).request);
+      {
+        NSWindow *anchor = window(s);
+        anchor.ignoresMouseEvents = NO;
+        anchor.opaque = YES;
+        anchor.backgroundColor = NSColor.windowBackgroundColor;
+        [shells addObject:anchor];
+        SEL join = NSSelectorFromString(@"_joinTiledFullScreenSpace:usingPosition:");
+        Method meth = class_getInstanceMethod(NSWindow.class, join);
+        GUARD(anchor.screen == screen(ident) && meth &&
+              !strcmp(method_getTypeEncoding(meth), "B32@0:8Q16Q24"));
+        BOOL (*enter)(id, SEL, Sid, Sid) = (void *)method_getImplementation(meth);
+        GUARD(enter(anchor, join, source, 2));
+        GUARD(settled(.98, ^BOOL {
+          NSArray *pair = readTiles(source);
+          CGRect document, companion;
+          return pair.count == 2 && current(key) == source &&
+                 matches(wid, tile, source, p.processIdentifier) &&
+                 matches(anchor.windowNumber, [pair.firstObject unsignedLongLongValue], source, getpid()) &&
+                 !bounds(cid, wid, &document) && !bounds(cid, (unsigned)anchor.windowNumber, &companion) &&
+                 CGRectContainsRect(area, document) && CGRectContainsRect(area, companion) &&
+                 !CGRectIntersectsRect(document, companion) && !CGRectIsEmpty(document) &&
+                 !CGRectIsEmpty(companion);
+        }));
+        GUARD(SAFE && readTiles(source).count == 2 && matches(wid, tile, source, p.processIdentifier) &&
+              matches(anchor.windowNumber, [readTiles(source).firstObject unsignedLongLongValue], source,
+                      getpid()));
+      }
+      show(cid, (__bridge CFStringRef)key, dst);
+      GUARD(settled(.41, ^BOOL {
+        return current(key) == dst && matches(shell, base, dst, ownerPID);
+      }));
+      GUARD(SAFE && current(key) == dst && matches(wid, tile, source, p.processIdentifier) &&
+            matches(shell, base, dst, ownerPID) && readTiles(dst).count == (NSUInteger)i + 1);
+      moveTile(cid, tile, dst, 1);
+      GUARD(settled(.2, ^BOOL {
+        return current(key) == dst && readTiles(source).count == 1 &&
+               matches(wid, tile, dst, p.processIdentifier);
+      }));
+      GUARD(SAFE && matches(wid, tile, dst, p.processIdentifier) && matches(shell, base, dst, ownerPID));
+      gap(cid, dst, CGSizeMake(-48, 0));
+      reserve(cid, dst, 15, 260, 8 + 48 * i, top, 8);
+      divide(cid, dst, 1, 0, CGPointMake(area.origin.x + 308, area.origin.y), 1);
+      GUARD(settled(.21, ^BOOL {
+        CGRect placed;
+        return !bounds(cid, wid, &placed) && matches(wid, tile, dst, p.processIdentifier) &&
+               CGRectEqualToRect(placed,
+                                 CGRectMake(area.origin.x + 260, area.origin.y + top, 1132, 892 - top));
+      }));
+      frame("placed", wid);
+      {
+        NSWindow *anchor = shells.lastObject;
+        GUARD(readTiles(source).count == 1 &&
+              matches(anchor.windowNumber, [readTiles(source).firstObject unsignedLongLongValue], source,
+                      getpid()));
+        [anchor close];
+        [shells removeLastObject];
+        GUARD(settled(.56, ^BOOL {
+          NSArray *remaining = spaces()[key][@"Spaces"];
+          return remaining && current(key) == dst &&
+                 ![[remaining valueForKey:@"id64"] containsObject:@(source)];
+        }));
+        printf("admitted %d in %.2f ms, including %.2f ms to enter full screen\n", i,
+               (now() - admission) * 1000, (entered - admission) * 1000);
+        GUARD(![[spaces()[key][@"Spaces"] valueForKey:@"id64"] containsObject:@(source)]);
+      }
+    }
+    printf("setup %lu tiles, %lu total Spaces on test display\n", readTiles(dst).count,
+           [spaces()[key][@"Spaces"] count]);
+    GUARD(SAFE && current(key) == dst && matches(shell, base, dst, ownerPID));
+    for (int i = 0; i < 5; i++) {
+      GUARD(matches(ids[i].intValue, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier));
+      frame("before", ids[i].intValue);
+    }
+    int keyCount[5] = {0};
+    int retire[] = {1, 4, 0, 3}, survive[] = {4, 0, 3, 2};
+    double originX = area.origin.x;
+    GUARD([spaces()[key][@"Spaces"] count] == 2 && readTiles(dst).count == 6);
+    NSMutableArray<NSNumber *> *times = [NSMutableArray array];
+    CGRect toolbarFrame = CGRectMake(originX, area.origin.y, 1400, top);
+    __block CGRect sidebarFrame = CGRectMake(originX, area.origin.y + top, 260, 900 - top);
+    NSPanel *sidebar = controls(sidebarFrame);
+    NSPanel *toolbar = controls(toolbarFrame);
+    [shells addObjectsFromArray:@[ sidebar, toolbar ]];
+    GUARD(SAFE && sidebar.screen == screen(ident) && toolbar.screen == screen(ident) && current(key) == dst);
+    [sidebar orderFrontRegardless];
+    [toolbar orderFrontRegardless];
+    [sidebar setFrame:appKitFrame(sidebarFrame) display:YES];
+    [toolbar setFrame:appKitFrame(toolbarFrame) display:YES];
+    // The real page is rendered above the two input probes. Ignore mouse
+    // events on this layer. The lab does not drive Margin's click router.
+    if (ui) {
+      GUARD(SAFE && [ui start:area] && ui.panel.screen == screen(ident) && current(key) == dst &&
+            [on((unsigned)ui.panel.windowNumber) isEqual:@[ @(dst) ]]);
+    }
+    BOOL (^controlsReady)(void) = ^BOOL {
+      return (!ui || (ui.panel.visible && ui.panel.onActiveSpace && ui.panel.ignoresMouseEvents &&
+                      CGRectEqualToRect(ui.panel.frame, appKitFrame(area)))) &&
+             controlHit(sidebar, sidebarFrame, dst) && controlHit(toolbar, toolbarFrame, dst);
+    };
+    if (!waitFor(.5, controlsReady)) {
+      reportControl(sidebar, sidebarFrame);
+      reportControl(toolbar, toolbarFrame);
+      GUARD(NO);
+    }
+    // Capture the bounded set of verified guests. The coordinator lives in
+    // Margin's shared core. A new request cannot confirm an earlier admission.
+    MarginGuest *admitted = guests;
+    int *keys = keyCount;
+    __block int selected = -1;
+    __block MarginTicket selection = {0};
+    BOOL (^select)(int, CGRect, const char *) = ^BOOL(int i, CGRect page, const char *phase) {
+      double started = now();
+      unsigned w = ids[i].unsignedIntValue;
+      pid_t pid = tasks[i].processIdentifier;
+      CGRect actual;
+      if (!SAFE || current(key) != dst || !matches(w, ts[i].unsignedLongLongValue, dst, pid) ||
+          bounds(cid, w, &actual) || !CGRectEqualToRect(page, actual) || !controlsReady())
+        return NO;
+      if (selected >= 0 && tasks[selected].running &&
+          prompt(tasks[selected], ids[selected].unsignedIntValue) != Clear)
+        return NO;
+      MarginTicket ticket = margin_presentations_reserve(core, pane, admitted[i]);
+      if (!ticket.request)
+        return NO;
+      [ui select:i width:(int)sidebarFrame.size.width started:started];
+      double beforeAX = now();
+      if (!selectGuest(w, pid))
+        return NO;
+      double raised = now();
+      if (!waitFor(.45, ^BOOL {
+            return front() == pid && hits(w, page);
+          }))
+        return NO;
+      double hit = now();
+      if (!SAFE || current(key) != dst || !focused(pid, w) ||
+          !margin_presentations_confirm(core, pane, ticket, identity(tasks[i], w)) ||
+          !sendKey(tasks[i], w, ch[i], ++keys[i]))
+        return NO;
+      double keyTime = (now() - started) * 1000;
+      printf("%s %d focus + hit %.2f ms, key %.2f ms (checks %.2f, activation %.2f)\n", phase, i,
+             (hit - started) * 1000, keyTime, (beforeAX - started) * 1000, (raised - beforeAX) * 1000);
+      double end = now() + .300;
+      do {
+        @autoreleasepool {
+          if (front() != pid || bounds(cid, w, &actual) || !CGRectEqualToRect(page, actual) ||
+              current(key) != dst || !hits(w, page) || !controlsReady())
+            return NO;
+          if (now() >= end)
+            break;
+          tick(.012);
+        }
+      } while (YES);
+      if (!SAFE || !focused(pid, w) || !matches(w, ts[i].unsignedLongLongValue, dst, pid))
+        return NO;
+      if (ui && ![ui matches:i])
+        return NO;
+      [times addObject:@(keyTime)];
+      selected = i;
+      selection = ticket;
+      return YES;
+    };
+    CGRect initial = CGRectMake(originX + 260, area.origin.y + top, 1132, 892 - top);
+    for (int round = 0; round < 20; round++) {
+      GUARD(select(round % 5, initial, "initial"));
+    }
+    if (getenv("MARGIN_LAB_OVERVIEW")) {
+      GUARD(SAFE && front() == tasks[4].processIdentifier && current(key) == dst);
+      GUARD(checkOverview(area, before.count + 1, tasks[4], ids[4].unsignedIntValue));
+      GUARD(SAFE && current(key) == dst && front() == tasks[4].processIdentifier && controlsReady() &&
+            focused(tasks[4].processIdentifier, ids[4].unsignedIntValue) &&
+            hits(ids[4].unsignedIntValue, initial));
+    }
+    if (interactive) {
+      unsigned w = ids[4].unsignedIntValue;
+      NSTask *child = tasks[4];
+      GUARD(SAFE && selected == 4 && front() == child.processIdentifier && prompt(child, w) == Clear);
+      GUARD(trigger(ch[4], @"-ask") && waitFor(2, ^BOOL {
+              return prompt(child, w) == Asking;
+            }));
+      GUARD(!select(0, initial, "unexpected") && SAFE && current(key) == dst && selected == 4 &&
+            front() == child.processIdentifier && prompt(child, w) == Asking &&
+            matches(w, ts[4].unsignedLongLongValue, dst, child.processIdentifier));
+      GUARD(trigger(ch[4], @"-cancel"));
+      BOOL answered = waitFor(2, ^BOOL {
+        return [NSFileManager.defaultManager fileExistsAtPath:[ch[4] stringByAppendingString:@"-answered"]] &&
+               prompt(child, w) == Clear && hits(w, initial);
+      });
+      printf("cancel: completed %d, prompt %d, focused %d, hits %d, still running %d\n",
+             [NSFileManager.defaultManager fileExistsAtPath:[ch[4] stringByAppendingString:@"-answered"]],
+             prompt(child, w), focused(child.processIdentifier, w), hits(w, initial), child.running);
+      GUARD(answered && SAFE && current(key) == dst && front() == child.processIdentifier);
+      // A cancelled sheet can leave the app frontmost with no focused
+      // document. Restore only the same verified document after cancellation.
+      if (!focused(child.processIdentifier, w)) {
+        AXUIElementRef document = (__bridge AXUIElementRef)windows[@(w)];
+        GUARD(document && matches(w, ts[4].unsignedLongLongValue, dst, child.processIdentifier) &&
+              prompt(child, w) == Clear && front() == child.processIdentifier);
+        AXError raised = AXUIElementPerformAction(document, kAXRaiseAction);
+        printf("restoring cancelled document: raise %d\n", raised);
+        GUARD(!raised && waitFor(.45, ^BOOL {
+          return focused(child.processIdentifier, w);
+        }));
+      }
+      GUARD(select(4, initial, "cancelled") && select(0, initial, "resumed") &&
+            select(4, initial, "resumed"));
+      puts("Close cancelled, the original window still accepts input, switching resumed.");
+    }
+    for (int j = 0; j < 5; j++) {
+      int i = 4 - j;
+      unsigned w = ids[i].intValue;
+      GUARD(SAFE && current(key) == dst &&
+            matches(w, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier) &&
+            [readTiles(dst).firstObject isEqual:@(base)]);
+      if (j)
+        moveTile(cid, ts[i].unsignedLongLongValue, dst, 1);
+      if (!j)
+        reserve(cid, dst, 15, 364, 200, top, 8);
+      divide(cid, dst, 1, 0, CGPointMake(originX + 412, area.origin.y), 1);
+      GUARD(waitFor(.4, ^BOOL {
+        CGRect r;
+        return !bounds(cid, w, &r) &&
+               CGRectEqualToRect(CGRectMake(originX + 364, area.origin.y + top, 1028, 892 - top), r);
+      }));
+      frame("resized", w);
+    }
+    sidebarFrame.size.width = 364;
+    [sidebar setFrame:appKitFrame(sidebarFrame) display:YES];
+    tick(.2);
+    GUARD(controlsReady());
+    if (crash) {
+      NSString *token = CFBridgingRelease(readName(cid, base));
+      // Persist identities before the owner exits. Never search by name alone.
+      GUARD(token.length == 36 && byName(cid, (__bridge CFStringRef)token) == base && SAFE &&
+            current(key) == dst && owner.running && matches(shell, base, dst, ownerPID));
+      crashedShell = shell;
+      crashedBase = base;
+      NSArray *expectedTiles = readTiles(dst);
+      NSString *checkpoint = [record stringByAppendingString:@"-saved"];
+      NSMutableArray *documents = [NSMutableArray array];
+      for (int i = 0; i < 5; i++) {
+        [documents addObject:@{
+          @"pid" : @(guests[i].pid),
+          @"window" : @(guests[i].window),
+          @"launch" : @(guests[i].launch),
+          @"tile" : ts[i],
+          @"uuid" : labels[ts[i]]
+        }];
+      }
+      NSDictionary *saved = @{
+        @"documents" : documents,
+        @"tiles" : expectedTiles,
+        @"display" : key,
+        @"space" : @(dst),
+        @"parent" : labels[@(dst)],
+        @"base" : labels[@(base)],
+        @"name" : token,
+        @"shell" : @(shell)
+      };
+      GUARD([saved writeToFile:checkpoint atomically:YES] && trigger(record, @"-exit") &&
+            waitFor(2,
+                    ^BOOL {
+                      return !owner.running;
+                    }) &&
+            owner.terminationStatus == 47);
+      tick(.6);
+      printf("owner exit: same Space %d, group %llu, base %llu, old window %u, parent %s, base %s, remaining "
+             "%lu\n",
+             current(key) == dst, dst, base, shell, [labels[@(dst)] UTF8String], [labels[@(base)] UTF8String],
+             readTiles(dst).count);
+      // Drop all presentation state and cached accessibility objects. Require
+      // a new admission for every live document before moving the stale tile.
+      margin_presentations_close(core, pane.lifetime);
+      margin_presentations_close(core, otherPane.lifetime);
+      margin_presentations_free(core);
+      windows = nil;
+      selection = (MarginTicket){0};
+      core = margin_presentations_new();
+      pane = (MarginDestination){margin_presentations_open(core), 0};
+      otherPane = (MarginDestination){margin_presentations_open(core), 0};
+      memset(guests, 0, sizeof(guests));
+      memset(claims, 0, sizeof(claims));
+      NSDictionary *journal = [NSDictionary dictionaryWithContentsOfFile:checkpoint];
+      GUARD([journal isEqual:saved] && SAFE && current(key) == dst &&
+            [journal[@"parent"] isEqual:[val(dst)[@"uuid"] description]] &&
+            [readTiles(dst) isEqual:expectedTiles] && placeholder(shell, base, journal[@"base"], dst));
+      for (int i = 0; i < 5; i++) {
+        MarginGuest currentGuest = identity(tasks[i], ids[i].unsignedIntValue);
+        NSDictionary *doc = journal[@"documents"][i];
+        GUARD(currentGuest.launch && [doc[@"launch"] isEqual:@(currentGuest.launch)] &&
+              [doc[@"pid"] isEqual:@(currentGuest.pid)] && [doc[@"window"] isEqual:@(currentGuest.window)] &&
+              [doc[@"tile"] isEqual:ts[i]] &&
+              [doc[@"uuid"] isEqual:[val(ts[i].unsignedLongLongValue)[@"uuid"] description]] &&
+              matches(currentGuest.window, ts[i].unsignedLongLongValue, dst, currentGuest.pid));
+        // Rebuild the AX lookup as well. The previous selection may still
+        // have a sheet, so read its prompt before allowing a new selection.
+        GUARD(resolveGuest(currentGuest.window, currentGuest.pid) &&
+              prompt(tasks[i], currentGuest.window) == Clear);
+        guests[i] = currentGuest;
+        claims[i] = margin_presentations_claim(core, pane, currentGuest);
+        GUARD(claims[i] && !margin_presentations_reserve(core, otherPane, currentGuest).request);
+      }
+      GUARD(!host.isVisible && host.screen == screen(ident) && SAFE && current(key) == dst);
+      restore(host, bg);
+      tick(.6);
+      Sid temp = isFull(key, host.windowNumber, getpid());
+      GUARD(SAFE && current(key) == dst && temp && temp != dst && readTiles(temp).count == 1);
+      Sid fresh = [readTiles(temp).firstObject unsignedLongLongValue];
+      labels[@(temp)] = [val(temp)[@"uuid"] description];
+      labels[@(fresh)] = [val(fresh)[@"uuid"] description];
+      printf("spare %llu uuid %s, new tile %llu, uuid %s, shell %ld\n", temp, [labels[@(temp)] UTF8String],
+             fresh, [labels[@(fresh)] UTF8String], host.windowNumber);
+      CFTypeRef (*create)(unsigned) = dlsym(lib, "SLSTransactionCreate");
+      void (*transfer)(CFTypeRef, Sid, Sid, Sid) = dlsym(lib, "SLSTransactionSpaceTileMoveToSpaceAtIndex");
+      void (*commit)(CFTypeRef, int) = dlsym(lib, "SLSTransactionCommit");
+      GUARD(create && transfer && commit && SAFE && current(key) == dst &&
+            matches(host.windowNumber, fresh, temp, getpid()) && [readTiles(dst) isEqual:expectedTiles] &&
+            byName(cid, (__bridge CFStringRef)token) == base &&
+            placeholder(shell, base, journal[@"base"], dst));
+      CFTypeRef batch = create(cid);
+      GUARD(batch);
+      transfer(batch, base, temp, 1);
+      transfer(batch, fresh, dst, 0);
+      commit(batch, 0);
+      CFRelease(batch);
+      tick(.38);
+      NSMutableArray *updated = [expectedTiles mutableCopy];
+      updated[0] = @(fresh);
+      printf("after exchange current %d same layout %d spare count %lu new shell %d retired %d\n",
+             current(key) == dst, [readTiles(dst) isEqual:updated], readTiles(temp).count,
+             matches(host.windowNumber, fresh, dst, getpid()),
+             placeholder(shell, base, journal[@"base"], temp));
+      for (int i = 0; i < 5; i++)
+        frame("post recovery", ids[i].unsignedIntValue);
+      GUARD(SAFE && current(key) == dst && [readTiles(dst) isEqual:updated] &&
+            matches(host.windowNumber, fresh, dst, getpid()));
+      if ([readTiles(temp) isEqual:@[ @(base) ]] && placeholder(shell, base, journal[@"base"], temp) &&
+          [labels[@(temp)] isEqual:[val(temp)[@"uuid"] description]] &&
+          byName(cid, (__bridge CFStringRef)token) == base) {
+        NSWindow *cleanup = window(screen(ident));
+        GUARD(SAFE && cleanup.screen == screen(ident) && !cleanup.visible && current(key) == dst);
+        BOOL submitted = replace(cleanup, replaceS, token);
+        tick(.90);
+        printf("cleanup restored=%d own=%d\n", submitted,
+               matches(cleanup.windowNumber, base, temp, getpid()));
+        [cleanup close];
+        tick(1.25);
+      }
+      GUARD(SAFE && current(key) == dst && [spaces()[key][@"Spaces"] count] == 2 &&
+            [readTiles(dst) isEqual:updated]);
+      base = fresh;
+      shell = host.windowNumber;
+      ownerPID = getpid();
+      // A divider change can update a parked guest without changing its Space.
+      // Replay only the affected placements, preserving the foreground guest.
+      for (int i = 0; i < 5; i++) {
+        CGRect f, needed = CGRectMake(originX + 364, area.origin.y + top, 1028, 892 - top);
+        unsigned w = ids[i].unsignedIntValue;
+        Sid t = ts[i].unsignedLongLongValue;
+        GUARD(SAFE && current(key) == dst && matches(shell, base, dst, ownerPID) &&
+              [readTiles(dst).firstObject isEqual:@(base)] &&
+              matches(w, t, dst, tasks[i].processIdentifier) && !bounds(cid, w, &f));
+        if (!CGRectEqualToRect(f, needed)) {
+          moveTile(cid, t, dst, 1);
+          divide(cid, dst, 1, 0, CGPointMake(originX + 412, area.origin.y), 1);
+          GUARD(waitFor(.6, ^BOOL {
+            CGRect frame;
+            return !bounds(cid, w, &frame) && CGRectEqualToRect(frame, needed);
+          }));
+        }
+      }
+      printf("recovered exact group, verifying each guest\n");
+      for (int i = 0; i < 5; i++) {
+        GUARD(select(i, CGRectMake(originX + 364, area.origin.y + top, 1028, 892 - top), "recovered"));
+      }
+    }
+    NSMutableIndexSet *released = [NSMutableIndexSet indexSet];
+    BOOL (^onDesktop)(int) = ^BOOL(int i) {
+      unsigned number = ids[i].unsignedIntValue;
+      MarginGuest currentGuest = identity(tasks[i], number);
+      CGRect frame;
+      return currentGuest.launch && currentGuest.launch == admitted[i].launch &&
+             currentGuest.pid == admitted[i].pid && currentGuest.window == admitted[i].window &&
+             [on(number) isEqual:@[ @(desk) ]] && !bounds(cid, number, &frame) &&
+             CGRectEqualToRect(frame, NSRectFromString(origins[i][@"frame"]));
+    };
+    for (int pass = 0; pass < 4; pass++) {
+      int leave = retire[pass], lead = survive[pass], other = 2;
+      printf("pass %d leave %d, keep %d\n", pass, leave, lead);
+      Sid middle = ts[leave].unsignedLongLongValue;
+      unsigned old = ids[leave].unsignedIntValue, chosen = ids[lead].unsignedIntValue;
+      pid_t expected = tasks[lead].processIdentifier;
+      NSString *uuid = [val(middle)[@"uuid"] description];
+      CGRect wanted = CGRectMake(originX + 364, area.origin.y + top, 1028, 892 - top);
+      int active = interactive ? leave : lead;
+      GUARD(select(active, wanted, "before-close"));
+      if (!ui)
+        tick(.23);
+      double removal = now();
+      printf("active fixture %d selected %d\n", front(), tasks[active].processIdentifier);
+      GUARD(SAFE && front() == tasks[active].processIdentifier && current(key) == dst &&
+            tasks[leave].running && matches(old, middle, dst, tasks[leave].processIdentifier));
+
+      if (!returning) {
+        double quitting = now();
+        GUARD(trigger(ch[leave], @"-quit") && waitFor(2, ^BOOL {
+                return !tasks[leave].running;
+              }));
+        if (interactive) {
+          pid_t next = front();
+          BOOL ours = next == getpid() || next == tasks[leave].processIdentifier;
+          for (NSTask *p in tasks)
+            if (p.running && next == p.processIdentifier)
+              ours = YES;
+          printf("foreground after exit is a fixture %d, still on group %d\n", ours, current(key) == dst);
+          GUARD(ours && SAFE && current(key) == dst && !owns(old, tasks[leave].processIdentifier) &&
+                prompt(tasks[lead], chosen) == Clear && front() == next && select(lead, wanted, "survivor"));
+          printf("foreground exit through stable selection %.2f ms\n", (now() - quitting) * 1000);
+        }
+        GUARD(settled(.40, ^BOOL {
+          return current(key) == dst && front() == expected && placeholder(old, middle, uuid, dst);
+        }));
+        printf("destination %llu middle %llu original id %u uuid %s record %s\n", dst, middle, old,
+               uuid.UTF8String,
+               [[val(middle) dictionaryWithValuesForKeys:@[ @"fs_wid", @"TileWindowID", @"appName" ]]
+                   description]
+                   .UTF8String);
+        printf("quit, original tile present %d, placeholder %d, focus retained %d\n",
+               [readTiles(dst) containsObject:@(middle)], placeholder(old, middle, uuid, dst),
+               front() == expected);
+        GUARD(SAFE && current(key) == dst && placeholder(old, middle, uuid, dst) &&
+              matches(chosen, ts[lead].unsignedLongLongValue, dst, expected) && front() == expected);
+      }
+      // Keep the original ticket across asynchronous work. A subsequent
+      // selection or a recycled admission must invalidate the whole plan.
+      MarginTicket protectedSelection = selection;
+      uint64_t generation = claims[leave];
+      BOOL (^detachable)(void) = ^BOOL {
+        return selected == lead &&
+               margin_presentations_can_detach(core, pane, admitted[leave], generation, protectedSelection);
+      };
+      GUARD(detachable());
+      NSWindow *aux = nil;
+      NSString *channel = [ch[leave] stringByAppendingString:@"-exchange"];
+      unsigned anchor;
+      pid_t holder;
+      if (returning) {
+        // A same-process window can steal focus when the pair closes. The
+        // temporary occupant exits only after the live app is home. Retire
+        // its placeholder through precisely the normal dead-document path.
+        owner = [NSTask new];
+        owner.executableURL = [NSURL fileURLWithPath:name];
+        owner.arguments = @[ @"--owner", @(ident).stringValue, @(getpid()).stringValue, channel ];
+        GUARD([owner launchAndReturnError:NULL] && waitFor(3, ^BOOL {
+                return [NSFileManager.defaultManager fileExistsAtPath:channel];
+              }));
+        anchor = [[NSDictionary dictionaryWithContentsOfFile:channel][@"window"] unsignedIntValue];
+        holder = owner.processIdentifier;
+      } else {
+        aux = window(screen(ident));
+        [shells addObject:aux];
+        GUARD(aux.screen == screen(ident) && SAFE && !aux.isVisible);
+        restore(aux, bg);
+        GUARD(settled(.43, ^BOOL {
+          Sid otherSpace = isFull(key, aux.windowNumber, getpid());
+          return otherSpace && otherSpace != dst && current(key) == dst && readTiles(otherSpace).count == 1;
+        }));
+        anchor = aux.windowNumber;
+        holder = getpid();
+      }
+      Sid spare = isFull(key, anchor, holder);
+      GUARD(SAFE && spare && spare != dst && current(key) == dst && front() == expected &&
+            readTiles(spare).count == 1);
+      Sid helper = [readTiles(spare).firstObject unsignedLongLongValue];
+      labels[@(spare)] = [val(spare)[@"uuid"] description];
+      labels[@(helper)] = [val(helper)[@"uuid"] description];
+      GUARD(
+          matches(anchor, helper, spare, holder) &&
+          (returning ? matches(old, middle, dst, tasks[leave].processIdentifier)
+                     : placeholder(old, middle, uuid, dst)) &&
+          readTiles(dst).count == 6U - pass && matches(shell, base, dst, ownerPID) &&
+          matches(chosen, ts[lead].unsignedLongLongValue, dst, expected) &&
+          matches(ids[other].intValue, ts[other].unsignedLongLongValue, dst, tasks[other].processIdentifier));
+
+      __block int bad = 0, focusChanged = 0, hitsLost = 0, selectedMoved = 0, samples = 0;
+      __block int lastFront = expected;
+      void (^observe)(double) = ^(double duration) {
+        double deadline = now() + duration;
+        do {
+          tick(.004);
+          samples++;
+          int f = front();
+          if (f != lastFront) {
+            printf("front change sample %d, host %d selected %d\n", samples, f == getpid(), f == expected);
+            lastFront = f;
+          }
+          if (f != expected)
+            focusChanged++;
+          CGRect r = CGRectZero;
+          if (bounds(cid, chosen, &r) != 0 || !CGRectEqualToRect(wanted, r)) {
+            if (bad < 5)
+              printf("frame change sample %d %s\n", samples, NSStringFromRect(r).UTF8String);
+            bad++;
+          }
+          if (current(key) != dst)
+            selectedMoved++;
+          if (!hits(chosen, wanted) || !controlsReady())
+            hitsLost++;
+        } while (now() < deadline);
+      };
+      void (^fit)(int) = ^(int count) {
+        reserve(cid, dst, 15, 364, 8 + 48 * (count - 2), top, 8);
+        divide(cid, dst, 1, 0, CGPointMake(area.origin.x + 1392, area.origin.y), 1);
+      };
+      observe(.1);
+      CFTypeRef (*create)(unsigned) = dlsym(lib, "SLSTransactionCreate");
+      void (*transfer)(CFTypeRef, Sid, Sid, Sid) = dlsym(lib, "SLSTransactionSpaceTileMoveToSpaceAtIndex");
+      void (*commit)(CFTypeRef, int) = dlsym(lib, "SLSTransactionCommit");
+      GUARD(create && transfer && commit);
+      if (returning) {
+        pid_t pid = tasks[leave].processIdentifier;
+        GUARD(SAFE && current(key) == dst && front() == expected && matches(old, middle, dst, pid) &&
+              matches(anchor, helper, spare, holder) && prompt(tasks[leave], old) == Clear && detachable());
+        CFTypeRef exchange = create(cid);
+        GUARD(exchange);
+        transfer(exchange, ts[lead].unsignedLongLongValue, dst, 0);
+        transfer(exchange, base, dst, 1);
+        transfer(exchange, middle, spare, 1);
+        transfer(exchange, helper, dst, 2);
+        commit(exchange, 0);
+        CFRelease(exchange);
+        fit(6 - pass);
+        observe(.50);
+        printf("exchange focus %d misses %d frame changes %d membership %d helper %d sole %d\n", focusChanged,
+               hitsLost, bad, matches(old, middle, spare, pid), matches(anchor, helper, dst, holder),
+               [readTiles(spare) isEqual:@[ @(middle) ]]);
+        frame("departing", old);
+        printf("after exchange: safe %d current %d prompt %d foreground selected %d\n", SAFE,
+               current(key) == dst, prompt(tasks[leave], old), front() == expected);
+        GUARD(SAFE && current(key) == dst && matches(old, middle, spare, pid) &&
+              matches(anchor, helper, dst, holder) && prompt(tasks[leave], old) == Clear &&
+              [readTiles(spare) isEqual:@[ @(middle) ]]);
+        AXUIElementRef doc = (__bridge AXUIElementRef)windows[@(old)];
+        GUARD(doc && front() == expected && [attribute(doc, CFSTR("AXFullScreen")) isEqual:@YES] &&
+              matches(old, middle, spare, pid) && current(key) == dst && SAFE && detachable());
+        AXError response = AXUIElementSetAttributeValue(doc, CFSTR("AXFullScreen"), kCFBooleanFalse);
+        observe(.91);
+        BOOL desktop = [on(old) isEqual:@[ @(desk) ]];
+        BOOL disappeared = ![[spaces()[key][@"Spaces"] valueForKey:@"id64"] containsObject:@(spare)];
+        printf("return status %d desktop %d space gone %d focus %d misses %d frame changes %d moves %d still "
+               "selected %d\n",
+               response, desktop, disappeared, focusChanged, hitsLost, bad, selectedMoved,
+               front() == expected);
+        frame("returned", old);
+        CGRect returned;
+        GUARD(bounds(cid, old, &returned) == 0 &&
+              CGRectEqualToRect(returned, NSRectFromString(origins[leave][@"frame"])));
+        GUARD(response == kAXErrorSuccess && [attribute(doc, CFSTR("AXFullScreen")) isEqual:@NO] &&
+              tasks[leave].running && SAFE && desktop && disappeared && current(key) == dst &&
+              front() == expected);
+        GUARD(onDesktop(leave));
+        [released addIndex:leave];
+        GUARD(SAFE && front() == expected && matches(anchor, helper, dst, holder) && owner.running);
+        old = anchor;
+        middle = helper;
+        uuid = labels[@(helper)];
+        GUARD(trigger(channel, @"-exit") &&
+              waitFor(2,
+                      ^BOOL {
+                        return !owner.running;
+                      }) &&
+              owner.terminationStatus == 47);
+        observe(.43);
+        printf("helper left placeholder %d\n", placeholder(old, middle, uuid, dst));
+        GUARD(placeholder(old, middle, uuid, dst) && current(key) == dst && SAFE);
+        aux = window(screen(ident));
+        [shells addObject:aux];
+        GUARD(aux.screen == screen(ident) && !aux.isVisible);
+        restore(aux, bg);
+        observe(.47);
+        spare = isFull(key, aux.windowNumber, getpid());
+        GUARD(SAFE && spare && spare != dst && current(key) == dst && front() == expected &&
+              readTiles(spare).count == 1);
+        helper = [readTiles(spare).firstObject unsignedLongLongValue];
+        labels[@(spare)] = [val(spare)[@"uuid"] description];
+        labels[@(helper)] = [val(helper)[@"uuid"] description];
+        GUARD(matches(aux.windowNumber, helper, spare, getpid()));
+      }
+      GUARD(detachable() && SAFE && current(key) == dst && front() == expected &&
+            placeholder(old, middle, uuid, dst) && matches(aux.windowNumber, helper, spare, getpid()) &&
+            matches(shell, base, dst, ownerPID) &&
+            matches(chosen, ts[lead].unsignedLongLongValue, dst, expected));
+      CFTypeRef batch = create(cid);
+      GUARD(batch);
+      // Protect the current guest by putting it first in the same transaction
+      // that removes the dead tile. The shell changes sides, never the guest.
+      transfer(batch, ts[lead].unsignedLongLongValue, dst, 0);
+      transfer(batch, base, dst, 1);
+      transfer(batch, middle, spare, 1);
+      commit(batch, 0);
+      CFRelease(batch);
+      fit(5 - pass);
+      observe(.07);
+      GUARD(readTiles(dst).count == 5U - pass && [readTiles(dst).firstObject isEqual:ts[lead]] &&
+            [readTiles(dst)[1] isEqual:@(base)]);
+      frame("first at zero", chosen);
+      printf("first guest and host %d, %d\n", [readTiles(dst).firstObject isEqual:ts[lead]],
+             [readTiles(dst)[1] isEqual:@(base)]);
+      int lost = 0;
+      pid_t prev = expected;
+      double origin = now();
+
+      for (int k = 0; k < 10; k++) {
+        observe(.008);
+        pid_t f = front();
+        if (f != prev) {
+          printf("front after move at %d ms host %d first %d third %d external %d\n",
+                 (int)(1000 * (now() - origin)), f == getpid(), f == tasks[other].processIdentifier,
+                 f == expected, f != getpid() && f != expected && f != tasks[other].processIdentifier);
+          prev = f;
+        }
+        if (f != expected)
+          lost++;
+      }
+      printf("after removal stack %lu aux %lu same active %d focus lost %d/10\n", readTiles(dst).count,
+             readTiles(spare).count, current(key) == dst, lost);
+      GUARD(SAFE && current(key) == dst && matches(aux.windowNumber, helper, spare, getpid()) &&
+            [readTiles(spare) containsObject:@(middle)] && readTiles(dst).count == 5U - pass);
+      printf("inactive parent %llu saved %s, snap membership %d\n", spare, [labels[@(spare)] UTF8String],
+             placeholder(old, middle, uuid, spare));
+      [aux close];
+      [shells removeLastObject];
+      // A close can leave the helper listed during its animation. A dead
+      // guest can leave either a server snapshot or just the old document id.
+      BOOL (^listed)(void) = ^BOOL {
+        NSArray *entries = spaces()[key][@"Spaces"];
+        return !entries || [[entries valueForKey:@"id64"] containsObject:@(spare)];
+      };
+      NSTask *retired = returning ? owner : tasks[leave];
+      BOOL (^ours)(void) = ^BOOL {
+        return detachable() && SAFE && current(key) == dst && front() == expected &&
+               [labels[@(spare)] isEqual:[val(spare)[@"uuid"] description]] &&
+               [readTiles(spare) isEqual:@[ @(middle) ]] && !retired.running &&
+               placeholder(old, middle, uuid, spare);
+      };
+      double deadline = now() + 2;
+      while (now() < deadline && listed() && !ours() && SAFE)
+        observe(.015);
+      if (listed() && ours()) {
+        NSString *token = CFBridgingRelease(readName(cid, middle));
+        NSWindow *cleanup = window(screen(ident));
+        if (token.length == 36 && byName(cid, (__bridge CFStringRef)token) == middle &&
+            cleanup.screen == screen(ident) && !cleanup.visible && ours()) {
+          BOOL submitted = replace(cleanup, replaceS, token);
+          // The WindowServer can retain its snapshot as the TileWindowID
+          // after the replacement has actually joined. A confirmed membership
+          // lets us close just our replacement, never a third-party window.
+          double requested = now();
+          deadline = requested + 1.5;
+          int stable = 0;
+          while (submitted && listed() && SAFE && now() < deadline &&
+                 !matches(cleanup.windowNumber, middle, spare, getpid())) {
+            observe(.02);
+            if (!ui)
+              continue;
+            unsigned number = cleanup.windowNumber;
+            BOOL present = number && cleanup.visible && cleanup.screen == screen(ident) && detachable() &&
+                           front() == expected && current(key) == dst &&
+                           [labels[@(spare)] isEqual:[val(spare)[@"uuid"] description]] &&
+                           [readTiles(spare) isEqual:@[ @(middle) ]] && !retired.running &&
+                           [uuid isEqual:[val(middle)[@"uuid"] description]] &&
+                           byName(cid, (__bridge CFStringRef)token) == middle && owns(number, getpid()) &&
+                           [on(number) isEqual:@[ @(spare) ]];
+            stable = present ? stable + 1 : 0;
+            if (stable == 4)
+              break;
+          }
+          if (ui)
+            printf("cleanup membership stable %d, waited %.2f ms, visible %d, on spare %d\n", stable,
+                   (now() - requested) * 1000, cleanup.visible,
+                   [on(cleanup.windowNumber) isEqual:@[ @(spare) ]]);
+          printf("unused tile AppKit request %d own %d selected %d\n", submitted,
+                 matches(cleanup.windowNumber, middle, spare, getpid()), front() == expected);
+        }
+        [cleanup close];
+        deadline = now() + 2;
+        while (listed() && SAFE && now() < deadline)
+          observe(.02);
+      }
+      observe(.12);
+      printf("after helper close aux listed %d tiles %lu selected %d current %d\n",
+             [[spaces()[key][@"Spaces"] valueForKey:@"id64"] containsObject:@(spare)], readTiles(spare).count,
+             front() == expected, current(key) == dst);
+      GUARD(SAFE && current(key) == dst && matches(shell, base, dst, ownerPID));
+      printf("samples %d focus loss %d frame changes %d switched %d misses %d\n", samples, focusChanged, bad,
+             selectedMoved, hitsLost);
+      frame("survivor", ids[other].intValue);
+      frame("selected", chosen);
+      GUARD(![[spaces()[key][@"Spaces"] valueForKey:@"id64"] containsObject:@(spare)] &&
+            front() == expected && lost == 0 && !focusChanged && !selectedMoved);
+      for (int i = 0; i < 5; i++)
+        if ([released containsIndex:i]) {
+          GUARD(onDesktop(i));
+        } else if (tasks[i].running) {
+          CGRect r;
+          GUARD(matches(ids[i].intValue, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier) &&
+                !bounds(cid, ids[i].intValue, &r) && CGRectEqualToRect(wanted, r));
+        }
+      GUARD([spaces()[key][@"Spaces"] count] == 2 && !retired.running && detachable() &&
+            margin_presentations_release(core, pane, guests[leave], generation) && !detachable());
+      [windows removeObjectForKey:ids[leave]];
+      if (bad || hitsLost)
+        step = 22;
+      printf("retired %d in %.2f ms\n", leave, (now() - removal) * 1000);
+      if (pass == 3) {
+        GUARD(SAFE && current(key) == dst && matches(chosen, ts[lead].unsignedLongLongValue, dst, expected));
+        GUARD(trigger(ch[lead], @"-quit") && waitFor(2, ^BOOL {
+                return !tasks[lead].running;
+              }));
+        GUARD(waitFor(1.5, ^BOOL {
+          return readTiles(dst).count == 1 && matches(shell, base, dst, ownerPID);
+        }));
+        host.maxFullScreenContentSize = NSMakeSize(1400, 900);
+        reserve(cid, dst, 15, 0, 0, 0, 0);
+        gap(cid, dst, CGSizeZero);
+
+        tick(.4);
+        frame("final survivor shell", host.windowNumber);
+        CGRect final;
+        GUARD(SAFE && current(key) == dst && readTiles(dst).count == 1 &&
+              matches(shell, base, dst, ownerPID) && !bounds(cid, host.windowNumber, &final) &&
+              CGRectEqualToRect(area, final));
+        if (returning) {
+          GUARD(released.count == 4);
+          for (int i = 0; i < 5; i++)
+            if (i != lead)
+              GUARD(onDesktop(i));
+          puts("All four returned documents still alive on the desktop with their original frames.");
+        }
+        GUARD(margin_presentations_release(core, pane, guests[lead], claims[lead]));
+        break;
+      }
+      ui.removed |= 1u << leave;
+      for (int round = 0; round < 6; round++) {
+        GUARD(select(round % 2 ? lead : other, wanted, "switch"));
+      }
+    }
+    GUARD(times.count == 42 + (crash ? 5 : 0) + (interactive ? 7 : 0));
+    if (ui) {
+      GUARD(ui.times.count == times.count);
+      puts("WebKit drawn after two frames, before checking the active row and toolbar:");
+      if (!timedSelections(ui.times))
+        step = 23;
+      puts("Directed key:");
+    }
+    if (!timedSelections(times) && !step)
+      step = 23;
+    return step;
+  } @finally {
+    [ui finish];
+    margin_presentations_close(core, pane.lifetime);
+    margin_presentations_close(core, otherPane.lifetime);
+    margin_presentations_free(core);
+    for (NSTask *p in tasks)
+      if (p.running)
+        [p terminate];
+    for (NSTask *p in tasks)
+      if (p.running)
+        waitFor(2, ^BOOL {
+          return !p.running;
+        });
+    if (owner.running) {
+      [owner terminate];
+      waitFor(2, ^BOOL {
+        return !owner.running;
+      });
+    }
+    for (NSWindow *w in shells.reverseObjectEnumerator)
+      [w close];
+    tick(.8);
+    if (SAFE && [spaces()[key][@"Spaces"] count] > 1 && current(key) != desk && labels[@(current(key))]) {
+      show(cid, (__bridge CFStringRef)key, desk);
+      tick(.45);
+    }
+    for (int n = 0; ids.count == 5 && n < 3 && SAFE && current(key) == desk; n++) {
+      BOOL tried = NO;
+      for (NSDictionary *space in spaces()[key][@"Spaces"]) {
+        NSNumber *i = space[@"id64"];
+        Sid parent = i.unsignedLongLongValue;
+        if (!labels[i] || ![labels[i] isEqual:[val(parent)[@"uuid"] description]] ||
+            [space[@"type"] intValue] != 4)
+          continue;
+        NSArray *left = readTiles(parent);
+        if (left.count != 1 || !labels[left.firstObject])
+          continue;
+        Sid tile = [left.firstObject unsignedLongLongValue];
+        NSString *token = CFBridgingRelease(readName(cid, tile));
+        NSUInteger owner = [ts indexOfObject:left.firstObject];
+        unsigned past = 0;
+        if (owner != NSNotFound && !tasks[owner].running)
+          past = ids[owner].unsignedIntValue;
+        else if (crash && crashedBase == tile && crashedShell)
+          past = crashedShell;
+        if (!past)
+          continue;
+        if (![labels[left.firstObject] isEqual:[val(tile)[@"uuid"] description]] ||
+            !placeholder(past, tile, labels[left.firstObject], parent) ||
+            ![val(tile)[@"appName"] isEqual:@"lab"] || token.length != 36 ||
+            byName(cid, (__bridge CFStringRef)token) != tile)
+          continue;
+        NSWindow *clean = window(screen(ident));
+        if (SAFE && current(key) == desk && clean.screen == screen(ident) && !clean.visible &&
+            [readTiles(parent) isEqual:left] && placeholder(past, tile, labels[left.firstObject], parent)) {
+          BOOL ok = replace(clean, replaceS, token);
+          tick(.66);
+          BOOL own = matches(clean.windowNumber, tile, parent, getpid());
+          [clean close];
+          tick(1.1);
+          printf("test teardown %llu, submitted %d own %d gone %d\n", parent, ok, own,
+                 ![[spaces()[key][@"Spaces"] valueForKey:@"id64"] containsObject:i]);
+          tried = YES;
+        }
+      }
+      if (!tried) {
+        if ([spaces()[key][@"Spaces"] count] == 1)
+          break;
+        tick(.6);
+      }
+    }
+    printf("final test display spaces: %s\n",
+           [[spaces()[key][@"Spaces"] valueForKey:@"id64"] description].UTF8String);
+  }
+}
+// The active display can change again when the supervisor exits. Take the
+// reference sample from a separate command that never starts AppKit.
+static int sessionState(void) {
+  if (!load())
+    return 10;
+  NSDictionary *rows = spaces();
+  Sid active = activeSpace(cid);
+  if (!active || !rows.count)
+    return 19;
+  printf("active %llu\n", active);
+  for (NSString *key in [rows.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+    NSArray *entries = rows[key][@"Spaces"];
+    if (!key.length || !entries.count)
+      return 19;
+    printf("%s %llu", key.UTF8String, [rows[key][@"Current Space"][@"id64"] unsignedLongLongValue]);
+    for (NSDictionary *space in entries)
+      printf(" %llu", [space[@"id64"] unsignedLongLongValue]);
+    puts("");
+  }
+  return 0;
+}
+int main(int argc, const char **argv) {
+  @autoreleasepool {
+    if (argc == 2 && !strcmp(argv[1], "--check-interface"))
+      return checkInterface();
+    if (argc == 2 && !strcmp(argv[1], "--session-state"))
+      return sessionState();
+    setbuf(stdout, NULL);
+    BOOL owner = argc == 5 && !strcmp(argv[1], "--owner");
+    BOOL child = argc == 5 && !strcmp(argv[1], "--child");
+    if (!owner && !child && (argc != 2 || strcmp(argv[1], "--run"))) {
+      puts("Dry run. Five disposable apps on a temporary display. Run through run.sh only.");
+      return 0;
+    }
+    if (!getenv("MARGIN_LAB_RUN") ||
+        (!child && !owner && (!AXIsProcessTrusted() || !CGPreflightPostEventAccess())))
+      return 10;
+    signal(SIGTERM, term);
+    signal(SIGINT, term);
+    alarm(105);
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:child ? NSApplicationActivationPolicyRegular
+                                     : NSApplicationActivationPolicyAccessory];
+    [NSApp finishLaunching];
+    if (owner)
+      return ownerMain(atoi(argv[2]), atoi(argv[3]), @(argv[4]));
+    if (child)
+      return childMain(atoi(argv[2]), atoi(argv[3]), @(argv[4]));
+    if (!idle() || !NSScreen.screensHaveSeparateSpaces || !load())
+      return 10;
+    NSDictionary *before = spaces();
+    Sid active = activeSpace(cid);
+    if (!active || !before.count || before.count != NSScreen.screens.count)
+      return 19;
+    int result = 20;
+    @autoreleasepool {
+      TestDisplay *d = makeDisplay();
+      @try {
+        if (d)
+          result = probe(d, before, @(argv[0]));
+      } @finally {
+        d = nil;
+      }
+    }
+    BOOL clean = waitFor(3, ^BOOL {
+      return [[NSSet setWithArray:spaces().allKeys] isEqual:[NSSet setWithArray:before.allKeys]];
+    });
+    BOOL original = clean;
+    for (NSString *key in before)
+      if (![[spaces()[key][@"Spaces"] valueForKey:@"id64"]
+              isEqual:[before[key][@"Spaces"] valueForKey:@"id64"]] ||
+          current(key) != [before[key][@"Current Space"][@"id64"] unsignedLongLongValue])
+        original = NO;
+    for (NSString *key in before) {
+      printf("Original display: start=%llu now=%llu\n",
+             [before[key][@"Current Space"][@"id64"] unsignedLongLongValue], current(key));
+    }
+    // Both displays can still show their original Spaces while the active
+    // display has changed. Do not activate any of the person's windows here.
+    BOOL restored = original && waitFor(2, ^BOOL {
+                      return activeSpace(cid) == active;
+                    });
+    printf("Test result %d; original displays=%d, original Spaces active=%d, active display restored=%d\n",
+           result, clean, original, restored);
+    return result ? result : (restored ? 0 : 49);
+  }
+}

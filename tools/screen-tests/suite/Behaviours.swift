@@ -262,12 +262,20 @@ extension Runner {
   private func selectedCopy(_ n: Int) {
     let label = "Chameleon \(n) selected with the same process, tab and key window"
     gate(label)
-    guard let a = copyApp(n), a.bundleURL?.resolvingSymlinksInPath().path == URL(fileURLWithPath: copy(n).installed).resolvingSymlinksInPath().path,
-          let (page, f) = pageNow(), word(f, "page") == "shown", f?.contains("last app:\(copy(n).id)") == true,
-          let w = documentWindow, win(w)?.pid == a.processIdentifier,
-          let item = shownItem(layoutLine()), item != "none", Int(item) == nil,
-          NSWorkspace.shared.frontmostApplication?.processIdentifier == a.processIdentifier else {
-      return step(label, false, "unverified app, shown tab, window or focus")
+    guard let a = copyApp(n), a.bundleURL?.resolvingSymlinksInPath().path == URL(fileURLWithPath: copy(n).installed).resolvingSymlinksInPath().path else {
+      return step(label, false, "the original test application isn't registered")
+    }
+    guard let (page, f) = pageNow(), word(f, "page") == "shown", f?.contains("last app:\(copy(n).id)") == true else {
+      return step(label, false, "Margin didn't report the requested app on its page")
+    }
+    guard let w = documentWindow, win(w)?.pid == a.processIdentifier else {
+      return step(label, false, "Margin's hosted window doesn't belong to the requested app")
+    }
+    guard let item = shownItem(layoutLine()), item != "none", Int(item) == nil else {
+      return step(label, false, "Margin didn't report the selected library item")
+    }
+    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == a.processIdentifier else {
+      return step(label, false, "the selected app isn't frontmost")
     }
     let state = copyState(n)
     let result = evaluate(Desired(target: .copy(n)), page: page)

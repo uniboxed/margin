@@ -714,6 +714,7 @@ final class HostEngine {
     // tile in it) are the core's (host/model/live.rs): the pump asks it each tick and sends what it says.
     var liveOn: Bool { core.liveOn }
     private var livePump: Task<Void, Never>?
+    private weak var releasedDocument: NativeDocument?
     private var liveStats = LiveStats()
     private(set) var lastLive: LiveStats? // (the last drag's numbers, as said: the tests read them)
     var liveForget = 10.0 // (a drag never said over, no page area of it for this long: over)
@@ -1307,7 +1308,11 @@ final class HostEngine {
     // split's main pane's), each placed at its own after the one shown.
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { await pageRectChanged(placement, rects: [:]) }
     func pageRectChanged(_ placement: HostPlacement, rects: [HostID: CGRect]) async -> Bool {
-        await serial(planned: true) {
+        // The session sends its final placement after dragging(false). Consume
+        // that release once, even if a switch or another drag wins the queue.
+        let released = releasedDocument
+        releasedDocument = nil
+        return await serial(planned: true) {
             self.placement = placement
             await self.followDisplay()
             for (id, r) in rects { self.core.layoutMove(id, r) } // (each laid out one's rect, its host's and its place's)
@@ -1320,7 +1325,12 @@ final class HostEngine {
             // page's own way: every one still laid out kept, the one placed shown when nothing is.)
             let several = self.core.hold(id, page: true)
             let placed = await self.place(host)
-            if placed, host.native != nil { self.saveDocumentInsetsIfNeeded(host) }
+            if placed, let document = host.native {
+                if document === released, !several, rects.isEmpty {
+                    self.sizeParkedDocuments(after: host, document: document)
+                }
+                self.saveDocumentInsetsIfNeeded(host)
+            }
             for h in self.visibleHosts where h !== host { _ = await self.place(h) }
             if several {
                 if case .set(let h) = self.core.release() { self.shown = self.host(h)?.id }
@@ -1906,12 +1916,14 @@ final class HostEngine {
         guard let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .fullScreen, let app = observer.model.apps[host.pid],
               let mine = app.windows[host.window], let spaces = mine.spaces, !spaces.isEmpty else { return }
         let f = mine.bounds
+        let fitSpace = host.direct?.independent == true ? host.direct?.source : (host.tile != nil ? marginSpace : nil)
         var seen: [Int: String] = [:]
         for w in app.windows.values where w.kind == .strip && w.spaces == spaces && WindowKinds.toolbarOf(w.bounds, window: f) {
             seen[w.number] = Self.toolbarState(w.bounds, alpha: w.alpha, layer: w.layer, onScreen: w.onScreen, window: f)
             if !host.toolbarFitAttempted, Self.clippedToolbar(w.bounds, window: f), w.alpha == 1, w.layer == 0,
-               w.onScreen == true, w.misses == 0, mine.onScreen == true, mine.misses == 0, spaces == [marginSpace],
-               !liveOn, !isSafari(host), host.tile != nil, alone(id), !asking(host),
+               w.onScreen == true, w.misses == 0, mine.onScreen == true, mine.misses == 0,
+               !liveOn, !isSafari(host), alone(id), !asking(host),
+               let fitSpace, spaces == [fitSpace],
                HostLayout.near(f, frame(host), within: options.tolerance) {
                 host.toolbarFitAttempted = true
                 let window = host.window, strip = w.number
@@ -2488,13 +2500,17 @@ final class HostEngine {
     private func fitToolbar(_ host: Host, window: Int, strip: Int) async {
         guard !quitting, !liveOn, isShown(host), host.phase == .shown, host.mode == .fullScreen,
               host.window == window, alone(host.id), !asking(host), !isCut(host),
-              let tile = host.tile, sys.tileWindow(tile) == window, let rect = tileRect(for: host),
-              sys.tileRect(tile) == rect, let home = tileHome, rect.width + 2 <= home.width,
-              sys.spaces(window: window) == [marginSpace], sys.spaces(window: strip) == [marginSpace],
               sys.windowOwner(strip) == host.pid, sys.associatedWindows(strip)?.contains(window) == true,
               let f = sys.bounds(window: window), HostLayout.near(f, frame(host), within: 1),
               let b = sys.bounds(window: strip), Self.clippedToolbar(b, window: f),
-              let state = sys.windowOnScreen(strip), state.onScreen, state.alpha == 1,
+              let state = sys.windowOnScreen(strip), state.onScreen, state.alpha == 1 else { return }
+        if let d = host.direct, d.independent {
+            await fitNativeToolbar(host, d, strip: strip)
+            return
+        }
+        guard let tile = host.tile, sys.tileWindow(tile) == window, let rect = tileRect(for: host),
+              sys.tileRect(tile) == rect, let home = tileHome, rect.width + 2 <= home.width,
+              sys.spaces(window: window) == [marginSpace], sys.spaces(window: strip) == [marginSpace],
               holdFreeze() else { return }
         defer { releaseFreeze(true) }
         var wide = rect
@@ -2518,6 +2534,35 @@ final class HostEngine {
             }
         } else { sizeTilesSoon() }
         Diagnostics.note("host: \(host.id): resized once for clipped toolbar \(strip), restored tile: \(restored)")
+    }
+
+    // An independent document owns its insets. Change the width through
+    // that same layout path, never the child window or Margin's own tile.
+    private func fitNativeToolbar(_ host: Host, _ d: DirectTile, strip: Int) async {
+        let original = fitted(host)
+        var wide = original
+        if wide.page.maxX + 2 > wide.area.maxX { wide.page.origin.x -= 2 }
+        wide.page.size.width += 2
+        guard wide.area.contains(wide.page), let native = host.native, native.panel != nil,
+              nativeCurrent(host, d) == d.source, sys.spaces(window: strip) == [d.source],
+              nativeLayoutMatches(host, d), !sys.screenAway(), holdFreeze() else { return }
+        defer { releaseFreeze(true) }
+        guard layoutDirect(host, wide, force: true) else { return }
+        defer { saveDocumentInsetsIfNeeded(host) }
+        _ = await wait(options.liveWait, every: options.tileEvery) {
+            self.sys.bounds(window: d.document).map { abs($0.width - wide.page.width) < 1 } ?? true
+        }
+        // A drag or switch may already have superseded this one correction.
+        guard host.native === native, host.direct?.layout == wide, nativeOwner(host, d),
+              sys.reserved(space: d.source) == native.applied else { return }
+        let target = fitted(host)
+        let restored = layoutDirect(host, target, force: true)
+        if restored {
+            _ = await wait(options.liveWait, every: options.tileEvery) {
+                self.sys.bounds(window: d.document).map { HostLayout.near($0, target.page, within: 1) } ?? true
+            }
+        }
+        Diagnostics.note("host: \(host.id): resized once for clipped toolbar \(strip), restored native insets: \(restored)")
     }
 
     static func toolbarState(_ b: CGRect, alpha: Double, layer: Int, onScreen: Bool?, window f: CGRect) -> String {
@@ -5066,16 +5111,49 @@ final class HostEngine {
         return sys.reserved(space: d.source) == edges
     }
 
+    // A parked app can take a few frames to respond to a reservation. Give
+    // it the committed size while still out of sight. Never switch, focus,
+    // touch a shared Space or wait for a frame here. Selection checks the
+    // actual frame again even when the reservation below was accepted.
+    private func sizeParkedDocuments(after shown: Host, document: NativeDocument) {
+        guard !quitting, !liveOn, !applyingLayout, !preparing, isShown(shown), alone(shown.id),
+              shown.phase == .shown, shown.outsideOpens == 0, !asking(shown),
+              document.panel != nil, let tab = document.tab, !sys.screenAway(),
+              nativeCurrent(shown, document.tile) == document.tile.source,
+              nativeLayoutMatches(shown, document.tile) else { return }
+        var changed = false
+        for h in hosts.values where h.phase == .parked && h.direct == nil && !h.gone {
+            guard let n = h.native, n.panel == nil, n.tile.independent, n.tab?.window == tab.window,
+                  n.tile.source != document.tile.source, h.rect == nil, h.outsideOpens == 0, !asking(h),
+                  let old = n.applied else { continue }
+            let p = fitted(h)
+            guard p.area.contains(p.page), !p.page.isEmpty, let edges = HostLayout.plan(p),
+                  edges.usable, old != edges,
+                  nativeCurrent(h, n.tile) == document.tile.source,
+                  sys.reserved(space: n.tile.source) == old,
+                  sys.reserve(edges, space: n.tile.source) else { continue }
+            n.applied = edges
+            changed = true
+        }
+        if changed { saveMarker() }
+    }
+
     private func preparePanel(_ host: Host, _ d: DirectTile, selecting: Bool = false) async -> NativePanel? {
         guard sys.currentSpace(onDisplayOf: d.space) == d.source,
               let panel = makeNativePanel?(d.shell, d.source) else { return nil }
+        let preparedAt = sys.now()
         var attachedHere = false
+        var reads = 0
         _ = await wait(options.tileMoveWait, every: options.memberEvery) {
+            reads += 1
             if self.quitting || (selecting && self.openWanted?() == false) { return true }
             attachedHere = panel.ready() && self.sys.spaces(window: panel.number) == [d.source]
             if attachedHere { return true }
             // A panel on a different Space will never become ready here.
             return self.sys.currentSpace(onDisplayOf: d.space).map { $0 != d.source } == true
+        }
+        if attachedHere && reads > 1 {
+            Diagnostics.note("host: document panel ready after \(reads) reads in \(ms(since: preparedAt)) ms")
         }
         guard attachedHere, !quitting, !asking(host), !sys.screenAway(), verifiedPair(d, host),
               sys.currentSpace(onDisplayOf: d.space) == d.source else {
@@ -5187,7 +5265,9 @@ final class HostEngine {
         guard current(), nativeCurrent(previous, old.tile) == origin else { return cancelled }
         let fitMs = ms(since: started)
         let arrived = origin == d.source ? true : await selectSpace(d, from: origin)
+        let arrivalMs = ms(since: started)
         let panel = arrived && current() ? await preparePanel(host, d, selecting: true) : nil
+        let panelMs = ms(since: started)
         // The outgoing app may have opened a sheet while the new panel was
         // joining its Space. Return to that prompt only after our own move.
         let outgoingClear = panel != nil && current() && origin == from
@@ -5206,6 +5286,7 @@ final class HostEngine {
             }
             return refused(arrived ? "The document controls could not attach." : "The document Space could not be selected.")
         }
+        let attachedMs = ms(since: started)
         next.panel = panel
         if var pending = request, let guest, (initial == placementFor(host) || pending.resize()), pending.confirm(guest) {
             host.direct?.request = pending
@@ -5223,7 +5304,7 @@ final class HostEngine {
         emit(.parked(previous.id))
         emit(.shown(host.id, ms: total))
         let fronted = await front(host)
-        Diagnostics.note("host: \(host.id) switched in \(total) ms (native document, fit \(fitMs) ms, fronted \(fronted))")
+        Diagnostics.note("host: \(host.id) switched in \(total) ms (native document, fit \(fitMs) ms, Space \(arrivalMs - fitMs) ms, panel \(panelMs - arrivalMs) ms, attach \(attachedMs - panelMs) ms, commit \(total - attachedMs) ms, fronted \(fronted) in \(ms(since: started) - total) ms)")
         return .shown(host.id, placed: true)
     }
 
@@ -5446,7 +5527,7 @@ final class HostEngine {
             // A direct app-to-app switch has exactly one destination. An external
             // switch already happened and must never be undone.
             if !quitting, nextDocument == nil, nativeCurrent(host, d) == d.source,
-               !sys.setCurrentSpace(d.space) { return false }
+               !sys.setCurrentSpace(d.space, from: d.source) { return false }
             resetDirect(host)
             return true
         }
@@ -5481,7 +5562,7 @@ final class HostEngine {
         return true
     }
 
-    private func releaseDirect(_ host: Host) async {
+    private func releaseDirect(_ host: Host, quittingDocument: NativeDocument? = nil) async {
         let document = host.window
         guard await returnDirect(host) else { return }
         forgetNative(host)
@@ -5500,8 +5581,48 @@ final class HostEngine {
                 return self.sys.spaceType(s) == ManagedSpace.desktopType
             }) else { return }
         }
-        guard host.window == document, host.directHome == home, host.direct == nil, ownsWindow(host) else { return }
+        if let native = quittingDocument {
+            guard await verifiedQuitOwner(host, native: native, home: home) else {
+                // The exit animation may already be gone. Preserve the app
+                // even if the ordinary second-document check now sees none.
+                host.launchedByMargin = false
+                if native.launch.identifies(launched[host.pid]) { launched[host.pid] = nil }
+                saveMarker()
+                Diagnostics.note("host: \(host.id): native document unverified after exit, leaving the app open")
+                return
+            }
+        } else {
+            guard host.window == document, host.directHome == home, host.direct == nil, ownsWindow(host) else { return }
+        }
         host.directHome = nil
+    }
+
+    // During simultaneous full-screen exits the original can disappear
+    // from the single-window lookup before its desktop frame returns.
+    // Wait only on a missing owner. The other hosts close independently.
+    private func verifiedQuitOwner(_ host: Host, native: NativeDocument, home: UInt64) async -> Bool {
+        let document = native.tile.document, pid = host.pid
+        func unchanged() -> Bool {
+            hosts[host.id] === host && host.window == document && host.directHome == home &&
+                host.direct == nil && host.native == nil && host.outsideOpens == 0 && !asking(host) &&
+                native.launch.identifies(launched[pid]) && native.launch.identifies(sys.app(pid: pid))
+        }
+        guard unchanged() else { return false }
+        if let owner = sys.windowOwner(document) { return owner == pid }
+        var owner: pid_t?
+        _ = await wait(options.closeWait, every: options.lookEvery) {
+            owner = self.sys.windowOwner(document)
+            return owner != nil || !unchanged()
+        }
+        guard owner == pid, unchanged(),
+              let places = sys.spaces(window: document), places.count == 1, sys.spaceType(places[0]) == ManagedSpace.desktopType,
+              let windows = await sys.windows(pid: pid), windows.count == 1,
+              windows[0].number == document, !windows[0].fullScreen, !windows[0].modal, !windows[0].minimized,
+              await sys.asking(pid: pid, window: document) == false, unchanged(), sys.windowOwner(document) == pid,
+              sys.spaces(window: document) == places, let list = sys.serverWindows(pid: pid),
+              list.contains(where: { $0.number == document && $0.pid == pid }) else { return false }
+        Diagnostics.note("host: \(host.id): native document verified again after exit")
+        return true
     }
 
     private enum DirectResult { case placed, ordinary, failed }
@@ -5982,9 +6103,18 @@ final class HostEngine {
 
     private func placeProcess(_ host: Host, retryDirect: Bool = false) async -> Bool {
         let pid = host.pid
-        guard let target = destination, let app = host.borrowed ?? launched[pid], app.launchedAt != nil,
-              app.identifies(sys.app(pid: pid)), host.launchedByMargin || host.borrowed != nil else {
-            Diagnostics.note("host: \(host.id): no confirmed launch or destination")
+        guard let target = destination else {
+            Diagnostics.note("host: \(host.id): could not verify Margin's destination for placement")
+            return false
+        }
+        guard let app = host.borrowed ?? launched[pid], app.launchedAt != nil,
+              host.launchedByMargin || host.borrowed != nil else {
+            Diagnostics.note("host: \(host.id): no recorded launch for placement")
+            return false
+        }
+        let current = NativeFocus.currentLaunch(app) { sys.app(pid: pid) }
+        guard app.identifies(current) else {
+            Diagnostics.note("host: \(host.id): launch \(current?.launchedAt == nil ? "unavailable" : "changed") at placement")
             return false
         }
         if assignments[pid]?.hidden == true {
@@ -8095,7 +8225,7 @@ final class HostEngine {
                 // An app can have another document on a different desktop.
                 // Only skip the explicit selection if this window has the keys.
                 let focused = await sys.focusedWindow(pid: host.pid)
-                guard canFocus(native) else { return false }
+                guard canFocus(native), sys.frontApp() == host.pid else { return false }
                 if focused == d.document { return true }
                 return await sys.activate(pid: host.pid, window: d.document, focus: focus) { canFocus(native) }
             }
@@ -8103,6 +8233,17 @@ final class HostEngine {
         // (An app kept active takes AppKit's own activation for done: the window server makes it the front one first.)
         if actives.kept[host.pid] != nil { _ = sys.makeFront(pid: host.pid, window: host.window) }
         let asked = await sys.frontmost(pid: host.pid, focus: focus)
+        // Activation can already have raised the exact full-screen document.
+        // A second raise and AXMain can each block on the other app. Use the
+        // same proof as above, including the current Space after the AX read.
+        if asked, let native, sys.frontApp() == host.pid, canFocus(native) {
+            let focused = await sys.focusedWindow(pid: host.pid)
+            guard canFocus(native), sys.frontApp() == host.pid else { return false }
+            if focused == native.tile.document {
+                if !revealedWindows.isEmpty { await keepRevealedInFront() }
+                return true
+            }
+        }
         let fronted = await sys.activate(pid: host.pid, window: host.window, focus: focus) { native.map(canFocus) ?? true } || asked
         if options.processPlacement, let ext = host.safariWindow, let safariFocus,
            hosts.values.contains(where: { $0.pid == host.pid && $0 !== host }) {
@@ -8893,6 +9034,7 @@ final class HostEngine {
     // resizes a tile: a slide that only moves them never tells it.
     @discardableResult func dragging(_ on: Bool) -> Bool {
         if on {
+            releasedDocument = nil
             // (Several visible, docs/PEEK-SPLIT.md §1: every visible tile or window-mode window follows, each its own rect.
             // The core's: none under way, not quitting, the one shown shown, and it or another visible one follows.)
             if let host = shown.flatMap({ hosts[$0] }), let n = host.native {
@@ -8924,6 +9066,7 @@ final class HostEngine {
         }
         guard core.liveEnd() else { return false }
         if let host = shown.flatMap({ hosts[$0] }), host.native != nil {
+            if liveStats.asked > 0, !quitting { releasedDocument = host.native }
             saveDocumentInsetsIfNeeded(host)
             nativeSpaceChanged()
         }
@@ -9579,7 +9722,9 @@ final class HostEngine {
                 return
             }
             if assignments[host.pid]?.hidden == true { _ = await showProcess(host.pid) }
-            if host.direct != nil || host.directHome != nil { await releaseDirect(host) }
+            if host.direct != nil || host.directHome != nil {
+                await releaseDirect(host, quittingDocument: exit == .atQuit && host.launchedByMargin ? releasing : nil)
+            }
             if host.direct == nil { host.mode = .window }
             // Accessibility can lose the window as soon as it moves to a
             // different desktop. Restore its saved frame while it is here.

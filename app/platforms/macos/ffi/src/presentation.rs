@@ -47,6 +47,20 @@ pub unsafe extern "C" fn margin_presentations_claim(core: *mut Presentations, at
 /// # Safety
 /// Null or a live coordinator used by one thread at a time.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_presentations_can_detach(
+    core: *const Presentations,
+    at: Destination,
+    guest: Guest,
+    generation: u64,
+    protecting: Ticket,
+) -> bool {
+    // SAFETY: the caller serializes access.
+    unsafe { core.as_ref() }.is_some_and(|p| p.can_detach(at, guest, generation, protecting))
+}
+
+/// # Safety
+/// Null or a live coordinator used by one thread at a time.
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_presentations_release(
     core: *mut Presentations,
     at: Destination,
@@ -122,6 +136,8 @@ mod tests {
             assert_ne!(generation, 0);
             let ticket = margin_presentations_reserve(core, at, guest);
             assert!(margin_presentations_confirm(core, at, ticket, guest));
+            assert!(!margin_presentations_can_detach(std::ptr::null(), at, guest, generation, ticket));
+            assert!(!margin_presentations_can_detach(core, at, guest, generation, ticket));
             assert!(margin_presentations_retire(core, at, ticket));
             assert_eq!(margin_presentations_claim(core, other, guest), 0);
             assert_eq!(margin_presentations_reserve(core, other, guest), Ticket::default());

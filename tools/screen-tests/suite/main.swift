@@ -20,11 +20,25 @@ statePath = buildDir + "/state.json"
 handoffPath = buildDir + "/handoff.json"
 builtApps = value("--apps") ?? buildDir + "/apps.noindex" // (a .noindex folder: Spotlight never lists the copies)
 let builtMargin = value("--margin") ?? ""
-let allParts = value("--part") == "app-relaunch" ? [
+let allParts: [Part]
+switch value("--part") {
+case "app-toolbar":
+  allParts = [Part(name: "app-toolbar", scenarios: [behaviourSetup] + ["clipped-strip", "attached-strip"].map { name in
+    behaviours.first { $0.name == name }!
+  }, realApps: false)]
+case "app-input":
+  allParts = [Part(name: "app-input", scenarios: [behaviourSetup,
+    Scenario(name: "hosted-input", title: "Click the hosted app, frame and sidebar with the app active",
+             copies: [plainCopy], steps: [.clicks(plainCopy)], estimate: 45)], realApps: false)]
+case "app-relaunch":
+  allParts = [
   Part(name: "app-relaunch", scenarios: [behaviourSetup,
     Scenario(name: "resume-hosted", title: "Quit twice with a full-screen test document selected",
              copies: [1], steps: [.relaunch(1)], estimate: 70)], realApps: false)
-] : parts(realApps: withReal, twoDisplays: value("--part") == "app-displays")
+  ]
+default:
+  allParts = parts(realApps: withReal, twoDisplays: value("--part") == "app-displays")
+}
 
 if args.contains("--list-parts") { for p in allParts { print(p.name) }; exit(0) }
 // The verdict rules that need no screen (Verdicts.swift), against lines of real runs: nothing touched.

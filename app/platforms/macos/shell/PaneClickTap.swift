@@ -60,7 +60,8 @@
 // (nothing hosted, another Space current: none). With one: a round trip per press anywhere (any button), the core's way
 // for it (about 11 ns, ffi tests/press_cost.rs), the window server's list for a press on Margin's UI, a held press's
 // focus; one round trip per drag and release (a comparison for those of a press it didn't take); nothing per move,
-// scroll or key. On a thread and run loop of its own, never the main thread's (Margin busy never holds the input);
+// scroll or key. On a thread and run loop of its own. Only an apparent cover over the whole panel needs AppKit's
+// hit test (at most 4 ms, then leave routing to macOS).
 // macOS turns a tap off whose callback is too slow (about 1 s), and it's turned on again at once.
 
 import AppKit
@@ -118,6 +119,7 @@ nonisolated struct PaneClickCover: Equatable, Sendable {
     var window: Int
     var pid: pid_t
     var layer: Int
+    var bounds: CGRect? = nil
 }
 
 nonisolated enum PaneClick {
@@ -194,6 +196,7 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
     func focus(pid: pid_t, window: Int, frontmost: Bool, until: Double) -> Bool
     // Another window over `window` at `point` (top left), none of `except`; nil: none.
     func cover(at point: CGPoint, above window: Int, except: [Int]) -> PaneClickCover?
+    func panelHit(at point: CGPoint, panel: PaneClickScene.Panel) -> Bool
     // The panes' windows' elements looked up ahead (off the tap's thread), the others' dropped.
     func warm(_ panes: [PaneClickScene.Pane])
     // The window server's front process (nil: unread, or no such read: Accessibility's word alone, as before).
@@ -213,6 +216,7 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
 }
 
 extension PaneFocusing {
+    nonisolated func panelHit(at point: CGPoint, panel: PaneClickScene.Panel) -> Bool { false }
     nonisolated func frontProcess() -> pid_t? { nil }
     nonisolated func makeFront(pid: pid_t, window: Int) -> Bool { false }
     nonisolated func focusWithoutRaise(pid: pid_t, window: Int) -> Bool { false }
@@ -374,8 +378,17 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         let now = self.scene
         lock.unlock()
         if r == nil, let panel = PanelPress.target(p.point, scene: now, otherButtons: otherButtons) {
-            if focuser.cover(at: p.point, above: panel.window, except: now?.marginWindows ?? []) == nil,
-               focuser.deliverToPanel(e, pid: panel.pid, window: panel.window, content: panel.content) {
+            if let cover = focuser.cover(at: p.point, above: panel.window, except: now?.marginWindows ?? []) {
+                // A full-display system overlay can have alpha 1 throughout its
+                // frame and accept clicks in only a small part. Never exempt a
+                // layer or app. Require a positive hit on this exact panel.
+                guard cover.bounds?.contains(panel.content) == true, focuser.panelHit(at: p.point, panel: panel) else { return false }
+                lock.lock()
+                let current = PanelPress.target(p.point, scene: self.scene, otherButtons: otherButtons)
+                lock.unlock()
+                guard current == panel else { return false }
+            }
+            if focuser.deliverToPanel(e, pid: panel.pid, window: panel.window, content: panel.content) {
                 lock.lock()
                 redirect = Redirect(pid: panel.pid, window: panel.window, origin: panel.content.origin, buttons: [button], panel: true, content: panel.content)
                 panelClaims.append(p.number)

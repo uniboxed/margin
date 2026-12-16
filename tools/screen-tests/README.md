@@ -11,6 +11,8 @@ npm run test:screen                           # every Chameleon part (about 30 m
 npm run test:screen -- --part behaviours-2    # one part
 npm run test:screen -- --part app-startup     # first launch, document handoff and toolbar placement
 npm run test:screen -- --part app-switching   # switch three full-screen apps, close one, then repeat with two
+npm run test:screen -- --part app-input       # exercise the same sidebar, frame and guest clicks as core
+npm run test:screen -- --part app-toolbar     # exercise both clipped and already aligned title rows
 npm run test:screen -- --part app-relaunch    # 27.3 independent Spaces, quit and resume a selected test app
 npm run test:screen -- --part app-displays    # opt in to restoring a test document from display 2 onto display 1
 npm run test:screen -- --part app-question    # a question before the first window
