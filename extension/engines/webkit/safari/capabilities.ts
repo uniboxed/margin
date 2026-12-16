@@ -5,6 +5,7 @@ import { NAVIGATION_DEFAULTS } from '../../../shared/navigation-defaults.ts';
 
 export const capabilities: Capabilities = {
   name: 'safari',
+  repairHostedOnly: true,
   // Safari gives extensions no tab.favIconUrl: fetch each site's own icon.
   fetchFavicons: true,
   // ⌘T reaches Margin only while Safari's "New tabs open with" is Margin,

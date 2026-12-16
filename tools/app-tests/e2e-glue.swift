@@ -71,6 +71,8 @@ final class GlueHostWorld: HostSystem {
   func running(bundleId: String) -> [HostApp] { apps.values.filter { $0.bundle == bundleId }.sorted { $0.pid < $1.pid }.map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: 1) } }
   func app(pid: pid_t) -> HostApp? { apps[pid].map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: 1) } }
   func policy(pid: pid_t) -> HostPolicy? { apps[pid]?.policy }
+  // This world creates only ordinary windows. Missing processes stay unreadable.
+  func asking(pid: pid_t, window: Int) async -> Bool? { apps[pid] == nil ? nil : false }
   func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
     calls.append("launch \(bundleId)")
     onLaunch?(bundleId)

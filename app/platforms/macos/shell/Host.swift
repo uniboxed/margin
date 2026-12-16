@@ -106,6 +106,7 @@ nonisolated struct HostShownWindow: Equatable, Sendable {
 nonisolated enum HostStep: String, Sendable, Codable {
     case margin = "Margin's Space" // Margin's window isn't in a full-screen Space of its own
     case launch, window
+    case safariQuestion // a modal request still needs the person's answer in Safari
     case fullScreen = "full screen"
     case sidebar, destroy, place, park, unpark
     case member = "into Margin's Space" // its full-screen window moved into Margin's Space as a member
@@ -151,6 +152,7 @@ nonisolated enum HostEvent: Equatable, Sendable {
     case quitByUser(HostID) // the app quit, not by Margin
     case windowClosed(HostID) // its window went, its app still running
     case closed(HostID)
+    case releasedSafariWindow(String?, SafariRole, Int) // leave the document in Safari and forget only its binding
     case unshown(HostID) // the one shown parked with nothing in its place (Margin's window left full screen, its window strayed)
     case orphans([UInt64]) // ownerless full-screen Spaces found (Mission Control would list them)
     case listed([UInt64]) // a hosted window's own full-screen Space still listed after an operation (Mission Control shows it)

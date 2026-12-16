@@ -1226,13 +1226,15 @@ export function createLink({
   // epoch's only.
   function drawn(m: Said) {
     if (m.epoch !== epoch || !Number.isInteger(m.windowId) || typeof m.on !== 'boolean') return;
-    if (pageState.drawn?.[m.windowId] === m.on) return;
+    const previous = pageState.drawn[m.windowId];
+    if (previous === m.on) return;
     pageState = { ...pageState, drawn: { ...pageState.drawn, [m.windowId]: m.on } };
     note(`the app ${m.on ? 'draws' : 'draws nothing'} over window ${m.windowId}`);
     writePageState(T.layoutWrite);
-    for (const cb of [...drawnListeners]) cb(m.windowId, m.on);
+    for (const cb of [...drawnListeners]) cb(m.windowId, m.on, previous);
   }
-  const drawnListeners = new Set<any>();
+  type DrawnListener = (windowId: number, on: boolean, previous: boolean | undefined) => void;
+  const drawnListeners = new Set<DrawnListener>();
   // A window gone: what the app said of it goes too.
   function forgetWindows(ids: string[]) {
     const drawnNow = { ...pageState.drawn };
@@ -1599,7 +1601,7 @@ export function createLink({
       writePageState(0);
     },
     onPageState(cb: (state: string) => void) { listeners.add(cb); return () => listeners.delete(cb); },
-    onDrawn(cb: (windowId: number, on: boolean) => void) { drawnListeners.add(cb); return () => drawnListeners.delete(cb); },
+    onDrawn(cb: DrawnListener) { drawnListeners.add(cb); return () => drawnListeners.delete(cb); },
     profile: () => profile,
   };
 }

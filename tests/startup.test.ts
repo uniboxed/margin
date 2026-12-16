@@ -113,11 +113,15 @@ fake.callMs = 15;
 
 const { appLink } = await import('../extension/background/app-link.ts');
 const realStart = appLink.start;
+let draw!: Parameters<typeof appLink.onDrawn>[0];
+const listen = appLink.onDrawn;
+appLink.onDrawn = (cb) => { draw = cb; return listen(cb); };
 let release!: () => void;
 const connecting = new Promise<void>((resolve) => { release = resolve; });
 let linking = false;
 appLink.start = async () => { linking = true; await connecting; };
 await import('../extension/background.ts');
+appLink.onDrawn = listen;
 const store = await import('../extension/background/store.ts');
 const { injectIntoOpenTabs, tabShown } = await import('../extension/background/tabs.ts');
 
@@ -173,6 +177,43 @@ test('a run of quick switches: the page check (its copy of Margin, tabs.ts ensur
   // (Of the eight: the repair's own later passes may ask others meanwhile.)
   const checked = new Set(fake.calls.filter((c) => c.at >= from && c.what === 'script' && c.tabId! >= 10 && c.tabId! <= 17).map((c) => c.tabId));
   assert.deepEqual([...checked], [17], 'the tab in front once the window settled, none of those passed');
+});
+
+test('linked Safari leaves restored pages alone and repairs the confirmed window when shown', async () => {
+  const saved = { linked: appLink.linked, drawn: appLink.drawn, drawsWindow: appLink.drawsWindow, view: appLink.view };
+  const windows: Record<number, boolean> = {};
+  appLink.linked = () => true;
+  appLink.drawn = (id) => id == null ? undefined : windows[id];
+  appLink.drawsWindow = (id) => id == null || windows[id] !== false;
+  appLink.view = () => ({ epoch: 'test', drawn: { ...windows } });
+  fake.tabs.set(80, { ...fake.tabs.get(1), id: 80, active: true, windowId: 8 });
+  fake.tabs.set(90, { ...fake.tabs.get(1), id: 90, active: true, windowId: 9 });
+  try {
+    const from = fake.calls.length;
+    const update = Promise.all(fire('onInstalled', { reason: 'update' }));
+    await elapse(25, 'the app answers shortly after the snapshot');
+    windows[8] = false;
+    draw(8, false, undefined);
+    await update;
+    await Promise.all(fire('onFocusChanged', 8));
+    await Promise.all(fire('onActivated', { windowId: 8, tabId: 80 }));
+    await elapse(380, 'let the settled activation check run');
+    assert.deepEqual(fake.calls.slice(from).filter((c) => ['query', 'query all', 'script'].includes(c.what)), []);
+    windows[9] = true;
+    draw(9, true, undefined);
+    assert.ok(await untilOr(() => scripts(90).length > 0, { timeout: 1500, interval: 10 }));
+    await injectIntoOpenTabs({ retry: false, includeWindow: (id) => windows[id] === true });
+    assert.equal(scripts(80).length, 0);
+    const since = fake.calls.length;
+    windows[9] = false;
+    draw(9, false, true);
+    await turn;
+    assert.ok(fake.calls.slice(since).some((c) => c.what === 'query'), 'a real release still tells the front tab');
+  } finally {
+    Object.assign(appLink, saved);
+    fake.tabs.delete(80);
+    fake.tabs.delete(90);
+  }
 });
 
 test.after(() => setTimeout(() => process.exit(0), 50));

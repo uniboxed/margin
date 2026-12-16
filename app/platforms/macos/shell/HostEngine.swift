@@ -1628,6 +1628,11 @@ final class HostEngine {
         guard let listed = sys.listedFullScreenSpaces() else { return nil }
         return spaces.intersection(listed)
     }
+    func canCloseRestoredSafari(pid: pid_t) async -> Bool {
+        guard !quitting, let app = launched[pid], app.bundleId == options.safariBundle,
+              app.identifies(sys.app(pid: pid)), await sys.asking(pid: pid, window: 0) == false else { return false }
+        return !quitting && app.identifies(launched[pid]) && app.identifies(sys.app(pid: pid))
+    }
     private func parkWoken() {
         // (The windows a Safari Margin started orders in at its start too, woken ones or none: `parkStartup`.)
         defer { parkStartup() }
@@ -4066,7 +4071,13 @@ final class HostEngine {
                 default: break
                 }
             }
-            if let linked = safariLinked, await !linked(profile) {
+            let linked = await safariLinked?(profile) ?? true
+            // A restored tab can ask about access while the link or its first
+            // snapshot is arriving. Don't create another window under the dialog.
+            let firstSafari = options.processPlacement && role == .main && launchedByMargin &&
+                !hosts.values.contains(where: { $0.pid == app.pid })
+            if firstSafari, let failure = await safariStartupQuestion(app, id: id) { return failure }
+            if !linked {
                 if startedNow { await quitApp(app.pid, bundle: bundle) }
                 return fail(id, .window, "Safari's extension didn't link")
             }
@@ -4127,6 +4138,7 @@ final class HostEngine {
             let ask: ((String?) async -> HostSafariWindow?)? = role == .main ? requestSafariWindow : requestRoleWindow.map { r in { await r($0, role) } }
             guard let request = ask, let asked = await request(profile) else {
                 releaseFreeze(bornFrozen)
+                if firstSafari, let failure = await safariStartupQuestion(app, id: id) { return failure }
                 if startedNow { await quitApp(app.pid, bundle: bundle) }
                 // (Given up because another item was picked meanwhile (the session's "given up (no longer wanted)"): the
                 // next open follows, so the one shown before isn't shown again and its app brought in front in between.
@@ -4148,6 +4160,12 @@ final class HostEngine {
             }
             keepMarginCurrent()
             if undone > 0 { times.append("\(undone) Space change\(undone == 1 ? "" : "s") undone\(bornFrozen ? " under the freeze" : "")") }
+            // Also cover a question raised by making the window itself. An
+            // unanswered dialog keeps its parent, even if no document was found.
+            if firstSafari, let failure = await safariStartupQuestion(app, id: id) {
+                emit(.releasedSafariWindow(profile, role, asked.id))
+                return failure
+            }
             guard let window = number else {
                 releaseFreeze(bornFrozen)
                 await closeAskedSafariWindow(asked.id, profile: profile, pid: app.pid, number: nil, why: "its window wasn't found")
@@ -4384,9 +4402,36 @@ final class HostEngine {
         return await opened(host, started: started, times: times, freshApp: startedNow)
     }
 
+    // Only the first main window of a launch we still own. Safari may ask for
+    // site access before it has a host. Never move the dialog, press a button,
+    // or activate Safari over somebody else's work. Let Safari present it.
+    private func safariStartupQuestion(_ app: HostApp, id: HostID) async -> HostResult? {
+        let pid = app.pid
+        func sameLaunch() -> Bool {
+            app.identifies(launched[pid]) && app.identifies(sys.app(pid: pid)) &&
+                !hosts.values.contains(where: { $0.pid == pid })
+        }
+        guard sameLaunch(), await sys.asking(pid: pid, window: 0) == true, sameLaunch() else { return nil }
+        Diagnostics.note("host: \(id): Safari is asking a question during startup")
+        let front = sys.frontApp()
+        if !preparing, !quitting, openWanted?() != false, !sys.screenAway(), front == ownPid || front == pid {
+            if sys.isHidden(pid: pid) == true { _ = sys.unhide(pid: pid) }
+            if front == ownPid { _ = await sys.frontmost(pid: pid) }
+            if sameLaunch(), await answeredStartupQuestion(app, requirePanel: true), sameLaunch() { return nil }
+        }
+        // The dialog may still be pending when Margin quits or another tab wins.
+        if app.identifies(launched[pid]), !hosts.values.contains(where: { $0.pid == pid }) {
+            launched[pid] = nil
+            saveMarker()
+        }
+        if quitting || openWanted?() == false { return .failed(.superseded, "another item was picked") }
+        return fail(id, .safariQuestion, "Safari needs an answer. Open Safari to respond, then try again.")
+    }
+
     // While the dialog owns the keys, watch only its app. Stop on cancellation, exit or
     // timeout. A transiently unreadable alert is never taken as permission to quit.
-    private func answeredStartupQuestion(_ app: HostApp) async -> Bool {
+    private func answeredStartupQuestion(_ app: HostApp, requirePanel: Bool = false) async -> Bool {
+        let panelBy = sys.now() + options.forwardWait
         let until = sys.now() + options.startupQuestionWait
         while !quitting, openWanted?() != false, sys.now() < until {
             await sys.sleep(0.2)
@@ -4394,6 +4439,12 @@ final class HostEngine {
             if await sys.asking(pid: app.pid, window: 0) == false {
                 return !quitting && openWanted?() != false && app.matches(sys.app(pid: app.pid))
             }
+            // An app-modal AX window can have no Space and no visible panel.
+            // Don't hold the launch for the whole answer timeout in that case.
+            if requirePanel, sys.now() >= panelBy,
+               sys.serverWindows(pid: app.pid)?.contains(where: {
+                   $0.onScreen && $0.alpha > 0 && $0.layer == Int(CGWindowLevelForKey(.modalPanelWindow))
+               }) != true { return false }
         }
         return false
     }
@@ -5978,8 +6029,14 @@ final class HostEngine {
                         failedPlacements[host.pid] = (launch, host.window, sys.now())
                     }
                     await releaseProcessIfLast(host)
-                    if let ext = host.safariWindow, launched[host.pid]?.identifies(sys.app(pid: host.pid)) == true {
-                        await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: "placement failed")
+                    if let ext = host.safariWindow {
+                        if let launch = launched[host.pid], launch.identifies(sys.app(pid: host.pid)),
+                           await sys.asking(pid: host.pid, window: host.window) == false,
+                           launch.identifies(sys.app(pid: host.pid)), ownsWindow(host) {
+                            await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: "placement failed")
+                        } else {
+                            emit(.releasedSafariWindow(host.profile, host.id.safariRole, ext))
+                        }
                     }
                     setHost(host.id, nil)
                     if !hosts.values.contains(where: { $0.pid == host.pid }) {

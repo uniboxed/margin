@@ -10,6 +10,7 @@ const linksHere = () => /\b(?:Macintosh|Windows NT)\b/.test(globalThis.navigator
 
 export const capabilities: Capabilities = {
   name: 'chrome',
+  repairHostedOnly: false,
   // Chrome provides tab.favIconUrl: no extra requests.
   fetchFavicons: false,
   // Chrome always gives ⌘T to the extension's new-tab page.

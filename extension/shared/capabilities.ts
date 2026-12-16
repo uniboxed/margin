@@ -10,6 +10,8 @@ type Navigation = { readonly nextTab: string, readonly prevTab: string, readonly
 export type Capabilities = {
   // The build's name, as saved data and the link know it (one Chromium build runs in Chrome, Edge and the rest).
   name: 'safari' | 'chrome',
+  // On a live app link, avoid probing pages in windows the browser restored for itself.
+  repairHostedOnly: boolean,
   fetchFavicons: boolean,
   newTabHint: boolean,
   sleepTabs: 'close' | 'discard',

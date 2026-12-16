@@ -602,8 +602,8 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
   try {
     await link.start({ route: async () => ({ ok: true }) });
     const hello = (await app.next('hello'))!;
-    const told: [number, boolean][] = [];
-    link.onDrawn((w, on) => told.push([w, on]));
+    const told: [number, boolean, boolean | undefined][] = [];
+    link.onDrawn((w, on, previous) => told.push([w, on, previous]));
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 7, on: true, at: 1 });
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 8, on: false, at: 1 });
     app.send({ k: 'drawn', epoch: 'old', windowId: 8, on: true, at: 1 });
@@ -611,7 +611,7 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
     const stored = () => api.storage.local.data[APP_LINK_KEY];
     assert.ok(await untilOr(() => stored()?.drawn?.[8] === false && stored()?.drawn?.[7] === true, { timeout: 2000 }));
     await elapse(40, 'a negative check: nothing happens within it');
-    assert.deepEqual(told, [[7, true], [8, false]], 'a change only, this epoch\'s only');
+    assert.deepEqual(told, [[7, true, undefined], [8, false, undefined]], 'a change only, this epoch\'s only');
     assert.equal(link.drawn(8), false);
     assert.equal(link.drawn(9), undefined, 'not said');
     assert.ok(link.drawsWindow(7) && !link.drawsWindow(8) && link.drawsWindow(9));
@@ -624,6 +624,7 @@ test('link: drawn — whether the app draws over each window, kept for pages; dr
     // A drop and a new epoch: what the epoch before said of the windows goes as the new one says hello.
     app.send({ k: 'drawn', epoch: hello.epoch, windowId: 7, on: false, at: 3 });
     assert.ok(await untilOr(() => stored()?.drawn?.[7] === false, { timeout: 2000 }));
+    assert.deepEqual(told.at(-1), [7, false, true]);
     const from = app.received.length;
     app.drop();
     const again = (await app.next('hello', { from }))!;

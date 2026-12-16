@@ -7,6 +7,12 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 - [ ] With Safari closed, resume a web item. Compare the start of the full-screen slide, Safari launch,
   extension connection, first window and first usable tab in the log. Check the window stays inside
   Margin and there is only one launch. Repeat with a restored full-screen Safari window.
+- [ ] In a disposable Safari profile with an ordinary restored page, leave any site access question
+  unanswered. Check that Margin never clicks it, quits that Safari process, or closes the window
+  carrying the question. If no panel appears, look for a short message in the requesting Margin
+  window. Try again after answering in Safari. Check that the new tab is usable and has the right keys.
+- [ ] Update the extension with an open page and an unsaved draft. Check that a hosted page still
+  responds to Margin, the draft survives and a separate Safari window keeps its own shortcuts.
 - [ ] Switch to Settings during startup. Check that an unused launch exits. Reopen with Settings
   selected, then with Safari already running outside Margin. Check the outside windows stay untouched.
 - [ ] Switch between spaces with different themes, including Settings, a split and a hosted page.

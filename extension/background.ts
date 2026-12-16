@@ -11,6 +11,7 @@
 // Margin.app hosts (background/hosted.ts), the pages' own features there, the link, themes, and what the copy already
 // stored, sent once for the import (handlers.ts importSet).
 import * as V from './shared/view.ts';
+import { capabilities } from './shared/capabilities.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
@@ -153,6 +154,17 @@ api.tabs.onRemoved.addListener(owned((tabId) => {
 // runs a script in the page, in the next switches' way).
 const SETTLED_MS = 300;
 const settling: Map<number, Timer> = new Map(); // windowId → the check of the tab it shows, due once it's settled
+// A linked browser can restore windows the app is about to close. Wait for
+// confirmation before probing those pages. Standalone repair stays available.
+const repairWindow = (windowId: number) => !capabilities.repairHostedOnly || !appLink.linked() ||
+  appLink.drawsWindow(windowId);
+function checkAfterSwitch(windowId: number, tabId: number) {
+  clearTimeout(settling.get(windowId));
+  settling.set(windowId, setTimeout(() => {
+    settling.delete(windowId);
+    if (isOwner() && repairWindow(windowId)) ensureCurrent(tabId);
+  }, SETTLED_MS));
+}
 // `left`: the tab it was shown in place of, as the activations came; null if not known.
 const activated = owned(({ tabId, windowId }: { tabId: number, windowId: number }, left: number | null) => {
   if (handingOff.has(tabId)) return;
@@ -161,11 +173,7 @@ const activated = owned(({ tabId, windowId }: { tabId: number, windowId: number 
   tabShown(tabId);
   shownAt.set(tabId, Date.now());
   // After the window's switches have settled (not in their way).
-  clearTimeout(settling.get(windowId));
-  settling.set(windowId, setTimeout(() => {
-    settling.delete(windowId);
-    if (isOwner()) ensureCurrent(tabId);
-  }, SETTLED_MS));
+  checkAfterSwitch(windowId, tabId);
 });
 // The tab in front of each window as the activations come, in order (the tab
 // each one leaves): a tab closed or moved away is no longer in front.
@@ -189,8 +197,10 @@ switchLogTo((line) => appLink.note(line));
 // Coming back to a window (or to Safari) shows its tab without onActivated:
 // that tab is checked too (a stale copy there: tabs.ts ensureCurrent).
 api.windows?.onFocusChanged?.addListener(owned((windowId) => {
-  if (windowId == null || windowId < 0) return;
-  api.tabs.query({ active: true, windowId }).then(([tab]) => tab && setTimeout(() => isOwner() && ensureCurrent(tab.id), 300), () => {});
+  if (windowId == null || windowId < 0 || !repairWindow(windowId)) return;
+  api.tabs.query({ active: true, windowId }).then(([tab]) => {
+    if (tab && !settling.has(windowId)) checkAfterSwitch(windowId, tab.id);
+  }, () => {});
 }));
 // Chrome: a window going full screen becomes Margin full screen, except a window Margin.app hosts: its state is the
 // app's (it puts it in full screen itself; an exit and an entry here would fight it: docs/HOSTED-WINDOWS-CHROMIUM.md).
@@ -245,7 +255,16 @@ async function repairAfterLink() {
     void initialLink.then(() => { clearTimeout(timer); resolve(); });
   });
   await repairReady;
-  if (isOwner()) return injectIntoOpenTabs();
+  if (!isOwner()) return;
+  // The snapshot can precede the app's reply. Give it one settling interval
+  // to exclude restored windows. An older host may never send any bindings.
+  if (capabilities.repairHostedOnly && appLink.linked()) {
+    if (!Object.keys(appLink.view().drawn).length) await new Promise<void>((resolve) => setTimeout(resolve, SETTLED_MS));
+    if (!isOwner()) return;
+    const bindings = Object.values(appLink.view().drawn);
+    if (bindings.length && !bindings.includes(true)) return;
+  }
+  return injectIntoOpenTabs({ includeWindow: repairWindow });
 }
 
 api.storage.onChanged.addListener((changes, area) => { if (area === 'local' && isOwner()) appLink.onStorage(changes); });
@@ -286,8 +305,15 @@ appLink.onPageState((state) => {
 });
 // Whether the app draws over a window (its `drawn`): its page in front is told at once (the
 // rest read it from storage, appLink, as they're shown or start), for where Margin's keys go.
-appLink.onDrawn((windowId, drawn) => {
-  void api.tabs.query({ active: true, windowId }).then(([tab]) => tab && api.tabs.sendMessage(tab.id, { type: 'appDrawn', windowId, drawn }).catch(() => {}), () => {});
+appLink.onDrawn((windowId, drawn, previous) => {
+  // No page message to a restored window the app never hosted. Content
+  // scripts still receive this first negative through the stored link state.
+  if (capabilities.repairHostedOnly && !drawn && previous === undefined) return;
+  void api.tabs.query({ active: true, windowId }).then(([tab]) => {
+    if (!tab || !isOwner() || appLink.drawn(windowId) !== drawn) return;
+    if (capabilities.repairHostedOnly && drawn && !settling.has(windowId)) checkAfterSwitch(windowId, tab.id);
+    return api.tabs.sendMessage(tab.id, { type: 'appDrawn', windowId, drawn }).catch(() => {});
+  }, () => {});
 });
 
 // The theme Margin.app draws with follows the settings (background/theme-package.ts), one write at a time.

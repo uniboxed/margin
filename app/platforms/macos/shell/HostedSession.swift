@@ -108,6 +108,8 @@ protocol HostedEngine: AnyObject {
     // still lists (HostEngine): a profile's restored windows' Spaces waited for as they're closed (SafariWaker). Nil: unread.
     func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>?
     func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>?
+    // Recheck the actual launch and its dialogs before each destructive restore cleanup.
+    func canCloseRestoredSafari(pid: pid_t) async -> Bool
     // Margin quits (HostEngine `quitAll`): nothing is woken, started or pressed any more.
     var quitting: Bool { get }
     // A drag of the sidebar's edge began (true) or is over (false): true back, the one shown follows it live (HostEngine
@@ -266,8 +268,6 @@ extension HostedEngine {
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool { press() }
     func wokenParked(bundleId: String) -> [Int] { [] }
     func appRuns(bundleId: String) -> Bool? { nil }
-    func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { nil }
-    func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>? { nil }
     var quitting: Bool { false }
     func dragging(_ on: Bool) -> Bool { false }
     func follow(_ placement: HostPlacement) {}
@@ -809,6 +809,11 @@ final class HostedSession {
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, takeOutside: args["takeOutside"] as? Bool == true, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
+                    if case .failed(.safariQuestion, let message) = result,
+                       let window = self.window(wid), window.number == number, self.core.openWanted(window: wid, item: item),
+                       let json = jsonString(["type": "toast", "text": message]) {
+                        window.push(json)
+                    }
                     if case .app = target, case .shown(let host, true) = result, !item.isEmpty,
                        self.window(wid)?.number == number, self.core.openWanted(window: wid, item: item) {
                         self.confirmedNative?(host, number, .init(window: wid, item: item))
@@ -1793,6 +1798,12 @@ final class HostedSession {
         case .quitByUser(let h): (kind, id) = ("quitByUser", h)
         case .windowClosed(let h): (kind, id) = ("windowClosed", h)
         case .closed(let h): (kind, id) = ("closed", h)
+        case .releasedSafariWindow(let profile, let role, let number):
+            // A failed first open never became a host. Keep the sweep exclusion,
+            // but don't send keys, page layout or future shows to this window.
+            let key = SafariKey(resolve(profile), role)
+            if safariWindows[key] == number { safariWindows[key] = nil }
+            return
         case .broughtForward(let h): (kind, id) = ("broughtForward", h)
         default: return
         }

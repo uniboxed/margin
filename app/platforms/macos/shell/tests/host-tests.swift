@@ -2857,6 +2857,74 @@ func hostTests() {
         hostRun { await e.quitAll() }
         check("ambiguous launches never transfer, hide or quit another document", w.assignments.isEmpty && w.hidden.isEmpty && !w.apps.isEmpty && e.hosts.isEmpty, "\(w.calls)")
     }
+    do {
+        let (w, e, _) = nativePair()
+        let late: HostedEngine = LateHostEngine { e }
+        let p = w.start(safariIdentifier, policy: .regular, windows: 1)
+        let old: UInt64 = 941
+        w.owner[old] = p
+        w.tiles[old] = []
+        check("the shell sees Safari's restored Space through its deferred engine",
+              late.ownFullScreenSpaces(bundleId: safariIdentifier) == [old])
+        w.owner[old] = nil
+        check("an empty restored Space still counts until the system retires it",
+              late.ownFullScreenSpaces(bundleId: safariIdentifier) == [] && late.fullScreenSpacesListed([old]) == [old])
+        w.tiles[old] = nil
+        check("the shell sees the restored Space disappear", late.fullScreenSpacesListed([old]) == [])
+        hostRun { await e.quitAll() }
+    }
+    for how in ["answer", "invisible", "other app", "during request", "link failed"] {
+        let (w, e, _) = nativePair()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, safariIdentifier) }
+        copy.wire(e)
+        var p: pid_t = 0
+        var askedAt = 0.0
+        func ask() {
+            p = pid(w, safariIdentifier)
+            w.front = how == "other app" ? 555 : 1
+            askedAt = w.clock
+            w.appModal[p] = 817
+            w.hidden.insert(p)
+            if how == "answer" {
+                let q = w.question(pid: p, over: 0, role: "AXDialog")
+                w.layers[q.0] = Int(CGWindowLevelForKey(.modalPanelWindow))
+                w.appModal[p] = q.1
+                w.onClock = {
+                    guard w.clock - askedAt >= 1 else { return }
+                    w.onClock = nil
+                    w.unask(pid: p, q)
+                }
+            }
+        }
+        e.safariLinked = { _ in
+            if how != "during request" { ask() }
+            return how != "link failed"
+        }
+        e.requestSafariWindow = { profile in
+            let request = copy.request(profile)
+            if how == "during request" { ask() }
+            return request
+        }
+        let target = HostTarget.safariWindow(nil)
+        let result = open(e, target)
+        w.onClock = nil
+        if how == "answer" {
+            check("a visible Safari startup question answered by its user resumes the same open once",
+                  e.shown == target.id && copy.asked.count == 1 && w.frontedApps.contains(p) && w.clock - askedAt >= 1,
+                  "\(String(describing: result)) \(w.calls.suffix(12))")
+        } else {
+            check("Safari startup question (\(how)) does not wait for an invisible window or take another app's focus",
+                  e.hosts.isEmpty && e.launched.isEmpty && copy.asked.count == (how == "during request" ? 1 : 0) &&
+                  copy.closed.isEmpty && w.clock - askedAt < 2 && (how != "other app" || w.front == 555),
+                  "\(String(describing: result)) \(w.calls.suffix(12))")
+        }
+        hostRun { await e.quitAll() }
+        if how != "answer" {
+            check("Safari startup question (\(how)) survives Margin quitting", p != 0 && w.apps[p] != nil && w.appModal[p] == 817)
+        }
+        withExtendedLifetime(copy) {}
+    }
     for why in ["existing", "keys", "cancelled", "window manager", "quit"] {
         let (w, e, _) = nativePair()
         switch why {

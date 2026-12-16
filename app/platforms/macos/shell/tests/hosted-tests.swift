@@ -263,6 +263,8 @@ final class StubLaunchEngine: HostedEngine {
     var fullScreen: Set<UInt64>?
     var listedLooks = 0
     private(set) var listedReads = 0
+    var mayCloseRestored: () -> Bool = { true }
+    func canCloseRestoredSafari(pid: pid_t) async -> Bool { safariPid == pid && mayCloseRestored() }
     func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { fullScreen }
     func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>? {
         listedReads += 1
@@ -291,6 +293,30 @@ func drawnState(_ session: HostedSession) -> JSONObject {
 }
 
 func restoredSweepTests(_ library: Library) {
+    for reason in ["dialog", "relinked", "new process", "second window"] {
+        let stub = StubLaunchEngine()
+        stub.safariPid = 4242
+        let links = FakeHostedLinks()
+        links.profiles = ["s-default"]
+        links.restored = ["s-default": [5, 6]]
+        links.windowsOf = links.restored
+        let session = HostedSession(library: library, engine: stub, links: links)
+        session.sleep = { _ in await Task.yield() }
+        var checks = 0
+        stub.mayCloseRestored = { [weak stub] in
+            checks += 1
+            switch reason {
+            case "relinked": links.epochs["s-default"] = "another"; return true
+            case "new process": stub?.safariPid = 4243; return true
+            case "second window": return checks == 1
+            default: return false
+            }
+        }
+        if reason == "dialog" { session.sweepRestoredSafariWindows() }
+        hostRun { _ = await session.safariLinked("s-default") }
+        check("restored window cleanup rechecks each request and stops on \(reason)",
+              checks > 0 && links.asked.filter { $0.type == "closeWindow" }.count == (reason == "second window" ? 1 : 0))
+    }
     let stub = StubLaunchEngine()
     let links = FakeHostedLinks()
     links.profiles = ["s-default", "s-work"]
@@ -474,6 +500,31 @@ func preparedBrowserTests(_ library: Library) {
         return Rig(w: w, engine: engine, links: links, session: session, window: window, copy: { box.windows })
     }
     let safari = HostTarget.safariWindow("s-default").id
+    do {
+        let r = rig()
+        r.engine.options.processPlacement = true
+        if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Prepared", "emoji": "⚡"]) }
+        r.session.takeLibraryRequests()
+        let make = r.links.onNewWindow
+        r.links.onNewWindow = { id, payload in
+            make?(id, payload)
+            if let app = r.w.running(bundleId: safariIdentifier).first { r.w.appModal[app.pid] = 817 }
+        }
+        hostRun {
+            _ = library.perform("newTab", ["windowId": 1, "url": "https://prompt.example/"])
+            await r.session.idle()
+        }
+        check("a new window with a pending Safari question stays open outside the session, with a hint in the requesting window",
+              r.copy().count == 1 && r.session.safariWindows.isEmpty && r.engine.launched.isEmpty &&
+              r.window.pushed.contains { $0.contains("Safari needs an answer") } &&
+              !r.links.types().contains("hostShow") && !r.links.types().contains("closeWindow"),
+              "\(r.links.types()) \(r.session.safariWindows) \(r.session.done.suffix(4))")
+        hostRun { await r.engine.quitAll() }
+        check("the unclaimed Safari window survives quit", r.copy().count == 1 &&
+              r.w.running(bundleId: safariIdentifier).first.map { r.w.appModal[$0.pid] == 817 } == true &&
+              !r.links.types().contains("closeWindow"))
+        for item in library.items().map(\.id) { _ = library.perform("closeTab", ["windowId": 1, "tabId": item]) }
+    }
     func prepare(_ r: Rig, _ setting: String? = nil) -> [String] {
         var lines: [String] = []
         let echo = Diagnostics.echo

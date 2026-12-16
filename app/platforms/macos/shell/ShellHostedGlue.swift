@@ -90,6 +90,9 @@ final class NoHostEngine: HostedEngine {
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? { nil }
     func target(ofWindow number: Int) -> HostTarget? { nil }
     func launchedPid(bundleId: String) -> pid_t? { nil }
+    func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { nil }
+    func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>? { nil }
+    func canCloseRestoredSafari(pid: pid_t) async -> Bool { false }
 }
 
 // The engine as the session sees it: the shell's at the time of each call (it may start after the session is made),
@@ -134,6 +137,9 @@ final class LateHostEngine: HostedEngine {
         return await engine.pressAway(bundleId: bundleId, press)
     }
     func appRuns(bundleId: String) -> Bool? { resolve()?.appRuns(bundleId: bundleId) }
+    func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { resolve()?.ownFullScreenSpaces(bundleId: bundleId) }
+    func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>? { resolve()?.fullScreenSpacesListed(spaces) }
+    func canCloseRestoredSafari(pid: pid_t) async -> Bool { await resolve()?.canCloseRestoredSafari(pid: pid) ?? false }
     var quitting: Bool { resolve()?.quitting ?? false }
     func dragging(_ on: Bool) -> Bool { resolve()?.dragging(on) ?? false }
     func follow(_ placement: HostPlacement) { resolve()?.follow(placement) }

@@ -108,17 +108,31 @@ final class SafariWaker {
         }
         if wokenHeld { releaseWokenSpace() } // (one left open once: released when it's gone)
         guard options.closesRestoredSafariWindows else { return }
-        guard startedRun() != nil else { return }
+        guard let pid = startedRun() else { return }
         // (Each profile's first link of the run noted at the first look that finds it, a window asked of it or not.)
         for p in links.safariProfiles() { _ = firstLink(p) }
         for p in links.safariProfiles() where !session.requesting.contains(p) {
             guard let close = restoredToClose(p) else { continue }
-            note("Safari started by Margin: \(close.count) window(s) it restored from its last session closed")
             closingRestored[p, default: []].formUnion(close)
-            Task { [weak self] in
-                guard let self else { return }
-                for id in close { _ = await self.links.request(profile: p, "closeWindow", ["windowId": id]) }
+            Task { [weak self] in await self?.closeRestoredWindows(close, profile: p, pid: pid) }
+        }
+    }
+
+    // Either the poll or the link can win the first snapshot. A question may
+    // belong to a restored window. Leave it in place, including on an unreadable
+    // check. Never replay the close on a later link or a reused window id.
+    private func closeRestoredWindows(_ ids: [Int], profile p: String, pid: pid_t) async {
+        for id in ids {
+            let safe = await engine.canCloseRestoredSafari(pid: pid)
+            guard startedRun() == pid, closingRestored[p]?.contains(id) == true else { return }
+            guard safe, let epoch = firstEpoch[p], epoch == links.linkEpoch(of: p),
+                  !session.made_.contains(id), !session.safariWindows.values.contains(id),
+                  wokenByMenu[p]?.contains(id) != true else {
+                closingRestored[p] = nil
+                note("Safari's restored window left alone: its launch, link or dialog state changed")
+                return
             }
+            _ = await links.request(profile: p, "closeWindow", ["windowId": id])
         }
     }
 
@@ -168,12 +182,14 @@ final class SafariWaker {
         guard startedRun() == pid else { return }
         if let close = restoredToClose(p) {
             closingRestored[p, default: []].formUnion(close)
-            for id in close { _ = await links.request(profile: p, "closeWindow", ["windowId": id]) }
+            await closeRestoredWindows(close, profile: p, pid: pid)
         }
         guard let closing = closingRestored[p], !closing.isEmpty else { return }
         let left = { max(0, self.options.restoredWait - (self.now() - started)) }
-        let gone = await session.wait(left()) { Set(self.links.windowIds(of: p)).isDisjoint(with: closing) }
-        guard startedRun() == pid else { return }
+        let gone = await session.wait(left()) {
+            self.closingRestored[p] == nil || Set(self.links.windowIds(of: p)).isDisjoint(with: closing)
+        }
+        guard startedRun() == pid, closingRestored[p] != nil else { return }
         // macOS can finish creating a restored Space *during* the close.
         // A new window opened there would lose its Space a moment later.
         spaces.formUnion(engine.ownFullScreenSpaces(bundleId: bundle) ?? [])
