@@ -475,8 +475,10 @@ final class FakeHostWorld: HostSystem {
     var laidOutToolbar: Set<Int> = []
     var transparentWindows: Set<Int> = []
     var associationReads: [Int] = []
+    var readGroup: ((Int) -> [Int]?)?
     func associatedWindows(_ window: Int) -> [Int]? {
         associationReads.append(window)
+        if let readGroup { return readGroup(window) }
         if let owner = toolbarHost(window) { return [window, owner] }
         return [window]
     }
@@ -1945,6 +1947,44 @@ func hostTests() {
               w.shows(n) && w.bounds(window: n) == page && e.shown == textEdit.id && w.otherCurrent == 701, "\(w.calls)")
         hostRun { await e.quitAll() }
         check("the windowed fallback remembers the first frame", w.frameAtQuit["com.apple.TextEdit"] == remoteFrame, "\(w.calls)")
+    }
+    for state in ["settled", "missing", "grouped", "prompt", "selection", "moved", "cancelled", "reused pid"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        var wanted = true
+        var reads = 0
+        w.onStartedWindow = { [unowned w] n in
+            w.restoreOnOtherDisplay(n, overFullScreen: false)
+            w.readGroup = { [unowned w] number in
+                guard number == n else { return [number] }
+                reads += 1
+                if state == "grouped" { return [n, 808] }
+                if reads > 1 { return state == "missing" ? nil : [n] }
+                w.onClock = { [unowned w] in
+                    w.onClock = nil
+                    if state == "prompt" { w.sheetOn[n] = 808 }
+                    if state == "selection" { w.current = 999 }
+                    if state == "moved" { w.wins[n]?.frame = remoteFrame.offsetBy(dx: 30, dy: 0) }
+                    if state == "cancelled" { wanted = false }
+                    if state == "reused pid", let p = w.wins[n]?.pid { w.apps[p]?.launchedAt = 2_000_001 }
+                }
+                return nil
+            }
+        }
+        let result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, wanted: { wanted }) }
+        w.readGroup = nil
+        if state == "settled" {
+            check("a delayed group read permits one position change before full screen",
+                  reads >= 2 && result == .shown(textEdit.id, placed: true) &&
+                  w.calls.filter { $0.hasPrefix("frame ") && $0.hasSuffix("(moved)") }.count == 1, "\(w.calls)")
+            hostRun { await e.quitAll() }
+        } else {
+            check("a cross-display recheck stops without a write (\(state))",
+                  reads >= 1 && reads <= 4 && (state != "grouped" || reads == 1) && (state != "missing" || reads > 1) &&
+                  e.shown == nil && !w.calls.contains { $0.hasPrefix("frame ") || $0.hasPrefix("fullScreen ") || $0.hasPrefix("current ") },
+                  "\(reads) reads, \(w.calls)")
+        }
     }
     for blocked in ["shared", "tile", "unknown owner", "display changed", "outside", "sheet"] {
         let (w, e, _) = nativePair()

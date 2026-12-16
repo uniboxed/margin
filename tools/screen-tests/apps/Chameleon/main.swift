@@ -139,11 +139,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         kinds[ObjectIdentifier(w)] = kind
         NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: w, queue: .main) { [weak self] _ in self?.occlusion(w) }
         if let exact { w.setFrame(exact, display: false) }
-        if let start, start.contains(CGPoint(x: w.frame.midX, y: w.frame.midY)) {
-            clog("first document on display 2")
-        }
+        // Adding a toolbar can constrain the initial content rect to the
+        // main display. Place the finished window before ordering it in.
+        if start != nil { w.setFrame(appKit(topLeft), display: false) }
         clog("window made \(w.windowNumber) kind \(kind.rawValue) frame \(r(topLeft)) subrole \(w.accessibilitySubrole()?.rawValue ?? "-") fullScreenable \(!refusesFullScreen || choseDocument) resizable \(style.contains(.resizable)) min \(Int(w.minSize.width))x\(Int(w.minSize.height)) minFullScreen \(Int(w.minFullScreenContentSize.width))x\(Int(w.minFullScreenContentSize.height))")
         if order { show(w) }
+        if let start, w.isVisible, start.contains(CGPoint(x: w.frame.midX, y: w.frame.midY)) {
+            clog("first document on display 2, ordered frame \(r(w.frame))")
+        }
         return w
     }
     func show(_ w: NSWindow) {

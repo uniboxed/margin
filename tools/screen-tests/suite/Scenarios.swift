@@ -282,18 +282,25 @@ let behaviourSetup = Scenario(name: "setup", title: "Margin open, Chameleon 1 ho
 
 // Start and end with only the plain app. Check the selected window after a
 // middle document goes away, then switch both ways between the survivors.
-let switchThree = Scenario(name: "switch-three", title: "Three apps, system selection and a background close", copies: [1, 2, 3], steps: [
-  .selectedCopy(1), .setSwitches(2, [:]), .setSwitches(3, [:]),
-  .host(.copy(2)), .selectedCopy(2),
-  .host(.copy(3)), .selectedCopy(3),
-  // The two system selections skip together on the shared-Space route.
-  .selectDocument(from: 3, to: 2), .selectDocument(from: 2, to: 3),
-  .show(.copy(1), maxMs: nil), .selectedCopy(1),
-  .closeParked(2, shown: 1), .selectedCopy(1),
-  .show(.copy(3), maxMs: nil), .selectedCopy(3),
-  .show(.copy(1), maxMs: nil), .selectedCopy(1),
-  .closeParked(3, shown: 1), .selectedCopy(1),
-], estimate: 110)
+func switchThree(otherDisplay: Bool = false) -> Scenario {
+  var steps: [Step] = [
+    .selectedCopy(1), .setSwitches(2, [:]), .setSwitches(3, otherDisplay ? ["otherDisplay": "YES"] : [:]),
+    .host(.copy(2)), .selectedCopy(2), .host(.copy(3)),
+  ]
+  if otherDisplay { steps.append(.expect(.said(3, "first document on display 2"))) }
+  steps += [
+    .selectedCopy(3),
+    // The two system selections skip together on the shared-Space route.
+    .selectDocument(from: 3, to: 2), .selectDocument(from: 2, to: 3),
+    .show(.copy(1), maxMs: nil), .selectedCopy(1),
+    .closeParked(2, shown: 1), .selectedCopy(1),
+    .show(.copy(3), maxMs: nil), .selectedCopy(3),
+    .show(.copy(1), maxMs: nil), .selectedCopy(1),
+    .closeParked(3, shown: 1), .selectedCopy(1),
+  ]
+  return Scenario(name: otherDisplay ? "switch-displays" : "switch-three",
+                  title: "Three apps, system selection and a background close", copies: [1, 2, 3], steps: steps, estimate: 110)
+}
 
 // ---- the person's own apps (opt-in) ----
 func realAppsScenario(_ apps: [RealApp]) -> Scenario {
@@ -551,7 +558,8 @@ let asksMarginQuitScenario = asksScenario("asks-margin-quit", "(d) Margin's quit
 func parts(realApps withReal: Bool, twoDisplays: Bool = false) -> [Part] {
   // Never put a test window on a second display during the ordinary suite.
   if twoDisplays {
-    return [Part(name: "app-displays", scenarios: [behaviourSetup] + behaviours.filter { $0.name == "restore-display" }, realApps: false)]
+    return [Part(name: "app-displays", scenarios: [behaviourSetup, switchThree(otherDisplay: true)] +
+      behaviours.filter { $0.name == "restore-display" }, realApps: false)]
   }
   var out = [Part(name: "core", scenarios: [core], realApps: false)]
   // (As many parts as 6 minutes each need, in order: room under the 10-minute limit for slow log reads.)
@@ -568,7 +576,7 @@ func parts(realApps withReal: Bool, twoDisplays: Bool = false) -> [Part] {
   let launches = startup.map { name in behaviours.first { $0.name == name }! }
   out.append(Part(name: "app-question", scenarios: [asksLaunch], realApps: false))
   out.append(Part(name: "app-startup", scenarios: [behaviourSetup] + launches, realApps: false))
-  out.append(Part(name: "app-switching", scenarios: [behaviourSetup, switchThree] + switching, realApps: false))
+  out.append(Part(name: "app-switching", scenarios: [behaviourSetup, switchThree()] + switching, realApps: false))
   out.append(Part(name: "live-resize", scenarios: [liveResize], realApps: false))
   out.append(Part(name: "live-resize-crash", scenarios: [liveResizeCrash], realApps: false))
   out.append(Part(name: "live-resize-min", scenarios: [liveResizeMin], realApps: false))

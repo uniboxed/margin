@@ -4903,13 +4903,26 @@ final class HostEngine {
         return app
     }
 
-    private func soleDocument(_ app: HostApp) async -> HostWindow? {
+    private enum DocumentCheck {
+        case verified(HostWindow)
+        case unavailable(String)
+        case refused(String)
+    }
+
+    private func checkDocument(_ app: HostApp) async -> DocumentCheck {
         let pid = app.pid
-        guard app.identifies(sys.app(pid: pid)), let windows = await sys.windows(pid: pid),
-              windows.count == 1, let window = windows.first, !window.modal, !window.minimized, !window.fullScreen,
-              await sys.asking(pid: pid, window: window.number) == false,
-              await accountedWindows(pid, known: [window.number]),
-              app.identifies(sys.app(pid: pid)), sys.windowOwner(window.number) == pid else { return nil }
+        guard app.identifies(sys.app(pid: pid)) else { return .refused("launch changed") }
+        guard let windows = await sys.windows(pid: pid), let window = windows.first else { return .unavailable("document list") }
+        guard windows.count == 1, !window.modal, !window.minimized, !window.fullScreen else { return .refused("document state") }
+        guard let asking = await sys.asking(pid: pid, window: window.number) else { return .unavailable("prompt status") }
+        guard !asking else { return .refused("prompt") }
+        guard await accountedWindows(pid, known: [window.number]) else { return .refused("unaccounted windows") }
+        guard app.identifies(sys.app(pid: pid)), sys.windowOwner(window.number) == pid else { return .refused("owner changed") }
+        return .verified(window)
+    }
+
+    private func soleDocument(_ app: HostApp) async -> HostWindow? {
+        guard case let .verified(window) = await checkDocument(app) else { return nil }
         return window
     }
 
@@ -5908,17 +5921,41 @@ final class HostEngine {
         if !desktop && guestSpace(host, [source]) != nil { return true }
         guard let home = sys.desktop(onDisplayOf: source), let here = sys.desktop(onDisplayOf: target.space) else { return false }
         if home == here { return true }
-        guard !area.isEmpty, !original.isEmpty, wanted(), !sys.screenAway(),
-              let window = await soleDocument(app), window.number == n,
-              let info = await sys.window(pid: pid, number: n), info.number == n,
-              !info.modal, !info.minimized, !info.fullScreen,
-              info.canFullScreen || info.zoomable || info.role == "AXWindow/AXStandardWindow",
-              wanted(), !sys.screenAway(), sys.currentSpace(onDisplayOf: target.space) == target.space,
-              sys.desktop(onDisplayOf: source) == home, sys.desktop(onDisplayOf: target.space) == here,
-              sys.orderedIn(window: n) == true, sys.isHidden(pid: pid) == false, sys.bounds(window: n) == original,
-              sys.associatedWindows(n) == [n], launchSource(n, pid: pid, in: target) == source else {
-            Diagnostics.note("host: \(host.id): could not verify launch window \(n) in Space \(source) for display change to \(target.space)")
-            return false
+        guard !area.isEmpty, !original.isEmpty else { return false }
+        func checkMove() async -> DocumentCheck {
+            guard wanted(), !sys.screenAway() else { return .refused("selection changed") }
+            let document = await checkDocument(app)
+            guard case let .verified(window) = document else { return document }
+            guard window.number == n else { return .refused("document changed") }
+            guard let info = await sys.window(pid: pid, number: n) else { return .unavailable("window details") }
+            guard info.number == n, !info.modal, !info.minimized, !info.fullScreen,
+                  info.canFullScreen || info.zoomable || info.role == "AXWindow/AXStandardWindow" else { return .refused("window state") }
+            guard wanted(), !sys.screenAway(), placement.area == area else { return .refused("destination changed") }
+            guard sys.currentSpace(onDisplayOf: target.space) == target.space,
+                  sys.desktop(onDisplayOf: source) == home, sys.desktop(onDisplayOf: target.space) == here,
+                  launchSource(n, pid: pid, in: target) == source else { return .refused("Space changed") }
+            guard let ordered = sys.orderedIn(window: n), let hidden = sys.isHidden(pid: pid),
+                  let frame = sys.bounds(window: n) else { return .unavailable("window visibility") }
+            guard ordered, !hidden, frame == original else { return .refused("visibility or frame changed") }
+            guard let group = sys.associatedWindows(n) else { return .unavailable("window group") }
+            guard group == [n] else { return .refused("grouped window") }
+            return document
+        }
+        // The initial Space membership can arrive before AX or the window
+        // group. Repeat only missing reads, never a move or a known refusal.
+        let deadline = sys.now() + min(options.unhideWait, 3 * options.lookEvery)
+        var retries = 0
+        verification: while true {
+            switch await checkMove() {
+            case .verified: break verification
+            case .unavailable(let missing) where retries < 3 && sys.now() + options.lookEvery <= deadline:
+                retries += 1
+                Diagnostics.note("host: \(host.id): waiting for \(missing) before moving launch window \(n)")
+                await sys.sleep(options.lookEvery)
+            case .unavailable(let why), .refused(let why):
+                Diagnostics.note("host: \(host.id): could not verify launch window \(n) in Space \(source) for display change to \(target.space) (\(why))")
+                return false
+            }
         }
         host.original = original
         host.originalSpace = desktop ? source : home

@@ -46,10 +46,12 @@ or a missing final list stops the suite after restoration. It never closes an un
   opened again with `--background` if it was running, the starting Space made current and read back (three tries),
   the pointer back, the modifiers checked released.
 - Window-server writes select Margin's Space or restore the starting Space. The app-switching
-  part can also select a live Chameleon document on the display where the test started, after verifying the two
+  and app-displays parts can also select a live Chameleon document on the display where the test started, after verifying the two
   test processes, app-owned tiles, display and starting selection. It never opens the overview.
 - Only `--part app-displays` asks a test document to start on a different display. Use two displays with separate
-  Spaces, Margin on the primary display and an unrelated full-screen window on the second.
+  Spaces, Margin on the primary display and a desktop or an unrelated full-screen window on the second.
+  It opens the third app there with two already hosted, switches among them, closes the parked
+  apps and checks a fresh launch from the other display. Each launch must confirm its initial visible frame.
   Check that the second display keeps its selection and that the test window returns to its
   original position when released. This part is excluded from an ordinary suite run.
 
