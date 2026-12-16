@@ -7,6 +7,30 @@ import Foundation
 
 func marginWindowTests() {
 
+    do {
+        func display(_ ids: [UInt64]) -> DisplaySpaces {
+            DisplaySpaces(display: "main", current: 2,
+                          spaces: ids.map { ManagedSpace(id: $0, type: ManagedSpace.fullScreenType) })
+        }
+        var finishes = 0, reads = 0
+        func done() { finishes += 1 }
+        let future = ProcessInfo.processInfo.systemUptime + 2
+        Shell.finishClosing([], until: future, read: { reads += 1; return nil }, then: done)
+        Shell.finishClosing([4], until: future, read: { [display([2])] }, then: done)
+        Shell.finishClosing([4], until: future, read: { nil }, then: done)
+        Shell.finishClosing([4], until: 0, read: { [display([2, 4])] }, then: done)
+        check("quit: no full-screen base, unrelated Spaces, unreadable list or deadline never hold up exit",
+              finishes == 4 && reads == 0)
+        Shell.finishClosing([4, 6], until: future, read: {
+            reads += 1
+            return [display(reads == 1 ? [2, 6] : [2])]
+        }, then: done)
+        check("quit: wait for the last full-screen base to leave", finishes == 4 && reads == 1)
+        let limit = Date().addingTimeInterval(1)
+        while finishes == 4 && Date() < limit { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        check("quit: finish once as soon as only unrelated Spaces remain", finishes == 5 && reads == 2)
+    }
+
     var slides = LibraryPresentation()
     let first = slides.queue(["x": 320]), second = slides.queue(["x": 400])
     slides.ending = true

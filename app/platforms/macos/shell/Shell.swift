@@ -245,8 +245,45 @@ final class Shell: ExtensionLinkDelegate {
         devHooks?.stop() // DEV-HOOK
         devHooks = nil // DEV-HOOK
         appsStop()
+        let retiring = closingSpaces()
         marginWindows?.closeAll()
-        link.stop(why: "Margin.app quit", then: then)
+        let until = ProcessInfo.processInfo.systemUptime + 1
+        link.stop(why: "Margin.app quit") {
+            guard !retiring.isEmpty, let sky = self.skyLight else { return then() }
+            Self.finishClosing(retiring, until: until, read: {
+                sky.managedDisplaySpaces().flatMap(DisplaySpaces.parse)
+            }, then: then)
+        }
+    }
+
+    // Closing an inactive full-screen base and exiting in the same run-loop
+    // turn can leave its system placeholder behind. Observe only the Spaces
+    // of our own base windows. Never switch, destroy or reclaim a Space here.
+    private func closingSpaces() -> Set<UInt64> {
+        guard !options.harness, let sky = skyLight, let windows = marginWindows,
+              HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
+        else { return [] }
+        let numbers = windows.controllers.compactMap { c -> UInt32? in
+            guard c.isFullScreen, c.window.windowNumber > 0 else { return nil }
+            return UInt32(exactly: c.window.windowNumber)
+        }
+        guard !numbers.isEmpty, let membership = sky.spaces(forWindows: numbers),
+              let rows = sky.managedDisplaySpaces().flatMap(DisplaySpaces.parse) else { return [] }
+        return Set(membership).intersection(rows.flatMap(\.fullScreen))
+    }
+
+    static func finishClosing(_ spaces: Set<UInt64>, until deadline: TimeInterval,
+                              read: @escaping () -> [DisplaySpaces]?, then: @escaping () -> Void) {
+        guard !spaces.isEmpty, let rows = read(), rows.contains(where: { !spaces.isDisjoint(with: $0.fullScreen) })
+        else { return then() }
+        guard ProcessInfo.processInfo.systemUptime < deadline else {
+            Diagnostics.note("Margin quit before its full-screen Space finished closing")
+            return then()
+        }
+        // AppKit can be in its modal termination loop, where timers do not run.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            finishClosing(spaces, until: deadline, read: read, then: then)
+        }
     }
 
     // ---- links ----

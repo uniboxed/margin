@@ -73,7 +73,7 @@ for part in $PARTS; do
   SUMMARIES+=("$part (exit $code): ${line:-$(tail -1 "$log")}")
   [ "$code" = 0 ] || status=1
   # Refused (in use or locked), stopped by the person, aborted: no further part.
-  case "$code" in 3|6|7|64|99) echo "stopping: part $part ended with $code"; break ;; esac
+  case "$code" in 0|1) ;; *) echo "stopping: part $part ended with $code"; break ;; esac
 done
 echo "== summary"
 for s in "${SUMMARIES[@]}"; do echo "  $s"; done

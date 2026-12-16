@@ -2,6 +2,17 @@
 // pluginkit's list), checked by `screen-suite --self-check` against the lines of the real-screen run of 2026-11-17 20:20.
 import Foundation
 
+// A display can have the right total count even when an earlier Space
+// disappeared and a test left a different, ownerless one in its place.
+func newOwnerlessSpaces(since initial: Set<UInt64>, now: [String]) -> [UInt64] {
+  now.compactMap { entry -> UInt64? in
+    guard entry.hasSuffix("/t4/pid-") || entry.hasSuffix("/t4/pid0"),
+          let field = entry.split(separator: "/").first, let id = UInt64(field),
+          id > 0, !initial.contains(id) else { return nil }
+    return id
+  }.sorted()
+}
+
 // The menu bar and Margin can be on either display. Require a unique
 // match for the starting display and the entire test window on it.
 func selectionDisplayMatches(start: String, active: String?, window: CGRect,
@@ -71,6 +82,10 @@ func selfCheck() -> Bool {
     print("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail())")")
     if !ok { failures += 1 }
   }
+  expect("restore: a new empty full-screen Space stops the next part even if the count did not change",
+         newOwnerlessSpaces(since: [1, 2, 3, 4], now: ["1/t0/pid-", "2/t4/pid-", "5/t4/pid-", "6/t4/pid0"]) == [5, 6])
+  expect("restore: leave pre-existing Spaces, desktops and newly occupied Spaces alone",
+         newOwnerlessSpaces(since: [2], now: ["2/t4/pid-", "3/t0/pid-", "4/t4/pid5"]).isEmpty)
   let first = CGRect(x: 0, y: 0, width: 2560, height: 1440)
   let other = CGRect(x: 265, y: -1080, width: 1920, height: 1080)
   let displays = [("first", first), ("second", other)]

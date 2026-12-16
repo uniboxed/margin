@@ -11,6 +11,7 @@ npm run test:screen                           # every Chameleon part (about 30 m
 npm run test:screen -- --part behaviours-2    # one part
 npm run test:screen -- --part app-startup     # first launch, document handoff and toolbar placement
 npm run test:screen -- --part app-switching   # switch three full-screen apps, close one, then repeat with two
+npm run test:screen -- --part app-relaunch    # 27.3 independent Spaces, quit and resume a selected test app
 npm run test:screen -- --part app-displays    # opt in to restoring a test document from display 2 onto display 1
 npm run test:screen -- --part app-question    # a question before the first window
 npm run test:screen -- --real-apps            # adds the part with the person's own apps (opt-in)
@@ -25,6 +26,9 @@ Margin's own log lines); the run's summary at the end. Many behaviour scenarios 
 today's engine: that's the baseline stage 3 (the reconciler) turns green.
 
 ## Safety (check10's rules, all kept)
+
+Each part compares the final Space IDs to the saved starting list. A new ownerless full-screen Space
+or a missing final list stops the suite after restoration. It never closes an unknown Space.
 
 - **Idle gate:** a part starts only if the Mac has been idle for 180 s and isn't locked (refused, exit 3, nothing
   done); before each step it checks 60 s of idle (the suite's own posted events left out, also across parts through

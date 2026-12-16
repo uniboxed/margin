@@ -12,6 +12,7 @@ struct Before: Codable {
   var display: String?
   var pointer: [Double]?
   var mcCount = 0
+  var originalSpaces: Set<UInt64>? // absent in older state files
   var safariPid: Int32?
   var copyDomains: [String: Data] = [:] // a copy's own defaults, if it had any (exported)
   var docked: Data?              // Margin's docked.json (the hosting core's docked.rs) as it was (nil: none): a copy given its Dock icon is remembered there
@@ -40,6 +41,7 @@ func recordBefore(part: String, built: String, realApps apps: [RealApp]) {
   b.display = dispIdent(cid)?.takeRetainedValue() as String?
   b.pointer = CGEvent(source: nil).map { [Double($0.location.x), Double($0.location.y)] }
   b.mcCount = mc().count
+  b.originalSpaces = userSpaces()
   b.safariPid = app("com.apple.Safari")?.processIdentifier
   for c in copies {
     let text = sh("/usr/bin/defaults", ["export", c.id, "-"])
@@ -53,6 +55,7 @@ func recordBefore(part: String, built: String, realApps apps: [RealApp]) {
 
 let restoreLock = NSLock()
 nonisolated(unsafe) var restored = false
+nonisolated(unsafe) var cleanupFailed = false
 // The Space the run started on made current again, read back and asked again (three times at most).
 func backHome(_ why: String) {
   guard let disp = before.display else { return }
@@ -112,7 +115,24 @@ func restore(_ why: String) {
   backHome("after Margin")
   if let p = before.pointer, p.count == 2 { CGWarpMouseCursorPosition(CGPoint(x: p[0], y: p[1])) }
   let held = modsHeld()
-  let after = mc()
+  var after = mc()
+  if let original = before.originalSpaces, !original.isEmpty {
+    // WindowServer can retain an exit animation briefly. Never operate on a
+    // leftover, or use it as the starting state for the next part.
+    if after.isEmpty || !newOwnerlessSpaces(since: original, now: after).isEmpty {
+      spin(3) {
+        after = mc()
+        return !after.isEmpty && newOwnerlessSpaces(since: original, now: after).isEmpty
+      }
+    }
+    let extra = newOwnerlessSpaces(since: original, now: after)
+    if after.isEmpty || !extra.isEmpty {
+      cleanupFailed = true
+      currentScenario = "restore"
+      step("no new ownerless full-screen Space after cleanup", false,
+           after.isEmpty ? "no Space list available" : "inspect the new Space IDs \(extra) before another run")
+    }
+  }
   log("  defaults now: " + marginKeys.map { "\($0) '\(defaultsRead(marginId, $0).prefix(20))'" }.joined(separator: " "))
   log("  test copies: removed \(copies.allSatisfy { !FileManager.default.fileExists(atPath: $0.installed) }), running \(copies.contains { app($0.id) != nil }); modifiers held \(held.isEmpty ? "none" : "0x\(String(held.rawValue, radix: 16)) (NOT let go)")")
   let safariNow = app("com.apple.Safari")?.processIdentifier

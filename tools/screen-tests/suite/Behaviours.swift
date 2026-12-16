@@ -311,7 +311,7 @@ extension Runner {
     if gone { switchCopies[n] = nil }
   }
 
-  private func occupiedSpace(pid: pid_t, document: Int) -> UInt64? {
+  func occupiedSpace(pid: pid_t, document: Int) -> UInt64? {
     let spaces = spacesOf(document)
     guard spaces.count == 1, let space = spaces.first, space != marginSpace,
           displaySpaces(containing: marginSpace).contains(where: { $0.id == space && $0.type == 4 && $0.pid == Int(pid) }),

@@ -586,6 +586,12 @@ final class Runner {
     spin(2)
     spin(6) { copies.allSatisfy { app($0.id) == nil } } // (Margin's quit quits the apps it started)
     guard copyApp(n) == nil else { restore("Chameleon \(n) was still running after Margin's quit"); exit(10) }
+    let left = fullScreenSpaces().subtracting(startFullScreen)
+    guard left.isEmpty else {
+      step("the first quit released its full-screen Spaces", false, "new Spaces \(left.sorted())")
+      restore("a new Space remained before relaunch")
+      exit(7)
+    }
     let lastBefore = said("the item it showed last (").count, emptyBefore = said(": page empty").count, launcherBefore = said("its launcher in the page area again").count
     let loadingBefore = said(": page loading").count, shownBefore = said(": page shown").count
     sh("/usr/bin/defaults", ["delete", marginId, "MarginResumeLast"]) // (on, as Margin ships; MarginPrepareBrowser stays NO)
@@ -599,9 +605,32 @@ final class Runner {
     spin(20) { f2 = front(); return word(f2, "full screen") == "true" && word(f2, "page") == "shown" }
     spin(1.0)
     let pane = copyApp(n)
-    let space2 = (win(baseN) ?? big(m2.processIdentifier)).flatMap { spacesOf($0.n).first } ?? 0
+    // The visible window can be the panel in the guest's Space. The hidden
+    // base must still be the new Margin process's own window.
+    let base = windowsOf(m2.processIdentifier).first { $0.n == baseN }
+    let space2 = base?.spaces.count == 1 ? base?.spaces.first ?? 0 : 0
     let placed = pane.flatMap { placedWindow($0.processIdentifier) }
     let over = pane.flatMap { above(m2.processIdentifier, $0.processIdentifier) }
+    if before.part == "app-relaunch" {
+      // Exercise the independent route separately from core's one-Space check.
+      marginSpace = space2
+      guard let base, let pane, let placed, let panel = win(panelN), panel.pid == m2.processIdentifier,
+            let doc = documentSpace, space2 != 0, !startFullScreen.contains(space2),
+            documentWindow == placed.n, placed.on, active(cid) == doc,
+            occupiedSpace(pid: pane.processIdentifier, document: placed.n) == doc,
+            spacesOf(panel.n) == [doc], let page = pageNow()?.0 else {
+        step("relaunch into an occupied document Space", false, "base \(space2), document \(String(describing: documentSpace))")
+        return
+      }
+      marginWindow = Win(n: base.n, pid: m2.processIdentifier, layer: base.layer, r: base.r, alpha: base.alpha)
+      let desired = evaluate(Desired(target: .copy(n)), page: page)
+      step("relaunch preserves the selected document, controls and frame",
+           desired.ok && over?.ok == true && word(f2, "page") == "shown" &&
+             said("the item it showed last (").count == lastBefore + 1 &&
+             said(": page empty").count == emptyBefore && said(": page shown").count > shownBefore,
+           "shell \(space2), document \(doc), \(desired.why)")
+      return
+    }
     step("R Margin opened again: the item it showed last (Chameleon \(n)) shown again by itself, the page card loading from the start and never the launcher, then shown; on screen in Margin's Space only, under Margin's window; Margin in full screen",
          said("the item it showed last (").count == lastBefore + 1 && said(": page empty").count == emptyBefore && said("its launcher in the page area again").count == launcherBefore
            && said(": page loading").count > loadingBefore && said(": page shown").count > shownBefore && word(f2, "page") == "shown" && word(f2, "full screen") == "true"

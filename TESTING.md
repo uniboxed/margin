@@ -231,6 +231,10 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ### Following native full-screen apps on Mac
 
+- [ ] On macOS 27.3 or later run `npm run test:screen -- --part app-relaunch` on an idle Mac.
+  The first quit should release the shell and test document. On relaunch check that
+  the test app and controls come back together. After the second quit compare the
+  starting Space lists and selections on both displays and check for placeholders.
 - [ ] On macOS 27.3 or later run `npm run test:screen -- --part app-switching` on an idle Mac.
   Check that three Chameleon documents occupy separate Spaces and selecting each one
   brings its exact tab and the controls together, with the app still receiving keys.

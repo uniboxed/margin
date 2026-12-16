@@ -50,6 +50,9 @@ final class MarginWindow: NSWindow {
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
         title = "Margin"
+        // The session restores its own window and selected item. AppKit must
+        // not reserve another full-screen slot for the previous base window.
+        isRestorable = false
         // (Clear: it draws nothing; its panel draws Margin's UI, filled everywhere but the hole. Not opaque to AppKit.)
         isOpaque = false
         backgroundColor = .clear

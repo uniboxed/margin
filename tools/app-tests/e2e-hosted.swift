@@ -89,6 +89,7 @@ func hostedScenario() async {
     [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { w.window.standardWindowButton($0) }
   }
   check("a windowed launch keeps the three standard controls", buttons(c).count == 3 && buttons(c).allSatisfy { !$0.isHidden })
+  check("only Margin's session restores the base window", !c.window.isRestorable)
   var published: [CGRect?] = []
   c.window.onPageRectChange = { published.append($0) }
   check("its window off every display, not key, the app not active",

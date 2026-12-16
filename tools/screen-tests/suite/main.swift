@@ -20,7 +20,11 @@ statePath = buildDir + "/state.json"
 handoffPath = buildDir + "/handoff.json"
 builtApps = value("--apps") ?? buildDir + "/apps.noindex" // (a .noindex folder: Spotlight never lists the copies)
 let builtMargin = value("--margin") ?? ""
-let allParts = parts(realApps: withReal, twoDisplays: value("--part") == "app-displays")
+let allParts = value("--part") == "app-relaunch" ? [
+  Part(name: "app-relaunch", scenarios: [behaviourSetup,
+    Scenario(name: "resume-hosted", title: "Quit twice with a full-screen test document selected",
+             copies: [1], steps: [.relaunch(1)], estimate: 70)], realApps: false)
+] : parts(realApps: withReal, twoDisplays: value("--part") == "app-displays")
 
 if args.contains("--list-parts") { for p in allParts { print(p.name) }; exit(0) }
 // The verdict rules that need no screen (Verdicts.swift), against lines of real runs: nothing touched.
@@ -68,7 +72,7 @@ if args.contains("--restore") {
   guard let b = loadState() else { print("no state file at \(statePath): nothing to put back"); exit(0) }
   before = b
   restore("--restore, from \(statePath)")
-  exit(0)
+  exit(cleanupFailed ? 7 : 0)
 }
 
 // ---- a part ----
@@ -122,4 +126,5 @@ for s in part.scenarios {
   for st in s.steps { runner.run(st) }
 }
 restore("done")
+if cleanupFailed { exit(7) }
 exit(results.contains { $0.ok == false } ? 1 : 0)
