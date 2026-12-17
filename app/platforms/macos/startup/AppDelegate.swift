@@ -22,6 +22,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // The app, as AppKit's own main would start it (the storyboard makes this delegate).
     static func main() {
+        // (Started by Margin to take leftover full-screen Spaces over: that alone, then it exits. SpaceSweep.swift.)
+        SpaceSweep.runIfAsked()
         StartTrace.mark("Margin's own code runs")
         // LaunchServices can inherit the environment of the tool that opened
         // Margin. In an Electron GUI this flag runs the command-line runtime

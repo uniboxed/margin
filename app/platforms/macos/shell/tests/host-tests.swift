@@ -1373,6 +1373,14 @@ final class FakeHostWorld: HostSystem {
         noteListing()
         return true
     }
+    // (The helper's run: each Space it's given leaves the list, as the window manager removes it when the helper exits.)
+    func sweepSpaces(_ spaces: [UInt64]) async -> Bool {
+        calls.append("sweep \(spaces.map(String.init).joined(separator: ","))")
+        guard !fail.contains("sweep") else { return false }
+        for space in spaces { tiles[space] = nil; owner[space] = nil }
+        noteListing()
+        return true
+    }
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool {
         calls.append("reserve \(edges.text)")
         if let old = reservation[space], old.left + old.right != edges.left + edges.right,

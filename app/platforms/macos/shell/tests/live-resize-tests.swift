@@ -425,6 +425,67 @@ func liveResizeTests() {
               w.tiles[alive] != nil && w.tiles[theirs] != nil && !w.calls.contains("destroy \(alive)") && !w.calls.contains("destroy \(theirs)"), "\(w.calls.suffix(10))")
     }
 
+    // ---- 27.3: the same leftovers handed to the helper (SpaceSweep.swift); nothing sent to the window manager, the shown
+    // one and a Space with a live window kept ----
+    do {
+        let (w, e, _) = world()
+        _ = open(e, textEdit)
+        let edit = window(w, "com.apple.TextEdit")
+        let dead: UInt64 = 8001, alive: UInt64 = 8002, theirs: UInt64 = 8003, shown: UInt64 = 8004, empty: UInt64 = 8005
+        w.tiles[dead] = [8101]
+        w.tileWindow[8101] = 99101
+        w.placeholders.insert(8101)
+        w.tiles[alive] = [8201]
+        w.tileWindow[8201] = edit
+        w.tiles[theirs] = [8301]
+        w.theirSpaces.insert(theirs)
+        w.tiles[shown] = [8401]
+        w.tileWindow[8401] = 99401
+        w.tiles[empty] = []
+        w.otherDisplay.insert(shown)
+        w.otherCurrent = shown
+        let again = HostEngine(system: w, marker: nil, pid: 2)
+        again.options.privateRetire = 0
+        again.options.processPlacement = true
+        let m = w.calls.count
+        _ = hostRun { await again.recover(); return true }
+        let after = Array(w.calls[m...])
+        check("dead Spaces (27.3): the leftovers with no live window, not shown, go to the helper in one run and are gone",
+              after.contains("sweep \(dead),\(empty)") && w.tiles[dead] == nil && w.tiles[empty] == nil, "\(after)")
+        check("dead Spaces (27.3): no destroy or tile destroy is sent, and the shown one, a live window's and the person's own are kept",
+              !after.contains { $0.hasPrefix("destroy") } && w.tiles[alive] != nil && w.tiles[theirs] != nil && w.tiles[shown] != nil
+              && !after.contains { $0.hasPrefix("current") }, "\(after)")
+    }
+    do {
+        let (w, _, _) = world()
+        let dead: UInt64 = 8001
+        w.tiles[dead] = [8101]
+        w.tileWindow[8101] = 99101
+        let clean = HostEngine(system: w, marker: nil, pid: 2)
+        clean.options.privateRetire = 0
+        _ = hostRun { await clean.sweepAtLaunch(); return true }
+        check("dead Spaces: after a clean quit (no marker) 27.2 sweeps nothing at launch", w.tiles[dead] != nil && !w.calls.contains { $0.hasPrefix("sweep") || $0.hasPrefix("destroy") }, "\(w.calls.suffix(5))")
+        clean.options.processPlacement = true
+        _ = hostRun { await clean.sweepAtLaunch(); return true }
+        check("dead Spaces (27.3): after a clean quit (no marker) the leftovers are swept at launch too", w.tiles[dead] == nil && w.calls.contains("sweep \(dead)"), "\(w.calls.suffix(5))")
+    }
+    do {
+        let (w, _, _) = world()
+        let dead: UInt64 = 8001
+        w.tiles[dead] = [8101]
+        w.tileWindow[8101] = 99101
+        w.fail.insert("sweep")
+        let again = HostEngine(system: w, marker: nil, pid: 2)
+        again.options.privateRetire = 0
+        again.options.processPlacement = true
+        again.options.destroyWait = 0.05
+        let (l, restore) = listen()
+        _ = hostRun { await again.recover(); return true }
+        restore()
+        check("dead Spaces (27.3): a sweep that doesn't run leaves the Space listed and says so",
+              w.tiles[dead] != nil && l.all.contains { $0.contains("0 of 1 removed") && $0.contains("still listed \(dead)") && $0.contains("didn't finish") }, "\(l.all.filter { $0.contains("leftover") })")
+    }
+
     // ---- the fallback: no tiles, a limit that doesn't take, a rect that doesn't take: today's way, said once ----
     do {
         let (w, e, _) = world(tiles: false)

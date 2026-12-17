@@ -68,7 +68,8 @@ extension Shell {
             engine.options.directTiles = false
             Diagnostics.note("host: tiles off (MarginTiles is NO): hosted windows are plain members of Margin's Space")
         }
-        if hasMarker { Task { await engine.recover() } }
+        // (No marker: a clean quit before. On 27.3 the leftover full-screen Spaces macOS kept are still swept.)
+        if hasMarker { Task { await engine.recover() } } else { Task { await engine.sweepAtLaunch() } }
         engine.onEvent = { event in Diagnostics.note("host: event \(event)") }
         host = engine
         if let session = hosted { wire(engine, to: session); prepareBrowserOnce() } // (Margin's window was opened first)

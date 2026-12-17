@@ -111,6 +111,11 @@ struct GroupCalls {
     // is confirmed. AppKit can then retire the Space by closing that window.
     func companion(shell: Int, joining source: UInt64?) -> NSWindow? {
         guard let screen = NSApp.window(withWindowNumber: shell)?.screen else { return nil }
+        return companion(on: screen, joining: source)
+    }
+
+    // The same window on a given display (SpaceSweep.swift: a helper with no window of Margin's).
+    func companion(on screen: NSScreen, joining source: UInt64?) -> NSWindow? {
         let rect = CGRect(x: screen.frame.minX + 65, y: screen.frame.minY + 65, width: 590, height: 490)
         let w = NSWindow(contentRect: rect, styleMask: [.titled, .resizable, .closable, .fullSizeContentView],
                          backing: .buffered, defer: false)

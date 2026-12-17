@@ -242,6 +242,9 @@ protocol HostSystem: AnyObject {
 
     // ---- a full-screen Space's edges, and its destroy ----
     func destroyFullScreenSpace(_ space: UInt64) -> Bool
+    // 27.3: leftover full-screen Spaces taken over by a short-lived helper process that then exits (SpaceSweep.swift).
+    // True: it ran and took each over; the caller reads which are gone.
+    func sweepSpaces(_ spaces: [UInt64]) async -> Bool
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool
     func reserved(space: UInt64) -> SlotEdges?
 
@@ -366,6 +369,7 @@ extension HostSystem {
     func unwatchChrome(pid: pid_t) {}
     // (A stand-in that doesn't play it: unread.)
     func unownedFullScreenSpaces() -> [UInt64]? { nil }
+    func sweepSpaces(_ spaces: [UInt64]) async -> Bool { false }
     func windowOwner(_ window: Int) -> pid_t? { nil }
     func pointer() -> CGPoint? { nil }
     // (A stand-in that doesn't play it: none.)
@@ -1533,6 +1537,25 @@ final class RealHostSystem: HostSystem {
     }
 
     func destroyFullScreenSpace(_ space: UInt64) -> Bool { calls.destroyFullScreenSpace(space) }
+    func sweepSpaces(_ spaces: [UInt64]) async -> Bool {
+        guard !PrivateCalls.inTests, !spaces.isEmpty, let executable = Bundle.main.executableURL else { return false }
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = SpaceSweep.arguments(spaces)
+        // (GroupCalls' calls are resolved only with this set; an `open` from a shell can leave LSEnvironment's out.)
+        process.environment = ProcessInfo.processInfo.environment.merging(["MARGIN_SINGLE_SPACE": "1"]) { _, new in new }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        return await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+            process.terminationHandler = { c.resume(returning: $0.terminationReason == .exit && $0.terminationStatus == 0) }
+            do { try process.run() } catch {
+                process.terminationHandler = nil
+                return c.resume(returning: false)
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + SpaceSweep.runWait) { if process.isRunning { process.terminate() } }
+        }
+    }
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool { slots.reserve(edges, space: space) }
     func reserved(space: UInt64) -> SlotEdges? { slots.reserved(space: space) }
 

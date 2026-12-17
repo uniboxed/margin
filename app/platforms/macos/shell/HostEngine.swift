@@ -3598,6 +3598,12 @@ final class HostEngine {
         others?(number)
     }
 
+    // At launch after a clean quit (no marker): on 27.3 only, the leftover full-screen Spaces swept (destroyDeadSpaces).
+    func sweepAtLaunch() async {
+        guard options.processPlacement else { return }
+        await serial { await self.destroyDeadSpaces("at launch") }
+    }
+
     // At launch, before anything is hosted: a crashed Margin's windows given back, its apps quit, its Spaces given back.
     func recover() async {
         await serial {
@@ -6204,7 +6210,11 @@ final class HostEngine {
                 host.directHome = nil
                 return true
             }
-            guard answer == false, !asking(host), alone(), ownsWindow(host), !sys.screenAway() else { return false }
+            guard answer == false, !asking(host), alone(), ownsWindow(host), !sys.screenAway() else {
+                // (Left full screen in the spare: say which read stopped it. 2026-12-17: the App Store left so at a quit.)
+                Diagnostics.warn("host: \(host.id) return left in \(spare): question \(answer.map { "\($0)" } ?? "unread"), asking \(asking(host)), alone \(alone()), its window \(ownsWindow(host)), screen away \(sys.screenAway())")
+                return false
+            }
             let sent = await setFullScreen(host, false)
             guard await wait(3, every: options.lookEvery, { returned() }) else {
                 Diagnostics.warn("host: \(host.id) return exit \(sent) unconfirmed, membership \(sys.spaces(window: d.document) ?? []), tiles \(sys.tiles(of: spare) ?? [])")
@@ -11981,9 +11991,20 @@ final class HostEngine {
     private func destroyDeadSpaces(_ when: String) async {
         guard let unowned = sys.unownedFullScreenSpaces(), !unowned.isEmpty else { return }
         // On 27.3 WindowManager rejects another process's bridged destroy and the window server ignores a direct one:
-        // nothing is sent, the Desktop isn't switched to, and a Space macOS removes on its own isn't claimed.
+        // the leftovers are handed to the helper (SpaceSweep.swift), which takes each over and exits. Never one shown on
+        // its display (the Desktop isn't switched to), never Margin's own or a host's, never one with a live window.
         if options.processPlacement {
-            Diagnostics.note("host: unowned full-screen Spaces \(when): \(unowned.sorted().map(String.init).joined(separator: ", ")) left to macOS (a destroy is refused on this system)")
+            let ours = Set([marginSpace] + hosts.values.compactMap(\.fullScreenSpace) + Array(ownSpaces))
+            let dead = unowned.sorted().filter { space in
+                !ours.contains(space) && sys.currentSpace(onDisplayOf: space) != space &&
+                    !(sys.tiles(of: space) ?? []).contains { liveWindow(sys.tileWindow($0)) }
+            }
+            guard !dead.isEmpty else { return }
+            let ran = await sys.sweepSpaces(dead)
+            var removed: [UInt64] = []
+            for space in dead where await wait(options.destroyWait, { self.sys.spaceExists(space) == false }) { removed.append(space) }
+            let kept = dead.filter { !removed.contains($0) }
+            Diagnostics.note("host: leftover full-screen Spaces \(when): \(removed.count) of \(dead.count) removed (\(removed.map(String.init).joined(separator: ", ")))\(kept.isEmpty ? "" : "; still listed \(kept.map(String.init).joined(separator: ", "))")\(ran ? "" : " (the sweep didn't finish)")")
             return
         }
         let ours = Set([marginSpace] + hosts.values.compactMap(\.fullScreenSpace) + Array(ownSpaces))
