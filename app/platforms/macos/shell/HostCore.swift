@@ -805,7 +805,12 @@ nonisolated extension WindowPlace {
 
 nonisolated extension ServerWindow {
     var coreJSON: [String: Any] {
-        ["number": number, "pid": Int(pid), "layer": layer, "bounds": bounds.coreJSON, "onScreen": onScreen, "alpha": alpha, "order": order]
+        // A transient window with a non-finite frame or alpha must not
+        // invalidate the entire snapshot. Keep its identity and stacking
+        // order, but never select an unreadable frame as a document.
+        let valid = bounds.minX.isFinite && bounds.minY.isFinite && bounds.width.isFinite && bounds.height.isFinite
+        return ["number": number, "pid": Int(pid), "layer": layer, "bounds": (valid ? bounds : .zero).coreJSON,
+                "onScreen": onScreen, "alpha": alpha.isFinite ? alpha : 0, "order": order]
     }
 }
 

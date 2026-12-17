@@ -62,7 +62,8 @@ final class FullScreenGroup {
 
         init?(_ placement: HostPlacement, guests: Int) {
             var input = placement.margin, layout = MarginGroupLayout()
-            guard (1...5).contains(guests), margin_layout_group(&input, UInt32(guests), Double(FullScreenGroup.baseWidth), &layout) else { return nil }
+            guard let count = UInt32(exactly: guests), count > 0,
+                  margin_layout_group(&input, count, Double(FullScreenGroup.baseWidth), &layout) else { return nil }
             let e = layout.reserved
             edges = SlotEdges(left: e.left, right: e.right, top: e.top, bottom: e.bottom)
             spacing = CGSize(width: layout.spacing, height: 0)
@@ -85,6 +86,16 @@ final class FullScreenGroup {
     private let system: HostSystem
     private let baseID: String
     private let spaceID: String
+    // The native pair already has room for the first document. Retain
+    // verified headroom across removals until the last document leaves.
+    private(set) var capacity = 2
+
+    func confirmCapacity(_ count: Int) -> Bool {
+        guard count >= capacity, system.maxTiles(of: space) == count else { return false }
+        capacity = count
+        return true
+    }
+
     private(set) var members: [UInt64: Member] = [:]
     private(set) var adjacent: UInt64?
     private(set) var applied: Plan?

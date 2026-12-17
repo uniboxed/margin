@@ -1923,14 +1923,14 @@ func hostTests() {
     }
     // Exercise actual admission, parking and close through HostEngine. The
     // window server side models a companion and the full-screen divider.
-    func groupedWorld(staleSplit: Bool = false) -> (FakeHostWorld, HostEngine) {
+    func groupedWorld(staleSplit: Bool = false, ignoreGrowth: Bool = false) -> (FakeHostWorld, HostEngine) {
         let (w, e, _) = nativePair()
         w.anchorsOn = true
         w.jumpOnFullScreen = true
         w.exitLeavesTile = false
         let space = FakeHostWorld.marginSpace
         e.groupOperations = .init(capacity: { count, s in
-            w.maxTileConfig[s] = count
+            if !ignoreGrowth || count == 2 { w.maxTileConfig[s] = count }
             return true
         }, position: { _, s in
             guard let tiles = w.tiles[s], tiles.count >= 2, let edges = w.reservation[s] else { return false }
@@ -1968,6 +1968,9 @@ func hostTests() {
                 else if let tile = w.tiles[s]?.first, let doc = w.tileWindow[tile] {
                     w.owner[s] = w.wins[doc]?.pid
                     w.wins[doc]?.tiled = false
+                    if source == nil, w.fail.contains("exit with companion"), let pid = w.wins[doc]?.pid {
+                        w.quitNow(pid)
+                    }
                 }
                 w.wins[n] = nil
                 w.tileWindow[t] = nil
@@ -2125,6 +2128,15 @@ func hostTests() {
                   w.current == s && w.tiles.count == 1 && w.tiles[s]?.count == index + 2, "\(result as Any) \(w.calls)")
         }
         let moves = w.directMoves
+        if let pid = e.hosts[notes.id]?.pid {
+            w.front = pid
+            check("a system selection keeps focus only in the same active group",
+                  e.groupAlreadyFront(notes.id, shell: FakeHostWorld.marginWindow) &&
+                  !e.groupAlreadyFront(notes.id, shell: FakeHostWorld.marginWindow + 1))
+            w.front = e.hosts[targets.last!.id]?.pid
+            check("a changed front app still needs normal activation",
+                  !e.groupAlreadyFront(notes.id, shell: FakeHostWorld.marginWindow))
+        }
         w.calls.removeAll()
         for target in targets {
             let result = open(e, target)
@@ -2181,17 +2193,42 @@ func hostTests() {
     }
     do {
         let (w, e) = groupedWorld()
-        let bundleIDs = (1...6).map { "test.GroupMember\($0)" }
+        let bundleIDs = (1...32).map { "test.GroupMember\($0)" }
         w.installed.formUnion(bundleIDs)
-        for name in bundleIDs.prefix(5) { _ = open(e, .app(name)) }
         let space = FakeHostWorld.marginSpace
+        for name in bundleIDs {
+            _ = open(e, .app(name))
+        }
+        check("a group grows past five and thirty guests without another Space",
+              w.tiles[space]?.count == 33 && w.tiles.count == 1 && w.maxTiles(of: space) == 33,
+              "\(w.tiles[space]?.count ?? 0) \(w.calls.suffix(8))")
         let count = w.directMoves
-        check("five guest tiles share the original parent", w.tiles[space]?.count == 6 && w.tiles.count == 1)
-        w.calls.removeAll()
-        _ = open(e, .app(bundleIDs[5]))
-        check("a sixth document cannot enter full screen or disturb the five admitted tiles",
-              !w.calls.contains(where: { $0.hasPrefix("fullScreen true ") }) &&
-              w.directMoves == count && w.tiles[space]?.count == 6, "\(w.calls)")
+        let first = HostTarget.app(bundleIDs[0])
+        check("the first guest is still selectable without moving any tile",
+              open(e, first) == .shown(first.id, placed: true) && w.directMoves == count)
+        hostRun { await e.quitAll() }
+        check("a large group gives back its original capacity", w.maxTiles(of: space) == 2 && w.tiles.count == 1)
+    }
+    do {
+        let (w, e) = groupedWorld()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        w.fail.insert("exit with companion")
+        let started = w.clock
+        hostRun { await e.quitAll() }
+        check("a guest quitting with its companion does not wait for a desktop window",
+              w.clock - started < e.options.fullScreenWait && e.hosts.isEmpty && w.tiles.count == 1,
+              "\(w.clock - started) \(w.calls.suffix(12))")
+    }
+    do {
+        let (w, e) = groupedWorld(ignoreGrowth: true)
+        let space = FakeHostWorld.marginSpace
+        _ = open(e, textEdit)
+        let original = w.tiles[space]
+        let count = w.directMoves
+        _ = open(e, notes)
+        check("a capacity write acknowledged but ignored never transfers the next tile",
+              w.directMoves == count && w.tiles[space] == original && e.hosts[textEdit.id]?.direct?.grouped == true)
         hostRun { await e.quitAll() }
     }
     do {
@@ -3644,7 +3681,7 @@ func hostTests() {
         check("membership and tile identity must both arrive before transfer", w.shows(n) && e.shownFillsPage &&
               w.bounds(window: n) == page && w.directMoves == 1 && w.clock >= 0.32, "\(w.calls)")
     }
-    for scenario in ["late launch", "late entry", "sheet on retry", "lost cover", "unknown", "moved"] {
+    for scenario in ["late launch", "late entry", "late twice", "sheet on retry", "lost cover", "unknown", "moved"] {
         let (w, e, _) = nativePair()
         let ui = Interface()
         ui.connect(w, e)
@@ -3660,7 +3697,7 @@ func hostTests() {
                 return true
             }
             if scenario == "sheet on retry" { w.sheetOn[n] = 939 }
-            return scenario == "unknown"
+            return scenario == "unknown" || (scenario == "late twice" && reads == 2)
         }
         _ = open(e, textEdit)
         let shouldOpen = scenario.hasPrefix("late")
@@ -5633,6 +5670,34 @@ func hostTests() {
               { if case .failed(.window, _)? = r { return true }; return false }() && copy.closed == [7914] && !copy.isOpen(7914) && w.serverWindows(pid: safariPid)?.contains { $0.number == 4100 } == true, "\(String(describing: r))")
     }
 
+    do {
+        let bad = ServerWindow(number: 10, pid: 117, bounds: .null, alpha: .nan)
+        let good = ServerWindow(number: 11, pid: 117, bounds: page)
+        check("a non-finite transient does not obscure a normal document or poison a front snapshot",
+              JSONSerialization.isValidJSONObject([bad.coreJSON, good.coreJSON]) &&
+              HostWindowChoice.candidates([bad, good], pid: 117) == [good])
+    }
+    for scenario in ["exact", "different frame", "another document"] {
+        let (w, e, _) = ordinary()
+        w.launchWindows = scenario == "another document" ? 1 : 0
+        let copy = FakeSafariCopy(w) { w.running(bundleId: "com.apple.Safari").first?.pid }
+        copy.wire(e)
+        e.requestSafariWindow = { profile in
+            let result = copy.request(profile)
+            if let n = copy.windowOf[7914], let pid = w.wins[n]?.pid {
+                w.layers[n] = 1
+                w.focused[pid] = n
+                if scenario == "different frame" { w.wins[n]?.frame = page }
+            }
+            return result
+        }
+        let r = open(e, .safariWindow("Work"))
+        let picked = e.hosts[HostTarget.safariWindow("Work").id]?.window
+        check("a fresh Safari document missing from layer zero needs an exact independent match (\(scenario))",
+              scenario == "exact" ? (picked != nil && picked == copy.windowOf[7914]) : (picked == nil && copy.closed == [7914]),
+              "\(String(describing: r)) \(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+    }
     // ---- every failure after a Safari window was asked for closes it ----
     for (what, step) in [("no window", HostStep.window), ("copy refuses full screen", .fullScreen), ("full screen never comes", .fullScreen),
                          ("moveIn", .member), ("Margin started Safari, moveIn", .member)] {

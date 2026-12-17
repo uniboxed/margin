@@ -59,6 +59,7 @@ import MarginCore
 
 // What the session asks of the host engine (HostEngine.swift; a test's stand-in).
 protocol HostedEngine: AnyObject {
+    func groupAlreadyFront(_ id: HostID, shell: Int) -> Bool
     // Opens it, or shows it again if it's hosted (always with Margin's window's placement and Space as they are now).
     // `wanted`: still the item asked for (asked while a new app's window is awaited; false: the open is given up,
     // `.failed(.superseded, …)`, for the item picked since). `asksFirst`: a window of the person's own isn't taken, the
@@ -165,6 +166,7 @@ protocol HostedEngine: AnyObject {
     func restartSafari(pid: pid_t) async -> HostSafariRestart
 }
 extension HostedEngine {
+    func groupAlreadyFront(_ id: HostID, shell: Int) -> Bool { false }
     // (A stand-in that doesn't play it: never brought back.)
     func restoreMinimized(_ target: HostTarget) async -> (Bool, String) { (false, "not played here") }
 }
@@ -1100,7 +1102,11 @@ final class HostedSession {
         case .setElsewhere?: held(w)?.setElsewhere(text(), app: SessionCore.text(a.b), picture: SessionCore.text(a.c))
         case .setMinimized?: held(w)?.setMinimized(text(), app: SessionCore.text(a.b), restorable: a.flag)
         case .setOutside?: held(w)?.setOutside(text(), app: SessionCore.text(a.b))
-        case .frontWindow?: held(w)?.bringToFront()
+        case .frontWindow?:
+            if let window = held(w) {
+                if let id = forwardingHost, engine.groupAlreadyFront(id, shell: window.number) { break }
+                window.bringToFront()
+            }
         case .setStartupStuck?: held(w)?.setStartupStuck(text())
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0
@@ -1789,6 +1795,7 @@ final class HostedSession {
     }
 
     // What the engine says happened outside Margin: an app or its window gone, its items have no page any more.
+    private var forwardingHost: HostID?
     func hostEvent(_ event: HostEvent) {
         // (What each means for the session is the core's: core/session/events.rs.)
         let (kind, id): (String, HostID)
@@ -1807,6 +1814,9 @@ final class HostedSession {
         case .broughtForward(let h): (kind, id) = ("broughtForward", h)
         default: return
         }
+        let previous = forwardingHost
+        forwardingHost = kind == "broughtForward" ? id : nil
+        defer { forwardingHost = previous }
         drive(core.input(["type": "hostEvent", "kind": kind, "host": id.raw]))
     }
 

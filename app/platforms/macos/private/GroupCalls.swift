@@ -58,7 +58,7 @@ struct GroupCalls {
 
     func capacity(_ count: Int, space: UInt64) -> Bool {
         let cid = connection()
-        guard cid != 0, space != 0, count == 6 || count == 2 else { return false }
+        guard cid != 0, space != 0, count >= 2, Int32(exactly: count) != nil else { return false }
         configure(cid, space, ["Max Tile Config": ["Width": count, "Height": 1]] as CFDictionary)
         return true
     }
