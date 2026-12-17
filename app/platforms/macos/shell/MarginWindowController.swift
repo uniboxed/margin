@@ -456,7 +456,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         window.makeKeyAndOrderFront(nil)
         attachPanel("shown")
         activate("shown (opened by hand, or again)")
-        AccessibilityAsk.askIfNeeded()
         shownKeys()
         keepFront()
         placeButtons()

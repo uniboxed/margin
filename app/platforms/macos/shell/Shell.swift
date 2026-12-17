@@ -205,8 +205,8 @@ final class Shell: ExtensionLinkDelegate {
         options.setAskBeforeQuit = { UserDefaults.standard.set($0, forKey: Shell.askBeforeQuitKey) }
         options.quit = { Shell.requestTermination() }
         options.safariAX = true
+        // (Margin's first Accessibility call, before anything reads whether it's trusted: SafariAX.askOnce.)
         SafariAX.askOnce()
-        Diagnostics.note(SafariAX.trusted ? "Accessibility: on" : "Accessibility: not granted")
         StartTrace.mark("Accessibility asked")
         // Chrome's and Edge's copies find the app through its connector (RelayLink.swift): their host files, then its socket.
         let link = SocketLink()

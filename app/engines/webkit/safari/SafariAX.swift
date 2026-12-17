@@ -11,11 +11,21 @@ import ApplicationServices
 final class SafariAX: @unchecked Sendable {
     static var trusted: Bool { !PrivateCalls.inTests && AXIsProcessTrusted() }
 
-    /// Asks macOS to show its Accessibility prompt (once per launch; the person grants it in System Settings).
+    /// Asks macOS to show its Accessibility prompt (the person grants it in System Settings); its answer said. Once a
+    /// run, as Shell is made. From 27.3 Accessibility is granted per target app, asked for all applications here (the
+    /// hosted apps and Safari being any app). On 27.3 the prompt shows only for an app with Apple's
+    /// com.apple.developer.assistive-technology entitlement, which Margin doesn't have: any other ask, this one or a
+    /// first read of another app's window, is recorded as "recently denied" and nothing is shown (2026-12-17). There
+    /// Margin is added by hand under Privacy & Security › Accessibility.
     static func askOnce() {
-        guard !PrivateCalls.inTests, !asked, !AXIsProcessTrusted() else { return }
+        guard !PrivateCalls.inTests, !asked else { return }
         asked = true
-        _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+        var options: [String: Any] = ["AXTrustedCheckOptionPrompt": true]
+        if #available(macOS 27.3, *) {
+            options[kAXTrustedCheckOptionTargetBundleIdentifier as String] = kAXTrustedCheckTargetAllApplications
+        }
+        let trusted = AXIsProcessTrustedWithOptions(options as CFDictionary)
+        Diagnostics.note(trusted ? "Accessibility: on" : "Accessibility: not granted: the system's prompt asked")
     }
     nonisolated(unsafe) private static var asked = false
 
