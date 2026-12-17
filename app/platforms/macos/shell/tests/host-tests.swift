@@ -1701,8 +1701,14 @@ final class FakeHostWorld: HostSystem {
         tiles[Self.marginSpace] = []
         current = Self.desktop
     }
-    // ...and back in (the stand-in keeps its Space's number).
+    // ...and back in (the stand-in keeps its Space's number). Its Space destroyed meanwhile (its display gone): a new
+    // one, as macOS makes it, nothing reserved, room for two tiles, the default spacing.
     func marginEntersFullScreen() {
+        if tiles[Self.marginSpace] == nil {
+            reservation[Self.marginSpace] = nil
+            maxTileConfig[Self.marginSpace] = nil
+            spacing = CGSize(width: 12, height: 12)
+        }
         tiles[Self.marginSpace] = [Self.marginTile]
         wins[Self.marginWindow]?.spaces = [Self.marginSpace]
         current = Self.marginSpace
@@ -2718,15 +2724,17 @@ func hostTests() {
                   calls.contains("destroy \(FakeHostWorld.marginSpace)") &&
                   (change != "other window" || (w.apps[h.pid] != nil && !calls.contains("terminate \(h.pid)"))), "\(calls)")
     }
-    // (A grouped switch reads each guest's prompt once: a lost read cancels it, nothing guessed or undone.)
-    for fault in ["persistent AX loss"] {
+    // (A grouped switch reads each guest's question state: one unread read is read again, twice more at most within
+    // `memberWait`, never taken for an answer; still unread, or the selection changed meanwhile, it's cancelled with
+    // nothing guessed or undone.)
+    for fault in ["brief AX loss", "persistent AX loss", "new selection"] {
         let (w, e, _) = groupedTriple()
         _ = open(e, textEdit)
         _ = open(e, notes)
+        let p = pid(w, "com.apple.TextEdit"), n = window(w, "com.apple.TextEdit")
         let before = w.current
         let start = w.calls.count
-        let late = fault.hasPrefix("late ")
-        let lostAt = late ? 3 : 1
+        let lostAt = 1
         let external = fault.hasSuffix("new selection")
         var reads = 0
         w.onAsking = { _ in
@@ -2737,15 +2745,32 @@ func hostTests() {
         w.onClock = {
             if external, reads == lostAt { w.current = FakeHostWorld.desktop }
         }
-        hostRun { await e.show(textEdit.id) }
+        let began = w.clock
+        let result = hostRun { await e.show(textEdit.id) }
+        let took = w.clock - began
         w.onClock = nil
         w.onAsking = nil
         w.fail.remove("ax")
-        let moves = w.calls.dropFirst(start).filter { $0.hasPrefix("current ") }
-        check("a prompt retry never guesses or undoes a selection (\(fault))",
-              e.shown == notes.id && w.current == (external ? FakeHostWorld.desktop : before) && moves.isEmpty && reads == lostAt,
-              "shown \(e.shown as Any) \(reads) \(w.calls.dropFirst(start))")
+        let calls = w.calls.dropFirst(start)
+        let moves = calls.filter { $0.hasPrefix("current ") }
+        if fault == "brief AX loss" {
+            check("one incomplete prompt read recovers (\(fault))",
+                  result == .shown(textEdit.id, placed: true) && e.shown == textEdit.id && reads == 3 && moves.isEmpty &&
+                  calls.filter { $0.hasPrefix("frontmost ") } == ["frontmost \(p)"] && w.focused[p] == n && w.front == p,
+                  "\(String(describing: result)) reads \(reads) \(calls)")
+        } else {
+            check("a prompt retry never guesses or undoes a selection (\(fault))",
+                  e.shown == notes.id && w.current == (external ? FakeHostWorld.desktop : before) && moves.isEmpty &&
+                  reads == (external ? lostAt : 3) && !calls.contains { $0.hasPrefix("frontmost ") || $0.hasPrefix("activate ") },
+                  "shown \(e.shown as Any) \(reads) \(calls)")
+        }
+        if fault == "persistent AX loss" {
+            check("a persistent prompt loss still cancels a grouped switch within its bound",
+                  result == .failed(.superseded, "The active document changed.") && took < e.options.memberWait && e.shownFillsPage &&
+                  e.hosts[textEdit.id]?.direct != nil, "\(String(describing: result)) took \(took)")
+        }
         hostRun { await e.quitAll() }
+        check("a switch with a lost prompt read quits clean (\(fault))", clean(w) && w.apps.isEmpty, "\(w.calls)")
     }
     for focus in ["selected", "other", "unknown", "left", "replaced", "cancelled sheet", "left after cancel"] {
         let (w, e, _) = groupedTriple()
@@ -2877,6 +2902,130 @@ func hostTests() {
               pid(w, "com.apple.TextEdit") == p, "\(w.calls)")
         hostRun { await e.quitAll() }
         check("a switch with no hide leaves no tile behind", clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    // A member out of full screen by its own app's doing (the green button, ⌃⌘F), parked or shown: macOS returns its
+    // window to a Desktop and takes its tile out of Margin's Space. Its membership ends there (the others' layout fitted
+    // again, nothing written to the tile it left), and its next show takes the same window into full screen and back
+    // into the group: no relaunch, no other window.
+    for shownWhenLeft in [false, true] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        _ = open(e, notes)
+        let m = window(w, "com.apple.Notes"), q = pid(w, "com.apple.Notes")
+        let (leaving, lp, other, id) = shownWhenLeft ? (m, q, n, notes.id) : (n, p, m, textEdit.id)
+        guard let left = e.hosts[id]?.direct?.tile else { check("a returned guest's fixture", false); continue }
+        w.applyFullScreen(pid: lp, window: leaving, false)
+        let start = w.calls.count
+        var result: HostResult?
+        if shownWhenLeft {
+            // (Shown: the poll finds it on the Desktop and takes it back in, as any shown window found outside.)
+            for _ in 0..<4 { e.poll(); hostRun { await w.sleep(0.25) } }
+            result = hostRun { await e.show(id) }
+        } else {
+            result = hostRun { await e.show(id) }
+        }
+        let calls = Array(w.calls.dropFirst(start))
+        let label = shownWhenLeft ? "a shown guest that left full screen on its own is taken back into the single Space" :
+            "a guest returned to the desktop can re-enter full screen without relaunching"
+        check(label,
+              result == .shown(id, placed: true) && e.shown == id && w.shows(leaving) && e.shownFillsPage &&
+              w.bounds(window: leaving) == page && w.wins[leaving]?.fullScreen == true &&
+              w.spaces(window: leaving) == [FakeHostWorld.marginSpace] && w.front == lp &&
+              pid(w, shownWhenLeft ? "com.apple.Notes" : "com.apple.TextEdit") == lp &&
+              w.calls.filter { $0 == "fullScreen true \(leaving)" }.count == 2 &&
+              w.calls.filter { $0.hasPrefix("launch ") }.count == 2 && w.apps.count == 2 &&
+              e.hosts[id]?.direct != nil && e.hosts[id]?.direct?.tile != left &&
+              e.hosts[shownWhenLeft ? textEdit.id : notes.id]?.direct != nil && w.tiles[FakeHostWorld.marginSpace]?.count == 3 &&
+              w.spaces(window: other) == [FakeHostWorld.marginSpace] &&
+              !calls.contains { $0.hasPrefix("moveTile \(left) ") || $0.hasPrefix("destroy ") || $0 == "fullScreen false \(leaving)" },
+              "\(String(describing: result)) shown \(e.shown as Any) \(calls)")
+        hostRun { await e.quitAll() }
+        check("a re-entered guest leaves no native tile behind (\(shownWhenLeft ? "shown" : "parked") when it left)",
+              clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    // A member parked by Margin's window leaving full screen (its display gone): AppKit returned its document to the
+    // Desktop and the shell's Space is gone with its tile. No longer reported shown or filling the page, its membership
+    // dropped with no write to the Space that's gone; shown again in a windowed shell, or in a new full-screen one.
+    for fullScreenAgain in [false, true] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        w.applyFullScreen(pid: p, window: n, false)
+        w.marginLeavesFullScreen()
+        w.tiles[FakeHostWorld.marginSpace] = nil
+        let start = w.calls.count
+        hostRun { await e.parkShown(why: "display disconnected") }
+        let parkCalls = Array(w.calls.dropFirst(start))
+        check("a member whose shell Space is gone is no longer reported shown (\(fullScreenAgain ? "full screen" : "windowed") next)",
+              e.shown == nil && !e.shownFillsPage && e.hosts[textEdit.id]?.direct == nil && e.hosts[textEdit.id] != nil &&
+              w.spaces(window: n) == [FakeHostWorld.desktop] && w.apps[p] != nil &&
+              !parkCalls.contains { $0.hasPrefix("moveTile ") || $0.hasPrefix("reserve ") || $0.hasPrefix("destroy ") || $0.hasPrefix("fullScreen ") || $0.hasPrefix("maxTiles ") },
+              "shown \(e.shown as Any) \(parkCalls)")
+        if fullScreenAgain {
+            w.marginEntersFullScreen()
+            let result = open(e, textEdit)
+            check("a member returned to the desktop with its shell Space is admitted again in the new one",
+                  result == .shown(textEdit.id, placed: true) && w.shows(n) && e.shownFillsPage && w.bounds(window: n) == page &&
+                  w.spaces(window: n) == [FakeHostWorld.marginSpace] && w.wins[n]?.fullScreen == true &&
+                  pid(w, "com.apple.TextEdit") == p && w.calls.filter { $0 == "fullScreen true \(n)" }.count == 2 &&
+                  w.calls.filter { $0.hasPrefix("launch ") }.count == 1, "\(String(describing: result)) \(w.calls)")
+        } else {
+            let inset = page.insetBy(dx: 80, dy: 60)
+            let result = hostRun { await e.open(app: textEdit, in: placed(inset), marginWindow: 1, marginSpace: 1) }
+            check("a verified desktop return outlives the deleted shell Space",
+                  result == .shown(textEdit.id, placed: true) && w.shows(n) && !e.shownFillsPage && w.bounds(window: n) == inset &&
+                  w.wins[n]?.fullScreen == false && w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1 &&
+                  pid(w, "com.apple.TextEdit") == p, "\(String(describing: result)) \(w.calls)")
+        }
+        hostRun { await e.quitAll() }
+        check("a member returned with its shell Space quits clean (\(fullScreenAgain ? "full screen" : "windowed"))",
+              clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    // A question only Accessibility sees (macOS 27's sheet, an app-modal alert) on the member shown: parking it would
+    // leave the question under Margin's page. Left shown with it, as is an unread question state; parked once it's gone.
+    for question in ["modal", "sheet", "unread"] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        switch question {
+        case "modal": w.appModal[p] = 129
+        case "sheet": w.sheetOn[n] = 9990
+        default: w.fail.insert("ax")
+        }
+        let start = w.calls.count
+        hostRun { await e.parkShown(why: "question") }
+        check("native guests retain a modal question (\(question))",
+              e.shown == textEdit.id && w.shows(n) && e.shownFillsPage && w.bounds(window: n) == page &&
+              w.spaces(window: n) == [FakeHostWorld.marginSpace] && w.calls.count == start, "\(w.calls.dropFirst(start))")
+        w.appModal[p] = nil
+        w.sheetOn[n] = nil
+        w.fail.remove("ax")
+        hostRun { await e.parkShown(why: "test") }
+        check("a member with no question up parks behind Margin's page (\(question))",
+              e.shown == nil && !e.shownFillsPage && w.calls.count == start, "\(w.calls.dropFirst(start))")
+        let result = open(e, textEdit)
+        check("the member is shown again without another full-screen request (\(question))",
+              result == .shown(textEdit.id, placed: true) && e.shownFillsPage &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("a member that kept its question quits clean (\(question))", clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    // ...and a grouped switch away from it: the question stays where it is, in front.
+    do {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, notes)
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        w.sheetOn[n] = 9990
+        let start = w.calls.count
+        let result = hostRun { await e.show(notes.id) }
+        check("a grouped switch leaves a member's question in front",
+              e.shown == textEdit.id && w.front == p && w.sheetOn[n] != nil && e.shownFillsPage &&
+              !w.calls.dropFirst(start).contains { $0.hasPrefix("frontmost ") || $0.hasPrefix("moveTile ") },
+              "\(String(describing: result)) \(w.calls.dropFirst(start))")
+        w.sheetOn[n] = nil
+        hostRun { await e.quitAll() }
     }
     do {
         let (w, e, _) = groupedTriple()
@@ -3034,7 +3183,12 @@ func hostTests() {
     }
     // Quit while the middle guest's full-screen exit briefly hides who owns its window: given back and its app asked
     // to quit once that's clear, never with its owner unread or its pid recycled (the group's 3 s confirmation then).
-    for state in ["returns", "missing", "reused", "second document", "delayed desktop"] {
+    // Its question state read after its return too (decisions/2026-12-16-signed-single-space.md: only a verified exclusive
+    // launch asked to quit): a sheet up, coming up late or never read, or one read of another owner, and it's left running,
+    // its document where it was given back. "delayed inventory": an unaccounted window of its app's on the Desktop as the
+    // close decides, its document ordered out: not verified alone, left running too.
+    for state in ["returns", "missing", "reused", "second document", "delayed desktop", "prompt", "late sheet",
+                  "persistent unknown", "late prompt read", "conflict", "delayed inventory"] {
         let (w, e, _) = groupedTriple()
         w.installed.insert("test.margin.third")
         _ = open(e, textEdit)
@@ -3046,17 +3200,40 @@ func hostTests() {
         }
         let pid = middle.pid, doc = tile.document, extra = 9913
         var exitStarted: Double?
+        var missed = false
+        if ["late prompt read", "persistent unknown", "late sheet"].contains(state) {
+            w.unreadablePrompt = { n in
+                guard n == doc, exitStarted != nil else { return false }
+                if missed && state == "late sheet" { w.sheetOn[doc] = extra + 1 }
+                defer { missed = true }
+                return !missed || state == "persistent unknown"
+            }
+        }
         w.onCall = { call in
             guard call == "fullScreen false \(doc)", exitStarted == nil else { return }
             exitStarted = w.clock
             if state == "delayed desktop" { w.landing[doc] = ([tile.source], w.clock + 0.45) }
-            w.ownerRead = { number, real in number == doc ? nil : real }
+            if state == "delayed inventory" { w.orderedOut.insert(doc) }
+            w.ownerRead = { number, real in
+                guard number == doc else { return real }
+                if state == "conflict" {
+                    w.ownerRead = nil // (even one conflicting read stops this quit)
+                    return 900
+                }
+                return nil
+            }
+            if state == "conflict" { return }
             w.serverExtra = [ServerWindow(number: extra, pid: pid, bounds: FakeHostWorld.display)]
             w.serverSpaces[extra] = [FakeHostWorld.desktop]
         }
         w.onClock = {
             guard let start = exitStarted, w.clock - start >= 0.08, !w.serverExtra.isEmpty else { return }
             if state != "missing" { w.ownerRead = nil }
+            if state == "delayed inventory" {
+                if w.clock - start < 0.4 { return }
+                w.orderedOut.remove(doc)
+            }
+            if state == "prompt" { w.sheetOn[doc] = extra + 1 }
             if state == "reused" { w.apps[pid]?.launchedAt = 2_000_001 }
             if state == "second document" {
                 w.wins[extra + 1] = .init(pid: pid, spaces: [FakeHostWorld.desktop])
@@ -3069,13 +3246,22 @@ func hostTests() {
         w.onCall = nil
         w.onClock = nil
         w.ownerRead = nil
-        let shouldQuit = ["returns", "delayed desktop"].contains(state)
+        w.unreadablePrompt = nil
+        let shouldQuit = ["returns", "delayed desktop", "late prompt read"].contains(state)
         let limit = ["missing", "reused"].contains(state) ? 3.5 : 1.5
         check("quit with three guests and a gap in the middle document's owner (\(state))",
+              (!["late prompt read", "persistent unknown", "late sheet"].contains(state) || missed) &&
               exitStarted != nil && w.calls.contains("terminate \(pid)") == shouldQuit &&
               w.calls.filter { $0.hasPrefix("terminate ") }.count == (shouldQuit ? 3 : 2) &&
               (shouldQuit || !w.calls.contains("close \(doc)")) && w.clock - (exitStarted ?? 0) < limit,
               "took \(w.clock - (exitStarted ?? 0)) terminate \(w.calls.filter { $0.hasPrefix("terminate ") }) closeDoc \(w.calls.contains("close \(doc)"))")
+        if ["prompt", "late sheet", "persistent unknown", "conflict", "delayed inventory"].contains(state) {
+            check("a returned document Margin can't verify alone is left running where it was given back (\(state))",
+                  w.apps[pid] != nil && w.spaces(window: doc) == [FakeHostWorld.desktop] && w.wins[doc]?.fullScreen == false &&
+                  (!state.hasSuffix("sheet") && state != "prompt" || w.sheetOn[doc] != nil) &&
+                  w.ownerlessFullScreenSpaces() == [] && w.destroyedWithWindows == 0 && !w.frozen,
+                  "spaces \(w.spaces(window: doc) as Any) full \(w.wins[doc]?.fullScreen as Any) \(w.calls.suffix(12))")
+        }
     }
     for refusal in [false, true] {
         let (w, e) = groupedWorld()

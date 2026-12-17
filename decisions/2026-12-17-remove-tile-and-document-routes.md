@@ -89,7 +89,9 @@ nothing, so the group behaves exactly as before.
   and the presentation request (the group never keeps one).
 
   Some old checks fail in group mode, in the same way on the previous
-  commit. They were reported for a decision and aren't tested here:
+  commit. They were reported for a decision; all but the windowed shell
+  are fixed and tested in
+  [group-mode fixes](2026-12-17-group-mode-fixes.md):
   - a guest that left full screen by itself can't be shown again;
   - a stale membership is left after the shell's Space is gone;
   - a park misses a modal question that only Accessibility can read;

@@ -356,6 +356,12 @@ final class HostEngine {
         // more try when this same app window is selected from its parked state.
         enum DirectAttempt { case ready, retryOnSelection, declined }
         var directAttempt = DirectAttempt.ready
+        // Out of the single Space by macOS's doing, not Margin's (`forgetDeparted`): the Desktop its window was
+        // returned to. From there, and only there, it may enter full screen again at its next show.
+        var departedTo: UInt64?
+        // Its window read as another process's while it returned from the single Space: Margin's quit never asks
+        // its app to quit (decisions/2026-12-16-signed-single-space.md: a failed identity check is never overridden).
+        var foreignOwnerRead = false
         // A single desktop window entrusted through Open in Margin. Never
         // authorize process assignment, hiding, closing, or quitting with it.
         var borrowed: HostApp?
@@ -1483,6 +1489,7 @@ final class HostEngine {
     // Each host given back in a task of its own, all at once (their waits overlap: the quit takes the slowest one's
     // time, not their sum), every one finished before this returns.
     private func closeAtOnce(_ ids: [HostID]) async {
+        forgetDeparted()
         // Group members share one ordered list and one divider. Each detach
         // has to observe the previous one's final membership.
         let shared = ids.filter { hosts[$0]?.direct != nil }
@@ -1768,6 +1775,7 @@ final class HostEngine {
             return
         }
         pollHeldSince = nil
+        forgetDeparted()
         // (A drag of the sidebar's edge never said over, no page area of it for `liveForget`: over.)
         if core.liveForgotten(now: sys.now(), forget: liveForget) { Diagnostics.note("host: live resize: no page area of the drag for \(Int(liveForget)) s and never said over: over"); dragging(false) }
         parkWoken()
@@ -3117,6 +3125,7 @@ final class HostEngine {
         resetDirect(host)
         host.directHome = nil
         host.directAttempt = .ready
+        host.departedTo = nil
         let asFull = core.adopted(host.handle, canFullScreen: !options.processPlacement && (info?.canFullScreen ?? true), fullScreen: !options.processPlacement && isFull)
         host.window = n
         host.windowMin = nil
@@ -5211,8 +5220,54 @@ final class HostEngine {
     }
 
     private func returnDirect(_ host: Host) async -> Bool {
+        forgetDeparted()
         guard let d = host.direct else { return true }
         return await leaveGroup(host, d)
+    }
+
+    // A member macOS took out of the single Space on its own (its app's own exit from full screen, the green button or
+    // ⌃⌘F; Margin's Space gone with its display): its tile no longer in that Space, or that Space no longer there, and
+    // its window, still its launch's, in one Space, a Desktop. Every group check fails on it (`verified` counts the
+    // tiles), so it held every member's park, switch and close. Its membership ends here, where it stands: the group's
+    // layout fitted to the others (`finishRemoval`), nothing written to its tile, its window or a Space that's gone. It
+    // may enter full screen again from that Desktop at its next show (`departedTo`). Anything less certain (a tile, a
+    // Space or a window unread, the window anywhere else) stays a member and fails closed as before.
+    private func forgetDeparted() {
+        guard let group else { return }
+        for host in Array(hosts.values) {
+            guard let d = host.direct, self.group === group, group.space == d.space, group.members[d.tile] != nil,
+                  host.window == d.document else { continue }
+            let out = sys.tiles(of: d.space).map { !$0.contains(d.tile) } ?? (sys.spaceExists(d.space) == false)
+            guard out, ownsWindow(host), let places = sys.spaces(window: d.document), places.count == 1,
+                  let desktop = places.first, sys.spaceType(desktop) == ManagedSpace.desktopType else { continue }
+            if sys.spaceExists(d.space) == false {
+                // (Its Space gone: nothing of the group's left to fit or restore.)
+                group.remove(d.tile)
+                host.direct = nil
+                host.placedPage = nil
+                if group.members.isEmpty { self.group = nil }
+                saveMarker()
+            } else {
+                finishRemoval(host, d, group)
+            }
+            host.directHome = nil
+            if host.launchedByMargin, host.borrowed == nil { host.departedTo = desktop }
+            Diagnostics.note("host: \(host.id) left the single Space on its own (tile \(d.tile) \(sys.spaceExists(d.space) == false ? "gone with Space \(d.space)" : "no longer in Space \(d.space)"), its window on Desktop \(desktop)): no longer a member")
+        }
+    }
+
+    // A question's state as Accessibility reads it. One unread state is no answer (Accessibility can miss a read while
+    // focus or a Space changes): read again, twice more at most within `memberWait`, while `current` holds. Nil: still
+    // unread, or no longer current; never taken for "no question".
+    private func promptRead(pid: pid_t, window: Int, while current: () -> Bool) async -> Bool? {
+        if let answer = await sys.asking(pid: pid, window: window) { return answer }
+        let until = sys.now() + options.memberWait
+        for attempt in 1...2 {
+            await sys.sleep(attempt == 1 ? options.memberEvery : options.lookEvery)
+            guard sys.now() < until, current() else { return nil }
+            if let answer = await sys.asking(pid: pid, window: window) { return answer }
+        }
+        return nil
     }
 
     private func releaseDirect(_ host: Host) async {
@@ -5427,6 +5482,20 @@ final class HostEngine {
         saveMarker()
     }
 
+    // A document returned from the single Space as Margin quits: why its app can't be asked to quit, or nil. Its launch
+    // and its window its own by every read (one read of another owner during its return is enough to stop), and no
+    // question up by Accessibility's word: an unread state read again within a bound, never taken for "none".
+    private func quitUnverified(_ host: Host) async -> String? {
+        func same() -> Bool { ownsWindow(host) && !host.foreignOwnerRead }
+        guard same() else { return host.foreignOwnerRead ? "its window read as another process's" : "its launch or window not its own" }
+        if asking(host) { return "a question up" }
+        switch await promptRead(pid: host.pid, window: host.window, while: same) {
+        case false?: return same() && !asking(host) ? nil : "its launch or window changed"
+        case true?: return "a question up"
+        case nil: return "its question state unread"
+        }
+    }
+
     // The final pair is an ordinary split. For an exclusive launch
     // that Margin is already quitting, let the application close its
     // own full-screen document. Asking for an AX exit first can leave
@@ -5488,6 +5557,7 @@ final class HostEngine {
                 if !self.sys.processRuns(pid: host.pid) {
                     return self.sys.tiles(of: d.space) == [d.base] && group.ownsShell()
                 }
+                if let owner = self.sys.windowOwner(d.document), owner != host.pid { host.foreignOwnerRead = true }
                 guard let places = self.sys.spaces(window: d.document), places.count == 1, let desktop = places.first,
                       self.sys.spaceType(desktop) == ManagedSpace.desktopType, self.ownsWindow(host) else { return false }
                 return self.sys.tiles(of: d.space) == [d.base] && group.ownsShell()
@@ -5543,6 +5613,8 @@ final class HostEngine {
             // Closing the spare can also end the guest process. Its
             // window can never reach a desktop in that case.
             if !sys.processRuns(pid: host.pid) { return sys.spaceExists(spare) == false }
+            // (An unread owner is a read to repeat; another process's, even once, is remembered: `quitUnverified`.)
+            if let owner = sys.windowOwner(d.document), owner != host.pid { host.foreignOwnerRead = true }
             guard ownsWindow(host), let places = sys.spaces(window: d.document),
                   places.count == 1, let desktop = places.first else { return false }
             return sys.spaceType(desktop) == ManagedSpace.desktopType && sys.spaceExists(spare) == false
@@ -5664,7 +5736,9 @@ final class HostEngine {
         if host.borrowed != nil, let restored, restored != host.directHome { return .failed }
         if restored == nil {
             let wasOnDesktop = assignments[host.pid]?.destination == host.originalSpace && host.originalSpace != nil
-            guard !host.taken || host.directHome != nil || wasOnDesktop || retry,
+            // (A member macOS returned to a Desktop, still there: `forgetDeparted`.)
+            let departed = host.departedTo.map { sys.spaces(window: host.window) == [$0] } ?? false
+            guard !host.taken || host.directHome != nil || wasOnDesktop || departed || retry,
                   let start = sys.spaces(window: host.window), start.count == 1,
                   let desktop = start.first, desktop == space || sys.spaceType(desktop) == ManagedSpace.desktopType,
                   !asking(host) else { return .ordinary }
@@ -5936,6 +6010,8 @@ final class HostEngine {
         host.taken = true
         host.unseen = false
         host.guestFullScreen = nil
+        host.departedTo = nil
+        host.foreignOwnerRead = false
         host.originalSpace = host.originalSpace ?? sys.desktop(onDisplayOf: space)
         if host.launchedByMargin, assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
             assignments[host.pid] = HostMarker.Assignment(pid: host.pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
@@ -6222,7 +6298,9 @@ final class HostEngine {
         switch placementResult {
         case .placed: return true
         case .failed: return false
-        case .ordinary: host.mode = .window
+        case .ordinary:
+            host.mode = .window
+            host.departedTo = nil
         }
         guard host.launchedByMargin else { return false }
         // A restored launch or a guest returning to a windowed shell may
@@ -6298,8 +6376,12 @@ final class HostEngine {
 
     private func parkProcess(_ host: Host, emitting: Bool = true) async -> Bool {
         if host.phase == .parked { return true }
+        if host.direct != nil { forgetDeparted() }
         if let d = host.direct {
-            guard verifiedPair(d, host), !asking(host) else { return false }
+            // Parked, a member stays where it is, under Margin's page: a question Accessibility alone sees (a sheet, an
+            // app-modal alert as macOS 27 draws them) would be hidden there. Left shown with it, as the person's to answer.
+            func held() -> Bool { host.direct?.tile == d.tile && verifiedPair(d, host) && !asking(host) }
+            guard held(), await promptRead(pid: host.pid, window: d.document, while: held) == false, held() else { return false }
             host.phase = .parked
             if shown == host.id { shown = nil }
             saveMarker()
@@ -6383,8 +6465,11 @@ final class HostEngine {
                 sys.currentSpace(onDisplayOf: d.space) == d.space && d.space == marginSpace && d.shell == marginWindow
         }
         func ready() async -> Bool {
-            guard current(), await sys.asking(pid: previous.pid, window: old.document) == false,
-                  await sys.asking(pid: host.pid, window: d.document) == false else { return false }
+            guard current(), await promptRead(pid: previous.pid, window: old.document, while: current) == false,
+                  await promptRead(pid: host.pid, window: d.document, while: current) == false else {
+                Diagnostics.note("host: \(host.id) grouped switch held: a question up, or its state still unread")
+                return false
+            }
             return current() && fitted(host) == placement && group.uses(placement, tile: d.tile) && group.ready() &&
                 member.window == d.document && prior.window == old.document
         }
@@ -6440,6 +6525,8 @@ final class HostEngine {
         let started = sys.now()
         var times: [String] = []
         func step(_ name: String, _ t0: Double) { times.append("\(name) \(ms(since: t0))") }
+        // A member that left the single Space on its own comes back through admission, not a switch.
+        if host.direct != nil { forgetDeparted() }
         // A simultaneous page change (for example a different toolbar)
         // still needs the normal placement path to change the reservation.
         if !isNew, !retrying, host.phase == .parked, host.direct != nil, !applyingLayout,
@@ -9876,6 +9963,14 @@ final class HostEngine {
                 if grouped && (host.direct != nil || host.directHome != nil) {
                     Diagnostics.warn("host: \(id) refused to close an unconfirmed group member, tile \(host.direct?.tile ?? 0), return Space \(host.directHome ?? 0)")
                     return
+                }
+                // (Margin's quit asks only a verified exclusive launch to quit; one it can't verify is left running, never
+                // asked by this close or the quit's last pass: decisions/2026-12-16-signed-single-space.md.)
+                if grouped, exit == .atQuit, host.launchedByMargin, let why = await quitUnverified(host) {
+                    host.launchedByMargin = false
+                    launched[host.pid] = nil
+                    saveMarker()
+                    Diagnostics.note("host: \(id): returned from the single Space, \(why): its app left running, not asked to quit")
                 }
             }
             if host.direct == nil { host.mode = .window }
