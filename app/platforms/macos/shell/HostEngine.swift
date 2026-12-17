@@ -4040,7 +4040,10 @@ final class HostEngine {
         case .safariWindow: bundle = options.safariBundle
         }
         // (The app reused as it runs, or started: the core's run, host/launch.rs.)
-        let ready = await makeReady(id, bundle: bundle, wanted: openWanted)
+        let stage = groupOperations != nil && options.processPlacement && options.directTiles &&
+            !preparing && !applyingLayout && destination == .fullScreen(marginSpace) &&
+            bundle != options.safariBundle && sys.stageLaunch(bundleId: bundle)
+        let ready = await makeReady(id, bundle: bundle, wanted: openWanted, hidden: stage)
         if let waited = ready.exitsWaited { times.append("its last instance's exit waited for \(waited) ms") }
         var app: HostApp
         var startedNow = false
@@ -4280,8 +4283,24 @@ final class HostEngine {
         // The order of the evidence, its time gates and the reopen ladder after the wait: the core's (host/acquire.rs);
         // what's read and done: here.
         func beginSearch() -> UInt64 {
-            core.acquireBegin(isApp: isApp, personal: personal, checksWanted: wanted != nil, waits: options, now: sys.now())
+            var waits = options
+            // Give a staged launch until the existing first reopen gate
+            // to publish a window. A window ends the wait immediately.
+            if stage && startedNow {
+                waits.unhideWait = max(waits.unhideWait, waits.reopenAfter)
+                waits.reopenAfter = waits.unhideWait + options.unhideWait
+            }
+            return core.acquireBegin(isApp: isApp, personal: personal, checksWanted: wanted != nil, waits: waits, now: sys.now())
         }
+        // Some apps activate themselves during restoration. Only cover
+        // our own loading page, on its display, once a window appears.
+        // Drop the cover before a question, a long wait or any failure.
+        var covered = false, triedCover = false
+        var coverStarted = 0.0
+        func uncoverLaunch() {
+            if covered { _ = screenCover?(false); covered = false }
+        }
+        defer { uncoverLaunch() }
         var run = beginSearch()
         var waitedForAnswer = false, leftQuestion = false
         let looked = sys.now()
@@ -4289,6 +4308,16 @@ final class HostEngine {
             let pid = app.pid
             let candidates = hostable(pid: pid) { self.isHosted(window: $0) }
             if !candidates.isEmpty, !personal, serverSeenAt == nil { serverSeenAt = sys.now() }
+            if stage, startedNow, !triedCover, !candidates.isEmpty, !quitting, wanted?() != false,
+               !sys.screenAway(), sys.currentSpace(onDisplayOf: marginSpace) == marginSpace,
+               app.identifies(launched[pid]), app.identifies(sys.app(pid: pid)) {
+                triedCover = true
+                coverStarted = sys.now()
+                covered = screenCover?(true) == true
+            }
+            if covered, sys.now() - coverStarted > options.tileMoveWait || sys.screenAway() {
+                uncoverLaunch()
+            }
             let owners = isApp && !personal ? sys.fullScreenSpaceOwners() : nil
             var facts: [String: Any] = [
                 "now": sys.now(), "wanted": wanted?() ?? true, "runs": sys.processRuns(pid: pid), "hidden": coreOptional(sys.isHidden(pid: pid)),
@@ -4326,6 +4355,13 @@ final class HostEngine {
                         Diagnostics.note("host: \(id): its app hidden with no window yet: unhidden")
                     }
                 case "reopen":
+                    // A disappearing first surface is often the transition
+                    // to a restored full-screen tile. Never duplicate it.
+                    if stage, startedNow, serverSeenAt != nil, step["ladder"] as? Bool != true {
+                        facts["reopened"] = false
+                        continue
+                    }
+                    uncoverLaunch()
                     // Some hidden launches create nothing before their first activation. Reuse
                     // the existing no-window gate. Only the active selection may take focus.
                     if startedNow, isApp, candidates.isEmpty, serverSeenAt == nil {
@@ -4465,7 +4501,8 @@ final class HostEngine {
         // Leave the previous selection intact until the guest is ready.
         if isApp, startedNow, launchedByMargin, options.processPlacement, options.directTiles,
            makeNativePanel != nil, !preparing, case .fullScreen(let shell) = destination,
-           let refusal = await restoredQuestion(app, id: id, document: window, shell: shell, waited: waitedForAnswer) {
+           let refusal = await restoredQuestion(app, id: id, document: window, shell: shell, waited: waitedForAnswer,
+                                                beforeQuestion: uncoverLaunch) {
             return refusal
         }
         let seen = [serverSeenAt.map { "the window server listed one at \(Int((($0 - windowStarted) * 1000).rounded()))" }, axSeenAt.map { "Accessibility at \(Int((($0 - windowStarted) * 1000).rounded()))" }].compactMap { $0 }
@@ -4479,15 +4516,17 @@ final class HostEngine {
         if case .app = target {
             if let info { host.mode = info.canFullScreen ? .fullScreen : .window; host.resizable = info.resizable } else { host.unseen = true }
         }
+        if covered, info?.modal == true || info?.minimized == true || host.fixedLauncher { uncoverLaunch() }
         return await opened(host, started: started, times: times, freshApp: startedNow)
     }
 
-    private func restoredQuestion(_ app: HostApp, id: HostID, document: Int, shell: UInt64, waited: Bool) async -> HostResult? {
+    private func restoredQuestion(_ app: HostApp, id: HostID, document: Int, shell: UInt64, waited: Bool, beforeQuestion: () -> Void) async -> HostResult? {
         let pid = app.pid
         guard let places = sys.spaces(window: document), places.count == 1, let source = places.first,
               source != shell, sys.spaceType(source) == ManagedSpace.fullScreenType,
               app.identifies(launched[pid]), !hosts.values.contains(where: { $0.pid == pid }),
               sys.windowOwner(document) == pid, await sys.asking(pid: pid, window: document) == true else { return nil }
+        beforeQuestion()
         let tile = sys.tiles(of: source)?.first
         func visible() -> Bool {
             guard let tile, !sys.screenAway(), app.identifies(launched[pid]), app.identifies(sys.app(pid: pid)),
@@ -6454,7 +6493,7 @@ final class HostEngine {
         // the window. Treat this like a fresh independent document only for
         // one verified launch and one window. Do not transfer its existing
         // tile if admission fails.
-        let restoring = restored != nil && host.native == nil && makeNativePanel != nil &&
+        let restoring = restored != nil && host.native == nil && (makeNativePanel != nil || groupOperations != nil) &&
             host.launchedByMargin && host.borrowed == nil && !host.taken && !isSafari(host) &&
             !applyingLayout && host.rect == nil
         var selectedRestoration: Double?
@@ -6842,6 +6881,51 @@ final class HostEngine {
         return true
     }
 
+    // During native restoration an app can publish a second, temporary
+    // window above the real document. Only the sole tile in that launch's
+    // own Space identifies the document. Admission still verifies AX, the
+    // display, all other windows and prompts before moving it.
+    private func restoredLaunchDocument(_ host: Host, _ app: HostApp) -> Int? {
+        guard let owners = sys.fullScreenSpaceOwners() else { return nil }
+        let sources = owners.keys.filter { owners[$0] == app.pid && $0 != marginSpace }
+        guard sources.count == 1, let source = sources.first,
+              let tiles = sys.tiles(of: source), tiles.count == 1, let tile = tiles.first,
+              let n = sys.tileWindow(tile), n > 0, n != host.window,
+              sys.windowOwner(n) == app.pid, sys.spaces(window: n) == [source],
+              sys.nativeSpaces(source: source, shell: marginSpace)?.owner == app.pid,
+              !isHosted(window: n), !quickWindows.contains(n), revealedWindows[n] == nil else { return nil }
+        return n
+    }
+
+    private func resolveLaunchDocument(_ host: Host, _ app: HostApp) async {
+        let first = host.window
+        func current() -> Bool {
+            !quitting && !preparing && !applyingLayout && openWanted?() != false && !sys.screenAway() &&
+                hosts[host.id] === host && host.window == first && host.outsideOpens == 0 && !asking(host) &&
+                app.identifies(launched[app.pid]) && app.identifies(sys.app(pid: app.pid)) &&
+                !hosts.values.contains(where: { $0 !== host && $0.pid == app.pid }) &&
+                destination == .fullScreen(marginSpace)
+        }
+        guard current() else { return }
+        let deadline = sys.now() + options.tileMoveWait
+        repeat {
+            if let n = restoredLaunchDocument(host, app) {
+                guard await sys.asking(pid: app.pid, window: first) == false, current(),
+                      restoredLaunchDocument(host, app) == n else { return }
+                Diagnostics.note("host: \(host.id) restored document \(n) replaced launch surface \(first)")
+                host.window = n
+                host.unseen = true
+                host.mode = .fullScreen
+                saveMarker()
+                return
+            }
+            // Never wait on a normal document or an actual dialog.
+            guard sys.windowOwner(first) == nil || sys.orderedIn(window: first) == false || host.fixedLauncher,
+                  sys.now() < deadline else { return }
+            await sys.sleep(options.lookEvery)
+        } while current()
+    }
+
     private func placeProcess(_ host: Host, retryDirect: Bool = false) async -> Bool {
         let pid = host.pid
         guard let target = destination else {
@@ -6860,6 +6944,17 @@ final class HostEngine {
         }
         if assignments[pid]?.hidden == true {
             guard await showProcess(pid) else { return false }
+        }
+        if groupOperations != nil, case .app = host.target, host.launchedByMargin, host.borrowed == nil,
+           host.role == .main, !host.taken, !host.everShown, host.directHome == nil, host.direct == nil,
+           host.native == nil, !retryDirect, target == .fullScreen(marginSpace) {
+            if sys.isHidden(pid: pid) == true, app.identifies(sys.app(pid: pid)), !quitting, openWanted?() != false {
+                _ = sys.unhide(pid: pid)
+            }
+            if host.fixedLauncher || host.unseen || sys.windowOwner(host.window) == nil || sys.orderedIn(window: host.window) == false {
+                await resolveLaunchDocument(host, app)
+                guard !quitting, openWanted?() != false, hosts[host.id] === host, app.identifies(sys.app(pid: pid)) else { return false }
+            }
         }
         if host.borrowed == nil, host.native == nil, !host.taken || host.directHome != nil, await !awaitLaunchWindow(host, app) {
             Diagnostics.note("host: \(host.id): launch did not order in a verifiable window")

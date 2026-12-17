@@ -296,6 +296,8 @@ final class FakeHostWorld: HostSystem {
     // windows while they're hidden (Dictionary, 2026-11-15); some make their window only once unhidden. Apps whose
     // windows Accessibility lists only with AXEnhancedUserInterface on.
     var launchesHidden: Set<String> = []
+    var stagedBundles = Set<String>()
+    func stageLaunch(bundleId: String) -> Bool { stagedBundles.contains(bundleId) }
     var windowOnlyUnhidden: Set<String> = []
     var needsEnhanced: Set<String> = []
     var hidden: Set<pid_t> = []
@@ -2452,6 +2454,61 @@ func hostTests() {
             }
             e.nativeHome = { _, _ in self.home += 1; return true }
         }
+    }
+    for needsReveal in [false, true] {
+        let (w, e) = groupedWorld()
+        let bundle = "com.apple.TextEdit"
+        w.stagedBundles.insert(bundle)
+        if needsReveal { w.windowOnlyUnhidden.insert(bundle) }
+        var startedHidden = false, covered = false
+        var covers: [Bool] = []
+        e.screenCover = { on in covers.append(on); return on }
+        w.onLaunch = { [unowned w] pid in startedHidden = w.hidden.contains(pid) }
+        w.onCall = { [unowned w] call in
+            if call.hasPrefix("unhide ") { covered = w.frozen }
+        }
+        let result = open(e, textEdit)
+        check("stage a fresh app until placement or its no-window gate (needs reveal \(needsReveal))",
+              startedHidden && (needsReveal || covered) && e.shown == textEdit.id && w.hidden.isEmpty &&
+              covers == [true, false] &&
+              !w.frozen && w.calls.filter { $0 == "launch \(bundle)" }.count == 1,
+              "\(String(describing: result)) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for state in ["restored", "prompt", "second", "other display"] {
+        let (w, e) = groupedWorld()
+        let ui = Interface()
+        ui.connect(w, e)
+        let bundle = "com.apple.TextEdit"
+        w.stagedBundles.insert(bundle)
+        var covers: [Bool] = []
+        e.screenCover = { on in covers.append(on); return on }
+        var real = 0
+        w.onLaunch = { [unowned w] pid in
+            guard let first = w.apps[pid]?.windows.first else { return }
+            w.onFreeze = { [unowned w] in
+                w.onFreeze = nil
+                real = w.nextWindow
+                w.nextWindow += 1
+                w.wins[real] = w.wins[first]
+                w.wins[real]?.fullScreen = true
+                w.wins[real]?.spaces = [602]
+                w.tiles[602] = [603]
+                w.tileWindow[603] = real
+                w.owner[602] = pid
+                w.restoredSpaces.insert(602)
+                if state == "other display" { w.otherDisplay.insert(602) }
+                if state == "prompt" { w.sheetOn[real] = real + 100 }
+                if state == "second" { w.apps[pid]?.windows.append(real) }
+                else { w.wins[first] = nil; w.apps[pid]?.windows = [real] }
+            }
+        }
+        let result = open(e, textEdit)
+        check("launch surface gives way only to a verified restored document (\(state))",
+              covers == [true, false] && real > 0 && (state == "restored" ? e.hosts[textEdit.id]?.direct?.document == real && e.shown == textEdit.id :
+                  e.shown == nil && w.directMoves == 0 && w.spaces(window: real) == [602]),
+              "\(String(describing: result)) \(w.calls)")
+        if state == "restored" { hostRun { await e.quitAll() } }
     }
     // An app can restore a regular document on another display, including over
     // that display's active full-screen app. Only the document may be moved.

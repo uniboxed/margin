@@ -78,6 +78,7 @@ protocol HostSystem: AnyObject {
     func policy(pid: pid_t) -> HostPolicy?
     // Only the catalog's verified foreground UI inside an agent's bundle.
     func dashboardURL(_ app: HostApp) -> URL?
+    func stageLaunch(bundleId: String) -> Bool
     // Started with no Dock icon (only a fresh launch). True: asked; the engine waits for its pid.
     func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool
     // Opened with its Dock icon (docked.rs): a fresh launch, or a running instance started with no Dock icon made a
@@ -342,6 +343,7 @@ extension HostSystem {
     func launchArguments(pid: pid_t) -> [String]? { nil }
     func appVersion(pid: pid_t) -> String? { nil }
     func dashboardURL(_ app: HostApp) -> URL? { nil }
+    func stageLaunch(bundleId: String) -> Bool { false }
     func appVersion(bundleId: String) -> String? { nil }
     // (A stand-in that doesn't play it: never given.)
     func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool { false }
@@ -1060,6 +1062,13 @@ final class RealHostSystem: HostSystem {
     // document names. Use them only for apps on the system volume. The browser has its own contract.
     nonisolated static func acceptsDefaults(_ url: URL) -> Bool {
         url.resolvingSymlinksInPath().path.hasPrefix("/System/Applications/")
+    }
+
+    // Third-party runtimes may activate themselves as soon as their
+    // first window appears, even with LaunchServices activation off.
+    func stageLaunch(bundleId: String) -> Bool {
+        guard bundleId != safariIdentifier, let url = applicationURL(bundleId), embeddedApp?(bundleId) == nil else { return false }
+        return !Self.acceptsDefaults(url)
     }
 
     private func launchArguments(_ arguments: [String], for bundleId: String, at url: URL) -> [String] {

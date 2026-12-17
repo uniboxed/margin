@@ -3442,12 +3442,14 @@ final class MarginWindows {
     // Margin's screen held over a hosted window's full-screen ask (ScreenCover.swift, HostEngine `screenCover`): over the
     // window of Margin's on the active Space. Whether it's up.
     private let screenCoverPanel = ScreenCover()
-    func screenCover(_ on: Bool) -> Bool {
+    func screenCover(_ on: Bool, shell: Int?) -> Bool {
         guard on else {
             screenCoverPanel.hide()
             return false
         }
-        guard !options.harness, let c = controllers.first(where: { $0.onCurrentSpace() && $0.window.isVisible }) else { return false }
+        guard !options.harness, let c = controllers.first(where: {
+            $0.number == shell && $0.onCurrentSpace() && $0.window.isVisible
+        }) else { return false }
         // (A hosted window showing through its page area: a picture of Margin's windows is never opaque there, so none is
         // taken. Under the freeze while a swipe's theme cover moved, 1.04 s passed between the window's ask and that
         // picture's refusal (2026-12-10 20:45:26, 20:53:54, the real screen); a refused one now says its picture's time.)
