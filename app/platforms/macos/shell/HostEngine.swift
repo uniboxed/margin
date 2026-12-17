@@ -5232,11 +5232,14 @@ final class HostEngine {
     // layout fitted to the others (`finishRemoval`), nothing written to its tile, its window or a Space that's gone. It
     // may enter full screen again from that Desktop at its next show (`departedTo`). Anything less certain (a tile, a
     // Space or a window unread, the window anywhere else) stays a member and fails closed as before.
+    // (A member Margin is taking out itself, `leaveGroup`, is left to it: on its way to the Desktop it reads the same,
+    // and its own return removes it once.)
+    private var leaving: Set<HostID> = []
     private func forgetDeparted() {
         guard let group else { return }
         for host in Array(hosts.values) {
-            guard let d = host.direct, self.group === group, group.space == d.space, group.members[d.tile] != nil,
-                  host.window == d.document else { continue }
+            guard let d = host.direct, !leaving.contains(host.id), self.group === group, group.space == d.space,
+                  group.members[d.tile] != nil, host.window == d.document else { continue }
             let out = sys.tiles(of: d.space).map { !$0.contains(d.tile) } ?? (sys.spaceExists(d.space) == false)
             guard out, ownsWindow(host), let places = sys.spaces(window: d.document), places.count == 1,
                   let desktop = places.first, sys.spaceType(desktop) == ManagedSpace.desktopType else { continue }
@@ -5540,6 +5543,8 @@ final class HostEngine {
             !asking(host) && !sys.screenAway() && host.direct?.tile == d.tile && verifiedPair(d, host)
         }
         guard owned() else { return false }
+        leaving.insert(host.id)
+        defer { leaving.remove(host.id) }
         var prompt = await sys.asking(pid: host.pid, window: d.document)
         if quitting, prompt == nil, owned() {
             // A previous member's departure can briefly interrupt AX.

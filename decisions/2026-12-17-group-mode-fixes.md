@@ -106,3 +106,17 @@ to override a failed identity or prompt check.
 - **Still open.** The windowed shell placing a parked member that is
   still full screen. A member taken into a full-screen Space of its own
   (not a Desktop) also still fails closed.
+
+## A member Margin takes out itself
+
+When the last member leaves the single Space, `leaveGroup` waits across
+several suspension points for its window to reach the Desktop. In that
+moment the member matches "left on its own". At quit, other hosts close
+in parallel tasks, and a non-member's `returnDirect` runs
+`forgetDeparted`. It could then remove the member before its own return
+did, restoring the group twice and marking it departed. A member that
+`leaveGroup` is taking out is now skipped until that return ends. The
+test world can't place a parallel close inside that wait, so there's no
+unit check for it. The other callers of `forgetDeparted` (the poll, held
+while an operation runs; `closeAtOnce` before any member leaves; park and
+switch at their start) can't reach that wait.
