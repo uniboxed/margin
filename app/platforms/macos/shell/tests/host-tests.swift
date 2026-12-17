@@ -2102,6 +2102,81 @@ func hostTests() {
         }
         hostRun { await e.quitAll() }
     }
+    // (Warp, the real Mac 2026-12-17 17:05:22: in front at its launch, asked with Margin's Space current, no transition.)
+    for again in [true, false] {
+        let (w, e) = groupedWorld()
+        w.onLaunch = { [unowned w] pid in w.front = pid }
+        if again { w.currentOnlyFullScreen = true } else { w.fail.insert("fullScreen") }
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let asks = w.calls.filter { $0 == "fullScreen true \(n)" }.count
+        if again {
+            check("a launch in front asked off its Desktop is asked again from its Desktop, then admitted",
+                  result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil && asks == 2 &&
+                  w.refusedAsks == 1 && w.current == FakeHostWorld.marginSpace && !w.frozen,
+                  "\(String(describing: result)) asks \(asks) refused \(w.refusedAsks) current \(w.current) \(w.calls)")
+        } else {
+            check("refused from its Desktop too, it's asked no third time and isn't admitted",
+                  e.hosts[textEdit.id]?.direct == nil && asks == 2 && !w.frozen,
+                  "\(String(describing: result)) asks \(asks) \(w.calls)")
+        }
+        hostRun { await e.quitAll() }
+    }
+    // (Warp taken in with Open in Margin, 1990 ms, the real Mac 2026-12-17 16:51:32: the screen seen to shift as the
+    // freeze's ~1.7 s ran out.)
+    for borrowed in [false, true] {
+        let (w, e) = groupedWorld()
+        var covers: [(on: Bool, frozen: Bool)] = []
+        e.screenCover = { [unowned w] on in covers.append((on, w.frozen)); return on }
+        let result: HostResult?
+        if borrowed {
+            _ = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+            result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        } else {
+            result = open(e, textEdit)
+        }
+        check("a full-screen entry is covered from its ask to its end, let go under the freeze (\(borrowed ? "Open in Margin" : "a launch"))",
+              result == .shown(textEdit.id, placed: true) && covers.map(\.on) == [true, false] &&
+              covers.last?.frozen == true && !w.frozen && w.current == FakeHostWorld.marginSpace,
+              "\(String(describing: result)) \(covers) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    // (Warp, the real Mac 2026-12-17: its failed launch left on the Desktop, forgotten by Margin's quit, met by the next
+    // session as "open outside Margin", its row's close giving it back.)
+    do {
+        let (w, e) = groupedWorld()
+        w.fail.insert("fullScreen")
+        w.fail.insert("assignNoOp")
+        let failed = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), n = window(w, "com.apple.TextEdit")
+        check("a failed single-Space launch with one document stays Margin's",
+              e.shown == nil && e.launched[p] != nil && w.wins[n]?.spaces == [FakeHostWorld.desktop],
+              "\(String(describing: failed)) \(w.calls)")
+        w.fail.remove("fullScreen")
+        w.fail.remove("assignNoOp")
+        w.clock += e.options.returnsWithin + 1
+        let again = open(e, textEdit)
+        check("its next open past the retry's time takes it as Margin's, no outside card",
+              again == .shown(textEdit.id, placed: true) && e.launched[p] != nil && w.shows(n) && w.apps.count == 1,
+              "\(String(describing: again)) \(w.calls)")
+        hostRun { await e.quitAll() }
+        check("and Margin's quit asks it to quit", w.calls.contains("terminate \(p)"), "\(w.calls)")
+    }
+    do {
+        let (w, e) = groupedWorld()
+        w.fail.insert("fullScreen")
+        w.fail.insert("assignNoOp")
+        w.onStartedWindow = { [unowned w] n in
+            guard let p = w.wins[n]?.pid else { return }
+            w.wins[800] = .init(pid: p, spaces: [FakeHostWorld.desktop])
+            w.apps[p]?.windows.append(800)
+        }
+        _ = open(e, textEdit)
+        w.onStartedWindow = nil
+        hostRun { await e.quitAll() }
+        check("a failed launch with another document isn't kept as Margin's (its quit never asked)",
+              e.launched.isEmpty && !w.calls.contains { $0.hasPrefix("terminate ") }, "\(w.calls)")
+    }
     for state in ["matching", "mismatch", "another", "dialog", "unreadable"] {
         let (w, e) = groupedWorld()
         let pid = w.start("com.apple.TextEdit", policy: .regular, windows: state == "another" ? 2 : 1)
@@ -2465,7 +2540,7 @@ func hostTests() {
         let result = open(e, textEdit)
         check("stage a fresh app until placement or its no-window gate (needs reveal \(needsReveal))",
               startedHidden && (needsReveal || covered) && e.shown == textEdit.id && w.hidden.isEmpty &&
-              covers == [true, false] &&
+              covers == [true, false] && // (the launch's, its full-screen entry's held with it)
               !w.frozen && w.calls.filter { $0 == "launch \(bundle)" }.count == 1,
               "\(String(describing: result)) \(w.calls)")
         hostRun { await e.quitAll() }

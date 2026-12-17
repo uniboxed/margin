@@ -3785,6 +3785,21 @@ final class HostEngine {
     // (While a layout brings a host in beside the ones shown (`applyLayout`'s `deferring`), its loader stays up until the
     // whole layout is done: the ones shown are laid out again only then.)
     private var loadingHeld = false
+
+    // One screen cover (`screenCover`) for every step holding it, as the freeze's holds: a full-screen entry inside a
+    // launch's own cover shares it, and it's let go as the last lets go.
+    private var coverHolds = 0
+    private func holdCover() -> Bool {
+        if coverHolds > 0 { coverHolds += 1; return true }
+        guard screenCover?(true) == true else { return false }
+        coverHolds = 1
+        return true
+    }
+    private func releaseCover() {
+        guard coverHolds > 0 else { return }
+        coverHolds -= 1
+        if coverHolds == 0 { _ = screenCover?(false) }
+    }
     private func say(loading id: HostID?) {
         if id == nil, loadingHeld { return }
         guard id != loadingSaid else { return }
@@ -4245,7 +4260,7 @@ final class HostEngine {
         var covered = false, triedCover = false
         var coverStarted = 0.0
         func uncoverLaunch() {
-            if covered { _ = screenCover?(false); covered = false }
+            if covered { releaseCover(); covered = false }
         }
         defer { uncoverLaunch() }
         var run = beginSearch()
@@ -4260,7 +4275,7 @@ final class HostEngine {
                app.identifies(launched[pid]), app.identifies(sys.app(pid: pid)) {
                 triedCover = true
                 coverStarted = sys.now()
-                covered = screenCover?(true) == true
+                covered = holdCover()
             }
             if covered, sys.now() - coverStarted > options.tileMoveWait || sys.screenAway() {
                 uncoverLaunch()
@@ -5761,18 +5776,38 @@ final class HostEngine {
                   !asking(host) else { return }
             _ = sys.setCurrentSpace(space, from: desk, launchDesktop: desk)
         }
-        defer { restoreLaunchSpace() }
+        // Margin's screen held by its picture (`screenCover`) from the first ask to the end of the entry, as the
+        // ordinary route's ask holds it: the freeze alone holds ~1.7 s, and an entry that outlasts it (Warp taken in
+        // with Open in Margin, 1990 ms, the real Mac 2026-12-17 16:51:32) showed the slide back from its own Space as
+        // the screen shifting. Let go under the freeze (taken again if its watchdog revealed it meanwhile), with
+        // Margin's Space current again (`restoreLaunchSpace` first).
+        var covered = false
+        func uncoverEntry() {
+            guard covered else { return }
+            covered = false
+            let f = holdFreeze()
+            freezeAgain()
+            releaseCover()
+            releaseFreeze(f)
+        }
+        defer { restoreLaunchSpace(); uncoverEntry() }
         var refusalCheck: (after: Double, start: [UInt64])?
         // An ask taken but never acted on because its app wasn't in front: macOS made the launch's Desktop current for
         // the ask and that Desktop's last app took the front (System Settings over Warp, 2026-12-17 11:31:39: no Space
         // of its own, declined at the refusal check, then window mode, which can't reach a full-screen Space on 27.3).
         // Asked once more the way `askAgainProperly` does for the ordinary route: its Desktop current, its app in
-        // front, the ask again. Only with another app read in front (its own app in front, or the front unread: its
-        // refusal is its app's, window mode at once as before), for one fresh launch, under the screen cover, nothing
-        // pressed since. True: asked.
+        // front, the ask again. Only with another app read in front, or its own asked with its Desktop not current (its own
+        // in front asked from its Desktop, or the front unread: its refusal is its app's, window mode at once as before),
+        // for one fresh launch, under the screen cover, nothing pressed since. True: asked.
+        // (Also with its own app in front when its first ask was made with Margin's Space current, its Desktop not:
+        // the app in front at its launch, so not made so by Margin first, its Desktop made current by macOS only after
+        // the ask, and no transition begun (Warp, the real Mac 2026-12-17 17:05:22: window mode then, which on 27.3
+        // can't reach a full-screen Space). Asked from its Desktop, its app in front, it's the ask the activation
+        // below makes for an app not in front.)
         var askedAgain = false
+        var askedOffDesktop = false
         func askAgainInFront(_ start: [UInt64]) async -> Bool {
-            guard !askedAgain, let other = sys.frontApp(), other != host.pid,
+            guard !askedAgain, let other = sys.frontApp(), other != host.pid || askedOffDesktop,
                   !retry, case .app = host.target, host.launchedByMargin, !host.taken,
                   host.borrowed == nil, host.directHome == nil, host.outsideOpens == 0, !applyingLayout, !liveOn,
                   host.rect == nil, start.count == 1, let desktop = start.first, desktop != space,
@@ -5808,7 +5843,8 @@ final class HostEngine {
                 return false
             }
             let taken = await setFullScreen(host, true)
-            Diagnostics.note("host: \(host.id): its full screen not begun within \(String(format: "%.1f", options.fullScreenRefusal)) s with \(other) in front: \(selected ? "its Desktop made current, " : "")its app in front, asked again\(taken ? "" : " (Accessibility didn't take it)") in \(ms(since: t0)) ms")
+            let why = other == host.pid ? "its app in front, asked with its Desktop not current" : "\(other) in front"
+            Diagnostics.note("host: \(host.id): its full screen not begun within \(String(format: "%.1f", options.fullScreenRefusal)) s with \(why): \(selected ? "its Desktop made current, " : "")its app in front, asked again\(taken ? "" : " (Accessibility didn't take it)") in \(ms(since: t0)) ms")
             return taken
         }
         if retry && restored != nil { return .failed }
@@ -5855,6 +5891,9 @@ final class HostEngine {
                 else { return .failed }
             }
             guard wanted(), ownsWindow(host), destination == target else { return .failed }
+            if !quitting, !preparing, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space {
+                covered = holdCover()
+            }
             if !host.taken && !host.frameChanged {
                 host.original = sys.bounds(window: host.window)
                 host.originalSpace = sys.spaceType(desktop) == ManagedSpace.desktopType ? desktop : sys.desktop(onDisplayOf: space)
@@ -5914,6 +5953,7 @@ final class HostEngine {
                 }
                 guard await ready() else { return .failed }
             }
+            askedOffDesktop = desktop != space && sys.currentSpace(onDisplayOf: space) != desktop
             var asked = await setFullScreen(host, true)
             if !asked && source() == nil {
                 // A busy launching app can complete a refused AX write later.
@@ -6704,6 +6744,23 @@ final class HostEngine {
                        await sys.asking(pid: host.pid, window: host.window) == false, ownsWindow(host) {
                         await restoreFrame(host)
                     }
+                    // A launch of Margin's whose only document is the one placed, nothing asked, no other host of it:
+                    // still Margin's after the failure (`launched` kept), as a launch given up with no window is. Its
+                    // next open takes it as Margin's (no "open outside Margin" card: its row's close then quits it), and
+                    // Margin's quit asks it to quit. Forgotten, it stayed on the Desktop past Margin's quit and the next
+                    // session met it as the person's, its row's close giving it back (Warp, the real Mac 2026-12-17 16:51).
+                    // (Single-Space placement only: there a failure is final, window mode can't reach a full-screen
+                    // Space on 27.3. Its window back on the Desktop of Margin's display: never one restored elsewhere.)
+                    var keepLaunch = false
+                    if groupOperations != nil, case .app = host.target, host.launchedByMargin, host.borrowed == nil,
+                       let launch = launched[host.pid], launch.identifies(sys.app(pid: host.pid)),
+                       host.outsideOpens == 0, !quitting, !preparing, ownsWindow(host),
+                       !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }), !asking(host),
+                       await sys.asking(pid: host.pid, window: host.window) == false,
+                       await soleDocument(launch)?.number == host.window,
+                       launch.identifies(sys.app(pid: host.pid)), ownsWindow(host), !quitting {
+                        keepLaunch = true
+                    }
                     if case .app = host.target, let launch = launched[host.pid], host.launchedByMargin,
                        host.outsideOpens == 0, !quitting, !preparing, ownsWindow(host) {
                         failedPlacements[host.pid] = (launch, host.window, sys.now())
@@ -6720,7 +6777,12 @@ final class HostEngine {
                     }
                     setHost(host.id, nil)
                     if !hosts.values.contains(where: { $0.pid == host.pid }) {
-                        launched[host.pid] = nil
+                        if keepLaunch, launched[host.pid]?.identifies(sys.app(pid: host.pid)) == true,
+                           let home = sys.desktop(onDisplayOf: marginSpace), sys.spaces(window: host.window) == [home] {
+                            Diagnostics.note("host: \(host.id): its placement failed: its launch (pid \(host.pid)) still Margin's, its one window left where it is")
+                        } else {
+                            launched[host.pid] = nil
+                        }
                         sys.stopWatchingOpens(pid: host.pid)
                     }
                     saveMarker()
@@ -7839,12 +7901,12 @@ final class HostEngine {
         }
         // Margin's screen held by its picture from here to the end of the entry (`screenCover`), let go under the freeze
         // with Margin's Space current again (its window's Desktop left current by a failed ask: Margin's again).
-        let covered = !quitting && screenCover?(true) == true
+        let covered = !quitting && holdCover()
         defer {
             if covered {
                 let f = holdFreeze()
                 if let d = sys.desktop(onDisplayOf: marginSpace), sys.currentSpace(onDisplayOf: marginSpace) == d, sys.setCurrentSpace(marginSpace) { jumps += 1 }
-                _ = screenCover?(false)
+                releaseCover()
                 releaseFreeze(f)
             }
         }
