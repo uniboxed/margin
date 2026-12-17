@@ -16,7 +16,8 @@ final class SafariAX: @unchecked Sendable {
     /// hosted apps and Safari being any app). On 27.3 the prompt shows only for an app with Apple's
     /// com.apple.developer.assistive-technology entitlement, which Margin doesn't have: any other ask, this one or a
     /// first read of another app's window, is recorded as "recently denied" and nothing is shown (2026-12-17). There
-    /// Margin is added by hand under Privacy & Security › Accessibility.
+    /// Privacy & Security › Accessibility lists only such apps; Margin is turned on by hand under its System & App
+    /// Protection Overrides.
     static func askOnce() {
         guard !PrivateCalls.inTests, !asked else { return }
         asked = true

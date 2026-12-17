@@ -26,7 +26,14 @@ Accessibility is granted per target app on 27.3. The SDK adds
 Margin asks in one place, `SafariAX.askOnce`, as its shell is made, and
 names all applications as the target on 27.3. On earlier macOS that's
 the usual prompt. On 27.3 it shows nothing until Margin has the
-entitlement, which needs Apple's approval. Until then Margin is added by
-hand under Privacy & Security › Accessibility. This replaces the ask
-when Margin's window is shown (`ff2558d3`), which couldn't show anything
+entitlement, which needs Apple's approval. This replaces the ask when
+Margin's window is shown (`ff2558d3`), which couldn't show anything
 there either.
+
+On 27.3 the Accessibility list in Privacy & Security takes only apps
+with that designation ("screen readers and voice control tools"). Margin
+can't be dragged or added there. Until it has the entitlement, it's
+turned on by hand under System & App Protection Overrides, the section
+27.3 uses for other apps that control apps. That's the same access
+Margin had before the override was removed. Where the section lets the
+person pick apps, Margin needs only the apps it hosts and Safari.
