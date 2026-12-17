@@ -206,6 +206,10 @@ extension Shell {
         host.coverDrawn = { [weak session] in await session?.coverDrawn() }
         host.hostedTile = { [weak session] on in session?.hostedTile(on) }
         host.hostedWindow = { [weak session] number in session?.hosted(number) }
+        host.onPinnedTitle = { [weak session] number, pinned in
+            guard let session, let id = session.hostingWindow else { return }
+            (session.window(id) as? MarginWindowController)?.setPinnedTitle(number, pinned)
+        }
         host.liveFrameLanded = { [weak session] number in
             guard let session, let id = session.resizing else { return }
             (session.window(id) as? MarginWindowController)?.followedFrame(number)

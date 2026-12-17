@@ -1998,6 +1998,38 @@ func hostTests() {
         return (w, e)
     }
     do {
+        let (w, e) = groupedWorld()
+        var changes: [Bool] = []
+        e.onPinnedTitle = { _, pinned in changes.append(pinned) }
+        var belowBar = page
+        belowBar.origin.y += 32
+        belowBar.size.height -= 32
+        _ = open(e, textEdit, belowBar)
+        guard let h = e.hosts[textEdit.id] else { check("a title row test has its document", false); return }
+        w.autoOnScreen = true
+        w.clippedToolbar.insert("com.apple.TextEdit")
+        w.makeToolbar(for: h.window)
+        let positions = w.groupPositions
+        func look() {
+            for _ in 0..<4 { w.clock += 0.25; w.advance(); e.poll() }
+        }
+        w.readGroup = { [$0] }
+        look()
+        check("ignore an unassociated strip", changes.isEmpty)
+        w.readGroup = nil
+        look()
+        check("yield the title row once without resizing the group", changes == [true] && w.groupPositions == positions,
+              "changes \(changes), frame \(String(describing: w.bounds(window: h.window)))")
+        w.laidOutToolbar.insert(h.window)
+        look()
+        check("the attached row realigned, restore the preferred toolbar", changes == [true, false])
+        w.laidOutToolbar.remove(h.window)
+        look()
+        _ = open(e, notes, belowBar)
+        check("switching to a normal app clears the pinned title", changes == [true, false, true, false])
+        hostRun { await e.quitAll() }
+    }
+    do {
         let (w, e) = groupedWorld(staleSplit: true)
         let result = open(e, textEdit)
         check("a split frame arriving after the first fit is repaired before admission",
@@ -2312,6 +2344,45 @@ func hostTests() {
     let remoteFrame = FakeHostWorld.remoteFrame
     func restoreOnOtherDisplay(_ w: FakeHostWorld, overFullScreen: Bool) {
         w.onStartedWindow = { [unowned w] n in w.restoreOnOtherDisplay(n, overFullScreen: overFullScreen) }
+    }
+    func remoteSafari(_ w: FakeHostWorld, _ e: HostEngine, overFullScreen: Bool, obstacle: String = "") {
+        w.launchWindows = obstacle == "shared" ? 1 : 0
+        let copy = FakeSafariCopy(w) { w.running(bundleId: "com.apple.Safari").first?.pid }
+        copy.bounds = remoteFrame
+        copy.wire(e)
+        e.requestSafariWindow = { profile in
+            let result = copy.request(profile)
+            if let n = copy.windowOf[7914] {
+                w.restoreOnOtherDisplay(n, overFullScreen: overFullScreen)
+                if obstacle == "group" { w.readGroup = { [$0, 909] } }
+                if obstacle == "sheet" { w.sheetOn[n] = 808 }
+            }
+            return result
+        }
+    }
+    for overFullScreen in [false, true] {
+        let (w, e) = groupedWorld()
+        remoteSafari(w, e, overFullScreen: overFullScreen)
+        let target = HostTarget.safariWindow(nil)
+        let result = open(e, target)
+        let n = window(w, "com.apple.Safari")
+        let move = w.calls.firstIndex { $0.hasPrefix("frame \(n) ") && $0.hasSuffix("(moved)") }
+        let entry = w.calls.firstIndex(of: "copy fullScreen 7914 true")
+        check("a fresh browser reaches the shell display before joining a group (over full screen \(overFullScreen))",
+              result == .shown(target.id, placed: true) && e.hosts[target.id]?.direct?.grouped == true &&
+              (move ?? Int.max) < (entry ?? 0) && w.otherCurrent == (overFullScreen ? 701 : 700) &&
+              e.hosts[target.id]?.original == remoteFrame && e.hosts[target.id]?.originalSpace == 700,
+              "\(String(describing: result)), \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for reason in ["group", "shared", "sheet"] {
+        let (w, e) = groupedWorld()
+        remoteSafari(w, e, overFullScreen: false, obstacle: reason)
+        _ = open(e, .safariWindow(nil))
+        check("an ambiguous browser launch stays on the other display (\(reason))",
+              !w.calls.contains { $0.hasPrefix("frame ") || $0.hasPrefix("fullScreen true") || $0.hasPrefix("copy fullScreen 7914 true") } && w.otherCurrent == 700,
+              "\(w.calls)")
+        hostRun { await e.quitAll() }
     }
     for overFullScreen in [false, true] {
         let (w, e, url) = nativePair()

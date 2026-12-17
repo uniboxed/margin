@@ -63,9 +63,12 @@ ${HINT_STYLE}
 [m-page-toolbar]{--m-bar-height:40px}
 [m-page-toolbar=compact]{--m-bar-height:32px}
 [m-page-toolbar] m-page{padding-top:var(--m-bar-height)!important}
+[m-page-toolbar] m-page:has(>m-page-toolbar[m-below]){padding-top:0!important;padding-bottom:var(--m-bar-height)!important}
 /* These theme slots are siblings of the card. The default loader is already measured inside its content box. */
 [m-page-toolbar] :is(m-launcher,m-page-loader:not([m-default])){margin-top:var(--m-bar-height)!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
+[m-page-toolbar]:has(m-page>m-page-toolbar[m-below]) :is(m-launcher,m-page-loader:not([m-default])){margin-top:0!important;margin-bottom:var(--m-bar-height)!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
 [m-page-toolbar] m-page>m-chrome:not([m-backdrop]){top:var(--m-bar-height)}
+[m-page-toolbar] m-page:has(>m-page-toolbar[m-below])>m-chrome:not([m-backdrop]){top:0;bottom:var(--m-bar-height)}
 [m-page-toolbar] :is(.address-bar,.sidebar .address,.margin-sidebar .address,.m-toolbar-address,m-site-row,.margin-sidebar .top .nav,.sidebar .toolbar .nav){display:none!important}
 m-page-toolbar,m-site-tools,m-site-panel,m-site-row{display:flex;align-items:center;box-sizing:border-box;min-width:0;pointer-events:auto}
 m-site-row{position:relative;flex:none}
@@ -83,7 +86,9 @@ m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
 m-page-toolbar,m-site-panel{color-scheme:light dark;--tool-bg:var(--m-toolbar-background,Canvas);--tool-fg:var(--m-toolbar-color,CanvasText);background:var(--tool-bg);color:var(--tool-fg);font:13px/1.3 system-ui,sans-serif}
 m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(--m-bar-height));gap:2px;padding:2px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
 m-page[m-resize-clipped]>m-page-toolbar{inset:var(--m-resize-bar);transition:none}
+m-page>m-page-toolbar[m-below]{top:auto;bottom:0;border-radius:inherit;border-top-left-radius:0;border-top-right-radius:0;border-top:1px solid color-mix(in srgb,currentColor 12%,transparent);border-bottom:none}
 [m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}
+[m-card-moving] m-page>m-page-toolbar[m-below]{inset:var(--m-tools-inset,auto 0 0);border-radius:var(--m-tools-radius,inherit);border-top-left-radius:0;border-top-right-radius:0;clip-path:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:active{background:color-mix(in srgb,currentColor 18%,transparent)}
@@ -1616,7 +1621,8 @@ export class View {
     const border = Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth));
     // The toolbar owns the card's upper corners. The hosted content meets its straight bottom edge.
     const toolbar = el.querySelector(':scope > m-page-toolbar');
-    const inner = radii.map((v, i) => toolbar && i < 2 ? 0 : round(Math.max(0, v - border)));
+    const below = toolbar?.hasAttribute('m-below');
+    const inner = radii.map((v, i) => toolbar && (below ? i >= 2 : i < 2) ? 0 : round(Math.max(0, v - border)));
     // (A split's panes, Margin's own `<m-pane>`s in the page's place: each one's box, by its item, in order.)
     // (Every pane of the split's tree, its groups' too, in order: ui/behaviors/split.ts.)
     const paneEls = [...el.querySelectorAll('m-pane[m-pane-id]')];

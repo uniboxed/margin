@@ -608,6 +608,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The band drawn above a stacked Chrome or Edge pane (margin-core page/mod.rs `set_pane_band`): their windows' top band,
   // which lies in the gap above the pane under Margin's window (behaviors/split.ts). 0: none (Safari's toolbar band).
   let hostBand = 0;
+  let pinnedTitle = false;
   const withStrip = () => {
     if (!(appWindow && pageHosted && hostStrip > 0)) return hostChrome;
     const bar = { bar: hostStrip, dialog: null, find: null };
@@ -857,6 +858,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get paneFloors() { return paneFloors; },
     /** The band above a stacked pane's window (Chrome's and Edge's, Windows), points; 0: Safari's own. */
     get paneBand() { return hostBand; },
+    get pinnedTitle() { return pinnedTitle; },
     get appMinimums() { return appMinimums; },
     /** A line in Margin.app's log. */
     note(text: string) { note(text); },
@@ -1351,6 +1353,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           const next = appWindow ? (pt(msg.height, 200) ?? 0) : 0;
           if (next === hostBand) return;
           hostBand = next;
+          return emit();
+        }
+        case 'pinnedTitle': {
+          if (!appWindow || platform.os !== 'mac') return;
+          const next = msg.pinned === true;
+          if (next === pinnedTitle) return;
+          pinnedTitle = next;
           return emit();
         }
         case 'hostStrip': {

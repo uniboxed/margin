@@ -1216,6 +1216,10 @@ const withRuntime = Object.assign(T, {
   // Margin's covers over Safari's own chrome (Margin.app's `hostChrome`, behaviors/chrome.ts), by item, and the host's
   // `chromeAction` recorded as a request; what each `<m-chrome>` draws: its box, its parts, their words and colours,
   // its buttons' middles.
+  rtPinnedTitle(pinnedTitle: boolean) {
+    Object.assign(rt.host, { pinnedTitle });
+    rt.host.setState(rt.mock.state);
+  },
   rtHostChrome(map: Record<string, any>) {
     const h = rt.host as any;
     Object.assign(h, { hostChrome: map, chromeAction: (item: string, action: string, title?: string) => { h.sent.push({ type: 'chromeAction', payload: title == null ? { item, action } : { item, action, title } }); },

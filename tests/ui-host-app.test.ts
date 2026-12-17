@@ -1363,6 +1363,21 @@ test('the app host: a layout push\'s number said back once its frame is on its w
   await tick();
   assert.deepEqual(drawn(), [4, 5, 9], 'destroyed: nothing said');
 });
+test('only the Mac app accepts a pinned title and only on changes', () => {
+  for (const os of ['mac', 'win']) {
+    const host = createAppHost({ hello: hello({ host: 'app-window', platform: { os } }), post: bridge().post });
+    let emits = 0;
+    host.onState(() => { emits++; });
+    const start = emits;
+    host.receive({ type: 'pinnedTitle', pinned: true });
+    host.receive({ type: 'pinnedTitle', pinned: true });
+    assert.equal(host.pinnedTitle, os === 'mac');
+    assert.equal(emits - start, os === 'mac' ? 1 : 0);
+    host.receive({ type: 'pinnedTitle', pinned: false });
+    assert.equal(host.pinnedTitle, false);
+  }
+});
+
 test("the app host in Margin's own window: the covered route's strip (`hostStrip`, Windows' Chrome and Edge) drawn as the page area's bar while hosting, its height checked", () => {
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'windowed' }), post: bridge().post });
   let emits = 0;

@@ -410,6 +410,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     private func observePanel() {
         if let panelOcclusion { NotificationCenter.default.removeObserver(panelOcclusion) }
+        if let panelMotion { NotificationCenter.default.removeObserver(panelMotion) }
+        panelMotion = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.alignGroupPanel() }
+        }
         panelOcclusion = NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.isClosed else { return }
@@ -820,6 +824,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         cover.endNow()
         if let panelOcclusion { NotificationCenter.default.removeObserver(panelOcclusion) }
         panelOcclusion = nil
+        if let panelMotion { NotificationCenter.default.removeObserver(panelMotion) }
+        panelMotion = nil
         pages.bridge.unregister(webView)
         pages.forget(webView)
         webView.navigationDelegate = nil
@@ -973,9 +979,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         push(#"{"type":"push","msg":{"type":"loading","tabIds":"# + (jsonString(numbers) ?? "[]") + "}}")
     }
 
+    private var pinnedTitle = false
+    func setPinnedTitle(_ number: Int, _ pinned: Bool) {
+        guard number == hosted, pinnedTitle != pinned else { return }
+        pinnedTitle = pinned
+        sayPinnedTitle()
+    }
+    private func sayPinnedTitle() {
+        pushLayout(#"{"type":"pinnedTitle","pinned":"# + (pinnedTitle ? "true" : "false") + "}")
+    }
+
     // The hosted window shown in the page area (the engine's host now in Margin's Space), nil: none.
     func setHosted(_ number: Int?) {
         // (Said again for the window it has: it was moved back where it belongs, HostEngine `bringBack`: its bounds again.)
+        if let old = hosted, old != number { setPinnedTitle(old, false) }
         switch core.setHosted(number) {
         case .same: return
         case .moved: return hostedMoved()
@@ -1440,9 +1457,27 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Margin's start (HostedSession `startup`): its loader says "Getting you started…", not "Opening …" (the page's words).
     private var starting: Bool { core.read.starting }
 
+    // A top inset change moves the transparent base. AppKit can move its
+    // child after windowDidMove has already run. Keep the interface over the
+    // same display, including displays above or left of the primary.
+    nonisolated static func panelSlipped(_ frame: CGRect, display: CGRect) -> Bool {
+        frame.size == display.size && frame.minX == display.minX && frame.intersects(display) &&
+            abs(frame.minY - display.minY) > 1
+    }
+    private func alignGroupPanel() {
+        guard options.singleSpace, isFullScreen, usesDirectLayout, !isClosed, documentPanel == nil,
+              homePanel.parent === window, homePanel.isVisible else { return }
+        let target = interfaceFrame
+        if Self.panelSlipped(homePanel.frame, display: target) {
+            homePanel.setFrame(target, display: false)
+        }
+    }
+
     // The hosted window's bounds read from the window server (kept: a layout report, a pointer move never reads them).
     private func readHosted() {
+        let priorTop = hostedFrame?.minY
         core.setHostedFrame(hosted.flatMap { hostedBounds($0) })
+        if priorTop != hostedFrame?.minY { alignGroupPanel() }
         core.setHostedCorners(hosted.flatMap { hostedCorners($0) })
         sayHostedFrame()
     }
@@ -2390,6 +2425,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var pageOuts = 0
     private var pageOutTimer: Timer?
     private var panelOcclusion: NSObjectProtocol?
+    private var panelMotion: NSObjectProtocol?
     lazy var visible: () -> Bool = { [weak self] in
         guard let self else { return false }
         return self.window.occlusionState.contains(.visible) || self.panel.occlusionState.contains(.visible)
@@ -2608,7 +2644,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         panesCoverSent = core.panesCoverMessage // (in the hello: the core's, `panesCover`)
         // (Not in the hello: said once it's answered, the page up to take it.)
         groundHolesSent = nil
-        DispatchQueue.main.async { [weak self] in self?.sayGroundHoles() }
+        DispatchQueue.main.async { [weak self] in
+            self?.sayGroundHoles()
+            if self?.pinnedTitle == true { self?.sayPinnedTitle() }
+        }
         systemAppearanceSent = nil
         DispatchQueue.main.async { [weak self] in self?.saySystemAppearance() }
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)

@@ -127,6 +127,15 @@ func marginWindowTests() {
         check("back to its Space: looked at 0.15 s and 0.5 s after the change", MarginWindowController.backLooks == [0.15, 0.5])
     }
 
+    do {
+        let screen = CGRect(x: 265, y: 1440, width: 1920, height: 1080)
+        let slipped = MarginWindowController.panelSlipped
+        check("a full-screen child carried along with a vertical tile change is realigned on its own screen",
+              slipped(screen.offsetBy(dx: 0, dy: -32), screen) && slipped(screen.offsetBy(dx: 0, dy: 32), screen) &&
+              !slipped(screen, screen) && !slipped(screen.offsetBy(dx: 0, dy: 1080), screen) &&
+              !slipped(screen.insetBy(dx: 4, dy: 4), screen))
+    }
+
     // ---- Margin's UI in a non-activating panel (2026-11-17): key only when allowed, never main; the editing keys ----
     do {
         let panel = MarginPanel(frame: CGRect(x: -20000, y: -20000, width: 800, height: 600), harness: true)

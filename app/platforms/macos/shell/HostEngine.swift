@@ -1929,15 +1929,46 @@ final class HostEngine {
     // Use the poll's existing window list. AppKit can leave an otherwise visible toolbar at
     // the display's top after the tile has landed lower down. Never move a grouped strip.
     private var toolbarSaid: [Int: String] = [:]
+    // The system can pin a regular app's attached toolbar to the display
+    // even after AppKit places it at the tile's top. Keep the app's own
+    // controls reachable. A resting browser strip is never a title row.
+    var onPinnedTitle: ((Int, Bool) -> Void)?
+    private var pinnedTitle: (document: Int, strip: Int)?
+    private func pinnedRow(_ host: Host, strip: Int, bounds b: CGRect, document f: CGRect) -> Bool {
+        guard host.direct?.grouped == true, !isSafari(host), host.rect == nil, alone(host.id),
+              abs(b.minY - placement.area.minY) <= 2, Self.clippedToolbar(b, window: f),
+              b.height <= WindowKinds.stripMaxHeight else { return false }
+        if pinnedTitle?.document == host.window, pinnedTitle?.strip == strip { return true }
+        return sys.windowOwner(strip) == host.pid && sys.spaces(window: strip) == [marginSpace] &&
+            sys.associatedWindows(strip)?.contains(host.window) == true
+    }
+
+    private func showPinnedRow(_ document: Int?, strip: Int?) {
+        if let old = pinnedTitle, old.document != document || strip == nil {
+            pinnedTitle = nil
+            onPinnedTitle?(old.document, false)
+        }
+        guard let document, let strip else { return }
+        let changed = pinnedTitle == nil
+        pinnedTitle = (document, strip)
+        if changed { onPinnedTitle?(document, true) }
+    }
+
     private func checkToolbars() {
         guard let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .fullScreen, let app = observer.model.apps[host.pid],
               let mine = app.windows[host.window], let spaces = mine.spaces, !spaces.isEmpty else { return }
         let f = mine.bounds
         let fitSpace = host.direct?.independent == true ? host.direct?.source : (host.tile != nil ? marginSpace : nil)
         var seen: [Int: String] = [:]
+        var pinned: Int?
+        let settled = !liveOn && !applyingLayout && host.direct?.grouped == true && !isSafari(host) &&
+            spaces == [marginSpace] && mine.onScreen == true && mine.misses == 0 &&
+            HostLayout.near(f, frame(host), within: options.tolerance)
         for w in app.windows.values where w.kind == .strip && w.spaces == spaces && WindowKinds.toolbarOf(w.bounds, window: f) {
             seen[w.number] = Self.toolbarState(w.bounds, alpha: w.alpha, layer: w.layer, onScreen: w.onScreen, window: f)
-            if !host.toolbarFitAttempted, Self.clippedToolbar(w.bounds, window: f), w.alpha == 1, w.layer == 0,
+            if settled, w.alpha == 1, w.layer == 0, w.onScreen == true, w.misses == 0,
+               pinnedRow(host, strip: w.number, bounds: w.bounds, document: f) { pinned = w.number }
+            if !host.toolbarFitAttempted, host.direct?.grouped != true, Self.clippedToolbar(w.bounds, window: f), w.alpha == 1, w.layer == 0,
                w.onScreen == true, w.misses == 0, mine.onScreen == true, mine.misses == 0,
                !liveOn, !isSafari(host), alone(id), !asking(host),
                let fitSpace, spaces == [fitSpace],
@@ -1947,6 +1978,7 @@ final class HostEngine {
                 Task { await self.serial { await self.fitToolbar(host, window: window, strip: strip) } }
             }
         }
+        if settled, !asking(host) { showPinnedRow(host.window, strip: pinned) }
         for (n, state) in seen.sorted(by: { $0.key < $1.key }) where toolbarSaid[n] != state {
             let front = sys.frontApp().map { $0 == host.pid ? "its app" : $0 == ownPid ? "Margin" : "pid \($0)" } ?? "unread"
             let at = sys.pointer().map { "\(Int($0.x)),\(Int($0.y))" } ?? "unread"
@@ -2521,20 +2553,7 @@ final class HostEngine {
               let f = sys.bounds(window: window), HostLayout.near(f, frame(host), within: 1),
               let b = sys.bounds(window: strip), Self.clippedToolbar(b, window: f),
               let state = sys.windowOnScreen(strip), state.onScreen, state.alpha == 1 else { return }
-        if let d = host.direct, d.grouped {
-            guard verifiedPair(d, host), group?.ready() == true, sys.spaces(window: strip) == [d.space],
-                  sys.currentSpace(onDisplayOf: d.space) == d.space, !sys.screenAway(), holdFreeze() else { return }
-            defer { releaseFreeze(true) }
-            var wide = fitted(host)
-            wide.page.size.width += 2
-            guard wide.area.contains(wide.page), layoutDirect(host, wide, force: true) else { return }
-            _ = await wait(options.liveWait, every: options.tileEvery) {
-                self.sys.bounds(window: window).map { abs($0.width - wide.page.width) < 1 } ?? true
-            }
-            guard host.direct?.layout == wide, verifiedPair(d, host), group?.ready() == true else { return }
-            _ = layoutDirect(host, fitted(host), force: true)
-            return
-        }
+        guard host.direct?.grouped != true else { return }
         if let d = host.direct, d.independent {
             await fitNativeToolbar(host, d, strip: strip)
             return
@@ -3770,6 +3789,17 @@ final class HostEngine {
         for h in watchedForBounds { if let b = sys.bounds(window: h.window) { seen[h.window] = b } }
         boundsSaid = seen
         hostedWindow?(number)
+        // On selection use the actual pair, before releasing the cover.
+        // Later changes use the observer's existing snapshots.
+        var strip: Int?
+        if let number, let id = shown, let host = hosts[id], host.window == number,
+           host.direct?.grouped == true, !isSafari(host), let f = sys.bounds(window: number) {
+            strip = sys.serverWindows(pid: host.pid)?.first {
+                $0.onScreen && $0.layer == 0 && $0.alpha == 1 && $0.number != number &&
+                    pinnedRow(host, strip: $0.number, bounds: $0.bounds, document: f)
+            }?.number
+        }
+        showPinnedRow(number, strip: strip)
     }
 
     // A visible window-mode host's window sized or moved since Margin's window last read it, by its app (VoiceOver
@@ -6793,8 +6823,11 @@ final class HostEngine {
             }
             guard await returnDirect(host) else { return false }
         }
+        // A newly launched browser can restore its window on another display too.
+        // Once full screen, its Space cannot safely be transferred across displays.
         if !host.taken, host.borrowed == nil, host.native == nil, host.directHome == nil,
-           host.launchedByMargin, host.role == .main, case .app = host.target, assignments[pid] == nil,
+           host.launchedByMargin, host.role == .main, assignments[pid] == nil,
+           !isSafari(host) || (groupOperations != nil && host.safariRole == .main && target == .fullScreen(marginSpace)),
            await !alignLaunch(host, in: target, app: app) {
             Diagnostics.note("host: \(host.id) launch alignment declined")
             return false

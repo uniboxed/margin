@@ -152,15 +152,22 @@ export function installToolbar(rt: Rt) {
     const space = rt.state?.spaces?.[shown.index];
     const profile = space?.profile || host.platform.features?.profileNames?.fallback?.safari || '';
     const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
+    // Only yield the top edge for a single native document whose own
+    // controls remain pinned there. Use the normal page measurement and
+    // hit routing for both positions, including live sidebar resizing.
+    const below = persistent && host.pinnedTitle && host.pageState === 'shown' && vm.localAddress.startsWith('app://');
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [compact, tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : persistent
-      ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
+      ? ['local', compact, below, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
       return;
     }
+    // Switching edges leaves the content size unchanged, so ResizeObserver
+    // alone cannot report the new top and bottom insets.
+    if (!!below !== !!slot?.hasAttribute('m-below')) view.scheduleLayout();
     previous = key;
     close();
     slot?.remove();
@@ -239,6 +246,7 @@ export function installToolbar(rt: Rt) {
         }
       } else bar.append(...leading, ...middle, ...trailing);
       slot = next ? inDestination(bar, next, compact && !dev, settings?.instantHighlights === true) : bar;
+      if (below) slot.setAttribute('m-below', '');
       page.append(slot);
     };
 

@@ -60,7 +60,7 @@ async function pixels(page: Page, points: [number, number][]): Promise<number[][
 const close = (got: number[], want: number[], eps = 10) => got.every((v, i) => Math.abs(v - want[i]) <= eps);
 
 for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', chromium]] as const)) {
-  test('the live toolbar shares every Space switch frame with the page in ' + name, { skip: absent(engine) }, async () => {
+  for (const below of [false, true]) test('the live toolbar shares every Space switch frame with the page in ' + name + (below ? ' below pinned controls' : ''), { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -71,14 +71,22 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const themes = [ARCADIA, NEO, GLASS, PIXEL, MATERIAL, ARCADIA].map(dir => ({
         id: dir.split('/').filter(Boolean).at(-1)!, pkg: themeForPage(dir),
       }));
-      const result = await page.evaluate(async themes => {
+      const result = await page.evaluate(async ({ themes, below }) => {
         const errors: string[] = [], looks: string[] = [];
         const mount = async (i: number) => {
           const { pkg, id } = themes[i];
           if (!(await T.loadBuiltin(pkg, id)).ok) throw Error(id);
           T.mountRuntime({ container: 'document', hosted: true, appWindow: true, platform: { os: 'mac', browser: 'safari', app: true },
+            prepare(mock) {
+              if (below) Object.assign(mock.state.tabs[1002], { url: 'app://com.example.Notes', title: 'Notes' });
+            },
             settings: { pageToolbar: true, sidebarSide: i % 2 ? 'right' : 'left', sidebarPinnedOpen: true } });
           T.rtChange('setBackground', 'personal', { colors: ['#ff9732', '#287abc'], intensity: 0.7, appearance: i === 2 ? 'dark' : 'light' });
+          if (below) {
+            T.rtApply('activate', 1002);
+            T.rtPinnedTitle(true);
+            if (!document.querySelector('m-page-toolbar[m-below]')) throw Error('no bottom toolbar in ' + id);
+          }
           return document.querySelector<HTMLElement>('m-page')!;
         };
         await mount(0);
@@ -101,12 +109,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               T.rtGroundHoles([motion.holeOf(before)]);
               const r = document.querySelector('m-page-toolbar')!.getBoundingClientRect();
               const loader = document.querySelector('m-page-loader')!.getBoundingClientRect();
-              if (Math.abs(loader.top - r.bottom) > 0.5) errors.push(themes[i].id + ' loader seam ' + JSON.stringify([p, loader.top, r.bottom]));
+              if (Math.abs(below ? loader.bottom - r.top : loader.top - r.bottom) > 0.5) errors.push(themes[i].id + ' loader seam ' + JSON.stringify([p, loader.top, loader.bottom, r.top, r.bottom]));
               const { left, top, right } = now!.insets;
               const cut = /Z\s*M\s*(-?[\d.]+)/.exec(T.rtBackground().clip);
-              if (Number(cut?.[1]) !== left) errors.push('delayed native report moved the background');
-              if (r.left !== left || r.right !== innerWidth - right || r.bottom !== top || r.height !== Math.round(oldHeight + (newHeight - oldHeight) * p))
-                errors.push(themes[i].id + ' ' + JSON.stringify([p, r.left, r.right, r.bottom, left, innerWidth - right, top]));
+              // The path starts after the top-left curve when the bar is below the document.
+              if (Math.abs(Number(cut?.[1] ?? NaN) - left - now!.radii[0]) > 0.01 || !cut)
+                errors.push('delayed native report moved the background');
+              if (r.left !== left || r.right !== innerWidth - right || (below ? r.top !== innerHeight - now!.insets.bottom : r.bottom !== top) || r.height !== Math.round(oldHeight + (newHeight - oldHeight) * p))
+                errors.push(themes[i].id + ' ' + JSON.stringify([p, r.left, r.right, r.top, r.bottom, left, innerWidth - right, top, innerHeight - now!.insets.bottom]));
               if (JSON.stringify(T.rtLayoutNow()!.insets) !== JSON.stringify(to.insets)) errors.push('feedback into the destination');
             },
           };
@@ -126,7 +136,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           if (document.querySelector('[m-card-moving], [style*="--m-tools-"], #m-theme-card')) errors.push('leftover motion');
         }
         return { errors: errors.slice(0, 5), looks };
-      }, themes);
+      }, { themes, below });
       assert.deepEqual(result.errors, []);
       assert.equal(new Set(result.looks).size, 5, 'each installed theme styles the toolbar');
     } finally { await browser.close(); }
