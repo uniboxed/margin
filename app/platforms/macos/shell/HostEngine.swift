@@ -11980,6 +11980,12 @@ final class HostEngine {
     // placeholders and nothing else), never Margin's own or a host's: their tiles destroyed, then each Space.
     private func destroyDeadSpaces(_ when: String) async {
         guard let unowned = sys.unownedFullScreenSpaces(), !unowned.isEmpty else { return }
+        // On 27.3 WindowManager rejects another process's bridged destroy and the window server ignores a direct one:
+        // nothing is sent, the Desktop isn't switched to, and a Space macOS removes on its own isn't claimed.
+        if options.processPlacement {
+            Diagnostics.note("host: unowned full-screen Spaces \(when): \(unowned.sorted().map(String.init).joined(separator: ", ")) left to macOS (a destroy is refused on this system)")
+            return
+        }
         let ours = Set([marginSpace] + hosts.values.compactMap(\.fullScreenSpace) + Array(ownSpaces))
         var destroyed: [UInt64] = [], kept: [UInt64] = []
         for space in unowned.sorted() where !ours.contains(space) {
