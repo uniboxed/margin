@@ -352,7 +352,6 @@ final class HostEngine {
             }
         }
         var directHome: UInt64?
-        var returnedAt: Double?
         // A failed native request or rolled-back transfer gets at most one
         // more try when this same app window is selected from its parked state.
         enum DirectAttempt { case ready, retryOnSelection, declined }
@@ -5088,7 +5087,6 @@ final class HostEngine {
         let spacing: CGSize
         let edges: SlotEdges
         var layout: HostPlacement?
-        var request: HostPresentations.Request?
     }
 
     private func ownsNativeDocument(pid: pid_t, number: Int, source: UInt64, tile: UInt64) -> Bool {
@@ -5203,11 +5201,10 @@ final class HostEngine {
         return false
     }
 
-    // Retire the request and, if the guest's tile already left the group's
-    // Space, finish its removal. Never touch another member.
+    // If the guest's tile already left the group's Space, finish its
+    // removal. Never touch another member.
     private func resetDirect(_ host: Host) {
         guard let d = host.direct else { return }
-        d.request?.retire()
         if let group, sys.tiles(of: d.space)?.contains(d.tile) == false {
             finishRemoval(host, d, group)
         }
@@ -5413,7 +5410,6 @@ final class HostEngine {
 
     private func finishRemoval(_ host: Host, _ d: DirectTile, _ group: FullScreenGroup) {
         group.remove(d.tile)
-        d.request?.retire()
         host.direct = nil
         host.placedPage = nil
         if group.members.isEmpty {
@@ -6302,7 +6298,6 @@ final class HostEngine {
 
     private func parkProcess(_ host: Host, emitting: Bool = true) async -> Bool {
         if host.phase == .parked { return true }
-        let native = host.direct != nil
         if let d = host.direct {
             guard verifiedPair(d, host), !asking(host) else { return false }
             host.phase = .parked
@@ -6311,18 +6306,11 @@ final class HostEngine {
             if emitting { emit(.parked(host.id)) }
             return true
         }
-        if native {
-            // A verified tile return already takes this window out of the
-            // page. AXHidden applies to the entire app, can make it exit
-            // full screen, and can fail after the move has already succeeded.
-            guard await returnDirect(host) else { return false }
-            host.returnedAt = sys.now()
-        }
         let pid = host.pid
         // A split or card may still need another window of this launch.
         // The extension orders those windows individually when focus changes.
         let sharesPage = hosts.values.contains { $0 !== host && $0.pid == pid && $0.phase == .shown }
-        if !native && !sharesPage {
+        if !sharesPage {
             guard let entry = assignments[pid], let app = await controlledLaunch(host),
                   entry.launch.identifies(app) else { return false }
             assignments[pid]?.hidden = true
@@ -10874,16 +10862,13 @@ final class HostEngine {
     }
 
     private var forwardLooks: Set<pid_t> = []
-    private func lookBroughtForward(_ pid: pid_t, _ why: String, activation: Bool = false) {
+    private func lookBroughtForward(_ pid: pid_t, _ why: String) {
         // (An app's window only: a browser's activations, many, never queue a look.)
         func parkedApp(_ h: Host) -> Bool {
             guard h.pid == pid, h.phase == .parked, h.everShown, case .app = h.target else { return false }
             return true
         }
         guard !forwardLooks.contains(pid), let parked = hosts.values.first(where: parkedApp) else { return }
-        // Returning a tile can transiently activate the app we just
-        // parked. Explicit LaunchServices opens still take precedence.
-        if activation, let returned = parked.returnedAt, sys.now() - returned < options.parkWait { return }
         forwardLooks.insert(pid)
         let id = parked.id
         Task {
@@ -11055,7 +11040,7 @@ final class HostEngine {
     // An app made the front one (NSWorkspace's activation, the tap's focus): counted only if it is the window server's
     // front process now (a record's activation is never the window server's).
     func frontChanged(_ pid: pid_t?) {
-        if let pid { lookBroughtForward(pid, "its app made the front one", activation: true) }
+        if let pid { lookBroughtForward(pid, "its app made the front one") }
         // (A cut pane's app made the front one some other way (⌘-Tab, the app itself): macOS raised its window over a pane
         // it lies under: the order put right again, its keys kept without a raise. Only then: one read of the window list,
         // nothing for any other app or a cut pane still behind (Margin's own focus without a raise).)
