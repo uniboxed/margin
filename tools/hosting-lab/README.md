@@ -438,11 +438,17 @@ app tests. Adding and removing the display can invalidate their layouts.
 `--group-drag` drives the bundled page's resize handle in both directions,
 120 points over 120 animation frames and 60 over 30. Keep one resize in
 flight for the selected document. Coalesce changed insets until it arrives.
-After release refit the other four documents, then recheck all five together.
+Use a one-point base for this case. On release verify the foreground frame
+and leave parked documents alone. Include a stale document's fit in the
+selection time. Verify the previous document still has focus and receives
+pointer input before requesting the switch. Revisit the document from the
+first drag and check all five frames together before removal.
+
 Time from the page's layout message to the observed document bounds. Require
-at least one change per three steps, p95 within 25 ms, the final rectangle
-and a fit for every background window within one second. Check 45 selections
-including the first switch after resizing and switches after each removal.
+at least one change per three steps, p95 within 25 ms and the final rectangle.
+Check 47 selections including the first switch after resizing and switches
+after each removal. The independent recovery and exit cases retain their
+original 48-point base.
 
 The display is 1×. Check the last sidebar pixel, each pixel of the handle
 over the page and the first document pixel beyond it at mid-height. While
@@ -458,7 +464,7 @@ extends four points into the page. Moving the input panel to the middle
 of this overlap during the drag let its frame and the foreground app
 update independently, with strict checks on both sides of the overlap.
 
-Three runs with layout tracking in the shared coordinator issued 898
+Three earlier runs that resized every parked document on release issued 898
 size changes across 900 pointer moves. All 898 arrived. Over 12 drags,
 p95 ranged from 12.91 to 22.87 ms. No sampled drag hit went to another
 app. The other four documents reached the released size in 52.59–67.30

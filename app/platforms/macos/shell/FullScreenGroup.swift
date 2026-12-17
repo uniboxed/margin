@@ -4,6 +4,9 @@ import AppKit
 import MarginCore
 
 final class FullScreenGroup {
+    // The base and the negative gap must cancel exactly, even on a narrow display.
+    static let baseWidth: CGFloat = 1
+
     struct Companion {
         let number: Int
         let close: () -> Void
@@ -36,7 +39,7 @@ final class FullScreenGroup {
             return Companion(number: window.windowNumber, close: { window.close() })
         }, constraint: { shell, narrow in
             guard let window = NSApp.window(withWindowNumber: shell) as? MarginWindow, let screen = window.screen else { return }
-            window.maxFullScreenContentSize = CGSize(width: narrow ? 48 : screen.frame.width, height: screen.frame.height)
+            window.maxFullScreenContentSize = CGSize(width: narrow ? baseWidth : screen.frame.width, height: screen.frame.height)
         }, identity: { tile in host.values(of: tile)?["uuid"] as? String }, hit: { shell, page in
             let rect = ScreenGeometry.appKitRect(page)
             let location = CGPoint(x: rect.midX, y: rect.midY)
@@ -53,7 +56,7 @@ final class FullScreenGroup {
 
         init?(_ placement: HostPlacement, guests: Int) {
             var input = placement.margin, layout = MarginGroupLayout()
-            guard (1...5).contains(guests), margin_layout_group(&input, UInt32(guests), 48, &layout) else { return nil }
+            guard (1...5).contains(guests), margin_layout_group(&input, UInt32(guests), Double(FullScreenGroup.baseWidth), &layout) else { return nil }
             let e = layout.reserved
             edges = SlotEdges(left: e.left, right: e.right, top: e.top, bottom: e.bottom)
             spacing = CGSize(width: layout.spacing, height: 0)
@@ -114,7 +117,14 @@ final class FullScreenGroup {
 
     func ready() -> Bool {
         guard let tiles = system.tiles(of: space), verified(tiles) else { return false }
-        return system.reserved(space: space) == (applied?.edges ?? originalEdges)
+        guard system.reserved(space: space) == (applied?.edges ?? originalEdges) else { return false }
+        adjacent = tiles.dropFirst().first
+        return true
+    }
+
+    func uses(_ placement: HostPlacement) -> Bool {
+        guard let applied else { return false }
+        return Plan(placement, guests: members.count) == applied
     }
 
     func add(_ member: Member, tile: UInt64) {
@@ -138,18 +148,25 @@ final class FullScreenGroup {
     // divider next to the base can be dragged. Reorder once on the first
     // changed frame, then write only the edge and divider for each sample.
     func fit(_ placement: HostPlacement, tile: UInt64, force: Bool) -> Bool {
-        guard members[tile] != nil, let plan = Plan(placement, guests: members.count) else { return false }
-        if !force, adjacent != nil, plan == applied { return true }
+        guard let member = members[tile], let plan = Plan(placement, guests: members.count) else { return false }
+        // The reservation is shared. A parked document may still have a
+        // frame from a previous drag, even when this plan is current.
+        let reserve = force || plan != applied
+        if !reserve, let bounds = system.bounds(window: member.window), bounds == placement.page { return true }
         if adjacent != tile {
-            guard ready(), system.transferTile(tile, to: space, afterBase: true),
+            guard ready() else { return false }
+            adjacent = nil
+            guard system.transferTile(tile, to: space, afterBase: true),
                   let tiles = system.tiles(of: space), verified(tiles), tiles[1] == tile else { return false }
             adjacent = tile
         }
         if force || applied == nil {
             guard system.setTileSpacing(plan.spacing, space: space) else { return false }
         }
-        guard system.reserve(plan.edges, space: space) else { return false }
-        applied = plan
+        if reserve {
+            guard system.reserve(plan.edges, space: space) else { return false }
+            applied = plan
+        }
         guard ops.position(plan.divider, space) else { adjacent = nil; return false }
         return true
     }

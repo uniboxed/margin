@@ -1326,28 +1326,6 @@ final class HostEngine {
             // page's own way: every one still laid out kept, the one placed shown when nothing is.)
             let several = self.core.hold(id, page: true)
             let placed = await self.place(host)
-            if placed, let active = host.direct, active.grouped, !several, rects.isEmpty,
-               let group = self.group, group.members.count > 1 {
-                let parked = self.hosts.values.filter { $0 !== host && $0.direct?.grouped == true }
-                let page = self.fitted(host)
-                for other in parked + [host] {
-                    guard !self.liveOn, !self.quitting, self.isShown(host), let d = other.direct,
-                          self.verifiedPair(d, other), group.ready(), self.fitted(host) == page,
-                          self.sys.currentSpace(onDisplayOf: active.space) == active.space else { return false }
-                    if self.sys.bounds(window: other.window).map({ HostLayout.near($0, page.page, within: self.options.tolerance) }) == true {
-                        continue
-                    }
-                    guard self.layoutDirect(other, page, force: true),
-                          await self.wait(self.options.tileWait, every: self.options.memberEvery, {
-                              self.sys.bounds(window: other.window).map {
-                                  HostLayout.near($0, page.page, within: self.options.tolerance)
-                              } == true
-                          }) else { return false }
-                }
-                return self.verifiedPair(active, host) && parked.allSatisfy { other in
-                    self.sys.bounds(window: other.window).map { HostLayout.near($0, page.page, within: self.options.tolerance) } == true
-                }
-            }
             if placed, let document = host.native {
                 if document === released, document.selection == selection, !several, rects.isEmpty {
                     self.sizeParkedDocuments(after: host, document: document)
@@ -6866,23 +6844,40 @@ final class HostEngine {
         assignments[pid] = nil
     }
 
-    // Nothing moves on a warm selection. Check the two documents before
-    // asking for focus, then commit the tab only when the target has keys.
+    // A drag only sizes the visible document. Fit a stale target under
+    // the current document before giving it focus. Warm switches stay read-only.
     private func switchGrouped(from previous: Host, to host: Host, started: Double) async -> HostResult {
         let cancelled = HostResult.failed(.superseded, "The active document changed.")
         guard let group, let d = host.direct, let old = previous.direct,
               let member = group.members[d.tile], let prior = group.members[old.tile] else { return cancelled }
+        let placement = fitted(host)
         func current() -> Bool {
             !quitting && !preparing && !applyingLayout && !liveOn && !sys.screenAway() && openWanted?() != false &&
+                self.group === group && host.window == d.document && previous.window == old.document &&
                 isShown(previous) && previous.phase == .shown && host.phase == .parked &&
                 host.direct?.tile == d.tile && previous.direct?.tile == old.tile && !host.gone && !previous.gone &&
                 !asking(host) && !asking(previous) && host.outsideOpens == 0 && previous.outsideOpens == 0 &&
                 sys.currentSpace(onDisplayOf: d.space) == d.space && d.space == marginSpace && d.shell == marginWindow
         }
-        guard current(), await sys.asking(pid: previous.pid, window: old.document) == false,
-              await sys.asking(pid: host.pid, window: d.document) == false, current(), group.ready(),
-              group.owns(old.tile, prior, in: d.space), let bounds = sys.bounds(window: d.document),
-              HostLayout.near(bounds, fitted(host).page, within: options.tolerance) else { return cancelled }
+        func ready() async -> Bool {
+            guard current(), await sys.asking(pid: previous.pid, window: old.document) == false,
+                  await sys.asking(pid: host.pid, window: d.document) == false else { return false }
+            return current() && fitted(host) == placement && group.uses(placement) && group.ready() &&
+                member.window == d.document && prior.window == old.document
+        }
+        func fits(_ window: Int) -> Bool {
+            guard let frame = sys.bounds(window: window) else { return false }
+            return HostLayout.near(frame, placement.page, within: options.tolerance)
+        }
+        guard await ready(), let frame = sys.bounds(window: d.document) else { return cancelled }
+        if !HostLayout.near(frame, placement.page, within: options.tolerance) {
+            // Only the divider may move here. A different reservation
+            // belongs to a layout change and must not be overwritten.
+            guard fits(old.document), layoutDirect(host, placement),
+                  await wait(options.tileWait, every: options.memberEvery, { !current() || fits(d.document) }),
+                  await ready(), fits(old.document), fits(d.document) else { return cancelled }
+        }
+        let bounds = placement.page
         let focus = NativeFocus(launch: member.launch, window: d.document, tile: d.tile, source: d.space,
                                 shell: d.space, groupBase: d.base)
         let before = ms(since: started)
@@ -6898,7 +6893,7 @@ final class HostEngine {
                   !current() || (self.sys.frontApp() == host.pid && group.ops.hit(d.shell, bounds) == d.document)
               }), current(), await sys.focusedWindow(pid: host.pid) == d.document,
               current(), sys.frontApp() == host.pid, group.ops.hit(d.shell, bounds) == d.document,
-              group.owns(d.tile, member, in: d.space) else {
+              group.owns(d.tile, member, in: d.space), fitted(host) == placement, fits(d.document) else {
             Diagnostics.note("host: \(host.id) grouped focus unconfirmed after \(ms(since: started)) ms")
             return cancelled
         }
@@ -6917,9 +6912,10 @@ final class HostEngine {
         let started = sys.now()
         var times: [String] = []
         func step(_ name: String, _ t0: Double) { times.append("\(name) \(ms(since: t0))") }
-        // (Under the freeze only when its frame is set: a window parked at the page area's frame comes in as it is.)
+        // A simultaneous page change (for example a different toolbar)
+        // still needs the normal placement path to change the reservation.
         if !isNew, !retrying, host.phase == .parked, host.direct?.grouped == true, !applyingLayout,
-           let old = before(host.id), old.direct?.grouped == true, alone(host.id), atPageArea(host) {
+           let old = before(host.id), old.direct?.grouped == true, alone(host.id), group?.uses(fitted(host)) == true {
             return await switchGrouped(from: old, to: host, started: started)
         }
         if let native = host.native, !applyingLayout, destination == .fullScreen(native.tile.space) {

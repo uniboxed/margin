@@ -1934,7 +1934,7 @@ func hostTests() {
         }, position: { _, s in
             guard let tiles = w.tiles[s], tiles.count >= 2, let edges = w.reservation[s] else { return false }
             var wanted = edges
-            wanted.right -= Double(tiles.count - 2) * 48
+            wanted.right -= Double(tiles.count - 2)
             w.tileRects[tiles[1]] = wanted.inset(FakeHostWorld.tileDisplay)
             return true
         }, detach: { tile, spare in
@@ -1968,6 +1968,61 @@ func hostTests() {
         })
         check("group starts with one owner", w.tiles[space] == [FakeHostWorld.marginTile])
         return (w, e)
+    }
+    do {
+        let (w, e) = groupedWorld()
+        let third = HostTarget.app("test.Editor")
+        w.installed.insert("test.Editor")
+        for target in [textEdit, notes, third] { _ = open(e, target) }
+        let s = FakeHostWorld.marginSpace
+        let resized = CGRect(x: 316, y: 41, width: 1188, height: 933)
+        if let first = e.hosts[textEdit.id], let second = e.hosts[notes.id], let active = e.hosts[third.id] {
+            let moves = w.directMoves
+            let ok = hostRun { await e.pageRectChanged(placed(resized)) }
+            check("a one-point group resizes only the visible document on release",
+                  ok == true && w.spacing.width == -1 && w.reservation[s]?.right == 10 &&
+                  w.directMoves == moves && w.bounds(window: active.window) == resized &&
+                  w.bounds(window: first.window) == page && w.bounds(window: second.window) == page, "\(w.tileRects)")
+            let reservations = w.reserves.count
+            w.moveRefused = true
+            let refused = open(e, textEdit, resized)
+            w.moveRefused = false
+            check("a refused reorder leaves the previous selection in front",
+                  refused != .shown(textEdit.id, placed: true) && e.shown == third.id && w.front == active.pid)
+            let start = w.clock, before = w.directMoves
+            w.lagging[first.window] = (page, start + 0.03)
+            let picked = open(e, textEdit, resized)
+            check("selection waits only for the incoming frame and leaves the other document parked",
+                  picked == .shown(textEdit.id, placed: true) && e.shown == textEdit.id && w.front == first.pid &&
+                  w.clock >= start + 0.03 && w.clock - start < e.options.tileWait && w.directMoves == before + 1 &&
+                  w.bounds(window: first.window) == resized && w.bounds(window: second.window) == page &&
+                  w.bounds(window: active.window) == resized && w.reserves.count == reservations, "\(w.calls)")
+            let warm = open(e, third, resized)
+            check("a return to the already fitted document needs no writes",
+                  warm == .shown(third.id, placed: true) && w.directMoves == before + 1 && w.reserves.count == reservations)
+            let prompt = active.window
+            w.onClock = { [weak w] in w?.sheetOn[prompt] = prompt + 100 }
+            w.lagging[second.window] = (page, w.clock + 0.03)
+            let interrupted = open(e, notes, resized)
+            w.onClock = nil
+            check("a sheet arriving during the fit keeps the old document selected",
+                  w.sheetOn[prompt] != nil && interrupted != .shown(notes.id, placed: true) &&
+                  e.shown == third.id && w.front == active.pid)
+            w.sheetOn[prompt] = nil
+            w.lagging[second.window] = (page, w.clock + 2)
+            let timedOut = open(e, notes, resized)
+            check("a stale frame that never arrives cannot take focus",
+                  timedOut != .shown(notes.id, placed: true) && e.shown == third.id && w.front == active.pid)
+            w.lagging[second.window] = nil
+            let late = open(e, notes, resized)
+            check("a delayed frame can be selected on the next attempt", late == .shown(notes.id, placed: true))
+            let taller = CGRect(x: 316, y: 81, width: 1188, height: 893)
+            let changed = open(e, textEdit, taller)
+            check("a selection changing the toolbar also updates the reservation",
+                  changed == .shown(textEdit.id, placed: true) && w.bounds(window: first.window) == taller &&
+                  w.reservation[s]?.top == 48, "\(String(describing: changed)) \(w.tileRects)")
+        } else { check("deferred group resize setup", false) }
+        hostRun { await e.quitAll() }
     }
     do {
         let (w, e) = groupedWorld()

@@ -979,8 +979,9 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     return 25;
   printf("Isolated test display (%u), bounds %s, new desktop %llu\n", ident,
          NSStringFromRect(area).UTF8String, desk);
-  // A 48-point fixed shell counterbalances the negative spacing.
-  // Each extra guest adds another 48 points to the trailing reservation.
+  // Match the signed host's base during live resize. Preserve the
+  // original geometry for the independent recovery and exit controls.
+  const CGFloat baseWidth = getenv("MARGIN_LAB_DRAG") ? 1 : 48;
   int step = 0;
   NSMutableArray<NSTask *> *tasks = [NSMutableArray array];
   NSMutableArray<NSString *> *ch = [NSMutableArray array];
@@ -1014,8 +1015,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       [name.stringByDeletingLastPathComponent stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
   NSWindow *host = window(s);
   [shells addObject:host];
-  host.minFullScreenContentSize = NSMakeSize(48, 32);
-  host.maxFullScreenContentSize = NSMakeSize(48, 900);
+  host.minFullScreenContentSize = NSMakeSize(baseWidth, 32);
+  host.maxFullScreenContentSize = NSMakeSize(baseWidth, 900);
 #define SAFE (safe(before, key, ident))
 #define GUARD(cond)                                                                                          \
   do {                                                                                                       \
@@ -1085,7 +1086,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       MarginRect display = {area.origin.x, area.origin.y, area.size.width, area.size.height};
       MarginRect page = {display.x + left, display.y + top, display.width - left - 8, display.height - top - 8};
       MarginPlacement placement = {page, display, display};
-      return guests > 0 && guests <= 5 && margin_layout_group(&placement, guests, 48, out);
+      return guests > 0 && guests <= 5 && margin_layout_group(&placement, guests, baseWidth, out);
     };
     void (^apply)(MarginGroupLayout) = ^(MarginGroupLayout layout) {
       MarginEdges e = layout.reserved;
@@ -1265,6 +1266,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     MarginGuest *admitted = guests;
     uint64_t *generations = claims;
     int *keys = keyCount;
+    BOOL drag = ui && getenv("MARGIN_LAB_DRAG");
     __block int selected = -1;
     __block MarginTicket selection = {0};
     BOOL (^select)(int, CGRect, const char *) = ^BOOL(int i, CGRect page, const char *phase) {
@@ -1273,7 +1275,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       pid_t pid = tasks[i].processIdentifier;
       CGRect actual;
       if (!SAFE || current(key) != dst || !matches(w, ts[i].unsignedLongLongValue, dst, pid) ||
-          bounds(cid, w, &actual) || !CGRectEqualToRect(page, actual) || !controlsReady())
+          bounds(cid, w, &actual) || !controlsReady())
         return NO;
       if (selected >= 0 && selected != i && tasks[selected].running &&
           prompt(tasks[selected], ids[selected].unsignedIntValue) != Clear)
@@ -1283,6 +1285,36 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       if (!resolveGuest(w, pid) || prompt(tasks[i], w) != Clear || !SAFE || current(key) != dst ||
           !matches(w, ts[i].unsignedLongLongValue, dst, pid) || identity(tasks[i], w).launch != admitted[i].launch)
         return NO;
+      if (!CGRectEqualToRect(page, actual)) {
+        if (!drag || selected < 0 || selected == i)
+          return NO;
+        unsigned old = ids[selected].unsignedIntValue;
+        pid_t prior = tasks[selected].processIdentifier;
+        Sid tile = ts[i].unsignedLongLongValue;
+        BOOL (^validFit)(void) = ^BOOL {
+          NSArray *order = readTiles(dst);
+          return SAFE && current(key) == dst && order.count == 6 && [order.firstObject isEqual:@(base)] &&
+                 matchesIn(order, shell, base, dst, ownerPID) && matchesIn(order, w, tile, dst, pid) &&
+                 matchesIn(order, old, ts[selected].unsignedLongLongValue, dst, prior) &&
+                 margin_presentations_can_detach(core, pane, admitted[i], generations[i], selection);
+        };
+        MarginGroupLayout layout;
+        if (!plan((int)sidebarFrame.size.width, 5, &layout) || !validFit())
+          return NO;
+        if (![readTiles(dst)[1] isEqual:@(tile)])
+          moveTile(cid, tile, dst, 1);
+        if (!validFit() || ![readTiles(dst)[1] isEqual:@(tile)])
+          return NO;
+        position(layout, NO);
+        if (!waitFor(.30, ^BOOL {
+              CGRect r;
+              return !bounds(cid, w, &r) && CGRectEqualToRect(page, r);
+            }) || prompt(tasks[selected], old) != Clear || prompt(tasks[i], w) != Clear ||
+            !validFit() || !controlsReady() || !focused(prior, old) || !hits(old, page) ||
+            bounds(cid, old, &actual) || !CGRectEqualToRect(actual, page))
+          return NO;
+        printf("fitted incoming %d in %.2f ms\n", i, (now() - started) * 1000);
+      }
       MarginTicket ticket = margin_presentations_reserve(core, pane, admitted[i]);
       if (!ticket.request)
         return NO;
@@ -1400,7 +1432,6 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             select(4, initial, "resumed"));
       puts("Close cancelled, the original window still accepts input, switching resumed.");
     }
-    BOOL drag = ui && getenv("MARGIN_LAB_DRAG");
     // The normal resize case ends at 364. The live drag returns to 260.
     const int finalWidth = drag ? 260 : 364;
     MarginGroupLayout finalLayout;
@@ -1565,43 +1596,19 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
           step = 24;
         ui.width = width;
         GUARD([ui matches:active]);
-        MarginTicket layout = selection;
-        MarginGroupLayout releasedLayout;
-        GUARD(plan(width, 5, &releasedLayout));
-        for (int i = 0; i < 5; i++) {
-          if (i == active)
-            continue;
-          Sid otherTile = ts[i].unsignedLongLongValue;
-          unsigned w = ids[i].unsignedIntValue;
-          uint64_t generation = claims[i];
-          BOOL (^currentFit)(void) = ^BOOL {
-            return valid() && matches(w, otherTile, dst, tasks[i].processIdentifier) &&
-                   margin_presentations_can_detach(core, pane, admitted[i], generation, layout);
-          };
-          GUARD(prompt(tasks[i], w) == Clear && currentFit());
-          moveTile(cid, otherTile, dst, 1);
-          GUARD(currentFit() && [readTiles(dst)[1] isEqual:@(otherTile)]);
-          position(releasedLayout, NO);
-          GUARD(waitFor(.4, ^BOOL {
-            CGRect r;
-            return !bounds(cid, w, &r) && CGRectEqualToRect(r, pageAt(goal));
-          }));
-          GUARD(currentFit() && controlsReady() && hits(visible, pageAt(width)) && edgeState(width, 0) == 1);
-        }
-        // Reordering one tile can disturb an earlier one. Read all five
-        // together after the last background adjustment, before switching.
-        for (int i = 0; i < 5; ++i) {
-          CGRect r;
-          unsigned w = ids[i].unsignedIntValue;
-          GUARD(matches(w, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier) &&
-                !bounds(cid, w, &r) && CGRectEqualToRect(r, pageAt(goal)));
-        }
-        double ms = (now() - released) * 1000;
-        printf("background %d: four fitted in %.2f ms, foreground retained %d\n", pass, ms,
-               focused(process, visible));
-        GUARD(ms <= 1000 && focused(process, visible));
+        GUARD(valid() && focused(process, visible));
+        printf("release %d verified in %.2f ms\n", pass, (now() - released) * 1000);
       }
       GUARD(select(2, pageAt(finalWidth), "after-drag"));
+      // Revisit the first app resized at the wider sidebar. The return
+      // to 2 must stay warm. Check all five together before any removal.
+      GUARD(select(4, pageAt(finalWidth), "revisit") && select(2, pageAt(finalWidth), "revisit"));
+      for (int i = 0; i < 5; ++i) {
+        CGRect r;
+        unsigned w = ids[i].unsignedIntValue;
+        GUARD(matches(w, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier) &&
+              !bounds(cid, w, &r) && CGRectEqualToRect(r, pageAt(finalWidth)));
+      }
     } else {
       for (int j = 0; j < 5; j++) {
         int i = 4 - j;
@@ -2000,7 +2007,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             matches(shell, base, dst, ownerPID) &&
             matches(chosen, ts[lead].unsignedLongLongValue, dst, expected));
       // With only the shell and the dead tile ahead of the survivor,
-      // let that pair absorb the 48-point reservation change. Otherwise
+      // let that pair absorb the reservation change. Otherwise
       // the new leading pair can lay out once with the old reservation.
       NSArray *order = readTiles(dst);
       BOOL prepare = drag && order.count == 3 && [order.lastObject isEqual:ts[lead]] &&
@@ -2171,7 +2178,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         GUARD(select(round % 2 ? lead : other, wanted, "switch"));
       }
     }
-    GUARD(times.count == 42 + (drag ? 3 : 0) + (crash ? 5 : 0) + (interactive ? 7 : 0));
+    GUARD(times.count == 42 + (drag ? 5 : 0) + (crash ? 5 : 0) + (interactive ? 7 : 0));
     if (ui) {
       GUARD(ui.times.count == times.count);
       puts("WebKit drawn after two frames, before checking the active row and toolbar:");
