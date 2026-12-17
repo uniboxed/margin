@@ -1542,8 +1542,6 @@ final class RealHostSystem: HostSystem {
         let process = Process()
         process.executableURL = executable
         process.arguments = SpaceSweep.arguments(spaces)
-        // (GroupCalls' calls are resolved only with this set; an `open` from a shell can leave LSEnvironment's out.)
-        process.environment = ProcessInfo.processInfo.environment.merging(["MARGIN_SINGLE_SPACE": "1"]) { _, new in new }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
