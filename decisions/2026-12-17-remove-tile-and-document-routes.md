@@ -74,6 +74,22 @@ nothing, so the group behaves exactly as before.
 - **Rust.** One test removed (`requests_tests.rs`).
 - **Screen suite.** Its `app-relaunch` part no longer expects a
   document Space. The suite wasn't run.
+- **Follow-up: coverage put back.** The first pass also removed checks
+  for code single-Space still runs. 36 of them now run again in the
+  group world, with expectations that match single-Space; one also runs
+  in the ordinary world. They cover:
+  - the cross-display launch, and a restored document;
+  - the fresh launch's prompt and focus reads;
+  - a refused admission and its retry;
+  - a grouped switch's focus;
+  - crash recovery and the three-guest quit.
+
+  The checks left deleted test only the removed routes: native panels
+  and tabs, the per-app tile's slot, `sizeBaseTile`, the exit surface,
+  and the presentation request (the group never keeps one). Behaviour
+  that differs in group mode, and that is the same on the previous
+  commit, is listed in `decisions/follow-ups.md` (step-2 review), not
+  tested.
 
 ## Checks
 

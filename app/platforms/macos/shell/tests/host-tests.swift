@@ -2522,6 +2522,561 @@ func hostTests() {
         hostRun { await e.quitAll() }
         check("the windowed fallback remembers the first frame", w.frameAtQuit["com.apple.TextEdit"] == remoteFrame, "\(w.calls)")
     }
+    // ---- Checks first written for the routes single-Space replaced (decisions/2026-12-17-remove-tile-and-document-routes.md),
+    // kept for the code single-Space still runs: a launch's move from another display, its prompt and focus reads, a restored
+    // document, a refused admission and its retry, a guest's switch, a crash's recovery, Margin's quit. Each plays in the
+    // group world (a fixed-size chooser in the ordinary one too), its expectations single-Space's.
+    for overFullScreen in [false, true] {
+        let (w, e, url) = groupedTriple()
+        restoreOnOtherDisplay(w, overFullScreen: overFullScreen)
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let moved = w.calls.firstIndex { $0.hasPrefix("frame \(n) ") && $0.hasSuffix("(moved)") }
+        let asked = w.calls.firstIndex(of: "fullScreen true \(n)")
+        check("restore on another display before the first native request (full screen \(overFullScreen))",
+              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
+              (moved ?? Int.max) < (asked ?? 0) && w.assignments.isEmpty &&
+              HostMarker.read(url)?.windows.contains { $0.number == n && $0.frame == remoteFrame && $0.originalSpace == 700 } == true,
+              "\(String(describing: result)) \(w.calls)")
+        hostRun { await e.quitAll() }
+        check("the original display and frame survive a native visit (full screen \(overFullScreen))",
+              w.frameAtQuit["com.apple.TextEdit"] == remoteFrame &&
+              (!overFullScreen || (w.tiles[701] == [702] && w.tileWindow[702] == 703 && w.otherCurrent == 701)), "\(w.calls)")
+    }
+    for state in ["settled", "missing", "grouped", "prompt", "selection", "moved", "cancelled", "reused pid"] {
+        let (w, e, _) = groupedTriple()
+        var wanted = true
+        var reads = 0
+        w.onStartedWindow = { [unowned w] n in
+            w.restoreOnOtherDisplay(n, overFullScreen: false)
+            w.readGroup = { [unowned w] number in
+                guard number == n else { return [number] }
+                reads += 1
+                if state == "grouped" { return [n, 808] }
+                if reads > 1 { return state == "missing" ? nil : [n] }
+                w.onClock = { [unowned w] in
+                    w.onClock = nil
+                    if state == "prompt" { w.sheetOn[n] = 808 }
+                    if state == "selection" { w.current = 999 }
+                    if state == "moved" { w.wins[n]?.frame = remoteFrame.offsetBy(dx: 30, dy: 0) }
+                    if state == "cancelled" { wanted = false }
+                    if state == "reused pid", let p = w.wins[n]?.pid { w.apps[p]?.launchedAt = 2_000_001 }
+                }
+                return nil
+            }
+        }
+        let result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, wanted: { wanted }) }
+        w.readGroup = nil
+        if state == "settled" {
+            check("a delayed group read permits one position change before full screen",
+                  reads >= 2 && result == .shown(textEdit.id, placed: true) &&
+                  w.calls.filter { $0.hasPrefix("frame ") && $0.hasSuffix("(moved)") }.count == 1, "\(w.calls)")
+            hostRun { await e.quitAll() }
+        } else {
+            check("a cross-display recheck stops without a write (\(state))",
+                  reads >= 1 && reads <= 4 && (state != "grouped" || reads == 1) && (state != "missing" || reads > 1) &&
+                  e.shown == nil && !w.calls.contains { $0.hasPrefix("frame ") || $0.hasPrefix("fullScreen ") || $0.hasPrefix("current ") },
+                  "\(reads) reads, \(w.calls)")
+        }
+    }
+    for blocked in ["shared", "tile", "unknown owner", "display changed", "outside", "sheet"] {
+        let (w, e, _) = groupedTriple()
+        if blocked == "shared" { w.launchWindows = 2 }
+        w.onStartedWindow = { [unowned w] n in
+            w.restoreOnOtherDisplay(n, overFullScreen: true)
+            if blocked == "tile" { w.tileWindow[702] = n }
+            if blocked == "unknown owner" { w.owner[701] = nil }
+            if blocked == "display changed" { w.otherCurrent = 700 }
+            if blocked == "sheet" { w.sheetOn[n] = 808 }
+        }
+        if blocked == "outside" { w.start("com.apple.TextEdit", policy: .regular, windows: 1) }
+        _ = open(e, textEdit)
+        check("no write to an unverified cross-display launch (\(blocked))",
+              e.shown == nil && e.launched.isEmpty && w.assignments.isEmpty && w.apps.count == 1 &&
+              !w.calls.contains { $0.hasPrefix("frame ") || $0.hasPrefix("fullScreen ") || $0.hasPrefix("current ") },
+              "\(w.calls)")
+    }
+    for failure in ["position only", "cancelled", "reused pid"] {
+        let (w, e, _) = groupedTriple()
+        var wanted = true
+        w.onStartedWindow = { [unowned w] n in
+            w.restoreOnOtherDisplay(n, overFullScreen: true)
+            if failure == "position only" { w.followsPosition = false }
+            w.onSetFrame = { [unowned w] in
+                w.onSetFrame = nil
+                if failure == "cancelled" { wanted = false }
+                if failure == "reused pid", let p = w.wins[n]?.pid { w.apps[p]?.launchedAt = 2_000_001 }
+            }
+        }
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, wanted: { wanted }) }
+        let n = window(w, "com.apple.TextEdit")
+        let frames = w.calls.filter { $0.hasPrefix("frame \(n) ") }
+        check("a failed display move rolls back only the same launch (\(failure))",
+              e.shown == nil && w.assignments.isEmpty && e.launched.isEmpty && w.apps.count == 1 &&
+              !w.calls.contains { $0.hasPrefix("fullScreen ") } &&
+              (failure == "reused pid" ? frames.count == 1 : w.wins[n]?.frame == remoteFrame && w.wins[n]?.spaces == [701]),
+              "\(w.calls)")
+    }
+    for settles in [true, false] {
+        let (w, e, _) = groupedTriple()
+        w.onStartedWindow = { [unowned w] n in
+            w.landing[n] = ([1, 100], w.clock + (settles ? 0.12 : 10))
+        }
+        _ = open(e, textEdit)
+        check("a new launch waits for unambiguous membership and never guesses (settles \(settles))",
+              w.assignments.isEmpty && (settles ? e.hosts[textEdit.id]?.direct != nil :
+                  e.shown == nil && !w.calls.contains { $0.hasPrefix("fullScreen true") || $0.hasPrefix("frame ") }),
+              "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for situation in ["clear", "answered", "hidden", "timeout", "cancelled", "other Space", "reserved", "shared"] {
+        let (w, e, _) = groupedTriple()
+        w.restoredFullScreen.insert("com.apple.TextEdit")
+        w.autoOnScreen = true
+        e.options.startupQuestionWait = 1
+        var n = 0, p: pid_t = 0, source: UInt64 = 0
+        var waitStarted: Double?
+        let sheet = ["answered", "hidden", "timeout", "cancelled", "other Space"].contains(situation)
+        w.onLaunch = { pid in
+            guard let window = w.apps[pid]?.windows.first, let s = w.wins[window]?.spaces.first else { return }
+            p = pid
+            n = window
+            source = s
+            w.hidden.remove(pid)
+            w.current = s
+            w.front = situation == "hidden" ? nil : pid
+            if sheet { w.sheetOn[n] = 10001 }
+            if situation == "reserved" { w.reservation[s] = HostLayout.plan(placed(page)) }
+            if situation == "shared" {
+                w.serverExtra = [ServerWindow(number: 10002, pid: pid, layer: 0, bounds: page, onScreen: true, alpha: 1)]
+            }
+        }
+        w.onAsking = { window in
+            if n != 0, window == n, waitStarted == nil { waitStarted = w.clock }
+        }
+        w.onClock = {
+            guard let start = waitStarted, w.clock - start >= 0.3 else { return }
+            if situation == "answered" { w.sheetOn[n] = nil }
+            if situation == "other Space" { w.current = FakeHostWorld.desktop }
+        }
+        let r = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow,
+                                      marginSpace: FakeHostWorld.marginSpace, wanted: {
+            situation != "cancelled" || waitStarted.map { w.clock - $0 < 0.3 } != false
+        }) }
+        w.onLaunch = nil
+        w.onAsking = nil
+        w.onClock = nil
+        let detail = "\(String(describing: r)) \(w.clock) \(w.calls)"
+        if situation == "clear" || situation == "answered" {
+            check("an exclusive restored document uses its existing full-screen Space (\(situation))",
+                  r == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct?.source == source &&
+                  w.bounds(window: n) == page && w.spaces(window: n) == [FakeHostWorld.marginSpace] &&
+                  !w.calls.contains("fullScreen true \(n)") && w.assignments.isEmpty, detail)
+            hostRun { await e.quitAll() }
+            check("a restored document is given back at quit (\(situation))", w.apps[p] == nil && clean(w), "\(w.calls)")
+        } else {
+            let refused: Bool
+            switch r {
+            case .failed(.superseded, _)? where situation == "cancelled": refused = true
+            case .failed(.window, let why)? where sheet: refused = why.contains("answer")
+            case .failed(.windowMode, _)? where !sheet: refused = true
+            default: refused = false
+            }
+            hostRun { await e.quitAll() }
+            check("an unverified restored launch stays intact (\(situation))",
+                  refused && e.hosts.isEmpty && w.apps[p] != nil &&
+                  w.spaces(window: n) == [source] && w.directMoves == 0 && w.assignments.isEmpty &&
+                  !w.calls.contains("terminate \(p)") && !w.calls.contains("fullScreen false \(n)") &&
+                  (!sheet || w.sheetOn[n] == 10001) && (situation != "other Space" || w.current == FakeHostWorld.desktop),
+                  detail)
+        }
+    }
+    // A crash: the next launch gives a guest back from Margin's leftover Space (out of full screen, that Space destroyed),
+    // an app with another document still running; a recycled pid is never touched.
+    for change in ["other window", "sheet", "reused process", "split"] {
+        let (w, e, url) = groupedTriple()
+        _ = open(e, textEdit)
+        guard let h = e.hosts[textEdit.id], h.direct != nil else { check("group recovery fixture", false); continue }
+        switch change {
+        case "sheet": w.sheetOn[h.window] = h.window + 100
+        case "reused process": w.apps[h.pid]?.launchedAt = 80000
+        case "split": w.tiles[FakeHostWorld.marginSpace]?.append(333)
+        default:
+            w.wins[9912] = .init(pid: h.pid, spaces: [1])
+            w.apps[h.pid]?.windows.append(9912)
+        }
+        w.wins[FakeHostWorld.marginWindow] = nil
+        let start = w.calls.count
+        let next = HostEngine(system: w, marker: url, pid: 2)
+        next.options.processPlacement = true
+        hostRun { await next.recover() }
+        let calls = Array(w.calls.dropFirst(start))
+        check("crash recovery gives a guest back from Margin's leftover Space (\(change))",
+              change == "reused process" ?
+                  !calls.contains("fullScreen false \(h.window)") && !calls.contains("terminate \(h.pid)") && w.apps[h.pid] != nil :
+                  calls.contains("fullScreen false \(h.window)") && w.wins[h.window]?.fullScreen != true &&
+                  calls.contains("destroy \(FakeHostWorld.marginSpace)") &&
+                  (change != "other window" || (w.apps[h.pid] != nil && !calls.contains("terminate \(h.pid)"))), "\(calls)")
+    }
+    // (A grouped switch reads each guest's prompt once: a lost read cancels it, nothing guessed or undone.)
+    for fault in ["persistent AX loss"] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        let before = w.current
+        let start = w.calls.count
+        let late = fault.hasPrefix("late ")
+        let lostAt = late ? 3 : 1
+        let external = fault.hasSuffix("new selection")
+        var reads = 0
+        w.onAsking = { _ in
+            reads += 1
+            if reads == lostAt { w.fail.insert("ax") }
+            else if !fault.hasSuffix("persistent AX loss") { w.fail.remove("ax") }
+        }
+        w.onClock = {
+            if external, reads == lostAt { w.current = FakeHostWorld.desktop }
+        }
+        hostRun { await e.show(textEdit.id) }
+        w.onClock = nil
+        w.onAsking = nil
+        w.fail.remove("ax")
+        let moves = w.calls.dropFirst(start).filter { $0.hasPrefix("current ") }
+        check("a prompt retry never guesses or undoes a selection (\(fault))",
+              e.shown == notes.id && w.current == (external ? FakeHostWorld.desktop : before) && moves.isEmpty && reads == lostAt,
+              "shown \(e.shown as Any) \(reads) \(w.calls.dropFirst(start))")
+        hostRun { await e.quitAll() }
+    }
+    for focus in ["selected", "other", "unknown", "left", "replaced", "cancelled sheet", "left after cancel"] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        guard let h = e.hosts[textEdit.id], let d = h.direct else {
+            check("group foreground fixture", false)
+            hostRun { await e.quitAll() }
+            continue
+        }
+        let alreadyFront = focus == "cancelled sheet" || focus == "left after cancel"
+        w.front = alreadyFront ? h.pid : nil
+        w.focused[h.pid] = focus == "unknown" || alreadyFront ? nil : (focus == "other" ? 9921 : d.document)
+        let start = w.calls.count
+        w.onFocusedRead = { pid in
+            guard pid == h.pid, w.front == pid else { return }
+            if focus == "left" || focus == "left after cancel" { w.front = 9999 }
+            if focus == "replaced" { w.tileWindow[d.tile] = 9922 }
+        }
+        hostRun { await e.show(textEdit.id) }
+        w.onFocusedRead = nil
+        let calls = w.calls.dropFirst(start)
+        // (A grouped switch asks for the app with its exact document as the focus, already in front or not, never a
+        // separate activation; it's shown only once that document has the focus and is the one under the pointer.)
+        let switched = !focus.hasPrefix("left") && focus != "replaced"
+        check("native activation rechecks the focused window and selection (\(focus))",
+              calls.contains("frontmost \(h.pid)") && !calls.contains { $0.hasPrefix("activate ") } &&
+              (e.shown == textEdit.id) == switched && (!switched || w.focused[h.pid] == d.document) &&
+              (!focus.hasPrefix("left") || w.front == 9999) &&
+              (focus != "replaced" || w.tileWindow[d.tile] == 9922), "shown \(e.shown as Any) front \(w.front as Any) focused \(w.focused[h.pid] as Any) \(calls)")
+        w.tileWindow[d.tile] = d.document
+        hostRun { await e.quitAll() }
+    }
+    for interruptAt in ["frontmost"] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        if let h = e.hosts[textEdit.id], let d = h.direct {
+            let start = w.calls.count
+            w.front = nil
+            let previous = w.activatedAt.count
+            w.raised.removeAll { $0 == d.document }
+            w.onCall = { call in
+                if call.hasPrefix("\(interruptAt) \(h.pid)") { w.tileWindow[d.tile] = 9912 }
+            }
+            hostRun { await e.show(textEdit.id) }
+            w.onCall = nil
+            let recent = w.calls.dropFirst(start)
+            check("a replaced tile cannot be activated after a delayed \(interruptAt) request",
+                  recent.contains("frontmost \(h.pid)") && w.activatedAt.count == previous &&
+                  !w.raised.contains(d.document) && (interruptAt != "frontmost" || w.front != h.pid) &&
+                  !recent.contains { $0.hasPrefix("activate ") } && e.shown == notes.id, "shown \(e.shown as Any) front \(w.front as Any) \(recent)")
+            w.tileWindow[d.tile] = d.document
+        } else { check("group focus fixture", false) }
+        hostRun { await e.quitAll() }
+    }
+    // (A grouped guest parks where it is: only a change in its own tile or the shell's stops that.)
+    for change in ["window", "shell"] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        guard let d = e.hosts[textEdit.id]?.direct else { check("expected group guest", false); continue }
+        let moves = w.directMoves
+        if change == "window" { w.tileWindow[d.tile] = 902 } else { w.tileWindow[d.base] = 903 }
+        hostRun { await e.parkShown(why: "test") }
+        check("a changed \(change) blocks native return without hiding or replacing the document",
+              w.directMoves == moves && e.shownFillsPage && w.hidden.isEmpty && !w.frozen, "\(w.calls)")
+        w.tileWindow[d.tile] = d.document
+        w.tileWindow[d.base] = d.shell
+        hostRun { await e.quitAll() }
+        check("a later valid return still works after a changed \(change)", clean(w), "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = groupedTriple()
+        let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+        let n = window(w, "com.apple.TextEdit")
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        let host = e.hosts[textEdit.id]
+        host?.frameChanged = true
+        host?.original = page.insetBy(dx: 100, dy: 50)
+        w.fail.insert("exitFullScreen")
+        hostRun { await e.close(textEdit.id) }
+        check("a borrowed app that acknowledged but ignored exit gets no desktop frame writes",
+              w.wins[n]?.fullScreen == true && w.apps[p] != nil &&
+              w.calls.contains("fullScreen false \(n)") && !w.calls.contains { $0.hasPrefix("frame \(n) ") } &&
+              !w.calls.contains("terminate \(p)") && !w.frozen, "home \(host?.directHome as Any) direct \(host?.direct != nil) \(w.calls)")
+    }
+    do {
+        let (w, e, _) = groupedTriple()
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("an owned full-screen guest occupies the page without a process assignment",
+              e.mode(of: textEdit.id) == .fullScreen && e.shownFillsPage && w.assignments.isEmpty &&
+              w.shows(n) && w.bounds(window: n) == page, "\(String(describing: result)) \(w.calls)")
+        let moves = w.directMoves
+        for _ in 0..<6 { e.poll(); hostRun { await w.sleep(0.25) } }
+        hostRun { await e.pageRectChanged(placed(page)) }
+        check("unchanged native layout does no work", w.directMoves == moves, "\(w.calls)")
+        let right = CGRect(x: 8, y: 74, width: 1234, height: 900)
+        let drag = e.dragging(true)
+        e.follow(placed(right))
+        hostRun { await w.sleep(0.1) }
+        _ = e.dragging(false)
+        check("live resize positions a native guest with the sidebar on the right and a toolbar",
+              drag && w.bounds(window: n) == right && w.directMoves == moves, "\(w.calls)")
+        hostRun { await e.pageRectChanged(placed(right)) }
+        _ = open(e, notes)
+        let m = window(w, "com.apple.Notes")
+        check("a second guest joins the group and takes the page", e.shown == notes.id && w.shows(m) &&
+              w.bounds(window: m) == page && w.spaces(window: n) == [FakeHostWorld.marginSpace] &&
+              w.tiles[FakeHostWorld.marginSpace]?.count == 3, "\(w.calls)")
+        hostRun { await e.show(textEdit.id) }
+        check("switching back reuses the original tile without another full-screen request",
+              e.shown == textEdit.id && w.shows(n) && w.bounds(window: n) == page && w.focused[pid(w, "com.apple.TextEdit")] == n &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1 && w.tiles[FakeHostWorld.marginSpace]?.count == 3, "\(w.calls)")
+        hostRun { await e.parkShown(why: "test") }
+        check("parking leaves no empty Space", w.tiles.values.allSatisfy { !$0.isEmpty }, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("quitting from parked gives all native Spaces back", clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        w.fail.insert("AXHidden")
+        _ = open(e, notes)
+        let m = window(w, "com.apple.Notes")
+        check("a native switch never depends on a process hide", e.shown == notes.id && w.shows(m) && e.shownFillsPage &&
+              w.bounds(window: m) == page && w.hidden.isEmpty && w.spaces(window: n) == [FakeHostWorld.marginSpace] &&
+              pid(w, "com.apple.TextEdit") == p, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("a switch with no hide leaves no tile behind", clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    do {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, textEdit)
+        let left = CGRect(x: 276, y: 41, width: 610, height: 933)
+        let right = CGRect(x: 894, y: 41, width: 610, height: 933)
+        let extra = HostExtra(target: notes, role: .pane, rect: right)
+        hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [extra], in: placed(page), marginWindow: 1, marginSpace: 100) }
+        let a = window(w, "com.apple.TextEdit"), b = window(w, "com.apple.Notes")
+        check("opening a split brings both panes and the controls back into the same Space",
+              w.spaces(window: a) == [100] && w.spaces(window: b) == [100] && w.current == 100 &&
+              w.bounds(window: a) == left && w.bounds(window: b) == right, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for scenario in ["late launch", "late entry", "late twice", "sheet on retry", "lost cover", "unknown", "moved"] {
+        let (w, e, _) = groupedTriple()
+        let n = w.nextWindow
+        var reads = 0
+        w.unreadablePrompt = { number in
+            guard number == n, w.frozen, let window = w.wins[n],
+                  window.fullScreen == (scenario == "late entry") else { return false }
+            reads += 1
+            if reads == 1 {
+                if scenario == "lost cover" { w.frozen = false }
+                if scenario == "moved" { w.current = 999 }
+                return true
+            }
+            if scenario == "sheet on retry" { w.sheetOn[n] = 939 }
+            return scenario == "unknown" || (scenario == "late twice" && reads == 2)
+        }
+        _ = open(e, textEdit)
+        let shouldOpen = scenario.hasPrefix("late")
+        let asks = w.calls.filter { $0 == "fullScreen true \(n)" }.count
+        check("check a missing fresh launch prompt without repeating the full-screen action (\(scenario))",
+              reads > 0 && (shouldOpen ? (e.shownFillsPage && e.hosts[textEdit.id]?.direct != nil && asks == 1) : asks == 0),
+              "reads \(reads), \(w.calls)")
+        w.unreadablePrompt = nil
+        w.sheetOn[n] = nil
+        hostRun { await e.quitAll() }
+    }
+    for scenario in ["automatic", "manual", "no jump", "refused", "different Space", "before move", "prompt",
+                     "late focus", "lost focus", "moved after focus", "late prompt", "new input"] {
+        let (w, e, _) = groupedTriple()
+        e.hidesFromDock = { false }
+        w.dockFullScreen = ["com.apple.TextEdit"]
+        w.frontShowsDesktop = scenario == "automatic"
+        w.currentOnlyFullScreen = true
+        w.jumpOnFullScreen = scenario != "no jump"
+        if scenario == "before move" { w.beforeSelection = { w.current = 999 } }
+        if scenario == "new input" { w.beforeSelection = { w.inputInterrupted = true } }
+        if scenario == "refused" { w.fail.insert("fullScreen") }
+        let n = w.nextWindow
+        w.onCall = { call in
+            if call == "fullScreen true \(n)", scenario == "different Space" { w.current = 999 }
+        }
+        if scenario == "prompt" {
+            w.onAsking = { number in
+                if number == n, w.current == FakeHostWorld.desktop { w.sheetOn[n] = 9123 }
+            }
+        }
+        var interrupted: Double?
+        if ["late focus", "lost focus", "moved after focus", "late prompt"].contains(scenario) {
+            w.onAsking = { number in
+                guard number == n, w.current == FakeHostWorld.desktop, interrupted == nil,
+                      w.front == w.wins[n]?.pid else { return }
+                interrupted = w.clock
+                w.front = 90210
+            }
+            w.onClock = {
+                guard let start = interrupted, w.clock - start >= 0.04, w.front == 90210 else { return }
+                if scenario == "moved after focus" { w.current = 999 }
+                if scenario == "late prompt" { w.sheetOn[n] = 9123 }
+                if scenario != "lost focus" { w.front = w.wins[n]?.pid }
+            }
+        }
+        _ = open(e, textEdit)
+        w.onCall = nil
+        w.onClock = nil
+        let count = w.calls.filter { $0 == "fullScreen true \(n)" }.count
+        let ready = e.shownFillsPage && w.shows(n) && e.hosts[textEdit.id]?.direct != nil
+        let ok: Bool
+        switch scenario {
+        case "refused": ok = w.current == FakeHostWorld.marginSpace && count == 1
+        case "different Space": ok = w.current == 999 && count == 1
+        case "before move": ok = w.current == 999 && count == 0
+        case "new input": ok = w.inputInterrupted && w.frontedApps.isEmpty && count == 0
+        case "prompt": ok = count == 0
+        case "moved after focus": ok = interrupted != nil && w.current == 999 && count == 0
+        case "lost focus", "late prompt": ok = interrupted != nil && count == 0
+        case "late focus": ok = interrupted != nil && ready && count == 1
+        default: ok = ready && count == 1
+        }
+        check("regular launch: foreground the new app under cover (\(scenario))", ok && !w.frozen, "\(w.calls)")
+        w.onAsking = nil
+        w.beforeSelection = nil
+        w.sheetOn[n] = nil
+        hostRun { await e.quitAll() }
+    }
+    // A refused move into the group: the open fails with the shell and the document as they were (no other route), the
+    // next selection of the same launch admits it, and the quit gives it back.
+    do {
+        let (w, e, _) = groupedTriple()
+        w.moveRefused = true
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
+        check("a refused native move rolls back before anything is placed",
+              result.map { if case .failed(.windowMode, _) = $0 { return true } else { return false } } == true &&
+              e.hosts.isEmpty && w.apps[p] != nil && w.spaces(window: n) == [1] && w.wins[n]?.fullScreen == false &&
+              w.tiles[FakeHostWorld.marginSpace] == [FakeHostWorld.marginTile] && w.reserved(space: FakeHostWorld.marginSpace) == .zero &&
+              w.assignments.isEmpty && !w.frozen, "\(String(describing: result)) \(w.calls)")
+        w.moveRefused = false
+        hostRun { await e.pageRectChanged(placed(page)) }
+        e.poll()
+        check("geometry and reconciliation never retry a refused move", e.shown == nil &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
+        _ = open(e, textEdit)
+        check("selecting the same window can recover a failed move", e.shownFillsPage && e.hosts[textEdit.id]?.direct != nil &&
+              w.bounds(window: n) == page && w.calls.filter { $0 == "fullScreen true \(n)" }.count == 2 &&
+              w.calls.filter { $0 == "launch com.apple.TextEdit" }.count == 1 && w.apps.count == 1 && !w.frozen, "\(w.calls)")
+        hostRun { await e.quitAll() }
+        check("recovered move gives the document back on quit", clean(w) && w.apps.isEmpty, "\(w.calls)")
+    }
+    for replacing in [false, true] {
+        for grouped in [false, true] {
+            let (w, e, _) = grouped ? groupedTriple() : nativePair()
+            w.fixedSize["com.apple.TextEdit"] = CGSize(width: 480, height: 632)
+            w.notFullScreen.insert("com.apple.TextEdit")
+            w.frontShowsDesktop = true
+            if replacing {
+                w.fail.insert("assignNoOp")
+                w.onClock = {
+                    guard w.now() >= 1.4, let p = w.apps.values.first?.pid, let n = w.apps[p]?.windows.first else { return }
+                    w.onClock = nil
+                    w.fail.remove("assignNoOp")
+                    w.closeWindow(n)
+                    let document = w.nextWindow
+                    w.nextWindow += 1
+                    w.wins[document] = FakeHostWorld.Win(pid: p, spaces: [1])
+                    w.apps[p]?.windows.append(document)
+                }
+            } else {
+                w.assignAfterActivation = true
+            }
+            let result = open(e, textEdit)
+            w.onClock = nil
+            let n = window(w, "com.apple.TextEdit")
+            // (Its document, unlike the chooser, can go full screen: into the group when there is one, else placed at the page.)
+            check("a fixed chooser can finish its first placement after activation or hand off to its document (replacement \(replacing), group \(grouped))",
+                  result == .shown(textEdit.id, placed: true) && w.shows(n) && w.current == 100 &&
+                  e.shownFillsPage == (replacing && grouped) && (e.hosts[textEdit.id]?.direct != nil) == (replacing && grouped) &&
+                  (!replacing || w.bounds(window: n) == page) && (replacing || w.assignments.count == 2) && !w.frozen &&
+                  w.calls.filter { $0 == "launch com.apple.TextEdit" }.count == 1, "\(String(describing: result)) fills \(e.shownFillsPage) assignments \(w.assignments.count) \(w.calls)")
+            hostRun { await e.quitAll() }
+        }
+    }
+    // Quit while the middle guest's full-screen exit briefly hides who owns its window: given back and its app asked
+    // to quit once that's clear, never with its owner unread or its pid recycled (the group's 3 s confirmation then).
+    for state in ["returns", "missing", "reused", "second document", "delayed desktop"] {
+        let (w, e, _) = groupedTriple()
+        w.installed.insert("test.margin.third")
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        _ = open(e, .app("test.margin.third"))
+        guard let middle = e.hosts[notes.id], let tile = middle.direct, e.hosts.count == 3 else {
+            check("three-app quit fixture", false)
+            continue
+        }
+        let pid = middle.pid, doc = tile.document, extra = 9913
+        var exitStarted: Double?
+        w.onCall = { call in
+            guard call == "fullScreen false \(doc)", exitStarted == nil else { return }
+            exitStarted = w.clock
+            if state == "delayed desktop" { w.landing[doc] = ([tile.source], w.clock + 0.45) }
+            w.ownerRead = { number, real in number == doc ? nil : real }
+            w.serverExtra = [ServerWindow(number: extra, pid: pid, bounds: FakeHostWorld.display)]
+            w.serverSpaces[extra] = [FakeHostWorld.desktop]
+        }
+        w.onClock = {
+            guard let start = exitStarted, w.clock - start >= 0.08, !w.serverExtra.isEmpty else { return }
+            if state != "missing" { w.ownerRead = nil }
+            if state == "reused" { w.apps[pid]?.launchedAt = 2_000_001 }
+            if state == "second document" {
+                w.wins[extra + 1] = .init(pid: pid, spaces: [FakeHostWorld.desktop])
+                w.apps[pid]?.windows.append(extra + 1)
+            }
+            w.serverExtra.removeAll()
+            w.serverSpaces[extra] = nil
+        }
+        hostRun { await e.quitAll() }
+        w.onCall = nil
+        w.onClock = nil
+        w.ownerRead = nil
+        let shouldQuit = ["returns", "delayed desktop"].contains(state)
+        let limit = ["missing", "reused"].contains(state) ? 3.5 : 1.5
+        check("quit with three guests and a gap in the middle document's owner (\(state))",
+              exitStarted != nil && w.calls.contains("terminate \(pid)") == shouldQuit &&
+              w.calls.filter { $0.hasPrefix("terminate ") }.count == (shouldQuit ? 3 : 2) &&
+              (shouldQuit || !w.calls.contains("close \(doc)")) && w.clock - (exitStarted ?? 0) < limit,
+              "took \(w.clock - (exitStarted ?? 0)) terminate \(w.calls.filter { $0.hasPrefix("terminate ") }) closeDoc \(w.calls.contains("close \(doc)"))")
+    }
     for refusal in [false, true] {
         let (w, e) = groupedWorld()
         w.restoredFullScreen.insert("com.apple.TextEdit")
