@@ -667,19 +667,6 @@ for (const [name, engine] of ENGINES) {
         const topOfPage = (await layout()).top;
         await page.evaluate(() => T.rtApply('activate', 1002));
         await checkLocal('app://notes');
-        const normal = await layout();
-        await page.evaluate(() => T.rtPinnedTitle(true));
-        await frames(page);
-        const below = await layout();
-        const barHeight = id === 'arcadia' ? 32 : 40;
-        assert.ok(near(below.top, normal.top - barHeight) && near(below.bottom, normal.bottom + barHeight),
-          'free the native title row, keeping the same document height');
-        assert.ok(await bar.evaluate(el => {
-          const b = el.getBoundingClientRect();
-          return b.top > innerHeight / 2 && document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('m-page-toolbar') === el;
-        }), 'the relocated controls still take clicks');
-        await page.evaluate(() => T.rtPinnedTitle(false));
-        await checkLocal('app://notes');
         await bar.evaluate(el => { (el as HTMLElement).style.width = '410px'; });
         await checkLocal('app://notes');
         await bar.evaluate(el => { (el as HTMLElement).style.removeProperty('width'); });

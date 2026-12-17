@@ -1516,9 +1516,12 @@ final class FakeHostWorld: HostSystem {
     }
     static let tileDisplay = CGRect(x: 0, y: 0, width: 1512, height: 982), band: CGFloat = 33
     func tileOf(_ window: Int) -> UInt64? { tileWindow.first { e in e.value == window && tiles.values.contains { $0.contains(e.key) } }?.key }
+    var extraTitleBand: Set<String> = []
     func tileBounds(_ t: UInt64) -> CGRect {
         let r = tileRects[t] ?? Self.tileDisplay
-        return CGRect(x: r.minX, y: r.minY + Self.band, width: r.width, height: r.height - Self.band)
+        let bundle = tileWindow[t].flatMap { wins[$0] }.flatMap { apps[$0.pid]?.bundle }
+        let inset = Self.band + (bundle.map(extraTitleBand.contains) == true ? 30 : 0)
+        return CGRect(x: r.minX, y: r.minY + inset, width: r.width, height: r.height - inset)
     }
     func relayFirstTwo(_ space: UInt64) {
         guard tilesOn, let list = tiles[space], !list.isEmpty else { return }
@@ -1999,34 +2002,31 @@ func hostTests() {
     }
     do {
         let (w, e) = groupedWorld()
-        var changes: [Bool] = []
-        e.onPinnedTitle = { _, pinned in changes.append(pinned) }
+        let space = FakeHostWorld.marginSpace
         var belowBar = page
         belowBar.origin.y += 32
         belowBar.size.height -= 32
-        _ = open(e, textEdit, belowBar)
+        e.pageToolbarEnabled = { true }
+        w.extraTitleBand.insert("com.apple.TextEdit")
+        let result = open(e, textEdit, belowBar)
         guard let h = e.hosts[textEdit.id] else { check("a title row test has its document", false); return }
-        w.autoOnScreen = true
-        w.clippedToolbar.insert("com.apple.TextEdit")
-        w.makeToolbar(for: h.window)
-        let positions = w.groupPositions
-        func look() {
-            for _ in 0..<4 { w.clock += 0.25; w.advance(); e.poll() }
-        }
-        w.readGroup = { [$0] }
-        look()
-        check("ignore an unassociated strip", changes.isEmpty)
-        w.readGroup = nil
-        look()
-        check("yield the title row once without resizing the group", changes == [true] && w.groupPositions == positions,
-              "changes \(changes), frame \(String(describing: w.bounds(window: h.window)))")
-        w.laidOutToolbar.insert(h.window)
-        look()
-        check("the attached row realigned, restore the preferred toolbar", changes == [true, false])
-        w.laidOutToolbar.remove(h.window)
-        look()
-        _ = open(e, notes, belowBar)
-        check("switching to a normal app clears the pinned title", changes == [true, false, true, false])
+        check("a grouped launch asks for an app-managed row without enabling the menu agent",
+              w.lastArguments.suffix(2) == ["-AppleMenuBarVisibleInFullscreen", "YES"] && w.lastArguments.contains("-NSMenuEnableMenuBarAgent"))
+        check("reserve only the part of the top toolbar the app did not already reserve",
+              result == .shown(textEdit.id, placed: true) && w.reservation[space]?.top == 10 && w.bounds(window: h.window) == belowBar,
+              "result \(String(describing: result)) frame \(String(describing: w.bounds(window: h.window)))")
+        check("a neighbor without the inset uses the full reservation",
+              open(e, notes, belowBar) == .shown(notes.id, placed: true) && w.reservation[space]?.top == 40)
+        check("reselecting the first app restores its own inset",
+              open(e, textEdit, belowBar) == .shown(textEdit.id, placed: true) && w.bounds(window: h.window) == belowBar && w.reservation[space]?.top == 10)
+        e.pageToolbarEnabled = { false }
+        hostRun { await e.pageRectChanged(placed(page)) }
+        check("turning off the toolbar respects the app's minimum top inset and preserves the bottom",
+              w.reservation[space]?.top == 0 && w.bounds(window: h.window)?.minY == FakeHostWorld.display.minY + 30 &&
+              w.bounds(window: h.window)?.maxY == page.maxY)
+        e.pageToolbarEnabled = { true }
+        hostRun { await e.pageRectChanged(placed(belowBar)) }
+        check("restoring the toolbar does not count the app inset twice", w.bounds(window: h.window) == belowBar)
         hostRun { await e.quitAll() }
     }
     do {

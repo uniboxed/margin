@@ -132,8 +132,6 @@ export type Host = {
    */
   readonly pageState?: 'empty' | 'loading' | 'shown' | 'elsewhere' | 'minimized' | 'outside',
   readonly pageOpening?: string | null,
-  /** A separate native title row is fixed to the screen edge. */
-  readonly pinnedTitle?: boolean,
   /** The app whose icon the loader shows (its bundle id: the app's, or the browser's for a web item), as the app says it. */
   readonly pageOpeningBundleId?: string | null,
   /** Margin's start (its default browser starting first): the loader's own words ("Getting you started…"). */

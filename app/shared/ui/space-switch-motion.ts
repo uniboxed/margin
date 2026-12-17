@@ -367,18 +367,17 @@ function readToolbar(page: HTMLElement) {
   const win = page.ownerDocument.defaultView;
   if (!el || !win) return null;
   const rect = el.getBoundingClientRect();
-  const below = el.hasAttribute('m-below');
   // A held bar belongs to the previous page. A staged one already has the
   // destination colours. In both cases keep live site tints free to change
   // during motion instead of painting over them with a sampled colour.
-  if (el.hasAttribute('inert') || el.shadowRoot) return { rect, below, colors: null };
+  if (el.hasAttribute('inert') || el.shadowRoot) return { rect, colors: null };
   const style = win.getComputedStyle(el);
   const background = parseColor(style.backgroundColor), color = parseColor(style.color);
   // Interpolating dark text into light while the surface does the reverse
   // makes both disappear into the same grey halfway through.
   const brightness = ([r, g, b]: Rgba) => 0.213 * r + 0.715 * g + 0.072 * b;
   const colors = background && color ? { background, color, dark: brightness(background) < brightness(color) } : null;
-  return { rect, below, colors };
+  return { rect, colors };
 }
 
 export function followCard(card: HTMLElement, look: CardLook, previousBar?: ReturnType<typeof readToolbar>) {
@@ -390,7 +389,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
   const c = look.box;
   const area = Math.max(0, c.width) * Math.max(0, c.height);
   const props = ['left', 'top', 'right', 'bottom', 'width', 'height', 'border-radius', 'transition'];
-  type Follower = { el: HTMLElement, besideBar: boolean, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
+  type Follower = { el: HTMLElement, belowBar: boolean, attr: boolean, had: (readonly [string, string, string])[], at: number[], off: number[], rest: Box, last: string };
   type Cleared = { el: HTMLElement, attr: boolean, had: readonly [string, string], rest: Box, own: number[] | null, last: string };
   const list: Follower[] = [];
   const cleared: Cleared[] = [];
@@ -418,12 +417,12 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
     const cs = win.getComputedStyle(el);
     const off = [r.left - c.left, r.top - c.top, c.left + c.width - r.right, c.top + c.height - r.bottom];
     const at = [cs.left, cs.top, cs.right, cs.bottom].map((v) => parseFloat(v));
-    const besideBar = !!bar && el.matches('m-launcher,m-page-loader:not([m-default])');
+    const belowBar = !!bar && el.matches('m-launcher,m-page-loader:not([m-default])');
     const follows = (cs.position === 'absolute' || cs.position === 'fixed') && !off.some((o, i) =>
-      o < -0.5 || o > FOLLOW_INSET + (i === (bar?.below ? 3 : 1) && besideBar ? bar.rect.height : 0))
+      o < -0.5 || o > FOLLOW_INSET + (i === 1 && belowBar ? bar.rect.height : 0))
       && r.width * r.height >= area / 2 && at.every(Number.isFinite);
     if (!follows) { clear(null); continue; }
-    list.push({ el: h, besideBar, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
+    list.push({ el: h, belowBar, attr: h.hasAttribute('style'), had: props.map((p) => [p, h.style.getPropertyValue(p), h.style.getPropertyPriority(p)] as const), at, off, rest: { left: r.left, top: r.top, width: r.width, height: r.height }, last: '' });
   }
   // What each element the card is in draws itself in its ::before and ::after: a theme's ground over its whole window,
   // cut out at its own new card only (Pixel's and Neubrutalism's dots, Liquid Glass's lights). Cleared from the card in between as
@@ -439,38 +438,35 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
     count: list.length,
     move(box: Box, radii: number[] = [0, 0, 0, 0], layout?: MotionLayout | null, progress = 1) {
       // The live toolbar is a child of the stationary layout reference, not one of
-      // the siblings below. Anchor its inner edge and both sides to the same
+      // the siblings below. Anchor its bottom and both sides to the very same
       // rounded edges sent to the window server. Never feed this offset into layout.
-      let seam = box.top, floor = box.top + box.height;
+      let seam = box.top;
       if (bar && layout) {
         const r = bar.rect;
         const { left, top, right } = layout.insets;
         const height = previousBar ? Math.round(previousBar.rect.height + (r.height - previousBar.rect.height) * progress) : r.height;
-        const y = bar.below ? layout.container.height - layout.insets.bottom : top - height;
+        const y = top - height;
         const end = layout.container.width - right;
-        const tl = Math.max(0, radii[bar.below ? 3 : 0] - (left - box.left));
-        const tr = Math.max(0, radii[bar.below ? 2 : 1] - (box.left + box.width - end));
+        const tl = Math.max(0, radii[0] - (left - box.left));
+        const tr = Math.max(0, radii[1] - (box.left + box.width - end));
         const s = card.style;
         s.setProperty('--m-tools-height', height + 'px');
-        const upper = bar.below ? 'auto' : round2(y - r.top) + 'px';
-        const lower = bar.below ? round2(r.bottom - y - height) + 'px' : 'auto';
-        s.setProperty('--m-tools-inset', `${upper} ${round2(r.right - end)}px ${lower} ${round2(left - r.left)}px`);
-        s.setProperty('--m-tools-radius', bar.below ? `0 0 ${round2(tr)}px ${round2(tl)}px` : `${round2(tl)}px ${round2(tr)}px 0 0`);
+        s.setProperty('--m-tools-inset', `${round2(y - r.top)}px ${round2(r.right - end)}px auto ${round2(left - r.left)}px`);
+        s.setProperty('--m-tools-radius', `${round2(tl)}px ${round2(tr)}px 0 0`);
         s.setProperty('--m-tools-cut', `${round2(Math.max(0, box.top - y))}px`);
         if (from && to && from.dark === to.dark) {
           s.setProperty('--m-tools-bg', rgbaText(mixColor(from.background, to.background, progress)));
           s.setProperty('--m-tools-fg', rgbaText(mixColor(from.color, to.color, progress)));
         }
-        if (bar.below) floor = Math.min(floor, y);
-        else seam = Math.max(box.top, top);
+        seam = Math.max(box.top, top);
       }
       for (const f of list) {
         const [ol, ot, or, ob] = f.off, r = f.rest;
         // (Where it goes: the card in between, its insets kept; its insets from where it is, in its own containing block.)
         const left = f.at[0] + (box.left + ol - r.left);
-        const top = f.at[1] + ((f.besideBar && layout && !bar?.below ? seam : box.top + ot) - r.top);
+        const top = f.at[1] + ((f.belowBar && layout ? seam : box.top + ot) - r.top);
         const right = f.at[2] + ((r.left + r.width) - (box.left + box.width - or));
-        const bottom = f.at[3] + ((r.top + r.height) - (f.besideBar && layout && bar?.below ? floor : box.top + box.height - ob));
+        const bottom = f.at[3] + ((r.top + r.height) - (box.top + box.height - ob));
         // (Its corners the card in between's, less its inset at each: they change as the card does, never the new
         // theme's from the start. Before, Material's 16 px from the first frame in a card still Pixel's square one: what
         // was between the two corners was nothing, black, until the card had moved (Tirth, 2026-12-10).)
@@ -495,9 +491,7 @@ export function followCard(card: HTMLElement, look: CardLook, previousBar?: Retu
       for (const k of cleared) {
         // The card's fill must clear the content. Cutting the toolbar out with it
         // would hide the part that extends beyond the destination card.
-        const path = k.el === card && floor < box.top + box.height
-          ? holePath({ ...box, height: floor - box.top }, [radii[0], radii[1], 0, 0], k.rest, k.own)
-          : k.el === card && seam > box.top
+        const path = k.el === card && seam > box.top
           ? holePath({ ...box, top: seam, height: box.height - (seam - box.top) }, [0, 0, radii[2], radii[3]], k.rest, k.own)
           : holePath(box, radii, k.rest, k.own);
         if (path === k.last) continue;

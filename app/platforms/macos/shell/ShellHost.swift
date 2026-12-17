@@ -53,6 +53,10 @@ extension Shell {
         engine.options.safariScalingOffSince = SafariScaling.offSince
         // Settings › Apps, "Hide apps from the Dock when Margin opens them" (on unless turned off in Margin's window:
         // its settings, kept in the library's set), asked at each start of an app.
+        engine.pageToolbarEnabled = { [weak self] in
+            let own = self?.hostedSettings?.drawnSettings ?? SettingsKeeper.appDefaults.read()
+            return own["pageToolbar"] as? Bool == true
+        }
         engine.hidesFromDock = { [weak self] in
             let own = self?.hostedSettings?.drawnSettings ?? SettingsKeeper.appDefaults.read()
             return own[HostEngine.hideFromDockKey] as? Bool != false

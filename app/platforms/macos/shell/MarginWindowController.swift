@@ -979,20 +979,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         push(#"{"type":"push","msg":{"type":"loading","tabIds":"# + (jsonString(numbers) ?? "[]") + "}}")
     }
 
-    private var pinnedTitle = false
-    func setPinnedTitle(_ number: Int, _ pinned: Bool) {
-        guard number == hosted, pinnedTitle != pinned else { return }
-        pinnedTitle = pinned
-        sayPinnedTitle()
-    }
-    private func sayPinnedTitle() {
-        pushLayout(#"{"type":"pinnedTitle","pinned":"# + (pinnedTitle ? "true" : "false") + "}")
-    }
-
     // The hosted window shown in the page area (the engine's host now in Margin's Space), nil: none.
     func setHosted(_ number: Int?) {
         // (Said again for the window it has: it was moved back where it belongs, HostEngine `bringBack`: its bounds again.)
-        if let old = hosted, old != number { setPinnedTitle(old, false) }
         switch core.setHosted(number) {
         case .same: return
         case .moved: return hostedMoved()
@@ -2644,10 +2633,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         panesCoverSent = core.panesCoverMessage // (in the hello: the core's, `panesCover`)
         // (Not in the hello: said once it's answered, the page up to take it.)
         groundHolesSent = nil
-        DispatchQueue.main.async { [weak self] in
-            self?.sayGroundHoles()
-            if self?.pinnedTitle == true { self?.sayPinnedTitle() }
-        }
+        DispatchQueue.main.async { [weak self] in self?.sayGroundHoles() }
         systemAppearanceSent = nil
         DispatchQueue.main.async { [weak self] in self?.saySystemAppearance() }
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)

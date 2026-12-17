@@ -57,7 +57,7 @@ final class FullScreenGroup {
         let spacing: CGSize
         let divider: CGPoint
 
-        init?(_ placement: HostPlacement, guests: Int) {
+        init?(_ placement: HostPlacement, guests: Int, titleInset: CGFloat = 0) {
             var input = placement.margin, layout = MarginGroupLayout()
             guard let count = UInt32(exactly: guests), count > 0,
                   margin_layout_group(&input, count, Double(FullScreenGroup.baseWidth), &layout) else { return nil }
@@ -65,7 +65,7 @@ final class FullScreenGroup {
             // Reserving the leading inset moves the entire shell tile, including
             // its auxiliary windows. Keep its origin fixed and let the divider
             // alone supply this inset. Its coordinate includes the display origin.
-            edges = SlotEdges(left: 0, right: e.right, top: e.top, bottom: e.bottom)
+            edges = SlotEdges(left: 0, right: e.right, top: max(0, e.top - titleInset), bottom: e.bottom)
             spacing = CGSize(width: layout.spacing, height: 0)
             divider = CGPoint(x: layout.base_first_x, y: placement.area.minY)
         }
@@ -75,6 +75,13 @@ final class FullScreenGroup {
         let launch: HostApp
         let window: Int
         let identity: String
+        var titleInset: CGFloat = 0
+    }
+
+    static func titleInset(document: CGRect, area: CGRect) -> CGFloat {
+        let extra = document.minY - area.minY
+        guard (1...64).contains(extra), abs(document.maxY - area.maxY) <= 1 else { return 0 }
+        return extra.rounded()
     }
 
     let space: UInt64
@@ -106,7 +113,7 @@ final class FullScreenGroup {
     func repairEdge(_ tile: UInt64, placement: HostPlacement) {
         guard trackingTile == tile else { return }
         trackingTile = nil
-        guard uses(placement), let plan = applied, ready(), adjacent == tile else { return }
+        guard uses(placement, tile: tile), let plan = applied, ready(), adjacent == tile else { return }
         if !ops.position(plan.divider, space, nil) { adjacent = nil }
     }
 
@@ -149,9 +156,9 @@ final class FullScreenGroup {
         return true
     }
 
-    func uses(_ placement: HostPlacement) -> Bool {
-        guard let applied else { return false }
-        return Plan(placement, guests: members.count) == applied
+    func uses(_ placement: HostPlacement, tile: UInt64) -> Bool {
+        guard let applied, let member = members[tile] else { return false }
+        return Plan(placement, guests: members.count, titleInset: member.titleInset) == applied
     }
 
     func add(_ member: Member, tile: UInt64) {
@@ -177,7 +184,7 @@ final class FullScreenGroup {
     // changed frame. A left drag changes just the divider. Other edges
     // still update the shared reservation.
     func fit(_ placement: HostPlacement, tile: UInt64, force: Bool, tracking: Bool = false) -> Bool {
-        guard let member = members[tile], let plan = Plan(placement, guests: members.count) else { return false }
+        guard let member = members[tile], let plan = Plan(placement, guests: members.count, titleInset: member.titleInset) else { return false }
         // The reservation is shared. A parked document may still have a
         // frame from a previous drag, even when this plan is current.
         trackingTile = nil
