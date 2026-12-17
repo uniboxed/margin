@@ -17,7 +17,7 @@
 import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
-import { pageTranslation, resizeCover, type Host } from './host.ts';
+import { pageTranslation, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
@@ -590,7 +590,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // intersection with the last native opening. This also covers a reversal
   // before the previous frame lands, without sending the smaller size back.
   let resize: {
-    first: Layout, last: number, guard: number,
+    first: Layout,
     lastConfirmed?: number, expanding?: boolean, paint?: number, untilPaint?: number,
     peak: number, turn?: ReturnType<typeof setTimeout>, timer?: ReturnType<typeof setTimeout>,
   } | null = null;
@@ -657,15 +657,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }
     const held = Math.max(resize.peak, resize.untilPaint ?? 0) - requested;
     const left = Math.max(0, b.left - page.left, side === 'left' ? held : 0);
-    // Keep one width through reversals so the opposite edge does not
-    // pulse with each delayed reply. Only the left divider moves the origin.
-    if (host.platform?.os === 'mac' && g.insets.right === first.insets.right
-        && g.insets.left > g.insets.right && first.insets.left > first.insets.right) {
-      const step = Math.abs(resize.last - g.insets.left);
-      resize.guard = Math.max(resize.guard, resizeCover(step, g.insets.right));
-    }
-    resize.last = g.insets.left;
-    const right = Math.max(0, resize.guard, side === 'right' ? held : 0, page.left + page.width - b.left - b.width);
+    // A pointer step is not missing coverage. Clip only to actual bounds.
+    const right = Math.max(0, side === 'right' ? held : 0, page.left + page.width - b.left - b.width);
     if (left + right >= page.width) { releaseResize(); return false; }
     view.presentResize(left, right);
     background.holes([{ ...page, left: page.left + left, width: page.width - left - right }]);
@@ -677,7 +670,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (resize) { rt.cancel(resize.timer); resize.timer = undefined; return; }
       if (!whole && !movingCard && !slide && g && !g.panes && host.appWindow
           && host.pageState === 'shown' && holesSaid?.length === 1 && fillsPage(g, holesSaid)) {
-        resize = { first: g, last: g.insets.left, guard: 0, peak: Math.max(g.insets.left, g.insets.right) };
+        resize = { first: g, peak: Math.max(g.insets.left, g.insets.right) };
       }
     } else if (resize) {
       if (!g || !holesSaid || fillsPage(g, holesSaid)) return releaseResize();

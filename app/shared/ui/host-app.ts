@@ -61,7 +61,7 @@
 //   (`m-page-state`, ui/runtime.ts).
 //
 // No browser API here: only the DOM and `post`.
-import { pageTranslation, resizeCover, type Geometry, type Host } from './host.ts';
+import { pageTranslation, type Geometry, type Host } from './host.ts';
 import { fromStorage } from '../../../extension/shared/stored.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
 import { appsOf, isBundleId } from '../../../extension/shared/apps.ts';
@@ -1063,16 +1063,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       covering = !!(sliding && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
         && before.mode === next.mode && pageTranslation(before, next) !== null
         && (edge(next) > edge(before) || (covering && edge(next) === edge(before))));
-      // Wait for WebKit before moving the window away from a covering
-      // sidebar, or when fast leftward growth needs a new far-edge mask.
-      // Ordinary growth can go straight to the live resize pump.
+      // Cover before the native window shrinks. Expansion can start now:
+      // the opening follows its confirmed bounds on the way back.
       if (resizing && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
           && !before.panes && !next.panes && before.mode === next.mode
           && before.container.width === next.container.width && before.container.height === next.container.height
           && before.insets.top === next.insets.top && before.insets.bottom === next.insets.bottom) {
         const left = next.insets.left - before.insets.left;
-        const fastGrowth = next.insets.left > next.insets.right && resizeCover(-left, next.insets.right) > 0;
-        covering = ((left > 0 || fastGrowth) && next.insets.right === before.insets.right)
+        covering = (left > 0 && next.insets.right === before.insets.right)
           || (next.insets.right > before.insets.right && left === 0);
       }
       const body = layoutText ? { json: JSON.stringify(next) } : { geometry: next };

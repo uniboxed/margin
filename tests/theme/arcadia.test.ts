@@ -73,8 +73,7 @@ for (const [name, engine] of ENGINES) {
         await page.clock.runFor(48);
         const growing = await read();
         assert.equal(growing.tile.width, before.tile.width + 70, 'request is not limited by the displayed toolbar');
-        const trim = side === 'left' ? 32 : 0;
-        assert.deepEqual(growing.bar, [before.bar[0], before.bar[1] - trim], 'the toolbar waits for the window');
+        assert.deepEqual(growing.bar, before.bar, 'the toolbar waits for the window');
         const x = start - 32 * sign;
         const draw = async () => decodePng(await page.screenshot({ omitBackground: true }));
         const held = await draw();
@@ -87,17 +86,17 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual((await read()).bar, growing.bar, 'the first callback can precede paint at a turn');
         await page.clock.runFor(20);
         const covered = await read();
-        assert.equal(covered.bar[1] - covered.bar[0], growing.tile.width - trim);
-        const far = before.bar[1] - 12;
-        if (trim) {
-          assert.ok(held(far, 400)[3] > 240, 'the far edge is protected during rapid movement');
-          assert.ok(held(far - trim, 400)[3] < 10, 'only a bounded strip is covered');
-        }
+        assert.equal(covered.bar[1] - covered.bar[0], growing.tile.width);
+        const fixed = sign === 1 ? 1 : 0;
+        const inside = before.bar[fixed] - 2 * sign;
+        assert.equal(covered.bar[fixed], before.bar[fixed], 'opposite edge stays fixed on arrival');
+        assert.ok(held(inside, 400)[3] < 10, 'no added border at the stationary edge');
+        assert.ok(held(inside + 4 * sign, 400)[3] > 240, 'existing border stays opaque');
         assert.ok((await draw())(x, 400)[3] < 10, 'reveal on arrival with the pointer stationary');
         await page.mouse.move(start + sign * 20, 400);
         await page.clock.runFor(32);
         const shrinking = await read();
-        assert.equal(shrinking.bar[1] - shrinking.bar[0], shrinking.tile.width - trim, 'cover immediately on reversal');
+        assert.equal(shrinking.bar[1] - shrinking.bar[0], shrinking.tile.width, 'cover immediately on reversal');
         // Reverse before the covering frame arrives. A delayed reply
         // for the wider page must not open a strip under the toolbar.
         await page.mouse.move(start, 400);

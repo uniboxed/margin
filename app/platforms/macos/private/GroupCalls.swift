@@ -19,6 +19,11 @@ struct GroupCalls {
     private typealias Join = @convention(c) (AnyObject, Selector, UInt64, UInt64) -> Bool
     private typealias Restore = @convention(c) (AnyObject, Selector) -> Void
     private typealias Divide = @convention(c) (UInt32, UInt64, UInt64, UInt64, CGPoint, UInt64) -> Void
+    private typealias FencedDivide = @convention(c) (UInt32, UInt64, UInt64, UInt64, CGPoint, UInt64, mach_port_t) -> Void
+    private typealias CreateFence = @convention(c) (AnyObject, Selector) -> mach_port_t
+    private let fencedDivide: FencedDivide?
+    private let contextSelector = NSSelectorFromString("_windowLayerContext")
+    private let fenceSelector = NSSelectorFromString("createFencePort")
     private typealias Configure = @convention(c) (UInt32, UInt64, CFDictionary) -> Void
     private typealias Create = @convention(c) (UInt32) -> Unmanaged<CFTypeRef>?
     private typealias Move = @convention(c) (CFTypeRef, UInt64, UInt64, UInt64) -> Void
@@ -50,6 +55,8 @@ struct GroupCalls {
         restore = unsafeBitCast(method_getImplementation(background), to: Restore.self)
         connection = unsafeBitCast(cid, to: (@convention(c) () -> UInt32).self)
         divide = unsafeBitCast(point, to: Divide.self)
+        fencedDivide = resolver.function("SLSSpaceClientDrivenMoveSpacersToPointFenced", in: .skyLight)
+            .map { unsafeBitCast($0, to: FencedDivide.self) }
         configure = unsafeBitCast(values, to: Configure.self)
         create = unsafeBitCast(start, to: Create.self)
         move = unsafeBitCast(tile, to: Move.self)
@@ -63,10 +70,31 @@ struct GroupCalls {
         return true
     }
 
-    func position(_ point: CGPoint, space: UInt64) -> Bool {
+    // On this build an unfenced divider move translates the old surface
+    // until the app acknowledges its new size. Use our own drawing context
+    // to coordinate the resize. Keep the parent Space as the target: the
+    // hosted window still needs its resize notification.
+    private func fence(_ shell: Int) -> mach_port_t? {
+        guard let window = NSApp.window(withWindowNumber: shell), window.isVisible,
+              let layer = class_getInstanceMethod(type(of: window), contextSelector),
+              let result = method_getTypeEncoding(layer), String(cString: result) == "@16@0:8",
+              let context = window.perform(contextSelector)?.takeUnretainedValue(),
+              let cls = object_getClass(context), let method = class_getInstanceMethod(cls, fenceSelector),
+              let encoding = method_getTypeEncoding(method), String(cString: encoding) == "I16@0:8" else { return nil }
+        let create = unsafeBitCast(method_getImplementation(method), to: CreateFence.self)
+        let port = create(context, fenceSelector)
+        return port == MACH_PORT_NULL || port == mach_port_t.max ? nil : port
+    }
+
+    func position(_ point: CGPoint, space: UInt64, syncing shell: Int?) -> Bool {
         let cid = connection()
         guard cid != 0, space != 0, point.x.isFinite, point.y.isFinite else { return false }
-        divide(cid, space, 1, 0, point, 1)
+        if let shell, let fencedDivide, let port = fence(shell) {
+            defer { mach_port_deallocate(mach_task_self_, port) }
+            fencedDivide(cid, space, 1, 0, point, 1, port)
+        } else {
+            divide(cid, space, 1, 0, point, 1)
+        }
         return true
     }
 

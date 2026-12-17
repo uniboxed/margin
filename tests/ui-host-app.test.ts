@@ -262,7 +262,7 @@ test('Only a covering sidebar edge waits for paint during a hosted resize', () =
     move(300);
     host.perform('sidebar.resizing', { on: true, keep: { width: 1100, height: 900 } });
     move(320);
-    assert.deepEqual(b.posts.filter(p => p.op === 'layout').map(p => !!p.afterPaint), [false, true, true, false, !right, false, false]);
+    assert.deepEqual(b.posts.filter(p => p.op === 'layout').map(p => !!p.afterPaint), [false, true, true, false, false, false, false]);
     host.destroy();
   }
 });

@@ -15,7 +15,7 @@ final class FullScreenGroup {
 
     struct Operations {
         let capacity: (Int, UInt64) -> Bool
-        let position: (CGPoint, UInt64) -> Bool
+        let position: (CGPoint, UInt64, Int?) -> Bool
         let detach: (UInt64, UInt64) -> Bool
         let companion: (Int, UInt64?) -> Companion?
         // Match a window and the tile generation in the same server reply.
@@ -107,7 +107,7 @@ final class FullScreenGroup {
         guard trackingTile == tile else { return }
         trackingTile = nil
         guard uses(placement), let plan = applied, ready(), adjacent == tile else { return }
-        if !ops.position(plan.divider, space) { adjacent = nil }
+        if !ops.position(plan.divider, space, nil) { adjacent = nil }
     }
 
     init?(_ ops: Operations, system: HostSystem, space: UInt64, shell: Int, base: UInt64) {
@@ -196,7 +196,7 @@ final class FullScreenGroup {
             guard system.reserve(plan.edges, space: space) else { return false }
         }
         applied = plan
-        guard ops.position(plan.divider, space) else { adjacent = nil; return false }
+        guard ops.position(plan.divider, space, tracking ? shell : nil) else { adjacent = nil; return false }
         if tracking { trackingTile = tile }
         return true
     }

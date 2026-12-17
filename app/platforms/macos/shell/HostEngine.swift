@@ -717,7 +717,6 @@ final class HostEngine {
     private var livePump: Task<Void, Never>?
     private weak var releasedDocument: NativeDocument?
     private var liveStats = LiveStats()
-    private var trailingCover: (tile: UInt64, right: CGFloat)?
     private(set) var lastLive: LiveStats? // (the last drag's numbers, as said: the tests read them)
     var liveForget = 10.0 // (a drag never said over, no page area of it for this long: over)
     // A drag's numbers, said as it ends: the page's frames (and the time between them), the frames sent to every follower
@@ -9816,7 +9815,6 @@ final class HostEngine {
             return true
         }
         guard core.liveEnd() else { return false }
-        trailingCover = nil
         if let host = shown.flatMap({ hosts[$0] }), host.native != nil {
             if liveStats.asked > 0, !quitting { releasedDocument = host.native }
             saveDocumentInsetsIfNeeded(host)
@@ -9977,46 +9975,11 @@ final class HostEngine {
         if host.direct != nil {
             var next = p
             next.page = liveRects[host.id] ?? host.rect ?? p.page
-            var fit = fitted(host, next)
-            var intermediate = false
-            // The server moves the origin before the client paints the new width.
-            // Prepare the space under the border on the first divider move,
-            // so reversing direction does not also change the reservation.
-            // Keep the same reservation through reversals. The page opening stays
-            // exact and the normal final placement restores the border on release.
-            if let d = host.direct, d.grouped, let old = d.layout, old.area == fit.area,
-               fit.page.minY == old.page.minY, fit.page.height == old.page.height,
-               host.rect == nil, liveRects.isEmpty {
-                let edge = fit.page.maxX
-                if trailingCover == nil, edge == old.page.maxX, fit.page.minX != old.page.minX,
-                   edge < fit.area.maxX {
-                    trailingCover = (d.tile, edge)
-                }
-                if let cover = trailingCover, cover.tile == d.tile, cover.right == edge {
-                    // A stalled client can coalesce several display frames into
-                    // one jump. Limit growth to the protected strip. Only the
-                    // latest target is owed, never a queue of intermediate steps.
-                    let delta = old.page.minX - fit.page.minX
-                    let step: CGFloat = 16 // Two pending paints fit the 32-point cover.
-                    if delta > step, old.page.maxX >= edge {
-                        let hold = delta - step
-                        fit.page.origin.x += hold
-                        fit.page.size.width -= hold
-                        intermediate = true
-                    }
-                    fit.page.size.width += min(8, fit.area.maxX - edge)
-                } else {
-                    trailingCover = nil
-                }
-            } else {
-                trailingCover = nil
-            }
-            // Remember the last divider write for a single verified repair
-            // if the pointer stops and the selected document fails to follow.
-            let tracking = host.direct?.grouped == true
-            guard layoutDirect(host, fit, tracking: tracking) else { return nil }
-            if intermediate { _ = core.liveFollow(now: sys.now(), p) }
-            return fit.page
+            let fit = fitted(host, next)
+            // Only a live size change of the selected document is coordinated.
+            // Keep the exact final edge and the parked windows' frames throughout.
+            let tracking = host.direct?.grouped == true && host.rect == nil && liveRects.isEmpty
+            return layoutDirect(host, fit, tracking: tracking) ? fit.page : nil
         }
         switch versioned({ core.liveSend(host.handle, p, given: liveRects[host.id], home: tileHome) }) {
         case .none: return nil

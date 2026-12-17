@@ -1111,9 +1111,11 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       MarginPlacement placement = {page, display, display};
       return guests > 0 && guests <= 5 && margin_layout_group(&placement, guests, baseWidth, out);
     };
-    void (^apply)(MarginGroupLayout) = ^(MarginGroupLayout layout) {
+    void (^apply)(MarginGroupLayout, BOOL) = ^(MarginGroupLayout layout, BOOL guestFirst) {
       MarginEdges e = layout.reserved;
-      reserve(cid, dst, 15, baseWidth == 1 ? 0 : e.left, e.right, e.top, e.bottom);
+      // Only a leading shell can supply the inset with the divider.
+      // After removal the guest leads and needs the explicit reservation.
+      reserve(cid, dst, 15, !guestFirst && baseWidth == 1 ? 0 : e.left, e.right, e.top, e.bottom);
     };
     void (^position)(MarginGroupLayout, BOOL) = ^(MarginGroupLayout layout, BOOL guestFirst) {
       CGFloat x = guestFirst ? layout.guest_first_x : layout.base_first_x;
@@ -1223,7 +1225,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       MarginGroupLayout admittedLayout;
       GUARD(plan(260, i + 1, &admittedLayout));
       gap(cid, dst, CGSizeMake(admittedLayout.spacing, 0));
-      apply(admittedLayout);
+      apply(admittedLayout, NO);
       position(admittedLayout, NO);
       GUARD(settled(.21, ^BOOL {
         CGRect placed;
@@ -1480,6 +1482,15 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       return CGRectMake(originX + width, area.origin.y + top, 1392 - width, 892 - top);
     };
     if (drag) {
+      void (*fenced)(unsigned, Sid, Sid, Sid, CGPoint, Sid, mach_port_t) =
+          dlsym(lib, "SLSSpaceClientDrivenMoveSpacersToPointFenced");
+      SEL layer = NSSelectorFromString(@"_windowLayerContext");
+      SEL fence = NSSelectorFromString(@"createFencePort");
+      Method getLayer = class_getInstanceMethod([host class], layer);
+      GUARD(fenced && getLayer && !strcmp(method_getTypeEncoding(getLayer), "@16@0:8"));
+      id context = ((id (*)(id, SEL))objc_msgSend)(host, layer);
+      Method createFence = class_getInstanceMethod([context class], fence);
+      GUARD(createFence && !strcmp(method_getTypeEncoding(createFence), "I16@0:8"));
       int deltas[] = {120, -120, 60, -60}, frames[] = {120, 120, 30, 30}, picks[] = {4, 0, 1, 1};
       for (int pass = 0; pass < 4; pass++) {
         const int active = picks[pass];
@@ -1632,7 +1643,11 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             GUARD(plan(width, 5, &visibleLayout));
             issued = now();
             // Keep the shell tile anchored. The left inset is the divider alone.
-            position(visibleLayout, NO);
+            mach_port_t port = ((mach_port_t (*)(id, SEL))objc_msgSend)(context, fence);
+            GUARD(MACH_PORT_VALID(port));
+            fenced(cid, dst, 1, 0, CGPointMake(visibleLayout.base_first_x, area.origin.y), 1, port);
+            mach_port_deallocate(mach_task_self(), port);
+            [CATransaction flush];
           }
         }
         double released = now();
@@ -1672,7 +1687,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         if (j)
           moveTile(cid, ts[i].unsignedLongLongValue, dst, 1);
         if (!j)
-          apply(finalLayout);
+          apply(finalLayout, NO);
         position(finalLayout, NO);
         GUARD(waitFor(.4, ^BOOL {
           CGRect r;
@@ -1989,7 +2004,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         transfer(exchange, helper, dst, 2);
         commit(exchange, 0);
         CFRelease(exchange);
-        apply(existingLayout);
+        apply(existingLayout, YES);
         position(existingLayout, YES);
         observe(.50);
         printf("exchange focus %d misses %d frame changes %d membership %d helper %d sole %d\n", focusChanged,
@@ -2066,7 +2081,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       BOOL prepare = drag && order.count == 3 && [order.lastObject isEqual:ts[lead]] &&
                      [order containsObject:@(middle)] && [order containsObject:@(base)];
       if (prepare) {
-        apply(remainingLayout);
+        apply(remainingLayout, YES);
         observe(.05);
         printf("final reservation before removal: %d frame changes, %d misses\n", bad, hitsLost);
         GUARD(detachable() && SAFE && current(key) == dst && front() == expected &&
@@ -2084,7 +2099,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       commit(batch, 0);
       CFRelease(batch);
       if (!prepare)
-        apply(remainingLayout);
+        apply(remainingLayout, YES);
       position(remainingLayout, YES);
       observe(.07);
       GUARD(readTiles(dst).count == 5U - pass && [readTiles(dst).firstObject isEqual:ts[lead]] &&
