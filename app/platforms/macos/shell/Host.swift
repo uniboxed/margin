@@ -262,10 +262,6 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
         // crash Margin's Space has no owner and its first two tiles fall into a visible split: each window is taken out of
         // full screen (its tile goes with it), the tiles left destroyed, then that Space.
         var tile: UInt64? = nil
-        // A native document's reservation. Neither ID authorizes destroying a tile or Space.
-        var documentSpace: UInt64? = nil
-        var documentTile: UInt64? = nil
-        var documentInsets: [Double]? = nil
     }
     // A Safari window Margin asked a copy for and whose close wasn't confirmed: closed by that copy later (the poll,
     // the next launch's recovery). `number`: the window server's, when it was found.

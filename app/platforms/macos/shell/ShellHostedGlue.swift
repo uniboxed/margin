@@ -176,24 +176,6 @@ extension Shell {
     func wire(_ host: HostEngine, to session: HostedSession) {
         // (At quit the session waits for a copy's answer no longer than the engine's own quit does: its quitWait.)
         session.options.quitWait = host.options.quitWait
-        if host.options.processPlacement, host.options.directTiles, !options.harness,
-           ProcessInfo.processInfo.environment["MARGIN_INDEPENDENT_APPS"] != "0" {
-            session.confirmedNative = { [weak host] id, shell, tab in host?.confirmNative(id, shell: shell, tab: tab) }
-            host.makeNativePanel = { [weak self] number, space in
-                self?.marginWindows?.controllers.first { $0.number == number }?.prepareNativePanel(space: space)
-            }
-            host.nativeArrival = { [weak session, weak host] tab, id, commit in
-                guard let session, let host, let window = session.window(tab.window),
-                      window.number == host.marginWindow, window.isFullScreen else { return false }
-                return session.nativeArrival(tab, host: id, commit: commit)
-            }
-            host.nativeHome = { [weak session, weak host] tab, id in
-                guard let session, let host, let window = session.window(tab.window) as? MarginWindowController,
-                      window.number == host.marginWindow, session.nativeHome(tab, host: id) else { return false }
-                window.waitForReturnPress = true
-                return true
-            }
-        }
         host.requestSafariWindow = { [weak session] profile in await session?.requestSafariWindow(profile) }
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
@@ -358,7 +340,6 @@ extension Shell {
         // All panes active (PanesActive.swift): the split and the front app to the engine, its front process to the tap.
         windows.onPanesActive = { [weak self] scene in self?.host?.panesShown(scene) }
         windows.onFrontApp = { [weak self] pid in self?.host?.frontChanged(pid) }
-        windows.onSpaceChange = { [weak self] in self?.host?.nativeSpaceChanged() }
         windows.showSpace = { [weak self] window in self?.host?.showSpace(of: window) ?? false }
         windows.paneFronting = { [weak self] in self?.host?.paneFronting }
         windows.paneDelivery = { [weak self] in self?.host?.paneDelivery }

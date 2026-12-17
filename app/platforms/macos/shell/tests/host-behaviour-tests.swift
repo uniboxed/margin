@@ -115,11 +115,13 @@ func hostBehaviourTests() {
         if r.e.options.processPlacement {
             // Each direct guest keeps its own return Space. No extras or
             // unidentified owners are allowed, even for the parked copy.
-            let homes = r.e.hosts.values.compactMap { host -> UInt64? in
+            // (Without a full-screen group a window is placed the ordinary way, with no return Space.)
+            let guests = r.e.hosts.values.filter { $0.direct != nil }
+            let homes = guests.compactMap { host -> UInt64? in
                 guard let source = host.directHome, w.owner[source] == host.pid else { return nil }
                 return source
             }
-            if homes.count != r.e.hosts.count || Set(w.tiles.keys) != w.theirSpaces.union(homes).union([margin]) {
+            if homes.count != guests.count || Set(w.tiles.keys) != w.theirSpaces.union(homes).union([margin]) {
                 problems.append("unexpected full-screen Spaces \(w.tiles.keys.sorted()), guest homes \(homes)")
             }
         } else if !w.listsMarginOnly { problems.append("Mission Control lists \(w.tiles.keys.sorted())") }

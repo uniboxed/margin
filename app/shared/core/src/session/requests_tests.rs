@@ -780,63 +780,6 @@ fn link_wanted_and_open_wanted() {
 // ---- the library object as the requests' source (step 4 part 7) ------------------------------------------------------
 
 #[test]
-fn native_arrival_uses_the_confirmed_tab_without_sending_a_show_request() {
-    let (s, world, lib) = session();
-    world.windows.borrow_mut().push(2);
-    world.hosted.borrow_mut().push("app:com.x".into());
-    space(&lib, "work", 2);
-    space(&lib, "home", 1);
-    for (id, space, recent) in [("t-wanted", "work", 1), ("t-other", "home", 70)] {
-        item(
-            &lib,
-            id,
-            json!({"spaceId": space, "url": "app://x", "lastUsed": recent, "title": "X",
-            "target": {"kind":"app", "bundleId":"com.x", "name":"X"}}),
-        );
-    }
-    set(
-        &s,
-        json!({"open":{"put":[["t-wanted","app:com.x",null],["t-other","app:com.x",null]]},
-                   "shown":{"put":[[1,"t-other"],[2,"untouched"]]}, "hostingWindow":{"put":[[1]]}}),
-    );
-    let arrival = |w: i64, id: &str, commit: bool| {
-        s.input(&json!({"type":"nativeArrival", "host":"app:com.x", "item":id, "window":w, "commit":commit}))
-    };
-    let n = lib.lib.requests().len();
-    assert_eq!(arrival(2, "t-wanted", true).reply, Some(json!(false)));
-    assert_eq!(arrival(1, "missing", true).reply, Some(json!(false)));
-    assert_eq!(arrival(1, "t-wanted", false).reply, Some(json!(true)));
-    let c = s.core();
-    assert_eq!(c.space_of_window(1).as_deref(), Some("home"));
-    c.set_requested(1, Some("newer"));
-    assert_eq!(arrival(1, "t-wanted", true).reply, Some(json!(false)));
-    c.set_requested(1, None);
-    acts(&world);
-    let out = arrival(1, "t-wanted", true);
-    assert_eq!(out.reply, Some(json!(true)));
-    assert_eq!(c.space_of_window(1).as_deref(), Some("work"));
-    assert_eq!(c.shown_in(1).as_deref(), Some("t-wanted"));
-    assert_eq!(c.shown_in(2).as_deref(), Some("untouched"));
-    assert_eq!(arrival(1, "t-wanted", true).reply, Some(json!(false)));
-    assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(lib.lib.requests().len(), n);
-    assert!(!acts(&world).iter().any(|a| a[0] == "frontWindow" || a[0] == "perform"));
-
-    let home = |id: &str| s.input(&json!({"type":"nativeHome", "host":"app:com.x", "item":id, "window":1}));
-    assert_eq!(home("t-other").reply, Some(json!(false)));
-    let out = home("t-wanted");
-    assert_eq!(out.reply, Some(json!(true)));
-    assert!(pump(&s, &world, out, &mut usual).is_empty());
-    assert_eq!(c.elsewhere_in(1).as_deref(), Some("t-wanted"));
-    assert_eq!(c.hosting(), None);
-    assert_eq!(c.shown_in(2).as_deref(), Some("untouched"));
-    assert_eq!(lib.lib.requests().len(), n);
-    assert_eq!(arrival(1, "t-wanted", true).reply, Some(json!(true)));
-    assert_eq!(c.elsewhere_in(1), None);
-    assert_eq!(c.hosting(), Some(1));
-}
-
-#[test]
 fn the_librarys_requests_reach_the_session_inside_its_perform() {
     // The session as the library's sink (`Library::set_sink`, as margin_session_new registers it): a perform's request
     // is the session's `library` input inside the perform (the item in front at once), its show started by the

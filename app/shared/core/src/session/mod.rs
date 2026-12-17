@@ -306,12 +306,6 @@ pub trait LibraryView {
 /// Library.swift's delegate had them; then the flow that made it goes on.
 pub trait LibraryEdit: LibraryView {
     fn perform(&self, action: &str, payload: &Object) -> Performed;
-
-    /// Record the selection of a document already displayed by the system.
-    /// A platform without that capability must never fall back to opening it.
-    fn select_arrived(&self, _window: i64, _item: &str) -> bool {
-        false
-    }
 }
 
 /// What a flow awaits, handed out by id.
@@ -685,19 +679,6 @@ pub enum Input {
         kind: String,
         host: String,
     },
-    /// The user has selected Margin's own Space while a document is shown elsewhere.
-    NativeHome {
-        window: i64,
-        host: String,
-        item: String,
-    },
-    /// A platform-verified full-screen document. Check again when committing it.
-    NativeArrival {
-        window: i64,
-        host: String,
-        item: String,
-        commit: bool,
-    },
     /// The keys an app reads as it starts held as the engine is to start it (events.rs `keys_held`): answered.
     KeysHeld {
         host: Option<String>,
@@ -884,17 +865,6 @@ impl Input {
             }),
             "pageRect" => Ok(Input::PageRect { window: swift_int(o.get("window")).ok_or("no window")? }),
             "forgetInLayouts" => Ok(Input::ForgetInLayouts { host: s("host").ok_or("no host")?.to_string() }),
-            "nativeHome" => Ok(Input::NativeHome {
-                window: swift_int(o.get("window")).ok_or("no window")?,
-                host: s("host").ok_or("no host")?.to_string(),
-                item: s("item").ok_or("no item")?.to_string(),
-            }),
-            "nativeArrival" => Ok(Input::NativeArrival {
-                window: swift_int(o.get("window")).ok_or("no window")?,
-                host: s("host").ok_or("no host")?.to_string(),
-                item: s("item").ok_or("no item")?.to_string(),
-                commit: o.get("commit").and_then(Value::as_bool).ok_or("no commit flag")?,
-            }),
             "hostEvent" => Ok(Input::HostEvent {
                 kind: s("kind").ok_or("no kind")?.to_string(),
                 host: s("host").ok_or("no host")?.to_string(),
@@ -1485,12 +1455,6 @@ impl Core {
                 self.page_rect_changed(window, &Frame::Ports);
             }
             Input::HostEvent { kind, host } => self.host_event(&kind, &host),
-            Input::NativeHome { window, host, item } => {
-                return (Some(json!(self.native_home(window, &host, &item))), None);
-            }
-            Input::NativeArrival { window, host, item, commit } => {
-                return (Some(json!(self.native_arrival(window, &host, &item, commit))), None);
-            }
             Input::RunKey { name, repeat } => return (Some(self.run_key(&name, repeat)), None),
             Input::AppKey { key, at } => {
                 let reply = match crate::shortcuts::AppKey::ALL.get(key) {

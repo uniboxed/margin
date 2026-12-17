@@ -550,17 +550,6 @@ final class HostedSession {
     var windowIds: () -> [Int] = { [] }
     // An installed app's name (the catalog's), for a new app item.
     var appName: (String) -> String? = { _ in nil }
-    var confirmedNative: ((HostID, Int, HostEngine.NativeTab) -> Void)?
-    func nativeArrival(_ tab: HostEngine.NativeTab, host: HostID, commit: Bool) -> Bool {
-        guard !engine.quitting else { return false }
-        return drive(core.input(["type": "nativeArrival", "window": tab.window, "host": host.raw,
-                                 "item": tab.item, "commit": commit]))["reply"] as? Bool == true
-    }
-    func nativeHome(_ tab: HostEngine.NativeTab, host: HostID) -> Bool {
-        guard !engine.quitting else { return false }
-        return drive(core.input(["type": "nativeHome", "window": tab.window, "host": host.raw,
-                                 "item": tab.item]))["reply"] as? Bool == true
-    }
     // The live state changed (what's open, what's shown): the windows draw again.
     var onChange: (() -> Void)?
     var sleep: (Double) async -> Void = { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
@@ -816,10 +805,6 @@ final class HostedSession {
                        let window = self.window(wid), window.number == number, self.core.openWanted(window: wid, item: item),
                        let json = jsonString(["type": "toast", "text": message]) {
                         window.push(json)
-                    }
-                    if case .app = target, case .shown(let host, true) = result, !item.isEmpty,
-                       self.window(wid)?.number == number, self.core.openWanted(window: wid, item: item) {
-                        self.confirmedNative?(host, number, .init(window: wid, item: item))
                     }
                     self.drive(self.core.answer(id, Self.json(result)))
                 }

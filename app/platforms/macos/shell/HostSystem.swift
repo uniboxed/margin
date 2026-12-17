@@ -256,7 +256,6 @@ protocol HostSystem: AnyObject {
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool
     func tileSpacing(_ space: UInt64) -> CGSize?
     func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool
-    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool
     func assign(_ app: HostApp, to space: UInt64) -> Bool
     func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool
     func destroyPrivateSpace(_ space: UInt64) -> Bool
@@ -330,7 +329,6 @@ extension HostSystem {
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool { false }
     func tileSpacing(_ space: UInt64) -> CGSize? { nil }
     func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool { false }
-    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool { false }
     func assign(_ app: HostApp, to space: UInt64) -> Bool { false }
     func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool { false }
     // On a real clock: the deadline's time taken now, slept out when awaited (the stand-in's virtual clock registers it
@@ -1566,9 +1564,6 @@ final class RealHostSystem: HostSystem {
     func tileSpacing(_ space: UInt64) -> CGSize? { directTilesAvailable ? calls.spacing(space) : nil }
     func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool {
         directTilesAvailable && calls.setSpacing(value, space: space)
-    }
-    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool {
-        directTilesAvailable && calls.sizeBase(tile, to: size)
     }
     func assign(_ launch: HostApp, to space: UInt64) -> Bool {
         guard usesProcessPlacement, !PrivateCalls.inTests, launch.launchedAt != nil,

@@ -143,12 +143,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     let webView: OverlayWebView
     // Margin's UI (MarginPanel): the web view, the ground and the catch fill, over `window`, its child at its level.
     private let homePanel: MarginPanel
-    private var documentPanel: MarginPanel?
-    var panel: MarginPanel { documentPanel ?? homePanel }
-    private(set) var documentSpace: UInt64?
-    // Selecting the shell explicitly must leave the return card up through
-    // any late key-window notification. A press on the card still opens it.
-    var waitForReturnPress = false
+    var panel: MarginPanel { homePanel }
     weak var owner: MarginWindows?
     private let pages: OverlayPages
     private let options: Options
@@ -243,7 +238,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // under the card's words (`pagePicture`, sent apart from `pageState`: it's large). In memory only, never logged.
     private(set) var elsewherePicture: String?
     func setElsewhere(_ label: String?, app: String?, picture: String?) {
-        waitForReturnPress = false
         let picture = label == nil ? nil : picture
         if picture != elsewherePicture {
             elsewherePicture = picture
@@ -313,7 +307,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     var levelProbes: Int { Int(core.read.counts.level_probes) } // kept in front by its order, the raised level tried again
     var levelBacks: Int { Int(core.read.counts.level_backs) } // ...and held: back to the raised level
     var serverLevel: (Int) -> Int? = { MarginWindowController.serverLayer($0) }
-    lazy var onCurrentSpace: () -> Bool = { [weak self] in self.map { $0.options.harness || ($0.documentPanel?.isOnActiveSpace ?? $0.window.isOnActiveSpace) } ?? false }
+    lazy var onCurrentSpace: () -> Bool = { [weak self] in self.map { $0.options.harness || $0.window.isOnActiveSpace } ?? false }
     var now: () -> Double = { Diagnostics.now() }
     // The keys (takeKeys, keysBack): whether Margin is the active app (a test's stand-in answers its own), each time
     // Margin was made the active app from here and why (the tests read it), each time the panel asked to be key and
@@ -593,99 +587,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if a == 1 { window.restoreLaunchButtons() }
     }
 
-    // Only the selected document needs a panel. Keep it transparent and
-    // inert until the engine verifies its membership and the app's identity.
-    func prepareNativePanel(space: UInt64) -> HostEngine.NativePanel? {
-        guard !isClosed, isFullScreen, options.harness || (isShown && window.isVisible && !NSApp.isHidden),
-              !pageWantsKeyboard, !hasKeys, levelBeforeLift == nil, space != 0 else { return nil }
-        let frame = interfaceFrame
-        let start = ProcessInfo.processInfo.systemUptime
-        let destination = MarginPanel(frame: MarginWindowGeometry.content(of: frame), harness: options.harness)
-        destination.followsDocument = true
-        destination.isRestorable = false
-        destination.level = FrontMechanism.raised
-        destination.ignoresMouseEvents = true
-        destination.backgroundColor = .clear
-        destination.setFrame(frame, display: false)
-        let made = ProcessInfo.processInfo.systemUptime
-        destination.orderFrontRegardless()
-        let ordered = ProcessInfo.processInfo.systemUptime
-        if ordered - start > 0.010 {
-            Diagnostics.note("host: document panel created in \(Int(1000 * (made - start))) ms, ordered in \(Int(1000 * (ordered - made))) ms")
-        }
-        let priorSpace = documentSpace
-        return HostEngine.NativePanel(number: destination.windowNumber, ready: { [weak self] in
-            guard let self, !self.isClosed, self.isFullScreen, self.interfaceFrame == frame else { return false }
-            return self.options.harness || (destination.isVisible && destination.isOnActiveSpace && destination.frame == frame)
-        }, attach: { [weak self] in
-            guard let self, !self.isClosed, self.isFullScreen, self.interfaceFrame == frame,
-                  !self.pageWantsKeyboard, !self.hasKeys, self.levelBeforeLift == nil,
-                  self.options.harness || (destination.isVisible && destination.isOnActiveSpace && !NSApp.isHidden)
-            else { return false }
-            return self.moveInterface(to: destination, space: space)
-        }, dismiss: { [weak self, weak prior = documentPanel] in
-            if let self, self.documentPanel === destination, !self.isClosed {
-                // If selection was refused after attaching, the previous panel
-                // is still ordered in. A completed switch has dismissed it.
-                if let prior, prior.isVisible, let priorSpace {
-                    self.moveInterface(to: prior, space: priorSpace)
-                } else {
-                    self.moveInterface(to: self.homePanel, space: nil)
-                }
-            }
-            destination.orderOut(nil)
-        })
-    }
-
-    @discardableResult private func moveInterface(to next: MarginPanel, space: UInt64?) -> Bool {
-        let previous = panel
-        guard next !== previous, let content = previous.contentView else { return false }
-        pressGeneration += 1
-        backLook += 1
-        if hasKeys { letGoKeys() }
-        previous.ignoresMouseEvents = true
-        previous.contentView = nil
-        next.backgroundColor = previous.backgroundColor
-        next.dragRegions = previous.dragRegions
-        next.pressEnded = homePanel.pressEnded
-        if previous === homePanel {
-            homePanel.backgroundColor = pageGround ?? .windowBackgroundColor
-            let label = NSTextField(labelWithString: "Margin")
-            label.textColor = .secondaryLabelColor
-            label.font = .systemFont(ofSize: 22, weight: .semibold)
-            label.alignment = .center
-            label.sizeToFit()
-            let base = NSView(frame: content.bounds)
-            label.frame.origin = CGPoint(x: base.bounds.midX - label.frame.width / 2, y: base.bounds.midY - label.frame.height / 2)
-            label.autoresizingMask = [.minXMargin, .maxXMargin, .minYMargin, .maxYMargin]
-            base.addSubview(label)
-            homePanel.contentView = base
-        }
-        documentSpace = space
-        documentPanel = space == nil ? nil : next
-        next.contentView = content
-        observePanel()
-        if let space {
-            pageIn("selected native Space \(space)")
-        } else {
-            attachPanel("return from a native document")
-        }
-        updateHole()
-        setIgnoring(ignoring)
-        pointerAgain()
-        visibilityChanged("the interface changed Spaces")
-        return true
-    }
-
     // The panel over this window, its child, at its frame and level (what AppKit keeps: in its Space, moving with it,
     // ordered right above it). Asked again after every full-screen change and Space change: made its child again if
     // it isn't any more, ordered in again if it's out, and, on screen while this window is on the current Space but
     // not itself, taken out and made its child again so it joins this window's Space (said: none of these is expected).
     func attachPanel(_ why: String) {
-        if let documentPanel {
-            if documentPanel.frame != interfaceFrame { documentPanel.setFrame(interfaceFrame, display: false) }
-            return
-        }
         defer { syncBackdrop(why) }
         // (Its page out while it was hidden, and it's visible now: back in, whatever told it. The occlusion change does too.)
         if pageOut, visible() { pageIn(why) }
@@ -792,7 +698,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let hz = max(1, window.screen?.maximumFramesPerSecond ?? 60)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1 / Double(hz)) { [weak self, weak b] in
                 guard let self, let b, self.backdropCheck == check, !self.isClosed, self.isFullScreen,
-                      self.backdrop === b, b.parent === self.window, self.documentPanel == nil else { return }
+                      self.backdrop === b, b.parent === self.window else { return }
                 self.syncBackdrop("its first frame", retryUnread: false)
             }
         case .out:
@@ -831,9 +737,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         webView.navigationDelegate = nil
         webView.stopLoading()
         window.delegate = nil
-        documentPanel?.orderOut(nil)
-        documentPanel = nil
-        documentSpace = nil
         if homePanel.parent != nil { window.removeChildWindow(homePanel) }
         homePanel.orderOut(nil)
         if let b = backdrop { takeOutBackdrop(b); b.orderOut(nil) }
@@ -1312,7 +1215,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // change made then is one the window server may not show, and a read then says nothing). What the window server
     // holds is never read here, right after a change: the poll's read at rest says (`frontRead`).
     func keepFront() {
-        guard !isClosed, documentPanel == nil, onCurrentSpace() else { return }
+        guard !isClosed, onCurrentSpace() else { return }
         let k = core.keepFront(level: window.level.rawValue, now: now)
         if k.level != 0 { setLevel(k.level == 2 ? FrontMechanism.raised : .normal) }
         if k.has_above { orderAbove(Int(k.above)) }
@@ -1356,7 +1259,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     //   held at the next read at rest, back to it (said once).
     // (The rules and their times are the core's: core/page/front.rs, `SETTLE`, `MISS_APART`, `PROBE_EVERY`.)
     func frontRead(_ read: HostEngine.FrontRead) {
-        guard !isClosed, documentPanel == nil, levelBeforeLift == nil, core.frontReads(read.hosted), onCurrentSpace() else { return }
+        guard !isClosed, levelBeforeLift == nil, core.frontReads(read.hosted), onCurrentSpace() else { return }
         let ops = core.frontRead(hosted: read.hosted, layer: read.marginLayer, above: read.marginAbove, level: window.level.rawValue, now: now)
         for op in ops {
             switch op.kind {
@@ -1454,7 +1357,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             abs(frame.minY - display.minY) > 1
     }
     private func alignGroupPanel() {
-        guard options.singleSpace, isFullScreen, usesDirectLayout, !isClosed, documentPanel == nil,
+        guard options.singleSpace, isFullScreen, usesDirectLayout, !isClosed,
               homePanel.parent === window, homePanel.isVisible else { return }
         let target = interfaceFrame
         if Self.panelSlipped(homePanel.frame, display: target) {
@@ -1888,8 +1791,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // Margin made the front app through Accessibility, which deactivates that app: never expected.)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
             guard let self, !self.isClosed, self.isShown, self.panel.isVisible, self.pageWantsKeyboard, !self.panel.isKeyWindow else { return }
-            // Activating the base in another Space would pull the user away.
-            if self.documentPanel != nil { self.panel.makeKey(); return }
             self.lastResorts += 1
             let made = AXUIElementSetAttributeValue(AXUIElementCreateApplication(getpid()), kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
             Diagnostics.warn("Margin's window \(self.id): its panel didn't become key for a field of Margin's (\(self.fullScreenState)): Margin made frontmost through Accessibility as a last resort (\(made ? "asked" : "refused"))")
@@ -2127,10 +2028,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func fullScreenChanged(_ on: Bool) {
         guard on != isFullScreen else { return }
-        if !on, let documentPanel {
-            moveInterface(to: homePanel, space: nil)
-            documentPanel.orderOut(nil)
-        }
         isFullScreen = on
         Diagnostics.note("Margin's window \(id): \(on ? "in full screen (its own Space)" : "windowed")")
         // (In full screen the base never takes the mouse: everything that does is the panel's. Windowed, its buttons.)
@@ -2302,7 +2199,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         core.spaceChanged(now: now())
         tryFullScreen("the Space changed")
         if isFullScreen, !options.harness, window.isOnActiveSpace { attachPanel("the Space changed") }
-        if documentPanel == nil { lookBack() }
+        lookBack()
     }
 
     // Its Space shown again (back from another app's full screen by a swipe, ⌘-Tab or Mission Control): macOS makes the
@@ -3201,7 +3098,6 @@ final class MarginWindows {
         frontObservers = [
             workspace.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    self?.onSpaceChange?()
                     for c in self?.controllers ?? [] { c.spaceChanged(); c.keepFront() }
                     self?.paneSceneChanged()
                 }
@@ -3314,7 +3210,6 @@ final class MarginWindows {
     // The key one, else the one key last, else the newest.
     var front: MarginWindowController? {
         controllers.first { $0.window.isKeyWindow || $0.panel.isKeyWindow }
-            ?? controllers.first { $0.documentSpace != nil && $0.onCurrentSpace() }
             ?? lastKey.flatMap { k in controllers.first { $0 === k } } ?? controllers.last
     }
 
@@ -3375,7 +3270,7 @@ final class MarginWindows {
 
     func becameKey(_ controller: MarginWindowController) {
         lastKey = controller
-        if controller.documentSpace == nil && !controller.waitForReturnPress { onKey?(controller.id) }
+        onKey?(controller.id)
     }
     // A Margin window brought in front (its item from another window comes back: HostedSession `focused`).
     var onKey: ((Int) -> Void)?
@@ -3436,7 +3331,6 @@ final class MarginWindows {
     var paneDelivery: () -> PaneFronting? = { nil }
     var onPanesActive: ((PaneClickScene?) -> Void)?
     var onFrontApp: ((pid_t?) -> Void)?
-    var onSpaceChange: (() -> Void)?
     private(set) var keptActive: Set<pid_t> = []
     private var paneSceneTold: PaneClickScene?
     // Margin's screen held over a hosted window's full-screen ask (ScreenCover.swift, HostEngine `screenCover`): over the

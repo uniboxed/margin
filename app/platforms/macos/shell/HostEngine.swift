@@ -352,8 +352,6 @@ final class HostEngine {
             }
         }
         var directHome: UInt64?
-        // A parked document keeps its own tile, never a spare shell or a web view.
-        var native: NativeDocument?
         var returnedAt: Double?
         // A failed native request or rolled-back transfer gets at most one
         // more try when this same app window is selected from its parked state.
@@ -482,7 +480,6 @@ final class HostEngine {
     private func setHost(_ id: HostID, _ host: Host?) {
         if let old = hosts[id] {
             resetDirect(old)
-            forgetNative(old)
             byHandle[old.handle] = nil
         }
         hosts[id] = host
@@ -551,11 +548,6 @@ final class HostEngine {
     private var leftWindows: [HostMarker.Window] = [] // windows Margin's quit couldn't finish giving back: the marker's, for the next launch
     private var ownSpaces: Set<UInt64> = [] // every full-screen Space a hosted window went into, until it's gone (Mission Control's check)
     var onEvent: ((HostEvent) -> Void)?
-    var makeNativePanel: ((Int, UInt64) -> NativePanel?)?
-    var nativeArrival: ((NativeTab, HostID, Bool) -> Bool)?
-    var nativeHome: ((NativeTab, HostID) -> Bool)?
-    private var nativeObservationQueued = false
-    private var nextDocument: UInt64?
     // Wired by the shell to the extension's request for a new window (a profile's; nil the default one): the copy's
     // answer (its id for the window, its bounds), nil if it wasn't made.
     var requestSafariWindow: ((String?) async -> HostSafariWindow?)?
@@ -716,7 +708,6 @@ final class HostEngine {
     // tile in it) are the core's (host/model/live.rs): the pump asks it each tick and sends what it says.
     var liveOn: Bool { core.liveOn }
     private var livePump: Task<Void, Never>?
-    private weak var releasedDocument: NativeDocument?
     private var liveStats = LiveStats()
     private(set) var lastLive: LiveStats? // (the last drag's numbers, as said: the tests read them)
     var liveForget = 10.0 // (a drag never said over, no page area of it for this long: over)
@@ -891,17 +882,6 @@ final class HostEngine {
         // still comes in last, in front. The ones shown take their new role and rect now unless they're held so; the
         // layout is the layout's from now: the core's `layout_begin`.)
         let order = [main] + accepted.map(\.target)
-        // A split or preview needs every guest under one set of controls.
-        // Retire an independent main before the layout can mark it as
-        // staying. Otherwise its pane would be resized on another Space.
-        if (mainRect != nil || !accepted.isEmpty), let current = shown.flatMap({ hosts[$0] }),
-           let d = current.direct, d.independent, order.contains(where: { $0.id == current.id }) {
-            guard verifiedPair(d, current), await controlledLaunch(current) != nil,
-                  openWanted?() != false, verifiedPair(d, current), await parkProcess(current, emitting: false) else {
-                results[main.id] = .failed(.park, "The current document cannot safely join this layout.")
-                return results
-            }
-        }
         let roles = Dictionary([(main.id, HostRole.main)] + accepted.map { ($0.target.id, $0.role) }, uniquingKeysWith: { a, _ in a })
         let begun = core.layoutBegin(main: main.id, mainRect: mainRect, extras: accepted)
         let before = begun.before.compactMap { byHandle[$0] }
@@ -1311,11 +1291,6 @@ final class HostEngine {
     // split's main pane's), each placed at its own after the one shown.
     func pageRectChanged(_ placement: HostPlacement) async -> Bool { await pageRectChanged(placement, rects: [:]) }
     func pageRectChanged(_ placement: HostPlacement, rects: [HostID: CGRect]) async -> Bool {
-        // The session sends its final placement after dragging(false). Consume
-        // that release once, even if a switch or another drag wins the queue.
-        let released = releasedDocument
-        let selection = released?.selection
-        releasedDocument = nil
         return await serial(planned: true) {
             self.placement = placement
             await self.followDisplay()
@@ -1329,12 +1304,6 @@ final class HostEngine {
             // page's own way: every one still laid out kept, the one placed shown when nothing is.)
             let several = self.core.hold(id, page: true)
             let placed = await self.place(host)
-            if placed, let document = host.native {
-                if document === released, document.selection == selection, !several, rects.isEmpty {
-                    self.sizeParkedDocuments(after: host, document: document)
-                }
-                self.saveDocumentInsetsIfNeeded(host)
-            }
             for h in self.visibleHosts where h !== host { _ = await self.place(h) }
             if several {
                 if case .set(let h) = self.core.release() { self.shown = self.host(h)?.id }
@@ -1444,7 +1413,7 @@ final class HostEngine {
                         // A refused detach may be a sheet, changed owner or
                         // missing membership. The final sweep must honor it.
                         if self.groupOperations != nil && self.hosts.values.contains(where: {
-                            $0.pid == pid && ($0.direct?.grouped == true || $0.directHome != nil)
+                            $0.pid == pid && ($0.direct != nil || $0.directHome != nil)
                         }) { continue }
                         if let app = self.launched[pid] { self.askQuit(pid, bundle: app.bundleId) }
                     }
@@ -1517,7 +1486,7 @@ final class HostEngine {
     private func closeAtOnce(_ ids: [HostID]) async {
         // Group members share one ordered list and one divider. Each detach
         // has to observe the previous one's final membership.
-        let shared = ids.filter { hosts[$0]?.direct?.grouped == true }
+        let shared = ids.filter { hosts[$0]?.direct != nil }
         let tasks = ids.filter { !shared.contains($0) }.map { id in
             Task { await self.closeNow(id, why: "Margin quits", exit: .atQuit) }
         }
@@ -1861,7 +1830,6 @@ final class HostEngine {
             // one shown in no Space at all is never a read that missed mid-transition: nothing puts a window there but a
             // Space destroyed under it. Brought back at the first read. (The core's count.)
             let spaces = sys.spaces(window: host.window)
-            if let d = host.direct, d.independent, spaces == [d.source], marginHere { continue }
             sayRead(host, spaces: spaces, marginHere: marginHere)
             if options.processPlacement, host.phase == .shown, marginHere {
                 // A video or the green button can put an ordinary guest into
@@ -1934,11 +1902,11 @@ final class HostEngine {
         guard let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .fullScreen, let app = observer.model.apps[host.pid],
               let mine = app.windows[host.window], let spaces = mine.spaces, !spaces.isEmpty else { return }
         let f = mine.bounds
-        let fitSpace = host.direct?.independent == true ? host.direct?.source : (host.tile != nil ? marginSpace : nil)
+        let fitSpace = host.tile != nil ? marginSpace : nil
         var seen: [Int: String] = [:]
         for w in app.windows.values where w.kind == .strip && w.spaces == spaces && WindowKinds.toolbarOf(w.bounds, window: f) {
             seen[w.number] = Self.toolbarState(w.bounds, alpha: w.alpha, layer: w.layer, onScreen: w.onScreen, window: f)
-            if !host.toolbarFitAttempted, host.direct?.grouped != true, Self.clippedToolbar(w.bounds, window: f), w.alpha == 1, w.layer == 0,
+            if !host.toolbarFitAttempted, host.direct == nil, Self.clippedToolbar(w.bounds, window: f), w.alpha == 1, w.layer == 0,
                w.onScreen == true, w.misses == 0, mine.onScreen == true, mine.misses == 0,
                !liveOn, !isSafari(host), alone(id), !asking(host),
                let fitSpace, spaces == [fitSpace],
@@ -2522,11 +2490,7 @@ final class HostEngine {
               let f = sys.bounds(window: window), HostLayout.near(f, frame(host), within: 1),
               let b = sys.bounds(window: strip), Self.clippedToolbar(b, window: f),
               let state = sys.windowOnScreen(strip), state.onScreen, state.alpha == 1 else { return }
-        guard host.direct?.grouped != true else { return }
-        if let d = host.direct, d.independent {
-            await fitNativeToolbar(host, d, strip: strip)
-            return
-        }
+        guard host.direct == nil else { return }
         guard let tile = host.tile, sys.tileWindow(tile) == window, let rect = tileRect(for: host),
               sys.tileRect(tile) == rect, let home = tileHome, rect.width + 2 <= home.width,
               sys.spaces(window: window) == [marginSpace], sys.spaces(window: strip) == [marginSpace],
@@ -2553,35 +2517,6 @@ final class HostEngine {
             }
         } else { sizeTilesSoon() }
         Diagnostics.note("host: \(host.id): resized once for clipped toolbar \(strip), restored tile: \(restored)")
-    }
-
-    // An independent document owns its insets. Change the width through
-    // that same layout path, never the child window or Margin's own tile.
-    private func fitNativeToolbar(_ host: Host, _ d: DirectTile, strip: Int) async {
-        let original = fitted(host)
-        var wide = original
-        if wide.page.maxX + 2 > wide.area.maxX { wide.page.origin.x -= 2 }
-        wide.page.size.width += 2
-        guard wide.area.contains(wide.page), let native = host.native, native.panel != nil,
-              nativeCurrent(host, d) == d.source, sys.spaces(window: strip) == [d.source],
-              nativeLayoutMatches(host, d), !sys.screenAway(), holdFreeze() else { return }
-        defer { releaseFreeze(true) }
-        guard layoutDirect(host, wide, force: true) else { return }
-        defer { saveDocumentInsetsIfNeeded(host) }
-        _ = await wait(options.liveWait, every: options.tileEvery) {
-            self.sys.bounds(window: d.document).map { abs($0.width - wide.page.width) < 1 } ?? true
-        }
-        // A drag or switch may already have superseded this one correction.
-        guard host.native === native, host.direct?.layout == wide, nativeOwner(host, d),
-              sys.reserved(space: d.source) == native.applied else { return }
-        let target = fitted(host)
-        let restored = layoutDirect(host, target, force: true)
-        if restored {
-            _ = await wait(options.liveWait, every: options.tileEvery) {
-                self.sys.bounds(window: d.document).map { HostLayout.near($0, target.page, within: 1) } ?? true
-            }
-        }
-        Diagnostics.note("host: \(host.id): resized once for clipped toolbar \(strip), restored native insets: \(restored)")
     }
 
     static func toolbarState(_ b: CGRect, alpha: Double, layer: Int, onScreen: Bool?, window f: CGRect) -> String {
@@ -2751,7 +2686,7 @@ final class HostEngine {
         for id in hosts.keys.sorted(by: { (rank($0), $0.raw) < (rank($1), $1.raw) }) {
             guard let host = hosts[id], host.phase != .preparing else { continue }
             if options.processPlacement && host.phase == .parked { continue }
-            if (host.guestFullScreen != nil || host.direct?.independent == true) && !host.gone { continue }
+            if host.guestFullScreen != nil && !host.gone { continue }
             // (Its window moved for its print or save sheet: left where it is until the sheet's gone, then put back.)
             if movedForSheet.contains(id) { host.offPageReads = 0; continue }
             // (A member too once the show's late watch is over: right after a show, a member off screen is placed again,
@@ -3181,7 +3116,6 @@ final class HostEngine {
         // (A shown member's failures forgotten: not a failure, its app's own doing. Full screen tried again at its next
         // show when its window can and it never failed. Its mode: the core's, per host and per run.)
         resetDirect(host)
-        forgetNative(host)
         host.directHome = nil
         host.directAttempt = .ready
         let asFull = core.adopted(host.handle, canFullScreen: !options.processPlacement && (info?.canFullScreen ?? true), fullScreen: !options.processPlacement && isFull)
@@ -3463,7 +3397,6 @@ final class HostEngine {
         guard sys.now() - ask.at < options.lateWatch else { lateAsk = nil; return }
         guard marginSpace > 0, !quitting, let now = sys.currentSpace(onDisplayOf: marginSpace), now != marginSpace, !ask.before.contains(now),
               sys.spaceType(now) != ManagedSpace.desktopType else { return }
-        guard !hosts.values.contains(where: { $0.native?.tile.source == now }) else { return }
         let done = sys.setCurrentSpace(marginSpace)
         Diagnostics.note("host: macOS made Space \(now) current \(ms(since: ask.at)) ms after a full-screen ask, once the engine was done: Margin's Space \(done ? "made current again" : "couldn't be made current again")")
     }
@@ -3475,7 +3408,7 @@ final class HostEngine {
     // (`of`: a visible host's, the one shown when none is given.)
     private func screenLook(_ list: [ServerWindow]?, of given: Host? = nil) -> (margin: Bool, host: Bool)? {
         guard let host = given ?? shown.flatMap({ hosts[$0] }), host.guestFullScreen == nil,
-              host.direct?.independent != true, host.phase == .shown, marginWindow != 0, marginSpace > 0, !quitting,
+              host.phase == .shown, marginWindow != 0, marginSpace > 0, !quitting,
               sys.spaces(window: marginWindow)?.contains(marginSpace) != false,
               let current = sys.currentSpace(onDisplayOf: marginSpace), current == marginSpace || sys.spaceExists(current) == false,
               !sys.screenAway(), sys.isHidden(pid: ownPid) != true, sys.isHidden(pid: host.pid) != true, let list else { return nil }
@@ -4506,7 +4439,7 @@ final class HostEngine {
         // to the document. A zero-window prompt check cannot see that sheet.
         // Leave the previous selection intact until the guest is ready.
         if isApp, startedNow, launchedByMargin, options.processPlacement, options.directTiles,
-           makeNativePanel != nil, !preparing, case .fullScreen(let shell) = destination,
+           groupOperations != nil, !preparing, case .fullScreen(let shell) = destination,
            let refusal = await restoredQuestion(app, id: id, document: window, shell: shell, waited: waitedForAnswer,
                                                 beforeQuestion: uncoverLaunch) {
             return refusal
@@ -5154,400 +5087,14 @@ final class HostEngine {
         let document: Int
         let spacing: CGSize
         let edges: SlotEdges
-        var independent = false
-        var grouped = false
         var layout: HostPlacement?
         var request: HostPresentations.Request?
-        var documentSpace: UInt64 { independent ? source : space }
-    }
-
-    struct NativeTab: Equatable {
-        let window: Int // logical library window, never an NSWindow number
-        let item: String
-    }
-
-    // Preparing an empty, transparent panel cannot take input. Move the one
-    // live interface only after its Space and document have both been read back.
-    struct NativePanel {
-        let number: Int
-        let ready: () -> Bool
-        let attach: () -> Bool
-        let dismiss: () -> Void
-    }
-
-    final class NativeDocument {
-        let tile: DirectTile
-        let launch: HostApp
-        // Selection tickets end on parking. The same document still occupies
-        // its native Space until the host forgets it.
-        var resident: HostPresentations.Resident?
-        var tab: NativeTab?
-        // Leaving and reselecting the same app must also invalidate a
-        // queued drag release. The document itself survives both changes.
-        private(set) var selection: UInt64 = 0
-        var panel: NativePanel? {
-            didSet { if panel != nil { selection &+= 1 } }
-        }
-        var applied: SlotEdges?
-        var recorded: SlotEdges?
-        init(tile: DirectTile, launch: HostApp) {
-            self.tile = tile
-            self.launch = launch
-        }
-    }
-
-    func confirmNative(_ id: HostID, shell: Int, tab: NativeTab) {
-        guard let host = hosts[id], isShown(host), host.phase == .shown,
-              let native = host.native, native.tile.shell == shell,
-              host.direct?.independent == true, native.tile.document == host.window else { return }
-        native.tab = tab
     }
 
     private func ownsNativeDocument(pid: pid_t, number: Int, source: UInt64, tile: UInt64) -> Bool {
         sys.windowOwner(number) == pid && sys.spaces(window: number) == [source] &&
             sys.tiles(of: source) == [tile] && sys.tileWindow(tile) == number &&
             sys.fullScreenSpaceOwners()?[source] == pid
-    }
-
-    // Read the owner and current Space together. A second display scan can
-    // already describe a different selection.
-    private func nativeCurrent(_ h: Host, _ d: DirectTile) -> UInt64? {
-        guard let n = h.native, n.tile.source == d.source, n.tile.tile == d.tile, n.tile.shell == d.shell,
-              n.tile.space == d.space, n.tile.base == d.base, n.tile.document == d.document,
-              d.shell == marginWindow, d.space == marginSpace, d.document == h.window,
-              h.launchedByMargin, hosts[h.id] === h, !h.gone,
-              n.launch.identifies(NativeFocus.currentLaunch(n.launch) { sys.app(pid: h.pid) }),
-              sys.spaces(window: d.shell) == [d.space], sys.tileWindow(d.base) == d.shell,
-              sys.windowOwner(d.document) == h.pid, sys.spaces(window: d.document) == [d.source],
-              sys.tiles(of: d.source) == [d.tile], sys.tileWindow(d.tile) == d.document,
-              let pair = sys.nativeSpaces(source: d.source, shell: d.space), pair.owner == h.pid else { return nil }
-        return pair.current
-    }
-
-    private func nativeOwner(_ h: Host, _ d: DirectTile) -> Bool {
-        nativeCurrent(h, d) != nil
-    }
-
-    private func forgetNative(_ host: Host) {
-        guard let native = host.native else { return }
-        host.native = nil
-        native.resident?.release()
-        native.panel?.dismiss()
-        let d = native.tile
-        if let applied = native.applied, !applied.isZero, native.launch.identifies(sys.app(pid: host.pid)),
-           ownsNativeDocument(pid: host.pid, number: d.document, source: d.source, tile: d.tile),
-           sys.reserved(space: d.source) == applied {
-            _ = sys.reserve(.zero, space: d.source)
-        }
-    }
-
-    private func nativeLayoutMatches(_ host: Host, _ d: DirectTile) -> Bool {
-        guard let edges = host.native?.applied, edges == HostLayout.plan(fitted(host)) else { return false }
-        return sys.reserved(space: d.source) == edges
-    }
-
-    // A parked app can take a few frames to respond to a reservation. Give
-    // it the committed size while still out of sight. Never switch, focus,
-    // touch a shared Space or wait for a frame here. Selection checks the
-    // actual frame again even when the reservation below was accepted.
-    private func sizeParkedDocuments(after shown: Host, document: NativeDocument) {
-        guard !quitting, !liveOn, !applyingLayout, !preparing, isShown(shown), alone(shown.id),
-              shown.phase == .shown, shown.outsideOpens == 0, !asking(shown),
-              document.panel != nil, let tab = document.tab, !sys.screenAway(),
-              nativeCurrent(shown, document.tile) == document.tile.source,
-              nativeLayoutMatches(shown, document.tile) else { return }
-        // The optional coordinator observes the committed layout once, off
-        // the live path. Its verdict cannot override the window server.
-        if var request = shown.direct?.request, let foreground = document.resident {
-            if request.resizeShown(foreground) {
-                shown.direct?.request = request
-            } else {
-                Diagnostics.note("host: presentation observer rejected a released layout")
-            }
-        }
-        var changed = false
-        for h in hosts.values where h.phase == .parked && h.direct == nil && !h.gone {
-            guard let n = h.native, n.panel == nil, n.tile.independent, n.tab?.window == tab.window,
-                  n.tile.source != document.tile.source, h.rect == nil, h.outsideOpens == 0, !asking(h),
-                  let old = n.applied else { continue }
-            let p = fitted(h)
-            guard p.area.contains(p.page), !p.page.isEmpty, let edges = HostLayout.plan(p),
-                  edges.usable, old != edges,
-                  nativeCurrent(h, n.tile) == document.tile.source,
-                  sys.reserved(space: n.tile.source) == old else { continue }
-            if let request = shown.direct?.request, let background = n.resident, !request.canDetach(background) {
-                Diagnostics.note("host: presentation observer rejected a background fit")
-            }
-            guard sys.reserve(edges, space: n.tile.source) else { continue }
-            n.applied = edges
-            changed = true
-        }
-        if changed { saveMarker() }
-    }
-
-    private func preparePanel(_ host: Host, _ d: DirectTile, selecting: Bool = false) async -> NativePanel? {
-        guard sys.currentSpace(onDisplayOf: d.space) == d.source,
-              let panel = makeNativePanel?(d.shell, d.source) else { return nil }
-        let preparedAt = sys.now()
-        var attachedHere = false
-        var reads = 0
-        _ = await wait(options.tileMoveWait, every: options.memberEvery) {
-            reads += 1
-            if self.quitting || (selecting && self.openWanted?() == false) { return true }
-            attachedHere = panel.ready() && self.sys.spaces(window: panel.number) == [d.source]
-            if attachedHere { return true }
-            // A panel on a different Space will never become ready here.
-            return self.sys.currentSpace(onDisplayOf: d.space).map { $0 != d.source } == true
-        }
-        if attachedHere && reads > 1 {
-            Diagnostics.note("host: document panel ready after \(reads) reads in \(ms(since: preparedAt)) ms")
-        }
-        guard attachedHere, !quitting, !asking(host), !sys.screenAway(), verifiedPair(d, host),
-              sys.currentSpace(onDisplayOf: d.space) == d.source else {
-            panel.dismiss()
-            return nil
-        }
-        return panel
-    }
-
-    // Only a Margin selection may change Spaces. System selections are
-    // observed by followNativeSelection and never call this.
-    private func selectSpace(_ d: DirectTile, from origin: UInt64) async -> Bool {
-        guard sys.setCurrentSpace(d.source, from: origin) else { return false }
-        var arrived = false
-        _ = await wait(options.tileMoveWait, every: options.memberEvery) {
-            guard let space = self.sys.currentSpace(onDisplayOf: d.space) else { return false }
-            arrived = space == d.source
-            return self.quitting || space != origin
-        }
-        return arrived
-    }
-
-    private func presentNative(_ host: Host, _ d: DirectTile, from: UInt64) async -> Bool {
-        guard let native = host.native, verifiedPair(d, host),
-              let current = sys.currentSpace(onDisplayOf: d.space) else { return false }
-        if current != d.source {
-            guard current == from, current == d.space || hosts.values.contains(where: {
-                guard let other = $0.native, other.tile.source == current else { return false }
-                return nativeCurrent($0, other.tile) == current
-            }), await selectSpace(d, from: current) else { return false }
-        }
-        guard let panel = await preparePanel(host, d) else { return false }
-        guard openWanted?() != false, host.native === native, panel.attach() else { panel.dismiss(); return false }
-        native.panel = panel
-        return true
-    }
-
-    // Both documents already have a verified home. Keep the old panel and
-    // selection until the new one attaches, just as for a system selection.
-    // A third Space winning any wait must never become the origin of a move.
-    private func switchNative(from previous: Host, to host: Host, started: Double) async -> HostResult {
-        let cancelled = HostResult.failed(.superseded, "The active document changed.")
-        guard let old = previous.native, let next = host.native else { return cancelled }
-        let from = old.tile.source, d = next.tile
-        func sameDocuments() -> Bool {
-            !quitting && !preparing && !applyingLayout && !liveOn &&
-                isShown(previous) && previous.phase == .shown && previous.native === old && old.panel != nil &&
-                previous.direct?.independent == true && previous.outsideOpens == 0 && !previous.gone &&
-                host.native === next && host.phase == .parked && host.outsideOpens == 0 && !host.gone &&
-                !sys.screenAway()
-        }
-        func current() -> Bool {
-            openWanted?() != false && sameDocuments() && !asking(previous) && !asking(host)
-        }
-        func refused(_ why: String) -> HostResult {
-            guard current(), let here = sys.currentSpace(onDisplayOf: d.space),
-                  here == from || here == d.source else { return cancelled }
-            return fail(host.id, .windowMode, why)
-        }
-        // A system selection may already have brought this exact app forward.
-        // In that case attach in place. Never reverse a system selection.
-        guard current(), let origin = nativeCurrent(previous, old.tile), origin == from || origin == d.source,
-              nativeCurrent(host, d) == origin, sys.tiles(of: d.space) == [d.base],
-              !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
-              let reserved = sys.reserved(space: d.source), reserved.isZero || reserved == next.applied
-        else { return refused("The full-screen document is no longer available.") }
-        // AX can briefly lose the window list on either side of the move.
-        // Retry only an unknown answer, once, while the same selection holds.
-        func readPrompt(_ app: Host, _ document: Int, on space: UInt64) async -> Bool? {
-            if let prompt = await sys.asking(pid: app.pid, window: document) { return prompt }
-            guard current() else { return nil }
-            await sys.sleep(options.memberEvery)
-            guard current(), nativeCurrent(previous, old.tile) == space,
-                  nativeCurrent(host, d) == space else { return nil }
-            return await sys.asking(pid: app.pid, window: document)
-        }
-        for (app, document) in [(host, d.document), (previous, old.tile.document)] {
-            let prompt = await readPrompt(app, document, on: origin)
-            guard current(), prompt != nil || sys.currentSpace(onDisplayOf: d.space) == origin else { return cancelled }
-            guard prompt == false else {
-                return fail(host.id, .windowMode, prompt == true ? "The app has an open prompt." : "The app’s windows could not be verified.")
-            }
-        }
-        guard nativeCurrent(previous, old.tile) == origin, host.direct == nil else { return cancelled }
-        let guest = presentationGuest(host, launch: next.launch)
-        var request = guest.flatMap { presentations?.reserve($0, pane: 0) }
-        let initial = request == nil ? nil : placementFor(host)
-        host.direct = d
-        var committed = false
-        defer {
-            request?.retire()
-            if !committed && host.native === next {
-                resetDirect(host)
-                saveDocumentInsetsIfNeeded(host)
-            }
-        }
-        // An unchanged parked document needs no layout write or wait. Verify
-        // the live frame and both owners after the last asynchronous read.
-        let target = fitted(host)
-        if destination == .fullScreen(d.space), let edges = HostLayout.plan(target), edges.usable,
-           target.area.width.rounded() > edges.left, next.applied == edges, sys.reserved(space: d.source) == edges,
-           let frame = sys.bounds(window: d.document), HostLayout.near(frame, target.page, within: options.tolerance) {
-            guard nativeCurrent(host, d) == origin, sys.tiles(of: d.space) == [d.base] else { return cancelled }
-            host.direct?.layout = target
-            host.placedPage = pageOf(host)
-        } else {
-            guard await fitDirect(host, selecting: true) else { return refused("The document could not fit the page.") }
-        }
-        guard current(), nativeCurrent(previous, old.tile) == origin else { return cancelled }
-        let fitMs = ms(since: started)
-        let arrived = origin == d.source ? true : await selectSpace(d, from: origin)
-        let arrivalMs = ms(since: started)
-        let panel = arrived && current() ? await preparePanel(host, d, selecting: true) : nil
-        let panelMs = ms(since: started)
-        // The outgoing app may have opened a sheet while the new panel was
-        // joining its Space. Return to that prompt only after our own move.
-        let outgoingClear = panel != nil && current() && origin == from
-            ? await readPrompt(previous, old.tile.document, on: d.source) == false : true
-        guard let panel, outgoingClear, current(), panel.ready(), sys.spaces(window: panel.number) == [d.source],
-              nativeCurrent(host, d) == d.source, panel.attach() else {
-            panel?.dismiss()
-            // A newer Margin request may already be queued. Restore its
-            // starting point after our move, even if our own request expired.
-            // A user who has gone elsewhere always wins.
-            if origin == from, sameDocuments(), !asking(host), nativeCurrent(host, d) == d.source,
-               nativeCurrent(previous, old.tile) == d.source {
-                guard await selectSpace(old.tile, from: d.source) else {
-                    return refused("The previous document could not be restored.")
-                }
-            }
-            return refused(arrived ? "The document controls could not attach." : "The document Space could not be selected.")
-        }
-        let attachedMs = ms(since: started)
-        next.panel = panel
-        if var pending = request, let guest, (initial == placementFor(host) || pending.resize()), pending.confirm(guest) {
-            host.direct?.request = pending
-            request = nil
-        }
-        resetDirect(previous)
-        previous.phase = .parked
-        previous.returnedAt = sys.now()
-        host.phase = .shown
-        shown = host.id
-        committed = true
-        // A selection alone changes no recovery data.
-        saveDocumentInsetsIfNeeded(host)
-        let total = ms(since: started)
-        emit(.parked(previous.id))
-        emit(.shown(host.id, ms: total))
-        let fronted = await front(host)
-        Diagnostics.note("host: \(host.id) switched in \(total) ms (native document, fit \(fitMs) ms, Space \(arrivalMs - fitMs) ms, panel \(panelMs - arrivalMs) ms, attach \(attachedMs - panelMs) ms, commit \(total - attachedMs) ms, fronted \(fronted) in \(ms(since: started) - total) ms)")
-        return .shown(host.id, placed: true)
-    }
-
-    // Both workspace observers can fire for one selection, in either order.
-    // Coalesce the burst and reread after the preceding host operation. Never
-    // drive a switch from a PID, title, or a transient overview Space.
-    func nativeSpaceChanged() {
-        guard makeNativePanel != nil, !nativeObservationQueued, !quitting,
-              hosts.values.contains(where: { $0.native != nil }) else { return }
-        nativeObservationQueued = true
-        Task { [weak self] in
-            guard let self else { return }
-            // Activations on other displays and repeated notifications need
-            // no engine turn, visibility reconciliation or observer refresh.
-            guard self.hasNativeDestination() else { self.nativeObservationQueued = false; return }
-            await self.serial {
-                self.nativeObservationQueued = false
-                await self.followNativeSelection()
-            }
-        }
-    }
-
-    private func hasNativeDestination() -> Bool {
-        guard !quitting, marginSpace > 0, let current = sys.currentSpace(onDisplayOf: marginSpace) else { return false }
-        if current == marginSpace { return shown.flatMap { hosts[$0]?.native?.panel } != nil }
-        return hosts.values.contains { $0.phase == .parked && $0.native?.tile.source == current }
-    }
-
-    func followNativeSelection() async {
-        guard !quitting, !preparing, !liveOn, !applyingLayout, !closingInBackground, !sys.screenAway(),
-              let current = sys.currentSpace(onDisplayOf: marginSpace), let select = nativeArrival else { return }
-        let previous = shown.flatMap { hosts[$0] }
-        if current == marginSpace {
-            // The user selected Margin itself. Give the shell its controls back
-            // with a clickable card. Do not activate the app they just left.
-            if let previous, let n = previous.native, let tab = n.tab, n.panel != nil,
-               n.tile.shell == marginWindow, n.tile.space == marginSpace,
-               sys.spaces(window: marginWindow) == [marginSpace], nativeHome?(tab, previous.id) == true {
-                resetDirect(previous)
-                previous.phase = .parked
-                shown = nil
-                saveMarker()
-            }
-            return
-        }
-        let matches = hosts.values.filter { $0.native?.tile.source == current }
-        guard matches.count == 1, let host = matches.first, let n = host.native, let tab = n.tab,
-              host.phase == .parked, host.direct == nil, host.outsideOpens == 0,
-              alone(host.id), nativeCurrent(host, n.tile) == current, !asking(host), select(tab, host.id, false) else { return }
-        let d = n.tile
-        func currentDocument() -> Bool {
-            !quitting && !liveOn && !applyingLayout && !sys.screenAway() && host.native === n && n.tab == tab &&
-                host.phase == .parked && !asking(host) && nativeCurrent(host, d) == current
-        }
-        guard await sys.asking(pid: host.pid, window: host.window) == false, currentDocument() else { return }
-        if let previous {
-            guard !asking(previous), await sys.asking(pid: previous.pid, window: previous.window) == false,
-                  currentDocument(), select(tab, host.id, false) else { return }
-        }
-        // Keep the outgoing window and its controls intact until the actual
-        // destination has fitted and its empty panel is on the right display.
-        guard verifiedPair(d, host) else { return }
-        host.direct = d
-        var kept = false
-        defer { if !kept { resetDirect(host) } }
-        if nativeLayoutMatches(host, d) { host.direct?.layout = fitted(host) }
-        guard await fitDirect(host), currentDocument(), let panel = await preparePanel(host, d) else { return }
-        defer { if !kept { panel.dismiss() } }
-        guard currentDocument(), select(tab, host.id, false) else { return }
-        if let previous, previous.native == nil {
-            guard !asking(previous), await parkProcess(previous, emitting: false) else { return }
-        }
-        guard currentDocument(), verifiedPair(d, host), panel.ready(),
-              sys.spaces(window: panel.number) == [current], panel.attach(),
-              select(tab, host.id, true) else {
-            if let previous, previous.native == nil, previous.phase == .parked { emit(.unshown(previous.id)) }
-            return
-        }
-        if let previous, previous.native != nil {
-            resetDirect(previous)
-            previous.phase = .parked
-            previous.returnedAt = sys.now()
-        }
-        n.panel = panel
-        // A selection made through the system has no pending sidebar
-        // request. Record it only after the verified attachment succeeds.
-        if let guest = presentationGuest(host, launch: n.launch),
-           let confirmed = presentations?.reserve(guest, pane: 0) {
-            if confirmed.confirm(guest) { host.direct?.request = confirmed }
-            else { confirmed.retire() }
-        }
-        kept = true
-        host.phase = .shown
-        shown = host.id
-        saveMarker()
-        Diagnostics.note("host: \(host.id): followed native document \(d.document) in Space \(current)")
     }
 
     private func ownsWindow(_ host: Host) -> Bool {
@@ -5578,43 +5125,8 @@ final class HostEngine {
     // base.width + spacing.width. Only the other three edges are shared.
     // Live changes reuse the core's coalescing and in-flight frame limit.
     private func layoutDirect(_ host: Host, _ p: HostPlacement, force: Bool = false, tracking: Bool = false) -> Bool {
-        guard let d = host.direct, d.space == marginSpace, d.shell == marginWindow, d.document == host.window else { return false }
-        if d.grouped {
-            guard let group, group.space == d.space, group.fit(p, tile: d.tile, force: force, tracking: tracking) else { return false }
-            host.direct?.layout = p
-            return true
-        }
-        guard var edges = HostLayout.plan(p) else { return false }
-        let old = d.layout.flatMap(HostLayout.plan)
-        let width = p.area.width.rounded()
-        let sizeChanged = d.layout?.area.size != p.area.size
-        guard width > edges.left, edges.usable else { return false }
-        if d.independent {
-            guard let native = host.native, native.tile.source == d.source else { return false }
-            if old != edges || force {
-                // On admission and retries, refuse to overwrite a reservation
-                // that another owner put there in the meantime. Live changes
-                // use the same verified lease without reads on every frame.
-                if old == nil || force {
-                    guard let was = sys.reserved(space: d.source), was.isZero || was == native.applied else { return false }
-                }
-                guard sys.reserve(edges, space: d.source) else { return false }
-                native.applied = edges
-            }
-            host.direct?.layout = p
-            return true
-        }
-        if force || sizeChanged || old?.left != edges.left {
-            let spacing = CGSize(width: edges.left - width, height: 0)
-            guard sys.setTileSpacing(spacing, space: d.space) else { return false }
-        }
-        if force || sizeChanged {
-            guard sys.sizeBaseTile(d.base, to: p.area.size) else { return false }
-        }
-        if force || sizeChanged || old?.right != edges.right || old?.top != edges.top || old?.bottom != edges.bottom {
-            edges.left = 0
-            guard sys.reserve(edges, space: d.space) else { return false }
-        }
+        guard let d = host.direct, d.space == marginSpace, d.shell == marginWindow, d.document == host.window,
+              let group, group.space == d.space, group.fit(p, tile: d.tile, force: force, tracking: tracking) else { return false }
         host.direct?.layout = p
         return true
     }
@@ -5622,29 +5134,14 @@ final class HostEngine {
     // A tile ID can outlive its window. Keep both window identities across
     // waits and check the actual pair before touching the shared layout.
     private func verifiedPair(_ d: DirectTile, _ host: Host) -> Bool {
-        if d.grouped {
-            guard let group, group.space == d.space, group.base == d.base, group.shell == marginWindow,
-                  group.members[d.tile]?.window == host.window, d.document == host.window, ownsWindow(host),
-                  let tiles = sys.tiles(of: d.space) else { return false }
-            return group.verified(tiles)
-        }
-        if d.independent {
-            guard nativeOwner(host, d) else { return false }
-            if sys.tiles(of: d.space) == [d.base] { return true }
-            // A staged arrival may still have a verified browser beside the
-            // shell. Its tile stays untouched until the new panel is ready.
-            guard let previous = shown.flatMap({ hosts[$0] }), previous !== host, let pair = previous.direct,
-                  !pair.independent, pair.shell == d.shell, pair.space == d.space, pair.base == d.base else { return false }
-            return verifiedPair(pair, previous)
-        }
-        return d.shell == marginWindow && d.document == host.window && ownsWindow(host) &&
-            sys.tiles(of: d.space) == [d.base, d.tile] && sys.tileWindow(d.base) == d.shell &&
-            sys.tileWindow(d.tile) == d.document && sys.spaces(window: d.document) == [d.space] &&
-            sys.spaces(window: d.shell) == [d.space]
+        guard let group, group.space == d.space, group.base == d.base, group.shell == marginWindow,
+              group.members[d.tile]?.window == host.window, d.document == host.window, ownsWindow(host),
+              let tiles = sys.tiles(of: d.space) else { return false }
+        return group.verified(tiles)
     }
 
     private func coveredTitle(of d: DirectTile, at frame: CGRect) -> Int? {
-        guard d.grouped, frame.minY > placement.area.minY + 2,
+        guard frame.minY > placement.area.minY + 2,
               let pid = sys.windowOwner(d.document) else { return nil }
         return sys.serverWindows(pid: pid)?.first { strip in
             strip.number != d.document && strip.pid == pid && strip.layer == 0 && strip.onScreen &&
@@ -5706,81 +5203,24 @@ final class HostEngine {
         return false
     }
 
-    // Restore exactly the previous insets and divider. Never resize a new
-    // occupant of the Space or change another app's independent split.
+    // Retire the request and, if the guest's tile already left the group's
+    // Space, finish its removal. Never touch another member.
     private func resetDirect(_ host: Host) {
         guard let d = host.direct else { return }
         d.request?.retire()
-        if d.grouped {
-            if let group, sys.tiles(of: d.space)?.contains(d.tile) == false {
-                finishRemoval(host, d, group)
-            }
-            return
+        if let group, sys.tiles(of: d.space)?.contains(d.tile) == false {
+            finishRemoval(host, d, group)
         }
-        if d.independent {
-            if releasedDocument === host.native { releasedDocument = nil }
-            host.native?.panel?.dismiss()
-            host.native?.panel = nil
-            host.direct = nil
-            host.placedPage = nil
-            return
-        }
-        if d.shell == marginWindow, let tiles = sys.tiles(of: d.space), tiles.first == d.base,
-           sys.tileWindow(d.base) == d.shell, sys.spaces(window: d.shell) == [d.space],
-           tiles == [d.base] || (tiles == [d.base, d.tile] && sys.tileWindow(d.tile) == d.document) {
-            _ = sys.reserve(d.edges, space: d.space)
-            _ = sys.setTileSpacing(d.spacing, space: d.space)
-        }
-        host.direct = nil
-        host.placedPage = nil
     }
 
     private func returnDirect(_ host: Host) async -> Bool {
         guard let d = host.direct else { return true }
-        if d.grouped { return await leaveGroup(host, d) }
-        if d.independent {
-            // A direct app-to-app switch has exactly one destination. An external
-            // switch already happened and must never be undone.
-            if !quitting, nextDocument == nil, nativeCurrent(host, d) == d.source,
-               !sys.setCurrentSpace(d.space, from: d.source) { return false }
-            resetDirect(host)
-            return true
-        }
-        // AppKit can finish an exit or return a tile after a timeout. An
-        // unread tile is not evidence that the window left Margin.
-        guard host.window == d.document, ownsWindow(host) else { return false }
-        func returned() -> Bool {
-            self.sys.spaces(window: d.document) == [d.source] && self.sys.tiles(of: d.source) == [d.tile] &&
-                self.sys.tileWindow(d.tile) == d.document && self.sys.fullScreenSpaceOwners()?[d.source] == host.pid
-        }
-        let remaining = sys.tiles(of: d.space)
-        guard remaining != nil || sys.spaceExists(d.space) == false else { return false }
-        if remaining?.contains(d.tile) != true {
-            guard let places = sys.spaces(window: host.window), places.count == 1, let place = places.first,
-                  returned() || sys.spaceType(place) == ManagedSpace.desktopType else { return false }
-            resetDirect(host)
-            return true
-        }
-        guard !asking(host), await sys.asking(pid: host.pid, window: d.document) == false,
-              host.direct?.tile == d.tile, let pair = sys.nativeSpaces(source: d.source, shell: d.space),
-              pair.owner == 0 || pair.owner == host.pid, sys.tiles(of: d.source) == [],
-              verifiedPair(d, host), !asking(host),
-              sys.transferTile(d.tile, to: d.source, afterBase: false),
-              await wait(options.tileMoveWait, every: options.memberEvery, {
-                  returned() && self.sys.tiles(of: d.space) == [d.base]
-              }), host.direct?.tile == d.tile, host.window == d.document, ownsWindow(host),
-              sys.tileWindow(d.base) == d.shell else {
-            Diagnostics.warn("host: \(host.id): original native Space not ready to receive its tile")
-            return false
-        }
-        resetDirect(host)
-        return true
+        return await leaveGroup(host, d)
     }
 
-    private func releaseDirect(_ host: Host, quittingDocument: NativeDocument? = nil) async {
+    private func releaseDirect(_ host: Host) async {
         let document = host.window
         guard await returnDirect(host) else { return }
-        forgetNative(host)
         guard let home = host.directHome, ownsWindow(host),
               host.window == document, !asking(host), await sys.asking(pid: host.pid, window: document) == false,
               host.window == document, host.direct == nil, host.directHome == home, ownsWindow(host), !asking(host),
@@ -5796,92 +5236,8 @@ final class HostEngine {
                 return self.sys.spaceType(s) == ManagedSpace.desktopType
             }) else { return }
         }
-        if let native = quittingDocument {
-            guard await verifiedQuitOwner(host, native: native, home: home) else {
-                // The exit animation may already be gone. Preserve the app
-                // even if the ordinary second-document check now sees none.
-                host.launchedByMargin = false
-                if native.launch.identifies(launched[host.pid]) { launched[host.pid] = nil }
-                saveMarker()
-                Diagnostics.note("host: \(host.id): native document unverified after exit, leaving the app open")
-                return
-            }
-        } else {
-            guard host.window == document, host.directHome == home, host.direct == nil, ownsWindow(host) else { return }
-        }
+        guard host.window == document, host.directHome == home, host.direct == nil, ownsWindow(host) else { return }
         host.directHome = nil
-    }
-
-    // A window can still have its owner while the desktop, exit surface
-    // and AX inventory disagree. Observe the return only at app shutdown.
-    // Never repeat the exit request or act on a temporary second window.
-    private func verifiedQuitOwner(_ host: Host, native: NativeDocument, home: UInt64) async -> Bool {
-        let document = native.tile.document, pid = host.pid
-        func unchanged() -> Bool {
-            hosts[host.id] === host && host.window == document && host.directHome == home &&
-                host.direct == nil && host.native == nil && host.outsideOpens == 0 && !asking(host) &&
-                native.launch.identifies(launched[pid]) &&
-                native.launch.identifies(NativeFocus.currentLaunch(native.launch) { sys.app(pid: pid) })
-        }
-        let start = sys.now()
-        func refuse(_ why: String) -> Bool {
-            Diagnostics.note("host: \(host.id): native exit stopped at \(why) after \(ms(since: start)) ms")
-            return false
-        }
-        let ownerLimit = start + max(options.closeWait, options.tileMoveWait)
-        let deadline = ownerLimit + options.closeWait
-        var observed = false
-        var reason = "owner"
-        while unchanged() {
-            let owner = sys.windowOwner(document)
-            if let owner, owner != pid { return refuse("changed owner") }
-            if owner == pid {
-                observed = true
-                reason = "desktop"
-                if let places = sys.spaces(window: document), places.count == 1,
-                   sys.spaceType(places[0]) == ManagedSpace.desktopType, sys.spaceExists(home) == false {
-                    reason = "window inventory"
-                    if let windows = await sys.windows(pid: pid) {
-                        // A second accessible document, a prompt or a replaced
-                        // document is a refusal even if it disappears later.
-                        if windows.count > 1 { return refuse("other AX document") }
-                        if let w = windows.first {
-                            guard w.number == document, !w.modal, !w.minimized, unchanged() else {
-                                return refuse("changed document")
-                            }
-                            if !w.fullScreen {
-                                let prompt = await sys.asking(pid: pid, window: document)
-                                guard prompt != true, unchanged() else { return refuse("prompt or ownership") }
-                                let latest = sys.windowOwner(document)
-                                if let latest, latest != pid { return refuse("changed owner after prompt read") }
-                                let current = sys.spaces(window: document)
-                                if let current, !current.isEmpty && current != places {
-                                    return refuse("changed desktop")
-                                }
-                                reason = prompt == nil ? "prompt status" : "server window"
-                                if prompt == false, latest == pid, current == places,
-                                   let fresh = sys.serverWindows(pid: pid),
-                                   fresh.contains(where: { $0.number == document && $0.pid == pid }) {
-                                    guard let other = separateDocument(host, windows: fresh) else {
-                                        Diagnostics.note("host: \(host.id): native document verified again after exit in \(ms(since: start)) ms")
-                                        return true
-                                    }
-                                    // Only a server-only surface may still be
-                                    // disappearing. A known document is the user's.
-                                    if observer.model.apps[pid]?.windows[other.number]?.ax != nil {
-                                        return refuse("known second document")
-                                    }
-                                    reason = "extra surface"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            guard sys.now() < (observed ? deadline : ownerLimit) else { return refuse(reason) }
-            await sys.sleep(options.lookEvery)
-        }
-        return refuse("ownership or prompt")
     }
 
     private enum DirectResult { case placed, ordinary, failed }
@@ -6067,8 +5423,8 @@ final class HostEngine {
             } else {
                 Diagnostics.warn("host: base topology not restored after last detach: expected \(d.base), tiles \(sys.tiles(of: d.space) ?? []), base window \(sys.tileWindow(d.base) ?? 0), membership \(sys.spaces(window: d.shell) ?? []), owner \(group.ownsShell())")
             }
-        } else if let survivor = shown.flatMap({ hosts[$0] }).flatMap({ $0.direct?.grouped == true ? $0 : nil }) ??
-                    hosts.values.first(where: { $0.direct?.grouped == true }),
+        } else if let survivor = shown.flatMap({ hosts[$0] }).flatMap({ $0.direct != nil ? $0 : nil }) ??
+                    hosts.values.first(where: { $0.direct != nil }),
                   let tile = survivor.direct?.tile, let tiles = sys.tiles(of: d.space), group.verified(tiles) {
             _ = group.fit(fitted(survivor), tile: tile, force: true)
         }
@@ -6227,7 +5583,10 @@ final class HostEngine {
     }
 
     private func tryDirect(_ host: Host, in target: HostDestination, launch: HostApp, retry: Bool) async -> DirectResult {
-        if makeNativePanel != nil, applyingLayout, host.rect != nil || core.layoutCount > 1 { return .ordinary }
+        // From 27.3 single-Space is the only full-screen route (decisions/2026-12-17-remove-tile-and-document-routes.md).
+        // Without its group, ordinary placement takes the window.
+        guard let ops = groupOperations else { return .ordinary }
+        if applyingLayout, host.rect != nil || core.layoutCount > 1 { return .ordinary }
         guard options.directTiles, case .fullScreen(let space) = target, host.id.safariRole == .main, host.role == .main,
               host.directAttempt == .ready || retry, !quitting, !preparing, !host.fixedLauncher,
               let list = sys.tiles(of: space), let base = list.first,
@@ -6244,16 +5603,13 @@ final class HostEngine {
                 borrowed.identifies(launch) && assignments[host.pid] == nil && launched[host.pid] == nil &&
                 sys.isHidden(pid: host.pid) == false && ownsWindow(host)
         }
-        if groupOperations != nil {
-            guard eligibleForGroup(), host.outsideOpens == 0,
-                  !applyingLayout, host.rect == nil, !liveOn, !sys.screenAway(), host.native == nil,
-                  !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
-                  FullScreenGroup.Plan(fitted(host), guests: list.count) != nil else { return .ordinary }
-        }
+        guard eligibleForGroup(), host.outsideOpens == 0,
+              !applyingLayout, host.rect == nil, !liveOn, !sys.screenAway(),
+              !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
+              FullScreenGroup.Plan(fitted(host), guests: list.count) != nil else { return .ordinary }
         let guest = presentationGuest(host, launch: launch)
         var request = guest.flatMap { presentations?.reserve($0, pane: 0) }
         if guest != nil && request == nil { Diagnostics.note("host: native presentation reservation disagreed") }
-        let initial = request == nil ? nil : placementFor(host)
         defer { request?.retire() }
         func wanted() -> Bool {
             !quitting && !preparing && openWanted?() != false && host.window == document &&
@@ -6265,14 +5621,12 @@ final class HostEngine {
             return .ordinary
         }
         let restored = source()
-        if groupOperations != nil {
-            Diagnostics.note("host: \(host.id) admission window \(sys.spaces(window: document) ?? []), restored \(restored ?? 0), selected \(sys.currentSpace(onDisplayOf: space) ?? 0)")
-        }
+        Diagnostics.note("host: \(host.id) admission window \(sys.spaces(window: document) ?? []), restored \(restored ?? 0), selected \(sys.currentSpace(onDisplayOf: space) ?? 0)")
         // WindowServer can publish a window while AX is still starting or
         // changing Spaces. Only repeat missing reads on an unchanged launch.
         func launchPrompt(in location: UInt64) async -> Bool? {
             let answer = await sys.asking(pid: host.pid, window: document)
-            guard answer == nil, makeNativePanel != nil || groupOperations != nil, !retry, restored == nil,
+            guard answer == nil, !retry, restored == nil,
                   case .app = host.target, host.launchedByMargin, !host.taken, host.borrowed == nil,
                   host.outsideOpens == 0, wanted(), !asking(host), sys.freezeLive, !sys.screenAway(),
                   let here = sys.currentSpace(onDisplayOf: space), here == space || here == location,
@@ -6321,9 +5675,7 @@ final class HostEngine {
             guard await launchPrompt(in: desktop) == false else { return .ordinary }
             if !isSafari(host) {
                 let info = await sys.window(pid: host.pid, number: host.window)
-                if groupOperations != nil {
-                    Diagnostics.note("host: \(host.id) initial AX resizable \(info?.resizable == true), eligible \(info?.canFullScreen == true), modal \(info?.modal == true), full \(info?.fullScreen == true)")
-                }
+                Diagnostics.note("host: \(host.id) initial AX resizable \(info?.resizable == true), eligible \(info?.canFullScreen == true), modal \(info?.modal == true), full \(info?.fullScreen == true)")
                 if retry {
                     // No Dock negotiation, relaunch, desktop jump or extra
                     // request for a shared process or a user-owned window.
@@ -6349,8 +5701,8 @@ final class HostEngine {
             if let borrowed = host.borrowed {
                 guard let loan = await soleDesktopWindow(borrowed), loan.number == host.window, loan.canFullScreen,
                       sys.spaces(window: document) == start, sys.bounds(window: document) != nil, !asking(host),
-                      groupOperations == nil || (eligibleForGroup() && host.outsideOpens == 0 &&
-                          sys.currentSpace(onDisplayOf: desktop) == space && sys.desktop(onDisplayOf: space) == desktop)
+                      eligibleForGroup(), host.outsideOpens == 0,
+                      sys.currentSpace(onDisplayOf: desktop) == space, sys.desktop(onDisplayOf: space) == desktop
                 else { return .failed }
             }
             guard wanted(), ownsWindow(host), destination == target else { return .failed }
@@ -6361,7 +5713,7 @@ final class HostEngine {
             // Some apps accept AXFullScreen on an inactive desktop and never
             // start the transition. Activate the one fresh document while the
             // screen is covered. Existing apps and background work stay put.
-            if !retry, makeNativePanel != nil, case .app = host.target,
+            if !retry, case .app = host.target,
                !host.taken, host.borrowed == nil, host.launchedByMargin, host.directHome == nil,
                host.outsideOpens == 0, !applyingLayout, !liveOn, host.rect == nil,
                desktop != space, sys.policy(pid: host.pid) == .regular,
@@ -6500,10 +5852,9 @@ final class HostEngine {
             return .ordinary
         }
         // A new launch can restore its own full-screen Space before AX sees
-        // the window. Treat this like a fresh independent document only for
-        // one verified launch and one window. Do not transfer its existing
-        // tile if admission fails.
-        let restoring = restored != nil && host.native == nil && (makeNativePanel != nil || groupOperations != nil) &&
+        // the window. Admit it into the group only for one verified launch
+        // and one window. Do not transfer its existing tile if admission fails.
+        let restoring = restored != nil &&
             host.launchedByMargin && host.borrowed == nil && !host.taken && !isSafari(host) &&
             !applyingLayout && host.rect == nil
         var selectedRestoration: Double?
@@ -6520,7 +5871,7 @@ final class HostEngine {
             var restoredWindows = await sys.windows(pid: host.pid)
             // A restored window can precede its AX application. Only retry
             // missing data, while the original sole tile remains intact.
-            if groupOperations != nil && (restoredWindows?.isEmpty ?? true) {
+            if restoredWindows?.isEmpty ?? true {
                 if sys.nativeSpaces(source: src, shell: space)?.current == space,
                    sys.freezeLive, !sys.screenAway(), !asking(host), host.outsideOpens == 0,
                    wanted(), source() == src, sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document,
@@ -6557,161 +5908,45 @@ final class HostEngine {
             Diagnostics.note("host: \(host.id): could not verify both owners after entry into \(src)")
             return .failed
         }
-        if let existing = host.native {
-            guard nativeOwner(host, existing.tile), existing.tile.source == src,
-                  let reserved = sys.reserved(space: src), reserved.isZero || reserved == existing.applied
-            else { return .failed }
+        // The new tile can be listed before its reservation is published.
+        // Only wait for a missing answer. Never clear an existing inset.
+        if restored == nil, sys.reserved(space: src) == nil {
+            _ = await wait(options.memberWait, every: options.lookEvery) {
+                self.sys.reserved(space: src) != nil || !wanted() || self.asking(host) ||
+                    self.sys.screenAway() || source() != src || self.sys.tiles(of: space) != list
+            }
+            guard wanted(), source() == src, sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document,
+                  sys.tiles(of: space) == list, sys.tileWindow(base) == shell, !asking(host),
+                  await launchPrompt(in: src) == false, wanted(), !asking(host) else { return .failed }
         }
-        if let ops = groupOperations {
-            // The new tile can be listed before its reservation is published.
-            // Only wait for a missing answer. Never clear an existing inset.
-            if restored == nil, sys.reserved(space: src) == nil {
-                _ = await wait(options.memberWait, every: options.lookEvery) {
-                    self.sys.reserved(space: src) != nil || !wanted() || self.asking(host) ||
-                        self.sys.screenAway() || source() != src || self.sys.tiles(of: space) != list
-                }
-                guard wanted(), source() == src, sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document,
-                      sys.tiles(of: space) == list, sys.tileWindow(base) == shell, !asking(host),
-                      await launchPrompt(in: src) == false, wanted(), !asking(host) else { return .failed }
-            }
-            if host.borrowed != nil {
-                guard restored == nil, host.directHome == src, host.original != nil,
-                      await accountedWindows(host.pid, known: [document]), wanted(), source() == src else { return .failed }
-            }
-            guard eligibleForGroup(), !applyingLayout, host.rect == nil,
-                  host.outsideOpens == 0, !liveOn, !sys.screenAway(), host.native == nil,
-                  !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
-                  restored == nil || restoring, sys.reserved(space: src)?.isZero == true else {
-                Diagnostics.note("host: \(host.id) group entry declined after transition, outside opens \(host.outsideOpens), reserved \(String(describing: sys.reserved(space: src))), layout \(applyingLayout), away \(sys.screenAway())")
-                return .failed
-            }
-            let d = DirectTile(source: src, tile: tile, space: space, base: base, shell: shell,
-                               document: document, spacing: spacing, edges: edges, grouped: true)
-            guard await admitGroup(host, d, launch: launch, ops: ops) else {
-                Diagnostics.warn("host: \(host.id) admission stopped at \(sys.currentSpace(onDisplayOf: space) ?? 0), document \(sys.spaces(window: document) ?? []), source \(src), shell \(space)")
-                return .failed
-            }
-            host.directAttempt = .ready
-            host.taken = true
-            host.unseen = false
-            host.guestFullScreen = nil
-            host.originalSpace = host.originalSpace ?? sys.desktop(onDisplayOf: space)
-            if host.launchedByMargin, assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
-                assignments[host.pid] = HostMarker.Assignment(pid: host.pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
-            }
-            if isSafari(host) { _ = await hideSidebar(host) }
-            saveMarker()
-            return .placed
+        if host.borrowed != nil {
+            guard restored == nil, host.directHome == src, host.original != nil,
+                  await accountedWindows(host.pid, known: [document]), wanted(), source() == src else { return .failed }
         }
-        if makeNativePanel != nil, case .app = host.target, host.launchedByMargin, host.borrowed == nil,
-           !applyingLayout, host.rect == nil, host.outsideOpens == 0, !liveOn, !sys.screenAway(),
-           !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
-           (restored == nil || restoring || host.native?.tile.source == src),
-           (host.native != nil || sys.reserved(space: src)?.isZero == true) {
-            let d = DirectTile(source: src, tile: tile, space: space, base: base, shell: shell,
-                               document: document, spacing: .zero, edges: .zero, independent: true)
-            let newDocument = host.native == nil
-            if newDocument { host.native = NativeDocument(tile: d, launch: launch) }
-            if nativeOwner(host, d) {
-                if host.native?.resident == nil, let guest, let presentations,
-                   let admission = presentations.claim(guest, pane: 0) {
-                    host.native?.resident = admission
-                    // Both admissions must predate the ticket guarding a
-                    // background fit. Replace the preflight reservation.
-                    request?.retire()
-                    request = presentations.reserve(guest, pane: 0)
-                }
-                if restoring { host.originalSpace = sys.desktop(onDisplayOf: src) }
-                host.directHome = src
-                host.direct = d
-                host.mode = .fullScreen
-                learnMinimum(host, tile: tile)
-                saveMarker()
-                if nativeLayoutMatches(host, d) { host.direct?.layout = fitted(host) }
-                if await fitDirect(host, selecting: true), wanted(),
-                   await presentNative(host, d, from: observed.current), wanted(), !asking(host), verifiedPair(d, host),
-                   sys.currentSpace(onDisplayOf: space) == src {
-                    host.directAttempt = .ready
-                    host.taken = true
-                    host.unseen = false
-                    host.guestFullScreen = nil
-                    if assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
-                        assignments[host.pid] = HostMarker.Assignment(pid: host.pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
-                    }
-                    if var pending = request, let guest, (initial == placementFor(host) || pending.resize()), pending.confirm(guest) {
-                        host.direct?.request = pending
-                        request = nil
-                    }
-                    Diagnostics.note("host: \(host.id): native document \(document) kept in Space \(src)")
-                    return .placed
-                }
-                resetDirect(host)
-                if restoring {
-                    host.directHome = nil
-                    forgetNative(host)
-                    return .failed
-                }
-                guard wanted(), !asking(host), !sys.screenAway(), nativeOwner(host, d), sys.tiles(of: space) == [base],
-                      let current = sys.currentSpace(onDisplayOf: space),
-                      current == src || (current == space && observed.current == space),
-                      let reserved = sys.reserved(space: src), reserved.isZero || reserved == host.native?.applied
-                else { return .failed }
-                Diagnostics.note("host: \(host.id): independent layout or panel unavailable, returning to the shell")
-            }
+        guard eligibleForGroup(), !applyingLayout, host.rect == nil,
+              host.outsideOpens == 0, !liveOn, !sys.screenAway(),
+              !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
+              restored == nil || restoring, sys.reserved(space: src)?.isZero == true else {
+            Diagnostics.note("host: \(host.id) group entry declined after transition, outside opens \(host.outsideOpens), reserved \(String(describing: sys.reserved(space: src))), layout \(applyingLayout), away \(sys.screenAway())")
+            return .failed
         }
-        forgetNative(host)
-        guard !restoring else { return .failed }
-        if sys.currentSpace(onDisplayOf: space) == src { _ = sys.setCurrentSpace(space) }
-        host.directHome = src
-        host.direct = DirectTile(source: src, tile: tile, space: space, base: base, shell: shell,
-                                 document: document, spacing: spacing, edges: edges)
+        let d = DirectTile(source: src, tile: tile, space: space, base: base, shell: shell,
+                           document: document, spacing: spacing, edges: edges)
+        guard await admitGroup(host, d, launch: launch, ops: ops) else {
+            Diagnostics.warn("host: \(host.id) admission stopped at \(sys.currentSpace(onDisplayOf: space) ?? 0), document \(sys.spaces(window: document) ?? []), source \(src), shell \(space)")
+            return .failed
+        }
+        host.directAttempt = .ready
+        host.taken = true
+        host.unseen = false
+        host.guestFullScreen = nil
+        host.originalSpace = host.originalSpace ?? sys.desktop(onDisplayOf: space)
+        if host.launchedByMargin, assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
+            assignments[host.pid] = HostMarker.Assignment(pid: host.pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
+        }
+        if isSafari(host) { _ = await hideSidebar(host) }
         saveMarker()
-        let moved = sys.transferTile(tile, to: space, afterBase: true)
-        if moved, await wait(options.tileMoveWait, every: options.memberEvery, {
-            self.sys.spaces(window: document) == [space] && self.sys.tiles(of: space) == [base, tile]
-        }) {
-            guard let active = host.direct, active.tile == tile, active.source == src else { return .failed }
-            guard wanted(), !asking(host) else {
-                _ = await returnDirect(host)
-                return .failed
-            }
-            host.mode = .fullScreen
-            learnMinimum(host, tile: tile)
-            if await fitDirect(host, selecting: true), wanted(), !asking(host) {
-                if sys.currentSpace(onDisplayOf: space) == src { _ = sys.setCurrentSpace(space) }
-                host.directAttempt = .ready
-                host.taken = true
-                host.unseen = false
-                host.guestFullScreen = nil
-                host.originalSpace = host.originalSpace ?? sys.desktop(onDisplayOf: space)
-                if host.launchedByMargin, assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
-                    assignments[host.pid] = HostMarker.Assignment(pid: host.pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
-                }
-                if isSafari(host) { _ = await hideSidebar(host) }
-                if var pending = request, let observed = presentationGuest(host, launch: launch) {
-                    if (initial == placementFor(host) || pending.resize()) && pending.confirm(observed) {
-                        host.direct?.request = pending
-                        request = nil
-                    } else {
-                        pending.retire()
-                        Diagnostics.note("host: native presentation confirmation disagreed")
-                    }
-                }
-                Diagnostics.note("host: \(host.id): full-screen tile \(tile) from Space \(src) in \(space) at \(r(pageOf(host)))")
-                return .placed
-            }
-            guard await returnDirect(host) else { return .failed }
-            guard wanted() else { return .failed }
-        } else {
-            // The source membership read can lag a successful move.
-            // Only an unchanged, exclusive source proves a no-op.
-            guard wanted(), ownsWindow(host), sys.spaces(window: document) == [src],
-                  sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document,
-                  sys.tiles(of: space) == [base], sys.tileWindow(base) == shell else { return .failed }
-            resetDirect(host)
-        }
-        Diagnostics.note("host: \(host.id): native transfer did not fit, trying ordinary placement")
-        return declined()
+        return .placed
     }
 
     // A fixed-size chooser can be listed on a desktop before its app has
@@ -6957,7 +6192,7 @@ final class HostEngine {
         }
         if groupOperations != nil, case .app = host.target, host.launchedByMargin, host.borrowed == nil,
            host.role == .main, !host.taken, !host.everShown, host.directHome == nil, host.direct == nil,
-           host.native == nil, !retryDirect, target == .fullScreen(marginSpace) {
+           !retryDirect, target == .fullScreen(marginSpace) {
             if sys.isHidden(pid: pid) == true, app.identifies(sys.app(pid: pid)), !quitting, openWanted?() != false {
                 _ = sys.unhide(pid: pid)
             }
@@ -6966,20 +6201,20 @@ final class HostEngine {
                 guard !quitting, openWanted?() != false, hosts[host.id] === host, app.identifies(sys.app(pid: pid)) else { return false }
             }
         }
-        if host.borrowed == nil, host.native == nil, !host.taken || host.directHome != nil, await !awaitLaunchWindow(host, app) {
+        if host.borrowed == nil, !host.taken || host.directHome != nil, await !awaitLaunchWindow(host, app) {
             Diagnostics.note("host: \(host.id): launch did not order in a verifiable window")
             return false
         }
         guard ownsWindow(host), destination == target else { return false }
         if let d = host.direct {
-            if target == .fullScreen(d.space), sys.spaces(window: host.window) == [d.documentSpace] {
+            if target == .fullScreen(d.space), sys.spaces(window: host.window) == [d.space] {
                 return await fitDirect(host)
             }
             guard await returnDirect(host) else { return false }
         }
         // A newly launched browser can restore its window on another display too.
         // Once full screen, its Space cannot safely be transferred across displays.
-        if !host.taken, host.borrowed == nil, host.native == nil, host.directHome == nil,
+        if !host.taken, host.borrowed == nil, host.directHome == nil,
            host.launchedByMargin, host.role == .main, assignments[pid] == nil,
            !isSafari(host) || (groupOperations != nil && host.safariRole == .main && target == .fullScreen(marginSpace)),
            await !alignLaunch(host, in: target, app: app) {
@@ -6993,7 +6228,6 @@ final class HostEngine {
         case .failed: return false
         case .ordinary: host.mode = .window
         }
-        forgetNative(host)
         guard host.launchedByMargin else { return false }
         // A restored launch or a guest returning to a windowed shell may
         // still be in its own native Space. Never exit somebody else's split.
@@ -7069,7 +6303,7 @@ final class HostEngine {
     private func parkProcess(_ host: Host, emitting: Bool = true) async -> Bool {
         if host.phase == .parked { return true }
         let native = host.direct != nil
-        if let d = host.direct, d.grouped {
+        if let d = host.direct {
             guard verifiedPair(d, host), !asking(host) else { return false }
             host.phase = .parked
             if shown == host.id { shown = nil }
@@ -7220,32 +6454,17 @@ final class HostEngine {
         func step(_ name: String, _ t0: Double) { times.append("\(name) \(ms(since: t0))") }
         // A simultaneous page change (for example a different toolbar)
         // still needs the normal placement path to change the reservation.
-        if !isNew, !retrying, host.phase == .parked, host.direct?.grouped == true, !applyingLayout,
-           let old = before(host.id), old.direct?.grouped == true, alone(host.id),
+        if !isNew, !retrying, host.phase == .parked, host.direct != nil, !applyingLayout,
+           let old = before(host.id), old.direct != nil, alone(host.id),
            let tile = host.direct?.tile, group?.uses(fitted(host), tile: tile) == true {
             return await switchGrouped(from: old, to: host, started: started)
-        }
-        if let native = host.native, !applyingLayout, destination == .fullScreen(native.tile.space) {
-            if !isNew, !retrying, host.phase == .parked, host.direct == nil,
-               let old = before(host.id), old.native?.panel != nil, old.direct?.independent == true,
-               host.outsideOpens == 0, old.outsideOpens == 0, alone(host.id) {
-                return await switchNative(from: old, to: host, started: started)
-            }
-            // Check the parked destination before disturbing the active one.
-            // Do not wake or refocus a new occupant of an old Space.
-            guard nativeOwner(host, native.tile), !asking(host), !sys.screenAway(),
-                  let reserved = sys.reserved(space: native.tile.source), reserved.isZero || reserved == native.applied,
-                  await sys.asking(pid: host.pid, window: host.window) == false,
-                  openWanted?() != false, nativeOwner(host, native.tile) else {
-                return fail(host.id, .windowMode, "The full-screen document is no longer available.")
-            }
         }
         let retryDirect = options.processPlacement && options.directTiles && !isNew && !retrying &&
             host.directAttempt == .retryOnSelection && destination == .fullScreen(marginSpace) &&
             assignments[host.pid]?.hidden == true && canRetryDirect(host, in: marginSpace)
         let atPage = !isNew && !retryDirect && host.frameChanged && atPageArea(host)
-        let warm = host.direct?.grouped == true && atPageArea(host)
-        let frozen = atPage || warm || host.native != nil ? false : holdFreeze()
+        let warm = host.direct != nil && atPageArea(host)
+        let frozen = atPage || warm ? false : holdFreeze()
         var released = false
         defer { if !released { releaseFreeze(frozen) } }
         let previous = before(host.id)
@@ -7261,9 +6480,7 @@ final class HostEngine {
             switch next["step"] as? String {
             case "retire":
                 t0 = sys.now()
-                if let d = host.native?.tile, nativeOwner(host, d) { nextDocument = d.source }
                 let ok = await retire(previous!)
-                nextDocument = nil
                 answers["retired"] = ok
                 if ok { step("park \(previous!.id)", t0) }
             case "moveIn":
@@ -9123,7 +8340,7 @@ final class HostEngine {
     @discardableResult private func place(_ host: Host) async -> Bool {
         guard host.phase == .shown else { return false }
         if let d = host.direct {
-            if d.space == marginSpace, sys.spaces(window: host.window) == [d.documentSpace] { return await fitDirect(host) }
+            if d.space == marginSpace, sys.spaces(window: host.window) == [d.space] { return await fitDirect(host) }
             guard await placeProcess(host) else { return false }
             return host.direct != nil ? true : await placeWindow(host)
         }
@@ -9164,40 +8381,10 @@ final class HostEngine {
 
     private func front(_ host: Host) async -> Bool {
         guard !quitting else { return false }
-        let native = host.native
-        let focus = native.map { NativeFocus(launch: $0.launch, window: $0.tile.document, tile: $0.tile.tile,
-                                             source: $0.tile.source, shell: $0.tile.space) }
-        func canFocus(_ n: NativeDocument) -> Bool {
-            !quitting && openWanted?() != false && host.native === n && host.direct?.independent == true && !asking(host) &&
-                nativeCurrent(host, n.tile) == n.tile.source
-        }
-        if let native {
-            let d = native.tile
-            guard canFocus(native) else { return false }
-            if sys.frontApp() == host.pid {
-                // An app can have another document on a different desktop.
-                // Only skip the explicit selection if this window has the keys.
-                let focused = await sys.focusedWindow(pid: host.pid)
-                guard canFocus(native), sys.frontApp() == host.pid else { return false }
-                if focused == d.document { return true }
-                return await sys.activate(pid: host.pid, window: d.document, focus: focus) { canFocus(native) }
-            }
-        }
         // (An app kept active takes AppKit's own activation for done: the window server makes it the front one first.)
         if actives.kept[host.pid] != nil { _ = sys.makeFront(pid: host.pid, window: host.window) }
-        let asked = await sys.frontmost(pid: host.pid, focus: focus)
-        // Activation can already have raised the exact full-screen document.
-        // A second raise and AXMain can each block on the other app. Use the
-        // same proof as above, including the current Space after the AX read.
-        if asked, let native, sys.frontApp() == host.pid, canFocus(native) {
-            let focused = await sys.focusedWindow(pid: host.pid)
-            guard canFocus(native), sys.frontApp() == host.pid else { return false }
-            if focused == native.tile.document {
-                if !revealedWindows.isEmpty { await keepRevealedInFront() }
-                return true
-            }
-        }
-        let fronted = await sys.activate(pid: host.pid, window: host.window, focus: focus) { native.map(canFocus) ?? true } || asked
+        let asked = await sys.frontmost(pid: host.pid, focus: nil)
+        let fronted = await sys.activate(pid: host.pid, window: host.window, focus: nil) { true } || asked
         if options.processPlacement, let ext = host.safariWindow, let safariFocus,
            hosts.values.contains(where: { $0.pid == host.pid && $0 !== host }) {
             // Raising an app cannot select between two of its own windows.
@@ -9409,7 +8596,7 @@ final class HostEngine {
     // overflowed under the sidebar: one below its minimum isn't laid out (`belowMinimum`).
     private func frame(_ host: Host, _ p: HostPlacement? = nil) -> CGRect {
         let requested = versioned { core.frame(host.handle, p) }
-        guard let d = host.direct, d.grouped, let inset = group?.members[d.tile]?.titleInset, inset > 0 else { return requested }
+        guard let d = host.direct, let inset = group?.members[d.tile]?.titleInset, inset > 0 else { return requested }
         // Turning off the page toolbar cannot remove an AppKit launch inset.
         // Keep the bottom edge in place without a negative Space reservation.
         let top = (p ?? placementFor(host)).area.minY + inset
@@ -9995,14 +9182,10 @@ final class HostEngine {
     // resizes a tile: a slide that only moves them never tells it.
     @discardableResult func dragging(_ on: Bool) -> Bool {
         if on {
-            releasedDocument = nil
             // (Several visible, docs/PEEK-SPLIT.md §1: every visible tile or window-mode window follows, each its own rect.
             // The core's: none under way, not quitting, the one shown shown, and it or another visible one follows.)
-            if let host = shown.flatMap({ hosts[$0] }), let n = host.native {
-                guard verifiedPair(n.tile, host), sys.reserved(space: n.tile.source) == n.applied else { return false }
-            }
             guard let others = core.liveStart(now: sys.now(), quitting: quitting), let host = shown.flatMap({ hosts[$0] }) else { return false }
-            liveStats = LiveStats(since: sys.now(), grouped: host.direct?.grouped == true)
+            liveStats = LiveStats(since: sys.now(), grouped: host.direct != nil)
             liveMovedAt = sys.now()
             liveRects = [:]
             // (Its minimum read once more as the drag begins (one read, none per frame): the page's edge stops there.)
@@ -10026,11 +9209,6 @@ final class HostEngine {
             return true
         }
         guard core.liveEnd() else { return false }
-        if let host = shown.flatMap({ hosts[$0] }), host.native != nil {
-            if liveStats.asked > 0, !quitting { releasedDocument = host.native }
-            saveDocumentInsetsIfNeeded(host)
-            nativeSpaceChanged()
-        }
         liveRects = [:]
         liveBegan = [:]
         // (Told it's over whenever it was told it began, tiles on or not now: a Space left in its live resize keeps its
@@ -10189,7 +9367,7 @@ final class HostEngine {
             let fit = fitted(host, next)
             // Only a live size change of the selected document is coordinated.
             // Keep the exact final edge and the parked windows' frames throughout.
-            let tracking = host.direct?.grouped == true && host.rect == nil && liveRects.isEmpty
+            let tracking = host.direct != nil && host.rect == nil && liveRects.isEmpty
             return layoutDirect(host, fit, tracking: tracking) ? fit.page : nil
         }
         switch versioned({ core.liveSend(host.handle, p, given: liveRects[host.id], home: tileHome) }) {
@@ -10240,7 +9418,7 @@ final class HostEngine {
                     settled = h
                 } else {
                     liveStats.missed(id)
-                    if byHandle[h]?.direct?.grouped == true { missedGroup = h }
+                    if byHandle[h]?.direct != nil { missedGroup = h }
                 }
             }
             guard t.go else {
@@ -10259,7 +9437,7 @@ final class HostEngine {
             // pointer there may be no next request until mouse-up.
             if missedGroup == t.shown, t.owedEmpty, !t.sends.contains(t.shown),
                let host = byHandle[t.shown], let d = host.direct, let p = d.layout,
-               let group, d.grouped, group.space == d.space, d.space == marginSpace,
+               let group, group.space == d.space, d.space == marginSpace,
                d.shell == marginWindow, d.document == host.window, !host.gone,
                group.members[d.tile]?.window == d.document, !asking(host), !sys.screenAway(),
                sys.currentSpace(onDisplayOf: d.space) == d.space {
@@ -10418,22 +9596,6 @@ final class HostEngine {
             // (The core's, with its returns' budget: past it parked alone. Bringing it back is the guard's "put back", a
             // reaction it counts.)
             let marginNow = marginWindow == 0 || sys.spaces(window: marginWindow).map { $0.contains(marginSpace) } ?? true
-            if let d = host.direct, d.independent {
-                if spaces == [d.source] {
-                    if !marginNow { await parkShownNow(why: "the owning window left full screen", only: host) }
-                    return
-                }
-                // Two reads outside the registered Space and a fresh read in
-                // the serial turn. Never continue sizing a vanished tile.
-                guard let spaces, spaces.count == 1, let space = spaces.first,
-                      sys.spaceType(space) == ManagedSpace.desktopType else { return }
-                resetDirect(host)
-                forgetNative(host)
-                host.directHome = nil
-                host.mode = .window
-                host.directAttempt = .declined
-                saveMarker()
-            }
             if options.processPlacement, marginNow, let native = guestSpace(host, spaces) {
                 host.guestFullScreen = native
                 return
@@ -10694,7 +9856,6 @@ final class HostEngine {
     // as for any operation), its host in `closingHosts` until it's over.
     private func closeNow(_ id: HostID, why: String, exit: CloseExit = .waited, quiet: Bool = false, detached: HostGate? = nil) async {
         guard let host = hosts[id] else { return }
-        var releasing = host.native
         if options.processPlacement {
             if let borrowed = host.borrowed, !borrowed.identifies(sys.app(pid: host.pid)) {
                 setHost(id, nil)
@@ -10711,9 +9872,9 @@ final class HostEngine {
             }
             if assignments[host.pid]?.hidden == true { _ = await showProcess(host.pid) }
             if host.direct != nil || host.directHome != nil {
-                let grouped = host.direct?.grouped == true
+                let grouped = host.direct != nil
                 if grouped, exit == .atQuit, let d = host.direct, await quitFinalGuest(host, d) { return }
-                await releaseDirect(host, quittingDocument: exit == .atQuit && host.launchedByMargin ? releasing : nil)
+                await releaseDirect(host)
                 if grouped && !sys.processRuns(pid: host.pid) {
                     assignments[host.pid] = nil
                     launched[host.pid] = nil
@@ -10774,28 +9935,6 @@ final class HostEngine {
         var revealedHere = false
         var released = false
         var askingNow = false
-        // Keep a pending close tied to the exact exit record created by hide.
-        // A later open can reclaim the app or reuse its PID during the wait.
-        var surface: (other: ServerWindow, native: NativeDocument)?
-        var surfaceExit: Double?
-        @discardableResult func withdrawQuit(_ native: NativeDocument, _ why: String) async -> Bool {
-            let prompt = await isAsking(host)
-            let owned = surfaceExit.map { ownsExitRecord(host, native: native, stamp: $0) } == true
-            if prompt, owned, sys.windowOwner(host.window) == host.pid {
-                // The pending exit belongs to this run until the reveal
-                // finishes. Reveal must not take a later close's record.
-                revealedHere = await reveal(host, first: false, quiet: quiet, takeExit: false)
-            }
-            if let stamp = surfaceExit, core.exitsAskedAt(host.pid) == stamp,
-               core.exitsLaunchedAt(host.pid) == native.launch.launchedAt {
-                _ = core.exitsExited(host.pid)
-            }
-            host.launchedByMargin = false
-            saveMarker()
-            Diagnostics.note("host: \(id): \(why), leaving the app open")
-            return owned && native.launch.identifies(sys.app(pid: host.pid)) &&
-                !hosts.values.contains { $0.pid == host.pid || $0.window == host.window }
-        }
         closing: while true {
             // (Margin quits meanwhile: a revealed window and its app left alone, never pressed or asked to quit again.)
             if revealedHere, quitting {
@@ -10819,38 +9958,11 @@ final class HostEngine {
             // flow reveal it first, then check for other documents before quitting.
             if checkDocuments {
                 checkDocuments = false
-                if !askingNow, !sharesApp, let other = separateDocument(host) {
-                    // An ambiguous exit may take a second. For a watched
-                    // app, wait after detach so the next tab can open.
-                    let facts = closeFacts(host)
-                    let outOfSightFirst = exit == .watched && facts.contains(.anApp) && !facts.contains(.copyWindow)
-                    if outOfSightFirst, let native = releasing, await exitSurfaceAmbiguous(other, host: host, native: native) {
-                        releasing = nil
-                        surface = (other, native)
-                        // The AX inventory can yield while a sheet opens.
-                        // Re-read the prompt and sharing before choosing Hide.
-                        continue
-                    } else if !outOfSightFirst, let native = releasing, await exitSurfaceGone(other, host: host, native: native) {
-                        // Recheck the prompt and shared ownership after the wait.
-                        releasing = nil
-                        checkDocuments = true
-                        continue
-                    } else {
-                        host.launchedByMargin = false
-                        launched[host.pid] = nil
-                        saveMarker()
-                        Diagnostics.note("host: \(id): possible separate document, giving the app back to the desktop")
-                    }
-                }
-            }
-            if !hidden, let pending = surface, askingNow || sharesApp {
-                // Use the ordinary prompt flow, without granting permission
-                // to close the app while a second window is unaccounted for.
-                surface = nil
-                host.launchedByMargin = false
-                if !sharesApp, pending.native.launch.identifies(launched[host.pid]) {
+                if !askingNow, !sharesApp, separateDocument(host) != nil {
+                    host.launchedByMargin = false
                     launched[host.pid] = nil
                     saveMarker()
+                    Diagnostics.note("host: \(id): possible separate document, giving the app back to the desktop")
                 }
             }
             // (Quiet: a redock, opened again at once.)
@@ -10884,7 +9996,6 @@ final class HostEngine {
                 if next["finishing"] as? Bool == true, let app = launched.removeValue(forKey: host.pid) ?? sys.app(pid: host.pid) {
                     let stamp = sys.now()
                     core.exitsAsked(Exiting(app: app, id: id, askedAt: stamp))
-                    if surface != nil { surfaceExit = stamp }
                 }
                 saveMarker()
                 step("out of sight")
@@ -10900,32 +10011,10 @@ final class HostEngine {
                     underWay[turns] = ("close of \(id) (in the background)", sys.now())
                 }
                 detached?.pass()
-                if let s = surface {
-                    guard hidden, !revealedHere, let stamp = surfaceExit else {
-                        surface = nil
-                        continue
-                    }
-                    if await exitSurfaceGone(s.other, host: host, native: s.native, exitStamp: stamp),
-                       separateDocument(host) == nil {
-                        step("exit surface gone")
-                    } else {
-                        guard await withdrawQuit(s.native, "unconfirmed exit from full screen") else {
-                            // No further OS actions on a reused PID or a
-                            // document that has been taken back.
-                            core.closeEnd(run)
-                            break closing
-                        }
-                        surface = nil
-                        // Keep the normal frame and other-window cleanup.
-                        answer = false
-                    }
-                }
             case "read":
                 switch next["what"] as? String {
                 case "keepsWindows":
-                    // Keep the original document intact until the last check
-                    // of a deferred exit. Only request the app's normal quit.
-                    answer = surface != nil || sys.keepsWindowsAtQuit(pid: host.pid)
+                    answer = sys.keepsWindowsAtQuit(pid: host.pid)
                 case "inMargin": answer = sys.spaces(window: host.window)?.contains(marginSpace) == true
                 case "pressable":
                     // (Accessibility presses its close button on the current Space, where it reads windows.)
@@ -11100,13 +10189,6 @@ final class HostEngine {
                 askQuit(host.pid, bundle: bundle())
                 step("asked to quit")
             case "askQuitWatched":
-                if let s = surface {
-                    guard let stamp = surfaceExit,
-                          await exitSurfaceStillClear(host, native: s.native, surface: s.other.number, stamp: stamp) else {
-                        await withdrawQuit(s.native, "app changed during its close")
-                        break
-                    }
-                }
                 if revealedHere, !isSafari(host), separateDocument(host) != nil {
                     revealedWindows[host.window]?.app = nil
                     launched[host.pid] = nil
@@ -11401,82 +10483,6 @@ final class HostEngine {
         if host.exitUnconfirmed { f.insert(.exitUnconfirmed) }
         if isSafari(host), !quitting, safariOthersOpen(host) { f.insert(.othersOpen) } // (Margin's quit quits the Safari it started, as before)
         return f
-    }
-
-    // While a native document leaves full screen, WindowServer can briefly
-    // list a second, display-sized window. Never dismiss one by dimensions
-    // alone. Wait only on this ambiguous exit and require its disappearance,
-    // the original desktop window and a fresh, unambiguous AX inventory.
-    private func exitSurfaceGone(_ other: ServerWindow, host: Host, native: NativeDocument, exitStamp: Double? = nil) async -> Bool {
-        let window = native.tile.document
-        func sameLaunch() -> Bool { exitSurfaceOwned(host, native: native, exitStamp: exitStamp) }
-        if exitStamp == nil {
-            guard await exitSurfaceAmbiguous(other, host: host, native: native) else { return false }
-        }
-        // A single-window lookup may lose the original while WindowServer
-        // orders it out for the animation. Permit observation only during
-        // that gap. Require the original owner again before taking any action.
-        let deadline = sys.now() + options.tileMoveWait
-        while sameLaunch(), let windows = sys.serverWindows(pid: host.pid) {
-            let owner = sys.windowOwner(window)
-            if let owner, owner != host.pid { return false }
-            if owner == host.pid, windows.contains(where: { $0.number == window && $0.pid == host.pid }),
-               !windows.contains(where: { $0.number == other.number }) {
-                guard let final = await sys.windows(pid: host.pid), final.count == 1, final[0].number == window,
-                      !final[0].fullScreen, !final[0].minimized, await sys.asking(pid: host.pid, window: window) == false,
-                      sameLaunch(), exitStamp != nil ? sys.windowOwner(window) == host.pid : ownsWindow(host),
-                      let places = sys.spaces(window: window), places.count == 1,
-                      sys.spaceType(places[0]) == ManagedSpace.desktopType,
-                      let confirmed = sys.serverWindows(pid: host.pid),
-                      confirmed.contains(where: { $0.number == window }),
-                      !confirmed.contains(where: { $0.number == other.number }) else { return false }
-                return true
-            }
-            guard sys.now() < deadline else { return false }
-            await sys.sleep(options.lookEvery)
-        }
-        return false
-    }
-
-    private func exitSurfaceAmbiguous(_ other: ServerWindow, host: Host, native: NativeDocument) async -> Bool {
-        let p = placementFor(host)
-        guard other.bounds == p.display || other.bounds == p.area,
-              observer.model.apps[host.pid]?.windows[other.number]?.ax == nil,
-              exitSurfaceOwned(host, native: native, exitStamp: nil),
-              let initial = await sys.windows(pid: host.pid), initial.count == 1, initial[0].number == native.tile.document
-        else { return false }
-        return exitSurfaceOwned(host, native: native, exitStamp: nil)
-    }
-
-    // Before hide the launch belongs to this host. After hide it must belong
-    // to the same pending close, even if another row has since opened.
-    private func exitSurfaceOwned(_ host: Host, native: NativeDocument, exitStamp: Double?) -> Bool {
-        guard host.native == nil, host.directHome == nil, host.window == native.tile.document, host.outsideOpens == 0,
-              native.launch.identifies(sys.app(pid: host.pid)), !asking(host) else { return false }
-        guard let stamp = exitStamp else { return hosts[host.id] === host }
-        return ownsExitRecord(host, native: native, stamp: stamp)
-    }
-
-    private func ownsExitRecord(_ host: Host, native: NativeDocument, stamp: Double) -> Bool {
-        native.launch.identifies(sys.app(pid: host.pid)) && host.window == native.tile.document &&
-            closingHosts[host.handle] === host && hosts[host.id] == nil && launched[host.pid] == nil &&
-            core.exitsAskedAt(host.pid) == stamp && core.exitsLaunchedAt(host.pid) == native.launch.launchedAt &&
-            !hosts.values.contains { $0.pid == host.pid || $0.window == host.window }
-    }
-
-    // An intervening prompt, new window or reopen cancels the pending quit.
-    // Require the same single document, still on its desktop.
-    private func exitSurfaceStillClear(_ host: Host, native: NativeDocument, surface: Int, stamp: Double) async -> Bool {
-        guard exitSurfaceOwned(host, native: native, exitStamp: stamp),
-              let ax = await sys.windows(pid: host.pid), ax.count == 1,
-              ax[0].number == host.window, !ax[0].minimized, !ax[0].fullScreen,
-              await sys.asking(pid: host.pid, window: host.window) == false,
-              exitSurfaceOwned(host, native: native, exitStamp: stamp),
-              let server = sys.serverWindows(pid: host.pid), !server.contains(where: { $0.number == surface }),
-              separateDocument(host, windows: server) == nil, server.contains(where: { $0.number == host.window }),
-              sys.windowOwner(host.window) == host.pid, let spaces = sys.spaces(window: host.window),
-              spaces.count == 1, sys.spaceType(spaces[0]) == ManagedSpace.desktopType else { return false }
-        return true
     }
 
     private func separateDocument(_ host: Host, windows: [ServerWindow]? = nil) -> ServerWindow? {
@@ -11861,7 +10867,7 @@ final class HostEngine {
     // group, selecting its row must not activate Margin over it.
     func groupAlreadyFront(_ id: HostID, shell: Int) -> Bool {
         guard shell == marginWindow, let host = hosts[id], host.phase == .parked,
-              let d = host.direct, d.grouped, d.shell == shell, d.space == marginSpace,
+              let d = host.direct, d.shell == shell, d.space == marginSpace,
               sys.currentSpace(onDisplayOf: d.space) == d.space,
               (sys.frontProcess() ?? sys.frontApp()) == host.pid else { return false }
         return verifiedPair(d, host)
@@ -11875,7 +10881,6 @@ final class HostEngine {
             return true
         }
         guard !forwardLooks.contains(pid), let parked = hosts.values.first(where: parkedApp) else { return }
-        if parked.native != nil { nativeSpaceChanged(); return }
         // Returning a tile can transiently activate the app we just
         // parked. Explicit LaunchServices opens still take precedence.
         if activation, let returned = parked.returnedAt, sys.now() - returned < options.parkWait { return }
@@ -11884,7 +10889,7 @@ final class HostEngine {
         Task {
             await self.serial {
                 defer { self.forwardLooks.remove(pid) }
-                guard let host = self.hosts[id], host.native == nil else { return }
+                guard let host = self.hosts[id] else { return }
                 var isApp = false
                 if case .app = host.target { isApp = true }
                 let front = (self.sys.frontProcess() ?? self.sys.frontApp()) == pid
@@ -11941,14 +10946,14 @@ final class HostEngine {
     // An outside open can carry a document, including when the only window so far
     // is a chooser. Preserve the process and let the observer adopt the new window.
     private func revealPromoted(_ host: Host) {
-        guard host.native == nil, shown == host.id, case .app = host.target,
+        guard shown == host.id, case .app = host.target,
               core.revealPromoted(isApp: true, windowMode: host.mode == .window, launchedByMargin: host.launchedByMargin,
                                   docked: host.docked, promoted: host.promoted, openedFromOutside: host.outsideOpens > 0) else { return }
         let id = host.id
         Task {
             await self.serial {
                 guard self.hosts[id] === host, self.shown == id, self.alone(id), !self.quitting,
-                      host.native == nil, self.marginWindow != 0 else { return }
+                      self.marginWindow != 0 else { return }
                 if !self.showSpace(of: self.marginWindow) {
                     Diagnostics.note("host: \(id): Margin's Space couldn't be made the current one")
                 }
@@ -12050,7 +11055,6 @@ final class HostEngine {
     // An app made the front one (NSWorkspace's activation, the tap's focus): counted only if it is the window server's
     // front process now (a record's activation is never the window server's).
     func frontChanged(_ pid: pid_t?) {
-        if pid == ownPid { nativeSpaceChanged() }
         if let pid { lookBroughtForward(pid, "its app made the front one", activation: true) }
         // (A cut pane's app made the front one some other way (⌘-Tab, the app itself): macOS raised its window over a pane
         // it lies under: the order put right again, its keys kept without a raise. Only then: one read of the window list,
@@ -12210,11 +11214,6 @@ final class HostEngine {
 
     // ---- the crash marker ----
 
-    // Record committed sizes, never every frame of a drag.
-    private func saveDocumentInsetsIfNeeded(_ host: Host) {
-        if let native = host.native, native.recorded != native.applied { saveMarker() }
-    }
-
     private func saveMarker() {
         announceHosted()
         guard let markerURL else { return }
@@ -12239,9 +11238,7 @@ final class HostEngine {
             }
         }
         if m.isEmpty { try? FileManager.default.removeItem(at: markerURL); return }
-        if m.write(markerURL) {
-            for h in hosts.values { if let native = h.native { native.recorded = native.applied } }
-        } else {
+        if !m.write(markerURL) {
             Diagnostics.warn("host: the crash marker wasn't written")
         }
     }
@@ -12262,15 +11259,6 @@ final class HostEngine {
         if h.mode == .window || h.personApp || h.member || h.directHome != nil || h.frameChanged { w.originalSpace = h.originalSpace }
         if h.member { w.member = true }
         w.tile = h.tile
-        w.documentSpace = h.native?.tile.source
-        w.documentTile = h.native?.tile.tile
-        if let n = h.native {
-            w.bundleId = n.launch.bundleId
-            w.appLaunchedAt = n.launch.launchedAt
-            if let edges = n.applied ?? HostLayout.plan(fitted(h)) {
-                w.documentInsets = [edges.left, edges.right, edges.top, edges.bottom]
-            }
-        }
         return w
     }
 
@@ -12296,28 +11284,6 @@ final class HostEngine {
         guard let plan = core.recoveryPlan(facts) else { Diagnostics.warn("host: recovery: the crash marker's facts were refused (kept for the next launch)"); return }
         if plan.anotherMargins { return } // another Margin's, running
         var alive = plan.alive
-        // A recorded document never grants permission to take over a new
-        // owner of its window, a new split, or a reservation changed outside
-        // Margin. Only release our own edges. A surviving app with another
-        // document or a prompt keeps its full-screen window too.
-        func sameDocument(_ w: HostMarker.Window) -> Bool {
-            guard let space = w.documentSpace, let tile = w.documentTile, let bundle = w.bundleId,
-                  let date = w.appLaunchedAt else { return false }
-            return HostApp(pid: w.pid, bundleId: bundle, launchedAt: date).identifies(sys.app(pid: w.pid)) &&
-                ownsNativeDocument(pid: w.pid, number: w.number, source: space, tile: tile)
-        }
-        for w in m.windows where w.documentSpace != nil {
-            guard sameDocument(w), let space = w.documentSpace, let edges = sys.reserved(space: space),
-                  edges.isZero || (w.documentInsets == [edges.left, edges.right, edges.top, edges.bottom] &&
-                    sys.reserve(.zero, space: space)) else {
-                alive.removeAll { $0 == w.pid }
-                continue
-            }
-            guard await sys.asking(pid: w.pid, window: w.number) == false, sameDocument(w) else {
-                alive.removeAll { $0 == w.pid }
-                continue
-            }
-        }
         for entry in m.assignments ?? [] where options.processPlacement {
             let pid = entry.pid
             // A failed return can outlive the launch record. This permits
@@ -12347,14 +11313,12 @@ final class HostEngine {
         }
         var outOfFullScreen = 0, givenBack = 0
         for (w, act) in zip(m.windows, plan.windows) {
-            if w.documentSpace != nil && (!alive.contains(w.pid) || !sameDocument(w)) { continue }
             if act.outOfFullScreen {
                 // A member (or a window mid-way in its own Space): on the current Space first, where Accessibility acts.
                 if let cur = current(w), sys.spaces(window: w.number)?.contains(cur) != true, w.member == true || w.privateSpace != nil || sys.spaces(window: w.number) == [] {
                     if sys.move(window: w.number, to: cur) { _ = await wait(options.parkWait) { self.sys.spaces(window: w.number)?.contains(cur) == true } }
                 }
                 if await sys.isFullScreen(pid: w.pid, window: w.number) == true {
-                    if w.documentSpace != nil && !sameDocument(w) { alive.removeAll { $0 == w.pid }; continue }
                     _ = await sys.setFullScreen(pid: w.pid, window: w.number, false)
                     if await wait(options.exitWait, { await self.sys.isFullScreen(pid: w.pid, window: w.number) == false }) { outOfFullScreen += 1 }
                 }

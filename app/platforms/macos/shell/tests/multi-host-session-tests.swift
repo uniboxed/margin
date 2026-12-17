@@ -9,7 +9,6 @@ func multiHostSessionTests() {
     let echo = Diagnostics.echo
     Diagnostics.echo = { _ in }
     defer { Diagnostics.echo = echo }
-    nativeDocumentSessionTests()
     let dataRoot = tempFolder("multi-host")
     defer { try? FileManager.default.removeItem(at: dataRoot) }
     let library = Library.open(dataRoot: dataRoot, background: false)
@@ -122,68 +121,4 @@ func multiHostSessionTests() {
     check("multi-host session: a plain show after a layout: one item shown, the layout gone, the card parked, Margin's window told one hole again",
           session.shown[1] == editItem && session.layout.isEmpty && engine.visible.count == 1 && w.spaces(window: cardWindow) == [] && w.bounds(window: editWindow) == page && told.last == [],
           "\(session.layout) \(engine.visible) \(told)")
-}
-
-// The real selection bridge, library and engine, with only the window server
-// and app processes substituted. In particular the show has to register the
-// correct tab through the production completion, before an arrival can work.
-private func nativeDocumentSessionTests() {
-    let root = tempFolder("native-document-session")
-    defer { try? FileManager.default.removeItem(at: root) }
-    let library = Library.open(dataRoot: root, background: false)
-    let w = FakeHostWorld()
-    w.tilesOn = true
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.processPlacement = true
-    engine.options.directTiles = true
-    let links = FakeHostedLinks()
-    let session = HostedSession(library: library, engine: engine, links: links)
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    session.sleep = { _ in await Task.yield() }
-    session.appName = { $0 == "com.apple.Notes" ? "Notes" : "TextEdit" }
-    engine.hostedWindow = { [weak session] in session?.hosted($0) }
-    engine.onEvent = { [weak session] in session?.hostEvent($0) }
-    session.confirmedNative = { [weak engine] id, shell, tab in engine?.confirmNative(id, shell: shell, tab: tab) }
-    engine.nativeArrival = { [weak session] tab, id, commit in session?.nativeArrival(tab, host: id, commit: commit) == true }
-    engine.nativeHome = { [weak session] tab, id in session?.nativeHome(tab, host: id) == true }
-    var panel = 77000
-    engine.makeNativePanel = { _, space in
-        panel += 1
-        let number = panel
-        w.serverSpaces[number] = [space]
-        return .init(number: number, ready: { true }, attach: { true }, dismiss: { w.serverSpaces[number] = nil })
-    }
-    func run(_ body: @escaping () async -> Void) { hostRun { await body(); await session.idle() } }
-    let a = HostTarget.app("com.apple.TextEdit").id, b = HostTarget.app("com.apple.Notes").id
-    run {
-        _ = library.perform("createSpace", ["windowId": 1, "name": "Work", "emoji": "📚"])
-        session.openApp("com.apple.TextEdit", windowId: 1)
-    }
-    guard let first = engine.hosts[a]?.native, let item = session.shown[1], let home = library.space(ofWindow: 1) else {
-        check("native session: first document is registered", false, "\(w.calls)"); return
-    }
-    run {
-        _ = library.perform("createSpace", ["windowId": 1, "name": "Personal", "emoji": "🍎"])
-        session.openApp("com.apple.Notes", windowId: 1)
-    }
-    check("native session: each occupied Space has its own confirmed tab",
-          engine.shown == b && engine.hosts[b]?.native?.tab?.item == session.shown[1] &&
-          first.tab == .init(window: 1, item: item) && library.space(ofWindow: 1) != home, "\(w.calls)")
-    let start = w.calls.count
-    w.current = first.tile.source
-    run { await engine.followNativeSelection() }
-    check("native session: external arrival selects the exact tab and opens its hole without another launch",
-          session.shown[1] == item && library.space(ofWindow: 1) == home && window.hosted == first.tile.document &&
-          !w.calls.dropFirst(start).contains { $0.hasPrefix("current ") || $0.hasPrefix("frontmost ") || $0.hasPrefix("activate ") },
-          "\(session.shown), \(String(describing: window.hosted)), \(w.calls.dropFirst(start))")
-    w.current = FakeHostWorld.marginSpace
-    run { await engine.followNativeSelection() }
-    check("native session: selecting Margin presents the return card without jumping",
-          window.elsewhere != nil && !window.hosting && window.hosted == nil && engine.shown == nil && w.current == FakeHostWorld.marginSpace)
-    run { session.focused(1) }
-    check("native session: pressing the card reuses the same Space and document",
-          engine.shown == a && window.hosted == first.tile.document && window.elsewhere == nil && w.current == first.tile.source,
-          "\(w.calls.dropFirst(start))")
-    hostRun { await engine.quitAll() }
 }

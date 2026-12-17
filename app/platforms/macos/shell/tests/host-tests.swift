@@ -308,8 +308,6 @@ final class FakeHostWorld: HostSystem {
     var spacing = CGSize(width: 12, height: 12)
     var groupPositions = 0
     var directMoves = 0
-    var directBaseWidth: CGFloat?
-    var directLayoutChanges = 0
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool {
         directMoves += 1
         return moveTile(tile, to: space, index: afterBase ? 1 : 0)
@@ -317,22 +315,7 @@ final class FakeHostWorld: HostSystem {
     func tileSpacing(_ space: UInt64) -> CGSize? { tilesOn ? spacing : nil }
     func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool {
         spacing = value
-        applyDirectLayout(space)
         return true
-    }
-    func sizeBaseTile(_ tile: UInt64, to size: CGSize) -> Bool {
-        guard tile == Self.marginTile else { return false }
-        directBaseWidth = size.width
-        applyDirectLayout(Self.marginSpace)
-        return true
-    }
-    func applyDirectLayout(_ space: UInt64) {
-        guard let width = directBaseWidth, space == Self.marginSpace, let pair = tiles[space],
-              pair.count == 2, pair[0] == Self.marginTile, !fail.contains("directFit") else { return }
-        directLayoutChanges += 1
-        var edges = reservation[space] ?? .zero
-        edges.left += width + spacing.width
-        tileRects[pair[1]] = edges.inset(Self.tileDisplay)
     }
 
     func assign(_ app: HostApp, to space: UInt64) -> Bool {
@@ -1389,7 +1372,6 @@ final class FakeHostWorld: HostSystem {
         }
         reservation[space] = edges
         reserves.append((space, edges))
-        applyDirectLayout(space)
         for (n, p) in pending where p.space == space && p.reservedAt == nil { pending[n]?.reservedAt = clock; if p.deliveredAt == nil { reservedEarly.insert(n) } }
         return true
     }
@@ -2019,6 +2001,10 @@ func hostTests() {
         check("group starts with one owner", w.tiles[space] == [FakeHostWorld.marginTile])
         return (w, e)
     }
+    func groupedTriple() -> (FakeHostWorld, HostEngine, URL) {
+        let (w, e) = groupedWorld()
+        return (w, e, folder.appendingPathComponent("\(made)/\(HostMarker.fileName)"))
+    }
     do {
         let (w, e) = groupedWorld()
         let space = FakeHostWorld.marginSpace
@@ -2065,7 +2051,7 @@ func hostTests() {
         let result = hostRun { await e.open(app: textEdit, in: placed(belowBar), marginWindow: 1, marginSpace: 100, takeOutside: true) }
         check("explicitly loan one desktop document below the toolbar (neighbor \(neighbor))",
               result == .shown(textEdit.id, placed: true) && w.bounds(window: n) == belowBar &&
-              e.hosts[textEdit.id]?.direct?.grouped == true && e.launched[pid] == nil && w.assignments.isEmpty,
+              e.hosts[textEdit.id]?.direct != nil && e.launched[pid] == nil && w.assignments.isEmpty,
               "\(String(describing: result)) \(w.calls)")
         if neighbor {
             _ = open(e, notes, belowBar)
@@ -2166,7 +2152,7 @@ func hostTests() {
         let (w, e) = groupedWorld()
         _ = open(e, textEdit)
         _ = open(e, notes)
-        if let active = e.hosts[notes.id], let parked = e.hosts[textEdit.id], active.direct?.grouped == true {
+        if let active = e.hosts[notes.id], let parked = e.hosts[textEdit.id], active.direct != nil {
             let start = w.groupPositions
             let reservations = w.reserves.count
             var landed: [Int] = []
@@ -2309,7 +2295,7 @@ func hostTests() {
         for (index, target) in targets.enumerated() {
             let result = open(e, target)
             check("one Space after native admission \(index)",
-                  result == .shown(target.id, placed: true) && e.hosts[target.id]?.direct?.grouped == true &&
+                  result == .shown(target.id, placed: true) && e.hosts[target.id]?.direct != nil &&
                   w.current == s && w.tiles.count == 1 && w.tiles[s]?.count == index + 2, "\(result as Any) \(w.calls)")
         }
         let moves = w.directMoves
@@ -2413,7 +2399,7 @@ func hostTests() {
         let count = w.directMoves
         _ = open(e, notes)
         check("a capacity write acknowledged but ignored never transfers the next tile",
-              w.directMoves == count && w.tiles[space] == original && e.hosts[textEdit.id]?.direct?.grouped == true)
+              w.directMoves == count && w.tiles[space] == original && e.hosts[textEdit.id]?.direct != nil)
         hostRun { await e.quitAll() }
     }
     do {
@@ -2426,42 +2412,6 @@ func hostTests() {
                   w.apps[h.pid] != nil && w.calls.filter { $0 == "terminate \(h.pid)" }.count == 1 &&
                   !w.calls.contains("fullScreen false \(h.window)"), "\(w.calls)")
         } else { check("final guest setup", false) }
-    }
-    final class Interface {
-        var visits: [HostEngine.NativeTab] = []
-        var attached: [Int: UInt64] = [:]
-        var refuse = false
-        var refuseAttach = false
-        var refuseCommit = false
-        var interrupted: (() -> Void)?
-        var seq = 50000
-        var home = 0
-
-        func connect(_ w: FakeHostWorld, _ e: HostEngine) {
-            e.makeNativePanel = { shell, space in
-                guard !self.refuse, shell == FakeHostWorld.marginWindow else { return nil }
-                self.seq += 1
-                let number = self.seq
-                w.serverSpaces[number] = [space]
-                return HostEngine.NativePanel(number: number, ready: {
-                    self.interrupted?()
-                    return true
-                }, attach: {
-                    guard !self.refuseAttach else { return false }
-                    self.attached[number] = space
-                    return true
-                }, dismiss: {
-                    self.attached[number] = nil
-                    w.serverSpaces[number] = nil
-                })
-            }
-            e.nativeArrival = { tab, _, commit in
-                if commit && self.refuseCommit { return false }
-                if commit { self.visits.append(tab) }
-                return !self.refuse
-            }
-            e.nativeHome = { _, _ in self.home += 1; return true }
-        }
     }
     for needsReveal in [false, true] {
         let (w, e) = groupedWorld()
@@ -2485,8 +2435,6 @@ func hostTests() {
     }
     for state in ["restored", "prompt", "second", "other display"] {
         let (w, e) = groupedWorld()
-        let ui = Interface()
-        ui.connect(w, e)
         let bundle = "com.apple.TextEdit"
         w.stagedBundles.insert(bundle)
         var covers: [Bool] = []
@@ -2548,7 +2496,7 @@ func hostTests() {
         let move = w.calls.firstIndex { $0.hasPrefix("frame \(n) ") && $0.hasSuffix("(moved)") }
         let entry = w.calls.firstIndex(of: "copy fullScreen 7914 true")
         check("a fresh browser reaches the shell display before joining a group (over full screen \(overFullScreen))",
-              result == .shown(target.id, placed: true) && e.hosts[target.id]?.direct?.grouped == true &&
+              result == .shown(target.id, placed: true) && e.hosts[target.id]?.direct != nil &&
               (move ?? Int.max) < (entry ?? 0) && w.otherCurrent == (overFullScreen ? 701 : 700) &&
               e.hosts[target.id]?.original == remoteFrame && e.hosts[target.id]?.originalSpace == 700,
               "\(String(describing: result)), \(w.calls)")
@@ -2563,25 +2511,6 @@ func hostTests() {
               "\(w.calls)")
         hostRun { await e.quitAll() }
     }
-    for overFullScreen in [false, true] {
-        let (w, e, url) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        restoreOnOtherDisplay(w, overFullScreen: overFullScreen)
-        let result = open(e, textEdit)
-        let n = window(w, "com.apple.TextEdit")
-        let moved = w.calls.firstIndex { $0.hasPrefix("frame \(n) ") && $0.hasSuffix("(moved)") }
-        let asked = w.calls.firstIndex(of: "fullScreen true \(n)")
-        check("restore on another display before the first native request (full screen \(overFullScreen))",
-              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.native != nil &&
-              (moved ?? Int.max) < (asked ?? 0) && w.assignments.isEmpty && w.directMoves == 0 &&
-              HostMarker.read(url)?.windows.contains { $0.number == n && $0.frame == remoteFrame && $0.originalSpace == 700 } == true,
-              "\(w.calls)")
-        hostRun { await e.quitAll() }
-        check("the original display and frame survive a native visit (full screen \(overFullScreen))",
-              w.frameAtQuit["com.apple.TextEdit"] == remoteFrame &&
-              (!overFullScreen || (w.tiles[701] == [702] && w.tileWindow[702] == 703 && w.otherCurrent == 701)), "\(w.calls)")
-    }
     do {
         let (w, e, _) = nativePair()
         w.notFullScreen.insert("com.apple.TextEdit")
@@ -2593,103 +2522,8 @@ func hostTests() {
         hostRun { await e.quitAll() }
         check("the windowed fallback remembers the first frame", w.frameAtQuit["com.apple.TextEdit"] == remoteFrame, "\(w.calls)")
     }
-    for state in ["settled", "missing", "grouped", "prompt", "selection", "moved", "cancelled", "reused pid"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        var wanted = true
-        var reads = 0
-        w.onStartedWindow = { [unowned w] n in
-            w.restoreOnOtherDisplay(n, overFullScreen: false)
-            w.readGroup = { [unowned w] number in
-                guard number == n else { return [number] }
-                reads += 1
-                if state == "grouped" { return [n, 808] }
-                if reads > 1 { return state == "missing" ? nil : [n] }
-                w.onClock = { [unowned w] in
-                    w.onClock = nil
-                    if state == "prompt" { w.sheetOn[n] = 808 }
-                    if state == "selection" { w.current = 999 }
-                    if state == "moved" { w.wins[n]?.frame = remoteFrame.offsetBy(dx: 30, dy: 0) }
-                    if state == "cancelled" { wanted = false }
-                    if state == "reused pid", let p = w.wins[n]?.pid { w.apps[p]?.launchedAt = 2_000_001 }
-                }
-                return nil
-            }
-        }
-        let result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, wanted: { wanted }) }
-        w.readGroup = nil
-        if state == "settled" {
-            check("a delayed group read permits one position change before full screen",
-                  reads >= 2 && result == .shown(textEdit.id, placed: true) &&
-                  w.calls.filter { $0.hasPrefix("frame ") && $0.hasSuffix("(moved)") }.count == 1, "\(w.calls)")
-            hostRun { await e.quitAll() }
-        } else {
-            check("a cross-display recheck stops without a write (\(state))",
-                  reads >= 1 && reads <= 4 && (state != "grouped" || reads == 1) && (state != "missing" || reads > 1) &&
-                  e.shown == nil && !w.calls.contains { $0.hasPrefix("frame ") || $0.hasPrefix("fullScreen ") || $0.hasPrefix("current ") },
-                  "\(reads) reads, \(w.calls)")
-        }
-    }
-    for blocked in ["shared", "tile", "unknown owner", "display changed", "outside", "sheet"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        if blocked == "shared" { w.launchWindows = 2 }
-        w.onStartedWindow = { [unowned w] n in
-            w.restoreOnOtherDisplay(n, overFullScreen: true)
-            if blocked == "tile" { w.tileWindow[702] = n }
-            if blocked == "unknown owner" { w.owner[701] = nil }
-            if blocked == "display changed" { w.otherCurrent = 700 }
-            if blocked == "sheet" { w.sheetOn[n] = 808 }
-        }
-        if blocked == "outside" { w.start("com.apple.TextEdit", policy: .regular, windows: 1) }
-        _ = open(e, textEdit)
-        check("no write to an unverified cross-display launch (\(blocked))",
-              e.shown == nil && e.launched.isEmpty && w.assignments.isEmpty && w.apps.count == 1 &&
-              !w.calls.contains { $0.hasPrefix("frame ") || $0.hasPrefix("fullScreen ") || $0.hasPrefix("current ") },
-              "\(w.calls)")
-    }
-    for failure in ["position only", "cancelled", "reused pid"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        var wanted = true
-        w.onStartedWindow = { [unowned w] n in
-            w.restoreOnOtherDisplay(n, overFullScreen: true)
-            if failure == "position only" { w.followsPosition = false }
-            w.onSetFrame = { [unowned w] in
-                w.onSetFrame = nil
-                if failure == "cancelled" { wanted = false }
-                if failure == "reused pid", let p = w.wins[n]?.pid { w.apps[p]?.launchedAt = 2_000_001 }
-            }
-        }
-        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, wanted: { wanted }) }
-        let n = window(w, "com.apple.TextEdit")
-        let frames = w.calls.filter { $0.hasPrefix("frame \(n) ") }
-        check("a failed display move rolls back only the same launch (\(failure))",
-              e.shown == nil && w.assignments.isEmpty && e.launched.isEmpty && w.apps.count == 1 &&
-              !w.calls.contains { $0.hasPrefix("fullScreen ") } &&
-              (failure == "reused pid" ? frames.count == 1 : w.wins[n]?.frame == remoteFrame && w.wins[n]?.spaces == [701]),
-              "\(w.calls)")
-    }
-    for settles in [true, false] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        w.onStartedWindow = { [unowned w] n in
-            w.landing[n] = ([1, 100], w.clock + (settles ? 0.12 : 10))
-        }
-        _ = open(e, textEdit)
-        check("a new launch waits for unambiguous membership and never guesses (settles \(settles))",
-              w.assignments.isEmpty && (settles ? e.hosts[textEdit.id]?.native != nil :
-                  e.shown == nil && !w.calls.contains { $0.hasPrefix("fullScreen true") || $0.hasPrefix("frame ") }),
-              "\(w.calls)")
-    }
     for refusal in [false, true] {
         let (w, e) = groupedWorld()
-        let ui = Interface()
-        ui.connect(w, e)
         w.restoredFullScreen.insert("com.apple.TextEdit")
         w.autoOnScreen = true
         w.onLaunch = { pid in
@@ -2703,379 +2537,9 @@ func hostTests() {
         let result = open(e, textEdit)
         check("delayed AX restoration requires an exclusive document (second window \(refusal))",
               refusal ? e.shown == nil && w.directMoves == 0 :
-                  e.hosts[textEdit.id]?.direct?.grouped == true && e.shown == textEdit.id,
+                  e.hosts[textEdit.id]?.direct != nil && e.shown == textEdit.id,
               "\(String(describing: result)) \(w.calls)")
         if !refusal { hostRun { await e.quitAll() } }
-    }
-    for situation in ["clear", "answered", "hidden", "timeout", "cancelled", "other Space", "reserved", "panel refused", "shared"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        ui.refuse = situation == "panel refused"
-        w.restoredFullScreen.insert("com.apple.TextEdit")
-        w.autoOnScreen = true
-        e.options.startupQuestionWait = 1
-        var n = 0, p: pid_t = 0, source: UInt64 = 0
-        var waitStarted: Double?
-        let sheet = ["answered", "hidden", "timeout", "cancelled", "other Space"].contains(situation)
-        w.onLaunch = { pid in
-            guard let window = w.apps[pid]?.windows.first, let s = w.wins[window]?.spaces.first else { return }
-            p = pid
-            n = window
-            source = s
-            w.hidden.remove(pid)
-            w.current = s
-            w.front = situation == "hidden" ? nil : pid
-            if sheet { w.sheetOn[n] = 10001 }
-            if situation == "reserved" { w.reservation[s] = HostLayout.plan(placed(page)) }
-            if situation == "shared" {
-                w.serverExtra = [ServerWindow(number: 10002, pid: pid, layer: 0, bounds: page, onScreen: true, alpha: 1)]
-            }
-        }
-        w.onAsking = { window in
-            if n != 0, window == n, waitStarted == nil { waitStarted = w.clock }
-        }
-        w.onClock = {
-            guard let start = waitStarted, w.clock - start >= 0.3 else { return }
-            if situation == "answered" { w.sheetOn[n] = nil }
-            if situation == "other Space" { w.current = FakeHostWorld.desktop }
-        }
-        let r = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow,
-                                      marginSpace: FakeHostWorld.marginSpace, wanted: {
-            situation != "cancelled" || waitStarted.map { w.clock - $0 < 0.3 } != false
-        }) }
-        w.onLaunch = nil
-        w.onAsking = nil
-        w.onClock = nil
-        let detail = "\(String(describing: r)) \(w.clock) \(w.calls)"
-        if situation == "clear" || situation == "answered" {
-            check("an exclusive restored document uses its existing full-screen Space (\(situation))",
-                  r == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.native?.tile.source == source &&
-                  w.bounds(window: n) == page && ui.attached.count == 1 && w.directMoves == 0 &&
-                  !w.calls.contains("fullScreen true \(n)") && w.assignments.isEmpty, detail)
-            hostRun { await e.quitAll() }
-            check("a restored document releases its panel and reservation (\(situation))",
-                  ui.attached.isEmpty && w.apps[p] == nil && w.reserved(space: source)?.isZero == true, "\(w.calls)")
-        } else {
-            let refused: Bool
-            switch r {
-            case .failed(.superseded, _)? where situation == "cancelled": refused = true
-            case .failed(.window, let why)? where sheet: refused = why.contains("answer")
-            case .failed(.windowMode, _)? where !sheet: refused = true
-            default: refused = false
-            }
-            hostRun { await e.quitAll() }
-            check("an unverified restored launch stays intact (\(situation))",
-                  refused && e.hosts.isEmpty && ui.attached.isEmpty && w.apps[p] != nil &&
-                  w.spaces(window: n) == [source] && w.directMoves == 0 && w.assignments.isEmpty &&
-                  !w.calls.contains("terminate \(p)") && !w.calls.contains("fullScreen false \(n)") &&
-                  (!sheet || w.sheetOn[n] == 10001) && (situation != "other Space" || w.current == FakeHostWorld.desktop),
-                  detail)
-        }
-    }
-    let aTab = HostEngine.NativeTab(window: 4, item: "t-first")
-    let bTab = HostEngine.NativeTab(window: 4, item: "t-second")
-    for state in ["released", "reselected", "another window", "another owner", "another Space", "foreign reservation", "outside open"] {
-        let (w, e, url) = nativePair()
-        if state == "released" { e.presentations = HostPresentations.Window(HostPresentations()) }
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
-        _ = open(e, notes)
-        e.confirmNative(notes.id, shell: FakeHostWorld.marginWindow, tab: bTab)
-        guard let h = e.hosts[textEdit.id], let parked = h.native,
-              let selected = e.hosts[notes.id]?.native, e.dragging(true) else {
-            check("native drag has two documents", false); continue
-        }
-        let a = parked.tile, b = selected.tile
-        let original = e.hosts[notes.id]?.direct?.request
-        let start = w.reserves.count
-        let target = placed(CGRect(x: 8, y: 75, width: 1228, height: 899))
-        e.follow(target)
-        hostRun { await w.sleep(0.1) }
-        _ = e.dragging(false)
-        check("no parked resize per frame or before the final placement (\(state))", w.reserved(space: a.source) == edges)
-        switch state {
-        case "reselected":
-            hostRun { await e.show(textEdit.id) }
-            hostRun { await e.show(notes.id) }
-        case "another window": parked.tab = HostEngine.NativeTab(window: 5, item: "elsewhere")
-        case "another owner": w.tileWindow[a.tile] = 9999
-        case "another Space": w.current = FakeHostWorld.desktop
-        case "foreign reservation": w.reservation[a.source] = SlotEdges(left: 48)
-        case "outside open": h.outsideOpens += 1
-        default: break
-        }
-        let before = w.reserved(space: a.source)
-        let from = state == "reselected" ? w.reserves.count : start
-        _ = hostRun { await e.pageRectChanged(target) }
-        let edits = w.reserves.dropFirst(from).filter { $0.space == a.source }
-        if state == "released" {
-            if let old = original, let current = e.hosts[notes.id]?.direct?.request, let resident = parked.resident {
-                check("one committed drag invalidates the old shared fit and protects the selected document",
-                      old.ticket.request == current.ticket.request && current.ticket.layout == old.ticket.layout + 1 &&
-                      !old.canDetach(resident) && current.canDetach(resident))
-            } else { check("drag observer retained the two admissions", false) }
-        }
-        let expected = HostLayout.plan(target)
-        let saved = HostMarker.read(url)?.windows.first { $0.documentSpace == a.source }?.documentInsets
-        check("only parked documents of this window follow a completed drag once (\(state))",
-              state == "released" ? (edits.count == 1 && parked.applied == expected && w.bounds(window: a.document) == target.page &&
-                                     saved == [8, 276, 42, 8] && w.current == b.source && e.shown == notes.id) :
-                                    (edits.isEmpty && w.reserved(space: a.source) == before),
-              "\(edits), \(String(describing: saved)), \(w.calls.suffix(14))")
-        w.current = b.source
-        w.tileWindow[a.tile] = a.document
-        w.reservation[a.source] = parked.applied
-        h.outsideOpens = 0
-        hostRun { await e.quitAll() }
-    }
-    for state in ["clipped", "aligned", "other group", "other Space", "foreign reservation", "no freeze"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        guard let h = e.hosts[textEdit.id], let d = h.direct else { check("toolbar test has a native host", false); continue }
-        w.autoOnScreen = true
-        w.clippedToolbar.insert("com.apple.TextEdit")
-        w.makeToolbar(for: d.document)
-        guard let strip = w.toolbarOf[d.document] else { check("toolbar test has a strip", false); continue }
-        switch state {
-        case "aligned": w.laidOutToolbar.insert(d.document)
-        case "other group": w.readGroup = { [$0] }
-        case "other Space": w.current = FakeHostWorld.desktop
-        case "foreign reservation": w.reservation[d.source] = SlotEdges(left: 46)
-        case "no freeze": w.fail.insert("freeze")
-        default: break
-        }
-        let start = w.reserves.count, held = w.reservation, current = w.current
-        for _ in 0..<5 {
-            w.clock += 0.25
-            w.advance()
-            e.poll()
-            hostRun { await e.repairCutOrder(0) }
-        }
-        let changes = w.reserves.dropFirst(start)
-        check("independent document title row (\(state)): correct only a clipped child once",
-              (state == "clipped" ? changes.count == 2 && changes.allSatisfy { $0.0 == d.source } &&
-                w.bounds(window: strip)?.minY == page.minY : changes.isEmpty) &&
-              w.reservation == held && w.current == current && !w.frozen,
-              "\(w.calls.suffix(15)), \(changes), \(String(describing: w.bounds(window: strip)))")
-        hostRun { await e.quitAll() }
-    }
-    do {
-        let (w, e, url) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        let first = open(e, textEdit)
-        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
-        let second = open(e, notes)
-        e.confirmNative(notes.id, shell: FakeHostWorld.marginWindow, tab: bTab)
-        check("two occupied native Spaces, no split or empty return Space",
-              first == .shown(textEdit.id, placed: true) && second == .shown(notes.id, placed: true) &&
-              w.directMoves == 0 && w.tiles.count == 3 && w.tiles.values.allSatisfy { $0.count == 1 } &&
-              ui.attached.count == 1 && w.directBaseWidth == nil, "\(w.calls)")
-        if let a = e.hosts[textEdit.id]?.native?.tile, let b = e.hosts[notes.id]?.native?.tile {
-            check("a native reservation belongs only to the exact document, including in the crash record",
-                  w.reserved(space: a.source) == edges && w.reserved(space: b.source) == edges &&
-                  w.reserved(space: a.space) == .zero && HostMarker.read(url)?.windows.contains(where: {
-                      $0.documentSpace == a.source && $0.documentTile == a.tile && $0.tile == nil
-                  }) == true)
-            w.appModal[e.hosts[textEdit.id]!.pid] = 777
-            let was = w.calls.count
-            _ = hostRun { await e.show(textEdit.id) }
-            check("a parked app's prompt cannot displace the current panel on a sidebar selection",
-                  e.shown == notes.id && Array(ui.attached.values) == [b.source] && w.current == b.source &&
-                  !w.calls.dropFirst(was).contains { $0.hasPrefix("current ") }, "\(w.calls.dropFirst(was))")
-            w.appModal[e.hosts[textEdit.id]!.pid] = nil
-            let before = w.calls.count
-            w.current = a.source
-            ui.refuseCommit = true
-            hostRun { await e.followNativeSelection() }
-            check("a stale library selection leaves the other document and its controls intact",
-                  ui.visits.isEmpty && e.shown == notes.id && Array(ui.attached.values) == [b.source] &&
-                  e.hosts[textEdit.id]?.direct == nil)
-            ui.refuseCommit = false
-            hostRun { await e.followNativeSelection(); await e.followNativeSelection() }
-            e.poll()
-            check("a system selection follows the original document once, without another switch, transfer or activation",
-                  e.shown == textEdit.id && ui.visits == [aTab] && Array(ui.attached.values) == [a.source] &&
-                  e.hosts[notes.id]?.phase == .parked && w.current == a.source && w.directMoves == 0 &&
-                  !w.calls.dropFirst(before).contains { $0.hasPrefix("current ") || $0.hasPrefix("frontmost ") || $0.hasPrefix("activate ") },
-                  "\(w.calls.dropFirst(before)) \(ui.visits)")
-            let p = CGRect(x: 8, y: 75, width: 1228, height: 899)
-            let resized = hostRun { await e.pageRectChanged(placed(p)) }
-            check("resize applies the right sidebar and toolbar to the document only",
-                  resized == true && w.bounds(window: a.document) == p && w.reserved(space: b.source) == edges &&
-                  w.reserved(space: a.space) == .zero, "\(w.calls)")
-            let notesPID = e.hosts[notes.id]!.pid
-            w.front = notesPID
-            w.focused[notesPID] = b.document + 100
-            let count = w.calls.count
-            let again = hostRun { await e.show(notes.id) }
-            check("switching between confirmed apps goes straight to its one destination",
-                  again == .shown(notes.id, placed: true) && w.current == b.source &&
-                  w.calls.dropFirst(count).filter { $0.hasPrefix("current ") } == ["current \(b.source)"] &&
-                  w.directMoves == 0 && Array(ui.attached.values) == [b.source], "\(w.calls.dropFirst(count))")
-            check("a frontmost app with another window focused still receives the exact selection",
-                  w.calls.dropFirst(count).contains("activate \(notesPID) \(b.document)") &&
-                  !w.calls.dropFirst(count).contains("frontmost \(notesPID)"), "\(w.calls.dropFirst(count))")
-            w.current = b.space
-            hostRun { await e.followNativeSelection() }
-            check("selecting Margin leaves the document parked, with no jump back",
-                  ui.home == 1 && e.shown == nil && w.current == b.space && ui.attached.isEmpty)
-            w.current = a.source
-            hostRun { await e.followNativeSelection() }
-            check("returning from the shell accepts the same occupied Space", e.shown == textEdit.id && ui.visits == [aTab, aTab])
-            hostRun { await e.parkShown(why: "local page") }
-            check("a local page takes the interface back to Margin", w.current == a.space && ui.attached.isEmpty)
-        } else { check("independent app registration survived parking", false, "\(w.calls)") }
-        hostRun { await e.quitAll() }
-        check("quit gives back all reservations and removes the last panel", ui.attached.isEmpty &&
-              w.reservation.values.allSatisfy(\.isZero) && clean(w), "\(w.calls)")
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        let before = w.calls.count, attached = ui.attached
-        w.beforeSelection = { [unowned w] in w.current = FakeHostWorld.desktop }
-        hostRun { await e.parkShown(why: "local page during a Space gesture") }
-        w.beforeSelection = nil
-        check("a desktop selection during a return to Margin is never reversed",
-              w.current == FakeHostWorld.desktop && !w.calls.dropFirst(before).contains { $0.hasPrefix("current ") } &&
-              !attached.isEmpty && ui.attached == attached && e.shown == textEdit.id, "\(w.calls.dropFirst(before))")
-        hostRun { await e.quitAll() }
-    }
-    for change in ["desktop", "overview", "display", "shell", "reused", "replacement", "shared", "prompt", "modal",
-                   "unknown", "interrupted", "noTab", "reservation"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        guard let h = e.hosts[textEdit.id], let d = h.native?.tile else { check("native host for \(change)", false); continue }
-        if change != "noTab" { e.confirmNative(h.id, shell: d.shell, tab: aTab) }
-        hostRun { await e.parkShown(why: "a local page") }
-        w.current = d.source
-        switch change {
-        case "desktop": w.current = FakeHostWorld.desktop
-        case "overview": w.current = 999_999
-        case "display": w.otherDisplay.insert(d.source)
-        case "shell": w.tileWindow[d.base] = 973
-        case "reused": w.apps[h.pid]?.launchedAt = 80000
-        case "replacement": w.tileWindow[d.tile] = 900
-        case "shared": w.tiles[d.source]?.append(333)
-        case "reservation": w.reservation[d.source] = SlotEdges(left: 77)
-        case "prompt":
-            w.showSheet(h.window)
-            w.sheetOn[h.window] = w.question(pid: h.pid, over: h.window, role: "AXSheet").1
-        case "modal": w.appModal[h.pid] = w.question(pid: h.pid, over: h.window, role: "AXDialog").1
-        case "unknown": w.fail.insert("ax")
-        case "interrupted": ui.interrupted = { w.current = FakeHostWorld.desktop }
-        default: break
-        }
-        let count = w.calls.count
-        hostRun { await e.followNativeSelection() }
-        check("ignore an unconfirmed native selection (\(change))", e.shown == nil && ui.visits.isEmpty &&
-              ui.attached.isEmpty && w.serverSpaces.isEmpty && !w.calls.dropFirst(count).contains { $0.hasPrefix("current ") },
-              "\(w.calls.dropFirst(count)) \(ui.visits)")
-    }
-    do {
-        let (w, e, url) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        let p = CGRect(x: 300, y: 41, width: 1204, height: 933)
-        _ = hostRun { await e.pageRectChanged(placed(p)) }
-        let recorded = HostMarker.read(url)?.windows.first?.documentInsets
-        check("a committed resize records its reservation for recovery", recorded == [300, 8, 8, 8], "\(String(describing: recorded))")
-        let left = CGRect(x: 276, y: 41, width: 610, height: 933)
-        let right = CGRect(x: 894, y: 41, width: 610, height: 933)
-        let extra = HostExtra(target: notes, role: .pane, rect: right)
-        hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [extra], in: placed(page), marginWindow: 1, marginSpace: 100) }
-        let a = window(w, "com.apple.TextEdit"), b = window(w, "com.apple.Notes")
-        check("opening a split brings both panes and the controls back into the same Space",
-              w.spaces(window: a) == [100] && w.spaces(window: b) == [100] && w.current == 100 &&
-              w.bounds(window: a) == left && w.bounds(window: b) == right && ui.attached.isEmpty &&
-              w.reservation.values.allSatisfy(\.isZero) && w.directMoves == 0, "\(w.calls)")
-        hostRun { await e.quitAll() }
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
-        let doc = window(w, "com.apple.TextEdit")
-        w.marginLeavesFullScreen()
-        let windowed = page.insetBy(dx: 68, dy: 40)
-        _ = hostRun { await e.open(app: textEdit, in: placed(windowed), marginWindow: 1, marginSpace: 1) }
-        check("returning to a desktop releases only the app's own reservation and keeps the same window",
-              w.spaces(window: doc) == [1] && w.bounds(window: doc) == windowed && ui.attached.isEmpty &&
-              w.reservation.values.allSatisfy(\.isZero) && e.hosts[textEdit.id]?.native == nil, "\(w.calls)")
-        hostRun { await e.quitAll() }
-    }
-    for change in ["other window", "reservation", "sheet", "reused process", "split"] {
-        let (w, e, url) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        guard let h = e.hosts[textEdit.id], let d = h.native?.tile else { check("native recovery fixture", false); continue }
-        let other = SlotEdges(left: 65)
-        switch change {
-        case "reservation": w.reservation[d.source] = other
-        case "sheet": w.sheetOn[h.window] = h.window + 100
-        case "reused process": w.apps[h.pid]?.launchedAt = 80000
-        case "split": w.tiles[d.source]?.append(333)
-        default:
-            w.wins[9912] = .init(pid: h.pid, spaces: [1])
-            w.apps[h.pid]?.windows.append(9912)
-        }
-        w.wins[FakeHostWorld.marginWindow] = nil
-        let next = HostEngine(system: w, marker: url, pid: 2)
-        next.options.processPlacement = true
-        hostRun { await next.recover() }
-        let expected: SlotEdges = change == "reservation" ? other : ["sheet", "other window"].contains(change) ? .zero : edges
-        check("crash recovery respects a surviving document (\(change))",
-              w.reserved(space: d.source) == expected && w.tiles[d.source]?.first == d.tile &&
-              !w.calls.contains("fullScreen false \(h.window)") && w.apps[h.pid] != nil, "\(w.calls)")
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        e.confirmNative(textEdit.id, shell: FakeHostWorld.marginWindow, tab: aTab)
-        guard let d = e.hosts[textEdit.id]?.native?.tile else { check("mixed placement fixture", false); return }
-        ui.refuse = true
-        _ = open(e, notes)
-        ui.refuse = false
-        w.current = d.source
-        ui.interrupted = { w.current = d.space }
-        hostRun { await e.followNativeSelection() }
-        check("a cancelled arrival leaves the shell pair in place", e.shown == notes.id && w.directMoves == 1 &&
-              ui.visits.isEmpty && ui.attached.isEmpty, "\(w.calls)")
-        ui.interrupted = nil
-        w.current = d.source
-        hostRun { await e.followNativeSelection() }
-        check("a confirmed arrival parks a previous shell pair only after its panel was verified",
-              e.shown == textEdit.id && w.current == d.source && ui.visits == [aTab] &&
-              w.tiles[d.space] == [d.base] && Array(ui.attached.values) == [d.source], "\(w.calls)")
-        hostRun { await e.quitAll() }
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.refuse = true
-        ui.connect(w, e)
-        let result = open(e, textEdit)
-        check("if the controls cannot attach, undo the reservation before falling back to the verified pair",
-              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.native == nil && w.directMoves == 1 &&
-              w.reservation.allSatisfy { $0.key == FakeHostWorld.marginSpace || $0.value.isZero }, "\(w.calls)")
-        hostRun { await e.quitAll() }
-        check("panel fallback releases cleanly", clean(w))
     }
     do {
         let first: [String: Any] = ["id64": 100, "type": 4]
@@ -3162,576 +2626,17 @@ func hostTests() {
               new?.confirm(a) == true && ticket?.retire() == false && new?.retire() == true)
     }
     do {
-        let (w, e, _) = nativePair()
-        let shared = HostPresentations()
-        e.presentations = HostPresentations.Window(shared)
-        _ = open(e, textEdit)
-        let first = e.hosts[textEdit.id]?.direct?.request
-        _ = open(e, notes)
-        let second = e.hosts[notes.id]?.direct?.request
-        hostRun { await e.show(textEdit.id) }
-        let again = e.hosts[textEdit.id]?.direct?.request
-        check("the optional observer follows A to B to A without more native transitions",
-              first != nil && second != nil && again != nil && first?.ticket.request != again?.ticket.request &&
-              first?.retire() == false && second?.retire() == false && w.directMoves == 5 &&
-              w.calls.filter { $0.hasPrefix("fullScreen true ") }.count == 2, "\(w.calls)")
-        hostRun { await e.quitAll() }
-        check("the observer releases the last native guest", again?.retire() == false && clean(w), "\(w.calls)")
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        let shared = HostPresentations()
-        e.presentations = HostPresentations.Window(shared)
-        let other = HostPresentations.Window(shared)
-        func guest(_ id: HostID) -> MarginGuest? {
-            guard let h = e.hosts[id], let started = w.apps[h.pid]?.launchedAt else { return nil }
-            return MarginGuest(launch: started.bitPattern, pid: UInt32(h.pid), window: UInt32(h.window))
-        }
-        _ = open(e, textEdit)
-        let first = e.hosts[textEdit.id]?.native
-        let ticket = e.hosts[textEdit.id]?.direct?.request
-        _ = open(e, notes)
-        if let a = guest(textEdit.id), let b = guest(notes.id), let resident = first?.resident {
-            check("a parked document remains claimed after its selection ticket retires",
-                  ticket?.retire() == false && e.shown == notes.id && other.reserve(a, pane: 0) == nil &&
-                  other.claim(a, pane: 0) == nil)
-            hostRun { await e.show(textEdit.id) }
-            check("returning to the first document keeps both claims without another transfer",
-                  e.shown == textEdit.id && e.hosts[textEdit.id]?.native === first &&
-                  e.hosts[textEdit.id]?.direct?.request != nil && other.reserve(b, pane: 0) == nil &&
-                  w.directMoves == 0 && w.calls.filter { $0.hasPrefix("fullScreen true ") }.count == 2, "\(w.calls)")
-            hostRun { await e.close(notes.id) }
-            let next = other.claim(b, pane: 0)
-            check("closing the parked document releases only its own claim",
-                  next != nil && other.claim(a, pane: 0) == nil && e.shown == textEdit.id)
-            hostRun { await e.quitAll() }
-            let replacement = other.claim(a, pane: 0)
-            check("teardown releases the shown document and stale claims cannot release either new owner",
-                  replacement != nil && !resident.release() && replacement?.release() == true &&
-                  next?.release() == true && clean(w), "\(w.calls)")
-        } else {
-            check("native observer recorded both document identities", false, "\(w.calls)")
-            hostRun { await e.quitAll() }
-        }
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        let shared = HostPresentations()
-        e.presentations = HostPresentations.Window(shared)
-        let other = HostPresentations.Window(shared)
-        var competing: HostPresentations.Resident?
-        w.onStartedWindow = { [unowned w] n in
-            guard let pid = w.windowOwner(n), let started = w.apps[pid]?.launchedAt else { return }
-            let guest = MarginGuest(launch: started.bitPattern, pid: UInt32(pid), window: UInt32(n))
-            competing = other.claim(guest, pane: 0)
-        }
-        let result = open(e, textEdit)
-        check("an observer conflict cannot deny a verified native placement",
-              result == .shown(textEdit.id, placed: true) && competing != nil &&
-              e.hosts[textEdit.id]?.direct?.independent == true && e.hosts[textEdit.id]?.native?.resident == nil &&
-              ui.attached.count == 1 && w.directMoves == 0, "\(w.calls)")
-        hostRun { await e.quitAll() }
-        check("teardown cannot release a competing window's claim", competing?.release() == true && clean(w))
-    }
-    func fiveNativeGuests() {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        let shared = HostPresentations()
-        e.presentations = HostPresentations.Window(shared)
-        let other = HostPresentations.Window(shared)
-        let extra = ["test.margin.third", "test.margin.fourth", "test.margin.fifth"]
-        w.installed.formUnion(extra)
-        let targets = [textEdit, notes] + extra.map(HostTarget.app)
-        var tabs = targets.indices.map { HostEngine.NativeTab(window: $0.isMultiple(of: 2) ? 4 : 9, item: "item-\($0)") }
-        func admit(_ i: Int) -> MarginGuest? {
-            let target = targets[i]
-            guard open(e, target) == .shown(target.id, placed: true), let h = e.hosts[target.id],
-                  let date = w.apps[h.pid]?.launchedAt, h.native?.resident != nil, h.direct?.request != nil else { return nil }
-            e.confirmNative(target.id, shell: FakeHostWorld.marginWindow, tab: tabs[i])
-            return MarginGuest(launch: date.bitPattern, pid: UInt32(h.pid), window: UInt32(h.window))
-        }
-        var guests = targets.indices.compactMap(admit)
-        guard guests.count == targets.count else {
-            check("five native apps admitted", false, "\(w.calls)")
-            hostRun { await e.quitAll() }
-            return
-        }
-        // Alternate sidebar and system selections across both library windows.
-        // The second shell must be unable to select even an obscured document.
-        for round in 0..<3 {
-            for i in [2, 0, 3, 1, 4] {
-                let id = targets[i].id
-                guard let d = e.hosts[id]?.native?.tile else { check("resident \(i) missing", false); continue }
-                if round == 1 {
-                    w.current = d.source
-                    hostRun { await e.followNativeSelection() }
-                    check("native selection follows the original library window for app \(i)", ui.visits.last == tabs[i])
-                } else {
-                    hostRun { await e.show(id) }
-                }
-                check("five apps, round \(round), selected \(i) with all other documents still owned",
-                      e.shown == id && w.current == d.source && e.hosts[id]?.direct?.request != nil &&
-                      Array(ui.attached.values) == [d.source] &&
-                      guests.allSatisfy { other.reserve($0, pane: 0) == nil }, "\(w.calls.suffix(10))")
-            }
-        }
-        check("repeated selections do not relaunch or transfer any of the five apps",
-              w.directMoves == 0 && w.calls.filter { $0.hasPrefix("fullScreen true ") }.count == targets.count)
-        let id = targets[2].id, old = guests[2]
-        let stale = e.hosts[id]?.native?.resident
-        let previous = w.current
-        w.quitNow(pid_t(old.pid))
-        let free = other.claim(old, pane: 0)
-        check("a background quit releases just that app and preserves the current selection",
-              free?.release() == true && e.hosts[id] == nil && e.shown == targets[4].id &&
-              w.current == previous && Array(ui.attached.values) == [previous])
-
-        // Simulate a reused window number on a later launch of the same app.
-        let next = w.nextWindow
-        w.nextWindow = Int(old.window)
-        tabs[2] = HostEngine.NativeTab(window: 9, item: "replacement")
-        guard let replacement = admit(2), let d = e.hosts[id]?.native?.tile else {
-            check("replacement native document admitted", false, "\(w.calls.suffix(10))")
-            hostRun { await e.quitAll() }
-            return
-        }
-        w.nextWindow = max(next, w.nextWindow)
-        guests[2] = replacement
-        check("a late release and a stale selection cannot take over a reused window number",
-              replacement.window == old.window && replacement.launch != old.launch && stale?.release() == false &&
-              other.reserve(old, pane: 0) == nil && other.reserve(replacement, pane: 0) == nil)
-        hostRun { await e.show(targets[0].id) }
-        w.current = d.source
-        hostRun { await e.followNativeSelection() }
-        check("the replacement routes to its new library window", e.shown == id && ui.visits.last == tabs[2])
-
-        var remaining = Set(targets.indices)
-        var transferred: [HostPresentations.Resident] = []
-        for i in [3, 0, 4, 1] {
-            hostRun { await e.close(targets[i].id) }
-            remaining.remove(i)
-            if let token = other.claim(guests[i], pane: 0) { transferred.append(token) }
-            check("out-of-order close of app \(i) frees exactly its document",
-                  transferred.count + remaining.count == targets.count && e.hosts.count == remaining.count &&
-                  e.shown == id && remaining.allSatisfy { other.reserve(guests[$0], pane: 0) == nil })
-        }
-        hostRun { await e.quitAll() }
-        check("closing one shell leaves the other shell's four claims intact",
-              clean(w) && ui.attached.isEmpty && other.claim(replacement, pane: 0)?.release() == true &&
-              transferred.count == 4 && transferred.allSatisfy { $0.release() })
-    }
-    fiveNativeGuests()
-    // Quit while the middle app's full-screen exit temporarily removes
-    // its real window from the single-window lookup.
-    for state in ["returns", "missing", "conflict", "reused", "second document", "prompt", "delayed desktop", "delayed inventory", "separate surface", "surface gone",
-                  "late prompt read", "persistent unknown", "late sheet"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        w.installed.insert("test.margin.third")
-        _ = open(e, textEdit)
-        _ = open(e, notes)
-        _ = open(e, .app("test.margin.third"))
-        guard let middle = e.hosts[notes.id], let tile = middle.native?.tile, e.hosts.count == 3 else {
-            check("three-app quit fixture", false)
-            continue
-        }
-        let pid = middle.pid, doc = tile.document, extra = 9913
-        var exitStarted: Double?
-        var missed = false
-        if ["late prompt read", "persistent unknown", "late sheet"].contains(state) {
-            w.unreadablePrompt = { n in
-                guard n == doc, exitStarted != nil else { return false }
-                if missed && state == "late sheet" { w.sheetOn[doc] = extra + 1 }
-                defer { missed = true }
-                return !missed || state == "persistent unknown"
-            }
-        }
-        w.onCall = { call in
-            guard call == "fullScreen false \(doc)", exitStarted == nil else { return }
-            exitStarted = w.clock
-            if state == "delayed desktop" { w.landing[doc] = ([tile.source], w.clock + 0.45) }
-            if state == "delayed inventory" { w.orderedOut.insert(doc) }
-            if state == "surface gone" || state == "separate surface" {
-                w.serverExtra = [ServerWindow(number: extra, pid: pid, bounds: FakeHostWorld.display.insetBy(dx: 100, dy: 60))]
-                w.serverSpaces[extra] = [FakeHostWorld.desktop]
-                return
-            }
-            w.ownerRead = { [weak w] number, real in
-                guard let w else { return nil }
-                guard number == doc else { return real }
-                if state == "conflict" {
-                    w.ownerRead = nil // even one conflicting read stops this quit
-                    return 900
-                }
-                return nil
-            }
-            if state == "conflict" { return }
-            w.serverExtra = [ServerWindow(number: extra, pid: pid, bounds: FakeHostWorld.display)]
-            w.serverSpaces[extra] = [FakeHostWorld.desktop]
-        }
-        w.onClock = {
-            guard let start = exitStarted, w.clock - start >= 0.08, !w.serverExtra.isEmpty else { return }
-            if state != "missing" { w.ownerRead = nil }
-            if state == "separate surface" { return }
-            if state == "surface gone", w.clock - start < 0.25 { return }
-            if state == "delayed inventory" {
-                if w.clock - start < 0.4 { return }
-                w.orderedOut.remove(doc)
-            }
-            if state == "prompt" { w.sheetOn[doc] = extra + 1 }
-            if state == "reused" { w.apps[pid]?.launchedAt = 2_000_001 }
-            if state == "second document" {
-                w.wins[extra + 1] = .init(pid: pid, spaces: [FakeHostWorld.desktop])
-                w.apps[pid]?.windows.append(extra + 1)
-            }
-            w.serverExtra.removeAll()
-            w.serverSpaces[extra] = nil
-        }
-        hostRun { await e.quitAll() }
-        w.onCall = nil
-        w.onClock = nil
-        w.ownerRead = nil
-        w.unreadablePrompt = nil
-        let shouldQuit = ["returns", "delayed desktop", "delayed inventory", "surface gone", "late prompt read"].contains(state)
-        let limit = ["separate surface", "persistent unknown"].contains(state) ? e.options.tileMoveWait + e.options.closeWait + 0.5 : 1.5
-        check("quit with three native apps and a gap in the middle document's owner (\(state))",
-              (!["late prompt read", "persistent unknown", "late sheet"].contains(state) || missed) &&
-              exitStarted != nil && w.calls.contains("terminate \(pid)") == shouldQuit &&
-              w.calls.filter { $0.hasPrefix("terminate ") }.count == (shouldQuit ? 3 : 2) &&
-              (shouldQuit || !w.calls.contains("close \(doc)")) && w.clock - (exitStarted ?? 0) < limit,
-              "\(w.calls.suffix(16))")
-    }
-    // A row's close: out of sight and the queue let go before the exit surface is waited for (never its `tileMoveWait`
-    // in front of the next item), its app quit only on proof read again just before the quit. "replaced": the document's
-    // window gone, another in its place; "late document": a real one after the proof, before the quit.
-    for scenario in ["vanishes", "stays", "real", "new document", "unreadable", "owner delayed", "owner missing",
-                     "replaced", "late document", "reused pid", "early sheet", "late sheet", "final sheet"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        _ = open(e, notes)
-        guard let h = e.hosts[textEdit.id], let d = h.native?.tile,
-              let selected = e.hosts[notes.id]?.native?.tile else {
-            check("native exit fixture", false)
-            continue
-        }
-        let pid = h.pid, extra = 9912
-        var appeared: Double?
-        func another(_ n: Int) {
-            w.wins[n] = .init(pid: pid, spaces: [FakeHostWorld.desktop], frame: FakeHostWorld.display)
-            w.apps[pid]?.windows.append(n)
-        }
-        w.onCall = { call in
-            guard call == "fullScreen false \(d.document)", appeared == nil else { return }
-            appeared = w.clock
-            if scenario == "real" { another(extra); return }
-            w.serverExtra = [ServerWindow(number: extra, pid: pid, bounds: FakeHostWorld.display)]
-            w.serverSpaces[extra] = [FakeHostWorld.desktop]
-        }
-        var vanished = false, asksAfter = 0
-        w.onClock = {
-            guard let start = appeared else { return }
-            if scenario == "owner delayed", w.clock - start >= 0.19 { w.fail.remove("windowOwner") }
-            guard w.clock - start >= 0.11, !w.serverExtra.isEmpty, scenario != "stays" else { return }
-            w.serverExtra.removeAll()
-            w.serverSpaces.removeValue(forKey: extra)
-            vanished = true
-            if scenario == "new document" { another(extra + 1) }
-            if scenario == "reused pid" { w.apps[pid]?.launchedAt = 100002 }
-            if scenario == "late sheet" { w.sheetOn[d.document] = extra + 2 }
-            if scenario == "replaced" {
-                w.wins[d.document] = nil
-                w.apps[pid]?.windows.removeAll { $0 == d.document }
-                another(extra + 1)
-            }
-            if scenario == "unreadable" { w.fail.insert("ax") }
-            if scenario.hasPrefix("owner ") { w.fail.insert("windowOwner") }
-        }
-        // (The proof's own question read is the first after the surface goes; the close's next step reads again: a real
-        // document from then on comes after the proof, before the quit.)
-        w.onAsking = { window in
-            guard window == d.document, appeared != nil, scenario == "early sheet" || vanished else { return }
-            asksAfter += 1
-            guard asksAfter == 2 else { return }
-            if scenario == "late document" { another(extra + 2) }
-            if scenario == "early sheet" || scenario == "final sheet" { w.sheetOn[window] = extra + 2 }
-        }
-        var answered: Double?, outOfSight = false, background = false, exitingAtAnswer = false
-        hostRun {
-            await e.closeOutOfSight(textEdit.id)
-            answered = w.clock
-            outOfSight = !e.isHosted(textEdit.id)
-            background = e.closingInBackground
-            exitingAtAnswer = e.exitingPids.contains(pid)
-        }
-        hostRun { await e.closesOver() }
-        w.onClock = nil
-        w.onCall = nil
-        w.onAsking = nil
-        w.fail.remove("ax")
-        w.fail.remove("windowOwner")
-        let quit = scenario == "vanishes" || scenario == "owner delayed"
-        let deferred = scenario != "real" && scenario != "early sheet"
-        let pressed = w.calls.contains("close \(d.document)")
-        check("a full-screen exit surface cannot hide a real second document (\(scenario))",
-              appeared != nil && (w.apps[pid] == nil) == quit && w.calls.contains("terminate \(pid)") == quit &&
-              e.shown == notes.id && w.current == selected.source && Array(ui.attached.values) == [selected.source],
-              "\(w.calls.suffix(18))")
-        if scenario.hasSuffix("sheet") {
-            check("a prompt is left unanswered with no close request (\(scenario))", w.sheetOn[d.document] != nil && !pressed && !quit)
-            w.sheetOn[d.document] = nil
-        }
-        check("a full-screen exit surface never holds the queue: out of sight and answered before it could go (\(scenario))",
-              appeared != nil && answered.map { $0 - appeared! < 0.11 } == true && outOfSight && (!deferred || background) &&
-              exitingAtAnswer == deferred && !e.closingInBackground,
-              "answered \(answered.map { $0 - (appeared ?? 0) } ?? -1) out of sight \(outOfSight) background \(background) exiting \(exitingAtAnswer)")
-        if !quit {
-            check("a kept exit surface gives its app back: no exit asked, its document never pressed (\(scenario))",
-                  !e.exitingPids.contains(pid) && w.apps[pid] != nil && !pressed &&
-                  (scenario != "late document" || asksAfter >= 2), "pressed \(pressed) asks \(asksAfter) \(w.calls.suffix(18))")
-        }
-        hostRun { await e.quitAll() }
-    }
-    for fault in ["brief AX loss", "persistent AX loss", "new selection",
-                  "late brief AX loss", "late persistent AX loss", "late new selection"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        _ = open(e, notes)
-        let before = w.current
-        let start = w.calls.count
-        let late = fault.hasPrefix("late ")
-        let lostAt = late ? 3 : 1
-        let external = fault.hasSuffix("new selection")
-        var reads = 0
-        w.onAsking = { _ in
-            reads += 1
-            if reads == lostAt { w.fail.insert("ax") }
-            else if !fault.hasSuffix("persistent AX loss") { w.fail.remove("ax") }
-        }
-        w.onClock = {
-            if external, reads == lostAt { w.current = FakeHostWorld.desktop }
-        }
-        hostRun { await e.show(textEdit.id) }
-        w.onClock = nil
-        w.onAsking = nil
-        w.fail.remove("ax")
-        let moves = w.calls.dropFirst(start).filter { $0.hasPrefix("current ") }
-        if fault.hasSuffix("brief AX loss") {
-            check("one incomplete prompt read recovers (\(fault))", reads == 4 && moves.count == 1 && e.shown == textEdit.id)
-        } else {
-            check("a prompt retry never guesses or undoes a selection (\(fault))",
-                  moves.count == (late ? (external ? 1 : 2) : 0) && e.shown == notes.id && reads == lostAt + (external ? 0 : 1) &&
-                  w.current == (external ? FakeHostWorld.desktop : before), "\(reads) \(moves)")
-        }
-        hostRun { await e.quitAll() }
-    }
-    for fault in ["attach", "refused move", "superseded", "superseded after move", "sheet after move", "already there"] {
-        let (w, e, url) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        _ = open(e, notes)
-        guard let a = e.hosts[textEdit.id]?.native?.tile, let b = e.hosts[notes.id]?.native?.tile else {
-            check("native switch fixture", false)
-            hostRun { await e.quitAll() }
-            continue
-        }
-        let original = ui.attached
-        let start = w.calls.count
-        let stamp = Date(timeIntervalSince1970: 1_000_000)
-        try? FileManager.default.setAttributes([.modificationDate: stamp], ofItemAtPath: url.path)
-        var wanted = true
-        ui.refuseAttach = fault == "attach"
-        if fault == "refused move" { w.fail.insert("setCurrent") }
-        if fault == "superseded" { w.onAsking = { _ in wanted = false } }
-        if fault == "superseded after move" { ui.interrupted = { wanted = false } }
-        if fault == "sheet after move" { ui.interrupted = { w.sheetOn[b.document] = 999 } }
-        if fault == "already there" { w.current = a.source }
-        let result = hostRun {
-            await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow,
-                         marginSpace: FakeHostWorld.marginSpace, wanted: { wanted })
-        }
-        w.onAsking = nil
-        ui.interrupted = nil
-        w.sheetOn[b.document] = nil
-        w.fail.remove("setCurrent")
-        ui.refuseAttach = false
-        let calls = w.calls.dropFirst(start)
-        let moves = calls.filter { $0.hasPrefix("current ") }
-        if fault == "already there" {
-            check("a queued selection follows the arrived app in place",
-                  moves.isEmpty && result == .shown(textEdit.id, placed: true) && e.shown == textEdit.id &&
-                  Array(ui.attached.values) == [a.source], "\(calls)")
-        } else {
-            let expected = fault == "attach" || fault.hasSuffix("after move") ? ["current \(a.source)", "current \(b.source)"] :
-                (fault == "refused move" ? ["current \(a.source)"] : [])
-            let failed: Bool = {
-                if case .failed(let step, _)? = result { return step == (fault.hasPrefix("superseded") ? .superseded : .windowMode) }
-                return false
-            }()
-            check("a failed switch preserves the exact panel and both documents (\(fault))",
-                  failed && moves == expected && w.current == b.source && e.shown == notes.id && ui.attached == original &&
-                  e.hosts[textEdit.id]?.direct == nil && e.hosts[textEdit.id]?.phase == .parked &&
-                  !calls.contains { $0.hasPrefix("fullScreen ") }, "\(String(describing: result)) \(calls)")
-            check("a subsequent selection succeeds (\(fault))", open(e, textEdit) == .shown(textEdit.id, placed: true) &&
-                  w.current == a.source && Array(ui.attached.values) == [a.source])
-        }
-        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
-        check("a warm switch leaves unchanged recovery data on disk (\(fault))", attributes?[.modificationDate] as? Date == stamp)
-        hostRun { await e.quitAll() }
-    }
-    for interruption in ["before", "prompt", "placement", "selection", "panel", "rollback"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        let third = HostTarget.app("test.margin.third")
-        w.installed.insert("test.margin.third")
-        for item in [third, textEdit, notes] {
-            _ = open(e, item)
-            e.confirmNative(item.id, shell: FakeHostWorld.marginWindow,
-                            tab: .init(window: 4, item: item.id.description))
-        }
-        guard let a = e.hosts[textEdit.id]?.native?.tile, let b = e.hosts[notes.id]?.native?.tile,
-              let c = e.hosts[third.id]?.native?.tile else { check("three native guests available", false); continue }
-        var prompts = 0
-        var interruptedAt: Int?
-        func interrupt() {
-            guard interruptedAt == nil else { return }
-            interruptedAt = w.calls.count
-            w.current = c.source
-        }
-        if interruption == "before" { interrupt() }
-        if interruption == "panel" { ui.interrupted = interrupt }
-        if interruption == "selection" { w.beforeSelection = interrupt }
-        if interruption == "rollback" {
-            ui.refuseAttach = true
-            ui.interrupted = { w.beforeSelection = interrupt }
-        }
-        w.onAsking = { window in
-            if window == a.document || window == b.document {
-                prompts += 1
-                if (interruption == "prompt" && prompts == 1) || (interruption == "placement" && prompts == 2) {
-                    interrupt()
-                }
-            }
-        }
-        hostRun { await e.show(textEdit.id) }
-        w.onAsking = nil
-        ui.interrupted = nil
-        ui.refuseAttach = false
-        w.beforeSelection = nil
-        let later = w.calls.dropFirst(interruptedAt ?? 0)
-        check("a third Space wins during \(interruption) without a fallback switch",
-              interruptedAt != nil && w.current == c.source && e.shown != textEdit.id &&
-              !later.contains { $0.hasPrefix("current ") || $0.hasPrefix("activate ") || $0.hasPrefix("frontmost ") } &&
-              w.directMoves == 0, "\(later)")
-        if interruption == "before" || interruption == "prompt" {
-            check("the previous controls survive a cancelled preflight (\(interruption))",
-                  e.shown == notes.id && Array(ui.attached.values) == [b.source])
-        }
-        hostRun { await e.followNativeSelection() }
-        check("the third document receives the controls after \(interruption)",
-              e.shown == third.id && w.current == c.source && Array(ui.attached.values) == [c.source])
-        hostRun { await e.quitAll() }
-    }
-    for focus in ["selected", "other", "unknown", "left", "replaced", "cancelled sheet", "left after cancel"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        _ = open(e, notes)
-        guard let h = e.hosts[textEdit.id], let d = h.native?.tile else {
-            check("native foreground fixture", false)
-            hostRun { await e.quitAll() }
-            continue
-        }
-        let alreadyFront = focus == "cancelled sheet" || focus == "left after cancel"
-        w.front = alreadyFront ? h.pid : nil
-        w.focused[h.pid] = focus == "unknown" || alreadyFront ? nil : (focus == "other" ? 9921 : d.document)
-        let start = w.calls.count
-        w.onFocusedRead = { pid in
-            guard pid == h.pid, w.front == pid else { return }
-            if focus == "left" || focus == "left after cancel" { w.front = 9999 }
-            if focus == "replaced" { w.tileWindow[d.tile] = 9922 }
-        }
-        hostRun { await e.show(textEdit.id) }
-        w.onFocusedRead = nil
-        let calls = w.calls.dropFirst(start)
-        let needed = focus == "other" || focus == "unknown" || focus == "cancelled sheet"
-        check("native activation rechecks the focused window and selection (\(focus))",
-              calls.contains("frontmost \(h.pid)") == !alreadyFront &&
-              calls.contains("activate \(h.pid) \(d.document)") == needed &&
-              (!focus.hasPrefix("left") || w.front == 9999) &&
-              (focus != "replaced" || w.tileWindow[d.tile] == 9922), "\(calls)")
-        w.tileWindow[d.tile] = d.document
-        hostRun { await e.quitAll() }
-    }
-    for interruptAt in ["frontmost", "activate"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        _ = open(e, textEdit)
-        _ = open(e, notes)
-        if let h = e.hosts[textEdit.id], let d = h.native?.tile {
-            let start = w.calls.count
-            w.front = nil
-            let previous = w.activatedAt.count
-            w.raised.removeAll { $0 == d.document }
-            w.onCall = { call in
-                if call.hasPrefix("\(interruptAt) \(h.pid)") { w.tileWindow[d.tile] = 9912 }
-            }
-            hostRun { await e.show(textEdit.id) }
-            w.onCall = nil
-            let recent = w.calls.dropFirst(start)
-            check("a replaced tile cannot be activated after a delayed \(interruptAt) request",
-                  recent.contains("frontmost \(h.pid)") && w.activatedAt.count == previous &&
-                  !w.raised.contains(d.document) && (interruptAt != "frontmost" || w.front != h.pid) &&
-                  recent.contains("activate \(h.pid) \(d.document)") == (interruptAt == "activate"), "\(recent)")
-            w.tileWindow[d.tile] = d.document
-        } else { check("native focus fixture", false) }
-        hostRun { await e.quitAll() }
-    }
-    for change in ["display", "owner", "window", "shell"] {
-        let (w, e, _) = nativePair()
-        _ = open(e, textEdit)
-        guard let d = e.hosts[textEdit.id]?.direct else { check("expected native tile", false); continue }
-        switch change {
-        case "display": w.otherDisplay.insert(d.source)
-        case "owner": w.owner[d.source] = 91
-        case "window": w.tileWindow[d.tile] = 902
-        default: w.tileWindow[d.base] = 903
-        }
-        hostRun { await e.parkShown(why: "test") }
-        check("a changed \(change) blocks native return without hiding or replacing the document",
-              w.directMoves == 1 && e.shownFillsPage && w.hidden.isEmpty && !w.frozen, "\(w.calls)")
-        w.otherDisplay.removeAll()
-        w.owner[d.source] = pid(w, "com.apple.TextEdit")
-        w.tileWindow[d.tile] = d.document
-        w.tileWindow[d.base] = d.shell
-        hostRun { await e.quitAll() }
-        check("a later valid return still works after a changed \(change)", clean(w), "\(w.calls)")
-    }
-    do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.moveLag = 0.05
         _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100,
                                    wanted: { w.directMoves == 0 }) }
         check("a selection superseded during transfer returns only its own tile before any layout write",
-              w.directMoves == 2 && w.directLayoutChanges == 0 && e.shown == nil && !w.frozen &&
+              w.directMoves == 2 && e.shown == nil && !w.frozen &&
               w.tiles[100] == [101] && w.apps.count == 1, "\(w.calls)")
         hostRun { await e.quitAll() }
     }
     do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.moveLag = 0.05
         w.onClock = {
             guard w.directMoves == 1, let tile = w.tiles[100]?.last else { return }
@@ -3741,89 +2646,11 @@ func hostTests() {
         _ = open(e, textEdit)
         w.onClock = nil
         check("a tile changing documents during a move cannot be fitted, moved back or used to quit the app",
-              w.directMoves == 1 && w.directLayoutChanges == 0 && e.shown == nil && !w.frozen &&
+              w.directMoves == 1 && e.shown == nil && !w.frozen &&
               !w.calls.contains { $0.hasPrefix("terminate ") } && w.apps.count == 1, "\(w.calls)")
     }
     do {
-        let (w, e, _) = nativePair()
-        _ = open(e, textEdit)
-        let p = pid(w, "com.apple.TextEdit")
-        hostRun { await e.parkShown(why: "test") }
-        w.appModal[p] = 811
-        hostRun { await e.show(textEdit.id) }
-        check("a parked app with a new prompt cannot replace the page", w.directMoves == 2 &&
-              w.tiles[100] == [101] && !w.frozen && !w.calls.contains("terminate \(p)"), "\(w.calls)")
-        w.appModal[p] = nil
-        hostRun { await e.quitAll() }
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
-        let n = window(w, "com.apple.TextEdit")
-        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
-        let host = e.hosts[textEdit.id]
-        host?.frameChanged = true
-        host?.original = page.insetBy(dx: 100, dy: 50)
-        w.fail.insert("exitFullScreen")
-        hostRun { await e.close(textEdit.id) }
-        check("a borrowed app that acknowledged but ignored exit gets no desktop frame writes",
-              host?.directHome != nil && w.wins[n]?.fullScreen == true && w.apps[p] != nil &&
-              w.calls.contains("fullScreen false \(n)") && !w.calls.contains { $0.hasPrefix("frame \(n) ") } &&
-              !w.calls.contains("terminate \(p)") && !w.frozen, "\(w.calls)")
-    }
-    do {
-        let (w, e, _) = nativePair()
-        let result = open(e, textEdit)
-        let n = window(w, "com.apple.TextEdit")
-        check("an owned full-screen guest occupies the page without a process assignment",
-              e.mode(of: textEdit.id) == .fullScreen && e.shownFillsPage && w.assignments.isEmpty &&
-              w.shows(n) && w.bounds(window: n) == page && w.directMoves == 1, "\(String(describing: result)) \(w.calls)")
-        let changes = w.directLayoutChanges
-        for _ in 0..<6 { e.poll(); hostRun { await w.sleep(0.25) } }
-        hostRun { await e.pageRectChanged(placed(page)) }
-        check("unchanged native layout does no work", w.directLayoutChanges == changes && w.directMoves == 1, "\(w.calls)")
-        let right = CGRect(x: 8, y: 74, width: 1234, height: 900)
-        let drag = e.dragging(true)
-        e.follow(placed(right))
-        hostRun { await w.sleep(0.1) }
-        _ = e.dragging(false)
-        check("live resize positions a native guest with the sidebar on the right and a toolbar",
-              drag && w.bounds(window: n) == right && w.directMoves == 1, "\(w.calls)")
-        hostRun { await e.pageRectChanged(placed(right)) }
-        _ = open(e, notes)
-        let m = window(w, "com.apple.Notes")
-        check("a second native guest reuses the only available slot", w.shows(m) && !w.shows(n) &&
-              w.directMoves == 3 && w.bounds(window: m) == page, "\(w.calls)")
-        hostRun { await e.show(textEdit.id) }
-        check("switching back reuses the original tile without another full-screen request",
-              w.shows(n) && !w.shows(m) && w.bounds(window: n) == page && w.directMoves == 5 &&
-              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
-        hostRun { await e.parkShown(why: "test") }
-        check("parking restores the owner's layout and does not leave an empty Space",
-              w.spacing == CGSize(width: 12, height: 12) && w.reserved(space: 100) == .zero &&
-              w.tiles[100] == [101] && w.tiles.values.allSatisfy { !$0.isEmpty }, "\(w.calls)")
-        hostRun { await e.quitAll() }
-        check("quitting from parked gives all native Spaces back", clean(w) && w.apps.isEmpty, "\(w.calls)")
-    }
-    do {
-        let (w, e, _) = nativePair()
-        _ = open(e, textEdit)
-        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
-        w.fail.insert("AXHidden")
-        _ = open(e, notes)
-        let m = window(w, "com.apple.Notes")
-        check("a native switch never depends on a process hide", !w.shows(n) && w.shows(m) &&
-              w.directMoves == 3 && e.shownFillsPage, "\(w.calls)")
-        w.applyFullScreen(pid: p, window: n, false)
-        hostRun { await e.show(textEdit.id) }
-        check("a guest returned to the desktop can re-enter full screen without relaunching",
-              w.shows(n) && !w.shows(m) && e.shownFillsPage && w.bounds(window: n) == page &&
-              pid(w, "com.apple.TextEdit") == p && w.calls.filter { $0 == "fullScreen true \(n)" }.count == 2, "\(w.calls)")
-        hostRun { await e.quitAll() }
-        check("a re-entered guest leaves no native tile behind", clean(w) && w.apps.isEmpty, "\(w.calls)")
-    }
-    do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         let p = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
         let n = window(w, "com.apple.TextEdit")
         let before = w.bounds(window: n)
@@ -3838,7 +2665,7 @@ func hostTests() {
               w.assignments.isEmpty && w.hidden.isEmpty && !w.calls.contains("terminate \(p)"), "\(w.calls)")
     }
     do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         let p = w.start("com.apple.TextEdit", policy: .regular, windows: 2)
         _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
         check("the card cannot borrow an ambiguous launch", e.hosts.isEmpty && w.assignments.isEmpty &&
@@ -3894,44 +2721,7 @@ func hostTests() {
         }
     }
     do {
-        let (w, e, _) = nativePair()
-        _ = open(e, textEdit)
-        let n = window(w, "com.apple.TextEdit")
-        let p = pid(w, "com.apple.TextEdit")
-        w.appModal[p] = 129
-        hostRun { await e.parkShown(why: "question") }
-        check("native guests retain a modal question", w.shows(n) && e.shownFillsPage && w.directMoves == 1)
-        w.appModal[p] = nil
-        hostRun { await e.parkShown(why: "leaving full screen") }
-        w.marginLeavesFullScreen()
-        let inset = page.insetBy(dx: 80, dy: 60)
-        _ = hostRun { await e.open(app: textEdit, in: placed(inset), marginWindow: 1, marginSpace: 1) }
-        check("the parked guest returns to ordinary placement with a desktop shell",
-              w.shows(n) && w.bounds(window: n) == inset && w.wins[n]?.fullScreen == false && !e.shownFillsPage, "\(w.calls)")
-        w.marginEntersFullScreen()
-        _ = open(e, textEdit)
-        check("returning the shell to full screen restores native placement",
-              w.shows(n) && e.shownFillsPage && w.bounds(window: n) == page && w.apps.count == 1, "\(w.calls)")
-        hostRun { await e.quitAll() }
-    }
-    do {
-        let (w, e, _) = nativePair()
-        _ = open(e, textEdit)
-        let n = window(w, "com.apple.TextEdit")
-        // A display change can remove the shell's Space before the park runs.
-        // AppKit has already returned the document to the desktop in this case.
-        w.applyFullScreen(pid: pid(w, "com.apple.TextEdit"), window: n, false)
-        w.marginLeavesFullScreen()
-        w.tiles[100] = nil
-        hostRun { await e.parkShown(why: "display disconnected") }
-        let inset = page.insetBy(dx: 80, dy: 60)
-        _ = hostRun { await e.open(app: textEdit, in: placed(inset), marginWindow: 1, marginSpace: 1) }
-        check("a verified desktop return outlives the deleted shell Space",
-              w.shows(n) && !e.shownFillsPage && w.bounds(window: n) == inset && w.directMoves == 1, "\(w.calls)")
-        hostRun { await e.quitAll() }
-    }
-    do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.launchesHidden.insert("com.apple.TextEdit")
         w.hiddenFlagStale = true
         w.hiddenBoundsDisappear = true
@@ -3941,7 +2731,7 @@ func hostTests() {
               w.shows(window(w, "com.apple.TextEdit")), "\(w.calls)")
     }
     for late in [true, false] {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.axBusyFor["com.apple.TextEdit"] = 0.40
         if late { w.takesLate.insert("com.apple.TextEdit") }
         _ = open(e, textEdit)
@@ -3951,7 +2741,7 @@ func hostTests() {
               w.calls.filter { $0 == "fullScreen true \(n)" }.count == (late ? 1 : 2), "\(w.calls)")
     }
     do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.staged = true
         w.stageMember = 0.32
         w.stageEnter = 0.32
@@ -3960,96 +2750,8 @@ func hostTests() {
         check("membership and tile identity must both arrive before transfer", w.shows(n) && e.shownFillsPage &&
               w.bounds(window: n) == page && w.directMoves == 1 && w.clock >= 0.32, "\(w.calls)")
     }
-    for scenario in ["late launch", "late entry", "late twice", "sheet on retry", "lost cover", "unknown", "moved"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        let n = w.nextWindow
-        var reads = 0
-        w.unreadablePrompt = { number in
-            guard number == n, w.frozen, let window = w.wins[n],
-                  window.fullScreen == (scenario == "late entry") else { return false }
-            reads += 1
-            if reads == 1 {
-                if scenario == "lost cover" { w.frozen = false }
-                if scenario == "moved" { w.current = 999 }
-                return true
-            }
-            if scenario == "sheet on retry" { w.sheetOn[n] = 939 }
-            return scenario == "unknown" || (scenario == "late twice" && reads == 2)
-        }
-        _ = open(e, textEdit)
-        let shouldOpen = scenario.hasPrefix("late")
-        let asks = w.calls.filter { $0 == "fullScreen true \(n)" }.count
-        check("check a missing fresh launch prompt without repeating the full-screen action (\(scenario))",
-              reads > 0 && (shouldOpen ? (e.shownFillsPage && e.hosts[textEdit.id]?.native != nil && asks == 1) : asks == 0),
-              "reads \(reads), \(w.calls)")
-        w.unreadablePrompt = nil
-        w.sheetOn[n] = nil
-        hostRun { await e.quitAll() }
-    }
-    for scenario in ["automatic", "manual", "no jump", "refused", "different Space", "before move", "prompt",
-                     "late focus", "lost focus", "moved after focus", "late prompt", "new input"] {
-        let (w, e, _) = nativePair()
-        let ui = Interface()
-        ui.connect(w, e)
-        e.hidesFromDock = { false }
-        w.dockFullScreen = ["com.apple.TextEdit"]
-        w.frontShowsDesktop = scenario == "automatic"
-        w.currentOnlyFullScreen = true
-        w.jumpOnFullScreen = scenario != "no jump"
-        if scenario == "before move" { w.beforeSelection = { w.current = 999 } }
-        if scenario == "new input" { w.beforeSelection = { w.inputInterrupted = true } }
-        if scenario == "refused" { w.fail.insert("fullScreen") }
-        let n = w.nextWindow
-        w.onCall = { call in
-            if call == "fullScreen true \(n)", scenario == "different Space" { w.current = 999 }
-        }
-        if scenario == "prompt" {
-            w.onAsking = { number in
-                if number == n, w.current == FakeHostWorld.desktop { w.sheetOn[n] = 9123 }
-            }
-        }
-        var interrupted: Double?
-        if ["late focus", "lost focus", "moved after focus", "late prompt"].contains(scenario) {
-            w.onAsking = { number in
-                guard number == n, w.current == FakeHostWorld.desktop, interrupted == nil,
-                      w.front == w.wins[n]?.pid else { return }
-                interrupted = w.clock
-                w.front = 90210
-            }
-            w.onClock = {
-                guard let start = interrupted, w.clock - start >= 0.04, w.front == 90210 else { return }
-                if scenario == "moved after focus" { w.current = 999 }
-                if scenario == "late prompt" { w.sheetOn[n] = 9123 }
-                if scenario != "lost focus" { w.front = w.wins[n]?.pid }
-            }
-        }
-        _ = open(e, textEdit)
-        w.onCall = nil
-        w.onClock = nil
-        let count = w.calls.filter { $0 == "fullScreen true \(n)" }.count
-        let ready = e.shownFillsPage && w.shows(n) && e.hosts[textEdit.id]?.native != nil
-        let ok: Bool
-        switch scenario {
-        case "refused": ok = w.current == FakeHostWorld.marginSpace && count == 1
-        case "different Space": ok = w.current == 999 && count == 1
-        case "before move": ok = w.current == 999 && count == 0
-        case "new input": ok = w.inputInterrupted && w.frontedApps.isEmpty && count == 0
-        case "prompt": ok = count == 0
-        case "moved after focus": ok = interrupted != nil && w.current == 999 && count == 0
-        case "lost focus", "late prompt": ok = interrupted != nil && count == 0
-        case "late focus": ok = interrupted != nil && ready && count == 1
-        default: ok = ready && count == 1
-        }
-        check("regular launch: foreground the new app under cover (\(scenario))", ok && !w.frozen, "\(w.calls)")
-        w.onAsking = nil
-        w.beforeSelection = nil
-        w.sheetOn[n] = nil
-        hostRun { await e.quitAll() }
-    }
     for signal in ["AX", "Space", "unknown"] {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.staged = true
         w.stageList = signal == "Space" ? 0.2 : 1.9
         w.stageMember = 2
@@ -4062,37 +2764,8 @@ func hostTests() {
               w.shows(n) && w.clock >= 2 && w.directMoves == 1 && w.assignments.isEmpty &&
               w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
     }
-    for failed in ["move", "layout"] {
-        let (w, e, _) = nativePair()
-        if failed == "move" { w.moveRefused = true } else { w.fail.insert("directFit") }
-        let fallback = CGRect(origin: page.origin, size: CGSize(width: page.width, height: page.height - 103))
-        if failed == "layout" { w.maxSize["com.apple.TextEdit"] = fallback.size }
-        _ = open(e, textEdit)
-        let n = window(w, "com.apple.TextEdit")
-        check("a refused native \(failed) rolls back before the normal window is placed",
-              e.mode(of: textEdit.id) == .window && w.shows(n) && w.bounds(window: n) == (failed == "layout" ? fallback : page) &&
-              w.tiles[100] == [101] && w.spacing.width == 12 && w.reserved(space: 100) == .zero && !w.frozen, "\(w.calls)")
-        w.moveRefused = false
-        w.fail.remove("directFit")
-        hostRun { await e.pageRectChanged(placed(page)) }
-        e.poll()
-        check("geometry and reconciliation never retry a refused \(failed)", !e.shownFillsPage &&
-              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
-        hostRun { await e.parkShown(why: "switch away") }
-        hostRun { await e.show(textEdit.id) }
-        check("selecting the same window can recover a failed \(failed)", e.shownFillsPage &&
-              w.shows(n) && w.bounds(window: n) == page && w.calls.filter { $0 == "fullScreen true \(n)" }.count == 2 &&
-              w.apps.count == 1 && !w.frozen, "\(w.calls)")
-        let original = e.hosts[textEdit.id]?.original
-        let p = pid(w, "com.apple.TextEdit")
-        w.apps[p]?.refusesQuit = true
-        hostRun { await e.quitAll() }
-        check("recovered \(failed) releases its native Space and restores the document",
-              clean(w) && original != nil && w.bounds(window: n) == original &&
-              w.spaces(window: n) == [1] && w.wins[n]?.fullScreen == false, "\(w.calls)")
-    }
     for permanent in [false, true] {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         // Accept the request without actually entering full screen. A window
         // that requires the active Space can succeed once placed in Margin.
         if permanent { w.fail.insert("fullScreen") } else { w.currentOnlyFullScreen = true }
@@ -4111,7 +2784,7 @@ func hostTests() {
         check("a retried request cleans up (permanent refusal \(permanent))", clean(w), "\(w.calls)")
     }
     for blocked in ["document", "question", "freeze", "another Space", "user frame", "outside open"] {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.moveRefused = true
         _ = open(e, textEdit)
         let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
@@ -4133,36 +2806,8 @@ func hostTests() {
               w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1 &&
               w.assignments.count == moves && !w.calls.contains("terminate \(p)"), "\(w.calls)")
     }
-    for replacing in [false, true] {
-        let (w, e, _) = nativePair()
-        w.fixedSize["com.apple.TextEdit"] = CGSize(width: 480, height: 632)
-        w.notFullScreen.insert("com.apple.TextEdit")
-        w.frontShowsDesktop = true
-        if replacing {
-            w.fail.insert("assignNoOp")
-            w.onClock = {
-                guard w.now() >= 1.4, let p = w.apps.values.first?.pid, let n = w.apps[p]?.windows.first else { return }
-                w.onClock = nil
-                w.closeWindow(n)
-                let document = w.nextWindow
-                w.nextWindow += 1
-                w.wins[document] = FakeHostWorld.Win(pid: p, spaces: [1])
-                w.apps[p]?.windows.append(document)
-            }
-        } else {
-            w.assignAfterActivation = true
-        }
-        let result = open(e, textEdit)
-        w.onClock = nil
-        let n = window(w, "com.apple.TextEdit")
-        check("a fixed chooser can finish its first placement after activation or hand off to its document (replacement \(replacing))",
-              result == .shown(textEdit.id, placed: true) && w.shows(n) && w.current == 100 &&
-              e.shownFillsPage == replacing && w.assignments.count == 2 && !w.frozen &&
-              w.calls.filter { $0 == "launch com.apple.TextEdit" }.count == 1, "\(String(describing: result)) \(w.calls)")
-        hostRun { await e.quitAll() }
-    }
     for hasOtherDocument in [false, true] {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.dockFullScreen = ["com.apple.Notes"]
         w.coldDockOnly = w.dockFullScreen
         w.appVersions["com.apple.Notes"] = "4.12 (2700)"
@@ -4189,20 +2834,20 @@ func hostTests() {
         hostRun { await e.quitAll() }
     }
     do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.restoredFullScreen.insert("com.apple.TextEdit")
         _ = open(e, textEdit)
         let n = window(w, "com.apple.TextEdit")
         check("a restored owned tile is reused", w.shows(n) && e.shownFillsPage && !w.calls.contains("fullScreen true \(n)"), "\(w.calls)")
     }
     do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.tiles[100] = [101, 202]
         _ = open(e, textEdit)
         check("a split somebody else owns is never changed", w.directMoves == 0 && w.tiles[100] == [101, 202] && w.reserves.isEmpty, "\(w.calls)")
     }
     do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.notFullScreen.insert("com.apple.TextEdit")
         w.fixedSize["com.apple.TextEdit"] = CGSize(width: 320, height: 240)
         _ = open(e, textEdit)
@@ -4522,7 +3167,7 @@ func hostTests() {
         }
     }
     do {
-        let (w, e, _) = nativePair()
+        let (w, e, _) = groupedTriple()
         w.launchWindows = 0
         let copy = FakeSafariCopy(w) { pid(w, safariIdentifier) }
         copy.wire(e)

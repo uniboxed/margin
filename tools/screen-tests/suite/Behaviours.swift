@@ -371,7 +371,7 @@ extension Runner {
     gate(label)
     let line = front()
     guard let current = documentSpace else {
-      guard word(line, "documentSpace") == "0", word(line, "page") == "shown",
+      guard word(line, "page") == "shown",
             let document = documentWindow, spacesOf(document) == [marginSpace] else {
         return step(label, false, "could not verify the shared-Space host")
       }

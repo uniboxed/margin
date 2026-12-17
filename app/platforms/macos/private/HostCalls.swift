@@ -415,13 +415,6 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         return true
     }
 
-    func sizeBase(_ tile: UInt64, to size: CGSize) -> Bool {
-        guard hasDirectTiles, tile > 0, size.width.isFinite, size.height.isFinite,
-              size.width > 0, size.height > 0, let sizeTile else { return false }
-        sizeTile(tile, size)
-        return true
-    }
-
     // A Space's tiles, in its layout's order (a full-screen Space's: its windows' tiles, the first its owner's). Nil: unread.
     func tiles(of space: UInt64) -> [UInt64]? {
         guard space > 0, let cid = connection(), let copyTileSpaces,
