@@ -235,6 +235,18 @@ enum MarginWindowGeometry {
 
     static func inDragRegion(_ p: CGPoint, _ regions: [CGRect]) -> Bool { regions.contains { $0.contains(p) } }
 
+    // The interface's height on a notched display, where the safe inset can drift a point from the window (top left
+    // frames): the window's own when the display's area under the inset is a point off it, else the area hosting
+    // pinned when a point off that, else the area as it is.
+    static func interfaceHeight(area: CGRect, own: CGRect, pinned: CGRect?) -> CGFloat {
+        func pointOff(_ a: CGRect, _ b: CGRect) -> Bool {
+            a.minX == b.minX && a.maxY == b.maxY && a.width == b.width && abs(a.height - b.height) <= 1
+        }
+        if pointOff(area, own) { return own.height }
+        if let pinned, pointOff(area, pinned) { return pinned.height }
+        return area.height
+    }
+
     // A display's full-screen layout area (top left): its frame below the camera housing, where a full-screen
     // window (Margin's, and a hosted window's in its own Space) is laid out.
     static func fullScreenArea(_ screen: NSScreen) -> CGRect {

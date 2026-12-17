@@ -186,6 +186,23 @@ func marginWindowTests() {
     // The window moved: the same layout, the area moves with it.
     let moved = MarginWindowGeometry.content(of: CGRect(x: 300, y: 17, width: 1200, height: 800), mainHeight: main)
     check("hosted: the window moved: the area follows it", MarginWindowGeometry.pageRect(layout: sidebar, content: moved) == CGRect(x: 560, y: 308, width: 932, height: 784))
+    // A notched display whose safe inset drifted a point from the window (the real Mac, 2026-12-17 18:05: the area
+    // under the inset 1074, the window 1073, hosting's pinned area 1073): the window's own height, so the panel, its
+    // web view and the page's measure agree with the content.
+    let notch = { (h: CGFloat) in CGRect(x: 0, y: 1107 - h, width: 1710, height: h) } // (top left: its bottom at 1107)
+    check("hosted: a notched display's inset a point off the window: the window's own height, whatever was pinned",
+          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1073), pinned: notch(1073)) == 1073 &&
+          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1073), pinned: nil) == 1073 &&
+          MarginWindowGeometry.interfaceHeight(area: notch(1073), own: notch(1074), pinned: notch(1073)) == 1074)
+    check("hosted: the window not a point off it (a transition, a split half): the pinned area a point off, else the area",
+          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: notch(1073)) == 1073 &&
+          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: nil) == 1074 &&
+          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: CGRect(x: 0, y: 34, width: 855, height: 1073), pinned: nil) == 1074 &&
+          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: notch(1040)) == 1074)
+    let measured1074 = layout(300, 40, 8, 8, w: 1710, h: 1074)
+    check("hosted: a page measured at 1074 has no area in 1073 of content (why the panel must follow the window)",
+          MarginWindowGeometry.pageRect(layout: measured1074, content: notch(1073)) == nil &&
+          MarginWindowGeometry.pageRect(layout: measured1074, content: notch(1074)) != nil)
 
     // ---- where the pointer goes through to the window behind ----
     let palette = CGRect(x: 400, y: 100, width: 500, height: 300) // the palette, over the page (in the content)

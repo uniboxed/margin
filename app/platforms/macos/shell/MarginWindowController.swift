@@ -757,16 +757,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard hosting || options.singleSpace, isFullScreen, usesDirectLayout, let screen = window.screen else { return window.frame }
         var frame = screen.frame
         frame.size.height -= screen.safeAreaInsets.top
-        // The safe inset can drift by a point when the active Space changes
-        // on a notched display. Keep the original window's measurement until
-        // the display or its resolution changes.
-        if let display = hostDisplay {
-            let current = MarginWindowGeometry.content(of: frame)
-            if current.minX == display.minX, current.maxY == display.maxY,
-               current.width == display.width, abs(current.height - display.height) <= 1 {
-                frame.size.height = display.height
-            }
-        }
+        // The safe inset can drift by a point when the active Space changes on a notched display: the window's own
+        // measurement kept, else the one hosting pinned, until the display or its resolution changes. The window's own
+        // first: the panel, so its web view and the page's measure, follow this frame, and the page area is only had
+        // when the page measured the content's size. Moved to the notched built-in display, the inset said 1074 while
+        // the window was 1073 (the real Mac, 2026-12-17 18:05): the panel kept 1074 from before hosting, hosting then
+        // pinned 1073, and every open found no page area.
+        frame.size.height = MarginWindowGeometry.interfaceHeight(area: MarginWindowGeometry.content(of: frame),
+                                                                 own: MarginWindowGeometry.content(of: window.frame),
+                                                                 pinned: hostDisplay)
         return frame
     }
     private let supportsDirectLayout = HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
@@ -805,12 +804,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 hostDisplay = display ?? contentFrame
             }
             Diagnostics.note("Margin's window \(id): hosting in its page area\(hostDisplay.map { " (the display's full-screen area \(Int($0.width))×\(Int($0.height)))" } ?? "")")
+            fitPanel("hosting")
         } else {
             // (What it hosted and its loaders forgotten by the core.)
             sayHostedFrame()
             if hadVisible { visibleHosts = []; sayHostedFrames() }
             setPageMinimum(nil)
             hostDisplay = nil
+            fitPanel("hosting nothing")
             Diagnostics.note("Margin's window \(id): hosting nothing: its launcher in the page area again")
         }
         pushLayout(PageCore.pushMessage(.pageHosted, on: on))
@@ -2273,11 +2274,24 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         displaySeen = d // (its first look acted on too: the engine takes a display it has already as nothing)
         Diagnostics.note("Margin's window \(id): \(why) (its display \(Int(d.width))×\(Int(d.height)))")
         syncBackdrop(why)
+        fitPanel(why)
         owner?.onDisplay?(self, d) // (the engine first: Margin's own tile for the new display)
         updatePage()
         if hosting { owner?.onPageRect?(self, window.pageRect) }
     }
     func windowDidChangeScreen(_ notification: Notification) { displayChanged("its window moved to another display") }
+    // The panel (its web view with it) at the interface's frame when that changed with no resize of the window: hosting
+    // on or off (its display's area pinned or let go), its display changed. Its page measures again at the new size.
+    private func fitPanel(_ why: String) {
+        guard !isClosed else { return }
+        let frame = interfaceFrame
+        guard panel.frame != frame else { return }
+        let was = panel.frame.size
+        panel.setFrame(frame, display: true)
+        if pageOut, let content = panel.contentView, webView.frame != content.bounds { webView.frame = content.bounds }
+        Diagnostics.note("Margin's window \(id): its page's panel fitted to \(Int(frame.width))×\(Int(frame.height)) (was \(Int(was.width))×\(Int(was.height)), \(why))")
+        remeasure()
+    }
 
     func windowDidResize(_ notification: Notification) {
         if (enteringFirst || revealing) && panel.frame.size != window.frame.size { revealMark = nil }
