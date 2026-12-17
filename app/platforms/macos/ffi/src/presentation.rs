@@ -125,6 +125,21 @@ pub unsafe extern "C" fn margin_presentations_confirm(
 /// # Safety
 /// Null or a live coordinator used by one thread at a time.
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_presentations_reject_and_restore(
+    core: *mut Presentations,
+    at: Destination,
+    pending: Ticket,
+    previous: Ticket,
+    observed: Guest,
+    generation: u64,
+) -> bool {
+    // SAFETY: the caller serializes access.
+    unsafe { core.as_mut() }.is_some_and(|p| p.reject_and_restore(at, pending, previous, observed, generation))
+}
+
+/// # Safety
+/// Null or a live coordinator used by one thread at a time.
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_presentations_retire(
     core: *mut Presentations,
     at: Destination,
@@ -137,6 +152,26 @@ pub unsafe extern "C" fn margin_presentations_retire(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_refused_request_can_repaint_once_without_changing_focus() {
+        // SAFETY: serial calls on the live coordinator or null.
+        unsafe {
+            let core = margin_presentations_new();
+            let at = Destination { lifetime: margin_presentations_open(core), pane: 0 };
+            let guest = Guest { launch: 5, pid: 6, window: 7 };
+            let generation = margin_presentations_claim(core, at, guest);
+            let shown = margin_presentations_reserve(core, at, guest);
+            assert!(margin_presentations_confirm(core, at, shown, guest));
+            let pending = margin_presentations_reserve(core, at, Guest { window: 8, ..guest });
+            let reject = |p| margin_presentations_reject_and_restore(p, at, pending, shown, guest, generation);
+            assert!(!reject(std::ptr::null_mut()));
+            assert!(reject(core));
+            assert!(!reject(core));
+            assert!(margin_presentations_retire(core, at, shown));
+            margin_presentations_free(core);
+        }
+    }
 
     #[test]
     fn claims_outlive_requests_and_reject_stale_releases() {

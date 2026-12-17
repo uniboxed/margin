@@ -2,6 +2,17 @@
 // if this one was killed), and the restore that puts it all back: on every exit, signal, watchdog or gate stop.
 import AppKit
 
+struct NativeLaunch: Codable, Equatable {
+  let pid: pid_t
+  let started: Date
+
+  init?(_ app: NSRunningApplication) {
+    guard let date = app.launchDate, !app.isTerminated else { return nil }
+    pid = app.processIdentifier
+    started = date
+  }
+}
+
 struct Before: Codable {
   var part = ""
   var marginPath: String?        // Margin's bundle if it was running (opened again, in the background, after)
@@ -12,11 +23,14 @@ struct Before: Codable {
   var display: String?
   var pointer: [Double]?
   var mcCount = 0
+  var initialDisplaySpaces: [String: UInt64]?
   var originalSpaces: Set<UInt64>? // absent in older state files
   var safariPid: Int32?
   var copyDomains: [String: Data] = [:] // a copy's own defaults, if it had any (exported)
   var docked: Data?              // Margin's docked.json (the hosting core's docked.rs) as it was (nil: none): a copy given its Dock icon is remembered there
   var realApps: [RealAppRecord] = []
+  var nativeRequests: Set<String>?
+  var nativeLaunches: [String: NativeLaunch]?
   var startedAt = Date().timeIntervalSince1970
 }
 nonisolated(unsafe) var before = Before()
@@ -33,6 +47,10 @@ func loadState() -> Before? { FileManager.default.contents(atPath: statePath).fl
 func recordBefore(part: String, built: String, realApps apps: [RealApp]) {
   var b = Before()
   b.part = part
+  if part == "real-native" {
+    b.nativeRequests = []
+    b.nativeLaunches = [:]
+  }
   b.builtMargin = built
   b.marginPath = personsMargin()?.bundleURL?.path
   for k in marginKeys { b.marginDefaults[k] = defaultsRead(marginId, k) }
@@ -42,12 +60,14 @@ func recordBefore(part: String, built: String, realApps apps: [RealApp]) {
   b.pointer = CGEvent(source: nil).map { [Double($0.location.x), Double($0.location.y)] }
   b.mcCount = mc().count
   b.originalSpaces = userSpaces()
+  if part == "real-native" { b.initialDisplaySpaces = currentSelections() }
   b.safariPid = app("com.apple.Safari")?.processIdentifier
-  for c in copies {
+  for c in copies where apps.isEmpty {
     let text = sh("/usr/bin/defaults", ["export", c.id, "-"])
     if let d = text.data(using: .utf8), let p = try? PropertyListSerialization.propertyList(from: d, format: nil) as? [String: Any], !p.isEmpty { b.copyDomains[c.id] = d }
   }
-  b.realApps = apps.map(record)
+  // defaults export on a protected app can block on a privacy prompt.
+  b.realApps = apps.map { record($0, readPreferences: part != "real-native") }
   b.docked = FileManager.default.contents(atPath: dockedPath)
   before = b
   saveState()
@@ -67,10 +87,15 @@ func backHome(_ why: String) {
   log("  the Space the run started on (\(before.home)) \(active(cid) == before.home ? "is current again" : "could NOT be made current again (now \(active(cid)))") (\(why))")
 }
 // Items this run added for the person's apps: removed only for apps that had none before.
-func forgettable() -> [String] { before.realApps.filter { $0.libraryItems == 0 }.map(\.bundle) }
+func forgettable() -> [String] {
+  before.realApps.filter {
+    $0.libraryItems == 0 && (before.part != "real-native" || before.nativeRequests?.contains($0.bundle) == true)
+  }.map(\.bundle)
+}
+var testCopies: [Copy] { before.realApps.isEmpty ? copies : [] }
 func forgetTestItems() {
   // (One app per notification: one item list per ask, its own line in Margin's log.)
-  for id in copies.map(\.id) + forgettable() { hook(["forget": "test", "apps": id]); spin(0.4) }
+  for id in testCopies.map(\.id) + forgettable() { hook(["forget": "test", "apps": id]); spin(0.4) }
   spin(1.0)
 }
 
@@ -81,20 +106,20 @@ func restore(_ why: String) {
   if app(marginId) != nil { forgetTestItems() }
   // (A part that quits Margin as a step (the real apps', panes-active's) leaves the test copies' items too: Margin opened
   // again in the background to remove them, or the next part's Margin finds them, a copy's split shown for another's host.)
-  else if !forgettable().isEmpty || copies.contains(where: { libraryItems($0.id) > 0 }), defaultsRead(marginId, "MarginDevHooks") == "1", FileManager.default.fileExists(atPath: before.builtMargin) {
+  else if !forgettable().isEmpty || testCopies.contains(where: { libraryItems($0.id) > 0 }), defaultsRead(marginId, "MarginDevHooks") == "1", FileManager.default.fileExists(atPath: before.builtMargin) {
     // (Opened again in the background only to remove the items the run added.)
     sh("/usr/bin/open", ["-g", before.builtMargin, "--args", "--background"])
     if spin(10, { app(marginId) != nil }) { spin(4); forgetTestItems() }
   }
   if !allMargins().isEmpty { quitAllMargins(); log("  Margin quit: \(allMargins().isEmpty) (every instance)") }
   spin(3)
-  for c in copies { if let p = app(c.id), axFullScreen(p.processIdentifier) == true { _ = setAXFullScreen(p.processIdentifier, false); spin(4) { axFullScreen(p.processIdentifier) != true } } }
-  releaseModifiers()
-  for c in copies { if let p = app(c.id) { log("  \(c.id) still running: quitting it"); p.terminate(); spin(5) { p.isTerminated }; if !p.isTerminated { p.forceTerminate() } } }
-  removeCopies()
+  for c in testCopies { if let p = app(c.id), axFullScreen(p.processIdentifier) == true { _ = setAXFullScreen(p.processIdentifier, false); spin(4) { axFullScreen(p.processIdentifier) != true } } }
+  if before.realApps.isEmpty { releaseModifiers() }
+  for c in testCopies { if let p = app(c.id) { log("  \(c.id) still running: quitting it"); p.terminate(); spin(5) { p.isTerminated }; if !p.isTerminated { p.forceTerminate() } } }
+  if !testCopies.isEmpty { removeCopies() }
   // (Margin quit by now: its docked.json as it was, so what a copy taught it never outlives the run.)
   if let d = before.docked { FileManager.default.createFile(atPath: dockedPath, contents: d) } else { try? FileManager.default.removeItem(atPath: dockedPath) }
-  for c in copies {
+  for c in testCopies {
     sh("/usr/bin/defaults", ["delete", c.id])
     if let d = before.copyDomains[c.id] { sh("/usr/bin/defaults", ["import", c.id, "-"], input: d) }
   }
@@ -102,18 +127,24 @@ func restore(_ why: String) {
   var notBack: [String] = []
   for r in before.realApps where !r.wasRunning {
     if let p = app(r.bundle) {
+      if before.part == "real-native" {
+        guard let launch = before.nativeLaunches?[r.bundle], NativeLaunch(p) == launch else {
+          notBack.append("\(r.name) has no matching test launch. Left running.")
+          continue
+        }
+      }
       p.terminate()
       if !spin(15, { p.isTerminated }) { notBack.append("\(r.name) wasn't running before and didn't quit when asked (left running)") }
     }
   }
-  for r in before.realApps { notBack += putBackPrefs(r) }
+  for r in before.realApps where before.part != "real-native" || r.prefs != nil { notBack += putBackPrefs(r) }
   for k in marginKeys { defaultsPut(marginId, k, before.marginDefaults[k] ?? "") }
   let theme = before.themeSettings.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) } as CFPropertyList?
   CFPreferencesSetAppValue(themeKey as CFString, theme, marginId as CFString)
   CFPreferencesAppSynchronize(marginId as CFString)
   if let was = before.marginPath { sh("/usr/bin/open", ["-g", was, "--args", "--background"]); spin(3) { app(marginId) != nil } }
   backHome("after Margin")
-  if let p = before.pointer, p.count == 2 { CGWarpMouseCursorPosition(CGPoint(x: p[0], y: p[1])) }
+  if before.realApps.isEmpty, let p = before.pointer, p.count == 2 { CGWarpMouseCursorPosition(CGPoint(x: p[0], y: p[1])) }
   let held = modsHeld()
   var after = mc()
   if let original = before.originalSpaces, !original.isEmpty {
@@ -140,6 +171,14 @@ func restore(_ why: String) {
   log("  Margin \(app(marginId) == nil ? "not running" : "running")\(before.marginPath == nil ? " (it wasn't before)" : " (opened again in the background)"); Space \(active(cid)) (was \(before.home)); Mission Control \(after.count) Spaces (before \(before.mcCount)); ownerless full-screen Spaces: \(after.filter { $0.contains("/t4") && $0.hasSuffix("/pid-") })")
   for r in before.realApps { let now = app(r.bundle); log("  \(r.name): \(r.wasRunning ? "was running" : "wasn't running"), now \(now == nil ? "not running" : "running (pid \(now!.processIdentifier)\(r.pid == now!.processIdentifier ? ", the same" : ", ANOTHER"))")") }
   for line in notBack { log("  NOT PUT BACK: \(line)") }
+  if before.part == "real-native" {
+    let clean = before.initialDisplaySpaces != nil && currentSelections() == before.initialDisplaySpaces &&
+      allMargins().isEmpty && notBack.isEmpty && active(cid) == before.home &&
+      before.realApps.allSatisfy { app($0.bundle) == nil && libraryItems($0.bundle) == $0.libraryItems } &&
+      before.originalSpaces == userSpaces() && app("com.apple.Safari")?.processIdentifier == before.safariPid
+    if !clean { cleanupFailed = true }
+    step("native cleanup", clean, "test processes, library records, Spaces and Safari checked")
+  }
   for r in before.realApps where r.libraryItems > 0 { if libraryItems(r.bundle) > r.libraryItems { log("  NOT PUT BACK: \(r.name) has \(libraryItems(r.bundle) - r.libraryItems) more item(s) in Margin's library than before (it had its own: remove the new one by hand)") } }
   // Margin's own lines of the run (numbers and ids only).
   for l in marginLog().filter({ $0.contains("host:") || $0.contains("Margin's window") || $0.contains("hosted:") || $0.contains("dev hook") }).suffix(150) {

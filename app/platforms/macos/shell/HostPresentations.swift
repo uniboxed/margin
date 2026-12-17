@@ -66,6 +66,30 @@ nonisolated final class HostPresentations: @unchecked Sendable {
             return true
         }
 
+        // Different coordinators can issue identical numbers. Compare the
+        // coordinator and destination before forwarding a generation.
+        private func sharesPane(with resident: Resident) -> Bool {
+            owner === resident.owner && destination.lifetime == resident.destination.lifetime &&
+                destination.pane == resident.destination.pane
+        }
+
+        mutating func resizeShown(_ resident: Resident) -> Bool {
+            guard sharesPane(with: resident) else { return false }
+            let next = owner.lock.withLock {
+                margin_presentations_resize_shown(owner.core, destination, ticket, resident.guest, resident.generation)
+            }
+            guard next.request != 0 else { return false }
+            ticket = next
+            return true
+        }
+
+        func canDetach(_ resident: Resident) -> Bool {
+            guard sharesPane(with: resident) else { return false }
+            return owner.lock.withLock {
+                margin_presentations_can_detach(owner.core, destination, resident.guest, resident.generation, ticket)
+            }
+        }
+
         func confirm(_ guest: MarginGuest) -> Bool {
             owner.lock.withLock { margin_presentations_confirm(owner.core, destination, ticket, guest) }
         }

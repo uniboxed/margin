@@ -70,6 +70,16 @@ pub struct MarginEdges {
     pub bottom: f64,
 }
 
+/// Insets, spacing and both leading tile orders in a full-screen group.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct MarginGroupLayout {
+    pub reserved: MarginEdges,
+    pub spacing: f64,
+    pub base_first_x: f64,
+    pub guest_first_x: f64,
+}
+
 /// Where a hosted window goes (host/layout.rs `Placement`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -187,6 +197,36 @@ pub unsafe extern "C" fn margin_layout_plan(p: *const MarginPlacement, out: *mut
         }
         None => false,
     }
+}
+
+/// A full-screen group's layout. No output on refusal.
+///
+/// # Safety
+/// `p` readable, `out` writable (either null returns false).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_layout_group(
+    p: *const MarginPlacement,
+    guests: u32,
+    base: f64,
+    out: *mut MarginGroupLayout,
+) -> bool {
+    if p.is_null() || out.is_null() {
+        return false;
+    }
+    // SAFETY: the contract above.
+    let p: Placement = unsafe { *p }.into();
+    let Some(g) = layout::group(&p, guests, base) else { return false };
+    let e = g.reserved;
+    // SAFETY: out writable.
+    unsafe {
+        *out = MarginGroupLayout {
+            reserved: MarginEdges { left: e.left, right: e.right, top: e.top, bottom: e.bottom },
+            spacing: g.spacing,
+            base_first_x: g.base_first_x,
+            guest_first_x: g.guest_first_x,
+        };
+    }
+    true
 }
 
 /// A hosted window's tile rect in Margin's Space (host/layout.rs `tile`). False: none.
@@ -465,6 +505,15 @@ mod tests {
         };
         let (mut edges, mut home, mut tile) = (MarginEdges::default(), MarginRect::default(), MarginRect::default());
         unsafe {
+            let mut g = MarginGroupLayout::default();
+            assert!(margin_layout_group(&p, 5, 48.0, &mut g));
+            let saved = g;
+            assert_eq!(g.reserved, MarginEdges { left: 248.0, right: 200.0, top: 8.0, bottom: 8.0 });
+            assert_eq!((g.spacing, g.base_first_x, g.guest_first_x), (-48.0, 296.0, 1504.0));
+            assert!(!margin_layout_group(&p, 0, 48.0, &mut g));
+            assert!(!margin_layout_group(std::ptr::null(), 5, 48.0, &mut g));
+            assert!(!margin_layout_group(&p, 5, 48.0, std::ptr::null_mut()));
+            assert_eq!(saved, g);
             assert!(margin_layout_plan(&p, &mut edges));
             assert!(margin_layout_home(&p, &mut home));
             assert!(margin_layout_tile(&p, home, &mut tile));

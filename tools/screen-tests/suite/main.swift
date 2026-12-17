@@ -22,6 +22,8 @@ builtApps = value("--apps") ?? buildDir + "/apps.noindex" // (a .noindex folder:
 let builtMargin = value("--margin") ?? ""
 let allParts: [Part]
 switch value("--part") {
+case "real-native" where withReal:
+  allParts = [nativeAppsPart()]
 case "app-toolbar":
   allParts = [Part(name: "app-toolbar", scenarios: [behaviourSetup] + ["clipped-strip", "attached-strip"].map { name in
     behaviours.first { $0.name == name }!
@@ -48,6 +50,7 @@ if args.contains("--self-check") { exit(selfCheck() ? 0 : 1) }
 func plan(_ p: Part) {
   let est = p.scenarios.reduce(0) { $0 + $1.estimate }
   print("PART \(p.name) (about \(Int(est / 60)) min \(Int(est) % 60) s; hard limit \(Int(hardLimit / 60)) min)")
+  if p.name == "real-native" { print("  Requires Margin closed and no existing items or running instances of the four applications.") }
   print("  Margin: \(builtMargin.isEmpty ? "(--margin not given)" : builtMargin)\(FileManager.default.fileExists(atPath: builtMargin + "/Contents/MacOS") ? "" : " (NOT FOUND: a real run refuses)"); the running Margin quit first, opened again in the background after if it was running")
   print("  Margin's defaults written (each recorded and put back): MarginDevHooks YES, MarginPrepareBrowser NO, MarginResumeLast NO (deleted for a relaunch step), MarginFront (deleted unless --front); \(themeKey) recorded and put back")
   let used = Set(p.scenarios.flatMap(\.copies))
@@ -57,9 +60,14 @@ func plan(_ p: Part) {
   if p.realApps {
     let inst = p.personsApps
     print("  THE PERSON'S OWN APPS: \(inst.map { "\($0.name) (\($0.bundle))" }.joined(separator: ", "))\(p.apps == nil && realApps.count > inst.count ? "; skipped (not installed, or Safari not running: a test never launches it, it would restore the person's windows): \(realApps.filter { r in !inst.contains { $0.bundle == r.bundle } }.map(\.name).joined(separator: ", "))" : "")")
-    print("    recorded first: running or not, pid, windows (numbers, bounds, Spaces), saved-state defaults keys (window frames, full screen, restoration: read with `defaults export`), Margin's library items for each")
+    if p.name == "real-native" {
+      print("    running state, windows and library items recorded. No app preferences read or written. Apps may save their own window state.")
+    } else {
+      print("    recorded first: running or not, pid, windows (numbers, bounds, Spaces), saved-state defaults keys (window frames, full screen, restoration: read with `defaults export`), Margin's library items for each")
+    }
     print("    touched ONLY through Margin's dev hook (host, show); no click or key is posted in this part at all; none of their windows or tabs closed by the suite")
-    print("    after: apps that weren't running quit politely (never forced); apps that were left running; every changed saved-state key written back, read again, differences reported; Margin's items removed only for apps that had none before")
+    print("    after: apps that weren't running quit politely (never forced); apps that were left running; Margin's items removed only for apps that had none before")
+    if p.name != "real-native" { print("    changed saved-state keys written back, read again, differences reported") }
   } else {
     print("  events posted: clicks and plain keys only on its own Chameleon copies and on Margin's own window (checked on the window list first), Escape; ⌃←/⌃→ (Mission Control's move-a-Space keys, only if they're the default and only Desktops are between); ⌃⌥ and ⌃⌥⇧ + arrows (Margin.app's split keys, split-drop), Control, Option, Shift and Fn checked released after each")
     if p.scenarios.contains(where: { $0.steps.contains { if case .asksClose = $0 { return true }; return false } }) {
@@ -107,6 +115,13 @@ loadHandoff(handoffPath)
 guard !locked() else { log("REFUSED: the Mac is locked (nothing done)"); exit(3) }
 guard userIdle() >= startIdle else { log("REFUSED: the Mac is in use (idle \(Int(userIdle())) s, \(Int(startIdle)) needed): nothing done"); exit(3) }
 guard loadState() == nil else { log("ABORT: a state file from a run that wasn't put back is there (\(statePath)): run `run.sh --restore` first; nothing done"); exit(7) }
+if part.name == "real-native" {
+  guard currentSelections() != nil, allMargins().isEmpty, nativeApps.allSatisfy({ isInstalled($0.bundle) && app($0.bundle) == nil &&
+    libraryItems($0.bundle) == 0 }) else {
+    log("REFUSED: real-native needs Margin and its test apps closed, all installed and no existing test app items")
+    exit(3)
+  }
+}
 let usesCopies = !part.realApps
 if usesCopies {
   guard copies.allSatisfy({ !FileManager.default.fileExists(atPath: $0.installed) && app($0.id) == nil }) else { log("ABORT: a Chameleon copy is installed or running already: nothing done"); exit(7) }
@@ -137,7 +152,18 @@ runner.members = args.contains("--members") // (MarginTiles NO: the members' rou
 for s in part.scenarios {
   currentScenario = s.name
   log("SCENARIO \(s.name): \(s.title)")
-  for st in s.steps { runner.run(st) }
+  var native = NativeSequence()
+  for step in s.steps {
+    guard part.name == "real-native" else { runner.run(step); continue }
+    guard let st = native.next(step) else { continue }
+    let mark = results.count
+    runner.run(st)
+    if case .host(let target) = st, before.nativeLaunches?[target.id] != nil { native.launched.insert(target.id) }
+    if !native.stopped, results.dropFirst(mark).contains(where: { $0.ok != true }) {
+      native.stopped = true
+      log("Stopping the native sequence after a failed check. Only quit and restoration remain.")
+    }
+  }
 }
 restore("done")
 if cleanupFailed { exit(7) }

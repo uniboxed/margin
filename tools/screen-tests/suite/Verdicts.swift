@@ -82,6 +82,30 @@ func selfCheck() -> Bool {
     print("\(ok ? "ok  " : "FAIL") \(name)\(ok ? "" : ": \(detail())")")
     if !ok { failures += 1 }
   }
+  let page = CGRect(x: -1140, y: 40, width: 1132, height: 852)
+  func fit(_ hidden: [Int] = [2, 3], member: [UInt64] = [7], offset: CGFloat = 0, leak: Bool = false) -> Bool {
+    groupFit(space: 7, page: page, selected: 1, parked: hidden, expected: 2,
+             members: { $0 == 3 ? member : [7] },
+             frame: { $0 == 3 ? page.offsetBy(dx: offset, dy: 0) : page },
+             hit: { leak && $0.x > page.midX && $0.y < page.midY ? 3 : 1 })
+  }
+  expect("shared group: exact foreground and two parked windows on the other display", fit())
+  expect("shared group: reject missing or repeated guests and unexpected Spaces",
+         !fit([2]) && !fit([1, 3]) && !fit([3, 3]) && !fit(member: []) && !fit(member: [7, 9]) && !fit(member: [8]))
+  expect("shared group: reject a stale background frame or one exposed corner", !fit(offset: 8) && !fit(leak: true))
+  let run = nativeAppsPart().scenarios[0]
+  var native = NativeSequence()
+  let ids = nativeApps.map(\.bundle)
+  native.launched = Set(ids)
+  expect("native run: every step when all launches succeeded",
+         run.steps.compactMap(native.next) == run.steps && !ids.contains("com.apple.Safari"))
+  native.stopped = true
+  native.launched = Set(ids.prefix(2))
+  expect("native run: quit and check only observed launches after failure",
+         run.steps.compactMap(native.next) == [.quitMargin, .expect(.givenBack(Array(ids.prefix(2))))])
+  native.launched = []
+  expect("native run: no successful releases claimed when no app ran",
+         run.steps.compactMap(native.next) == [.quitMargin])
   expect("behaviours: verify the original plain tab before quitting a copy between scenarios",
          behaviourSetup.steps.last == .selectedCopy(plainCopy) && !behaviours.isEmpty && behaviours.allSatisfy { scenario in
            guard let n = scenario.copies.first, n != plainCopy else { return false }

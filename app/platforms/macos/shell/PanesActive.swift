@@ -73,16 +73,18 @@ nonisolated enum PanesActive {
     static func wanted(panes: [PaneClickScene.Pane], focused: Int?, front: pid_t?, margin: pid_t,
                        hosted: (pid_t) -> Bool, allowed: (PaneClickScene.Pane) -> Bool, lastKey: [pid_t: Int]) -> Wanted {
         var out = Wanted()
-        let pids = Set(panes.map(\.pid))
-        if let front, front != margin, front > 0, !pids.contains(front), !hosted(front) { out.away = true; return out }
+        let frontPane = front.flatMap { pid in panes.first { $0.pid == pid } }
+        if let front, front != margin, front > 0, frontPane == nil, !hosted(front) { out.away = true; return out }
         guard panes.count > 1, !panes.contains(where: \.card) else { return out }
-        var f = front
-        if f == nil || f == margin || !pids.contains(f!) { f = focused.flatMap { w in panes.first { $0.window == w }?.pid } }
-        guard let f, pids.contains(f) else { return out }
+        let active = front == margin ? nil : frontPane?.pid
+        guard let f = active ?? focused.flatMap({ w in panes.first { $0.window == w }?.pid }) else { return out }
         out.front = f
-        var each: [pid_t: [Int]] = [:]
-        for p in panes where p.pid != f && p.pid != margin && p.pid > 0 && p.window > 0 && allowed(p) { each[p.pid, default: []].append(p.window) }
-        for (pid, list) in each { out.windows[pid] = lastKey[pid].flatMap { list.contains($0) ? $0 : nil } ?? list.last }
+        // Back to front. Once the last key window is found it wins over
+        // every later pane. Otherwise keep the last eligible window.
+        for p in panes where p.pid != f && p.pid != margin && p.pid > 0 && p.window > 0 && allowed(p) {
+            if let chosen = out.windows[p.pid], chosen == lastKey[p.pid] { continue }
+            out.windows[p.pid] = p.window
+        }
         return out
     }
 }
@@ -151,6 +153,11 @@ final class PanesActiveKeeper {
         if let f = focused, let p = panes.first(where: { $0.window == f }), !p.card { lastKey[p.pid] = f }
         let card = panes.contains(where: \.card)
         let want = PanesActive.wanted(panes: panes, focused: focused, front: front, margin: margin, hosted: hosted, allowed: { allowed($0) && !ending($0.pid) }, lastKey: lastKey)
+        // Eligibility still runs every time. With no change of activation,
+        // deferred release or stale crash record, there is no work to sort.
+        if let front, front == lastFront, want.front == front, !card, !want.away,
+           activated.isEmpty, due == nil, unwantedSince.isEmpty, kept == want.windows,
+           touched.keys.allSatisfy({ $0 == front || kept[$0] != nil }) { return [] }
         // The front app is active for real (nothing sent to it); an app the window server deactivated since isn't any more.
         var lost = activated
         if let lastFront { lost.insert(lastFront) }

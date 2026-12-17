@@ -33,9 +33,13 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
     var desktops: [UInt64] { spaces.filter { $0.type == ManagedSpace.desktopType }.map(\.id) }
     var fullScreen: [UInt64] { spaces.filter { $0.type == ManagedSpace.fullScreenType }.map(\.id) }
 
-    // Never select a destination on another display or from an overview,
-    // desktop, duplicate membership or a stale description of the origin.
-    static func selectionDisplay(_ raw: [[String: Any]], from origin: UInt64, to destination: UInt64) -> String? {
+    // Never cross displays or act on an overview, duplicate membership
+    // or a stale description of the origin.
+    static func selectionDisplay(_ raw: [[String: Any]], from origin: UInt64, to destination: UInt64,
+                                 launchDesktop: UInt64? = nil) -> String? {
+        // A covered launch can temporarily use the document's desktop.
+        // Warm selections can still only cross between two full-screen Spaces.
+        if let launchDesktop, launchDesktop != origin && launchDesktop != destination { return nil }
         guard origin != destination, origin > 0, destination > 0, let displays = parse(raw) else { return nil }
         var result: String?
         for display in displays {
@@ -43,7 +47,8 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
             if matches.isEmpty { continue }
             guard result == nil, display.current == origin, !display.display.isEmpty,
                   matches.count == 2, matches[0].id != matches[1].id,
-                  matches.allSatisfy({ $0.type == ManagedSpace.fullScreenType }) else { return nil }
+                  matches.allSatisfy({ $0.type == ($0.id == launchDesktop ? ManagedSpace.desktopType : ManagedSpace.fullScreenType) })
+            else { return nil }
             result = display.display
         }
         return result

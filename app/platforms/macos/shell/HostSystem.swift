@@ -38,6 +38,23 @@ nonisolated struct NativeFocus: Sendable {
     }
 }
 
+// A launch focus request can wait behind another AX operation. Check
+// launch, document, display selection and recent user input on that queue.
+nonisolated struct DesktopFocus: Sendable {
+    let launch: HostApp
+    let window: Int
+    let desktop: UInt64
+    let shell: UInt64
+    let started: Double
+
+    static func uninterrupted(since started: Double) -> Bool {
+        let span = ProcessInfo.processInfo.systemUptime - started
+        return span >= 0 && [CGEventType.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown].allSatisfy {
+            CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) > span
+        }
+    }
+}
+
 protocol HostSystem: AnyObject {
     // ---- time ----
     func now() -> Double // seconds, monotonic
@@ -65,10 +82,8 @@ protocol HostSystem: AnyObject {
     // An installed app's version on disk ("short (build)", as `appVersion(pid:)`; nil: unread), before it runs.
     func appVersion(bundleId: String) -> String?
     func terminate(pid: pid_t) -> Bool // a polite quit (the app may ask about unsaved work), never a forced one
-    // Whether the app keeps its windows across a quit (reopens them at its next launch): its own
-    // NSQuitAlwaysKeepsWindows, else the person's (System Settings › Desktop & Dock › "Close windows when quitting an
-    // application" off). Off, macOS's default, a quit discards its windows anyway: closing one first changes nothing
-    // about its next launch.
+    // Preserve the document unless we know the app discards it on quit.
+    // Unknown is treated as keeping it. The app decides what to restore.
     func keepsWindowsAtQuit(pid: pid_t) -> Bool
     // Its process's launch arguments, after its executable's own name (the kernel's KERN_PROCARGS2: a process of the same
     // user); nil: unread. Margin's Safari is told apart by its hosting arguments (margin-core session/restart.rs).
@@ -129,6 +144,8 @@ protocol HostSystem: AnyObject {
     // option) is unhidden by it; its windows ordered in while it was hidden come on screen only so (2026-11-17, the
     // Phone: off screen in Margin's Space until its own reopen made it the front process). True: Accessibility took it.
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool
+    func focusLaunch(_ focus: DesktopFocus) async -> Bool
+    func uninterrupted(since started: Double) -> Bool
     // The front app's pid now (NSWorkspace's), for the log; nil: unread.
     func frontApp() -> pid_t?
     // A window's web page given the keys within its window (Accessibility's AXFocused on its AXWebArea): Safari's keys
@@ -201,7 +218,7 @@ protocol HostSystem: AnyObject {
     func spaceExists(_ space: UInt64) -> Bool? // listed by the managed displays (what Mission Control shows)
     func currentSpace(onDisplayOf space: UInt64) -> UInt64?
     func setCurrentSpace(_ space: UInt64) -> Bool
-    func setCurrentSpace(_ space: UInt64, from origin: UInt64) -> Bool
+    func setCurrentSpace(_ space: UInt64, from origin: UInt64, launchDesktop: UInt64?) -> Bool
     func desktop(onDisplayOf space: UInt64) -> UInt64?
     func ownerlessFullScreenSpaces() -> [UInt64]?
     // Every full-screen Space with no owner (no pid), its tiles or not: an emptied one, or one whose tiles hold only
@@ -294,6 +311,10 @@ extension HostSystem {
     func activate(pid: pid_t, window: Int) async -> Bool {
         await activate(pid: pid, window: window, focus: nil, stillWanted: { true })
     }
+    func setCurrentSpace(_ space: UInt64, from origin: UInt64) -> Bool {
+        setCurrentSpace(space, from: origin, launchDesktop: nil)
+    }
+
     func frontmost(pid: pid_t) async -> Bool {
         await frontmost(pid: pid, focus: nil)
     }
@@ -325,6 +346,8 @@ extension HostSystem {
     func reopen(pid: pid_t) -> Bool { false }
     // (A stand-in that doesn't play it: not taken, front app unread.)
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool { false }
+    func focusLaunch(_ focus: DesktopFocus) async -> Bool { false }
+    func uninterrupted(since started: Double) -> Bool { false }
     func frontApp() -> pid_t? { nil }
     func focusPage(pid: pid_t, window: Int) async -> Bool { false }
     // (A stand-in that doesn't play the keyboard: nothing held.)
@@ -1119,13 +1142,14 @@ final class RealHostSystem: HostSystem {
         guard let url = applicationURL(bundleId), let info = Bundle(url: url)?.infoDictionary else { return nil }
         return "\(info["CFBundleShortVersionString"] as? String ?? "?") (\(info["CFBundleVersion"] as? String ?? "?"))"
     }
+    // Reading another app's defaults can wait indefinitely for a privacy
+    // decision on the main thread. A normal quit lets the app handle its own
+    // restoration and unsaved documents. The screen suite alone supplies a
+    // known restoration policy for the disposable windows it controls.
+    var fixtureKeepsWindows: ((String) -> Bool?)?
     func keepsWindowsAtQuit(pid: pid_t) -> Bool {
-        guard let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier else { return false }
-        let key = "NSQuitAlwaysKeepsWindows"
-        // A sandboxed app's own preferences are in its container; CFPreferences reads its plain domain, then the global one.
-        let container = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Containers/\(bundle)/Data/Library/Preferences/\(bundle).plist")
-        if let d = NSDictionary(contentsOf: container), let v = d[key] as? NSNumber { return v.boolValue }
-        return (CFPreferencesCopyAppValue(key as CFString, bundle as CFString) as? NSNumber)?.boolValue ?? false
+        guard let fixtureKeepsWindows, let bundle = app(pid: pid)?.bundleId else { return true }
+        return fixtureKeepsWindows(bundle) ?? true
     }
     func launchArguments(pid: pid_t) -> [String]? {
         var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
@@ -1245,6 +1269,24 @@ final class RealHostSystem: HostSystem {
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool {
         guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
         return await ax.frontmost(pid: pid, allowed: focusCheck(focus, pid, focus?.window ?? 0))
+    }
+
+    func uninterrupted(since started: Double) -> Bool { DesktopFocus.uninterrupted(since: started) }
+
+    func focusLaunch(_ focus: DesktopFocus) async -> Bool {
+        let pid = focus.launch.pid
+        guard !PrivateCalls.inTests, let id = CGWindowID(exactly: focus.window), id > 0 else { return false }
+        return await ax.frontmost(pid: pid) { [sky] in
+            guard focus.launch.identifies(NSRunningApplication(processIdentifier: pid).flatMap(Self.hostApp)),
+                  let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
+                  info.count == 1, info[0][kCGWindowNumber as String] as? Int == focus.window,
+                  (info[0][kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
+                  sky.spaces(forWindows: [id]) == [focus.desktop],
+                  let rows = sky.managedDisplaySpaces(),
+                  DisplaySpaces.selectionDisplay(rows, from: focus.desktop, to: focus.shell,
+                                                 launchDesktop: focus.desktop) != nil else { return false }
+            return DesktopFocus.uninterrupted(since: focus.started)
+        }
     }
 
     private func focusCheck(_ focus: NativeFocus?, _ pid: pid_t, _ window: Int) -> @Sendable () -> Bool {
@@ -1405,9 +1447,9 @@ final class RealHostSystem: HostSystem {
 
     // Check the origin in the very same fresh read that names the display.
     // A gesture or a display change can supersede the engine's earlier read.
-    func setCurrentSpace(_ space: UInt64, from origin: UInt64) -> Bool {
+    func setCurrentSpace(_ space: UInt64, from origin: UInt64, launchDesktop: UInt64?) -> Bool {
         guard let rows = sky.managedDisplaySpaces(),
-              let display = DisplaySpaces.selectionDisplay(rows, from: origin, to: space) else { return false }
+              let display = DisplaySpaces.selectionDisplay(rows, from: origin, to: space, launchDesktop: launchDesktop) else { return false }
         return calls.setCurrent(space, display: display)
     }
 

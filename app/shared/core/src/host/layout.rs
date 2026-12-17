@@ -115,6 +115,44 @@ pub fn plan(p: &Placement) -> Option<Edges> {
     Some(edges)
 }
 
+/// One fixed base and overlapping full-screen documents. Both divider
+/// positions are in global display coordinates. During a live return the
+/// protected document leads the pair instead of the base.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GroupLayout {
+    pub reserved: Edges,
+    pub spacing: f64,
+    pub base_first_x: f64,
+    pub guest_first_x: f64,
+}
+
+/// Derive each fit from the requested page, never the preceding reservation.
+/// Every gap cancels one base width. One offsets the base itself, the
+/// remainder must be reserved at the trailing edge even with a right sidebar.
+/// The adapter supplies the observed base width and verified guest count.
+pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
+    let behind = guests.checked_sub(1)?;
+    if !base.is_finite() || base < 1.0 || base.fract() != 0.0 || !p.area.contains_rect(&p.page) {
+        return None;
+    }
+    let mut reserved = plan(p)?;
+    let page = reserved.inset(&p.area);
+    reserved.right += f64::from(behind) * base;
+    let base_first_x = page.min_x() + base;
+    let guest_first_x = page.max_x();
+    // Never send an impossible reservation or a divider outside the page.
+    if !reserved.usable()
+        || !base_first_x.is_finite()
+        || !guest_first_x.is_finite()
+        || !page.height.is_finite()
+        || page.height < 1.0
+        || page.width - f64::from(behind) * base < base
+    {
+        return None;
+    }
+    Some(GroupLayout { reserved, spacing: -base, base_first_x, guest_first_x })
+}
+
 /// A hosted window's tile rect in Margin's Space that puts its full-screen window at the page area: `home` (Margin's
 /// own tile, the display's from its top left, the menu bar's band included) less the page's edges. Measured in the
 /// kit (2026-11-17): home 0,0 1512×982, page 248,41 1256×933 in 0,33 1512×949 → tile 248,8 1256×966. A page past the
@@ -356,6 +394,43 @@ pub fn below_strip(page: &Rect, strip: f64) -> Rect {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn group_reservations_follow_the_page_in_both_orders_and_on_either_side() {
+        for (x, y, width, left, right, top) in [
+            (0.0, 0.0, 1400.0, 260.0, 8.0, 40.0),
+            (-2560.0, -220.0, 2560.0, 8.0, 364.0, 8.0),
+            (1512.0, 33.0, 1728.0, 8.0, 8.0, 78.0),
+        ] {
+            let area = Rect::new(x, y, width, 900.0);
+            let page = Rect::new(x + left, y + top, width - left - right, 892.0 - top);
+            let p = Placement { page, area, display: area };
+            for guests in [1, 2, 3, 4, 5, 4, 3, 2, 1] {
+                let g = group(&p, guests, 48.0).unwrap();
+                let other = f64::from(guests - 1) * 48.0;
+                assert_eq!(g.reserved, Edges { left, right: right + other, top, bottom: 8.0 });
+                assert_eq!(g.base_first_x + g.spacing, page.min_x());
+                assert_eq!(g.guest_first_x, page.max_x());
+                assert_eq!(g.reserved.inset(&area).width + other, page.width);
+            }
+        }
+    }
+
+    #[test]
+    fn group_rejects_missing_base_impossible_count_and_invalid_coordinates() {
+        let area = Rect::new(0.0, 0.0, 1400.0, 900.0);
+        let p = Placement { area, display: area, page: Rect::new(260.0, 40.0, 1132.0, 852.0) };
+        assert_eq!(group(&p, 5, 48.0).unwrap().reserved.right, 200.0);
+        for w in [0.0, -1.0, 0.5, 48.5, 400.0, f64::NAN, f64::INFINITY] {
+            assert!(group(&p, 5, w).is_none());
+        }
+        for n in [0, u32::MAX] {
+            assert!(group(&p, n, 48.0).is_none());
+        }
+        for x in [-0.1, 1200.0, f64::INFINITY, f64::NAN] {
+            assert!(group(&Placement { page: Rect { x, ..p.page }, ..p }, 1, 48.0).is_none());
+        }
+    }
 
     #[test]
     fn a_covered_windows_band_past_the_room_above_its_page_is_a_strip_of_whole_points() {

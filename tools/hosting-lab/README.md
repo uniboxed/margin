@@ -514,3 +514,45 @@ leave an empty source Space. Prioritize replacing a native document in place wit
 desktops. Keep the joined experiment isolated until that and prompt handling are verified.
 See the [release criteria](../../docs/MACOS-HOSTING-PLAN.md#implementation-order-and-exit-criteria)
 and [manual checks](../../TESTING.md#independent-window-hosting-prototype-2026-12-14).
+
+
+### Checking a live return with real applications
+
+The disposable lab used to sample a return once at 910 ms. A separate local
+probe using Dictionary and Games on arm64 26C62 found that the original
+frame can be back before the document has reached the desktop. Wait for
+the same launch, window, desktop and frame together and for the helper
+Space to disappear. Keep checking the survivor throughout. Stop after
+three seconds or as soon as the selection, process or display is lost.
+The timer is a failure bound. It never proves that a return succeeded.
+
+The local probe combined those two apps and three disposable guests on the
+temporary display. Real windows were checked by focus and hit targets.
+Only disposable guests received directed keys. The probe was separate from
+both the committed disposable lab and the signed app. See the
+[results and remaining checks](../../decisions/2026-12-16-real-native-hosting.md).
+
+The test uses the shared core's `margin_layout_group` for the spacing,
+edge reservations and divider coordinates on admission, resize, recovery
+and return. The expected window frames and hit targets are computed
+independently. Count the departing slot through the exchange. Only its
+removal releases the corresponding trailing inset. This is an isolated
+geometry check. It does not enable the group in the signed host.
+
+The off-screen interface check also publishes a new tab and simulates a
+focus refusal. Require the previous tab and address to agree again. Run
+the same rejection after a newer selection and require that selection to
+win. On a live refusal the lab checks the actual focused window, app launch,
+tile, bounds and hit targets before an immediate redraw. Never raise a
+window to make it match the controls. A refused live switch still fails.
+
+For a dead slot with no snapshot, verify the window number, name and tile
+UUID saved while its process still owned the window. A different name,
+recycled ID or unknown owner fails the check. The separately verified
+Window Server snapshot case still requires its own membership and layer.
+
+Slow selections report the focus wait, confirmation and directed-key
+time separately. The slowest fit of each drag reports time before the
+write, until the matching bounds were observed and to finish the cover.
+The pre-write time includes checks and waiting for a previous fit. None
+of these intervals measures paint inside a third-party app.

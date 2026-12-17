@@ -9,6 +9,7 @@ final class Runner {
   var m: NSRunningApplication!
   var marginWindow: Win!
   var marginSpace: UInt64 = 0
+  var admittedWindows: [String: Int] = [:]
   var switchCopies: [Int: (app: NSRunningApplication, item: String, window: Int, space: UInt64?)] = [:]
   var startedInFullScreenOfAnother = false
   func copyApp(_ n: Int) -> NSRunningApplication? { app(copy(n).id) }

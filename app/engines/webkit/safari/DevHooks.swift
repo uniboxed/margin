@@ -89,6 +89,15 @@ final class DevHooks {
         self.isOn = isOn
     }
 
+    // Only the suite's own disposable apps opt into close-before-quit.
+    // Their launch behaviour is set by the suite, including the save prompt tests.
+    static func fixtureKeepsWindows(_ bundle: String, read: (String) -> Bool? = {
+        (CFPreferencesCopyAppValue("NSQuitAlwaysKeepsWindows" as CFString, $0 as CFString) as? NSNumber)?.boolValue
+    }) -> Bool? {
+        guard (1...4).contains(where: { bundle == "test.margin.chameleon.\($0)" }) else { return nil }
+        return read(bundle)
+    }
+
     static func appDefault() -> Bool { UserDefaults.standard.bool(forKey: defaultsKey) }
 
     func listen(_ center: DistributedNotificationCenter = .default()) {

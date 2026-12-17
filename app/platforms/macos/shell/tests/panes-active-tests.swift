@@ -123,6 +123,25 @@ private func panesActiveKeeperTests() {
     func step(_ k: PanesActiveKeeper, _ panes: [PaneClickScene.Pane], focused: Int?, front: pid_t?) -> [String] {
         k.step(panes: panes, focused: focused, front: front, margin: margin, hosted: { [a, b, c].contains($0) }, allowed: { !allowedOut.contains($0.pid) }, now: now).map(\.description)
     }
+    do {
+        let many = [pane(a, 10), pane(b, 20), pane(b, 21), pane(c, 30), pane(b, 22)]
+        for (key, excluded, expected) in [(21, 0, 21), (21, 21, 22), (27, 22, 21), (20, 22, 20)] {
+            let want = PanesActive.wanted(panes: many, focused: 10, front: margin, margin: margin,
+                                          hosted: { _ in true }, allowed: { $0.window != excluded }, lastKey: [b: key])
+            check("panes active: prefer an eligible key window (key \(key), excluded \(excluded))",
+                  want.front == a && want.windows == [b: expected, c: 30])
+        }
+        let k = PanesActiveKeeper()
+        _ = step(k, many, focused: 10, front: a)
+        _ = step(k, many, focused: 10, front: a)
+        k.heardFront(b)
+        check("panes active: a transient activation still invalidates an unchanged split",
+              step(k, many, focused: 10, front: a) == ["keep 502 22"])
+        let quit = k.step(panes: many, focused: 10, front: a, margin: margin, hosted: { _ in true },
+                          allowed: { _ in true }, ending: { $0 == b }, now: now)
+        check("panes active: ending in an unchanged split releases exactly the quitting app",
+              quit.count == 1 && k.kept == [c: 30] && k.touched[b] == nil)
+    }
     let split = [pane(a, 10), pane(b, 20, x: 310)]
     do {
         let k = PanesActiveKeeper()

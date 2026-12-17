@@ -177,6 +177,23 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
   up, never asked to quit (its own log), where its window ends up said; then put back, no full-screen Space left. Its
   question's buttons and its own close button pressed by Accessibility only in Chameleon's windows. Written 2026-12-01,
   dry-run only so far.
+- `real-native` runs only with `--real-apps --part real-native`. Start with
+  Margin, Music, Games, Dictionary and Weather closed and no Margin items for
+  these four apps. The test exercises the signed build supplied to the suite.
+  It stops the sequence after a failed check or a launch question, then tests
+  quit and verifies release only for launches it observed. The signed app must
+  keep the four guests in one full-screen Space to reach the switch and drag
+  checks. Require both the logged switch and the independently observed
+  foreground app and five pointer targets within 99 ms of the request.
+  After each switch and drag the test verifies each original launch
+  and window number, the foreground process, and the window receiving input
+  at the center and four inset corners. Every guest must retain the final
+  page frame in that Space.
+  They keep the 25 ms p95 deadline. Other parts retain their existing parking
+  rules. No clicks or keys are posted. The suite leaves guest preferences
+  alone, including protected domains. Apps may save window state on quit.
+  Cleanup checks both the PID and launch date before a polite quit, restores
+  the test items and checks the selected Space on every display.
 - `real-apps` (opt-in, `--real-apps`): Maps, Phone, Messages, Mail, WhatsApp, Safari, Notes, Calculator (the list at the
   top of `suite/RealApps.swift`; skipped if not installed). Recorded first (running, pid, windows, saved-state defaults
   keys, Margin's library items); each hosted through the dev hook only and its desired state held 30 s; a switch to

@@ -6,7 +6,7 @@ import Foundation
 enum Target: Equatable {
   case copy(Int), app(String)
   var id: String { switch self { case .copy(let n): return copies[n - 1].id; case .app(let b): return b } }
-  var text: String { switch self { case .copy(let n): return "Chameleon \(n)"; case .app(let b): return (realApps + [weather]).first { $0.bundle == b }?.name ?? b } }
+  var text: String { switch self { case .copy(let n): return "Chameleon \(n)"; case .app(let b): return (realApps + nativeApps).first { $0.bundle == b }?.name ?? b } }
 }
 // The design's desired state for a shown app (docs/HOSTING-CORE.md, principle 3), read from the window server:
 // exactly one main window at the page area (full screen as a member of Margin's Space, or a window placed there), on
@@ -310,6 +310,55 @@ func switchThree(otherDisplay: Bool = false) -> Scenario {
 }
 
 // ---- the person's own apps (opt-in) ----
+// A separate opt-in run for fresh native documents. No Safari, real
+// keyboard input or clicks. Retain the ordinary real-app suite unchanged.
+let nativeApps = [
+  RealApp(name: "Music", bundle: "com.apple.Music", framedOnly: false),
+  RealApp(name: "Games", bundle: "com.apple.games", framedOnly: false),
+  RealApp(name: "Dictionary", bundle: "com.apple.Dictionary", framedOnly: false),
+  weather,
+]
+
+// Stop after the first unsafe result. Check release only for apps the
+// suite actually saw launch, including a launch that failed to attach.
+struct NativeSequence {
+  var stopped = false
+  var launched = Set<String>()
+
+  func next(_ step: Step) -> Step? {
+    switch step {
+    case .quitMargin: return step
+    case .expect(.givenBack(let ids)):
+      let seen = ids.filter(launched.contains)
+      return seen.isEmpty ? nil : .expect(.givenBack(seen))
+    default: return stopped ? nil : step
+    }
+  }
+}
+
+func nativeAppsPart() -> Part {
+  var steps: [Step] = [.openMargin]
+  for a in nativeApps {
+    let t = Target.app(a.bundle)
+    steps += [.host(t), .hold(.desired(Desired(target: t)), seconds: 3)]
+  }
+  steps.append(.listedOnly("after opening native apps"))
+  for a in nativeApps {
+    let t = Target.app(a.bundle)
+    steps += [.show(t, maxMs: 99), .expect(.desired(Desired(target: t)))]
+  }
+  if let selected = nativeApps.last {
+    let parked = nativeApps.dropLast().map { Target.app($0.bundle) }
+    for dx in [80, -80] {
+      steps.append(.liveDragApp(.app(selected.bundle), dx: dx, steps: 60, parked: parked))
+    }
+  }
+  steps += [.listedOnly("after switching native apps"), .quitMargin, .expect(.givenBack(nativeApps.map(\.bundle)))]
+  let run = Scenario(name: "real-native", title: "Fresh native apps, switching and release through Margin only",
+                     copies: [], steps: steps, estimate: 180)
+  return Part(name: run.name, scenarios: [run], realApps: true, apps: nativeApps)
+}
+
 func realAppsScenario(_ apps: [RealApp]) -> Scenario {
   var steps: [Step] = [.openMargin]
   for a in apps { steps += [.host(.app(a.bundle)), .hold(.desired(Desired(target: .app(a.bundle), framed: a.framedOnly)), seconds: hold)] }

@@ -917,28 +917,33 @@ const clockOf = (ms: number) => {
   const p = (n: number, w = 2) => String(n).padStart(w, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
 };
-const ofDay = (hms: string) => { const [h, m, rest] = hms.split(':'); return ((Number(h) * 60 + Number(m)) * 60 + Number(rest)) * 1000; };
-
-test('link: notes made while the native port is down arrive in order once it\'s back, each with the time it was made; the newest 20 kept', async () => {
+test('link: notes made while the native port is down arrive in order once it\'s back, each with the time it was made; the newest 20 kept', async (t) => {
   const api = browser({ app: null, appOpen: () => false });
   const { link } = makeLink(api);
   try {
     await link.start({ route: async () => ({ ok: true }) });
-    await elapse(20, 'unexamined: was a fixed wait');
+    assert.ok(await untilOr(() => api.ports[0]?.posted.some((m) => m.type === 'ping') === true, { timeout: 1000 }));
     api.ports[0].lose();
-    const made = Date.now();
-    link.note('first');
-    await elapse(5, 'unexamined: was a fixed wait');
-    link.note('second');
-    link.note('first'); // already waiting: once
+    // Keep the disconnected interval synchronous. A real timer can let
+    // the next ping reconnect between the two notes on a busy machine.
+    const made = Date.now() - 10;
+    let at = made;
+    const clock = t.mock.method(Date, 'now', () => at);
+    try {
+      link.note('first');
+      at += 5;
+      link.note('second');
+      link.note('first'); // already waiting: once
+    } finally {
+      clock.mock.restore();
+    }
     assert.ok(await untilOr(() => api.ports.length === 2, { timeout: 1000 }), 'a new port at the next ping');
     const lines = api.ports[1].posted.filter((m) => m.type === 'log').map((m) => m.line);
     const held = lines.filter((l) => l.startsWith('(at '));
     assert.match(held[0], /^\(at \d\d:\d\d:\d\d\.\d{3}\) the native port disconnected/, 'the loss itself, first');
     const mine = held.filter((l) => / (first|second)$/.test(l));
     assert.deepEqual(mine.map((l) => l.replace(/^\(at [^)]*\) /, '')), ['first', 'second'], 'in order, once each');
-    const at = mine[0].slice(4, 16);
-    assert.ok(Math.abs(ofDay(at) - ofDay(clockOf(made))) <= 5, `the time it was made (${at}, ${clockOf(made)})`);
+    assert.deepEqual(mine.map((line) => line.slice(4, 16)), [clockOf(made), clockOf(made + 5)]);
     assert.ok(lines.some((l) => /^the native port is back after \d+\.\d s \(1 disconnect since the last such note\)$/.test(l)), 'and the port back');
     assert.ok(lines.indexOf(held.at(-1)) < lines.findIndex((l) => l.startsWith('the native port is back')), 'the held notes before what came after');
     // Sent once: the same line within the minute isn't sent again.

@@ -90,14 +90,14 @@ impl Presentations {
         for (&lifetime, panes) in &self.windows {
             for (&id, pane) in panes {
                 let other = (lifetime, id) != (at.lifetime, at.pane);
-                if !other && !admitting {
-                    continue;
-                }
-                if [pane.shown, pane.pending].iter().flatten().any(|claim| {
-                    // An old incarnation must be retired before admitting a reused number.
-                    (other && claim.guest == guest)
-                        || (admitting && claim.guest.window == guest.window && claim.guest != guest)
-                }) {
+                // The window server can recycle a number while an earlier
+                // claim is still pending, even in this pane. A reservation
+                // must not supersede the old identity until it has retired.
+                if [pane.shown, pane.pending]
+                    .iter()
+                    .flatten()
+                    .any(|claim| claim.guest.window == guest.window && (other || claim.guest != guest))
+                {
                     return false;
                 }
             }
@@ -195,6 +195,30 @@ impl Presentations {
         true
     }
 
+    /// A refused focus request may already have published its controls.
+    /// Cancel exactly that pending switch and authorize an immediate redraw
+    /// only for the same visible layout and freshly observed admission.
+    /// This never requests focus or cancels a newer selection.
+    pub fn reject_and_restore(
+        &mut self,
+        at: Destination,
+        pending: Ticket,
+        previous: Ticket,
+        observed: Guest,
+        generation: u64,
+    ) -> bool {
+        let Some(pane) = self.pane(at) else { return false };
+        if !pane.pending.is_some_and(|c| c.ticket == pending) {
+            return false;
+        }
+        // A rejection is final even when no safe redraw is possible.
+        let unchanged = pane.shown == Some(Claim { guest: observed, ticket: previous });
+        self.retire(at, pending)
+            && unchanged
+            && generation < previous.request
+            && self.residents.get(&observed.window) == Some(&Resident { at, guest: observed, generation })
+    }
+
     /// End just this attempt, either during preparation or after a verified
     /// return. Never revoke the current guest by pane or document alone.
     pub fn retire(&mut self, at: Destination, ticket: Ticket) -> bool {
@@ -226,6 +250,37 @@ mod tests {
         let a = Destination { lifetime: p.open().unwrap(), pane: 0 };
         let b = Destination { lifetime: p.open().unwrap(), pane: 0 };
         (p, a, b)
+    }
+
+    #[test]
+    fn a_refusal_only_restores_the_previous_live_admission_and_layout() {
+        let (mut p, one, two) = setup();
+        let generation = p.claim(one, A).unwrap();
+        let shown = p.reserve(one, A).unwrap();
+        assert!(p.confirm(one, shown, A));
+        let old = p.reserve(one, B).unwrap();
+        let next = p.reserve(one, B).unwrap();
+        assert!(!p.reject_and_restore(one, old, shown, A, generation));
+        assert!(!p.reject_and_restore(two, next, shown, A, generation));
+        let resized = p.resize(one, next).unwrap();
+        assert!(!p.reject_and_restore(one, next, shown, A, generation));
+        assert!(p.reject_and_restore(one, resized, shown, A, generation));
+        assert!(!p.reject_and_restore(one, resized, shown, A, generation));
+        assert!(!p.confirm(one, resized, B));
+        let current = p.resize_shown(one, shown, A, generation).unwrap();
+        let b = p.reserve(one, B).unwrap();
+        assert!(!p.reject_and_restore(one, b, shown, A, generation));
+        assert!(!p.confirm(one, b, B));
+        let b = p.reserve(one, B).unwrap();
+        assert!(p.release(one, A, generation));
+        let replacement = p.claim(one, A).unwrap();
+        assert!(!p.reject_and_restore(one, b, current, A, generation));
+        let b = p.reserve(one, B).unwrap();
+        assert!(!p.reject_and_restore(one, b, current, A, replacement));
+        let b = p.reserve(one, B).unwrap();
+        assert!(p.confirm(one, b, B));
+        assert!(!p.reject_and_restore(one, b, current, A, replacement));
+        assert!(p.retire(one, b));
     }
 
     #[test]
@@ -445,6 +500,28 @@ mod tests {
         assert!(!p.release(reopened, A, current));
         assert!(p.release(reopened, A, new));
         assert!(!p.release(reopened, A, new));
+    }
+
+    #[test]
+    fn a_recycled_number_cannot_displace_a_pending_or_visible_window() {
+        let (mut p, one, two) = setup();
+        let adjacent = Destination { pane: 1, ..one };
+        let pending = p.reserve(one, A).unwrap();
+        for replacement in [Guest { launch: 42, ..A }, Guest { pid: 77, ..A }] {
+            for target in [one, two, adjacent] {
+                assert!(p.reserve(target, replacement).is_none());
+            }
+        }
+        assert!(p.confirm(one, pending, A));
+        let replacement = Guest { launch: 42, ..A };
+        let next = p.reserve(one, B).unwrap();
+        for target in [one, two, adjacent] {
+            assert!(p.reserve(target, replacement).is_none());
+        }
+        assert!(p.confirm(one, next, B));
+        let fresh = p.reserve(two, replacement).unwrap();
+        assert!(!p.confirm(one, pending, A));
+        assert!(p.confirm(two, fresh, replacement));
     }
 
     #[test]

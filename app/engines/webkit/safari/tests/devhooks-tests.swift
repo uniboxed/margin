@@ -24,6 +24,14 @@ final class FakeDevWorld: DevHookWorld {
 }
 
 func devHooksTests() {
+    var reads: [String] = []
+    let fixture: (String) -> Bool? = { reads.append($0); return false }
+    check("quit: only the exact test copy can declare that its document is discarded",
+          DevHooks.fixtureKeepsWindows("com.example.document", read: fixture) == nil &&
+          DevHooks.fixtureKeepsWindows("test.margin.chameleon.3.fake", read: fixture) == nil &&
+          DevHooks.fixtureKeepsWindows("test.margin.chameleon.3", read: fixture) == false &&
+          reads == ["test.margin.chameleon.3"] &&
+          DevHooks.fixtureKeepsWindows("test.margin.chameleon.1", read: { _ in nil }) == nil)
     // (The screen suite's three test copies in one `apps` field: 71 characters, kept; another field that long: dropped.)
     let three = "test.margin.chameleon.1,test.margin.chameleon.2,test.margin.chameleon.3"
     let f = DevHooks.fields(object: nil, userInfo: ["forget": "test", "apps": three, "url": String(repeating: "x", count: 71)])

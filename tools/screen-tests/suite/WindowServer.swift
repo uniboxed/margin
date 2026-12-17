@@ -11,6 +11,18 @@ let setCurrent = fn("SLSManagedDisplaySetCurrentSpace", (@convention(c) (Int32, 
 let dispIdent = fn("SLSCopyActiveMenuBarDisplayIdentifier", (@convention(c) (Int32) -> Unmanaged<CFString>?).self)
 let spacesFor = fn("SLSCopySpacesForWindows", (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?).self)
 
+func currentSelections() -> [String: UInt64]? {
+  guard let rows = copyDisplays(cid)?.takeRetainedValue() as? [[String: Any]], !rows.isEmpty else { return nil }
+  var result = [String: UInt64]()
+  for row in rows {
+    guard let display = row["Display Identifier"] as? String, !display.isEmpty, result[display] == nil,
+          let current = row["Current Space"] as? [String: Any], let id = current["id64"] as? UInt64,
+          id != 0 else { return nil }
+    result[display] = id
+  }
+  return result
+}
+
 // Mission Control's list: every Space, its type (0 a Desktop, 4 full screen) and its app's pid.
 func mc() -> [String] {
   var out: [String] = []

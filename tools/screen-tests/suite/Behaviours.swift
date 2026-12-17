@@ -127,24 +127,51 @@ extension Runner {
     let ids = hostIds(t)
     let safari = t.id == "com.apple.Safari"
     if safari { environment() }
+    let native = before.part == "real-native"
+    let requested = Date()
+    if native {
+      guard app(t.id) == nil, libraryItems(t.id) == 0 else {
+        step("host \(t.text)", false, "already opened outside this run")
+        return
+      }
+      before.nativeRequests?.insert(t.id)
+      saveState()
+    }
     hook(["app": t.id])
     if let n = launchQuestion { checkLaunchQuestion(n, since: mark.at) }
     var shown: String?, failed: String?, failedAt: Date?, seen: [String] = []
+    var blockedByPrompt = false
     let bound = within(t)
+    func recordLaunch() {
+      guard native, before.nativeLaunches?[t.id] == nil, let running = app(t.id),
+            let launch = NativeLaunch(running), launch.started >= requested else { return }
+      before.nativeLaunches?[t.id] = launch
+      saveState()
+    }
     spin(bound) {
+      recordLaunch()
       seen = mark.lines()
       let said = mine(seen, ids)
       shown = said.first { $0.contains(" shown in") }
+      if before.part == "real-native", let prompt = said.first(where: { $0.contains("startup question") }) {
+        blockedByPrompt = true
+        failed = prompt
+        return true
+      }
       if failed == nil, let f = said.first(where: { $0.contains("failed") || $0.contains("couldn't") }) { failed = f; failedAt = Date() }
       return shown != nil || (failedAt.map { Date().timeIntervalSince($0) > 3 } ?? false)
     }
     spin(1.0)
+    recordLaunch()
+    if native && before.nativeLaunches?[t.id] == nil {
+      step("verify \(t.text) launch", false, "no new launch identity recorded")
+    }
     seen = mark.lines()
     shown = shown ?? mine(seen, ids).first { $0.contains(" shown in") }
     // (Margin's other words about it too: a Safari's are its link's and the session's, `hosted:`, not only `host:`.)
     let about = seen.filter { l in mine([l], ids).count == 1 || (safari && (l.contains("hosted: ") || l.contains("] hello: safari:") || l.contains("link down (safari:"))) }
     let story = safari ? safariStory(seen, from: mark.at) : nil
-    step("host \(t.text): Margin says it's shown", shown != nil,
+    step("host \(t.text): Margin says it's shown", shown != nil && !blockedByPrompt,
          (shown.map { String($0.suffix(160)) } ?? "no shown line in \(Int(bound)) s; Margin said: \(about.suffix(5).map { String($0.suffix(150)) })") + (story.map { "; \($0.text)" } ?? ""))
     if let failed { log("  Margin said: \(failed.suffix(200))") }
     if safari { refusals(since: mark.at) }
@@ -156,7 +183,11 @@ extension Runner {
     let mark = LogMark()
     let ids = hostIds(t)
     let safari = t.id == "com.apple.Safari"
-    hook(["app": t.id])
+    if before.part == "real-native", let maxMs {
+      guard timeNativeSwitch(t, limit: maxMs) else { return }
+    } else {
+      hook(["app": t.id])
+    }
     var line: String?, opening = false
     let bound = safari ? within(t) : 10
     spin(bound) {
@@ -217,6 +248,10 @@ extension Runner {
         }
       }
       step("desired: \(d.text)", s.ok, s.why + (waited > 0 ? " (read after Margin's correction under way, \(waited) s)" : "") + (corrected.map { " (read again after Margin's correction: \($0))" } ?? ""))
+      if before.part == "real-native", s.ok {
+        step("selection retained the group and owns the page", verifiedGroup(d.target, page: page),
+             "\(d.target.text), \(admittedWindows.count) original app windows")
+      }
       if !s.ok, let a = app(d.target.id) { log("   DIAG \(diag(a.processIdentifier, marginWindow?.n))") }
       if !s.ok, case .copy(let n) = d.target { copyTail(n) }
     case .running(let t, let on):
@@ -440,6 +475,20 @@ extension Runner {
     if j.mains.count != 1 { problems.append("\(j.mains.count) main windows \(d.framed ? "inside" : "at") the page area \(rect(page)) in Space \(expectedSpace)") }
     if documentSpace != nil, j.main?.n != documentWindow { problems.append("the page shows a different document") }
     let main = j.main
+    if before.part == "real-native" {
+      // A process can own a larger, off-screen window. Pin only the
+      // verified document at the page, then keep it across every read.
+      guard let launch = NativeLaunch(a), before.nativeLaunches?[d.target.id] == launch else {
+        return (false, "the launch identity changed", "replaced process")
+      }
+      if problems.isEmpty, let main {
+        if let original = admittedWindows[d.target.id], original != main.n {
+          problems.append("document changed from #\(original) to #\(main.n)")
+        } else {
+          admittedWindows[d.target.id] = main.n
+        }
+      }
+    }
     let panelIndex = (panelN.flatMap { p in list.firstIndex { $0.n == p } }) ?? (big(m.processIdentifier).flatMap { b in list.firstIndex { $0.n == b.n } })
     if let main, let pi = panelIndex, let wi = list.firstIndex(where: { $0.n == main.n }), wi < pi { problems.append("its window #\(main.n) in front of Margin's panel") }
     if panelIndex == nil { problems.append("Margin's panel not on screen") }

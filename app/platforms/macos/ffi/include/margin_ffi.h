@@ -26,6 +26,13 @@ typedef struct MarginEdges {
     double bottom;
 } MarginEdges;
 
+typedef struct MarginGroupLayout {
+    MarginEdges reserved;
+    double spacing;
+    double base_first_x;
+    double guest_first_x;
+} MarginGroupLayout;
+
 typedef struct MarginPlacement {
     MarginRect page;
     MarginRect area;
@@ -61,6 +68,9 @@ MarginTicket margin_presentations_resize(MarginPresentations *core, MarginDestin
 MarginTicket margin_presentations_resize_shown(MarginPresentations *core, MarginDestination at, MarginTicket ticket,
                                                MarginGuest guest, uint64_t generation);
 bool margin_presentations_confirm(MarginPresentations *core, MarginDestination at, MarginTicket ticket, MarginGuest guest);
+// Cancel only this pending selection. True allows an immediate repaint of the still-focused previous guest.
+bool margin_presentations_reject_and_restore(MarginPresentations *core, MarginDestination at, MarginTicket pending,
+                                             MarginTicket previous, MarginGuest observed, uint64_t generation);
 bool margin_presentations_retire(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
 
 // One request (UTF-8 JSON, host/api.rs `Request`) → its answer (UTF-8 JSON, *out_len bytes, not NUL-terminated),
@@ -70,6 +80,7 @@ void margin_buffer_free(uint8_t *ptr, size_t len);
 
 // The layout (host/layout.rs), typed: no JSON, no allocation.
 bool margin_layout_plan(const MarginPlacement *placement, MarginEdges *out);
+bool margin_layout_group(const MarginPlacement *placement, uint32_t guests, double base, MarginGroupLayout *out);
 bool margin_layout_tile(const MarginPlacement *placement, MarginRect home, MarginRect *out);
 MarginRect margin_layout_fit(MarginRect page, double min_width, double min_height, MarginRect area);
 MarginRect margin_layout_cut(MarginRect pane, double min_width, double min_height, MarginRect area, MarginRect page, int8_t end_x, int8_t end_y);

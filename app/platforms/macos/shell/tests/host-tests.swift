@@ -135,6 +135,13 @@ final class FakeHostWorld: HostSystem {
                              tiles: tiles(of: focus.source), document: tileWindow[focus.tile],
                              pair: nativeSpaces(source: focus.source, shell: focus.shell))
     }
+    var inputInterrupted = false
+    func uninterrupted(since started: Double) -> Bool { !inputInterrupted }
+    func focusLaunch(_ focus: DesktopFocus) async -> Bool {
+        guard current == focus.desktop, focus.launch.identifies(app(pid: focus.launch.pid)),
+              windowOwner(focus.window) == focus.launch.pid, !inputInterrupted else { return false }
+        return await frontmost(pid: focus.launch.pid, focus: nil)
+    }
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool {
         calls.append("frontmost \(pid)")
         guard apps[pid] != nil, mayFocus(focus, pid, focus?.window ?? 0) else { return false }
@@ -735,8 +742,10 @@ final class FakeHostWorld: HostSystem {
     var pressErrors: [Int: Int32] = [:]
     func pressError(window: Int) -> Int32? { pressErrors[window] }
     var onAsking: ((Int) -> Void)?
+    var unreadablePrompt: ((Int) -> Bool)?
     func asking(pid: pid_t, window: Int) async -> Bool? {
         onAsking?(window)
+        if unreadablePrompt?(window) == true { return nil }
         guard !fail.contains("ax"), apps[pid] != nil else { return nil }
         return sheetOn[window] != nil || appModal[pid] != nil
             || wins.contains { $0.value.pid == pid && $0.value.axRole == "AXSheet" && !orderedOut.contains($0.key) && !$0.value.spaces.isEmpty }
@@ -1289,10 +1298,11 @@ final class FakeHostWorld: HostSystem {
         otherDisplay.contains(space) ? otherCurrent ?? current : current
     }
     var beforeSelection: (() -> Void)?
-    func setCurrentSpace(_ space: UInt64, from origin: UInt64) -> Bool {
+    func setCurrentSpace(_ space: UInt64, from origin: UInt64, launchDesktop: UInt64?) -> Bool {
         beforeSelection?()
         guard currentSpace(onDisplayOf: space) == origin, otherDisplay.contains(space) == otherDisplay.contains(origin),
-              tiles[origin] != nil, tiles[space] != nil else { return false }
+              spaceType(origin) == (origin == launchDesktop ? 0 : 4),
+              spaceType(space) == (space == launchDesktop ? 0 : 4) else { return false }
         return setCurrentSpace(space)
     }
     func setCurrentSpace(_ space: UInt64) -> Bool {
@@ -1760,8 +1770,12 @@ final class FakeSafariCopy {
     func wire(_ e: HostEngine) {
         e.requestSafariWindow = { [unowned self] p in self.request(p) }
         e.closeSafariWindow = { [unowned self] _, id in self.close(id) }
-        e.safariFullScreen = { [unowned self] _, id, on in
-            if on, self.answersAfter > 0 { await self.world.sleep(self.answersAfter) }
+        e.safariFullScreen = { [weak self] _, id, on in
+            guard let self else { return false }
+            // The reply races the host's timeout. Advance in frames so a
+            // late reply cannot jump the fake clock straight past the cap
+            // between two iterations of the host's wait.
+            if on, self.answersAfter > 0 { await self.world.pass(self.answersAfter, frame: 0.25) }
             return self.fullScreen(id, on)
         }
     }
@@ -2121,8 +2135,9 @@ func hostTests() {
     }
     let aTab = HostEngine.NativeTab(window: 4, item: "t-first")
     let bTab = HostEngine.NativeTab(window: 4, item: "t-second")
-    for state in ["released", "another window", "another owner", "another Space", "foreign reservation", "outside open"] {
+    for state in ["released", "reselected", "another window", "another owner", "another Space", "foreign reservation", "outside open"] {
         let (w, e, url) = nativePair()
+        if state == "released" { e.presentations = HostPresentations.Window(HostPresentations()) }
         let ui = Interface()
         ui.connect(w, e)
         _ = open(e, textEdit)
@@ -2134,6 +2149,7 @@ func hostTests() {
             check("native drag has two documents", false); continue
         }
         let a = parked.tile, b = selected.tile
+        let original = e.hosts[notes.id]?.direct?.request
         let start = w.reserves.count
         let target = placed(CGRect(x: 8, y: 75, width: 1228, height: 899))
         e.follow(target)
@@ -2141,6 +2157,9 @@ func hostTests() {
         _ = e.dragging(false)
         check("no parked resize per frame or before the final placement (\(state))", w.reserved(space: a.source) == edges)
         switch state {
+        case "reselected":
+            hostRun { await e.show(textEdit.id) }
+            hostRun { await e.show(notes.id) }
         case "another window": parked.tab = HostEngine.NativeTab(window: 5, item: "elsewhere")
         case "another owner": w.tileWindow[a.tile] = 9999
         case "another Space": w.current = FakeHostWorld.desktop
@@ -2149,8 +2168,16 @@ func hostTests() {
         default: break
         }
         let before = w.reserved(space: a.source)
+        let from = state == "reselected" ? w.reserves.count : start
         _ = hostRun { await e.pageRectChanged(target) }
-        let edits = w.reserves.dropFirst(start).filter { $0.space == a.source }
+        let edits = w.reserves.dropFirst(from).filter { $0.space == a.source }
+        if state == "released" {
+            if let old = original, let current = e.hosts[notes.id]?.direct?.request, let resident = parked.resident {
+                check("one committed drag invalidates the old shared fit and protects the selected document",
+                      old.ticket.request == current.ticket.request && current.ticket.layout == old.ticket.layout + 1 &&
+                      !old.canDetach(resident) && current.canDetach(resident))
+            } else { check("drag observer retained the two admissions", false) }
+        }
         let expected = HostLayout.plan(target)
         let saved = HostMarker.read(url)?.windows.first { $0.documentSpace == a.source }?.documentInsets
         check("only parked documents of this window follow a completed drag once (\(state))",
@@ -2417,6 +2444,17 @@ func hostTests() {
             ["Display Identifier": name, "Current Space": ["id64": current], "Spaces": spaces]
         }
         let valid = row("one", 100, [first, second])
+        let desk: [String: Any] = ["id64": 9, "type": 0]
+        let here = row("one", 100, [first, desk])
+        let away = row("one", 9, [first, desk])
+        check("covered launch can visit only its exact desktop and shell on one unchanged display",
+              DisplaySpaces.selectionDisplay([here], from: 100, to: 9, launchDesktop: 9) == "one" &&
+              DisplaySpaces.selectionDisplay([away], from: 9, to: 100, launchDesktop: 9) == "one" &&
+              DisplaySpaces.selectionDisplay([here], from: 100, to: 9, launchDesktop: 100) == nil &&
+              DisplaySpaces.selectionDisplay([here], from: 100, to: 9, launchDesktop: 7) == nil &&
+              DisplaySpaces.selectionDisplay([away], from: 100, to: 9, launchDesktop: 9) == nil &&
+              DisplaySpaces.selectionDisplay([here, away], from: 100, to: 9, launchDesktop: 9) == nil)
+
         let expected = HostApp(pid: 42, bundleId: "test.margin.guest", launchedAt: 42)
         func launchCheck(_ first: HostApp?, _ second: HostApp?, reads: Int, matches: Bool) -> Bool {
             var count = 0
@@ -2448,6 +2486,25 @@ func hostTests() {
             check("a missing, ambiguous or cross-display pair is never writable",
                   DisplaySpaces.nativePair(invalid, source: 200, shell: 100) == nil)
         }
+    }
+    do {
+        let a = MarginGuest(launch: 111, pid: 123, window: 98)
+        let b = MarginGuest(launch: 112, pid: 124, window: 99)
+        let left = HostPresentations.Window(HostPresentations())
+        let right = HostPresentations.Window(HostPresentations())
+        if let first = left.claim(a, pane: 0), let second = left.claim(b, pane: 0),
+           let foreign = right.claim(a, pane: 0), let other = right.claim(b, pane: 0),
+           var ticket = left.reserve(a, pane: 0), ticket.confirm(a) {
+            let original = ticket.ticket
+            check("matching numbers from another coordinator cannot change a group",
+                  !ticket.resizeShown(foreign) && !ticket.canDetach(other) &&
+                  !ticket.resizeShown(second) && !ticket.canDetach(first) &&
+                  ticket.ticket.layout == original.layout && ticket.canDetach(second))
+            let pending = left.reserve(b, pane: 0)
+            check("a pending selection blocks both old fits, cancelling it restores the active layout",
+                  !ticket.canDetach(second) && !ticket.resizeShown(first) && pending?.retire() == true &&
+                  ticket.resizeShown(first) && ticket.canDetach(second) && ticket.retire() && !ticket.canDetach(second))
+        } else { check("claimed the two matching documents in isolated observers", false) }
     }
     do {
         let shared = HostPresentations()
@@ -2578,7 +2635,8 @@ func hostTests() {
                     hostRun { await e.show(id) }
                 }
                 check("five apps, round \(round), selected \(i) with all other documents still owned",
-                      e.shown == id && w.current == d.source && Array(ui.attached.values) == [d.source] &&
+                      e.shown == id && w.current == d.source && e.hosts[id]?.direct?.request != nil &&
+                      Array(ui.attached.values) == [d.source] &&
                       guests.allSatisfy { other.reserve($0, pane: 0) == nil }, "\(w.calls.suffix(10))")
             }
         }
@@ -2630,7 +2688,8 @@ func hostTests() {
     fiveNativeGuests()
     // Quit while the middle app's full-screen exit temporarily removes
     // its real window from the single-window lookup.
-    for state in ["returns", "missing", "conflict", "reused", "second document", "prompt"] {
+    for state in ["returns", "missing", "conflict", "reused", "second document", "prompt", "delayed desktop", "delayed inventory", "separate surface", "surface gone",
+                  "late prompt read", "persistent unknown", "late sheet"] {
         let (w, e, _) = nativePair()
         let ui = Interface()
         ui.connect(w, e)
@@ -2644,10 +2703,27 @@ func hostTests() {
         }
         let pid = middle.pid, doc = tile.document, extra = 9913
         var exitStarted: Double?
+        var missed = false
+        if ["late prompt read", "persistent unknown", "late sheet"].contains(state) {
+            w.unreadablePrompt = { n in
+                guard n == doc, exitStarted != nil else { return false }
+                if missed && state == "late sheet" { w.sheetOn[doc] = extra + 1 }
+                defer { missed = true }
+                return !missed || state == "persistent unknown"
+            }
+        }
         w.onCall = { call in
             guard call == "fullScreen false \(doc)", exitStarted == nil else { return }
             exitStarted = w.clock
-            w.ownerRead = { [unowned w] number, real in
+            if state == "delayed desktop" { w.landing[doc] = ([tile.source], w.clock + 0.45) }
+            if state == "delayed inventory" { w.orderedOut.insert(doc) }
+            if state == "surface gone" || state == "separate surface" {
+                w.serverExtra = [ServerWindow(number: extra, pid: pid, bounds: FakeHostWorld.display.insetBy(dx: 100, dy: 60))]
+                w.serverSpaces[extra] = [FakeHostWorld.desktop]
+                return
+            }
+            w.ownerRead = { [weak w] number, real in
+                guard let w else { return nil }
                 guard number == doc else { return real }
                 if state == "conflict" {
                     w.ownerRead = nil // even one conflicting read stops this quit
@@ -2662,6 +2738,12 @@ func hostTests() {
         w.onClock = {
             guard let start = exitStarted, w.clock - start >= 0.08, !w.serverExtra.isEmpty else { return }
             if state != "missing" { w.ownerRead = nil }
+            if state == "separate surface" { return }
+            if state == "surface gone", w.clock - start < 0.25 { return }
+            if state == "delayed inventory" {
+                if w.clock - start < 0.4 { return }
+                w.orderedOut.remove(doc)
+            }
             if state == "prompt" { w.sheetOn[doc] = extra + 1 }
             if state == "reused" { w.apps[pid]?.launchedAt = 2_000_001 }
             if state == "second document" {
@@ -2675,11 +2757,14 @@ func hostTests() {
         w.onCall = nil
         w.onClock = nil
         w.ownerRead = nil
-        let shouldQuit = state == "returns"
+        w.unreadablePrompt = nil
+        let shouldQuit = ["returns", "delayed desktop", "delayed inventory", "surface gone", "late prompt read"].contains(state)
+        let limit = ["separate surface", "persistent unknown"].contains(state) ? e.options.tileMoveWait + e.options.closeWait + 0.5 : 1.5
         check("quit with three native apps and a gap in the middle document's owner (\(state))",
+              (!["late prompt read", "persistent unknown", "late sheet"].contains(state) || missed) &&
               exitStarted != nil && w.calls.contains("terminate \(pid)") == shouldQuit &&
               w.calls.filter { $0.hasPrefix("terminate ") }.count == (shouldQuit ? 3 : 2) &&
-              (shouldQuit || !w.calls.contains("close \(doc)")) && w.clock - (exitStarted ?? 0) < 1.5,
+              (shouldQuit || !w.calls.contains("close \(doc)")) && w.clock - (exitStarted ?? 0) < limit,
               "\(w.calls.suffix(16))")
     }
     // A row's close: out of sight and the queue let go before the exit surface is waited for (never its `tileMoveWait`
@@ -3234,6 +3319,94 @@ func hostTests() {
         let n = window(w, "com.apple.TextEdit")
         check("membership and tile identity must both arrive before transfer", w.shows(n) && e.shownFillsPage &&
               w.bounds(window: n) == page && w.directMoves == 1 && w.clock >= 0.32, "\(w.calls)")
+    }
+    for scenario in ["late launch", "late entry", "sheet on retry", "lost cover", "unknown", "moved"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        let n = w.nextWindow
+        var reads = 0
+        w.unreadablePrompt = { number in
+            guard number == n, w.frozen, let window = w.wins[n],
+                  window.fullScreen == (scenario == "late entry") else { return false }
+            reads += 1
+            if reads == 1 {
+                if scenario == "lost cover" { w.frozen = false }
+                if scenario == "moved" { w.current = 999 }
+                return true
+            }
+            if scenario == "sheet on retry" { w.sheetOn[n] = 939 }
+            return scenario == "unknown"
+        }
+        _ = open(e, textEdit)
+        let shouldOpen = scenario.hasPrefix("late")
+        let asks = w.calls.filter { $0 == "fullScreen true \(n)" }.count
+        check("check a missing fresh launch prompt without repeating the full-screen action (\(scenario))",
+              reads > 0 && (shouldOpen ? (e.shownFillsPage && e.hosts[textEdit.id]?.native != nil && asks == 1) : asks == 0),
+              "reads \(reads), \(w.calls)")
+        w.unreadablePrompt = nil
+        w.sheetOn[n] = nil
+        hostRun { await e.quitAll() }
+    }
+    for scenario in ["automatic", "manual", "no jump", "refused", "different Space", "before move", "prompt",
+                     "late focus", "lost focus", "moved after focus", "late prompt", "new input"] {
+        let (w, e, _) = nativePair()
+        let ui = Interface()
+        ui.connect(w, e)
+        e.hidesFromDock = { false }
+        w.dockFullScreen = ["com.apple.TextEdit"]
+        w.frontShowsDesktop = scenario == "automatic"
+        w.currentOnlyFullScreen = true
+        w.jumpOnFullScreen = scenario != "no jump"
+        if scenario == "before move" { w.beforeSelection = { w.current = 999 } }
+        if scenario == "new input" { w.beforeSelection = { w.inputInterrupted = true } }
+        if scenario == "refused" { w.fail.insert("fullScreen") }
+        let n = w.nextWindow
+        w.onCall = { call in
+            if call == "fullScreen true \(n)", scenario == "different Space" { w.current = 999 }
+        }
+        if scenario == "prompt" {
+            w.onAsking = { number in
+                if number == n, w.current == FakeHostWorld.desktop { w.sheetOn[n] = 9123 }
+            }
+        }
+        var interrupted: Double?
+        if ["late focus", "lost focus", "moved after focus", "late prompt"].contains(scenario) {
+            w.onAsking = { number in
+                guard number == n, w.current == FakeHostWorld.desktop, interrupted == nil,
+                      w.front == w.wins[n]?.pid else { return }
+                interrupted = w.clock
+                w.front = 90210
+            }
+            w.onClock = {
+                guard let start = interrupted, w.clock - start >= 0.04, w.front == 90210 else { return }
+                if scenario == "moved after focus" { w.current = 999 }
+                if scenario == "late prompt" { w.sheetOn[n] = 9123 }
+                if scenario != "lost focus" { w.front = w.wins[n]?.pid }
+            }
+        }
+        _ = open(e, textEdit)
+        w.onCall = nil
+        w.onClock = nil
+        let count = w.calls.filter { $0 == "fullScreen true \(n)" }.count
+        let ready = e.shownFillsPage && w.shows(n) && e.hosts[textEdit.id]?.native != nil
+        let ok: Bool
+        switch scenario {
+        case "refused": ok = w.current == FakeHostWorld.marginSpace && count == 1
+        case "different Space": ok = w.current == 999 && count == 1
+        case "before move": ok = w.current == 999 && count == 0
+        case "new input": ok = w.inputInterrupted && w.frontedApps.isEmpty && count == 0
+        case "prompt": ok = count == 0
+        case "moved after focus": ok = interrupted != nil && w.current == 999 && count == 0
+        case "lost focus", "late prompt": ok = interrupted != nil && count == 0
+        case "late focus": ok = interrupted != nil && ready && count == 1
+        default: ok = ready && count == 1
+        }
+        check("regular launch: foreground the new app under cover (\(scenario))", ok && !w.frozen, "\(w.calls)")
+        w.onAsking = nil
+        w.beforeSelection = nil
+        w.sheetOn[n] = nil
+        hostRun { await e.quitAll() }
     }
     for signal in ["AX", "Space", "unknown"] {
         let (w, e, _) = nativePair()
@@ -5411,7 +5584,8 @@ func hostTests() {
         copy.answersAfter = 45
         let r = open(e, .safariWindow(nil))
         check("host: a Safari copy that doesn't answer its full-screen ask within 30 s: the open given up then, said why",
-              r == .failed(.fullScreen, "its copy didn't answer its full-screen ask within 30 s"), "\(String(describing: r))")
+              r == .failed(.fullScreen, "its copy didn't answer its full-screen ask within 30 s")
+              && w.clock >= 30 && w.clock < 45 && !copy.fullScreens.contains("7914 on"), "\(String(describing: r)) at \(w.clock)")
         hostRun { await e.quitAll() }
     }
     do {

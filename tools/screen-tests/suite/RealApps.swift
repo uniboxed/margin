@@ -74,15 +74,15 @@ func libraryItems(_ bundle: String) -> Int {
   }
   return count
 }
-func record(_ a: RealApp) -> RealAppRecord {
+func record(_ a: RealApp, readPreferences: Bool) -> RealAppRecord {
   let running = app(a.bundle)
-  let prefs = stateKeys(a.bundle).flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }
+  let prefs = (readPreferences ? stateKeys(a.bundle) : nil).flatMap { try? PropertyListSerialization.data(fromPropertyList: $0, format: .binary, options: 0) }
   return RealAppRecord(name: a.name, bundle: a.bundle, wasRunning: running != nil, pid: running?.processIdentifier, policy: running.map { $0.activationPolicy.rawValue },
                        windows: running.map { windowsOf($0.processIdentifier) } ?? [], prefs: prefs, libraryItems: libraryItems(a.bundle))
 }
 func describe(_ r: RealAppRecord) -> String {
   let keys = r.prefs.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
-  return "\(r.name) (\(r.bundle)): \(r.wasRunning ? "running, pid \(r.pid ?? 0), \(r.windows.filter { $0.layer == 0 }.count) window(s) of layer 0" : "not running"); saved-state keys \(keys.map { "\($0.count)" } ?? "UNREADABLE"); Margin library items \(r.libraryItems)"
+  return "\(r.name) (\(r.bundle)): \(r.wasRunning ? "running, pid \(r.pid ?? 0), \(r.windows.filter { $0.layer == 0 }.count) window(s) of layer 0" : "not running"); saved-state keys \(keys.map { "\($0.count)" } ?? (before.part == "real-native" ? "not requested" : "UNREADABLE")); Margin library items \(r.libraryItems)"
 }
 
 // A value written back with `defaults write`: its own type flag where there is one, else its XML form.
