@@ -5345,10 +5345,25 @@ final class HostEngine {
                 self.sys.currentSpace(onDisplayOf: s) != s || self.openWanted?() == false || self.quitting
             }
         }
-        guard let group = group ?? FullScreenGroup(ops, system: sys, space: s, shell: d.shell, base: d.base),
-              group.space == s, group.shell == d.shell, group.base == d.base,
-              group.members[d.tile] == nil, let key = ops.identity(d.tile, d.document), group.ready(),
-              FullScreenGroup.Plan(fitted(host), guests: group.members.count + 1) != nil else { return false }
+        // (Each stop said, with what it read: a stop with no word left 2026-12-17's Warp unexplained.)
+        func stop(_ why: String) -> Bool {
+            Diagnostics.note("host: \(host.id) admission stopped: \(why)")
+            return false
+        }
+        guard let group = group ?? FullScreenGroup(ops, system: sys, space: s, shell: d.shell, base: d.base) else {
+            return stop("no group for Space \(s) (tiles \(sys.tiles(of: s) ?? []), most \(sys.maxTiles(of: s) ?? 0), reserved \(String(describing: sys.reserved(space: s))))")
+        }
+        guard group.space == s, group.shell == d.shell, group.base == d.base else {
+            return stop("the group's Space \(group.space), shell \(group.shell), base \(group.base) not this tile's")
+        }
+        guard group.members[d.tile] == nil else { return stop("tile \(d.tile) already a member") }
+        guard let key = ops.identity(d.tile, d.document) else { return stop("tile \(d.tile)'s identity unread for window \(d.document)") }
+        guard group.ready() else {
+            return stop("the group not ready (tiles \(sys.tiles(of: s) ?? []), \(group.members.count) members, reserved \(String(describing: sys.reserved(space: s))))")
+        }
+        guard FullScreenGroup.Plan(fitted(host), guests: group.members.count + 1) != nil else {
+            return stop("no layout for \(group.members.count + 1) guests")
+        }
         var member = FullScreenGroup.Member(launch: launch, window: d.document, identity: key)
         func current() -> Bool {
             !quitting && !preparing && !liveOn && !sys.screenAway() && openWanted?() != false &&
@@ -5358,17 +5373,28 @@ final class HostEngine {
         func sourceIntact() -> Bool {
             current() && group.owns(d.tile, member, in: src) && sys.nativeSpaces(source: src, shell: s)?.owner == host.pid
         }
+        func why() -> String {
+            let off = [("quitting", quitting), ("preparing", preparing), ("live", liveOn), ("screen away", sys.screenAway()),
+                       ("not wanted", openWanted?() == false), ("another shell", marginWindow != d.shell),
+                       ("another Space", marginSpace != s), ("window not its own", !ownsWindow(host)),
+                       ("another window", host.window != d.document), ("outside opens", host.outsideOpens != 0),
+                       ("asking", asking(host))].filter { $0.1 }.map { $0.0 }
+            return "current \(current())\(off.isEmpty ? "" : " (\(off.joined(separator: ", ")))"), source owned \(group.owns(d.tile, member, in: src)), owner \(sys.nativeSpaces(source: src, shell: s).map { "\($0.owner)" } ?? "unread"), source tiles \(sys.tiles(of: src) ?? []), shown \(sys.currentSpace(onDisplayOf: s) ?? 0)"
+        }
         guard sourceIntact(), sys.tiles(of: src) == [d.tile], let here = sys.currentSpace(onDisplayOf: s),
-              here == src || (here == s && sys.setCurrentSpace(src, from: s)),
-              await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == src }),
-              sourceIntact(), group.ready(), sys.tiles(of: src) == [d.tile] else { return false }
+              here == src || (here == s && sys.setCurrentSpace(src, from: s)) else { return stop("its source not intact before the pair (\(why()))") }
+        guard await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == src }) else {
+            return stop("its source Space \(src) not shown (\(why()))")
+        }
+        guard sourceIntact(), sys.tiles(of: src) == [d.tile] else { return stop("its source changed as it was shown (\(why()))") }
+        guard group.ready() else { return stop("the group not ready as its source was shown (tiles \(sys.tiles(of: s) ?? []))") }
         defer {
             if group.members.isEmpty, group.restore() { self.group = nil }
         }
         // One tile for the shell and one per document. The layout above
         // checks the actual available width before we change the Space.
         let required = group.members.count + 2
-        guard sys.maxTiles(of: s) == group.capacity else { return false }
+        guard sys.maxTiles(of: s) == group.capacity else { return stop("room for \(sys.maxTiles(of: s) ?? 0) tiles, the group's \(group.capacity)") }
         if required > group.capacity {
             guard group.ready(), ops.capacity(required, s),
                   await wait(options.tileMoveWait, every: options.memberEvery, {
@@ -5378,8 +5404,8 @@ final class HostEngine {
                 return false
             }
         }
-        guard sourceIntact(), group.ready(), sys.currentSpace(onDisplayOf: s) == src,
-              let helper = ops.companion(d.shell, src) else { return false }
+        guard sourceIntact(), group.ready(), sys.currentSpace(onDisplayOf: s) == src else { return stop("its source changed before the companion (\(why()))") }
+        guard let helper = ops.companion(d.shell, src) else { return stop("no companion window for Space \(src)") }
         var closed = false
         defer { if !closed { helper.close() } }
         func paired() -> Bool {
@@ -5737,6 +5763,54 @@ final class HostEngine {
         }
         defer { restoreLaunchSpace() }
         var refusalCheck: (after: Double, start: [UInt64])?
+        // An ask taken but never acted on because its app wasn't in front: macOS made the launch's Desktop current for
+        // the ask and that Desktop's last app took the front (System Settings over Warp, 2026-12-17 11:31:39: no Space
+        // of its own, declined at the refusal check, then window mode, which can't reach a full-screen Space on 27.3).
+        // Asked once more the way `askAgainProperly` does for the ordinary route: its Desktop current, its app in
+        // front, the ask again. Only with another app read in front (its own app in front, or the front unread: its
+        // refusal is its app's, window mode at once as before), for one fresh launch, under the screen cover, nothing
+        // pressed since. True: asked.
+        var askedAgain = false
+        func askAgainInFront(_ start: [UInt64]) async -> Bool {
+            guard !askedAgain, let other = sys.frontApp(), other != host.pid,
+                  !retry, case .app = host.target, host.launchedByMargin, !host.taken,
+                  host.borrowed == nil, host.directHome == nil, host.outsideOpens == 0, !applyingLayout, !liveOn,
+                  host.rect == nil, start.count == 1, let desktop = start.first, desktop != space,
+                  sys.spaceType(desktop) == ManagedSpace.desktopType, sys.desktop(onDisplayOf: space) == desktop,
+                  wanted(), ownsWindow(host), destination == target, !asking(host),
+                  launch.identifies(sys.app(pid: host.pid)), sys.spaces(window: document) == start,
+                  sys.tiles(of: space) == list, sys.tileWindow(base) == shell,
+                  let here = sys.currentSpace(onDisplayOf: space), here == space || here == desktop else { return false }
+            askedAgain = true
+            freezeAgain()
+            guard sys.freezeLive, !sys.screenAway(), await launchPrompt(in: desktop) == false else { return false }
+            let t0 = sys.now()
+            let focus = DesktopFocus(launch: launch, window: document, desktop: desktop, shell: space, started: t0)
+            var selected = false
+            if sys.currentSpace(onDisplayOf: space) != desktop {
+                guard sys.setCurrentSpace(desktop, from: space, launchDesktop: desktop),
+                      await wait(options.askAgainFrontWait, every: options.memberEvery, {
+                          self.sys.currentSpace(onDisplayOf: space) == desktop
+                      }) else { return false }
+                selected = true
+                if activatedDesktop == nil {
+                    activatedDesktop = desktop
+                    selectedAt = t0
+                }
+            }
+            var fronted = sys.frontApp() == host.pid
+            if !fronted, await sys.focusLaunch(focus) {
+                fronted = await wait(options.askAgainFrontWait, every: options.memberEvery) { self.sys.frontApp() == host.pid }
+            }
+            guard fronted, wanted(), ownsWindow(host), !asking(host), sys.spaces(window: document) == start,
+                  sys.currentSpace(onDisplayOf: space) == desktop, sys.uninterrupted(since: t0) else {
+                Diagnostics.note("host: \(host.id): its full screen not asked again with \(other) in front (front now \(sys.frontApp() ?? 0), current \(sys.currentSpace(onDisplayOf: space) ?? 0), its Desktop \(desktop))")
+                return false
+            }
+            let taken = await setFullScreen(host, true)
+            Diagnostics.note("host: \(host.id): its full screen not begun within \(String(format: "%.1f", options.fullScreenRefusal)) s with \(other) in front: \(selected ? "its Desktop made current, " : "")its app in front, asked again\(taken ? "" : " (Accessibility didn't take it)") in \(ms(since: t0)) ms")
+            return taken
+        }
         if retry && restored != nil { return .failed }
         if host.borrowed != nil, let restored, restored != host.directHome { return .failed }
         if restored == nil {
@@ -5889,7 +5963,9 @@ final class HostEngine {
                     if await self.sys.isFullScreen(pid: host.pid, window: host.window) == false,
                        self.sys.spaces(window: host.window) == check.start,
                        self.sys.fullScreenSpaceOwners()?.values.contains(host.pid) == false {
-                        return true
+                        // (Once: its own refusal check again after the ask again.)
+                        guard await askAgainInFront(check.start) else { return true }
+                        refusalCheck = (self.sys.now() + self.options.fullScreenRefusal, check.start)
                     }
                 }
                 return false

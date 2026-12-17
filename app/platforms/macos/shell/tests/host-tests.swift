@@ -411,6 +411,12 @@ final class FakeHostWorld: HostSystem {
     // macOS refuses every full-screen ask for a window that isn't on the current Space (the Dock's "not the current
     // space", 2026-11-17), and an app activated whose window is on a Desktop that isn't current makes that Desktop current.
     var currentOnlyFullScreen = false
+    // An ask taken but never begun while its app isn't the front one, and the front taken at an ask by the app given
+    // here (`frontTakenAsks` times): macOS made the launch's Desktop current for the ask and its last app came to the
+    // front (the real Mac, 2026-12-17 11:31:39: System Settings over Warp, no Space of its own).
+    var frontOnlyFullScreen = false
+    var frontTakenAtAsk: pid_t?
+    var frontTakenAsks = 1
     var activateShowsDesktop = false
     // ...or made so only by Accessibility's AXFrontmost (the app activates itself), and only as it becomes the front app:
     // NSRunningApplication's activation is refused while Margin isn't the active app (macOS's cooperative activation),
@@ -1105,6 +1111,8 @@ final class FakeHostWorld: HostSystem {
             guard !w.fullScreen, !fail.contains("fullScreen") else { return true }
             if let a = apps[pid], desktopOnlyFullScreen.contains(a.bundle), w.priv == nil, w.spaces.contains(where: { tiles[$0] != nil }) { refusedAsks += 1; return true }
             if currentOnlyFullScreen, w.priv != nil || !w.spaces.contains(current) { refusedAsks += 1; return true }
+            if let other = frontTakenAtAsk, frontTakenAsks > 0 { frontTakenAsks -= 1; front = other }
+            if frontOnlyFullScreen, front != pid { refusedAsks += 1; return true }
             let space = nextId, tile = nextId + 1
             nextId += 2
             if staged {
@@ -2069,6 +2077,29 @@ func hostTests() {
               w.apps[pid]?.windows == [n] && w.spaces(window: n) == [1] && w.bounds(window: n) == original &&
               w.assignments.isEmpty && !w.hidden.contains(pid) && !w.calls.contains("terminate \(pid)") &&
               !w.calls.contains("close \(n)") && e.hosts[textEdit.id] == nil, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    // A fresh launch's ask taken but never begun, another app having taken the front as the ask came: asked once more
+    // with its Desktop current and its app in front, then admitted; taken from it again, declined as before.
+    for again in [true, false] {
+        let (w, e) = groupedWorld()
+        let other = w.start("com.apple.systempreferences", policy: .regular, windows: 0)
+        w.frontOnlyFullScreen = true
+        w.frontTakenAtAsk = other
+        if !again { w.frontTakenAsks = 2 }
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let asks = w.calls.filter { $0 == "fullScreen true \(n)" }.count
+        if again {
+            check("a launch whose ask another app's front took is asked again in front, then admitted",
+                  result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil && asks == 2 &&
+                  w.refusedAsks == 1 && w.current == FakeHostWorld.marginSpace,
+                  "\(String(describing: result)) asks \(asks) refused \(w.refusedAsks) current \(w.current) \(w.calls)")
+        } else {
+            check("taken from it again, its ask isn't made a third time and the launch isn't admitted",
+                  e.hosts[textEdit.id]?.direct == nil && asks == 2 && w.refusedAsks == 2,
+                  "\(String(describing: result)) asks \(asks) \(w.calls)")
+        }
         hostRun { await e.quitAll() }
     }
     for state in ["matching", "mismatch", "another", "dialog", "unreadable"] {
