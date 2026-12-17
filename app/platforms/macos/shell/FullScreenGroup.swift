@@ -4,7 +4,8 @@ import AppKit
 import MarginCore
 
 final class FullScreenGroup {
-    // The base and the negative gap must cancel exactly, even on a narrow display.
+    // Only the minimum width is cancelled by the negative gap. The rest
+    // of the transparent base fills the inset to the left of the page.
     static let baseWidth: CGFloat = 1
 
     struct Companion {
@@ -17,7 +18,6 @@ final class FullScreenGroup {
         let position: (CGPoint, UInt64) -> Bool
         let detach: (UInt64, UInt64) -> Bool
         let companion: (Int, UInt64?) -> Companion?
-        let constraint: (Int, Bool) -> Void
         // Match a window and the tile generation in the same server reply.
         // A nil window is used when reading the Space itself.
         let identity: (UInt64, Int?) -> String?
@@ -39,9 +39,6 @@ final class FullScreenGroup {
         Operations(capacity: calls.capacity, position: calls.position, detach: calls.detach, companion: { shell, source in
             guard let window = calls.companion(shell: shell, joining: source) else { return nil }
             return Companion(number: window.windowNumber, close: { window.close() })
-        }, constraint: { shell, narrow in
-            guard let window = NSApp.window(withWindowNumber: shell) as? MarginWindow, let screen = window.screen else { return }
-            window.maxFullScreenContentSize = CGSize(width: narrow ? baseWidth : screen.frame.width, height: screen.frame.height)
         }, identity: { tile, window in
             guard let values = host.values(of: tile) else { return nil }
             if let window, (values["TileWindowID"] as? NSNumber)?.intValue != window { return nil }
@@ -65,7 +62,10 @@ final class FullScreenGroup {
             guard let count = UInt32(exactly: guests), count > 0,
                   margin_layout_group(&input, count, Double(FullScreenGroup.baseWidth), &layout) else { return nil }
             let e = layout.reserved
-            edges = SlotEdges(left: e.left, right: e.right, top: e.top, bottom: e.bottom)
+            // Reserving the leading inset moves the entire shell tile, including
+            // its auxiliary windows. Keep its origin fixed and let the divider
+            // alone supply this inset. Its coordinate includes the display origin.
+            edges = SlotEdges(left: 0, right: e.right, top: e.top, bottom: e.bottom)
             spacing = CGSize(width: layout.spacing, height: 0)
             divider = CGPoint(x: layout.base_first_x, y: placement.area.minY)
         }
@@ -101,7 +101,7 @@ final class FullScreenGroup {
     private(set) var applied: Plan?
     private var trackingTile: UInt64?
 
-    // A reservation may be accepted without the document following it.
+    // A divider write may be accepted without the document following it.
     // Repair only that outstanding edge, once, without moving any tile.
     func repairEdge(_ tile: UInt64, placement: HostPlacement) {
         guard trackingTile == tile else { return }
@@ -168,26 +168,20 @@ final class FullScreenGroup {
 
     func restore() -> Bool {
         guard members.isEmpty, system.tiles(of: space) == [base], ownsShell() else { return false }
-        ops.constraint(shell, false)
         return system.reserve(originalEdges, space: space) && system.setTileSpacing(originalSpacing, space: space) &&
             ops.capacity(2, space)
     }
 
     // A selection with identical geometry needs no transaction. Only the
     // divider next to the base can be dragged. Reorder once on the first
-    // changed frame. During a confirmed run the fixed-width base tracks
-    // its left reservation without another divider transaction.
+    // changed frame. A left drag changes just the divider. Other edges
+    // still update the shared reservation.
     func fit(_ placement: HostPlacement, tile: UInt64, force: Bool, tracking: Bool = false) -> Bool {
         guard let member = members[tile], let plan = Plan(placement, guests: members.count) else { return false }
         // The reservation is shared. A parked document may still have a
         // frame from a previous drag, even when this plan is current.
         trackingTile = nil
-        let previous = applied
-        let reserve = force || plan != previous
-        let followsEdge = tracking && !force && adjacent == tile && previous?.edges.left != plan.edges.left &&
-            previous?.edges.right == plan.edges.right && previous?.edges.top == plan.edges.top &&
-            previous?.edges.bottom == plan.edges.bottom && previous?.divider.y == plan.divider.y
-        if !reserve, let bounds = system.bounds(window: member.window), bounds == placement.page { return true }
+        if !force, plan == applied, system.bounds(window: member.window) == placement.page { return true }
         if adjacent != tile {
             guard ready() else { return false }
             adjacent = nil
@@ -198,15 +192,12 @@ final class FullScreenGroup {
         if force || applied == nil {
             guard system.setTileSpacing(plan.spacing, space: space) else { return false }
         }
-        if reserve {
+        if force || applied?.edges != plan.edges {
             guard system.reserve(plan.edges, space: space) else { return false }
-            applied = plan
-            if followsEdge {
-                trackingTile = tile
-                return true
-            }
         }
+        applied = plan
         guard ops.position(plan.divider, space) else { adjacent = nil; return false }
+        if tracking { trackingTile = tile }
         return true
     }
 }

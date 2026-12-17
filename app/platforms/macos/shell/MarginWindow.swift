@@ -65,7 +65,6 @@ final class MarginWindow: NSWindow {
         if !harness, singleSpace {
             collectionBehavior.insert(.fullScreenAllowsTiling)
             minFullScreenContentSize = NSSize(width: FullScreenGroup.baseWidth, height: 32)
-            maxFullScreenContentSize = NSSize(width: FullScreenGroup.baseWidth, height: screen?.frame.height ?? topLeft.height)
         }
         animationBehavior = harness ? .none : .documentWindow
         // (Made, AppKit put it on the main display: back off every display before anything orders it in.)

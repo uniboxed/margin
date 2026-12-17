@@ -1038,7 +1038,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
   NSWindow *host = window(s);
   [shells addObject:host];
   host.minFullScreenContentSize = NSMakeSize(baseWidth, 32);
-  host.maxFullScreenContentSize = NSMakeSize(baseWidth, 900);
+  if (!getenv("MARGIN_LAB_DRAG"))
+    host.maxFullScreenContentSize = NSMakeSize(baseWidth, 900);
 #define SAFE (safe(before, key, ident))
 #define GUARD(cond)                                                                                          \
   do {                                                                                                       \
@@ -1112,7 +1113,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     };
     void (^apply)(MarginGroupLayout) = ^(MarginGroupLayout layout) {
       MarginEdges e = layout.reserved;
-      reserve(cid, dst, 15, e.left, e.right, e.top, e.bottom);
+      reserve(cid, dst, 15, baseWidth == 1 ? 0 : e.left, e.right, e.top, e.bottom);
     };
     void (^position)(MarginGroupLayout, BOOL) = ^(MarginGroupLayout layout, BOOL guestFirst) {
       CGFloat x = guestFirst ? layout.guest_first_x : layout.base_first_x;
@@ -1630,11 +1631,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             MarginGroupLayout visibleLayout;
             GUARD(plan(width, 5, &visibleLayout));
             issued = now();
-            apply(visibleLayout);
-            // Confirm the divider once. Every subsequent reservation
-            // waits for the exact previous window bounds above.
-            if (writes == 1)
-              position(visibleLayout, NO);
+            // Keep the shell tile anchored. The left inset is the divider alone.
+            position(visibleLayout, NO);
           }
         }
         double released = now();

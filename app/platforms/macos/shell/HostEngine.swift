@@ -727,6 +727,7 @@ final class HostEngine {
         var followed: [Double] = []
         var gaps: [Double] = []
         var lastAsk: Double?
+        var grouped = false
         var perHost: [HostID: PerHost] = [:]
         mutating func landed(_ id: HostID, _ t: Double) { followed.append(t); perHost[id, default: PerHost()].followed.append(t) }
         mutating func missed(_ id: HostID) { late += 1; perHost[id, default: PerHost()].late += 1 }
@@ -5871,13 +5872,8 @@ final class HostEngine {
               here == src || (here == s && sys.setCurrentSpace(src, from: s)),
               await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == src }),
               sourceIntact(), group.ready(), sys.tiles(of: src) == [d.tile] else { return false }
-        var changed = false
         defer {
-            if changed, group.members.isEmpty, group.restore() { self.group = nil }
-        }
-        if group.members.isEmpty {
-            ops.constraint(d.shell, true)
-            changed = true
+            if group.members.isEmpty, group.restore() { self.group = nil }
         }
         // One tile for the shell and one per document. The layout above
         // checks the actual available width before we change the Space.
@@ -9794,7 +9790,7 @@ final class HostEngine {
                 guard verifiedPair(n.tile, host), sys.reserved(space: n.tile.source) == n.applied else { return false }
             }
             guard let others = core.liveStart(now: sys.now(), quitting: quitting), let host = shown.flatMap({ hosts[$0] }) else { return false }
-            liveStats = LiveStats(since: sys.now())
+            liveStats = LiveStats(since: sys.now(), grouped: host.direct?.grouped == true)
             liveMovedAt = sys.now()
             liveRects = [:]
             // (Its minimum read once more as the drag begins (one read, none per frame): the page's edge stops there.)
@@ -9814,7 +9810,7 @@ final class HostEngine {
             for h in [host] + others.compactMap({ byHandle[$0] }) where h.safariWindow != nil && safariMayScale(h.pid) {
                 if let tile = h.tile, let r = sys.tileRect(tile) { liveWidest[h.id] = r.width }
             }
-            Diagnostics.note("host: live resize: began, \(host.id) at \(Int(sys.bounds(window: host.window)?.width ?? 0)) pt: " + (liveBegan.isEmpty ? "no tile follows, Margin's Space not told" : "Margin's Space told once a frame resizes a tile"))
+            Diagnostics.note("host: live resize: began, \(host.id) at \(Int(sys.bounds(window: host.window)?.width ?? 0)) pt: " + (liveStats.grouped ? "following the shared Space's divider" : liveBegan.isEmpty ? "no tile follows, Margin's Space not told" : "Margin's Space told once a frame resizes a tile"))
             return true
         }
         guard core.liveEnd() else { return false }
@@ -9830,7 +9826,7 @@ final class HostEngine {
         let told = liveSpace
         liveSpace = nil
         let over = told.map { sys.setLiveResizing($0.space, false) }
-        Diagnostics.note("host: live resize: in \(ms(since: liveStats.since)) ms: \(liveStats.line) (wait \(Int(options.liveWait * 1000)) ms)" + (over.map { $0 ? "; its Space told it's over" : "; its Space told it's over (NOT taken)" } ?? "; nothing resized, its Space never told"))
+        Diagnostics.note("host: live resize: in \(ms(since: liveStats.since)) ms: \(liveStats.line) (wait \(Int(options.liveWait * 1000)) ms)" + (over.map { $0 ? "; its Space told it's over" : "; its Space told it's over (NOT taken)" } ?? (liveStats.grouped ? "; shared Space divider" : "; nothing resized, its Space never told")))
         lastLive = liveStats
         liveMovedAt = sys.now()
         // (A Safari tile the drag left narrower than it was in it: laid out again at its width, `relayNarrowed`.)
@@ -9979,10 +9975,9 @@ final class HostEngine {
             var next = p
             next.page = liveRects[host.id] ?? host.rect ?? p.page
             let fit = fitted(host, next)
-            // One confirmed frame first. After a miss use the full write
-            // for the rest of this drag. Release always verifies the frame.
-            let tracking = host.direct?.grouped == true && liveStats.late == 0 &&
-                liveStats.perHost[host.id]?.followed.isEmpty == false
+            // Remember the last divider write for a single verified repair
+            // if the pointer stops and the selected document fails to follow.
+            let tracking = host.direct?.grouped == true
             return layoutDirect(host, fit, tracking: tracking) ? fit.page : nil
         }
         switch versioned({ core.liveSend(host.handle, p, given: liveRects[host.id], home: tileHome) }) {
