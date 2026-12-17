@@ -124,7 +124,7 @@ private func pipPresenceFront() {
         check("pip panel: a magnify event made for the check", false)
     }
 
-    let pages = OverlayPages(root: URL(fileURLWithPath: "../../dist/app"))
+    let pages = OverlayPages(root: testAppRoot)
     let pip = PipPanelController(pages: pages, harness: true)
     var performed: [String] = []
     pip.perform = { name, _ in performed.append(name) }

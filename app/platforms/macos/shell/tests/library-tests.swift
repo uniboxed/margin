@@ -196,7 +196,7 @@ extension Tests {
 
   // The shell's: the library opened and imported at its start.
   static func shellChecks() {
-    let appRoot = URL(fileURLWithPath: "../../dist/app")
+    let appRoot = testAppRoot
     let root = tempFolder("library-shell")
     defer { try? FileManager.default.removeItem(at: root) }
     var options = Shell.Options()

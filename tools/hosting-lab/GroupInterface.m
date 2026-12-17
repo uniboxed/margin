@@ -9,7 +9,7 @@
 @property int width, grip;
 @property unsigned removed;
 @property(strong) NSMutableArray<NSNumber *> *times;
-@property BOOL ready, failed;
+@property BOOL ready, failed, probing;
 @property NSInteger sent, drawn;
 @property BOOL offscreen;
 @property BOOL dragDone;
@@ -37,7 +37,8 @@
     return reply(@YES, nil);
   if ([op isEqual:@"drawn"] && self.sent && [body[@"seq"] integerValue] == self.sent &&
       self.sent != self.drawn) {
-    [self.times addObject:@((now() - self.started) * 1000)];
+    if (!self.probing)
+      [self.times addObject:@((now() - self.started) * 1000)];
     self.drawn = self.sent;
   }
   if ([op isEqual:@"log"] && [body[@"level"] isEqual:@"error"]) {
@@ -73,12 +74,31 @@
   self.panel.contentView = self.view;
   [self.panel orderFrontRegardless];
   NSURL *root = [NSURL fileURLWithPath:dir isDirectory:YES];
+  double loading = now();
   [self.view loadFileURL:[root URLByAppendingPathComponent:@"overlay.html"] allowingReadAccessToURL:root];
-  return waitFor(5,
-                 ^BOOL {
-                   return self.ready || self.failed;
-                 }) &&
-         !self.failed;
+  if (!waitFor(5, ^BOOL { return self.ready || self.failed; }) || self.failed)
+    return NO;
+  if (self.offscreen)
+    return YES;
+  // Match MarginWindowController.probeFirstFrame. Ready only means the
+  // bridge is listening. Require a drawn page before the first interaction.
+  // No selection, activation or input is sent during this startup probe.
+  self.probing = YES;
+  self.sent++;
+  double ready = now();
+  [self.view callAsyncJavaScript:@"marginApp.receive(JSON.stringify({type:'pageState',state,seq}));"
+                       arguments:@{@"state": self.hello[@"pageState"], @"seq": @(self.sent)}
+                         inFrame:nil inContentWorld:WKContentWorld.pageWorld
+               completionHandler:^(id result, NSError *error) {
+                 (void)result;
+                 if (error)
+                   self.failed = YES;
+               }];
+  BOOL drawn = waitFor(1.5, ^BOOL { return self.drawn == self.sent || self.failed; });
+  self.probing = NO;
+  printf("interface startup: ready %.2f ms, first draw %.2f ms from load\n",
+         (ready - loading) * 1000, (now() - loading) * 1000);
+  return drawn && !self.failed && self.drawn == self.sent && self.times.count == 0;
 }
 - (void)finish {
   [self.view.configuration.userContentController removeScriptMessageHandlerForName:@"margin"

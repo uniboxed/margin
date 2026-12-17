@@ -426,7 +426,7 @@ func marginWindowTests() {
         check("settings: only numbers, switches, short strings and lists of strings are kept, never `themes`", Set(cleanedSettings.keys) == ["theme", "on", "n", "sites"], "\(cleanedSettings)")
 
         // The built-in packages Margin carries (dist/app, as the app's Resources/app has them).
-        let builtins = BuiltinThemes(root: URL(fileURLWithPath: "../../dist/app"))
+        let builtins = BuiltinThemes(root: testAppRoot)
         for id in ["arcadia", "neubrutalism", "pixel", "liquid-glass", "material"] {
             let json = builtins.message(id)
             let o = json.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? JSONObject }

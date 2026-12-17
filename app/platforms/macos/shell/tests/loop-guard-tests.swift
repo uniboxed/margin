@@ -172,7 +172,7 @@ func loopGuardTests() {
         // Exercise the shell's actual quit decision. Calling quitAll directly would always clean up.
         var options = Shell.Options()
         options.harness = true
-        options.root = URL(fileURLWithPath: "../../dist/app")
+        options.root = testAppRoot
         options.dataRoot = folder
         let shell = Shell(link: SocketLink(), apps: StubApps(), hotKeys: FakeRegistrar(), options: options)
         shell.host = e

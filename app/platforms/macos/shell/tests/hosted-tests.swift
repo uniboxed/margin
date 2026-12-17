@@ -2427,7 +2427,7 @@ func hostedShellTests() {
     defer { try? FileManager.default.removeItem(at: root) }
     var options = Shell.Options()
     options.harness = true
-    options.root = URL(fileURLWithPath: "../../dist/app")
+    options.root = testAppRoot
     options.dataRoot = root
     let w = FakeHostWorld()
     options.hostSystem = w
@@ -2474,7 +2474,7 @@ func hostedKeysFromSettingsTests() {
     defer { try? FileManager.default.removeItem(at: root) }
     var options = Shell.Options()
     options.harness = true
-    options.root = URL(fileURLWithPath: "../../dist/app")
+    options.root = testAppRoot
     options.dataRoot = root
     let fake = FakeRegistrar()
     let shell = Shell(link: SocketLink(), apps: OwnFrontApps(), hotKeys: fake, options: options)

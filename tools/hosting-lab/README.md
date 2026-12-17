@@ -562,3 +562,22 @@ time separately. The slowest fit of each drag reports time before the
 write, until the matching bounds were observed and to finish the cover.
 The pre-write time includes checks and waiting for a previous fit. None
 of these intervals measures paint inside a third-party app.
+
+The directed key check logs post-to-dispatch from the start of posting
+through the guest's key handler on the shared uptime clock. This includes
+time in the post call. The acknowledgement interval includes sending the
+receipt through the guest’s pipe and reading it in the parent. The 99 ms check still ends
+when the parent verifies the sequence, window number and timestamp. It
+includes the first post and all verification work.
+
+For a timing baseline run `--group-drag` after compilation and the test
+suites finish. Record results from competing workloads separately. Keep
+the same thresholds, pixel checks and display restoration checks in both
+cases. A missed deadline under load remains a failed run.
+
+The live interface reports load-to-ready and load-to-first-draw separately.
+It sends the same numbered page state as Margin's first-frame check and
+requires its reply before interacting. It makes no selection and sends no
+keys during startup. All 47 switches, including the first, still count.
+The empty hit panel commits its input area without forcing a second
+paint. The bundled WebKit page above it draws the actual interface.

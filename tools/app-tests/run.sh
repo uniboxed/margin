@@ -52,13 +52,18 @@ JOBS=(-j"$(sysctl -n hw.ncpu 2>/dev/null || echo 4)")
 NODE="${NODE:-$(command -v node || echo /opt/homebrew/bin/node)}"
 WHAT="${1:-all}"
 
-# dist/app (scripts/build.ts), the page the checks load and read (the built-in themes' packages): built when missing or
-# older than any of its sources (the code, and the themes' CSS, HTML and JSON), before the unit checks and before the
-# end-to-end checks, either of which may run alone.
+# Another build can replace dist midway through a test. Load both the
+# page and its sibling theme packages from one private build for this run.
+PAGES=$(mktemp -d "${TMPDIR:-/tmp}/margin-test-pages.XXXXXXXX") || exit 1
+trap 'rm -rf "$PAGES"' EXIT
+export MARGIN_APP_ROOT="$PAGES/app"
 app_page() {
-  local page="$PWD/../../dist/app/overlay.js"
-  if [ ! -f "$page" ] || [ -n "$(find ../../app/shared ../../extension \( -name '*.ts' -o -name '*.css' -o -name '*.html' -o -name '*.json' \) -newer "$page" 2>/dev/null | head -1)" ]; then
-    "$NODE" ../../scripts/build.ts >/dev/null || exit 1
+  if [ ! -f "$MARGIN_APP_ROOT/overlay.js" ]; then
+    "$NODE" --input-type=module -e '
+      import { buildApp, buildTo } from "../../scripts/build.ts";
+      buildTo(process.argv[1] + "/webkit", { profile: "safari" });
+      buildApp(process.env.MARGIN_APP_ROOT);
+    ' "$PAGES" || exit 1
   fi
 }
 
@@ -110,6 +115,6 @@ fi
 if [ "$WHAT" = e2e ] || [ "$WHAT" = all ]; then
   app_page
   build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift "$FAKE_SAFARI" "${SHELL_SOURCES[@]}"
-  MARGIN_APP_ROOT="$PWD/../../dist/app" MARGIN_FAKE_EXTENSION="$PWD/fake-extension.mts" MARGIN_THEMES_DEV="$PWD/../../cloud/themes/scripts/dev.ts" MARGIN_NODE="$NODE" "$BUILD/e2e" || status=1
+  MARGIN_FAKE_EXTENSION="$PWD/fake-extension.mts" MARGIN_THEMES_DEV="$PWD/../../cloud/themes/scripts/dev.ts" MARGIN_NODE="$NODE" "$BUILD/e2e" || status=1
 fi
 exit $status

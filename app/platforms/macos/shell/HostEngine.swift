@@ -5493,14 +5493,14 @@ final class HostEngine {
     // The base remains the display's width. The second tile starts at
     // base.width + spacing.width. Only the other three edges are shared.
     // Live changes reuse the core's coalescing and in-flight frame limit.
-    private func layoutDirect(_ host: Host, _ p: HostPlacement, force: Bool = false) -> Bool {
-        guard let d = host.direct, d.space == marginSpace, d.shell == marginWindow, d.document == host.window,
-              var edges = HostLayout.plan(p) else { return false }
+    private func layoutDirect(_ host: Host, _ p: HostPlacement, force: Bool = false, tracking: Bool = false) -> Bool {
+        guard let d = host.direct, d.space == marginSpace, d.shell == marginWindow, d.document == host.window else { return false }
         if d.grouped {
-            guard let group, group.space == d.space, group.fit(p, tile: d.tile, force: force) else { return false }
+            guard let group, group.space == d.space, group.fit(p, tile: d.tile, force: force, tracking: tracking) else { return false }
             host.direct?.layout = p
             return true
         }
+        guard var edges = HostLayout.plan(p) else { return false }
         let old = d.layout.flatMap(HostLayout.plan)
         let width = p.area.width.rounded()
         let sizeChanged = d.layout?.area.size != p.area.size
@@ -5559,7 +5559,7 @@ final class HostEngine {
             sys.spaces(window: d.shell) == [d.space]
     }
 
-    private func fitDirect(_ host: Host, selecting: Bool = false) async -> Bool {
+    private func fitDirect(_ host: Host, selecting: Bool = false, admitting: Bool = false) async -> Bool {
         guard let d = host.direct, destination == .fullScreen(d.space), verifiedPair(d, host) else { return false }
         func current() -> Bool {
             !selecting || (!preparing && !quitting && openWanted?() != false && !asking(host))
@@ -5572,6 +5572,17 @@ final class HostEngine {
             }
             guard current(), host.direct?.tile == d.tile, verifiedPair(d, host) else { return false }
             if fit && fitted(host) == p {
+                // The old split can finish laying out after the first
+                // matching frame. Keep the source reversible until the
+                // destination holds. Warm switches never take this path.
+                if admitting {
+                    let held = await stableAdmission(whileValid: current) {
+                        self.sys.bounds(window: d.document).map { HostLayout.near($0, p.page, within: self.options.tolerance) } == true
+                    }
+                    guard current(), host.direct?.tile == d.tile, verifiedPair(d, host),
+                          sys.currentSpace(onDisplayOf: d.space) == d.space, group?.ready() == true else { return false }
+                    if !held || fitted(host) != p { continue }
+                }
                 host.placedPage = pageOf(host)
                 return true
             }
@@ -5789,6 +5800,16 @@ final class HostEngine {
         return tile
     }
 
+    // Four consecutive readings one display interval apart, as in the
+    // five-application fixture. Only during initial full-screen admission.
+    private func stableAdmission(whileValid: () -> Bool, matches: () -> Bool) async -> Bool {
+        for sample in 0..<4 {
+            if sample > 0 { await sys.sleep(1.0 / 60) }
+            guard whileValid(), matches() else { return false }
+        }
+        return true
+    }
+
     private func admitGroup(_ host: Host, _ d: DirectTile, launch: HostApp, ops: FullScreenGroup.Operations) async -> Bool {
         let s = d.space, src = d.source
         // Some launches publish the tile before the managed display
@@ -5800,7 +5821,7 @@ final class HostEngine {
         }
         guard let group = group ?? FullScreenGroup(ops, system: sys, space: s, shell: d.shell, base: d.base),
               group.space == s, group.shell == d.shell, group.base == d.base, group.members.count < 5,
-              group.members[d.tile] == nil, let key = ops.identity(d.tile), group.ready(),
+              group.members[d.tile] == nil, let key = ops.identity(d.tile, d.document), group.ready(),
               FullScreenGroup.Plan(fitted(host), guests: group.members.count + 1) != nil else { return false }
         let member = FullScreenGroup.Member(launch: launch, window: d.document, identity: key)
         func current() -> Bool {
@@ -5833,11 +5854,20 @@ final class HostEngine {
             guard let first = companionTile(helper, in: src) else { return false }
             return sys.tiles(of: src) == [first, d.tile] && group.owns(d.tile, member, in: src)
         }
-        guard await wait(options.fullScreenWait, every: options.memberEvery, {
-            guard paired(), let a = self.sys.bounds(window: helper.number), let b = self.sys.bounds(window: d.document)
+        // AppKit can publish the split before finishing the companion
+        // transition. Only switch away from a consistently separated pair.
+        func separated() -> Bool {
+            guard paired(), let a = sys.bounds(window: helper.number), let b = sys.bounds(window: d.document)
             else { return false }
             return !a.isEmpty && !b.isEmpty && !a.intersects(b)
-        }), await sys.asking(pid: host.pid, window: d.document) == false, current(), paired(), group.ready(),
+        }
+        var consecutive = 0
+        guard await wait(options.fullScreenWait, every: 1.0 / 60, {
+            guard current(), self.sys.currentSpace(onDisplayOf: s) == src else { return true }
+            consecutive = separated() ? consecutive + 1 : 0
+            return consecutive == 4
+        }), consecutive == 4, await sys.asking(pid: host.pid, window: d.document) == false,
+           current(), separated(), group.ready(),
            sys.setCurrentSpace(s, from: src),
            await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == s }),
            current(), paired(), group.ready(), let anchor = companionTile(helper, in: src) else {
@@ -5862,7 +5892,7 @@ final class HostEngine {
         host.directHome = nil
         host.mode = .fullScreen
         learnMinimum(host, tile: d.tile)
-        guard current(), sys.currentSpace(onDisplayOf: s) == s, await fitDirect(host, selecting: true),
+        guard current(), sys.currentSpace(onDisplayOf: s) == s, await fitDirect(host, selecting: true, admitting: true),
               current(), group.ready(), companionTile(helper, in: src) == anchor, sys.tiles(of: src) == [anchor] else {
             if verifiedPair(d, host), companionTile(helper, in: src) == anchor, sys.tiles(of: src) == [anchor],
                sys.transferTile(d.tile, to: src, afterBase: true),
@@ -6883,15 +6913,20 @@ final class HostEngine {
         let before = ms(since: started)
         let accepted = await sys.frontmost(pid: host.pid, focus: focus)
         let requested = ms(since: started)
-        guard current(), accepted else { return cancelled }
+        guard accepted else { return cancelled }
         // The process can become active before its document receives
         // pointer input. Verify both before committing the UI change.
         // Ask Accessibility once, after the window is actually on top.
         // Focus reported during the transition can already be stale when
         // the pointer arrives. Recheck after the asynchronous read too.
+        // The wait checks immediately and after each suspension. Keep its
+        // successful reading through the synchronous handoff to AX.
+        var inFront = false
         guard await wait(options.orderWait, every: options.memberEvery, {
-                  !current() || (self.sys.frontApp() == host.pid && group.ops.hit(d.shell, bounds) == d.document)
-              }), current(), await sys.focusedWindow(pid: host.pid) == d.document,
+                  guard current() else { return true }
+                  inFront = self.sys.frontApp() == host.pid && group.ops.hit(d.shell, bounds) == d.document
+                  return inFront
+              }), inFront, await sys.focusedWindow(pid: host.pid) == d.document,
               current(), sys.frontApp() == host.pid, group.ops.hit(d.shell, bounds) == d.document,
               group.owns(d.tile, member, in: d.space), fitted(host) == placement, fits(d.document) else {
             Diagnostics.note("host: \(host.id) grouped focus unconfirmed after \(ms(since: started)) ms")
@@ -9857,7 +9892,11 @@ final class HostEngine {
             var next = p
             next.page = liveRects[host.id] ?? host.rect ?? p.page
             let fit = fitted(host, next)
-            return layoutDirect(host, fit) ? fit.page : nil
+            // One confirmed frame first. After a miss use the full write
+            // for the rest of this drag. Release always verifies the frame.
+            let tracking = host.direct?.grouped == true && liveStats.late == 0 &&
+                liveStats.perHost[host.id]?.followed.isEmpty == false
+            return layoutDirect(host, fit, tracking: tracking) ? fit.page : nil
         }
         switch versioned({ core.liveSend(host.handle, p, given: liveRects[host.id], home: tileHome) }) {
         case .none: return nil
@@ -9897,16 +9936,31 @@ final class HostEngine {
             // (Landed (its window's bounds read, near its rect), or given up on after `liveWait`: free for the next frame;
             // the newest frame owed to every follower; held while an operation runs, Margin quits, or the one shown left
             // its tile in this drag or isn't shown; then the followers free for it, tiles first.)
+            var missedGroup: UInt32?
             let t = core.liveTick(now: now, timing: MarginLiveTiming(frame: options.liveFrame, wait: options.liveWait, tolerance: options.tolerance),
                                   busy: busy, quitting: quitting, bounds: { sys.bounds(window: $0) }) { h, took in
                 guard let id = byHandle[h]?.id else { return }
-                if let took { liveStats.landed(id, took) } else { liveStats.missed(id) }
+                if let took { liveStats.landed(id, took) }
+                else {
+                    liveStats.missed(id)
+                    if byHandle[h]?.direct?.grouped == true { missedGroup = h }
+                }
             }
             guard t.go else {
                 if t.held { liveStats.held += 1 }
                 if t.stop { break }
                 await sys.sleep(options.liveFrame)
                 continue
+            }
+            // A newer request gets full placement below. With a stationary
+            // pointer there may be no next request until mouse-up.
+            if missedGroup == t.shown, t.owedEmpty, !t.sends.contains(t.shown),
+               let host = byHandle[t.shown], let d = host.direct, let p = d.layout,
+               let group, d.grouped, group.space == d.space, d.space == marginSpace,
+               d.shell == marginWindow, d.document == host.window, !host.gone,
+               group.members[d.tile]?.window == d.document, !asking(host), !sys.screenAway(),
+               sys.currentSpace(onDisplayOf: d.space) == d.space {
+                group.repairEdge(d.tile, placement: p)
             }
             if !t.sends.isEmpty, let host = byHandle[t.shown] {
                 let free = t.sends.compactMap { byHandle[$0] }

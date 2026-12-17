@@ -1273,12 +1273,10 @@ final class RealHostSystem: HostSystem {
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool {
         guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
         let allowed = focusCheck(focus, pid, focus?.window ?? 0)
-        if let focus, focus.groupBase != nil {
-            // Ask for this specific document. Raising a whole process can
-            // leave its page behind another tile even as it gains focus.
-            guard allowed() else { return false }
-            if calls.setFront(pid: pid, window: focus.window) { return true }
-        }
+        // A process-front request can report success and give the window
+        // keys while a different tile still receives clicks. Let the app
+        // activate itself. The AX queue checks the launch and Space just
+        // before the request, then the engine verifies focus and page hits.
         return await ax.frontmost(pid: pid, allowed: allowed)
     }
 

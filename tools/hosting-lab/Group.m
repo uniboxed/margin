@@ -8,6 +8,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <signal.h>
+#include <poll.h>
 #include <sys/sysctl.h>
 #import <unistd.h>
 @interface DisplaySetup : NSObject
@@ -155,6 +156,12 @@ static void term(int sig) {
 }
 // Test keys are posted to a verified child pid, never the global event stream.
 // Report the actual key window from inside that child.
+// One dedicated pipe per guest. A key acknowledgement is one atomic
+// write, with no file creation, directory scans or disk flush on input.
+typedef struct {
+  unsigned window, sequence;
+  double dispatched;
+} KeyReceipt;
 static unsigned received;
 // A real, cancellable AppKit close. Only the fixture that opened this sheet
 // can dismiss it. No global key or accessibility action touches a dialog.
@@ -172,7 +179,7 @@ static unsigned received;
     [self.alert beginSheetModalForWindow:window
                        completionHandler:^(NSModalResponse result) {
                          question.cancelled = result == NSAlertFirstButtonReturn;
-                         printf("cancel completion %ld\n", (long)result);
+                         fprintf(stderr, "cancel completion %ld\n", (long)result);
                        }];
   }
   return NO;
@@ -186,13 +193,10 @@ static int childMain(unsigned ident, pid_t parent, NSString *path) {
                                           if (event.keyCode == 0 && NSApp.active &&
                                               event.window == NSApp.keyWindow &&
                                               event.window.screen == screen(ident) && getppid() == parent) {
-                                            NSString *reply =
-                                                [path stringByAppendingFormat:@"-received-%u", ++received];
-                                            [@(event.window.windowNumber).stringValue
-                                                writeToFile:reply
-                                                 atomically:YES
-                                                   encoding:NSUTF8StringEncoding
-                                                      error:NULL];
+                                            KeyReceipt ack = {(unsigned)event.window.windowNumber,
+                                                              ++received, now()};
+                                            if (write(STDOUT_FILENO, &ack, sizeof ack) != sizeof ack)
+                                              stop = 1;
                                             return nil;
                                           }
                                           return event;
@@ -766,28 +770,46 @@ static Prompt prompt(NSTask *task, unsigned wid) {
   return Clear;
 }
 
-static BOOL sendKey(NSTask *task, unsigned wid, NSString *path, int index) {
+static BOOL sendKey(NSTask *task, unsigned wid, unsigned index) {
   pid_t pid = task.processIdentifier;
   if (!task.running || front() != pid || !focused(pid, wid) || !owns(wid, pid) || !idle())
     return NO;
+  double creating = now();
   CGEventRef down = CGEventCreateKeyboardEvent(NULL, 0, true);
   CGEventRef up = CGEventCreateKeyboardEvent(NULL, 0, false);
+  double created = now(), posting = created, posted = created;
   BOOL deliver = down && up && task.running && owns(wid, pid) && front() == pid;
   if (deliver) {
     CGEventSetFlags(down, 0);
     CGEventSetFlags(up, 0);
+    posting = now();
     CGEventPostToPid(pid, down);
     CGEventPostToPid(pid, up);
+    posted = now();
   }
   if (down)
     CFRelease(down);
   if (up)
     CFRelease(up);
-  NSString *reply = [path stringByAppendingFormat:@"-received-%d", index];
-  return deliver && waitFor(.4, ^BOOL {
-           return [[NSString stringWithContentsOfFile:reply encoding:NSUTF8StringEncoding
-                                                error:NULL] intValue] == (int)wid;
-         });
+  NSPipe *pipe = task.standardOutput;
+  int fd = pipe.fileHandleForReading.fileDescriptor;
+  KeyReceipt ack = {0};
+  struct pollfd item = {fd, POLLIN, 0};
+  // The receiver is a separate process. Wait on its pipe directly.
+  // Keep servicing WebKit without a synchronous NSApp updateWindows
+  // between receipt of the key and observation of its acknowledgement.
+  double until = now() + .4;
+  while (deliver && !stop && now() < until && poll(&item, 1, 1) == 0)
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0, true);
+  BOOL done = (item.revents & POLLIN) && read(fd, &ack, sizeof ack) == sizeof ack && ack.window == wid &&
+              ack.sequence == index && ack.dispatched >= posting && ack.dispatched <= now();
+  double dispatched = ack.dispatched;
+  double receivedAt = now();
+  if (index == 1 || receivedAt - creating > .015)
+    printf("key stages create %.2f verify %.2f post %.2f post-to-dispatch %.2f ack %.2f\n",
+           (created - creating) * 1000, (posting - created) * 1000, (posted - posting) * 1000,
+           (dispatched - posting) * 1000, (receivedAt - dispatched) * 1000);
+  return done;
 }
 // All five points must hit the same window, including after a resize.
 // Use midpoints inset from each corner to avoid the system corner radius.
@@ -1119,6 +1141,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       NSString *path =
           [name.stringByDeletingLastPathComponent stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
       NSTask *p = [NSTask new];
+      p.standardOutput = [NSPipe pipe];
       [tasks addObject:p];
       [ch addObject:path];
       p.executableURL = [NSURL fileURLWithPath:name];
@@ -1228,6 +1251,11 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     GUARD(SAFE && current(key) == dst && matches(shell, base, dst, ownerPID));
     for (int i = 0; i < 5; i++) {
       GUARD(matches(ids[i].intValue, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier));
+      // The host resolves the AX document and checks for sheets during
+      // admission. Repeat the live prompt check on every selection too.
+      if (getenv("MARGIN_LAB_DRAG"))
+        GUARD(resolveGuest(ids[i].unsignedIntValue, tasks[i].processIdentifier) &&
+              prompt(tasks[i], ids[i].unsignedIntValue) == Clear);
       frame("before", ids[i].intValue);
     }
     int keyCount[5] = {0};
@@ -1267,6 +1295,15 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     uint64_t *generations = claims;
     int *keys = keyCount;
     BOOL drag = ui && getenv("MARGIN_LAB_DRAG");
+
+    // Use a single display snapshot for isolation and selection. A second
+    // query could validate the two conditions against different Spaces.
+    BOOL (^onGroup)(void) = ^BOOL {
+      if (!idle())
+        return NO;
+      NSDictionary *rows = spaces();
+      return isolated(before, rows, key, ident) && [rows[key][@"Current Space"][@"id64"] isEqual:@(dst)];
+    };
     __block int selected = -1;
     __block MarginTicket selection = {0};
     BOOL (^select)(int, CGRect, const char *) = ^BOOL(int i, CGRect page, const char *phase) {
@@ -1274,7 +1311,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       unsigned w = ids[i].unsignedIntValue;
       pid_t pid = tasks[i].processIdentifier;
       CGRect actual;
-      if (!SAFE || current(key) != dst || !matches(w, ts[i].unsignedLongLongValue, dst, pid) ||
+      if (!onGroup() || !matches(w, ts[i].unsignedLongLongValue, dst, pid) ||
           bounds(cid, w, &actual) || !controlsReady())
         return NO;
       if (selected >= 0 && selected != i && tasks[selected].running &&
@@ -1282,7 +1319,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         return NO;
       // Both AX reads may yield. Never publish a new tab or activate a
       // launch whose window, Space or prompt changed while checking it.
-      if (!resolveGuest(w, pid) || prompt(tasks[i], w) != Clear || !SAFE || current(key) != dst ||
+      if (!resolveGuest(w, pid) || prompt(tasks[i], w) != Clear || !onGroup() ||
           !matches(w, ts[i].unsignedLongLongValue, dst, pid) || identity(tasks[i], w).launch != admitted[i].launch)
         return NO;
       if (!CGRectEqualToRect(page, actual)) {
@@ -1293,7 +1330,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         Sid tile = ts[i].unsignedLongLongValue;
         BOOL (^validFit)(void) = ^BOOL {
           NSArray *order = readTiles(dst);
-          return SAFE && current(key) == dst && order.count == 6 && [order.firstObject isEqual:@(base)] &&
+          return onGroup() && order.count == 6 && [order.firstObject isEqual:@(base)] &&
                  matchesIn(order, shell, base, dst, ownerPID) && matchesIn(order, w, tile, dst, pid) &&
                  matchesIn(order, old, ts[selected].unsignedLongLongValue, dst, prior) &&
                  margin_presentations_can_detach(core, pane, admitted[i], generations[i], selection);
@@ -1331,8 +1368,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
           unsigned old = ids[previousIndex].unsignedIntValue;
           pid_t owner = tasks[previousIndex].processIdentifier;
           CGRect frame;
-          if (prompt(tasks[previousIndex], old) == Clear && focused(owner, old) && SAFE &&
-              current(key) == dst && matches(old, ts[previousIndex].unsignedLongLongValue, dst, owner) &&
+          if (prompt(tasks[previousIndex], old) == Clear && focused(owner, old) && onGroup() &&
+              matches(old, ts[previousIndex].unsignedLongLongValue, dst, owner) &&
               !bounds(cid, old, &frame) && CGRectEqualToRect(frame, page) && controlsReady() &&
               hits(old, page) && front() == owner) {
             observed = identity(tasks[previousIndex], old);
@@ -1351,14 +1388,14 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         return NO;
       }
       double hit = now();
-      if (prompt(tasks[i], w) != Clear || !SAFE || current(key) != dst || !focused(pid, w) ||
+      if (prompt(tasks[i], w) != Clear || !onGroup() || !focused(pid, w) ||
           !matches(w, ts[i].unsignedLongLongValue, dst, pid) ||
           !margin_presentations_confirm(core, pane, ticket, identity(tasks[i], w))) {
         reject();
         return NO;
       }
       double confirmed = now();
-      if (!sendKey(tasks[i], w, ch[i], ++keys[i]))
+      if (!sendKey(tasks[i], w, ++keys[i]))
         return NO;
       double keyTime = (now() - started) * 1000;
       printf("%s %d focus + hit %.2f ms, key %.2f ms (checks %.2f, activation %.2f)\n", phase, i,
@@ -1381,6 +1418,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         return NO;
       if (ui && ![ui matches:i])
         return NO;
+      if (ui.times.lastObject.doubleValue > 99)
+        printf("slow interface: %s %d drawn %.2f ms\n", phase, i, ui.times.lastObject.doubleValue);
       [times addObject:@(keyTime)];
       selected = i;
       selection = ticket;
@@ -1393,7 +1432,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     if (getenv("MARGIN_LAB_OVERVIEW")) {
       GUARD(SAFE && front() == tasks[4].processIdentifier && current(key) == dst);
       GUARD(checkOverview(area, before.count + 1, tasks[4], ids[4].unsignedIntValue));
-      GUARD(SAFE && current(key) == dst && front() == tasks[4].processIdentifier && controlsReady() &&
+      GUARD(onGroup() && front() == tasks[4].processIdentifier && controlsReady() &&
             focused(tasks[4].processIdentifier, ids[4].unsignedIntValue) &&
             hits(ids[4].unsignedIntValue, initial));
     }
@@ -1404,7 +1443,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       GUARD(trigger(ch[4], @"-ask") && waitFor(2, ^BOOL {
               return prompt(child, w) == Asking;
             }));
-      GUARD(!select(0, initial, "unexpected") && SAFE && current(key) == dst && selected == 4 &&
+      GUARD(!select(0, initial, "unexpected") && onGroup() && selected == 4 &&
             front() == child.processIdentifier && prompt(child, w) == Asking &&
             matches(w, ts[4].unsignedLongLongValue, dst, child.processIdentifier));
       GUARD(trigger(ch[4], @"-cancel"));
@@ -1415,7 +1454,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       printf("cancel: completed %d, prompt %d, focused %d, hits %d, still running %d\n",
              [NSFileManager.defaultManager fileExistsAtPath:[ch[4] stringByAppendingString:@"-answered"]],
              prompt(child, w), focused(child.processIdentifier, w), hits(w, initial), child.running);
-      GUARD(answered && SAFE && current(key) == dst && front() == child.processIdentifier);
+      GUARD(answered && onGroup() && front() == child.processIdentifier);
       // A cancelled sheet can leave the app frontmost with no focused
       // document. Restore only the same verified document after cancellation.
       if (!focused(child.processIdentifier, w)) {
@@ -1452,6 +1491,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
           GUARD(select(active, pageAt(width), "after-drag"));
         // Inspect both windows against one order per sample. Four separate
         // reads can straddle a change of membership during the same frame.
+        __block BOOL adjacent = NO, requireAdjacent = NO;
         BOOL (^valid)(void) = ^BOOL {
           if (!idle() || front() != process)
             return NO;
@@ -1459,13 +1499,15 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
           if (!isolated(before, rows, key, ident) || !groupRestored(rows[key], desk, dst))
             return NO;
           NSArray *order = readTiles(dst);
-          return order.count == 6 && [order.firstObject isEqual:@(base)] &&
+          adjacent = order.count == 6 && [order[1] isEqual:@(tile)];
+          return order.count == 6 && (!requireAdjacent || adjacent) && [order.firstObject isEqual:@(base)] &&
                  matchesIn(order, visible, tile, dst, process) && matchesIn(order, shell, base, dst, ownerPID);
         };
         GUARD(valid() && focused(process, visible) && prompt(tasks[active], visible) == Clear);
-        if (![readTiles(dst)[1] isEqual:@(tile)])
+        if (!adjacent)
           moveTile(cid, tile, dst, 1);
-        GUARD(valid() && [readTiles(dst)[1] isEqual:@(tile)]);
+        requireAdjacent = YES;
+        GUARD(valid());
         // If the page grows, leave the old sidebar hit area in place until
         // the foreground document actually covers the newly exposed strip.
         // On shrink, cover the strip before changing the reservation.
@@ -1494,12 +1536,16 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
           }
           return settled;
         };
+        __block BOOL yielded = NO;
         BOOL (^coverTo)(int, int) = ^BOOL(int x, int overlap) {
+          yielded = NO;
           int edge = x + overlap / 2;
           if (sidebarFrame.size.width != edge) {
             sidebarFrame.size.width = edge;
-            [sidebar setFrame:appKitFrame(sidebarFrame) display:YES];
-            [sidebar displayIfNeeded];
+            // This panel is an input probe. The WebKit layer above it
+            // draws the sidebar. Commit the hit area without forcing a
+            // second synchronous paint of the otherwise empty panel.
+            [sidebar setFrame:appKitFrame(sidebarFrame) display:NO];
             [CATransaction flush];
           }
           // Never shrink the page until its vacated area is covered.
@@ -1510,6 +1556,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             int state = edgeState(x, overlap);
             if (state != 0)
               return state == 1;
+            yielded = YES;
             tick(.001);
           } while (now() < until && valid());
           return NO;
@@ -1524,7 +1571,10 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
         double worst = 0, preflight = 0, arrival = 0, cover = 0;
         while (now() < end) {
           @autoreleasepool {
-            tick(.0015);
+            // Wake as soon as WebKit posts a frame instead of sleeping
+            // through the remainder of a polling interval. Keep the same
+            // upper bound and recheck every owner before changing geometry.
+            CFRunLoopRunInMode(kCFRunLoopDefaultMode, .0015, true);
             GUARD(!ui.failed && valid());
             CGRect actual;
             GUARD(!bounds(cid, visible, &actual));
@@ -1561,11 +1611,13 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             }
             GUARD(left >= MIN(width, goal) && left <= MAX(width, goal) &&
                   [ui.insets[@"top"] intValue] == top && [ui.insets[@"right"] intValue] == 8 &&
-                  [ui.insets[@"bottom"] intValue] == 8 && [readTiles(dst)[1] isEqual:@(tile)]);
+                  [ui.insets[@"bottom"] intValue] == 8);
             width = left;
             requested = ui.edgeAt;
             if (width > guardedEdge) {
-              GUARD(coverTo(width, grip) && valid());
+              // This iteration already verified the group. Recheck if
+              // waiting for the panel let the run loop process events.
+              GUARD(coverTo(width, grip) && (!yielded || valid()));
               guardedEdge = width;
             }
             MarginTicket updated = margin_presentations_resize_shown(core, pane, selection, admitted[active],
@@ -1579,7 +1631,10 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
             GUARD(plan(width, 5, &visibleLayout));
             issued = now();
             apply(visibleLayout);
-            position(visibleLayout, NO);
+            // Confirm the divider once. Every subsequent reservation
+            // waits for the exact previous window bounds above.
+            if (writes == 1)
+              position(visibleLayout, NO);
           }
         }
         double released = now();

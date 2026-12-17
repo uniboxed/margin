@@ -13,6 +13,7 @@ import Carbon
 import Foundation
 import WebKit
 
+let testAppRoot = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MARGIN_APP_ROOT"] ?? "../../dist/app")
 var failures = 0
 var passed = 0
 func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {

@@ -18,7 +18,9 @@ final class FullScreenGroup {
         let detach: (UInt64, UInt64) -> Bool
         let companion: (Int, UInt64?) -> Companion?
         let constraint: (Int, Bool) -> Void
-        let identity: (UInt64) -> String?
+        // Match a window and the tile generation in the same server reply.
+        // A nil window is used when reading the Space itself.
+        let identity: (UInt64, Int?) -> String?
         let hit: (Int, CGRect) -> Int
     }
 
@@ -40,7 +42,11 @@ final class FullScreenGroup {
         }, constraint: { shell, narrow in
             guard let window = NSApp.window(withWindowNumber: shell) as? MarginWindow, let screen = window.screen else { return }
             window.maxFullScreenContentSize = CGSize(width: narrow ? baseWidth : screen.frame.width, height: screen.frame.height)
-        }, identity: { tile in host.values(of: tile)?["uuid"] as? String }, hit: { shell, page in
+        }, identity: { tile, window in
+            guard let values = host.values(of: tile) else { return nil }
+            if let window, (values["TileWindowID"] as? NSNumber)?.intValue != window { return nil }
+            return values["uuid"] as? String
+        }, hit: { shell, page in
             let rect = ScreenGeometry.appKitRect(page)
             let location = CGPoint(x: rect.midX, y: rect.midY)
             return pageHit(CGPoint(x: page.midX, y: page.midY), panel: { panel(shell) }) {
@@ -82,10 +88,20 @@ final class FullScreenGroup {
     private(set) var members: [UInt64: Member] = [:]
     private(set) var adjacent: UInt64?
     private(set) var applied: Plan?
+    private var trackingTile: UInt64?
+
+    // A reservation may be accepted without the document following it.
+    // Repair only that outstanding edge, once, without moving any tile.
+    func repairEdge(_ tile: UInt64, placement: HostPlacement) {
+        guard trackingTile == tile else { return }
+        trackingTile = nil
+        guard uses(placement), let plan = applied, ready(), adjacent == tile else { return }
+        if !ops.position(plan.divider, space) { adjacent = nil }
+    }
 
     init?(_ ops: Operations, system: HostSystem, space: UInt64, shell: Int, base: UInt64) {
         guard let spacing = system.tileSpacing(space), let edges = system.reserved(space: space), edges.isZero,
-              let baseID = ops.identity(base), let spaceID = ops.identity(space),
+              let baseID = ops.identity(base, shell), let spaceID = ops.identity(space, nil),
               system.maxTiles(of: space) == 2 else { return nil }
         self.ops = ops
         self.system = system
@@ -99,14 +115,14 @@ final class FullScreenGroup {
     }
 
     func ownsShell() -> Bool {
-        system.tileWindow(base) == shell && system.spaces(window: shell) == [space] &&
-            ops.identity(base) == baseID && ops.identity(space) == spaceID
+        system.spaces(window: shell) == [space] &&
+            ops.identity(base, shell) == baseID && ops.identity(space, nil) == spaceID
     }
 
     func owns(_ tile: UInt64, _ member: Member, in place: UInt64) -> Bool {
         member.launch.identifies(system.app(pid: member.launch.pid)) &&
             system.windowOwner(member.window) == member.launch.pid &&
-            system.tileWindow(tile) == member.window && ops.identity(tile) == member.identity &&
+            ops.identity(tile, member.window) == member.identity &&
             system.spaces(window: member.window) == [place]
     }
 
@@ -128,11 +144,13 @@ final class FullScreenGroup {
     }
 
     func add(_ member: Member, tile: UInt64) {
+        trackingTile = nil
         members[tile] = member
         adjacent = tile
     }
 
     func remove(_ tile: UInt64) {
+        trackingTile = nil
         members[tile] = nil
         adjacent = nil
     }
@@ -146,12 +164,18 @@ final class FullScreenGroup {
 
     // A selection with identical geometry needs no transaction. Only the
     // divider next to the base can be dragged. Reorder once on the first
-    // changed frame, then write only the edge and divider for each sample.
-    func fit(_ placement: HostPlacement, tile: UInt64, force: Bool) -> Bool {
+    // changed frame. During a confirmed run the fixed-width base tracks
+    // its left reservation without another divider transaction.
+    func fit(_ placement: HostPlacement, tile: UInt64, force: Bool, tracking: Bool = false) -> Bool {
         guard let member = members[tile], let plan = Plan(placement, guests: members.count) else { return false }
         // The reservation is shared. A parked document may still have a
         // frame from a previous drag, even when this plan is current.
-        let reserve = force || plan != applied
+        trackingTile = nil
+        let previous = applied
+        let reserve = force || plan != previous
+        let followsEdge = tracking && !force && adjacent == tile && previous?.edges.left != plan.edges.left &&
+            previous?.edges.right == plan.edges.right && previous?.edges.top == plan.edges.top &&
+            previous?.edges.bottom == plan.edges.bottom && previous?.divider.y == plan.divider.y
         if !reserve, let bounds = system.bounds(window: member.window), bounds == placement.page { return true }
         if adjacent != tile {
             guard ready() else { return false }
@@ -166,6 +190,10 @@ final class FullScreenGroup {
         if reserve {
             guard system.reserve(plan.edges, space: space) else { return false }
             applied = plan
+            if followsEdge {
+                trackingTile = tile
+                return true
+            }
         }
         guard ops.position(plan.divider, space) else { adjacent = nil; return false }
         return true

@@ -304,6 +304,7 @@ final class FakeHostWorld: HostSystem {
     var hiddenBoundsDisappear = false
     var hiddenFlagStale = false
     var spacing = CGSize(width: 12, height: 12)
+    var groupPositions = 0
     var directMoves = 0
     var directBaseWidth: CGFloat?
     var directLayoutChanges = 0
@@ -1922,7 +1923,7 @@ func hostTests() {
     }
     // Exercise actual admission, parking and close through HostEngine. The
     // window server side models a companion and the full-screen divider.
-    func groupedWorld() -> (FakeHostWorld, HostEngine) {
+    func groupedWorld(staleSplit: Bool = false) -> (FakeHostWorld, HostEngine) {
         let (w, e, _) = nativePair()
         w.anchorsOn = true
         w.jumpOnFullScreen = true
@@ -1933,6 +1934,17 @@ func hostTests() {
             return true
         }, position: { _, s in
             guard let tiles = w.tiles[s], tiles.count >= 2, let edges = w.reservation[s] else { return false }
+            w.groupPositions += 1
+            if staleSplit && w.groupPositions == 1, let doc = w.tileWindow[tiles[1]] {
+                // A late split layout overwrites the first successful fit.
+                let split = w.tileRects[tiles[1]]
+                w.onClock = { [weak world = w] in
+                    guard let world else { return }
+                    world.onClock = nil
+                    world.tileRects[tiles[1]] = split
+                    world.lagging[doc] = nil
+                }
+            }
             var wanted = edges
             wanted.right -= Double(tiles.count - 2)
             w.tileRects[tiles[1]] = wanted.inset(FakeHostWorld.tileDisplay)
@@ -1960,14 +1972,91 @@ func hostTests() {
                 w.wins[n] = nil
                 w.tileWindow[t] = nil
             })
-        }, constraint: { _, _ in }, identity: { tile in
-            w.fail.contains("replaced \(tile)") ? nil : "tile-\(tile)"
+        }, constraint: { _, _ in }, identity: { tile, window in
+            if let window, w.tileWindow(tile) != window { return nil }
+            return w.fail.contains("replaced \(tile)") ? nil : "tile-\(tile)"
         }, hit: { _, _ in
             guard !w.blockedGroupHit, let front = w.front else { return 0 }
             return w.focused[front] ?? 0
         })
         check("group starts with one owner", w.tiles[space] == [FakeHostWorld.marginTile])
         return (w, e)
+    }
+    do {
+        let (w, e) = groupedWorld(staleSplit: true)
+        let result = open(e, textEdit)
+        check("a split frame arriving after the first fit is repaired before admission",
+              result == .shown(textEdit.id, placed: true) && w.groupPositions == 2 &&
+              e.hosts[textEdit.id].flatMap { w.bounds(window: $0.window) } == page,
+              "positions \(w.groupPositions), result \(String(describing: result))")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e) = groupedWorld()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        if let active = e.hosts[notes.id], let parked = e.hosts[textEdit.id], active.direct?.grouped == true {
+            let start = w.groupPositions
+            let follows = e.dragging(true)
+            let step = CGRect(x: 316, y: 41, width: 1188, height: 933)
+            e.follow(placed(step))
+            _ = hostRun { await w.sleep(0.02); return true }
+            check("first live group frame sets the divider", follows && w.groupPositions == start + 1 &&
+                  w.bounds(window: active.window) == step)
+            // The stand-in deliberately ignores reservation-only resizes.
+            // Verify the next frame uses one write and a miss restores both.
+            // Read on the simulated clock. Once hostRun yields to the
+            // real run loop the entire timeout can already have elapsed.
+            let reservedOnly = hostRun {
+                e.follow(placed(page))
+                await w.pass(0.02)
+                let only = w.groupPositions == start + 1 && w.reservation[FakeHostWorld.marginSpace]?.left == page.minX
+                await w.pass(e.options.liveWait + 0.03)
+                return only
+            }
+            check("a confirmed left drag changes only the reservation", reservedOnly == true)
+            check("a paused drag repairs an ignored reservation without another pointer event",
+                  w.groupPositions == start + 2 && w.bounds(window: active.window) == page)
+            let final = CGRect(x: 326, y: 41, width: 1178, height: 933)
+            e.follow(placed(final))
+            _ = hostRun { await w.sleep(0.03); return true }
+            // The tile includes the menu bar band. Verify the document
+            // itself before release can repair a missed live frame.
+            check("a missed reservation restores the divider on the next live frame",
+                  w.groupPositions == start + 3 && w.bounds(window: active.window) == final)
+            _ = e.dragging(false)
+            let ok = hostRun { await e.pageRectChanged(placed(final)) }
+            check("release preserves the corrected frame without disturbing parked windows",
+                  ok == true && e.lastLive?.late == 1 && w.groupPositions == start + 3 &&
+                  w.bounds(window: active.window) == final && w.bounds(window: parked.window) == page &&
+                  e.shown == notes.id, "positions \(w.groupPositions - start), late \(e.lastLive?.late ?? -1)")
+        } else { check("group live resize setup", false) }
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e) = groupedWorld()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        if let active = e.hosts[notes.id], let d = active.direct {
+            let start = w.groupPositions
+            _ = e.dragging(true)
+            let step = CGRect(x: 316, y: 41, width: 1188, height: 933)
+            hostRun {
+                e.follow(placed(step))
+                await w.pass(0.02)
+                e.follow(placed(page))
+                await w.pass(0.02)
+                w.fail.insert("replaced \(d.tile)")
+                await w.pass(e.options.liveWait + 0.03)
+            }
+            check("a delayed repair cannot move the divider of a replacement tile",
+                  w.groupPositions == start + 1 && w.bounds(window: active.window) == step &&
+                  w.reservation[FakeHostWorld.marginSpace]?.left == page.minX)
+            w.fail.remove("replaced \(d.tile)")
+            _ = e.dragging(false)
+            _ = hostRun { await e.pageRectChanged(placed(page)) }
+        } else { check("group replaced during live resize setup", false) }
+        hostRun { await e.quitAll() }
     }
     do {
         let (w, e) = groupedWorld()
