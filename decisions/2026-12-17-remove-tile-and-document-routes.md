@@ -86,10 +86,16 @@ nothing, so the group behaves exactly as before.
 
   The checks left deleted test only the removed routes: native panels
   and tabs, the per-app tile's slot, `sizeBaseTile`, the exit surface,
-  and the presentation request (the group never keeps one). Behaviour
-  that differs in group mode, and that is the same on the previous
-  commit, is listed in `decisions/follow-ups.md` (step-2 review), not
-  tested.
+  and the presentation request (the group never keeps one).
+
+  Some old checks fail in group mode, in the same way on the previous
+  commit. They were reported for a decision and aren't tested here:
+  - a guest that left full screen by itself can't be shown again;
+  - a stale membership is left after the shell's Space is gone;
+  - a park misses a modal question that only Accessibility can read;
+  - one lost prompt read cancels a switch;
+  - the windowed shell can't place a former guest;
+  - at quit, an app is asked to quit while its document shows a sheet.
 
 ## Checks
 
