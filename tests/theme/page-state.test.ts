@@ -155,6 +155,14 @@ for (const [engineName, engine] of ENGINES) {
           at = await shot();
           assert.deepEqual(inside.filter((p) => px(at, p)[3] < 250), [], `${id}: empty: the launcher over the page's place, opaque`);
           assert.equal(await ev(() => T.rtShown('.launcher')), true, `${id}: empty: the launcher drawn`);
+          for (const mode of ['fullscreen', 'windowed'] as const) {
+            await ev(mode => T.mountRuntime({ width: 1440, height: 900, container: 'document', mode,
+              platform: { browser: 'safari', os: 'mac' }, hosted: true }), mode);
+            await page.waitForFunction(() => T.rtLayouts().length > 0);
+            await ev(() => T.rtPageState('outside', 'TextEdit', 'com.apple.TextEdit'));
+            assert.equal(await page.locator('m-page-restore [m-restore-action]').textContent({ timeout: 2500 }),
+              mode === 'fullscreen' ? 'Open in Margin' : 'Show on Desktop');
+          }
           await context.close();
         });
       }

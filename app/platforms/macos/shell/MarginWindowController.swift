@@ -2639,7 +2639,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Every visible host's window while several are: the same as the `hostedFrames` push, kept as said.)
         let frames = hostedFramesJSON
         if !visibleHosts.isEmpty { hostedFramesSent = frames }
-        return core.hello(windowId: id, pageMinimum: pageMinimum, texts: [
+        return core.hello(windowId: id, pageMinimum: pageMinimum, singleSpace: options.singleSpace, texts: [
             owner.browser, mode, state, windows, themes, apps, marginPage, paneMinimumsJSON, appMinimumsJSON, paneLoadingJSON,
             elsewherePicture, hostedFrameSent, frames, theme, panesUnopenedJSON,
         ])

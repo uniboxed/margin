@@ -189,7 +189,7 @@ final class PageCore {
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
 
-    func hello(windowId: Int, pageMinimum: CGFloat?, texts: [String?]) -> String {
+    func hello(windowId: Int, pageMinimum: CGFloat?, singleSpace: Bool, texts: [String?]) -> String {
         var all: [UInt8] = [0]
         var spans: [(Int, Int)?] = []
         for t in texts {
@@ -206,7 +206,7 @@ final class PageCore {
                                      browser: b(0), mode: b(1), state: b(2), windows: b(3), themes: b(4), apps: b(5), margin_page: b(6),
                                      pane_min: b(7), app_min: b(8), pane_loading: b(9), picture: b(10),
                                      hosted_frame: b(11), hosted_frames: b(12), theme: b(13), pane_unopened: b(14),
-                                     outside_activates: HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion))
+                                     outside_activates: !singleSpace && HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion))
             var len = 0
             guard let p = margin_page_hello(page, &f, &len) else { return "null" }
             defer { margin_buffer_free(p, len) }

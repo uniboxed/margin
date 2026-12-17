@@ -1,4 +1,4 @@
-# Keep app controls below the top toolbar
+# Keep app controls below the top toolbar (`feat/arcadia-library`, 2026-12-17)
 
 Supersedes the bottom placement in [the earlier title row decision](2026-12-17-hosted-title-rows.md).
 Keep its cross-display Safari placement and panel alignment.

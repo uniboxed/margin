@@ -396,6 +396,7 @@ final class HostEngine {
         // Its full-screen window's own toolbar windows (`ownToolbar`): left as they are while they're where it is.
         var toolbars: Set<Int> = []
         var toolbarFitAttempted = false
+        var loanTitleBlocked = false
         // Live resize: its window's own tile, moved into Margin's Space (its window sized by the tile's rect, shown or
         // parked; `placedPage` the page area that rect was set for and seen taken). Nil: a plain member, or window mode.
         // (The tile's id is the Mac's; whether it has one, the core's `tiled`, set with it.)
@@ -5004,11 +5005,25 @@ final class HostEngine {
         case refused(String)
     }
 
-    private func checkDocument(_ app: HostApp) async -> DocumentCheck {
+    private func checkDocument(_ app: HostApp, borrowing: Bool = false) async -> DocumentCheck {
         let pid = app.pid
         guard app.identifies(sys.app(pid: pid)) else { return .refused("launch changed") }
-        guard let windows = await sys.windows(pid: pid), let window = windows.first else { return .unavailable("document list") }
-        guard windows.count == 1, !window.modal, !window.minimized, !window.fullScreen else { return .refused("document state") }
+        guard let windows = await sys.windows(pid: pid) else { return .unavailable("document list") }
+        let window: HostWindow
+        if let listed = windows.first {
+            guard windows.count == 1 else { return .refused("document state") }
+            window = listed
+        } else {
+            // AXWindows can be empty on an inactive desktop. An explicit loan
+            // can resolve the same standard document via two independent AX
+            // attributes. The server must still account for every other window.
+            guard borrowing, groupOperations != nil, let n = await sys.mainWindow(pid: pid),
+                  await sys.focusedWindow(pid: pid) == n, let main = await sys.window(pid: pid, number: n),
+                  main.number == n, main.role == "AXWindow/AXStandardWindow", sys.orderedIn(window: n) == true
+            else { return .unavailable("document list") }
+            window = main
+        }
+        guard !window.modal, !window.minimized, !window.fullScreen else { return .refused("document state") }
         guard let asking = await sys.asking(pid: pid, window: window.number) else { return .unavailable("prompt status") }
         guard !asking else { return .refused("prompt") }
         guard await accountedWindows(pid, known: [window.number]) else { return .refused("unaccounted windows") }
@@ -5022,7 +5037,7 @@ final class HostEngine {
     }
 
     private func soleDesktopWindow(_ app: HostApp) async -> HostWindow? {
-        guard let window = await soleDocument(app),
+        guard case let .verified(window) = await checkDocument(app, borrowing: true),
               let places = sys.spaces(window: window.number), places.count == 1, let home = places.first,
               sys.spaceType(home) == ManagedSpace.desktopType else { return nil }
         return window
@@ -5583,6 +5598,19 @@ final class HostEngine {
             sys.spaces(window: d.shell) == [d.space]
     }
 
+    private func coveredTitle(of d: DirectTile, at frame: CGRect) -> Int? {
+        guard d.grouped, frame.minY > placement.area.minY + 2,
+              let pid = sys.windowOwner(d.document) else { return nil }
+        return sys.serverWindows(pid: pid)?.first { strip in
+            strip.number != d.document && strip.pid == pid && strip.layer == 0 && strip.onScreen &&
+                strip.alpha == 1 && strip.bounds.height <= WindowKinds.stripMaxHeight &&
+                abs(strip.bounds.minY - placement.area.minY) <= 2 &&
+                Self.clippedToolbar(strip.bounds, window: frame) &&
+                sys.spaces(window: strip.number) == [d.space] &&
+                sys.associatedWindows(strip.number)?.contains(d.document) == true
+        }?.number
+    }
+
     private func fitDirect(_ host: Host, selecting: Bool = false, admitting: Bool = false) async -> Bool {
         guard let d = host.direct, destination == .fullScreen(d.space), verifiedPair(d, host) else { return false }
         func current() -> Bool {
@@ -5606,6 +5634,24 @@ final class HostEngine {
                     guard current(), host.direct?.tile == d.tile, verifiedPair(d, host),
                           sys.currentSpace(onDisplayOf: d.space) == d.space, group?.ready() == true else { return false }
                     if !held || fitted(host) != p { continue }
+                    // A running app did not get our launch defaults. Its document
+                    // can fit while macOS keeps its controls at the screen edge.
+                    // Check before closing the companion, while we can still undo
+                    // the transfer. Never put a window-list read on the drag path.
+                    if host.borrowed != nil, pageToolbarEnabled(),
+                       let strip = coveredTitle(of: d, at: p.page) {
+                        // A title strip can trail its document during the split.
+                        // Allow one settling interval only on a positive match.
+                        await sys.sleep(options.lookEvery)
+                        guard current(), host.direct?.tile == d.tile, verifiedPair(d, host),
+                              sys.currentSpace(onDisplayOf: d.space) == d.space, group?.ready() == true,
+                              fitted(host) == p, let b = sys.bounds(window: d.document),
+                              HostLayout.near(b, p.page, within: options.tolerance) else { return false }
+                        if pageToolbarEnabled(), coveredTitle(of: d, at: b) == strip {
+                            host.loanTitleBlocked = true
+                            return false
+                        }
+                    }
                 }
                 host.placedPage = pageOf(host)
                 return true
@@ -5884,6 +5930,12 @@ final class HostEngine {
             guard let first = companionTile(helper, in: src) else { return false }
             return sys.tiles(of: src) == [first, d.tile] && group.owns(d.tile, member, in: src)
         }
+        func returnLoan() async {
+            guard host.borrowed != nil, host.direct == nil, host.directHome == src, paired() else { return }
+            helper.close()
+            closed = true
+            _ = await finishGroupReturn(host, d, group, member: member, spare: src)
+        }
         // AppKit can publish the split before finishing the companion
         // transition. Only switch away from a consistently separated pair.
         func separated() -> Bool {
@@ -5898,16 +5950,25 @@ final class HostEngine {
             }
             return true
         }
+        func singleLoan() async -> Bool {
+            guard let borrowed = host.borrowed else { return true }
+            guard let documents = await sys.windows(pid: host.pid), documents.count == 1,
+                  let document = documents.first, document.number == d.document, document.fullScreen,
+                  !document.modal, !document.minimized, await accountedWindows(host.pid, known: [d.document])
+            else { return false }
+            return borrowed.identifies(sys.app(pid: host.pid)) && sys.isHidden(pid: host.pid) == false
+        }
         var consecutive = 0
         guard await wait(options.fullScreenWait, every: 1.0 / 60, {
             guard current(), self.sys.currentSpace(onDisplayOf: s) == src else { return true }
             consecutive = separated() ? consecutive + 1 : 0
             return consecutive == 4
         }), consecutive == 4, await sys.asking(pid: host.pid, window: d.document) == false,
-           current(), separated(), group.ready(),
+           await singleLoan(), current(), separated(), group.ready(),
            sys.setCurrentSpace(s, from: src),
            await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == s }),
            current(), paired(), group.ready(), let anchor = companionTile(helper, in: src) else {
+            await returnLoan()
             Diagnostics.warn("host: \(host.id) could not verify the source pair")
             return false
         }
@@ -5922,6 +5983,7 @@ final class HostEngine {
             if paired() {
                 group.remove(d.tile)
                 host.direct = nil
+                await returnLoan()
             }
             Diagnostics.warn("host: \(host.id) single-Space move unconfirmed")
             return false
@@ -5936,6 +5998,7 @@ final class HostEngine {
                await wait(options.tileMoveWait, every: options.memberEvery, { paired() }) {
                 host.directHome = src
                 finishRemoval(host, d, group)
+                await returnLoan()
             }
             return false
         }
@@ -6072,6 +6135,13 @@ final class HostEngine {
         guard companionTile(helper, in: spare) == anchor, sys.tiles(of: spare) == [anchor, d.tile] else { return false }
         helper.close()
         closed = true
+        return await finishGroupReturn(host, d, group, member: member, spare: spare)
+    }
+
+    // The system can keep both tiles alive after the companion closes.
+    // Recheck identity before asking the remaining document to exit.
+    private func finishGroupReturn(_ host: Host, _ d: DirectTile, _ group: FullScreenGroup,
+                                   member: FullScreenGroup.Member, spare: UInt64) async -> Bool {
         func returned() -> Bool {
             // Closing the spare can also end the guest process. Its
             // window can never reach a desktop in that case.
@@ -6117,8 +6187,16 @@ final class HostEngine {
               let edges = sys.reserved(space: space), edges.usable, HostLayout.plan(placementFor(host)) != nil,
               ownsWindow(host) else { return .ordinary }
         let shell = marginWindow, document = host.window
+        // Only the explicit Open in Margin action can lend a desktop window.
+        // This authorizes its new tile, never its process or an existing Space.
+        func eligibleForGroup() -> Bool {
+            guard let borrowed = host.borrowed else { return host.launchedByMargin }
+            return !host.launchedByMargin && !host.taken && !retry && !preparing &&
+                borrowed.identifies(launch) && assignments[host.pid] == nil && launched[host.pid] == nil &&
+                sys.isHidden(pid: host.pid) == false && ownsWindow(host)
+        }
         if groupOperations != nil {
-            guard host.launchedByMargin, host.borrowed == nil, host.outsideOpens == 0,
+            guard eligibleForGroup(), host.outsideOpens == 0,
                   !applyingLayout, host.rect == nil, !liveOn, !sys.screenAway(), host.native == nil,
                   !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
                   FullScreenGroup.Plan(fitted(host), guests: list.count) != nil else { return .ordinary }
@@ -6220,8 +6298,11 @@ final class HostEngine {
                 } else if !host.unseen && !host.resizable { return .ordinary }
             }
             if let borrowed = host.borrowed {
-                guard await soleDesktopWindow(borrowed)?.number == host.window, openWanted?() != false,
-                      sys.bounds(window: host.window) != nil else { return .failed }
+                guard let loan = await soleDesktopWindow(borrowed), loan.number == host.window, loan.canFullScreen,
+                      sys.spaces(window: document) == start, sys.bounds(window: document) != nil, !asking(host),
+                      groupOperations == nil || (eligibleForGroup() && host.outsideOpens == 0 &&
+                          sys.currentSpace(onDisplayOf: desktop) == space && sys.desktop(onDisplayOf: space) == desktop)
+                else { return .failed }
             }
             guard wanted(), ownsWindow(host), destination == target else { return .failed }
             if !host.taken && !host.frameChanged {
@@ -6444,7 +6525,11 @@ final class HostEngine {
                       sys.tiles(of: space) == list, sys.tileWindow(base) == shell, !asking(host),
                       await launchPrompt(in: src) == false, wanted(), !asking(host) else { return .failed }
             }
-            guard host.launchedByMargin, host.borrowed == nil, !applyingLayout, host.rect == nil,
+            if host.borrowed != nil {
+                guard restored == nil, host.directHome == src, host.original != nil,
+                      await accountedWindows(host.pid, known: [document]), wanted(), source() == src else { return .failed }
+            }
+            guard eligibleForGroup(), !applyingLayout, host.rect == nil,
                   host.outsideOpens == 0, !liveOn, !sys.screenAway(), host.native == nil,
                   !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
                   restored == nil || restoring, sys.reserved(space: src)?.isZero == true else {
@@ -6462,7 +6547,7 @@ final class HostEngine {
             host.unseen = false
             host.guestFullScreen = nil
             host.originalSpace = host.originalSpace ?? sys.desktop(onDisplayOf: space)
-            if assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
+            if host.launchedByMargin, assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
                 assignments[host.pid] = HostMarker.Assignment(pid: host.pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
             }
             if isSafari(host) { _ = await hideSidebar(host) }
@@ -7163,6 +7248,9 @@ final class HostEngine {
                     saveMarker()
                     if let showPrevious, previousReady(showPrevious) {
                         _ = await bringIn(showPrevious, isNew: false, retrying: true)
+                    }
+                    if host.loanTitleBlocked {
+                        return fail(host.id, .windowMode, "This app’s controls would be covered. Quit the app and open it from Margin, or turn off “Show toolbar above the page”.")
                     }
                     return fail(host.id, .windowMode, "Could not safely place this app in Margin. Its other windows were left alone.")
                 }

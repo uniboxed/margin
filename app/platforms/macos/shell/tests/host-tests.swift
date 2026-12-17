@@ -1978,17 +1978,26 @@ func hostTests() {
             if let last = w.tiles[s]?.last, let doc = w.tileWindow[last] { w.wins[doc]?.tiled = true }
             w.relayFirstTwo(s)
             return .init(number: n, close: {
-                w.tiles[s]?.removeAll { $0 == t || w.emptyTiles[$0] != nil }
-                if w.tiles[s]?.isEmpty == true { w.tiles[s] = nil; w.owner[s] = nil }
-                else if let tile = w.tiles[s]?.first, let doc = w.tileWindow[tile] {
-                    w.owner[s] = w.wins[doc]?.pid
-                    w.wins[doc]?.tiled = false
-                    if source == nil, w.fail.contains("exit with companion"), let pid = w.wins[doc]?.pid {
-                        w.quitNow(pid)
+                func retire(_ w: FakeHostWorld) {
+                    w.tiles[s]?.removeAll { $0 == t || w.emptyTiles[$0] != nil }
+                    if w.tiles[s]?.isEmpty == true { w.tiles[s] = nil; w.owner[s] = nil }
+                    else if let tile = w.tiles[s]?.first, let doc = w.tileWindow[tile] {
+                        w.owner[s] = w.wins[doc]?.pid
+                        w.wins[doc]?.tiled = false
+                        if source == nil, w.fail.contains("exit with companion"), let pid = w.wins[doc]?.pid {
+                            w.quitNow(pid)
+                        }
                     }
+                    w.wins[n] = nil
+                    w.tileWindow[t] = nil
                 }
-                w.wins[n] = nil
-                w.tileWindow[t] = nil
+                if source != nil, w.tiles[s]?.count == 2, w.fail.contains("late companion") {
+                    w.onClock = { [weak world = w] in
+                        guard let world else { return }
+                        world.onClock = nil
+                        retire(world)
+                    }
+                } else { retire(w) }
             })
         }, identity: { tile, window in
             if let window, w.tileWindow(tile) != window { return nil }
@@ -2027,6 +2036,111 @@ func hostTests() {
         e.pageToolbarEnabled = { true }
         hostRun { await e.pageRectChanged(placed(belowBar)) }
         check("restoring the toolbar does not count the app inset twice", w.bounds(window: h.window) == belowBar)
+        hostRun { await e.quitAll() }
+    }
+    for neighbor in [false, true] {
+        let (w, e) = groupedWorld()
+        let bundle = "com.apple.TextEdit"
+        let pid = w.start(bundle, policy: .regular, windows: 1)
+        let n = window(w, bundle)
+        let original = w.bounds(window: n)
+        var belowBar = page
+        belowBar.origin.y += 32
+        belowBar.size.height -= 32
+        e.pageToolbarEnabled = { true }
+        if neighbor { _ = open(e, notes, belowBar) }
+        else { w.extraTitleBand.insert(bundle) }
+        _ = open(e, textEdit, belowBar)
+        check("no automatic admission of a running app", e.hosts[textEdit.id] == nil && w.spaces(window: n) == [1])
+        let result = hostRun { await e.open(app: textEdit, in: placed(belowBar), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        check("explicitly loan one desktop document below the toolbar (neighbor \(neighbor))",
+              result == .shown(textEdit.id, placed: true) && w.bounds(window: n) == belowBar &&
+              e.hosts[textEdit.id]?.direct?.grouped == true && e.launched[pid] == nil && w.assignments.isEmpty,
+              "\(String(describing: result)) \(w.calls)")
+        if neighbor {
+            _ = open(e, notes, belowBar)
+            _ = open(e, textEdit, belowBar)
+            check("the loan stays below the toolbar on reselection", e.shown == textEdit.id && w.bounds(window: n) == belowBar)
+        }
+        hostRun { await e.close(textEdit.id) }
+        check("return a loan from a group without hiding, closing or quitting it",
+              w.apps[pid]?.windows == [n] && w.spaces(window: n) == [1] && w.bounds(window: n) == original &&
+              w.assignments.isEmpty && !w.hidden.contains(pid) && !w.calls.contains("terminate \(pid)") &&
+              !w.calls.contains("close \(n)") && e.hosts[textEdit.id] == nil, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for state in ["matching", "mismatch", "another", "dialog", "unreadable"] {
+        let (w, e) = groupedWorld()
+        let pid = w.start("com.apple.TextEdit", policy: .regular, windows: state == "another" ? 2 : 1)
+        let n = window(w, "com.apple.TextEdit")
+        w.main[pid] = n
+        w.focused[pid] = state == "mismatch" ? n + 1 : n
+        if state == "dialog" { w.wins[n]?.axRole = "AXWindow/AXDialog" }
+        w.pendingRestoration[pid] = state == "unreadable" ? 2 : 1
+        let result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        check("an empty AX list on the other desktop needs one verified main and focused document (\(state))",
+              state == "matching" ? result == .shown(textEdit.id, placed: true)
+                                  : e.shown == nil && !w.calls.contains("fullScreen true \(n)"),
+              "\(String(describing: result)) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    for row in ["pinned", "delayed", "aligned", "transient", "unrelated", "transparent"] {
+        let (w, e) = groupedWorld()
+        let bundle = "com.apple.TextEdit"
+        let pid = w.start(bundle, policy: .regular, windows: 1)
+        let n = window(w, bundle)
+        let original = w.bounds(window: n)
+        var belowBar = page
+        belowBar.origin.y += 32
+        belowBar.size.height -= 32
+        e.pageToolbarEnabled = { true }
+        w.clippedToolbar.insert(bundle)
+        if row == "delayed" { w.fail.insert("late companion") }
+        if row == "aligned" { w.laidOutToolbar.insert(n) }
+        w.readGroup = { [unowned w] strip in
+            guard w.toolbarHost(strip) == n, row != "unrelated" else { return [strip] }
+            if row == "transient" { w.laidOutToolbar.insert(n) }
+            return [strip, n]
+        }
+        if row == "transparent" {
+            w.onClock = { [unowned w] in
+                if let strip = w.toolbarOf[n] { w.transparentWindows.insert(strip) }
+            }
+        }
+        let result = hostRun { await e.open(app: textEdit, in: placed(belowBar), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        if row == "pinned" || row == "delayed" {
+            let explained: Bool
+            if case .failed(.windowMode, let reason)? = result { explained = reason.contains("controls") }
+            else { explained = false }
+            check("a persistent attached title under the toolbar reverses a loan without quitting the app (\(row))",
+                  explained && e.hosts[textEdit.id] == nil && w.spaces(window: n) == [1] && w.bounds(window: n) == original &&
+                  w.tiles[100] == [FakeHostWorld.marginTile] && w.assignments.isEmpty && !w.calls.contains("terminate \(pid)"),
+                  "\(String(describing: result)) \(w.calls)")
+        } else {
+            check("a \(row) title does not block borrowing", result == .shown(textEdit.id, placed: true),
+                  "\(String(describing: result)) \(w.calls)")
+        }
+        hostRun { await e.quitAll() }
+    }
+    for blocked in ["multiple", "hidden", "sheet", "other display", "late document"] {
+        let (w, e) = groupedWorld()
+        let pid = w.start("com.apple.TextEdit", policy: .regular, windows: blocked == "multiple" ? 2 : 1)
+        let n = window(w, "com.apple.TextEdit")
+        if blocked == "sheet" { w.sheetOn[n] = 808 }
+        if blocked == "hidden" { w.hidden.insert(pid) }
+        if blocked == "other display" { w.restoreOnOtherDisplay(n, overFullScreen: false) }
+        if blocked == "late document" {
+            w.onCall = { [unowned w] call in
+                guard call == "fullScreen true \(n)" else { return }
+                w.onCall = nil
+                w.wins[991] = .init(pid: pid, spaces: [1])
+                w.apps[pid]?.windows.append(991)
+            }
+        }
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        check("an ambiguous loan cannot enter the group (\(blocked))", e.shown == nil && w.apps[pid] != nil &&
+              w.assignments.isEmpty && e.launched[pid] == nil && !w.calls.contains("terminate \(pid)") &&
+              (blocked == "late document" ? w.wins[n]?.fullScreen == false : !w.calls.contains("fullScreen true \(n)")), "\(w.calls)")
         hostRun { await e.quitAll() }
     }
     do {

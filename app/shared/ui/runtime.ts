@@ -1193,7 +1193,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       restoreNote.append(button);
     }
     const button = restoreNote.firstChild as HTMLElement;
-    const words = outside ? (host.outsideActivates ? 'Show on Desktop' : OUTSIDE_WORDS) : RESTORE_WORDS;
+    const desktop = host.outsideActivates || (host.platform.os === 'mac' && host.mode === 'windowed');
+    const words = outside ? (desktop ? 'Show on Desktop' : OUTSIDE_WORDS) : RESTORE_WORDS;
     if (button.textContent !== words) button.textContent = words;
     if (!root.hasAttribute('m-page-restore')) root.setAttribute('m-page-restore', '');
     if (restoreNote.parentNode !== root) root.appendChild(restoreNote);

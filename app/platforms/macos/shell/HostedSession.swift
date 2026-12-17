@@ -811,7 +811,8 @@ final class HostedSession {
                     let result = await self.engine.open(app: target, in: placement, marginWindow: number, marginSpace: space, asksFirst: asksFirst, takeOutside: args["takeOutside"] as? Bool == true, wanted: {
                         self.core.openWanted(window: wid, item: item)
                     })
-                    if case .failed(.safariQuestion, let message) = result,
+                    if case .failed(let step, let message) = result,
+                       step == .safariQuestion || (step == .windowMode && args["takeOutside"] as? Bool == true),
                        let window = self.window(wid), window.number == number, self.core.openWanted(window: wid, item: item),
                        let json = jsonString(["type": "toast", "text": message]) {
                         window.push(json)
