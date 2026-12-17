@@ -237,14 +237,16 @@ enum MarginWindowGeometry {
 
     // The interface's height on a notched display, where the safe inset can drift a point from the window (top left
     // frames): the window's own when the display's area under the inset is a point off it, else the area hosting
-    // pinned when a point off that, else the area as it is.
+    // pinned when a point off that, else the area as it is. Whole points, its top rounded down the screen: the inset is
+    // 33.5 on the 14" built-in display, and a hosted window (a tile of Margin's Space) only goes at whole points, under
+    // the black band macOS keeps to 34. At 33.5 the page's toolbar ended at 73.5 and the window began at 74: half a
+    // point of the backdrop showed between them, a light line over every app (the real screen, 2026-12-17 18:18).
     static func interfaceHeight(area: CGRect, own: CGRect, pinned: CGRect?) -> CGFloat {
         func pointOff(_ a: CGRect, _ b: CGRect) -> Bool {
             a.minX == b.minX && a.maxY == b.maxY && a.width == b.width && abs(a.height - b.height) <= 1
         }
-        if pointOff(area, own) { return own.height }
-        if let pinned, pointOff(area, pinned) { return pinned.height }
-        return area.height
+        let height = pointOff(area, own) ? own.height : pinned.flatMap { pointOff(area, $0) ? $0.height : nil } ?? area.height
+        return height.rounded(.down)
     }
 
     // A display's full-screen layout area (top left): its frame below the camera housing, where a full-screen

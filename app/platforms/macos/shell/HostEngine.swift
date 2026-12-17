@@ -4258,7 +4258,7 @@ final class HostEngine {
         // our own loading page, on its display, once a window appears.
         // Drop the cover before a question, a long wait or any failure.
         var covered = false, triedCover = false
-        var coverStarted = 0.0
+        var coverStarted = 0.0, coverFor = options.tileMoveWait
         func uncoverLaunch() {
             if covered { releaseCover(); covered = false }
         }
@@ -4277,7 +4277,7 @@ final class HostEngine {
                 coverStarted = sys.now()
                 covered = holdCover()
             }
-            if covered, sys.now() - coverStarted > options.tileMoveWait || sys.screenAway() {
+            if covered, sys.now() - coverStarted > coverFor || sys.screenAway() {
                 uncoverLaunch()
             }
             let owners = isApp && !personal ? sys.fullScreenSpaceOwners() : nil
@@ -4340,8 +4340,22 @@ final class HostEngine {
                                     continue
                                 }
                             }
+                            // (Activated with no window, an app can restore it into a full-screen Space of its own,
+                            // and macOS slides the display there before Margin takes it in: Music, seen outside, then
+                            // sliding into Margin (the real screen, 2026-12-17 18:18). Covered from the ask, Margin's
+                            // picture held over every Space until it's placed, as a staged launch's window is; let go
+                            // as that one is, or in twice its time if no window comes.)
+                            var coveredAsk = false
+                            if !triedCover, groupOperations != nil, options.processPlacement, options.directTiles,
+                               destination == .fullScreen(marginSpace), app.identifies(launched[pid]) {
+                                triedCover = true
+                                coverStarted = sys.now()
+                                coverFor = options.tileMoveWait * 2
+                                covered = holdCover()
+                                coveredAsk = covered
+                            }
                             _ = await sys.frontmost(pid: pid)
-                            Diagnostics.note("host: \(id): no window at first reopen, requested activation")
+                            Diagnostics.note("host: \(id): no window at first reopen, requested activation\(coveredAsk ? " (the screen covered)" : "")")
                         }
                         if app.matches(sys.app(pid: pid)), await sys.asking(pid: pid, window: 0) == true {
                             // Don't spend the first-window budget while the person reads an alert.

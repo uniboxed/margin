@@ -199,6 +199,10 @@ func marginWindowTests() {
           MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: nil) == 1074 &&
           MarginWindowGeometry.interfaceHeight(area: notch(1074), own: CGRect(x: 0, y: 34, width: 855, height: 1073), pinned: nil) == 1074 &&
           MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: notch(1040)) == 1074)
+    check("hosted: the 14\" display's 33.5 inset: the interface at whole points, its top at 34 as the windows' tiles",
+          MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: notch(1073.5), pinned: notch(1073.5)) == 1073 &&
+          MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: CGRect(x: 0, y: 74, width: 301, height: 1025), pinned: notch(1073.5)) == 1073 &&
+          MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: notch(1107), pinned: nil) == 1073)
     let measured1074 = layout(300, 40, 8, 8, w: 1710, h: 1074)
     check("hosted: a page measured at 1074 has no area in 1073 of content (why the panel must follow the window)",
           MarginWindowGeometry.pageRect(layout: measured1074, content: notch(1073)) == nil &&
