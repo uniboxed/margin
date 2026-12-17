@@ -2578,6 +2578,41 @@ func hostTests() {
               "\(String(describing: result)) \(w.calls)")
         if state == "restored" { hostRun { await e.quitAll() } }
     }
+    // GitHub Desktop (the real screen, 2026-12-17 18:43): a staged launch restored its window into a full-screen Space
+    // of its own 0.9 s in, and macOS slid there before the window was listed. Covered from the launch.
+    for restores in [true, false] {
+        let (w, e) = groupedWorld()
+        let bundle = "com.apple.TextEdit"
+        w.stagedBundles.insert(bundle)
+        w.launchWindows = 0
+        var covers: [Bool] = []
+        e.screenCover = { on in covers.append(on); return on }
+        var launchedPid: pid_t = 0, launchedAt = 0.0, coveredAtWindow = false, made = 0
+        w.onLaunch = { [unowned w] pid in launchedPid = pid; launchedAt = w.clock }
+        w.onClock = { [unowned w] in
+            guard launchedPid != 0, made == 0, w.clock - launchedAt >= 0.8 else { return }
+            coveredAtWindow = covers == [true]
+            made = w.nextWindow
+            w.nextWindow += 1
+            w.wins[made] = FakeHostWorld.Win(pid: launchedPid, spaces: [FakeHostWorld.desktop])
+            if restores {
+                w.wins[made]?.fullScreen = true
+                w.wins[made]?.spaces = [602]
+                w.tiles[602] = [603]
+                w.tileWindow[603] = made
+                w.owner[602] = launchedPid
+                w.restoredSpaces.insert(602)
+            }
+            w.apps[launchedPid]?.windows = [made]
+        }
+        let result = open(e, textEdit)
+        w.onClock = nil
+        check("a staged launch is covered from its launch, before its first window (restores into its own Space: \(restores))",
+              coveredAtWindow && made > 0 && e.shown == textEdit.id && covers == [true, false] && !w.frozen &&
+              w.calls.filter { $0 == "launch \(bundle)" }.count == 1,
+              "\(String(describing: result)) \(covers) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
     // Music (the real screen, 2026-12-17 18:18): launched with no window, activated, it restored its window into a
     // full-screen Space of its own and macOS slid there before Margin took it in. Covered from the activation.
     for restores in [true, false] {

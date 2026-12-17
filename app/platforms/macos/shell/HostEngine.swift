@@ -4254,11 +4254,15 @@ final class HostEngine {
             }
             return core.acquireBegin(isApp: isApp, personal: personal, checksWanted: wanted != nil, waits: waits, now: sys.now())
         }
-        // Some apps activate themselves during restoration. Only cover
-        // our own loading page, on its display, once a window appears.
-        // Drop the cover before a question, a long wait or any failure.
-        var covered = false, triedCover = false
-        var coverStarted = 0.0, coverFor = options.tileMoveWait
+        // Some apps activate themselves during restoration. Cover our own
+        // loading page, on its display, from the launch: an app restoring a
+        // full-screen window makes its own Space at once, and macOS slides
+        // there before the window is even listed (GitHub Desktop, the real
+        // screen, 2026-12-17 18:43: covered at 0.9 s, its slide seen first).
+        // Held to the reopen gate with no window, `tileMoveWait` past the
+        // first one. Drop it before a question, a long wait or any failure.
+        var covered = false, triedCover = false, coverSawWindow = false
+        var coverUntil = 0.0
         func uncoverLaunch() {
             if covered { releaseCover(); covered = false }
         }
@@ -4270,14 +4274,18 @@ final class HostEngine {
             let pid = app.pid
             let candidates = hostable(pid: pid) { self.isHosted(window: $0) }
             if !candidates.isEmpty, !personal, serverSeenAt == nil { serverSeenAt = sys.now() }
-            if stage, startedNow, !triedCover, !candidates.isEmpty, !quitting, wanted?() != false,
+            if stage, startedNow, !triedCover, !quitting, wanted?() != false,
                !sys.screenAway(), sys.currentSpace(onDisplayOf: marginSpace) == marginSpace,
                app.identifies(launched[pid]), app.identifies(sys.app(pid: pid)) {
                 triedCover = true
-                coverStarted = sys.now()
+                coverUntil = sys.now() + options.reopenAfter + options.unhideWait
                 covered = holdCover()
             }
-            if covered, sys.now() - coverStarted > coverFor || sys.screenAway() {
+            if covered, !coverSawWindow, !candidates.isEmpty {
+                coverSawWindow = true
+                coverUntil = max(coverUntil, sys.now() + options.tileMoveWait)
+            }
+            if covered, sys.now() > coverUntil || sys.screenAway() {
                 uncoverLaunch()
             }
             let owners = isApp && !personal ? sys.fullScreenSpaceOwners() : nil
@@ -4346,11 +4354,11 @@ final class HostEngine {
                             // picture held over every Space until it's placed, as a staged launch's window is; let go
                             // as that one is, or in twice its time if no window comes.)
                             var coveredAsk = false
-                            if !triedCover, groupOperations != nil, options.processPlacement, options.directTiles,
+                            if !covered, groupOperations != nil, options.processPlacement, options.directTiles,
                                destination == .fullScreen(marginSpace), app.identifies(launched[pid]) {
                                 triedCover = true
-                                coverStarted = sys.now()
-                                coverFor = options.tileMoveWait * 2
+                                coverSawWindow = false
+                                coverUntil = sys.now() + options.tileMoveWait * 2
                                 covered = holdCover()
                                 coveredAsk = covered
                             }
