@@ -147,6 +147,20 @@ for arch in arm64 x86_64; do
 done
 lipo -create "$DERIVED/helper/margin-helper-arm64" "$DERIVED/helper/margin-helper-x86_64" -output "$HELPERS/margin-helper"
 cp app/platforms/macos/helper/com.unibox.margin.helper.plist "$BUILT/Contents/Library/LaunchAgents/"
+# The single-Space trial (decisions/2026-12-16-signed-single-space.md) is on only with MARGIN_SINGLE_SPACE=1 in
+# Margin's environment, which Launch Services gives it from the Info.plist's LSEnvironment. An installed build has it
+# when asked (MARGIN_SINGLE_SPACE=1 npm run safari) or when the copy it replaces had it: a reinstall without it turned
+# the trial off unnoticed and left apps it hosted outside Margin (2026-12-17). MARGIN_SINGLE_SPACE=0 leaves it out.
+# Never in a --no-install (release) build. Signed below with the rest of the app.
+SINGLE_SPACE="${MARGIN_SINGLE_SPACE:-}"
+if [ -z "$SINGLE_SPACE" ] && [ -f "$DEST/Contents/Info.plist" ]; then
+  SINGLE_SPACE=$(/usr/libexec/PlistBuddy -c 'Print :LSEnvironment:MARGIN_SINGLE_SPACE' "$DEST/Contents/Info.plist" 2>/dev/null || true)
+fi
+if [ "$INSTALL" = true ] && [ "$SINGLE_SPACE" = 1 ]; then
+  /usr/libexec/PlistBuddy -c 'Delete :LSEnvironment' "$BUILT/Contents/Info.plist" 2>/dev/null || true
+  /usr/libexec/PlistBuddy -c 'Add :LSEnvironment dict' -c 'Add :LSEnvironment:MARGIN_SINGLE_SPACE string 1' "$BUILT/Contents/Info.plist"
+  echo "Single-Space trial on (LSEnvironment MARGIN_SINGLE_SPACE=1; MARGIN_SINGLE_SPACE=0 npm run safari leaves it out)."
+fi
 if [ "$UNSIGNED" = true ]; then
   IDENTITY=-
 else
