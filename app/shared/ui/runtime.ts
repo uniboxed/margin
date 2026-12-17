@@ -17,7 +17,7 @@
 import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
-import { pageTranslation, type Host } from './host.ts';
+import { pageTranslation, resizeCover, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import type { UiState, ViewModel } from './view-model.ts';
 import type { SpaceBackground, State } from '../../../types/margin';
@@ -139,6 +139,7 @@ export type Rt = {
    *  one's, its colour on the theme's root for a theme that mixes it in. True while something is blended. */
   blendSpace(to: string | null, progress: number): boolean,
   slidePage(on: boolean): void,
+  resizePage(on: boolean): void,
   /** Whether a space sliding in changes anything drawn (the theme mixes its colour, or a background shows). */
   blendsSpaces(): boolean,
   /** A short note at the top of the window (the `toast` part, or Margin's own). */
@@ -585,6 +586,104 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return boxes.length === holes.length && boxes.every(([x, y, w, h]) => holes.some(b =>
       Math.abs(b.left - x) < 1 && Math.abs(b.top - y) < 1 && Math.abs(b.width - w) < 1 && Math.abs(b.height - h) < 1));
   }
+  // The handle and measured page always follow the pointer. Reveal only the
+  // intersection with the last native opening. This also covers a reversal
+  // before the previous frame lands, without sending the smaller size back.
+  let resize: {
+    first: Layout, last: number, guard: number,
+    lastConfirmed?: number, expanding?: boolean, paint?: number, untilPaint?: number,
+    peak: number, turn?: ReturnType<typeof setTimeout>, timer?: ReturnType<typeof setTimeout>,
+  } | null = null;
+  function releaseResize() {
+    if (!resize) return;
+    rt.cancel(resize.timer);
+    rt.cancel(resize.turn);
+    if (resize.paint !== undefined) win.cancelAnimationFrame(resize.paint);
+    resize = null;
+    view.presentResize(0, 0);
+    if (!whole && !destroyed) background.holes(holesSaid);
+  }
+  function presentResize(g: Layout | null) {
+    if (!resize) return false;
+    const b = holesSaid?.[0], first = resize.first;
+    if (!g || g.panes || whole || slide || movingCard || host.pageState !== 'shown'
+        || !b || holesSaid?.length !== 1 || g.container.width !== first.container.width
+        || g.container.height !== first.container.height || g.insets.top !== first.insets.top
+        || g.insets.bottom !== first.insets.bottom || Math.abs(b.top - g.insets.top) >= 1
+        || Math.abs(b.height - (first.container.height - first.insets.top - first.insets.bottom)) >= 1 || (resize.timer !== undefined && fillsPage(g, [b]))) {
+      releaseResize();
+      return false;
+    }
+    const page = holeOf(g);
+    // At a reversal the reply for the previous, wider sidebar can still
+    // be in flight. Do not reveal past that edge until it is accounted for.
+    // The pump can coalesce the peak away, so bound the hold to one live wait.
+    const side = first.insets.left > first.insets.right ? 'left' : 'right';
+    const requested = g.insets[side];
+    const confirmed = side === 'left' ? b.left : g.container.width - b.left - b.width;
+    if (requested >= resize.peak || confirmed >= resize.peak - 0.5) {
+      if (resize.turn !== undefined) rt.cancel(resize.turn);
+      resize.turn = undefined;
+      resize.peak = requested;
+    } else if (resize.turn === undefined) {
+      resize.turn = rt.later(() => {
+        if (!resize || !view.layout) return;
+        resize.turn = undefined;
+        resize.peak = view.layout.insets[side];
+        presentResize(view.layout);
+      }, 50);
+    }
+    // On a fast expansion the reported origin can lead the displayed
+    // pixels. At the turn the next callback can be in the very same
+    // rendering update, so keep the edge through one whole paint there.
+    // Coalesce replies without postponing that callback or the native fit.
+    const previous = resize.lastConfirmed ?? first.insets[side];
+    resize.lastConfirmed = confirmed;
+    const turning = !resize.expanding;
+    if (confirmed !== previous) resize.expanding = confirmed < previous;
+    if (host.platform?.os === 'mac' && previous - confirmed > 8 && win.requestAnimationFrame) {
+      resize.untilPaint = Math.max(resize.untilPaint ?? 0, previous);
+      if (resize.paint === undefined) {
+        const drag = resize;
+        const reveal = () => {
+          if (resize !== drag) return;
+          drag.paint = drag.untilPaint = undefined;
+          presentResize(view.layout);
+        };
+        drag.paint = win.requestAnimationFrame(turning ? () => {
+          if (resize === drag) drag.paint = win.requestAnimationFrame(reveal);
+        } : reveal);
+      }
+    }
+    const held = Math.max(resize.peak, resize.untilPaint ?? 0) - requested;
+    const left = Math.max(0, b.left - page.left, side === 'left' ? held : 0);
+    // Keep one width through reversals so the opposite edge does not
+    // pulse with each delayed reply. Only the left divider moves the origin.
+    if (host.platform?.os === 'mac' && g.insets.right === first.insets.right
+        && g.insets.left > g.insets.right && first.insets.left > first.insets.right) {
+      const step = Math.abs(resize.last - g.insets.left);
+      resize.guard = Math.max(resize.guard, resizeCover(step, g.insets.right));
+    }
+    resize.last = g.insets.left;
+    const right = Math.max(0, resize.guard, side === 'right' ? held : 0, page.left + page.width - b.left - b.width);
+    if (left + right >= page.width) { releaseResize(); return false; }
+    view.presentResize(left, right);
+    background.holes([{ ...page, left: page.left + left, width: page.width - left - right }]);
+    return true;
+  }
+  function resizePage(on: boolean) {
+    const g = view.layout;
+    if (on) {
+      if (resize) { rt.cancel(resize.timer); resize.timer = undefined; return; }
+      if (!whole && !movingCard && !slide && g && !g.panes && host.appWindow
+          && host.pageState === 'shown' && holesSaid?.length === 1 && fillsPage(g, holesSaid)) {
+        resize = { first: g, last: g.insets.left, guard: 0, peak: Math.max(g.insets.left, g.insets.right) };
+      }
+    } else if (resize) {
+      if (!g || !holesSaid || fillsPage(g, holesSaid)) return releaseResize();
+      resize.timer = rt.later(releaseResize, 180);
+    }
+  }
   function releaseSlide() {
     if (slideTimeout !== undefined) { rt.cancel(slideTimeout); slideTimeout = undefined; }
     view.presentLibraryOffset(0);
@@ -593,6 +692,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (!whole && !destroyed) background.holes(holesSaid);
   }
   function slidePage(on: boolean) {
+    if (on) releaseResize();
     const layout = view.layout;
     if (!on) {
       if (!slide) return;
@@ -657,6 +757,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     background.holes(boxes);
   }
   function placeBackground(g: Layout) {
+    if (presentResize(g)) return;
     if (slide) {
       const dx = pageTranslation(slide.layout, g);
       if (!whole && !slide.ending && dx !== null && host.pageState === 'shown' && view.rootElement()?.hasAttribute('m-page-slides')) {
@@ -682,6 +783,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
   function groundHoles(list: readonly PageBox[] | null) {
     holesSaid = list;
+    if (presentResize(view.layout)) return;
     if (movingCard && !whole && !slide && host.pageState === 'shown' && list?.length === 1) return;
     movingCard = false;
     if (slide && !whole && host.pageState === 'shown' && list?.length === slide.holes.length
@@ -704,6 +806,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     const space = groundSpace(at.spaceId);
     if (!raw || !space) return false;
     whole = at;
+    releaseResize();
     releaseSlide();
     background.holes([]);
     const shown = backgroundShown(space);
@@ -1289,6 +1392,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
     }
     const state = host.pageState;
+    if (resize && state !== 'shown') releaseResize();
     if (!state) return;
     if (root.getAttribute('m-page-state') !== state) root.setAttribute('m-page-state', state);
     followPicture(root, state);
@@ -2014,6 +2118,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     spaceView,
     blendSpace,
     slidePage,
+    resizePage,
     blendsSpaces: () => themeBlends || background.active(),
   } satisfies Omit<Rt, 'behaviors'> as Rt;
   rt.behaviors = behaviors;
@@ -2209,6 +2314,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       off();
       for (const b of list) b.destroy?.();
       destroyed = true;
+      releaseResize();
       switching.destroy();
       intents.clear();
       motion.destroy();

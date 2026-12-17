@@ -2011,35 +2011,52 @@ func hostTests() {
         if let active = e.hosts[notes.id], let parked = e.hosts[textEdit.id], active.direct?.grouped == true {
             let start = w.groupPositions
             let reservations = w.reserves.count
+            var landed: [Int] = []
+            e.liveFrameLanded = { landed.append($0) }
             let follows = e.dragging(true)
-            let step = CGRect(x: 316, y: 41, width: 1188, height: 933)
+            let step = CGRect(x: 292, y: 41, width: 1212, height: 933)
             e.follow(placed(step))
             _ = hostRun { await w.sleep(0.02); return true }
             check("first live group frame sets the divider", follows && w.groupPositions == start + 1 &&
-                  w.bounds(window: active.window) == step)
-            check("the shell origin stays fixed and a left drag writes no reservation",
-                  w.reservation[FakeHostWorld.marginSpace]?.left == 0 && w.reserves.count == reservations)
+                  w.bounds(window: active.window) == CGRect(x: 292, y: 41, width: 1220, height: 933) && landed.last == active.window)
+            check("the shell origin stays fixed and the first move prepares the border",
+                  w.reservation[FakeHostWorld.marginSpace]?.left == 0 && w.reserves.count == reservations + 1)
             w.fail.insert("ignore divider")
             hostRun {
                 e.follow(placed(page))
                 await w.pass(e.options.liveWait + 0.05)
             }
-            check("a paused drag retries a missed divider once without moving the base",
-                  w.groupPositions == start + 3 && w.bounds(window: active.window) == page &&
-                  w.reserves.count == reservations)
+            check("growing under the trailing border retries a missed divider once",
+                  w.groupPositions == start + 3 && w.bounds(window: active.window) == CGRect(x: 276, y: 41, width: 1236, height: 933) &&
+                  w.reserves.count == reservations + 1 && w.reservation[FakeHostWorld.marginSpace]?.right == 1)
             let final = CGRect(x: 326, y: 41, width: 1178, height: 933)
             e.follow(placed(final))
             _ = hostRun { await w.sleep(0.03); return true }
             // The tile includes the menu bar band. Verify the document
             // itself before release can repair a missed live frame.
             check("the next live frame still moves just the divider",
-                  w.groupPositions == start + 4 && w.reserves.count == reservations && w.bounds(window: active.window) == final)
+                  w.groupPositions == start + 4 && w.reserves.count == reservations + 1 &&
+                  w.bounds(window: active.window) == CGRect(x: 326, y: 41, width: 1186, height: 933))
             _ = e.dragging(false)
             let ok = hostRun { await e.pageRectChanged(placed(final)) }
             check("release preserves the corrected frame without disturbing parked windows",
-                  ok == true && e.lastLive?.late == 1 && w.groupPositions == start + 4 &&
+                  ok == true && e.lastLive?.late == 1 && w.groupPositions == start + 5 &&
+                  w.reservation[FakeHostWorld.marginSpace]?.right == 9 &&
                   w.bounds(window: active.window) == final && w.bounds(window: parked.window) == page &&
                   e.shown == notes.id, "positions \(w.groupPositions - start), late \(e.lastLive?.late ?? -1)")
+            // One large coalesced move, then no further pointer events.
+            _ = e.dragging(true)
+            let prior = w.groupPositions
+            hostRun {
+                e.follow(placed(page))
+                await w.pass(0.1)
+            }
+            check("a large drag catches up in bounded steps even with the pointer stopped",
+                  w.groupPositions == prior + 4 && w.bounds(window: active.window)?.minX == page.minX &&
+                  w.bounds(window: parked.window) == page)
+            _ = e.dragging(false)
+            let restored = hostRun { await e.pageRectChanged(placed(page)) }
+            check("the last step restores the exact content width", restored == true && w.bounds(window: active.window) == page)
         } else { check("group live resize setup", false) }
         hostRun { await e.quitAll() }
     }
@@ -2050,7 +2067,7 @@ func hostTests() {
         if let active = e.hosts[notes.id], let d = active.direct {
             let start = w.groupPositions
             _ = e.dragging(true)
-            let step = CGRect(x: 316, y: 41, width: 1188, height: 933)
+            let step = CGRect(x: 292, y: 41, width: 1212, height: 933)
             hostRun {
                 e.follow(placed(step))
                 await w.pass(0.02)
@@ -2061,7 +2078,7 @@ func hostTests() {
                 await w.pass(e.options.liveWait + 0.03)
             }
             check("a delayed repair cannot move the divider of a replacement tile",
-                  w.groupPositions == start + 2 && w.bounds(window: active.window) == step &&
+                  w.groupPositions == start + 2 && w.bounds(window: active.window) == CGRect(x: 292, y: 41, width: 1220, height: 933) &&
                   w.reservation[FakeHostWorld.marginSpace]?.left == 0)
             w.fail.remove("replaced \(d.tile)")
             _ = e.dragging(false)

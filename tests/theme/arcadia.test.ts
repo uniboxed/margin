@@ -37,6 +37,85 @@ const script = harnessScript();
 const pkg = themeForPage(ARCADIA);
 
 for (const [name, engine] of ENGINES) {
+  test('Sidebar resize paints the last covered page and toolbar while the app catches up in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.route('**/*', route => route.abort());
+      await page.clock.install({ time: 100000 });
+      await page.clock.pauseAt(101000);
+      await page.setContent('<!doctype html><body style="margin:0"></body>');
+      await page.addScriptTag({ content: script });
+      await page.evaluate(p => T.loadBuiltin(p, 'arcadia'), pkg);
+      for (const side of ['left', 'right']) for (const textured of [false, true]) {
+        await page.evaluate(({ side, textured }) => {
+          T.mountRuntime({ container: 'document', hosted: true, platform: { browser: 'safari', os: 'mac', app: true },
+            settings: { sidebarSide: side, sidebarPinnedOpen: true, pageToolbar: true, sharedSidebarWidth: 310 } });
+          if (textured) T.rtChange('setBackground', 'personal', {
+            colors: ['#2a6f97', '#d89940'], intensity: 0.8, texture: 'grain', amount: 0.5,
+          });
+        }, { side, textured });
+        await page.clock.runFor(320);
+        const read = () => page.evaluate(() => {
+          const g = T.rtLayoutNow()!;
+          const { left, top, right, bottom } = g.insets;
+          const bar = document.querySelector('m-page-toolbar')!.getBoundingClientRect();
+          return { bar: [bar.left, bar.right], tile: { left, top, width: innerWidth - left - right,
+            height: innerHeight - top - bottom, radii: g.radii } };
+        });
+        const before = await read();
+        await page.evaluate(h => T.rtGroundHoles([h]), before.tile);
+        const sign = side === 'left' ? 1 : -1;
+        const start = (sign === 1 ? before.bar[0] : before.bar[1]) - sign * 3;
+        await page.mouse.move(start, 400);
+        await page.mouse.down();
+        await page.mouse.move(start - sign * 70, 400);
+        await page.clock.runFor(48);
+        const growing = await read();
+        assert.equal(growing.tile.width, before.tile.width + 70, 'request is not limited by the displayed toolbar');
+        const trim = side === 'left' ? 32 : 0;
+        assert.deepEqual(growing.bar, [before.bar[0], before.bar[1] - trim], 'the toolbar waits for the window');
+        const x = start - 32 * sign;
+        const draw = async () => decodePng(await page.screenshot({ omitBackground: true }));
+        const held = await draw();
+        for (const y of [20, 400, 750]) assert.ok(held(x, y)[3] > 240, 'frame covers the exposed strip at ' + y);
+        assert.ok(held(x + sign * 80, 400)[3] < 10);
+        if (textured) assert.ok(await page.evaluate(() => T.rtBackground().shown));
+        await page.evaluate(h => T.rtGroundHoles([h]), growing.tile);
+        assert.deepEqual((await read()).bar, growing.bar, 'the reported origin can precede the displayed frame');
+        await page.clock.runFor(16);
+        assert.deepEqual((await read()).bar, growing.bar, 'the first callback can precede paint at a turn');
+        await page.clock.runFor(20);
+        const covered = await read();
+        assert.equal(covered.bar[1] - covered.bar[0], growing.tile.width - trim);
+        const far = before.bar[1] - 12;
+        if (trim) {
+          assert.ok(held(far, 400)[3] > 240, 'the far edge is protected during rapid movement');
+          assert.ok(held(far - trim, 400)[3] < 10, 'only a bounded strip is covered');
+        }
+        assert.ok((await draw())(x, 400)[3] < 10, 'reveal on arrival with the pointer stationary');
+        await page.mouse.move(start + sign * 20, 400);
+        await page.clock.runFor(32);
+        const shrinking = await read();
+        assert.equal(shrinking.bar[1] - shrinking.bar[0], shrinking.tile.width - trim, 'cover immediately on reversal');
+        // Reverse before the covering frame arrives. A delayed reply
+        // for the wider page must not open a strip under the toolbar.
+        await page.mouse.move(start, 400);
+        await page.clock.runFor(20);
+        await page.evaluate(h => T.rtGroundHoles([h]), growing.tile);
+        assert.deepEqual((await read()).bar, shrinking.bar, 'hold the latest covered edge through an old reply');
+        await page.evaluate(h => T.rtGroundHoles([h]), shrinking.tile);
+        await page.mouse.up();
+        await page.clock.runFor(32);
+        assert.deepEqual((await read()).bar, shrinking.bar, 'release waits for the last application frame');
+        if (textured) await page.evaluate(h => T.rtGroundHoles([h]), before.tile);
+        else await page.clock.runFor(200);
+        assert.deepEqual((await read()).bar, before.bar, 'arrival or timeout restores the requested toolbar');
+        await page.evaluate(() => T.unmountRuntime());
+      }
+    } finally { await browser.close(); }
+  });
+
   test('Library reveals the far edge only as the hosted window covers it in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

@@ -119,6 +119,7 @@ export function installResize(rt: Rt) {
   // measured and reported (now, not at the next frame), so what the host does then is done once, for that place.
   const tell = (on: boolean) => {
     if (!on) view.flushLayout?.();
+    rt.resizePage(on);
     rt.host.perform?.('sidebar.resizing', { on });
   };
 

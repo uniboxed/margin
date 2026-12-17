@@ -61,7 +61,7 @@
 //   (`m-page-state`, ui/runtime.ts).
 //
 // No browser API here: only the DOM and `post`.
-import { pageTranslation, type Geometry, type Host } from './host.ts';
+import { pageTranslation, resizeCover, type Geometry, type Host } from './host.ts';
 import { fromStorage } from '../../../extension/shared/stored.ts';
 import { isLauncherPage } from '../../../extension/shared/view.ts';
 import { appsOf, isBundleId } from '../../../extension/shared/apps.ts';
@@ -676,8 +676,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // the layouts said meanwhile, each `{ motion: true }`; the page's measures of the new theme as it's drawn wait).
   let layoutHeld = false;
   // A display callback can run before WebKit presents its pixels. Let the Mac
-  // present the covering Library edge before it moves the native tile away.
+  // present the covering sidebar or Library edge before moving the tile away.
   let sliding = false;
+  let resizing = false;
   let covering = false;
   let destroyed = false;
   const listeners = new Set<any>();
@@ -1062,6 +1063,18 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
       covering = !!(sliding && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
         && before.mode === next.mode && pageTranslation(before, next) !== null
         && (edge(next) > edge(before) || (covering && edge(next) === edge(before))));
+      // Wait for WebKit before moving the window away from a covering
+      // sidebar, or when fast leftward growth needs a new far-edge mask.
+      // Ordinary growth can go straight to the live resize pump.
+      if (resizing && !motion && before && pageHosted && pageSlides && !pageOutside && pageState === 'shown'
+          && !before.panes && !next.panes && before.mode === next.mode
+          && before.container.width === next.container.width && before.container.height === next.container.height
+          && before.insets.top === next.insets.top && before.insets.bottom === next.insets.bottom) {
+        const left = next.insets.left - before.insets.left;
+        const fastGrowth = next.insets.left > next.insets.right && resizeCover(-left, next.insets.right) > 0;
+        covering = ((left > 0 || fastGrowth) && next.insets.right === before.insets.right)
+          || (next.insets.right > before.insets.right && left === 0);
+      }
       const body = layoutText ? { json: JSON.stringify(next) } : { geometry: next };
       void post('layout', covering ? { ...body, afterPaint: true } : body).catch(() => {});
     },
@@ -1189,7 +1202,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
           covering = false;
-          sliding = name === 'sidebar.resizing' && arg.on && arg.slide === true && platform.os === 'mac';
+          const sidebar = name === 'sidebar.resizing' && arg.on && platform.os === 'mac';
+          sliding = sidebar && arg.slide === true;
+          resizing = sidebar && !sliding && !arg.keep;
           // (The largest page area of a theme switch's moving card, overlay.ts movingSwap.)
           const keep = arg.on && arg.keep && Number.isFinite(arg.keep.width) && Number.isFinite(arg.keep.height) && arg.keep.width > 0 && arg.keep.height > 0
             ? { width: arg.keep.width, height: arg.keep.height } : null;

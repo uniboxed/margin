@@ -206,6 +206,10 @@ extension Shell {
         host.coverDrawn = { [weak session] in await session?.coverDrawn() }
         host.hostedTile = { [weak session] on in session?.hostedTile(on) }
         host.hostedWindow = { [weak session] number in session?.hosted(number) }
+        host.liveFrameLanded = { [weak session] number in
+            guard let session, let id = session.resizing else { return }
+            (session.window(id) as? MarginWindowController)?.followedFrame(number)
+        }
         host.hostedClosed = { [weak session] number in session?.hostedClosed(number) }
         host.layoutDrawn = { [weak session] in session?.layoutDrawn() }
         host.onMinimum = { [weak session] width in session?.minimum(width) }

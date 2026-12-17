@@ -33,6 +33,15 @@ export type Geometry = {
   panes?: { id: string, rect: number[] }[],
 };
 
+/** Extra frame needed when the window origin can move before the app
+ *  repaints its width. The shared full-screen group can draw under up to
+ *  eight points of border. Allow two coalesced steps on a rapid reversal. */
+export function resizeCover(step: number, rightInset: number): number {
+  const covered = Math.min(8, Math.max(0, rightInset));
+  if (step <= covered) return 0;
+  return Math.min(32, Math.ceil(2 * step / 8) * 8 - covered);
+}
+
 /** Only a horizontal translation, including every pane. Any reflow needs a fresh native layout. */
 export function pageTranslation(a: Geometry, b: Geometry): number | null {
   const dx = b.insets.left - a.insets.left;

@@ -256,6 +256,12 @@
   left: var(--card-left);
   border-radius: var(--card-radius);
 }
+/* Extend the frame into the exposed strip until the window catches up.
+   With a space background the runtime cuts the picture and grain instead. */
+.page[m-resize-clipped]::before {
+  content: ""; position: absolute; inset: var(--m-resize-inset); border-radius: inherit;
+  box-shadow: inherit; pointer-events: none;
+}
 .page { box-shadow: 0 0 0 100vmax var(--ground); }
 m-page-toolbar, m-site-panel { --m-toolbar-background: var(--panel); --m-toolbar-color: var(--panel-fg); }
 m-page-toolbar[m-system="light"], .arcadia[m-appearance="light"] m-page-toolbar { --bar-base: #f6f6f7; --bar-ink: #626265; }
@@ -308,7 +314,12 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    7 px here: rendered at 2×, its darkening outside the card's left, top and bottom edges is within 0.5% of Arc's at
    every pixel). */
 .card-edge { pointer-events: none; box-shadow: 0 1px 7px rgba(0, 0, 0, calc(0.25 * var(--card-edge-a, 1))); }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge { box-shadow: none; }
+.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .card-edge,
+.page[m-resize-clipped] ~ .card-edge { box-shadow: none; }
+.page[m-resize-clipped]::after {
+  content: ""; position: absolute; inset: var(--m-resize-inset); border-radius: inherit;
+  box-shadow: 0 1px 7px rgba(0, 0, 0, calc(0.25 * var(--card-edge-a, 1))); pointer-events: none;
+}
 
 /* The page card while an item opens (Margin.app: the root's m-page-state):
    opaque, exactly over the page's place with the card's corners, whatever

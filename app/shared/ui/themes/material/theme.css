@@ -265,6 +265,12 @@
   left: var(--card-left);
   border-radius: var(--card-radius);
 }
+/* Extend the frame into the exposed strip until the window catches up.
+   With a space background the runtime cuts the picture and grain instead. */
+.page[m-resize-clipped]::before {
+  content: ""; position: absolute; inset: var(--m-resize-inset); border-radius: inherit;
+  box-shadow: inherit; pointer-events: none;
+}
 .page { box-shadow: 0 0 0 100vmax var(--frame); }
 m-page-toolbar, m-site-panel {
   --m-toolbar-background: var(--sc-low); --m-toolbar-color: var(--on-surface); --m-toolbar-radius: 16px;

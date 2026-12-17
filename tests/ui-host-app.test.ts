@@ -244,6 +244,29 @@ test('a Library translation must preserve all pane identities, gaps and sizes', 
   assert.equal(pageTranslation(at(0), moved), null);
 });
 
+test('Only a covering sidebar edge waits for paint during a hosted resize', () => {
+  for (const right of [false, true]) {
+    const b = bridge();
+    const host = createAppHost({ hello: hello({ host: 'app-window', pageHosted: true, pageState: 'shown' }), post: b.post });
+    const move = (x: number) => {
+      const insets = { left: right ? 8 : x, top: 48, right: right ? x : 8, bottom: 8 };
+      host.reportLayout({ insets, radius: 0, radii: [0, 0, 6, 6], outer: { ...insets, top: 8, radius: 6 }, container: { width: 1512, height: 982 } });
+    };
+    move(260);
+    host.perform('sidebar.resizing', { on: true });
+    move(280);
+    move(310);
+    move(306);
+    move(270);
+    host.perform('sidebar.resizing', { on: false });
+    move(300);
+    host.perform('sidebar.resizing', { on: true, keep: { width: 1100, height: 900 } });
+    move(320);
+    assert.deepEqual(b.posts.filter(p => p.op === 'layout').map(p => !!p.afterPaint), [false, true, true, false, !right, false, false]);
+    host.destroy();
+  }
+});
+
 test('Library covers before moving a tile away and uncovers after requesting its return, on either side', () => {
   for (const right of [false, true]) {
     const b = bridge();
@@ -673,6 +696,8 @@ test('the sidebar\'s width: fixed only beside a tile; under a hosted window it\'
     setThemeSettings: (v: any, o?: { live?: boolean }) => { saved.push(v); if (!o?.live) { width = v.sidebarWidth; log.push(`save ${v.sidebarWidth}`); } },
     host: { send: async () => undefined, perform: (name: string, arg: any) => { log.push(`${name} ${arg.on}`); return true; } },
   };
+  const pageDrag: boolean[] = [];
+  rt.resizePage = (on: boolean) => pageDrag.push(on);
   installResize(rt);
   const ev = (x: number) => ({ button: 0, pointerId: 1, clientX: x, target: handle, preventDefault() {}, stopPropagation() {} });
   pageOutside = true;
@@ -703,6 +728,7 @@ test('the sidebar\'s width: fixed only beside a tile; under a hosted window it\'
   assert.deepEqual(log, ['sidebar.resizing true', 'save 310', 'layout', 'sidebar.resizing false'], 'let go: saved, the last layout reported, then told it\'s over');
   listeners.pointerup(ev(310));
   assert.equal(log.length, 4, 'over once');
+  assert.deepEqual(pageDrag, [true, false], 'the page follows one drag, only after movement');
   // A press let go without a move: saved as before, nothing told.
   log.length = 0;
   listeners.pointerdown(ev(310));
@@ -735,6 +761,7 @@ test('the sidebar\'s edge stops where the page area would be narrower than the h
     setThemeSettings: (v: any, o?: { live?: boolean }) => { if (o?.live) live.push(v.sidebarWidth); else { width = v.sidebarWidth; saves.push(width); } },
     host,
   };
+  rt.resizePage = () => {};
   installResize(rt);
   const ev = (x: number) => ({ button: 0, pointerId: 1, clientX: x, target: handle, preventDefault() {}, stopPropagation() {} });
   // Slow: one point a move, past the floor (the page area 1100 at a 404 sidebar).

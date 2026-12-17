@@ -1264,6 +1264,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         pushLayout(#"{"type":"pageMin","width":"# + (w.map { String(Int($0)) } ?? "null") + "}")
     }
 
+    func followedFrame(_ number: Int) {
+        guard followingPage, hosted == number, visibleHosts.isEmpty else { return }
+        updateHole()
+    }
+
     func followsPage(_ on: Bool) {
         guard core.setFollowing(on) else { return }
         if !on {

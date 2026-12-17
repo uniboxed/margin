@@ -82,6 +82,7 @@ m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
 [m-site-tools] .address-bar:has(m-site-tools>button:nth-child(2)) .address{padding-right:94px}
 m-page-toolbar,m-site-panel{color-scheme:light dark;--tool-bg:var(--m-toolbar-background,Canvas);--tool-fg:var(--m-toolbar-color,CanvasText);background:var(--tool-bg);color:var(--tool-fg);font:13px/1.3 system-ui,sans-serif}
 m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(--m-bar-height));gap:2px;padding:2px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
+m-page[m-resize-clipped]>m-page-toolbar{inset:var(--m-resize-bar);transition:none}
 [m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
@@ -1562,6 +1563,18 @@ export class View {
   private reportLayout() {
     const layout = this.measure();
     if (layout && !sameLayout(layout, this.layout)) { this.layout = layout; this.options.onLayout?.(layout); }
+  }
+
+  // Only the toolbar and paint layers use these insets. In particular,
+  // measure() still sees the requested page even during a slow redraw.
+  presentResize(left: number, right: number) {
+    const el = this.pageEl;
+    if (!el) return;
+    const inset = left || right ? `0px ${right}px 0px ${left}px` : '';
+    if (el.style.getPropertyValue('--m-resize-inset') === inset) return;
+    el.style.setProperty('--m-resize-inset', inset);
+    el.style.setProperty('--m-resize-bar', inset ? `0px ${right}px auto ${left}px` : '');
+    el.toggleAttribute('m-resize-clipped', !!inset);
   }
 
   /** Keep reporting the full tile. A positive trim clips its right edge, a negative one its left. */
