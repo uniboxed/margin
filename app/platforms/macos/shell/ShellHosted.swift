@@ -248,6 +248,7 @@ extension Shell {
         if let marginWindows { return marginWindows }
         StartTrace.mark("Margin's windows being made")
         var o = windowOptions ?? MarginWindows.Options()
+        o.singleSpace = singleSpaceCalls != nil
         o.harness = o.harness || options.harness
         // (How Margin's window is kept in front of what it hosts: `defaults write com.unibox.margin MarginFront order`
         // for the ordering way; unset or anything else: its level, the ordering way if the window server doesn't hold it.)

@@ -97,6 +97,18 @@ func forgetTestItems() {
   // (One app per notification: one item list per ask, its own line in Margin's log.)
   for id in testCopies.map(\.id) + forgettable() { hook(["forget": "test", "apps": id]); spin(0.4) }
   spin(1.0)
+  // Safari may reconnect before the background copy has registered
+  // its hook. Only retry entries created by this run, on this copy.
+  guard before.part == "real-native" else { return }
+  let deadline = ProcessInfo.processInfo.systemUptime + 3
+  while ProcessInfo.processInfo.systemUptime < deadline {
+    let pending = forgettable().filter { libraryItems($0) == 1 }
+    guard !pending.isEmpty, allMargins().count == 1, let copy = app(marginId),
+          copy.bundleURL?.standardizedFileURL.path == URL(fileURLWithPath: before.builtMargin).standardizedFileURL.path,
+          copy.activationPolicy == .accessory, windowsOf(copy.processIdentifier, minSide: 1).isEmpty else { break }
+    for id in pending { hook(["forget": "test", "apps": id]) }
+    spin(0.5)
+  }
 }
 
 func restore(_ why: String) {
@@ -172,6 +184,16 @@ func restore(_ why: String) {
   for r in before.realApps { let now = app(r.bundle); log("  \(r.name): \(r.wasRunning ? "was running" : "wasn't running"), now \(now == nil ? "not running" : "running (pid \(now!.processIdentifier)\(r.pid == now!.processIdentifier ? ", the same" : ", ANOTHER"))")") }
   for line in notBack { log("  NOT PUT BACK: \(line)") }
   if before.part == "real-native" {
+    // Safari may reconnect to the test bundle while the real apps
+    // are quitting. Only retire the exact, windowless test copy. An
+    // unrelated instance or a user-opened window still fails the check.
+    let remaining = allMargins()
+    if before.marginPath == nil, remaining.count == 1, let copy = remaining.first,
+       copy.bundleURL?.standardizedFileURL.path == URL(fileURLWithPath: before.builtMargin).standardizedFileURL.path,
+       copy.activationPolicy == .accessory, windowsOf(copy.processIdentifier, minSide: 1).isEmpty,
+       copy.terminate() {
+      _ = spin(5) { copy.isTerminated }
+    }
     let clean = before.initialDisplaySpaces != nil && currentSelections() == before.initialDisplaySpaces &&
       allMargins().isEmpty && notBack.isEmpty && active(cid) == before.home &&
       before.realApps.allSatisfy { app($0.bundle) == nil && libraryItems($0.bundle) == $0.libraryItems } &&

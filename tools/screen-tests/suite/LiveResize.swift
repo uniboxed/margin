@@ -55,13 +55,68 @@ func groupFit(space: UInt64, page: CGRect, selected: Int, parked: [Int], expecte
   return ownsPage(selected, page: page, hit: hit)
 }
 
+// Keep system occlusion separate from the stack of hosted windows.
+// Only look through Notification Center on its system layer. Require an
+// actual hit below it and report that this was an indirect observation.
+private var obstructed = false
+
+func hostedHit(_ location: CGPoint, expected: Int, panel: Int) -> Int {
+  func below(_ window: Int) -> Int { NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: window) }
+  let first = below(0)
+  let n = first == panel ? below(panel) : first
+  guard n > 0, n != expected else { return n }
+  guard let rows = CGWindowListCopyWindowInfo(.optionIncludingWindow, UInt32(n)) as? [[String: Any]],
+        rows.count == 1, let pid = rows[0][kCGWindowOwnerPID as String] as? Int32,
+        let level = rows[0][kCGWindowLayer as String] as? Int, level > 0,
+        NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.notificationcenterui" else { return n }
+  if !obstructed {
+    obstructed = true
+    log("  Notification Center covers a probe. Reporting the window underneath it.")
+  }
+  let next = below(n)
+  return next == panel ? below(panel) : next
+}
+
+// A native toolbar is a separate window. Accept it only when
+// WindowServer associates it with this document, the owner matches,
+// and the hit is inside its visible top strip. Never accept a sheet,
+// an arbitrary window of the same app or a different app's toolbar.
+func documentHit(_ number: Int, panel: Int, owner: pid_t, space: UInt64, page: CGRect, point: CGPoint, top: CGFloat) -> Int {
+  let hit = hostedHit(CGPoint(x: point.x, y: top - point.y), expected: number, panel: panel)
+  guard hit != number, hit > 0, point.y - page.minY <= 150,
+        let symbol = dlsym(sky, "SLSCopyAssociatedWindows") else { return hit }
+  typealias Associated = @convention(c) (Int32, UInt32) -> Unmanaged<CFArray>?
+  let associated = unsafeBitCast(symbol, to: Associated.self)
+  guard let list = associated(cid, UInt32(number))?.takeRetainedValue() as? [Int],
+        list.contains(number), list.contains(hit),
+        let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, UInt32(hit)) as? [[String: Any]],
+        info.count == 1, info[0][kCGWindowOwnerPID as String] as? Int32 == owner,
+        info[0][kCGWindowIsOnscreen as String] as? Bool == true,
+        let alpha = info[0][kCGWindowAlpha as String] as? Double, alpha > 0,
+        spacesOf(hit) == [space], let frame = bounds(hit), frame.contains(point),
+        frame.height <= 150, abs(frame.minY - page.minY) <= 1,
+        abs(frame.minX - page.minX) <= 1, abs(frame.width - page.width) <= 1 else { return hit }
+  return number
+}
+
 extension Runner {
+  // The panel covers the whole display while the cursor is over its
+  // controls. Only use this window as a reference for a verified page
+  // opening, never for a loader, another Margin window or an alert.
+  private func pagePanel(_ line: String?, page: CGRect) -> Int? {
+    guard let line, line.contains("page shown,"), let hole = rectIn(line, "hole"), near(hole, page, 1),
+          let panel = win(panelN), panel.n > 0, panel.pid == m.processIdentifier,
+          panel.r.contains(page), spacesOf(panel.n) == [marginSpace] else { return nil }
+    return panel.n
+  }
+
   // Time the actual handoff. The host's switch log can precede activation,
   // and reading the log itself can take longer than the whole deadline.
   func timeNativeSwitch(_ t: Target, limit: Int) -> Bool {
     guard let launch = before.nativeLaunches?[t.id], let process = app(t.id),
           NativeLaunch(process) == launch, let number = admittedWindows[t.id],
-          let (page, _) = pageNow(), let frame = bounds(number), near(frame, page, 1),
+          let (page, line) = pageNow(), let panel = pagePanel(line, page: page),
+          let frame = bounds(number), near(frame, page, 1),
           spacesOf(number) == [marginSpace], active(cid) == marginSpace,
           !process.isActive else {
       step("switch to \(t.text)", false, "expected the original, inactive window in Margin's group")
@@ -71,26 +126,52 @@ extension Runner {
     let clock = ProcessInfo.processInfo
     let start = clock.systemUptime
     hook(["app": t.id])
-    let end = start + Double(limit) / 1000
+    // Continue observing late arrivals to separate a missed deadline
+    // from a wrong target. The original deadline still decides the result.
+    let end = start + max(0.45, Double(limit) / 1000)
+    obstructed = false
+    var centerAt: Double?, activeAt: Double?
     repeat {
+      if activeAt == nil && process.isActive { activeAt = (clock.systemUptime - start) * 1000 }
+      if centerAt == nil && hostedHit(CGPoint(x: page.midX, y: top - page.midY), expected: number, panel: panel) == number {
+        centerAt = (clock.systemUptime - start) * 1000
+      }
       if process.isActive, ownsPage(number, page: page, hit: { point in
-        NSWindow.windowNumber(at: CGPoint(x: point.x, y: top - point.y), belowWindowWithWindowNumber: 0)
+        documentHit(number, panel: panel, owner: launch.pid, space: marginSpace, page: page, point: point, top: top)
       }), active(cid) == marginSpace, process.isActive, NativeLaunch(process) == launch {
         let elapsed = clock.systemUptime - start
-        let ok = elapsed <= Double(limit) / 1000
-        step("input ready for \(t.text) within \(limit) ms", ok, String(format: "%.2f ms", elapsed * 1000))
+        let ok = !obstructed && elapsed <= Double(limit) / 1000
+        log(String(format: "  active %.2f ms, center %.2f ms", activeAt ?? -1, centerAt ?? -1))
+        let scope = !obstructed ? "input ready" : "hosted stack ready beneath system overlay"
+        step("\(scope) for \(t.text) within \(limit) ms", ok, String(format: "%.2f ms", elapsed * 1000))
         return ok
       }
       RunLoop.current.run(until: Date().addingTimeInterval(0.002))
     } while !process.isTerminated && clock.systemUptime < end
-    step("input ready for \(t.text) within \(limit) ms", false, "focus or page hit targets missed the deadline")
+    log(String(format: "  active %.2f ms, center %.2f ms", activeAt ?? -1, centerAt ?? -1))
+    var hits: [Int] = []
+    _ = ownsPage(number, page: page) { point in
+      let n = NSWindow.windowNumber(at: CGPoint(x: point.x, y: top - point.y), belowWindowWithWindowNumber: 0)
+      let observed = documentHit(number, panel: panel, owner: launch.pid, space: marginSpace, page: page, point: point, top: top)
+      hits.append(observed == number ? number : n)
+      return number
+    }
+    for n in Set(hits) where n > 0 && n != number {
+      let row = (CGWindowListCopyWindowInfo(.optionIncludingWindow, UInt32(n)) as? [[String: Any]])?.first
+      let pid = row?[kCGWindowOwnerPID as String] as? Int32 ?? 0
+      let owner = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier ?? "unknown"
+      log("  hit \(n) owned by \(owner), bounds \(String(describing: bounds(n)))")
+    }
+    step("input ready for \(t.text) within \(limit) ms", false,
+         "active \(process.isActive), Space \(active(cid)), expected window \(number), hits after deadline \(hits)")
     return false
   }
 
   // Use launch and window identities captured before the first switch.
   // No keys or clicks are sent to a real application.
   func verifiedGroup(_ selected: Target, page: CGRect) -> Bool {
-    guard let window = admittedWindows[selected.id], let launch = before.nativeLaunches?[selected.id],
+    guard let panel = pagePanel(front(), page: page),
+          let window = admittedWindows[selected.id], let launch = before.nativeLaunches?[selected.id],
           admittedWindows.count == nativeApps.count, active(cid) == marginSpace,
           NSWorkspace.shared.frontmostApplication?.processIdentifier == launch.pid,
           nativeApps.allSatisfy({ a in
@@ -100,10 +181,11 @@ extension Runner {
           }) else { return false }
     let background = nativeApps.compactMap { $0.bundle == selected.id ? nil : admittedWindows[$0.bundle] }
     let top = mainDisplay().height
+    obstructed = false
     return groupFit(space: marginSpace, page: page, selected: window, parked: background, expected: nativeApps.count - 1,
                     members: spacesOf, frame: { bounds($0) }, hit: { point in
-      NSWindow.windowNumber(at: CGPoint(x: point.x, y: top - point.y), belowWindowWithWindowNumber: 0)
-    })
+      documentHit(window, panel: panel, owner: launch.pid, space: marginSpace, page: page, point: point, top: top)
+    }) && !obstructed
   }
 
   // idle-cost: nothing done for `seconds` (no hook, no event of the suite's); Margin's CPU, wakeups and footprint

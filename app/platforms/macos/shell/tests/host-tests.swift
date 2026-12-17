@@ -133,7 +133,7 @@ final class FakeHostWorld: HostSystem {
         let launch = NativeFocus.currentLaunch(focus.launch) { app(pid: pid) }
         return focus.matches(pid: pid, window: window, app: launch, spaces: spaces(window: window),
                              tiles: tiles(of: focus.source), document: tileWindow[focus.tile],
-                             pair: nativeSpaces(source: focus.source, shell: focus.shell))
+                             pair: focus.groupBase == nil ? nativeSpaces(source: focus.source, shell: focus.shell) : (current, 0))
     }
     var inputInterrupted = false
     func uninterrupted(since started: Double) -> Bool { !inputInterrupted }
@@ -145,6 +145,13 @@ final class FakeHostWorld: HostSystem {
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool {
         calls.append("frontmost \(pid)")
         guard apps[pid] != nil, mayFocus(focus, pid, focus?.window ?? 0) else { return false }
+        if let focus, focus.groupBase != nil {
+            focused[pid] = focus.window
+            if !unraisable.contains(focus.window) {
+                raised.removeAll { $0 == focus.window }
+                raised.insert(focus.window, at: 0)
+            }
+        }
         frontedApps.insert(pid)
         if frontShowsDesktop, front != pid, current != Self.desktop, wins.values.contains(where: { $0.pid == pid && $0.priv == nil && $0.spaces == [Self.desktop] }) {
             current = Self.desktop
@@ -975,6 +982,11 @@ final class FakeHostWorld: HostSystem {
             if let staleFor { staleUntil[pid] = clock + staleFor }
         }
         if let n = a.windows.first, let w = wins[n] { saved[a.bundle] = w.frame ?? Self.defaultFrame } // (its frame at quit)
+        if anchorsOn, !exitLeavesTile, let pair = tiles[Self.marginSpace], pair.count == 2,
+           let tile = pair.last, let window = tileWindow[tile], a.windows.contains(window) {
+            tiles[Self.marginSpace] = [Self.marginTile]
+            tileWindow[tile] = nil
+        }
         for n in a.windows { wins[n] = nil }
         for (space, p) in owner where p == pid { tiles[space] = nil; owner[space] = nil }
         // (Its empty tiles left in another app's Space go with it.)
@@ -988,7 +1000,13 @@ final class FakeHostWorld: HostSystem {
     }
 
     // ---- windows ----
+    var blockedGroupHit = false
+    var pendingRestoration: [pid_t: Int] = [:]
     func windows(pid: pid_t) async -> [HostWindow]? {
+        if let reads = pendingRestoration[pid], reads > 0 {
+            pendingRestoration[pid] = reads - 1
+            return reads.isMultiple(of: 2) ? nil : []
+        }
         guard !fail.contains("ax"), let a = apps[pid] else { return nil }
         if axHides(pid) { return [] }
         let listed = a.windows.filter { n in
@@ -1902,6 +1920,147 @@ func hostTests() {
         e.options.directTiles = true
         return (w, e, url)
     }
+    // Exercise actual admission, parking and close through HostEngine. The
+    // window server side models a companion and the full-screen divider.
+    func groupedWorld() -> (FakeHostWorld, HostEngine) {
+        let (w, e, _) = nativePair()
+        w.anchorsOn = true
+        w.jumpOnFullScreen = true
+        w.exitLeavesTile = false
+        let space = FakeHostWorld.marginSpace
+        e.groupOperations = .init(capacity: { count, s in
+            w.maxTileConfig[s] = count
+            return true
+        }, position: { _, s in
+            guard let tiles = w.tiles[s], tiles.count >= 2, let edges = w.reservation[s] else { return false }
+            var wanted = edges
+            wanted.right -= Double(tiles.count - 2) * 48
+            w.tileRects[tiles[1]] = wanted.inset(FakeHostWorld.tileDisplay)
+            return true
+        }, detach: { tile, spare in
+            w.moveTile(tile, to: spare, index: 1)
+        }, companion: { _, source in
+            let s = source ?? w.nextId
+            let t = w.nextId + 1, n = w.nextWindow
+            w.nextId += 2
+            w.nextWindow += 1
+            if source == nil { w.owner[s] = 1 }
+            w.tiles[s] = [t] + (w.tiles[s] ?? [])
+            w.wins[n] = .init(pid: 1, fullScreen: true, spaces: [s], tiled: true)
+            w.tileWindow[t] = n
+            if let last = w.tiles[s]?.last, let doc = w.tileWindow[last] { w.wins[doc]?.tiled = true }
+            w.relayFirstTwo(s)
+            return .init(number: n, close: {
+                w.tiles[s]?.removeAll { $0 == t || w.emptyTiles[$0] != nil }
+                if w.tiles[s]?.isEmpty == true { w.tiles[s] = nil; w.owner[s] = nil }
+                else if let tile = w.tiles[s]?.first, let doc = w.tileWindow[tile] {
+                    w.owner[s] = w.wins[doc]?.pid
+                    w.wins[doc]?.tiled = false
+                }
+                w.wins[n] = nil
+                w.tileWindow[t] = nil
+            })
+        }, constraint: { _, _ in }, identity: { tile in
+            w.fail.contains("replaced \(tile)") ? nil : "tile-\(tile)"
+        }, hit: { _, _ in
+            guard !w.blockedGroupHit, let front = w.front else { return 0 }
+            return w.focused[front] ?? 0
+        })
+        check("group starts with one owner", w.tiles[space] == [FakeHostWorld.marginTile])
+        return (w, e)
+    }
+    do {
+        let (w, e) = groupedWorld()
+        w.installed.insert("test.Editor")
+        let targets = [textEdit, notes, HostTarget.app("test.Editor")]
+        let s = FakeHostWorld.marginSpace
+        for (index, target) in targets.enumerated() {
+            let result = open(e, target)
+            check("one Space after native admission \(index)",
+                  result == .shown(target.id, placed: true) && e.hosts[target.id]?.direct?.grouped == true &&
+                  w.current == s && w.tiles.count == 1 && w.tiles[s]?.count == index + 2, "\(result as Any) \(w.calls)")
+        }
+        let moves = w.directMoves
+        w.calls.removeAll()
+        for target in targets {
+            let result = open(e, target)
+            check("group selection \(target.id) needs no Space change or tile write",
+                  result == .shown(target.id, placed: true) && e.shown == target.id && w.current == s &&
+                  !w.calls.contains { $0.hasPrefix("current ") } && moves == w.directMoves, "\(w.calls)")
+        }
+        if let pid = e.hosts[notes.id]?.pid {
+            w.onFocusedRead = { [weak w] read in
+                if read == pid { w?.blockedGroupHit = true }
+            }
+            let replaced = open(e, notes)
+            w.onFocusedRead = nil
+            check("a document losing pointer input during the focus read cannot be committed",
+                  w.blockedGroupHit && replaced != .shown(notes.id, placed: true) && e.shown == targets.last?.id)
+            w.blockedGroupHit = false
+        } else { check("grouped focus setup", false) }
+        w.blockedGroupHit = true
+        let obscured = open(e, notes)
+        check("a keyboard activation alone cannot select an obscured group member",
+              obscured != .shown(notes.id, placed: true) && e.shown == targets.last?.id, "\(w.calls)")
+        w.blockedGroupHit = false
+        if let d = e.hosts[notes.id]?.direct {
+            let old = w.directMoves
+            w.fail.insert("replaced \(d.tile)")
+            hostRun { await e.close(notes.id) }
+            check("a reused tile never leaves the group on another launch's behalf",
+                  e.hosts[notes.id]?.direct != nil && w.directMoves == old && e.shown == targets.last?.id, "\(w.calls)")
+            w.fail.remove("replaced \(d.tile)")
+        }
+        hostRun { await e.quitAll() }
+        check("group quit restores original spacing, edges and capacity", w.tiles[s] == [FakeHostWorld.marginTile] &&
+              w.tiles.count == 1 && w.maxTiles(of: s) == 2 && w.reserved(space: s) == .zero &&
+              w.spacing == CGSize(width: 12, height: 12), "\(w.tiles) \(w.calls)")
+    }
+    do {
+        let (w, e) = groupedWorld()
+        _ = open(e, textEdit)
+        if let h = e.hosts[textEdit.id], let d = h.direct {
+            w.sheetOn[d.document] = d.document + 100
+            let moves = w.directMoves
+            hostRun { await e.quitAll() }
+            check("quit cannot bypass a refused detach with a sheet",
+                  !w.calls.contains("terminate \(h.pid)") && w.directMoves == moves && w.apps[h.pid] != nil, "\(w.calls)")
+        } else { check("grouped sheet setup", false) }
+    }
+    do {
+        let (w, e) = groupedWorld()
+        w.moveRefused = true
+        _ = open(e, textEdit)
+        check("a refused group transfer restores the shell without another native route",
+              w.tiles[FakeHostWorld.marginSpace] == [FakeHostWorld.marginTile] &&
+              w.maxTiles(of: FakeHostWorld.marginSpace) == 2 && w.directMoves == 1 && e.shown == nil, "\(w.calls)")
+    }
+    do {
+        let (w, e) = groupedWorld()
+        let bundleIDs = (1...6).map { "test.GroupMember\($0)" }
+        w.installed.formUnion(bundleIDs)
+        for name in bundleIDs.prefix(5) { _ = open(e, .app(name)) }
+        let space = FakeHostWorld.marginSpace
+        let count = w.directMoves
+        check("five guest tiles share the original parent", w.tiles[space]?.count == 6 && w.tiles.count == 1)
+        w.calls.removeAll()
+        _ = open(e, .app(bundleIDs[5]))
+        check("a sixth document cannot enter full screen or disturb the five admitted tiles",
+              !w.calls.contains(where: { $0.hasPrefix("fullScreen true ") }) &&
+              w.directMoves == count && w.tiles[space]?.count == 6, "\(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    do {
+        let (w, e) = groupedWorld()
+        _ = open(e, textEdit)
+        if let h = e.hosts[textEdit.id] {
+            w.apps[h.pid]?.refusesQuit = true
+            hostRun { await e.quitAll() }
+            check("the last guest may decline a quit without a second quit or forced exit",
+                  w.apps[h.pid] != nil && w.calls.filter { $0 == "terminate \(h.pid)" }.count == 1 &&
+                  !w.calls.contains("fullScreen false \(h.window)"), "\(w.calls)")
+        } else { check("final guest setup", false) }
+    }
     final class Interface {
         var visits: [HostEngine.NativeTab] = []
         var attached: [Int: UInt64] = [:]
@@ -2066,6 +2225,27 @@ func hostTests() {
               w.assignments.isEmpty && (settles ? e.hosts[textEdit.id]?.native != nil :
                   e.shown == nil && !w.calls.contains { $0.hasPrefix("fullScreen true") || $0.hasPrefix("frame ") }),
               "\(w.calls)")
+    }
+    for refusal in [false, true] {
+        let (w, e) = groupedWorld()
+        let ui = Interface()
+        ui.connect(w, e)
+        w.restoredFullScreen.insert("com.apple.TextEdit")
+        w.autoOnScreen = true
+        w.onLaunch = { pid in
+            guard let window = w.apps[pid]?.windows.first, let source = w.wins[window]?.spaces.first else { return }
+            w.hidden.remove(pid)
+            w.current = source
+            w.front = pid
+            w.pendingRestoration[pid] = 6
+            if refusal { w.serverExtra = [ServerWindow(number: 10002, pid: pid, layer: 0, bounds: page, onScreen: true, alpha: 1)] }
+        }
+        let result = open(e, textEdit)
+        check("delayed AX restoration requires an exclusive document (second window \(refusal))",
+              refusal ? e.shown == nil && w.directMoves == 0 :
+                  e.hosts[textEdit.id]?.direct?.grouped == true && e.shown == textEdit.id,
+              "\(String(describing: result)) \(w.calls)")
+        if !refusal { hostRun { await e.quitAll() } }
     }
     for situation in ["clear", "answered", "hidden", "timeout", "cancelled", "other Space", "reserved", "panel refused", "shared"] {
         let (w, e, _) = nativePair()

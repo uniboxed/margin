@@ -138,6 +138,18 @@ final class Shell: ExtensionLinkDelegate {
     var skyLight: SkyLight? // the functions it passed, behind their wrappers; nil until checked
     var freezer: Freezer? // the freeze (RealFreezer, from what the launch check passed): the host's first full screen
     // The host (HostEngine.swift, ShellHost.swift): made at launch once its calls passed.
+    // The first window can be created before startHost. Resolve the
+    // capability once so both sides choose the same full-screen geometry.
+    lazy var singleSpaceCalls: GroupCalls? = {
+        guard GroupCalls.requested, !options.harness, let resolver = options.privateResolver,
+              UserDefaults.standard.object(forKey: "MarginTiles") as? Bool != false,
+              let calls = GroupCalls(resolver) else { return nil }
+        let base = PrivateCalls.check(resolver: resolver, defaults: nil)
+        guard base.spaces else { return nil }
+        let availability = HostCalls.check(resolver: resolver, base: base)
+        guard availability.host, HostPrivate(resolver: resolver, availability: availability).hasDirectTiles else { return nil }
+        return calls
+    }()
     var host: HostEngine?
     var hostQuitting = false
     // The library's items shown by the host in Margin's window (HostedSession.swift, ShellHostedGlue.swift).

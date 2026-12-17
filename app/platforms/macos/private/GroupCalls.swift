@@ -1,0 +1,105 @@
+// Private calls for the single full-screen group. Keep the operation table
+// optional. A partially resolved table must never change a Space.
+import AppKit
+import ObjectiveC
+
+struct GroupCalls {
+    static let requested: Bool = {
+        #if arch(arm64)
+        guard !PrivateCalls.inTests, ProcessInfo.processInfo.environment["MARGIN_SINGLE_SPACE"] == "1" else { return false }
+        var bytes = [CChar](repeating: 0, count: 128)
+        var size = bytes.count
+        return sysctlbyname("kern.osversion", &bytes, &size, nil, 0) == 0 &&
+            bytes.withUnsafeBufferPointer { String(cString: $0.baseAddress!) } == "26C62"
+        #else
+        return false
+        #endif
+    }()
+
+    private typealias Join = @convention(c) (AnyObject, Selector, UInt64, UInt64) -> Bool
+    private typealias Restore = @convention(c) (AnyObject, Selector) -> Void
+    private typealias Divide = @convention(c) (UInt32, UInt64, UInt64, UInt64, CGPoint, UInt64) -> Void
+    private typealias Configure = @convention(c) (UInt32, UInt64, CFDictionary) -> Void
+    private typealias Create = @convention(c) (UInt32) -> Unmanaged<CFTypeRef>?
+    private typealias Move = @convention(c) (CFTypeRef, UInt64, UInt64, UInt64) -> Void
+    private typealias Commit = @convention(c) (CFTypeRef, Int32) -> Void
+    private let joinSelector = NSSelectorFromString("_joinTiledFullScreenSpace:usingPosition:")
+    private let restoreSelector = NSSelectorFromString("_enterFullScreenModeForRestoration")
+    private let join: Join
+    private let restore: Restore
+    private let divide: Divide
+    private let configure: Configure
+    private let create: Create
+    private let move: Move
+    private let commit: Commit
+    private let connection: @convention(c) () -> UInt32
+
+    init?(_ resolver: PrivateResolver) {
+        guard Self.requested,
+              let enter = class_getInstanceMethod(NSWindow.self, joinSelector),
+              let encoding = method_getTypeEncoding(enter), String(cString: encoding) == "B32@0:8Q16Q24",
+              let background = class_getInstanceMethod(NSWindow.self, restoreSelector),
+              let code = method_getTypeEncoding(background), String(cString: code) == "v16@0:8",
+              let cid = resolver.function("SLSMainConnectionID", in: .skyLight),
+              let point = resolver.function("SLSSpaceMoveSpacersToPoint", in: .skyLight),
+              let values = resolver.function("SLSSpaceSetValues", in: .skyLight),
+              let start = resolver.function("SLSTransactionCreate", in: .skyLight),
+              let tile = resolver.function("SLSTransactionSpaceTileMoveToSpaceAtIndex", in: .skyLight),
+              let finish = resolver.function("SLSTransactionCommit", in: .skyLight) else { return nil }
+        join = unsafeBitCast(method_getImplementation(enter), to: Join.self)
+        restore = unsafeBitCast(method_getImplementation(background), to: Restore.self)
+        connection = unsafeBitCast(cid, to: (@convention(c) () -> UInt32).self)
+        divide = unsafeBitCast(point, to: Divide.self)
+        configure = unsafeBitCast(values, to: Configure.self)
+        create = unsafeBitCast(start, to: Create.self)
+        move = unsafeBitCast(tile, to: Move.self)
+        commit = unsafeBitCast(finish, to: Commit.self)
+    }
+
+    func capacity(_ count: Int, space: UInt64) -> Bool {
+        let cid = connection()
+        guard cid != 0, space != 0, count == 6 || count == 2 else { return false }
+        configure(cid, space, ["Max Tile Config": ["Width": count, "Height": 1]] as CFDictionary)
+        return true
+    }
+
+    func position(_ point: CGPoint, space: UInt64) -> Bool {
+        let cid = connection()
+        guard cid != 0, space != 0, point.x.isFinite, point.y.isFinite else { return false }
+        divide(cid, space, 1, 0, point, 1)
+        return true
+    }
+
+    func detach(_ tile: UInt64, to spare: UInt64) -> Bool {
+        let cid = connection()
+        guard cid != 0, tile != 0, spare != 0, tile != spare,
+              let batch = create(cid)?.takeRetainedValue() else { return false }
+        move(batch, tile, spare, 1)
+        commit(batch, 0)
+        return true
+    }
+
+    // Keep one of our own windows in the incoming Space until the move
+    // is confirmed. AppKit can then retire the Space by closing that window.
+    func companion(shell: Int, joining source: UInt64?) -> NSWindow? {
+        guard let screen = NSApp.window(withWindowNumber: shell)?.screen else { return nil }
+        let rect = CGRect(x: screen.frame.minX + 65, y: screen.frame.minY + 65, width: 590, height: 490)
+        let w = NSWindow(contentRect: rect, styleMask: [.titled, .resizable, .closable, .fullSizeContentView],
+                         backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.isRestorable = false
+        w.collectionBehavior = [.fullScreenPrimary, .fullScreenAllowsTiling]
+        w.tabbingMode = .disallowed
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.ignoresMouseEvents = true
+        w.setFrameOrigin(rect.origin)
+        guard w.screen == screen else { w.close(); return nil }
+        if let source {
+            guard join(w, joinSelector, source, 2) else { w.close(); return nil }
+        } else {
+            restore(w, restoreSelector)
+        }
+        return w
+    }
+}

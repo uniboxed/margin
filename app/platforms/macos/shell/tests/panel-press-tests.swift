@@ -90,6 +90,13 @@ private func panelEventTests() {
 
 private func panelPressDecisionTests() {
     func target(_ p: CGPoint, _ s: PaneClickScene?, buttons: Bool = false) -> Int? { PanelPress.target(p, scene: s, otherButtons: buttons)?.window }
+    func hit(_ point: CGPoint, top: Int = 6, scene: PaneClickScene.Panel? = panel()) -> Int {
+        FullScreenGroup.pageHit(point, panel: { scene }) { $0 == 0 ? top : 42 }
+    }
+    check("group switch with the cursor on the sidebar sees the document through the panel",
+          hit(inPage) == 42 && hit(inSidebar) == 6)
+    check("group switch never looks past an unrelated window, loading panel or missing scene",
+          hit(inPage, top: 17) == 17 && hit(inPage, scene: panel(slot: nil)) == 6 && hit(inPage, scene: nil) == 6)
     check("panel press: a press on the sidebar, an app shown and no field of Margin's: Margin's panel's, the keyboard staying (the core's way: ui)",
           target(inSidebar, panelScene()) == 6 && PanelPress.way(inSidebar, panel()) == .ui)
     check("panel press: …the frame beside the page area and over its rounded corner: the panel's too",

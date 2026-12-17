@@ -44,7 +44,7 @@ final class MarginWindow: NSWindow {
     var locksFullScreen = false
     private(set) var refusedToggles = 0
 
-    init(frame topLeft: CGRect, harness: Bool) {
+    init(frame topLeft: CGRect, harness: Bool, singleSpace: Bool = false) {
         self.harness = harness
         super.init(contentRect: ScreenGeometry.appKitRect(topLeft), styleMask: Self.style, backing: .buffered, defer: false)
         titlebarAppearsTransparent = true
@@ -62,6 +62,11 @@ final class MarginWindow: NSWindow {
         tabbingMode = .disallowed // ⌘T is Margin's (a new tab in its UI), never AppKit's window tabs
         collectionBehavior = [.fullScreenPrimary, .managed]
         minSize = Self.minimum
+        if !harness, singleSpace {
+            collectionBehavior.insert(.fullScreenAllowsTiling)
+            minFullScreenContentSize = NSSize(width: 48, height: 32)
+            maxFullScreenContentSize = NSSize(width: 48, height: screen?.frame.height ?? topLeft.height)
+        }
         animationBehavior = harness ? .none : .documentWindow
         // (Made, AppKit put it on the main display: back off every display before anything orders it in.)
         if harness { setFrame(ScreenGeometry.appKitRect(topLeft), display: false) }

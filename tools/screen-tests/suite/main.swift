@@ -102,7 +102,7 @@ guard let part = selected.first, value("--part") != nil else { print("give --par
 plan(part)
 // Before AppKit is initialized, screensHaveSeparateSpaces can report
 // false even with two independent Space lists. No window or activation.
-if part.name == "app-switching" || part.name == "app-displays" {
+if part.name == "app-switching" || part.name == "app-displays" || part.name == "real-native" {
   _ = NSApplication.shared
   NSApp.setActivationPolicy(.accessory)
 }

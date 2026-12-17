@@ -17,6 +17,7 @@ nonisolated struct NativeFocus: Sendable {
     let tile: UInt64
     let source: UInt64
     let shell: UInt64
+    var groupBase: UInt64?
 
     // LaunchServices can omit a running accessory app for one lookup during
     // a Space change. Retry only a missing record or time, never a mismatch.
@@ -32,9 +33,12 @@ nonisolated struct NativeFocus: Sendable {
 
     func matches(pid: pid_t, window number: Int, app: HostApp?, spaces: [UInt64]?,
                  tiles: [UInt64]?, document: Int?, pair: (current: UInt64, owner: pid_t)?) -> Bool {
-        pid == launch.pid && number == window && launch.identifies(app) &&
-            spaces == [source] && tiles == [tile] && document == window &&
-            pair?.current == source && pair?.owner == pid
+        guard pid == launch.pid, number == window, launch.identifies(app), spaces == [source],
+              document == window, pair?.current == source else { return false }
+        if let groupBase {
+            return source == shell && groupBase != tile && tiles?.first == groupBase && tiles?.contains(tile) == true
+        }
+        return tiles == [tile] && pair?.owner == pid
     }
 }
 
@@ -1268,7 +1272,14 @@ final class RealHostSystem: HostSystem {
     }
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool {
         guard !PrivateCalls.inTests, NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return false }
-        return await ax.frontmost(pid: pid, allowed: focusCheck(focus, pid, focus?.window ?? 0))
+        let allowed = focusCheck(focus, pid, focus?.window ?? 0)
+        if let focus, focus.groupBase != nil {
+            // Ask for this specific document. Raising a whole process can
+            // leave its page behind another tile even as it gains focus.
+            guard allowed() else { return false }
+            if calls.setFront(pid: pid, window: focus.window) { return true }
+        }
+        return await ax.frontmost(pid: pid, allowed: allowed)
     }
 
     func uninterrupted(since started: Double) -> Bool { DesktopFocus.uninterrupted(since: started) }
@@ -1297,10 +1308,18 @@ final class RealHostSystem: HostSystem {
                 NSRunningApplication(processIdentifier: pid).flatMap(Self.hostApp)
             }
             guard let rows = sky.managedDisplaySpaces() else { return false }
+            let pair: (current: UInt64, owner: pid_t)?
+            if focus.groupBase != nil {
+                guard let displays = DisplaySpaces.parse(rows),
+                      displays.filter({ $0.current == focus.shell && $0.fullScreen.contains(focus.shell) }).count == 1 else { return false }
+                pair = (focus.shell, 0)
+            } else {
+                pair = DisplaySpaces.nativePair(rows, source: focus.source, shell: focus.shell)
+            }
             return focus.matches(pid: pid, window: window, app: app,
                                  spaces: sky.spaces(forWindows: [id]), tiles: calls.tiles(of: focus.source),
                                  document: (calls.values(of: focus.tile)?["TileWindowID"] as? NSNumber)?.intValue,
-                                 pair: DisplaySpaces.nativePair(rows, source: focus.source, shell: focus.shell))
+                                 pair: pair)
         }
     }
     func frontApp() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }

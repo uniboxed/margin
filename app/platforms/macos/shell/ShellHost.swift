@@ -25,7 +25,8 @@ extension Shell {
         // focused one draws active, as before; a crashed run's kept apps are still let go.)
         let keepsActive = UserDefaults.standard.object(forKey: "MarginPanesActive") as? Bool != false
         if calls.panesActive, !keepsActive { Diagnostics.note("panes active: off (MarginPanesActive is NO): only a split's focused pane draws active") }
-        let system = RealHostSystem(calls: HostPrivate(resolver: resolver, availability: calls), sky: sky, spaces: spaces, slots: SkyLightSlots(sky: sky),
+        let privateHost = HostPrivate(resolver: resolver, availability: calls)
+        let system = RealHostSystem(calls: privateHost, sky: sky, spaces: spaces, slots: SkyLightSlots(sky: sky),
                                     freezer: freezer, sidebarMenu: { [weak self] in self?.sidebarMenu }, keepsActive: keepsActive)
         if let enabled = options.devHooksOn { // DEV-HOOK
             system.fixtureKeepsWindows = { enabled() ? DevHooks.fixtureKeepsWindows($0) : nil }
@@ -37,6 +38,12 @@ extension Shell {
             engine.options.processPlacement = true
             engine.options.tiles = false
             engine.options.directTiles = system.directTilesAvailable
+            if engine.options.directTiles, let calls = singleSpaceCalls {
+                engine.groupOperations = FullScreenGroup.operations(calls, host: privateHost) { [weak self] shell in
+                    self?.marginWindows?.controllers.first { $0.window.windowNumber == shell }?.panelScene
+                }
+                Diagnostics.note("host: single-Space placement selected")
+            }
             if engine.options.directTiles && ProcessInfo.processInfo.environment["MARGIN_OBSERVE_PRESENTATIONS"] == "1" {
                 engine.presentations = HostPresentations.Window()
             }
@@ -80,6 +87,7 @@ extension Shell {
         }
         Task {
             await host.quitAll()
+            await host.retireGroupWindow()
             finish()
         }
         // (Not a Timer: quitting, AppKit runs the run loop in its modal panel mode, where one never fires.)

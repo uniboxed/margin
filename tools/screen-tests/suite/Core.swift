@@ -37,7 +37,8 @@ final class Runner {
     if let wantFront { sh("/usr/bin/defaults", ["write", marginId, "MarginFront", wantFront]) } else { sh("/usr/bin/defaults", ["delete", marginId, "MarginFront"]) }
     if members { sh("/usr/bin/defaults", ["write", marginId, "MarginTiles", "-bool", "NO"]) } else { sh("/usr/bin/defaults", ["delete", marginId, "MarginTiles"]) }
     gate("opening Margin")
-    sh("/usr/bin/open", [built])
+    let group = before.part == "real-native" && ProcessInfo.processInfo.environment["MARGIN_SINGLE_SPACE"] == "1"
+    sh("/usr/bin/open", group ? ["--env", "MARGIN_SINGLE_SPACE=1", built] : [built])
     // (The one just opened: the build's, not one that ran before.)
     func opened() -> NSRunningApplication? { allMargins().filter { !runningBefore.contains($0.processIdentifier) && $0.bundleURL?.standardizedFileURL.path == URL(fileURLWithPath: built).standardizedFileURL.path }.max { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) } }
     guard spin(10, { opened() != nil }), let m = opened() else { restore("Margin didn't start"); exit(5) }

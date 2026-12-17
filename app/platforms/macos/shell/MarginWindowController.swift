@@ -112,6 +112,7 @@ protocol MarginWindowSource: AnyObject {
 
 final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate, WKNavigationDelegate {
     struct Options {
+        var singleSpace = false
         var harness = false
         var frame: CGRect? // top left; nil: centred on the main display (a test's: off every display)
         var pointerEvery: TimeInterval = 1.0 / 30 // the pointer handed to a page that wants it
@@ -361,7 +362,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         core.configure(grace: options.loaderGrace, switchGrace: options.switchGrace, startupLabel: HostedSession.startupLabel, order: options.front == .order,
                        raised: FrontMechanism.raised.rawValue, normal: NSWindow.Level.normal.rawValue)
         let frame = options.harness ? (options.frame ?? Self.harnessFrame) : (options.frame ?? Self.centred())
-        window = MarginWindow(frame: frame, harness: options.harness)
+        window = MarginWindow(frame: frame, harness: options.harness, singleSpace: options.singleSpace)
         StartTrace.mark("its window being made")
         webView = pages.makeWebView(size: frame.size)
         StartTrace.mark("its web view made")
@@ -844,7 +845,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The system can resize the transparent base along with a second full-screen tile.
     // The panel and page layout stay in display coordinates throughout that transition.
     private var interfaceFrame: CGRect {
-        guard hosting, isFullScreen, usesDirectLayout, let screen = window.screen else { return window.frame }
+        guard hosting || options.singleSpace, isFullScreen, usesDirectLayout, let screen = window.screen else { return window.frame }
         var frame = screen.frame
         frame.size.height -= screen.safeAreaInsets.top
         // The safe inset can drift by a point when the active Space changes
@@ -3044,6 +3045,7 @@ final class MarginWindows {
     var windowedApp: ((Int) -> pid_t?)?
     var hostedBounds: ((Int) -> CGRect?)?
     struct Options {
+        var singleSpace = false
         var harness = false
         var installsMenu = true
         var alwaysFullScreen = true // (Tirth, 2026-11-15) every Margin window full screen, never leaving it
@@ -3299,6 +3301,7 @@ final class MarginWindows {
     func open(_ windowOptions: MarginWindowController.Options? = nil) -> MarginWindowController {
         var o = windowOptions ?? MarginWindowController.Options()
         o.harness = o.harness || options.harness
+        o.singleSpace = options.singleSpace && !o.harness
         o.alwaysFullScreen = o.alwaysFullScreen || options.alwaysFullScreen
         o.hostsWindowed = options.hostsWindowed && !o.alwaysFullScreen
         if windowOptions == nil { o.front = options.front }
