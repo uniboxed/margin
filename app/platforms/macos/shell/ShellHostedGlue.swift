@@ -362,13 +362,14 @@ extension Shell {
                 }
             }
         }
-        // (Up to 2 s each: a member's return through its spare, or the last one's exit from full screen.)
+        // (Up to 2 s each: a member's return through its spare, or the last one's exit from full screen; and 2 s for an
+        // app still settling from its exit before it's hidden: HostEngine `releaseSettleWait`.)
         windows.newWindowHeld = { [weak self, weak session] in
             (self?.host?.busy ?? false, session?.resuming != nil)
         }
         windows.closeHold = { [weak self] controller in
             let members = self?.host?.groupMembers(ofMarginWindow: controller.window.windowNumber) ?? 0
-            return members > 0 ? 1 + 2 * Double(members) : nil
+            return members > 0 ? 3 + 2 * Double(members) : nil
         }
         windows.onClosed = { [weak session] id, quitting in session?.windowClosed(id, quitting: quitting) }
         session.window = { [weak windows] id in

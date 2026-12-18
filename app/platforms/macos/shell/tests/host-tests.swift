@@ -1223,6 +1223,11 @@ final class FakeHostWorld: HostSystem {
                 w.tiled = false
                 if lost { w.spaces = []; w.priv = nil } // (no Desktop reached: in no Space, the real Mac 2026-12-18 17:23:01)
                 else if w.priv == nil || exitUnparks { w.priv = nil; w.spaces = [Self.desktop] }
+                if exitTransient > 0, !lost {
+                    let n = 90_000 + window
+                    serverExtra.append(ServerWindow(number: n, pid: pid, layer: 0, bounds: CGRect(x: 200, y: 200, width: 900, height: 600), onScreen: true, alpha: 1))
+                    transientUntil[n] = clock + exitTransient
+                }
             }
         }
         wins[window] = w
@@ -1233,6 +1238,10 @@ final class FakeHostWorld: HostSystem {
     // A tile's exit from full screen while its app isn't the active one leaves its window in no Space (macOS 27.3: the
     // final pair's exit at Margin's quit, and from a Margin window whose Space isn't shown).
     var inactiveExitLost = false
+    // A tile's exit from full screen leaves a window of its app the window server lists on its Desktop for this long
+    // (TextEdit's window of the exit, the real Mac 2026-12-18 18:12:16, gone within a second); 0: none.
+    var exitTransient: Double = 0
+    var transientUntil: [Int: Double] = [:]
     var fullScreenReportDelay: Double = 0 // Space listed before AXFullScreen reflects the change
     func isFullScreen(pid: pid_t, window: Int) async -> Bool? {
         guard axReads(window), !fullScreenUnread.contains(window), !fail.contains("ax") else { return nil }
@@ -1272,7 +1281,7 @@ final class FakeHostWorld: HostSystem {
             guard let w = wins[n], w.pid == pid, serverMade(n), let b = bounds(window: n) else { return nil }
             return ServerWindow(number: n, pid: pid, layer: layers[n] ?? 0, bounds: b, onScreen: onCurrent(n) && !orderedOut.contains(n) && !hiddenInFullScreen(n), alpha: transparentWindows.contains(n) ? 0 : 1)
         }
-        return own + serverExtra.filter { $0.pid == pid }
+        return own + serverExtra.filter { $0.pid == pid && transientUntil[$0.number].map { clock < $0 } != false }
     }
     // A full-screen window in a Space of its own: that Space's area less its reservation (Safari's with its sidebar open
     // doesn't take it); a member: the frame it had as it came in; Margin's window: the whole area.
@@ -3436,8 +3445,18 @@ func hostTests() {
         w.inactiveExitLost = true
         w.front = 1
         w.activatedAt.append((1, w.calls.count))
+        w.exitTransient = 0.4 // (each exit's window up a moment: hidden once it's gone)
+        var released: [String] = []
+        let echoed = Diagnostics.echo
+        Diagnostics.echo = { released.append($0) }
         hostRun { await e.releaseGroup(ofMarginWindow: 2) }
+        Diagnostics.echo = echoed
+        w.exitTransient = 0
         w.inactiveExitLost = false
+        check("a Margin window closed (\(label)): an app whose exit left a window of it up a moment hidden once it's gone, never left in sight",
+              released.contains { $0.contains("hidden on its Desktop once its app settled") }
+              && !released.contains { $0.contains("not hidden on its Desktop") },
+              "\(released.filter { $0.contains("host:") }.suffix(8))")
         w.current = FakeHostWorld.marginSpace
         check("a Margin window closed (\(label)): its apps given back out of its Space and hidden on their Desktop, the first window's member kept",
               before == 2 && e.groupMembers(ofMarginWindow: 2) == 0 && w.tiles[200] == [201]

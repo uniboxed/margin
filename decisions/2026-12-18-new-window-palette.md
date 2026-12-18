@@ -32,7 +32,8 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
 - **A window closed with apps in its Space.**
   - A Margin window holds its close while its Space holds members of its group, even when another window hosts. Before, only a hosting window held its close.
   - Each member is given back out of that Space (`HostEngine.releaseGroup`), then parked on its Desktop (its app hidden).
-  - The hold is up to 1 s + 2 s per member.
+  - An app whose exit from full screen leaves a window of its own up a moment is hidden once that window has gone, 2 s at most (`releaseSettleWait`). The real Mac, 18:12:16: TextEdit's exit left a window on its Desktop. Margin doesn't hide an app with a window it doesn't know, so TextEdit stayed in sight ("not hidden on its Desktop"); window 1 happened to take it back at once.
+  - The hold is up to 3 s + 2 s per member.
   - Another window's show takes the app in from that Desktop (`departedTo`), as a member returned to a Desktop is.
   - One that couldn't be given back stays a member, left to `forgetDeparted` once the Space is gone. Before, macOS was left to take down a Space still holding tiles.
 - **Moves between windows.**
@@ -56,6 +57,7 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
   - Three Margin windows: an app moves from the first window to the second and the third. The third gets an app of its own. The app goes back to the first window; each window's Space keeps only its own members. Margin's quit gives every member of every group back.
   - The first window's only app asked of the second, the person on the second's Space, its app not active: made active for its exit, then placed in the second's Space, the first's Space as it was.
   - A Margin window closed while another hosts: its two apps go out of its Space to their Desktop, hidden, never asked to quit. The first window's member is kept. One of them, shown in the first window afterwards, joins that window's group.
+  - The same close where each app's exit from full screen leaves a window of it up a moment: each is hidden once that window is gone, never left in sight. With the fix taken out, it fails as the real Mac did ("not hidden on its Desktop").
 - `start_tests.rs`: a window brought in front while another is being shown its item takes nothing back; once that's over, it does.
 - `margin-window-tests.swift`: ⇧⌘W is Margin's own Close Window.
 - `keys_tests.rs`:
@@ -67,6 +69,5 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
 
 - An app still launching for one window when the person swipes to another Margin window that's already open still can't join its window's group: ⌘N is held, but a swipe isn't. It fails as before (that window's launcher, the app's window on its Desktop), and picked again it's taken in from there (1.1 s at 17:13:19).
 - A hosted app's own ⇧⌘W still does nothing (it would take its window out of Margin). Close Window needs Margin in front (a click in Margin's page area, or Margin's menu).
-- An app given back as its window closes is sometimes not hidden on its Desktop (TextEdit, 18:12:16: "not hidden on its Desktop"). It was taken back into the first window at once there. Another window's item shown there instead would leave it in sight on the Desktop.
 - Calculator and other apps that can't go full screen fail in window mode ("process placement did not reach Space"), as at 13:27:33 with a single window: not from this change.
 - One Margin window still hosts at a time. A window whose item another window took shows its card until it's in front again.

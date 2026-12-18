@@ -155,6 +155,9 @@ final class HostEngine {
         var windowPlaceWait = HostCore.wait("windowPlaceWait", 0.6) // a window-mode host's frame set by Accessibility: at most this long for the window server's bounds
         var placeSettle = HostCore.wait("placeSettle", 0.1) // ...or as soon as its bounds changed and then held this long (the size it took: its own limits)
         var parkWait = 0.6 // two tries of 300 ms, as the parker
+        // A member given back as its Margin window closes, not hidden at once (its app settling from its exit): hidden
+        // once it has settled, this long at most (TextEdit's window of the exit: gone within a second).
+        var releaseSettleWait = 2.0
         var exitWait = 7.0 // out of full screen (an app animates it)
         // A failed open's close waits this long for the app's exit (an iPad app with a window open quits after its own
         // 5 s watchdog: seen out 6 ms after a 5 s wait). A row's close and Margin's quit never wait for an app's exit
@@ -1240,24 +1243,46 @@ final class HostEngine {
             .sorted { ($0.id == shown ? 1 : 0, $0.id.raw) < ($1.id == shown ? 1 : 0, $1.id.raw) }
         guard !mine.isEmpty else { return }
         let t0 = sys.now()
-        let frozen = holdFreeze()
-        defer { releaseFreeze(frozen) }
         var given = 0
-        for host in mine where host.direct?.shell == number {
-            let wasShown = shown == host.id
-            guard await returnDirect(host), host.direct == nil else {
-                Diagnostics.warn("host: \(host.id) not given back as its Margin window closed: left to its Space's end")
-                continue
+        var unsettled: [(Host, Bool)] = [] // (and whether it was the one shown)
+        do {
+            let frozen = holdFreeze()
+            defer { releaseFreeze(frozen) }
+            for host in mine where host.direct?.shell == number {
+                let wasShown = shown == host.id
+                guard await returnDirect(host), host.direct == nil else {
+                    Diagnostics.warn("host: \(host.id) not given back as its Margin window closed: left to its Space's end")
+                    continue
+                }
+                given += 1
+                if let places = sys.spaces(window: host.window), places.count == 1, let desktop = places.first,
+                   sys.spaceType(desktop) == ManagedSpace.desktopType {
+                    host.departedTo = desktop
+                }
+                core.setLayout(host.id, nil)
+                let parked = await parkProcess(host, emitting: false, again: true)
+                if wasShown, parked { emit(.unshown(host.id)) }
+                if !parked { unsettled.append((host, wasShown)) }
             }
-            given += 1
-            if let places = sys.spaces(window: host.window), places.count == 1, let desktop = places.first,
-               sys.spaceType(desktop) == ManagedSpace.desktopType {
-                host.departedTo = desktop
+        }
+        // One not hidden yet: its app still settling from its exit, a window of it Margin doesn't know up a moment (the
+        // final pair's exit, made with its app active: TextEdit's window of the exit on its Desktop, gone within a
+        // second, the real Mac 2026-12-18 18:12:16), so its launch isn't Margin's to hide yet. Hidden as soon as it's
+        // settled (nothing pressed or shown meanwhile, the screen not frozen for it), `releaseSettleWait` at most.
+        for (host, wasShown) in unsettled {
+            let started = sys.now()
+            let settled = await wait(options.releaseSettleWait, every: options.lookEvery) {
+                self.hosts[host.id] !== host || host.direct != nil || self.launched[host.pid] == nil
+                    || self.sys.windowOwner(host.window) != host.pid || self.settledForHide(host)
             }
-            core.setLayout(host.id, nil)
-            let parked = await parkProcess(host, emitting: false, again: true)
-            if wasShown, parked { emit(.unshown(host.id)) }
-            if !parked { Diagnostics.note("host: \(host.id) given back as its Margin window closed, not hidden on its Desktop") }
+            guard hosts[host.id] === host, host.direct == nil else { continue }
+            let parked = settled ? await parkProcess(host, emitting: false, again: true) : false
+            if parked {
+                if wasShown { emit(.unshown(host.id)) }
+                Diagnostics.note("host: \(host.id) given back as its Margin window closed: hidden on its Desktop once its app settled (\(ms(since: started)) ms)")
+            } else {
+                Diagnostics.note("host: \(host.id) given back as its Margin window closed, not hidden on its Desktop (its app not settled in \(ms(since: started)) ms)")
+            }
         }
         saveMarker()
         Diagnostics.note("host: Margin's window \(number) closing: \(given) of \(mine.count) member(s) given back out of its Space and parked in \(ms(since: t0)) ms")
@@ -4602,13 +4627,24 @@ final class HostEngine {
     }
 
     private func accountedWindows(_ pid: pid_t, known: Set<Int>) async -> Bool {
-        guard let windows = await sys.windows(pid: pid), windows.allSatisfy({ known.contains($0.number) }),
-              let list = sys.serverWindows(pid: pid) else { return false }
-        return !list.contains { w in
+        guard let windows = await sys.windows(pid: pid), windows.allSatisfy({ known.contains($0.number) }) else { return false }
+        return strangers(pid, known: known) == false
+    }
+    // Whether the window server lists a window of the app Margin doesn't know (a document-sized one, drawn or ordered
+    // in); nil: unread.
+    private func strangers(_ pid: pid_t, known: Set<Int>) -> Bool? {
+        guard let list = sys.serverWindows(pid: pid) else { return nil }
+        return list.contains { w in
             w.pid == pid && !known.contains(w.number) && w.layer == 0 && w.alpha > 0 &&
                 w.bounds.width >= 100 && w.bounds.height >= 100 &&
                 (w.onScreen || sys.orderedIn(window: w.number) != false)
         }
+    }
+    // A host given back out of its Space ready to be hidden (`controlledLaunch`'s window server half): no question up,
+    // no window of its app Margin doesn't know.
+    private func settledForHide(_ host: Host) -> Bool {
+        let own = Set(hosts.values.filter { $0.pid == host.pid && $0.launchedByMargin }.map(\.window))
+        return !asking(host) && strangers(host.pid, known: own) == false
     }
 
     private func showProcess(_ pid: pid_t, restoring window: Int? = nil) async -> Bool {
