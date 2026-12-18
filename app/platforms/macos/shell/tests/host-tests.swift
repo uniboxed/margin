@@ -1035,9 +1035,11 @@ final class FakeHostWorld: HostSystem {
             if let staleFor { staleUntil[pid] = clock + staleFor }
         }
         if let n = a.windows.first, let w = wins[n] { saved[a.bundle] = w.frame ?? Self.defaultFrame } // (its frame at quit)
-        if anchorsOn, !exitLeavesTile, let pair = tiles[Self.marginSpace], pair.count == 2,
-           let tile = pair.last, let window = tileWindow[tile], a.windows.contains(window) {
-            tiles[Self.marginSpace] = [Self.marginTile]
+        // (Each Margin window's Space: its base a window of Margin's, pid 1; a second Margin window has its own.)
+        for (space, pair) in tiles where anchorsOn && !exitLeavesTile && pair.count == 2 {
+            guard let base = pair.first, let shell = tileWindow[base], wins[shell]?.pid == 1, space == Self.marginSpace || shell != Self.marginWindow,
+                  let tile = pair.last, let window = tileWindow[tile], a.windows.contains(window) else { continue }
+            tiles[space] = [base]
             tileWindow[tile] = nil
         }
         for n in a.windows { wins[n] = nil }
@@ -3216,6 +3218,86 @@ func hostTests() {
               && !lines.contains { $0.contains("app:com.apple.TextEdit") && $0.contains("final pair") }
               && lines.contains { $0.contains("app:com.apple.Notes quit from final pair") } && clean(w),
               "\(lines.filter { $0.contains("pair") || $0.contains("single Space") }) \(w.calls.suffix(12))")
+    }
+    // A second Margin window (⌘N) in a full-screen Space of its own: its own group. An app of the first window's group
+    // shown there leaves that group (its tile out of the first window's Space, the others kept members there) and joins
+    // the second's; shown in the first window again, it moves back. Every member of each group intact throughout, each
+    // show placed, and Margin's quit gives every member of both back (the real Mac 2026-12-18 16:18:24: Antigravity asked
+    // of a second window was never taken out of the first one's group, which then failed every show, iBooks,
+    // HostsMachine, Freeform and Music each thrown onto the Desktop with the Dock up).
+    for dock in [false, true] {
+        let (w, e) = groupedWorld(dock: dock)
+        let s2: UInt64 = 200, t2: UInt64 = 201, m2 = 2
+        w.tiles[s2] = [t2]
+        w.tileWindow[t2] = m2
+        w.wins[m2] = .init(pid: 1, spaces: [s2])
+        w.theirSpaces.insert(s2) // (the second window's Space stays: never one of Margin's to clear)
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        let te = window(w, "com.apple.TextEdit"), no = window(w, "com.apple.Notes")
+        let firstBoth = e.hosts[textEdit.id]?.direct?.space == FakeHostWorld.marginSpace && e.hosts[notes.id]?.direct?.space == FakeHostWorld.marginSpace
+        let label = dock ? "the Dock's add-tile" : "a companion's pair"
+        // The second window asks for TextEdit.
+        w.current = s2
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        let moved = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: m2, marginSpace: s2) }
+        let tileThere = w.tiles[s2]?.first { w.tileWindow[$0] == te }
+        check("a second Margin window (\(label)): an app of the first window's group shown there joins its own group, the other kept a member of the first's",
+              moved == .shown(textEdit.id, placed: true) && firstBoth && w.spaces(window: te) == [s2] && tileThere != nil
+              && w.tiles[s2]?.first == t2 && e.hosts[textEdit.id]?.direct?.space == s2
+              && e.hosts[notes.id]?.direct?.space == FakeHostWorld.marginSpace && w.spaces(window: no) == [FakeHostWorld.marginSpace]
+              && w.tiles[FakeHostWorld.marginSpace]?.count == 2 && !lines.contains { $0.contains("not taken out of the single Space") } && !w.frozen,
+              "\(String(describing: moved)) first \(firstBoth) tiles \(w.tiles) te \(String(describing: w.spaces(window: te))) \(lines.filter { $0.contains("host:") }.suffix(12))")
+        // Back in the first window: Notes (a member there) shown, then TextEdit taken back from the second.
+        w.current = FakeHostWorld.marginSpace
+        let notesBack = open(e, notes)
+        let back = open(e, textEdit)
+        Diagnostics.echo = echo
+        check("a second Margin window (\(label)): back in the first, its own member shown and the moved app taken back, the second window's Space as it was",
+              notesBack == .shown(notes.id, placed: true) && back == .shown(textEdit.id, placed: true)
+              && w.spaces(window: te) == [FakeHostWorld.marginSpace] && e.hosts[textEdit.id]?.direct?.space == FakeHostWorld.marginSpace
+              && w.tiles[s2] == [t2] && w.tiles[FakeHostWorld.marginSpace]?.count == 3 && !w.frozen,
+              "\(String(describing: notesBack)) \(String(describing: back)) tiles \(w.tiles) \(lines.filter { $0.contains("host:") }.suffix(12))")
+        // One member in each window's group at Margin's quit: both given back.
+        w.current = s2
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: m2, marginSpace: s2) }
+        let split = e.hosts[textEdit.id]?.direct?.space == s2 && e.hosts[notes.id]?.direct?.space == FakeHostWorld.marginSpace
+        hostRun { await e.quitAll() }
+        check("a second Margin window (\(label)): Margin's quit with a member in each window's group gives both back, each Space its window's alone",
+              split && w.apps.isEmpty && w.tiles[s2] == [t2] && w.tiles[FakeHostWorld.marginSpace] == [FakeHostWorld.marginTile] && clean(w),
+              "split \(split) apps \(w.apps.keys) tiles \(w.tiles) \(w.calls.suffix(12))")
+    }
+    // The same for an app the person opened, lent by Open in Margin: taken out of the first window's group by Margin, it's
+    // lent again to the second's from its Desktop (never left in window mode there), and back; its app never asked to
+    // quit, its window back on its Desktop at Margin's quit.
+    for dock in [false, true] {
+        let (w, e) = groupedWorld(dock: dock)
+        let s2: UInt64 = 200, t2: UInt64 = 201, m2 = 2
+        w.tiles[s2] = [t2]
+        w.tileWindow[t2] = m2
+        w.wins[m2] = .init(pid: 1, spaces: [s2])
+        w.theirSpaces.insert(s2)
+        _ = open(e, textEdit)
+        let q = w.start("com.apple.Notes", policy: .regular, windows: 1)
+        let no = window(w, "com.apple.Notes")
+        _ = hostRun { await e.open(app: notes, in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, takeOutside: true) }
+        let lent = e.hosts[notes.id]?.borrowed != nil && e.hosts[notes.id]?.direct?.space == FakeHostWorld.marginSpace
+        let label = dock ? "the Dock's add-tile" : "a companion's pair"
+        w.current = s2
+        let there = hostRun { await e.open(app: notes, in: placed(page), marginWindow: m2, marginSpace: s2) }
+        let moved = e.hosts[notes.id]?.direct?.space == s2 && w.spaces(window: no) == [s2] && e.hosts[notes.id]?.mode == .fullScreen
+        w.current = FakeHostWorld.marginSpace
+        let back = open(e, notes)
+        check("a second Margin window (\(label)): an app lent by Open in Margin moves to its group and back, a tile in each",
+              lent && there == .shown(notes.id, placed: true) && moved && back == .shown(notes.id, placed: true)
+              && e.hosts[notes.id]?.direct?.space == FakeHostWorld.marginSpace && w.tiles[s2] == [t2] && !w.frozen,
+              "lent \(lent) \(String(describing: there)) moved \(moved) \(String(describing: back)) tiles \(w.tiles) \(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+        check("a second Margin window (\(label)): the lent app given back at Margin's quit, never asked to quit",
+              w.apps[q] != nil && !w.calls.contains("terminate \(q)") && w.spaces(window: no) == [FakeHostWorld.desktop] && w.tiles[s2] == [t2],
+              "\(w.calls.suffix(12)) tiles \(w.tiles)")
     }
     // (The same kept app placed by process assignment, no single Space: its process let go to its Desktop, never closed.)
     do {
