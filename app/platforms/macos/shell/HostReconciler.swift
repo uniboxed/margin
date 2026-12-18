@@ -4,8 +4,8 @@
 // most urgent first. Pure: `HostReconciler.step` is the hosting core's (margin-core, Rust:
 // app/shared/core/src/host/reconciler.rs, a table row per case the baseline real-screen run and the real sessions
 // showed); this file keeps the values and asks the core (HostCore.swift). HostEngine applies the
-// corrections one at a time, serialised, each through the primitives it already had (the early full screen under the
-// freeze, the edge reservation, the bridged moves, the private Spaces, Accessibility's framing, the quit and give-back),
+// corrections one at a time, serialised, each through the primitives it has (the freeze, the edge reservation, process
+// placement, the single Space's group, Accessibility's framing, the quit and give-back),
 // with a budget per app per show, and logs one line per correction:
 //   host: <app>: <observed> → <correction> (<budget left>)
 //
@@ -53,7 +53,7 @@ import AppKit
 // What an app should be now.
 nonisolated enum HostDesired: Equatable, Sendable {
     case shown(HostPlacement) // its main window at the page area of Margin's window, on screen, under its panel
-    case parked // its main window in a private Space, nothing of it on any user Space, the app running
+    case parked // out of sight (its app hidden; a private Space before macOS 27), the app running
     case givenBack // Margin quits or its row closes (HostEngine.closeNow: its frame and Space back, quit if Margin's)
 }
 

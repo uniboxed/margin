@@ -214,8 +214,9 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   handed to the pane below without a raise if it's the front app already, then activated, and the window server's
   order waited for (`orderWait` at most) before the keys move on: handed back 10 ms later, its app never raised its
   window (2026-11-22, eight tries in a row). A press on Margin's own over the page area (a divider, a folded pane's card) is never
-  a press on the pane under it, and the poll holds off while a window is out to a private Space and back
-  (`outAndBack`): read mid-way, it was a stray brought back alone, and the split was gone (2026-11-22).
+  a press on the pane under it, and the poll held off while a window was out to a private Space and back
+  (`outAndBack`, removed 2026-12-18 with the route before macOS 27): read mid-way, it was a stray brought back alone,
+  and the split was gone (2026-11-22).
 - Tried and ruled out (2026-11-21/22): bringing a cut pane over its neighbours to show its side at the display's edge
   (a "reveal": Notes wouldn't come over Safari, and every order fix it needed; replaced by the slide past the edge); a
   window-mode (non-full-screen) window hanging off the display's edge (it draws over full-screen tiles, shows its title

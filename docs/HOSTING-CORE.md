@@ -1,5 +1,14 @@
 # The hosting core (design, 2026-11-17)
 
+**2026-12-18: one route.** The engine hosts by one route only, from macOS 27: a launch assigned its Space (process
+placement: window mode, parking by hiding, `.ordinary`) and the single full-screen Space's group (`FullScreenGroup`,
+the Dock's add-tile, placeholder tiles, the leftover Spaces' sweep, the Accessibility full-screen ask as its fallback).
+The route before it is gone: the early full-screen path, a window moved into Margin's Space as a member by the bridge,
+private Spaces for parked windows, the tiles' live resize and the anchors (`decisions/2026-12-18-remove-route-before-27.md`). The
+reconciler, the observed model, the kinds and the behaviour framework below are unchanged; where this document
+describes the removed primitives (the early path, bridged moves, private Spaces, "Live resize: tiles in Margin's Space"
+and "Anchors"), it is the history of that route.
+
 Asked by Tirth on 2026-11-17, after a day of app-by-app fixes: "if we keep having these issues with every
 app, this is not going to work. We have to address each issue properly and generically, and create a better
 framework to address these issues."
@@ -92,7 +101,9 @@ Each row was fixed where it hurt, and the next app found the next gap.
 - `HostEngine` keeps its public API (`open`, `show`, `close`, `pageRectChanged`, `parkShown`, `quitAll`, the
   events) so `HostedSession`, the shell and the UI don't change; its internals become: update desired →
   reconcile until settled or budget spent → emit events. The existing primitives (early path, freeze, edge
-  reservation, bridged moves, private Spaces, AX framing) stay as the corrections' building blocks.
+  reservation, bridged moves, private Spaces, AX framing) stay as the corrections' building blocks. (Since 2026-12-18:
+  the freeze, edge reservation, process placement, the single Space's group and AX framing; the early path, bridged
+  moves and private Spaces went with the route before macOS 27.)
 - Logging: one line per correction (`host: <app>: <observed> → <correction> (<budget left>)`) and one per
   settle/fallback, so a real session's log reads as a story.
 
@@ -301,6 +312,10 @@ normal windows). A hold that starts while a correction of Margin's is under way 
 Not in scope here: the sidebar click's brief key flicker. (Live resize and the privileged route: the next section.)
 
 ## Live resize: tiles in Margin's Space (design, 2026-11-17)
+
+(Removed on 2026-12-18 with the route before macOS 27, its "Anchors" with it: `decisions/2026-12-18-remove-route-before-27.md`. On macOS 27 a
+drag of the sidebar's edge moves the single Space's divider (`GroupCalls.swift`), and a window-mode window is framed by
+Accessibility. Kept here as that route's history, through "Not proven" below.)
 
 Asked by Tirth on 2026-11-17, after the kit's second round (`/tmp/margin-toolbar-test/live-resize/opt4/FINDINGS.md`):
 the shown app follows a drag of the sidebar's edge live, every frame, "properly without causing any issues or errors

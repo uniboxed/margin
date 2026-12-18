@@ -95,6 +95,10 @@ Margin.app (a regular app: its Dock icon, its menu bar, Mission Control shows "M
    area), and a switch is a move each way (parked in a private Space, still
    full screen), no full-screen exit. Built on `feat/hosted-apps` (DECISIONS.md
    "Hosted apps as members of Margin's Space").
+   **Replaced 2026-12-18 (macOS 27 only):** members, private Spaces and the
+   bridged moves are gone. A launch is assigned Margin's Space (process
+   placement) and placed in window mode or in the single full-screen Space's
+   group (`decisions/2026-12-18-remove-route-before-27.md`).
 3. **Safari already running** (decided by Tirth, 2026-11-15): Margin never
    restarts it. If Safari is open the normal way, Margin opens its own new
    window in it, and Safari's Dock icon stays; Mission Control must still show

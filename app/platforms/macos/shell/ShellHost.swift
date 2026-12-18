@@ -63,7 +63,7 @@ extension Shell {
         // (`defaults write com.unibox.margin MarginTiles -bool NO`: no single-Space group, the screen suite's `--members`.)
         if UserDefaults.standard.object(forKey: "MarginTiles") as? Bool == false {
             engine.options.directTiles = false
-            Diagnostics.note("host: tiles off (MarginTiles is NO): hosted windows are plain members of Margin's Space")
+            Diagnostics.note("host: tiles off (MarginTiles is NO): direct full-screen tiles off")
         }
         // (No marker: a clean quit before. The leftover full-screen Spaces macOS kept are still swept.)
         if hasMarker { Task { await engine.recover() } } else { Task { await engine.sweepAtLaunch() } }

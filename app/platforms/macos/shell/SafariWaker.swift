@@ -1,7 +1,6 @@
 // Safari's own window mechanics, as the session uses them (docs/CORE-REFACTOR.md step 3, part 2: they stay the Mac's,
 // the session's decisions move into the core): a profile with no window woken through Safari's menu (the presses'
-// ladder), the windows opened only for that parked out of sight and closed again, the private Space they were parked
-// in released, the windows a Safari Margin started restored from its last session closed, and the profiles Safari's
+// ladder), the windows opened only for that closed again and let go, the windows a Safari Margin started restored from its last session closed, and the profiles Safari's
 // menu has no item for. Its state is its own; what it asks of the session (the links, the engine, the options, the
 // clock, the log, which windows are Margin's) it reads at each look, as the session did when this was part of it.
 
@@ -360,9 +359,8 @@ final class SafariWaker {
     // Space they were parked in released.
     // Closed within `wokenLate` of the link, a window of the profile that came since and isn't Margin's is the press's
     // too (the copy linked through a restored one first): closed with them. Later, only those known at the link: a
-    // window that comes later (a link opened from another app) is the person's. The private Space is released only once
-    // every window parked in it is closed: retired with one still in it, macOS puts that one in the current Space,
-    // Margin's, over the page area (2026-11-20: Safari's page drawn over Maps until another tab was picked).
+    // window that comes later (a link opened from another app) is the person's. They're let go only once every one is
+    // closed (`releaseWokenWindows`).
     func closeWoken(_ p: String, except made: Int? = nil, why: String = "") async {
         guard var ids = wokenByMenu.removeValue(forKey: p) else { return }
         let linkedAt = wokenLinkedAt.removeValue(forKey: p)

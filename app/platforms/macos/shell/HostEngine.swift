@@ -317,8 +317,8 @@ final class HostEngine {
         var visibleAt: Double { get { model.real(handle, .visibleAt) ?? 0 } set { model.setReal(handle, .visibleAt, newValue) } }
         var offSaid: Bool { get { model.flag(handle, .offSaid) } set { model.setFlag(handle, .offSaid, newValue) } }
         // Its window came into Margin's Space with its tile a moment ago (its first open): a raise doesn't take for it
-        // (made a moment ago, moved between Spaces), so it's brought in front by the move out and back at once
-        // (`frontVisible`). Cleared once it has been fronted.
+        // (made a moment ago, moved between Spaces); `frontVisible` doesn't read it again (the move out and back that
+        // brought it in front went with the route before macOS 27). Cleared once it has been fronted.
         var freshFront: Bool { get { model.flag(handle, .freshFront) } set { model.setFlag(handle, .freshFront, newValue) } }
         // Made in the engine's core (`model`) as a new host: preparing, main at the page area, full screen, resizable,
         // nothing counted (host/model.rs `HostState::new`, as these fields started here); gone from it with this object.
@@ -876,12 +876,12 @@ final class HostEngine {
     // focused one is in front, else it alone raised once more (raising another would bury it again).
     // `fresh`: hosts whose window came into Margin's Space with its tile a moment ago (a layout's first open). Their raise
     // never took on the real screen (2026-11-21 13:26:02: `raised again`, +~230 ms, then the copy's focus, +~320 ms, then
-    // out to a private Space and back, 19 ms, in front): the focused one, if fresh and not in front at the first read
-    // after its raise, goes out and back at once, no wait, no copy asked (it's under its own loader: never seen).
+    // out to a private Space and back, 19 ms, in front, on the route before macOS 27): the focused one, if fresh, isn't
+    // read again after its raise, no wait, no copy asked (it's under its own loader: never seen).
     // Only the order that shows is kept (the real screen, 2026-11-21 14:30:00: a pane's first open beside main, side by
     // side, fronted twice: once in its layout, then again by the page's next report of its panes' rects, after Safari had
-    // put main's window back in front as the copy moved the pane's tab in from it; raise, its copy, out to a private
-    // Space and back, ~590 ms and a second move between Spaces, for an order nobody could see). Two visible hosts need
+    // put main's window back in front as the copy moved the pane's tab in from it; raise, its copy, then a move out and
+    // back, ~590 ms, for an order nobody could see). Two visible hosts need
     // an order only when they overlap (`overlapping`: their windows, a full-screen window's toolbar above it): a card over
     // the panes, a stacked pane's toolbar against the pane above. Panes side by side never do; the focused one only needs
     // the keys (its app made active, its window made its app's main one: that takes even when the raise doesn't).
@@ -1126,8 +1126,7 @@ final class HostEngine {
     // to quit, the Safari windows it made closed, its Spaces given back. Margin never waits for an app's exit (Maps
     // took 5 s, its own watchdog, 2026-11-16): once every window is where it belongs and each app is asked, the quit
     // is done; the apps finish on their own. The one wait: an app Margin started that still has a window out of sight
-    // (a copy's window its copy didn't close, a woken one still parked), whose private Space Margin's going would drop
-    // onto the screen: its exit waited for `quitWait` at most, its windows put on the Desktop if it still runs then
+    // (a copy's window its copy didn't close, a woken one): its exit waited for `quitWait` at most, its windows put on the Desktop if it still runs then
     // (2026-12-10: the quit kept parked windows off the screen). What isn't done stays in the marker for the next
     // launch's recovery: a window not given back (`leftWindows`), an app asked to quit and still running then (asked
     // again if it still runs).
@@ -2489,8 +2488,8 @@ final class HostEngine {
         return list
     }
 
-    // What the observer follows: every app Margin hosts a window of or started, its hosted windows, the ones parked in a
-    // private Space Margin made, the ones it opened only to wake it.
+    // What the observer follows: every app Margin hosts a window of or started, its hosted windows, the ones it opened
+    // only to wake it.
     func observed() -> [HostObserver.Tracked] {
         var out: [pid_t: HostObserver.Tracked] = [:]
         func bundle(of host: Host) -> String {
@@ -3879,9 +3878,8 @@ final class HostEngine {
 
     // ---- window mode ----
 
-    // A window-mode host shown: the one shown before out of Margin's Space first (a member parked, still full screen;
-    // a window its frame given back, then parked), then its window into Margin's Space (out of its private Space, or off
-    // its Desktop) and placed in the page area, under Margin's window, its app in front. Under the freeze.
+    // A window-mode host shown: the one shown before parked first (its app hidden), then its window placed in the page
+    // area, under Margin's window, its app in front. Under the freeze.
     private var destination: HostDestination? {
         HostDestination(system: sys, window: marginWindow, space: marginSpace, allowDesktop: true)
     }
@@ -6264,7 +6262,7 @@ final class HostEngine {
         return sys.desktop(onDisplayOf: display ?? original ?? marginSpace) ?? sys.desktop(onDisplayOf: marginSpace)
     }
 
-    // A window Margin took out of its Space (window mode, the person's own app) back in it, out of any private Space.
+    // A window Margin took out of its Space (window mode, the person's own app) back in it.
     private func returnHome(_ host: Host) async {
         await releaseProcessIfLast(host)
     }
@@ -6600,7 +6598,7 @@ final class HostEngine {
 
     // A Safari window a copy made: full screen and back through that copy (`setWindowState`), read by the window
     // server. Accessibility sees only the current Space's windows, and this one is on another (a Desktop, its own
-    // full-screen Space, a private Space). Apps' windows: Accessibility, as before.
+    // full-screen Space). Apps' windows: Accessibility, as before.
     private func viaCopy(_ host: Host) -> Bool { host.safariWindow != nil && safariFullScreen != nil }
 
     private func setFullScreen(_ host: Host, _ on: Bool) async -> Bool {
@@ -7419,8 +7417,7 @@ final class HostEngine {
     // of the person's apps and window-mode ones back in their Space, then an app Margin started quit (after its frame
     // is back, so it saves that one; its window closed first when that's harmless: `closeFirst`); an app the person
     // opened is never quit. Not waiting for its exit (`.watched`: a row closed; `.atQuit`: Margin quits, every host at
-    // once): the app is asked to quit once, so its window is never left in a private Space (no one takes it out if the
-    // app doesn't quit) but on its Desktop; at Margin's quit what isn't done is kept for the marker (`leftWindows`).
+    // once): the app is asked to quit once, its window on its Desktop (the person's there if the app doesn't quit); at Margin's quit what isn't done is kept for the marker (`leftWindows`).
     // `.waited` (a failed open): its exit waited for. Each step's time is in the log line.
     enum CloseExit { case waited, watched, atQuit }
     // `quiet`: not said to the session (`closed`): its open goes on (a redock, docked.rs).
@@ -7711,8 +7708,7 @@ final class HostEngine {
                 step("home")
             case "homeBeforeQuit":
                 // Not waiting for the app (a row closed, Margin quits): on its Desktop before it's asked, out of Margin's
-                // Spaces; one that doesn't quit (unsaved work) is the person's there. (A private Space is destroyed below, or
-                // goes with Margin, and its window with it.)
+                // Spaces; one that doesn't quit (unsaved work) is the person's there.
                 host.away = true
                 await returnHome(host)
                 step("home")
@@ -7760,7 +7756,7 @@ final class HostEngine {
                 step("quit")
             case "unfinished":
                 // What Margin's quit couldn't finish for this host, for the marker: its frame not given back, its exit from
-                // full screen not confirmed, or its window (still open) left in Margin's Space or a private Space. The next
+                // full screen not confirmed, or its window (still open) left in Margin's Space. The next
                 // launch's recovery finishes it while that app (the person's, or one of Margin's that didn't quit) still runs.
                 leftWindows.append(markerWindow(host))
             case "closed":

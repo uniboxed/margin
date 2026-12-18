@@ -1,6 +1,5 @@
 // What macOS says about Spaces, for the host (HostSystem.swift): each window's Spaces and every display's Spaces
-// (the full-screen ones, the Desktops, the one showing), and the private Spaces and bridge the host parks and moves
-// hosted windows with.
+// (the full-screen ones, the Desktops, the one showing).
 //
 // - The Spaces come from SkyLight's private reads (PrivateCalls.swift; docs/PRIVATE-APIS.md), behind SkyLight's
 //   wrappers. Each read is optional: nil is "unknown" (a call refused, a nil Copy result, a shape that isn't the one
@@ -8,8 +7,8 @@
 //   Space (parked, or gone).
 // - A window's Spaces are read one window at a time: SLSCopySpacesForWindows
 //   answers the union of the windows it's given.
-// - Mask 7 (every kind, as every lab read them) doesn't list a private Space:
-//   that's how a parked window reads as "in no user Space".
+// - Mask 7 (every kind, as every lab read them) doesn't list a private Space
+//   (the screen cover's own, CoverSpace.swift).
 // - Space types: 0 a Desktop (a user Space), 4 a full-screen Space.
 // - SkyLightSpaces refuses under MARGIN_APP_TESTS (every read nil, every
 //   bridge call false), as SkyLight's own wrappers do.
