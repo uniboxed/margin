@@ -5101,38 +5101,58 @@ final class HostEngine {
         // of its own, declined at the refusal check, then window mode, which can't reach a full-screen Space on 27.3).
         // Asked once more: its Desktop current, its app in front, the ask again. Only with another app read in front, or its own asked with its Desktop not current (its own
         // in front asked from its Desktop, or the front unread: its refusal is its app's, window mode at once as before),
-        // for one fresh launch, under the screen cover, nothing pressed since. True: asked.
+        // for one fresh launch, under the screen cover, nothing pressed since.
         // (Also with its own app in front when its first ask was made with Margin's Space current, its Desktop not:
         // the app in front at its launch, so not made so by Margin first, its Desktop made current by macOS only after
         // the ask, and no transition begun (Warp, the real Mac 2026-12-17 17:05:22: window mode then, which on 27.3
         // can't reach a full-screen Space). Asked from its Desktop, its app in front, it's the ask the activation
         // below makes for an app not in front.)
+        // (Also its window opened in Margin's Space, the current one, and its ask refused there: an app that takes it
+        // only on a Desktop (Reminders, the real Mac 2026-11-28; on 27.3 declined into window mode, which can't reach a
+        // full-screen Space). Its process placed on its Desktop first (`assign`: its windows go with it, as a launch's
+        // window opens there), then asked there as above, whatever app is in front.)
         var askedAgain = false
         var askedOffDesktop = false
         // A fresh document asked from Margin's Space first, its Desktop's activation left to the ask again (true); the
         // old way, activated first (false); neither applies (nil).
         var askedFirst: Bool?
-        func askAgainInFront(_ start: [UInt64]) async -> Bool {
-            guard !askedAgain, let other = sys.frontApp(), other != host.pid || askedOffDesktop,
+        // The Spaces its window was asked from again (its Desktop), nil: not asked.
+        func askAgainInFront(_ start: [UInt64]) async -> [UInt64]? {
+            let inMargin = start == [space]
+            let other = sys.frontApp()
+            guard !askedAgain, inMargin || other.map({ $0 != host.pid || askedOffDesktop }) == true,
                   !retry, case .app = host.target, host.launchedByMargin, !host.taken,
                   host.borrowed == nil, host.directHome == nil, host.outsideOpens == 0, !applyingLayout, !liveOn,
-                  host.rect == nil, start.count == 1, let desktop = start.first, desktop != space,
+                  host.rect == nil, start.count == 1, let from = start.first,
+                  let desktop = inMargin ? sys.desktop(onDisplayOf: space) : from, desktop != space,
                   sys.spaceType(desktop) == ManagedSpace.desktopType, sys.desktop(onDisplayOf: space) == desktop,
                   wanted(), ownsWindow(host), destination == target, !asking(host),
                   launch.identifies(sys.app(pid: host.pid)), sys.spaces(window: document) == start,
                   sys.tiles(of: space) == list, sys.tileWindow(base) == shell,
-                  let here = sys.currentSpace(onDisplayOf: space), here == space || here == desktop else { return false }
+                  let here = sys.currentSpace(onDisplayOf: space), here == space || here == desktop else { return nil }
             askedAgain = true
             freezeAgain()
-            guard screenHeld, !sys.screenAway(), await launchPrompt(in: desktop) == false else { return false }
+            guard screenHeld, !sys.screenAway() else { return nil }
             let t0 = sys.now()
+            if inMargin {
+                guard await controlledLaunch(host) != nil, wanted(), destination == target, sys.spaces(window: document) == start,
+                      sys.assign(launch, to: desktop),
+                      await wait(options.parkWait, every: options.memberEvery, { self.sys.spaces(window: document) == [desktop] }),
+                      wanted(), ownsWindow(host), destination == target, launch.identifies(sys.app(pid: host.pid)) else {
+                    Diagnostics.note("host: \(host.id): its full screen refused in Margin's Space: its process not placed on its Desktop \(desktop) (its window in \(sys.spaces(window: document) ?? []))")
+                    return nil
+                }
+                Diagnostics.note("host: \(host.id): its full screen refused in Margin's Space: its process placed on its Desktop \(desktop) in \(ms(since: t0)) ms, to be asked there")
+            }
+            let asked = [desktop]
+            guard await launchPrompt(in: desktop) == false else { return nil }
             let focus = DesktopFocus(launch: launch, window: document, desktop: desktop, shell: space, started: t0)
             var selected = false
             if sys.currentSpace(onDisplayOf: space) != desktop {
                 guard sys.setCurrentSpace(desktop, from: space, launchDesktop: desktop),
                       await wait(options.askAgainFrontWait, every: options.memberEvery, {
                           self.sys.currentSpace(onDisplayOf: space) == desktop
-                      }) else { return false }
+                      }) else { return nil }
                 selected = true
                 if activatedDesktop == nil {
                     activatedDesktop = desktop
@@ -5143,15 +5163,15 @@ final class HostEngine {
             if !fronted, await sys.focusLaunch(focus) {
                 fronted = await wait(options.askAgainFrontWait, every: options.memberEvery) { self.sys.frontApp() == host.pid }
             }
-            guard fronted, wanted(), ownsWindow(host), !asking(host), sys.spaces(window: document) == start,
+            guard fronted, wanted(), ownsWindow(host), !asking(host), sys.spaces(window: document) == asked,
                   sys.currentSpace(onDisplayOf: space) == desktop, sys.uninterrupted(since: t0) else {
-                Diagnostics.note("host: \(host.id): its full screen not asked again with \(other) in front (front now \(sys.frontApp() ?? 0), current \(sys.currentSpace(onDisplayOf: space) ?? 0), its Desktop \(desktop))")
-                return false
+                Diagnostics.note("host: \(host.id): its full screen not asked again with \(other.map { "\($0)" } ?? "the front unread") in front (front now \(sys.frontApp() ?? 0), current \(sys.currentSpace(onDisplayOf: space) ?? 0), its Desktop \(desktop))")
+                return nil
             }
             let taken = await setFullScreen(host, true)
-            let why = other == host.pid ? "its app in front, asked with its Desktop not current" : "\(other) in front"
+            let why = inMargin ? "its window in Margin's Space" : other == host.pid ? "its app in front, asked with its Desktop not current" : "\(other ?? 0) in front"
             Diagnostics.note("host: \(host.id): its full screen not begun within \(String(format: "%.1f", options.fullScreenRefusal)) s with \(why): \(selected ? "its Desktop made current, " : "")its app in front, asked again\(taken ? "" : " (Accessibility didn't take it)") in \(ms(since: t0)) ms")
-            return taken
+            return taken ? asked : nil
         }
         if retry && restored != nil { return .failed }
         if host.borrowed != nil, let restored, restored != host.directHome { return .failed }
@@ -5339,8 +5359,8 @@ final class HostEngine {
                        self.sys.spaces(window: host.window) == check.start,
                        self.sys.fullScreenSpaceOwners()?.values.contains(host.pid) == false {
                         // (Once: its own refusal check again after the ask again.)
-                        guard await askAgainInFront(check.start) else { return true }
-                        refusalCheck = (self.sys.now() + self.options.fullScreenRefusal, check.start)
+                        guard let asked = await askAgainInFront(check.start) else { return true }
+                        refusalCheck = (self.sys.now() + self.options.fullScreenRefusal, asked)
                     }
                 }
                 return false

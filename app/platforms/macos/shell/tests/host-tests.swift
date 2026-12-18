@@ -7440,6 +7440,34 @@ func refusedFullScreenTests(world: () -> (FakeHostWorld, HostEngine, URL), group
             && w.spaces(window: n) == [FakeHostWorld.marginSpace] && w.bounds(window: n) == page
     }
 
+    // ---- refused in Margin's Space, taken on a Desktop (Reminders, the real Mac 2026-11-28): its window opens in
+    // Margin's Space, the current one; its process placed on its Desktop, asked there again: a member of the group ----
+    do {
+        let (w, e, _) = grouped()
+        w.launchInCurrent = true // (its window opens in Margin's Space, the current one)
+        w.desktopOnlyFullScreen = ["com.apple.TextEdit"] // (refused while its window is in a full-screen Space)
+        var loading: [HostID?] = []
+        e.loading = { loading.append($0) }
+        let (lines, done) = listen()
+        let r = open(e, textEdit)
+        done()
+        let n = window(w, "com.apple.TextEdit"), p = w.running(bundleId: "com.apple.TextEdit").first?.pid ?? 0
+        check("refused in Margin's Space: an app that takes its full screen only on a Desktop ends a member of the group at the page area (not window mode)",
+              r == .shown(textEdit.id, placed: true) && member(w, e, textEdit, n) && w.refusedAsks == 1,
+              "\(String(describing: r)) \(w.refusedAsks) \(String(describing: w.wins[n])) \(w.calls)")
+        let asks = w.calls.indices.filter { w.calls[$0] == "fullScreen true \(n)" }, toDesk = w.calls.firstIndex(of: "current \(FakeHostWorld.desktop)") ?? -1
+        check("refused in Margin's Space: asked again once, from its Desktop: its process placed there (its window with it), that Desktop current, its app in front, then asked",
+              asks.count == 2 && w.assignments.first.map { $0 == (p, FakeHostWorld.desktop) } == true && toDesk >= 0 && toDesk < asks[1]
+              && w.calls[toDesk..<asks[1]].contains("frontmost \(p)"), "\(w.assignments) \(w.calls)")
+        check("refused in Margin's Space: the loader from start to end, Margin's Space current at the end, nothing left",
+              loading == [textEdit.id, nil] && w.current == FakeHostWorld.marginSpace && clean(w), "\(loading) \(w.current)")
+        check("refused in Margin's Space: the log says its process was placed on its Desktop, once; no window mode",
+              said(lines, "its process placed on its Desktop") == 1 && said(lines, "asked again") == 1 && said(lines, "window mode") == 0,
+              "\(lines.all.filter { $0.contains("refused") || $0.contains("asked again") || $0.contains("window mode") })")
+        hostRun { await e.quitAll() }
+        check("refused in Margin's Space: given back at Margin's quit, nothing left", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(10))")
+    }
+
     // ---- refused everywhere: an ordinary window at the page area; tried again at the next show, once ----
     do {
         let (w, e, _) = grouped()
