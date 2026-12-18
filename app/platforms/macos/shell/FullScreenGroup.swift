@@ -107,6 +107,12 @@ final class FullScreenGroup {
     }
 
     private(set) var members: [UInt64: Member] = [:]
+    // Tiles of members whose app quit or whose window closed, still in the Space. On 27.3, with three tiles or more,
+    // macOS keeps such a tile with a placeholder window of the window server's, and nothing an app can send removes it
+    // (decisions/2026-12-18-placeholder-tiles.md). Counted with the members, so every check and the layout stay true,
+    // and out of sight like a parked document. Forgotten once macOS lists it no longer (a pair's: at once).
+    private(set) var dead: Set<UInt64> = []
+    var guests: Int { members.count + dead.count }
     private(set) var adjacent: UInt64?
     private(set) var applied: Plan?
     private var trackingTile: UInt64?
@@ -147,8 +153,12 @@ final class FullScreenGroup {
             system.spaces(window: member.window) == [place]
     }
 
+    // (Read from this group's Space: a placeholder no longer listed is gone for good.)
+    func prune(_ tiles: [UInt64]) { dead.formIntersection(tiles) }
+
     func verified(_ tiles: [UInt64]) -> Bool {
-        guard tiles.first == base, tiles.count == members.count + 1, ownsShell() else { return false }
+        prune(tiles)
+        guard tiles.first == base, tiles.count == guests + 1, ownsShell() else { return false }
         return members.allSatisfy { tiles.contains($0.key) && owns($0.key, $0.value, in: space) }
     }
 
@@ -161,7 +171,7 @@ final class FullScreenGroup {
 
     func uses(_ placement: HostPlacement, tile: UInt64) -> Bool {
         guard let applied, let member = members[tile] else { return false }
-        return Plan(placement, guests: members.count, titleInset: member.titleInset) == applied
+        return Plan(placement, guests: guests, titleInset: member.titleInset) == applied
     }
 
     func add(_ member: Member, tile: UInt64) {
@@ -176,8 +186,17 @@ final class FullScreenGroup {
         adjacent = nil
     }
 
+    // A member gone with its tile still listed: counted as a placeholder from now (`dead`).
+    func bury(_ tile: UInt64) {
+        guard members[tile] != nil else { return }
+        remove(tile)
+        dead.insert(tile)
+    }
+
     func restore() -> Bool {
-        guard members.isEmpty, system.tiles(of: space) == [base], ownsShell() else { return false }
+        guard members.isEmpty, let tiles = system.tiles(of: space) else { return false }
+        prune(tiles)
+        guard dead.isEmpty, tiles == [base], ownsShell() else { return false }
         return system.reserve(originalEdges, space: space) && system.setTileSpacing(originalSpacing, space: space) &&
             ops.capacity(2, space)
     }
@@ -187,7 +206,8 @@ final class FullScreenGroup {
     // changed frame. A left drag changes just the divider. Other edges
     // still update the shared reservation.
     func fit(_ placement: HostPlacement, tile: UInt64, force: Bool, tracking: Bool = false) -> Bool {
-        guard let member = members[tile], let plan = Plan(placement, guests: members.count, titleInset: member.titleInset) else { return false }
+        if !dead.isEmpty, let tiles = system.tiles(of: space) { prune(tiles) }
+        guard let member = members[tile], let plan = Plan(placement, guests: guests, titleInset: member.titleInset) else { return false }
         // The reservation is shared. A parked document may still have a
         // frame from a previous drag, even when this plan is current.
         trackingTile = nil

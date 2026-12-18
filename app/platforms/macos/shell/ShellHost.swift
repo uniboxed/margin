@@ -42,15 +42,7 @@ extension Shell {
                 engine.groupOperations = FullScreenGroup.operations(calls, host: privateHost) { [weak self] shell in
                     self?.marginWindows?.controllers.first { $0.window.windowNumber == shell }?.panelScene
                 }
-                // (Apps that left the Dock's tile, per version: the old way for them at once. Provisional, until the
-                // hosting core's routes keep it: decisions/2026-12-17-dock-tile-admission.md.)
-                engine.dockDeclinedKnown = UserDefaults.standard.dictionary(forKey: "MarginDockDeclined") as? [String: String] ?? [:]
-                engine.rememberDockDecline = { bundle, version in
-                    var known = UserDefaults.standard.dictionary(forKey: "MarginDockDeclined") as? [String: String] ?? [:]
-                    known[bundle] = version
-                    UserDefaults.standard.set(known, forKey: "MarginDockDeclined")
-                }
-                Diagnostics.note("host: single-Space placement selected\(engine.groupOperations?.dockTile != nil ? ", fresh documents admitted by the Dock's add-tile" : "")")
+                Diagnostics.note("host: single-Space placement selected\(engine.groupOperations?.dockTile != nil ? ", every full-screen document admitted by the Dock's add-tile" : ", the full-screen ask (no Dock add-tile on this build)")")
             }
             if engine.options.directTiles && ProcessInfo.processInfo.environment["MARGIN_OBSERVE_PRESENTATIONS"] == "1" {
                 engine.presentations = HostPresentations.Window()

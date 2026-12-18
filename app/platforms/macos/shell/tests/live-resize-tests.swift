@@ -431,8 +431,9 @@ func liveResizeTests() {
         let (w, e, _) = world()
         _ = open(e, textEdit)
         let edit = window(w, "com.apple.TextEdit")
-        let dead: UInt64 = 8001, alive: UInt64 = 8002, theirs: UInt64 = 8003, shown: UInt64 = 8004, empty: UInt64 = 8005
-        w.tiles[dead] = [8101]
+        let dead: UInt64 = 8001, alive: UInt64 = 8002, theirs: UInt64 = 8003, shown: UInt64 = 8004, empty: UInt64 = 8005, held: UInt64 = 8006
+        w.tiles[dead] = []
+        w.tiles[held] = [8101]
         w.tileWindow[8101] = 99101
         w.placeholders.insert(8101)
         w.tiles[alive] = [8201]
@@ -450,8 +451,10 @@ func liveResizeTests() {
         let m = w.calls.count
         _ = hostRun { await again.recover(); return true }
         let after = Array(w.calls[m...])
-        check("dead Spaces (27.3): the leftovers with no live window, not shown, go to the helper in one run and are gone",
+        check("dead Spaces (27.3): the empty leftovers, not shown, go to the helper in one run and are gone",
               after.contains("sweep \(dead),\(empty)") && w.tiles[dead] == nil && w.tiles[empty] == nil, "\(after)")
+        check("dead Spaces (27.3): one holding a closed window's placeholder tile is left alone (taken over, it stays listed)",
+              w.tiles[held] != nil && !after.contains { $0.hasPrefix("sweep") && $0.contains("\(held)") }, "\(after)")
         check("dead Spaces (27.3): no destroy or tile destroy is sent, and the shown one, a live window's and the person's own are kept",
               !after.contains { $0.hasPrefix("destroy") } && w.tiles[alive] != nil && w.tiles[theirs] != nil && w.tiles[shown] != nil
               && !after.contains { $0.hasPrefix("current") }, "\(after)")
@@ -459,8 +462,7 @@ func liveResizeTests() {
     do {
         let (w, _, _) = world()
         let dead: UInt64 = 8001
-        w.tiles[dead] = [8101]
-        w.tileWindow[8101] = 99101
+        w.tiles[dead] = []
         let clean = HostEngine(system: w, marker: nil, pid: 2)
         clean.options.privateRetire = 0
         _ = hostRun { await clean.sweepAtLaunch(); return true }
@@ -472,8 +474,7 @@ func liveResizeTests() {
     do {
         let (w, _, _) = world()
         let dead: UInt64 = 8001
-        w.tiles[dead] = [8101]
-        w.tileWindow[8101] = 99101
+        w.tiles[dead] = []
         w.fail.insert("sweep")
         let again = HostEngine(system: w, marker: nil, pid: 2)
         again.options.privateRetire = 0

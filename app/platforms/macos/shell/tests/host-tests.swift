@@ -3457,17 +3457,24 @@ func hostTests() {
               "\(results) asks \(asks) docks \(docks) left \(left) spaces \(spaces) \(w.calls.suffix(14))")
         hostRun { await e.quitAll() }
     }
-    // Refused by the Dock (nothing changed yet): the old way, its own ask and Space, as before.
+    // Refused by the Dock (nothing changed yet): asked again for a moment (its `switching`), then window mode, never its
+    // own ask or a Space of its own (decisions/2026-12-18-dock-tiles-only.md); the Dock again at its next selection.
     do {
         let (w, e) = groupedWorld(dock: true)
         w.fail.insert("dock")
         let result = open(e, textEdit)
         let n = window(w, "com.apple.TextEdit")
-        check("refused by the Dock: admitted the old way, its own ask",
-              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
-              w.calls.contains("fullScreen true \(n)") && w.calls.contains { $0.hasPrefix("dockTile ") } &&
+        let docks = w.calls.filter { $0.hasPrefix("dockTile ") }.count
+        check("refused by the Dock: asked again a moment, then window mode, never its own ask",
+              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct == nil &&
+              !w.calls.contains("fullScreen true \(n)") && docks > 1 &&
               w.tiles.keys.filter { $0 != FakeHostWorld.marginSpace }.isEmpty && !w.frozen,
-              "\(String(describing: result)) \(w.calls.suffix(14))")
+              "\(String(describing: result)) docks \(docks) \(w.calls.suffix(14))")
+        w.fail.remove("dock")
+        _ = open(e, notes)
+        _ = open(e, textEdit)
+        check("… the Dock taking it again: admitted at its next selection", e.hosts[textEdit.id]?.direct != nil &&
+              !w.calls.contains("fullScreen true \(n)"), "\(w.calls.suffix(14))")
         hostRun { await e.quitAll() }
     }
     // Its window's Space read a moment late: read again, then admitted.
@@ -3497,9 +3504,9 @@ func hostTests() {
               w.current == FakeHostWorld.marginSpace && !w.frozen, "\(String(describing: result)) \(w.calls.suffix(12))")
         hostRun { await e.quitAll() }
     }
-    // An app that leaves the Dock's tile itself as it's placed, back on its Desktop with that Desktop current (VS Code,
-    // the real Mac 2026-12-17 22:58:38): Margin's Space current again, the old way in the same open; the old way first
-    // for that app for the rest of the session.
+    // An app that leaves the Dock's tile itself as it's placed, back on its Desktop with that Desktop current: Margin's
+    // Space current again, its window let settle, asked of the Dock once more in the same open: placed, never its own
+    // ask (decisions/2026-12-18-dock-tiles-only.md).
     do {
         let (w, e) = groupedWorld(dock: true)
         var left = false
@@ -3517,16 +3524,271 @@ func hostTests() {
         let first = open(e, textEdit)
         w.onClock = nil
         let n = window(w, "com.apple.TextEdit")
-        check("an app that leaves the Dock's tile: the old way in the same open, placed",
+        check("an app that leaves the Dock's tile: asked of the Dock again in the same open, placed, never its own ask",
               left && first == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
-              w.calls.contains("fullScreen true \(n)") && w.current == FakeHostWorld.marginSpace && !w.frozen,
+              !w.calls.contains("fullScreen true \(n)") && w.calls.filter { $0.hasPrefix("dockTile ") }.count == 2 &&
+              w.current == FakeHostWorld.marginSpace && w.tiles[FakeHostWorld.marginSpace]?.count == 2 && !w.frozen,
               "\(String(describing: first)) \(w.calls.suffix(16))")
-        hostRun { await e.close(textEdit.id) }
-        let docksBefore = w.calls.filter { $0.hasPrefix("dockTile ") }.count
-        _ = open(e, textEdit)
-        check("… and the old way first for that app afterwards", w.calls.filter { $0.hasPrefix("dockTile ") }.count == docksBefore,
+        hostRun { await e.quitAll() }
+        check("… and given back at the quit", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
+    }
+    // Its activation makes its Desktop current again and again (VS Code, docked, every open on the real Mac 2026-12-17:
+    // mid-fit, and just after it): Margin's Space made current again each time (three at most), the document placed,
+    // a member, and no tile in Margin's Space the group doesn't count.
+    for times in [2, 3] {
+        let (w, e) = groupedWorld(dock: true)
+        var switched = 0
+        w.onClock = { [unowned w] in
+            guard switched < times, (w.tiles[FakeHostWorld.marginSpace]?.count ?? 0) >= 2, w.current == FakeHostWorld.marginSpace else { return }
+            switched += 1
+            w.current = FakeHostWorld.desktop
+        }
+        let result = open(e, textEdit)
+        w.onClock = nil
+        let n = window(w, "com.apple.TextEdit")
+        check("docked, its Desktop made current \(times) times by its own activation: Margin's Space current again, placed, counted",
+              switched == times && result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
+              w.current == FakeHostWorld.marginSpace && w.spaces(window: n) == [FakeHostWorld.marginSpace] &&
+              w.tiles[FakeHostWorld.marginSpace]?.count == 2 && !w.calls.contains { $0.hasPrefix("fullScreen true") } && !w.frozen,
+              "\(String(describing: result)) switched \(switched) \(w.calls.suffix(12))")
+        _ = open(e, notes)
+        check("… and the next app admitted beside it", e.hosts[notes.id]?.direct != nil && w.tiles[FakeHostWorld.marginSpace]?.count == 3,
               "\(w.calls.suffix(10))")
         hostRun { await e.quitAll() }
+        check("… and both given back at the quit", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
+    }
+    // A freshly launched app's own activation makes its Desktop current before the Dock's ask, or while the companion is
+    // made (the real Mac 2026-12-18 00:40:44: Music, the App Store, Freeform and Games, each then in window mode): Margin's
+    // Space made current again under the cover, the document admitted all the same.
+    for when in ["before the Dock's ask", "as its companion is made"] {
+        let (w, e) = groupedWorld(dock: true)
+        _ = open(e, textEdit)
+        var switched = 0
+        if when == "before the Dock's ask" {
+            // (As it launches: its window's Desktop made current by its activation.)
+            w.onCall = { [unowned w] call in
+                guard switched == 0, call == "launch com.apple.Notes" else { return }
+                switched += 1
+                w.current = FakeHostWorld.desktop
+            }
+        } else if let ops = e.groupOperations {
+            // (Just as the companion's Space comes.)
+            var o = ops
+            o = .init(capacity: ops.capacity, position: ops.position, detach: ops.detach, companion: { [unowned w] shell, source in
+                let made = ops.companion(shell, source)
+                if source == nil, switched == 0 { switched += 1; w.current = FakeHostWorld.desktop }
+                return made
+            }, identity: ops.identity, hit: ops.hit, dockTile: ops.dockTile)
+            e.groupOperations = o
+        }
+        let result = open(e, notes)
+        w.onCall = nil
+        check("docked, its Desktop made current \(when): Margin's Space current again, admitted beside the first",
+              switched == 1 && result == .shown(notes.id, placed: true) && e.hosts[notes.id]?.direct != nil &&
+              w.current == FakeHostWorld.marginSpace && w.tiles[FakeHostWorld.marginSpace]?.count == 3 &&
+              !w.calls.contains { $0.hasPrefix("fullScreen true") } && !w.frozen,
+              "\(String(describing: result)) switched \(switched) \(w.calls.suffix(14))")
+        hostRun { await e.quitAll() }
+        check("… and both given back at the quit (\(when))", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
+    }
+    // Its Desktop current without end, and its tile's move back refused: kept a member in Margin's Space, never a tile
+    // the group doesn't count (VS Code, 2026-12-17 23:07:48: that stray tile failed every later open and the quit).
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        var placedOnce = false
+        w.onClock = { [unowned w] in
+            guard (w.tiles[FakeHostWorld.marginSpace]?.count ?? 0) >= 2 else { return }
+            placedOnce = true
+            w.moveRefused = true
+            if w.current == FakeHostWorld.marginSpace { w.current = FakeHostWorld.desktop }
+        }
+        let result = open(e, textEdit)
+        w.onClock = nil
+        w.moveRefused = false
+        w.current = FakeHostWorld.marginSpace
+        let host = e.hosts[textEdit.id]
+        check("docked, never fitted and its move back refused: kept a member, no stray tile",
+              placedOnce && result == .shown(textEdit.id, placed: true) && host?.direct != nil &&
+              w.tiles[FakeHostWorld.marginSpace]?.count == 2 && !w.calls.contains { $0.hasPrefix("fullScreen true") },
+              "\(String(describing: result)) tiles \(w.tiles[FakeHostWorld.marginSpace] ?? []) \(w.calls.suffix(14))")
+        _ = open(e, notes)
+        check("… the next app still admitted into the group", e.hosts[notes.id]?.direct != nil, "\(w.calls.suffix(10))")
+        hostRun { await e.quitAll() }
+        check("… and both given back at the quit", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
+    }
+    // A member's app quit by the person, or its window closed by its app: out of the group at once. With three tiles or
+    // more its tile stays in Margin's Space as a placeholder (the real Mac 2026-12-17 23:50:44, Notes; on 27.3 nothing
+    // removes it, and one moved out leaves a Space no sweep removes, 2026-12-18): kept there, counted, never moved. The
+    // next app admitted beside it, and every other member given back at the quit (the real Mac 2026-12-17 22:13: Music
+    // and Games quit from the Dock, then every open in window mode and five refusals at Margin's quit).
+    for how in ["its app quit", "its window closed"] {
+        let (w, e) = groupedWorld(dock: true)
+        w.installed.insert("test.margin.third")
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        let p = pid(w, "com.apple.Notes"), n = window(w, "com.apple.Notes")
+        guard let tile = w.tiles[FakeHostWorld.marginSpace]?.first(where: { w.tileWindow[$0] == n }) else {
+            check("a member gone: fixture (\(how))", false, "\(w.tiles)")
+            continue
+        }
+        let before = w.calls.count
+        if how == "its app quit" {
+            var events: [HostEvent] = []
+            e.onEvent = { events.append($0) }
+            w.quitNow(p)
+            // (A window of no running app's in its place; a destroy of it is rejected on 27.3.)
+            w.tileWindow[tile] = w.nextWindow
+            w.nextWindow += 1
+            w.placeholders.insert(tile)
+            w.fail.insert("destroy")
+            // (macOS makes the parked TextEdit the front app as Notes goes, heard before Notes' quit: the real Mac
+            // 2026-12-18 00:14:35, Reminders.)
+            let other = pid(w, "com.apple.TextEdit")
+            w.front = other
+            e.frontChanged(other)
+            e.poll()
+            for _ in 0..<3 { _ = hostRun { await e.repairCutOrder(0) } }
+            e.onEvent = nil
+            check("a member gone (its app quit): the parked app macOS makes the front one not taken for the person's open",
+                  !events.contains(.broughtForward(textEdit.id)) && e.hosts[textEdit.id]?.direct != nil &&
+                      !w.calls.contains("fullScreen false \(window(w, "com.apple.TextEdit"))"),
+                  "\(events) \(w.calls.dropFirst(before).suffix(10))")
+        } else {
+            // (Its item closed after the grace.)
+            var events: [HostEvent] = []
+            e.onEvent = { events.append($0) }
+            w.closeWindow(n)
+            w.tileWindow[tile] = w.nextWindow
+            w.nextWindow += 1
+            w.placeholders.insert(tile)
+            e.poll()
+            e.poll()
+            w.clock += HostReconciler.goneGrace + 0.1
+            e.poll()
+            let until = Date().addingTimeInterval(5)
+            repeat { _ = hostRun { await e.activateShown(at: nil); return true } } while !events.contains(.windowClosed(notes.id)) && Date() < until
+            e.onEvent = nil
+        }
+        w.clock += 1
+        e.poll()
+        _ = hostRun { await e.activateShown(at: nil); return true }
+        check("a member gone (\(how)): its placeholder tile kept in Margin's Space, never moved out, no Space made",
+              w.tiles[FakeHostWorld.marginSpace]?.contains(tile) == true && w.ownerlessFullScreenSpaces() == [] &&
+                  !w.calls.dropFirst(before).contains { $0.hasPrefix("moveTile \(tile) ") || $0.hasPrefix("companion") },
+              "tiles \(w.tiles) \(w.calls.dropFirst(before).suffix(10))")
+        let third = HostTarget.app("test.margin.third")
+        let result = open(e, third)
+        check("a member gone (\(how)): out of the group, the next app admitted beside its placeholder",
+              e.hosts[notes.id] == nil && result == .shown(third.id, placed: true) && e.hosts[third.id]?.direct != nil &&
+              e.hosts[textEdit.id]?.direct != nil && w.tiles[FakeHostWorld.marginSpace]?.count == 4 &&
+              w.tiles[FakeHostWorld.marginSpace]?.contains(tile) == true,
+              "\(String(describing: result)) tiles \(w.tiles[FakeHostWorld.marginSpace] ?? []) \(w.calls.suffix(14))")
+        _ = open(e, textEdit)
+        check("a member gone (\(how)): the others still switched between", e.shown == textEdit.id && e.hosts[textEdit.id]?.phase == .shown,
+              "\(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+        check("a member gone (\(how)): every other given back at the quit, only the placeholder left with Margin's base",
+              w.listsMarginOnly && w.ownerlessFullScreenSpaces() == [] && !w.frozen &&
+              w.running(bundleId: "com.apple.TextEdit").isEmpty && w.running(bundleId: "test.margin.third").isEmpty,
+              "\(w.tiles) \(w.calls.suffix(16))")
+    }
+    // A parked member's window closed by its app, still listed by the window server (off screen, in no Space), its tile
+    // holding a placeholder (the real Mac 2026-12-18 00:55, TextEdit): its item closed at the next poll, its tile kept as
+    // a placeholder, the group whole for the next open, everything else given back at the quit.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        w.installed.insert("test.margin.third")
+        w.keepsClosed.insert("com.apple.TextEdit")
+        w.onDestroyed = { pid, n in e.observer.heard(pid: pid, .destroyed, n) } // (Accessibility's destroyed, as on the real Mac)
+        _ = open(e, textEdit)
+        _ = open(e, notes) // (TextEdit parked)
+        let n = window(w, "com.apple.TextEdit")
+        let tile = w.tiles[FakeHostWorld.marginSpace]?.first { w.tileWindow[$0] == n }
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        w.closeWindow(n)
+        for _ in 0..<3 { e.poll(); w.clock += 0.2 }
+        e.onEvent = nil
+        check("a parked member's window closed, still listed: its item closed, its tile kept as a placeholder",
+              events.contains(.windowClosed(textEdit.id)) && e.hosts[textEdit.id] == nil && tile != nil &&
+                  w.tiles[FakeHostWorld.marginSpace]?.contains(tile ?? 0) == true,
+              "\(events) tiles \(w.tiles[FakeHostWorld.marginSpace] ?? []) \(w.calls.suffix(8))")
+        let result = open(e, .app("test.margin.third"))
+        check("… the next app admitted beside it", result == .shown(HostTarget.app("test.margin.third").id, placed: true) &&
+                  e.hosts[HostTarget.app("test.margin.third").id]?.direct != nil && w.tiles[FakeHostWorld.marginSpace]?.count == 4,
+              "\(String(describing: result)) \(w.calls.suffix(10))")
+        hostRun { await e.quitAll() }
+        check("… and the others given back at the quit", w.listsMarginOnly && w.ownerlessFullScreenSpaces() == [] && !w.frozen &&
+                  w.running(bundleId: "com.apple.Notes").isEmpty && w.running(bundleId: "test.margin.third").isEmpty,
+              "\(w.calls.suffix(14))")
+    }
+    // The only member's app quit: a pair's tile, which macOS removes at once (the lab, 2026-12-18): the placeholder
+    // forgotten as it goes, the group restored, the next app admitted as the first again.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        _ = open(e, notes)
+        let p = pid(w, "com.apple.Notes"), n = window(w, "com.apple.Notes")
+        if let tile = w.tiles[FakeHostWorld.marginSpace]?.first(where: { w.tileWindow[$0] == n }) {
+            w.quitNow(p)
+            w.tileWindow[tile] = w.nextWindow
+            w.nextWindow += 1
+            w.placeholders.insert(tile)
+            e.poll()
+            // (Gone a moment later.)
+            w.tiles[FakeHostWorld.marginSpace]?.removeAll { $0 == tile }
+            w.placeholders.remove(tile)
+            w.clock += 0.5
+            e.poll()
+            _ = hostRun { await e.activateShown(at: nil); return true }
+            e.poll()
+        }
+        let result = open(e, textEdit)
+        check("a pair's member gone: its tile gone with it, the group restored, the next app admitted as the first",
+              e.hosts[notes.id] == nil && result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
+              w.tiles[FakeHostWorld.marginSpace]?.count == 2,
+              "\(String(describing: result)) tiles \(w.tiles[FakeHostWorld.marginSpace] ?? []) \(w.calls.suffix(14))")
+        hostRun { await e.quitAll() }
+        check("… and given back at the quit", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
+    }
+    // Margin's quit with a group of three: the first two moved out into spares one after another, then their exits from
+    // full screen asked at once, beside the last one's own return; everything given back, nothing left over (one after
+    // another, each waiting on its own exit, ten took 11 s on the real Mac 2026-12-17 23:56:30).
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        w.installed.insert("test.margin.third")
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        _ = open(e, .app("test.margin.third"))
+        let before = w.calls.count
+        let t0 = w.clock
+        hostRun { await e.quitAll() }
+        let quitCalls = Array(w.calls[before...])
+        let moves = quitCalls.indices.filter { quitCalls[$0].hasPrefix("moveTile ") }
+        let exits = quitCalls.indices.filter { quitCalls[$0].hasPrefix("fullScreen false") }
+        check("Margin's quit with a group of three: two moved out first, their exits asked at once, all given back",
+              moves.count >= 2 && exits.count >= 2 && moves[1] < exits[0] && clean(w) && w.apps.isEmpty,
+              "took \(w.clock - t0) \(quitCalls)")
+    }
+    // At the quit, a member's question state unread once just after its companion closed (Accessibility busy as its Space
+    // changed): read again, then out of full screen and given back (the real Mac 2026-12-17 20:36:22: the App Store,
+    // Music, Freeform and Warp each left full screen, "question unread").
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        let n = window(w, "com.apple.Notes") // (the one returned by a spare: the other is the final pair's)
+        var missed = 0
+        w.unreadablePrompt = { number in
+            // (Unread once, in the spare Space its return took it to: just after its companion closed.)
+            guard number == n, missed < 1, w.wins[n]?.fullScreen == true, let at = w.wins[n]?.spaces, at != [FakeHostWorld.marginSpace],
+                  w.tiles[at.first ?? 0]?.count == 1 else { return false }
+            missed += 1
+            return true
+        }
+        hostRun { await e.quitAll() }
+        w.unreadablePrompt = nil
+        check("at the quit, a question state unread once after its companion closed: read again, given back",
+              missed == 1 && clean(w) && w.apps.isEmpty, "missed \(missed) \(w.calls.suffix(16))")
     }
     // Under the cover in its own Space over the transitions (CoverSpace.swift), no freeze is taken: the cover holds the
     // screen, Margin's live page moving on it. A cover that's only a panel: the freeze as before.
