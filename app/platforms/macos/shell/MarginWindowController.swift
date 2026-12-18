@@ -2387,14 +2387,21 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         Diagnostics.note("Margin's window \(id): its page lent to the screen's cover (at \(Int(at.minX)),\(Int(at.minY)) \(Int(at.width))×\(Int(at.height)))")
         return true
     }
-    // Its page back in its window from the cover, at its size, on top as it was. Nothing if it isn't lent.
-    func pageBack(_ why: String) {
-        guard pageLent else { return }
+    // Its page back in its window from the cover, at its size, on top as it was. Nothing if it isn't lent. Its state
+    // pushed again with a number: the answer says whether the page has drawn it in its window since (nil: no wait).
+    @discardableResult
+    func pageBack(_ why: String) -> (() -> Bool)? {
+        guard pageLent else { return nil }
         pageLent = false
-        guard !isClosed, let content = panel.contentView else { webView.removeFromSuperview(); return }
+        guard !isClosed, let content = panel.contentView else { webView.removeFromSuperview(); return nil }
         webView.frame = content.bounds
         content.addSubview(webView)
         Diagnostics.note("Margin's window \(id): its page back in its window from the screen's cover (\(why))")
+        let before = core.drawnMark
+        pushLayout(pageStateJSON)
+        let mark = core.drawnMark
+        guard mark > before else { return nil }
+        return { [weak self] in self.map { $0.isClosed || $0.core.drawnThrough(mark) } ?? true }
     }
     func windowDidMove(_ notification: Notification) { if panel.frame != interfaceFrame { panel.setFrame(interfaceFrame, display: false) }; updatePage() }
     func windowWillEnterFullScreen(_ notification: Notification) {

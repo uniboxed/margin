@@ -267,6 +267,9 @@ final class HostEngine {
         // a tile change out again. Off: Margin's window and the first hosted one take those re-layouts (the old way).
         var anchors = true
         var tileMoveWait = 1.0
+        // A launch's screen cover (Margin's live page on it) held for its first window this long at most: VS Code's came
+        // 4.1 s into its launch, after the 2 s the cover had, and was seen on Margin's Space (the real screen, 2026-12-17).
+        var launchCoverWait = 6.0
         var tileWait = 0.3
         var tileLimitWait = 0.5
         var tileEvery = 0.002
@@ -4189,12 +4192,28 @@ final class HostEngine {
                 if born, bornBefore?.contains(now) == true || sys.spaceType(now) == ManagedSpace.desktopType { return } // (the person's)
                 if sys.setCurrentSpace(marginSpace) { undone += 1 }
             }
+            // Its new window comes on Margin's Space as a normal window, or in a full-screen Space of its own, before
+            // Margin takes it in: covered from the ask, Margin's live page on the cover (the real screen, 2026-12-17:
+            // Safari's window seen whole on Margin's Space for 0.2 s before the entry's cover went up).
+            // A question Safari puts up meanwhile is never under it (read every half second, and before its own wait).
+            var safariCovered = options.processPlacement && options.directTiles && groupOperations != nil && !preparing &&
+                !quitting && destination == .fullScreen(marginSpace) && !sys.screenAway() &&
+                sys.currentSpace(onDisplayOf: marginSpace) == marginSpace && holdCover()
+            var safariAskRead = sys.now()
+            func uncoverSafari() { if safariCovered { safariCovered = false; releaseCover() } }
+            func uncoverSafariIfAsking() async {
+                guard safariCovered else { return }
+                safariAskRead = sys.now()
+                if await sys.asking(pid: app.pid, window: 0) == true { uncoverSafari() }
+            }
+            defer { uncoverSafari() }
             // (The window asked for now is Margin's own: never parked as one Safari ordered in at its start.)
             stopHidingStartup(bundleId: bundle)
             // (A card's or a pane's window: asked for in its role, kept apart from the profile's main one.)
             let ask: ((String?) async -> HostSafariWindow?)? = role == .main ? requestSafariWindow : requestRoleWindow.map { r in { await r($0, role) } }
             guard let request = ask, let asked = await request(profile) else {
                 releaseFreeze(bornFrozen)
+                uncoverSafari()
                 if firstSafari, let failure = await safariStartupQuestion(app, id: id) { return failure }
                 if startedNow { await quitApp(app.pid, bundle: bundle) }
                 // (Given up because another item was picked meanwhile (the session's "given up (no longer wanted)"): the
@@ -4214,6 +4233,7 @@ final class HostEngine {
             var checkedAX = false
             _ = await wait(options.windowWait, every: born ? options.memberEvery : options.every) {
                 keepMarginCurrent()
+                if safariCovered, self.sys.now() - safariAskRead >= 0.5 { await uncoverSafariIfAsking() }
                 (number, seen) = self.newSafariWindow(pid: app.pid, before: before, near: asked.bounds)
                 if number == nil, seen == 0, firstSafari, !checkedAX,
                    self.sys.now() - requestedAt >= self.options.memberWait, let bounds = asked.bounds {
@@ -4226,6 +4246,7 @@ final class HostEngine {
             if undone > 0 { times.append("\(undone) Space change\(undone == 1 ? "" : "s") undone\(bornFrozen ? " under the freeze" : "")") }
             // Also cover a question raised by making the window itself. An
             // unanswered dialog keeps its parent, even if no document was found.
+            await uncoverSafariIfAsking()
             if firstSafari, let failure = await safariStartupQuestion(app, id: id) {
                 emit(.releasedSafariWindow(profile, role, asked.id))
                 return failure
@@ -4287,10 +4308,11 @@ final class HostEngine {
         // full-screen window makes its own Space at once, and macOS slides
         // there before the window is even listed (GitHub Desktop, the real
         // screen, 2026-12-17 18:43: covered at 0.9 s, its slide seen first).
-        // Held to the reopen gate with no window, `tileMoveWait` past the
-        // first one. Drop it before a question, a long wait or any failure.
+        // Held for the first window (`launchCoverWait` at most), then
+        // `tileMoveWait` past it; Margin's live page on it, the theme's
+        // loader moving. Dropped before a question or any failure.
         var covered = false, triedCover = false, coverSawWindow = false
-        var coverUntil = 0.0
+        var coverUntil = 0.0, coverAskRead = 0.0
         func uncoverLaunch() {
             if covered { releaseCover(); covered = false }
         }
@@ -4306,12 +4328,17 @@ final class HostEngine {
                !sys.screenAway(), sys.currentSpace(onDisplayOf: marginSpace) == marginSpace,
                app.identifies(launched[pid]), app.identifies(sys.app(pid: pid)) {
                 triedCover = true
-                coverUntil = sys.now() + options.reopenAfter + options.unhideWait
+                coverUntil = sys.now() + options.launchCoverWait
                 covered = holdCover()
             }
             if covered, !coverSawWindow, !candidates.isEmpty {
                 coverSawWindow = true
                 coverUntil = max(coverUntil, sys.now() + options.tileMoveWait)
+            }
+            // (A question the launching app puts up is never under the cover: read every half second while it's up.)
+            if covered, sys.now() - coverAskRead >= 0.5 {
+                coverAskRead = sys.now()
+                if await sys.asking(pid: pid, window: 0) == true { uncoverLaunch() }
             }
             if covered, sys.now() > coverUntil || sys.screenAway() {
                 uncoverLaunch()
@@ -4359,7 +4386,7 @@ final class HostEngine {
                         facts["reopened"] = false
                         continue
                     }
-                    uncoverLaunch()
+                    // (The cover kept through a reopen: it's dropped before a question, below, not before the ask.)
                     // Some hidden launches create nothing before their first activation. Reuse
                     // the existing no-window gate. Only the active selection may take focus.
                     if startedNow, isApp, candidates.isEmpty, serverSeenAt == nil {
@@ -4381,15 +4408,18 @@ final class HostEngine {
                             // sliding into Margin (the real screen, 2026-12-17 18:18). Covered from the ask, Margin's
                             // picture held over every Space until it's placed, as a staged launch's window is; let go
                             // as that one is, or in twice its time if no window comes.)
-                            var coveredAsk = false
-                            if !covered, groupOperations != nil, options.processPlacement, options.directTiles,
+                            if groupOperations != nil, options.processPlacement, options.directTiles,
                                destination == .fullScreen(marginSpace), app.identifies(launched[pid]) {
-                                triedCover = true
-                                coverSawWindow = false
-                                coverUntil = sys.now() + options.tileMoveWait * 2
-                                covered = holdCover()
-                                coveredAsk = covered
+                                if !covered {
+                                    triedCover = true
+                                    coverSawWindow = false
+                                    coverUntil = sys.now() + options.launchCoverWait
+                                    covered = holdCover()
+                                } else {
+                                    coverUntil = max(coverUntil, sys.now() + options.tileMoveWait * 2)
+                                }
                             }
+                            let coveredAsk = covered
                             _ = await sys.frontmost(pid: pid)
                             Diagnostics.note("host: \(id): no window at first reopen, requested activation\(coveredAsk ? " (the screen covered)" : "")")
                         }
@@ -4398,6 +4428,7 @@ final class HostEngine {
                             // One bounded wait, with no repeated window-server scans or reopens.
                             if current, !waitedForAnswer {
                                 waitedForAnswer = true
+                                uncoverLaunch()
                                 await presentStartupQuestion(app)
                                 core.acquireEnd(run)
                                 if await answeredStartupQuestion(app) {
@@ -4445,6 +4476,8 @@ final class HostEngine {
                 }
             }
         }
+        // (Its search over with a question up, the question may be what it found: never under the cover.)
+        if covered, await sys.asking(pid: app.pid, window: 0) == true { uncoverLaunch() }
         // Another item picked while its window was awaited (or just as it was found): given up, nothing hosted. An app
         // Margin started for it, with nothing of it hosted, is asked to quit and not waited for (Tirth, 2026-11-20: an
         // app only passed over holds no memory), as a row's close asks it: the next open goes on at once, and an open of

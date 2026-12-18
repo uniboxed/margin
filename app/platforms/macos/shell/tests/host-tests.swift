@@ -2607,8 +2607,9 @@ func hostTests() {
         if state == "restored" { hostRun { await e.quitAll() } }
     }
     // GitHub Desktop (the real screen, 2026-12-17 18:43): a staged launch restored its window into a full-screen Space
-    // of its own 0.9 s in, and macOS slid there before the window was listed. Covered from the launch.
-    for restores in [true, false] {
+    // of its own 0.9 s in, and macOS slid there before the window was listed. Covered from the launch. VS Code's came
+    // 4.1 s in, past the 2 s its cover had then: held for the first window now, through the reopen and its activation.
+    for (restores, after) in [(true, 0.8), (false, 0.8), (true, 4.0)] {
         let (w, e) = groupedWorld()
         let bundle = "com.apple.TextEdit"
         w.stagedBundles.insert(bundle)
@@ -2618,7 +2619,7 @@ func hostTests() {
         var launchedPid: pid_t = 0, launchedAt = 0.0, coveredAtWindow = false, made = 0
         w.onLaunch = { [unowned w] pid in launchedPid = pid; launchedAt = w.clock }
         w.onClock = { [unowned w] in
-            guard launchedPid != 0, made == 0, w.clock - launchedAt >= 0.8 else { return }
+            guard launchedPid != 0, made == 0, w.clock - launchedAt >= after else { return }
             coveredAtWindow = covers == [true]
             made = w.nextWindow
             w.nextWindow += 1
@@ -2635,10 +2636,37 @@ func hostTests() {
         }
         let result = open(e, textEdit)
         w.onClock = nil
-        check("a staged launch is covered from its launch, before its first window (restores into its own Space: \(restores))",
+        check("a staged launch is covered from its launch, before its first window (restores into its own Space: \(restores), its window \(after) s in)",
               coveredAtWindow && made > 0 && e.shown == textEdit.id && covers == [true, false] && !w.frozen &&
               w.calls.filter { $0 == "launch \(bundle)" }.count == 1,
               "\(String(describing: result)) \(covers) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    // A question the launching app puts up under the launch's cover: the cover let go within half a second.
+    do {
+        let (w, e) = groupedWorld()
+        w.stagedBundles.insert("com.apple.TextEdit")
+        w.launchWindows = 0
+        var covers: [Bool] = [], downAt: Double?, askedAt: Double?
+        e.screenCover = { [unowned w] on in covers.append(on); if !on { downAt = w.clock }; return on }
+        var launchedPid: pid_t = 0, launchedAt = 0.0, asked = false
+        w.onLaunch = { [unowned w] pid in launchedPid = pid; launchedAt = w.clock }
+        w.onClock = { [unowned w] in
+            guard launchedPid != 0 else { return }
+            if !asked, w.clock - launchedAt >= 0.3 {
+                asked = true
+                askedAt = w.clock
+                let q = w.question(pid: launchedPid, over: 0, role: "AXDialog")
+                w.layers[q.0] = Int(CGWindowLevelForKey(.modalPanelWindow))
+                w.appModal[launchedPid] = q.1
+            }
+            if w.clock - launchedAt >= 1.5, let q = w.lastQuestion { w.unask(pid: launchedPid, q); w.onClock = nil }
+        }
+        _ = open(e, textEdit)
+        w.onClock = nil
+        check("a question put up under a launch's cover: the cover let go within half a second",
+              asked && covers == [true, false] && (downAt ?? 99) - (askedAt ?? 0) <= 0.6,
+              "\(covers) asked \(String(describing: askedAt)) down \(String(describing: downAt)) \(w.calls.suffix(10))")
         hostRun { await e.quitAll() }
     }
     // Music (the real screen, 2026-12-17 18:18): launched with no window, activated, it restored its window into a
@@ -4072,6 +4100,37 @@ func hostTests() {
         }
         withExtendedLifetime(copy) {}
     }
+    // Margin's Space, the ask covered: a question Safari puts up while it makes the window is never under the cover.
+    do {
+        let (w, e, _) = groupedTriple()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, safariIdentifier) }
+        copy.wire(e)
+        var up = false, covers: [Bool] = [], askedAt: Double?, upAsked = 0
+        e.screenCover = { on in covers.append(on); up = on; return on }
+        e.requestSafariWindow = { [unowned w] profile in
+            let request = copy.request(profile)
+            let p = pid(w, safariIdentifier)
+            let q = w.question(pid: p, over: 0, role: "AXDialog")
+            w.layers[q.0] = Int(CGWindowLevelForKey(.modalPanelWindow))
+            w.appModal[p] = q.1
+            askedAt = w.clock
+            w.onClock = { [unowned w] in
+                guard let at = askedAt else { return }
+                if up, w.clock - at > 0.6 { upAsked += 1 }
+                if w.clock - at >= 1.5 { w.onClock = nil; w.unask(pid: p, q) }
+            }
+            return request
+        }
+        let target = HostTarget.safariWindow(nil)
+        let result = open(e, target)
+        w.onClock = nil
+        check("a question Safari puts up as its window is asked: the open left for the person to answer it, the cover let go at once",
+              askedAt != nil && covers == [true, false] && upAsked == 0 && result == .failed(.safariQuestion, "Safari needs an answer. Open Safari to respond, then try again."),
+              "\(String(describing: result)) \(covers) up \(upAsked) \(w.calls.suffix(10))")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
     for why in ["existing", "keys", "cancelled", "window manager", "quit"] {
         let (w, e, _) = nativePair()
         switch why {
@@ -4108,6 +4167,26 @@ func hostTests() {
             check("early Safari release preserves a takeover or question at quit",
                   w.apps[app.pid] != nil && !w.hidden.contains(app.pid))
         }
+    }
+    // A new Safari window for Margin's Space is covered from its ask (the real screen, 2026-12-17: seen whole on Margin's
+    // Space for 0.2 s before the entry's cover went up), one cover for the ask and its entry.
+    do {
+        let (w, e, _) = groupedTriple()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, safariIdentifier) }
+        copy.wire(e)
+        var up = false, covers: [Bool] = [], coveredAtAsk = false
+        e.screenCover = { on in covers.append(on); up = on; return on }
+        e.requestSafariWindow = { profile in
+            coveredAtAsk = up
+            return copy.request(profile)
+        }
+        let a = HostTarget.safariWindow(nil)
+        let result = open(e, a)
+        check("a new Safari window is covered from its ask to its placing",
+              e.shown == a.id && coveredAtAsk && covers == [true, false], "\(String(describing: result)) \(covers) \(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
     }
     do {
         let (w, e, _) = groupedTriple()

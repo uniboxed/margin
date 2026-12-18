@@ -30,10 +30,12 @@ final class ScreenCover {
     private var cap: Timer?
     private(set) var shows = 0
     // Called first as it goes (let go, or its cap): what was lent to it is given back.
-    var willHide: (() -> Void)?
+    // It returns whether the page given back has drawn in its own window again (nil: nothing to wait for).
+    var willHide: (() -> (() -> Bool)?)?
 
     // Going: its page given back, the panel out a moment later (`hide`).
-    private var closing: DispatchWorkItem?
+    private var closing: Timer?
+    private var say: ((String) -> Void)?
     var isUp: Bool { panel != nil && closing == nil }
     // Its view, while it's up: a lent page goes in it.
     var view: NSView? { panel?.contentView }
@@ -43,7 +45,8 @@ final class ScreenCover {
     // Up over `window`'s frame, from its picture now: whether it's up (why not said).
     func show(over window: NSWindow, say: @escaping (String) -> Void) -> Bool {
         // (Asked again while going: kept up, the going called off; its page is lent to it again.)
-        if let c = closing { c.cancel(); closing = nil; armCap(say); return true }
+        self.say = say
+        if let c = closing { c.invalidate(); closing = nil; armCap(say); return true }
         if panel != nil { return true }
         let t0 = CACurrentMediaTime()
         guard let (picture, count) = ScreenCover.picture(over: window) else { say("screen cover: no picture of Margin's windows"); return false }
@@ -52,9 +55,12 @@ final class ScreenCover {
         let p = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)))
         p.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
-        p.isOpaque = true
+        // (Not opaque to the window server, opaque as it's drawn: the picture fills it. An opaque one occluded Margin's
+        // own panel, so WebKit didn't draw the page given back to it until the cover had gone, and the hosted app was
+        // seen whole for ~0.5 s with no sidebar over it ("layout pending on a hidden panel", the real screen, 2026-12-17).)
+        p.isOpaque = false
         p.hasShadow = false
-        p.backgroundColor = .black
+        p.backgroundColor = .clear
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
         p.animationBehavior = .none
@@ -95,31 +101,37 @@ final class ScreenCover {
         }
     }
 
-    // Let go. A page lent to it is given back first, and the panel goes `settle` later (0.05 s, a page given back):
-    // its page's window shows it again in the frames between, never a frame without it.
-    func hide(settle: TimeInterval? = nil) {
+    // Let go. A page lent to it is given back first, and the panel goes once that page has drawn in its own window
+    // (`willHide`'s answer), two frames at least and `drawnMax` at most: never a frame without it.
+    func hide() {
         cap?.invalidate()
         cap = nil
         let giveBack = willHide
         willHide = nil
-        giveBack?()
+        let drawn = giveBack?()
         guard panel != nil else { return }
-        let wait = settle ?? (giveBack == nil ? 0 : ScreenCover.settle)
-        guard wait > 0 else { return close() }
+        guard giveBack != nil else { return close() }
         guard closing == nil else { return }
-        let item = DispatchWorkItem { [weak self] in
+        let t0 = CACurrentMediaTime()
+        closing = Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.closing != nil else { return }
+                let waited = CACurrentMediaTime() - t0
+                guard waited >= ScreenCover.drawnMin, drawn?() ?? true || waited >= ScreenCover.drawnMax else { return }
+                self.lastWait = waited
+                let done = drawn?() ?? true
+                self.say?("screen cover: down, its page \(done ? "drawn in its own window" : "not drawn in its own window") in \(Int(waited * 1000)) ms")
                 self.close()
             }
         }
-        closing = item
-        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: item)
     }
-    static let settle: TimeInterval = 0.05
+    static let drawnMin: TimeInterval = 0.034
+    static let drawnMax: TimeInterval = 0.5
+    // How long the last cover waited for its page to draw in its own window (the log's).
+    private(set) var lastWait: TimeInterval?
 
     private func close() {
-        closing?.cancel()
+        closing?.invalidate()
         closing = nil
         guard let p = panel else { return }
         panel = nil
