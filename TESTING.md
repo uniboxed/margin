@@ -2,6 +2,36 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Chrome and Edge hosted on the Mac (2026-12-18)
+
+decisions/2026-12-18-mac-chromium-hosting.md, decisions/2026-12-18-browser-settings.md. Needs the person's OK: it
+installs Margin (`npm run safari` quits Margin and every app it opened) and starts and quits Chrome and Edge. Margin's
+log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
+
+**Set up:** quit Chrome and Edge. `npm run safari`. Load `dist/chromium` unpacked in each (`chrome://extensions`,
+Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again. In each, View › Always Show Toolbar
+in Full Screen: try once on, then off.
+
+- [ ] Settings › Browser: Safari, Google Chrome and Microsoft Edge listed (one not installed says so and can't be
+  chosen). Each installed Chromium browser's rows: registered ✓, Margin added and on ✓, the toolbar row as its menu
+  item is, open outside Margin ✓ (quit), linked "links when Margin opens it". Turn Margin off in Chrome: the row says
+  so (after Margin comes back in front) and Open Chrome's Extensions page opens it. Delete
+  `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: the row says not
+  registered; Register puts it back (the row turns ✓ within 3 s).
+- [ ] Choose Chrome. Open a new tab (⌘T, an address): the log says `chrome's copy linked … after it was asked`, then
+  `chrome:p…@<item>: shown`. Chrome started with no window of its own and no Dock icon; **no Chrome toolbar, tab strip
+  or address field is ever seen** over the page: at the open, on switching to another Chrome item and back, with the
+  pointer at the top edge of the screen over the page, after a reload. With Always Show Toolbar on, Settings says ✗ and
+  the toolbar shows (the known cost).
+- [ ] Navigation from Margin: back, forward (the toolbar's buttons, ⌘[ ⌘], the swipe), reload (⌘R), an address and a
+  search typed in Margin's bar, ⌘L, a link clicked, a link that opens a new tab (its own item and window), a page's
+  `window.open` popup (where it lands, and whether a toolbar shows on it: note it).
+- [ ] Margin's keys over a Chrome page: ⌘T, ⌘W, ⌘1–9, ⌘D, ⌘L; ⌘P opens Chrome's own print preview in the page.
+- [ ] Three or more Chrome items, switching between them fast: only windows move, never a tab change in one.
+- [ ] Quit Margin (Quit with Margin): Chrome, started by Margin, quits with it; with Chrome opened by hand before,
+  Margin's show says it's open outside Margin, Settings › Browser's Quit Chrome quits it, and the next show starts it.
+- [ ] The same with Edge, and back to Safari: a Safari item still opens as it did (Safari's behaviour unchanged).
+
 ## Safari launch and theme switching (2026-12-15)
 
 - [ ] With Safari closed, resume a web item. Compare the start of the full-screen slide, Safari launch,

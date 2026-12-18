@@ -179,6 +179,9 @@ final class FakeHostedLinks: HostedLinks {
     var epochs: [String: String] = [:]
     func restoredWindowIds(of profile: String) -> [Int]? { profiles.contains(profile) ? (restored[profile] ?? []) : nil }
     func linkEpoch(of profile: String) -> String? { profiles.contains(profile) ? (epochs[profile] ?? "e1") : nil }
+    // (Chrome's and Edge's copies linked now, by browser.)
+    var chromium: [String: [String]] = [:]
+    func browserProfiles(_ browser: String) -> [String] { browser == "safari" ? profiles : (chromium[browser] ?? []).sorted() }
     var picture: String? // the copy's answer to hostPicture
     var pictureDelay = 0.0 // ...this long after it's asked
     func request(profile: String, _ type: String, _ payload: JSONObject) async -> (result: JSONObject?, error: String?) {
@@ -284,7 +287,20 @@ final class StubLaunchEngine: HostedEngine {
     func activateShown(at point: CGPoint?) async {}
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? { nil }
     func target(ofWindow number: Int) -> HostTarget? { nil }
-    func launchedPid(bundleId: String) -> pid_t? { bundleId == safariIdentifier ? safariPid : nil }
+    func launchedPid(bundleId: String) -> pid_t? { bundleId == safariIdentifier ? safariPid : launchedOthers[bundleId] }
+    // (Chrome or Edge started for its copy, `HostedSession.browserLinked`: each start asked, and what it does.)
+    var launchedOthers: [String: pid_t] = [:]
+    var startsAsked: [String] = []
+    var onStart: ((String) -> Void)?
+    func start(bundleId: String) async -> HostApp? {
+        // (Safari: as before, never started by this stand-in.)
+        guard bundleId != safariIdentifier else { return nil }
+        startsAsked.append(bundleId)
+        let pid = pid_t(300 + startsAsked.count)
+        launchedOthers[bundleId] = pid
+        onStart?(bundleId)
+        return HostApp(pid: pid, bundleId: bundleId, launchedAt: 1)
+    }
 }
 
 // What Margin's windows draw over `session` (its state's text, the core's: `stateText`), read back as the page would.
@@ -610,10 +626,22 @@ func preparedBrowserTests(_ library: Library) {
     do {
         // An unsupported setting: Safari, said.
         let r = rig()
-        let lines = prepare(r, "chrome")
-        check("prepared: an unsupported default browser (chrome): Safari, said once",
+        let lines = prepare(r, "brave")
+        check("prepared: an unsupported default browser (brave): Safari, said once",
               lines.filter { $0.contains("isn't supported yet: Safari") }.count == 1, "\(lines.filter { $0.contains("browser") })")
-        check("prepared: the setting's table: safari only, by its bundle", DefaultBrowser.resolve(nil) == ("safari", safariIdentifier) && DefaultBrowser.resolve("Safari").bundleId == safariIdentifier)
+        check("prepared: the setting's table: Safari, Chrome and Edge, by their bundles",
+              DefaultBrowser.resolve(nil) == ("safari", safariIdentifier) && DefaultBrowser.resolve("Safari").bundleId == safariIdentifier
+              && DefaultBrowser.resolve("chrome") == ("chrome", "com.google.Chrome") && DefaultBrowser.resolve("edge") == ("edge", "com.microsoft.edgemac"))
+        hostRun { await r.engine.quitAll() }
+    }
+    do {
+        // Chrome or Edge chosen: nothing made ready at Margin's start (its first web item's show starts it), nothing
+        // launched, Safari never asked.
+        let r = rig()
+        let lines = prepare(r, "chrome")
+        check("prepared: Chrome chosen: nothing started or asked at Margin's start, said",
+              r.w.calls.isEmpty && r.links.types().isEmpty && lines.contains { $0.contains("chrome starts at its first web item's show") },
+              "\(r.w.calls) \(lines.filter { $0.contains("browser") })")
         hostRun { await r.engine.quitAll() }
     }
     do {
@@ -754,6 +782,32 @@ func safariWakeTests(_ library: Library) {
             await Task.yield()
         }
         return (s, links, stub, { clock.t - 100 }, { t, f in clock.due.append((100 + t, f)) })
+    }
+    // Chrome's or Edge's copy for the core's `ensureLinked { profile, browser }` (decisions/2026-12-18-mac-chromium-
+    // hosting.md): linked already, at once; not running, started by the engine and its copy waited for; open outside
+    // Margin, never started again; a copy that never links: given up after `browserLinkWait`, `why: start`.
+    do {
+        let (s, links, stub, elapsed, at) = rig(linked: [], windowsPerPress: 0)
+        links.chromium = ["chrome": ["p-c2", "p-c1"]]
+        let any = hostRun { await s.browserLinked("chrome", profile: "") }
+        let named = hostRun { await s.browserLinked("chrome", profile: "p-c2") }
+        check("chromium link: linked already: its first copy for none named, the one named, nothing started",
+              any?["linked"] as? Bool == true && any?["profile"] as? String == "p-c1" && named?["profile"] as? String == "p-c2" && stub.startsAsked.isEmpty)
+        stub.runs = false
+        let start = elapsed()
+        stub.onStart = { _ in at(start + 2) { links.chromium["edge"] = ["p-e1"] } }
+        let started = hostRun { await s.browserLinked("edge", profile: "") }
+        check("chromium link: not running: started with no window by the engine, its copy waited for and taken",
+              started?["linked"] as? Bool == true && started?["profile"] as? String == "p-e1" && stub.startsAsked == ["com.microsoft.edgemac"]
+              && elapsed() - start >= 2 && elapsed() - start < 3, "\(String(describing: started)) \(stub.startsAsked) \(elapsed() - start)")
+        let more = hostRun { await s.browserLinked("edge", profile: "p-e9") }
+        check("chromium link: a profile that never links in the Edge Margin started: not started again, given up after its wait",
+              more?["linked"] as? Bool == false && more?["why"] as? String == "start" && stub.startsAsked == ["com.microsoft.edgemac"])
+        stub.runs = true
+        let outside = hostRun { await s.browserLinked("chrome", profile: "p-c9") }
+        check("chromium link: open outside Margin with no copy linked for it: never started again, said",
+              outside?["linked"] as? Bool == false && outside?["why"] as? String == "start" && stub.startsAsked == ["com.microsoft.edgemac"]
+              && s.done.contains { $0.contains("Chrome runs, opened outside Margin") }, "\(s.done.suffix(2))")
     }
     do {
         let (s, links, stub, elapsed, _) = rig(linked: [], windowsPerPress: 0)

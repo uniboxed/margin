@@ -2754,6 +2754,33 @@ func hostTests() {
               "\(String(describing: result)), \(w.calls)")
         hostRun { await e.quitAll() }
     }
+    // Chrome's or Edge's item window (decisions/2026-12-18-mac-chromium-hosting.md): started with no window of its own
+    // (`--no-startup-window`, never AppKit's `-Key value` pairs), its window asked of its copy for that item and found
+    // by the copy's bounds, hosted as Safari's: a copy window (closed by its copy), never the Safari-only steps.
+    for browser in ["chrome", "edge"] {
+        let (w, e) = groupedWorld()
+        w.launchWindows = 0
+        let bundle = HostTarget.chromiumBundles[browser]!
+        w.installed.insert(bundle)
+        let copy = FakeSafariCopy(w) { w.running(bundleId: bundle).first?.pid }
+        copy.wire(e)
+        var asked: [(String?, String?)] = []
+        e.requestSafariWindow = { _ in asked.append(("safari", nil)); return nil }
+        e.requestBrowserWindow = { profile, item in asked.append((profile, item)); return copy.request(profile) }
+        e.safariLinked = { _ in asked.append(("safariLinked", nil)); return true }
+        let target = HostTarget.browserWindow(browser, "p-c1", "w1")
+        let result = open(e, target)
+        let host = e.hosts[target.id]
+        check("\(browser): its item's window asked of its copy, found by its bounds, hosted as a copy window",
+              result == .shown(target.id, placed: true) && asked.count == 1 && asked[0].0 == "p-c1" && asked[0].1 == "w1"
+              && host?.safariWindow == 7914 && host?.bundleId == bundle && host?.profile == "p-c1" && host?.launchedByMargin == true,
+              "\(String(describing: result)) \(asked) \(w.calls.suffix(8))")
+        check("\(browser): started with no window of its own, its own command line only", w.lastArguments == ["--no-startup-window"], "\(w.lastArguments)")
+        check("\(browser): its id as the core's (`<browser>:<profile>@<item>`), logged with its profile hashed",
+              target.id.raw == "\(browser):p-c1@w1" && !target.id.description.contains("p-c1") && target.id.description.hasPrefix("\(browser):p") && target.id.description.hasSuffix("@w1"))
+        hostRun { await e.quitAll() }
+        check("\(browser): its window closed by its copy at Margin's quit, the browser Margin started quit", copy.closed.contains(7914) && w.running(bundleId: bundle).isEmpty, "\(copy.closed) \(w.calls.suffix(8))")
+    }
     for reason in ["group", "shared", "sheet"] {
         let (w, e) = groupedWorld()
         remoteSafari(w, e, overFullScreen: false, obstacle: reason)

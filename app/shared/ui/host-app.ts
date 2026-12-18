@@ -723,6 +723,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   (platform.features as any).nestedTabs = appWindow;
   // Apps opened in Margin.app's window on the Mac hidden from the Dock (Settings › Apps; host/docked.rs).
   (platform.features as any).appDock = appWindow && platform.os === 'mac';
+  // The browser web pages open in, and each one's needs (Settings › Browser; Margin.app on the Mac:
+  // app/engines/chromium/mac/ChromiumSetup.swift says them, `settings.browserSetup`).
+  (platform.features as any).browserChoice = appWindow && platform.os === 'mac';
   // Margin's own pages without WebKit's JavaScript JIT, less memory (Settings › Tabs; the Mac's OverlayJIT).
   (platform.features as any).saveMemory = appWindow && platform.os === 'mac';
   // Margin as the default browser, the Mac's and Windows' own window (Settings › Browsing; margin-core
@@ -1184,7 +1187,13 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           if (!appWindow || pageState !== 'outside') return false;
           void post('perform', { name }).catch(() => {});
           return true;
-        // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.
+        // Settings › Browser's buttons (settings-form.ts BROWSER_NEEDS; app/engines/chromium/mac/ChromiumSetup.swift):
+        // a browser's host file written again, its Extensions page opened, or it quit (one open outside Margin).
+        case 'browser.fix':
+          if (!appWindow || typeof arg?.browser !== 'string' || !/^[a-z]{2,12}$/.test(arg.browser) || !['register', 'extensions', 'quit'].includes(arg?.action)) return false;
+          void post('perform', { name, arg: { browser: arg.browser, action: arg.action } }).catch(() => {});
+          return true;
+                // An installed app picked in the palette (app/platforms/macos/shell/ShellApps.swift): opened in the page area.
         case 'app.open':
           if (!isBundleId(arg?.bundleId)) return false;
           void post('perform', { name, arg: { bundleId: arg.bundleId } }).catch(() => {});

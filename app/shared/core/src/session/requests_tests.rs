@@ -2391,3 +2391,59 @@ fn the_mini_players_button_names_the_items_address_and_keeps_the_tab_its_copy_us
     pump(&s, &world, out, &mut usual);
     assert_eq!(s.core().read(|st| st.safari_tabs.get("w1").copied()), Some(9));
 }
+
+#[test]
+fn a_chrome_item_with_no_profile_opens_in_its_first_copy_linked_where_any_profile_does() {
+    // (The Mac: Settings picks the browser, not its profile; the space names none.)
+    fn shown(s: &Session, world: &Rc<World>, lib: &TestLibrary, waker: Value) -> (Vec<Command>, Vec<Value>) {
+        item(
+            lib,
+            "c1",
+            json!({ "target": { "kind": "web", "browser": "chrome", "profile": null }, "url": "https://a/", "title": "" }),
+        );
+        let out = s.input(&json!({ "type": "library", "request": { "type": "newTab", "item": "c1", "windowId": 1 } }));
+        let mut asked = Vec::new();
+        let seen = pump(s, world, out, &mut |c| match c {
+            Command::Waker { op, args, .. } if op == "ensureLinked" => {
+                asked.push(Value::Object(args.clone()));
+                waker.clone()
+            }
+            Command::Engine { op, args, .. } if op == "open" => {
+                json!({ "failed": "window", "why": format!("{}", args["target"]) })
+            }
+            c => usual(c),
+        });
+        (seen, asked)
+    }
+    // Off (Windows): said, never asked, as before.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["chrome"] } }));
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false }));
+    assert!(seen.is_empty() && asked.is_empty(), "{seen:?}");
+    assert_eq!(s.done(), ["c1: no chrome profile"]);
+    // On, a copy linked: its first by its id, nothing asked of the waker.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "itemWindows": ["chrome"], "anyBrowserProfile": true } }));
+    world.profiles.borrow_mut().extend(["p-c2".into(), "p-c1".into()]);
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false }));
+    assert!(asked.is_empty(), "{asked:?}");
+    let Command::Engine { args, .. } = &seen[0] else { panic!("{seen:?}") };
+    assert_eq!(args["target"], json!({ "kind": "chrome", "profile": "p-c1", "role": "main", "item": "c1" }));
+    // On, none linked: the waker starts it, its answer's profile taken.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "itemWindows": ["chrome"], "anyBrowserProfile": true } }));
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": true, "profile": "p-c9" }));
+    assert_eq!(asked, [json!({ "profile": "", "browser": "chrome" })]);
+    let open = seen.iter().find_map(|c| match c {
+        Command::Engine { op, args, .. } if op == "open" => Some(args["target"].clone()),
+        _ => None,
+    });
+    assert_eq!(open, Some(json!({ "kind": "chrome", "profile": "p-c9", "role": "main", "item": "c1" })));
+    // On, not started: the person told (`browser-start`), nothing opened.
+    let (s, world, lib) = session();
+    s.input(&json!({ "type": "options", "options": { "browsers": ["safari", "chrome"], "anyBrowserProfile": true } }));
+    let (seen, asked) = shown(&s, &world, &lib, json!({ "linked": false, "why": "start" }));
+    assert_eq!(asked.len(), 1);
+    assert!(!seen.iter().any(|c| matches!(c, Command::Engine { op, .. } if op == "open")), "{seen:?}");
+    assert_eq!(s.done(), ["chrome: a space's profile not linked nor started: browser-start said"]);
+}

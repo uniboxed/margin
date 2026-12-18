@@ -320,6 +320,7 @@ final class Shell: ExtensionLinkDelegate {
         if connection.hello.browser == "safari" { safariCopyLinked() }
         // (Every browser's: the core imports a copy's stored set once, at its first link-up since: copy_set.rs.)
         hosted?.linkChanged(profile: connection.hello.profile, browser: connection.hello.browser)
+        if connection.hello.browser != "safari" { hostedSettings?.readBrowserSetup() } // (Settings › Browser's "linked")
         profilesSoon()
         soon()
     }
@@ -372,6 +373,7 @@ final class Shell: ExtensionLinkDelegate {
         guard links[connection.key]?.connection === connection else { return }
         links[connection.key] = nil
         if connection.hello.browser == "safari" { hosted?.linkChanged(profile: connection.hello.profile) }
+        else { hostedSettings?.readBrowserSetup() }
         profilesSoon()
         soon()
     }

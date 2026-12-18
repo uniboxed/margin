@@ -588,8 +588,10 @@ impl Core {
             self.note(format!("browser not prepared: {why}"));
             self.preparation_over();
         };
+        // (Chrome and Edge: each web item has a window of its own, asked of its copy at its show; the browser starts
+        // then, as Windows starts it: nothing made ready out of sight here.)
         if name != "safari" {
-            return skip(format!("{name} isn't hosted yet"));
+            return skip(format!("{name} starts at its first web item's show"));
         }
         // (A Safari the person opened whose question isn't over: nothing made ready in it, which would host it as it
         // is; it's asked about at the first show the person wants, restart.rs.)

@@ -156,7 +156,7 @@ extension ShortcutSet {
     static func hostIsBrowser(target: HostTarget, safariWindow: Int?, bundles: Set<String>) -> Bool {
         if safariWindow != nil { return true }
         switch target {
-        case .safariWindow: return true
+        case .safariWindow, .browserWindow: return true
         case .app(let bundle):
             return KeysCore.bytes(bundle) { b, bn in KeysCore.bytes(KeysCore.json(bundles.sorted())) { l, ln in margin_keys_is_browser_app(b, bn, l, ln) } }
         }

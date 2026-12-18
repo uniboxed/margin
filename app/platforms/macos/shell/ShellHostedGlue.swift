@@ -21,6 +21,18 @@ final class ShellHostedLinks: HostedLinks {
         guard let shell else { return [] }
         return shell.links.values.filter { $0.connection.isUp && $0.connection.hello.browser == "safari" }.map(\.connection.hello.profile).sorted()
     }
+    func browserProfiles(_ browser: String) -> [String] {
+        guard let shell else { return [] }
+        return Set(shell.links.values.filter { $0.connection.isUp && $0.connection.hello.browser == browser }.map(\.connection.hello.profile)).sorted()
+    }
+    // A profile's link (its key `<browser>:<profile>`): Safari's as before, else Chrome's or Edge's copy of that id (a
+    // copy's own id, never shared between browsers), a live one first.
+    private func entry(_ profile: String) -> Shell.Link? {
+        guard let shell else { return nil }
+        if let e = shell.links["safari:\(profile)"] { return e }
+        let others = shell.links.filter { !$0.key.hasPrefix("safari:") && $0.value.connection.hello.profile == profile }.map(\.value)
+        return others.first { $0.connection.isUp } ?? others.first
+    }
 
     func openProfileWindow(_ profile: String, pressed: @escaping @MainActor (Bool) -> Void) -> Bool { shell?.openProfileWindow("safari:\(profile)", pressed: pressed) ?? false }
     func windowIds(of profile: String) -> [Int] { shell?.windows(of: "safari:\(profile)").map(\.id) ?? [] }
@@ -28,11 +40,11 @@ final class ShellHostedLinks: HostedLinks {
     // each is one Safari restored, Margin's own and its woken ones aside). Not by `createdAt`: a copy may hear Safari's
     // restored windows created as it starts (the sweep never ran on the real Mac, 2026-11-18, with two restored).
     func restoredWindowIds(of profile: String) -> [Int]? {
-        guard let entry = shell?.links["safari:\(profile)"], entry.connection.isUp, entry.mirror.hasState else { return nil }
+        guard let entry = entry(profile), entry.connection.isUp, entry.mirror.hasState else { return nil }
         return ExtWindow.parse(entry.mirror.windows).map(\.id)
     }
     func linkEpoch(of profile: String) -> String? {
-        guard let entry = shell?.links["safari:\(profile)"], entry.connection.isUp else { return nil }
+        guard let entry = entry(profile), entry.connection.isUp else { return nil }
         return entry.connection.hello.epoch
     }
 
@@ -44,7 +56,7 @@ final class ShellHostedLinks: HostedLinks {
     private var asking: [UInt64: (connection: LinkConnection, id: Int)] = [:]
 
     func request(profile: String, _ type: String, _ payload: JSONObject, asked: UInt64?) async -> (result: JSONObject?, error: String?) {
-        guard let entry = shell?.links["safari:\(profile)"], entry.connection.isUp else { return (nil, "not linked") }
+        guard let entry = entry(profile), entry.connection.isUp else { return (nil, "not linked") }
         let connection = entry.connection
         var payload = payload
         // Cards and split panes must also start as ordinary windows. A window
@@ -70,7 +82,7 @@ final class ShellHostedLinks: HostedLinks {
     }
 
     func slow(of profile: String) -> Double? {
-        shell?.links["safari:\(profile)"]?.connection.slow
+        entry(profile)?.connection.slow
     }
 }
 
@@ -191,6 +203,7 @@ extension Shell {
         session.options.quitWait = host.options.quitWait
         host.requestSafariWindow = { [weak session] profile in await session?.requestSafariWindow(profile) }
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
+        host.requestBrowserWindow = { [weak session] profile, item in await session?.requestBrowserWindow(profile, item: item) }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
         host.closeSafariWindow = { [weak session] profile, id in await session?.closeSafariWindow(profile, id) ?? false }
         host.safariFullScreen = { [weak session] profile, id, on in await session?.safariFullScreen(profile, id, on) ?? false }
@@ -258,6 +271,11 @@ extension Shell {
         profiles.onKeys = { [weak self] in self?.hostedKeysChanged() }
         // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
         if !options.harness { profiles.defaultBrowser = .system }
+        // (Settings › Browser: the browser web pages open in, and what each needs, read from their files: ShellBrowsers.swift.)
+        if !options.harness {
+            profiles.chooseBrowser = { [weak self] id in self?.chooseBrowser(id) ?? false }
+            profiles.browserSetup = { [weak self] in self?.browserSetup() ?? [:] }
+        }
         // (The pages' JavaScript JIT as this start has it: Settings › Tabs' "Use less memory" says when it differs.)
         profiles.pageJIT = { [weak self] in self?.pages.jit }
         // The engine looked up at each call: Margin's window (and so this session) is made when Margin is opened by hand,
@@ -303,6 +321,7 @@ extension Shell {
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
         source.onNewWindow = { [weak self] in self?.marginWindows?.open() }
+        source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
         return source
     }
 
@@ -416,8 +435,12 @@ extension Shell {
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)
-        // (⌘P and ⌘S only while the host in front is a Safari window: passed on to it under Margin's backdrop.)
-        let frontSafari = host?.hosts.values.contains { $0.pid == apps.frontPid && $0.safariWindow != nil } ?? false
+        // (⌘P and ⌘S only while the host in front is a Safari window: passed on to it under Margin's backdrop. Chrome's
+        // and Edge's print preview is in their page: their keys are theirs.)
+        let frontSafari = host?.hosts.values.contains { host in
+            guard host.pid == apps.frontPid, host.safariWindow != nil, case .safariWindow = host.target else { return false }
+            return true
+        } ?? false
         let safariKeys = ShortcutSet.guardsSafariKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
                                                       marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here, frontSafari: frontSafari)
         if safariKeys != shortcuts.guardsSafariKeys { Diagnostics.note("a hosted Safari window's ⌘P, ⌘S \(safariKeys ? "are Margin's while it's in front (passed on to it)" : "let go")") }
@@ -453,6 +476,7 @@ extension Shell {
             switch h.target {
             case .app(let bundle): bundles.insert(bundle)
             case .safariWindow: bundles.insert(host?.options.safariBundle ?? safariIdentifier)
+            case .browserWindow: if let b = h.target.chromium?.bundle { bundles.insert(b) }
             }
         }
         let front = Self.presenceFront(frontPid: pid, ownPid: ProcessInfo.processInfo.processIdentifier, hostedPids: hostedPids, hostedBundles: bundles,

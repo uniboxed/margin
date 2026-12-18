@@ -581,7 +581,7 @@ export function settingsContent(state: Pick<State, 'settings' | 'spaces' | 'airT
   if (settingsPage) {
     const categories = offered.map((c) => ({
       id: c.id, label: c.label, help: c.help, selected: c.id === category,
-      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isKeyboard: c.id === 'keyboard',
+      isAppearance: c.id === 'appearance', isThemes: c.id === 'themes', isTabs: c.id === 'tabs', isBrowsing: c.id === 'browsing', isApps: c.id === 'apps', isBrowser: c.id === 'browser', isKeyboard: c.id === 'keyboard',
     }));
     settingsTab = { title: 'Settings', categories, current: categories.find((c) => c.selected)! };
   }
@@ -1331,9 +1331,10 @@ function siteOf(p: NonNullable<UiState['palette']>, spaceColor = '') {
 }
 
 /** The Settings categories this platform's Settings draws (Themes where Margin.app has its store, Apps with its Dock
- *  setting), in their order. */
+ *  setting, Browser with its browser choice), in their order. */
 export function settingsCategoriesOffered(features: Record<string, any> | null | undefined) {
-  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!features?.themeStore) && (c.id !== 'apps' || !!features?.appDock));
+  return SETTINGS_CATEGORIES.filter((c) => (c.id !== 'themes' || !!features?.themeStore) && (c.id !== 'apps' || !!features?.appDock) &&
+    (c.id !== 'browser' || !!features?.browserChoice));
 }
 
 /**

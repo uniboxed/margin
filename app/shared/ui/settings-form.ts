@@ -361,6 +361,8 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
       checked: s.askBeforeQuit !== false,
     }));
   }
+  // The browser web pages open in, and what each browser needs (Margin.app on the Mac: `features.browserChoice`).
+  if (f.browserChoice) list.push(...browserFields(s, status));
   // The active theme's own settings: after Margin's, under their own heading, so they don't read as Margin's.
   list.push(...themeOwnFields(s, ui.theme ?? null));
   // Keyboard shortcuts: recorded by pressing them. Their defaults are the core's for this OS (`features.shortcuts`):
@@ -382,6 +384,143 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   }
   list.push(field({ id: 'resetShortcuts', kind: 'button', label: 'Reset shortcuts', status: status.shortcuts?.text ?? SHORTCUT_HELP, error: !!status.shortcuts?.error }));
   return list;
+}
+
+// ---- Settings › Browser (Margin.app on the Mac: decisions/2026-12-18-browser-settings.md) ----------------------------
+// The browser Margin opens web pages in (Safari, Chrome or Edge), and for each one what it needs to work in Margin, as
+// Margin.app read it (`settings.browserSetup`, never kept: app/engines/chromium/mac/ChromiumSetup.swift): each need a
+// row saying whether it's met and, when it isn't and Margin can help, a button that does (`browser.fix`). The needs are
+// one table for every browser (BROWSER_NEEDS); a browser that doesn't have one (Safari: no host file, no toolbar setting
+// Margin reads) leaves it out of what it says.
+
+/** One browser as Margin.app says it (`browserSetup.browsers[]`); a fact it doesn't say is left out. */
+export type BrowserFacts = {
+  id: string, name: string, short?: string, installed: boolean,
+  running?: boolean, outside?: boolean, linked?: boolean,
+  extension?: 'on' | 'off' | 'missing' | 'unknown', profiles?: number,
+  hostFile?: 'ok' | 'missing' | 'other', toolbar?: 'hidden' | 'shown' | 'unknown',
+};
+export const BROWSER_CHOICE = 'webBrowser';
+export const BROWSER_GROUP = 'browserGroup:';
+export const BROWSER_NEED = 'browserNeed:';
+export const BROWSER_FIX = 'browserFix:';
+const BROWSER_IDS = /^[a-z]{2,12}$/;
+const FIX_ACTIONS = ['register', 'extensions', 'quit'] as const;
+export type BrowserFix = typeof FIX_ACTIONS[number];
+
+type Need = {
+  id: string,
+  /** Whether this browser says this fact at all (none: the need isn't one of its). */
+  applies: (b: BrowserFacts) => boolean,
+  ok: (b: BrowserFacts) => boolean,
+  okText: string,
+  notText: (b: BrowserFacts) => string,
+  fix?: { action: BrowserFix, label: string, when?: (b: BrowserFacts) => boolean },
+};
+/** What a browser needs to work in Margin, in the order it's set up: `{name}` its name, `{short}` its short one. */
+export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
+  {
+    id: 'installed', applies: () => true, ok: (b) => b.installed,
+    okText: '{name} is installed.', notText: () => '{name} isn’t installed on this Mac.',
+  },
+  {
+    id: 'hostFile', applies: (b) => b.hostFile != null, ok: (b) => b.hostFile === 'ok',
+    okText: 'Margin.app is registered with {short}, so Margin in {short} can reach it.',
+    notText: (b) => b.hostFile === 'other' ? '{short} is set to reach another copy of Margin.app.' : 'Margin.app isn’t registered with {short} yet, so Margin in {short} can’t reach it.',
+    fix: { action: 'register', label: 'Register Margin.app with {short}' },
+  },
+  {
+    id: 'extension', applies: (b) => b.extension != null, ok: (b) => b.extension === 'on',
+    okText: 'Margin is added to {short} and turned on.',
+    notText: (b) => b.extension === 'off' ? 'Margin is added to {short} but turned off. Turn it on in {short}’s Extensions page.'
+      : b.extension === 'unknown' ? 'Margin couldn’t read {short}’s extensions. Check that Margin is added and turned on there.'
+      : 'Margin isn’t added to {short} yet. In {short}’s Extensions page, turn on Developer mode, choose Load unpacked, and pick the release’s chromium-extension folder.',
+    fix: { action: 'extensions', label: 'Open {short}’s Extensions page' },
+  },
+  {
+    id: 'toolbar', applies: (b) => b.toolbar != null, ok: (b) => b.toolbar === 'hidden',
+    okText: '{short} hides its toolbar in full screen, so only the page shows in Margin.',
+    notText: (b) => b.toolbar === 'unknown' ? 'In {short}, turn off View › Always Show Toolbar in Full Screen, so its toolbar doesn’t show above pages in Margin.'
+      : '{short} shows its toolbar in full screen. Turn off View › Always Show Toolbar in Full Screen in {short}, so only the page shows in Margin.',
+  },
+  {
+    id: 'outside', applies: (b) => b.outside != null, ok: (b) => b.outside !== true,
+    okText: '{short} isn’t open outside Margin.',
+    notText: () => '{short} is open outside Margin. Quit it so Margin can open it: Margin opens it when it shows a page.',
+    fix: { action: 'quit', label: 'Quit {short}' },
+  },
+  {
+    id: 'linked', applies: (b) => b.linked != null, ok: (b) => b.linked === true,
+    okText: 'Margin in {short} is linked to Margin.app.',
+    notText: (b) => b.running ? 'Margin in {short} isn’t linked to Margin.app. Check the rows above.' : 'Margin in {short} links when Margin opens {short} for a page.',
+  },
+] satisfies Need[]);
+
+function browserText(text: string, b: BrowserFacts) {
+  const name = themeText(b.name, 40) || b.id;
+  return text.replaceAll('{name}', name).replaceAll('{short}', themeText(b.short ?? '', 20) || name);
+}
+
+/** The browsers Margin.app says, each only with the facts it gave and their kinds as they should be. */
+export function browserList(setup: unknown): BrowserFacts[] {
+  const list = (setup as { browsers?: unknown } | null)?.browsers;
+  if (!Array.isArray(list)) return [];
+  const out: BrowserFacts[] = [];
+  const one = <T extends string>(v: unknown, ok: readonly T[]) => (ok.includes(v as T) ? v as T : undefined);
+  for (const b of list.slice(0, 8)) {
+    if (!b || typeof b !== 'object' || typeof b.id !== 'string' || !BROWSER_IDS.test(b.id) || out.some((o) => o.id === b.id)) continue;
+    const facts: BrowserFacts = { id: b.id, name: typeof b.name === 'string' ? b.name : b.id, installed: b.installed === true };
+    if (typeof b.short === 'string') facts.short = b.short;
+    for (const k of ['running', 'outside', 'linked'] as const) if (typeof b[k] === 'boolean') facts[k] = b[k];
+    const ext = one(b.extension, ['on', 'off', 'missing', 'unknown'] as const);
+    if (ext) facts.extension = ext;
+    if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;
+    const host = one(b.hostFile, ['ok', 'missing', 'other'] as const);
+    if (host) facts.hostFile = host;
+    const toolbar = one(b.toolbar, ['hidden', 'shown', 'unknown'] as const);
+    if (toolbar) facts.toolbar = toolbar;
+    out.push(facts);
+  }
+  return out;
+}
+
+/** Settings › Browser's fields: the choice, then each browser's needs (installed ones, and the one chosen). */
+function browserFields(s: any, status: Record<string, { text: string, error?: boolean } | undefined>): SettingsField[] {
+  const browsers = browserList(s.browserSetup);
+  if (!browsers.length) return [];
+  const said = (s.browserSetup as { chosen?: unknown }).chosen;
+  const chosen = browsers.find((b) => b.id === said) ?? browsers[0];
+  const out: SettingsField[] = [];
+  out.push(field({
+    id: BROWSER_CHOICE, kind: 'choice', label: 'Open web pages in',
+    help: 'New tabs in every space open in this browser. Tabs you already have stay in the browser they opened in. Only installed browsers can be chosen.',
+    value: chosen.id,
+    options: browsers.map((b) => ({ id: b.id, label: b.installed ? themeText(b.name, 40) || b.id : `${themeText(b.name, 40) || b.id} (not installed)`, selected: b.id === chosen.id })),
+    status: status[BROWSER_CHOICE]?.text ?? '', error: !!status[BROWSER_CHOICE]?.error,
+  }));
+  for (const b of browsers) {
+    // (Safari says no needs beyond being installed; a browser not installed and not chosen: nothing to set up.)
+    const needs = BROWSER_NEEDS.filter((n) => n.applies(b) && (n.id === 'installed' || b.installed));
+    if (needs.length < 2 && b.id !== chosen.id) continue;
+    if (!b.installed && b.id !== chosen.id) continue;
+    out.push(field({ id: `${BROWSER_GROUP}${b.id}`, kind: 'group', label: themeText(b.name, 40) || b.id }));
+    for (const n of needs) {
+      const ok = n.ok(b);
+      out.push(field({ id: `${BROWSER_NEED}${b.id}:${n.id}`, kind: 'info', label: `${ok ? '✓' : '✗'} ${browserText(ok ? n.okText : n.notText(b), b)}`, error: !ok }));
+      if (!ok && n.fix && (n.fix.when?.(b) ?? true)) {
+        const id = `${BROWSER_FIX}${b.id}:${n.fix.action}`;
+        out.push(field({ id, kind: 'button', label: browserText(n.fix.label, b), status: status[id]?.text ?? '', error: !!status[id]?.error }));
+      }
+    }
+  }
+  return out;
+}
+
+/** A Browser button's browser and what it does (`browserFix:<browser>:<action>`); null: not one. */
+export function browserFixOf(id: string): { browser: string, action: BrowserFix } | null {
+  if (!id.startsWith(BROWSER_FIX)) return null;
+  const [browser, action] = id.slice(BROWSER_FIX.length).split(':');
+  return BROWSER_IDS.test(browser ?? '') && (FIX_ACTIONS as readonly string[]).includes(action ?? '') ? { browser, action: action as BrowserFix } : null;
 }
 
 // Settings › Tabs, "Use less memory" (Margin.app on the Mac): see settingsFields.
@@ -419,6 +558,8 @@ export const SETTINGS_CATEGORIES = Object.freeze([
   { id: 'browsing', label: 'Browsing', help: 'Searches, gestures and pages.' },
   // Margin.app on the Mac only (`features.appDock`): view-model.ts leaves it out elsewhere.
   { id: 'apps', label: 'Apps', help: 'Apps Margin opens in its window, and its split views.' },
+  // Margin.app on the Mac only (`features.browserChoice`): view-model.ts leaves it out elsewhere.
+  { id: 'browser', label: 'Browser', help: 'The browser web pages open in, and what it needs to work in Margin.' },
   { id: 'keyboard', label: 'Keyboard', help: 'Shortcuts for Margin’s sidebar, tabs and spaces.' },
 ] as const);
 export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
@@ -435,6 +576,7 @@ export function categoryOf(id: string): SettingsCategory {
   if (TABS_FIELDS.has(id)) return 'tabs';
   if (BROWSING_FIELDS.has(id)) return 'browsing';
   if (APPS_FIELDS.has(id)) return 'apps';
+  if (id === BROWSER_CHOICE || [BROWSER_GROUP, BROWSER_NEED, BROWSER_FIX].some((p) => id.startsWith(p))) return 'browser';
   if (KEYBOARD_FIELDS.has(id)) return 'keyboard';
   if (id === AIR_TRAFFIC_GROUP || id === AIR_TRAFFIC_NONE || id.startsWith(AIR_TRAFFIC_TOGGLE) || id.startsWith(AIR_TRAFFIC_REMOVE)) return 'browsing';
   return 'appearance';
@@ -728,6 +870,11 @@ export function saveField(f: SettingsField | null | undefined, value: any, setti
     for (const [k, v] of Object.entries(map)) if (k !== themeId && (v === 'left' || v === 'right')) next[k] = v;
     if (value !== SIDE_ALL) next[themeId] = value;
     return patch({ sidebarSides: next });
+  }
+  // The browser web pages open in: only one installed (Margin.app checks again).
+  if (f.id === BROWSER_CHOICE) {
+    const b = browserList(settings?.browserSetup).find((x) => x.id === value);
+    return b?.installed && value !== f.value ? patch({ [BROWSER_CHOICE]: value }) : null;
   }
   switch (f.kind) {
     case 'number': {
