@@ -145,12 +145,11 @@ final class HostEngine {
         // AXFullScreen not on): refused. Asked again once the proper way (on its Desktop, its app in front), then failed.
         var fullScreenRefusal = 1.5
         // A fresh launch's document asked from Margin's Space first, its Desktop and its app's front taken only if that
-        // ask hasn't begun this long after (`frontBeforeAsk` off): most apps go into full screen from there, and the
-        // detour cost each entry ~0.5 s and two Space changes, past what the freeze holds (Freeform, App Store 2.2 s,
-        // the real screen, 2026-12-17 20:27).
+        // ask hasn't begun this long after (`frontBeforeAsk` off). Tried to save the detour's ~0.5 s (Freeform, App
+        // Store 2.2 s, 2026-12-17 20:27), it made Freeform slower: asked from Margin's Space it took 2.8 s to begin, 4.5 s
+        // in all (20:56:33). Kept off: its Desktop and its app's front taken before the first ask, as before.
         var askFirstRefusal = 0.5
-        // The old way: that Desktop and the app's front taken before the first ask.
-        var frontBeforeAsk = false
+        var frontBeforeAsk = true
         // ...its app's activation for that ask again (AXFrontmost: it activates itself) seen at most this long after, its
         // Desktop then made current if macOS hasn't (the real Mac, 2026-12-07 22:33:36: Notes front 58 ms after its ask).
         var askAgainFrontWait = 0.5
@@ -6172,13 +6171,40 @@ final class HostEngine {
         }
         // A parked document may now be on a different display or have
         // acquired a dialog. Never bring that display to the foreground.
-        guard !asking(host), await launchPrompt(in: src) == false,
-              wanted(), !asking(host), ownsWindow(host), sys.spaces(window: document) == [src],
-              sys.spaces(window: shell) == [space], sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document,
-              sys.tiles(of: space) == list, sys.tileWindow(base) == shell,
-              let observed = sys.nativeSpaces(source: src, shell: space), observed.owner == host.pid else {
-            Diagnostics.note("host: \(host.id): could not verify both owners after entry into \(src)")
+        // (The window server's lists can trail an entry that has just landed: read again for `tileMoveWait` at most
+        // before giving up, and say which read failed. Safari's entry failed this three times running, a second into
+        // its own Space, Warp's once (the real screen, 2026-12-17 20:56), with nothing to say why.)
+        func unverified() -> [String] {
+            var failed: [String] = []
+            if !ownsWindow(host) { failed.append("its window not Margin's") }
+            if sys.spaces(window: document) != [src] { failed.append("its window in \(sys.spaces(window: document) ?? [])") }
+            if sys.spaces(window: shell) != [space] { failed.append("Margin's window in \(sys.spaces(window: shell) ?? [])") }
+            if sys.tiles(of: src) != [tile] { failed.append("its Space's tiles \(sys.tiles(of: src) ?? [])") }
+            if sys.tileWindow(tile) != document { failed.append("its tile's window \(sys.tileWindow(tile) ?? 0)") }
+            if sys.tiles(of: space) != list { failed.append("Margin's Space's tiles \(sys.tiles(of: space) ?? [])") }
+            if sys.tileWindow(base) != shell { failed.append("Margin's tile's window \(sys.tileWindow(base) ?? 0)") }
+            if let observed = sys.nativeSpaces(source: src, shell: space) {
+                if observed.owner != host.pid { failed.append("its Space's owner \(observed.owner)") }
+            } else { failed.append("no owners read") }
+            return failed
+        }
+        guard !asking(host), await launchPrompt(in: src) == false, wanted(), !asking(host) else {
+            Diagnostics.note("host: \(host.id): could not verify both owners after entry into \(src) (a question, or another item picked)")
             return .failed
+        }
+        var failedReads = unverified()
+        if !failedReads.isEmpty {
+            let t0 = sys.now()
+            _ = await wait(options.tileMoveWait, every: options.memberEvery) {
+                guard wanted(), !self.asking(host), !self.quitting else { return true }
+                failedReads = unverified()
+                return failedReads.isEmpty
+            }
+            guard failedReads.isEmpty, wanted(), !asking(host) else {
+                Diagnostics.note("host: \(host.id): could not verify both owners after entry into \(src) (\(failedReads.isEmpty ? "a question, or another item picked" : failedReads.joined(separator: ", ")), read for \(ms(since: t0)) ms)")
+                return .failed
+            }
+            Diagnostics.note("host: \(host.id): both owners verified after entry into \(src) \(ms(since: t0)) ms later")
         }
         // The new tile can be listed before its reservation is published.
         // Only wait for a missing answer. Never clear an existing inset.

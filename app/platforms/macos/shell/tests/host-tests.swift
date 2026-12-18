@@ -3361,6 +3361,7 @@ func hostTests() {
     // that only goes in from its Desktop asked again from there with its app in front, within `askFirstRefusal`.
     for needsFront in [false, true] {
         let (w, e, _) = groupedTriple()
+        e.options.frontBeforeAsk = false
         e.hidesFromDock = { false }
         w.dockFullScreen = ["com.apple.TextEdit"]
         w.currentOnlyFullScreen = needsFront
@@ -3381,6 +3382,30 @@ func hostTests() {
               placed && !w.frozen && w.current == FakeHostWorld.marginSpace && !frontedBefore &&
               (needsFront ? asks == 2 && desktopAt != nil : asks == 1 && desktopAt == nil),
               "\(String(describing: result)) asks \(asks) desktop at \(String(describing: desktopAt.map { $0 - t0 })) in \(w.clock - t0) s \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
+    // The window server's owner of the new full-screen Space read late, a moment after the entry landed (Safari 3×, Warp
+    // once: "could not verify both owners", the real screen 2026-12-17 20:56): read again for `tileMoveWait`, then
+    // placed; still wrong after it, failed with what was wrong said.
+    for lateBy in [0.3, 5.0] {
+        let (w, e, _) = groupedTriple()
+        var hidden: (UInt64, pid_t)?, since: Double?
+        let n = w.nextWindow
+        w.onAsking = { [unowned w] _ in
+            if since == nil, let win = w.wins[n], let space = win.spaces.first, space != FakeHostWorld.marginSpace,
+               w.tiles[space] != nil, let pid = w.owner[space], pid == win.pid {
+                hidden = (space, pid); since = w.clock; w.owner[space] = 0
+            }
+        }
+        w.onClock = { [unowned w] in
+            if let (space, pid) = hidden, let at = since, w.clock - at >= lateBy { w.owner[space] = pid; hidden = nil }
+        }
+        let result = open(e, textEdit)
+        w.onClock = nil
+        w.onAsking = nil
+        let placed = e.shownFillsPage && e.hosts[textEdit.id]?.direct != nil
+        check("its Space's owner read \(lateBy) s late: \(lateBy < 1 ? "read again, placed" : "failed")",
+              since != nil && (lateBy < 1 ? placed : !placed) && !w.frozen, "\(String(describing: result)) \(w.calls.suffix(12))")
         hostRun { await e.quitAll() }
     }
     // A refused move into the group: the open fails with the shell and the document as they were (no other route), the
