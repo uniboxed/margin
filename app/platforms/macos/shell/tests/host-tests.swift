@@ -3168,6 +3168,25 @@ func hostTests() {
                   "\(w.calls.suffix(14))")
         }
     }
+    // (A kept app and one Margin quits in the single Space: the one quit left there for the final pair, asked to quit; the
+    // kept one out through its own spare, never by the final pair's own exit beside the others' (the real Mac
+    // 2026-12-18 13:28:22: TextEdit kept, its window left in no Space).)
+    do {
+        let (w, e) = groupedWorld()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        let p = pid(w, "com.apple.TextEdit"), n = window(w, "com.apple.TextEdit"), c = pid(w, "com.apple.Notes")
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        hostRun { await e.quitAll(keeping: [p]) }
+        Diagnostics.echo = echo
+        check("quit apps: the app Margin quits is the final pair's, the kept one out through its spare to its Desktop",
+              w.apps[p] != nil && w.spaces(window: n) == [FakeHostWorld.desktop] && !w.calls.contains("terminate \(p)") && w.calls.contains("terminate \(c)")
+              && !lines.contains { $0.contains("app:com.apple.TextEdit") && $0.contains("final pair") }
+              && lines.contains { $0.contains("app:com.apple.Notes quit from final pair") } && clean(w),
+              "\(lines.filter { $0.contains("pair") || $0.contains("single Space") }) \(w.calls.suffix(12))")
+    }
     // (The same kept app placed by process assignment, no single Space: its process let go to its Desktop, never closed.)
     do {
         let (w, e, url) = ordinary()

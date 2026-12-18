@@ -1342,10 +1342,20 @@ final class HostEngine {
         // asked at once (`returnGroupAtOnce`): one after another, each waiting on its own exit, ten took 11 s and the
         // last two were cut off by the installer's wait, the real Mac 2026-12-17 23:56:30.)
         var shared = ids.filter { hosts[$0]?.direct != nil }
+        // (The one left in Margin's Space for the final pair: one Margin started and asks to quit when there is one, so
+        // an app kept open (or the person's) leaves through its own spare as the others do. The final pair's own exit
+        // from full screen, run beside the others' exits, lost its window to no Space: TextEdit kept open, Notes quit,
+        // the real Mac 2026-12-18 13:28:22 and 13:33:50, its tile leaving Margin's Space the moment Notes's left its spare.)
+        if let mine = shared.lastIndex(where: { hosts[$0]?.launchedByMargin == true }) { shared.append(shared.remove(at: mine)) }
         let exits = shared.count > 1 ? await returnGroupAtOnce(shared) : []
-        shared = ids.filter { hosts[$0]?.direct != nil }
-        // (The rest of the group's returns, one at a time, beside the exits; each moved-out one's close after its exit.)
-        let members = Task { for id in shared { await self.closeNow(id, why: "Margin quits", exit: .atQuit) } }
+        shared = shared.filter { hosts[$0]?.direct != nil }
+        // (The rest of the group's returns, one at a time, beside the exits; each moved-out one's close after its exit.
+        // One that leaves by its own exit from full screen, not asked to quit (kept open, the person's), after them.)
+        let pairExit = shared.contains { hosts[$0]?.launchedByMargin == false }
+        let members = Task {
+            if pairExit { for exit in exits { _ = await exit.value } }
+            for id in shared { await self.closeNow(id, why: "Margin quits", exit: .atQuit) }
+        }
         for exit in exits { _ = await exit.value }
         let tasks = ids.filter { !shared.contains($0) }.map { id in
             Task { await self.closeNow(id, why: "Margin quits", exit: .atQuit) }
@@ -5236,6 +5246,13 @@ final class HostEngine {
         if group.guests == 1 {
             // Moving the last tile away can cause AppKit to re-home the
             // base and leave a vacant parent. Exit as a normal pair.
+            // (At Margin's quit, its app made the active one first: the exit of an inactive app's last tile left its
+            // window in no Space, TextEdit kept open at the quit, the real Mac 2026-12-18 13:28:22: its tile left Margin's
+            // Space and its window never reached a Desktop. Discord's, its app active, reached its Desktop at 11:56:09.)
+            if quitting, memberIntact(d, host), (sys.frontProcess() ?? sys.frontApp()) != host.pid {
+                let made = await sys.activate(pid: host.pid, window: d.document, focus: nil) { self.memberIntact(d, host) }
+                Diagnostics.note("host: \(host.id): the last in Margin's Space at its quit, its app made the active one before its exit\(made ? "" : " (not taken)")")
+            }
             guard memberIntact(d, host), await setFullScreen(host, false) else { return false }
             let returned = await wait(options.fullScreenWait, every: options.lookEvery) {
                 if !self.sys.processRuns(pid: host.pid) {
