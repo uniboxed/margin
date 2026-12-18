@@ -146,7 +146,7 @@ function field(f: Partial<SettingsField> & { id: string, kind: SettingsField['ki
 /**
  * The form's fields for the stored settings, the browser's features
  * (`features`: shared/capabilities.ts's sleepTabs ('close', 'discard' or false), blockGestures,
- * marginFullscreen, newTabHint, search; importThemes and userThemes, Margin.app's imported themes)
+ * newTabHint, search; importThemes and userThemes, Margin.app's imported themes)
  * and the form's own state (`ui`: the
  * shortcut being recorded, the statuses, the active theme: its id, name and theme.json settings).
  * */
@@ -296,10 +296,6 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     // Margin's pull-to-refresh replaces Safari's, which only goes away with the bounce.
     list.push(field({ id: 'pullToRefresh', kind: 'toggle', label: 'Pull down at the top of a page to reload', checked: s.pullToRefresh !== false, disabled: !gestures }));
   }
-  if (f.marginFullscreen) {
-    list.push(field({ id: 'marginFullscreenAuto', kind: 'toggle', label: 'In full screen, hide Chrome’s toolbar (it otherwise shows on every tab change)', checked: s.marginFullscreenAuto !== false }));
-    list.push(field({ id: 'fullscreenOnly', kind: 'toggle', label: 'Use Margin only in full screen (in a window, it offers full screen instead)', checked: s.fullscreenOnly !== false }));
-  }
   list.push(field({ id: 'frameWhenHidden', kind: 'toggle', label: 'With the sidebar hidden, keep the frame around pages', checked: s.frameWhenHidden !== false }));
   // Margin as the default browser (`features.defaultBrowser`; margin-core session/links.rs): the OS's own setting, as
   // Margin reads it. The Mac's changed by Margin.app (macOS asks to confirm); Windows lets only the person change it,
@@ -429,7 +425,7 @@ export type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['id'];
 export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this order: tests/settings-form.test.ts)
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['nestWebTabs', 'nestAppTabs', 'favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll', 'saveMemory']);
-const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
+const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
 const APPS_FIELDS = new Set(['hideAppsFromDock', 'quitGroup', 'appsAtQuit', 'askBeforeQuit']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 

@@ -138,7 +138,7 @@ export type ViewModelInput = {
   state: Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any> | null,
   now?: number,
   ui?: UiState,
-  platform?: { browser?: string, os?: string, app?: boolean, marginFullscreen?: boolean, features?: Record<string, any> },
+  platform?: { browser?: string, os?: string, app?: boolean, features?: Record<string, any> },
   settings?: Record<string, string | number | boolean>,
 };
 /**

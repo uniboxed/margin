@@ -86,9 +86,9 @@ test('every action has a way out, and every request one becomes is one Margin.ap
   const nav = /const NAV = \{([^}]*)\}/.exec(source)![1];
   const sent = new Set([...[...body.matchAll(/send\('(\w+)'/g)].map((m) => m[1]), ...[...nav.matchAll(/: '(\w+)'/g)].map((m) => m[1])]);
   assert.ok(sent.size > 40, 'the requests read');
-  // toggleFullscreen: only where the platform says `marginFullscreen` (an extension's page); Margin.app's never does
-  // (ui/host-app.ts), so the window's own button is the host's there.
-  sent.delete('toggleFullscreen');
+  // The window's own full-screen button is the host's (Chrome's Margin full screen, an extension page's
+  // `toggleFullscreen`, went with the hosted design).
+  assert.ok(!sent.has('toggleFullscreen'));
   assert.deepEqual(requestFor('window.fullscreen', undefined, { state, ui: { windowId: W }, platform: {} }), { kind: 'host', name: 'window.fullscreen' });
   for (const type of sent) assert.ok(LIBRARY_ACTIONS.has(type) || SESSION_REQUESTS.has(type), `${type}: the core takes it`);
   // The palette's pick (ui/host-app.ts `picked`) and Settings' Clear what the command bar learned (settings-form.ts
@@ -100,7 +100,7 @@ const ui = { windowId: W, sidebar: 'open' };
 // A request as the tests read it: its fields looked at directly, whichever kind it is.
 type Req = ActionRequest & { payload?: Record<string, any> };
 type ReqOptions = Parameters<typeof requestFor>[2];
-const req = (name: string, arg?: unknown, extra: Partial<ReqOptions> = {}) => requestFor(name, arg, { state, ui, platform: { marginFullscreen: false }, ...extra }) as Req;
+const req = (name: string, arg?: unknown, extra: Partial<ReqOptions> = {}) => requestFor(name, arg, { state, ui, ...extra }) as Req;
 
 test('the mapping: each action becomes the request the background handles', () => {
   const send = (type: string, payload: Record<string, unknown>) => ({ kind: 'send', type, payload });
@@ -125,7 +125,6 @@ test('the mapping: each action becomes the request the background handles', () =
   assert.deepEqual(req('nav.reload'), { kind: 'host', name: 'nav.reload', fallback: { type: 'reload', payload: { windowId: W } } });
   for (const name of ['window.close', 'window.minimise', 'window.fullscreen']) assert.deepEqual(req(name), { kind: 'host', name });
   assert.deepEqual(req('window.new'), send('newWindow', { windowId: W, fromWindowId: W }), 'the command bar\'s New Window: as ⌘N');
-  assert.deepEqual(req('window.fullscreen', undefined, { platform: { marginFullscreen: true } }), send('toggleFullscreen', { windowId: W }), 'Chrome\'s Margin full screen');
   assert.deepEqual(req('palette.open'), { kind: 'local', name: 'palette.open' });
   assert.deepEqual(req('palette.close'), { kind: 'local', name: 'palette.close' });
   assert.deepEqual(req('sidebar.toggle'), send('updateSettings', { patch: { sidebarPinnedOpen: true } }));

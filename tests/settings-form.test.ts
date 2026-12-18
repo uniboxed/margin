@@ -17,10 +17,10 @@ import { wrap } from './theme/payloads.ts';
 // The core's shortcut defaults for the Mac, as its hello says them (tests/fixtures/shortcut-defaults.json; Windows':
 // tests/shortcut-defaults.test.ts).
 const MAC_KEYS = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
-const SAFARI = { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', marginFullscreen: false, shortcuts: MAC_KEYS };
+const SAFARI = { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', shortcuts: MAC_KEYS };
 // A browser whose sleeping tabs stay open, discarded (Chrome, Edge: Phase 5's), with Safari's other features.
 const DISCARDS = { ...SAFARI, sleepTabs: 'discard' };
-const CHROME = { sleepTabs: false, blockGestures: false, newTabHint: false, search: 'browser', marginFullscreen: true, shortcuts: MAC_KEYS };
+const CHROME = { sleepTabs: false, blockGestures: false, newTabHint: false, search: 'browser', shortcuts: MAC_KEYS };
 // A setting saved (each valid value the tests give saves one).
 type Saved = { type: 'updateSettings', payload: { patch: Record<string, any> } };
 const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [f.id, f]));
@@ -52,9 +52,10 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
   assert.ok(discards.wakeAll?.isButton, 'Wake all where they\'re discarded');
   // Gone from the form: keep-ready, the warm-up, the switch log.
   for (const id of ['keepLeftTabReadyMinutes', 'warmUpTabs', 'switchLog']) assert.ok(!(id in f), id);
-  // Chrome: its full-screen pair; no sleeping tabs, gestures or ⌘T hint.
+  // Chrome: no sleeping tabs, gestures or ⌘T hint; and no full-screen pair any more (Margin full screen and "only in
+  // full screen" went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md).
   const chrome = byId(settingsFields({}, CHROME));
-  assert.ok(chrome.marginFullscreenAuto?.isToggle && chrome.fullscreenOnly?.isToggle);
+  for (const id of ['marginFullscreenAuto', 'fullscreenOnly']) assert.ok(!(id in chrome), id);
   for (const id of ['sleepAfterHours', 'neverSleepSites', 'wakeAll', 'blockGestures', 'newTabHint']) assert.ok(!(id in chrome), id);
   assert.match(chrome.engine.label, /Chrome’s search engine/);
   // Gestures off: swipe and pull can't be changed.
@@ -141,17 +142,17 @@ test('the Settings page\'s categories (Tirth, 2026-11-20): Appearance, Tabs, Bro
   assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.id), [...SETTINGS_CATEGORY_IDS], 'the action\'s ids (ui/actions.ts) are the categories\'');
   assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.label), ['Appearance', 'Themes', 'Tabs', 'Browsing', 'Apps', 'Keyboard'], 'Themes (the theme store) and Apps only where Margin.app offers them: the view model leaves them out elsewhere');
   const theme = { id: 'arcadia', name: 'Arcadia', settings: { sidebarWidth: { type: 'number', label: 'Sidebar width', default: 260, min: 160, max: 500 } } };
-  const all = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, marginFullscreen: true, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] }, { theme });
+  const all = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] }, { theme });
   const ids = (category: Parameters<typeof fieldsIn>[1]) => fieldsIn(all, category).map((f) => f.id);
   assert.deepEqual(ids('appearance'), ['theme', 'themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', 'userTheme:mine', 'removeTheme:mine', 'sidebarSide', 'instantHighlights', 'pickerFeedback'], 'no sidebar width (its edge sets it), and no group for a theme with nothing else');
   // A theme loaded unpacked (docs/THEME-STORE.md §1): said so, with Unlink before Remove.
-  const linked = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, marginFullscreen: true, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0', linked: true }] }, { theme });
+  const linked = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0', linked: true }] }, { theme });
   const appearance = fieldsIn(linked, 'appearance');
   assert.deepEqual(appearance.map((f) => f.id).filter((id) => /Theme|theme(Import|Link)/.test(id)), ['themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', 'userTheme:mine', 'unlinkTheme:mine', 'removeTheme:mine']);
   assert.match(appearance.find((f) => f.id === 'userTheme:mine')!.label, / · linked to its folder$/);
   assert.equal(appearance.find((f) => f.id === 'unlinkTheme:mine')!.label, 'Unlink “Mine”');
   assert.deepEqual(ids('tabs'), ['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
-  assert.deepEqual(ids('browsing'), ['engine', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'autoPeekPins', 'newTabHint']);
+  assert.deepEqual(ids('browsing'), ['engine', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'frameWhenHidden', 'autoPeekPins', 'newTabHint']);
   assert.deepEqual(ids('keyboard'), ['sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'addSplit', 'spaceDigits', 'itemDigits', 'paneFocus', 'paneMove', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
   const shown = new Set(SETTINGS_CATEGORY_IDS.flatMap((c) => fieldsIn(all, c as any).map((f) => f.id)));
   assert.deepEqual(all.map((f) => f.id).filter((id) => !shown.has(id)), ['shortcuts'], 'no field lost');

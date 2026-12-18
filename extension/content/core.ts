@@ -144,14 +144,10 @@ export function startCore() {
   // Each part reads what it shares through `page`.
 
   let state: import('../../types/margin').State | null = null;
-  // Chrome, "only in full screen" (setting fullscreenOnly, on by default):
-  // in a window that isn't full screen Margin stays out of the way (no keys,
-  // no gestures). Whether the window is in full screen comes from the background
-  // (`hello`, `windowState`), not the page's size; null until it says.
-  const fullscreenOnly = () => !!capabilities?.marginFullscreen && state?.settings?.fullscreenOnly !== false;
-  let fullscreen: boolean | null = null;
-  const active = () => !retired() && (!fullscreenOnly() || fullscreen === true);
-  Margin.content.active = active; // (whether this copy acts here: it hasn't stood back; Chrome: in full screen)
+  // (Whether this copy acts here: it hasn't stood back. Where Margin acts is a window Margin.app draws, `marginHere`;
+  // Chrome's "only in full screen" went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md.)
+  const active = () => !retired();
+  Margin.content.active = active;
 
   const page = {
     api, marks, send,
@@ -167,21 +163,6 @@ export function startCore() {
 
   const trackpad = startTrackpad(page);
   // (Next and previous tab and space are Margin.app's keys: a page takes none.)
-  // Going in or out of full screen (Chrome): Margin's keys and gestures come, or go.
-  // The background tells the window's pages; a resize, or coming back to a
-  // tab (moved to another window meanwhile), asks again.
-  function setFullscreen(value: boolean) {
-    if (fullscreen === value) return;
-    fullscreen = value;
-    render();
-  }
-  let recheck: Timer | null = null;
-  const checkFullscreen = () => {
-    if (!capabilities?.marginFullscreen) return;
-    clearTimeout(recheck);
-    recheck = setTimeout(() => send('windowState').then((res) => res && setFullscreen(res.fullscreen)), 200);
-  };
-  addEventListener('resize', checkFullscreen);
   // What the background says of the link, and of what the app draws.
   const appKey = (l: any) => JSON.stringify([l?.state ?? null, l?.drawn ?? null]);
   // What the log last said of the app here, said again as it changes (the window known later too).
@@ -290,7 +271,6 @@ export function startCore() {
     if (changedWhileHidden && state) render();
     changedWhileHidden = false;
     void refresh();
-    checkFullscreen();
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') shown(); });
   addEventListener('pageshow', (event) => event.persisted && shown());
@@ -299,7 +279,6 @@ export function startCore() {
   let firstRender = true; // until the page first takes the state
   function render() {
     if (!state) return;
-    if (fullscreenOnly() && fullscreen === null) return; // until the background says (above)
     // Known tab → its window. Until the background answers `hello`, guess.
     windowId = state.tabs?.[tabId as number]?.windowId ?? helloWindowId ?? V.guessWindow(state, location.href);
     updateBoost();
@@ -417,7 +396,7 @@ export function startCore() {
   void refresh();
   send('hello').then((ctx) => {
     if (dormant) return;
-    if (!ctx) return setFullscreen(false); // no background: as if in a window, until a resize asks again
+    if (!ctx) return render(); // no background: what the state says
     helloAnswered = true;
     tabId = ctx.tabId;
     Margin.content.instanceId = ctx.instanceId; // see background.ts injectIntoOpenTabs
@@ -428,7 +407,6 @@ export function startCore() {
       if (storageSeen) ownerSeen(storedOwner, storedTabsBy);
     }
     helloWindowId = ctx.windowId;
-    fullscreen = ctx.fullscreen;
     cardKeys.set((ctx as { card?: boolean }).card === true);
     quickId = typeof (ctx as { quickId?: unknown }).quickId === 'string' ? (ctx as { quickId: string }).quickId : null;
     quickKeys.set(quickId != null);
@@ -565,7 +543,6 @@ export function startCore() {
     // history entry), for the note on Safari's "New tabs open with"
     // (extension/engines/webkit/safari/newtab-hint.ts: Margin.app's overlay says it).
     if (message?.type === 'newtab-hint') return sendResponse({ fromNothing: !document.referrer && history.length === 1 });
-    if (message?.type === 'windowState') return setFullscreen(!!message.fullscreen);
     // This page's tab in the card's window of Margin.app's Peek, or out of it (background/hosted.ts).
     if (message?.type === 'cardWindow' && typeof message.on === 'boolean') return cardKeys.set(message.on);
     // This page's tab a quick window's, or not any more (background/quick.ts).

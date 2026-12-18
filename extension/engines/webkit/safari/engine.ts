@@ -11,4 +11,4 @@ function hostedNavigation<T extends { url?: string }>(request: T): T {
     : request;
 }
 
-export const engine = { onboarding, newTabHint, fullscreen: null, hostedNavigation };
+export const engine = { onboarding, newTabHint, hostedNavigation };

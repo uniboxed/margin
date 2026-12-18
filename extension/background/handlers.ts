@@ -10,7 +10,7 @@ import { api, isOwner, mutate, thisCopy } from './store.ts';
 import { importSetFrom } from '../shared/data-set.ts';
 
 // The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
-const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'fullscreenOnly', 'autoPeekPins', 'neverSleepSites', 'siteBoosts'] as const;
+const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'autoPeekPins', 'neverSleepSites', 'siteBoosts'] as const;
 import { focusTab, reloadCutOff, handingOff, instanceId, keepHandedOff, markMarginOpening, openedByMargin } from './tabs.ts';
 import { mayLose } from './sleep.ts';
 import { setWindowState, windowCall } from './handoff.ts';
@@ -141,10 +141,6 @@ const appState = (windowId: number | null) => {
   return { state: appLink.pageState(), ...(typeof drawn === 'boolean' ? { drawn } : {}) };
 };
 
-// Whether a page's window is in full screen for Chrome's "only in full screen" (content/core.ts): a window Margin.app
-// hosts is the app's to place, whatever its state (Windows holds a normal one at the page area too), so it counts.
-const marginsFullscreen = async (windowId: number | null) => (windowId != null && capabilities?.marginFullscreen && engine.fullscreen
-  ? hostedTabs.isHosted(windowId) || await engine.fullscreen.isFullscreen(windowId) : false);
 // A window's mark (newWindow's `mark`): what Windows finds a window made for the app by, in its title.
 const WINDOW_MARK = /^[A-Za-z0-9]{8,40}$/;
 // Margin.app hosting this profile's window in its page area (background/hosted.ts): its items' tabs.
@@ -194,14 +190,13 @@ export const handlers = {
   async hello(_message: object, sender: BrowserMessageSender) {
     engine.onboarding?.pageLoaded();
     const windowId = sender.tab?.windowId ?? null;
-    const fullscreen = await marginsFullscreen(windowId);
     // `since`: with the page's own address, which copy's tab ids it may trust (shared/stored.ts).
     // `card`: its window is the preview card window in Margin.app (background/hosted.ts): its Esc and âŒ˜â†© are the card's.
     // `pinned`: Margin.app shows a pin's or favorite's item in it (auto-preview).
     // `quickId`: its tab is that quick window's page (background/quick.ts): its ⌘↩ is Open in Margin.
     const tabId = sender.tab?.id;
     const quickId = tabId != null ? await quickWindows.quickOfTab(tabId) : null;
-    return { tabId: tabId ?? null, windowId, instanceId, fullscreen, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}), ...(quickId ? { quickId } : {}) };
+    return { tabId: tabId ?? null, windowId, instanceId, app: appState(windowId), since: thisCopy().since, ...(windowId != null && hostedTabs.isCard(windowId) ? { card: true } : {}), ...(tabId != null && hostedTabs.isPinned(tabId) ? { pinned: true } : {}), ...(quickId ? { quickId } : {}) };
   },
   // Whether this copy owns the state: only an owner answers this (the others
   // say `stale`, background.ts), after checking the stored owner again.
@@ -402,17 +397,6 @@ export const handlers = {
     // Not a theme Margin has: a built-in, or one in Margin.app's index of imported themes (userThemes).
     if ('theme' in patch && !THEMES[patch.theme] && !PACKAGE_THEMES.includes(patch.theme) && !(await userThemeListed(patch.theme))) return;
     await mutate((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
-  },
-  // "Margin full screen" on or off for this window (Chrome; extension/engines/chromium/fullscreen.ts).
-  async toggleFullscreen({ windowId }: { windowId?: number }, sender: BrowserMessageSender) {
-    const id = windowId ?? sender.tab?.windowId;
-    if (id == null || !capabilities?.marginFullscreen) return null;
-    return engine.fullscreen?.toggleMarginFullscreen(id) ?? null;
-  },
-  // Whether this page's window is in full screen (Chrome, "only in full screen").
-  async windowState(_: object, sender: BrowserMessageSender) {
-    const id = sender.tab?.windowId;
-    return { fullscreen: await marginsFullscreen(id ?? null) };
   },
   // Margin.app hosting Safari in its page area (docs/MARGIN-APP.md, background/hosted.ts): an item of its library
   // shown as a tab of the window it hosts for this profile, and closed. The app's word only.

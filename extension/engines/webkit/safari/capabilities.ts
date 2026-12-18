@@ -28,7 +28,6 @@ export const capabilities: Capabilities = {
   // No search API: Margin.app searches with the engine chosen in Safari's
   // Settings, as macOS keeps it (core/session/suggest.rs); never guessed.
   search: 'app',
-  marginFullscreen: false,
   // A worker's WebSocket hangs WebKit's background (docs/PROTOCOL.md Transport step 9): the link's socket only
   // from a page, and the socket guard (background/link.ts).
   socketInWorker: false,

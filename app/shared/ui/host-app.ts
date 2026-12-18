@@ -690,7 +690,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // The app's OS as its hello says it (Margin.app: mac; Margin for Windows: windows in its own window's hello, core
     // page/hello.rs, win in its shell's), the Mac's when it says none.
     os: hello?.platform?.os === 'win' || hello?.platform?.os === 'windows' ? 'win' : 'mac', app: true,
-    features: { sleepTabs: capabilities?.sleepTabs ?? false, blockGestures: !!capabilities?.blockGestures, marginFullscreen: false, newTabHint: !!capabilities?.newTabHint, search: capabilities?.search },
+    features: { sleepTabs: capabilities?.sleepTabs ?? false, blockGestures: !!capabilities?.blockGestures, newTabHint: !!capabilities?.newTabHint, search: capabilities?.search },
   };
   // The keyboard shortcuts' defaults for this OS, the core's (its hello's `shortcuts`: core shortcuts.rs
   // settings_defaults), which Settings shows and resets to; null: none said (Settings draws no shortcuts then).
