@@ -96,6 +96,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     profilesTests()
     safariProfilesTests() // safari-profiles-tests.swift
     oneMargin()
+    quitBeat()
     idleQuit()
     privateCallsTests() // private-calls-tests.swift
     quickBarTests() // quick-bar-tests.swift: the quick window's bar: its follower's math, one look's step, its pushes
@@ -724,6 +725,24 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("none while docked", !PointerWant(["mode": "none"]).wants(CGPoint(x: 0, y: 0), in: size))
     check("all while out, and before the page says", PointerWant(["mode": "all"]).wants(CGPoint(x: 600, y: 400), in: size) && PointerWant([:]).mode == .all)
   }
+}
+
+// Margin's quit beat (QuitBeat.swift): written at once when a quit starts, again every 0.5 s, removed when it's done
+// (scripts/app-swap.sh waits past its 5 s while it's fresh).
+@MainActor func quitBeat() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-quit-beat-\(ProcessInfo.processInfo.processIdentifier)")
+    let url = dir.appendingPathComponent("Margin").appendingPathComponent(QuitBeat.fileName)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let beat = QuitBeat.start(url: url)
+    let first = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+    check("quit beat: written at once, its folder made", first != nil)
+    RunLoop.main.run(until: Date().addingTimeInterval(QuitBeat.every * 2.5))
+    let later = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
+    check("quit beat: written again while the quit goes on", later != nil && first != nil && later! > first!, "\(String(describing: first)) \(String(describing: later))")
+    beat.stop()
+    check("quit beat: removed once the quit is done", !FileManager.default.fileExists(atPath: url.path))
+    check("quit beat: Application Support/Margin/quitting, as the installer reads it",
+          QuitBeat.defaultURL.path.hasSuffix("Library/Application Support/Margin/quitting"), QuitBeat.defaultURL.path)
 }
 
 // The overlay's frame rate (issue #14): WebKit's 60 fps feature turned off where it exists, and the probe's script

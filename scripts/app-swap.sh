@@ -17,7 +17,12 @@
 #     real Safari, 2026-11-04).
 #  3. Only then the noted processes are sent a SIGTERM (Margin.app quits as
 #     when it's quit: the copies are told goodbye), waited for up to
-#     MARGIN_QUIT_WAIT seconds (5), and any left are killed. Quit after the
+#     MARGIN_QUIT_WAIT seconds (5), and past that for as long as Margin's quit
+#     beat is fresh (MARGIN_QUIT_BEAT, Application Support/Margin/quitting,
+#     written every 0.5 s while its quit gives hosted apps back: QuitBeat.swift;
+#     fresh is MARGIN_QUIT_FRESH seconds old at most, 2), MARGIN_QUIT_MAX seconds
+#     in all (30); then any left are killed. (A quit giving 17 apps back took
+#     over 5 s and was killed partway, 2026-12-18.) Quit after the
 #     swap, anything that starts Margin.app meanwhile (the extension handler,
 #     as a copy asks for its link) starts the new build. Left running, the
 #     old process went on answering the copies with links Safari refused
@@ -39,24 +44,41 @@ margin_running() {
 
 alive() { kill -0 "$1" 2>/dev/null; }
 
+# Seconds since Margin's quit beat was last written (none: a large number).
+beat_age() {
+  beat=${MARGIN_QUIT_BEAT:-"$HOME/Library/Application Support/Margin/quitting"}
+  [ -f "$beat" ] || { echo 999999; return 0; }
+  echo $(( $(date +%s) - $(stat -f %m "$beat" 2>/dev/null || echo 0) ))
+}
+
 # quit_margin PID...: a SIGTERM, up to MARGIN_QUIT_WAIT seconds for each to
-# end, then a SIGKILL for any left.
+# end, longer while the quit beat is fresh (MARGIN_QUIT_MAX in all), then a
+# SIGKILL for any left.
 quit_margin() {
   [ $# -gt 0 ] || return 0
   for pid in "$@"; do
     if kill -TERM "$pid" 2>/dev/null; then echo "quit the running Margin.app (pid $pid)"; else echo "the running Margin.app (pid $pid) had already quit"; fi
   done
-  tries=$(( ${MARGIN_QUIT_WAIT:-5} * 10 ))
-  while [ "$tries" -gt 0 ]; do
+  base=$(( ${MARGIN_QUIT_WAIT:-5} * 10 ))
+  most=$(( ${MARGIN_QUIT_MAX:-30} * 10 ))
+  [ "$most" -ge "$base" ] || most=$base
+  ticks=0
+  extended=""
+  while :; do
     left=""
     for pid in "$@"; do alive "$pid" && left="$left $pid"; done
-    [ -z "$left" ] && return 0
+    [ -z "$left" ] && { [ -n "$extended" ] && echo "Margin.app quit in $(( ticks / 10 )) s (its quit beat waited for)"; return 0; }
+    if [ "$ticks" -ge "$base" ]; then
+      [ "$ticks" -lt "$most" ] && [ "$(beat_age)" -le "${MARGIN_QUIT_FRESH:-2}" ] || break
+      [ -n "$extended" ] || { extended=1; echo "Margin.app is still quitting (its quit beat is fresh): waiting for it, ${MARGIN_QUIT_MAX:-30} s at most"; }
+    fi
     sleep 0.1
-    tries=$((tries - 1))
+    ticks=$((ticks + 1))
   done
+  waited=$(( ticks / 10 ))
   for pid in "$@"; do
     if alive "$pid"; then
-      kill -KILL "$pid" 2>/dev/null && echo "Margin.app (pid $pid) didn't quit in ${MARGIN_QUIT_WAIT:-5} s: killed"
+      kill -KILL "$pid" 2>/dev/null && echo "Margin.app (pid $pid) didn't quit in $waited s: killed"
     fi
   done
   # Gone before its bundle is: a moment for the kill to land.

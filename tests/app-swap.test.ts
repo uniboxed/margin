@@ -45,7 +45,7 @@ async function run(exe: string, { ignoreTerm = false } = {}) {
 }
 
 // swap_app NEW DEST with the test's steps; `register` is the register_app step's body.
-function swap(dir: string, { register = ':', safari = true, quitWait = 5, startWait = 1 } = {}) {
+function swap(dir: string, { register = ':', safari = true, quitWait = 5, startWait = 1, quitMax = 30 } = {}) {
   const sh = `
     set -eu
     . "${SCRIPT}"
@@ -54,7 +54,7 @@ function swap(dir: string, { register = ':', safari = true, quitWait = 5, startW
     open_app() { echo "open_app $1"; }
     swap_app "$1/Margin.app.new" "$1/Margin.app"
   `;
-  const child = spawn('/bin/sh', ['-c', sh, 'swap', dir], { env: { ...process.env, MARGIN_QUIT_WAIT: String(quitWait), MARGIN_START_WAIT: String(startWait) } });
+  const child = spawn('/bin/sh', ['-c', sh, 'swap', dir], { env: { ...process.env, MARGIN_QUIT_WAIT: String(quitWait), MARGIN_START_WAIT: String(startWait), MARGIN_QUIT_MAX: String(quitMax), MARGIN_QUIT_BEAT: join(dir, 'quitting') } });
   let out = '';
   child.stdout.on('data', (d) => { out += d; });
   child.stderr.on('data', (d) => { out += d; });
@@ -120,6 +120,80 @@ test('app swap: one that ignores the SIGTERM is killed after the wait, its copy 
   } finally {
     try { process.kill(running.pid, 'SIGKILL'); } catch {}
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Margin's quit beat (QuitBeat.swift) written every 0.5 s while `beating()`; then left as it is (a quit stuck on its
+// main thread: the file stays, stale).
+function beat(dir: string, beating: () => boolean) {
+  const file = join(dir, 'quitting');
+  const timer = setInterval(() => {
+    if (beating()) writeFileSync(file, `${Date.now()}\n`);
+    else clearInterval(timer);
+  }, 500);
+  writeFileSync(file, `${Date.now()}\n`);
+  return () => { clearInterval(timer); rmSync(file, { force: true }); };
+}
+
+test('app swap: one still quitting (its quit beat fresh) is waited for past the wait, and not killed', { skip: !mac }, async () => {
+  const { dir, old } = folder();
+  // (Ignores the SIGTERM: the test ends it itself 3 s in, as a quit giving many apps back ends late.)
+  const running = await run(old, { ignoreTerm: true });
+  const t0 = Date.now();
+  const stopBeat = beat(dir, () => alive(running.pid));
+  const ending = setTimeout(() => { try { process.kill(running.pid, 'SIGINT'); } catch {} }, 3000);
+  try {
+    const { code, out } = await swap(dir, { quitWait: 1, safari: false }).done;
+    assert.equal(code, 0, out);
+    assert.match(out, /still quitting \(its quit beat is fresh\)/);
+    assert.match(out, /Margin.app quit in \d+ s \(its quit beat waited for\)/);
+    assert.doesNotMatch(out, /killed/);
+    assert.equal(await running.ended, 'SIGINT', 'ended by itself, never killed');
+    assert.ok(Date.now() - t0 >= 2900, 'waited past the 1 s wait');
+  } finally {
+    clearTimeout(ending);
+    stopBeat();
+    try { process.kill(running.pid, 'SIGKILL'); } catch {}
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('app swap: a quit beat that stops, or beats past the most, ends in a kill', { skip: !mac }, async () => {
+  // Beating 2 s then stopping (a quit stuck on its main thread): killed once the beat is stale (2 s), not at the 30 s cap.
+  {
+    const { dir, old } = folder();
+    const running = await run(old, { ignoreTerm: true });
+    const t0 = Date.now();
+    const stopBeat = beat(dir, () => Date.now() - t0 < 2000);
+    try {
+      const { code, out } = await swap(dir, { quitWait: 1, safari: false }).done;
+      assert.equal(code, 0, out);
+      assert.match(out, /still quitting/);
+      assert.match(out, /didn't quit in \d+ s: killed/);
+      assert.equal(await running.ended, 'SIGKILL');
+      const took = Date.now() - t0;
+      assert.ok(took >= 3000 && took < 10000, `killed once the beat went stale (${took} ms)`);
+    } finally {
+      stopBeat();
+      try { process.kill(running.pid, 'SIGKILL'); } catch {}
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  // Beating on and on: killed at the most (2 s here).
+  {
+    const { dir, old } = folder();
+    const running = await run(old, { ignoreTerm: true });
+    const stopBeat = beat(dir, () => true);
+    try {
+      const { code, out } = await swap(dir, { quitWait: 1, quitMax: 2, safari: false }).done;
+      assert.equal(code, 0, out);
+      assert.match(out, /didn't quit in 2 s: killed/);
+      assert.equal(await running.ended, 'SIGKILL');
+    } finally {
+      stopBeat();
+      try { process.kill(running.pid, 'SIGKILL'); } catch {}
+      rmSync(dir, { recursive: true, force: true });
+    }
   }
 });
 

@@ -5,7 +5,7 @@
 // Dock icon (an accessory app), linked to Margin's extension copies (app/platforms/macos/shell/Shell.swift).
 // Quitting, every hosted app is given back and the copies are told first; a SIGTERM quits the same way.
 // scripts/safari.sh puts a new build in place of the installed one, then sends a SIGTERM to the Margin.app it found
-// running from there (a KILL after 5 s), and if Safari is running and nothing has started the new build in 2 s, opens
+// running from there (a KILL after 5 s, or once its quit beat stops: QuitBeat, 30 s at most), and if Safari is running and nothing has started the new build in 2 s, opens
 // it with --background (no set-up window). Started by the extension handler for a link (2026-11-05: no login item
 // needed), there's no set-up window either: the handler's arguments never reach a sandboxed caller's app, so it leaves
 // a note instead (startedForLink). Margin is the app: once the person has opened it (a window of its own shown), or
@@ -320,7 +320,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        shell.stop { NSApp.reply(toApplicationShouldTerminate: true) }
+        let beat = QuitBeat.start()
+        shell.stop {
+            beat.stop()
+            NSApp.reply(toApplicationShouldTerminate: true)
+        }
         return .terminateLater
     }
 
