@@ -1,5 +1,5 @@
 // The preview card and Quick Tab, the session's side (HostedPeek.swift, docs/PEEK-SPLIT.md §2, §3), part of tests.swift's
-// run: the library, the real engine on the stand-in world (tiles on) and a stand-in for the profile's copy. A page's
+// run: the library, the real engine on the stand-in world and a stand-in for the profile's copy. A page's
 // click answered at once; the card window made at the card's page (never the new-tab page) in the card's role, laid
 // out over the item at the page's <m-preview-page> (or Margin's default rect), focused, its own loader (never the page
 // card's); ⌘W, a press around it, Esc in its page and its close parking it, never closing the item under it; a parked
@@ -19,8 +19,8 @@ func peekSessionTests() {
     var n = 0
     library.randomIds = { (0..<4).map { _ in n += 1; return "p\(n)x" } }
     let w = FakeHostWorld()
+    w.launchWindows = 0 // (Safari starts with no window of its own: only Margin's are placed)
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -82,6 +82,11 @@ func peekSessionTests() {
         return asked("peekAnswer", since: mark)
     }
     let later = { Date().timeIntervalSince1970 * 1000 + 5000 }
+    // Parked, the card shares its Safari with main: left where it is in Margin's Space, main fronted over it, Safari never
+    // hidden for it (HostEngine.parkProcess); main never parked for the card: still shown, Safari not hidden.
+    let safariPid = w.wins[mainWindow]?.pid ?? 0
+    func mainKept() -> Bool { engine.hosts[main]?.phase == .shown && w.isHidden(pid: safariPid) != true }
+    func cardParked() -> Bool { engine.hosts[cardId]?.phase == .parked && engine.visible[cardId] == nil && w.raised.first == mainWindow && mainKept() }
 
     // ---- a page's Shift+click: answered at once, the card window made at its page, laid out at <m-preview-page> ----
     window.cardRect = rect
@@ -120,12 +125,11 @@ func peekSessionTests() {
     var out: JSONObject?
     run { out = source.perform("closeTab", ["windowId": 1]) }
     check("peek session: ⌘W (Margin's Close Tab) closes the card: parked, its tab closed by the copy, the item under it kept and focused again",
-          out?["ok"] as? Bool == true && w.spaces(window: cardWindow) == [] && engine.shown == main && engine.visible.count <= 1 && session.shown[1] == bItem
+          out?["ok"] as? Bool == true && cardParked() && engine.shown == main && engine.visible.count <= 1 && session.shown[1] == bItem
           && library.items(space: home).contains { $0.id == bItem } && asked("hostCardClose", since: mark).count == 1 && asked("hostClose", since: mark).isEmpty
           && session.cards.isEmpty && session.layout[1] == nil, "\(String(describing: out)) \(engine.visible) \(links.types(since: mark))")
     check("peek session: …the page told first (it covers the card's page at once), main never parked for it",
-          peeks(since: pmark).first?["peek"] is NSNull && !w.calls.dropFirst(callMark).contains { $0.hasPrefix("move \(mainWindow) ") && $0 != "move \(mainWindow) \(FakeHostWorld.marginSpace)" },
-          "\(peeks(since: pmark)) \(w.calls.dropFirst(callMark))")
+          peeks(since: pmark).first?["peek"] is NSNull && mainKept(), "\(peeks(since: pmark)) \(w.calls.dropFirst(callMark))")
 
     // ---- a preview again: the parked card window comes back as a layout change (no new window, main never parked) ----
     mark = links.asked.count
@@ -134,8 +138,8 @@ func peekSessionTests() {
     let again = asked("hostShow", since: mark).filter { $0["role"] as? String == "card" }
     check("peek session: a parked card shown again: no new window, its page sent to the new address, at its rect, focused; main left where it is",
           asked("newWindow", since: mark).isEmpty && again.count == 1 && again[0]["fresh"] as? Bool == true && again[0]["url"] as? String == "https://second.example/"
-          && w.bounds(window: cardWindow) == rect && w.spaces(window: cardWindow) == [FakeHostWorld.marginSpace] && engine.shown == cardId
-          && !w.calls.dropFirst(callMark).contains { $0.hasPrefix("move \(mainWindow) ") && $0 != "move \(mainWindow) \(FakeHostWorld.marginSpace)" },
+          && w.bounds(window: cardWindow) == rect && w.spaces(window: cardWindow) == [FakeHostWorld.marginSpace] && w.raised.first == cardWindow
+          && engine.shown == cardId && mainKept(),
           "\(links.types(since: mark)) \(w.calls.dropFirst(callMark))")
     // Its keys back to Margin and back: never main raised over it.
     let raises = w.calls.count
@@ -149,24 +153,25 @@ func peekSessionTests() {
     pmark = window.pushed.count
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": aItem]) }
     check("peek session: another item picked: the card hidden (parked, kept with its page), the page told",
-          session.shown[1] == aItem && w.spaces(window: cardWindow) == [] && session.cards["s-default"]?.open == false && peeks(since: pmark).first?["peek"] is NSNull
+          session.shown[1] == aItem && cardParked() && session.cards["s-default"]?.open == false && peeks(since: pmark).first?["peek"] is NSNull
           && engine.visible.count == 1, "\(String(describing: session.cards["s-default"])) \(engine.visible)")
     mark = links.asked.count
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": bItem]) }
     let back = asked("hostShow", since: mark).filter { $0["role"] as? String == "card" }
     check("peek session: back to its opener: the card shown again over it, its page kept (not sent anywhere)",
-          session.shown[1] == bItem && w.bounds(window: cardWindow) == rect && w.spaces(window: cardWindow) == [FakeHostWorld.marginSpace] && engine.shown == cardId
+          session.shown[1] == bItem && w.bounds(window: cardWindow) == rect && w.spaces(window: cardWindow) == [FakeHostWorld.marginSpace] && w.raised.first == cardWindow
+          && engine.shown == cardId
           && session.cards["s-default"]?.open == true && back.count == 1 && back[0]["fresh"] == nil, "\(back) \(String(describing: session.cards["s-default"]))")
 
     // ---- a press on the dimmed page around it closes it ----
     mark = links.asked.count
     run { session.caughtPress(window, at: CGPoint(x: 300, y: 100)) }
-    check("peek session: a press on the dimmed page around the card closes it", session.cards.isEmpty && w.spaces(window: cardWindow) == [] && engine.shown == main && asked("hostCardClose", since: mark).count == 1)
+    check("peek session: a press on the dimmed page around the card closes it", session.cards.isEmpty && cardParked() && engine.shown == main && asked("hostCardClose", since: mark).count == 1)
 
     // ---- Esc in the card's page (the copy's cardKey) closes it; ⌘↩ expands it ----
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "peek-3", "url": "https://third.example/", "notAfter": later()]) }
     run { session.cardKey(profile: "s-default", windowId: 91, key: "close") }
-    check("peek session: Esc in the card's page closes it", session.cards.isEmpty && w.spaces(window: cardWindow) == [] && engine.shown == main)
+    check("peek session: Esc in the card's page closes it", session.cards.isEmpty && cardParked() && engine.shown == main)
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "peek-4", "url": "https://expand.example/page", "notAfter": later()]) }
     run { session.cardPage(profile: "s-default", windowId: 91, msg: ["url": "https://expand.example/page2", "title": "Page Two"]) }
     mark = links.asked.count
@@ -176,7 +181,7 @@ func peekSessionTests() {
     check("peek session: Expand: a new item of the space at the card's page (as it is now), its tab moved into the main window as that item's, shown as main",
           expanded != nil && expanded?.value["title"] as? String == "Page Two" && promote.count == 1 && promote[0]["fromItemId"] as? String == "peek-card"
           && int(promote[0]["toWindowId"]) == 90 && promote[0]["toItemId"] as? String == expanded?.id && session.shown[1] == expanded?.id && engine.shown == main
-          && engine.visible.count <= 1 && w.spaces(window: cardWindow) == [] && session.cards.isEmpty, "\(String(describing: expanded)) \(promote) \(String(describing: session.shown[1]))")
+          && engine.visible.count <= 1 && cardParked() && session.cards.isEmpty, "\(String(describing: expanded)) \(promote) \(String(describing: session.shown[1]))")
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": bItem]) }
 
     // ---- refusals, and a click the copy gave up on ----
@@ -189,7 +194,7 @@ func peekSessionTests() {
           noes.map { $0["id"] as? String ?? "" } == ["peek-5", "peek-6", "peek-7"] && noes.allSatisfy { $0["ok"] as? Bool == false } && session.cards.isEmpty, "\(noes)")
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "peek-8", "url": "https://late.example/", "notAfter": later()]) }
     run { session.peekCancel(profile: "s-default", msg: ["id": "peek-8"]) }
-    check("peek session: the copy gave up on the click (its link opened in the page): the card closed again", session.cards.isEmpty && w.spaces(window: cardWindow) == [] && engine.shown == main)
+    check("peek session: the copy gave up on the click (its link opened in the page): the card closed again", session.cards.isEmpty && cardParked() && engine.shown == main)
 
     // ---- Margin's default rect: a theme with no <m-preview-page> ----
     window.cardRect = nil

@@ -17,8 +17,9 @@ func peekSplitTests() {
     var n = 0
     library.randomIds = { (0..<4).map { _ in n += 1; return "q\(n)x" } }
     let w = FakeHostWorld()
+    // (Safari restores no window of its own as it starts: only Margin's are placed. The other apps start with theirs.)
+    w.onStartedWindow = { [unowned w] n in if w.wins[n].flatMap({ w.apps[$0.pid]?.bundle }) == "com.apple.Safari" { w.closeWindow(n) } }
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -69,6 +70,8 @@ func peekSplitTests() {
     let safari = HostTarget.safariWindow("s-default").id, editId = HostTarget.app("com.apple.TextEdit").id, cardId = HostTarget.safariWindow("s-default", .card).id
     func bounds(_ id: HostID) -> CGRect? { engine.hosts[id].flatMap { w.bounds(window: $0.window) } }
     func inMargin(_ id: HostID) -> Bool { engine.hosts[id].map { w.spaces(window: $0.window) == [FakeHostWorld.marginSpace] } ?? false }
+    // (The card parked: its window left in Margin's Space, as it shares its Safari with main's pane, shown.)
+    func cardParked() -> Bool { engine.hosts[cardId]?.phase == .parked && engine.visible[cardId] == nil && inMargin(cardId) }
     func panes() -> [String: CGRect] { Dictionary(uniqueKeysWithValues: (window.paneLayout?.panes ?? []).map { ($0.item, $0.rect) }) }
     let later = { Date().timeIntervalSince1970 * 1000 + 5000 }
     check("peek over a split: set up: a split of a web page and TextEdit shown whole, TextEdit focused",
@@ -89,7 +92,7 @@ func peekSplitTests() {
     let closesBefore = links.asked.filter { $0.type == "hostClose" }.count
     run { out = source.perform("closeTab", ["windowId": 1]) }
     check("peek over a split: ⌘W with the card focused closes only the card: the split goes on (both panes visible at their rects, its layout, TextEdit focused again), nothing of it closed",
-          out?["ok"] as? Bool == true && session.cards.isEmpty && !inMargin(cardId) && engine.visible.count == 2 && session.layout[1]?.split == sp && session.layout[1]?.extras.map(\.role) == [.pane]
+          out?["ok"] as? Bool == true && session.cards.isEmpty && cardParked() && engine.visible.count == 2 && session.layout[1]?.split == sp && session.layout[1]?.extras.map(\.role) == [.pane]
           && bounds(safari) == rects[a] && bounds(editId) == rects[edit] && session.shown[1] == edit && engine.shown == editId && library.split(sp)?.panes == [a, edit]
           && links.asked.filter { $0.type == "hostClose" }.count == closesBefore, "\(engine.visible) \(String(describing: session.layout[1])) \(String(describing: engine.shown))")
 
@@ -109,7 +112,7 @@ func peekSplitTests() {
     // ---- a press on the dimmed page: the card closes, the split as it was ----
     run { session.caughtPress(window, at: CGPoint(x: 300, y: 100)) }
     check("peek over a split: a press around the card closes it; the split stays shown at its rects",
-          session.cards.isEmpty && !inMargin(cardId) && engine.visible.count == 2 && session.layout[1]?.split == sp && bounds(safari) == rects[a] && bounds(editId) == rects[edit],
+          session.cards.isEmpty && cardParked() && engine.visible.count == 2 && session.layout[1]?.split == sp && bounds(safari) == rects[a] && bounds(editId) == rects[edit],
           "\(engine.visible) \(String(describing: session.layout[1]))")
 
     // ---- a preview from a split's SECOND Safari pane (its own window): taken, the card opened over the split for that

@@ -31,8 +31,8 @@ private func libraryPinRequestTests() {
     var n = 0
     library.randomIds = { (0..<4).map { _ in n += 1; return "q\(n)x" } }
     let w = FakeHostWorld()
+    w.launchWindows = 0 // (Safari starts with no window of its own: only Margin's is placed)
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }

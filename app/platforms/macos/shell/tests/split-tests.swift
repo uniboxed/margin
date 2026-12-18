@@ -22,10 +22,7 @@ private func splitEngineTests() {
     let textEdit = HostTarget.app("com.apple.TextEdit"), notes = HostTarget.app("com.apple.Notes")
     func world(_ n: Int) -> (FakeHostWorld, HostEngine) {
         let w = FakeHostWorld()
-        w.tilesOn = true
         let e = HostEngine(system: w, marker: folder.appendingPathComponent("\(n)/\(HostMarker.fileName)"), pid: 1)
-        e.options.privateRetire = 0
-        e.options.earlyFullScreen = false
         return (w, e)
     }
     func open(_ e: HostEngine, _ t: HostTarget) { _ = hostRun { await e.open(app: t, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } }
@@ -51,7 +48,7 @@ private func splitEngineTests() {
               on && atOnce == [HostShownWindow(window: edit, rect: left2, role: .main, z: 0, focused: true, frame: left2), HostShownWindow(window: n, rect: right2, role: .pane, z: 1, focused: false, frame: right2)],
               "\(on) \(String(describing: atOnce))")
         _ = hostRun { await w.sleep(0.05); return true }
-        check("split: …and the windows follow (their tiles)", w.bounds(window: edit) == left2 && w.bounds(window: n) == right2,
+        check("split: …and the windows follow (window-mode windows, placed at their rects)", w.bounds(window: edit) == left2 && w.bounds(window: n) == right2,
               "\(String(describing: w.bounds(window: edit))) \(String(describing: w.bounds(window: n)))")
         let count = told.count
         e.follow(placement, rects: [textEdit.id: left2, notes.id: right2])
@@ -73,21 +70,24 @@ private func splitEngineTests() {
         Diagnostics.echo = { lines.append($0) }
         defer { Diagnostics.echo = echo }
         func polls(_ k: Int) { for _ in 0..<k { w.clock += 0.25; e.poll(); _ = hostRun { await w.sleep(0.001); return true } } }
+        // (A window-mode window off screen in Margin's Space, at rest: the reconciler's, its app brought forward.)
+        func acted(_ id: HostID) -> Bool { lines.contains { $0.hasPrefix("host: \(id): shown, window mode window") && $0.contains("off screen") && $0.contains("→ bring forward (activate)") } }
         // The pane's window off screen though it's in Margin's Space (its app ordered it out): acted on, once this show.
         w.orderedOut.insert(n)
         polls(3)
-        let paneActed = lines.contains { $0.contains("host: \(notes.id): shown, not on screen though it's in Margin's Space") }
+        let paneActed = acted(notes.id)
         w.orderedOut.remove(n)
         polls(2)
-        // Then main's, in the same show: its own look acts too (before 2026-11-21 the pane's act was the show's only one).
+        // Then main's, in the same show: its own look acts too, its first rung its own (before 2026-11-21 the pane's
+        // act was the show's only one).
         lines = []
         w.orderedOut.insert(edit)
         polls(3)
-        let mainActed = lines.contains { $0.contains("host: \(textEdit.id): shown, not on screen though it's in Margin's Space") }
-        let mainRefused = lines.contains { $0.contains("host: \(textEdit.id): shown, still not on screen in Margin's Space") }
+        let mainActed = acted(textEdit.id)
+        let mainRefused = lines.contains { $0.hasPrefix("host: \(textEdit.id):") && $0.contains("→ fallback") }
         w.orderedOut.remove(edit)
         check("split: each visible host's own budget: the pane brought forward, then main in the same show (never refused by the pane's try)",
-              paneActed && mainActed && !mainRefused, "\(paneActed) \(mainActed) \(mainRefused) \(lines.filter { $0.contains("on screen") }.suffix(4))")
+              paneActed && mainActed && !mainRefused, "\(paneActed) \(mainActed) \(mainRefused) \(lines.filter { $0.contains("off screen") }.suffix(4))")
     }
 }
 
@@ -102,7 +102,6 @@ private func splitSessionTests() {
     library.randomIds = { (0..<4).map { _ in n += 1; return "s\(n)x" } }
     let w = FakeHostWorld()
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -148,12 +147,21 @@ private func splitSessionTests() {
     run { session.openApp("com.apple.TextEdit", windowId: 1) }
     let edit = library.items(space: home).first { $0.value["url"] as? String == "app://com.apple.TextEdit" }?.id ?? ""
     links.profiles = ["s-default"]
+    w.launchWindows = 0 // (Safari started with no window of its own: its copy's are its only ones, each accounted for)
     for url in ["https://a.example/", "https://b.example/", "https://c.example/"] { run { _ = library.perform("newTab", ["windowId": 1, "url": url]) } }
     func item(_ url: String) -> String { library.items(space: home).first { $0.value["url"] as? String == url }?.id ?? "" }
     let a = item("https://a.example/"), b = item("https://b.example/"), c = item("https://c.example/")
     let safari = HostTarget.safariWindow("s-default").id, pane1 = HostTarget.safariWindow("s-default", .pane(1)).id, editId = HostTarget.app("com.apple.TextEdit").id
     func bounds(_ id: HostID) -> CGRect? { engine.hosts[id].flatMap { w.bounds(window: $0.window) } }
-    func inMargin(_ id: HostID) -> Bool { engine.hosts[id].map { w.spaces(window: $0.window) == [FakeHostWorld.marginSpace] } ?? false }
+    // (Shown in Margin's Space: its window there, its app not hidden. Parked: its app hidden, or, a window of the shown
+    // one's Safari (the process stays), left behind the one shown.)
+    func inMargin(_ id: HostID) -> Bool { engine.hosts[id].map { $0.phase == .shown && w.spaces(window: $0.window) == [FakeHostWorld.marginSpace] && !w.hidden.contains($0.pid) } ?? false }
+    func parked(_ id: HostID) -> Bool {
+        guard let h = engine.hosts[id], h.phase == .parked else { return false }
+        if w.hidden.contains(h.pid) { return true }
+        guard let s = engine.shown, let top = engine.hosts[s].flatMap({ w.raised.firstIndex(of: $0.window) }) else { return false }
+        return w.raised.firstIndex(of: h.window).map { $0 > top } ?? true
+    }
     func panes() -> [String: CGRect] { Dictionary(uniqueKeysWithValues: (window.paneLayout?.panes ?? []).map { ($0.item, $0.rect) }) }
     check("split session: set up: three web items in the profile's main window, TextEdit open", !a.isEmpty && !b.isEmpty && !c.isEmpty && !edit.isEmpty && session.shown[1] == c)
 
@@ -196,7 +204,7 @@ private func splitSessionTests() {
     engine.loading = nil
     let pane2 = HostTarget.safariWindow("s-default", .pane(2)).id
     let paneSaid = Array(window.paneLoadingsSaid.dropFirst(paneLoadings))
-    // (The panes shown placed again around it, each a plain member here, are each under their own box's loader too.)
+    // (The panes shown placed again around it are each under their own box's loader too.)
     let paneItems = Set([a, edit, b, d])
     check("split session: a pane's first open beside the panes shown: its loader over its own box only (its item, its name), never the whole page area's",
           window.loadings.count == pageLoadings && paneSaid.suffix(2).map(\.item) == [d, nil] && paneSaid.suffix(2).first?.label == "D" && paneSaid.suffix(2).first?.app == safariIdentifier
@@ -208,13 +216,14 @@ private func splitSessionTests() {
           "\(links.types(since: mark)) \(String(describing: openedD?.payload))")
     run { _ = library.perform("removeFromSplit", ["windowId": 1, "tabId": d]) }
     rects = panes()
-    check("split session: Remove from Split View: the rest shown, its next pane focused, the removed one's window parked",
-          library.split(sp)?.panes == [a, edit, b] && session.shown[1] == b && engine.visible.count == 3 && !inMargin(pane2) && bounds(pane1) == rects[b], "\(engine.visible)")
+    check("split session: Remove from Split View: the rest shown, its next pane focused, the removed one's window closed (no split needs it)",
+          library.split(sp)?.panes == [a, edit, b] && session.shown[1] == b && engine.visible.count == 3 && engine.hosts[pane2] == nil && session.safariWindows[SafariKey("s-default", .pane(2))] == nil
+          && bounds(pane1) == rects[b] && inMargin(pane1) && inMargin(editId), "\(engine.visible)")
 
     // ---- an item outside it: shown alone, the panes parked; the split kept ----
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": c]) }
     check("split session: an item outside the split: shown alone, the panes' windows parked, the split kept for next time",
-          session.shown[1] == c && session.layout[1] == nil && engine.visible.count == 1 && engine.shown == safari && !inMargin(pane1) && !inMargin(editId) && library.split(sp)?.panes == [a, edit, b],
+          session.shown[1] == c && session.layout[1] == nil && engine.visible.count == 1 && engine.shown == safari && parked(pane1) && parked(editId) && library.split(sp)?.panes == [a, edit, b],
           "\(String(describing: session.shown[1])) \(engine.visible)")
 
     // ---- a pane picked again (the sidebar's capsule): the whole split, that pane focused, its window reused ----
@@ -222,7 +231,7 @@ private func splitSessionTests() {
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": a]) }
     rects = panes()
     check("split session: a pane picked: the whole split again, it focused, no window made again",
-          session.layout[1]?.split == sp && session.shown[1] == a && engine.shown == safari && bounds(pane1) == rects[b] && bounds(editId) == rects[edit] && inMargin(pane1)
+          session.layout[1]?.split == sp && session.shown[1] == a && engine.shown == safari && bounds(pane1) == rects[b] && bounds(editId) == rects[edit] && inMargin(pane1) && inMargin(editId)
           && !links.types(since: mark).contains("newWindow"), "\(links.types(since: mark)) \(String(describing: session.layout[1]))")
 
     // ---- an item outside it of the SAME profile picked while main has the focus (the real screen, 2026-11-21: only the
@@ -231,7 +240,7 @@ private func splitSessionTests() {
     func leftAlone(_ label: String, _ shownItem: String) {
         check("split session: \(label) of the main pane's own profile, main focused: shown alone at the page area, the other panes' windows parked, the split kept",
               session.shown[1] == shownItem && session.layout[1] == nil && engine.visible.count == 1 && engine.shown == safari && engine.visible[safari]?.rect == nil
-              && bounds(safari) == window.hostedPlacement?.page && !inMargin(pane1) && !inMargin(editId) && library.split(sp)?.panes == [a, edit, b],
+              && bounds(safari) == window.hostedPlacement?.page && parked(pane1) && parked(editId) && library.split(sp)?.panes == [a, edit, b],
               "\(String(describing: session.shown[1])) \(String(describing: session.layout[1])) \(engine.visible) \(String(describing: bounds(safari)))")
     }
     func splitAgain() {
@@ -296,7 +305,7 @@ private func splitSessionTests() {
           session.shown[1] == edit && engine.shown == editId && session.layout[1]?.focused == edit && !w.calls.dropFirst(mark2).contains { $0.hasPrefix("activate") || $0.hasPrefix("frontmost") },
           "\(String(describing: session.shown[1])) \(w.calls.dropFirst(mark2))")
 
-    // ---- a divider dragged (tiles off: each a plain member, placed again at the release) ----
+    // ---- a divider dragged (window-mode windows: each follows it live, at its new rect every frame) ----
     window.followingPage = false
     var dragSaid: [String] = []
     Diagnostics.echo = { dragSaid.append($0) }
@@ -304,22 +313,23 @@ private func splitSessionTests() {
     Diagnostics.echo = { _ in }
     // (The real screen's log, 2026-11-21, said "the sidebar's edge dragged … the hosted window follows it live" for a
     // divider's drag.)
-    check("split session: a divider's drag said as one, with how many windows follow it (here none live: plain members, placed again at the release)",
-          dragSaid.contains { $0.contains("a split's divider dragged in Margin's window 1: the page area's changes held until it's let go (3 hosted windows placed again then)") }
-          && !dragSaid.contains { $0.contains("sidebar's edge") }, "\(dragSaid)")
+    check("split session: a divider's drag said as one, with how many windows follow it (all three live: window-mode windows)",
+          dragSaid.contains { $0.contains("a split's divider dragged in Margin's window 1: 3 hosted windows follow it live") }
+          && !dragSaid.contains { $0.contains("sidebar's edge") } && session.following && window.followingPage, "\(dragSaid)")
     dragged = [1, 2, 1]
-    session.pageRectChanged(window) // (each frame's layout: held while it's dragged)
+    session.pageRectChanged(window) // (a frame of the drag: followed live)
     run {}
-    let held = bounds(safari) == rects[a]
+    let mid = panes()
+    let followed = mid[a] != rects[a] && bounds(safari) == mid[a] && bounds(editId) == mid[edit] && bounds(pane1) == mid[b]
     session.sidebarResizing(window, false)
     run {}
     let after = panes()
     // (Before 2026-11-21 the focused pane's placing out of full screen and in made it the layout alone: the others
     // were never placed, and dropped out of the layout.)
-    check("split session: a divider dragged: plain members held as they are meanwhile, each placed at its new rect at the release, the layout kept",
-          held && after[a] != rects[a] && bounds(safari) == after[a] && bounds(editId) == after[edit] && bounds(pane1) == after[b] && session.layout[1]?.mainRect == after[a]
-          && engine.visible.count == 3 && engine.shown == editId,
-          "\(held) \(after) \(String(describing: bounds(safari))) \(String(describing: bounds(editId))) \(engine.visible)")
+    check("split session: a divider dragged: each window at its new rect as it's dragged, still there at the release, the layout kept",
+          followed && after == mid && bounds(safari) == after[a] && bounds(editId) == after[edit] && bounds(pane1) == after[b] && session.layout[1]?.mainRect == after[a]
+          && engine.visible.count == 3 && engine.shown == editId && !session.following,
+          "\(followed) \(mid) \(after) \(String(describing: bounds(safari))) \(String(describing: bounds(editId))) \(engine.visible)")
     dragged = nil
 
     // ---- ⌘W on the focused pane: the split goes on with the rest, its next pane focused ----

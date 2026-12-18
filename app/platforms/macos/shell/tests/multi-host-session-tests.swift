@@ -15,8 +15,9 @@ func multiHostSessionTests() {
     var n = 0
     library.randomIds = { (0..<4).map { _ in n += 1; return "m\(n)x" } }
     let w = FakeHostWorld()
+    // (Safari restores no window of its own as it starts: only Margin's are placed. The other apps start with theirs.)
+    w.onStartedWindow = { [unowned w] n in if w.wins[n].flatMap({ w.apps[$0.pid]?.bundle }) == "com.apple.Safari" { w.closeWindow(n) } }
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -69,9 +70,9 @@ func multiHostSessionTests() {
     // A split: the web item in the main window as the left pane, TextEdit the right one.
     var mark = links.asked.count
     run { await session.setLayout(window: 1, main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)]) }
-    // (Tiles off here: main's member placed again at its pane's rect out of full screen and in, through its copy.)
+    // (Main's window placed again at its pane's rect as it is: no full screen asked of its copy.)
     check("multi-host session: a split laid out: the web item's tab in the main window first (out of sight), then both shown at their rects",
-          links.types(since: mark).filter { $0 != "setWindowState" } == ["hostShow"] && links.asked.dropFirst(mark).first?.type == "hostShow"
+          links.types(since: mark) == ["hostShow"] && links.asked.dropFirst(mark).first?.type == "hostShow"
           && int(links.asked.dropFirst(mark).first?.payload["windowId"]) == 90 && links.asked.dropFirst(mark).first?.payload["itemId"] as? String == aItem
           && w.bounds(window: mainWindow) == left && w.bounds(window: editWindow) == right && engine.visible.count == 2,
           "\(links.types(since: mark)) \(String(describing: w.bounds(window: mainWindow))) \(String(describing: w.bounds(window: editWindow)))")
@@ -97,11 +98,13 @@ func multiHostSessionTests() {
     mark = links.asked.count
     run { await session.setLayout(window: 1, main: aItem, extras: [HostedLayout.Extra(item: bItem, role: .card, rect: card)], focused: bItem) }
     let cardWindow = engine.hosts[peek]?.window ?? 0
+    // (Parked: its window left where it is, its app hidden once none of its windows is shown.)
+    func parked(_ id: HostID) -> Bool { engine.hosts[id].map { $0.phase == .parked && w.isHidden(pid: $0.pid) == true } ?? false }
     check("multi-host session: a card: its window asked of the copy in the card's role (a new window), then its tab in it",
-          links.types(since: mark).filter { $0 != "setWindowState" } == ["hostShow", "newWindow", "hostShow"] && session.safariWindows[SafariKey("s-default", .card)] == 91
+          links.types(since: mark) == ["hostShow", "newWindow", "hostShow"] && session.safariWindows[SafariKey("s-default", .card)] == 91
           && int(links.asked.last?.payload["windowId"]) == 91 && links.asked.last?.payload["itemId"] as? String == bItem, "\(links.types(since: mark)) \(session.safariWindows)")
     check("multi-host session: …the card at its rect, focused, main at the page area again, the pane parked",
-          w.bounds(window: cardWindow) == card && w.bounds(window: mainWindow) == page && w.spaces(window: editWindow) == [] && session.shown[1] == bItem && engine.shown == peek
+          w.bounds(window: cardWindow) == card && w.bounds(window: mainWindow) == page && parked(editHost) && session.shown[1] == bItem && engine.shown == peek
           && session.open[bItem]?.host == peek && session.layout[1]?.extras.map(\.item) == [bItem], "\(String(describing: w.bounds(window: cardWindow))) \(String(describing: session.layout[1]))")
 
     // The restored-window sweep after the profile's first link: never main's or the card's window. Its restored windows
@@ -119,6 +122,6 @@ func multiHostSessionTests() {
     told = []
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": editItem]) }
     check("multi-host session: a plain show after a layout: one item shown, the layout gone, the card parked, Margin's window told one hole again",
-          session.shown[1] == editItem && session.layout.isEmpty && engine.visible.count == 1 && w.spaces(window: cardWindow) == [] && w.bounds(window: editWindow) == page && told.last == [],
+          session.shown[1] == editItem && session.layout.isEmpty && engine.visible.count == 1 && parked(peek) && parked(safari) && w.bounds(window: editWindow) == page && told.last == [],
           "\(session.layout) \(engine.visible) \(told)")
 }

@@ -421,10 +421,7 @@ private func paneClickEngineTests() {
     let placement = HostPlacement(page: page, area: FakeHostWorld.display)
     let textEdit = HostTarget.app("com.apple.TextEdit"), notes = HostTarget.app("com.apple.Notes")
     let w = FakeHostWorld()
-    w.tilesOn = true
     let e = HostEngine(system: w, marker: folder.appendingPathComponent(HostMarker.fileName), pid: 1)
-    e.options.privateRetire = 0
-    e.options.earlyFullScreen = false
     var told: [[HostShownWindow]] = []
     e.hostedWindows = { told.append($0) }
     _ = hostRun { await e.open(app: textEdit, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }

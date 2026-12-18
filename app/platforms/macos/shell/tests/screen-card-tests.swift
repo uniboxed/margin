@@ -21,7 +21,6 @@ private func screenCardOrderTests() {
     library.randomIds = { (0..<4).map { _ in n += 1; return "sc\(n)x" } }
     let w = FakeHostWorld()
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -49,8 +48,8 @@ private func screenCardOrderTests() {
         w.nextWindow += 1
         w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
         w.apps[pid]?.windows.append(n)
-        // (A window Safari makes is in front of every other: key, as the copy asks it focused. From the split's set-up on,
-        // its raise by Accessibility doesn't take: made a moment ago and moved between Spaces by the bridge.)
+        // (A window Safari makes is in front of every other: key, as the copy asks it focused. From the card's first open
+        // on, its raise by Accessibility doesn't take: its app's Accessibility doesn't list a window made a moment ago.)
         if newBehind { w.raised.append(n) } else { w.raised.insert(n, at: 0) }
         if newUnraisable { w.unraisable.insert(n) }
         copyWindows[id] = n
@@ -72,6 +71,7 @@ private func screenCardOrderTests() {
     run { session.openApp("com.apple.Notes", windowId: 1) }
     let notesItem = library.items(space: home).first { $0.value["url"] as? String == "app://com.apple.Notes" }?.id ?? ""
     links.profiles = ["s-default"]
+    w.launchWindows = 0 // (Safari started with no window of its own: its copy's are its only ones, each accounted for)
     run { _ = library.perform("newTab", ["windowId": 1, "url": "https://a.example/"]) }
     let a = library.items(space: home).first { $0.value["url"] as? String == "https://a.example/" }?.id ?? ""
     run { _ = library.perform("createSplit", ["windowId": 1, "panes": [a, notesItem], "axis": "vertical"]) }
@@ -115,7 +115,8 @@ private func screenCardOrderTests() {
           && activations().last?.hasSuffix(" \(win(pane1))") == true,
           "pane \(win(pane1)) notes \(win(notes)) main \(win(safari)); front to back \(w.raised); \(activations()) \(engine.visible)")
 
-    // ---- the real screen's case: the card's new window lands BEHIND main and Accessibility can't raise it ----
+    // ---- the real screen's case: the card's new window lands BEHIND main and Accessibility can't raise it; Safari's
+    // own focus (its copy's hostFocusWindow) can ----
     run { _ = library.perform("removeFromSplit", ["windowId": 1, "tabId": b]) }
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": a]) }
     // (The card window closed as idle: its next open makes a new one.)
@@ -124,10 +125,14 @@ private func screenCardOrderTests() {
     clock += HostedSession.cardIdle + 1
     run { session.closeIdleCards() }
     newBehind = true
-    w.moveFronts = true
+    links.onFocusWindow = { id in
+        guard let n = copyWindows[id] else { return }
+        w.raised.removeAll { $0 == n }
+        w.raised.insert(n, at: 0)
+    }
     let focusAsked = links.asked.filter { $0.type == "hostFocusWindow" }.count
     run { session.peekOpen(profile: "s-default", windowId: 90, msg: ["id": "sc-2", "url": "https://docs.example.org/two", "notAfter": later()]) }
-    check("screen card: a card's new window behind main that neither Accessibility nor its copy can raise: its copy asked first (hostFocusWindow), then out to a private Space and back: in front of both panes, at its rect",
+    check("screen card: a card's new window behind main that Accessibility can't raise: its copy asked (hostFocusWindow): in front of both panes, in Margin's Space, focused",
           links.asked.filter { $0.type == "hostFocusWindow" }.count > focusAsked && engine.shown == cardId && w.inFront(win(cardId), of: win(safari)) == true && w.inFront(win(cardId), of: win(notes)) == true
           && w.spaces(window: win(cardId)) == [FakeHostWorld.marginSpace] && engine.visible.count == 3,
           "card \(win(cardId)) main \(win(safari)) notes \(win(notes)); front to back \(w.raised); asked \(links.types())")

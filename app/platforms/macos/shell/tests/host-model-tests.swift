@@ -386,11 +386,9 @@ func hostObserverTests() {
             w.wins[n]?.fullScreen = true
             w.wins[n]?.spaces = [space]
         }
-        // The window Margin asked for, made after them, parked.
-        let mine = window(w, pid, page, in: [])
-        let priv = w.createPrivateSpace()!
-        w.wins[mine]?.priv = priv
-        let tracked = [HostObserver.Tracked(pid: pid, bundleId: "com.apple.Safari", launchedByMargin: true, hosted: [mine: "safari:p646"], parked: [mine: priv])]
+        // The window Margin asked for, made after them, placed in Margin's Space.
+        let mine = window(w, pid, page, in: [margin])
+        let tracked = [HostObserver.Tracked(pid: pid, bundleId: "com.apple.Safari", launchedByMargin: true, hosted: [mine: "safari:p646"], parked: [:])]
         // Without the engine's list from its open: the restored windows (off screen) aren't known.
         let o2 = HostObserver(system: w, source: nil)
         o2.say = { _ in }
@@ -399,10 +397,10 @@ func hostObserverTests() {
         o.update(tracked, onScreen: [], seen: [pid: w.serverWindows(pid: pid) ?? []], placement: placement, marginSpace: margin)
         let kinds = o.model.apps[pid]?.windows.mapValues(\.kind) ?? [:]
         let places = o.model.apps[pid]?.windows.mapValues(\.place) ?? [:]
-        check("observer: Safari's windows restored before it was hosted (two in full-screen Spaces of their own, one on the Desktop): known from the engine's own list, leftovers; Margin's window main, parked",
+        check("observer: Safari's windows restored before it was hosted (two in full-screen Spaces of their own, one on the Desktop): known from the engine's own list, leftovers; Margin's window main, in Margin's Space",
               kinds == [restored[0]: .leftover, restored[1]: .leftover, restored[2]: .leftover, mine: .main]
-              && places == [restored[0]: .fullScreen, restored[1]: .fullScreen, restored[2]: .desktop, mine: .parked], "\(kinds) \(places)")
-        check("observer: ...said in one line, each with its Spaces", lines.all.count == 1 && lines.all[0].contains("\(restored[0]) leftover (made before the window Margin hosts (\(mine))") && lines.all[0].contains("\(mine) main (the window Margin hosts), parked"), "\(lines.all)")
+              && places == [restored[0]: .fullScreen, restored[1]: .fullScreen, restored[2]: .desktop, mine: .margin], "\(kinds) \(places)")
+        check("observer: ...said in one line, each with its Spaces", lines.all.count == 1 && lines.all[0].contains("\(restored[0]) leftover (made before the window Margin hosts (\(mine))") && lines.all[0].contains("\(mine) main (the window Margin hosts)"), "\(lines.all)")
         check("observer: ...the observer reads no list of its own (with none from the engine, the off-screen ones aren't known)", o2.model.apps[pid]?.windows.keys.sorted() == [mine], "\(String(describing: o2.model.apps[pid]?.windows.keys.sorted()))")
     }
 
@@ -414,7 +412,6 @@ func hostObserverTests() {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("margin-host-model-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let e = HostEngine(system: w, marker: folder.appendingPathComponent(HostMarker.fileName), pid: 1, observation: ax)
-        e.options.privateRetire = 0
         e.observer.schedule = { _, _ in }
         var lines: [String] = []
         let echo = Diagnostics.echo
@@ -449,8 +446,8 @@ func hostObserverTests() {
         w.axCurrentOnly = true
         w.staged = true
         let e = HostEngine(system: w, marker: nil, pid: 1, observation: FakeObservation(w))
-        e.options.privateRetire = 0
         e.observer.schedule = { _, _ in }
+        joinGroup(w, e) // (a full-screen app on this route: Margin's single Space, its group)
         let echo = Diagnostics.echo
         var lines: [String] = []
         Diagnostics.echo = { lines.append($0) }
@@ -460,7 +457,7 @@ func hostObserverTests() {
         Diagnostics.echo = echo
         let pid = w.running(bundleId: "com.apple.Maps").first?.pid ?? 0
         let n = e.hosts[maps.id]?.window ?? 0
-        check("engine: Maps restored in full screen in a Space of its own: placed as before, and its window main in the model, in Margin's Space",
+        check("engine: Maps restored in full screen in a Space of its own: placed in Margin's single Space, and its window main in the model, in Margin's Space",
               r == .shown(maps.id, placed: true) && e.observer.model.apps[pid]?.mains == [n] && e.observer.model.apps[pid]?.windows[n]?.place == .margin, "\(String(describing: e.observer.model.apps[pid])) \(lines.filter { $0.contains("model") })")
     }
 
@@ -473,15 +470,16 @@ func hostObserverTests() {
         for i in 0..<5 {
             let pid = w.start("test.app\(i)", policy: .accessory, windows: 1)
             let main = w.apps[pid]!.windows[0]
-            var parked: [Int: UInt64] = [:]
-            if i == 0 { w.wins[main]?.spaces = [margin] } else { let p = w.createPrivateSpace()!; w.wins[main]?.priv = p; parked[main] = p }
+            // (Every one in Margin's Space and on screen, as this route places them: each window read. A parked app's
+            // hidden, its windows on no list, would leave its others unread.)
+            w.wins[main]?.spaces = [margin]
             w.wins[main]?.frame = page
             _ = window(w, pid, CGRect(x: 600, y: 200, width: 700, height: 500), in: [margin])
             _ = window(w, pid, FakeHostWorld.stripFrame, in: [margin])
             let menu = w.nextWindow
             w.nextWindow += 1
             menus.append(ServerWindow(number: menu, pid: pid, layer: 101, bounds: CGRect(x: 300, y: 60, width: 220, height: 400)))
-            tracked.append(HostObserver.Tracked(pid: pid, bundleId: "test.app\(i)", launchedByMargin: true, hosted: [main: "app:test.app\(i)"], parked: parked))
+            tracked.append(HostObserver.Tracked(pid: pid, bundleId: "test.app\(i)", launchedByMargin: true, hosted: [main: "app:test.app\(i)"], parked: [:]))
         }
         let list = (w.onScreenWindows() ?? []) + menus
         o.update(tracked, onScreen: list, seen: [:], placement: placement, marginSpace: margin)

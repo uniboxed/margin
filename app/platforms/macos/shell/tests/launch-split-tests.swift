@@ -50,7 +50,6 @@ private func launchRig(_ name: String) -> LaunchRig {
     _ = library.perform("activateTab", ["windowId": 1, "tabId": b])
     let w = FakeHostWorld()
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -103,7 +102,7 @@ private func launchSplitRun(_ relink: Relink) {
     let safari = HostTarget.safariWindow("s-default").id, pane1 = HostTarget.safariWindow("s-default", .pane(1)).id
     // The copies: Safari's own copies link a while after Safari starts (the default profile's with the window Safari
     // restored, 5; another profile's too), and the poll sweeps them then. Later the default profile's link drops as its
-    // main window goes full screen, and comes back by itself a few looks later (unless a press brought it at once).
+    // main window is made, and comes back by itself a few looks later (unless a press brought it at once).
     enum Phase { case starting, linked, dropped, back }
     var phase = Phase.starting, looks = 0
     links.wakes = ["s-default"] // (a press of Safari's menu for it links it at once, a window 77 its copy lists)
@@ -134,6 +133,8 @@ private func launchSplitRun(_ relink: Relink) {
             phase = .linked
             links.profiles = ["s-default", "s-work"]
             links.restored = ["s-default": [5], "s-work": []]
+            // (5: the window Safari started with, to its copy.)
+            if let pid = w.running(bundleId: "com.apple.Safari").first?.pid, let n = w.apps[pid]?.windows.first { r.setCopy(5, n) }
             session.sweepRestoredSafariWindows() // (the shell's poll at the first link)
         }
         if phase == .dropped { relinkLooks += 1; if relinkLooks >= 3 { relinkNow() } }
@@ -144,17 +145,17 @@ private func launchSplitRun(_ relink: Relink) {
         relinkNow()
         links.restored["s-default", default: []].append(77)
     }
-    links.onSetWindowState = { [onSet = links.onSetWindowState] id, on in
-        onSet?(id, on)
-        // (The main window into full screen, then the copy's background starts again: its link drops.)
-        if phase == .linked, id == mainCopy, on {
-            phase = .dropped
-            links.profiles.removeAll { $0 == "s-default" }
-        }
-    }
     links.onNewWindow = { [onNew = links.onNewWindow] id, payload in
         onNew?(id, payload)
-        if mainCopy == nil { mainCopy = id; return }
+        if mainCopy == nil {
+            mainCopy = id
+            // (The main window made, then the copy's background starts again: its link drops.)
+            if phase == .linked {
+                phase = .dropped
+                links.profiles.removeAll { $0 == "s-default" }
+            }
+            return
+        }
         // (The shell's poll between the copy's new link and the pane's window: 2026-12-01 00:12:06.658.)
         session.sweepRestoredSafariWindows()
     }
@@ -195,6 +196,8 @@ private func launchSplitMainGone() {
     Diagnostics.echo = { lines.append($0) }
     defer { Diagnostics.echo = echo }
     let safari = HostTarget.safariWindow("s-default").id, pane1 = HostTarget.safariWindow("s-default", .pane(1)).id
+    // (Safari restores no window of its own as it starts: only Margin's are placed.)
+    w.onStartedWindow = { [unowned w] n in if w.wins[n].flatMap({ w.apps[$0.pid]?.bundle }) == "com.apple.Safari" { w.closeWindow(n) } }
     links.profiles = ["s-default"]
     var shows = 0
     links.showAnswer = { payload in

@@ -35,9 +35,9 @@ func splitFirstOpenTests() {
     let sp = library.split(ofItem: te)?.id ?? ""
 
     let w = FakeHostWorld()
-    w.moveFronts = true
+    // (Safari restores no window of its own as it starts: only Margin's are placed. The other apps start with theirs.)
+    w.onStartedWindow = { [unowned w] n in if w.wins[n].flatMap({ w.apps[$0.pid]?.bundle }) == "com.apple.Safari" { w.closeWindow(n) } }
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -116,8 +116,9 @@ func splitFirstOpenTests() {
         let panes = Dictionary(uniqueKeysWithValues: (window.paneLayout?.panes ?? []).map { ($0.item, $0.rect) })
         var placed: [String: CGRect] = [:]
         for (item, t) in [(te, teTarget), (notes, notesTarget)] { if let h = engine.hosts[t.id], let b = w.bounds(window: h.window) { placed[item] = b } }
-        // (Calculator's window where it is now, while it's still in Margin's Space: never to be seen through the split.)
-        let calc = w.spaces(window: calcWindow) == [FakeHostWorld.marginSpace] ? w.bounds(window: calcWindow) : nil
+        // (Calculator's window where it is now, while it's still on screen in Margin's Space (its app not hidden yet): never
+        // to be seen through the split.)
+        let calc = w.shows(calcWindow) && w.spaces(window: calcWindow) == [FakeHostWorld.marginSpace] ? w.bounds(window: calcWindow) : nil
         frames.append(Frame(what: what, frozen: w.frozen, state: state, holes: model.holes, loading: loadingNow(), panes: panes, placed: placed, calc: calc))
     }
     window.onSaid = { what in

@@ -119,7 +119,7 @@ import MarginCore
 final class HostEngine {
     // (The OS-neutral waits' defaults: the core's, host/waits.rs; a test sets its own.)
     struct Options {
-        var processPlacement = false
+        var processPlacement = true
         var directTiles = false
         var launchWait = HostCore.wait("launchWait", 10.0) // the app's process after it's asked to start
         // While a hosted Safari window is visible and Safari's in front: its own toolbar window's place read this often
@@ -269,7 +269,7 @@ final class HostEngine {
         // 10-26 ms, shown or parked); Margin's Space's tile limit read back within `tileLimitWait`. During a drag of the
         // sidebar's edge the one shown follows at most once a display frame (`liveFrame`), one change in flight, each
         // waited for at most `liveWait` (its window at the page area).
-        var tiles = true
+        var tiles = false
         // The hosting core's loop guard (guard.rs): on. Off only for a test that shows a loop it stops.
         var loopGuard = true
         // The anchors (docs/HOSTING-CORE.md "Anchors"): Margin's own two empty tiles at its Space's front, where macOS lays

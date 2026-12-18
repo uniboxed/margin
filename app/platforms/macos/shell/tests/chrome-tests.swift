@@ -1,6 +1,7 @@
 // Safari's own chrome over a hosted window (margin-core host/chrome.rs, SafariChrome.swift), part of tests.swift's run:
 // the library, the session, the real engine on the stand-in world (host-tests.swift `FakeHostWorld`: its toolbar out
-// while its keys are in its address field, as a window Safari made) and its window's `setChrome`:
+// while its keys are in its address field, as a window Safari made), Safari's main window a direct member of the
+// single-Space group (`chromeGroup`: full screen, the only kind its chrome is looked at for), and its window's `setChrome`:
 // A. the keys in the address field: the page given them, its toolbar back up, nothing drawn over it meanwhile;
 // B. a sheet holding the toolbar down: Margin's backdrop over the page area (no bar since 2026-11-30), told for the item
 //    shown; gone with it;
@@ -8,8 +9,7 @@
 // D. an address field that keeps taking the keys back: given back `FOCUS_TRIES` times, then left, never covered;
 // E. the page's word for an action read as one, or refused;
 // H. a hosted Safari window's ⌘P (HostEngine `sheetKey`, margin-core host/sheet.rs): one freeze, the key passed on as
-//    pressed, its sheet covered by the backdrop with the sheet's hole; a window off its pane's middle centred for it,
-//    kept there while it's up, put back by the engine's placing after; a page that takes the key: nothing but the key.
+//    pressed, its sheet covered by the backdrop with the sheet's hole; a page that takes the key: nothing but the key.
 import AppKit
 import Foundation
 
@@ -35,11 +35,9 @@ func chromeTests() {
     var n = 0
     library.randomIds = { (0..<4).map { _ in n += 1; return "ch\(n)x" } }
     let w = FakeHostWorld()
-    w.tilesOn = true
-    w.staged = true
     w.toolbarAbove = ["com.apple.Safari"]
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
+    chromeGroup(w, engine)
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }
@@ -87,6 +85,7 @@ func chromeTests() {
     let made = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
     let home = (made.result as? JSONObject)?["spaceId"] as? String ?? ""
     links.profiles = ["s-default"]
+    w.launchWindows = 0 // (Safari started with no window of its own: its copy's are its only ones, each accounted for)
     run { _ = library.perform("newTab", ["windowId": 1, "url": "https://a.example/"]) }
     let a = library.items(space: home).first { $0.value["url"] as? String == "https://a.example/" }?.id ?? ""
     run { _ = library.perform("activateTab", ["windowId": 1, "tabId": a]) }
@@ -94,8 +93,9 @@ func chromeTests() {
     let main = engine.hosts[safari]?.window ?? -1
     let pid = w.running(bundleId: "com.apple.Safari").first?.pid ?? -1
     look()
-    check("chrome: set up: a web page shown alone, its Safari watched for its chrome, nothing drawn over it",
-          session.shown[1] == a && main > 0 && w.chromeWatched[pid] != nil && window.chromeSaid.isEmpty, "\(main) \(window.chromeSaid)")
+    check("chrome: set up: a web page shown alone (its window the group's direct member, in full screen), its Safari watched for its chrome, nothing drawn over it",
+          session.shown[1] == a && main > 0 && engine.hosts[safari]?.direct != nil && engine.hosts[safari]?.mode == .fullScreen && w.wins[main]?.fullScreen == true
+            && w.chromeWatched[pid] != nil && window.chromeSaid.isEmpty, "\(main) \(window.chromeSaid)")
 
     // A. The keys in the address field (its toolbar out): its page given them, the toolbar back up; nothing drawn.
     w.toolbarOut.insert(main)
@@ -293,36 +293,12 @@ func chromeTests() {
 
     // H2. A page that takes ⌘P itself (Google Docs): the key passed on, no sheet by the cap: the screen released after it,
     // nothing drawn, nothing moved.
-    let said2 = window.chromeSaid.count, freezes1 = w.freezes, tileCalls = w.calls.filter { $0.hasPrefix("tileRect") }.count
+    let said2 = window.chromeSaid.count, freezes1 = w.freezes, moves = w.calls.filter { $0.hasPrefix("tileRect") || $0.hasPrefix("frame \(main) ") }.count
     let t2 = w.clock
     hostRun { done = await engine.sheetKey(safari, pid: pid, .print) }
     check("sheet key: a page that takes the key: passed on, released at the cap, nothing drawn or moved",
           w.freezes == freezes1 + 1 && w.reveals == w.freezes && w.clock - t2 >= 0.99 && window.chromeSaid.count == said2
-            && w.calls.filter { $0.hasPrefix("tileRect") }.count == tileCalls && done.contains("no sheet"), "\(done) \(w.clock - t2)")
-
-    // H3. A window off its pane's middle (wider than its box, as a split's cut pane): centred for its sheet, left there
-    // while it's up (the poll's reconciler never puts it back meanwhile), put back by the engine's own placing after.
-    if let tile = engine.hosts[safari]?.tile, let rect = w.tileRect(tile) {
-        w.tileRects[tile] = CGRect(x: rect.minX - 200, y: rect.minY, width: rect.width + 200, height: rect.height)
-        w.sheetWindow = main
-        hostRun { done = await engine.sheetKey(safari, pid: pid, .save); while engine.chromeBusy { await Task.yield() } }
-        let centred = w.bounds(window: main)
-        check("sheet key: ⌘S in a window off its box's middle: centred on it for its sheet, covered",
-              centred.map { abs($0.midX - page.midX) <= 1 && $0.width == page.width + 200 } == true && w.keysPassed.last?.key == 1
-                && covers(window.chromeSaid.last?.json)?["backdrop"] != nil && done.contains("centred"), "\(done) \(String(describing: centred)) \(page)")
-        for _ in 0..<3 { w.clock += 2; look() }
-        check("sheet key: left centred while its sheet is up", w.bounds(window: main) == centred, "\(String(describing: w.bounds(window: main)))")
-        w.sheetWindow = nil
-        w.hideSheet(main)
-        look()
-        hostRun { await session.idle(); while engine.busy || engine.chromeBusy { await Task.yield() } }
-        look()
-        check("sheet key: its sheet gone: put back where the layout says, then the backdrop gone",
-              w.bounds(window: main) == page && window.chromeSaid.last.map { $0.item == a && $0.json == nil } == true
-                && lines.contains { $0.contains("its sheet gone: its window put back where its layout says") }, "\(String(describing: w.bounds(window: main))) \(window.chromeSaid.suffix(3))")
-    } else {
-        check("sheet key: set up: its tile read", false)
-    }
+            && w.calls.filter { $0.hasPrefix("tileRect") || $0.hasPrefix("frame \(main) ") }.count == moves && w.bounds(window: main) == page && done.contains("no sheet"), "\(done) \(w.clock - t2)")
 
     // E. The page's word for an action.
     check("chrome: the page's word read as an action, or refused",
@@ -340,4 +316,56 @@ func chromeTests() {
     check("keys: the window hosting told the keys held and the app's name, then nothing",
           window.keysSaid.map { $0.keys } == [["⌥", "⌘"], ["⌘"], nil] && window.keysSaid.first?.app == "TextEdit" && window.keysSaid[1].app == nil,
           "\(window.keysSaid)")
+}
+
+// The single-Space group on the stand-in (host-tests.swift's `groupedWorld`, its plain case): Safari's main window a
+// direct member of Margin's Space, in full screen, the only kind Safari's chrome is looked at for.
+private func chromeGroup(_ w: FakeHostWorld, _ e: HostEngine) {
+    w.tilesOn = true
+    w.anchorsOn = true
+    w.jumpOnFullScreen = true
+    w.exitLeavesTile = false
+    e.options.directTiles = true
+    e.groupOperations = .init(capacity: { count, s in
+        w.maxTileConfig[s] = count
+        return true
+    }, position: { divider, s, shell in
+        w.groupSync.append(shell)
+        guard let tiles = w.tiles[s], tiles.count >= 2, let edges = w.reservation[s] else { return false }
+        w.groupPositions += 1
+        var wanted = edges
+        wanted.left += divider.x - FakeHostWorld.tileDisplay.minX - FullScreenGroup.baseWidth
+        wanted.right -= Double(tiles.count - 2)
+        w.tileRects[tiles[1]] = wanted.inset(FakeHostWorld.tileDisplay)
+        return true
+    }, detach: { tile, spare in
+        w.moveTile(tile, to: spare, index: 1)
+    }, companion: { _, source in
+        let s = source ?? w.nextId
+        let t = w.nextId + 1, n = w.nextWindow
+        w.nextId += 2
+        w.nextWindow += 1
+        if source == nil { w.owner[s] = 1 }
+        w.tiles[s] = [t] + (w.tiles[s] ?? [])
+        w.wins[n] = .init(pid: 1, fullScreen: true, spaces: [s], tiled: true)
+        w.tileWindow[t] = n
+        if let last = w.tiles[s]?.last, let doc = w.tileWindow[last] { w.wins[doc]?.tiled = true }
+        w.relayFirstTwo(s)
+        return .init(number: n, close: {
+            w.tiles[s]?.removeAll { $0 == t || w.emptyTiles[$0] != nil }
+            if w.tiles[s]?.isEmpty == true { w.tiles[s] = nil; w.owner[s] = nil }
+            else if let tile = w.tiles[s]?.first, let doc = w.tileWindow[tile] {
+                w.owner[s] = w.wins[doc]?.pid
+                w.wins[doc]?.tiled = false
+            }
+            w.wins[n] = nil
+            w.tileWindow[t] = nil
+        })
+    }, identity: { tile, window in
+        if let window, w.tileWindow(tile) != window { return nil }
+        return "tile-\(tile)"
+    }, hit: { _, _ in
+        guard let front = w.front else { return 0 }
+        return w.focused[front] ?? 0
+    })
 }

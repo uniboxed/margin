@@ -12,9 +12,10 @@
 //                  the Dock makes it while the app launches), the app not hidden;
 //   windowless     off: the app quits once its last window is gone (a single-window app); YES: runs with none;
 //                  close:<s>: closes its own window <s> after it's first on screen;
-//   autoTerminate  attempt:<s>: <s> with no window in a user Space, it attempts termination (NSWorkspace says it quit,
-//                  its process runs on: FakeHostWorld.attemptTermination); quit:<s>: really quits; system: quits 2 s
-//                  after it has none, unless launched with `-NSDisableAutomaticTermination YES`;
+//   autoTerminate  attempt:<s>: <s> with no window shown (none in a user Space, or its app hidden: parked), it attempts
+//                  termination (NSWorkspace says it quit, its process runs on: FakeHostWorld.attemptTermination);
+//                  quit:<s>: really quits; system: quits 2 s after it has none, unless launched with
+//                  `-NSDisableAutomaticTermination YES`;
 //   ordersOut      untilActive: its window in no Space until the app is activated; after:<s>: ordered out <s> after
 //                  first on screen, kept in its Space off screen (the real Mac, 2026-11-17 19:08: "#74439 … onscreen false
 //                  spaces [9202]", Margin's), back at a reopen, or at an activation if its app wasn't the front app
@@ -96,7 +97,9 @@ final class BehaviourWorld {
     // When an app last said something containing `what` (a scenario's `settles` line: its own change).
     func lastSaid(_ bundle: String, _ what: String) -> Double? { saidAt.last { $0.bundle == bundle && $0.what.contains(what) }?.at }
     func mainWindow(_ pid: pid_t) -> Int? { world.main[pid] ?? world.apps[pid]?.windows.first }
-    private func activations(_ pid: pid_t) -> Int { world.calls.filter { $0.hasPrefix("activate \(pid) ") }.count }
+    // (Its app activated: an activation of its window, or made the front app (AXFrontmost) as the route from macOS 27
+    // does it before a launch's window is placed.)
+    private func activations(_ pid: pid_t) -> Int { world.calls.filter { $0.hasPrefix("activate \(pid) ") || $0 == "frontmost \(pid)" }.count }
     // The windows of an app in a user Space (not parked in a private one, not ordered out), its strips and spares left out.
     func inUserSpaces(_ pid: pid_t) -> [Int] { (world.apps[pid]?.windows ?? []).filter { n in world.wins[n].map { $0.priv == nil && !$0.spaces.isEmpty } ?? false } }
 
@@ -309,7 +312,7 @@ final class BehaviourWorld {
             }
             // autoTerminate
             if let auto = s.autoTerminate {
-                if !inUserSpaces(pid).isEmpty { noWindowSince[pid] = nil; continue }
+                if !inUserSpaces(pid).isEmpty && !world.hidden.contains(pid) { noWindowSince[pid] = nil; continue }
                 if noWindowSince[pid] == nil { noWindowSince[pid] = now }
                 let none = now - noWindowSince[pid]! + 1e-9
                 switch auto {
@@ -329,6 +332,75 @@ final class BehaviourWorld {
             }
         }
     }
+}
+
+// The single full-screen Space's group on the stand-in, as Margin on macOS 27 sets it up (FullScreenGroup.swift): direct
+// tiles on, the group's operations played by `w`, the Dock's add-tile too (`dock`). host-tests.swift's `groupedWorld`,
+// for the files that can't reach it (it's local to hostTests).
+func joinGroup(_ w: FakeHostWorld, _ e: HostEngine, dock: Bool = true) {
+    w.tilesOn = true
+    w.anchorsOn = true
+    w.jumpOnFullScreen = true
+    w.exitLeavesTile = false
+    e.options.directTiles = true
+    e.groupOperations = .init(capacity: { count, s in
+        w.maxTileConfig[s] = count
+        return true
+    }, position: { divider, s, shell in
+        w.groupSync.append(shell)
+        guard let tiles = w.tiles[s], tiles.count >= 2, let edges = w.reservation[s] else { return false }
+        w.groupPositions += 1
+        if w.fail.remove("ignore divider") != nil { return true }
+        var wanted = edges
+        wanted.left += divider.x - FakeHostWorld.tileDisplay.minX - FullScreenGroup.baseWidth
+        wanted.right -= Double(tiles.count - 2)
+        w.tileRects[tiles[1]] = wanted.inset(FakeHostWorld.tileDisplay)
+        return true
+    }, detach: { tile, spare in
+        w.moveTile(tile, to: spare, index: 1)
+    }, companion: { _, source in
+        let s = source ?? w.nextId
+        let t = w.nextId + 1, n = w.nextWindow
+        w.nextId += 2
+        w.nextWindow += 1
+        if source == nil { w.owner[s] = 1 }
+        w.tiles[s] = [t] + (w.tiles[s] ?? [])
+        w.wins[n] = .init(pid: 1, fullScreen: true, spaces: [s], tiled: true)
+        w.tileWindow[t] = n
+        if let last = w.tiles[s]?.last, let doc = w.tileWindow[last] { w.wins[doc]?.tiled = true }
+        w.relayFirstTwo(s)
+        return .init(number: n, close: {
+            w.tiles[s]?.removeAll { $0 == t || w.emptyTiles[$0] != nil }
+            if w.tiles[s]?.isEmpty == true { w.tiles[s] = nil; w.owner[s] = nil }
+            else if let tile = w.tiles[s]?.first, let doc = w.tileWindow[tile] {
+                w.owner[s] = w.wins[doc]?.pid
+                w.wins[doc]?.tiled = false
+            }
+            w.wins[n] = nil
+            w.tileWindow[t] = nil
+        })
+    }, identity: { tile, window in
+        if let window, w.tileWindow(tile) != window { return nil }
+        return w.fail.contains("replaced \(tile)") ? nil : "tile-\(tile)"
+    }, hit: { _, _ in
+        guard !w.blockedGroupHit, let front = w.front else { return 0 }
+        return w.focused[front] ?? 0
+    }, dockTile: dock ? { [unowned w] parent, window in
+        w.calls.append("dockTile \(window) \(parent)")
+        guard !w.fail.contains("dock"), w.tiles[parent]?.count == 1, let win = w.wins[window], !win.fullScreen else { return nil }
+        let t = w.nextId
+        w.nextId += 1
+        w.tiles[parent]?.append(t)
+        w.tileWindow[t] = window
+        w.wins[window]?.fullScreen = true
+        w.wins[window]?.tiled = true
+        w.relayFirstTwo(parent) // (the Dock lays the split out, the companion on the left)
+        w.wins[window]?.spaces = [parent]
+        // (In full screen as any entry puts it there: its app's full-screen strip and own toolbar window with it.)
+        w.makeStrip(for: window)
+        w.makeToolbar(for: window)
+        return t
+    } : nil)
 }
 
 func behaviourWorldTests() {
@@ -404,10 +476,9 @@ func behaviourWorldTests() {
     do {
         let (w, b) = make(["autoTerminate": "attempt:5"])
         let pid = launch(w)
-        let n = w.apps[pid]?.windows.first ?? 0
         run(w, b, 3)
         check("behaviour autoTerminate attempt: nothing while its window is in a user Space", w.app(pid: pid) != nil)
-        _ = w.move(window: n, to: w.createPrivateSpace() ?? 0) // (parked)
+        w.hidden.insert(pid) // (parked: its app hidden, its window kept in its Space)
         run(w, b, 4.9)
         let early = w.app(pid: pid) != nil
         run(w, b, 0.2)
@@ -416,19 +487,19 @@ func behaviourWorldTests() {
     do {
         let (w, b) = make(["autoTerminate": "quit:3"])
         let pid = launch(w)
-        _ = w.move(window: w.apps[pid]?.windows.first ?? 0, to: w.createPrivateSpace() ?? 0)
+        w.hidden.insert(pid)
         run(w, b, 3.1)
         check("behaviour autoTerminate quit:3: 3 s parked, it really quits", !w.processRuns(pid: pid))
     }
     do {
         let (w, b) = make(["autoTerminate": "system"])
         let pid = launch(w, ["-NSMenuEnableMenuBarAgent", "NO", "-NSDisableAutomaticTermination", "YES"])
-        _ = w.move(window: w.apps[pid]?.windows.first ?? 0, to: w.createPrivateSpace() ?? 0)
+        w.hidden.insert(pid)
         run(w, b, 10)
         check("behaviour autoTerminate system: launched with -NSDisableAutomaticTermination YES, parked 10 s: still running", w.processRuns(pid: pid) && w.app(pid: pid) != nil)
         let (w2, b2) = make(["autoTerminate": "system"])
         let pid2 = launch(w2)
-        _ = w2.move(window: w2.apps[pid2]?.windows.first ?? 0, to: w2.createPrivateSpace() ?? 0)
+        w2.hidden.insert(pid2)
         run(w2, b2, 2.1)
         check("behaviour autoTerminate system: without it, ended 2 s after it has no window in a user Space", !w2.processRuns(pid: pid2))
     }

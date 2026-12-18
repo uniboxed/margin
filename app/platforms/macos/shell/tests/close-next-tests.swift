@@ -31,9 +31,9 @@ private func closeNextIntoSplit(_ withHold: Bool) {
     var n = 0
     library.randomIds = { (0..<4).map { _ in n += 1; return "cn\(n)x" } }
     let w = FakeHostWorld()
-    w.moveFronts = true
+    // (Safari restores no window of its own as it starts: only Margin's are placed. The other apps start with theirs.)
+    w.onStartedWindow = { [unowned w] n in if w.wins[n].flatMap({ w.apps[$0.pid]?.bundle }) == "com.apple.Safari" { w.closeWindow(n) } }
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let links = FakeHostedLinks()
     let session = HostedSession(library: library, engine: engine, links: links)
     session.sleep = { _ in await Task.yield() }

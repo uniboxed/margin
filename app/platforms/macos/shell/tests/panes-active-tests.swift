@@ -279,11 +279,8 @@ private func panesActiveEngineTests() {
     let textEdit = HostTarget.app("com.apple.TextEdit"), notes = HostTarget.app("com.apple.Notes")
     func world(on: Bool = true) -> (FakeHostWorld, HostEngine) {
         let w = FakeHostWorld()
-        w.tilesOn = true
         w.panesActive = on
         let e = HostEngine(system: w, marker: marker, pid: 1)
-        e.options.privateRetire = 0
-        e.options.earlyFullScreen = false
         e.options.activesCoalesced = false
         _ = hostRun { await e.open(app: textEdit, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
         _ = hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [HostExtra(target: notes, role: .pane, rect: right)], focused: textEdit.id, in: placement,
@@ -397,7 +394,6 @@ private func panesActiveEngineTests() {
         _ = e
         w.appActiveOf = [n.pid: true]
         let next = HostEngine(system: w, marker: marker, pid: 2)
-        next.options.privateRetire = 0
         w.activeCalls = []
         _ = hostRun { await next.recover() }
         check("panes active: engine: crash: the next launch deactivates Notes (it still says it's active, isn't in front)", w.activeCalls.first == "releaseNow \(n.pid) \(n.window)", "\(w.activeCalls)")
