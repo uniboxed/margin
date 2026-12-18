@@ -22,6 +22,9 @@ final class FullScreenGroup {
         // A nil window is used when reading the Space itself.
         let identity: (UInt64, Int?) -> String?
         let hit: (Int, CGRect) -> Int
+        // The Dock's add-tile (DockTiles.swift): a window asked to join a one-tile Space as its second tile, the new
+        // tile or nil (refused). Nil: not available (the old way only).
+        var dockTile: ((UInt64, Int) -> UInt64?)? = nil
     }
 
     // A stationary pointer over the sidebar keeps the full-display panel
@@ -49,7 +52,7 @@ final class FullScreenGroup {
             return pageHit(CGPoint(x: page.midX, y: page.midY), panel: { panel(shell) }) {
                 NSWindow.windowNumber(at: location, belowWindowWithWindowNumber: $0)
             }
-        })
+        }, dockTile: DockTiles().map { dock in { parent, window in dock.add(window: window, to: parent) } })
     }
 
     struct Plan: Equatable {

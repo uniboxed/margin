@@ -207,6 +207,7 @@ extension Shell {
         host.screenCover = { [weak self, weak host] on in
             self?.marginWindows?.screenCover(on, shell: host?.marginWindow) ?? false
         }
+        host.screenCoverAbove = { [weak self] in self?.marginWindows?.screenCoverAbove ?? false }
         let before = host.onEvent
         // (A notification of a hosted app's: the shell's read now, then fast for a while: the hosting core's schedule.)
         host.onWake = { [weak self] in self?.soon() }

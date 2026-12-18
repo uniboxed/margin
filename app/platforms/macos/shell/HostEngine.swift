@@ -150,6 +150,9 @@ final class HostEngine {
         // in all (20:56:33). Kept off: its Desktop and its app's front taken before the first ask, as before.
         var askFirstRefusal = 0.5
         var frontBeforeAsk = true
+        // A fresh document admitted by the Dock's add-tile (`admitDocked`, DockTiles.swift) when the group's operations
+        // have it: no ask of its own, no Space of its own, no Space change. Off: the ask and its own Space, as before.
+        var dockTiles = true
         // ...its app's activation for that ask again (AXFrontmost: it activates itself) seen at most this long after, its
         // Desktop then made current if macOS hasn't (the real Mac, 2026-12-07 22:33:36: Notes front 58 ms after its ask).
         var askAgainFrontWait = 0.5
@@ -616,6 +619,10 @@ final class HostEngine {
     // window's Desktop for the ask and slides to its new Space. The freeze covers that only ~1.7 s; a slow Safari showed
     // the Desktop with a small window on it, then the slide (Tirth, 2026-12-10). Returns whether it's up.
     var screenCover: ((Bool) -> Bool)?
+    // Whether the screen's cover is up in its own Space over macOS's transitions (MarginWindows `screenCoverAbove`,
+    // CoverSpace.swift): then it holds the screen in the freeze's place, and no freeze is taken under it (a freeze holds
+    // every frame still, Margin's live page on the cover with it; the cover over the transitions hides them alone).
+    var screenCoverAbove: (() -> Bool)?
     // Told a normal window of the hosted app shown that's on screen in Margin's Space, reaches outside the page area and
     // came while nothing was being opened (its Settings or second document, dragged over the sidebar): Margin's window
     // lets it in front until it's gone (nil). See `lookForOthers`.
@@ -644,6 +651,11 @@ final class HostEngine {
     private var coverSaid: Int?
     private var loadingSaid: HostID?
     private var freezeHolds = 0 // steps holding the freeze now (Margin's quit gives every host back at once)
+    // Apps that left the Dock's tile once (`admitDocked`): the old way for them for the rest of the session, and in later
+    // sessions for the same version (`dockDeclinedKnown`, the shell's: bundle id to version, kept by `rememberDockDecline`).
+    private var dockDeclined: Set<String> = []
+    var dockDeclinedKnown: [String: String] = [:]
+    var rememberDockDecline: ((String, String) -> Void)?
     private var preparing = false // a window made ready out of sight (`prepare`): parked once it's placed, never shown
     private var openWanted: (@MainActor () -> Bool)? // the open under way still wanted (`open`'s `wanted`; nil: always)
     private var takingOutside: HostID? // the one explicit Open in Margin, never a normal pick or preparation
@@ -3684,7 +3696,7 @@ final class HostEngine {
         guard core.revealNow(early: early, preparing: preparing, later: later, revealed: already, inPlace: inPlace) else { return }
         if freezeHolds == 1 {
             freezeHolds = 0
-            sys.reveal()
+            revealHeld()
         }
         revealed = host.id
         // (A host coming into a layout beside the ones shown, a split's pane: revealed with the whole layout at its end, the
@@ -3802,16 +3814,35 @@ final class HostEngine {
         if coverHolds > 0 { coverHolds += 1; return true }
         guard screenCover?(true) == true else { return false }
         coverHolds = 1
+        // (A freeze held already, from before the cover: let go once the cover is over the transitions, holding the
+        // screen in its place.)
+        if freezeHolds > 0, !freezeVirtual, coverAbove, sys.freezeLive {
+            sys.reveal()
+            freezeVirtual = true
+            Diagnostics.note("host: the freeze let go for the screen's cover over the transitions")
+        }
         return true
     }
-    // (The freeze isn't let go for the cover, live page or not: the cover is over every window, but macOS's own drawing
-    // of a window going into full screen and of the slide between Spaces shows over it. Without the freeze under the
-    // live cover, apps were seen zooming and sliding over Margin, then settling in its page area (the real screen,
-    // 2026-12-17 20:21). The live page moves while the app starts; it's held still only while its window changes Space.)
+    // (A cover that is only a panel, in the ordinary Spaces' tier, doesn't hide macOS's own drawing of a window going
+    // into full screen or of a Space sliding: without the freeze under it, apps were seen zooming and sliding over Margin
+    // (the real screen, 2026-12-17 20:21). Only a cover in its own Space over the transitions takes the freeze's place.)
     private func releaseCover() {
         guard coverHolds > 0 else { return }
         coverHolds -= 1
-        if coverHolds == 0 { _ = screenCover?(false) }
+        guard coverHolds == 0 else { return }
+        // (Holds still on the screen: frozen again for them as the cover goes, its page back under the freeze.)
+        if freezeVirtual, freezeHolds > 0, sys.freeze() { freezeVirtual = false }
+        _ = screenCover?(false)
+    }
+    // The cover up in its own Space over the transitions.
+    private var coverAbove: Bool { coverHolds > 0 && screenCoverAbove?() == true }
+    // The freeze's holds held by that cover instead of a freeze (`holdFreeze`).
+    private var freezeVirtual = false
+    // The screen held: frozen, or under the cover over the transitions in the freeze's place.
+    private var screenHeld: Bool { sys.freezeLive || (freezeVirtual && coverAbove) }
+    // The freeze's holds all let go: the screen revealed (nothing to reveal under the cover).
+    private func revealHeld() {
+        if freezeVirtual { freezeVirtual = false } else { sys.reveal() }
     }
     private func say(loading id: HostID?) {
         if id == nil, loadingHeld { return }
@@ -3824,6 +3855,12 @@ final class HostEngine {
     // hosts given back at once at Margin's quit), doesn't freeze again; the screen is revealed once the last lets go.
     private func holdFreeze() -> Bool {
         if freezeHolds > 0 { freezeHolds += 1; return true }
+        // (Under the cover over the transitions: held by it, not frozen, Margin's live page moving on it.)
+        if coverAbove {
+            freezeHolds = 1
+            freezeVirtual = true
+            return true
+        }
         guard sys.freeze() else { return false }
         freezeHolds = 1
         return true
@@ -3831,13 +3868,13 @@ final class HostEngine {
     // The screen frozen again under the holds there are, when the freezer's watchdog revealed it meanwhile (a step that
     // outlasted its ~1.7 s): the next moment frozen for them all, revealed as the last lets go, as before.
     private func freezeAgain() {
-        guard freezeHolds > 0, !sys.freezeLive else { return }
-        _ = sys.freeze()
+        guard freezeHolds > 0, !screenHeld else { return }
+        if sys.freeze() { freezeVirtual = false }
     }
     private func releaseFreeze(_ mine: Bool) {
         guard mine, freezeHolds > 0 else { return }
         freezeHolds -= 1
-        if freezeHolds == 0 { sys.reveal() }
+        if freezeHolds == 0 { revealHeld() }
     }
 
     // ---- a pick's hold (margin-core session/screen.rs) ----
@@ -5416,11 +5453,16 @@ final class HostEngine {
         return true
     }
 
-    private func admitGroup(_ host: Host, _ d: DirectTile, launch: HostApp, ops: FullScreenGroup.Operations) async -> Bool {
+    // `docked`: the pair made by the Dock's add-tile (`admitDocked`): its companion and the companion's tile, in a
+    // one-tile Space of Margin's never made current. Then nothing is shown or switched: the pair is read where it is.
+    private func admitGroup(_ host: Host, _ d: DirectTile, launch: HostApp, ops: FullScreenGroup.Operations,
+                            docked: (helper: FullScreenGroup.Companion, anchor: UInt64)? = nil) async -> Bool {
         let s = d.space, src = d.source
+        // (Read where the pair is: its source shown for the old way, Margin's Space for a docked pair.)
+        let pairShown = docked == nil ? src : s
         // Some launches publish the tile before the managed display
         // reports the incoming Space. Accept only these two selections.
-        if sys.currentSpace(onDisplayOf: s) == s {
+        if docked == nil, sys.currentSpace(onDisplayOf: s) == s {
             _ = await wait(options.tileMoveWait, every: options.memberEvery) {
                 self.sys.currentSpace(onDisplayOf: s) != s || self.openWanted?() == false || self.quitting
             }
@@ -5451,7 +5493,11 @@ final class HostEngine {
                 host.outsideOpens == 0 && !asking(host)
         }
         func sourceIntact() -> Bool {
-            current() && group.owns(d.tile, member, in: src) && sys.nativeSpaces(source: src, shell: s)?.owner == host.pid
+            guard current(), group.owns(d.tile, member, in: src) else { return false }
+            // (A docked pair's Space is the companion's, made by Margin: its owner isn't read there (macOS lists none
+            // for it, the real Mac 2026-12-17 22:42), its two tiles are, by every check below.)
+            if docked != nil { return true }
+            return sys.nativeSpaces(source: src, shell: s)?.owner == host.pid
         }
         func why() -> String {
             let off = [("quitting", quitting), ("preparing", preparing), ("live", liveOn), ("screen away", sys.screenAway()),
@@ -5461,31 +5507,48 @@ final class HostEngine {
                        ("asking", asking(host))].filter { $0.1 }.map { $0.0 }
             return "current \(current())\(off.isEmpty ? "" : " (\(off.joined(separator: ", ")))"), source owned \(group.owns(d.tile, member, in: src)), owner \(sys.nativeSpaces(source: src, shell: s).map { "\($0.owner)" } ?? "unread"), source tiles \(sys.tiles(of: src) ?? []), shown \(sys.currentSpace(onDisplayOf: s) ?? 0)"
         }
-        guard sourceIntact(), sys.tiles(of: src) == [d.tile], let here = sys.currentSpace(onDisplayOf: s),
-              here == src || (here == s && sys.setCurrentSpace(src, from: s)) else { return stop("its source not intact before the pair (\(why()))") }
-        guard await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == src }) else {
-            return stop("its source Space \(src) not shown (\(why()))")
+        if let docked {
+            guard sourceIntact(), sys.tiles(of: src) == [docked.anchor, d.tile], sys.currentSpace(onDisplayOf: s) == s else {
+                docked.helper.close()
+                return stop("its docked pair not intact (\(why()))")
+            }
+        } else {
+            guard sourceIntact(), sys.tiles(of: src) == [d.tile], let here = sys.currentSpace(onDisplayOf: s),
+                  here == src || (here == s && sys.setCurrentSpace(src, from: s)) else { return stop("its source not intact before the pair (\(why()))") }
+            guard await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == src }) else {
+                return stop("its source Space \(src) not shown (\(why()))")
+            }
+            guard sourceIntact(), sys.tiles(of: src) == [d.tile] else { return stop("its source changed as it was shown (\(why()))") }
         }
-        guard sourceIntact(), sys.tiles(of: src) == [d.tile] else { return stop("its source changed as it was shown (\(why()))") }
-        guard group.ready() else { return stop("the group not ready as its source was shown (tiles \(sys.tiles(of: s) ?? []))") }
+        guard group.ready() else {
+            docked?.helper.close()
+            return stop("the group not ready as its source was shown (tiles \(sys.tiles(of: s) ?? []))")
+        }
         defer {
             if group.members.isEmpty, group.restore() { self.group = nil }
         }
         // One tile for the shell and one per document. The layout above
         // checks the actual available width before we change the Space.
         let required = group.members.count + 2
-        guard sys.maxTiles(of: s) == group.capacity else { return stop("room for \(sys.maxTiles(of: s) ?? 0) tiles, the group's \(group.capacity)") }
+        guard sys.maxTiles(of: s) == group.capacity else {
+            docked?.helper.close()
+            return stop("room for \(sys.maxTiles(of: s) ?? 0) tiles, the group's \(group.capacity)")
+        }
         if required > group.capacity {
             guard group.ready(), ops.capacity(required, s),
                   await wait(options.tileMoveWait, every: options.memberEvery, {
                       self.sys.maxTiles(of: s) == required || !current()
                   }), group.confirmCapacity(required) else {
+                docked?.helper.close()
                 Diagnostics.warn("host: macOS did not confirm room for \(required - 1) documents in one Space")
                 return false
             }
         }
-        guard sourceIntact(), group.ready(), sys.currentSpace(onDisplayOf: s) == src else { return stop("its source changed before the companion (\(why()))") }
-        guard let helper = ops.companion(d.shell, src) else { return stop("no companion window for Space \(src)") }
+        guard sourceIntact(), group.ready(), sys.currentSpace(onDisplayOf: s) == pairShown else {
+            docked?.helper.close()
+            return stop("its source changed before the companion (\(why()))")
+        }
+        guard let helper = docked?.helper ?? ops.companion(d.shell, src) else { return stop("no companion window for Space \(src)") }
         var closed = false
         defer { if !closed { helper.close() } }
         func paired() -> Bool {
@@ -5522,14 +5585,26 @@ final class HostEngine {
         }
         var consecutive = 0
         guard await wait(options.fullScreenWait, every: 1.0 / 60, {
-            guard current(), self.sys.currentSpace(onDisplayOf: s) == src else { return true }
+            guard current(), self.sys.currentSpace(onDisplayOf: s) == pairShown else { return true }
             consecutive = separated() ? consecutive + 1 : 0
             return consecutive == 4
         }), consecutive == 4, await sys.asking(pid: host.pid, window: d.document) == false,
-           await singleLoan(), current(), separated(), group.ready(),
-           sys.setCurrentSpace(s, from: src),
-           await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == s }),
-           current(), paired(), group.ready(), let anchor = companionTile(helper, in: src) else {
+           await singleLoan(), current(), separated(), group.ready() else {
+            await returnLoan()
+            let a = sys.bounds(window: helper.number), b = sys.bounds(window: d.document)
+            Diagnostics.warn("host: \(host.id) could not verify the source pair\(docked == nil ? "" : " (docked)"): readings \(consecutive) of 4, paired \(paired()), companion \(a.map { "\($0)" } ?? "unread"), its window \(b.map { "\($0)" } ?? "unread"), group ready \(group.ready()), \(why())")
+            return false
+        }
+        // (Back to Margin's Space for the old way's pair; a docked pair was never shown.)
+        if docked == nil {
+            guard sys.setCurrentSpace(s, from: src),
+                  await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == s }) else {
+                await returnLoan()
+                Diagnostics.warn("host: \(host.id) could not verify the source pair")
+                return false
+            }
+        }
+        guard current(), paired(), group.ready(), let anchor = companionTile(helper, in: src) else {
             await returnLoan()
             Diagnostics.warn("host: \(host.id) could not verify the source pair")
             return false
@@ -5553,7 +5628,18 @@ final class HostEngine {
         host.directHome = nil
         host.mode = .fullScreen
         learnMinimum(host, tile: d.tile)
-        guard current(), sys.currentSpace(onDisplayOf: s) == s, await fitDirect(host, selecting: true, admitting: true),
+        var fitted = false
+        if current(), sys.currentSpace(onDisplayOf: s) == s { fitted = await fitDirect(host, selecting: true, admitting: true) }
+        // (An app that activates itself once its window is placed can make the Desktop with its other windows current:
+        // VS Code, docked, 2026-12-17 22:49:58, the Desktop current mid-fit. Margin's Space made current again under the
+        // cover, once, its tile still a member, and fitted again.)
+        if !fitted, docked != nil, current(), verifiedPair(d, host), let now = sys.currentSpace(onDisplayOf: s), now != s,
+           sys.spaceType(now) == ManagedSpace.desktopType, sys.setCurrentSpace(s, from: now, launchDesktop: now),
+           await wait(options.tileMoveWait, every: options.memberEvery, { self.sys.currentSpace(onDisplayOf: s) == s }) {
+            Diagnostics.note("host: \(host.id): its Desktop \(now) made current as it was placed (its app's own activation): Margin's Space current again")
+            if current() { fitted = await fitDirect(host, selecting: true, admitting: true) }
+        }
+        guard fitted, current(), sys.currentSpace(onDisplayOf: s) == s,
               current(), group.ready(), companionTile(helper, in: src) == anchor, sys.tiles(of: src) == [anchor] else {
             if verifiedPair(d, host), companionTile(helper, in: src) == anchor, sys.tiles(of: src) == [anchor],
                sys.transferTile(d.tile, to: src, afterBase: true),
@@ -5761,6 +5847,134 @@ final class HostEngine {
         return true
     }
 
+    // The Dock's add-tile admission (decisions/2026-12-17-dock-tile-admission.md): a companion of Margin's restored into a
+    // one-tile Space of its own (never made current), the document asked to join it by the Dock (DockTiles.swift: the
+    // document's app joins as a tile with no transition), then the pair taken in as the old way's is (`admitGroup`): its
+    // tile moved into Margin's Space, fitted, the companion closed. No ask of the document's own, no Space of its own,
+    // no Space change, no Desktop made current. Nil: not tried (nothing changed: the old way goes on); false: failed
+    // after the Dock took it.
+    private func admitDocked(_ host: Host, launch: HostApp, ops: FullScreenGroup.Operations, space s: UInt64, base: UInt64,
+                             shell: Int, document: Int, spacing: CGSize, edges: SlotEdges, start: [UInt64]) async -> Bool? {
+        guard options.dockTiles, let dockTile = ops.dockTile else { return nil }
+        let version = sys.appVersion(bundleId: launch.bundleId) ?? ""
+        if dockDeclined.contains(launch.bundleId) || (!version.isEmpty && dockDeclinedKnown[launch.bundleId] == version) {
+            Diagnostics.note("host: \(host.id): its app left the Dock's tile before (this version, \(version.isEmpty ? "unread" : version)): asked the old way")
+            return nil
+        }
+        func current() -> Bool {
+            !quitting && !preparing && !liveOn && !sys.screenAway() && openWanted?() != false &&
+                marginWindow == shell && marginSpace == s && ownsWindow(host) && host.window == document &&
+                host.outsideOpens == 0 && !asking(host)
+        }
+        func offReasons() -> String {
+            [("quitting", quitting), ("preparing", preparing), ("live", liveOn), ("screen away", sys.screenAway()),
+             ("not wanted", openWanted?() == false), ("another shell", marginWindow != shell), ("another Space", marginSpace != s),
+             ("window not its own", !ownsWindow(host)), ("another window", host.window != document),
+             ("outside opens", host.outsideOpens != 0), ("asking", asking(host))].filter { $0.1 }.map { $0.0 }.joined(separator: ", ")
+        }
+        // A failure after the Dock took it, its window back where it was (its app left the tile itself: VS Code, the
+        // real Mac 2026-12-17 22:58:38, out of full screen as it activated): Margin's Space current again, the old way
+        // goes on in this open, and this app goes the old way for the rest of the session.
+        func fallBack(_ why: String, tile: UInt64?) async -> Bool? {
+            dockDeclined.insert(launch.bundleId)
+            if !version.isEmpty {
+                dockDeclinedKnown[launch.bundleId] = version
+                rememberDockDecline?(launch.bundleId, version)
+            }
+            // (Its member forgotten if the group still counts it: its app left the tile, so the pair check that
+            // removes it never held.)
+            if let tile, let g = group, g.members[tile] != nil {
+                g.remove(tile)
+                if host.direct?.tile == tile { host.direct = nil }
+                if g.members.isEmpty, g.restore() { group = nil }
+                saveMarker()
+            }
+            host.directHome = nil
+            if let now = sys.currentSpace(onDisplayOf: s), now != s, sys.spaceType(now) == ManagedSpace.desktopType,
+               sys.setCurrentSpace(s, from: now, launchDesktop: now) {
+                _ = await wait(options.tileMoveWait, every: options.memberEvery) { self.sys.currentSpace(onDisplayOf: s) == s }
+            }
+            // (Its own exit from full screen let finish, the window still a moment, before the old way's ask: asked
+            // mid-exit, VS Code took no ask for 6 s and was left in window mode, 2026-12-17 23:07:48.)
+            var still = 0
+            _ = await wait(options.fullScreenWait, every: options.memberEvery) {
+                guard current() else { return true }
+                let settled = self.sys.spaces(window: document) == start && self.sys.bounds(window: document) != nil
+                still = settled ? still + 1 : 0
+                return still * Int(self.options.memberEvery * 1000) >= 300
+            }
+            if current(), await sys.isFullScreen(pid: host.pid, window: document) == true {
+                _ = await wait(options.fullScreenWait, every: options.memberEvery) { !current() || self.sys.spaces(window: document) == start }
+            }
+            guard current(), sys.spaces(window: document) == start, sys.currentSpace(onDisplayOf: s) == s else {
+                Diagnostics.warn("host: \(host.id): \(why): its window in \(sys.spaces(window: document) ?? []) (it was in \(start)), current \(sys.currentSpace(onDisplayOf: s) ?? 0)\(offReasons().isEmpty ? "" : ", " + offReasons()): not taken the old way")
+                return false
+            }
+            Diagnostics.note("host: \(host.id): \(why): its window back where it was: asked the old way")
+            return nil
+        }
+        guard current(), sys.currentSpace(onDisplayOf: s) == s, sys.spaces(window: document)?.count == 1,
+              let group = group ?? FullScreenGroup(ops, system: sys, space: s, shell: shell, base: base),
+              group.space == s, group.shell == shell, group.base == base, group.ready(),
+              FullScreenGroup.Plan(fitted(host), guests: group.members.count + 1) != nil else { return nil }
+        let t0 = sys.now()
+        guard let helper = ops.companion(shell, nil) else { return nil }
+        var handed = false
+        defer { if !handed { helper.close() } }
+        var source: UInt64 = 0, anchor: UInt64 = 0
+        _ = await wait(options.tileMoveWait, every: options.memberEvery) {
+            guard current() else { return true }
+            guard let spaces = self.sys.spaces(window: helper.number), spaces.count == 1, let c = spaces.first, c != s,
+                  self.sys.spaceType(c) == ManagedSpace.fullScreenType, let a = self.companionTile(helper, in: c) else { return false }
+            source = c
+            anchor = a
+            return true
+        }
+        guard source != 0, current(), sys.currentSpace(onDisplayOf: s) == s else {
+            let off = offReasons()
+            Diagnostics.note("host: \(host.id): no one-tile Space of the companion's within \(ms(since: t0)) ms\(off.isEmpty ? "" : " (\(off))")\(sys.currentSpace(onDisplayOf: s) == s ? "" : " (Margin's Space not current)"): asked the old way")
+            return nil
+        }
+        guard let tile = dockTile(source, document) else {
+            Diagnostics.note("host: \(host.id): the Dock didn't add its window \(document) to Space \(source): asked the old way")
+            return nil
+        }
+        let t1 = sys.now()
+        guard await wait(options.tileMoveWait, every: options.memberEvery, {
+            !current() || (self.sys.tiles(of: source) == [anchor, tile] && self.sys.tileWindow(tile) == document &&
+                           self.sys.spaces(window: document) == [source])
+        }), current(), sys.tiles(of: source) == [anchor, tile], sys.spaces(window: document) == [source] else {
+            Diagnostics.warn("host: \(host.id): the Dock's tile \(tile) for window \(document) not seen beside the companion (tiles \(sys.tiles(of: source) ?? []), its window in \(sys.spaces(window: document) ?? []))")
+            helper.close()
+            await leaveDocked(host, from: source)
+            return await fallBack("the Dock's tile not seen", tile: tile)
+        }
+        Diagnostics.note("host: \(host.id) joined Space \(source) by the Dock's tile \(tile) in \(ms(since: t1)) ms (its companion's \(ms(since: t0)) ms in all), Margin's Space current")
+        host.directHome = source
+        let d = DirectTile(source: source, tile: tile, space: s, base: base, shell: shell, document: document, spacing: spacing, edges: edges)
+        handed = true
+        guard await admitGroup(host, d, launch: launch, ops: ops, docked: (helper, anchor)) else {
+            helper.close()
+            Diagnostics.warn("host: \(host.id) Dock admission stopped at \(sys.currentSpace(onDisplayOf: s) ?? 0), document \(sys.spaces(window: document) ?? []), source \(source)")
+            await leaveDocked(host, from: source)
+            return await fallBack("the Dock admission stopped", tile: tile)
+        }
+        return true
+    }
+
+    // A docked admission that failed after the Dock took the window: its companion closed, the window alone in full
+    // screen in what was the companion's Space; asked out of full screen, so no Space of its own is left behind (the real
+    // Mac 2026-12-17 22:42: App Store, Warp and Games each left in one). Only its own window, still there.
+    private func leaveDocked(_ host: Host, from source: UInt64) async {
+        _ = await wait(options.tileMoveWait, every: options.memberEvery) { self.sys.tiles(of: source)?.count ?? 0 <= 1 }
+        guard ownsWindow(host), sys.spaces(window: host.window) == [source], sys.tiles(of: source)?.count == 1,
+              let tile = sys.tiles(of: source)?.first, sys.tileWindow(tile) == host.window else { return }
+        let out = await setFullScreen(host, false)
+        let left = await wait(options.fullScreenWait, every: options.memberEvery) { self.sys.spaceExists(source) == false }
+        host.directHome = nil
+        Diagnostics.note("host: \(host.id): its window asked out of the Dock's Space \(source) after the failed admission\(out ? "" : " (Accessibility didn't take it)")\(left ? ", the Space gone" : ", the Space still there")")
+    }
+
     private func tryDirect(_ host: Host, in target: HostDestination, launch: HostApp, retry: Bool) async -> DirectResult {
         // From 27.3 single-Space is the only full-screen route (decisions/2026-12-17-remove-tile-and-document-routes.md).
         // Without its group, ordinary placement takes the window.
@@ -5799,6 +6013,7 @@ final class HostEngine {
             host.directAttempt = !retry && host.launchedByMargin && !isSafari(host) ? .retryOnSelection : .declined
             return .ordinary
         }
+        func admitted() async -> DirectResult { await admittedDirect(host, launch: launch, space: space) }
         let restored = source()
         Diagnostics.note("host: \(host.id) admission window \(sys.spaces(window: document) ?? []), restored \(restored ?? 0), selected \(sys.currentSpace(onDisplayOf: space) ?? 0)")
         // WindowServer can publish a window while AX is still starting or
@@ -5807,13 +6022,13 @@ final class HostEngine {
             let answer = await sys.asking(pid: host.pid, window: document)
             guard answer == nil, !retry, restored == nil,
                   case .app = host.target, host.launchedByMargin, !host.taken, host.borrowed == nil,
-                  host.outsideOpens == 0, wanted(), !asking(host), sys.freezeLive, !sys.screenAway(),
+                  host.outsideOpens == 0, wanted(), !asking(host), screenHeld, !sys.screenAway(),
                   let here = sys.currentSpace(onDisplayOf: space), here == space || here == location,
                   sys.spaces(window: document) == [location] else { return answer }
             func unchanged() -> Bool {
                 wanted() && ownsWindow(host) && destination == target && !asking(host) &&
                     launch.identifies(sys.app(pid: host.pid)) && host.outsideOpens == 0 &&
-                    sys.freezeLive && !sys.screenAway() && sys.currentSpace(onDisplayOf: space) == here &&
+                    screenHeld && !sys.screenAway() && sys.currentSpace(onDisplayOf: space) == here &&
                     sys.spaces(window: document) == [location] && sys.tiles(of: space) == list &&
                     sys.tileWindow(base) == shell
             }
@@ -5886,7 +6101,7 @@ final class HostEngine {
                   let here = sys.currentSpace(onDisplayOf: space), here == space || here == desktop else { return false }
             askedAgain = true
             freezeAgain()
-            guard sys.freezeLive, !sys.screenAway(), await launchPrompt(in: desktop) == false else { return false }
+            guard screenHeld, !sys.screenAway(), await launchPrompt(in: desktop) == false else { return false }
             let t0 = sys.now()
             let focus = DesktopFocus(launch: launch, window: document, desktop: desktop, shell: space, started: t0)
             var selected = false
@@ -5936,7 +6151,7 @@ final class HostEngine {
                           !info.modal, !info.minimized, start == [space], info.number == host.window,
                           await controlledLaunch(host) != nil, canRetryDirect(host, in: space),
                           info.number == host.window, !asking(host),
-                          sys.freezeLive, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space,
+                          screenHeld, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space,
                           sys.spaces(window: host.window) == start, sys.orderedIn(window: host.window) == true,
                           sys.tiles(of: space) == list, sys.tileWindow(base) == marginWindow,
                           sys.fullScreenSpaceOwners()?.values.contains(host.pid) == false else { return .ordinary }
@@ -5966,6 +6181,21 @@ final class HostEngine {
                 host.original = sys.bounds(window: host.window)
                 host.originalSpace = sys.spaceType(desktop) == ManagedSpace.desktopType ? desktop : sys.desktop(onDisplayOf: space)
             }
+            // The Dock's add-tile first (`admitDocked`): a fresh document on its Desktop joins a companion's one-tile
+            // Space with no ask of its own and no Space change, then is taken in. Not tried (its call refused, before
+            // anything changed): the ask below, as before.
+            // (Its window on its Desktop, or opened in Margin's Space as an ordinary window, as a launch with no Dock
+            // icon's does: the Dock moves it from wherever it is.)
+            if !retry, host.borrowed == nil, !host.taken, host.directHome == nil,
+               desktop == space || sys.spaceType(desktop) == ManagedSpace.desktopType, !applyingLayout, !liveOn, host.rect == nil,
+               isSafari(host) || host.mode == .fullScreen {
+                switch await admitDocked(host, launch: launch, ops: ops, space: space, base: base, shell: shell,
+                                         document: document, spacing: spacing, edges: edges, start: start) {
+                case true?: return await admitted()
+                case false?: return .failed
+                case nil: break
+                }
+            }
             // Some apps accept AXFullScreen on an inactive desktop and never
             // start the transition. Activate the one fresh document while the
             // screen is covered. Existing apps and background work stay put.
@@ -5976,7 +6206,7 @@ final class HostEngine {
                !host.taken, host.borrowed == nil, host.launchedByMargin, host.directHome == nil,
                host.outsideOpens == 0, !applyingLayout, !liveOn, host.rect == nil,
                desktop != space, sys.policy(pid: host.pid) == .regular,
-               sys.frontApp() != host.pid, sys.freezeLive, !sys.screenAway(),
+               sys.frontApp() != host.pid, screenHeld, !sys.screenAway(),
                sys.currentSpace(onDisplayOf: space) == space, sys.desktop(onDisplayOf: space) == desktop,
                !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }) {
                 askedFirst = !options.frontBeforeAsk
@@ -5985,7 +6215,7 @@ final class HostEngine {
                !host.taken, host.borrowed == nil, host.launchedByMargin, host.directHome == nil,
                host.outsideOpens == 0, !applyingLayout, !liveOn, host.rect == nil,
                desktop != space, sys.policy(pid: host.pid) == .regular,
-               sys.frontApp() != host.pid, sys.freezeLive, !sys.screenAway(),
+               sys.frontApp() != host.pid, screenHeld, !sys.screenAway(),
                sys.currentSpace(onDisplayOf: space) == space, sys.desktop(onDisplayOf: space) == desktop,
                !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
                await controlledLaunch(host) != nil {
@@ -5995,7 +6225,7 @@ final class HostEngine {
                         sys.spaces(window: document) == start && sys.orderedIn(window: document) == true &&
                         sys.tiles(of: space) == list && sys.tileWindow(base) == shell && !sys.screenAway()
                 }
-                guard currentLaunch(), sys.freezeLive, sys.currentSpace(onDisplayOf: space) == space else { return .failed }
+                guard currentLaunch(), screenHeld, sys.currentSpace(onDisplayOf: space) == space else { return .failed }
                 let deadline = sys.now() + options.askAgainFrontWait
                 // Selecting a desktop can put Finder in front even after
                 // the app accepted AXFrontmost. Select first, then request
@@ -6007,7 +6237,7 @@ final class HostEngine {
                 selectedAt = focus.started
                 var requested = false
                 func ready() async -> Bool {
-                    while wanted(), sys.freezeLive, !sys.screenAway(), !asking(host),
+                    while wanted(), screenHeld, !sys.screenAway(), !asking(host),
                           let here = sys.currentSpace(onDisplayOf: space), here == desktop || here == space {
                         if here == desktop, !requested || sys.frontApp() == host.pid {
                             guard currentLaunch() else { break }
@@ -6016,7 +6246,7 @@ final class HostEngine {
                                 activatedDesktop = nil
                                 return false
                             }
-                            guard currentLaunch(), sys.freezeLive, sys.currentSpace(onDisplayOf: space) == desktop,
+                            guard currentLaunch(), screenHeld, sys.currentSpace(onDisplayOf: space) == desktop,
                                   sys.uninterrupted(since: focus.started) else { break }
                             if sys.frontApp() == host.pid { return true }
                             if !requested {
@@ -6144,7 +6374,7 @@ final class HostEngine {
             // missing data, while the original sole tile remains intact.
             if restoredWindows?.isEmpty ?? true {
                 if sys.nativeSpaces(source: src, shell: space)?.current == space,
-                   sys.freezeLive, !sys.screenAway(), !asking(host), host.outsideOpens == 0,
+                   screenHeld, !sys.screenAway(), !asking(host), host.outsideOpens == 0,
                    wanted(), source() == src, sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document,
                    sys.tiles(of: space) == list, sys.tileWindow(base) == shell, sys.reserved(space: src)?.isZero == true {
                     let start = sys.now()
@@ -6234,6 +6464,11 @@ final class HostEngine {
             Diagnostics.warn("host: \(host.id) admission stopped at \(sys.currentSpace(onDisplayOf: space) ?? 0), document \(sys.spaces(window: document) ?? []), source \(src), shell \(space)")
             return .failed
         }
+        return await admitted()
+    }
+
+    // What an admitted host keeps (`tryDirect`'s and `admitDocked`'s).
+    private func admittedDirect(_ host: Host, launch: HostApp, space: UInt64) async -> DirectResult {
         host.directAttempt = .ready
         host.taken = true
         host.unseen = false
@@ -6264,7 +6499,7 @@ final class HostEngine {
               host.role == .main, case .fullScreen(let space) = target,
               sys.spaceType(desktop) == ManagedSpace.desktopType, sys.desktop(onDisplayOf: space) == desktop,
               sys.currentSpace(onDisplayOf: space) == space, wanted() else { return false }
-        if sys.spaces(window: old) == [desktop], sys.freezeLive,
+        if sys.spaces(window: old) == [desktop], screenHeld,
            await controlledLaunch(host) != nil, wanted() {
             _ = await sys.frontmost(pid: pid)
             if sys.spaces(window: old) == [desktop], await controlledLaunch(host) != nil, wanted(),
@@ -8283,7 +8518,7 @@ final class HostEngine {
     }
 
     private func askAgainProperly(_ host: Host) async -> (UInt64?, Bool?) {
-        if freezeHolds > 0 { sys.reveal(); _ = sys.freeze() }
+        if freezeHolds > 0, !freezeVirtual { sys.reveal(); _ = sys.freeze() }
         let t0 = sys.now()
         var moved: UInt64?
         let spaces = sys.spaces(window: host.window) ?? []
@@ -8466,7 +8701,7 @@ final class HostEngine {
             // (A card's or a pane's: its Space gone, macOS has nothing left to switch to; under its own loader still.)
             if gone, host.role != .main || host.safariRole != .main, freezeHolds == 1 {
                 freezeHolds = 0
-                sys.reveal()
+                revealHeld()
                 mark("the freeze let go")
             }
             let (settled, readds) = await settleMember(host, at: there, each: keepCurrent)

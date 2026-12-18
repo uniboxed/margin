@@ -3388,6 +3388,13 @@ final class MarginWindows {
     // Margin's screen held over a hosted window's full-screen ask (ScreenCover.swift, HostEngine `screenCover`): over the
     // window of Margin's on the active Space. Whether it's up.
     private let screenCoverPanel = ScreenCover()
+    // The cover's own Space over the transitions (CoverSpace.swift), nil: a panel as before.
+    var coverSpace: CoverSpace? {
+        get { screenCoverPanel.space }
+        set { screenCoverPanel.space = newValue }
+    }
+    // Whether the screen's cover is up in that Space, over macOS's own transitions: what a freeze would hold, it holds.
+    var screenCoverAbove: Bool { screenCoverPanel.isUp && screenCoverPanel.above }
     func screenCover(_ on: Bool, shell: Int?) -> Bool {
         guard on else {
             screenCoverPanel.hide()

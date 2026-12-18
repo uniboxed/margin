@@ -668,6 +668,10 @@ final class FakeHostWorld: HostSystem {
     func nativeSpaces(source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {
         guard source != shell, tiles[source] != nil, tiles[shell] != nil,
               otherDisplay.contains(source) == otherDisplay.contains(shell) else { return nil }
+        // (A Space with two apps' tiles lists its owners as a list, which isn't read: unknown, as macOS 27.3 gives a
+        // companion's Space the Dock added a document to.)
+        let pids = Set((tiles[source] ?? []).compactMap { tileWindow[$0] }.compactMap { wins[$0]?.pid })
+        if pids.count > 1 { return nil }
         return (current, owner[source] ?? 0)
     }
 
@@ -1941,7 +1945,9 @@ func hostTests() {
               plan?.edges == SlotEdges(left: 0, right: 302, top: 42, bottom: 8) &&
               plan?.divider == CGPoint(x: rect.minX + 1, y: area.minY) && plan?.spacing.width == -1)
     }
-    func groupedWorld(staleSplit: Bool = false, ignoreGrowth: Bool = false) -> (FakeHostWorld, HostEngine) {
+    // `dock`: the Dock's add-tile played (DockTiles.swift): a window not in full screen asked to join a one-tile Space
+    // joins it as its second tile at once (`w.fail` "dock": refused; "dock late": its window's Space read a moment late).
+    func groupedWorld(staleSplit: Bool = false, ignoreGrowth: Bool = false, dock: Bool = false) -> (FakeHostWorld, HostEngine) {
         let (w, e, _) = nativePair()
         w.anchorsOn = true
         w.jumpOnFullScreen = true
@@ -2011,7 +2017,27 @@ func hostTests() {
         }, hit: { _, _ in
             guard !w.blockedGroupHit, let front = w.front else { return 0 }
             return w.focused[front] ?? 0
-        })
+        }, dockTile: dock ? { [unowned w] parent, window in
+            w.calls.append("dockTile \(window) \(parent)")
+            guard !w.fail.contains("dock"), w.tiles[parent]?.count == 1, let win = w.wins[window], !win.fullScreen else { return nil }
+            let t = w.nextId
+            w.nextId += 1
+            w.tiles[parent]?.append(t)
+            w.tileWindow[t] = window
+            w.wins[window]?.fullScreen = true
+            w.wins[window]?.tiled = true
+            w.relayFirstTwo(parent) // (the Dock lays the split out, the companion on the left)
+            if w.fail.contains("dock late") {
+                w.onClock = { [weak world = w] in
+                    guard let world else { return }
+                    world.onClock = nil
+                    world.wins[window]?.spaces = [parent]
+                }
+            } else {
+                w.wins[window]?.spaces = [parent]
+            }
+            return t
+        } : nil)
         check("group starts with one owner", w.tiles[space] == [FakeHostWorld.marginTile])
         return (w, e)
     }
@@ -3406,6 +3432,115 @@ func hostTests() {
         let placed = e.shownFillsPage && e.hosts[textEdit.id]?.direct != nil
         check("its Space's owner read \(lateBy) s late: \(lateBy < 1 ? "read again, placed" : "failed")",
               since != nil && (lateBy < 1 ? placed : !placed) && !w.frozen, "\(String(describing: result)) \(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+    }
+    // The Dock's add-tile admission (DockTiles.swift, decisions/2026-12-17-dock-tile-admission.md): a fresh document on
+    // its Desktop joins a companion's one-tile Space by the Dock, then is taken into Margin's Space. Never its own ask,
+    // never a Space of its own, Margin's Space current throughout; the companion and its Space gone after.
+    for (label, apps, bundle) in [("one document", [textEdit], "com.apple.TextEdit"), ("a second document", [textEdit, notes], "com.apple.Notes")] {
+        let (w, e) = groupedWorld(dock: true)
+        var left: [UInt64] = []
+        w.onCall = { [unowned w] _ in if w.current != FakeHostWorld.marginSpace { left.append(w.current) } }
+        var results: [HostResult?] = []
+        for app in apps { results.append(open(e, app)) }
+        w.onCall = nil
+        let last = apps.last!
+        let n = window(w, bundle)
+        let asks = w.calls.filter { $0.hasPrefix("fullScreen true") }.count
+        let docks = w.calls.filter { $0.hasPrefix("dockTile ") }.count
+        let spaces = w.tiles.keys.filter { $0 != FakeHostWorld.marginSpace }
+        check("the Dock's add-tile admits \(label): no ask of its own, no Space change, the companion's Space gone",
+              zip(results, apps).allSatisfy { $0.0 == .shown($0.1.id, placed: true) } &&
+              e.shown == last.id && e.hosts[last.id]?.direct != nil && w.spaces(window: n) == [FakeHostWorld.marginSpace] &&
+              asks == 0 && docks == apps.count && left.isEmpty && spaces.isEmpty && !w.frozen &&
+              w.tiles[FakeHostWorld.marginSpace]?.count == apps.count + 1,
+              "\(results) asks \(asks) docks \(docks) left \(left) spaces \(spaces) \(w.calls.suffix(14))")
+        hostRun { await e.quitAll() }
+    }
+    // Refused by the Dock (nothing changed yet): the old way, its own ask and Space, as before.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        w.fail.insert("dock")
+        let result = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        check("refused by the Dock: admitted the old way, its own ask",
+              result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
+              w.calls.contains("fullScreen true \(n)") && w.calls.contains { $0.hasPrefix("dockTile ") } &&
+              w.tiles.keys.filter { $0 != FakeHostWorld.marginSpace }.isEmpty && !w.frozen,
+              "\(String(describing: result)) \(w.calls.suffix(14))")
+        hostRun { await e.quitAll() }
+    }
+    // Its window's Space read a moment late: read again, then admitted.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        w.fail.insert("dock late")
+        let result = open(e, textEdit)
+        check("the Dock's tile read a moment late: admitted", result == .shown(textEdit.id, placed: true) &&
+              e.hosts[textEdit.id]?.direct != nil && !w.calls.contains { $0.hasPrefix("fullScreen true") } && !w.frozen,
+              "\(String(describing: result)) \(w.calls.suffix(14))")
+        hostRun { await e.quitAll() }
+    }
+    // An app that activates itself as its window is placed, its Desktop made current (VS Code, the real Mac 2026-12-17
+    // 22:49:58): Margin's Space made current again once, the document placed.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        var switched = false
+        w.onClock = { [unowned w] in
+            guard !switched, (w.tiles[FakeHostWorld.marginSpace]?.count ?? 0) >= 2, w.current == FakeHostWorld.marginSpace else { return }
+            switched = true
+            w.current = FakeHostWorld.desktop
+        }
+        let result = open(e, textEdit)
+        w.onClock = nil
+        check("docked, its Desktop made current by its own activation as it's placed: Margin's Space current again, placed",
+              switched && result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
+              w.current == FakeHostWorld.marginSpace && !w.frozen, "\(String(describing: result)) \(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+    }
+    // An app that leaves the Dock's tile itself as it's placed, back on its Desktop with that Desktop current (VS Code,
+    // the real Mac 2026-12-17 22:58:38): Margin's Space current again, the old way in the same open; the old way first
+    // for that app for the rest of the session.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        var left = false
+        w.onClock = { [unowned w] in
+            guard !left, let tiles = w.tiles[FakeHostWorld.marginSpace], tiles.count >= 2, let t = tiles.last,
+                  let n = w.tileWindow[t], w.wins[n]?.pid != 1 else { return }
+            left = true
+            w.tiles[FakeHostWorld.marginSpace]?.removeLast()
+            w.tileWindow[t] = nil
+            w.wins[n]?.fullScreen = false
+            w.wins[n]?.tiled = false
+            w.wins[n]?.spaces = [FakeHostWorld.desktop]
+            w.current = FakeHostWorld.desktop
+        }
+        let first = open(e, textEdit)
+        w.onClock = nil
+        let n = window(w, "com.apple.TextEdit")
+        check("an app that leaves the Dock's tile: the old way in the same open, placed",
+              left && first == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
+              w.calls.contains("fullScreen true \(n)") && w.current == FakeHostWorld.marginSpace && !w.frozen,
+              "\(String(describing: first)) \(w.calls.suffix(16))")
+        hostRun { await e.close(textEdit.id) }
+        let docksBefore = w.calls.filter { $0.hasPrefix("dockTile ") }.count
+        _ = open(e, textEdit)
+        check("… and the old way first for that app afterwards", w.calls.filter { $0.hasPrefix("dockTile ") }.count == docksBefore,
+              "\(w.calls.suffix(10))")
+        hostRun { await e.quitAll() }
+    }
+    // Under the cover in its own Space over the transitions (CoverSpace.swift), no freeze is taken: the cover holds the
+    // screen, Margin's live page moving on it. A cover that's only a panel: the freeze as before.
+    for above in [true, false] {
+        let (w, e) = groupedWorld(dock: true)
+        var up = false, frozenUnder = 0, ticks = 0
+        e.screenCover = { on in up = on; return on }
+        e.screenCoverAbove = { above && up }
+        w.onClock = { [unowned w] in if up { ticks += 1; if w.frozen { frozenUnder += 1 } } }
+        let result = open(e, textEdit)
+        w.onClock = nil
+        check("the Dock's admission under a cover \(above ? "over the transitions: never frozen" : "that's a panel: frozen under it")",
+              result == .shown(textEdit.id, placed: true) && ticks > 0 && (above ? frozenUnder == 0 : frozenUnder > 0) && !w.frozen,
+              "\(String(describing: result)) ticks \(ticks) frozen \(frozenUnder)")
         hostRun { await e.quitAll() }
     }
     // A refused move into the group: the open fails with the shell and the document as they were (no other route), the

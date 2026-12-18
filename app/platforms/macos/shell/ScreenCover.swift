@@ -29,6 +29,10 @@ final class ScreenCover {
     private var panel: NSPanel?
     private var cap: Timer?
     private(set) var shows = 0
+    // Its own Space over the transitions (CoverSpace.swift), when the private calls allow it: nil, a panel as before.
+    var space: CoverSpace?
+    // Whether it's up in that Space, over macOS's own transitions (no freeze needed under it).
+    private(set) var above = false
     // Called first as it goes (let go, or its cap): what was lent to it is given back.
     // It returns whether the page given back has drawn in its own window again (nil: nothing to wait for).
     var willHide: (() -> (() -> Bool)?)?
@@ -85,7 +89,8 @@ final class ScreenCover {
         p.orderFrontRegardless()
         panel = p
         shows += 1
-        say("screen cover: up over Margin's window \(window.windowNumber) (its picture \(picture.width)×\(picture.height), \(Int((CACurrentMediaTime() - t0) * 1000)) ms)")
+        above = space?.raise(p.windowNumber) ?? false
+        say("screen cover: up over Margin's window \(window.windowNumber) (its picture \(picture.width)×\(picture.height), \(Int((CACurrentMediaTime() - t0) * 1000)) ms\(above ? ", in its own Space over the transitions" : space == nil ? "" : ", its own Space refused: a panel"))")
         armCap(say)
         return true
     }
@@ -135,6 +140,7 @@ final class ScreenCover {
         closing = nil
         guard let p = panel else { return }
         panel = nil
+        if above { space?.lower(); above = false }
         p.orderOut(nil)
         p.contentView = nil
         p.close()
