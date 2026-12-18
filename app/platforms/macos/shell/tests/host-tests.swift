@@ -108,7 +108,7 @@ final class FakeHostWorld: HostSystem {
     // (HostAX keeps them); its position and size only on the current Space (the kit's finding, 2026-11-15).
     var axCurrentOnly = false
     var axSeen: Set<Int> = []
-    func onCurrent(_ window: Int) -> Bool { if let h = toolbarHost(window) { return onCurrent(h) }; return wins[window].map { $0.priv == nil && $0.spaces.contains(current) } ?? false }
+    func onCurrent(_ window: Int) -> Bool { if let h = toolbarHost(window) ?? stripHost(window) { return onCurrent(h) }; return wins[window].map { $0.priv == nil && $0.spaces.contains(current) } ?? false }
     // Windows ordered out (never ordered in, or ordered out by their app): in whatever Space the bridge put them, off
     // screen, and not in Accessibility's lists (they have only windows ordered in). The behaviours' stand-ins set them.
     var orderedOut: Set<Int> = []
@@ -262,7 +262,7 @@ final class FakeHostWorld: HostSystem {
     // Each activation's end (its app's pid, `calls.count` then): when it took, against what was asked after.
     var activatedAt: [(pid: pid_t, at: Int)] = []
     func hiddenInFullScreen(_ n: Int) -> Bool {
-        if let h = toolbarHost(n) { return hiddenInFullScreen(h) }
+        if let h = toolbarHost(n) ?? stripHost(n) { return hiddenInFullScreen(h) }
         guard windowedHiddenInFullScreen, let w = wins[n], !w.canFullScreen, !w.fullScreen, w.priv == nil, !(reopenShows && reopenedApps.contains(w.pid)),
               !(frontShows && frontedApps.contains(w.pid)) else { return false }
         return w.spaces.contains { tiles[$0] != nil && owner[$0] != w.pid }
@@ -448,9 +448,11 @@ final class FakeHostWorld: HostSystem {
     var lateAsks: [Int: Double] = [:]
     var tookLate = 0
     func axBusy(_ pid: pid_t) -> Bool { axBusyUntil[pid].map { clock + 1e-9 < $0 } ?? false }
-    // Apps whose window in full screen has its toolbar as a window of its own (a strip across the display's top, in the
-    // Space that was current as it went in); `stripLingers`: it stays after the window's first exit, gone at the next ask
-    // out (Mail's 69769, 2026-11-17).
+    // Apps whose window in full screen has its toolbar as a window of its own (Mail's 69769, 2026-11-17: 1512×88): on macOS
+    // 27 AppKit's full-screen toolbar window, across its window's top band at its tile's width, `stripFrame`'s height,
+    // in its Spaces, shown with it and grouped with it by the window server (`stripHost`: the real Mac, 2026-12-18, every
+    // member's toolbar window at its tile, 1402×52, 680×32, 1402×68, in Margin's Space); `stripLingers`: it stays after
+    // the window's first exit, where it was then and no longer its window's, gone at the next ask out.
     var stripOnFullScreen: Set<String> = []
     var stripLingers: Set<String> = []
     var strips: [Int: Int] = [:] // the window → its strip
@@ -460,7 +462,8 @@ final class FakeHostWorld: HostSystem {
         guard let w = wins[window], strips[window] == nil, let bundle = apps[w.pid]?.bundle, stripOnFullScreen.contains(bundle) else { return }
         let n = nextWindow
         nextWindow += 1
-        var strip = Win(pid: w.pid, spaces: [current], frame: Self.stripFrame)
+        let at = bounds(window: window) ?? Self.stripFrame
+        var strip = Win(pid: w.pid, spaces: w.spaces, frame: CGRect(x: at.minX, y: at.minY, width: at.width, height: Self.stripFrame.height))
         strip.canFullScreen = false
         strip.axRole = "AXWindow/AXUnknown"
         wins[n] = strip
@@ -483,7 +486,7 @@ final class FakeHostWorld: HostSystem {
     func associatedWindows(_ window: Int) -> [Int]? {
         associationReads.append(window)
         if let readGroup { return readGroup(window) }
-        if let owner = toolbarHost(window) { return [window, owner] }
+        if let owner = toolbarHost(window) ?? stripHost(window) { return [window, owner] }
         return [window]
     }
     var toolbarOf: [Int: Int] = [:] // the window → its toolbar
@@ -511,9 +514,21 @@ final class FakeHostWorld: HostSystem {
         wins[n] = nil
         for pid in apps.keys { apps[pid]?.windows.removeAll { $0 == n } }
     }
+    // The window a full-screen strip is the toolbar of while it's in full screen and the strip hasn't lingered.
+    func stripHost(_ n: Int) -> Int? {
+        guard let h = strips.first(where: { $0.value == n })?.key, !lingered.contains(h), wins[h]?.fullScreen == true else { return nil }
+        return h
+    }
     func dropStrip(of window: Int, asked: Bool) {
         guard let n = strips[window] else { return }
-        if let pid = wins[window]?.pid, let bundle = apps[pid]?.bundle, stripLingers.contains(bundle), !lingered.contains(window), !asked { lingered.insert(window); return }
+        if let pid = wins[window]?.pid, let bundle = apps[pid]?.bundle, stripLingers.contains(bundle), !lingered.contains(window), !asked {
+            // (Left where it was, at its window's top band then, in its Space: no longer its window's.)
+            let frame = bounds(window: n), spaces = spaces(window: n)
+            lingered.insert(window)
+            wins[n]?.frame = frame
+            if let spaces { wins[n]?.spaces = spaces }
+            return
+        }
         strips[window] = nil
         wins[n] = nil
         for pid in apps.keys { apps[pid]?.windows.removeAll { $0 == n } }
@@ -801,10 +816,12 @@ final class FakeHostWorld: HostSystem {
         return true
     }
 
-    // Minimized by Accessibility (`minimized`, off screen from then): a window of that app's.
+    // Minimized by Accessibility (`minimized`, off screen from then, still in its Spaces as the window server lists it: the
+    // real Mac, 2026-12-18): a window of that app's, never one without a minimize button (a toolbar or strip window,
+    // AXUnknown: its AXMinimized isn't settable).
     func minimize(pid: pid_t, window: Int) async -> Bool {
         calls.append("minimize \(window)")
-        guard !fail.contains("ax"), let w = wins[window], w.pid == pid, !axHides(pid) else { return false }
+        guard !fail.contains("ax"), let w = wins[window], w.pid == pid, !axHides(pid), w.axRole != "AXWindow/AXUnknown" else { return false }
         minimized.insert(window)
         wins[window]?.minimized = true
         return true
@@ -820,7 +837,7 @@ final class FakeHostWorld: HostSystem {
         return true
     }
     func canRestore(pid: pid_t, window: Int) async -> Bool {
-        guard let w = wins[window], w.pid == pid else { return false }
+        guard let w = wins[window], w.pid == pid, w.axRole != "AXWindow/AXUnknown" else { return false }
         return !fail.contains("ax") && !unrestorable.contains(window)
     }
 
@@ -1058,6 +1075,7 @@ final class FakeHostWorld: HostSystem {
     // made a moment ago and moved between Spaces by the bridge): its app activated, nothing reordered.
     var byRaise = false
     var unraisable: Set<Int> = []
+
     // `moveFronts`: a window moved into Margin's Space from a private Space comes in front of the others there and can
     // be raised from then on (the real screen's: a parked window switched in), as `raised` has it.
     var moveFronts = false
@@ -1172,7 +1190,7 @@ final class FakeHostWorld: HostSystem {
     var focused: [pid_t: Int] = [:] // its focused window; none set: none
     var axAppUnread = false // the app's main and focused windows don't read
     func mainWindow(pid: pid_t) async -> Int? {
-        guard !axAppUnread, !axHides(pid), let n = main[pid] ?? apps[pid]?.windows.last(where: { toolbarHost($0) == nil }) else { return nil }
+        guard !axAppUnread, !axHides(pid), let n = main[pid] ?? apps[pid]?.windows.last(where: { toolbarHost($0) == nil && stripHost($0) == nil }) else { return nil }
         return !axCurrentOnly || onCurrent(n) ? n : nil
     }
     var onFocusedRead: ((pid_t) -> Void)?
@@ -1218,6 +1236,10 @@ final class FakeHostWorld: HostSystem {
             }
             return CGRect(x: frame.minX, y: frame.minY - (isToolbarOut(h) ? 0 : Self.toolbarHeight), width: frame.width, height: Self.toolbarHeight)
         }
+        if let h = stripHost(window) {
+            guard let frame = bounds(window: h) else { return nil }
+            return CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: Self.stripFrame.height)
+        }
         if let lag = lagging[window], clock < lag.until { return lag.frame }
         if window == Self.marginWindow { return tilesOn ? tileBounds(Self.marginTile) : Self.display }
         if w.tiled, w.fullScreen, let t = tileOf(window) { return tileBounds(t) }
@@ -1260,7 +1282,7 @@ final class FakeHostWorld: HostSystem {
     // so: `windowOnScreen`). `ownReads`: how many times a window's own read was asked.
     var listDrops: [Int: Int] = [:]
     var ownReads = 0
-    func shows(_ n: Int) -> Bool { if let h = toolbarHost(n) { return shows(h) }; return !blank && !orderedOut.contains(n) && !hiddenInFullScreen(n) && (wins[n].map { $0.priv == nil && $0.spaces.contains(current) && !hidden.contains($0.pid) && !minimized.contains(n) } ?? false) }
+    func shows(_ n: Int) -> Bool { if let h = toolbarHost(n) ?? stripHost(n) { return shows(h) }; return !blank && !orderedOut.contains(n) && !hiddenInFullScreen(n) && (wins[n].map { $0.priv == nil && $0.spaces.contains(current) && !hidden.contains($0.pid) && !minimized.contains(n) } ?? false) }
     func onScreenWindows() -> [ServerWindow]? {
         onScreenRead?()
         if let onScreen { return onScreen }
@@ -1286,7 +1308,7 @@ final class FakeHostWorld: HostSystem {
     func screenAway() -> Bool { away }
     func currentSpaces() -> [String]? { ["\(current)\(blank ? " (not listed)" : "")"] }
     func spaces(window: Int) -> [UInt64]? {
-        if let h = toolbarHost(window) { return spaces(window: h) }
+        if let h = toolbarHost(window) ?? stripHost(window) { return spaces(window: h) }
         if wins[window] == nil, let s = serverSpaces[window] { return s }
         if let at = dropAt[window], clock >= at {
             dropAt[window] = nil
@@ -1423,6 +1445,10 @@ final class FakeHostWorld: HostSystem {
     // 2026-11-17 23:32: Margin's Space outlived Margin's quit with such a tile in it). Off: the tile goes with it.
     var exitLeavesTile = true
     var closeLeavesPlaceholder = true // a tiled window its app closed leaves a placeholder window in its tile (off: the tile goes)
+    // ...the window server's (macOS 27.3, decisions/2026-12-18-placeholder-tiles.md: pid 199 there, no app of the person's),
+    // in a Space of three tiles or more; else its app's (the tiles route's, 2026-11-18 01:19)
+    var serverPlaceholders = false
+    static let serverPid: pid_t = 88
     // A tiled window that's its layout's second coming back into that Space (a switch) lays the first two out again (the
     // real Mac, 2026-11-17 23:31:42: Chameleon 1, the second tile of Margin's Space, at a third's width as it was shown).
     var rejoinRelays = false
@@ -1563,13 +1589,13 @@ final class FakeHostWorld: HostSystem {
         for (space, list) in tiles where list.contains(where: { tileWindow[$0] == n }) {
             // (A tiled window its app closed, in another app's Space: its tile stays with a placeholder window of its own,
             // its app's, at the tile's rect: the real Mac, 2026-11-18 01:19.)
-            if w.tiled, closeLeavesPlaceholder, owner[space] != w.pid, let t = list.first(where: { tileWindow[$0] == n }) {
+            if w.tiled, closeLeavesPlaceholder, owner[space] != w.pid, !serverPlaceholders || list.count >= 3, let t = list.first(where: { tileWindow[$0] == n }) {
                 let ph = nextWindow
                 nextWindow += 1
                 tileWindow[t] = ph
                 placeholders.insert(t)
-                wins[ph] = Win(pid: w.pid, spaces: [space], frame: tileRects[t] ?? Self.tileDisplay)
-                apps[w.pid]?.windows.append(ph)
+                wins[ph] = Win(pid: serverPlaceholders ? Self.serverPid : w.pid, spaces: [space], frame: tileRects[t] ?? Self.tileDisplay)
+                if !serverPlaceholders { apps[w.pid]?.windows.append(ph) }
                 continue
             }
             tiles[space] = list.filter { tileWindow[$0] != n }
@@ -4782,7 +4808,7 @@ func hostTests() {
         }
     }
     for kind in ["one", "unrelated", "multiple", "cancelled"] {
-        let (w, e, _) = world()
+        let (w, e) = kind == "one" ? groupedWorld(dock: true) : { let (w, e, _) = world(); return (w, e) }()
         let url = URL(fileURLWithPath: "/tmp/stub.app/Contents/MacOS/UI.app")
         var next: pid_t = 0
         w.launchWindows = 0
@@ -4802,11 +4828,11 @@ func hostTests() {
         w.onLaunch = nil
         w.onClock = nil
         if kind == "one" {
-            // (Its successor isn't Margin's launch: on this route no process but Margin's own launch is assigned, so it's
-            // declined, its window left where it is: decisions/2026-12-18-remove-route-before-27.md.)
-            check("host: a dashboard's new main isn't Margin's launch: declined on the first selection, its window left alone",
-                  result == .failed(.windowMode, "Could not safely place this app in Margin. Its other windows were left alone.") && e.hosts[textEdit.id] == nil
-                  && e.launched.isEmpty && w.assignments.isEmpty && w.calls == ["launch com.apple.TextEdit"], "\(String(describing: result)) \(w.calls)")
+            // (Its successor isn't Margin's launch: its one window lent as Open in Margin lends one, a tile of its own in
+            // the single Space; its process never assigned: decisions/2026-12-18-route27-windows.md.)
+            check("host: a dashboard's new main is borrowed on the first selection: a member of the single Space, its process never assigned",
+                  result == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.pid == next && e.hosts[textEdit.id]?.launchedByMargin == false
+                  && e.hosts[textEdit.id]?.direct != nil && e.launched.isEmpty && w.assignments.isEmpty, "\(String(describing: result)) \(w.calls)")
             hostRun { await e.close(textEdit.id) }
             check("host: closing the handed-off dashboard leaves the service's process alone",
                   w.apps[next] != nil && !w.calls.contains("terminate \(next)") && w.apps[next]?.windows.count == 1, "\(w.calls)")

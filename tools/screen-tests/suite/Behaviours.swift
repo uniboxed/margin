@@ -431,6 +431,7 @@ extension Runner {
     // (A window its app closed and the window server still lists, off screen: gone, as Margin's model takes it by
     // Accessibility's destroyed. A copy says which it closed.)
     let closed: Set<Int> = { if case .copy(let n) = d.target { return closedWindows(copyLog(n).split(separator: "\n").map(String.init)) }; return [] }()
+    let minimized: Set<Int> = { if case .copy(let n) = d.target { return minimizedWindows(copyLog(n).split(separator: "\n").map(String.init)) }; return [] }()
     let preexisting = Set(before.realApps.first { $0.bundle == d.target.id }?.windows.map(\.n) ?? [])
     // A panel on a document must be visible above the exact live window,
     // each in the same single-tile Space with Margin's base left alone.
@@ -445,7 +446,7 @@ extension Runner {
     let expectedSpace = documentSpace ?? marginSpace
     var facts = BehaviourFacts(running: true, page: page, marginSpace: expectedSpace, stripWidth: marginWindow.r.width, windows: all.map { w in
       BehaviourWindow(n: w.n, frame: w.r, onScreen: w.on, visible: w.alpha > 0, spaces: w.spaces, inUserSpace: !w.spaces.filter(user.contains).isEmpty,
-                      gone: !w.on && closed.contains(w.n), preexisting: preexisting.contains(w.n))
+                      gone: !w.on && closed.contains(w.n), preexisting: preexisting.contains(w.n), minimized: !w.on && minimized.contains(w.n))
     })
     var auxiliary: Set<Int> = []
     if d.auxiliary {

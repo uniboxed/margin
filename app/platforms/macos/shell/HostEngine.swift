@@ -2124,7 +2124,8 @@ final class HostEngine {
                                                            "accessible": $0.ax != nil, "woken": app.woken.contains($0.number)] },
                                    marginCurrent: s.marginCurrent, keeps: { self.sys.keepsWindowsAtQuit(pid: host.pid) })
             s.replacement = a.replacement
-            s.leftovers = a.leftovers.compactMap { l in app.windows[l.number].map { HostOther(number: l.number, place: $0.place, onScreen: $0.onScreen, closable: l.closable) } }
+            let away = othersAway(host, app)
+            s.leftovers = a.leftovers.filter { !away.contains($0.number) }.compactMap { l in app.windows[l.number].map { HostOther(number: l.number, place: $0.place, onScreen: $0.onScreen, closable: l.closable) } }
         }
         if host.gone || host.launcherOffScreenAt != nil, host.phase == .shown, host.fixedLauncher {
             // The chooser can be ordered out before the destroy notification. A reopen
@@ -2156,7 +2157,7 @@ final class HostEngine {
                 guard !sameApp.contains(where: { $0 === host ? ownToolbar(w, of: host, mine: mine) : ownToolbar(w, of: $0, mine: app.windows[$0.window]) }) else { continue }
                 // A transparent strip has nothing to hide. A missed read may be
                 // the last record of a row already gone during a resize.
-                guard w.alpha > 0, w.misses == 0 else { continue }
+                guard w.alpha > 0, w.misses == 0, !othersAway(host, app).contains(w.number) else { continue }
                 // (The toolbar of another window of its app's, one Margin doesn't host: its own, the core never parks it.)
                 s.strips.append(HostOther(number: w.number, place: w.place, onScreen: w.onScreen, toolbarOf: toolbarWindow(of: w, in: app)))
             case .own:
@@ -2298,11 +2299,18 @@ final class HostEngine {
         let left = HostReconciler.budget(of: c) - tried
         Diagnostics.note("host: \(host.id): \(s.text) → \(c.text) (\(left) left)")
         switch c {
-        case .parkLeftover, .parkStrip, .parkAgain:
+        case .parkLeftover(let n):
+            await minimizeOther(n, of: host, what: "leftover")
+        case .parkStrip(let n):
+            await minimizeOther(n, of: host, what: "strip")
+        case .parkAgain:
             // (Parked in a private Space before macOS 27; nothing is moved between Spaces now.)
             break
         case .closeLeftover(let n):
-            _ = await closeOther(n, of: host)
+            if await !closeOther(n, of: host), sys.bounds(window: n) != nil, await sys.asking(pid: host.pid, window: n) != true {
+                // (Its close button not pressed, nothing asked: out of sight as a leftover Margin may not close is.)
+                await minimizeOther(n, of: host, what: "leftover")
+            }
         case .putAway(let n, let home):
             putAway(n, home: home, of: host)
         case .unhide:
@@ -2355,6 +2363,71 @@ final class HostEngine {
         return gone
     }
 
+    // ---- a hosted app's leftovers, twins and stray strips out of sight on macOS 27 (decisions/2026-12-18-route27-windows.md) ----
+    // Minimized (Accessibility's AXMinimized, as its yellow button): the one way on 27 to take another app's window out of
+    // sight without its whole process (a window-mode app's assignment moves every window of it; a member's app isn't
+    // assigned at all) or a private Space (gone with the route before 27). The window server keeps it listed in its
+    // Space, off screen (the real Mac, 27.3, 2026-12-18: an accessory app's window in a full-screen Space, minimized from
+    // another process: off screen, still in that Space; restored: back on screen there). Each one kept per app, brought
+    // back as its row closes (`releaseOthers`). One that can't be minimized (a strip or toolbar window, borderless: its
+    // AXMinimized not settable) is left as it is, said once, and never asked again: a correction that does nothing,
+    // asked at each poll, tripped the loop guard (three "park strip" within 5 s) and moved its app to window mode. One
+    // the person brings back from the Dock is theirs from then on, left as it is.
+    private var minimizedOthers: [pid_t: [Int: Double]] = [:] // (window → when Margin minimized it)
+    private var othersLeft: [pid_t: Set<Int>] = [:]
+    private func minimizeOther(_ n: Int, of host: Host, what: String) async {
+        let pid = host.pid
+        guard sys.windowOwner(n) == pid, !isHosted(window: n), revealedWindows[n] == nil, !quickWindows.contains(n) else { return }
+        let t0 = sys.now()
+        var taken = await sys.minimize(pid: pid, window: n)
+        // (Accessibility's word that it took: the set can answer success and leave the window where it is (the real Mac,
+        // 27.3, 2026-12-18: an inactive app's window on a Desktop with Stage Manager on stayed in its strip).)
+        while taken, await sys.window(pid: pid, number: n)?.minimized != true {
+            guard sys.now() - t0 < options.closeWait, !quitting else { taken = false; break }
+            await sys.sleep(options.lookEvery)
+        }
+        if taken {
+            minimizedOthers[pid, default: [:]][n] = sys.now()
+            Diagnostics.note("host: \(host.id): its \(what) \(n) minimized (out of sight, brought back as its row closes)")
+        } else {
+            othersLeft[pid, default: []].insert(n)
+            Diagnostics.note("host: \(host.id): its \(what) \(n) not minimized (Accessibility refused it or it didn't take): left as it is")
+        }
+    }
+    // The windows of a host's app that Margin has put out of sight or leaves as they are: never a correction again. One
+    // Margin minimized and seen on screen again a moment later (`othersBack`) was brought back by the person: left too.
+    private func othersAway(_ host: Host, _ app: HostModelApp) -> Set<Int> {
+        let pid = host.pid
+        for (n, at) in minimizedOthers[pid] ?? [:] {
+            guard let w = app.windows[n] else {
+                if sys.bounds(window: n) == nil { minimizedOthers[pid]?[n] = nil }
+                continue
+            }
+            if w.onScreen == true, sys.now() - at >= Self.othersBack {
+                minimizedOthers[pid]?[n] = nil
+                othersLeft[pid, default: []].insert(n)
+                Diagnostics.note("host: \(host.id): its window \(n) Margin minimized is back on screen (brought back from the Dock): left as it is")
+            }
+        }
+        return Set((minimizedOthers[pid] ?? [:]).keys).union(othersLeft[pid] ?? [])
+    }
+    static let othersBack = 1.0
+    // Its row closes (the close run's `releaseOthers`) with no other host of its app: the windows Margin minimized brought
+    // back, each where it was. Not one in Margin's Space (it would come back over Margin's page): left in the Dock, said.
+    private func releaseOthers(_ host: Host) async {
+        let pid = host.pid
+        let mine = minimizedOthers.removeValue(forKey: pid) ?? [:]
+        othersLeft[pid] = nil
+        for n in mine.keys.sorted() where sys.windowOwner(n) == pid {
+            if sys.spaces(window: n)?.contains(marginSpace) == true {
+                Diagnostics.note("host: \(host.id): its window \(n) Margin minimized left in the Dock (it was in Margin's Space)")
+                continue
+            }
+            let back = await sys.restore(pid: pid, window: n)
+            Diagnostics.note("host: \(host.id): its window \(n) Margin minimized \(back ? "brought back" : "not brought back (left in the Dock)")")
+        }
+    }
+
     // Its window gone (or none yet) while its app runs: a Dock-icon click, then the window it orders in or makes, adopted.
     private func reopen(_ host: Host) async {
         let before = Set((serverList(pid: host.pid) ?? []).map(\.number))
@@ -2381,8 +2454,16 @@ final class HostEngine {
     private func adopt(_ host: Host, _ n: Int) async {
         let old = host.window
         guard host.borrowed == nil else { return }
-        if let d = host.direct, sys.tileWindow(d.tile) == old, ownsWindow(host) {
-            guard await returnDirect(host) else { return }
+        if let d = host.direct {
+            if sys.tiles(of: d.space)?.contains(d.tile) == true, sys.tileWindow(d.tile) == old,
+               sys.spaces(window: old)?.contains(d.space) == true, ownsWindow(host) {
+                guard await returnDirect(host) else { return }
+            } else {
+                // (A member whose app closed its window and made another: its tile no longer its window's (gone, or the
+                // window server's placeholder), so nothing returns to a Desktop; its membership ends as a closed
+                // window's does, and the new window is admitted in its place below (`placeProcess`).)
+                forgetMember(host, why: "its window \(old) replaced by \(n)")
+            }
         }
         let replacingLauncher = host.fixedLauncher
         if replacingLauncher, host.phase == .shown, sys.spaces(window: n) == [] {
@@ -2433,11 +2514,12 @@ final class HostEngine {
         switch host.phase {
         case .shown:
             guard await placeProcess(host) else { return }
-            let placed = await placeWindow(host)
+            let member = host.direct != nil
+            let placed = member ? true : await placeWindow(host)
             hostedSaid = nil
             announceHosted()
             _ = await front(host)
-            Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) in \(ms(since: t0)) ms (window mode\(placed ? "" : ", NOT fitted")\(host.retryFullScreen ? "; full screen tried again at its next show" : ""))")
+            Diagnostics.note("host: \(host.id): its app's window \(n) adopted in place of \(old) in \(ms(since: t0)) ms (\(member ? "a member of the single Space" : "window mode")\(placed ? "" : ", NOT fitted")\(!member && host.retryFullScreen ? "; full screen tried again at its next show" : ""))")
         case .parked:
             // (Its process is parked: the new window is out of sight with it.)
             saveMarker()
@@ -3598,9 +3680,12 @@ final class HostEngine {
                 appQuit(app.pid)
                 if let dashboard, serverSeenAt == nil, sys.now() - windowStarted < 3 {
                     if let next = await dashboardReplacement(app, at: dashboard) {
-                        // The agent started the successor. Borrow its one new window, never own the service.
+                        // The agent started the successor. Borrow its one new window, never own the service: lent as
+                        // Open in Margin lends a window (`borrowed`), a tile of its own in the single Space, its process
+                        // never assigned nor quit.
                         let host = Host(model: core, app: appKey(target), id: id, target: target, pid: next.app.pid,
                                         window: next.window.number, launchedByMargin: false, madeByMargin: false)
+                        host.borrowed = next.app
                         host.bundleId = bundle
                         host.appLaunchedAt = next.app.launchedAt
                         host.mode = next.window.canFullScreen ? .fullScreen : .window
@@ -7753,9 +7838,11 @@ final class HostEngine {
                 let closed = await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: why)
                 step(closed ? "closed by its copy" : "not closed by its copy")
                 answer = closed
-            case "toDesktop", "leftParked", "releaseOthers":
-                // (The core asks these only of a window in a private Space, or of leftovers parked in one: none since
-                // macOS 27, decisions/2026-12-18-remove-route-before-27.md.)
+            case "releaseOthers":
+                await releaseOthers(host)
+            case "toDesktop", "leftParked":
+                // (The core asks these only of a window in a private Space: none since macOS 27,
+                // decisions/2026-12-18-remove-route-before-27.md.)
                 break
             case "askQuit":
                 askQuit(host.pid, bundle: bundle())
@@ -8300,7 +8387,7 @@ final class HostEngine {
     // still running: nothing changes (still hosted, still Margin's), said once. (The core's, host/gone.rs.)
     private func appQuit(_ pid: pid_t) {
         let runs = sys.processRuns(pid: pid)
-        if !runs { versions[pid] = nil; safariFirstHosted[pid] = nil } // (its version read again for whatever runs as that pid next)
+        if !runs { versions[pid] = nil; safariFirstHosted[pid] = nil; minimizedOthers[pid] = nil; othersLeft[pid] = nil } // (its version read again for whatever runs as that pid next)
         let ids = hosts.values.filter { $0.pid == pid }.map(\.id.description).sorted()
         let said = core.saidQuit(pid: pid, runs: runs, ours: !ids.isEmpty || launched[pid] != nil, busy: busy)
         if said.kept {

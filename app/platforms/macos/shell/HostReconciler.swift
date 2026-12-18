@@ -36,10 +36,13 @@
 //   adopt              the app replaced its window (a new main-kind window at its frame, the old one gone or in no
 //                      Space), or made a new one after its own went: the new one hosted; the app is never fought
 //   closeLeftover      a leftover Margin may close (its app discards windows at quit, Accessibility reads it): its own
-//                      close button; not gone: left as it is
-//   parkLeftover,      a leftover, a strip, a parked window found in a user Space: left as they are (parked in a
-//   parkStrip,         private Space before macOS 27; no window is moved out of a Space on 27: a parked app is hidden,
-//   parkAgain          its process assigned)
+//                      close button; its button not pressed: minimized as below; its app asking: left as it is
+//   parkLeftover,      a leftover, a stray strip (never a full-screen window's own toolbar window: left with it):
+//   parkStrip          minimized (Accessibility's AXMinimized, as its yellow button), brought back as its row closes
+//                      (a private Space before macOS 27); one that can't be minimized, or that the person brings back
+//                      from the Dock: left as it is, never asked again
+//   parkAgain          a parked window found in a user Space: left as it is (no window is moved out of a Space on 27: a
+//                      parked app is hidden, its process assigned)
 //   putAway            the person's own window (an app they opened, made before the one Margin hosts) in Margin's Space
 //                      (its app's activation ordered it in under the one shown, the real Mac 2026-11-26): said, left
 //                      as it is (no window is moved out of a Space on 27), never closed or parked

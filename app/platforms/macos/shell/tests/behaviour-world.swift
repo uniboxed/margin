@@ -582,9 +582,13 @@ func behaviourWorldTests() {
         let busy = hostRun { await w.setFullScreen(pid: pid, window: n, true) }
         run(w, b, 2.6)
         let taken = hostRun { await w.setFullScreen(pid: pid, window: n, true) }
-        let strips = (w.apps[pid]?.windows ?? []).filter { w.wins[$0]?.frame == FakeHostWorld.stripFrame }
+        // (On macOS 27 its full-screen toolbar window: across its window's top band, its width, in its Space.)
+        let strips = (w.apps[pid]?.windows ?? []).filter { s in
+            w.stripHost(s) == n && w.bounds(window: n).map { w.bounds(window: s) == CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: FakeHostWorld.stripFrame.height) } == true
+                && w.spaces(window: s) == w.spaces(window: n) && w.associatedWindows(s) == [s, n]
+        }
         check("behaviour axBusy 2.5: Accessibility's full screen refused for 2.5 s after launch, then taken", busy == false && taken == true && w.wins[n]?.fullScreen == true)
-        check("behaviour strip fullscreen: its window in full screen has a full-width 88-tall strip of its own", strips.count == 1, "\(strips)")
+        check("behaviour strip fullscreen: its window in full screen has an 88-tall strip of its own across its top band, its width, in its Space, grouped with it", strips.count == 1, "\(strips)")
     }
     do {
         let (w, b) = make(["strip": "at:6,for:5"])

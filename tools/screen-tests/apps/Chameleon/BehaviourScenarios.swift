@@ -154,6 +154,8 @@ struct BehaviourWindow: Equatable {
   var gone = false             // closed by its app, still listed off screen a while: no longer a window of it
   var kept = false             // the person's beside the main one (an auxiliary, an extra window): read only if `auxiliary`
   var preexisting = false      // there before the run (a real app's, the person's): never a leftover
+  var minimized = false        // minimized into the Dock (out of every Space's view; the window server still lists it in
+                               // its Space, off screen): never a leftover (Margin minimizes them on macOS 27)
   // Whether it's a full-screen window's own toolbar window (the app's, not a strip): known to the world (the stand-in),
   // or nil: read from its place against the main window (the suite: at its width, at its top edge, in its Spaces).
   var ownToolbar: Bool? = nil
@@ -192,8 +194,8 @@ enum BehaviourRule {
   }
 
   // The design's desired state for the shown app: exactly one main window at the page area (inside it, framed), on
-  // screen, in Margin's Space only; no other main-kind window of it in a user Space (but the person's, auxiliary); no
-  // strip of it on screen. What each world adds (Margin's panel in front, Mission Control, …) is its own: see below.
+  // screen, in Margin's Space only; no other main-kind window of it in a user Space (but the person's, auxiliary; a
+  // minimized one is in the Dock, in no Space's view); no strip of it on screen. What each world adds (Margin's panel in front, Mission Control, …) is its own: see below.
   // The app's main-kind windows: big enough, not a strip, not gone.
   static func mainKind(_ f: BehaviourFacts) -> [BehaviourWindow] {
     f.windows.filter { $0.frame.width >= mainSide && $0.frame.height >= mainSide && !isStrip($0.frame, width: f.stripWidth) && !$0.gone }
@@ -205,7 +207,7 @@ enum BehaviourRule {
     let kind = mainKind(f)
     let mains = kind.filter { w in !keptN.contains(w.n) && w.onScreen && w.spaces == [f.marginSpace] && atPage(w.frame, f.page, framed: o.framed) }
     let main = mains.first
-    let leftovers = kind.filter { w in w.n != main?.n && !w.preexisting && !keptN.contains(w.n) && w.inUserSpace }
+    let leftovers = kind.filter { w in w.n != main?.n && !w.preexisting && !keptN.contains(w.n) && w.inUserSpace && !w.minimized }
     let strips = f.windows.filter { w in w.onScreen && w.visible && isStrip(w.frame, width: f.stripWidth) && !(w.ownToolbar ?? toolbarOf(w, main)) }
     return BehaviourJudgement(running: true, mains: mains, leftovers: leftovers, strips: strips, auxiliary: kept)
   }

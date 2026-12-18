@@ -97,7 +97,8 @@ func hostBehaviourTests() {
         f.running = true
         f.windows = (w.apps[pid]?.windows ?? []).sorted().map { n in
             BehaviourWindow(n: n, frame: w.bounds(window: n) ?? .zero, onScreen: w.shows(n), spaces: w.spaces(window: n) ?? [],
-                            inUserSpace: w.wins[n].map { $0.priv == nil && !$0.spaces.isEmpty } ?? false, kept: r.b.kept.contains(n), ownToolbar: w.toolbarHost(n) != nil)
+                            inUserSpace: w.wins[n].map { $0.priv == nil && !$0.spaces.isEmpty } ?? false, kept: r.b.kept.contains(n),
+                            minimized: w.minimized.contains(n), ownToolbar: w.toolbarHost(n) != nil || w.stripHost(n) != nil)
         }
         return f
     }
@@ -190,7 +191,16 @@ func hostBehaviourTests() {
                                    "\(p.r.lines.filter { $0.contains("→") || $0.contains("after activate") || $0.contains("after reopen") || $0.contains("placed again") } + p.r.b.said.filter { $0.contains("ordered") })") },
         "replacesWindow-every": { p in ("each new window adopted in place of the old one (\(said(p.r, "adopted in place of")) times), still hosted", said(p.r, "adopted in place of") >= 3 && p.r.e.isHosted(p.id),
                                         "\(p.r.lines.filter { $0.contains("adopt") || $0.contains("→") }.suffix(6))") },
-        "strip": { p in ("its full-width strip parked out of sight", said(p.r, "→ park strip") >= 1, "\(p.r.lines.filter { $0.contains("strip") })") },
+        // (On macOS 27 its full-screen strip is its window's own toolbar window, at its tile's top band, in its Space: left
+        // with it, never parked, the loop guard never asked: decisions/2026-12-18-route27-windows.md.)
+        "strip": { p in ("its full-screen strip left with its window as its own toolbar: never parked, never moved to window mode",
+                         said(p.r, "→ park strip") == 0 && said(p.r, "within 5 s") == 0 && p.r.e.mode(of: p.id) == .fullScreen,
+                         "\(p.r.lines.filter { $0.contains("strip") || $0.contains("within 5 s") })") },
+        // (Its second restored window, its twin: minimized, as Margin takes a leftover out of sight on macOS 27.)
+        "restore-normal": { p in ("its second restored window minimized once, out of sight", said(p.r, "→ park leftover") == 1 && said(p.r, "minimized (out of sight") == 1,
+                                  "\(p.r.lines.filter { $0.contains("leftover") || $0.contains("minimized") })") },
+        "replacesWindow-twin": { p in ("its twin minimized once, out of sight", said(p.r, "→ park leftover") == 1 && said(p.r, "minimized (out of sight") == 1,
+                                       "\(p.r.lines.filter { $0.contains("leftover") || $0.contains("minimized") })") },
         "attached-strip": { p in
             let lines = p.r.lines.filter { $0.contains("strip") }
             return ("its attached toolbar moved only with its window", lines.contains { $0.contains("×32") }
@@ -206,14 +216,8 @@ func hostBehaviourTests() {
     // never placed: its open fails, said, its restored full-screen windows left in their own Spaces.
     let declined: Set<String> = ["restore-both", "restore-code"]
     // Scenarios the route from macOS 27 doesn't reach the desired state in yet, said, not played (each with its reason):
-    // what's expected of it stays the shared scenario's.
-    let routeGaps: [String: String] = [
-        "restore-normal": "its second restored window stays on screen in Margin's Space: no leftover is parked on this route (HostEngine's `parkOther`), the reconciler's \"park leftover\" does nothing",
-        "replacesWindow-twin": "its twin window stays on screen in Margin's Space: no leftover is parked on this route (HostEngine's `parkOther`)",
-        "strip": "its full-screen strip can't be parked on this route (HostEngine's `parkOther`): three \"park strip\" in 5 s and the loop guard moves the app to window mode",
-        "replacesWindow-every": "a group member whose app replaces its window: the new one isn't adopted (its old member, its window closed, isn't taken out of the single Space: `leaveGroup`, member intact false), moved to window mode and lost",
-        "replacesWindow-startup": "a group member whose app replaces its window: the new one isn't adopted (its old member, its window closed, isn't taken out of the single Space: `leaveGroup`, member intact false), moved to window mode and lost",
-    ]
+    // what's expected of it stays the shared scenario's. None since decisions/2026-12-18-route27-windows.md.
+    let routeGaps: [String: String] = [:]
     let names = behaviourScenarios.map(\.name)
     check("behaviour scenarios: \(names.count), each name once, every engine check and stand-in exception naming one of them",
           Set(names).count == names.count && Set(engineChecks.keys).isSubset(of: names) && atPageInStandIn.isSubset(of: names)
@@ -483,6 +487,88 @@ func hostBehaviourTests() {
               "toolbar \(toolbar) \(String(describing: r.w.bounds(window: toolbar))) moves \(moved) \(r.lines.filter { $0.contains("→") || $0.contains("out of Margin's Space") })")
         check("behaviour toolbar above its frame: through a switch away and back (parked with its window, in again with it), held 5 s: \(h2.why)",
               shown(away) && shown(back) && parkedTogether && h2.ok && said(r, "→ park strip") == 0 && said(r, "out of Margin's Space") == 0, "\(r.lines.filter { $0.contains("→") || $0.contains("out of Margin's Space") })")
+        finish(r)
+    }
+
+    // ---- a hosted app's other windows out of sight on macOS 27 (decisions/2026-12-18-route27-windows.md): a leftover
+    // minimized and brought back as its row closes, one the person brings back from the Dock left to them, a stray strip
+    // that can't be minimized left as it is after one try, the loop guard never asked ----
+    do {
+        let (r, result) = scenario([:])
+        let done = listen(r)
+        let id = HostTarget.app(chameleon).id
+        let pid = r.w.running(bundleId: chameleon).first?.pid ?? 0
+        // (A window of its own across the display's top in Margin's Space, borderless (no minimize button): not its
+        // window's toolbar, not at its frame.)
+        let stray = r.w.nextWindow
+        r.w.nextWindow += 1
+        var x = FakeHostWorld.Win(pid: pid, spaces: [margin], frame: FakeHostWorld.stripFrame)
+        x.canFullScreen = false
+        x.axRole = "AXWindow/AXUnknown"
+        r.w.wins[stray] = x
+        r.w.apps[pid]?.windows.append(stray)
+        run(r, 6)
+        done()
+        check("behaviour stray strip: one that can't be minimized tried once and left as it is, said; never asked again, the loop guard never asked, its app still a member",
+              shown(result) && said(r, "→ park strip \(stray)") == 1 && said(r, "its strip \(stray) not minimized") == 1 && said(r, "within 5 s") == 0
+              && r.e.mode(of: id) == .fullScreen && r.e.isHosted(id) && r.w.wins[stray] != nil && !r.w.minimized.contains(stray),
+              "\(r.lines.filter { $0.contains("strip") || $0.contains("within 5 s") })")
+        finish(r)
+    }
+    do {
+        let (r, result) = scenario(["restore": "2:normal:system"])
+        let done = listen(r)
+        let id = HostTarget.app(chameleon).id
+        let pid = r.w.running(bundleId: chameleon).first?.pid ?? 0
+        let hosted = r.e.hosts[id]?.window ?? 0
+        let leftover = (r.w.apps[pid]?.windows ?? []).first { $0 != hosted && r.w.minimized.contains($0) } ?? 0
+        let first = leftover != 0 && said(r, "its leftover \(leftover) minimized") == 1
+        // (The person brings it back from the Dock: theirs from then on.)
+        r.w.minimized.remove(leftover)
+        r.w.wins[leftover]?.minimized = false
+        run(r, 3)
+        check("behaviour leftover: minimized once (out of sight); brought back from the Dock by the person: left as it is, said, never minimized again",
+              shown(result) && first && said(r, "its window \(leftover) Margin minimized is back on screen") == 1 && said(r, "→ park leftover \(leftover)") == 1
+              && !r.w.minimized.contains(leftover) && r.w.shows(leftover),
+              "\(leftover) \(r.lines.filter { $0.contains("leftover") || $0.contains("minimized") })")
+        done()
+        finish(r)
+    }
+    // ---- a member whose app replaces its window, its tile left with the window server's placeholder (three tiles or
+    // more on macOS 27.3): its membership ends there (the tile buried as a placeholder), the new window admitted in its
+    // place each time, never moved to window mode ----
+    do {
+        let (r, result) = scenario(["replacesWindow": "every:4"]) { $0.closeLeavesPlaceholder = true }
+        r.w.closeLeavesPlaceholder = true
+        r.w.serverPlaceholders = true
+        let done = listen(r)
+        let id = HostTarget.app(chameleon).id
+        run(r, 13)
+        done()
+        let h = held(r, chameleon, 2)
+        check("behaviour replacesWindow every:4, its tile kept with the window server's placeholder: each new window adopted into the single Space in its old one's place, the old tile kept as a placeholder, never window mode: \(h.why)",
+              shown(result) && said(r, "adopted in place of") >= 3 && said(r, "(a member of the single Space)") >= 3
+              && said(r, "kept as a placeholder") >= 3 && said(r, "within 5 s") == 0 && r.e.mode(of: id) == .fullScreen && h.ok,
+              "\(r.lines.filter { $0.contains("adopt") || $0.contains("placeholder") || $0.contains("within 5 s") })")
+        finish(r)
+    }
+    for home in [false, true] {
+        let (r, _) = scenario(["restore": "2:normal:system"])
+        let done = listen(r)
+        let id = HostTarget.app(chameleon).id
+        let pid = r.w.running(bundleId: chameleon).first?.pid ?? 0
+        let hosted = r.e.hosts[id]?.window ?? 0
+        let leftover = (r.w.apps[pid]?.windows ?? []).first { $0 != hosted && r.w.minimized.contains($0) } ?? 0
+        // (Home: its Desktop's by then, as a window-mode app's assignment back takes its windows; else still in Margin's
+        // Space, where it'd come back over Margin's page.)
+        if home { r.w.wins[leftover]?.spaces = [FakeHostWorld.desktop] }
+        hostRun { await r.e.close(id) }
+        done()
+        check(home ? "behaviour leftover: its row closed: the leftover Margin minimized brought back on its Desktop"
+                   : "behaviour leftover: its row closed: the leftover Margin minimized, still in Margin's Space, left in the Dock, said",
+              leftover != 0 && (home ? r.w.calls.contains("restore \(leftover)") && said(r, "its window \(leftover) Margin minimized brought back") == 1
+                                     : !r.w.calls.contains("restore \(leftover)") && said(r, "its window \(leftover) Margin minimized left in the Dock") == 1),
+              "\(leftover) \(r.lines.filter { $0.contains("minimized") || $0.contains("closed") }) \(r.w.calls.filter { $0.hasPrefix("restore") })")
         finish(r)
     }
 

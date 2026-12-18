@@ -28,9 +28,11 @@
 //                  answers kAXErrorCannotComplete, -25200: Mail launching).
 //   strip          clipped: a title band 40 points too high until the window changes size.
 //                  attached: a second 32 pt band below a full-screen window's 52 pt toolbar, attached to the window.
-//                  fullscreen | linger | at:<s>,for:<s>   a full-width window 88 tall across the screen's top: made as
-//                  its main window enters full screen (gone as it leaves; `linger`: left after the exit, gone at the
-//                  next change); `at`/`for`: made <s> after launch for <s> (check10's step x).
+//                  fullscreen | linger | at:<s>,for:<s>   a window 88 tall: made as its main window enters full screen
+//                  across that window's top band, its width (its full-screen toolbar window as macOS 27 places one: at
+//                  its window's tile, in its Space, moving with it), gone as it leaves (`linger`: left where it was
+//                  after the exit, no longer its window's, gone at the next change); `at`/`for`: across the screen's
+//                  top, made <s> after launch for <s> (check10's step x).
 //   auxiliary      settings | sidebar | <w>x<h>+<x>+<y> [,at:<s>][,for:<s>][,borderless]   an extra window like a
 //                  settings one: centred 520×420, or 1000×800 at the screen's top left (over Margin's sidebar), or
 //                  that frame (top-left coordinates); at launch or <s> after, for <s> or for good.

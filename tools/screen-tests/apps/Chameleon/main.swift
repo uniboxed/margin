@@ -379,16 +379,27 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         orderOut(m, "ordersOut every")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.orderedOutByMe.remove(ObjectIdentifier(m)); self?.show(m) }
     }
-    func makeStrip(_ why: String) {
+    // `over`: its full-screen window, whose toolbar window it plays (Mail's, 1512×88 before macOS 27): on 27 AppKit's
+    // full-screen toolbar window rests at its window's top band, its width, in its Space, moving with it (the real Mac,
+    // 2026-12-18: every member's at its tile); else a window of its own across the screen's top.
+    func makeStrip(_ why: String, over parent: NSWindow? = nil) {
         guard strip == nil else { return }
         let f = ChameleonSwitches.stripFrame(screen: CGRect(origin: .zero, size: screenFrame.size), menuBar: menuBar)
-        let x = NSWindow(contentRect: appKit(f), styleMask: [.borderless], backing: .buffered, defer: false)
+        let x = NSWindow(contentRect: parent.map(stripBand) ?? appKit(f), styleMask: [.borderless], backing: .buffered, defer: false)
         x.isReleasedWhenClosed = false
         x.backgroundColor = .systemPink
-        x.orderFront(nil)
+        if let parent {
+            x.collectionBehavior = [.fullScreenAuxiliary]
+            parent.addChildWindow(x, ordered: .above)
+        } else {
+            x.orderFront(nil)
+        }
         strip = x
         windows.append(x); kinds[ObjectIdentifier(x)] = .strip
-        clog("extra strip window \(x.windowNumber) pid \(pid) frame \(r(f)) (\(why))")
+        clog("extra strip window \(x.windowNumber) pid \(pid) frame \(parent.map { r(stripBand($0)) } ?? r(f)) (\(why))")
+    }
+    func stripBand(_ parent: NSWindow) -> CGRect {
+        CGRect(x: parent.frame.minX, y: parent.frame.maxY - ChameleonSwitches.stripHeight, width: parent.frame.width, height: ChameleonSwitches.stripHeight)
     }
     func attachStrip(to parent: NSWindow) {
         guard strip == nil else { return }
@@ -517,7 +528,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         let w = n.object as! NSWindow
         if let strip, strip.parent === w {
             let f = switches.strip == .clipped ? ChameleonSwitches.titleFrame(w.frame, flipped: false, clipped: false)
-                : ChameleonSwitches.attachedFrame(w.frame, flipped: false)
+                : switches.strip == .attached ? ChameleonSwitches.attachedFrame(w.frame, flipped: false) : stripBand(w)
             strip.setFrame(f, display: true)
         }
         clog("didResize \(w.windowNumber) \(Int(w.frame.width))x\(Int(w.frame.height)) live=\(w.inLiveResize)")
@@ -538,7 +549,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
         }
         if case .onFullScreen? = switches.strip, kinds[ObjectIdentifier(w)] == .main {
             if stripLingering { closeStrip("the next full screen") }
-            makeStrip("its window in full screen")
+            makeStrip("its window in full screen", over: w)
         }
         if fullScreenQueue.isEmpty { primeQuit() } else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.nextFullScreen() } }
     }
@@ -546,10 +557,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSToolbarDel
     func windowWillExitFullScreen(_ n: Notification) {
         let w = n.object as! NSWindow
         clog("willExitFullScreen \(w.windowNumber)")
-        if strip?.parent === w { closeStrip("its window out of full screen") }
         if case .onFullScreen(let linger)? = switches.strip, kinds[ObjectIdentifier(w)] == .main {
-            if linger, !stripLingering { stripLingering = true; clog("strip left behind (linger)") } else { closeStrip("its window out of full screen") }
-        }
+            // (Left behind where it is, no longer its window's.)
+            if linger, !stripLingering, let x = strip { stripLingering = true; x.parent?.removeChildWindow(x); clog("strip left behind (linger)") } else { closeStrip("its window out of full screen") }
+        } else if strip?.parent === w { closeStrip("its window out of full screen") }
     }
     func windowDidExitFullScreen(_ n: Notification) { clog("didExitFullScreen \((n.object as! NSWindow).windowNumber)") }
     func windowWillClose(_ n: Notification) {

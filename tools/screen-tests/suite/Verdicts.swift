@@ -31,6 +31,18 @@ func closedWindows(_ copyLog: [String]) -> Set<Int> {
   Set(copyLog.compactMap { match($0, #" closed (\d+) kind "#).flatMap { Int($0[0]) } })
 }
 
+// A Chameleon copy's windows minimized into the Dock now, by its own log ("didMiniaturize 76031", then
+// "didDeminiaturize 76031" once it's back): Margin minimizes a hosted app's leftovers on macOS 27; the window server still
+// lists one in its Space, off screen (decisions/2026-12-18-route27-windows.md). Never a leftover.
+func minimizedWindows(_ copyLog: [String]) -> Set<Int> {
+  var now: Set<Int> = []
+  for line in copyLog {
+    if let m = match(line, #" didMiniaturize (\d+)"#), let n = Int(m[0]) { now.insert(n) }
+    if let m = match(line, #" didDeminiaturize (\d+)"#), let n = Int(m[0]) { now.remove(n) }
+  }
+  return now
+}
+
 // Whether a read of the desired state is taken while Margin is still correcting (its page card `loading`: an open or a
 // placing again under way, under its freeze): not a verdict yet (restore-code, 20:27:47: read while Margin placed the
 // member again after its app re-laid it out; AppKit's full-screen transition window, 1512×982, was in the member's new
@@ -143,6 +155,12 @@ func selfCheck() -> Bool {
     "CHAMELEON 1794965687.957 pid 43997 window made 76033 kind main frame 350,73 1154x869 subrole AXDialog",
   ]
   expect("closed windows: the ones its app closed, not the one it made", closedWindows(chameleon) == [76030, 76027], "\(closedWindows(chameleon))")
+  let miniaturized = [
+    "CHAMELEON 1794965690.100 pid 43997 didMiniaturize 76031",
+    "CHAMELEON 1794965690.200 pid 43997 didMiniaturize 76034",
+    "CHAMELEON 1794965691.300 pid 43997 didDeminiaturize 76034",
+  ]
+  expect("minimized windows: the ones still in the Dock, not one brought back", minimizedWindows(miniaturized) == [76031], "\(minimizedWindows(miniaturized))")
   expect("a read while Margin's page card is loading isn't a verdict", correcting("loading") && !correcting("shown") && !correcting(nil))
   // pluginkit with the build under test and the installed Margin (20:44, both registered).
   let pk = """

@@ -228,20 +228,30 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
 - **Leftovers** are also the windows there as the first show of an app Margin started ended (`launchWindows`, the
   kinds' rule 8b: Chameleon's restored windows had higher numbers than the one Margin chose). Closed by their own close
   button only when surely harmless: made before the hosted window, its app discards windows at quit, Accessibility reads
-  it in Margin's Space; any other is parked (one private Space per app, its emptied full-screen Space destroyed) and
-  moved to its Desktop before its app is asked to quit. No `spare` kind was needed (transient stays nothing to do).
+  it in Margin's Space; any other is parked. On macOS 27 a parked leftover is minimized (Accessibility's AXMinimized,
+  as its yellow button: the window server keeps it listed in its Space, off screen), checked by Accessibility's word;
+  brought back as its row closes (the close run's `releaseOthers`), unless it's still in Margin's Space, where it would
+  come back over Margin's page: left in the Dock, said. One that doesn't minimize, or that the person brings back
+  from the Dock, is left as it is and never asked again (decisions/2026-12-18-route27-windows.md). A leftover whose
+  close button isn't pressed is minimized too. No `spare` kind was needed (transient stays nothing to do).
 - **Strips** belonging to a full-screen window stay with it. Check for the same app, exactly the same
   nonempty set of Spaces, and a match for the window's left edge, width and top band (`toolbar_of`).
   This includes the hidden toolbar resting just above the page and a second row below the title bar.
   Once recognized, a row stays with its window while their Spaces agree. Moving the row independently
   can take the whole window out of its Space. Ignore transparent strips and stale reads. Before
   parking a remaining strip, check whether macOS groups it with a hosted window of the same app.
-  A positive match stops the move before it can consume a retry. An independent visible strip
-  left after a failed full-screen entry can still be parked.
+  A positive match stops the move before it can consume a retry. On macOS 27 every full-screen toolbar window
+  rests at its window's tile (the real Mac: 1402×52, 680×32, 1402×68, in Margin's Space), so a member's strip is its
+  own toolbar. An independent visible strip left after a failed full-screen entry can still be parked: minimized as a
+  leftover is; a strip window has no minimize button, so it's left as it is after that one try, never asked again
+  (each poll's "park strip" that did nothing tripped the loop guard and moved its app to window mode).
   A visible attached title row that straddles its settled tile's upper edge can require a layout pass.
   Under a freeze, grow the parent tile two points and restore it once. Skip other rows, drags, splits and browser windows.
 - **Replaced:** fit a resizable main document replacing a fixed chooser or the first full-screen splash as part
-  of that selection. Other replacements use window mode and can try full screen on the next show from parked.
+  of that selection. Other replacements use window mode and can try full screen on the next show from parked. A
+  member of the single Space whose app closed its window and made another: its membership ends as a closed window's
+  does (its tile gone, or kept as the window server's placeholder), and the new window is admitted into the group in
+  its place (never a return to a Desktop: its window is gone).
   A replacement is a window at the hosted one's frame (in it in no Space, or Accessibility's main
   window), or, off its frame, a newer window on screen that's Accessibility's main window while the hosted one is off
   screen in Margin's Space (closed by its app; the window server lists a closed window a while).
@@ -261,7 +271,9 @@ read as the suite reads it). DECISIONS.md, "The hosting core, stage 3", has the 
   the display's size) for two reads after the show's late watch: placed again (`placeAgain`, out of full screen and
   asked again), once per 30 s.
 - **A leftover parked that its app takes back out** into a user Space (a full-screen ask of its own landing after the
-  park) is parked again; a strip counts as a member's own toolbar only in the member's own Space.
+  park) was parked again before macOS 27; on 27 one Margin minimized that's on screen again a moment later (the person
+  brought it back from the Dock, or its app did) is left as it is. A strip counts as a member's own toolbar only in the
+  member's own Space.
 - **In front of Margin's window:** never a leftover, a strip or a transient (the model's kinds), nor anything over the
   sidebar by more than 8 pt (was: a quarter of it).
 - **Window mode parked keeps the page area's frame**; it's given back only with the window (close, quit, a crash's
