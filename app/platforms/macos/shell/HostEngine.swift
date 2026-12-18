@@ -3628,7 +3628,7 @@ final class HostEngine {
         others?(number)
     }
 
-    // At launch after a clean quit (no marker): on 27.3 only, the leftover full-screen Spaces swept (destroyDeadSpaces).
+    // At launch after a clean quit (no marker): with process placement only, the leftover full-screen Spaces swept (destroyDeadSpaces).
     func sweepAtLaunch() async {
         guard options.processPlacement else { return }
         await serial { await self.destroyDeadSpaces("at launch") }

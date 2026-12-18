@@ -4,9 +4,8 @@ import AppKit
 import ObjectiveC
 
 struct GroupCalls {
-    // Margin's one full-screen route from macOS 27.3 on (decisions/2026-12-17-single-space-default.md), where the
-    // window manager refuses the moves the earlier route makes. Earlier versions keep that route until single-Space is
-    // checked on them. Every call below must still resolve with its expected signature.
+    // Margin's one full-screen route, from macOS 27.0 on (decisions/2026-12-17-single-space-default.md,
+    // decisions/2026-12-18-hosting-needs-macos-27.md). Every call below must still resolve with its expected signature.
     static let requested: Bool = {
         #if arch(arm64)
         return !PrivateCalls.inTests && HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)

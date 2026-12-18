@@ -1555,7 +1555,7 @@ final class RealHostSystem: HostSystem {
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool { slots.reserve(edges, space: space) }
     func reserved(space: UInt64) -> SlotEdges? { slots.reserved(space: space) }
 
-    // The bridge is still exported on 27.3 but WindowManager rejects the operations.
+    // macOS 27 and later (decisions/2026-12-18-hosting-needs-macos-27.md); on 27.3 WindowManager rejects the bridge.
     let usesProcessPlacement = HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
     var directTilesAvailable: Bool { usesProcessPlacement && calls.hasDirectTiles }
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool {

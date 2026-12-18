@@ -16,6 +16,10 @@ extension Shell {
     }
 
     func startHost(resolver: PrivateResolver, sky: SkyLight, spaces: SkyLightSpaces) {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        guard HostDestination.requiresProcessPlacement(version) else {
+            return Diagnostics.note("host: apps are hosted on macOS 27 and later only (this is \(version.majorVersion).\(version.minorVersion)): nothing is hosted")
+        }
         let hasMarker = FileManager.default.fileExists(atPath: hostMarkerURL.path)
         let calls = HostCalls.check(resolver: resolver, base: privateCalls)
         guard calls.host else {
@@ -68,7 +72,7 @@ extension Shell {
             engine.options.directTiles = false
             Diagnostics.note("host: tiles off (MarginTiles is NO): hosted windows are plain members of Margin's Space")
         }
-        // (No marker: a clean quit before. On 27.3 the leftover full-screen Spaces macOS kept are still swept.)
+        // (No marker: a clean quit before. The leftover full-screen Spaces macOS kept are still swept.)
         if hasMarker { Task { await engine.recover() } } else { Task { await engine.sweepAtLaunch() } }
         engine.onEvent = { event in Diagnostics.note("host: event \(event)") }
         host = engine

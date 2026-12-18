@@ -4330,7 +4330,7 @@ func hostTests() {
         func uses(_ major: Int, _ minor: Int) -> Bool {
             HostDestination.requiresProcessPlacement(OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
         }
-        check("ordinary hosting starts with the affected OS", !uses(27, 2) && uses(27, 3) && uses(28, 0))
+        check("hosting by process placement from macOS 27.0 on, none before", !uses(26, 5) && uses(27, 0) && uses(27, 2) && uses(27, 3) && uses(28, 0))
         let (w, e, url) = ordinary()
         w.hiddenBoundsDisappear = true
         w.hiddenFlagStale = true
