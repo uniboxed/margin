@@ -253,8 +253,14 @@ func liveResizeTests() {
         var seen: [String] = []
         w.onCall = { call in if call.hasPrefix("show ") || call.hasPrefix("exit ") { seen.append("\(call)\(w.frozen ? " frozen" : "")\(c.up ? " covered" : "")") } }
         let (l, restore) = listen()
+        var frozeAt = -1.0
+        w.onFreeze = { if frozeAt < 0 { frozeAt = w.clock } }
+        let started = w.clock
         exit(e)
         restore()
+        check("leftover exit: \(name): never frozen at the entry itself, tried again leftoverFreezeLater (1.5 s) after, said",
+              frozeAt - started >= e.options.leftoverFreezeLater - 0.01 && l.all.contains { $0.contains("tried again in 1.5 s with the freeze allowed") },
+              "\(frozeAt - started) \(l.all.filter { $0.contains("leftover") })")
         check("leftover exit: \(name): one exited under the freeze, Margin's Space current again, the freeze revealed, the cover not held",
               seen == ["show 8006 hiding \(margin) frozen", "exit 8006 8101 98101 \(margin) frozen"] && w.tiles[8006] == nil && w.tiles[8007] != nil &&
                   w.current == margin && !w.frozen && w.freezes == 1 && w.reveals == 1 && !c.up &&

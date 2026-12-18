@@ -131,6 +131,11 @@ final class HostEngine {
         // area) one leftover only, and a try begun within this long of the freeze (the freezer lets go at 1.7 s).
         var leftoverTries = 3
         var leftoverFreezeStart = 0.6
+        // ...the freeze never at the entry itself: the screen frozen 0.02 s after Margin's window was said shown held a
+        // black screen for the freeze's 1.3 s (its page not on the screen yet, the real Mac 27.3, 2026-12-18 12:32:42;
+        // the cover is a picture of Margin's own window, not of the screen). No cover there: tried once more this long
+        // after, the freeze allowed (the item shown again at launch opened and drawn by then).
+        var leftoverFreezeLater = 1.5
         // ...and refused with the leftover still read as current: the Dock's own switch away from it, already begun
         // (its slide still running, the read not changed until it lands: 0.28 s, 12:17:37.073–.352), waited for this
         // long at most before it's made current again.
@@ -9246,7 +9251,9 @@ final class HostEngine {
     // `DockExit`), the person seeing Margin's cover and live page meanwhile, never the leftover:
     // - once `shown` (Margin's window drawn in its Space: the cover is a picture of it), the screen's cover held over
     //   the transitions; none (a hosted window, or a page not drawn yet, seen through Margin's page area: its picture
-    //   isn't opaque), the freeze in its place, for one leftover; neither: nothing done, left for the window's next entry;
+    //   isn't opaque): tried again `leftoverFreezeLater` after, the freeze then allowed in its place, for one leftover
+    //   (never at the entry itself: frozen then, the screen held black); neither: nothing done, left for the window's
+    //   next entry;
     // - the leftover made current (the Dock refuses any other), `leftoverSettle`, then the exit with Margin's Space to
     //   go to after: the Dock slides back to it under the cover and the leftover goes. The screen taken to another Space
     //   meanwhile (macOS gives the front to another app as Margin's windows leave the screen, and that app's window
@@ -9259,13 +9266,17 @@ final class HostEngine {
     // placeholders (one read). Margin started in the background with no window: nothing until its window's entry.
     var exitsLeftovers: Bool { options.leftoverExit && sys.exitsLeftovers }
     private var leftoverExitQueued = false
-    func exitLeftovers(marginWindow window: Int, marginSpace space: @escaping @MainActor () -> UInt64?, shown: @escaping @MainActor () -> Bool) async {
+    func exitLeftovers(marginWindow window: Int, marginSpace space: @escaping @MainActor () -> UInt64?, shown: @escaping @MainActor () -> Bool, freeze: Bool = false) async {
         guard exitsLeftovers, window > 0, !quitting, !leftoverExitQueued, anyPlaceholderLeftover() else { return }
         leftoverExitQueued = true
-        await serial {
+        let later = await serial {
             self.leftoverExitQueued = false
-            await self.exitLeftoversNow(window, space, shown)
+            return await self.exitLeftoversNow(window, space, shown, freeze: freeze)
         }
+        // (No cover at the entry: once more in a moment, the freeze allowed, Margin's page on the screen by then.)
+        guard later, !freeze, !quitting else { return }
+        await sys.sleep(options.leftoverFreezeLater)
+        await exitLeftovers(marginWindow: window, marginSpace: space, shown: shown, freeze: true)
     }
     // Whether any leftover, on any display, holds only placeholders (Margin's Space not known yet).
     private func anyPlaceholderLeftover() -> Bool {
@@ -9275,21 +9286,23 @@ final class HostEngine {
         }
     }
 
-    private func exitLeftoversNow(_ window: Int, _ spaceOf: @escaping @MainActor () -> UInt64?, _ shown: @escaping @MainActor () -> Bool) async {
-        guard !quitting, anyPlaceholderLeftover() else { return }
+    // Whether it's to be tried again with the freeze allowed (no cover, the freeze not allowed this time).
+    private func exitLeftoversNow(_ window: Int, _ spaceOf: @escaping @MainActor () -> UInt64?, _ shown: @escaping @MainActor () -> Bool, freeze: Bool) async -> Bool {
+        guard !quitting, anyPlaceholderLeftover() else { return false }
         var space: UInt64 = 0
         guard await wait(options.leftoverShownWait, {
             guard shown(), let s = spaceOf(), s > 0 else { return false }
             space = s
             return true
         }), !quitting else {
-            return Diagnostics.note("host: leftover full-screen Spaces holding only placeholder tiles: Margin's window \(window) not shown in full screen within \(options.leftoverShownWait) s: left for its next entry")
+            Diagnostics.note("host: leftover full-screen Spaces holding only placeholder tiles: Margin's window \(window) not shown in full screen within \(options.leftoverShownWait) s: left for its next entry")
+            return false
         }
         // (Read again once shown: the person may have gone to another Space meanwhile.)
         let found = placeholderLeftovers(beside: space)
-        guard !found.isEmpty, sys.currentSpace(onDisplayOf: space) == space, !sys.screenAway() else { return }
+        guard !found.isEmpty, sys.currentSpace(onDisplayOf: space) == space, !sys.screenAway() else { return false }
         Diagnostics.note("host: leftover full-screen Spaces \(found.map(String.init).joined(separator: ", ")) holding only placeholder tiles: Margin's window \(window) shown in full screen in \(space): the Dock's exit under the screen's cover")
-        guard let (gone, refused) = await exitUnderCover(found, window, space) else { return }
+        guard let (gone, refused) = await exitUnderCover(found, window, space, freeze: freeze) else { return !freeze && freezeLeftover }
         // (The fallback, the cover down: two or more the exit didn't take, still holding only placeholders, gathered
         // into one by the sweep helper, as at launch.)
         let left = refused.filter { placeholderLeftover($0, beside: space) }
@@ -9302,11 +9315,15 @@ final class HostEngine {
         } else if !gone.isEmpty {
             heldLeftovers = heldLeftovers.filter { !gone.contains($0) }
         }
+        return false
     }
+    // (Set by `exitUnderCover` when it had no cover and the freeze wasn't allowed but would have been tried.)
+    private var freezeLeftover = false
 
     // `found` exited one by one under the screen's cover over Margin's window `window` (or the freeze in its place):
     // the ones gone, the ones not. Nil: the screen not held, nothing done.
-    private func exitUnderCover(_ found: [UInt64], _ window: Int, _ space: UInt64) async -> (gone: [UInt64], refused: [UInt64])? {
+    private func exitUnderCover(_ found: [UInt64], _ window: Int, _ space: UInt64, freeze: Bool) async -> (gone: [UInt64], refused: [UInt64])? {
+        freezeLeftover = false
         // (The cover is over the Margin window the engine knows: this one, for this operation, if none or another.)
         let before = marginWindow
         marginWindow = window
@@ -9318,9 +9335,14 @@ final class HostEngine {
         if covered, !coverAbove {
             releaseCover()
             covered = false
-            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: the screen's cover isn't over the transitions: the freeze instead")
+            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: the screen's cover isn't over the transitions\(freeze ? ": the freeze instead" : "")")
         }
         var frozenAt: Double?
+        if !covered, !freeze {
+            freezeLeftover = true
+            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: no screen cover over Margin's window \(window): tried again in \(options.leftoverFreezeLater) s with the freeze allowed, Margin's page on the screen by then")
+            return nil
+        }
         if !covered {
             guard holdFreeze() else {
                 Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: no screen cover over Margin's window \(window), nor a freeze: left for its next entry")
