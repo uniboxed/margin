@@ -7448,7 +7448,10 @@ final class HostEngine {
             saveMarker()
             return
         }
-        if assignments[host.pid]?.hidden == true { _ = await showProcess(host.pid) }
+        // (Parked: its app shown again for its close, its window where it was in Margin's Space. Shown again while another
+        // is shown, it may come in front of that one: never taken for covered (`covered` below).)
+        let unhidden = assignments[host.pid]?.hidden == true
+        if unhidden { _ = await showProcess(host.pid) }
         if host.direct != nil || host.directHome != nil || returnedAtQuit.contains(id) {
             // (Moved out with the others at Margin's quit (`returnGroupAtOnce`): still a member's close, verified alike.)
             let grouped = host.direct != nil || returnedAtQuit.contains(id)
@@ -7478,10 +7481,17 @@ final class HostEngine {
             }
         }
         if host.direct == nil { host.mode = .window }
-        // Accessibility can lose the window as soon as it moves to a
-        // different desktop. Restore its saved frame while it is here.
-        if host.frameChanged && sys.windowOwner(host.window) == host.pid { await restoreFrame(host) }
-        await releaseProcessIfLast(host)
+        // Its launch isn't let go here (its process placed back on its Desktop): its window stays in Margin's Space for the
+        // run, where a question of its app's is revealed (`reveal` needs it there), its close button is pressed with
+        // Margin's window over it (Accessibility presses on the current Space only), and its frame is given back first
+        // (`giveBack`, while it's here: Accessibility can lose a window as it moves to a different desktop). Its launch is
+        // let go as the run takes it home (`home`, `homeBeforeQuit`), or once the run is over (`letGo` below); a revealed
+        // window's once it's gone (`forgetRevealed`). (Let go first, its window was on its Desktop for the whole run:
+        // never revealed, never pressed, its app asked to quit with its question up: decisions/2026-12-18-route27-closing.md.)
+        // A member just returned from the single Space is on its Desktop already: its frame given back there, as before.
+        if host.frameChanged && sys.windowOwner(host.window) == host.pid && sys.spaces(window: host.window)?.contains(marginSpace) != true {
+            await restoreFrame(host)
+        }
         var checkDocuments = host.launchedByMargin && !isSafari(host)
         let kind: HostClose.Exit = exit == .watched ? .watched : exit == .atQuit ? .atQuit : .waited
         let run = core.closeBegin(kind, waits: options)
@@ -7532,9 +7542,10 @@ final class HostEngine {
             let sharesApp = hosts.values.contains { $0 !== host && $0.pid == host.pid }
             // (Hidden: Margin's window over it, while Margin's Space is the one showing, and either it's in Margin's Space
             // already (shown when its row closed: behind Margin's window, and behind any window that comes in after it, as
-            // the next item's does) or nothing shows through Margin's page area now.)
+            // the next item's does) or nothing shows through Margin's page area now. A parked one shown again for its close
+            // isn't behind what's shown for certain: not covered while anything is shown.)
             let covered = hidden && !revealedHere && marginSpace > 0 && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
-                && (sys.spaces(window: host.window)?.contains(marginSpace) == true || (shown == nil && visibleHosts.isEmpty))
+                && ((!unhidden && sys.spaces(window: host.window)?.contains(marginSpace) == true) || (shown == nil && visibleHosts.isEmpty))
             // (A row's close: whether its app asks something read at each step, Accessibility's word too: what the observed
             // model can't see, a sheet or an alert as macOS 27 draws it.)
             askingNow = exit == .watched ? await isAsking(host) : asking(host)
@@ -7671,8 +7682,9 @@ final class HostEngine {
                 pressFrom = sys.now()
                 pressFrozen = next["freeze"] as? Bool == false ? false : holdFreeze()
             case "bring":
-                // (Never moved between Spaces: one not on the current Space is quit with it open.)
-                answer = false
+                // (Brought by process placement, the route's one way between Spaces: a member just returned to its
+                // Desktop, or Margin's Space not the current one at Margin's quit.)
+                answer = await bringToPress(host, to: current)
             case "press":
                 // (Revealed after its press left it open, its app asking (that press's prompt up): the first press stands,
                 // never pressed twice. A second press while a sheet is up is a no-op in AppKit (the window's close button
@@ -7773,12 +7785,50 @@ final class HostEngine {
             setHost(id, nil)
             core.resetTries(host: id.raw)
         }
+        // Its launch let go now, the run over (not let go by a step taking it home): pressed and closed, its app asked to
+        // quit; still running, its windows go to its Desktop and none comes into Margin's Space again. Never while a host
+        // or a revealed window still open has its app (its question answered in Margin's Space: `forgetRevealed`).
+        await letGo(host.pid, window: host.window)
         closingHosts[host.handle] = nil
         if !hosts.values.contains(where: { $0.pid == host.pid }) { sys.stopWatchingOpens(pid: host.pid) }
         saveMarker()
         let how = revealedHere ? " (its window revealed, the rest in the background)" : hidden ? " (out of sight from its first step, the rest in the background)" : ""
         Diagnostics.note("host: \(id) closed (\(why)) in \(ms(since: started)) ms\(times.isEmpty ? "" : " (" + times.joined(separator: ", ") + ")")\(how)")
         if !quiet, !hidden, !released { emit(.closed(id)) }
+    }
+
+    // A closed host's launch let go (its process placed back on its Desktop, `releaseProcess`), unless a host or a
+    // revealed window still open has its app. Its window passed only while it's open (a closed one is never seen on the
+    // Desktop: the wait for it would only run out).
+    private func letGo(_ pid: pid_t, window: Int? = nil) async {
+        guard assignments[pid] != nil, !hosts.values.contains(where: { $0.pid == pid }),
+              !revealedWindows.values.contains(where: { $0.pid == pid && sys.bounds(window: $0.window) != nil }) else { return }
+        await releaseProcess(pid, window: window.flatMap { sys.bounds(window: $0) != nil ? $0 : nil })
+        saveMarker()
+    }
+
+    // A close's `bring` (core host/closing.rs): its window brought to the current Space to have its close button pressed
+    // (Accessibility presses there only), by process placement, the route's one way between Spaces: its launch assigned
+    // there (the entry kept, so the close lets it go after), its window read there within `parkWait`. Under the freeze
+    // (close.rs `press_freeze`: not covered). Only a launch of its app's that's still the one it was.
+    private func bringToPress(_ host: Host, to current: UInt64?) async -> Bool {
+        let n = host.window
+        guard let current, marginSpace > 0, let app = sys.app(pid: host.pid), let date = app.launchedAt,
+              sys.windowOwner(n) == host.pid, sys.bounds(window: n) != nil else { return false }
+        if let entry = assignments[host.pid], !entry.launch.identifies(app) { return false }
+        guard let desktop = assignments[host.pid]?.desktop ?? home(host.originalSpace ?? sys.spaces(window: n)?.first, display: current) else { return false }
+        var entry = assignments[host.pid] ?? HostMarker.Assignment(pid: host.pid, bundleId: app.bundleId, launchedAt: date, desktop: desktop)
+        entry.moved = true
+        entry.destination = current
+        assignments[host.pid] = entry
+        host.away = true
+        saveMarker()
+        guard sys.assign(app, to: current),
+              await wait(options.parkWait, every: options.memberEvery, { self.sys.spaces(window: n)?.contains(current) == true }) else {
+            Diagnostics.note("host: \(host.id): its window didn't come to the current Space to be closed: quit with it open")
+            return false
+        }
+        return true
     }
 
     // ---- a close's window revealed (core host/closing.rs `Reveal`, `Left`; host/front.rs `revealed`) ----
@@ -7893,6 +7943,11 @@ final class HostEngine {
         }
         saveMarker()
         observer.sync(observed())
+        // (Its launch, kept in Margin's Space while it was up, let go now: as `windowGone` lets a host's go.)
+        if assignments[r.pid] != nil {
+            let pid = r.pid
+            Task { await serial { await self.letGo(pid) } }
+        }
         let then = finishing ? " (left to the person before: its close finishes, its app asked to quit)" : back ? " (its app Margin's again, asked to quit at Margin's quit)" : ""
         Diagnostics.note("host: \(r.id): its revealed window \(window) \(why): forgotten\(then)")
     }
