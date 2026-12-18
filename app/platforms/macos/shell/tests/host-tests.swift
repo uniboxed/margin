@@ -619,9 +619,21 @@ final class FakeHostWorld: HostSystem {
         noteListing()
     }
     func advance() {
-        // (The Dock's exit of a leftover, as on 27.3: its transition back to `goto`, then the leftover gone.)
+        // (Another app's activation taking the screen from a Space just made current: `takeScreen`.)
+        if let t = screenTaken, clock + 1e-9 >= t.at {
+            screenTaken = nil
+            if current == t.space { current = t.to; currentSince = clock }
+        }
+        // (The Dock's exit of a leftover, as on 27.3: the tile it's given taken out, its placeholder window gone; its
+        // last: its transition back to `goto`, then the leftover gone.)
         for (space, e) in exits where clock + 1e-9 >= e.at {
             exits[space] = nil
+            if let held = tiles[space], held.count > 1 {
+                tiles[space] = held.filter { $0 != e.tile }
+                tileWindow[e.tile] = nil
+                noteListing()
+                continue
+            }
             if otherDisplay.contains(space) { otherCurrent = e.goto } else { current = e.goto; currentSince = clock }
             tiles[space] = nil
             owner[space] = nil
@@ -1439,16 +1451,26 @@ final class FakeHostWorld: HostSystem {
     // The Dock's exit (DockTiles.swift `DockExit`), as the real Mac had it (27.3, 2026-12-18): refused unless the
     // leftover is its display's current Space ("not the current space") and owned by nobody, with that tile and
     // window; Margin's own live Space accepted and nothing changes (a placeholder can't be taken out of a live Space);
-    // else the Dock goes back to `goto` (its transition, `exitTakes`) and the leftover is gone. `fail` "exit": refused;
+    // else that tile is taken out (`exitTakes`; 12:11:13, Discord's of two), and with the last the Dock goes back to
+    // `goto` and the leftover is gone. `fail` "exit": refused;
     // "exitSilent": accepted, nothing changes. `exitsLeftovers` false: not offered on this run.
     var exitsLeftovers = true
     var exitTakes = 0.53
-    var exits: [UInt64: (at: Double, goto: UInt64)] = [:]
+    var exits: [UInt64: (at: Double, goto: UInt64, tile: UInt64)] = [:]
+    // A Space made current taken from `after` later, to `to`, its next `times` times (the real Mac 27.3, 2026-12-18
+    // 11:50:31: macOS gave the front to HostsMachine as the leftover was made current, its window on the Desktop was
+    // ordered in, and the Dock switched to the Desktop 0.19 s after).
+    var takeScreen: [UInt64: (after: Double, to: UInt64, times: Int)] = [:]
+    var screenTaken: (at: Double, space: UInt64, to: UInt64)?
     func makeCurrent(_ space: UInt64, hiding previous: UInt64) -> Bool {
         calls.append("show \(space) hiding \(previous)")
         guard !fail.contains("makeCurrent"), spaceType(space) != nil, currentSpace(onDisplayOf: space) == previous,
               otherDisplay.contains(space) == otherDisplay.contains(previous) else { return false }
         if otherDisplay.contains(space) { otherCurrent = space } else { current = space; currentSince = clock }
+        if let t = takeScreen[space], t.times > 0 {
+            takeScreen[space] = (t.after, t.to, t.times - 1)
+            screenTaken = (clock + t.after, space, t.to)
+        }
         return true
     }
     func exitLeftover(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool? {
@@ -1456,7 +1478,7 @@ final class FakeHostWorld: HostSystem {
         guard exitsLeftovers, !fail.contains("exit"), currentSpace(onDisplayOf: space) == space,
               tiles[space]?.contains(tile) == true, tileWindow[tile] == window, owner[space] == nil, !theirSpaces.contains(space) else { return false }
         guard space != Self.marginSpace, !fail.contains("exitSilent") else { return true }
-        exits[space] = (clock + exitTakes, goto)
+        exits[space] = (clock + exitTakes, goto, tile)
         return true
     }
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool {

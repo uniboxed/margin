@@ -124,6 +124,17 @@ final class HostEngine {
         var leftoverSettle = 0.2
         var leftoverGoneWait = 2.0
         var leftoverExitLimit = 4
+        // ...made current this many times each at most, when the screen is taken to another Space before the exit (an
+        // app given the front as Margin's windows leave the screen, its window on the Desktop ordered in: the Dock
+        // switched to the Desktop 0.19 s after the leftover was made current, the real Mac 27.3, 2026-12-18 11:50:31);
+        // under the freeze in the cover's place (a hosted window, or a page not drawn yet, seen through Margin's page
+        // area) one leftover only, and a try begun within this long of the freeze (the freezer lets go at 1.7 s).
+        var leftoverTries = 3
+        var leftoverFreezeStart = 0.6
+        // ...and refused with the leftover still read as current: the Dock's own switch away from it, already begun
+        // (its slide still running, the read not changed until it lands: 0.28 s, 12:17:37.073–.352), waited for this
+        // long at most before it's made current again.
+        var leftoverSwitchWait = 0.4
         // ...and after the last one gone, the Dock given this long to settle before anything else (the next admission's
         // pair read once refused just after an exit: "could not verify the source pair (docked)", the real Mac 27.3).
         var leftoverAfter = 0.35
@@ -9216,10 +9227,11 @@ final class HostEngine {
     // space-exit.md): every check of the sweep's (`destroyDeadSpaces`): listed, full screen, owned by nobody, never
     // Margin's own, not the one shown on its display (Margin's Space is: the person is looking at Margin, nothing else),
     // and every tile a placeholder (a window, owned by no running app: never a Space with a live window). Read again
-    // right before each is made current.
-    private func placeholderLeftover(_ leftover: UInt64, beside space: UInt64) -> Bool {
+    // right before each is made current. `trying`: made current again after the screen was taken from it, whichever
+    // Space its display shows (the leftover, or the one that took it).
+    private func placeholderLeftover(_ leftover: UInt64, beside space: UInt64, trying: Bool = false) -> Bool {
         guard leftover != space, sys.spaceExists(leftover) == true, sys.spaceType(leftover) == ManagedSpace.fullScreenType,
-              sys.unownedFullScreenSpaces()?.contains(leftover) == true, sys.currentSpace(onDisplayOf: leftover) == space,
+              sys.unownedFullScreenSpaces()?.contains(leftover) == true, trying || sys.currentSpace(onDisplayOf: leftover) == space,
               let tiles = sys.tiles(of: leftover), !tiles.isEmpty else { return false }
         return tiles.allSatisfy { tile in sys.tileWindow(tile).map { $0 > 0 && !liveWindow($0) } ?? false }
     }
@@ -9233,9 +9245,12 @@ final class HostEngine {
     // until logout (decisions/2026-12-18-placeholder-tiles.md), taken away by the Dock's exit (DockTiles.swift
     // `DockExit`), the person seeing Margin's cover and live page meanwhile, never the leftover:
     // - once `shown` (Margin's window drawn in its Space: the cover is a picture of it), the screen's cover held over
-    //   the transitions (none: nothing done, left for the window's next entry);
+    //   the transitions; none (a hosted window, or a page not drawn yet, seen through Margin's page area: its picture
+    //   isn't opaque), the freeze in its place, for one leftover; neither: nothing done, left for the window's next entry;
     // - the leftover made current (the Dock refuses any other), `leftoverSettle`, then the exit with Margin's Space to
-    //   go to after: the Dock slides back to it under the cover and the leftover goes;
+    //   go to after: the Dock slides back to it under the cover and the leftover goes. The screen taken to another Space
+    //   meanwhile (macOS gives the front to another app as Margin's windows leave the screen, and that app's window
+    //   ordered in elsewhere has the Dock switch to it): made current again, `leftoverTries` times at most;
     // - refused, or not gone within `leftoverGoneWait`: Margin's Space made current again; two or more refused are
     //   handed to the sweep helper to gather into one (`destroyDeadSpaces`' gathering), said.
     // Through `serial`, after the launch's sweep (which gathers two or more into one first) and before the item the
@@ -9289,45 +9304,97 @@ final class HostEngine {
         }
     }
 
-    // `found` exited one by one under the screen's cover over Margin's window `window`: the ones gone, the ones not.
-    // Nil: no cover over the transitions, nothing done.
+    // `found` exited one by one under the screen's cover over Margin's window `window` (or the freeze in its place):
+    // the ones gone, the ones not. Nil: the screen not held, nothing done.
     private func exitUnderCover(_ found: [UInt64], _ window: Int, _ space: UInt64) async -> (gone: [UInt64], refused: [UInt64])? {
         // (The cover is over the Margin window the engine knows: this one, for this operation, if none or another.)
         let before = marginWindow
         marginWindow = window
         defer { if marginWindow == window { marginWindow = before } }
-        guard holdCover() else {
-            Diagnostics.note("host: leftover full-screen Spaces \(found.map(String.init).joined(separator: ", ")) holding only placeholder tiles: no screen cover over Margin's window \(window): left for its next entry")
-            return nil
+        let list = found.map(String.init).joined(separator: ", ")
+        // The screen held: the cover over the transitions, else the freeze (2026-12-18 11:55:23: an app's item shown
+        // again at launch left Margin's page area see-through, no cover, the leftover kept).
+        var covered = holdCover()
+        if covered, !coverAbove {
+            releaseCover()
+            covered = false
+            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: the screen's cover isn't over the transitions: the freeze instead")
         }
-        defer { releaseCover() }
-        guard coverAbove else {
-            Diagnostics.note("host: leftover full-screen Spaces \(found.map(String.init).joined(separator: ", ")) holding only placeholder tiles: the screen's cover isn't over the transitions: left for Margin's window's next entry")
-            return nil
+        var frozenAt: Double?
+        if !covered {
+            guard holdFreeze() else {
+                Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: no screen cover over Margin's window \(window), nor a freeze: left for its next entry")
+                return nil
+            }
+            frozenAt = sys.now()
+            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: no screen cover over Margin's window \(window): under the freeze, one at most")
         }
+        let held = covered ? "under the screen's cover" : "under the freeze"
+        // (Under the freeze, a try begun only while the freeze has the time for it.)
+        let time = { frozenAt.map { self.sys.now() - $0 < self.options.leftoverFreezeStart } ?? true }
         var gone: [UInt64] = [], refused: [UInt64] = []
-        for leftover in found.prefix(options.leftoverExitLimit) {
+        for leftover in found.prefix(covered ? options.leftoverExitLimit : 1) {
             // (Every check again, right before it's made current; the person still on Margin's Space.)
-            guard !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space else { break }
-            guard placeholderLeftover(leftover, beside: space), let tile = sys.tiles(of: leftover)?.first,
-                  let placeholder = sys.tileWindow(tile) else { continue }
+            guard !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space, time() else { break }
+            guard placeholderLeftover(leftover, beside: space) else { continue }
             let t0 = sys.now()
-            guard sys.makeCurrent(leftover, hiding: space) else {
+            var answer: Bool?, made = false, tries = 0, stalled = false, out: [UInt64] = []
+            while tries < options.leftoverTries {
+                tries += 1
+                guard let from = sys.currentSpace(onDisplayOf: space) else { break }
+                if from != leftover {
+                    guard sys.makeCurrent(leftover, hiding: from) else { break }
+                }
+                made = true
+                await sys.sleep(options.leftoverSettle)
+                answer = nil
+                // (Each tile in turn while it's current: the Dock takes out the one it's given, its placeholder window
+                // gone with it, and the Space goes with its last; the real Mac 27.3, 2026-12-18 12:11:13: Discord's of
+                // two taken out, Slack's left in it.)
+                while sys.currentSpace(onDisplayOf: space) == leftover, let tile = sys.tiles(of: leftover)?.first,
+                      let placeholder = sys.tileWindow(tile) {
+                    answer = sys.exitLeftover(leftover, tile: tile, window: placeholder, goto: space)
+                    guard answer == true else { break }
+                    let left = await wait(options.leftoverGoneWait, {
+                        self.sys.spaceExists(leftover) == false || self.sys.tiles(of: leftover)?.contains(tile) == false
+                    })
+                    guard left else { stalled = true; break }
+                    out.append(tile)
+                    // (Gone with it: done. Another tile still in it, every one still a placeholder: its next.)
+                    guard sys.spaceExists(leftover) != false else { break }
+                    answer = nil
+                    guard placeholderLeftover(leftover, beside: space, trying: true), time() else { break }
+                    tries = 0
+                }
+                if answer == true || stalled { break }
+                if answer == false, sys.currentSpace(onDisplayOf: space) == leftover {
+                    _ = await wait(options.leftoverSwitchWait, { self.sys.currentSpace(onDisplayOf: space) != leftover })
+                }
+                // (Refused, or the screen taken to another Space before the exit: macOS gave the front to another app
+                // as Margin's windows left the screen, and that app's window ordered in elsewhere had the Dock switch
+                // to it, the Dock refusing while it switched (12:11:12.891), that switch waited for (`leftoverSwitchWait`).
+                // Made current again, the leftover checked again, while the screen is still held and its time lasts.)
+                let on = sys.currentSpace(onDisplayOf: space).map(String.init) ?? "none"
+                let again = tries < options.leftoverTries && !quitting && !sys.screenAway() && time() &&
+                    sys.spaceExists(leftover) != false && placeholderLeftover(leftover, beside: space, trying: true)
+                Diagnostics.note("host: leftover full-screen Space \(leftover): \(answer == false ? "the Dock's exit refused, the screen on \(on)" : "the screen taken to \(on) before the Dock's exit") (try \(tries))\(again ? ": made current again" : "")")
+                if !again { break }
+            }
+            guard made else {
                 Diagnostics.note("host: leftover full-screen Space \(leftover): not made current: left")
                 refused.append(leftover)
                 continue
             }
-            await sys.sleep(options.leftoverSettle)
-            let answer = sys.exitLeftover(leftover, tile: tile, window: placeholder, goto: space)
-            let went = answer == true ? await wait(options.leftoverGoneWait, {
+            let went = answer == true && !stalled ? await wait(options.leftoverGoneWait, {
                 self.sys.spaceExists(leftover) == false && self.sys.currentSpace(onDisplayOf: space) == space
             }) : false
+            let tiles = out.map(String.init).joined(separator: ", ")
             if went {
                 gone.append(leftover)
-                Diagnostics.note("host: leftover full-screen Space \(leftover) (placeholder tile \(tile), window \(placeholder)) taken away by the Dock's exit under the screen's cover in \(Int((sys.now() - t0) * 1000)) ms, Margin's Space \(space) current again")
+                Diagnostics.note("host: leftover full-screen Space \(leftover) (placeholder tile\(out.count == 1 ? "" : "s") \(tiles)) taken away by the Dock's exit \(held) in \(Int((sys.now() - t0) * 1000)) ms\(tries > 1 ? " (try \(tries))" : ""), Margin's Space \(space) current again")
             } else {
                 refused.append(leftover)
-                Diagnostics.note("host: leftover full-screen Space \(leftover): the Dock's exit \(answer == nil ? "not sent or unanswered" : answer == true ? "accepted, but the Space still listed or Margin's Space not current after \(options.leftoverGoneWait) s" : "refused")")
+                Diagnostics.note("host: leftover full-screen Space \(leftover): the Dock's exit \(answer == nil ? "not sent or unanswered" : answer == true ? "accepted, but the Space still listed or Margin's Space not current after \(options.leftoverGoneWait) s" : "refused")\(out.isEmpty ? "" : " (placeholder tile\(out.count == 1 ? "" : "s") \(tiles) taken out of it)")")
             }
             // (Back on Margin's Space whatever happened: the Dock's `gotospace` does it, or this.)
             if let now = sys.currentSpace(onDisplayOf: space), now != space {
@@ -9337,7 +9404,14 @@ final class HostEngine {
                 if !there { break }
             }
         }
-        if !gone.isEmpty { await sys.sleep(options.leftoverAfter) }
+        // (The Dock's settling after the last one gone: under the cover, or after the freeze, which has no time for it.)
+        if covered {
+            if !gone.isEmpty { await sys.sleep(options.leftoverAfter) }
+            releaseCover()
+        } else {
+            releaseFreeze(true)
+            if !gone.isEmpty { await sys.sleep(options.leftoverAfter) }
+        }
         return (gone, refused)
     }
 
