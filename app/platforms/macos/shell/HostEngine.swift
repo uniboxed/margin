@@ -144,6 +144,13 @@ final class HostEngine {
         // An app's full-screen ask with nothing to show for it this long after (no new full-screen Space of its app, its
         // AXFullScreen not on): refused. Asked again once the proper way (on its Desktop, its app in front), then failed.
         var fullScreenRefusal = 1.5
+        // A fresh launch's document asked from Margin's Space first, its Desktop and its app's front taken only if that
+        // ask hasn't begun this long after (`frontBeforeAsk` off): most apps go into full screen from there, and the
+        // detour cost each entry ~0.5 s and two Space changes, past what the freeze holds (Freeform, App Store 2.2 s,
+        // the real screen, 2026-12-17 20:27).
+        var askFirstRefusal = 0.5
+        // The old way: that Desktop and the app's front taken before the first ask.
+        var frontBeforeAsk = false
         // ...its app's activation for that ask again (AXFrontmost: it activates itself) seen at most this long after, its
         // Desktop then made current if macOS hasn't (the real Mac, 2026-12-07 22:33:36: Notes front 58 ms after its ask).
         var askAgainFrontWait = 0.5
@@ -5865,6 +5872,9 @@ final class HostEngine {
         // below makes for an app not in front.)
         var askedAgain = false
         var askedOffDesktop = false
+        // A fresh document asked from Margin's Space first, its Desktop's activation left to the ask again (true); the
+        // old way, activated first (false); neither applies (nil).
+        var askedFirst: Bool?
         func askAgainInFront(_ start: [UInt64]) async -> Bool {
             guard !askedAgain, let other = sys.frontApp(), other != host.pid || askedOffDesktop,
                   !retry, case .app = host.target, host.launchedByMargin, !host.taken,
@@ -5960,7 +5970,19 @@ final class HostEngine {
             // Some apps accept AXFullScreen on an inactive desktop and never
             // start the transition. Activate the one fresh document while the
             // screen is covered. Existing apps and background work stay put.
+            // (Asked from Margin's Space first now: this activation only if
+            // that ask hasn't begun within `askFirstRefusal`, by the ask
+            // again from its Desktop, `askAgainInFront`.)
             if !retry, case .app = host.target,
+               !host.taken, host.borrowed == nil, host.launchedByMargin, host.directHome == nil,
+               host.outsideOpens == 0, !applyingLayout, !liveOn, host.rect == nil,
+               desktop != space, sys.policy(pid: host.pid) == .regular,
+               sys.frontApp() != host.pid, sys.freezeLive, !sys.screenAway(),
+               sys.currentSpace(onDisplayOf: space) == space, sys.desktop(onDisplayOf: space) == desktop,
+               !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }) {
+                askedFirst = !options.frontBeforeAsk
+            }
+            if askedFirst == false, !retry, case .app = host.target,
                !host.taken, host.borrowed == nil, host.launchedByMargin, host.directHome == nil,
                host.outsideOpens == 0, !applyingLayout, !liveOn, host.rect == nil,
                desktop != space, sys.policy(pid: host.pid) == .regular,
@@ -6033,7 +6055,7 @@ final class HostEngine {
                 }
             }
             if host.launchedByMargin && !isSafari(host) {
-                refusalCheck = (sys.now() + options.fullScreenRefusal, start)
+                refusalCheck = (sys.now() + (askedFirst == true ? options.askFirstRefusal : options.fullScreenRefusal), start)
             }
         }
         // The Space is announced before the app has finished entering it.

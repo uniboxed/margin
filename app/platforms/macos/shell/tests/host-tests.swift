@@ -3296,9 +3296,11 @@ func hostTests() {
         w.sheetOn[n] = nil
         hostRun { await e.quitAll() }
     }
+    // (The old order, its Desktop's activation before the first ask: `frontBeforeAsk`.)
     for scenario in ["automatic", "manual", "no jump", "refused", "different Space", "before move", "prompt",
                      "late focus", "lost focus", "moved after focus", "late prompt", "new input"] {
         let (w, e, _) = groupedTriple()
+        e.options.frontBeforeAsk = true
         e.hidesFromDock = { false }
         w.dockFullScreen = ["com.apple.TextEdit"]
         w.frontShowsDesktop = scenario == "automatic"
@@ -3352,6 +3354,33 @@ func hostTests() {
         w.onAsking = nil
         w.beforeSelection = nil
         w.sheetOn[n] = nil
+        hostRun { await e.quitAll() }
+    }
+    // Asked from Margin's Space first (Freeform, App Store: the Desktop's detour cost ~0.5 s and two Space changes, past
+    // the freeze, the real screen 2026-12-17 20:27): no Desktop, no activation when the app goes in from there; an app
+    // that only goes in from its Desktop asked again from there with its app in front, within `askFirstRefusal`.
+    for needsFront in [false, true] {
+        let (w, e, _) = groupedTriple()
+        e.hidesFromDock = { false }
+        w.dockFullScreen = ["com.apple.TextEdit"]
+        w.currentOnlyFullScreen = needsFront
+        w.jumpOnFullScreen = true
+        w.front = 1 // (Margin in front, as at a pick in its sidebar)
+        let n = w.nextWindow
+        var desktopAt: Double?
+        w.onCall = { [unowned w] _ in if desktopAt == nil, w.current == FakeHostWorld.desktop { desktopAt = w.clock } }
+        let t0 = w.clock
+        let result = open(e, textEdit)
+        w.onCall = nil
+        let asks = w.calls.filter { $0 == "fullScreen true \(n)" }.count
+        let firstAsk = w.calls.firstIndex(of: "fullScreen true \(n)") ?? -1
+        let frontedBefore = w.calls.prefix(max(0, firstAsk)).contains { $0.hasPrefix("frontmost ") }
+        let placed = e.shownFillsPage && w.shows(n) && e.hosts[textEdit.id]?.direct != nil
+        check(needsFront ? "an app that goes into full screen only from its Desktop: asked again from there, in front, placed"
+                         : "a fresh launch asked from Margin's Space first: its Desktop never current, not fronted before the ask, placed",
+              placed && !w.frozen && w.current == FakeHostWorld.marginSpace && !frontedBefore &&
+              (needsFront ? asks == 2 && desktopAt != nil : asks == 1 && desktopAt == nil),
+              "\(String(describing: result)) asks \(asks) desktop at \(String(describing: desktopAt.map { $0 - t0 })) in \(w.clock - t0) s \(w.calls)")
         hostRun { await e.quitAll() }
     }
     // A refused move into the group: the open fails with the shell and the document as they were (no other route), the
