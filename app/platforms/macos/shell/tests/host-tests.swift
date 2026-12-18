@@ -1915,7 +1915,10 @@ func hostTests() {
             return w.fail.contains("replaced \(tile)") ? nil : "tile-\(tile)"
         }, hit: { _, _ in
             guard !w.blockedGroupHit, let front = w.front else { return 0 }
-            return w.focused[front] ?? 0
+            // (A sheet over the focused window, drawn as a window of its own: what the window server finds there.)
+            let focused = w.focused[front] ?? 0
+            if let named = w.sheetOn[focused], w.wins[named - 1]?.pid == front { return named - 1 }
+            return focused
         }, dockTile: dock ? { [unowned w] parent, window in
             w.calls.append("dockTile \(window) \(parent)")
             guard !w.fail.contains("dock"), w.tiles[parent]?.count == 1, let win = w.wins[window], !win.fullScreen else { return nil }
@@ -2375,10 +2378,12 @@ func hostTests() {
             w.lagging[second.window] = (page, w.clock + 0.03)
             let interrupted = open(e, notes, resized)
             w.onClock = nil
-            check("a sheet arriving during the fit keeps the old document selected",
-                  w.sheetOn[prompt] != nil && interrupted != .shown(notes.id, placed: true) &&
-                  e.shown == third.id && w.front == active.pid)
+            check("a sheet arriving on the one before during the fit holds nothing: the next selected, the sheet left on its window",
+                  w.sheetOn[prompt] != nil && interrupted == .shown(notes.id, placed: true) &&
+                  e.shown == notes.id && w.front == second.pid, "\(String(describing: interrupted))")
             w.sheetOn[prompt] = nil
+            let back = open(e, third, resized)
+            check("… and the one with the sheet shown again", back == .shown(third.id, placed: true) && e.shown == third.id)
             w.lagging[second.window] = (page, w.clock + 2)
             let timedOut = open(e, notes, resized)
             check("a stale frame that never arrives cannot take focus",
@@ -2942,9 +2947,9 @@ func hostTests() {
                   calls.contains("destroy \(FakeHostWorld.marginSpace)") &&
                   (change != "other window" || (w.apps[h.pid] != nil && !calls.contains("terminate \(h.pid)"))), "\(calls)")
     }
-    // (A grouped switch reads each guest's question state: one unread read is read again, twice more at most within
-    // `memberWait`, never taken for an answer; still unread, or the selection changed meanwhile, it's cancelled with
-    // nothing guessed or undone.)
+    // (A grouped switch reads the incoming guest's question state only to take a question's own window in front for
+    // its document's: an unread read holds nothing (Podcasts, the real Mac 2026-12-18 10:30). The selection changed
+    // meanwhile, it's cancelled with nothing guessed or undone.)
     for fault in ["brief AX loss", "persistent AX loss", "new selection"] {
         let (w, e, _) = groupedTriple()
         _ = open(e, textEdit)
@@ -2959,9 +2964,7 @@ func hostTests() {
             reads += 1
             if reads == lostAt { w.fail.insert("ax") }
             else if !fault.hasSuffix("persistent AX loss") { w.fail.remove("ax") }
-        }
-        w.onClock = {
-            if external, reads == lostAt { w.current = FakeHostWorld.desktop }
+            if external, reads == lostAt { w.current = FakeHostWorld.desktop } // (the Desktop made current as it's read)
         }
         let began = w.clock
         let result = hostRun { await e.show(textEdit.id) }
@@ -2971,21 +2974,17 @@ func hostTests() {
         w.fail.remove("ax")
         let calls = w.calls.dropFirst(start)
         let moves = calls.filter { $0.hasPrefix("current ") }
-        if fault == "brief AX loss" {
-            check("one incomplete prompt read recovers (\(fault))",
-                  result == .shown(textEdit.id, placed: true) && e.shown == textEdit.id && reads == 3 && moves.isEmpty &&
-                  calls.filter { $0.hasPrefix("frontmost ") } == ["frontmost \(p)"] && w.focused[p] == n && w.front == p,
-                  "\(String(describing: result)) reads \(reads) \(calls)")
+        if !external {
+            check("an unread question state holds no switch (\(fault))",
+                  result == .shown(textEdit.id, placed: true) && e.shown == textEdit.id && reads >= 1 && moves.isEmpty &&
+                  calls.filter { $0.hasPrefix("frontmost ") } == ["frontmost \(p)"] && w.focused[p] == n && w.front == p &&
+                  took < e.options.memberWait && e.hosts[textEdit.id]?.direct != nil,
+                  "\(String(describing: result)) reads \(reads) took \(took) \(calls)")
         } else {
-            check("a prompt retry never guesses or undoes a selection (\(fault))",
-                  e.shown == notes.id && w.current == (external ? FakeHostWorld.desktop : before) && moves.isEmpty &&
-                  reads == (external ? lostAt : 3) && !calls.contains { $0.hasPrefix("frontmost ") || $0.hasPrefix("activate ") },
-                  "shown \(e.shown as Any) \(reads) \(calls)")
-        }
-        if fault == "persistent AX loss" {
-            check("a persistent prompt loss still cancels a grouped switch within its bound",
-                  result == .failed(.superseded, "The active document changed.") && took < e.options.memberWait && e.shownFillsPage &&
-                  e.hosts[textEdit.id]?.direct != nil, "\(String(describing: result)) took \(took)")
+            check("a switch never guesses or undoes a selection changed under it (\(fault))",
+                  e.shown == notes.id && w.current == FakeHostWorld.desktop && moves.isEmpty && reads == lostAt &&
+                  !calls.contains { $0.hasPrefix("frontmost ") || $0.hasPrefix("activate ") },
+                  "shown \(e.shown as Any) \(reads) \(calls) (before \(before))")
         }
         hostRun { await e.quitAll() }
         check("a switch with a lost prompt read quits clean (\(fault))", clean(w) && w.apps.isEmpty, "\(w.calls)")
@@ -3363,8 +3362,9 @@ func hostTests() {
         check("a member returned with its shell Space quits clean (\(fullScreenAgain ? "full screen" : "windowed"))",
               clean(w) && w.apps.isEmpty, "\(w.calls)")
     }
-    // A question only Accessibility sees (macOS 27's sheet, an app-modal alert) on the member shown: parking it would
-    // leave the question under Margin's page. Left shown with it, as is an unread question state; parked once it's gone.
+    // A question only Accessibility sees (macOS 27's sheet, an app-modal alert) on the member shown, or its state
+    // unread: parked as it is, behind Margin's page, nothing of it moved or pressed, its question left on its window;
+    // shown again with it (Podcasts' first-run sheet held every other open, the real Mac 2026-12-18 10:30:05).
     for question in ["modal", "sheet", "unread"] {
         let (w, e, _) = groupedTriple()
         _ = open(e, textEdit)
@@ -3376,37 +3376,57 @@ func hostTests() {
         }
         let start = w.calls.count
         hostRun { await e.parkShown(why: "question") }
-        check("native guests retain a modal question (\(question))",
-              e.shown == textEdit.id && w.shows(n) && e.shownFillsPage && w.bounds(window: n) == page &&
-              w.spaces(window: n) == [FakeHostWorld.marginSpace] && w.calls.count == start, "\(w.calls.dropFirst(start))")
+        check("a member with a question up parks as it is, behind Margin's page, its question left on it (\(question))",
+              e.shown == nil && !e.shownFillsPage && w.spaces(window: n) == [FakeHostWorld.marginSpace] &&
+              w.calls.count == start && (question != "modal" || w.appModal[p] != nil) && (question != "sheet" || w.sheetOn[n] != nil),
+              "\(w.calls.dropFirst(start))")
+        w.fail.remove("ax")
+        let result = open(e, textEdit)
+        check("… and is shown again with it, without another full-screen request (\(question))",
+              result == .shown(textEdit.id, placed: true) && e.shownFillsPage &&
+              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(String(describing: result)) \(w.calls.dropFirst(start))")
         w.appModal[p] = nil
         w.sheetOn[n] = nil
-        w.fail.remove("ax")
-        hostRun { await e.parkShown(why: "test") }
-        check("a member with no question up parks behind Margin's page (\(question))",
-              e.shown == nil && !e.shownFillsPage && w.calls.count == start, "\(w.calls.dropFirst(start))")
-        let result = open(e, textEdit)
-        check("the member is shown again without another full-screen request (\(question))",
-              result == .shown(textEdit.id, placed: true) && e.shownFillsPage &&
-              w.calls.filter { $0 == "fullScreen true \(n)" }.count == 1, "\(w.calls)")
         hostRun { await e.quitAll() }
-        check("a member that kept its question quits clean (\(question))", clean(w) && w.apps.isEmpty, "\(w.calls)")
+        check("a member that had its question quits clean (\(question))", clean(w) && w.apps.isEmpty, "\(w.calls)")
     }
-    // ...and a grouped switch away from it: the question stays where it is, in front.
+    // ...and a grouped switch away from it, and back: the other shown, the question left on its window; shown again with
+    // its sheet in front of its window (the window server's hit there the sheet's own window).
     do {
         let (w, e, _) = groupedTriple()
         _ = open(e, notes)
         _ = open(e, textEdit)
-        let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
-        w.sheetOn[n] = 9990
+        let n = window(w, "com.apple.TextEdit")
+        let other = pid(w, "com.apple.Notes")
         let start = w.calls.count
+        w.sheetOn[n] = w.question(pid: pid(w, "com.apple.TextEdit"), over: n, role: "AXSheet").1
         let result = hostRun { await e.show(notes.id) }
-        check("a grouped switch leaves a member's question in front",
-              e.shown == textEdit.id && w.front == p && w.sheetOn[n] != nil && e.shownFillsPage &&
-              !w.calls.dropFirst(start).contains { $0.hasPrefix("frontmost ") || $0.hasPrefix("moveTile ") },
+        check("a grouped switch away from a member with its question up: the other shown, the question left on its window",
+              result == .shown(notes.id, placed: true) && e.shown == notes.id && w.front == other && w.sheetOn[n] != nil &&
+              !w.calls.dropFirst(start).contains { $0.hasPrefix("moveTile ") || $0.hasPrefix("press ") },
               "\(String(describing: result)) \(w.calls.dropFirst(start))")
+        let again = hostRun { await e.show(textEdit.id) }
+        check("… and switched back to with its sheet in front of its window",
+              again == .shown(textEdit.id, placed: true) && e.shown == textEdit.id && w.front == pid(w, "com.apple.TextEdit") &&
+              w.sheetOn[n] != nil && !w.calls.dropFirst(start).contains { $0.hasPrefix("moveTile ") || $0.hasPrefix("press ") },
+              "\(String(describing: again)) \(w.calls.dropFirst(start))")
         w.sheetOn[n] = nil
         hostRun { await e.quitAll() }
+    }
+    // Another app's first open while the one shown has a question up (Podcasts' first-run sheet, the real Mac 2026-12-18
+    // 10:30:05: Postman, Slack and Discord each failed "the one shown before couldn't leave Margin's Space"): opened.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        w.sheetOn[n] = w.question(pid: pid(w, "com.apple.TextEdit"), over: n, role: "AXSheet").1
+        let result = open(e, notes)
+        check("a first open while the one shown has a question up: opened, the question left on its window",
+              result == .shown(notes.id, placed: true) && e.shown == notes.id && e.hosts[textEdit.id]?.direct != nil &&
+              w.sheetOn[n] != nil && w.spaces(window: n) == [FakeHostWorld.marginSpace], "\(String(describing: result)) \(w.calls.suffix(14))")
+        w.sheetOn[n] = nil
+        hostRun { await e.quitAll() }
+        check("… and both given back at the quit", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
     }
     do {
         let (w, e, _) = groupedTriple()
@@ -5272,9 +5292,10 @@ func hostTests() {
         let result = open(e, textEdit)
         w.onLaunch = nil
         w.onClock = nil
+        // (Waited on `relaunchWait` to start itself again first: an update's relaunch, Discord's.)
         check("host: an app that exits before its first window leaves no stale launch or recovery marker",
               { if case .failed(.window, _)? = result { return true }; return false }()
-              && w.clock < 1.5 && e.launched.isEmpty && !FileManager.default.fileExists(atPath: marker.path),
+              && w.clock < 1.5 + e.options.relaunchWait && e.launched.isEmpty && !FileManager.default.fileExists(atPath: marker.path),
               "\(String(describing: result)) \(w.clock) \(w.calls)")
     }
     do {
@@ -5907,7 +5928,11 @@ func hostTests() {
         e.onEvent = { events.append($0) }
         _ = open(e, textEdit)
         w.quitNow(pid(w, "com.apple.TextEdit"))
-        check("host: the app quit by the person: said, forgotten, the marker gone", events.contains(.quitByUser(textEdit.id)) && e.hosts.isEmpty && e.shown == nil && !FileManager.default.fileExists(atPath: marker.path))
+        let quitAt = w.clock
+        hostRun { await e.relaunchesOver() } // (waited on to start itself again first: it doesn't)
+        check("host: the app quit by the person: said once it hasn't started again, forgotten, the marker gone",
+              events.contains(.quitByUser(textEdit.id)) && e.hosts.isEmpty && e.shown == nil && !FileManager.default.fileExists(atPath: marker.path) &&
+              w.clock - quitAt >= e.options.relaunchWait, "\(events) \(w.clock - quitAt)")
         _ = open(e, notes)
         let n = window(w, "com.apple.Notes")
         w.wins[n] = nil
@@ -5923,6 +5948,141 @@ func hostTests() {
         repeat { _ = hostRun { await e.activateShown(at: nil); return true } } while !events.contains(.windowClosed(notes.id)) && Date() < until
         check("host: its window closed: kept for the grace (another main window of its app's would be adopted), then its item closed: said, forgotten; nothing reopened",
               kept && events.contains(.windowClosed(notes.id)) && e.hosts.isEmpty && !w.calls.contains { $0.hasPrefix("reopen") }, "\(kept) \(events)")
+    }
+
+    // ---- an app that starts itself again (an update's relaunch) ----
+    // At its first open: Margin's launch exits before any window, and a new process of the app starts (Discord updating
+    // at its launch, the real Mac 2026-12-18 11:11:02: "exited before opening a window", its new process 4.2 s later, its
+    // window on the Desktop, the Desktop made current). Its new process is Margin's launch, its window taken in, Margin's
+    // Space current again; its row's close quits it.
+    for desktopShown in [false, true] {
+        let (w, e) = groupedWorld(dock: true)
+        w.launchWindows = 0
+        var next: pid_t = 0
+        w.onLaunch = { p in
+            w.onClock = {
+                if w.clock >= 0.25, w.apps[p] != nil { w.quitNow(p) }
+                guard w.clock >= 4.5 else { return }
+                w.onClock = nil
+                next = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+                if desktopShown { w.current = FakeHostWorld.desktop } // (the Dock's switch to its window)
+            }
+        }
+        let result = open(e, textEdit)
+        w.onLaunch = nil
+        w.onClock = nil
+        let host = e.hosts[textEdit.id]
+        check("an app that starts itself again at its first open (\(desktopShown ? "its Desktop made current" : "out of sight")): its new process Margin's launch, its window taken in",
+              next != 0 && result == .shown(textEdit.id, placed: true) && host?.pid == next && host?.launchedByMargin == true &&
+              host?.direct != nil && e.launched[next] != nil && w.current == FakeHostWorld.marginSpace &&
+              !w.calls.contains("terminate \(next)"), "\(String(describing: result)) next \(next) current \(w.current) \(w.calls.suffix(14))")
+        hostRun { await e.close(textEdit.id) }
+        check("… and its row's close quits it (\(desktopShown))", w.apps[next] == nil || w.calls.contains("terminate \(next)") || w.calls.contains("quit \(next)"),
+              "\(w.calls.suffix(10))")
+        hostRun { await e.quitAll() }
+    }
+    // A launch surface (a splash: its first window can't be resized) shown at its first open, then its
+    // document made and the splash closed (Discord's updater, the real Mac 2026-12-18 11:41:40-45: its row closed as the
+    // splash went): its item opened again, the document taken in. With no other window (a fixed-size app's window the
+    // person closed): its item closed, nothing opened again.
+    for other in [true, false] {
+        let (w, e) = groupedWorld(dock: true)
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        let bundle = "com.apple.TextEdit"
+        w.fixedSize[bundle] = CGSize(width: 300, height: 350) // (it says it can go full screen: Discord's does)
+        let first = open(e, textEdit)
+        let p = pid(w, bundle), splash = window(w, bundle)
+        let surface = e.hosts[textEdit.id]?.launchSurface == true
+        w.fixedSize[bundle] = nil
+        var doc = 0
+        if other {
+            doc = w.nextWindow
+            w.nextWindow += 1
+            w.wins[doc] = FakeHostWorld.Win(pid: p, spaces: [FakeHostWorld.desktop])
+            w.apps[p]?.windows.append(doc)
+        }
+        w.wins[splash] = nil // (closed by its app)
+        w.apps[p]?.windows.removeAll { $0 == splash }
+        let until = Date().addingTimeInterval(5)
+        repeat {
+            e.poll()
+            w.clock += 0.5
+            _ = hostRun { await e.activateShown(at: nil); return true }
+        } while (other ? e.hosts[textEdit.id]?.window != doc : !events.contains(.windowClosed(textEdit.id))) && Date() < until
+        hostRun { await e.relaunchesOver() }
+        if other {
+            check("a launch surface's document taken in once the surface goes: its item opened again, never closed",
+                  surface && first == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.window == doc &&
+                  e.hosts[textEdit.id]?.direct != nil && e.shown == textEdit.id && !events.contains(.windowClosed(textEdit.id)),
+                  "surface \(surface) \(String(describing: first)) window \(e.hosts[textEdit.id]?.window ?? 0) doc \(doc) \(events) \(w.calls.suffix(14))")
+        } else {
+            check("a fixed-size app's only window closed: its item closed, nothing opened again",
+                  surface && events.contains(.windowClosed(textEdit.id)) && e.hosts[textEdit.id] == nil &&
+                  !w.calls.contains("reopen \(p)"), "\(events) \(w.calls.suffix(12))")
+        }
+        hostRun { await e.quitAll() }
+    }
+    // Hosted, it quits by itself and starts again (an update's "restart"): the one shown taken in again, its row never
+    // told it quit; one parked: its row told (its next show opens it), its new process Margin's launch; its row shown or
+    // closed meanwhile: the wait taken over (shown when it's there), or dropped and the new process asked to quit.
+    for how in ["shown", "parked", "shown meanwhile", "closed meanwhile", "the person's"] {
+        let (w, e) = groupedWorld(dock: true)
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        if how == "the person's" {
+            w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+            _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: FakeHostWorld.marginWindow,
+                                       marginSpace: FakeHostWorld.marginSpace, takeOutside: true) }
+        } else {
+            _ = open(e, textEdit)
+        }
+        if how != "shown" && how != "the person's" { _ = open(e, notes) }
+        let old = pid(w, "com.apple.TextEdit")
+        let ours = how != "the person's"
+        check("relaunch setup (\(how))", e.hosts[textEdit.id]?.direct != nil && e.hosts[textEdit.id]?.launchedByMargin == ours)
+        var next: pid_t = 0
+        let at = w.clock + 3
+        w.onClock = {
+            guard w.clock >= at else { return }
+            w.onClock = nil
+            next = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+        }
+        w.quitNow(old)
+        var result: HostResult?
+        switch how {
+        case "shown meanwhile": result = hostRun { await e.show(textEdit.id) }
+        case "closed meanwhile": hostRun { await e.close(textEdit.id) }
+        default: break
+        }
+        hostRun { await e.relaunchesOver() }
+        if how == "closed meanwhile" {
+            // (Its successor's start heard in the background: turned until it's asked to quit.)
+            let until = Date().addingTimeInterval(5)
+            repeat { hostRun { await w.sleep(0.1) } } while (next == 0 || (w.apps[next] != nil && !w.calls.contains("terminate \(next)"))) && Date() < until
+        }
+        w.onClock = nil
+        let host = e.hosts[textEdit.id]
+        let told = events.contains(.quitByUser(textEdit.id))
+        switch how {
+        case "shown", "shown meanwhile", "the person's":
+            check("a hosted app that starts itself again (\(how)): taken in again, shown, its row never told it quit",
+                  next != 0 && !told && host?.pid == next && host?.launchedByMargin == ours && host?.direct != nil &&
+                  e.shown == textEdit.id && (how != "shown meanwhile" || result == .shown(textEdit.id, placed: true)) &&
+                  (ours ? e.launched[next] != nil : e.launched[next] == nil),
+                  "next \(next) told \(told) \(String(describing: result)) \(events) \(w.calls.suffix(12))")
+        case "parked":
+            check("a parked hosted app that starts itself again: its row told, its new process Margin's launch",
+                  next != 0 && told && host == nil && e.launched[next] != nil && e.shown == notes.id, "\(events) \(w.calls.suffix(12))")
+            let again = open(e, textEdit)
+            check("… taken in as Margin's at its row's next show, no card", again == .shown(textEdit.id, placed: true) &&
+                  e.hosts[textEdit.id]?.pid == next && e.hosts[textEdit.id]?.launchedByMargin == true, "\(String(describing: again)) \(w.calls.suffix(12))")
+        default:
+            check("a hosted app's row closed while it starts itself again: nothing reopened, its new process asked to quit",
+                  next != 0 && host == nil && e.shown == notes.id && (w.apps[next] == nil || w.calls.contains("terminate \(next)")),
+                  "next \(next) \(events) \(w.calls.suffix(12))")
+        }
+        hostRun { await e.quitAll() }
     }
 
     // ---- the crash marker, read at the next launch: one shown and one parked (hidden) ----
