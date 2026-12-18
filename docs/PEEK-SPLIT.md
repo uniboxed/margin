@@ -87,8 +87,9 @@ Expand.
   `ok`). Answer late or refused: the link opens as it would have (same tab, or a new one for `_blank`).
 - **Window:** one card window per profile (`safari:<profile>#card`), made at the first preview, parked while closed, closed
   after 15 minutes unused (and with its profile's main window). Opening a parked one is a switch (~25–36 ms). The
-  first open asks the window in full screen, under the freeze from that ask, and takes its new Space by the early path
-  (macOS's switch to that Space never seen; a pane's window the same: fix/split-real-use); the card shows its loader
+  first open asks its copy for a normal window (`fullscreen: false`), placed in Margin's Space in window mode as it's
+  made, a pane's window the same; never asked into full screen first only to be taken out again (~400 ms; macOS 27,
+  decisions/2026-12-18-route27-panes.md; before 27 it took its new Space by the early path); the card shows its loader
   meanwhile.
 - **Rect:** the theme's `preview` part has an `m-preview-page` element; the overlay measures it as it measures `<m-page>`
   and the app places the card window there. Margin's default part: centred, 8% side and 7% top/bottom margins,
