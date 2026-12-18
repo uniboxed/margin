@@ -3296,9 +3296,25 @@ final class MarginWindows {
 
     // A new window the person asked for (⌘N, New Window, the core's `newWindow`): the space of the window it came
     // from (`from`, else the one in front: the core's window_space.rs), nothing shown, its palette open.
+    // Not while an app is being opened or placed (the host engine's operation under way), nor while the first window
+    // shows its last item again: the new window's Space made current then, the app couldn't join its own window's
+    // Space and was left on the Desktop (the real Mac 2026-12-18 17:13:00, ⌘N a second after Margin opened). Held
+    // instead, with a toast in the window it was asked in. The shell's: what's under way.
+    var newWindowHeld: () -> (busy: Bool, resuming: Bool) = { (false, false) }
+    nonisolated static func newWindowToast(busy: Bool, resuming: Bool) -> String? {
+        busy || resuming ? "Still opening an app. Try New Window again in a moment." : nil
+    }
+
     @discardableResult
-    func openNew(from source: MarginWindowController? = nil) -> MarginWindowController {
+    func openNew(from source: MarginWindowController? = nil) -> MarginWindowController? {
         let from = source ?? front ?? lastKey
+        let held = newWindowHeld()
+        if let toast = Self.newWindowToast(busy: held.busy, resuming: held.resuming) {
+            Diagnostics.note("New Window held: \(held.busy ? "an app being opened or placed" : "the first window showing its last item again")\(from.map { ", its toast in Margin's window \($0.id)" } ?? "")")
+            if let from, let json = try? JSONSerialization.data(withJSONObject: ["type": "toast", "text": toast]),
+               let text = String(data: json, encoding: .utf8) { from.push(text) }
+            return nil
+        }
         return open(from: from?.id, palette: true)
     }
 

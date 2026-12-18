@@ -344,6 +344,9 @@ func marginWindowTests() {
         b.close()
     }
     check("hosted: New Window makes a window", MarginMenuAction.newWindow.effect == .newWindow)
+    check("hosted: New Window held with a toast while an app is opened or placed, or the first window shows its last item again; else made",
+          MarginWindows.newWindowToast(busy: true, resuming: false) != nil && MarginWindows.newWindowToast(busy: false, resuming: true) != nil
+          && MarginWindows.newWindowToast(busy: false, resuming: false) == nil)
 
     // Margin's own settings source (the core's session/app_settings.rs: kept in the library's set): a setting changed
     // in the UI kept and drawn again; nothing else asked of it does anything.

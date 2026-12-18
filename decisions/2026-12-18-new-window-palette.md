@@ -20,6 +20,11 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
   - Once its page is drawn, the new window gets the same `palette` command ⌘T sends.
   - Margin's window opens it on "+ New Tab" (`paletteKeyOptions`).
   - The first window of a launch is unchanged: it resumes the item it showed last.
+- **Held while an app opens.**
+  - New Window doesn't open while the host engine is opening or placing an app (`HostEngine.busy`), or while the first window is showing its last item again (the core's `resuming`). That covers ⌘N in Margin and in a hosted app, the menu and the command bar (`MarginWindows.openNew`).
+  - Opened then, the new window's Space became current and the app couldn't join its own window's Space (the real Mac, 17:13:00).
+  - Instead a toast in the window it was asked in, at its top right: "Still opening an app. Try New Window again in a moment." (Tirth: "we shouldn't allow that until it all settles … show a toast").
+  - The real Mac, 18:22:13: ⌘N 1.5 s after Margin opened was held with its toast, and TextEdit placed in the first window 0.8 s later. ⌘N at 18:22:33 opened the second window.
 - **Margin's keys go to the window looked at.**
   - Margin's keys (⌘T, ⌘N, the tab keys) went to the window hosting, even when the person was in another Margin window's Space.
   - The real Mac, 17:14:38: ⌘T in the first window, the second hosting Music, opened the second window's palette. Its pick took the person there.
@@ -60,9 +65,7 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
 
 ## Not changed
 
-- An app still launching for one window when the person goes to another Margin window (⌘N right after Margin opens: the real Mac, 17:13:00) can't join its window's group, its Space not current.
-  - It fails as before: that window's launcher, the app's window left on its Desktop.
-  - Picked again, it's taken in from there ("retrying the same launch after a failed placement": placed in 1.1 s at 17:13:19).
+- An app still launching for one window when the person swipes to another Margin window that's already open still can't join its window's group: ⌘N is held, but a swipe isn't. It fails as before (that window's launcher, the app's window on its Desktop), and picked again it's taken in from there (1.1 s at 17:13:19).
 - A hosted app's own ⇧⌘W still does nothing (it would take its window out of Margin). Close Window needs Margin in front (a click in Margin's page area, or Margin's menu).
 - An app given back as its window closes is sometimes not hidden on its Desktop (TextEdit, 18:12:16: "not hidden on its Desktop"). It was taken back into the first window at once there. Another window's item shown there instead would leave it in sight on the Desktop.
 - Calculator and other apps that can't go full screen fail in window mode ("process placement did not reach Space"), as at 13:27:33 with a single window: not from this change.
