@@ -5555,6 +5555,43 @@ func hostTests() {
         check("host: an app that doesn't quit (asking about its work): said, left running", w.apps[p] != nil
               && events.contains { if case .failed(_, .quit, _) = $0 { return true }; return false } && clean(w))
     }
+    // An app that didn't quit when its row's close asked, nothing asked (Margin's again), opened again: asked to quit once
+    // more behind the loader and started anew, never reused while it may yet carry out that quit (Music, the real Mac
+    // 2026-12-18 15:04: reused, it quit 17 s after the first ask and left Margin's page area). Still running: reused, and
+    // opened again if it then quits while shown.
+    for quitsOnSecondAsk in [true, false] {
+        let (w, e, _) = world()
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit")
+        w.apps[p]?.refusesQuit = true
+        w.keepsWindows.insert("com.apple.TextEdit")
+        hostRun { await e.close(textEdit.id) }
+        hostRun { await w.sleep(6) }
+        e.poll()
+        w.apps[p]?.refusesQuit = !quitsOnSecondAsk
+        w.calls = []
+        let r = open(e, textEdit)
+        let now = w.running(bundleId: "com.apple.TextEdit").map(\.pid)
+        if quitsOnSecondAsk {
+            check("an app that ignored its quit is asked again before an open and started anew",
+                  r == .shown(textEdit.id, placed: true) && w.apps[p] == nil && now.count == 1 && now.first != p &&
+                  w.calls.first == "terminate \(p)" && w.calls.contains("launch com.apple.TextEdit"), "\(String(describing: r)) \(w.calls)")
+        } else {
+            check("an app still ignoring its quit is reused after its second ask",
+                  r == .shown(textEdit.id, placed: true) && w.apps[p] != nil && now == [p] &&
+                  w.calls.first == "terminate \(p)" && !w.calls.contains("launch com.apple.TextEdit"), "\(String(describing: r)) \(w.calls)")
+            w.front = p
+            w.calls = []
+            w.quitNow(p) // (the quit asked carried out late)
+            hostRun { await e.relaunchesOver() }
+            hostRun { await w.sleep(3) }
+            let next = w.running(bundleId: "com.apple.TextEdit").map(\.pid)
+            check("… and opened again when it carries out that quit while shown",
+                  e.shown == textEdit.id && next.count == 1 && next.first != p && w.calls.contains("launch com.apple.TextEdit") &&
+                  e.hosts[textEdit.id]?.pid == next.first, "\(String(describing: e.shown)) \(w.calls)")
+        }
+        hostRun { await e.quitAll() }
+    }
 
     // ---- a row's close (fix/instant-close; Tirth, 2026-11-30: "close tabs immediately, stop showing whatever we're
     // showing ... the rest can happen in the background"): out of sight at once (Margin's window over it, its hole

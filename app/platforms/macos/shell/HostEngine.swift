@@ -488,6 +488,11 @@ final class HostEngine {
     // Hosted apps that quit by themselves, waited on to start again (`watchRelaunch`): by item.
     struct RelaunchWatch { let old: HostApp; let target: HostTarget; let ours: Bool; let wasShown: Bool }
     private var relaunchWatch: [HostID: RelaunchWatch] = [:]
+    // Apps Margin asked to quit that hadn't within `quitWait`, nothing asked (`takeBack`): Margin's again, though the quit
+    // asked can still be carried out late (Music, 17 s after its ask, the real Mac 2026-12-18 15:04:28: reused for an
+    // open meanwhile, it vanished from Margin's page area). An open asks one again before reusing it (`openNew`); one
+    // that quits while hosted is opened again if it was the one shown (`appQuit`).
+    private var lateQuits: [pid_t: HostApp] = [:]
     private var relaunchesFollowed: [HostID: Int] = [:] // a first open's, in turn (at most 2)
     private(set) var relaunchedPids: Set<pid_t> = [] // processes an app started itself again as: Margin's, never relaunched by it
     private var quitAsked: Set<pid_t> = [] // apps asked to quit during Margin's quit
@@ -3517,6 +3522,32 @@ final class HostEngine {
         let startedDocked = ready.docked
         switch ready.outcome {
         case .reused(let first):
+            // An instance Margin asked to quit that hadn't (`lateQuits`), nothing of it hosted: asked again and waited for
+            // behind the loader, then started anew, so the open never lands on a process about to carry out that quit.
+            // Asking something: reused as it is, its question shown (the person's answer decides its quit, not Margin's).
+            // Still running after `quitWait`: reused, followed (`appQuit` opens it again if it quits while shown).
+            if let late = lateQuits[first.pid], late.identifies(first), launched[first.pid]?.identifies(first) == true,
+               !hosts.values.contains(where: { $0.pid == first.pid }), !quitting, openWanted?() != false {
+                if await sys.asking(pid: first.pid, window: 0) == false {
+                    let t0 = sys.now()
+                    _ = sys.terminate(pid: first.pid)
+                    _ = await wait(options.quitWait, every: options.lookEvery) {
+                        !self.sys.processRuns(pid: first.pid) || self.quitting || self.openWanted?() == false
+                    }
+                    if !sys.processRuns(pid: first.pid) {
+                        lateQuits[first.pid] = nil
+                        launched[first.pid] = nil
+                        saveMarker()
+                        Diagnostics.note("host: \(id): its instance Margin asked to quit before (pid \(first.pid)) asked again: quit \(ms(since: t0)) ms on, started anew")
+                        if quitting || openWanted?() == false { return .failed(.superseded, "another item was picked") }
+                        return await openNew(target)
+                    }
+                    Diagnostics.note("host: \(id): its instance Margin asked to quit before (pid \(first.pid)) asked again, still running \(ms(since: t0)) ms on: reused")
+                    if quitting || openWanted?() == false { return .failed(.superseded, "another item was picked") }
+                } else {
+                    lateQuits[first.pid] = nil
+                }
+            }
             // (An app the person opened is hosted as it is: never started again or quit, its Dock icon left.)
             app = first
             if case .safariWindow = target, let pending = enteringSafari, pending.identifies(first) {
@@ -9058,6 +9089,7 @@ final class HostEngine {
         case .back(let e): entry = e
         }
         launched[pid] = entry.app
+        lateQuits[pid] = entry.app
         saveMarker()
         emit(.failed(entry.id, .quit, "didn't quit"))
         return entry
@@ -9205,6 +9237,7 @@ final class HostEngine {
             return
         }
         exited(pid)
+        let late = lateQuits.removeValue(forKey: pid)
         if actives.kept[pid] != nil || actives.touched[pid] != nil { actives.gone(pid); onKeptActive?(Set(actives.kept.keys)) }
         let gone = hosts.values.filter { $0.pid == pid }
         // (A host whose close goes on in the background: its own run finishes it.)
@@ -9223,6 +9256,31 @@ final class HostEngine {
             if shown == host.id { shown = nil }
             sys.stopWatchingOpens(pid: pid)
             Diagnostics.note("host: \(host.id) quit, not by Margin")
+            // (Its app carried out a quit Margin had asked for earlier (`lateQuits`), not the person's: the one shown, with
+            // Margin or an app it hosts in front, opened again at once behind the loader; otherwise its row's next show
+            // opens it anew.)
+            if let late, late.identifies(oldLaunch), !quitting, case .app = host.target, host.role == .main, host.launchedByMargin,
+               host.borrowed == nil {
+                let front = sys.frontProcess() ?? sys.frontApp()
+                let inFront = front == ProcessInfo.processInfo.processIdentifier || front == pid
+                    || hosts.values.contains { $0.pid == front }
+                guard wasShown, inFront, sys.currentSpace(onDisplayOf: marginSpace) == marginSpace else {
+                    Diagnostics.note("host: \(host.id): its app carried out the quit Margin asked for before: opened anew at its row's next show")
+                    emit(.quitByUser(host.id))
+                    continue
+                }
+                Diagnostics.note("host: \(host.id): its app carried out the quit Margin asked for before, while shown: opened again")
+                let id = host.id, target = host.target
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let result = await self.serial(planned: true) { () -> HostResult in
+                        guard !self.quitting, self.hosts[id] == nil, self.shown == nil else { return .failed(.superseded, "another item shown") }
+                        return await self.openNow(target)
+                    }
+                    if case .failed = result { self.emit(.quitByUser(id)) }
+                }
+                continue
+            }
             // (Its app may be starting itself again, an update's relaunch: waited on before its row is told.)
             if !quitting, case .app = host.target, host.role == .main, let old = host.borrowed ?? oldLaunch,
                old.pid == pid, old.launchedAt != nil, host.launchedByMargin || host.borrowed != nil {
