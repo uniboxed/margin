@@ -1,0 +1,43 @@
+# ⌘N opens a Margin window on the space it came from with its palette open, and a window closed gives its apps back first (`feat/arcadia-library`, 2026-12-18)
+
+## What was asked
+
+Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
+
+- ⌘N opens a Margin window on the same space (and so the same profile) as the window it came from.
+- The new window shows nothing selected: the empty new-tab view, its palette already open to search.
+- An app open in another Margin window, picked here, moves here; picked back there, it moves back.
+- As many Margin windows as the person opens, each tracked properly.
+
+## Decision
+
+- **The window it came from.**
+  - A new window of ⌘N, New Window or the command bar's New Window says which window it came from:
+    - the one ⌘N was pressed in;
+    - for Margin's keys while an app is in front, the window the keys go to (the one hosting, else the one in front: the core's `run_key` now answers `{ newWindow, window }`).
+  - `windowOpened` carries it as `from`, so the core's `window_space_at_open` sets that window's space, quietly: nothing shown, nothing taken from the window that hosts.
+- **Its palette.**
+  - Once its page is drawn, the new window gets the same `palette` command ⌘T sends.
+  - Margin's window opens it on "+ New Tab" (`paletteKeyOptions`).
+  - The first window of a launch is unchanged: it resumes the item it showed last.
+- **A window closed with apps in its Space.**
+  - A Margin window holds its close while its Space holds members of its group, even when another window hosts. Before, only a hosting window held its close.
+  - Each member is given back out of that Space (`HostEngine.releaseGroup`), then parked on its Desktop (its app hidden).
+  - The hold is up to 1 s + 2 s per member.
+  - Another window's show takes the app in from that Desktop (`departedTo`), as a member returned to a Desktop is.
+  - One that couldn't be given back stays a member, left to `forgetDeparted` once the Space is gone. Before, macOS was left to take down a Space still holding tiles.
+- **Moves between windows.**
+  - These are per-window groups (`2026-12-18-group-per-window.md`): out of one group, into the other.
+  - The core's elsewhere card (`elsewhere.rs`) takes the item back when its window is in front again.
+  - A direct tile move from one window's Space into another's was not tried: no read of it on macOS 27.3 yet.
+
+## Tests
+
+- `host-tests.swift`, each with the Dock's add-tile and with a companion's pair:
+  - Three Margin windows: an app moves from the first window to the second and the third. The third gets an app of its own. The app goes back to the first window; each window's Space keeps only its own members. Margin's quit gives every member of every group back.
+  - A Margin window closed while another hosts: its two apps go out of its Space to their Desktop, hidden, never asked to quit. The first window's member is kept. One of them, shown in the first window afterwards, joins that window's group.
+- `keys_tests.rs`: ⌘N's answer names the window hosting.
+
+## Not changed
+
+- One Margin window still hosts at a time. A window whose item another window took shows its card until it's in front again.

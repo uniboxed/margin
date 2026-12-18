@@ -63,7 +63,7 @@ impl Core {
     }
 
     /// A key of Margin's pressed (`repeat`: a held key's repeat): `{ refused }` (the start screen up: nothing of
-    /// Margin's usable yet, its page ignores its keys too; or no such key), `{ newWindow }`, or the window and what its
+    /// Margin's usable yet, its page ignores its keys too; or no such key), `{ newWindow, window }` (the window it's from), or the window and what its
     /// page is told (`{ window, push }`; no window: nothing). The tab keys' picks in that window are a cycle's.
     pub(crate) fn run_key(&self, name: &str, repeat: bool) -> Value {
         let Some(command) = AppCommand::parse(name) else { return json!({ "refused": "no such key" }) };
@@ -71,7 +71,10 @@ impl Core {
             self.note(format!("{name}: not now, the start screen is up"));
             return json!({ "refused": "the start screen is up" });
         }
-        let Some(push) = page_command(command, repeat) else { return json!({ "newWindow": true }) };
+        // (⌘N: from the window the keys go to, whose space the new one opens on: window_space.rs.)
+        let Some(push) = page_command(command, repeat) else {
+            return json!({ "newWindow": true, "window": self.key_window() });
+        };
         let Some(w) = self.key_window() else { return json!({ "window": null }) };
         if matches!(command, AppCommand::NextTab | AppCommand::PrevTab) {
             self.cycled(w);

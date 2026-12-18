@@ -314,6 +314,7 @@ enum DefaultBrowser {
 // One of Margin's windows, as the session drives it (MarginWindowController; a test's stand-in).
 protocol HostedWindow: AnyObject {
     var id: Int { get }
+    var openedFrom: Int? { get } // opened by ⌘N from that window (its id), nil: not
     var number: Int { get } // the window server's
     var isFullScreen: Bool { get }
     var hostedPlacement: HostPlacement? { get } // the page area and the display's area while hosting; nil until measured
@@ -422,6 +423,7 @@ extension HostedWindow {
 }
 
 extension HostedWindow {
+    var openedFrom: Int? { nil }
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { nil }
     func layoutMark() -> Int? { nil }
     func drawnThrough(_ mark: Int) -> Bool { true }
@@ -1525,7 +1527,10 @@ final class HostedSession {
     // never (the launcher at every launch).
     func resumeLast(_ w: HostedWindow) {
         if opened == nil { opened = w } // (as given: held while the core resumes it or its start screen is up)
-        drive(core.input(["type": "windowOpened", "window": w.id]))
+        // (⌘N's: the space of the window it came from, the core's window_space.rs.)
+        var input: JSONObject = ["type": "windowOpened", "window": w.id]
+        if let from = w.openedFrom { input["from"] = from }
+        drive(core.input(input))
     }
     // A web item already requested by resumeLast can start its process
     // during the slide. The regular show still owns the link and the window.
@@ -2017,8 +2022,8 @@ final class LibraryWindowSource: MarginWindowSource {
     // `fetchSuggestions`).
     var onSuggest: ((JSONObject) -> Void)?
     // The command bar's New Window (the core's `newWindow` route): a Margin window of its own, as ⌘N makes it
-    // (ShellHostedGlue.swift: MarginWindows.open).
-    var onNewWindow: (() -> Void)?
+    // (ShellHostedGlue.swift: MarginWindows.openNew), from the window it was asked in (its id; nil: not said).
+    var onNewWindow: ((Int?) -> Void)?
     // A Settings › Browser button (`browser.fix`: a browser, what to do): the shell's (ShellBrowsers.swift `browserFix`).
     var onBrowserFix: ((String, String) -> Void)?
 
@@ -2080,7 +2085,7 @@ final class LibraryWindowSource: MarginWindowSource {
             return reply["value"] as? JSONObject
         case "newWindow":
             guard let onNewWindow else { return ["ok": false, "error": "no Margin windows"] }
-            onNewWindow()
+            onNewWindow(int(reply["window"]))
             return ["ok": true, "result": true]
         default:
             return nil

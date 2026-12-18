@@ -1217,6 +1217,49 @@ final class HostEngine {
         await serial(planned: true) { await self.parkShownNow(why: why) }
     }
 
+    // A Margin window's group (its full-screen Space's members), by the window server's number for that window: how many
+    // there are, for its close's hold (MarginWindowController `windowShouldClose`).
+    func groupMembers(ofMarginWindow number: Int) -> Int {
+        hosts.values.filter { $0.direct?.shell == number }.count
+    }
+    // A Margin window closing (its close button, Close Window) while its Space holds members: each given back out of
+    // that Space first, while it's still there (never left for macOS to take down with it, a tile in a Space that's
+    // gone), then parked on its Desktop (its app hidden, as any parked host), so another Margin window's show takes it
+    // in from there (`departedTo`) and the window's items stay open. One that couldn't be given back stays a member,
+    // left to `forgetDeparted` once its Space is gone.
+    func releaseGroup(ofMarginWindow number: Int) async {
+        await serial(planned: true) { await self.releaseGroupNow(number) }
+    }
+    private func releaseGroupNow(_ number: Int) async {
+        forgetDeparted()
+        // (The one shown last: the others' returns through their spares first, its own the final pair's.)
+        let mine = hosts.values.filter { $0.direct?.shell == number }
+            .sorted { ($0.id == shown ? 1 : 0, $0.id.raw) < ($1.id == shown ? 1 : 0, $1.id.raw) }
+        guard !mine.isEmpty else { return }
+        let t0 = sys.now()
+        let frozen = holdFreeze()
+        defer { releaseFreeze(frozen) }
+        var given = 0
+        for host in mine where host.direct?.shell == number {
+            let wasShown = shown == host.id
+            guard await returnDirect(host), host.direct == nil else {
+                Diagnostics.warn("host: \(host.id) not given back as its Margin window closed: left to its Space's end")
+                continue
+            }
+            given += 1
+            if let places = sys.spaces(window: host.window), places.count == 1, let desktop = places.first,
+               sys.spaceType(desktop) == ManagedSpace.desktopType {
+                host.departedTo = desktop
+            }
+            core.setLayout(host.id, nil)
+            let parked = await parkProcess(host, emitting: false, again: true)
+            if wasShown, parked { emit(.unshown(host.id)) }
+            if !parked { Diagnostics.note("host: \(host.id) given back as its Margin window closed, not hidden on its Desktop") }
+        }
+        saveMarker()
+        Diagnostics.note("host: Margin's window \(number) closing: \(given) of \(mine.count) member(s) given back out of its Space and parked in \(ms(since: t0)) ms")
+    }
+
     // Margin quits: every host given back at once (each one's own steps in order: its frame and Space back, out of
     // full screen, its window closed first or taken home, Safari's closed by its copy), every app Margin started asked
     // to quit, the Safari windows it made closed, its Spaces given back. Margin never waits for an app's exit (Maps
@@ -6644,8 +6687,10 @@ final class HostEngine {
         return true
     }
 
-    private func parkProcess(_ host: Host, emitting: Bool = true) async -> Bool {
-        if host.phase == .parked { return true }
+    // `again`: a parked host hidden as any other (a member given back out of its Margin window's Space parked there on
+    // its Desktop: `releaseGroupNow`).
+    private func parkProcess(_ host: Host, emitting: Bool = true, again: Bool = false) async -> Bool {
+        if host.phase == .parked, !again { return true }
         if host.direct != nil { forgetDeparted() }
         if let d = host.direct {
             // Parked, a member stays where it is, under Margin's page, nothing of it moved or hidden: a question it has up

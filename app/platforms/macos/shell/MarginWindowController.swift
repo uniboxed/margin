@@ -159,6 +159,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     })
 
     private(set) var isReady = false
+    // Opened by ⌘N from this window (its id: the space it opens on, the core's window_space.rs); nil: none said.
+    var openedFrom: Int?
+    // Its palette opened once its page is drawn (a new window of ⌘N: `MarginWindows.openNew`).
+    var opensPalette = false
     private(set) var isShown = false
     private var asked = false // its page asked for its hello: pushes reach it
     private var hasTabSelection = false
@@ -2425,9 +2429,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // apps and pages it showed stay open (tabs of their spaces, not of a window). The one shown is parked first, while
     // this window's Space is still there (never left on a Desktop or in a Space macOS takes down), then the window
     // closes; held `closeWait` at most (closed anyway then: the session parks it once it can).
+    // Not hosting, a window whose Space holds members of its own (parked apps of its group: HostEngine
+    // `releaseGroup`) is held too, while they're given back: `closeHold` the extra time it may take.
     private(set) var closeHeld = false
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        guard hosting, let hold = owner?.onClosing else { return true }
+        let extra = owner?.closeHold?(self)
+        guard hosting || extra != nil, let hold = owner?.onClosing else { return true }
         if closeHeld { return false } // (pressed again while held: it closes once that's done)
         closeHeld = true
         var done = false
@@ -2436,9 +2443,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             done = true
             self.window.close()
         }
-        Diagnostics.note("Margin's window \(id): closing while it hosts: what it shows parked first")
+        Diagnostics.note("Margin's window \(id): closing \(hosting ? "while it hosts: what it shows parked first" : "with apps parked in its Space: given back first")")
         hold(self, finish)
-        DispatchQueue.main.asyncAfter(deadline: .now() + options.closeWait) { finish() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + options.closeWait + (extra ?? 0)) { finish() }
         return false
     }
 
@@ -2452,7 +2459,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // never fall through to closing an unrelated foreground tab.
             push(#"{"type":"command","name":"close-selection"}"#)
         case .source(let type): ask(type, [:])
-        case .newWindow: _ = owner?.open()
+        case .newWindow: _ = owner?.openNew(from: self)
         }
     }
 
@@ -2880,6 +2887,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             visibilityChanged("its page drawn")
             owner?.onReady?(self)
             tellProfiles()
+            if opensPalette {
+                // (A new window of ⌘N: nothing shown, its palette open on "+ New Tab", as ⌘T opens it.)
+                opensPalette = false
+                if case .page(let json) = MarginMenuAction.newTab.effect { push(json) }
+                Diagnostics.note("Margin's window \(id): a new window: its palette open")
+            }
             if !chromeCovers.isEmpty { push(chromeJSON) }
             if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
@@ -3266,8 +3279,20 @@ final class MarginWindows {
         NSApp.windowsMenu = menu.items.first { $0.submenu?.identifier?.rawValue == "margin.window-menu" }?.submenu
     }
 
+    // A window that holds its close while its Space's apps are given back (the session's: HostEngine
+    // `releaseGroup`): the extra time that may take; nil: none to give back.
+    var closeHold: ((MarginWindowController) -> TimeInterval?)?
+
+    // A new window the person asked for (⌘N, New Window, the core's `newWindow`): the space of the window it came
+    // from (`from`, else the one in front: the core's window_space.rs), nothing shown, its palette open.
     @discardableResult
-    func open(_ windowOptions: MarginWindowController.Options? = nil) -> MarginWindowController {
+    func openNew(from source: MarginWindowController? = nil) -> MarginWindowController {
+        let from = source ?? front ?? lastKey
+        return open(from: from?.id, palette: true)
+    }
+
+    @discardableResult
+    func open(_ windowOptions: MarginWindowController.Options? = nil, from: Int? = nil, palette: Bool = false) -> MarginWindowController {
         var o = windowOptions ?? MarginWindowController.Options()
         o.harness = o.harness || options.harness
         o.singleSpace = options.singleSpace && !o.harness
@@ -3278,6 +3303,8 @@ final class MarginWindows {
         let controller = MarginWindowController(id: nextId, pages: pages, options: o)
         nextId += 1
         controller.owner = self
+        controller.openedFrom = from
+        controller.opensPalette = palette
         if let corners = hostedCorners { controller.hostedCorners = corners }
         if let bounds = hostedBounds { controller.hostedBounds = bounds }
         controller.window.onPageRectChange = { [weak self, weak controller] rect in
@@ -3286,7 +3313,7 @@ final class MarginWindows {
         }
         controllers.append(controller)
         if !options.harness { pointer.start() }
-        Diagnostics.note("Margin's window \(controller.id) opened (\(controllers.count) open)")
+        Diagnostics.note("Margin's window \(controller.id) opened (\(controllers.count) open)\(from.map { ", from window \($0)" } ?? "")")
         onOpen?(controller)
         controller.load()
         return controller
@@ -3307,7 +3334,7 @@ final class MarginWindows {
     var showSpace: (Int) -> Bool = { _ in false }
     func perform(_ action: MarginMenuAction) {
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
-        if action == .newWindow { open(); return }
+        if action == .newWindow { openNew(); return }
         front?.run(action)
         front?.menuItemRan()
     }

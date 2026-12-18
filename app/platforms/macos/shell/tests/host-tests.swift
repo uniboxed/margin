@@ -3326,6 +3326,96 @@ func hostTests() {
               w.apps[q] != nil && !w.calls.contains("terminate \(q)") && w.spaces(window: no) == [FakeHostWorld.desktop] && w.tiles[s2] == [t2],
               "\(w.calls.suffix(12)) tiles \(w.tiles)")
     }
+    // As many Margin windows as the person opens, each with a group of its own: an app moves from the first window to the
+    // second, the third and back, a tile in one Space at a time, the other windows' members kept where they are.
+    for dock in [false, true] {
+        let (w, e) = groupedWorld(dock: dock)
+        let third = HostTarget.app("test.Editor")
+        w.installed.insert("test.Editor")
+        let extra: [(space: UInt64, tile: UInt64, window: Int)] = [(200, 201, 2), (300, 301, 3)]
+        for x in extra {
+            w.tiles[x.space] = [x.tile]
+            w.tileWindow[x.tile] = x.window
+            w.wins[x.window] = .init(pid: 1, spaces: [x.space])
+            w.theirSpaces.insert(x.space)
+        }
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        let te = window(w, "com.apple.TextEdit"), no = window(w, "com.apple.Notes")
+        let label = dock ? "the Dock's add-tile" : "a companion's pair"
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        // The second window shows TextEdit, then the third window shows it and an app of its own.
+        w.current = 200
+        let second = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 2, marginSpace: 200) }
+        let inSecond = w.spaces(window: te) == [200] && e.hosts[textEdit.id]?.direct?.space == 200
+        w.current = 300
+        let thirdShow = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 3, marginSpace: 300) }
+        let own = hostRun { await e.open(app: third, in: placed(page), marginWindow: 3, marginSpace: 300) }
+        let ed = window(w, "test.Editor")
+        check("three Margin windows (\(label)): an app moves from the first to the second and the third, each window's Space its own members only",
+              second == .shown(textEdit.id, placed: true) && inSecond && thirdShow == .shown(textEdit.id, placed: true)
+              && own == .shown(third.id, placed: true) && w.spaces(window: te) == [300] && w.spaces(window: ed) == [300]
+              && e.hosts[third.id]?.direct?.space == 300 && w.tiles[200] == [201] && w.tiles[300]?.count == 3
+              && e.hosts[notes.id]?.direct?.space == FakeHostWorld.marginSpace && w.spaces(window: no) == [FakeHostWorld.marginSpace]
+              && w.tiles[FakeHostWorld.marginSpace]?.count == 2 && !lines.contains { $0.contains("not taken out of the single Space") } && !w.frozen,
+              "\(String(describing: second)) \(String(describing: thirdShow)) \(String(describing: own)) tiles \(w.tiles) \(lines.filter { $0.contains("host:") }.suffix(12))")
+        // Back in the first window: TextEdit taken back from the third, whose own app stays there.
+        w.current = FakeHostWorld.marginSpace
+        let back = open(e, textEdit)
+        Diagnostics.echo = echo
+        check("three Margin windows (\(label)): back in the first, the app taken back from the third, the third's own app kept a member there",
+              back == .shown(textEdit.id, placed: true) && w.spaces(window: te) == [FakeHostWorld.marginSpace]
+              && e.hosts[third.id]?.direct?.space == 300 && w.tiles[300]?.count == 2 && w.tiles[FakeHostWorld.marginSpace]?.count == 3 && !w.frozen,
+              "\(String(describing: back)) tiles \(w.tiles) \(lines.filter { $0.contains("host:") }.suffix(12))")
+        hostRun { await e.quitAll() }
+        check("three Margin windows (\(label)): Margin's quit gives every member of every window's group back",
+              w.apps.isEmpty && w.tiles[200] == [201] && w.tiles[300] == [301] && w.tiles[FakeHostWorld.marginSpace] == [FakeHostWorld.marginTile] && clean(w),
+              "apps \(w.apps.keys) tiles \(w.tiles) \(w.calls.suffix(12))")
+    }
+    // A Margin window closed with apps parked in its Space (another window hosting): each given back out of its Space
+    // before the window goes, parked on its Desktop (hidden), and taken into the first window's group from there when
+    // it's shown again; the first window's members never touched.
+    for dock in [false, true] {
+        let (w, e) = groupedWorld(dock: dock)
+        let third = HostTarget.app("test.Editor")
+        w.installed.insert("test.Editor")
+        w.tiles[200] = [201]
+        w.tileWindow[201] = 2
+        w.wins[2] = .init(pid: 1, spaces: [200])
+        w.theirSpaces.insert(200)
+        _ = open(e, notes)
+        w.current = 200
+        _ = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 2, marginSpace: 200) }
+        _ = hostRun { await e.open(app: third, in: placed(page), marginWindow: 2, marginSpace: 200) }
+        let te = window(w, "com.apple.TextEdit"), ed = window(w, "test.Editor")
+        let p = pid(w, "com.apple.TextEdit"), q = pid(w, "test.Editor")
+        let label = dock ? "the Dock's add-tile" : "a companion's pair"
+        // The first window shows Notes: the second window's apps parked in its Space.
+        w.current = FakeHostWorld.marginSpace
+        _ = open(e, notes)
+        let before = e.groupMembers(ofMarginWindow: 2)
+        hostRun { await e.releaseGroup(ofMarginWindow: 2) }
+        check("a Margin window closed (\(label)): its apps given back out of its Space and hidden on their Desktop, the first window's member kept",
+              before == 2 && e.groupMembers(ofMarginWindow: 2) == 0 && w.tiles[200] == [201]
+              && w.spaces(window: te) == [FakeHostWorld.desktop] && w.spaces(window: ed) == [FakeHostWorld.desktop]
+              && w.hidden.contains(p) && w.hidden.contains(q) && e.hosts[textEdit.id]?.phase == .parked && e.hosts[third.id]?.phase == .parked
+              && e.hosts[notes.id]?.direct?.space == FakeHostWorld.marginSpace && w.tiles[FakeHostWorld.marginSpace]?.count == 2
+              && !w.calls.contains("terminate \(p)") && !w.frozen,
+              "before \(before) tiles \(w.tiles) te \(String(describing: w.spaces(window: te))) ed \(String(describing: w.spaces(window: ed))) hidden \(w.hidden) \(w.calls.suffix(12))")
+        // The window gone (its Space with it); TextEdit shown in the first window: into its group from its Desktop.
+        w.tiles[200] = nil
+        w.theirSpaces.remove(200)
+        w.wins[2] = nil
+        let shown = open(e, textEdit)
+        check("a Margin window closed (\(label)): an app it held shown in another window joins that window's group",
+              shown == .shown(textEdit.id, placed: true) && w.spaces(window: te) == [FakeHostWorld.marginSpace]
+              && e.hosts[textEdit.id]?.direct?.space == FakeHostWorld.marginSpace && e.hosts[textEdit.id]?.mode == .fullScreen && !w.frozen,
+              "\(String(describing: shown)) tiles \(w.tiles) \(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+        check("a Margin window closed (\(label)): Margin's quit gives everything back", w.apps.isEmpty && clean(w), "apps \(w.apps.keys) \(w.calls.suffix(12))")
+    }
     // (The same kept app placed by process assignment, no single Space: its process let go to its Desktop, never closed.)
     do {
         let (w, e, url) = ordinary()

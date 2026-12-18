@@ -320,7 +320,10 @@ extension Shell {
         let source = LibraryWindowSource(library: library, session: session, profileSource: profiles)
         source.onTheme = { [weak self] name, payload, window in self?.themeAsked(name, payload, window: window) }
         source.onSuggest = { [weak self] fetch in self?.fetchSuggestions(fetch) }
-        source.onNewWindow = { [weak self] in self?.marginWindows?.open() }
+        source.onNewWindow = { [weak self] from in
+            guard let windows = self?.marginWindows else { return }
+            windows.openNew(from: from.flatMap { id in windows.controllers.first { $0.id == id } })
+        }
         source.onBrowserFix = { [weak self] browser, action in self?.browserFix(browser, action) }
         return source
     }
@@ -346,9 +349,23 @@ extension Shell {
         session.options.hostsWindowed = windows.options.hostsWindowed
         // (A Margin window brought in front takes back its item from another one; one closed forgets its card.)
         windows.onKey = { [weak session] id in session?.focused(id) }
-        windows.onClosing = { [weak session] controller, done in
+        windows.onClosing = { [weak self, weak session] controller, done in
             guard let session else { return done() }
-            session.windowClosing(controller, then: done)
+            // (What it shows parked first, then the apps parked in its Space given back out of it: HostEngine
+            // `releaseGroup`.)
+            let number = controller.window.windowNumber
+            session.windowClosing(controller) { [weak self] in
+                guard let host = self?.host, host.groupMembers(ofMarginWindow: number) > 0 else { return done() }
+                Task { @MainActor in
+                    await host.releaseGroup(ofMarginWindow: number)
+                    done()
+                }
+            }
+        }
+        // (Up to 2 s each: a member's return through its spare, or the last one's exit from full screen.)
+        windows.closeHold = { [weak self] controller in
+            let members = self?.host?.groupMembers(ofMarginWindow: controller.window.windowNumber) ?? 0
+            return members > 0 ? 1 + 2 * Double(members) : nil
         }
         windows.onClosed = { [weak session] id, quitting in session?.windowClosed(id, quitting: quitting) }
         session.window = { [weak windows] id in
@@ -525,7 +542,7 @@ extension Shell {
         // (Which window, what its page is told, and when not at all, is the core's: core/session/app_keys.rs.)
         guard let r = hosted?.runKey(command.rawValue, isRepeat: isRepeat) else { return }
         if r["refused"] != nil { return }
-        if r["newWindow"] as? Bool == true { windows.open(); return }
+        if r["newWindow"] as? Bool == true { windows.openNew(from: int(r["window"]).flatMap { id in windows.controllers.first { $0.id == id } }); return }
         guard let id = int(r["window"]), let w = windows.controllers.first(where: { $0.id == id }), let push = r["push"] as? String else { return }
         if command == .palette { Diagnostics.note("the palette's key: sent to Margin's window \(w.id)") }
         w.push(push)
