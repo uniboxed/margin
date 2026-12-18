@@ -3646,6 +3646,29 @@ func hostTests() {
               moves.count >= 2 && exits.count >= 2 && moves[1] < exits[0] && clean(w) && w.apps.isEmpty,
               "took \(w.clock - t0) \(quitCalls)")
     }
+    // Margin's quit with a group of five: every spare's companion made before the first member is moved out (made and
+    // waited for one at a time, fifteen took 2,594 ms on the real Mac 2026-12-18 04:12:01, and the installer's 5 s
+    // wait killed the quit partway); the detaches still one at a time; everything given back.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        let extra = ["test.margin.third", "test.margin.fourth", "test.margin.fifth"]
+        for b in extra { w.installed.insert(b) }
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        for b in extra { _ = open(e, .app(b)) }
+        let ops = e.groupOperations!
+        var madeAt: [Int] = []
+        e.groupOperations = .init(capacity: ops.capacity, position: ops.position, detach: ops.detach, companion: { [unowned w] shell, source in
+            if source == nil { madeAt.append(w.calls.count) }
+            return ops.companion(shell, source)
+        }, identity: ops.identity, hit: ops.hit, dockTile: ops.dockTile)
+        let before = w.calls.count
+        hostRun { await e.quitAll() }
+        let firstMove = w.calls.indices.filter { $0 >= before && w.calls[$0].hasPrefix("moveTile ") }.first ?? Int.max
+        check("Margin's quit with a group of five: the four spares' companions all made before the first member moved out, all given back",
+              madeAt.count >= 4 && madeAt.prefix(4).allSatisfy { $0 <= firstMove } && clean(w) && w.apps.isEmpty,
+              "made at \(madeAt), first move \(firstMove), \(Array(w.calls[before...]).prefix(24))")
+    }
     // At the quit, a member's question state unread once just after its companion closed (Accessibility busy as its Space
     // changed): read again, then out of full screen and given back (the real Mac 2026-12-17 20:36:22: the App Store,
     // Music, Freeform and Warp each left full screen, "question unread").

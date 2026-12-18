@@ -1245,16 +1245,27 @@ final class HostEngine {
         let frozen = holdFreeze()
         defer { releaseFreeze(frozen) }
         var moved: [(host: Host, d: DirectTile, member: FullScreenGroup.Member, spare: UInt64, helper: FullScreenGroup.Companion)] = []
+        // Every leg's companion made at once and their spares waited for together; only the detaches go one at a time.
+        // (Each companion made and its spare waited for in turn, a member took about 175 ms: 15 in 2,594 ms, the real
+        // Mac 2026-12-18 04:12:01. The wait is as long in all as one at a time could take, and ends once all are there.)
+        var made: [(leg: (host: Host, d: DirectTile, member: FullScreenGroup.Member), helper: FullScreenGroup.Companion)] = []
         for leg in legs {
             guard memberIntact(leg.d, leg.host), let helper = ops.companion(leg.d.shell, nil) else { continue }
-            var spare: UInt64 = 0, anchor: UInt64 = 0
-            _ = await wait(options.tileMoveWait, every: options.memberEvery) {
-                guard let places = self.sys.spaces(window: helper.number), places.count == 1, let c = places.first,
-                      c != leg.d.space, let a = self.companionTile(helper, in: c), self.sys.tiles(of: c) == [a] else { return false }
-                spare = c
-                anchor = a
-                return true
+            made.append((leg, helper))
+        }
+        var spares: [Int: (spare: UInt64, anchor: UInt64)] = [:]
+        _ = await wait(options.tileMoveWait * Double(max(1, made.count)), every: options.memberEvery) {
+            for (i, m) in made.enumerated() where spares[i] == nil {
+                guard let places = self.sys.spaces(window: m.helper.number), places.count == 1, let c = places.first,
+                      c != m.leg.d.space, let a = self.companionTile(m.helper, in: c), self.sys.tiles(of: c) == [a] else { continue }
+                spares[i] = (c, a)
             }
+            return spares.count == made.count
+        }
+        let sparesMs = ms(since: t0)
+        for (i, m) in made.enumerated() {
+            let leg = m.leg, helper = m.helper
+            let spare = spares[i]?.spare ?? 0, anchor = spares[i]?.anchor ?? 0
             guard spare != 0, memberIntact(leg.d, leg.host), !asking(leg.host), group.ops.detach(leg.d.tile, spare),
                   await wait(options.tileMoveWait, every: options.memberEvery, {
                       self.sys.tiles(of: spare) == [anchor, leg.d.tile] && group.owns(leg.d.tile, leg.member, in: spare) &&
@@ -1273,7 +1284,7 @@ final class HostEngine {
         }
         saveMarker()
         for m in moved { m.helper.close() }
-        Diagnostics.note("host: quit: \(moved.count) of \(ids.count) group members moved out of Margin's Space in \(ms(since: t0)) ms, their exits asked at once")
+        Diagnostics.note("host: quit: \(moved.count) of \(ids.count) group members moved out of Margin's Space in \(ms(since: t0)) ms (their spares in \(sparesMs) ms), their exits asked at once")
         return moved.map { m in
             Task { await self.finishGroupReturn(m.host, m.d, group, member: m.member, spare: m.spare) }
         }
