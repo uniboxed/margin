@@ -331,6 +331,13 @@ impl Ports for SwiftPorts {
         }
         Self::strings(&self.ask(json!({ "port": "safariProfiles" })), "profiles")
     }
+    fn profiles(&self, browser: &str) -> Vec<String> {
+        if browser == "safari" {
+            return self.safari_profiles();
+        }
+        // (Chrome's and Edge's copies: asked when one of their items is shown, rare, JSON.)
+        Self::strings(&self.ask(json!({ "port": "browserProfiles", "browser": browser })), "profiles")
+    }
     fn link_epoch(&self, profile: &str) -> Option<String> {
         if let Some(c) = self.call {
             return self.text(c, PortKind::LinkEpoch, None, [Some(profile), None, None]);

@@ -9,15 +9,39 @@ import MarginCore
 // What's hosted: an app by its bundle id, or a Safari window (a profile's; nil the default one) in a role
 // (docs/PEEK-SPLIT.md §1): the profile's main window (the item shown, as before), its card (the preview card and Quick Tab) or a
 // split's pane (1...3: a split's web panes of one profile after the first, which uses the main window).
+// Or a Chrome or Edge window (`browserWindow`: the browser's name, `chrome` or `edge`, its copy's profile, and the web
+// item it's that item's own window for: margin-core `HostTarget::BrowserItem`, ids `chrome:<profile>@<item>`; nil: the
+// profile's one window, `chrome:<profile>`), made by its copy as Safari's are, one window per item
+// (decisions/2026-12-18-mac-chromium-hosting.md).
 nonisolated enum HostTarget: Hashable, Sendable {
     case app(String)
     case safariWindow(String?, SafariRole = .main)
+    case browserWindow(String, String, String?)
 
     var id: HostID {
         switch self {
         case .app(let bundle): return HostID(raw: "app:" + bundle)
         case .safariWindow(let profile, let role): return HostID(raw: "safari:" + (profile ?? "") + role.suffix)
+        case .browserWindow(let browser, let profile, let item): return HostID(raw: browser + ":" + profile + (item.map { "@" + $0 } ?? ""))
         }
+    }
+
+    // The Chromium browsers Margin hosts on the Mac, by name: their bundle ids (margin-core session/choice.rs).
+    static let chromiumBundles = ["chrome": "com.google.Chrome", "edge": "com.microsoft.edgemac"]
+    static func isChromium(bundle: String) -> Bool { chromiumBundles.values.contains(bundle) }
+
+    // A window a browser's copy made for Margin (Safari's or Chrome's/Edge's): the copy's profile and the window's role.
+    var copyWindow: (profile: String?, role: SafariRole)? {
+        switch self {
+        case .app: return nil
+        case .safariWindow(let p, let role): return (p, role)
+        case .browserWindow(_, let p, _): return (p, .main)
+        }
+    }
+    // Chrome's or Edge's: its browser's name, its bundle id and the item it's for.
+    var chromium: (browser: String, bundle: String, item: String?)? {
+        guard case .browserWindow(let b, _, let item) = self else { return nil }
+        return (b, Self.chromiumBundles[b] ?? b, item)
     }
 }
 
@@ -49,6 +73,13 @@ nonisolated enum SafariRole: Hashable, Sendable, CustomStringConvertible {
 nonisolated struct HostID: Hashable, Sendable, Codable, CustomStringConvertible {
     let raw: String
     var description: String {
+        // (Chrome's and Edge's: the profile hashed as Safari's, the item, a library id, as it is.)
+        if let colon = raw.firstIndex(of: ":"), case let browser = raw[..<colon], HostTarget.chromiumBundles[String(browser)] != nil {
+            let rest = raw[raw.index(after: colon)...]
+            let at = rest.firstIndex(of: "@") ?? rest.endIndex
+            let profile = rest[..<at]
+            return "\(browser):p\(profile.utf8.reduce(UInt32(5381)) { ($0 &* 33) &+ UInt32($1) } % 10000)" + rest[at...]
+        }
         guard raw.hasPrefix("safari:") else { return raw }
         let (profile, role) = safariParts
         let suffix = role?.suffix ?? ""

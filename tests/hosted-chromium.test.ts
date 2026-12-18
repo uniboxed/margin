@@ -155,52 +155,20 @@ test('hostShow into a marked window: its lone marked new-tab page replaced by th
   assert.deepEqual([...fake.tabs.values()].filter((t) => t.windowId === winId).map((t) => t.url), ['https://item.test/']);
 });
 
-test('Chrome\'s own "Margin full screen" leaves a hosted window alone; elsewhere it follows a window\'s own full screen only where Margin.app draws (Windows\' overlay shell), never in the person\'s own window nor with no app linked', async () => {
+test('a window\'s full screen is the browser\'s or Margin.app\'s alone: the copy never takes a window in or out of it by itself, and the old page requests are gone', async () => {
+  // (Chrome's "Margin full screen" and "only in full screen" predate the hosted design: removed,
+  // decisions/2026-12-18-chromium-old-fullscreen-removed.md.)
   const hosted = await handlers.newWindow({ fullscreen: false, hosted: true }, app);
   const id = hosted!.windowId;
-  fake.windowUpdates.length = 0;
-  // The app puts it in full screen (setWindowState), and the bounds change is heard.
   await handlers.setWindowState({ windowId: id, state: 'fullscreen', land: false });
   fake.windowUpdates.length = 0;
   await fire('wBounds', { ...fake.windows.get(id) });
+  fake.windows.get(1)!.state = 'fullscreen';
+  await fire('wBounds', { ...fake.windows.get(1) });
   await elapse(30, 'a negative check: nothing happens within it');
-  assert.deepEqual(fake.windowUpdates, [], 'no exit and entry of its own in a window the app hosts');
-
-  // A window going full screen (F11) with no app linked, or in the person's own window (`drawn` false: Mac Chrome's,
-  // linked, not hosted): the browser's own full screen, nothing of Margin's (DECISIONS.md "Nothing outside Margin's
-  // windows").
-  const { appLink } = await import('../extension/background/app-link.ts');
-  const drawsWindow = appLink.drawsWindow;
-  try {
-    for (const [what, draws] of [['no app linked', () => false], ['the person\'s own window', (w: number | null | undefined) => w !== 1]] as const) {
-      appLink.drawsWindow = draws;
-      fake.windows.get(1)!.state = 'fullscreen';
-      await fire('wBounds', { ...fake.windows.get(1) });
-      await elapse(30, 'a negative check: nothing happens within it');
-      assert.deepEqual(fake.windowUpdates, [], what);
-      fake.windows.get(1)!.state = 'normal';
-    }
-    // In a window an app draws and doesn't host (Windows' overlay shell, which says nothing of `drawn`): Margin full
-    // screen, as before (out, then in again).
-    appLink.drawsWindow = () => true;
-    fake.windows.get(1)!.state = 'fullscreen';
-    await fire('wBounds', { ...fake.windows.get(1) });
-    await untilOr(() => fake.windowUpdates.length >= 2, { timeout: 500, interval: 10 });
-    const updates: ({ id: number } & Record<string, unknown>)[] = fake.windowUpdates; // (not narrowed by the deepEqual above)
-    assert.deepEqual(updates.map((u) => [u.id, u.state]), [[1, 'normal'], [1, 'fullscreen']]);
-  } finally {
-    appLink.drawsWindow = drawsWindow;
-  }
-});
-
-test('"only in full screen": a hosted window counts as full screen whatever its state; the person\'s normal window doesn\'t', async () => {
-  const hosted = await handlers.newWindow({ fullscreen: false, hosted: true }, app);
-  const id = hosted!.windowId;
-  assert.equal(fake.windows.get(id)!.state, 'normal');
-  assert.deepEqual(await handlers.windowState({}, { tab: { id: 1, windowId: id } } as BrowserMessageSender), { fullscreen: true });
-  fake.windows.set(7, win(7));
-  assert.deepEqual(await handlers.windowState({}, { tab: { id: 1, windowId: 7 } } as BrowserMessageSender), { fullscreen: false });
-  // Closed: not the app's any more.
+  assert.deepEqual(fake.windowUpdates, [], 'no exit and entry of the copy\'s own, hosted or the person\'s');
+  fake.windows.get(1)!.state = 'normal';
+  for (const gone of ['toggleFullscreen', 'windowState']) assert.equal((handlers as Record<string, unknown>)[gone], undefined, gone);
   hostedTabs.windowRemoved(id);
   assert.equal(hostedTabs.isHosted(id), false);
 });

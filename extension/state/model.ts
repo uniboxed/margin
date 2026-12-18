@@ -38,12 +38,6 @@ const DEFAULT_SETTINGS = Object.freeze({
   // Safari: a note when ⌘T seems to open Safari's homepage instead of Margin
   // (extension/engines/webkit/safari/newtab-hint.ts); turned off from the note.
   newTabHint: true,
-  // Chrome: whenever a window goes full screen, Margin full screen instead
-  // (no toolbar; extension/engines/chromium/fullscreen.ts).
-  marginFullscreenAuto: true,
-  // Chrome: Margin only in full screen; in a window that isn't, it stays out
-  // of the way and offers full screen when reached for (content/core.ts).
-  fullscreenOnly: true,
   // Defaults from the build's capabilities (shared/capabilities.ts; loaded
   // before this file in the background). Editable in Settings. Fallback:
   // the Chrome profile's ⌃⌘ + arrows (e.g. in node tests).

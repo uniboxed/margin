@@ -27,11 +27,6 @@ export const capabilities: Capabilities = {
   blockGestures: false,
   // chrome.search.query: Chrome's default engine.
   search: 'browser',
-  // "Margin full screen": full screen with no toolbar at all. In its own
-  // full screen Chrome shows the toolbar for a second on every tab change
-  // (BrowserView::RevealTopContainerIfNeeded); in full screen an extension
-  // starts it shows none (fullscreen.ts, here).
-  marginFullscreen: true,
   // Chrome's service worker opens WebSockets fine: no socket guard.
   socketInWorker: true,
   socketGuard: false,

@@ -607,14 +607,23 @@ fn the_browser_made_ready_its_four_steps() {
     // An unsupported setting: Safari, said in the log only.
     let (s, world, _) = session();
     world.out_of_sight.set(true);
-    pump(&s, &world, prepare(&s, json!("chrome")), 10, &mut usual);
+    pump(&s, &world, prepare(&s, json!("brave")), 10, &mut usual);
     assert!(
         world
             .lines
             .borrow()
             .iter()
-            .any(|l| l.text == "hosted: the default browser setting (chrome) isn't supported yet: Safari")
+            .any(|l| l.text == "hosted: the default browser setting (brave) isn't supported yet: Safari")
     );
+    // Chrome or Edge: nothing made ready out of sight (its first item's show starts it), nothing asked of Safari.
+    for name in ["chrome", "edge"] {
+        let (s, world, _) = session();
+        world.out_of_sight.set(true);
+        let seen = pump(&s, &world, prepare(&s, json!(name)), 10, &mut usual);
+        assert_eq!(kinds(&seen), ["reply"], "{name}: nothing started, nothing asked");
+        assert_eq!(s.done(), [format!("browser not prepared: {name} starts at its first web item's show")]);
+        assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+    }
     // Not possible out of sight, no window in time, not started: not prepared, said, over.
     for (why, out_of_sight, full, started) in [
         ("no Margin window in full screen with its page area within 0 s", true, false, true),

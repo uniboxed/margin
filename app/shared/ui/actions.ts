@@ -234,7 +234,7 @@ export const MENUS = Object.freeze(['add', 'space', 'profile', 'preview']);
 // The Library's rail (`library.section`), as ui/view-model.ts LIBRARY_SECTIONS lists them.
 export const LIBRARY_SECTION_IDS: readonly string[] = Object.freeze(['routing', 'media', 'downloads', 'easels', 'spaces', 'boosts', 'archive']);
 // The Settings page's categories (`settings.category`), as ui/settings-form.ts SETTINGS_CATEGORIES lists them.
-export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'themes', 'tabs', 'browsing', 'apps', 'keyboard']);
+export const SETTINGS_CATEGORY_IDS: readonly string[] = Object.freeze(['appearance', 'themes', 'tabs', 'browsing', 'apps', 'browser', 'keyboard']);
 
 // An id as the state holds it: a tab id is a safe integer (the browser's),
 // other ids are short strings of letters, digits, '-', '_' and ':'.
@@ -473,8 +473,7 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // |                    |                   | the browser's)                |                                         |
 // | window.close       | none              | host (the app's window)       |                                         |
 // | window.minimise    | none              | host (the app's window)       |                                         |
-// | window.fullscreen  | none              | toggleFullscreen where the    | { windowId }; else host                 |
-// |                    |                   | browser has Margin full screen|                                         |
+// | window.fullscreen  | none              | host (the app's window)       |                                         |
 // | settings.open      | none              | openLauncher                  | { windowId }                            |
 // | notice.run         | notice item id    | local: the host's (the notice's button), then it closes |              |
 // | notice.close       | none              | local                         |                                         |
@@ -536,11 +535,11 @@ function splitItemOf(action: any, state: Record<string, any> | null, windowId: n
  * What a checked action becomes (`checkAction` first: this trusts its
  * argument). `state`: the host's state (as read from storage, as the view model takes it: its settings may be only
  * some of them); `ui`: the UI's own (its window, the
- * sidebar); `platform`: the host's (whether the browser has Margin full
- * screen); `row`: for palette.run, the palette item its row id names
+ * sidebar); `platform`: the host's (none of it read now: Chrome's Margin full screen went with the hosted design);
+ * `row`: for palette.run, the palette item its row id names
  * (ui/view-model.ts paletteItems), with its `action`.
  * */
-export function requestFor(name: string, arg: any, { state, ui, platform, row, way = 'plain' }: { state: (Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any>) | null, ui: { windowId?: number | null, sidebar?: string | null, tabId?: number | string | null }, platform?: { marginFullscreen?: boolean }, row?: any, way?: PaletteWay }): ActionRequest {
+export function requestFor(name: string, arg: any, { state, ui, row, way = 'plain' }: { state: (Omit<Partial<State>, 'settings'> & { settings?: Partial<State['settings']> } & Record<string, any>) | null, ui: { windowId?: number | null, sidebar?: string | null, tabId?: number | string | null }, platform?: unknown, row?: any, way?: PaletteWay }): ActionRequest {
   const windowId = ui.windowId ?? undefined;
   const show = ui.sidebar === 'peek' ? { show: true } : {};
   const send = (type: string, payload: Record<string, any>): ActionRequest => ({ kind: 'send', type, payload });
@@ -601,10 +600,8 @@ export function requestFor(name: string, arg: any, { state, ui, platform, row, w
     case 'nav.back': case 'nav.forward': case 'nav.reload':
       return { kind: 'host', name, fallback: { type: NAV[name], payload: { windowId } } };
     case 'window.new': return send('newWindow', { windowId, fromWindowId: windowId });
-    case 'window.close': case 'window.minimise':
+    case 'window.close': case 'window.minimise': case 'window.fullscreen':
       return { kind: 'host', name };
-    case 'window.fullscreen':
-      return platform?.marginFullscreen ? send('toggleFullscreen', { windowId }) : { kind: 'host', name };
     case 'palette.run': {
       const action = row?.action;
       if (!action) return { kind: 'none', reason: 'palette.run: no such row' };

@@ -173,8 +173,6 @@ export interface Settings {
   blockGestures: boolean;
   pullToRefresh: boolean;
   swipeNavigation: boolean;
-  marginFullscreenAuto: boolean;
-  fullscreenOnly: boolean;
   shortcuts: Shortcuts;
   /** Margin.app's own keys by Settings field (shared/app-keys.ts): a combination, '' off; absent: the default */
   appKeys?: Record<string, string>;

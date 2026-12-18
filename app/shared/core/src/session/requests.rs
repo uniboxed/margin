@@ -570,11 +570,19 @@ impl Core {
                 let p = if browser == "safari" {
                     self.profile_fallback(&self.resolve(profile.as_deref()), self.space_of_item(item).as_deref()).await
                 } else {
-                    let Some(p) = profile.filter(|p| !p.is_empty()) else {
-                        return self.note(format!("{item}: no {browser} profile"));
+                    // (None named, where any profile does: the copy linked or started, linked already.)
+                    let (p, linked) = match profile.filter(|p| !p.is_empty()) {
+                        Some(p) => (p, false),
+                        None if self.options.borrow().any_browser_profile => {
+                            match self.any_browser_profile(&browser, self.space_of_item(item).as_deref()).await {
+                                Some(p) => (p, true),
+                                None => return,
+                            }
+                        }
+                        None => return self.note(format!("{item}: no {browser} profile")),
                     };
                     self.edit(Field::SafariWindows, |s| s.web_browsers.insert(p.clone(), browser.clone()));
-                    if !self.browser_linked(&p, &browser, self.space_of_item(item).as_deref()).await {
+                    if !linked && !self.browser_linked(&p, &browser, self.space_of_item(item).as_deref()).await {
                         return;
                     }
                     p

@@ -56,3 +56,12 @@ Things to revisit. Remove an item once it's done.
   the Desktop made current while a profile's window was still being opened, the open failed after 13.6 s ("2 new
   Safari windows within 12 s, none told apart by the copy's bounds": a woken window and the asked one) and its window
   showed on the Desktop for ~80 ms as its copy closed it. Seen only with the Space changed in the middle of an open.
+- **Chrome and Edge on the Mac, on the real screen** (decisions/2026-12-18-mac-chromium-hosting.md): checked with
+  stand-ins only. TESTING.md "Chrome and Edge hosted on the Mac (2026-12-18)" lists what to run: the toolbar never
+  seen (a new item, a switch, the pointer at the screen's top edge, a link opening a new window), navigation, keys.
+- **A Chrome or Edge the person opened** (decisions/2026-12-18-mac-chromium-hosting.md): its show fails "already open
+  outside Margin" and Settings › Browser offers Quit. Safari's restart question (margin-core session/restart.rs)
+  could cover them too: Restart Chrome, Margin starting it again with no window of its own.
+- **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): spaces name none, so every
+  Chrome item opens in the first copy linked. Windows learns each copy's folder (host/browser_start.rs); the Mac could
+  too, and the space editor could offer the browser's profiles.

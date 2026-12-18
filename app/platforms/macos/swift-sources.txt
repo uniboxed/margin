@@ -5,3 +5,4 @@
 app/platforms/macos/shell
 app/platforms/macos/private
 app/engines/webkit/safari
+app/engines/chromium/mac

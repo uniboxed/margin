@@ -101,7 +101,7 @@ final class DataSetWindowSource {
             readDefaultBrowser()
             if defaultBrowser != nil, active == nil {
                 active = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-                    MainActor.assumeIsolated { self?.readDefaultBrowser() }
+                    MainActor.assumeIsolated { self?.readDefaultBrowser(); self?.readBrowserSetup() }
                 }
             }
         }
@@ -112,6 +112,19 @@ final class DataSetWindowSource {
         let now = defaultBrowser?.read()
         guard now != isDefaultBrowser else { return }
         isDefaultBrowser = now
+        edits += 1
+        onChange?()
+    }
+
+    // Settings › Browser's facts (Shell.browserSetup; nil: not said, a test's), read again when Margin comes in front, a
+    // copy of Chrome's or Edge's links or goes, and after a fix; the browser chosen there (Shell.chooseBrowser).
+    var browserSetup: (() -> JSONObject)? { didSet { readBrowserSetup() } }
+    var chooseBrowser: ((String) -> Bool)?
+    private var browserSetupNow: JSONObject?
+    func readBrowserSetup() {
+        let now = browserSetup?()
+        guard (now as NSDictionary?) != (browserSetupNow as NSDictionary?) else { return }
+        browserSetupNow = now
         edits += 1
         onChange?()
     }
@@ -172,6 +185,7 @@ final class DataSetWindowSource {
         var out: JSONObject = [:]
         if let on = isDefaultBrowser { out["defaultBrowser"] = on }
         if let jit = pageJIT() { out[OverlayJIT.stateKey] = jit }
+        if let setup = browserSetupNow { out["browserSetup"] = setup }
         return out
     }
 
@@ -196,6 +210,10 @@ final class DataSetWindowSource {
             if let on = patch.removeValue(forKey: "defaultBrowser") as? Bool, let defaultBrowser {
                 Diagnostics.note("default browser: \(on ? "Margin" : "Safari") asked to be macOS's default browser")
                 defaultBrowser.set(on) { [weak self] in self?.readDefaultBrowser() }
+            }
+            // (The browser web pages open in: the app's own defaults, never the library's set: Settings › Browser.)
+            if let id = patch.removeValue(forKey: "webBrowser") as? String, let chooseBrowser {
+                if chooseBrowser(id) { browserSetupNow = nil; readBrowserSetup() }
             }
             payload["patch"] = patch
         }

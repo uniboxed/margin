@@ -351,6 +351,12 @@ impl Core {
         if answer.get("linked").and_then(Value::as_bool) == Some(true) {
             return true;
         }
+        self.not_linked(browser, &answer, space);
+        false
+    }
+
+    /// A browser's copy not linked nor started (the waker's answer): the person told why in Margin's window.
+    fn not_linked(&self, browser: &str, answer: &Value, space: Option<&str>) {
         let why = answer.get("why").and_then(Value::as_str).unwrap_or("");
         let kind = if why == "profile" { "browser-profile" } else { "browser-start" };
         self.note(format!("{browser}: a space's profile not linked nor started: {kind} said"));
@@ -366,7 +372,24 @@ impl Core {
             let note = json!({ "type": "hostNote", "kind": kind, "browser": browser_name(browser), "space": space });
             self.ports.push(w, &note.to_string());
         }
-        false
+    }
+
+    /// The copy a Chrome or Edge web item with no profile opens in (`Options::any_browser_profile`): its browser's first
+    /// copy linked (by its id's bytes), else the one the waker's start links (`ensureLinked { profile: "", browser }`,
+    /// its answer's `profile`). None: the person told why, as `browser_linked` tells it.
+    pub(crate) async fn any_browser_profile(&self, browser: &str, space: Option<&str>) -> Option<String> {
+        if let Some(p) = self.ports.profiles(browser).into_iter().min() {
+            return Some(p);
+        }
+        let answer = self.waker("ensureLinked", json!({ "profile": "", "browser": browser })).await;
+        let p = answer.get("profile").and_then(Value::as_str).filter(|p| !p.is_empty());
+        if answer.get("linked").and_then(Value::as_bool) == Some(true)
+            && let Some(p) = p
+        {
+            return Some(p.to_string());
+        }
+        self.not_linked(browser, &answer, space);
+        None
     }
 
     /// A profile's copy linked, woken through Safari's menu if it has no window (the Mac's SafariWaker).

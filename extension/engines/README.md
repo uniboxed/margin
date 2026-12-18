@@ -13,14 +13,14 @@ Each engine's folder has:
 | File | What it holds |
 |---|---|
 | `manifest.json` | its manifest changes: they replace top-level keys of `extension/manifest.json`, except `add_permissions`, appended to the shared list (`scripts/build.ts`, `MANIFESTS`) |
-| `capabilities.ts` | what its browser can do (fetch site icons, sleep tabs by closing or discarding, Margin full screen, the link's socket guard, default shortcuts…) |
+| `capabilities.ts` | what its browser can do (fetch site icons, sleep tabs by closing or discarding, the link's socket guard, default shortcuts…) |
 | `engine.ts` | its own modules, for shared code to call; `null` for what another engine has |
 | `tests/` | its own unit tests (`npm test` runs `extension/engines/**/tests/*.test.ts`) |
 
 | Engine | Its own modules | Build |
 |---|---|---|
 | `webkit/safari/` | `onboarding.ts` (the set-up window's messages to Margin.app), `newtab-hint.ts` (the note when ⌘T no longer reaches Margin). Its manifest: the background as a page, native messaging, its commands | `dist/webkit/` |
-| `chromium/` | `fullscreen.ts` (Margin full screen). Its manifest: the service worker, `search` (`chrome.search.query`), `nativeMessaging`, and the fixed `key` that gives Margin its extension ID. Edge tells itself apart by its user agent (`capabilities.ts`) | `dist/chromium/` (Chrome, Edge and every other Chromium browser) |
+| `chromium/` | none yet (its "Margin full screen", `fullscreen.ts`, went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md). Its manifest: the service worker, `search` (`chrome.search.query`), `nativeMessaging`, and the fixed `key` that gives Margin its extension ID. Edge tells itself apart by its user agent (`capabilities.ts`) | `dist/chromium/` (Chrome, Edge and every other Chromium browser) |
 
 **Only this folder may ask which engine or browser this is**; shared code asks what the browser can do (`extension/shared/capabilities.ts`).
 

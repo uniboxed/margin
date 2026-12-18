@@ -498,6 +498,10 @@ pub struct Options {
     /// tab strip (a band of 29 DIPs, not a normal window's 80: the covered route's strip smaller), found by their
     /// bounds and title (the platform's strict evidence: their title is the page's, never Margin's mark).
     pub item_popups: bool,
+    /// A Chrome or Edge web item with no profile (its space names none: the Mac, where Settings picks the browser, not
+    /// its profile) opens in its browser's first copy linked, else in the copy its start links (the waker's
+    /// `ensureLinked { profile: "", browser }` answering its `profile`). Off (Windows): said, as before ("no … profile").
+    pub any_browser_profile: bool,
     /// The platform can open another Margin window (the Mac's ⌘N): the command bar's New Window (library/commands.rs)
     /// runs; Windows has one Margin window yet, so it's greyed there.
     pub new_windows: bool,
@@ -527,6 +531,7 @@ impl Default for Options {
             browsers: vec!["safari".into()],
             item_windows: Vec::new(),
             item_popups: false,
+            any_browser_profile: false,
             new_windows: true,
         }
     }
@@ -566,6 +571,7 @@ impl Options {
                 .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect())
                 .unwrap_or_else(|| was.item_windows.clone()),
             item_popups: v.get("itemWindowType").and_then(Value::as_str).map_or(was.item_popups, |t| t == "popup"),
+            any_browser_profile: b("anyBrowserProfile", was.any_browser_profile),
             new_windows: b("newWindows", was.new_windows),
         }
     }

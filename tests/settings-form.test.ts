@@ -5,7 +5,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { settingsFields, saveField, runField, shortcutTaken, wokeText, SHORTCUT_HELP, SETTINGS_CATEGORIES, SETTINGS_CATEGORY_IDS, categoryOf, categoryNamed, fieldsIn, type SettingsField } from '../app/shared/ui/settings-form.ts';
+import { settingsFields, saveField, runField, shortcutTaken, wokeText, SHORTCUT_HELP, SETTINGS_CATEGORIES, SETTINGS_CATEGORY_IDS, categoryOf, categoryNamed, fieldsIn, browserFixOf, browserList, BROWSER_NEEDS, type SettingsField } from '../app/shared/ui/settings-form.ts';
+import { settingsCategoriesOffered } from '../app/shared/ui/view-model.ts';
 import type { CleanElement, CleanNode } from '../app/shared/ui/sanitize.ts';
 import type { UiState } from '../app/shared/ui/view-model.ts';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
@@ -17,10 +18,10 @@ import { wrap } from './theme/payloads.ts';
 // The core's shortcut defaults for the Mac, as its hello says them (tests/fixtures/shortcut-defaults.json; Windows':
 // tests/shortcut-defaults.test.ts).
 const MAC_KEYS = JSON.parse(readFileSync(new URL('./fixtures/shortcut-defaults.json', import.meta.url), 'utf8')).mac;
-const SAFARI = { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', marginFullscreen: false, shortcuts: MAC_KEYS };
+const SAFARI = { sleepTabs: 'close', blockGestures: true, newTabHint: true, search: 'app', shortcuts: MAC_KEYS };
 // A browser whose sleeping tabs stay open, discarded (Chrome, Edge: Phase 5's), with Safari's other features.
 const DISCARDS = { ...SAFARI, sleepTabs: 'discard' };
-const CHROME = { sleepTabs: false, blockGestures: false, newTabHint: false, search: 'browser', marginFullscreen: true, shortcuts: MAC_KEYS };
+const CHROME = { sleepTabs: false, blockGestures: false, newTabHint: false, search: 'browser', shortcuts: MAC_KEYS };
 // A setting saved (each valid value the tests give saves one).
 type Saved = { type: 'updateSettings', payload: { patch: Record<string, any> } };
 const byId = (fields: SettingsField[]) => Object.fromEntries(fields.map((f) => [f.id, f]));
@@ -52,9 +53,10 @@ test('Settings covers today\'s form: theme, search engine, archive, sleep, never
   assert.ok(discards.wakeAll?.isButton, 'Wake all where they\'re discarded');
   // Gone from the form: keep-ready, the warm-up, the switch log.
   for (const id of ['keepLeftTabReadyMinutes', 'warmUpTabs', 'switchLog']) assert.ok(!(id in f), id);
-  // Chrome: its full-screen pair; no sleeping tabs, gestures or ⌘T hint.
+  // Chrome: no sleeping tabs, gestures or ⌘T hint; and no full-screen pair any more (Margin full screen and "only in
+  // full screen" went with the hosted design: decisions/2026-12-18-chromium-old-fullscreen-removed.md).
   const chrome = byId(settingsFields({}, CHROME));
-  assert.ok(chrome.marginFullscreenAuto?.isToggle && chrome.fullscreenOnly?.isToggle);
+  for (const id of ['marginFullscreenAuto', 'fullscreenOnly']) assert.ok(!(id in chrome), id);
   for (const id of ['sleepAfterHours', 'neverSleepSites', 'wakeAll', 'blockGestures', 'newTabHint']) assert.ok(!(id in chrome), id);
   assert.match(chrome.engine.label, /Chrome’s search engine/);
   // Gestures off: swipe and pull can't be changed.
@@ -139,19 +141,19 @@ test('Settings in the view model: on Margin\'s own pages, while open; its button
 
 test('the Settings page\'s categories (Tirth, 2026-11-20): Appearance, Tabs, Browsing, Keyboard; every field in one, in the form\'s order', () => {
   assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.id), [...SETTINGS_CATEGORY_IDS], 'the action\'s ids (ui/actions.ts) are the categories\'');
-  assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.label), ['Appearance', 'Themes', 'Tabs', 'Browsing', 'Apps', 'Keyboard'], 'Themes (the theme store) and Apps only where Margin.app offers them: the view model leaves them out elsewhere');
+  assert.deepEqual(SETTINGS_CATEGORIES.map((c) => c.label), ['Appearance', 'Themes', 'Tabs', 'Browsing', 'Apps', 'Browser', 'Keyboard'], 'Themes (the theme store), Apps and Browser only where Margin.app offers them: the view model leaves them out elsewhere');
   const theme = { id: 'arcadia', name: 'Arcadia', settings: { sidebarWidth: { type: 'number', label: 'Sidebar width', default: 260, min: 160, max: 500 } } };
-  const all = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, marginFullscreen: true, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] }, { theme });
+  const all = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0' }] }, { theme });
   const ids = (category: Parameters<typeof fieldsIn>[1]) => fieldsIn(all, category).map((f) => f.id);
   assert.deepEqual(ids('appearance'), ['theme', 'themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', 'userTheme:mine', 'removeTheme:mine', 'sidebarSide', 'instantHighlights', 'pickerFeedback'], 'no sidebar width (its edge sets it), and no group for a theme with nothing else');
   // A theme loaded unpacked (docs/THEME-STORE.md §1): said so, with Unlink before Remove.
-  const linked = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, marginFullscreen: true, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0', linked: true }] }, { theme });
+  const linked = settingsFields({ theme: 'arcadia' }, { ...DISCARDS, importThemes: true, userThemes: [{ id: 'mine', name: 'Mine', version: '1.0.0', linked: true }] }, { theme });
   const appearance = fieldsIn(linked, 'appearance');
   assert.deepEqual(appearance.map((f) => f.id).filter((id) => /Theme|theme(Import|Link)/.test(id)), ['themeImport', 'themeImportAbout', 'themeLink', 'themeLinkAbout', 'userTheme:mine', 'unlinkTheme:mine', 'removeTheme:mine']);
   assert.match(appearance.find((f) => f.id === 'userTheme:mine')!.label, / · linked to its folder$/);
   assert.equal(appearance.find((f) => f.id === 'unlinkTheme:mine')!.label, 'Unlink “Mine”');
   assert.deepEqual(ids('tabs'), ['favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll']);
-  assert.deepEqual(ids('browsing'), ['engine', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'autoPeekPins', 'newTabHint']);
+  assert.deepEqual(ids('browsing'), ['engine', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'frameWhenHidden', 'autoPeekPins', 'newTabHint']);
   assert.deepEqual(ids('keyboard'), ['sidebarShortcut', 'nextTab', 'prevTab', 'nextSpace', 'prevSpace', 'appShortcuts', 'focusAddress', 'copyUrl', 'togglePin', 'reopenArchived', 'littleArc', 'addSplit', 'spaceDigits', 'itemDigits', 'paneFocus', 'paneMove', 'resetShortcuts'], 'its own heading goes: the page says Keyboard');
   const shown = new Set(SETTINGS_CATEGORY_IDS.flatMap((c) => fieldsIn(all, c as any).map((f) => f.id)));
   assert.deepEqual(all.map((f) => f.id).filter((id) => !shown.has(id)), ['shortcuts'], 'no field lost');
@@ -423,4 +425,75 @@ test('page toolbar is an app-wide appearance preference, off by default', () => 
   assert.equal(field({ pageToolbar: true })?.checked, true);
   assert.deepEqual(saveField(field(), true, {}), { type: 'updateSettings', payload: { patch: { pageToolbar: true } } });
   assert.equal(saveField(field(), 'true', {}), null);
+});
+
+// Settings › Browser (Margin.app on the Mac: decisions/2026-12-18-browser-settings.md).
+const SETUP = {
+  chosen: 'chrome',
+  browsers: [
+    { id: 'safari', name: 'Safari', short: 'Safari', installed: true },
+    { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, running: true, outside: true, linked: false, extension: 'off', profiles: 0, hostFile: 'missing', toolbar: 'shown' },
+    { id: 'edge', name: 'Microsoft Edge', short: 'Edge', installed: false },
+  ],
+};
+
+test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its own category, the choice and each browser\'s needs', () => {
+  const mac = { ...SAFARI, browserChoice: true };
+  assert.deepEqual(settingsCategoriesOffered({ browserChoice: true }).map((c) => c.id), ['appearance', 'tabs', 'browsing', 'browser', 'keyboard']);
+  assert.ok(!settingsCategoriesOffered(SAFARI).some((c) => c.id === 'browser'), 'not in a browser\'s overlay, nor on Windows');
+  assert.deepEqual(fieldsIn(settingsFields({ browserSetup: SETUP }, SAFARI), 'browser'), [], 'no feature: nothing');
+  assert.deepEqual(fieldsIn(settingsFields({}, mac), 'browser'), [], 'nothing said by the app yet: nothing');
+  const all = settingsFields({ browserSetup: SETUP }, mac);
+  const fields = fieldsIn(all, 'browser');
+  assert.deepEqual(fields.map((f) => f.id), [
+    'webBrowser',
+    'browserGroup:chrome',
+    'browserNeed:chrome:installed',
+    'browserNeed:chrome:hostFile', 'browserFix:chrome:register',
+    'browserNeed:chrome:extension', 'browserFix:chrome:extensions',
+    'browserNeed:chrome:toolbar',
+    'browserNeed:chrome:outside', 'browserFix:chrome:quit',
+    'browserNeed:chrome:linked',
+  ], 'Safari needs nothing more than being there; Edge isn\'t installed and isn\'t chosen');
+  const f = byId(fields);
+  assert.equal(f.webBrowser.value, 'chrome');
+  assert.deepEqual(f.webBrowser.options.map((o) => [o.id, o.label, o.selected]), [['safari', 'Safari', false], ['chrome', 'Google Chrome', true], ['edge', 'Microsoft Edge (not installed)', false]]);
+  assert.match(f['browserNeed:chrome:installed'].label, /^✓ Google Chrome is installed\.$/);
+  assert.match(f['browserNeed:chrome:extension'].label, /^✗ Margin is added to Chrome but turned off/);
+  assert.match(f['browserNeed:chrome:toolbar'].label, /Always Show Toolbar in Full Screen/);
+  assert.match(f['browserNeed:chrome:outside'].label, /^✗ Chrome is open outside Margin\./);
+  assert.match(f['browserNeed:chrome:linked'].label, /isn’t linked/);
+  assert.equal(f['browserFix:chrome:quit'].label, 'Quit Chrome');
+  assert.equal(f['browserFix:chrome:register'].label, 'Register Margin.app with Chrome');
+  // Everything met: no buttons, every row a check.
+  const ready = { chosen: 'chrome', browsers: [{ ...SETUP.browsers[1], outside: false, linked: true, extension: 'on', profiles: 1, hostFile: 'ok', toolbar: 'hidden' }] };
+  const done = fieldsIn(settingsFields({ browserSetup: ready }, mac), 'browser');
+  assert.ok(done.every((x) => !x.isButton), done.map((x) => x.id).join());
+  assert.ok(done.filter((x) => x.id.startsWith('browserNeed:')).every((x) => x.label.startsWith('✓ ')));
+  // What a button asks; anything else isn't one.
+  assert.deepEqual(browserFixOf('browserFix:chrome:extensions'), { browser: 'chrome', action: 'extensions' });
+  for (const bad of ['browserFix:chrome:rm', 'browserFix::quit', 'browserFix:Chrome:quit', 'wakeAll']) assert.equal(browserFixOf(bad), null, bad);
+  // A table: each need says whether it applies, from what the browser said.
+  assert.deepEqual(BROWSER_NEEDS.map((n) => n.id), ['installed', 'hostFile', 'extension', 'toolbar', 'outside', 'linked']);
+});
+
+test('Settings › Browser: only an installed browser is chosen; what Margin.app says is checked, never trusted as it came', () => {
+  const mac = { ...SAFARI, browserChoice: true };
+  const choice = byId(settingsFields({ browserSetup: SETUP }, mac)).webBrowser;
+  assert.deepEqual((saveField(choice, 'safari', { browserSetup: SETUP }) as Saved).payload.patch, { webBrowser: 'safari' });
+  assert.equal(saveField(choice, 'edge', { browserSetup: SETUP }), null, 'not installed');
+  assert.equal(saveField(choice, 'chrome', { browserSetup: SETUP }), null, 'the one chosen already');
+  assert.equal(saveField(choice, 'brave', { browserSetup: SETUP }), null, 'not one Margin hosts');
+  assert.equal(categoryOf('webBrowser'), 'browser');
+  // Its facts: only the kinds they should have; ids Margin's own, each once.
+  const list = browserList({ browsers: [
+    { id: 'chrome', name: 'Google Chrome', installed: true, extension: 'maybe', hostFile: 'ok', toolbar: 1, outside: 'yes', profiles: -1 },
+    { id: 'chrome', name: 'again', installed: true },
+    { id: '<b>', name: 'x', installed: true },
+    null, 'edge',
+  ] });
+  assert.deepEqual(list, [{ id: 'chrome', name: 'Google Chrome', installed: true, hostFile: 'ok' }]);
+  assert.deepEqual(browserList(null), []);
+  // A chosen browser it doesn't name: the first it names.
+  assert.equal(byId(settingsFields({ browserSetup: { ...SETUP, chosen: 'opera' } }, mac)).webBrowser.value, 'safari');
 });

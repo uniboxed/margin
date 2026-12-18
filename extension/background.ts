@@ -202,11 +202,6 @@ api.windows?.onFocusChanged?.addListener(owned((windowId) => {
     if (tab && !settling.has(windowId)) checkAfterSwitch(windowId, tab.id);
   }, () => {});
 }));
-// Chrome: a window going full screen becomes Margin full screen, except a window Margin.app hosts: its state is the
-// app's (it puts it in full screen itself; an exit and an entry here would fight it: docs/HOSTED-WINDOWS-CHROMIUM.md).
-const { fullscreen } = engine;
-// Not in a window the app draws nothing over, nor with no app linked (app-link.ts marginWindow): the browser's own.
-if (fullscreen) api.windows?.onBoundsChanged?.addListener(owned((win) => (win.id == null || hostedTabs.isHosted(win.id) || !marginWindow(win.id) ? undefined : fullscreen.followFullscreen(win.id))));
 
 // sendResponse + `return true` works in both Safari and Chrome (Chrome
 // ignores promises returned from onMessage listeners).

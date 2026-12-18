@@ -12,7 +12,7 @@ import { pickTransition } from '../space-transitions.ts';
 import { spaceThemesOn } from '../space-theme.ts';
 import { motionSummary } from '../theme-motion.ts';
 import type { Rt } from '../runtime.ts';
-import { saveField, saveThemeField, runField, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
+import { saveField, saveThemeField, runField, browserFixOf, removePrompt, storePrompt, shortcutTaken, wokeText, forgotText, clearHistoryPrompt, SHORTCUT_HELP, UNLINK_PREFIX, STORE_TRY } from '../settings-form.ts';
 import * as shortcuts from '../../../../extension/shared/shortcuts.ts';
 import { appKeyValue, isAppKey } from '../../../../extension/shared/app-keys.ts';
 
@@ -210,6 +210,13 @@ export function installSettings(rt: SettingsHost) {
         const chosen = (rt.host.getState()?.settings as { spaceTransition?: unknown } | undefined)?.spaceTransition;
         void Promise.resolve(rt.host.previewTransition?.(pickTransition(chosen, null))).then((shown) => status('previewTransition', shown === false ? 'Margin couldn’t show it now. Try again with its window in front.' : ''));
         return true;
+      }
+      // Settings › Browser's fixes (Margin.app on the Mac): what it did shows as the rows are read again.
+      const fix = f ? browserFixOf(id) : null;
+      if (fix) {
+        const done = rt.host.perform?.('browser.fix', fix) === true;
+        status(id, done ? (fix.action === 'quit' ? 'Asked it to quit…' : fix.action === 'register' ? 'Registering…' : 'Opened.') : 'Margin couldn’t do it here.');
+        return done;
       }
       // Clear history… (Margin.app): which range, asked in Margin's prompt; cleared on its answer (ui/host-app.ts).
       if (id === 'clearHistory' && f && rt.host.clearHistory) { rt.setUi({ prompt: clearHistoryPrompt() }); return true; }

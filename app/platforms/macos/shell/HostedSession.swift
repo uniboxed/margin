@@ -299,10 +299,9 @@ extension HostedEngine {
 
 extension HostEngine: HostedEngine {}
 
-// The browser web items open in (UserDefaults `MarginDefaultBrowser`, decided by Tirth 2026-11-16, default "safari"),
-// by the setting's value: the core's table (session/choice.rs `default_browser`). Only Safari is hosted now: Chrome
-// and Edge join it (and the show's browser check) when they are, with no change to the flow. An unsupported value:
-// Safari, said.
+// The browser web items open in (UserDefaults `MarginDefaultBrowser`, decided by Tirth 2026-11-16, default "safari";
+// Settings › Browser sets it), by the setting's value: the core's table (session/choice.rs `default_browser`): Safari,
+// Chrome or Edge. An unsupported value: Safari, said.
 enum DefaultBrowser {
     static let key = "MarginDefaultBrowser"
     static func resolve(_ value: String?) -> (name: String, bundleId: String) {
@@ -495,6 +494,12 @@ protocol HostedLinks: AnyObject {
     // How long that profile's copy has been slow (the link's `slow`: its oldest request not acked, in seconds), nil: it
     // isn't, or it's not linked. The session's feedback only.
     func slow(of profile: String) -> Double?
+    // Chrome's or Edge's copies linked now (`chrome`, `edge`): their profiles (their own ids).
+    func browserProfiles(_ browser: String) -> [String]
+}
+
+extension HostedLinks {
+    func browserProfiles(_ browser: String) -> [String] { browser == "safari" ? safariProfiles() : [] }
 }
 
 final class HostedSession {
@@ -523,6 +528,12 @@ final class HostedSession {
         var cycleHold = 0.35 // ...an app not running yet held this long before it's started: one only passed over is never started
         var paneIdle = 900.0 // (docs/PEEK-SPLIT.md §4) a split's pane window of a profile unused this long: closed
         var quitWait: Double? // the engine's own (HostEngine.Options.quitWait), set as they're joined: at quit, a copy's request it waits for no longer
+        // (decisions/2026-12-18-mac-chromium-hosting.md) Chrome's and Edge's web items hosted too, each in a window of its
+        // own (margin-core `Options::browsers`, `item_windows`), in the browser's first copy linked when their space
+        // names no profile (`any_browser_profile`); a browser Margin starts for them: its copy waited for this long.
+        var browsers = ["safari", "chrome", "edge"]
+        var itemWindows = ["chrome", "edge"]
+        var browserLinkWait = 30.0
     }
 
     // Where an item's page is: its host, and for a web item its profile.
@@ -910,6 +921,13 @@ final class HostedSession {
         case "waker":
             let args = c["args"] as? JSONObject ?? [:], profile = args["profile"] as? String ?? ""
             switch c["name"] as? String {
+            case "ensureLinked" where (args["browser"] as? String).map { HostTarget.chromiumBundles[$0] != nil } == true:
+                // (Chrome's or Edge's copy: its browser started if it isn't running, its copy waited for.)
+                let browser = args["browser"] as? String ?? ""
+                startNow {
+                    let answer = await self.browserLinked(browser, profile: profile)
+                    self.drive(self.core.answer(id, answer))
+                }
             case "ensureLinked":
                 // (The launch's preparation: woken only while it can still happen, the core's `prepare_wanted`.)
                 let prepare = args["prepare"] as? Bool == true
@@ -998,6 +1016,7 @@ final class HostedSession {
         case "setCopySlow": held(int(ask["window"]))?.setCopySlow(ask["on"] as? Bool == true); return [:]
         case "settings": return ["settings": uiSettings() ?? NSNull()]
         case "linkSlow": return links.slow(of: ask["profile"] as? String ?? "").map { ["secs": $0] } ?? [:]
+        case "browserProfiles": return ["profiles": links.browserProfiles(ask["browser"] as? String ?? "")]
         case "idna": return ["ok": (ask["host"] as? String).map(SessionRules.idna) ?? false]
         case "urlHost": return (ask["url"] as? String).flatMap { URL(string: $0)?.host }.map { ["host": $0] } ?? [:]
         // (A pick that changes the page area's layout, margin-core session/screen.rs: the screen held until its show is over.)
@@ -1148,6 +1167,10 @@ final class HostedSession {
         switch o["kind"] as? String {
         case "app": return (o["bundle"] as? String).map { .app($0) }
         case "safari": return (o["role"] as? String).flatMap(SafariRole.init(name:)).map { .safariWindow(o["profile"] as? String, $0) }
+        // (Chrome's or Edge's: its item's own window, `chrome:<profile>@<item>`; none: the profile's.)
+        case let b? where HostTarget.chromiumBundles[b] != nil:
+            guard let p = o["profile"] as? String, !p.isEmpty else { return nil }
+            return .browserWindow(b, p, o["item"] as? String)
         default: return nil
         }
     }
@@ -1704,6 +1727,50 @@ final class HostedSession {
         return HostSafariWindow(id: id, bounds: bounds)
     }
 
+    // A Chrome or Edge window for a web item, made by its copy (the core's `requestWindow` with the item: its own window,
+    // `Options::item_windows`).
+    func requestBrowserWindow(_ profile: String?, item: String?) async -> HostSafariWindow? {
+        guard let made = await call("requestWindow", ["profile": profile ?? NSNull(), "role": "main", "item": item ?? NSNull()]) as? JSONObject, let id = int(made["id"]) else { return nil }
+        let b = made["bounds"] as? JSONObject
+        let bounds = b.flatMap { b in num(b["x"]).flatMap { x in num(b["y"]).flatMap { y in num(b["width"]).flatMap { w in num(b["height"]).map { CGRect(x: x, y: y, width: w, height: $0) } } } } }
+        return HostSafariWindow(id: id, bounds: bounds)
+    }
+
+    // Chrome's or Edge's copy of `profile` linked (empty: any of that browser's), for the core's `ensureLinked { profile,
+    // browser }` (margin-core session/hosting.rs `browser_linked`, `any_browser_profile`). Linked already: at once. Not
+    // running: started by the engine as a first open starts an app (no window of its own, no Dock icon; quit with
+    // Margin), its copy waited for (`browserLinkWait`). Running and not linked (Margin's copy not in it, turned off, or
+    // its host file missing: Settings › Browser says which), or not started: `why: "start"` (the person told so).
+    func browserLinked(_ browser: String, profile: String) async -> JSONObject {
+        func linkedNow() -> String? {
+            let list = links.browserProfiles(browser)
+            return profile.isEmpty ? list.min() : list.contains(profile) ? profile : nil
+        }
+        if let p = linkedNow() { return ["linked": true, "profile": p] }
+        let name = HostEngine.browserName(browser)
+        guard let bundle = HostTarget.chromiumBundles[browser] else { return ["linked": false, "why": "start"] }
+        if engine.appRuns(bundleId: bundle) == true, engine.launchedPid(bundleId: bundle) == nil {
+            note("\(name) runs, opened outside Margin, with no copy of Margin linked\(profile.isEmpty ? "" : " for that profile"): not started again")
+            return ["linked": false, "why": "start"]
+        }
+        let started = now()
+        if engine.launchedPid(bundleId: bundle) == nil {
+            guard await engine.start(bundleId: bundle) != nil else {
+                note("\(name) couldn't be started")
+                return ["linked": false, "why": "start"]
+            }
+        }
+        while now() - started < options.browserLinkWait {
+            if let p = linkedNow() {
+                note("\(name)'s copy linked \(secs(since: started)) s after it was asked")
+                return ["linked": true, "profile": p]
+            }
+            await sleep(options.every * 4)
+        }
+        note("\(name)'s copy not linked within \(Int(options.browserLinkWait)) s (Margin not in it, turned off, or its host file missing: Settings › Browser)")
+        return ["linked": false, "why": "start"]
+    }
+
     func closeSafariWindow(_ profile: String?, _ windowId: Int) async -> Bool {
         await call("closeWindow", ["profile": profile ?? NSNull(), "windowId": windowId]) as? Bool == true
     }
@@ -1952,6 +2019,8 @@ final class LibraryWindowSource: MarginWindowSource {
     // The command bar's New Window (the core's `newWindow` route): a Margin window of its own, as ⌘N makes it
     // (ShellHostedGlue.swift: MarginWindows.open).
     var onNewWindow: (() -> Void)?
+    // A Settings › Browser button (`browser.fix`: a browser, what to do): the shell's (ShellBrowsers.swift `browserFix`).
+    var onBrowserFix: ((String, String) -> Void)?
 
     init(library: Library, session: HostedSession, profileSource: DataSetWindowSource) {
         self.library = library
@@ -1977,6 +2046,11 @@ final class LibraryWindowSource: MarginWindowSource {
         if type == "chromeAction" {
             guard let item = payload["item"] as? String, let action = HostChromeAction(page: payload) else { return ["ok": false, "error": "not a chrome action"] }
             session.chromeAction(item: item, action)
+            return ["ok": true, "result": NSNull()]
+        }
+        if type == "browser.fix" {
+            guard let browser = payload["browser"] as? String, let action = payload["action"] as? String, let onBrowserFix else { return ["ok": false, "error": "not a browser fix"] }
+            onBrowserFix(browser, action)
             return ["ok": true, "result": NSNull()]
         }
         // (Its backdrop over a sheet drawn: the print or save key's run may release the screen.)
@@ -2032,7 +2106,8 @@ extension HostedSession.Options {
          "closesRestoredSafariWindows": closesRestoredSafariWindows, "preparesBrowser": preparesBrowser,
          "prepareWindowWait": prepareWindowWait, "refitRetryAfter": refitRetryAfter, "resumesLast": resumesLast,
          "startupWait": startupWait, "pictureWait": pictureWait, "wokenLate": wokenLate, "wokenGrace": wokenGrace,
-         "cycleWindow": cycleWindow, "cycleHold": cycleHold, "paneIdle": paneIdle, "quitWait": quitWait ?? NSNull()]
+         "cycleWindow": cycleWindow, "cycleHold": cycleHold, "paneIdle": paneIdle, "quitWait": quitWait ?? NSNull(),
+         "browsers": browsers, "itemWindows": itemWindows, "anyBrowserProfile": true]
     }
 }
 

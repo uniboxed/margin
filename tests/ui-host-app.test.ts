@@ -55,7 +55,7 @@ test('the app host: the state from the hello, in the pages\' shape, drawable', (
   const { features: { pageToolbar, ...features }, ...platform } = host.platform;
   assert.deepEqual(platform, { browser: 'safari', os: 'mac', app: true });
   // What Settings offers: the build's profile (Safari's in dist/app), as the new-tab page gave it.
-  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'defaultBrowser', 'haptics', 'history', 'importThemes', 'marginFullscreen', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
+  assert.deepEqual(Object.keys(features).sort(), ['appDock', 'appSearch', 'blockGestures', 'browserChoice', 'defaultBrowser', 'haptics', 'history', 'importThemes', 'nestedTabs', 'newSplit', 'newTabHint', 'openAtSignIn', 'pip', 'quickWindows', 'saveMemory', 'search', 'shortcuts', 'sleepTabs', 'spaceThemes', 'spaceTransitions', 'splitPanes', 'themeStore', 'userThemes']);
   assert.equal(features.shortcuts, null, 'no shortcut defaults said in this hello: none (the core says them: tests/shortcut-defaults.test.ts)');
   assert.equal(features.nestedTabs, false);
   assert.equal(createAppHost({ hello: hello({ host: 'app-window' }), post: b.post }).platform.features.nestedTabs, true);
@@ -1512,4 +1512,24 @@ test('clipPathBox: the box a clip-path leaves, read against the border box', () 
   assert.deepEqual(clipPathBox('inset(0px -10px)', r, 100, 50), { left: 80, top: 50, right: 320, bottom: 150 });
   for (const v of ['none', '', 'path("M0 0H1V1Z")', 'url(#c)', 'circle(farthest-side)', 'polygon(calc(100% - 2px) 0px, 0px 0px)', 'inset(1em)'])
     assert.equal(clipPathBox(v, r), null, v);
+});
+
+// Settings › Browser's buttons (decisions/2026-12-18-browser-settings.md): asked of Margin.app in its own window only,
+// a browser's name and one of the three fixes, nothing else from the page.
+test("the app host in Margin's own window: Settings › Browser's fixes asked of the app, only as they should be", async () => {
+  const b = bridge();
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: b.post });
+  assert.equal(host.platform.features.browserChoice, true);
+  assert.equal(host.perform('browser.fix', { browser: 'chrome', action: 'extensions', path: '/etc' }), true);
+  assert.equal(host.perform('browser.fix', { browser: 'edge', action: 'quit' }), true);
+  for (const bad of [{ browser: 'chrome', action: 'rm -rf' }, { browser: '../x', action: 'quit' }, { action: 'quit' }, null]) {
+    assert.equal(host.perform('browser.fix', bad), false, JSON.stringify(bad));
+  }
+  await Promise.resolve();
+  assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => [p.name, p.arg]),
+    [['browser.fix', { browser: 'chrome', action: 'extensions' }], ['browser.fix', { browser: 'edge', action: 'quit' }]]);
+  const overlay = createAppHost({ hello: hello(), post: bridge().post });
+  assert.equal(overlay.platform.features.browserChoice, false, 'over a browser: no Browser category');
+  assert.equal(overlay.perform('browser.fix', { browser: 'chrome', action: 'quit' }), false);
+  host.destroy();
 });

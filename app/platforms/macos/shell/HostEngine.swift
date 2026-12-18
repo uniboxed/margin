@@ -186,6 +186,9 @@ final class HostEngine {
         // of the app's own settings is written.)
         var appArguments = ["-NSMenuEnableMenuBarAgent", "NO", "-NSDisableAutomaticTermination", "YES"]
         var safariArguments = ["-NSMenuEnableMenuBarAgent", "NO", "-AutoShowToolbarInFullScreen", "YES", "-NSDisableAutomaticTermination", "YES"]
+        // (Chrome and Edge: started with no window of their own, their copies asked for each window Margin hosts. Never
+        // AppKit's `-Key value` pairs: Chromium reads a bare argument as an address to open.)
+        var chromiumArguments = ["--no-startup-window"]
         var personWindowWait = HostCore.wait("personWindowWait", 2.0) // an app the person opened: its window (it has one already, or none)
         var lookWait = 2.0 // a window brought into Margin's Space to be read: Accessibility lists it (by its number)
         var lookEvery = 0.05
@@ -394,10 +397,7 @@ final class HostEngine {
             if case .app = target { return !launchedByMargin }
             return false
         }
-        var profile: String? {
-            if case .safariWindow(let p, _) = target { return p }
-            return nil
-        }
+        var profile: String? { target.copyWindow?.profile ?? nil }
         var safariRole: SafariRole {
             if case .safariWindow(_, let role) = target { return role }
             return .main
@@ -508,6 +508,8 @@ final class HostEngine {
     // ...and for a window in another role (a card, a pane: docs/PEEK-SPLIT.md §1): its profile and role. Nil: only main
     // windows are asked for (a card's or a pane's first open fails at its window).
     var requestRoleWindow: ((String?, SafariRole) async -> HostSafariWindow?)?
+    // A Chrome or Edge window for a web item (its copy's profile, the item: the session's `requestWindow`).
+    var requestBrowserWindow: ((String?, String?) async -> HostSafariWindow?)?
     // Told every visible host's window as they change (docs/PEEK-SPLIT.md §1: Margin's window's holes): each one's
     // window, rect, role, place and focus, back to front; only while more than one is visible, and once ([]) after.
     var hostedWindows: (([HostShownWindow]) -> Void)?
@@ -3540,11 +3542,13 @@ final class HostEngine {
         switch target {
         case .app(let b): bundle = b
         case .safariWindow: bundle = options.safariBundle
+        case .browserWindow: bundle = target.chromium?.bundle ?? ""
         }
-        // (The app reused as it runs, or started: the core's run, host/launch.rs.)
+        // (The app reused as it runs, or started: the core's run, host/launch.rs. A browser whose window its copy makes,
+        // Safari's or Chrome's, is never staged: its window comes when asked.)
         let stage = groupOperations != nil && options.directTiles &&
             !applyingLayout && destination == .fullScreen(marginSpace) &&
-            bundle != options.safariBundle && sys.stageLaunch(bundleId: bundle)
+            bundle != options.safariBundle && target.chromium == nil && sys.stageLaunch(bundleId: bundle)
         let ready = await makeReady(id, bundle: bundle, wanted: openWanted, hidden: stage)
         if let waited = ready.exitsWaited { times.append("its last instance's exit waited for \(waited) ms") }
         var app: HostApp
@@ -3678,19 +3682,23 @@ final class HostEngine {
             return fail(id, .windowMode, "\(bundle) couldn't be shown again")
         }
         var number: Int?
-        if case .safariWindow(let profile, let role) = target {
+        if case let (profile, role)? = target.copyWindow {
             // A window of Margin's own in Safari: asked of its extension, known as the window that wasn't there before.
-            if !launchedByMargin {
+            // Chrome's and Edge's the same way (its item's own window, `requestBrowserWindow`), its copy linked by the
+            // session before the open; Safari's own steps (its toolbar setting, its startup question) are Safari's only.
+            let chromium = target.chromium
+            let name = chromium == nil ? "Safari" : HostEngine.browserName(chromium!.browser)
+            if !launchedByMargin, chromium == nil {
                 switch sys.safariAutoShowsToolbar() {
                 case false?: Diagnostics.note("host: Safari's own AutoShowToolbarInFullScreen is off: its toolbar shows over the page in full screen (known gap; its setting is left as it is)")
                 case nil: Diagnostics.note("host: Safari's AutoShowToolbarInFullScreen didn't read: its own setting decides whether its toolbar shows")
                 default: break
                 }
             }
-            let linked = await safariLinked?(profile) ?? true
+            let linked = chromium != nil ? true : await safariLinked?(profile) ?? true
             // A restored tab can ask about access while the link or its first
             // snapshot is arriving. Don't create another window under the dialog.
-            let firstSafari = role == .main && launchedByMargin &&
+            let firstSafari = chromium == nil && role == .main && launchedByMargin &&
                 !hosts.values.contains(where: { $0.pid == app.pid })
             if firstSafari, let failure = await safariStartupQuestion(app, id: id) { return failure }
             if !linked {
@@ -3716,7 +3724,11 @@ final class HostEngine {
             }
             defer { uncoverSafari() }
             // (A card's or a pane's window: asked for in its role, kept apart from the profile's main one.)
-            let ask: ((String?) async -> HostSafariWindow?)? = role == .main ? requestSafariWindow : requestRoleWindow.map { r in { await r($0, role) } }
+            let ask: ((String?) async -> HostSafariWindow?)? = if let chromium {
+                requestBrowserWindow.map { r in { await r($0, chromium.item) } }
+            } else {
+                role == .main ? requestSafariWindow : requestRoleWindow.map { r in { await r($0, role) } }
+            }
             guard let request = ask, let asked = await request(profile) else {
                 uncoverSafari()
                 if firstSafari, let failure = await safariStartupQuestion(app, id: id) { return failure }
@@ -3730,7 +3742,7 @@ final class HostEngine {
                     Diagnostics.note("host: \(id): its window's ask given up: another item was picked")
                     return .failed(.superseded, "another item was picked")
                 }
-                return fail(id, .window, "Safari's extension wasn't asked for a window (no link)")
+                return fail(id, .window, "\(name)'s extension wasn't asked for a window (no link)")
             }
             var seen = 0
             let requestedAt = sys.now()
@@ -3756,8 +3768,8 @@ final class HostEngine {
                 await closeAskedSafariWindow(asked.id, profile: profile, pid: app.pid, number: nil, why: "its window wasn't found")
                 if quitting || openWanted?() == false { return .failed(.superseded, "another item was picked") }
                 if startedNow { await quitApp(app.pid, bundle: bundle) }
-                return fail(id, .window, seen > 1 ? "\(seen) new Safari windows within \(Int(options.windowWait)) s, none told apart by the copy's bounds"
-                                                  : "no new Safari window in the window server's list within \(Int(options.windowWait)) s")
+                return fail(id, .window, seen > 1 ? "\(seen) new \(name) windows within \(Int(options.windowWait)) s, none told apart by the copy's bounds"
+                                                  : "no new \(name) window in the window server's list within \(Int(options.windowWait)) s")
             }
             times.append("window \(ms(since: windowStarted)) (by the window server)")
             let host = Host(model: core, app: appKey(target), id: id, target: target, pid: app.pid, window: window, launchedByMargin: launchedByMargin, madeByMargin: !launchedByMargin, safariWindow: asked.id)
@@ -6265,7 +6277,7 @@ final class HostEngine {
         if host.launchedByMargin, assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
             assignments[host.pid] = HostMarker.Assignment(pid: host.pid, bundleId: launch.bundleId, launchedAt: date, desktop: desktop)
         }
-        if isSafari(host) { _ = await hideSidebar(host) }
+        if case .safariWindow = host.target { _ = await hideSidebar(host) }
         saveMarker()
         return .placed
     }
@@ -7296,7 +7308,8 @@ final class HostEngine {
                     core.launchEnd(run)
                     return done(.reused(other))
                 }
-                let arguments = bundle == options.safariBundle ? options.safariArguments : hostedAppArguments
+                let arguments = bundle == options.safariBundle ? options.safariArguments
+                    : HostTarget.isChromium(bundle: bundle) ? options.chromiumArguments : hostedAppArguments
                 if hidden, quitting || wanted?() == false {
                     core.launchEnd(run)
                     return done(.failed(.superseded))
@@ -7783,6 +7796,7 @@ final class HostEngine {
         switch target {
         case .app(let bundle): return bundle
         case .safariWindow: return options.safariBundle
+        case .browserWindow: return target.chromium?.bundle ?? ""
         }
     }
     private func version(of pid: pid_t) -> String? {
@@ -10144,10 +10158,9 @@ final class HostEngine {
 
     private func r(_ c: CGRect) -> String { "\(Int(c.minX)),\(Int(c.minY)) \(Int(c.width))×\(Int(c.height))" }
 
-    private func isSafari(_ host: Host) -> Bool {
-        if case .safariWindow = host.target { return true }
-        return false
-    }
+    // A window a browser's copy made for Margin (Safari's, Chrome's, Edge's): hosted as Safari's always were.
+    private func isSafari(_ host: Host) -> Bool { host.target.copyWindow != nil }
+    static func browserName(_ browser: String) -> String { browser == "edge" ? "Edge" : browser == "chrome" ? "Chrome" : browser }
 
     private func isHosted(window: Int) -> Bool { hosts.values.contains { $0.window == window } }
 

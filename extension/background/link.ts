@@ -151,7 +151,7 @@ export const APP_REQUESTS = new Set([
   // A web item's history (margin-core session/navigate.rs; the card's Back and Forward, card.rs).
   'goBack', 'goForward', 'reload',
   // A window of this profile Margin.app makes (session/hosting.rs). (Margin's own full screen is the app's: its
-  // window's `toggleFullscreen` is never asked of the copy; Chrome's Margin full screen is a page's request.)
+  // window's `toggleFullscreen` is never asked of the copy.)
   'newWindow',
   // Margin's Settings the Mac shell sets on the copy (its theme: ShellThemes.swift), and a theme's own.
   'updateSettings', 'updateThemeSettings',

@@ -58,7 +58,7 @@ export function pageTranslation(a: Geometry, b: Geometry): number | null {
  *   (background/handlers.ts); resolves with its result, or undefined when it
  *   failed or went unanswered;
  * - `reportLayout(geometry)`: the page's place, after every layout change;
- * - `platform`: { browser, os, marginFullscreen? };
+ * - `platform`: { browser, os };
  * - `windowId`, `tabId`: the browser window the UI is drawn for, and the tab
  *   it's drawn in (in pages; null in the app);
  * - `mode`: 'fullscreen' | 'windowed' | 'inpage';
@@ -77,7 +77,7 @@ export type Host = {
   onState(cb: (state: any, only?: 'palette') => void): () => void,
   send(type: string, payload?: Record<string, any>): Promise<any>,
   reportLayout(geometry: Geometry): void,
-  readonly platform: { browser: string, os: string, marginFullscreen?: boolean, features?: Record<string, any> },
+  readonly platform: { browser: string, os: string, features?: Record<string, any> },
   readonly windowId: number | null,
   readonly tabId?: number | null,
   readonly mode?: 'fullscreen' | 'windowed' | 'inpage',
