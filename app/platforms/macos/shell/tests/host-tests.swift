@@ -2141,15 +2141,15 @@ func hostTests() {
               "\(String(describing: result)) \(covers) \(w.calls)")
         hostRun { await e.quitAll() }
     }
-    // The cover with Margin's live page on it (the real screen, 2026-12-17: a picture held the theme's loader still): the
-    // screen held by it, never frozen while it's up; frozen again only as it goes, its page given back under the freeze.
+    // The cover (Margin's live page on it) and the freeze together while the window changes Space: macOS draws a window
+    // going into full screen, and the slide, over the cover; without the freeze apps were seen zooming and sliding over
+    // Margin (the real screen, 2026-12-17 20:21). Frozen while the window goes in, never at the end.
     for how in ["a launch", "Open in Margin", "a staged launch"] {
         let (w, e) = groupedWorld()
         if how == "a staged launch" { w.stagedBundles.insert("com.apple.TextEdit") }
         var up = false, frozenUnder = 0, ticksUnder = 0
         var covers: [(on: Bool, frozen: Bool)] = []
         e.screenCover = { [unowned w] on in covers.append((on, w.frozen)); up = on; return on }
-        e.screenCoverLive = { up }
         w.onClock = { [unowned w] in
             guard up else { return }
             ticksUnder += 1
@@ -2163,8 +2163,8 @@ func hostTests() {
             result = open(e, textEdit)
         }
         w.onClock = nil
-        check("the live cover holds the screen in the freeze's place, frozen only as it goes (\(how))",
-              result == .shown(textEdit.id, placed: true) && covers.map(\.on) == [true, false] && ticksUnder > 0 && frozenUnder == 0 &&
+        check("the cover and the freeze together while the window goes in (\(how))",
+              result == .shown(textEdit.id, placed: true) && covers.map(\.on) == [true, false] && ticksUnder > 0 && frozenUnder > 0 &&
               !w.frozen && w.current == FakeHostWorld.marginSpace && e.hosts[textEdit.id]?.direct != nil,
               "\(String(describing: result)) \(covers) under \(ticksUnder) frozen \(frozenUnder) \(w.calls)")
         hostRun { await e.quitAll() }

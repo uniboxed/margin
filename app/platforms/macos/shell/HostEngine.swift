@@ -610,9 +610,6 @@ final class HostEngine {
     // window's Desktop for the ask and slides to its new Space. The freeze covers that only ~1.7 s; a slow Safari showed
     // the Desktop with a small window on it, then the slide (Tirth, 2026-12-10). Returns whether it's up.
     var screenCover: ((Bool) -> Bool)?
-    // Whether the screen's cover is up with Margin's live page lent to it (MarginWindows `screenCoverLive`): the screen
-    // is held by it, and no freeze is taken meanwhile (a freeze holds every frame still, the theme's loader with it).
-    var screenCoverLive: (() -> Bool)?
     // Told a normal window of the hosted app shown that's on screen in Margin's Space, reaches outside the page area and
     // came while nothing was being opened (its Settings or second document, dragged over the sidebar): Margin's window
     // lets it in front until it's gone (nil). See `lookForOthers`.
@@ -3681,7 +3678,7 @@ final class HostEngine {
         guard core.revealNow(early: early, preparing: preparing, later: later, revealed: already, inPlace: inPlace) else { return }
         if freezeHolds == 1 {
             freezeHolds = 0
-            revealHeld()
+            sys.reveal()
         }
         revealed = host.id
         // (A host coming into a layout beside the ones shown, a split's pane: revealed with the whole layout at its end, the
@@ -3799,31 +3796,16 @@ final class HostEngine {
         if coverHolds > 0 { coverHolds += 1; return true }
         guard screenCover?(true) == true else { return false }
         coverHolds = 1
-        // (A freeze held already, from before the cover: let go, the live cover holding the screen in its place.)
-        if freezeHolds > 0, !freezeVirtual, coverLive, sys.freezeLive {
-            sys.reveal()
-            freezeVirtual = true
-            Diagnostics.note("host: the freeze let go for the screen's cover, Margin's page live on it")
-        }
         return true
     }
+    // (The freeze isn't let go for the cover, live page or not: the cover is over every window, but macOS's own drawing
+    // of a window going into full screen and of the slide between Spaces shows over it. Without the freeze under the
+    // live cover, apps were seen zooming and sliding over Margin, then settling in its page area (the real screen,
+    // 2026-12-17 20:21). The live page moves while the app starts; it's held still only while its window changes Space.)
     private func releaseCover() {
         guard coverHolds > 0 else { return }
         coverHolds -= 1
-        guard coverHolds == 0 else { return }
-        // (Holds still on the screen: frozen again for them as the cover goes, its page back under the freeze.)
-        if freezeVirtual, freezeHolds > 0, sys.freeze() { freezeVirtual = false }
-        _ = screenCover?(false)
-    }
-    // The cover up with Margin's live page on it.
-    private var coverLive: Bool { coverHolds > 0 && screenCoverLive?() == true }
-    // The freeze's holds held by the live cover instead of a freeze (`holdFreeze`).
-    private var freezeVirtual = false
-    // The screen held: frozen, or under the live cover in the freeze's place.
-    private var screenHeld: Bool { sys.freezeLive || (freezeVirtual && coverLive) }
-    // The freeze's holds all let go: the screen revealed (nothing to reveal under the live cover).
-    private func revealHeld() {
-        if freezeVirtual { freezeVirtual = false } else { sys.reveal() }
+        if coverHolds == 0 { _ = screenCover?(false) }
     }
     private func say(loading id: HostID?) {
         if id == nil, loadingHeld { return }
@@ -3836,12 +3818,6 @@ final class HostEngine {
     // hosts given back at once at Margin's quit), doesn't freeze again; the screen is revealed once the last lets go.
     private func holdFreeze() -> Bool {
         if freezeHolds > 0 { freezeHolds += 1; return true }
-        // (Under the live cover: held by it, not frozen, the theme's loader moving on it.)
-        if coverLive {
-            freezeHolds = 1
-            freezeVirtual = true
-            return true
-        }
         guard sys.freeze() else { return false }
         freezeHolds = 1
         return true
@@ -3849,13 +3825,13 @@ final class HostEngine {
     // The screen frozen again under the holds there are, when the freezer's watchdog revealed it meanwhile (a step that
     // outlasted its ~1.7 s): the next moment frozen for them all, revealed as the last lets go, as before.
     private func freezeAgain() {
-        guard freezeHolds > 0, !screenHeld else { return }
-        if sys.freeze() { freezeVirtual = false }
+        guard freezeHolds > 0, !sys.freezeLive else { return }
+        _ = sys.freeze()
     }
     private func releaseFreeze(_ mine: Bool) {
         guard mine, freezeHolds > 0 else { return }
         freezeHolds -= 1
-        if freezeHolds == 0 { revealHeld() }
+        if freezeHolds == 0 { sys.reveal() }
     }
 
     // ---- a pick's hold (margin-core session/screen.rs) ----
@@ -5825,13 +5801,13 @@ final class HostEngine {
             let answer = await sys.asking(pid: host.pid, window: document)
             guard answer == nil, !retry, restored == nil,
                   case .app = host.target, host.launchedByMargin, !host.taken, host.borrowed == nil,
-                  host.outsideOpens == 0, wanted(), !asking(host), screenHeld, !sys.screenAway(),
+                  host.outsideOpens == 0, wanted(), !asking(host), sys.freezeLive, !sys.screenAway(),
                   let here = sys.currentSpace(onDisplayOf: space), here == space || here == location,
                   sys.spaces(window: document) == [location] else { return answer }
             func unchanged() -> Bool {
                 wanted() && ownsWindow(host) && destination == target && !asking(host) &&
                     launch.identifies(sys.app(pid: host.pid)) && host.outsideOpens == 0 &&
-                    screenHeld && !sys.screenAway() && sys.currentSpace(onDisplayOf: space) == here &&
+                    sys.freezeLive && !sys.screenAway() && sys.currentSpace(onDisplayOf: space) == here &&
                     sys.spaces(window: document) == [location] && sys.tiles(of: space) == list &&
                     sys.tileWindow(base) == shell
             }
@@ -5901,7 +5877,7 @@ final class HostEngine {
                   let here = sys.currentSpace(onDisplayOf: space), here == space || here == desktop else { return false }
             askedAgain = true
             freezeAgain()
-            guard screenHeld, !sys.screenAway(), await launchPrompt(in: desktop) == false else { return false }
+            guard sys.freezeLive, !sys.screenAway(), await launchPrompt(in: desktop) == false else { return false }
             let t0 = sys.now()
             let focus = DesktopFocus(launch: launch, window: document, desktop: desktop, shell: space, started: t0)
             var selected = false
@@ -5951,7 +5927,7 @@ final class HostEngine {
                           !info.modal, !info.minimized, start == [space], info.number == host.window,
                           await controlledLaunch(host) != nil, canRetryDirect(host, in: space),
                           info.number == host.window, !asking(host),
-                          screenHeld, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space,
+                          sys.freezeLive, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space,
                           sys.spaces(window: host.window) == start, sys.orderedIn(window: host.window) == true,
                           sys.tiles(of: space) == list, sys.tileWindow(base) == marginWindow,
                           sys.fullScreenSpaceOwners()?.values.contains(host.pid) == false else { return .ordinary }
@@ -5988,7 +5964,7 @@ final class HostEngine {
                !host.taken, host.borrowed == nil, host.launchedByMargin, host.directHome == nil,
                host.outsideOpens == 0, !applyingLayout, !liveOn, host.rect == nil,
                desktop != space, sys.policy(pid: host.pid) == .regular,
-               sys.frontApp() != host.pid, screenHeld, !sys.screenAway(),
+               sys.frontApp() != host.pid, sys.freezeLive, !sys.screenAway(),
                sys.currentSpace(onDisplayOf: space) == space, sys.desktop(onDisplayOf: space) == desktop,
                !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
                await controlledLaunch(host) != nil {
@@ -5998,7 +5974,7 @@ final class HostEngine {
                         sys.spaces(window: document) == start && sys.orderedIn(window: document) == true &&
                         sys.tiles(of: space) == list && sys.tileWindow(base) == shell && !sys.screenAway()
                 }
-                guard currentLaunch(), screenHeld, sys.currentSpace(onDisplayOf: space) == space else { return .failed }
+                guard currentLaunch(), sys.freezeLive, sys.currentSpace(onDisplayOf: space) == space else { return .failed }
                 let deadline = sys.now() + options.askAgainFrontWait
                 // Selecting a desktop can put Finder in front even after
                 // the app accepted AXFrontmost. Select first, then request
@@ -6010,7 +5986,7 @@ final class HostEngine {
                 selectedAt = focus.started
                 var requested = false
                 func ready() async -> Bool {
-                    while wanted(), screenHeld, !sys.screenAway(), !asking(host),
+                    while wanted(), sys.freezeLive, !sys.screenAway(), !asking(host),
                           let here = sys.currentSpace(onDisplayOf: space), here == desktop || here == space {
                         if here == desktop, !requested || sys.frontApp() == host.pid {
                             guard currentLaunch() else { break }
@@ -6019,7 +5995,7 @@ final class HostEngine {
                                 activatedDesktop = nil
                                 return false
                             }
-                            guard currentLaunch(), screenHeld, sys.currentSpace(onDisplayOf: space) == desktop,
+                            guard currentLaunch(), sys.freezeLive, sys.currentSpace(onDisplayOf: space) == desktop,
                                   sys.uninterrupted(since: focus.started) else { break }
                             if sys.frontApp() == host.pid { return true }
                             if !requested {
@@ -6147,7 +6123,7 @@ final class HostEngine {
             // missing data, while the original sole tile remains intact.
             if restoredWindows?.isEmpty ?? true {
                 if sys.nativeSpaces(source: src, shell: space)?.current == space,
-                   screenHeld, !sys.screenAway(), !asking(host), host.outsideOpens == 0,
+                   sys.freezeLive, !sys.screenAway(), !asking(host), host.outsideOpens == 0,
                    wanted(), source() == src, sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document,
                    sys.tiles(of: space) == list, sys.tileWindow(base) == shell, sys.reserved(space: src)?.isZero == true {
                     let start = sys.now()
@@ -6240,7 +6216,7 @@ final class HostEngine {
               host.role == .main, case .fullScreen(let space) = target,
               sys.spaceType(desktop) == ManagedSpace.desktopType, sys.desktop(onDisplayOf: space) == desktop,
               sys.currentSpace(onDisplayOf: space) == space, wanted() else { return false }
-        if sys.spaces(window: old) == [desktop], screenHeld,
+        if sys.spaces(window: old) == [desktop], sys.freezeLive,
            await controlledLaunch(host) != nil, wanted() {
             _ = await sys.frontmost(pid: pid)
             if sys.spaces(window: old) == [desktop], await controlledLaunch(host) != nil, wanted(),
@@ -8259,7 +8235,7 @@ final class HostEngine {
     }
 
     private func askAgainProperly(_ host: Host) async -> (UInt64?, Bool?) {
-        if freezeHolds > 0, !freezeVirtual { sys.reveal(); _ = sys.freeze() }
+        if freezeHolds > 0 { sys.reveal(); _ = sys.freeze() }
         let t0 = sys.now()
         var moved: UInt64?
         let spaces = sys.spaces(window: host.window) ?? []
@@ -8442,7 +8418,7 @@ final class HostEngine {
             // (A card's or a pane's: its Space gone, macOS has nothing left to switch to; under its own loader still.)
             if gone, host.role != .main || host.safariRole != .main, freezeHolds == 1 {
                 freezeHolds = 0
-                revealHeld()
+                sys.reveal()
                 mark("the freeze let go")
             }
             let (settled, readds) = await settleMember(host, at: there, each: keepCurrent)

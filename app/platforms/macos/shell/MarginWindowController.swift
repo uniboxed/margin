@@ -3411,8 +3411,7 @@ final class MarginWindows {
         }
         return true
     }
-    // Whether the screen's cover is up with a page lent to it, live.
-    var screenCoverLive: Bool { screenCoverPanel.isUp && controllers.contains { $0.pageLent } }
+
 
     func keptActiveChanged(_ pids: Set<pid_t>) {
         guard pids != keptActive else { return }
