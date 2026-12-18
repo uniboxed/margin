@@ -46,11 +46,44 @@ func safariMembersTests() {
         w.fail.insert("assign") // (its process not placed in Margin's Space: the open fails)
         let r = open(e, profile)
         let failed: Bool = { if case .failed? = r { return true }; return false }()
-        // (Not checked: Safari quit after it. On this route the failed open leaves the Safari Margin started running with
-        // no window and forgets its launch (HostEngine's failed placement: `launched` cleared, only an app's own launch
-        // kept), so Margin's quit doesn't ask it either; the old route quit it here.)
-        check("safari members: a failed open, nothing else open in the Safari Margin started: its window closed by its copy",
-              failed && copy.closed == [7914] && clean(w), "\(String(describing: r)) running \(String(describing: safari(w)))")
+        // (Its placement failed: the Safari Margin started for it is quit once its copy closed its window, never left
+        // running with no window and no Dock icon, forgotten.)
+        check("safari members: a failed open, nothing else open in the Safari Margin started: its window closed by its copy, then that Safari quit",
+              failed && copy.closed == [7914] && safari(w) == nil && e.launched.isEmpty && clean(w), "\(String(describing: r)) running \(String(describing: safari(w)))")
+    }
+    // ...one of the person's windows open in it since (another profile's, on their Desktop): never quit, their window
+    // untouched.
+    do {
+        let (w, e, copy) = world("failed-theirs")
+        w.launchWindows = 0
+        w.fail.insert("assign")
+        var other = 0
+        e.requestSafariWindow = { [unowned copy] p in
+            let made = copy.request(p)
+            // (The person's window, made after Margin's: never one Safari restored as it started.)
+            if other == 0, let pid = safari(w) {
+                other = w.nextWindow
+                w.nextWindow += 1
+                w.wins[other] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop], frame: CGRect(x: 200, y: 120, width: 900, height: 700))
+                w.apps[pid]?.windows.append(other)
+            }
+            return made
+        }
+        let r = open(e, profile)
+        let failed: Bool = { if case .failed? = r { return true }; return false }()
+        check("safari members: a failed open with the person's own Safari window open in the Safari Margin started: its window closed by its copy, Safari left running, their window untouched",
+              failed && copy.closed == [7914] && safari(w) != nil && other != 0 && w.wins[other] != nil && w.spaces(window: other) == [FakeHostWorld.desktop]
+              && !w.calls.contains { $0.hasPrefix("terminate") }, "\(String(describing: r)) running \(String(describing: safari(w))) \(w.calls)")
+    }
+    // ...the person's own Safari, running before Margin: never quit by a failed open.
+    do {
+        let (w, e, copy) = world("failed-person")
+        let pid = w.start("com.apple.Safari", policy: .regular, windows: 1)
+        w.fail.insert("assign")
+        let r = open(e, profile)
+        check("safari members: the person's own Safari: never quit by a failed open",
+              { if case .failed? = r { return true }; return false }() && safari(w) == pid && w.apps[pid] != nil && !w.calls.contains("terminate \(pid)") && copy.closed.count <= 1,
+              "\(String(describing: r)) \(w.calls)")
     }
     for theirs in [false, true] {
         let (w, e, copy) = world("closed-\(theirs)")

@@ -6037,16 +6037,31 @@ final class HostEngine {
                         failedPlacements[host.pid] = (launch, host.window, sys.now())
                     }
                     await releaseProcessIfLast(host)
+                    // (A Safari Margin started for this open: quit once its copy closed its window, as a failed open's close
+                    // quits it (core host/close.rs `quits`): never while another host has it, anything of the person's is
+                    // open in it (`safariOthersOpen`) or it's asking something. Left running, it stayed with no window and
+                    // no Dock icon, and forgotten, Margin's quit never asked it either. A window its copy didn't close is
+                    // kept to close later (`leftSafariWindows`), its Safari with it.)
+                    var quitSafari: HostApp?
                     if let ext = host.safariWindow {
                         if let launch = launched[host.pid], launch.identifies(sys.app(pid: host.pid)),
                            await sys.asking(pid: host.pid, window: host.window) == false,
                            launch.identifies(sys.app(pid: host.pid)), ownsWindow(host) {
-                            await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: "placement failed")
+                            if await closeAskedSafariWindow(ext, profile: host.profile, pid: host.pid, number: host.window, why: "placement failed"),
+                               host.launchedByMargin, !quitting, !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
+                               launch.identifies(sys.app(pid: host.pid)), !safariOthersOpen(host),
+                               await sys.asking(pid: host.pid, window: 0) != true {
+                                quitSafari = launch
+                            }
                         } else {
                             emit(.releasedSafariWindow(host.profile, host.id.safariRole, ext))
                         }
                     }
                     setHost(host.id, nil)
+                    if let launch = quitSafari, !hosts.values.contains(where: { $0.pid == launch.pid }), launch.identifies(sys.app(pid: launch.pid)) {
+                        Diagnostics.note("host: \(host.id): its placement failed: the Safari Margin started for it (pid \(launch.pid)) quit, its window closed by its copy")
+                        await quitApp(launch.pid, bundle: launch.bundleId)
+                    }
                     if !hosts.values.contains(where: { $0.pid == host.pid }) {
                         if keepLaunch, launched[host.pid]?.identifies(sys.app(pid: host.pid)) == true,
                            let home = sys.desktop(onDisplayOf: marginSpace), sys.spaces(window: host.window) == [home] {
