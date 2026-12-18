@@ -233,6 +233,10 @@ nonisolated final class HostCore: @unchecked Sendable {
         let plan = call(["type": "startsDocked", "bundle": bundle, "version": version as Any? ?? NSNull(), "hideFromDock": hideFromDock])
         return (plan["docked"] as? Bool ?? false, plan["trial"] as? Bool ?? false)
     }
+    // What docked.json says of this version (nil: nothing, or another version's): whether it needs its Dock icon.
+    func dockKnown(_ bundle: String, version: String) -> Bool? {
+        call(["type": "startsDocked", "bundle": bundle, "version": version, "hideFromDock": true])["known"] as? Bool
+    }
     func giveDockIcon(_ bundle: String, version: String?, launchedByMargin: Bool, dockless: Bool, window w: HostWindow) -> Bool {
         let facts: [String: Any] = ["app": true, "launchedByMargin": launchedByMargin, "dockless": dockless, "canFullScreen": w.canFullScreen,
                                     "resizable": w.resizable, "zoomable": w.zoomable, "minimized": w.minimized]

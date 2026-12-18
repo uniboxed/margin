@@ -1018,7 +1018,8 @@ impl HostCore {
             Request::StartsDocked { bundle, version, hide_from_dock } => {
                 let apps = &self.driver.docked;
                 json!({ "docked": apps.starts_docked(&bundle, version.as_deref(), hide_from_dock),
-                        "trial": hide_from_dock && apps.needs_trial(&bundle, version.as_deref()) })
+                        "trial": hide_from_dock && apps.needs_trial(&bundle, version.as_deref()),
+                        "known": apps.known(&bundle, version.as_deref()) })
             }
             Request::GiveDockIcon { bundle, version, facts } => {
                 json!({ "give": self.driver.docked.give_dock_icon(&bundle, version.as_deref(), &facts) })
@@ -2048,6 +2049,15 @@ mod tests {
             json!({ "type": "dockedResult", "bundle": "com.apple.Music", "version": "1.6", "needs": false }),
         );
         assert_eq!(give(&mut core, "1.6"), json!(false));
+        let known = |core: &mut HostCore, v: &str| {
+            call(core, json!({ "type": "startsDocked", "bundle": "com.apple.Music", "version": v }))["known"].clone()
+        };
+        assert_eq!(known(&mut core, "1.6"), json!(false), "its docked trial failed: known not to need it");
+        assert_eq!(known(&mut core, "1.7"), Value::Null, "another version: nothing known");
+        assert_eq!(
+            call(&mut fresh, json!({ "type": "startsDocked", "bundle": "com.apple.Music", "version": "1.6" }))["known"],
+            json!(true)
+        );
     }
 
     #[test]

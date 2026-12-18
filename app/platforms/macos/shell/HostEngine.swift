@@ -209,6 +209,9 @@ final class HostEngine {
         // of the sidebar's edge the one shown follows at most once a display frame (`liveFrame`), one change in flight,
         // each waited for at most `liveWait`; `tileEvery` between the drag's looks.
         var tileMoveWait = 1.0
+        // A launch's window restored in a full-screen Space of its own, still settling (just activated by a reopen: an
+        // extra window for a moment, Accessibility not yet answering): its checks read again this long at most.
+        var restoredSettleWait = 1.5
         // A launch's screen cover (Margin's live page on it) held for its first window this long at most: VS Code's came
         // 4.1 s into its launch, after the 2 s the cover had, and was seen on Margin's Space (the real screen, 2026-12-17).
         var launchCoverWait = 6.0
@@ -261,6 +264,12 @@ final class HostEngine {
         // full screen. Its own open and type change are Margin's, never said as an open from outside or a promotion.
         var docked = false
         var dockTrial = false
+        // Its process started by Margin for this open (not one already running): what a failed first show may quit.
+        var freshLaunch = false
+        var startedDocked = false // (its process started with its Dock icon: `docked` is also set when given it in place)
+        // Why its fresh launch's window never reached a place Margin can take it from (its window never ordered in, or
+        // restored in a full-screen Space of its own and not left): the failures a failed first show quits it for.
+        var launchAdrift: String?
         var dockSaid = false // (why it wasn't given its Dock icon, said once)
         var outsideOpens = 0
         // Polls in a row its window's bounds didn't read.
@@ -295,6 +304,9 @@ final class HostEngine {
         // Its window read as another process's while it returned from the single Space: Margin's quit never asks
         // its app to quit (decisions/2026-12-16-signed-single-space.md: a failed identity check is never overridden).
         var foreignOwnerRead = false
+        // Its launch's restored full screen (its own Space, restored as it started) left once to be admitted from its Desktop
+        // as any new launch is (`tryDirect`): never twice.
+        var restoredLeft = false
         // A single desktop window entrusted through Open in Margin. Never
         // authorize process assignment, hiding, closing, or quitting with it.
         var borrowed: HostApp?
@@ -3996,6 +4008,8 @@ final class HostEngine {
         host.appLaunchedAt = app.launchedAt
         host.docked = startedDocked
         host.dockTrial = startedNow && ready.trial
+        host.freshLaunch = startedNow && launchedByMargin
+        host.startedDocked = startedDocked
         if case .app = target {
             if let info { host.mode = info.canFullScreen ? .fullScreen : .window; host.resizable = info.resizable } else { host.unseen = true }
             host.launchSurface = launchedByMargin && info.map { !$0.resizable } == true
@@ -4356,6 +4370,25 @@ final class HostEngine {
     // Assignment and AXHidden affect an entire process. Only the launch we
     // started and only windows we can account for are eligible. Recheck the
     // server list after the asynchronous AX reads, immediately before writing.
+    // What `controlledLaunch` found unverified, in words (nil: verified).
+    private func launchUnverified(_ host: Host) async -> String? {
+        let pid = host.pid
+        let own = Set(hosts.values.filter { $0.pid == pid && $0.launchedByMargin }.map(\.window))
+        guard host.launchedByMargin else { return "not Margin's launch" }
+        guard let app = launched[pid], app.launchedAt != nil else { return "its launch not recorded" }
+        guard app.identifies(sys.app(pid: pid)) else { return "its launch changed" }
+        guard sys.windowOwner(host.window) == pid else { return "its window's owner \(sys.windowOwner(host.window).map { "\($0)" } ?? "unread")" }
+        if asking(host) { return "asking (the model)" }
+        let reply = await sys.asking(pid: pid, window: host.window)
+        if reply != false { return reply == nil ? "whether it's asking unread" : "asking (Accessibility)" }
+        if await !accountedWindows(pid, known: own) {
+            let extra = (sys.serverWindows(pid: pid) ?? []).filter { !own.contains($0.number) && $0.layer == 0 && $0.alpha > 0 && $0.bounds.width >= 100 && $0.bounds.height >= 100 }
+            let ax = await sys.windows(pid: pid)
+            return "other windows (Accessibility \(ax.map { $0.map(\.number) }.map { "\($0)" } ?? "unread"), the window server \(extra.map(\.number)))"
+        }
+        return nil
+    }
+
     private func controlledLaunch(_ host: Host) async -> HostApp? {
         let pid = host.pid
         let own = Set(hosts.values.filter { $0.pid == pid && $0.launchedByMargin }.map(\.window))
@@ -5990,11 +6023,74 @@ final class HostEngine {
                     restoredWindows = await sys.windows(pid: host.pid)
                 }
             }
-            guard host.outsideOpens == 0, !sys.screenAway(), wanted(),
-                  let windows = restoredWindows, windows.count == 1,
-                  let w = windows.first, w.number == document, w.fullScreen, !w.modal, !w.minimized,
-                  await controlledLaunch(host) != nil, wanted(), host.outsideOpens == 0 else {
-                Diagnostics.note("host: \(host.id) restored document not verified, AX windows \(restoredWindows?.count ?? -1), full \(restoredWindows?.first?.fullScreen == true)")
+            func restoredVerified() async -> Bool {
+                guard host.outsideOpens == 0, !sys.screenAway(), wanted(),
+                      let windows = restoredWindows, windows.count == 1,
+                      let w = windows.first, w.number == document, w.fullScreen, !w.modal, !w.minimized,
+                      await controlledLaunch(host) != nil, wanted(), host.outsideOpens == 0 else { return false }
+                return true
+            }
+            var verified = await restoredVerified()
+            // (Read again while it settles, its Spaces and Margin's as they were, never while it asks something:
+            // Antigravity's was checked 0.14 s after a reopen activated it, the real Mac 2026-12-18 12:53:26.)
+            if !verified, !retry, host.outsideOpens == 0, wanted(), !sys.screenAway(), !asking(host),
+               await sys.asking(pid: host.pid, window: document) != true {
+                let t0 = sys.now()
+                var moved = false
+                verified = await wait(options.restoredSettleWait, every: options.lookEvery) {
+                    guard wanted(), !self.sys.screenAway(), !self.asking(host), source() == src, self.sys.tiles(of: src) == [tile],
+                          self.sys.tileWindow(tile) == document, self.sys.tiles(of: space) == list,
+                          self.sys.tileWindow(base) == shell, launch.identifies(self.sys.app(pid: host.pid)) else { moved = true; return true }
+                    restoredWindows = await self.sys.windows(pid: host.pid)
+                    return await restoredVerified()
+                } && !moved
+                if verified { Diagnostics.note("host: \(host.id) restored document verified \(ms(since: t0)) ms on, as it settled") }
+            }
+            guard verified else {
+                // (Which read failed, said: Antigravity's restored full screen, the real Mac 2026-12-18 12:53:26, said only
+                // "AX windows 1, full true", every read named here passing.)
+                var why: [String] = []
+                if host.outsideOpens != 0 { why.append("opened from outside \(host.outsideOpens)×") }
+                if sys.screenAway() { why.append("the screen away") }
+                if !wanted() { why.append("no longer wanted") }
+                if let ws = restoredWindows {
+                    if ws.count != 1 { why.append("Accessibility lists \(ws.count) windows") }
+                    if let w = ws.first, ws.count == 1 {
+                        if w.number != document { why.append("Accessibility's window \(w.number), not \(document)") }
+                        if !w.fullScreen { why.append("not in full screen by Accessibility") }
+                        if w.modal { why.append("modal") }
+                        if w.minimized { why.append("minimized") }
+                    }
+                } else { why.append("its windows unread") }
+                if let launchWhy = await launchUnverified(host) { why.append(launchWhy) }
+                Diagnostics.note("host: \(host.id) restored document not verified: \(why.isEmpty ? "unread" : why.joined(separator: ", "))")
+                // A launch of Margin's own, nothing of the person's in it yet, that restored its window straight into a
+                // full-screen Space of its own (Antigravity, an Electron app restoring its last state): never given up
+                // there, out of Margin, every later open "already open outside Margin". Its full screen left once, its
+                // window back on its Desktop, then admitted as any new launch is.
+                if !retry, !host.restoredLeft, host.launchedByMargin, host.borrowed == nil, !host.taken, host.outsideOpens == 0,
+                   wanted(), !sys.screenAway(), !asking(host), source() == src, sys.windowOwner(document) == host.pid,
+                   launch.identifies(sys.app(pid: host.pid)), let ws = restoredWindows, ws.count == 1, let w = ws.first,
+                   w.number == document, !w.modal, !w.minimized,
+                   await sys.asking(pid: host.pid, window: document) == false, await accountedWindows(host.pid, known: [document]),
+                   wanted(), launch.identifies(sys.app(pid: host.pid)) {
+                    host.restoredLeft = true
+                    let t0 = sys.now()
+                    if await setFullScreen(host, false), await wait(options.fullScreenWait, every: options.lookEvery, {
+                        guard let places = self.sys.spaces(window: document), places.count == 1, let place = places.first else { return false }
+                        return self.sys.spaceType(place) == ManagedSpace.desktopType
+                    }), wanted(), launch.identifies(sys.app(pid: host.pid)), ownsWindow(host),
+                       sys.tiles(of: space) == list, sys.tileWindow(base) == shell {
+                        request?.retire()
+                        request = nil
+                        Diagnostics.note("host: \(host.id): its restored full screen left in \(ms(since: t0)) ms, its window on its Desktop: admitted as a new launch")
+                        return await tryDirect(host, in: target, launch: launch, retry: true)
+                    }
+                    Diagnostics.note("host: \(host.id): its restored full screen not left within \(Int(options.fullScreenWait)) s")
+                }
+                if host.freshLaunch, !host.everShown, !host.restoredLeft || sys.spaces(window: document) == [src] {
+                    host.launchAdrift = "restored in a full screen of its own"
+                }
                 return .failed
             }
         }
@@ -6337,6 +6433,7 @@ final class HostEngine {
         }
         if host.borrowed == nil, !host.taken || host.directHome != nil, await !awaitLaunchWindow(host, app) {
             Diagnostics.note("host: \(host.id): launch did not order in a verifiable window")
+            if host.freshLaunch, !host.everShown { host.launchAdrift = "its window never ordered in" }
             return false
         }
         guard ownsWindow(host), destination == target else { return false }
@@ -6699,6 +6796,36 @@ final class HostEngine {
                        launch.identifies(sys.app(pid: host.pid)), ownsWindow(host), !quitting {
                         keepLaunch = true
                     }
+                    // A process Margin started for this open whose window never reached a place to take it from
+                    // (`launchAdrift`), nothing of the person's in it, nothing asked and no window but that one
+                    // (`accountedWindows`: one with another document is left alone, as before): quit, never left running
+                    // outside Margin. Left, a dockless app's window stayed wherever it reached, in a
+                    // full-screen Space of its own or floating over every app with no Dock icon to find it by, and every
+                    // later open said "already open outside Margin" (Antigravity and ChatGPT, the real Mac 2026-12-18
+                    // 12:53). Started with no Dock icon: started again once with it (a docked trial, docked.rs), as many
+                    // apps only order in a window they can take full screen as a regular app.
+                    var quitFresh = false
+                    if groupOperations != nil, case .app = host.target, host.safariWindow == nil, host.freshLaunch, host.launchAdrift != nil,
+                       host.launchedByMargin, host.borrowed == nil, !host.promoted, host.outsideOpens == 0, !quitting,
+                       !relaunchedPids.contains(host.pid), let launch = launched[host.pid], launch.identifies(sys.app(pid: host.pid)),
+                       !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }), !asking(host),
+                       await sys.asking(pid: host.pid, window: 0) == false, await sys.asking(pid: host.pid, window: host.window) == false,
+                       await accountedWindows(host.pid, known: [host.window]),
+                       !quitting, launch.identifies(sys.app(pid: host.pid)), host.outsideOpens == 0 {
+                        quitFresh = true
+                        keepLaunch = false
+                    }
+                    var dockRetry: (bundle: String, version: String)?
+                    if quitFresh, let bundle = host.bundleId, let version = version(of: host.pid) {
+                        if !host.startedDocked, hidesFromDock(), !dockRetried.contains(bundle),
+                           core.dockKnown(bundle, version: version) == nil || core.dockLaunch(bundle, version: version, hideFromDock: true).docked,
+                           openWanted?() != false {
+                            dockRetry = (bundle, version)
+                        } else if host.startedDocked, dockRetried.contains(bundle) {
+                            // (Its docked trial failed too: never started with its Dock icon for that again.)
+                            rememberDock(bundle, version: version, needs: false, testedAtLaunch: true)
+                        }
+                    }
                     if case .app = host.target, let launch = launched[host.pid], host.launchedByMargin,
                        host.outsideOpens == 0, !quitting, ownsWindow(host) {
                         failedPlacements[host.pid] = (launch, host.window, sys.now())
@@ -6729,6 +6856,22 @@ final class HostEngine {
                         Diagnostics.note("host: \(host.id): its placement failed: the Safari Margin started for it (pid \(launch.pid)) quit, its window closed by its copy")
                         await quitApp(launch.pid, bundle: launch.bundleId)
                     }
+                    var quitDone = false
+                    if quitFresh, !hosts.values.contains(where: { $0.pid == host.pid }), let launch = launched[host.pid],
+                       launch.identifies(sys.app(pid: host.pid)), !quitting {
+                        // (Nothing known of it: its next start a docked trial; known to need its icon: started with it as is.)
+                        if let dockRetry {
+                            dockRetried.insert(dockRetry.bundle)
+                            if core.dockKnown(dockRetry.bundle, version: dockRetry.version) == nil {
+                                rememberDock(dockRetry.bundle, version: dockRetry.version, needs: false, testedAtLaunch: false)
+                            }
+                        }
+                        if marginWindow != 0, (sys.frontProcess() ?? sys.frontApp()) == host.pid { _ = makeMarginFront(window: marginWindow) }
+                        failedPlacements[host.pid] = nil
+                        await quitApp(host.pid, bundle: launch.bundleId)
+                        quitDone = launched[host.pid] == nil && !sys.processRuns(pid: host.pid)
+                        Diagnostics.note("host: \(host.id): its placement failed (\(host.launchAdrift ?? "")): the app Margin started for it (pid \(host.pid)) \(quitDone ? "quit" : "asked to quit, still running")\(dockRetry != nil ? ", started again with its Dock icon" : "")")
+                    }
                     if !hosts.values.contains(where: { $0.pid == host.pid }) {
                         if keepLaunch, launched[host.pid]?.identifies(sys.app(pid: host.pid)) == true,
                            let home = sys.desktop(onDisplayOf: marginSpace), sys.spaces(window: host.window) == [home] {
@@ -6739,12 +6882,17 @@ final class HostEngine {
                         sys.stopWatchingOpens(pid: host.pid)
                     }
                     saveMarker()
+                    // (Started again at once, behind the loader: the one shown before stays parked for it, as `opened`'s redock.)
+                    if dockRetry != nil, quitDone, !quitting, openWanted?() != false {
+                        return .failed(.redock, "its window wasn't placed with no Dock icon: started again with it")
+                    }
                     if let showPrevious, previousReady(showPrevious) {
                         _ = await bringIn(showPrevious, isNew: false, retrying: true)
                     }
                     if host.loanTitleBlocked {
                         return fail(host.id, .windowMode, "This app’s controls would be covered. Quit the app and open it from Margin, or turn off “Show toolbar above the page”.")
                     }
+                    if quitDone { return fail(host.id, .windowMode, "Could not place this app in Margin, so it was quit.") }
                     return fail(host.id, .windowMode, "Could not safely place this app in Margin. Its other windows were left alone.")
                 }
                 if failed == "park" {
@@ -7143,6 +7291,8 @@ final class HostEngine {
     // Apps quit and opened again with no Dock icon this session (never given one again before Margin's next launch,
     // whatever docked.json says: a loop's guard).
     private var redocked: Set<String> = []
+    // Apps started again with their Dock icon this session after a dockless first show failed (one retry each).
+    private var dockRetried: Set<String> = []
     private func dockForFullScreen(_ host: Host, isNew: Bool) async -> DockOutcome {
         if host.dockTrial {
             host.dockTrial = false

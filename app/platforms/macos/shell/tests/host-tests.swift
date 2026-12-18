@@ -2943,6 +2943,36 @@ func hostTests() {
                   detail)
         }
     }
+    // A restored launch still settling: an extra window of its app's for a moment as it's checked (Antigravity just
+    // activated by a reopen, the real Mac 2026-12-18 12:53:26): read again, admitted once it's gone.
+    do {
+        let (w, e, _) = groupedTriple()
+        w.restoredFullScreen.insert("com.apple.TextEdit")
+        w.autoOnScreen = true
+        var n = 0, source: UInt64 = 0, extraFrom: Double?
+        w.onLaunch = { pid in
+            guard let window = w.apps[pid]?.windows.first, let s = w.wins[window]?.spaces.first else { return }
+            n = window
+            source = s
+            w.hidden.remove(pid)
+            w.current = s
+            w.front = pid
+            w.serverExtra = [ServerWindow(number: 10002, pid: pid, layer: 0, bounds: page, onScreen: true, alpha: 1)]
+        }
+        w.onClock = {
+            guard !w.serverExtra.isEmpty else { return }
+            if extraFrom == nil { extraFrom = w.clock }
+            if let from = extraFrom, w.clock - from >= 0.5 { w.serverExtra = [] }
+        }
+        let r = open(e, textEdit)
+        w.onLaunch = nil
+        w.onClock = nil
+        check("a restored launch with a passing extra window is admitted once it settles",
+              r == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct?.source == source &&
+              w.spaces(window: n) == [FakeHostWorld.marginSpace] && !w.calls.contains { $0.hasPrefix("terminate ") },
+              "\(String(describing: r)) \(w.clock) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
     // A crash: the next launch gives a guest back from Margin's leftover Space (out of full screen, that Space destroyed),
     // an app with another document still running; a recycled pid is never touched.
     for change in ["other window", "sheet", "reused process", "split"] {
@@ -4655,6 +4685,44 @@ func hostTests() {
                   w.calls.filter { $0 == "dock com.apple.Notes" }.count == 1, "\(w.calls)")
         }
         hostRun { await e.quitAll() }
+    }
+    // A fresh launch whose window never orders in (ChatGPT with no Dock icon, the real Mac 2026-12-18 12:54): quit, never
+    // left running outside Margin; started again once with its Dock icon, docked.json's trial.
+    for dockedOrdersIn in [true, false] {
+        let (w, e, _) = groupedTriple()
+        w.dockFullScreen = ["com.apple.TextEdit"]
+        w.appVersions["com.apple.TextEdit"] = "1.19"
+        var launches = 0
+        // (Each start's window listed by the window server in no Space: never ordered in.)
+        w.onStartedWindow = { n in
+            launches += 1
+            guard launches == 1 || !dockedOrdersIn else { return }
+            w.wins[n]?.spaces = []
+        }
+        let result = open(e, textEdit)
+        let quits = w.calls.filter { $0.hasPrefix("terminate ") }.count
+        if dockedOrdersIn {
+            check("a launch whose window never orders in is quit and started again with its Dock icon",
+                  result == .shown(textEdit.id, placed: true) && e.shownFillsPage && w.apps.count == 1 &&
+                  w.apps.values.first?.policy == .regular && quits == 1 &&
+                  w.calls.filter { $0 == "launch com.apple.TextEdit" }.count == 1 &&
+                  w.calls.suffix(from: w.calls.firstIndex(of: "terminate 500") ?? 0).contains("dock com.apple.TextEdit"),
+                  "\(String(describing: result)) \(w.calls)")
+            hostRun { await e.quitAll() }
+        } else {
+            var failedWords = ""
+            if case .failed(.windowMode, let why)? = result { failedWords = why }
+            check("a launch never ordered in, with or without its Dock icon, is quit: nothing left outside Margin",
+                  failedWords.contains("so it was quit") && w.apps.isEmpty && e.hosts.isEmpty && quits == 2 &&
+                  w.calls.filter { $0 == "launch com.apple.TextEdit" }.count == 1, "\(String(describing: result)) \(w.calls)")
+            w.calls = []
+            let again = open(e, textEdit)
+            check("its docked trial failed: the next open isn't started again with its Dock icon, and is still quit",
+                  again.map { if case .failed(.windowMode, _) = $0 { return true }; return false } == true &&
+                  w.apps.isEmpty && w.calls.filter { $0.hasPrefix("terminate ") }.count == 1 &&
+                  w.calls.first == "launch com.apple.TextEdit", "\(String(describing: again)) \(w.calls)")
+        }
+        w.onStartedWindow = nil
     }
     do {
         let (w, e, _) = groupedTriple()
