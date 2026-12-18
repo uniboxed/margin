@@ -1230,8 +1230,11 @@ final class HostEngine {
     func releaseGroup(ofMarginWindow number: Int) async {
         await serial(planned: true) { await self.releaseGroupNow(number) }
     }
+    private var releasing = false // (`releaseGroupNow` under way: `leaveGroup`'s final pair)
     private func releaseGroupNow(_ number: Int) async {
         forgetDeparted()
+        releasing = true
+        defer { releasing = false }
         // (The one shown last: the others' returns through their spares first, its own the final pair's.)
         let mine = hosts.values.filter { $0.direct?.shell == number }
             .sorted { ($0.id == shown ? 1 : 0, $0.id.raw) < ($1.id == shown ? 1 : 0, $1.id.raw) }
@@ -5426,9 +5429,15 @@ final class HostEngine {
             // (At Margin's quit, its app made the active one first: the exit of an inactive app's last tile left its
             // window in no Space, TextEdit kept open at the quit, the real Mac 2026-12-18 13:28:22: its tile left Margin's
             // Space and its window never reached a Desktop. Discord's, its app active, reached its Desktop at 11:56:09.)
-            if quitting, memberIntact(d, host), (sys.frontProcess() ?? sys.frontApp()) != host.pid {
+            // (The same from another Margin window, the person on that one's Space, its own not shown: Music moved from the
+            // first window to the second, the real Mac 2026-12-18 17:23:01, "last return incomplete", its window in no
+            // Space. Under the screen's cover then, held by its move: `placeProcess`.)
+            // (And as its Margin window closes, `releaseGroupNow`: its parked apps not the active one, as at the quit.)
+            let away = !quitting && sys.currentSpace(onDisplayOf: d.space) != d.space
+            if quitting || away || releasing, memberIntact(d, host), (sys.frontProcess() ?? sys.frontApp()) != host.pid {
                 let made = await sys.activate(pid: host.pid, window: d.document, focus: nil) { self.memberIntact(d, host) }
-                Diagnostics.note("host: \(host.id): the last in Margin's Space at its quit, its app made the active one before its exit\(made ? "" : " (not taken)")")
+                let when = quitting ? "at its quit" : away ? "\(d.space), not the Space shown" : "as its Margin window closes"
+                Diagnostics.note("host: \(host.id): the last in Margin's Space \(when), its app made the active one before its exit\(made ? "" : " (not taken)")")
             }
             guard memberIntact(d, host), await setFullScreen(host, false) else { return false }
             let returned = await wait(options.fullScreenWait, every: options.lookEvery) {
@@ -6549,6 +6558,9 @@ final class HostEngine {
 
     private func placeProcess(_ host: Host, retryDirect: Bool = false) async -> Bool {
         let pid = host.pid
+        // (A move from another Margin window's Space: the screen's cover held until this placement is over.)
+        var acrossCovered = false
+        defer { if acrossCovered { releaseCover() } }
         guard let target = destination else {
             Diagnostics.note("host: \(host.id): could not verify Margin's destination for placement")
             return false
@@ -6587,7 +6599,19 @@ final class HostEngine {
             if target == .fullScreen(d.space), sys.spaces(window: host.window) == [d.space] {
                 return await fitDirect(host)
             }
+            // (Out of another Margin window's Space: under the screen's cover until it's placed here (or not), the Space
+            // shown changing under it as its app leaves the other one: `leaveGroup`; this window's Space shown again after.)
+            if case .fullScreen(let here) = target, here != d.space, !quitting, !acrossCovered {
+                acrossCovered = holdCover()
+            }
             guard await returnDirect(host) else { return false }
+            if case .fullScreen(let here) = target, here != d.space, !quitting, let now = sys.currentSpace(onDisplayOf: here), now != here {
+                let desktop = sys.spaceType(now) == ManagedSpace.desktopType
+                let sent = desktop ? sys.setCurrentSpace(here, from: now, launchDesktop: now)
+                                   : sys.makeCurrent(here, hiding: now) || sys.setCurrentSpace(here, from: now, launchDesktop: nil)
+                let back = sent ? await wait(options.tileMoveWait, every: options.memberEvery) { self.sys.currentSpace(onDisplayOf: here) == here } : false
+                Diagnostics.note("host: \(host.id): out of Margin's window \(d.shell)'s Space, \(now) current: this window's Space \(here) shown again\(back ? "" : sent ? " (not seen)" : " (not asked)")")
+            }
             // (Out of another Margin window's group, its window alone on its Desktop: taken in here from there, as a
             // member macOS returned to a Desktop is (`departedTo`).)
             if target != .fullScreen(d.space), host.launchedByMargin != (host.borrowed != nil), host.direct == nil,

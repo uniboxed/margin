@@ -1219,8 +1219,10 @@ final class FakeHostWorld: HostSystem {
                     else { relayFirstTwo(space) } // (a tile taken out: the first two laid out again)
                 }
                 for (t, n) in tileWindow where n == window { tileWindow[t] = nil; tileRects[t] = nil }
+                let lost = inactiveExitLost && w.tiled && (activatedAt.last?.0 ?? front) != pid
                 w.tiled = false
-                if w.priv == nil || exitUnparks { w.priv = nil; w.spaces = [Self.desktop] }
+                if lost { w.spaces = []; w.priv = nil } // (no Desktop reached: in no Space, the real Mac 2026-12-18 17:23:01)
+                else if w.priv == nil || exitUnparks { w.priv = nil; w.spaces = [Self.desktop] }
             }
         }
         wins[window] = w
@@ -1228,6 +1230,9 @@ final class FakeHostWorld: HostSystem {
         return true
     }
     var fullScreenUnread: Set<Int> = [] // windows whose AXFullScreen doesn't read (set, it's taken)
+    // A tile's exit from full screen while its app isn't the active one leaves its window in no Space (macOS 27.3: the
+    // final pair's exit at Margin's quit, and from a Margin window whose Space isn't shown).
+    var inactiveExitLost = false
     var fullScreenReportDelay: Double = 0 // Space listed before AXFullScreen reflects the change
     func isFullScreen(pid: pid_t, window: Int) async -> Bool? {
         guard axReads(window), !fullScreenUnread.contains(window), !fail.contains("ax") else { return nil }
@@ -3374,6 +3379,36 @@ func hostTests() {
               w.apps.isEmpty && w.tiles[200] == [201] && w.tiles[300] == [301] && w.tiles[FakeHostWorld.marginSpace] == [FakeHostWorld.marginTile] && clean(w),
               "apps \(w.apps.keys) tiles \(w.tiles) \(w.calls.suffix(12))")
     }
+    // The only app of the first window's group asked of the second window, the person on the second's Space and its
+    // app not the active one: its exit from full screen (the final pair's) made with its app active, under the screen's
+    // cover, never its window lost in no Space; the second window's Space shown after (the real Mac 2026-12-18 17:23:01:
+    // Music, "last return incomplete", its window in no Space).
+    for dock in [false, true] {
+        let (w, e) = groupedWorld(dock: dock)
+        w.tiles[200] = [201]
+        w.tileWindow[201] = 2
+        w.wins[2] = .init(pid: 1, spaces: [200])
+        w.theirSpaces.insert(200)
+        _ = open(e, textEdit)
+        let te = window(w, "com.apple.TextEdit")
+        let label = dock ? "the Dock's add-tile" : "a companion's pair"
+        w.inactiveExitLost = true
+        w.current = 200
+        w.front = 1
+        w.activatedAt.append((1, w.calls.count))
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        let moved = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 2, marginSpace: 200) }
+        Diagnostics.echo = echo
+        check("the first window's only app moved to the second (\(label)): its app made active for its exit, its window into the second's Space, the first's as it was",
+              moved == .shown(textEdit.id, placed: true) && w.spaces(window: te) == [200] && e.hosts[textEdit.id]?.direct?.space == 200
+              && w.tiles[FakeHostWorld.marginSpace] == [FakeHostWorld.marginTile] && w.current == 200
+              && lines.contains { $0.contains("not the Space shown") && $0.contains("made the active one before its exit") }
+              && !lines.contains { $0.contains("last return incomplete") } && !w.frozen,
+              "\(String(describing: moved)) te \(String(describing: w.spaces(window: te))) tiles \(w.tiles) current \(w.current) \(lines.filter { $0.contains("host:") }.suffix(10))")
+        hostRun { await e.quitAll() }
+    }
     // A Margin window closed with apps parked in its Space (another window hosting): each given back out of its Space
     // before the window goes, parked on its Desktop (hidden), and taken into the first window's group from there when
     // it's shown again; the first window's members never touched.
@@ -3396,7 +3431,14 @@ func hostTests() {
         w.current = FakeHostWorld.marginSpace
         _ = open(e, notes)
         let before = e.groupMembers(ofMarginWindow: 2)
+        // (Closed from its own Space, Margin the active app: the last one's exit made with its app active.)
+        w.current = 200
+        w.inactiveExitLost = true
+        w.front = 1
+        w.activatedAt.append((1, w.calls.count))
         hostRun { await e.releaseGroup(ofMarginWindow: 2) }
+        w.inactiveExitLost = false
+        w.current = FakeHostWorld.marginSpace
         check("a Margin window closed (\(label)): its apps given back out of its Space and hidden on their Desktop, the first window's member kept",
               before == 2 && e.groupMembers(ofMarginWindow: 2) == 0 && w.tiles[200] == [201]
               && w.spaces(window: te) == [FakeHostWorld.desktop] && w.spaces(window: ed) == [FakeHostWorld.desktop]

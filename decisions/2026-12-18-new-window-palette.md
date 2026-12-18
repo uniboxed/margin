@@ -32,6 +32,11 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
   - One that couldn't be given back stays a member, left to `forgetDeparted` once the Space is gone. Before, macOS was left to take down a Space still holding tiles.
 - **Moves between windows.**
   - These are per-window groups (`2026-12-18-group-per-window.md`): out of one group, into the other.
+  - The real Mac, 17:23:01: Music was the only app in the first window's group and was asked of the second. Its exit from full screen (the final pair's) ran with its app not the active one and its Space not shown. Its window ended in no Space ("last return incomplete").
+  - The quit had the same failure and the same fix (`2026-12-18-group-per-window.md`, TextEdit at 13:28:22): its app is made the active one before that exit.
+  - Now the same is done whenever that Space isn't the one shown, and as a closing window gives its apps back.
+  - A move from another window's Space runs under the screen's cover until it's placed. The Space switch the app's activation makes is out of sight, and the destination window's Space is made current again after.
+  - The test world now models the failure (`inactiveExitLost`): an exit while its app isn't active leaves its window in no Space. The new test fails with the fix taken out, its window in no Space as on the real Mac.
   - The core's elsewhere card (`elsewhere.rs`) takes the item back when its window is in front again.
   - A direct tile move from one window's Space into another's was not tried: no read of it on macOS 27.3 yet.
 
@@ -39,6 +44,7 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
 
 - `host-tests.swift`, each with the Dock's add-tile and with a companion's pair:
   - Three Margin windows: an app moves from the first window to the second and the third. The third gets an app of its own. The app goes back to the first window; each window's Space keeps only its own members. Margin's quit gives every member of every group back.
+  - The first window's only app asked of the second, the person on the second's Space, its app not active: made active for its exit, then placed in the second's Space, the first's Space as it was.
   - A Margin window closed while another hosts: its two apps go out of its Space to their Desktop, hidden, never asked to quit. The first window's member is kept. One of them, shown in the first window afterwards, joins that window's group.
 - `keys_tests.rs`:
   - ⌘N's answer names the window hosting.
