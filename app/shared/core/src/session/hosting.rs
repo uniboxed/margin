@@ -407,8 +407,10 @@ impl Core {
         if safari && self.ports.woken_by_menu(p) {
             self.ports.stop_hiding_woken(super::SAFARI_BUNDLE);
         }
-        // (A card's or a pane's window in full screen from the start, in a Space of its own; one made ready out of
-        // sight a blank page.)
+        // (A card's or a pane's window: Safari's (the Mac, from macOS 27) a normal window, as it's hosted (window mode:
+        // only main joins Margin's full-screen group), never asked into full screen only to be taken out of it again
+        // (about 400 ms each first open: decisions/2026-12-18-route27-panes.md); another browser's in full screen from
+        // the start, in a Space of its own. One made ready out of sight: a blank page.)
         let preparing = self.read(|s| s.preparing_profile.as_deref() == Some(p));
         let mut payload = if preparing {
             // (Made ready at the start for the web item a Margin window waits on (`resume_last`'s gate): at that item's
@@ -418,7 +420,7 @@ impl Core {
             let url = self.waited_item_url(p, role).unwrap_or_else(|| "about:blank".into());
             object(json!({ "fullscreen": false, "url": url }))
         } else {
-            object(json!({ "fullscreen": role != Role::Main }))
+            object(json!({ "fullscreen": role != Role::Main && !safari }))
         };
         // (The preview card's window opened at the card's page; a split's pane's at its pane's: never Safari's empty
         // new-tab page, whose address field keeps Safari's toolbar down over the page.)

@@ -163,6 +163,14 @@ private func paneFrontingCase(stacked: Bool) {
           "\(w.raised)")
     check("\(name) A: …the focused pane has the keys (its app made active, its window last)",
           activations.last?.hasSuffix(" \(paneWindow)") == true && engine.shown == pane1, "\(activations.suffix(4))")
+    // (Its window asked of its copy as the normal window it's hosted as (window mode): never in full screen first, then
+    // out of it again, about 400 ms of each first open (decisions/2026-12-18-route27-panes.md).)
+    let windowAsks = links.asked.dropFirst(asks).filter { $0.type == "newWindow" }
+    check("\(name): the pane's window asked of its copy as a normal window, never asked into or out of full screen",
+          windowAsks.count == 1 && windowAsks.allSatisfy { $0.payload["fullscreen"] as? Bool == false }
+          && !links.asked.dropFirst(asks).contains { $0.type == "setWindowState" }
+          && !w.calls.dropFirst(mark).contains { $0.hasPrefix("fullScreen ") && $0.hasSuffix(" \(paneWindow)") },
+          "\(windowAsks.map { $0.payload }) \(w.calls.dropFirst(mark).filter { $0.hasPrefix("fullScreen") })")
     // (Safari keeps the keys in a new window's address field whatever comes after (the real screen, 2026-11-21: a pane
     // made at its page, or around its tab): its page given them under its loader, then the keys back to the focused pane.)
     check("\(name) B: the pane's loader lifted only once its tab was in and its page had the keys, the keys back to the focused pane",

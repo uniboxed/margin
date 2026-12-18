@@ -538,7 +538,7 @@ fn a_window_asked_of_a_stale_copy_asked_again_once_its_link_is_back() {
     });
     assert_eq!(kinds(&seen), ["ask newWindow", "ask newWindow", "waker closeWoken", "reply"]);
     let Command::Ask { payload, .. } = &seen[0] else { panic!() };
-    assert_eq!(Value::Object(payload.clone()), json!({ "fullscreen": true, "url": "HTTPS://pane/", "itemId": "w2" }));
+    assert_eq!(Value::Object(payload.clone()), json!({ "fullscreen": false, "url": "HTTPS://pane/", "itemId": "w2" }));
     let Command::Reply { value, .. } = &seen[3] else { panic!() };
     assert_eq!(value, &json!({ "id": 93, "bounds": { "x": 1.0, "y": 2.0, "width": 3.0, "height": 4.0 } }));
     assert_eq!(
