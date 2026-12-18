@@ -273,7 +273,7 @@ final class Shell: ExtensionLinkDelegate {
     // of our own base windows. Never switch, destroy or reclaim a Space here.
     private func closingSpaces() -> Set<UInt64> {
         guard !options.harness, let sky = skyLight, let windows = marginWindows,
-              HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
+              HostDestination.hostsAppsHere
         else { return [] }
         let numbers = windows.controllers.compactMap { c -> UInt32? in
             guard c.isFullScreen, c.window.windowNumber > 0 else { return nil }

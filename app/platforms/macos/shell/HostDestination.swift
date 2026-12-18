@@ -8,11 +8,14 @@ enum HostDestination: Equatable {
     case desktop(UInt64)
 
     // Margin hosts apps on macOS 27 and later only, by process placement and the single full-screen Space
-    // (decisions/2026-12-18-hosting-needs-macos-27.md): every private call that route makes is there with the same
-    // signatures from 27.0 on, and the Dock takes the same add-tile request. Before 27, nothing is hosted.
-    static func requiresProcessPlacement(_ version: OperatingSystemVersion) -> Bool {
+    // (decisions/2026-12-18-hosting-needs-macos-27.md, decisions/2026-12-18-remove-route-before-27.md): every private
+    // call that route makes is there with the same signatures from 27.0 on, and the Dock takes the same add-tile
+    // request. Before 27, nothing is hosted.
+    static func hostsApps(_ version: OperatingSystemVersion) -> Bool {
         version.majorVersion >= 27
     }
+    // This Mac's (what Margin's window and page do that only hosting needs: on from 27 too, hosting or not).
+    static let hostsAppsHere = hostsApps(ProcessInfo.processInfo.operatingSystemVersion)
 
     init?(system: HostSystem, window: Int, space: UInt64, allowDesktop: Bool) {
         guard space != 0, window > 0, system.spaces(window: window)?.contains(space) == true else { return nil }

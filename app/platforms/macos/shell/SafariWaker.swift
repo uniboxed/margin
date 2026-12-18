@@ -41,7 +41,6 @@ final class SafariWaker {
                 wokenByMenu.removeAll()
                 wokenLinkedAt.removeAll()
                 wokenAtLink.removeAll()
-                wokenHeld = false
             }
             menuRun = pid
         }
@@ -75,7 +74,6 @@ final class SafariWaker {
     // reported (2026-11-20 11:17:35: linked through restored 96 at .340, the press's 152 reported at .642): the press's
     // window then isn't among them, and is found at the close as one that came since (`wokenLate`).
     private var wokenAtLink: [String: Set<Int>] = [:]
-    private var wokenHeld = false
     // The run of Safari Margin started (its pid) the sweep's notes are of: each profile's first link in it (its epoch:
     // the only link whose windows are Safari's restored ones) and the profiles swept in it. Forgotten with the run.
     private var run: pid_t?
@@ -106,7 +104,6 @@ final class SafariWaker {
             wokenLinkedAt[p] = nil
             Task { [weak self] in await self?.closeWoken(p, why: " (left open: closed later)") }
         }
-        if wokenHeld { releaseWokenSpace() } // (one left open once: released when it's gone)
         guard options.closesRestoredSafariWindows else { return }
         guard let pid = startedRun() else { return }
         // (Each profile's first link of the run noted at the first look that finds it, a window asked of it or not.)
@@ -386,18 +383,11 @@ final class SafariWaker {
             wokenAtLink[p] = Set(left)
             wokenLinkedAt[p] = now()
         }
-        releaseWokenSpace()
+        releaseWokenWindows()
     }
-    // The private Space the woken windows were parked in, released once nothing's woken any more and none of them is
-    // still open (else the poll looks again: `sweep`).
-    private func releaseWokenSpace() {
+    // The engine's count of the woken windows let go once nothing's woken any more.
+    private func releaseWokenWindows() {
         guard wokenByMenu.isEmpty else { return }
-        let open = engine.wokenParked(bundleId: safariIdentifier)
-        guard open.isEmpty else {
-            if !wokenHeld { wokenHeld = true; note("the private Space of the windows opened to wake a profile kept: \(open.count) of them still open (never let into Margin's Space)") }
-            return
-        }
-        wokenHeld = false
         engine.releaseWoken(bundleId: safariIdentifier)
     }
 }

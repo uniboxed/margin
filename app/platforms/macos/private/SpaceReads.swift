@@ -92,9 +92,8 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
     }
 }
 
-// SkyLight's reads and bridge, behind its wrappers (which already fill in only what the launch
-// check passed). Made only by Shell.checkPrivateCalls, from the real resolver. True or an id means
-// the call was made; whether it landed is the host's to verify.
+// SkyLight's Space reads, behind its wrappers (which already fill in only what the launch check
+// passed). Made only by Shell.checkPrivateCalls, from the real resolver.
 final class SkyLightSpaces {
     private let sky: SkyLight
     private let availability: PrivateCalls.Availability
@@ -108,8 +107,6 @@ final class SkyLightSpaces {
         refuses = refusing
     }
 
-    var canPark: Bool { !refuses && availability.park } // the launch check passed parking, and nothing refuses
-
     // One window's Spaces, mask 7. []: in no user Space. nil: unknown.
     func spaces(of window: Int) -> [UInt64]? {
         guard !refuses, let n = UInt32(exactly: window), n > 0 else { return nil }
@@ -122,12 +119,4 @@ final class SkyLightSpaces {
         return DisplaySpaces.parse(raw)
     }
 
-    func createSpace() -> UInt64? { canPark ? sky.createSpace() : nil } // SLSSpaceCreate(cid, 1, nil); nil when it answered 0
-    func destroySpace(_ space: UInt64) -> Bool { canPark && sky.destroySpace(space) } // SLSSpaceDestroy
-
-    // The add/remove op, options 7: into `space`, out of every other.
-    func add(_ window: Int, to space: UInt64) -> Bool {
-        guard canPark, let n = UInt32(exactly: window), n > 0 else { return false }
-        return sky.bridgeAdd(windows: [n], toSpace: space, options: 7)
-    }
 }

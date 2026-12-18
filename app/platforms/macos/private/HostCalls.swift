@@ -4,18 +4,13 @@
 // - LaunchServices: an app started with no Dock icon (`_LSOpenURLsWithCompletionHandler` with the UIElement
 //   option), and its notifications, which say when someone opens that app from outside (the Dock, Finder, a link):
 //   code 659 an open request, 561 the no-Dock instance promoted to a normal app.
-// - SkyLight: a Space's type, the display's current Space set back, and a hosted window's own full-screen Space
-//   destroyed through the window manager's bridge once its window is a member of Margin's Space
-//   (`SLSBridgedSpaceDestroyOperation -initWithSpaceID:`, then `-performWithWMBridgeDelegate`). The window's move into
-//   Margin's Space is the parker's bridge (PrivateCalls' park part), its edges the slot's reservation (the slot part).
-//   From 27.3 a verified pair uses direct tile transfer and spacing. The original
-//   full-screen Space stays available for the return. See docs/PRIVATE-APIS.md.
-// - The tiles (live resize, docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space"; a part of its own): a hosted
-//   window's own tile moved into Margin's Space (`SLSBridgedSpaceTileMoveToSpaceAtIndexOperation`), Margin's Space's
-//   tile limit and each tile's rect set (`SLSBridgedSpaceSetValuesOperation`: `Max Tile Config`, `TileRect`,
-//   `LiveResizing`), and a Space's tiles read (`SLSSpaceCopyTileSpaces`; their values with the slot's
-//   `SLSSpaceCopyValues`). Bridged only: the direct `SLSSpaceSetValues` is ignored for another process's tiles (the kit,
-//   2026-11-17). Off: the host runs as before (a page-area change re-fits the one shown on release).
+// - SkyLight: a Space's type, the display's current Space set back, and a leftover full-screen Space destroyed through
+//   the window manager's bridge (`SLSBridgedSpaceDestroyOperation -initWithSpaceID:`, then
+//   `-performWithWMBridgeDelegate`; WindowManagement.framework loaded for it). Its edges are the slot's reservation (the
+//   slot part). A verified pair of the single full-screen Space uses direct tile transfer and spacing (the direct
+//   tiles). See docs/PRIVATE-APIS.md.
+// - The tiles (a part of its own): a Space's tiles read (`SLSSpaceCopyTileSpaces`; their values with the slot's
+//   `SLSSpaceCopyValues`): the single Space's group and the leftover Spaces' sweep read them. Off: none read.
 //
 // - All panes active (a part of its own, PaneRecords.swift; docs/PRIVATE-APIS.md rows 40-45): a split's panes of other apps than the front one kept
 //   active by the window server's event records (`SLPSPostEventRecordTo`, the records' layout checked at launch with
@@ -34,7 +29,7 @@ import AppKit
 import ObjectiveC
 
 enum HostCalls {
-    // SkyLight's (the Space reads, parking, the slot and geometry are PrivateCalls' parts, which the host also needs).
+    // SkyLight's (the Space reads, the slot and geometry are PrivateCalls' parts, which the host also needs).
     nonisolated static let skyFunctions = ["SLSMainConnectionID", "SLSSpaceGetType", "SLSManagedDisplaySetCurrentSpace"]
     // LaunchServices': the open and its option keys (data symbols: each a CFStringRef).
     nonisolated static let launchFunctions = ["_LSOpenURLsWithCompletionHandler"]
@@ -49,30 +44,10 @@ enum HostCalls {
 
     nonisolated static let destroyClass = "SLSBridgedSpaceDestroyOperation"
     nonisolated static let initDestroy = "initWithSpaceID:"
-    // The tiles (their own part): a Space's tiles read, the two bridged operations.
+    // The tiles (their own part): a Space's tiles read.
     nonisolated static let tileFunctions = ["SLSSpaceCopyTileSpaces", "SLSSpaceCopyValues"]
     nonisolated static let directFunctions = ["SLSSpaceTileMoveToSpaceAtIndex", "SLSSpaceGetInterTileSpacing",
                                                "SLSSpaceSetInterTileSpacing", "SLSTileSpaceMoveSpacersForSize"]
-    nonisolated static let setValuesClass = "SLSBridgedSpaceSetValuesOperation"
-    nonisolated static let initSetValues = "initWithSpaceID:values:"
-    nonisolated static let tileMoveClass = "SLSBridgedSpaceTileMoveToSpaceAtIndexOperation"
-    nonisolated static let initTileMove = "initWithTileID:parentID:index:"
-    nonisolated static let tileClasses = [setValuesClass, tileMoveClass]
-    // The anchors (docs/HOSTING-CORE.md "Anchors"): empty tiles made in Margin's Space (no window), its layout's first
-    // two, so a tile change lays only them out again. Synchronous: its perform answers the new tile.
-    nonisolated static let createTileClass = "SLSBridgedSpaceCreateTileOperation"
-    // Read on macOS 27.2.1 with method_getTypeEncoding (2026-11-18).
-    nonisolated static let anchorSelectors = [
-        PrivateCalls.Selector(className: createTileClass, name: initSetValues, encoding: "@32@0:8Q16@24"), // (UInt64 space, NSDictionary values)
-        PrivateCalls.Selector(className: createTileClass, name: PrivateCalls.perform, encoding: "@16@0:8"), // (the result)
-    ]
-    // Read on macOS 27.2.1 (26B131) with method_getTypeEncoding (both asynchronous operations, as the destroy).
-    nonisolated static let tileSelectors = [
-        PrivateCalls.Selector(className: setValuesClass, name: initSetValues, encoding: "@32@0:8Q16@24"), // (UInt64 space, NSDictionary values)
-        PrivateCalls.Selector(className: setValuesClass, name: PrivateCalls.perform, encoding: "v16@0:8"),
-        PrivateCalls.Selector(className: tileMoveClass, name: initTileMove, encoding: "@40@0:8Q16Q24Q32"), // (UInt64 tile, UInt64 parent, UInt64 index)
-        PrivateCalls.Selector(className: tileMoveClass, name: PrivateCalls.perform, encoding: "v16@0:8"),
-    ]
     // Read on macOS 27.2.1 (26B131) with method_getTypeEncoding.
     nonisolated static let selectors = [
         PrivateCalls.Selector(className: destroyClass, name: initDestroy, encoding: "@24@0:8Q16"), // (UInt64 space)
@@ -86,13 +61,12 @@ enum HostCalls {
     nonisolated struct Availability: Equatable, Sendable {
         var host = false // launch, Spaces' types, the current Space, destroy: everything the engine needs of its own
         var opens = false // the outside-open notifications
-        var tiles = false // live resize: a hosted window's tile in Margin's Space, sized by its rect
-        var directTiles = false // native pair, independent of the bridge's tile setters
-        var anchors = false // the layout's first two tiles Margin's own, empty
+        var tiles = false // a Space's tiles read
+        var directTiles = false // the single Space's pair: tiles transferred, spacing read and set
         var panesActive = false // a split's panes of other apps kept active (their records' layout checked at launch)
         var missing: [String] = []
         var mismatched: [String] = []
-        var reasons: [String: String] = [:] // "host", "outside opens", "tiles", "anchors", "panes active"
+        var reasons: [String: String] = [:] // "host", "outside opens", "tiles", "panes active"
         var functionsFound = 0, functionsTotal = 0
         var selectorsFound = 0, selectorsTotal = 0
         static let off = Availability()
@@ -101,15 +75,17 @@ enum HostCalls {
             func part(_ name: String, _ on: Bool) -> String { on ? "\(name) ok" : "\(name) off: \(reasons[name] ?? "not checked")" }
             let encodings = mismatched.isEmpty ? "encodings ok" : "\(mismatched.count) encoding\(mismatched.count == 1 ? "" : "s") changed"
             return "private calls (host) on \(build ?? "build unknown"): \(part("host", host)) (\(functionsFound)/\(functionsTotal) functions and keys, "
-                + "\(selectorsFound)/\(selectorsTotal) selectors, \(encodings)); \(part("outside opens", opens)); \(part("tiles", tiles)); \(part("anchors", anchors)); \(part("panes active", panesActive))"
+                + "\(selectorsFound)/\(selectorsTotal) selectors, \(encodings)); \(part("outside opens", opens)); \(part("tiles", tiles)); \(part("panes active", panesActive))"
         }
     }
 
-    // `base`: PrivateCalls' own check, whose parts the host builds on (the Space reads, parking, the slot, geometry).
+    // `base`: PrivateCalls' own check, whose parts the host builds on (the Space reads, the slot, geometry).
     nonisolated static func evaluate(_ resolver: PrivateResolver, base: PrivateCalls.Availability) -> Availability {
         var a = Availability()
         let sky = resolver.open(.skyLight)
         let ls = resolver.open(.launchServices)
+        // (The bridged destroy's delegate: loaded before any is performed.)
+        let wm = resolver.open(.windowManagement)
         var problems: [String] = []
         var noteProblems: [String] = []
         func lack(_ name: String, _ into: inout [String]) {
@@ -117,6 +93,7 @@ enum HostCalls {
             into.append("\(name) missing")
         }
         if !sky { problems.append("SkyLight.framework didn't open") }
+        if !wm { a.missing.append(PrivateFramework.windowManagement.rawValue); problems.append("WindowManagement.framework didn't open") }
         if !ls { problems.append("LaunchServices.framework didn't open"); noteProblems.append("LaunchServices.framework didn't open") }
         a.functionsTotal = skyFunctions.count + launchFunctions.count + launchKeys.count + noteFunctions.count
         for name in skyFunctions where sky {
@@ -142,7 +119,7 @@ enum HostCalls {
         } else if sky { lack(destroyClass, &problems) }
         // What the host needs of PrivateCalls' parts.
         if problems.isEmpty {
-            for (part, on) in [("spaces", base.spaces), ("park", base.park), ("slot", base.slot), ("geometry", base.geometry)] where !on {
+            for (part, on) in [("spaces", base.spaces), ("slot", base.slot), ("geometry", base.geometry)] where !on {
                 problems.append("the \(part) part is off")
             }
         }
@@ -155,7 +132,7 @@ enum HostCalls {
         a.reasons["host"] = why(problems)
         a.opens = a.host && noteProblems.isEmpty
         a.reasons["outside opens"] = a.host ? why(noteProblems) : "the host is off"
-        // The tiles: their functions, both classes, their selectors at their encodings. Off: the host as before.
+        // The tiles: their functions. Off: none read.
         var tileProblems: [String] = []
         for name in tileFunctions where sky {
             if resolver.function(name, in: .skyLight) == nil { tileProblems.append("\(name) missing") }
@@ -163,25 +140,9 @@ enum HostCalls {
         a.directTiles = a.host && sky && tileProblems.isEmpty && directFunctions.allSatisfy {
             resolver.function($0, in: .skyLight) != nil
         }
-        for cls in tileClasses where sky && resolver.objcClass(cls) == nil { tileProblems.append("\(cls) missing") }
-        for s in tileSelectors where sky && resolver.objcClass(s.className) != nil {
-            guard resolver.responds(s.className, s.name) else { tileProblems.append("\(s.label) missing"); continue }
-            let got = resolver.typeEncoding(s.className, s.name)
-            if got != s.encoding { tileProblems.append("\(s.label) encoding changed (\(got ?? "none"), expected \(s.encoding))") }
-        }
         if !sky { tileProblems.append("SkyLight.framework didn't open") }
         a.tiles = a.host && tileProblems.isEmpty
         a.reasons["tiles"] = a.host ? why(tileProblems) : "the host is off"
-        // The anchors: the create-tile class and its selectors at their encodings. Off: the tiles as before.
-        var anchorProblems: [String] = []
-        if sky, resolver.objcClass(createTileClass) == nil { anchorProblems.append("\(createTileClass) missing") }
-        for s in anchorSelectors where sky && resolver.objcClass(s.className) != nil {
-            guard resolver.responds(s.className, s.name) else { anchorProblems.append("\(s.label) missing"); continue }
-            let got = resolver.typeEncoding(s.className, s.name)
-            if got != s.encoding { anchorProblems.append("\(s.label) encoding changed (\(got ?? "none"), expected \(s.encoding))") }
-        }
-        a.anchors = a.tiles && anchorProblems.isEmpty
-        a.reasons["anchors"] = a.tiles ? why(anchorProblems) : "the tiles are off"
         // All panes active: SkyLight's four, HIServices' two (the records' layout is the launch check's, `check`).
         var activeProblems: [String] = []
         for name in activeFunctions where sky && resolver.function(name, in: .skyLight) == nil { activeProblems.append("\(name) missing") }
@@ -237,18 +198,13 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     // (id, codes added: count and list, codes removed: count and list, the app's ASN, nil).
     typealias ModifyNotification = @convention(c) (UnsafeRawPointer?, UInt32, UnsafePointer<Int32>?, UInt32, UnsafePointer<Int32>?, CFTypeRef?, CFTypeRef?) -> Int32
     typealias ASNCreateWithPid = @convention(c) (CFAllocator?, pid_t) -> Unmanaged<AnyObject>?
-    // The tiles: a Space's tiles and values read; the bridged set-values and tile-move operations (alloc'd object in,
-    // +1 out, as the destroy's).
+    // The tiles: a Space's tiles and values read; the single Space's pair transferred, its spacing read and set.
     typealias Transfer = @convention(c) (UInt32, UInt64, UInt64, UInt64) -> Void
     typealias ReadSpacing = @convention(c) (UInt32, UInt64) -> CGSize
     typealias WriteSpacing = @convention(c) (UInt32, UInt64, CGSize) -> Void
     typealias SizeTile = @convention(c) (UInt64, CGSize) -> Void
     typealias CopyTileSpaces = @convention(c) (UInt32, UInt64) -> Unmanaged<CFArray>?
     typealias SpaceCopyValues = @convention(c) (UInt32, UInt64) -> Unmanaged<CFDictionary>?
-    typealias InitSetValues = @convention(c) (UnsafeMutableRawPointer, ObjectiveC.Selector, UInt64, NSDictionary) -> Unmanaged<AnyObject>?
-    typealias InitTileMove = @convention(c) (UnsafeMutableRawPointer, ObjectiveC.Selector, UInt64, UInt64, UInt64) -> Unmanaged<AnyObject>?
-    // A synchronous operation's perform: its answer (+0, kept with the operation).
-    typealias PerformAnswering = @convention(c) (AnyObject, ObjectiveC.Selector) -> Unmanaged<AnyObject>?
     // All panes active: a record to a process (its serial number), the window server's front process read (two more
     // pointers given that it never writes: a callee taking fewer ignores them; one taking more never writes past them)
     // and set (window, options), a pid's serial number and back.
@@ -282,30 +238,17 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     private var sizeTile: SizeTile?
     private var copyTileSpaces: CopyTileSpaces?
     private var spaceCopyValues: SpaceCopyValues?
-    private var setValuesClass: AnyClass?
-    private var initSetValues: InitSetValues?
-    private var performSetValues: SkyLight.Perform?
-    private var tileMoveClass: AnyClass?
-    private var initTileMove: InitTileMove?
-    private var performTileMove: SkyLight.Perform?
-    private var createTileClass: AnyClass?
-    private var initCreateTile: InitSetValues?
-    private var performCreateTile: PerformAnswering?
     private var postRecord: PostRecord?
     private var recordPointer: RecordPointer?
     private var getFrontProcess: GetFrontProcess?
     private var setFrontProcess: SetFrontProcess?
     private var processForPID: ProcessForPID?
     private var processPID: ProcessPID?
-    let hasTiles: Bool
-    let hasAnchors: Bool
     let hasPanesActive: Bool
     private let kept = KeptOperations()
 
     init(resolver: PrivateResolver, availability: HostCalls.Availability, refusing: Bool = PrivateCalls.inTests) {
         refuses = refusing
-        hasTiles = availability.host && availability.tiles
-        hasAnchors = hasTiles && availability.anchors
         hasPanesActive = availability.host && availability.panesActive
         guard availability.host else { return }
         func fn<T>(_ name: String, _ framework: PrivateFramework, _: T.Type) -> T? { resolver.function(name, in: framework).map { unsafeBitCast($0, to: T.self) } }
@@ -330,19 +273,6 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         if availability.tiles || availability.directTiles {
             copyTileSpaces = fn("SLSSpaceCopyTileSpaces", .skyLight, CopyTileSpaces.self)
             spaceCopyValues = fn("SLSSpaceCopyValues", .skyLight, SpaceCopyValues.self)
-        }
-        if availability.tiles {
-            setValuesClass = resolver.objcClass(HostCalls.setValuesClass)
-            initSetValues = resolver.implementation(HostCalls.setValuesClass, HostCalls.initSetValues).map { unsafeBitCast($0, to: InitSetValues.self) }
-            performSetValues = resolver.implementation(HostCalls.setValuesClass, PrivateCalls.perform).map { unsafeBitCast($0, to: SkyLight.Perform.self) }
-            tileMoveClass = resolver.objcClass(HostCalls.tileMoveClass)
-            initTileMove = resolver.implementation(HostCalls.tileMoveClass, HostCalls.initTileMove).map { unsafeBitCast($0, to: InitTileMove.self) }
-            performTileMove = resolver.implementation(HostCalls.tileMoveClass, PrivateCalls.perform).map { unsafeBitCast($0, to: SkyLight.Perform.self) }
-        }
-        if availability.tiles, availability.anchors {
-            createTileClass = resolver.objcClass(HostCalls.createTileClass)
-            initCreateTile = resolver.implementation(HostCalls.createTileClass, HostCalls.initSetValues).map { unsafeBitCast($0, to: InitSetValues.self) }
-            performCreateTile = resolver.implementation(HostCalls.createTileClass, PrivateCalls.perform).map { unsafeBitCast($0, to: PerformAnswering.self) }
         }
         if availability.panesActive {
             postRecord = fn("SLPSPostEventRecordTo", .skyLight, PostRecord.self)
@@ -376,9 +306,9 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         return true
     }
 
-    // The window manager's own destroy, for a hosted window's full-screen Space once its window is a member of Margin's
-    // (its tile stays behind, with no window). Sent; whether it went is the caller's to read (the Space gone from the
-    // managed list). Never for the Space showing: that drops to the Desktop.
+    // The window manager's own destroy, for a leftover full-screen Space (a crashed Margin's own, the recovery's). Sent;
+    // whether it went is the caller's to read (the Space gone from the managed list). Never for the Space showing: that
+    // drops to the Desktop.
     func destroyFullScreenSpace(_ space: UInt64) -> Bool {
         guard space > 0, !refuses, let initDestroy, let performDestroy,
               let cls = destroyClass as? NSObject.Type, let made = cls.perform(NSSelectorFromString("alloc")) else { return false }
@@ -388,7 +318,7 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         return true
     }
 
-    // ---- the tiles (live resize) ----
+    // ---- the tiles ----
 
     var hasDirectTiles: Bool {
         !refuses && copyTileSpaces != nil && spaceCopyValues != nil &&
@@ -428,39 +358,6 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         return spaceCopyValues(cid, space)?.takeRetainedValue() as? [String: Any]
     }
 
-    // The window manager's own set of a Space's (or a tile's) values, through the bridge (a direct SLSSpaceSetValues is
-    // ignored for another process's tiles). Sent; whether it took is the caller's to read (the values, the window's bounds).
-    func setValues(_ space: UInt64, _ values: [String: Any]) -> Bool {
-        guard space > 0, !refuses, let initSetValues, let performSetValues, let raw = alloc(setValuesClass) else { return false }
-        guard let op = initSetValues(raw, NSSelectorFromString(HostCalls.initSetValues), space, values as NSDictionary)?.takeRetainedValue() else { return false }
-        performSetValues(op, NSSelectorFromString(PrivateCalls.perform))
-        kept.keep(op)
-        return true
-    }
-
-    // A tile (with its window) into another Space's layout at `index`, through the bridge (its id kept). Sent.
-    func moveTile(_ tile: UInt64, to parent: UInt64, index: Int) -> Bool {
-        guard tile > 0, parent > 0, index >= 0, !refuses, let initTileMove, let performTileMove, let raw = alloc(tileMoveClass) else { return false }
-        guard let op = initTileMove(raw, NSSelectorFromString(HostCalls.initTileMove), tile, parent, UInt64(index))?.takeRetainedValue() else { return false }
-        performTileMove(op, NSSelectorFromString(PrivateCalls.perform))
-        kept.keep(op)
-        return true
-    }
-
-    // An empty tile (no window) made in `space` (its layout's end), through the bridge. Its id: the operation's answer
-    // when it names one (nil: the caller finds the new tile in the Space's list).
-    func createTile(in space: UInt64) -> (sent: Bool, tile: UInt64?) {
-        guard space > 0, !refuses, let initCreateTile, let performCreateTile, let raw = alloc(createTileClass) else { return (false, nil) }
-        guard let op = initCreateTile(raw, NSSelectorFromString(HostCalls.initSetValues), space, [:] as NSDictionary)?.takeRetainedValue() else { return (false, nil) }
-        kept.keep(op)
-        guard let answer = performCreateTile(op, NSSelectorFromString(PrivateCalls.perform))?.takeUnretainedValue() as? NSObject else { return (true, nil) }
-        kept.keep(answer)
-        for key in ["spaceID", "spaceIDValue", "value"] where answer.responds(to: NSSelectorFromString(key)) {
-            if let n = answer.value(forKey: key) as? NSNumber, n.uint64Value > 0 { return (true, n.uint64Value) }
-        }
-        return (true, nil)
-    }
-
     // ---- all panes active (PaneRecords.swift) ----
 
     private func serialNumber(_ pid: pid_t) -> ProcessSerialNumber? {
@@ -497,11 +394,6 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     func setFront(pid: pid_t, window: Int, options: UInt32 = HostPrivate.userGenerated) -> Bool {
         guard let setFrontProcess, var psn = serialNumber(pid), let n = UInt32(exactly: window) else { return false }
         return setFrontProcess(&psn, n, options) == 0
-    }
-
-    private func alloc(_ cls: AnyClass?) -> UnsafeMutableRawPointer? {
-        guard let cls = cls as? NSObject.Type, let made = cls.perform(NSSelectorFromString("alloc")) else { return nil }
-        return made.toOpaque()
     }
 
     // The app at `url` started with no Dock icon, not activated, hidden, not in Recents, with `arguments`. Only a

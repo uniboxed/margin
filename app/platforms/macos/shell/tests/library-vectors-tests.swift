@@ -73,7 +73,6 @@ extension Tests {
     // app item open (one open row), the profile's settings and icons (none here) with it, the text pushed.
     let w = FakeHostWorld()
     let engine = HostEngine(system: w, marker: nil, pid: 1)
-    engine.options.privateRetire = 0
     let session = HostedSession(library: lib, engine: engine, links: FakeHostedLinks())
     session.sleep = { _ in await Task.yield() }
     let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)

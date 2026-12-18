@@ -17,7 +17,7 @@ extension Shell {
 
     func startHost(resolver: PrivateResolver, sky: SkyLight, spaces: SkyLightSpaces) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
-        guard HostDestination.requiresProcessPlacement(version) else {
+        guard HostDestination.hostsApps(version) else {
             return Diagnostics.note("host: apps are hosted on macOS 27 and later only (this is \(version.majorVersion).\(version.minorVersion)): nothing is hosted")
         }
         let hasMarker = FileManager.default.fileExists(atPath: hostMarkerURL.path)
@@ -38,23 +38,18 @@ extension Shell {
         system.embeddedApp = { [weak self] in self?.appCatalog?.embeddedURL($0) }
         system.screenHeld = { [weak self] on in self?.marginWindows?.screenHeld(on) }
         let engine = HostEngine(system: system, marker: hostMarkerURL, observation: RealHostObservation())
-        if system.usesProcessPlacement {
-            engine.options.processPlacement = true
-            engine.options.tiles = false
-            engine.options.directTiles = system.directTilesAvailable
-            if engine.options.directTiles, let calls = singleSpaceCalls {
-                engine.groupOperations = FullScreenGroup.operations(calls, host: privateHost) { [weak self] shell in
-                    self?.marginWindows?.controllers.first { $0.window.windowNumber == shell }?.panelScene
-                }
-                Diagnostics.note("host: single-Space placement selected\(engine.groupOperations?.dockTile != nil ? ", every full-screen document admitted by the Dock's add-tile" : ", the full-screen ask (no Dock add-tile on this build)")")
+        engine.options.directTiles = system.directTilesAvailable
+        if engine.options.directTiles, let calls = singleSpaceCalls {
+            engine.groupOperations = FullScreenGroup.operations(calls, host: privateHost) { [weak self] shell in
+                self?.marginWindows?.controllers.first { $0.window.windowNumber == shell }?.panelScene
             }
-            if engine.options.directTiles && ProcessInfo.processInfo.environment["MARGIN_OBSERVE_PRESENTATIONS"] == "1" {
-                engine.presentations = HostPresentations.Window()
-            }
-            Diagnostics.note("host: owned launches, direct full-screen tiles \(engine.options.directTiles ? "available" : "unavailable"), process placement for ordinary windows")
+            Diagnostics.note("host: single-Space placement selected\(engine.groupOperations?.dockTile != nil ? ", every full-screen document admitted by the Dock's add-tile" : ", the full-screen ask (no Dock add-tile on this build)")")
         }
+        if engine.options.directTiles && ProcessInfo.processInfo.environment["MARGIN_OBSERVE_PRESENTATIONS"] == "1" {
+            engine.presentations = HostPresentations.Window()
+        }
+        Diagnostics.note("host: owned launches, direct full-screen tiles \(engine.options.directTiles ? "available" : "unavailable"), process placement for ordinary windows")
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
-        engine.options.safariScalingOffSince = SafariScaling.offSince
         // Settings › Apps, "Hide apps from the Dock when Margin opens them" (on unless turned off in Margin's window:
         // its settings, kept in the library's set), asked at each start of an app.
         engine.pageToolbarEnabled = { [weak self] in
@@ -65,10 +60,8 @@ extension Shell {
             let own = self?.hostedSettings?.drawnSettings ?? SettingsKeeper.appDefaults.read()
             return own[HostEngine.hideFromDockKey] as? Bool != false
         }
-        // (`defaults write com.unibox.margin MarginTiles -bool NO`: no tiles, every hosted window a plain member of Margin's
-        // Space, sized as it's shown: the screen suite's `--members` measures that route beside the tiles'.)
+        // (`defaults write com.unibox.margin MarginTiles -bool NO`: no single-Space group, the screen suite's `--members`.)
         if UserDefaults.standard.object(forKey: "MarginTiles") as? Bool == false {
-            engine.options.tiles = false
             engine.options.directTiles = false
             Diagnostics.note("host: tiles off (MarginTiles is NO): hosted windows are plain members of Margin's Space")
         }

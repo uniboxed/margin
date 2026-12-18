@@ -63,7 +63,6 @@ final class FakeHostWorld: HostSystem {
     var owner: [UInt64: pid_t] = [:] // a full-screen Space's app (none: Margin's, or emptied)
     var tileWindow: [UInt64: Int] = [FakeHostWorld.marginTile: FakeHostWorld.marginWindow]
     var current = FakeHostWorld.marginSpace
-    var privates: Set<UInt64> = []
     var reservation: [UInt64: SlotEdges] = [:]
     var reserves: [(space: UInt64, edges: SlotEdges)] = []
     var nextId: UInt64 = 1000, nextPid: pid_t = 500, nextWindow = 50
@@ -78,7 +77,6 @@ final class FakeHostWorld: HostSystem {
     var freezes = 0, reveals = 0
     var frozen = false
     var lastArguments: [String] = []
-    var argumentsOf: [pid_t: [String]] = [:] // each launch's arguments (an app started by hand: none)
     var listeners: [pid_t: (Int32) -> Void] = [:]
     var onAppQuit: ((pid_t) -> Void)?
     // The behaviour classes' stand-ins (behaviour-world.swift): told of each dockless launch, and of each step of the clock.
@@ -598,7 +596,6 @@ final class FakeHostWorld: HostSystem {
         noteListing()
     }
     func advance() {
-        advanceHelpers()
         for n in pending.keys.sorted() {
             guard var p = pending[n], var w = wins[n] else { pending[n] = nil; continue }
             let since = clock - p.asked + 1e-9
@@ -853,7 +850,6 @@ final class FakeHostWorld: HostSystem {
     var refusesWhileListed = false
     private func stillListed(_ pid: pid_t) -> Bool { staleUntil[pid].map { clock < $0 } ?? true }
     func processRuns(pid: pid_t) -> Bool { apps[pid] != nil }
-    func launchArguments(pid: pid_t) -> [String]? { apps[pid] == nil ? nil : argumentsOf[pid] ?? [] }
     func running(bundleId: String) -> [HostApp] {
         (apps.values.filter { $0.bundle == bundleId && !lsGone.contains($0.pid) }.map { HostApp(pid: $0.pid, bundleId: $0.bundle, launchedAt: $0.launchedAt) }
             + stale.values.filter { $0.bundleId == bundleId && stillListed($0.pid) }).sorted { $0.pid < $1.pid }
@@ -892,7 +888,6 @@ final class FakeHostWorld: HostSystem {
         }
         let pid = start(bundleId, policy: .regular, windows: launchWindows)
         if startHidden { hidden.insert(pid) }
-        argumentsOf[pid] = arguments
         return true
     }
     func appVersion(bundleId: String) -> String? { appVersions[bundleId] }
@@ -906,7 +901,6 @@ final class FakeHostWorld: HostSystem {
         let firstSpare = nextWindow
         if spareCount > 0 { nextWindow += spareCount }
         let pid = start(bundleId, policy: .accessory, windows: windowOnlyUnhidden.contains(bundleId) ? 0 : launchWindows)
-        argumentsOf[pid] = arguments
         apps[pid]?.sidebarOpen = sidebarOpenAtLaunch
         if spareCount > 0, let real = apps[pid]?.windows.first {
             let size = CGSize(width: 1292, height: 888)
@@ -1399,71 +1393,6 @@ final class FakeHostWorld: HostSystem {
     }
     func reserved(space: UInt64) -> SlotEdges? { reservation[space] ?? .zero }
 
-    // ---- parking, members ----
-    // (macOS 27: no private Space is made and the bridge's move isn't taken: RealHostSystem's, decisions/2026-12-18-hosting-needs-macos-27.md.)
-    func createPrivateSpace() -> UInt64? { nil }
-    func move(window: Int, to space: UInt64) -> Bool {
-        calls.append("move \(window) \(space)")
-        return false
-    }
-    // (A test's own setup: a private Space made, a window moved by the bridge, as before macOS 27.)
-    func makePrivateSpace() -> UInt64 { let s = nextId; nextId += 1; privates.insert(s); return s }
-    func bridgeMove(window: Int, to space: UInt64) -> Bool {
-        if let h = toolbarHost(window) { return bridgeMove(window: h, to: space) }
-        if moveFronts, space == Self.marginSpace, let w = wins[window], w.priv != nil || w.spaces.contains(where: { privates.contains($0) }) {
-            if moveRaisable { unraisable.remove(window) }; raised.removeAll { $0 == window }; raised.insert(window, at: 0)
-        }
-        guard var w = wins[window], !(fail.contains("moveIn") && space == Self.marginSpace), !(noMoveIn.contains(window) && space == Self.marginSpace) else { return false }
-        let before = spaces(window: window) ?? []
-        if let from = pending[window]?.space ?? w.priv ?? w.spaces.first(where: { $0 != space && tiles[$0] != nil }) { movedOut[window] = (from, clock) }
-        if let after = rehomeAfter, rehomes == 0, space == Self.marginSpace, let from = pending[window]?.space ?? w.spaces.first(where: { $0 != space && tiles[$0] != nil && owner[$0] == w.pid }) {
-            rehomeAt[window] = (from, clock + after)
-        }
-        if let p = pending[window], !privates.contains(space), tiles[space] != nil {
-            // (A member here at the bounds it has now. macOS's own change goes on: moved in before macOS brought it into
-            // its own Space, it's taken there when that comes; after, it stays.)
-            if p.deliveredAt == nil { movedBeforeDelivery += 1 } else { pending[window]?.movedOut = true }
-            if !p.framed { movedBeforeFrame += 1 }
-            let loses = moveLosesFrame > 0
-            if loses { moveLosesFrame -= 1 }
-            w.memberFrame = p.framed && !loses ? (reservation[p.space] ?? .zero).inset(Self.display) : Self.display
-            w.member = true
-            w.priv = nil
-            w.spaces = [space]
-            arrivedAt[window] = clock
-            wins[window] = w
-            if moveLag > 0 { landing[window] = (before, clock + moveLag) }
-            return true
-        }
-        if w.tiled, rejoinRelays || (rejoinRelaysOnce && relayPending), w.priv != nil, !privates.contains(space), let t = tileOf(window), tiles[space]?.firstIndex(of: t) == 1 {
-            w.priv = nil
-            w.spaces = [space]
-            wins[window] = w
-            relayFirstTwo(space)
-            relayPending = false // (its own laying out again doesn't arm the next)
-            return true
-        }
-        if privates.contains(space) {
-            guard !fail.contains("park"), !unparkable.contains(window) else { return false }
-            w.priv = space
-            if apps[w.pid].map({ staleOnLeave.contains($0.bundle) }) == true { axStale.insert(window) }
-        } else {
-            // A full-screen window brought into another full-screen Space: a member there, at the frame it had (a tiled one
-            // is back with its tile, which never left).
-            if w.fullScreen, !w.member, !w.tiled, tiles[space] != nil {
-                w.memberFrame = moveLosesFrame > 0 ? Self.display : bounds(window: window)
-                if moveLosesFrame > 0 { moveLosesFrame -= 1 }
-                w.member = true
-            }
-            w.priv = nil
-            w.spaces = [space]
-            arrivedAt[window] = clock
-        }
-        wins[window] = w
-        if moveLag > 0 { landing[window] = (before, clock + moveLag) }
-        return true
-    }
-    func destroyPrivateSpace(_ space: UInt64) -> Bool { noteDestroy(space); return privates.remove(space) != nil }
 
     // ---- the freeze, outside opens ----
     func freeze() -> Bool { if fail.contains("freeze") { return false }; onFreeze?(); freezes += 1; frozen = true; frozenSince = clock; return true }
@@ -1486,11 +1415,8 @@ final class FakeHostWorld: HostSystem {
     var tilesOn = false
     var tileRects: [UInt64: CGRect] = [:]
     var maxTileConfig: [UInt64: Int] = [:]
-    var limitIgnored = false // the Space's tile limit never takes (the launch check fails)
-    var rectsIgnored = false // a tile's rect never takes (its window stays where its layout put it)
     var moveRefused = false // the bridge's tile move is sent and nothing moves
     var groupSync: [Int?] = []
-    var liveResizing: [UInt64: Bool] = [:]
     var relaid = 0 // layouts laid out again by a tile change
     var placeholders: Set<UInt64> = [] // tiles left with no window by an app that was killed
     // A tiled window out of full screen leaves its tile in that Space, empty, until its app quits (the real Mac,
@@ -1505,35 +1431,6 @@ final class FakeHostWorld: HostSystem {
     var onReveal: (() -> Void)?
     var onFreeze: (() -> Void)?
     var emptyTiles: [UInt64: pid_t] = [:]
-    // An app that answers each sizing of its tile with a window of its own at the tile's rect, `helperAfter` later, closed
-    // `helperLife` after that; the close lays the first two of the Space out again, Margin's window told it narrowed
-    // (`onRelaid`: MarginWindowController's windowDidResize). Weather on the real Mac, 2026-11-18 13:30: 54 rounds in 18 s.
-    var answersResize: Set<String> = []
-    var helperAfter = 0.15, helperLife = 0.2
-    var helpers: [(open: Double, close: Double, pid: pid_t, space: UInt64, rect: CGRect, number: Int?)] = []
-    var helpersMade = 0
-    var onRelaid: (() -> Void)?
-    func advanceHelpers() {
-        for i in helpers.indices {
-            if helpers[i].number == nil, clock + 1e-9 >= helpers[i].open {
-                let n = nextWindow
-                nextWindow += 1
-                wins[n] = Win(pid: helpers[i].pid, spaces: [helpers[i].space], frame: helpers[i].rect)
-                apps[helpers[i].pid]?.windows.append(n)
-                helpers[i].number = n
-                helpersMade += 1
-            }
-            if let n = helpers[i].number, clock + 1e-9 >= helpers[i].close {
-                wins[n] = nil
-                apps[helpers[i].pid]?.windows.removeAll { $0 == n }
-                onDestroyed?(helpers[i].pid, n)
-                relayFirstTwo(helpers[i].space)
-                onRelaid?()
-                helpers[i].open = .infinity
-            }
-        }
-        helpers.removeAll { $0.open == .infinity }
-    }
     static let tileDisplay = CGRect(x: 0, y: 0, width: 1512, height: 982), band: CGFloat = 33
     func tileOf(_ window: Int) -> UInt64? { tileWindow.first { e in e.value == window && tiles.values.contains { $0.contains(e.key) } }?.key }
     var extraTitleBand: Set<String> = []
@@ -1553,9 +1450,7 @@ final class FakeHostWorld: HostSystem {
         tileRects[list[0]] = CGRect(x: 0, y: 0, width: half, height: full.height)
         tileRects[list[1]] = CGRect(x: full.width - half, y: 0, width: half, height: full.height)
     }
-    var tilesAvailable: Bool { tilesOn }
     func tiles(of space: UInt64) -> [UInt64]? { tilesOn ? tiles[space] : nil }
-    func tileRect(_ tile: UInt64) -> CGRect? { tilesOn && tiles.values.contains { $0.contains(tile) } ? tileRects[tile] ?? Self.tileDisplay : nil }
     func tileWindow(_ tile: UInt64) -> Int? { tilesOn ? tileWindow[tile] : nil }
     // A tile's `SizeConstraints`' minimum: its window's app's own (`minSize`), as AppKit gives it (the real Mac, 2026-11-18:
     // Chameleon's contentMinSize 1100×500 read back exactly, Weather's 1048×640). `minUnread`: none said.
@@ -1567,62 +1462,10 @@ final class FakeHostWorld: HostSystem {
         return minSize[bundle]
     }
     func maxTiles(of space: UInt64) -> Int? { tilesOn && tiles[space] != nil ? maxTileConfig[space] ?? 2 : nil }
-    func setMaxTiles(_ space: UInt64, _ count: Int) -> Bool {
-        calls.append("maxTiles \(space) \(count)")
-        guard tilesOn else { return false }
-        if !limitIgnored { maxTileConfig[space] = count }
-        return true
-    }
-    // A tiled window that takes this long to reach its tile's new rect (its app laying itself out again: a Safari page),
-    // its old bounds until then; and when each tile's rect was set (on the clock).
-    var tileLag: [Int: Double] = [:]
-    var tileRectTimes: [(tile: UInt64, at: Double)] = []
-    func setTileRect(_ tile: UInt64, _ rect: CGRect) -> Bool {
-        calls.append("tileRect \(tile) \(Int(rect.minX)),\(Int(rect.minY)) \(Int(rect.width))×\(Int(rect.height))")
-        guard tilesOn else { return false }
-        tileRectTimes.append((tile, clock))
-        if let n = tileWindow[tile], let lag = tileLag[n], let old = bounds(window: n) { lagging[n] = (old, clock + lag) }
-        if !rectsIgnored, let n = tileWindow[tile], toolbarOf[n] != nil, let old = tileRects[tile],
-           old.width != rect.width, old.width > Self.tileDisplay.width / 2 { laidOutToolbar.insert(n) }
-        if !rectsIgnored { tileRects[tile] = rect }
-        if let n = tileWindow[tile], let pid = wins[n]?.pid, let bundle = apps[pid]?.bundle, answersResize.contains(bundle),
-           let space = tiles.first(where: { $0.value.contains(tile) })?.key {
-            helpers.append((clock + helperAfter, clock + helperAfter + helperLife, pid, space, rect, nil))
-        }
-        if !rectsIgnored, ejectsBelowMinimum, let n = tileWindow[tile], let pid = wins[n]?.pid, let bundle = apps[pid]?.bundle, let m = minSize[bundle],
-           rect.width < m.width - 0.5, let space = tiles.first(where: { $0.value.contains(tile) })?.key, owner[space] != pid {
-            belowMinimum += 1
-            eject(n, from: tile)
-        }
-        return true
-    }
-    // A tiled window sent a rect narrower than its own minimum leaves its tile for a full-screen Space of its own, still
-    // full screen, at the whole area, as Weather did on the real Mac (2026-11-18 09:43: 24 ms after its tile was sent
-    // 1046 wide, its minimum 1048 by its tile; 09:08, three times in one session): its tile leaves Margin's Space (the
-    // first two there laid out again), a new Space its app owns holds a new tile with it. Margin's Space stays current.
-    var ejectsBelowMinimum = true
-    var belowMinimum = 0 // rects sent narrower than their window's minimum
-    var ejections = 0
-    func eject(_ n: Int, from tile: UInt64) {
-        guard var w = wins[n] else { return }
-        for (space, list) in tiles where list.contains(tile) { tiles[space] = list.filter { $0 != tile }; relayFirstTwo(space) }
-        tileWindow[tile] = nil
-        tileRects[tile] = nil
-        let space = nextId, own = nextId + 1
-        nextId += 2
-        tiles[space] = [own]
-        owner[space] = w.pid
-        tileWindow[own] = n
-        w.tiled = false
-        w.member = false
-        w.memberFrame = nil
-        w.priv = nil
-        w.fullScreen = true
-        w.spaces = [space]
-        wins[n] = w
-        ejections += 1
-        noteListing()
-    }
+    // The stand-in's own tile move, which the tests' single-Space group uses to detach a tile into a spare Space
+    // (`groupOperations.detach`). `anchorsOn` (named for the anchors of the route before macOS 27, which first needed it):
+    // a tile moved within its own Space goes to that index, and a quitting app's tile in Margin's two-tile Space goes with it.
+    var anchorsOn = false
     func moveTile(_ tile: UInt64, to space: UInt64, index: Int) -> Bool {
         calls.append("moveTile \(tile) \(space) \(index)")
         guard tilesOn else { return false }
@@ -1655,42 +1498,6 @@ final class FakeHostWorld: HostSystem {
             lagging[Self.marginWindow] = (CGRect(x: 0, y: 0, width: ((Self.display.width - 12) / 2).rounded(.down), height: Self.display.height), clock + marginBackAfter)
         }
         noteListing()
-        return true
-    }
-    func destroyTile(_ tile: UInt64) -> Bool {
-        calls.append("destroyTile \(tile)")
-        guard tilesOn else { return false }
-        for (space, list) in tiles where list.contains(tile) { tiles[space] = list.filter { $0 != tile }; relayFirstTwo(space) }
-        if let n = tileWindow[tile], placeholders.contains(tile), let w = wins[n] { wins[n] = nil; apps[w.pid]?.windows.removeAll { $0 == n } }
-        if let n = tileWindow[tile], wins[n] != nil, emptyTiles[tile] == nil { destroyedWithWindows += 1 }
-        emptyTiles[tile] = nil
-        tileWindow[tile] = nil
-        tileRects[tile] = nil
-        placeholders.remove(tile)
-        return true
-    }
-    // The anchors (the real Mac, 2026-11-18, /tmp/margin-toolbar-test/live-resize/opt5 a2): an empty tile made through the
-    // bridge comes at its Space's layout's end with no window (the first two laid out again), drawing nothing; a tile
-    // moved within its own Space goes to that index (the first two laid out again). `anchorsOn` false: not available.
-    var anchorsOn = false
-    var anchorsAvailable: Bool { tilesOn && anchorsOn }
-    var createRefused = false // sent, nothing made
-    func createTile(in space: UInt64) -> UInt64? {
-        calls.append("createTile \(space)")
-        guard tilesOn, anchorsOn, var list = tiles[space] else { return nil }
-        if createRefused { return 0 }
-        guard list.count + 1 <= maxTileConfig[space] ?? 2 else { return 0 }
-        let t = nextId
-        nextId += 1
-        list.append(t)
-        tiles[space] = list
-        relayFirstTwo(space)
-        return t
-    }
-    func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool {
-        calls.append("liveResizing \(space) \(on)")
-        guard tilesOn else { return false }
-        liveResizing[space] = on
         return true
     }
     // An app killed (SIGKILL): its windows go, its tiles in another app's Space stay as placeholders (a window number of
@@ -1875,16 +1682,15 @@ final class HostFakeResolver: PrivateResolver, @unchecked Sendable {
     var frameworks = Set(PrivateFramework.allCases)
     var functions = Set(HostCalls.skyFunctions + HostCalls.launchFunctions + HostCalls.launchKeys + HostCalls.noteFunctions + HostCalls.tileFunctions
                         + HostCalls.activeFunctions + HostCalls.processFunctions + HostCalls.directFunctions)
-    var encodings = Dictionary(uniqueKeysWithValues: (HostCalls.selectors + HostCalls.tileSelectors + HostCalls.anchorSelectors).map { ($0.label, $0.encoding) })
+    var encodings = Dictionary(uniqueKeysWithValues: HostCalls.selectors.map { ($0.label, $0.encoding) })
     var hasClass = true
-    var tileClasses = Set(HostCalls.tileClasses + [HostCalls.createTileClass])
     func open(_ framework: PrivateFramework) -> Bool { frameworks.contains(framework) }
     func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer? {
         guard frameworks.contains(framework), functions.contains(name) else { return nil }
         return UnsafeRawPointer(bitPattern: 0x1000) // never called
     }
-    func objcClass(_ name: String) -> AnyClass? { (hasClass && name == HostCalls.destroyClass) || tileClasses.contains(name) ? NSObject.self : nil }
-    func responds(_ className: String, _ selector: String) -> Bool { (className == HostCalls.destroyClass ? hasClass : tileClasses.contains(className)) && encodings["\(className) -\(selector)"] != nil }
+    func objcClass(_ name: String) -> AnyClass? { hasClass && name == HostCalls.destroyClass ? NSObject.self : nil }
+    func responds(_ className: String, _ selector: String) -> Bool { className == HostCalls.destroyClass && hasClass && encodings["\(className) -\(selector)"] != nil }
     func typeEncoding(_ className: String, _ selector: String) -> String? { encodings["\(className) -\(selector)"] }
     func implementation(_ className: String, _ selector: String) -> UnsafeRawPointer? { nil }
 }
@@ -1914,11 +1720,9 @@ func hostTests() {
         let w = FakeHostWorld()
         let url = folder.appendingPathComponent("\(made)/\(HostMarker.fileName)")
         let e = HostEngine(system: w, marker: url, pid: 1)
-        e.options.privateRetire = 0 // (a private Space destroyed as its window leaves it, as these checks count them; the deferred way has its own checks)
         return (w, e, url)
     }
     let page = CGRect(x: 276, y: 41, width: 1228, height: 933) // the theme's frame: a 268 pt sidebar and 8 pt margins
-    let edges = SlotEdges(left: 276, right: 8, top: 8, bottom: 8) // ...as its own Space's reservation
     func placed(_ rect: CGRect) -> HostPlacement { HostPlacement(page: rect, area: FakeHostWorld.display) }
     let textEdit = HostTarget.app("com.apple.TextEdit"), notes = HostTarget.app("com.apple.Notes")
     func open(_ e: HostEngine, _ t: HostTarget, _ rect: CGRect = page) -> HostResult? {
@@ -1939,12 +1743,8 @@ func hostTests() {
         return s
     }
 
-    func ordinary() -> (FakeHostWorld, HostEngine, URL) {
-        let (w, e, url) = world()
-        e.options.processPlacement = true
-        e.options.tiles = false
-        return (w, e, url)
-    }
+    // (Every world places by process assignment: the engine's one route.)
+    func ordinary() -> (FakeHostWorld, HostEngine, URL) { world() }
     func nativePair() -> (FakeHostWorld, HostEngine, URL) {
         let (w, e, url) = ordinary()
         w.tilesOn = true
@@ -2986,7 +2786,6 @@ func hostTests() {
         w.wins[FakeHostWorld.marginWindow] = nil
         let start = w.calls.count
         let next = HostEngine(system: w, marker: url, pid: 2)
-        next.options.processPlacement = true
         hostRun { await next.recover() }
         let calls = Array(w.calls.dropFirst(start))
         check("crash recovery gives a guest back from Margin's leftover Space (\(change))",
@@ -4334,7 +4133,7 @@ func hostTests() {
     }
     do {
         func uses(_ major: Int, _ minor: Int) -> Bool {
-            HostDestination.requiresProcessPlacement(OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
+            HostDestination.hostsApps(OperatingSystemVersion(majorVersion: major, minorVersion: minor, patchVersion: 0))
         }
         check("hosting by process placement from macOS 27.0 on, none before", !uses(26, 5) && uses(27, 0) && uses(27, 2) && uses(27, 3) && uses(28, 0))
         let (w, e, url) = ordinary()
@@ -4344,7 +4143,7 @@ func hostTests() {
         let result = open(e, textEdit)
         let n = window(w, "com.apple.TextEdit"), p = pid(w, "com.apple.TextEdit")
         check("owned app goes into Margin without a native full-screen guest", e.shown == textEdit.id && w.shows(n) && w.bounds(window: n) == page &&
-              w.assignments.map(\.1) == [100] && w.wins[n]?.fullScreen == false && !e.preparesOutOfSight, "\(String(describing: result)) \(w.calls)")
+              w.assignments.map(\.1) == [100] && w.wins[n]?.fullScreen == false, "\(String(describing: result)) \(w.calls)")
         let other = open(e, notes)
         let m = window(w, "com.apple.Notes")
         for _ in 0..<5 { e.poll() }
@@ -4465,7 +4264,6 @@ func hostTests() {
         w.wins[9912] = .init(pid: p, spaces: [1])
         w.apps[p]?.windows.append(9912)
         let next = HostEngine(system: w, marker: url, pid: 2)
-        next.options.processPlacement = true
         hostRun { await next.recover() }
         check("recovery leaves a launch with an extra document running", w.apps[p] != nil &&
               w.spaces(window: 9912) == [1] && !w.calls.contains("terminate \(p)"), "\(w.calls)")
@@ -4482,7 +4280,6 @@ func hostTests() {
         w.assignments.removeAll()
         w.calls.removeAll()
         let next = HostEngine(system: w, marker: url, pid: 2)
-        next.options.processPlacement = true
         hostRun { await next.recover() }
         if reused {
             check("a recycled PID cannot be unhidden, reassigned, resized or quit", w.assignments.isEmpty && w.hidden.contains(p) &&
@@ -4598,12 +4395,11 @@ func hostTests() {
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
-    for why in ["existing", "keys", "cancelled", "window manager", "quit"] {
+    for why in ["existing", "keys", "cancelled", "quit"] {
         let (w, e, _) = nativePair()
         switch why {
         case "existing": _ = w.start(safariIdentifier, policy: .regular, windows: 1)
         case "keys": w.held = ["option"]
-        case "window manager": e.options.processPlacement = false
         case "quit": hostRun { await e.quitAll() }
         default: break
         }
@@ -4711,8 +4507,6 @@ func hostTests() {
         let w = FakeHostWorld()
         let ax = FakeObservation(w)
         let e = HostEngine(system: w, marker: nil, pid: 1, observation: ax)
-        e.options.processPlacement = true
-        e.options.tiles = false
         e.observer.schedule = { _, run in run() }
         w.launchWindows = 0
         let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
@@ -5662,7 +5456,7 @@ func hostTests() {
         // slid off Margin's Space, 2026-12-11); a copy with no link while it's still wanted fails as before, the one
         // before shown again.
         for picked in [true, false] {
-            let (w, e, _, _) = safariWorld()
+            let (_, e, _, _) = safariWorld()
             var lines: [String] = []
             Diagnostics.echo = { lines.append($0) }
             defer { Diagnostics.echo = nil }
@@ -6047,7 +5841,7 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: () 
                      asked: () -> (FakeHostWorld, HostEngine, URL)) {
     let page = CGRect(x: 276, y: 41, width: 1228, height: 933)
     let original = FakeHostWorld.defaultFrame
-    let faceTime = HostTarget.app("com.apple.FaceTime"), calculator = HostTarget.app("com.apple.calculator"), phone = HostTarget.app("com.apple.mobilephone")
+    let faceTime = HostTarget.app("com.apple.FaceTime"), calculator = HostTarget.app("com.apple.calculator")
     let textEdit = HostTarget.app("com.apple.TextEdit"), notes = HostTarget.app("com.apple.Notes")
     func tiled(_ rect: CGRect = page) -> HostPlacement { HostPlacement(page: rect, area: FakeHostWorld.display) }
     func windowed(_ rect: CGRect = page) -> HostPlacement { HostPlacement(page: rect, area: FakeHostWorld.display) }
@@ -7184,7 +6978,7 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: () 
         let (w, _, marker) = world()
         let p = w.start("com.apple.mobilephone", policy: .regular, windows: 1)
         var m = HostMarker(pid: 1, marginSpace: FakeHostWorld.marginSpace)
-        m.windows = [HostMarker.Window(number: w.apps[p]!.windows[0], pid: p, ownSafariWindow: false, privateSpace: nil, fullScreenSpace: nil, appLaunchedAt: 5, mode: .window,
+        m.windows = [HostMarker.Window(number: w.apps[p]!.windows[0], pid: p, ownSafariWindow: false, appLaunchedAt: 5, mode: .window,
                                        bundleId: "com.apple.mobilephone", personApp: true, frame: CGRect(x: 1, y: 2, width: 300, height: 300), originalSpace: FakeHostWorld.desktop, frameChanged: true)]
         _ = m.write(marker)
         let next = HostEngine(system: w, marker: marker, pid: 2)
@@ -7193,7 +6987,7 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: () 
     }
     check("host marker: a window-mode window's fields written and read back", {
         var m = HostMarker(pid: 3, marginSpace: 9)
-        m.windows = [HostMarker.Window(number: 5, pid: 4, ownSafariWindow: false, privateSpace: nil, fullScreenSpace: nil, mode: .window, bundleId: "b", personApp: true, frame: CGRect(x: 1, y: 2, width: 3, height: 4), originalSpace: 1, frameChanged: true, resizable: false)]
+        m.windows = [HostMarker.Window(number: 5, pid: 4, ownSafariWindow: false, mode: .window, bundleId: "b", personApp: true, frame: CGRect(x: 1, y: 2, width: 3, height: 4), originalSpace: 1, frameChanged: true, resizable: false)]
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("margin-host-marker-\(UUID().uuidString)/\(HostMarker.fileName)")
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         return m.write(url) && HostMarker.read(url) == m
@@ -7214,7 +7008,7 @@ func hostLayoutTests() {
           && !HostTarget.safariWindow("Personal").id.description.contains("Personal") && HostTarget.safariWindow("A").id != HostTarget.safariWindow("B").id)
     var m = HostMarker(pid: 3, marginSpace: 9)
     m.apps = [HostMarker.App(pid: 4, bundleId: "x", launchedAt: 1.5)]
-    m.windows = [HostMarker.Window(number: 5, pid: 4, ownSafariWindow: false, privateSpace: 6, fullScreenSpace: nil)]
+    m.windows = [HostMarker.Window(number: 5, pid: 4, ownSafariWindow: false)]
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("margin-host-marker-\(UUID().uuidString)/\(HostMarker.fileName)")
     check("host marker: written and read back", m.write(url) && HostMarker.read(url) == m)
     try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
@@ -7271,19 +7065,8 @@ func hostCallsTests() {
     let all = HostCalls.evaluate(HostFakeResolver(), base: base)
     check("host calls: all there: the host and outside opens on", all.host && all.opens && all.missing.isEmpty && all.mismatched.isEmpty, "\(all)")
     check("host calls: the counts", all.functionsFound == 12 && all.functionsTotal == 12 && all.selectorsFound == 2 && all.selectorsTotal == 2, "\(all)")
-    check("host calls: the launch line", all.line(build: "26B131") == "private calls (host) on 26B131: host ok (12/12 functions and keys, 2/2 selectors, encodings ok); outside opens ok; tiles ok; anchors ok; panes active ok", all.line(build: "26B131"))
-    // The anchors are a part of their own: the create-tile class missing or its encoding changed turns them off, never the tiles.
-    do {
-        let r = HostFakeResolver()
-        r.tileClasses.remove(HostCalls.createTileClass)
-        let a = HostCalls.evaluate(r, base: base)
-        check("host calls: no create-tile class: the tiles on, the anchors off", a.tiles && !a.anchors && (a.reasons["anchors"] ?? "").contains("missing"), "\(a)")
-        let r2 = HostFakeResolver()
-        r2.encodings[HostCalls.anchorSelectors[1].label] = "v16@0:8"
-        let a2 = HostCalls.evaluate(r2, base: base)
-        check("host calls: the create-tile perform's encoding changed (no answer): the tiles on, the anchors off", a2.tiles && !a2.anchors && (a2.reasons["anchors"] ?? "").contains("encoding changed"), "\(a2)")
-    }
-    check("host calls: the tiles on (live resize)", all.tiles && all.reasons["tiles"] == nil, "\(all)")
+    check("host calls: the launch line", all.line(build: "26B131") == "private calls (host) on 26B131: host ok (12/12 functions and keys, 2/2 selectors, encodings ok); outside opens ok; tiles ok; panes active ok", all.line(build: "26B131"))
+    check("host calls: the tiles on (their reads)", all.tiles && all.reasons["tiles"] == nil, "\(all)")
     // The tiles are a part of their own: anything of theirs missing or changed turns them off, never the host.
     check("host calls: the native pair is available", all.directTiles)
     for name in HostCalls.directFunctions {
@@ -7297,18 +7080,6 @@ func hostCallsTests() {
         r.functions.remove(name)
         let a = HostCalls.evaluate(r, base: base)
         check("host calls: no \(name): the host on, the tiles off", a.host && !a.tiles && !a.directTiles && a.reasons["tiles"] == "\(name) missing", "\(a)")
-    }
-    for cls in HostCalls.tileClasses {
-        let r = HostFakeResolver()
-        r.tileClasses.remove(cls)
-        let a = HostCalls.evaluate(r, base: base)
-        check("host calls: no \(cls): the host on, the tiles off", a.host && !a.tiles && (a.reasons["tiles"] ?? "").contains("\(cls) missing"), "\(a)")
-    }
-    for sel in HostCalls.tileSelectors {
-        let r = HostFakeResolver()
-        r.encodings[sel.label] = "@24@0:8Q16"
-        let a = HostCalls.evaluate(r, base: base)
-        check("host calls: \(sel.label)'s encoding changed: the host on, the tiles off", a.host && !a.tiles && (a.reasons["tiles"] ?? "").contains("encoding changed"), "\(a)")
     }
     do {
         let r = HostFakeResolver()
@@ -7345,7 +7116,14 @@ func hostCallsTests() {
         let a = HostCalls.evaluate(r, base: base)
         check("host calls: LaunchServices didn't open: the host off", !a.host && (a.reasons["host"] ?? "").contains("LaunchServices"), "\(a)")
     }
-    for (part, off) in [("park", { (b: inout PrivateCalls.Availability) in b.park = false }), ("slot", { $0.slot = false }), ("geometry", { $0.geometry = false }), ("spaces", { $0.spaces = false })] {
+    do {
+        let r = HostFakeResolver()
+        r.frameworks.remove(.windowManagement)
+        let a = HostCalls.evaluate(r, base: base)
+        check("host calls: WindowManagement didn't open (the bridged destroy's delegate): the host off", !a.host && a.missing.contains(PrivateFramework.windowManagement.rawValue)
+              && (a.reasons["host"] ?? "").contains("WindowManagement"), "\(a)")
+    }
+    for (part, off) in [("slot", { (b: inout PrivateCalls.Availability) in b.slot = false }), ("geometry", { $0.geometry = false }), ("spaces", { $0.spaces = false })] {
         var b = base
         off(&b)
         let a = HostCalls.evaluate(HostFakeResolver(), base: b)
@@ -7355,7 +7133,7 @@ func hostCallsTests() {
     check("host calls: the wrappers refuse under MARGIN_APP_TESTS", wrappers.refuses && wrappers.spaceType(5) == nil
           && !wrappers.destroyFullScreenSpace(5) && !wrappers.setCurrent(5, display: "Main")
           && !wrappers.launchDockless(URL(fileURLWithPath: "/Applications/TextEdit.app"), arguments: [], done: { _ in }) && wrappers.listen(pid: 1, heard: { _ in }) == nil
-          && wrappers.tiles(of: 5) == nil && wrappers.values(of: 5) == nil && !wrappers.setValues(5, ["TileRect": [:]]) && !wrappers.moveTile(6, to: 5, index: 1))
+          && wrappers.tiles(of: 5) == nil && wrappers.values(of: 5) == nil)
     check("host calls: the real resolver finds nothing in a test", HostCalls.evaluate(RealPrivateResolver(), base: base).host == false)
 }
 
@@ -7962,31 +7740,18 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
         hostRun { await e.quitAll() }
     }
     do {
-        // Margin's Safari told apart by its own launch (process placement takes only that one): one carrying Margin's
-        // arguments that this Margin didn't start (a Margin before this one did) isn't; none running: nil.
+        // Margin's Safari told apart by its own launch (process placement takes only that one): one this Margin didn't
+        // start (a Margin before this one may have, with the same arguments: they aren't read) isn't; none running: nil.
         let (w, e, _) = world()
         check("restart: no Safari running: nothing read", e.safariRun() == nil)
         let p = w.start("com.apple.Safari", policy: .accessory, windows: 1)
-        w.argumentsOf[p] = ["-NSMenuEnableMenuBarAgent", "NO", "-AutoShowToolbarInFullScreen", "YES"]
         let earlier = e.safariRun()
         w.quitNow(p)
         let mine = hostRun { await e.start(bundleId: "com.apple.Safari") }??.pid ?? 0
         let started = e.safariRun()
-        check("restart: a Safari this Margin started is Margin's; one with Margin's arguments it didn't start isn't",
+        check("restart: a Safari this Margin started is Margin's; one it didn't start isn't",
               mine != 0 && started == HostSafariRun(pid: mine, hosting: true, hosted: false) && earlier == HostSafariRun(pid: p, hosting: false, hosted: false),
               "\(String(describing: started)) \(String(describing: earlier))")
-        let hosting = ["-NSMenuEnableMenuBarAgent", "NO", "-AutoShowToolbarInFullScreen", "YES"]
-        check("restart: the argument and its value next to each other, in that order",
-              HostEngine.hasHostingArguments(["-x", "-NSMenuEnableMenuBarAgent", "NO"], hosting) && !HostEngine.hasHostingArguments(["NO", "-NSMenuEnableMenuBarAgent"], hosting)
-              && !HostEngine.hasHostingArguments(nil, hosting) && !HostEngine.hasHostingArguments([], hosting) && !HostEngine.hasHostingArguments(["-NSMenuEnableMenuBarAgent", "NO"], []))
-        // KERN_PROCARGS2's layout: the count, the executable's path and its padding, the arguments, the environment.
-        var raw: [UInt8] = [3, 0, 0, 0]
-        raw += Array("/A/Safari".utf8) + [0, 0, 0] + Array("Safari".utf8) + [0] + Array("-NSMenuEnableMenuBarAgent".utf8) + [0] + Array("NO".utf8) + [0] + Array("HOME=/x".utf8) + [0]
-        check("restart: a process's arguments read from the kernel's layout, its own name and the environment left out",
-              RealHostSystem.arguments(procargs: raw) == ["-NSMenuEnableMenuBarAgent", "NO"] && RealHostSystem.arguments(procargs: [9, 0, 0, 0, 65, 0, 66, 0]) == nil
-              && RealHostSystem.arguments(procargs: [1, 0]) == nil, "\(String(describing: RealHostSystem.arguments(procargs: raw)))")
-        let real = RealHostSystem.arguments(procargs: [1, 0, 0, 0] + Array("/bin/x".utf8) + [0, 0] + Array("x".utf8) + [0])
-        check("restart: a process with no arguments of its own: none", real == [], "\(String(describing: real))")
         hostRun { await e.quitAll() }
     }
 }

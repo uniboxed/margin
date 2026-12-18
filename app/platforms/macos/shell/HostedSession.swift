@@ -83,18 +83,13 @@ protocol HostedEngine: AnyObject {
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64?
     func target(ofWindow number: Int) -> HostTarget?
     func launchedPid(bundleId: String) -> pid_t?
-    // The person's default browser at Margin's launch: started with no Dock icon if it isn't running (the person's
-    // running one used as it is), and its window made ready out of sight (HostEngine `start`, `prepare`).
-    var preparesOutOfSight: Bool { get } // a window can be made ready with nothing seen (the early full screen reads)
+    // Safari, when a profile's link is waited for and it isn't running: started with no Dock icon (HostEngine `start`).
     func start(bundleId: String) async -> HostApp?
-    func prepare(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> HostResult
     // A window an app opens only to wake a Safari profile's copy, parked out of sight as it appears (HostEngine
     // `hideWoken`): from the menu's press, no more new ones once Margin asks that profile for its own window, released
     // once it's closed.
     func hideWoken(bundleId: String)
     func stopHidingWoken(bundleId: String)
-    // The windows a Safari Margin started orders in at its start no longer parked as they come (its copy linked).
-    func stopHidingStartup(bundleId: String)
     func releaseWoken(bundleId: String)
     // The windows the presses have opened so far (each parked out of sight as it's listed, looked for now): the press's
     // evidence that it took. And whether the app runs at all (nil: not known, a stand-in).
@@ -102,8 +97,6 @@ protocol HostedEngine: AnyObject {
     // The menu's press for such a window (`press`, after `hideWoken`): made on the Desktop of Margin's display, under the
     // freeze, when the window would come into full screen in Margin's Space (HostEngine `pressAway`). Returns the press's.
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool
-    // Those windows parked out of sight and still open (their private Space is kept until there are none).
-    func wokenParked(bundleId: String) -> [Int]
     func appRuns(bundleId: String) -> Bool?
     // The full-screen Spaces a running app of this bundle owns (not Margin's), and which of some Spaces the window server
     // still lists (HostEngine): a profile's restored windows' Spaces waited for as they're closed (SafariWaker). Nil: unread.
@@ -261,20 +254,17 @@ struct HostedLayout: Equatable {
 
 extension HostedEngine {
     func closeOutOfSight(_ id: HostID) async { await close(id) }
-    // (A stand-in that doesn't play them: nothing started or prepared, nothing hidden.)
+    // (A stand-in that doesn't play them: nothing started, nothing hidden.)
     func hideWoken(bundleId: String) {}
     func stopHidingWoken(bundleId: String) {}
-    func stopHidingStartup(bundleId: String) {}
     func releaseWoken(bundleId: String) {}
     func wokenWindows(bundleId: String) -> Int { 0 }
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool { press() }
-    func wokenParked(bundleId: String) -> [Int] { [] }
     func appRuns(bundleId: String) -> Bool? { nil }
     var quitting: Bool { false }
     func dragging(_ on: Bool) -> Bool { false }
     func follow(_ placement: HostPlacement) {}
     var shownFillsPage: Bool { false }
-    var preparesOutOfSight: Bool { false }
     // (A stand-in with one host at a time: main alone, the others not laid out.)
     func setLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64, wanted: (@MainActor () -> Bool)?) async -> [HostID: HostResult] {
         var out = [main.id: await open(app: main, in: placement, marginWindow: marginWindow, marginSpace: marginSpace, asksFirst: false, takeOutside: false, wanted: nil)]
@@ -298,7 +288,6 @@ extension HostedEngine {
     func holdPick() -> Int? { nil }
     func releasePick(_ token: Int) async {}
     func start(bundleId: String) async -> HostApp? { nil }
-    func prepare(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> HostResult { .failed(.launch, "no engine to prepare it") }
     // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
     func safariRun() -> HostSafariRun? { nil }
     func restartSafari(pid: pid_t) async -> HostSafariRestart { .notRestarted("no engine to restart it") }
@@ -892,12 +881,6 @@ final class HostedSession {
                     let placed = if let rects { await self.engine.pageRectChanged(placement, rects: rects) } else { await self.engine.pageRectChanged(placement) }
                     self.drive(self.core.answer(id, ["placed": placed]))
                 }
-            case "start":
-                let bundle = args["bundle"] as? String ?? ""
-                startNow {
-                    let app = await self.engine.start(bundleId: bundle)
-                    self.drive(self.core.answer(id, ["started": app != nil]))
-                }
             case "restartSafari":
                 // (The person chose Restart Safari: margin-core session/restart.rs.)
                 guard let pid = int(args["pid"]) else {
@@ -909,17 +892,6 @@ final class HostedSession {
                     case .restarted(let now): self.drive(self.core.answer(id, ["restarted": true, "pid": Int(now)]))
                     case .notRestarted(let why): self.drive(self.core.answer(id, ["restarted": false, "why": why]))
                     }
-                }
-            case "prepare":
-                // (At that window's launcher's page area, as the core checked it just now.)
-                guard let target = Self.hostTarget(args["target"]), let mw = held(int(args["window"])), let placement = mw.idlePlacement else {
-                    drive(core.answer(id, ["failed": HostStep.margin.rawValue, "why": "the core's prepare wasn't one"]))
-                    return
-                }
-                let space = (args["space"] as? NSNumber)?.uint64Value ?? 0
-                startNow {
-                    let result = await self.engine.prepare(target, in: placement, marginWindow: mw.number, marginSpace: space)
-                    self.drive(self.core.answer(id, Self.json(result)))
                 }
             default:
                 drive(core.answer(id, ["error": "not an engine operation"]))
@@ -1097,7 +1069,7 @@ final class HostedSession {
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0
         case .hasIdlePlacement?: return held(w)?.idlePlacement != nil ? 1 : 0
-        case .preparesOutOfSight?: return engine.preparesOutOfSight ? 1 : 0
+        case .preparesOutOfSight?: return 0 // (nothing is made ready out of sight on macOS 27: the core's prepare never asked)
         case .marginActive?: return marginActive() ? 1 : 0
         case .activateMargin?: activateMargin()
         case .engineShows?: return engine.shown != nil ? 1 : 0
@@ -1603,8 +1575,6 @@ final class HostedSession {
     /// A copy's link up or down (Safari's: the session's waits read again). `browser` at a link-up only: the core asks
     /// that copy once for its stored set to import, when it's never been imported (margin-core session/copy_set.rs).
     func linkChanged(profile: String, browser: String? = nil) {
-        // (A Safari copy linked: what Safari orders in from now may be asked of it, never parked as its start's.)
-        if links.linkEpoch(of: profile) != nil { engine.stopHidingStartup(bundleId: safariIdentifier) }
         var input: JSONObject = ["type": "linked", "profile": profile]
         if let browser { input["browser"] = browser }
         drive(core.input(input))
@@ -1733,15 +1703,6 @@ final class HostedSession {
 
     func safariFocus(_ profile: String?, _ windowId: Int) async -> Bool {
         await call("safariFocus", ["profile": profile ?? NSNull(), "windowId": windowId]) as? Bool == true
-    }
-
-    // How Safari lays out that window's shown page (the core's `safari_page_layout`, the copy's `hostPageLayout`): now, or
-    // once it's drawn `whole` / laid out `below` a width, the page answering within `within` s. Nil: no page, no answer.
-    func safariPageLayout(_ profile: String?, _ windowId: Int, whole: Bool, below: Double?, within: Double) async -> HostPageLayout? {
-        let args: JSONObject = ["profile": profile ?? NSNull(), "windowId": windowId, "whole": whole, "below": below ?? NSNull(), "within": within]
-        guard let r = await call("safariPageLayout", args) as? JSONObject,
-              let scale = (r["scale"] as? NSNumber)?.doubleValue, let inner = (r["inner"] as? NSNumber)?.doubleValue else { return nil }
-        return HostPageLayout(scale: scale, inner: inner, met: (r["met"] as? NSNumber)?.boolValue == true)
     }
 
     // The keys an app reads as it starts still held as the engine is to start it (HostEngine `onKeysHeld`, margin-core

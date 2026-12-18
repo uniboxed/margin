@@ -90,9 +90,6 @@ protocol HostSystem: AnyObject {
     // Preserve the document unless we know the app discards it on quit.
     // Unknown is treated as keeping it. The app decides what to restore.
     func keepsWindowsAtQuit(pid: pid_t) -> Bool
-    // Its process's launch arguments, after its executable's own name (the kernel's KERN_PROCARGS2: a process of the same
-    // user); nil: unread. Margin's Safari is told apart by its hosting arguments (margin-core session/restart.rs).
-    func launchArguments(pid: pid_t) -> [String]?
     // Its app's version ("short (build)"; nil: unread): the hosting core's routes remember a step down per version.
     func appVersion(pid: pid_t) -> String?
     // An app Margin just started, its first window waited for: its Accessibility reads wait at most 0.2 s, not 1, for
@@ -248,17 +245,12 @@ protocol HostSystem: AnyObject {
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool
     func reserved(space: UInt64) -> SlotEdges?
 
-    // ---- parking, and members of Margin's Space ----
-    func createPrivateSpace() -> UInt64?
-    // Into `space`, out of every other (the bridge, options 7): parking, a window-mode window into Margin's Space, and a
-    // full-screen window into Margin's Space as a plain member (it stays full screen, at its frame).
-    func move(window: Int, to space: UInt64) -> Bool
+    // ---- process placement and the single Space's tiles ----
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool
     func tileSpacing(_ space: UInt64) -> CGSize?
     func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool
     func assign(_ app: HostApp, to space: UInt64) -> Bool
     func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool
-    func destroyPrivateSpace(_ space: UInt64) -> Bool
 
     // ---- the freeze ----
     func freeze() -> Bool
@@ -270,30 +262,14 @@ protocol HostSystem: AnyObject {
     func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool
     func stopWatchingOpens(pid: pid_t)
 
-    // ---- the tiles (live resize: docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space") ----
-    // A full-screen window lives in a tile of its full-screen Space; a hosted window's own tile moved into Margin's Space
-    // is sized by its rect (`TileRect`, in its display's points from the display's top left, the menu bar's band
-    // included: a full-screen window sits that band below its tile's top), its window following in 10-26 ms, shown or
-    // parked. Every write is through the window manager's bridge (sent: whether it took is the caller's to read).
-    var tilesAvailable: Bool { get } // the tiles part passed its launch check (HostCalls.swift)
+    // ---- the tiles (the single Space's group: FullScreenGroup.swift) ----
+    // A full-screen window lives in a tile of its full-screen Space. Read through the window manager's bridge.
     func tiles(of space: UInt64) -> [UInt64]? // a Space's tiles in its layout's order; nil: unread
-    func tileRect(_ tile: UInt64) -> CGRect? // nil: unread, or not a tile
     func tileWindow(_ tile: UInt64) -> Int? // the window in it (`TileWindowID`); nil: none or unread
     // The smallest its window can be, as its app gave its full-screen tile (`SizeConstraints`' `Min`: AppKit's
     // minimum full-screen content size, what Split View's divider stops at); nil: none said, or unread.
     func tileMinSize(_ tile: UInt64) -> CGSize?
     func maxTiles(of space: UInt64) -> Int? // its layout's limit (`Max Tile Config`'s width: 2 for a new full-screen Space)
-    func setMaxTiles(_ space: UInt64, _ count: Int) -> Bool
-    func setTileRect(_ tile: UInt64, _ rect: CGRect) -> Bool
-    // A tile, with its window, into `space`'s layout at `index` (its id kept). Any tile added to or removed from a Space
-    // lays the first two of its layout out again (a split's halves): their rects are set again after (the engine).
-    func moveTile(_ tile: UInt64, to space: UInt64, index: Int) -> Bool
-    func destroyTile(_ tile: UInt64) -> Bool // a tile left with no live window (its app gone: a placeholder) destroyed
-    // The anchors (docs/HOSTING-CORE.md "Anchors"): an empty tile made in `space`, at its layout's end (nil: not made, or
-    // its id not said: the caller reads the Space's tiles).
-    var anchorsAvailable: Bool { get }
-    func createTile(in space: UInt64) -> UInt64?
-    func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool // a drag under way in that Space's layout (its windows' live resize)
 
     // ---- all panes active (PanesActive.swift): a split's other apps kept active by the window server's records ----
     var keepsPanesActive: Bool { get } // its calls and records' layout passed, the setting on, no record refused
@@ -341,7 +317,6 @@ extension HostSystem {
     var prefetches: Bool { false }
     func prefetch(windows: [Int]) async {}
     // (A stand-in that doesn't play it: unread.)
-    func launchArguments(pid: pid_t) -> [String]? { nil }
     func appVersion(pid: pid_t) -> String? { nil }
     func dashboardURL(_ app: HostApp) -> URL? { nil }
     func stageLaunch(bundleId: String) -> Bool { false }
@@ -393,19 +368,10 @@ extension HostSystem {
     func screenAway() -> Bool { false }
     func currentSpaces() -> [String]? { nil }
     // (A stand-in that doesn't play the tiles: none, the host as before.)
-    var tilesAvailable: Bool { false }
     func tiles(of space: UInt64) -> [UInt64]? { nil }
-    func tileRect(_ tile: UInt64) -> CGRect? { nil }
     func tileWindow(_ tile: UInt64) -> Int? { nil }
     func tileMinSize(_ tile: UInt64) -> CGSize? { nil }
     func maxTiles(of space: UInt64) -> Int? { nil }
-    func setMaxTiles(_ space: UInt64, _ count: Int) -> Bool { false }
-    func setTileRect(_ tile: UInt64, _ rect: CGRect) -> Bool { false }
-    func moveTile(_ tile: UInt64, to space: UInt64, index: Int) -> Bool { false }
-    func destroyTile(_ tile: UInt64) -> Bool { false }
-    var anchorsAvailable: Bool { false }
-    func createTile(in space: UInt64) -> UInt64? { nil }
-    func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool { false }
     var keepsPanesActive: Bool { false }
     var paneFronting: PaneFronting? { nil }
     var paneDelivery: PaneFronting? { nil }
@@ -1083,14 +1049,14 @@ final class RealHostSystem: HostSystem {
     func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
         guard !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }),
               let url = applicationURL(bundleId) else { return false }
-        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden || !usesProcessPlacement) { ok in
+        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden) { ok in
             if !ok { Task { @MainActor in Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon") } }
         }
     }
 
     func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
         guard let url = applicationURL(bundleId) else { return false }
-        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden || !usesProcessPlacement) { ok in
+        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden) { ok in
             if !ok { Task { @MainActor in Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)") } }
         }
     }
@@ -1165,32 +1131,6 @@ final class RealHostSystem: HostSystem {
     func keepsWindowsAtQuit(pid: pid_t) -> Bool {
         guard let fixtureKeepsWindows, let bundle = app(pid: pid)?.bundleId else { return true }
         return fixtureKeepsWindows(bundle) ?? true
-    }
-    func launchArguments(pid: pid_t) -> [String]? {
-        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
-        var size = 0
-        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 0 else { return nil }
-        var bytes = [UInt8](repeating: 0, count: size)
-        guard sysctl(&mib, 3, &bytes, &size, nil, 0) == 0 else { return nil }
-        return Self.arguments(procargs: Array(bytes.prefix(size)))
-    }
-    // KERN_PROCARGS2's layout: its argument count (a 32-bit int), the executable's path and its zero padding, then the
-    // arguments, each ended by a zero (the environment after them, never read). Its own name left out. Nil: not that.
-    nonisolated static func arguments(procargs b: [UInt8]) -> [String]? {
-        guard b.count >= 4 else { return nil }
-        let argc = Int(Int32(littleEndian: b.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) }))
-        guard argc >= 1, argc < 4096 else { return nil }
-        var i = 4
-        while i < b.count, b[i] != 0 { i += 1 } // (the executable's path)
-        while i < b.count, b[i] == 0 { i += 1 } // (its padding)
-        var args: [String] = []
-        while args.count < argc, i < b.count {
-            var j = i
-            while j < b.count, b[j] != 0 { j += 1 }
-            args.append(String(decoding: b[i..<j], as: UTF8.self))
-            i = j + 1
-        }
-        return args.count == argc ? Array(args.dropFirst()) : nil
     }
 
     private var pressErrors: [Int: Int32] = [:]
@@ -1555,9 +1495,7 @@ final class RealHostSystem: HostSystem {
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool { slots.reserve(edges, space: space) }
     func reserved(space: UInt64) -> SlotEdges? { slots.reserved(space: space) }
 
-    // macOS 27 and later (decisions/2026-12-18-hosting-needs-macos-27.md); on 27.3 WindowManager rejects the bridge.
-    let usesProcessPlacement = HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
-    var directTilesAvailable: Bool { usesProcessPlacement && calls.hasDirectTiles }
+    var directTilesAvailable: Bool { calls.hasDirectTiles }
     func transferTile(_ tile: UInt64, to space: UInt64, afterBase: Bool) -> Bool {
         directTilesAvailable && calls.transferTile(tile, to: space, afterBase: afterBase)
     }
@@ -1566,14 +1504,11 @@ final class RealHostSystem: HostSystem {
         directTilesAvailable && calls.setSpacing(value, space: space)
     }
     func assign(_ launch: HostApp, to space: UInt64) -> Bool {
-        guard usesProcessPlacement, !PrivateCalls.inTests, launch.launchedAt != nil,
+        guard !PrivateCalls.inTests, launch.launchedAt != nil,
               let kind = spaceType(space), kind == ManagedSpace.desktopType || kind == ManagedSpace.fullScreenType,
               launch.identifies(app(pid: launch.pid)) else { return false }
         return sky.assignProcess(launch.pid, to: space)
     }
-    func createPrivateSpace() -> UInt64? { usesProcessPlacement ? nil : spacesRW.createSpace() }
-    func move(window: Int, to space: UInt64) -> Bool { !usesProcessPlacement && spacesRW.add(window, to: space) }
-    func destroyPrivateSpace(_ space: UInt64) -> Bool { spacesRW.destroySpace(space) }
 
     func freeze() -> Bool {
         guard let freezer else { return false }
@@ -1604,14 +1539,7 @@ final class RealHostSystem: HostSystem {
     }
 
     // ---- the tiles ----
-    var tilesAvailable: Bool { calls.hasTiles }
     func tiles(of space: UInt64) -> [UInt64]? { calls.tiles(of: space) }
-    func tileRect(_ tile: UInt64) -> CGRect? {
-        guard let r = calls.values(of: tile)?["TileRect"] as? [String: Any] else { return nil }
-        func v(_ k: String) -> CGFloat? { (r[k] as? NSNumber).map { CGFloat($0.doubleValue) } }
-        guard let x = v("X"), let y = v("Y"), let w = v("Width"), let h = v("Height"), [x, y, w, h].allSatisfy(\.isFinite) else { return nil }
-        return CGRect(x: x, y: y, width: w, height: h)
-    }
     func tileWindow(_ tile: UInt64) -> Int? { (calls.values(of: tile)?["TileWindowID"] as? NSNumber)?.intValue }
     func tileMinSize(_ tile: UInt64) -> CGSize? {
         guard let m = (calls.values(of: tile)?["SizeConstraints"] as? [String: Any])?["Min"] as? [String: Any],
@@ -1622,22 +1550,6 @@ final class RealHostSystem: HostSystem {
         let manager = calls.values(of: space)?["TileLayoutManager"] as? [String: Any]
         return ((manager?["Max Tile Config"] as? [String: Any])?["Width"] as? NSNumber)?.intValue
     }
-    func setMaxTiles(_ space: UInt64, _ count: Int) -> Bool {
-        count > 0 && calls.setValues(space, ["Max Tile Config": ["Width": count, "Height": 1]])
-    }
-    func setTileRect(_ tile: UInt64, _ rect: CGRect) -> Bool {
-        guard [rect.minX, rect.minY, rect.width, rect.height].allSatisfy(\.isFinite), rect.width >= 1, rect.height >= 1 else { return false }
-        return calls.setValues(tile, ["TileRect": ["X": Double(rect.minX), "Y": Double(rect.minY), "Width": Double(rect.width), "Height": Double(rect.height)]])
-    }
-    func moveTile(_ tile: UInt64, to space: UInt64, index: Int) -> Bool { calls.moveTile(tile, to: space, index: index) }
-    func destroyTile(_ tile: UInt64) -> Bool { calls.hasTiles && calls.destroyFullScreenSpace(tile) }
-    var anchorsAvailable: Bool { calls.hasAnchors }
-    func createTile(in space: UInt64) -> UInt64? {
-        let (sent, tile) = calls.createTile(in: space)
-        return sent ? (tile ?? 0) : nil // (0: sent, its id not said)
-    }
-    // (Set false at the end, never removed: a key taken away doesn't end the live resize, the kit's lead 4.)
-    func setLiveResizing(_ space: UInt64, _ on: Bool) -> Bool { calls.setValues(space, ["LiveResizing": on]) }
 }
 
 // One poll's window-server reads, taken off the main thread (RealHostSystem `prefetch`): every window (`.optionAll`, as

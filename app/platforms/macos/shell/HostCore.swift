@@ -199,13 +199,6 @@ nonisolated final class HostCore: @unchecked Sendable {
         defer { lock.unlock() }
         margin_model_held(core, h, Double(width))
     }
-    // It left its tile with no minimum said: the narrowest it held taken for its minimum width (that width; nil: none).
-    func learnFromLeaving(_ h: UInt32) -> CGFloat? {
-        lock.lock()
-        defer { lock.unlock() }
-        let w = margin_model_learn_from_leaving(core, h)
-        return w.isNaN ? nil : CGFloat(w)
-    }
     // An app's kept minimum: whether one is kept (any version), and the one for the version running (nil: not known).
     func hasMinimum(_ app: String) -> Bool {
         var app = app
@@ -539,14 +532,6 @@ nonisolated final class HostCore: @unchecked Sendable {
         var out = MarginPlacement()
         return locked { margin_model_fitted(core, h, nil, true, &out); return (placement(out), wanted) }
     }
-    // Its tile's rect for a page area from Margin's own tile (nil: none).
-    func tileRect(_ h: UInt32, _ p: HostPlacement?, home: CGRect) -> (CGRect?, wanted: Bool) {
-        var out = MarginRect()
-        return locked {
-            let ok = withPlacement(p) { margin_model_tile_rect(core, h, $0, home.marginRect, &out) }
-            return (ok ? CGRect(out) : nil, wanted)
-        }
-    }
     func isCut(_ h: UInt32) -> (Bool, wanted: Bool) { locked { (margin_model_is_cut(core, h), wanted) } }
     // The visible panes a cut pane's window (at `at`, nil: its frame) lies under, back to front.
     func lyingUnder(_ h: UInt32, at: CGRect? = nil) -> ([UInt32], wanted: Bool) {
@@ -757,13 +742,6 @@ nonisolated final class HostCore: @unchecked Sendable {
         defer { lock.unlock() }
         margin_model_moved_to_window(core, h)
     }
-    // When the loop guard's per-second hold in force now ends (nil: none): a step found held asks again then.
-    func guardHeldUntil(now: Double) -> Double? {
-        lock.lock()
-        defer { lock.unlock() }
-        let t = margin_guard_held_until(core, now)
-        return t.isNaN ? nil : t
-    }
 }
 
 nonisolated extension HostVisible {
@@ -874,15 +852,6 @@ nonisolated extension HostCore {
     enum Seen { case opened, closed }
     func note(now: Double, _ seen: Seen, host: String, window: Int, kind: WindowKind) {
         _ = call(["type": "note", "now": now, "event": ["type": seen == .opened ? "opened" : "closed", "host": host, "window": window, "kind": kind.rawValue]])
-    }
-    func noteSized(now: Double, host: String) {
-        _ = call(["type": "note", "now": now, "event": ["type": "sized", "host": host]])
-    }
-    // Why the tiles of Margin's Space were laid out again.
-    func explainRelayout(now: Double) -> HostCause {
-        let a = call(["type": "explain", "now": now, "change": "tilesRelaidOut"])
-        return HostCause(host: a["host"] as? String ?? "margin", kind: (a["kind"] as? String).flatMap(WindowKind.init(rawValue:)),
-                         person: a["person"] as? Bool ?? false, text: a["text"] as? String ?? "")
     }
 
     func route(bundle: String, version: String, available: [HostRoute]) -> (route: HostRoute?, why: String?) {
@@ -1137,12 +1106,6 @@ nonisolated extension HostCore {
     func showRules(superseded: Bool, previousReady: Bool, isApp: Bool, preparing: Bool, minimized: Bool = false) -> (showPrevious: Bool, fallsBack: Bool) {
         let a = call(["type": "showRules", "superseded": superseded, "previousReady": previousReady, "isApp": isApp, "preparing": preparing, "minimized": minimized])
         return (a["showPrevious"] as? Bool ?? false, a["fallsBack"] as? Bool ?? false)
-    }
-    // Whether a Safari window is asked into full screen by its copy from its display's Desktop (core host/acquire.rs
-    // `copy_ask_from`): a normal window standing in a full-screen Space, Margin's or one it doesn't fill. `fills`: whether
-    // it fills the other full-screen Space it's in (nil: unread).
-    func copyAsksFromDesktop(member: Bool, inMargin: Bool, inOther: Bool, fills: Bool?) -> Bool {
-        call(["type": "copyAskFrom", "member": member, "inMargin": inMargin, "inOther": inOther, "fills": fills.map { $0 as Any } ?? NSNull()])["from"] as? String == "desktop"
     }
     // An open's window found (core host/acquire.rs): its run begun with the engine's waits, then a read's next step.
     func acquireBegin(isApp: Bool, personal: Bool, checksWanted: Bool, waits o: HostEngine.Options, now: Double) -> UInt64 {

@@ -558,11 +558,10 @@ func preparedBrowserTests(_ library: Library) {
         check("prepared: quit: the person's Safari left running", r.w.apps[pid] != nil && theirs.allSatisfy { r.w.wins[$0] != nil })
     }
     do {
-        // A Safari started with Margin's hosting arguments by a Margin before this one: not this run's launch, which alone
+        // A Safari a Margin before this one started (its hosting arguments aren't read): not this run's launch, which alone
         // Margin places (HostEngine.safariRun): asked about as the person's, nothing hosted, never quit or started meanwhile.
         let r = rig()
         let pid = theirSafari(r, .accessory)
-        r.w.argumentsOf[pid] = r.engine.options.safariArguments
         if library.space(ofWindow: 1) == nil { _ = library.perform("createSpace", ["windowId": 1, "name": "Restart", "emoji": "⚡"]) }
         r.session.takeLibraryRequests()
         let pushes = r.window.pushed.count

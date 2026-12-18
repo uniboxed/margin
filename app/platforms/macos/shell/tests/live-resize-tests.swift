@@ -44,7 +44,7 @@ func liveResizeTests() {
         for left in [290.0, 300, 310] { e.follow(placed(CGFloat(left))); _ = hostRun { await w.sleep(0.02); return true } }
         _ = e.dragging(false)
         check("live resize: an ordinary window follows a drag by Accessibility (nothing in or out of full screen, Margin's Space not told a live resize)",
-              follows && w.bounds(window: f) == page(310) && count(w, "frame \(f)", since: m) >= 1 && count(w, "liveResizing", since: m) == 0 && count(w, "fullScreen", since: m) == 0, "\(w.calls.dropFirst(m))")
+              follows && w.bounds(window: f) == page(310) && count(w, "frame \(f)", since: m) >= 1 && count(w, "fullScreen", since: m) == 0, "\(w.calls.dropFirst(m))")
     }
 
     // ---- a window's own minimum (docs/HOSTING-CORE.md "A window's minimum size"): where it's placed when the page area

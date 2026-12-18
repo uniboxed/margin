@@ -769,7 +769,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                                                                  pinned: hostDisplay)
         return frame
     }
-    private let supportsDirectLayout = HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
+    private let supportsDirectLayout = HostDestination.hostsAppsHere
     private var usesDirectLayout: Bool {
         supportsDirectLayout && !options.harness && window.styleMask.contains(.fullScreen)
     }
@@ -1539,10 +1539,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     var hostedPlacement: HostPlacement? { core.hostedPlacement(content: contentFrame, display: displayFrame) }
     // Its page in the core and its content's and display's frames now: the session reads a drag's frame there (typed).
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { (core.pointer, contentFrame, displayFrame) }
-    // In full screen and narrower than its screen (laid out as a split's half by a tile change in its Space). The core's.
-    private var narrowed: Bool {
-        withUnsafePointer(to: displayFrame?.raw ?? MarginRect()) { margin_page_narrowed(isFullScreen, contentFrame.raw, displayFrame == nil ? nil : $0) }
-    }
 
     // The page area as its page draws it now, not hosting (its launcher's layout), in full screen at its size: where a
     // browser's window made ready out of sight is placed (hosting's rect too while the sidebar is docked). Nil until
@@ -2301,9 +2297,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if pageOut, let content = panel.contentView, webView.frame != content.bounds { webView.frame = content.bounds }
         updatePage()
         placeButtons()
-        // (Laid out as a split's half by a tile change in its Space that Margin didn't make: an app quit or crashed, its
-        // window closed. The engine sets every rect again at once: HostEngine `marginNarrowed`.)
-        if hosting, narrowed { owner?.onNarrowed?(self) }
     }
     func windowDidChangeOcclusionState(_ notification: Notification) {
         visibilityChanged(visible() ? "its window on screen" : "its window hidden")
@@ -3029,7 +3022,7 @@ final class MarginWindows {
         var installsMenu = true
         var alwaysFullScreen = true // (Tirth, 2026-11-15) every Margin window full screen, never leaving it
         var hostsWindowed: Bool {
-            !alwaysFullScreen && (harness || HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion))
+            !alwaysFullScreen && (harness || HostDestination.hostsAppsHere)
         }
         var front = FrontMechanism.level // how each window is kept in front of what it hosts
         // Hidden this long, a window's page is taken out of it (MarginWindowController `pageOut`); nil: never. A test's
@@ -3087,7 +3080,6 @@ final class MarginWindows {
     var onSidebarResizing: ((MarginWindowController, Bool, Bool, CGSize?) -> Void)? // a change of its sidebar's width (or a split's divider: true) began (a drag), or is over; the size its follow keeps, if any
     var onCounts: ((MarginWindowController) -> Void)? // its sidebar's spaces or numbered rows changed in number (its rowCounts)
     var onDisplay: ((MarginWindowController, CGRect) -> Void)? // its window on another display now (its frame, top left)
-    var onNarrowed: ((MarginWindowController) -> Void)? // in full screen while hosting and narrower than its screen (a tile change in its Space)
     var browser = "safari" // the engine hosted pages are in (Settings offers its features)
     // The quick windows' bars (QuickBar.swift): the core's pushes for them from any window go there.
     private(set) lazy var quickBars = QuickBars(pages: pages, harness: options.harness)

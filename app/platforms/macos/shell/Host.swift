@@ -154,21 +154,11 @@ nonisolated enum HostEvent: Equatable, Sendable {
     case closed(HostID)
     case releasedSafariWindow(String?, SafariRole, Int) // leave the document in Safari and forget only its binding
     case unshown(HostID) // the one shown parked with nothing in its place (Margin's window left full screen, its window strayed)
-    case orphans([UInt64]) // ownerless full-screen Spaces found (Mission Control would list them)
-    case listed([UInt64]) // a hosted window's own full-screen Space still listed after an operation (Mission Control shows it)
 }
 
 nonisolated enum HostPolicy: Equatable, Sendable { case regular, accessory, prohibited }
 
 // A running app, as the engine needs it: `launchedAt` (seconds since 1970) tells a pid used again from the one marked.
-// How Safari lays out a hosted window's shown page, its own word (content/page-scale.ts `layout`): its scale (below 1:
-// drawn shrunk to fit), its layout width (CSS px), whether what was asked for was met.
-nonisolated struct HostPageLayout: Equatable, Sendable {
-    var scale: Double
-    var inner: Double
-    var met: Bool
-}
-
 nonisolated struct HostApp: Equatable, Sendable {
     let pid: pid_t
     let bundleId: String
@@ -211,8 +201,8 @@ nonisolated struct HostSafariWindow: Equatable, Sendable {
 // area's size). Read from its View menu's item (SafariAX).
 nonisolated enum HostSidebar: Equatable, Sendable { case open, closed, unknown }
 
-// The crash marker (hosted.json): the apps this Margin started and the windows it hosts, with
-// the Spaces it made or was leaving. Numbers, bundle ids and launch times only.
+// The crash marker (hosted.json): the apps this Margin started, the windows it hosts and their processes' assignments,
+// with Margin's own Space. Numbers, bundle ids and launch times only.
 nonisolated struct HostMarker: Codable, Equatable, Sendable {
     static let fileName = "hosted.json"
     // A process assignment applies to future windows too. It survives the
@@ -240,8 +230,6 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
         var number: Int
         var pid: Int32
         var ownSafariWindow: Bool // a window Margin made in a Safari it didn't start: never quit, only out of full screen
-        var privateSpace: UInt64?
-        var fullScreenSpace: UInt64?
         // A Safari window a copy made for Margin: the copy's id for it, its profile (the copy's own id), and when
         // that Safari started (a pid used again by another Safari is never taken for it).
         var safariWindow: Int? = nil
@@ -255,13 +243,6 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
         var originalSpace: UInt64? = nil // the Space it was in before (a Desktop)
         var frameChanged: Bool? = nil // Margin set its frame and hasn't put it back yet
         var resizable: Bool? = nil
-        // A full-screen window moved into Margin's Space as a member (its own Space destroyed): still full screen,
-        // shown there or parked in `privateSpace`; given back by leaving full screen on the current Space.
-        var member: Bool? = nil
-        // Live resize: its own tile, in Margin's Space (`marginSpace`): a member there, sized by the tile's rect. After a
-        // crash Margin's Space has no owner and its first two tiles fall into a visible split: each window is taken out of
-        // full screen (its tile goes with it), the tiles left destroyed, then that Space.
-        var tile: UInt64? = nil
     }
     // A Safari window Margin asked a copy for and whose close wasn't confirmed: closed by that copy later (the poll,
     // the next launch's recovery). `number`: the window server's, when it was found.
@@ -284,15 +265,10 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
     var marginSpace: UInt64?
     var apps: [App] = []
     var windows: [Window] = []
-    var leftSpaces: [UInt64] = [] // emptied full-screen Spaces a destroy didn't take yet
     var leftSafariWindows: [SafariWindow]? = nil // (optional: a marker from before them reads)
-    // Live resize: Margin's own tile in `marginSpace`, and hosted tiles whose host went, not destroyed yet.
-    var marginTile: UInt64? = nil
-    var goneTiles: [UInt64]? = nil
-    var anchors: [UInt64]? = nil // Margin's own empty tiles at its Space's front (a killed Margin leaves them there)
     var keptActive: [Kept]? = nil // (optional: a marker from before them reads)
 
-    var isEmpty: Bool { apps.isEmpty && windows.isEmpty && (assignments ?? []).isEmpty && leftSpaces.isEmpty && (leftSafariWindows ?? []).isEmpty && marginSpace == nil && (goneTiles ?? []).isEmpty && (anchors ?? []).isEmpty && (keptActive ?? []).isEmpty }
+    var isEmpty: Bool { apps.isEmpty && windows.isEmpty && (assignments ?? []).isEmpty && (leftSafariWindows ?? []).isEmpty && marginSpace == nil && (keptActive ?? []).isEmpty }
 
     static func read(_ url: URL) -> HostMarker? {
         guard let data = try? Data(contentsOf: url) else { return nil }

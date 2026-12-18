@@ -29,25 +29,20 @@
 //   closeItem          shown, its window closed (by the person: ⌘W, its close button; or by its app) and no other main
 //                      window came within `goneGrace`: its item closed (the row's page goes, its app left running), as
 //                      before stage 3; never a window reopened for it (Tirth, 2026-11-17)
-//   placeAgain         shown, a member not at the page area for two reads (its app moved it: a second window of its
-//                      going full screen re-laid it out): placed again (out of full screen, asked again), once per 30 s
-//   sizeTile           live resize (docs/HOSTING-CORE.md): a hosted window's tile in Margin's Space not at the page area
-//                      (Margin's page area changed: a drag's end, a theme, the display; or found off it twice: a tile
-//                      change laid it out again): its rect set to the page area's, its window seen there, the one shown
-//                      first, the parked ones one at a time after it (each its own turn in the queue: a show asked
-//                      meanwhile goes between them, and sizes its own first); its budget spent, the one shown is placed
-//                      again the old way (`placeAgain`), a parked one at its next show
+//   placeAgain         shown, a member not at the page area for two reads: its off-page count reset (the single
+//                      Space's group lays its members out itself; a window-mode window is framed by the page area's
+//                      changes)
+//   sizeTile           (the tiles in Margin's Space, before macOS 27: nothing done)
 //   adopt              the app replaced its window (a new main-kind window at its frame, the old one gone or in no
 //                      Space), or made a new one after its own went: the new one hosted; the app is never fought
 //   closeLeftover      a leftover Margin may close (its app discards windows at quit, Accessibility reads it): its own
-//                      close button; not gone: parked instead
-//   parkLeftover       any other leftover (restored, made as it launched, opened only to wake it): parked in a private
-//                      Space (its own emptied full-screen Space destroyed), given back to its Desktop at the end
-//   parkStrip          a strip on screen or in a user Space while its window is shown: parked, never let in front
+//                      close button; not gone: left as it is
+//   parkLeftover,      a leftover, a strip, a parked window found in a user Space: left as they are (parked in a
+//   parkStrip,         private Space before macOS 27; no window is moved out of a Space on 27: a parked app is hidden,
+//   parkAgain          its process assigned)
 //   putAway            the person's own window (an app they opened, made before the one Margin hosts) in Margin's Space
-//                      (its app's activation ordered it in under the one shown, the real Mac 2026-11-26): back on its
-//                      Desktop (the one it was last read in, else Margin's display's), never closed or parked
-//   parkAgain          parked, found in a user Space: parked again
+//                      (its app's activation ordered it in under the one shown, the real Mac 2026-11-26): said, left
+//                      as it is (no window is moved out of a Space on 27), never closed or parked
 //   fallback           a correction's budget used up: window mode if it can be framed, else parked with nothing shown and
 //                      the page card says so; never a flicker, a jump between Spaces, the sidebar covered
 // The first open's placement (launch → window → place) and every steady-state correction come from here; the windows

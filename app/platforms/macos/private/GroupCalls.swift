@@ -8,7 +8,7 @@ struct GroupCalls {
     // decisions/2026-12-18-hosting-needs-macos-27.md). Every call below must still resolve with its expected signature.
     static let requested: Bool = {
         #if arch(arm64)
-        return !PrivateCalls.inTests && HostDestination.requiresProcessPlacement(ProcessInfo.processInfo.operatingSystemVersion)
+        return !PrivateCalls.inTests && HostDestination.hostsAppsHere
         #else
         return false
         #endif

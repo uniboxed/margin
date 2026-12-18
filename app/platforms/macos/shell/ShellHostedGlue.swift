@@ -49,7 +49,7 @@ final class ShellHostedLinks: HostedLinks {
         var payload = payload
         // Cards and split panes must also start as ordinary windows. A window
         // born in native full screen cannot follow a process assignment.
-        if type == "newWindow", shell?.host?.options.processPlacement == true {
+        if type == "newWindow", shell?.host != nil {
             payload["fullscreen"] = false
         }
         defer { if let asked { asking[asked] = nil } }
@@ -121,17 +121,11 @@ final class LateHostEngine: HostedEngine {
     }
     func target(ofWindow number: Int) -> HostTarget? { engine.target(ofWindow: number) }
     func launchedPid(bundleId: String) -> pid_t? { resolve()?.launchedPid(bundleId: bundleId) }
-    var preparesOutOfSight: Bool { resolve()?.preparesOutOfSight ?? false }
     func start(bundleId: String) async -> HostApp? { await resolve()?.start(bundleId: bundleId) }
-    func prepare(_ target: HostTarget, in placement: HostPlacement, marginWindow: Int, marginSpace: UInt64) async -> HostResult {
-        await engine.prepare(target, in: placement, marginWindow: marginWindow, marginSpace: marginSpace)
-    }
     func hideWoken(bundleId: String) { resolve()?.hideWoken(bundleId: bundleId) }
     func stopHidingWoken(bundleId: String) { resolve()?.stopHidingWoken(bundleId: bundleId) }
-    func stopHidingStartup(bundleId: String) { resolve()?.stopHidingStartup(bundleId: bundleId) }
     func releaseWoken(bundleId: String) { resolve()?.releaseWoken(bundleId: bundleId) }
     func wokenWindows(bundleId: String) -> Int { resolve()?.wokenWindows(bundleId: bundleId) ?? 0 }
-    func wokenParked(bundleId: String) -> [Int] { resolve()?.wokenParked(bundleId: bundleId) ?? [] }
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool {
         guard let engine = resolve() else { return press() }
         return await engine.pressAway(bundleId: bundleId, press)
@@ -182,7 +176,6 @@ extension Shell {
         host.closeSafariWindow = { [weak session] profile, id in await session?.closeSafariWindow(profile, id) ?? false }
         host.safariFullScreen = { [weak session] profile, id, on in await session?.safariFullScreen(profile, id, on) ?? false }
         host.safariFocus = { [weak session] profile, id in await session?.safariFocus(profile, id) ?? false }
-        host.safariPageLayout = { [weak session] profile, id, whole, below, within in await session?.safariPageLayout(profile, id, whole: whole, below: below, within: within) }
         host.safariLinked = { [weak session] profile in await session?.safariLinked(profile) ?? false }
         host.loading = { [weak session] id in session?.loading(id) }
         host.coverDrawn = { [weak session] in await session?.coverDrawn() }
@@ -354,7 +347,6 @@ extension Shell {
         windows.hostedBounds = { [weak self] window in self?.skyLight?.modelBounds(of: window) ?? MarginWindowController.serverBounds(window) }
         windows.onSidebarResizing = { [weak session] controller, on, divider, keep in session?.sidebarResizing(controller, on, divider: divider, keep: keep) }
         windows.onCounts = { [weak self] _ in self?.updateHostedKeys() }
-        windows.onNarrowed = { [weak self] _ in self?.host?.marginNarrowed() }
         windows.onDisplay = { [weak self] controller, display in self?.host?.displayChanged(display, marginWindow: controller.window.windowNumber) }
         windows.apps = { [weak self] in self?.appsJSON ?? "null" }
         windows.holdsMenu = { [weak session] in session?.startupShown == true }
