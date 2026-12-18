@@ -60,10 +60,40 @@ func safariRunningSince() -> Date? {
 // the running app), and for a few seconds after an install while the system
 // adds the extension again (BundleWatch, AppDelegate.swift).
 struct SafariDispatch: ExtensionDispatch {
+    // The last Margin's marker (HostMarker, Shell `hostMarkerURL`; nil in a harness): read for the Safari it asked to quit.
+    nonisolated(unsafe) static var lastMarker: URL?
+    // The Safari the last Margin asked to quit as it quit (its marker's `quitAsked`, that same launch), still running.
+    // A message dispatched to it as it exits reaches no Safari, and macOS starts a new one to take it: a regular Safari
+    // with its Dock icon that Margin then took for the person's, every start after an install or a quick relaunch saying
+    // "browser not prepared: Safari was opened outside Margin" (the real Mac 2026-12-18, 12:39–15:29: Margin started at
+    // 15:29:44.5, its appUp went to the Safari the last one had asked to quit, a new Safari started at 15:29:45).
+    static func quittingSafari() -> NSRunningApplication? {
+        guard let url = lastMarker, let marker = HostMarker.read(url) else { return nil }
+        let asked = marker.apps.filter { $0.bundleId == safariIdentifier && $0.quitAsked == true && $0.launchedAt != nil }
+        guard !asked.isEmpty else { return nil }
+        return NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).first { app in
+            guard !app.isTerminated, let started = app.launchDate?.timeIntervalSince1970 else { return false }
+            return asked.contains { $0.pid == app.processIdentifier && HostExits.sameLaunch($0.launchedAt, started) }
+        }
+    }
+    static let quittingWait = 10.0
+
     func dispatch(_ name: String, _ info: JSONObject, done: @escaping @MainActor (String?) -> Void) {
         guard safariRunningSince() != nil else { return done("Safari isn't running") }
         guard let json = jsonString(info) else { return done("not JSON") }
         Task {
+            // (That Safari's exit waited for first, `quittingWait` at most: gone, nothing dispatched, as when no Safari
+            // runs; still running (it didn't quit: unsaved work), dispatched to it as before.)
+            if let dying = Self.quittingSafari() {
+                let pid = dying.processIdentifier, t0 = Date()
+                while !dying.isTerminated, kill(pid, 0) == 0, Date().timeIntervalSince(t0) < Self.quittingWait {
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+                if safariRunningSince() == nil {
+                    Diagnostics.note("\(name) not handed to Safari: the Safari the last Margin asked to quit (pid \(pid)) quit \(Int(Date().timeIntervalSince(t0) * 1000)) ms on, no Safari running")
+                    return done("Safari isn't running")
+                }
+            }
             do {
                 try await SFSafariApplication.dispatchMessage(withName: name, toExtensionWithIdentifier: marginExtensionIdentifier, userInfo: ["e": json])
                 done(nil)

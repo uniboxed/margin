@@ -232,6 +232,7 @@ final class Shell: ExtensionLinkDelegate {
 
     func start() {
         stopped = false
+        if !options.harness { SafariDispatch.lastMarker = hostMarkerURL }
         link.start()
         startSafariNames()
         appsStart()

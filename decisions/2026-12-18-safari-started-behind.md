@@ -54,3 +54,21 @@ After that:
 - **Swift (hosted-tests.swift):** Safari is launched hidden and without a Dock icon, as Margin's. No window is asked
   and nothing is hosted. A second run with Safari running starts nothing and says why.
 - The Swift unit run passes, 3,375 checks.
+
+## The Safari the last Margin asked to quit is never revived by the new one's first message
+
+There was a second reason no start was ever prepared today: every start after an install said "browser not prepared:
+Safari was opened outside Margin". The real Mac, 2026-12-18 15:29:
+
+1. The install quit Margin, and Margin's quit asked its Safari (pid 18510) to quit without waiting.
+2. The new Margin started at 15:29:44.5. Its first message to the extension (`appUp`, `SFSafariApplication.dispatchMessage`)
+   went to that dying Safari.
+3. The message reached no Safari, so macOS started a new one to take it (pid 37859, at 15:29:45). That Safari was
+   regular, with its Dock icon and its restored window, and Margin took it for the person's.
+
+Now `SafariDispatch` reads the last Margin's marker (`hosted.json`, `SafariDispatch.lastMarker`, set before the link
+starts; never in a harness). When the running Safari is the same launch the marker says was asked to quit
+(`quitAsked`), Margin waits up to `quittingWait` (10 s) for it to exit before dispatching.
+- If it's gone, nothing is dispatched, as when no Safari runs. Margin starts its own (`start_browser_behind`), whose
+  copies link by themselves.
+- If it's still running (it didn't quit: unsaved work), the message is dispatched to it as before.
