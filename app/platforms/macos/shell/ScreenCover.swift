@@ -7,18 +7,43 @@
 // Only over a window that's opaque where it's seen: a page area showing a hosted window through its hole would be a hole
 // in the picture too (no other app's window is read: no Screen Recording permission), so then no cover. Its own window's
 // picture needs no permission (ThemeCover's). Gone by `copyFullScreenMax`'s bound at the latest (`cap`).
+//
+// Margin's own page is lent to it while it's up (MarginWindows `screenCover`, MarginWindowController `lendPage`), at the
+// same place on the screen, over the picture: the theme's loader goes on moving while macOS changes Space under it (a
+// picture alone held it still, up to 2 s at a launch: the real screen, 2026-12-17). The same web view, moved: never
+// drawn again, never loaded again. The picture stays under it for any frame it doesn't draw.
 import AppKit
+
+// The cover's view: every press is its own (nothing under it, its lent page included, is meant to be pressed then).
+final class ScreenCoverView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { frame.contains(point) ? self : nil }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override func mouseDown(with event: NSEvent) {}
+    override func rightMouseDown(with event: NSEvent) {}
+    override func otherMouseDown(with event: NSEvent) {}
+    override func scrollWheel(with event: NSEvent) {}
+}
 
 @MainActor
 final class ScreenCover {
     private var panel: NSPanel?
     private var cap: Timer?
     private(set) var shows = 0
+    // Called first as it goes (let go, or its cap): what was lent to it is given back.
+    var willHide: (() -> Void)?
 
-    var isUp: Bool { panel != nil }
+    // Going: its page given back, the panel out a moment later (`hide`).
+    private var closing: DispatchWorkItem?
+    var isUp: Bool { panel != nil && closing == nil }
+    // Its view, while it's up: a lent page goes in it.
+    var view: NSView? { panel?.contentView }
+    // Its frame on the screen (AppKit's), while it's up.
+    var frame: CGRect? { panel?.frame }
 
     // Up over `window`'s frame, from its picture now: whether it's up (why not said).
     func show(over window: NSWindow, say: @escaping (String) -> Void) -> Bool {
+        // (Asked again while going: kept up, the going called off; its page is lent to it again.)
+        if let c = closing { c.cancel(); closing = nil; armCap(say); return true }
         if panel != nil { return true }
         let t0 = CACurrentMediaTime()
         guard let (picture, count) = ScreenCover.picture(over: window) else { say("screen cover: no picture of Margin's windows"); return false }
@@ -33,7 +58,7 @@ final class ScreenCover {
         p.isReleasedWhenClosed = false
         p.hidesOnDeactivate = false
         p.animationBehavior = .none
-        let view = NSView(frame: NSRect(origin: .zero, size: frame.size))
+        let view = ScreenCoverView(frame: NSRect(origin: .zero, size: frame.size))
         view.wantsLayer = true
         view.layer?.contents = picture
         view.layer?.contentsGravity = .resize
@@ -55,6 +80,12 @@ final class ScreenCover {
         panel = p
         shows += 1
         say("screen cover: up over Margin's window \(window.windowNumber) (its picture \(picture.width)×\(picture.height), \(Int((CACurrentMediaTime() - t0) * 1000)) ms)")
+        armCap(say)
+        return true
+    }
+
+    private func armCap(_ say: @escaping (String) -> Void) {
+        cap?.invalidate()
         cap = Timer.scheduledTimer(withTimeInterval: 40, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, self.panel != nil else { return }
@@ -62,12 +93,34 @@ final class ScreenCover {
                 self.hide()
             }
         }
-        return true
     }
 
-    func hide() {
+    // Let go. A page lent to it is given back first, and the panel goes `settle` later (0.05 s, a page given back):
+    // its page's window shows it again in the frames between, never a frame without it.
+    func hide(settle: TimeInterval? = nil) {
         cap?.invalidate()
         cap = nil
+        let giveBack = willHide
+        willHide = nil
+        giveBack?()
+        guard panel != nil else { return }
+        let wait = settle ?? (giveBack == nil ? 0 : ScreenCover.settle)
+        guard wait > 0 else { return close() }
+        guard closing == nil else { return }
+        let item = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.closing != nil else { return }
+                self.close()
+            }
+        }
+        closing = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait, execute: item)
+    }
+    static let settle: TimeInterval = 0.05
+
+    private func close() {
+        closing?.cancel()
+        closing = nil
         guard let p = panel else { return }
         panel = nil
         p.orderOut(nil)

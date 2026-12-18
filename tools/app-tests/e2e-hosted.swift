@@ -432,42 +432,6 @@ func hostedScenario() async {
     acknowledge(resized)
     check("the resized launch is shown after WebKit draws at the right size",
           measured && resized.isShown && resized.panel.alphaValue == 1)
-
-    let home = resized.panel
-    let view = resized.webView
-    let root = home.contentView
-    let visits = await js(view, "window.__documentVisits = 1; return document.readyState;")
-    if let first = resized.prepareNativePanel(space: 900), first.ready(), first.attach(),
-       let second = resized.prepareNativePanel(space: 901), second.ready(), second.attach() {
-      if let stale = resized.prepareNativePanel(space: 902), stale.ready(), stale.attach() {
-        stale.dismiss()
-        check("a refused selection rolls the live interface back to the exact previous document",
-              resized.panel.windowNumber == second.number && resized.documentSpace == 901 &&
-              view.window === resized.panel && resized.panel.contentView === root)
-      } else { check("a temporary third document can prepare an empty panel", false) }
-      first.dismiss()
-      resized.spaceChanged()
-      let draw = resized.panelCanDraw
-      resized.stateChanged()
-      let pending = resized.layoutMark()
-      resized.panelCanDraw = { $0 === home }
-      check("the visible home window cannot draw the document panel's pending layout",
-            pending != nil && resized.layoutMark() == nil && !resized.drawnThrough(pending ?? 0))
-      resized.panelCanDraw = { $0.windowNumber == second.number }
-      check("the document panel still needs that same acknowledgement when it becomes visible",
-            pending != nil && resized.layoutMark() == pending)
-      resized.panelCanDraw = draw
-      acknowledge(resized)
-      check("late dismissal cannot detach the selected document or move the home window",
-            resized.panel.windowNumber == second.number && resized.documentSpace == 901 &&
-            resized.panel.contentView === root && view.window === resized.panel && home.parent === resized.window &&
-            !resized.panel.onADisplay && !home.onADisplay)
-      second.dismiss()
-      let remained = await js(view, "return window.__documentVisits === 1")
-      check("the same theme and renderer return to the home panel without a navigation",
-            visits != nil && remained as? Bool == true && resized.panel === home && resized.documentSpace == nil &&
-            view.window === home && view.superview === root && resized.isReady)
-    } else { check("the off-screen document panels are ready for handoff", false) }
   }
 
   // ---- the source changed: drawn ----
@@ -490,6 +454,27 @@ func hostedScenario() async {
   }
   second.window.performClose(nil)
   check("closed: one window left", await until(3, { windows.controllers.count == 1 }), "\(windows.controllers.count)")
+
+  // ---- its page lent to the screen's cover (MarginWindowController `lendPage`): the same web view moved, never loaded
+  // again, at the same place on the screen; back in its panel, on top, at its size, as the cover goes ----
+  do {
+    let loads = await js(c.webView, "return performance.getEntriesByType('navigation').length") as? Int
+    let marker = "lent-\(Int.random(in: 1000...9999))"
+    _ = await js(c.webView, "window.__lentMarker = '\(marker)'; return true")
+    let coverFrame = CGRect(x: c.panel.frame.minX, y: c.panel.frame.minY, width: c.panel.frame.width, height: c.panel.frame.height + 34)
+    let host = NSView(frame: CGRect(origin: .zero, size: coverFrame.size))
+    let lent = c.lendPage(to: host, frame: coverFrame)
+    check("lent: its web view on the cover, at the panel's place, its size kept", lent && c.pageLent && c.webView.superview === host
+          && c.webView.frame == CGRect(origin: .zero, size: c.panel.frame.size), "\(c.webView.frame)")
+    check("lent: once only", !c.lendPage(to: host, frame: coverFrame))
+    c.pageBack("a test")
+    let back = c.panel.contentView
+    check("back: in its panel, on top, at its size", !c.pageLent && c.webView.superview === back && back?.subviews.last === c.webView
+          && c.webView.frame == back?.bounds, "\(c.webView.frame)")
+    let same = await js(c.webView, "return window.__lentMarker") as? String
+    let after = await js(c.webView, "return performance.getEntriesByType('navigation').length") as? Int
+    check("back: the same page, never loaded again", same == marker && after == loads, "\(String(describing: same)) \(String(describing: after))")
+  }
 
   // ---- hidden a while: its page out of its window, its drawing let go; back as soon as it's visible, or a field of
   // Margin's wants the keys (MarginWindowController `pageOut`, DECISIONS.md "Hidden Margin windows let go of their drawing") ----

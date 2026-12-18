@@ -249,6 +249,12 @@ enum MarginWindowGeometry {
         return height.rounded(.down)
     }
 
+    // Where a panel at `panel` on the screen (AppKit's) is in a view filling a panel at `cover`: its page lent to the
+    // screen's cover (MarginWindowController `lendPage`) at the same place on the screen.
+    static func lentFrame(panel: CGRect, in cover: CGRect) -> CGRect {
+        CGRect(x: panel.minX - cover.minX, y: panel.minY - cover.minY, width: panel.width, height: panel.height)
+    }
+
     // A display's full-screen layout area (top left): its frame below the camera housing, where a full-screen
     // window (Margin's, and a hosted window's in its own Space) is laid out.
     static func fullScreenArea(_ screen: NSScreen) -> CGRect {

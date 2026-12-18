@@ -203,6 +203,11 @@ func marginWindowTests() {
           MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: notch(1073.5), pinned: notch(1073.5)) == 1073 &&
           MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: CGRect(x: 0, y: 74, width: 301, height: 1025), pinned: notch(1073.5)) == 1073 &&
           MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: notch(1107), pinned: nil) == 1073)
+    check("lent to the screen's cover: its page at the same place on the screen, its size kept",
+          MarginWindowGeometry.lentFrame(panel: CGRect(x: 0, y: 0, width: 1710, height: 1073), in: CGRect(x: 0, y: 0, width: 1710, height: 1107))
+            == CGRect(x: 0, y: 0, width: 1710, height: 1073) &&
+          MarginWindowGeometry.lentFrame(panel: CGRect(x: -1920, y: 100, width: 1920, height: 1055), in: CGRect(x: -1920, y: 100, width: 1920, height: 1080))
+            == CGRect(x: 0, y: 0, width: 1920, height: 1055))
     let measured1074 = layout(300, 40, 8, 8, w: 1710, h: 1074)
     check("hosted: a page measured at 1074 has no area in 1073 of content (why the panel must follow the window)",
           MarginWindowGeometry.pageRect(layout: measured1074, content: notch(1073)) == nil &&

@@ -728,6 +728,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         pageOutTimer?.invalidate()
         pageOutTimer = nil
         cover.endNow()
+        if pageLent { pageLent = false; webView.removeFromSuperview() }
         if let panelOcclusion { NotificationCenter.default.removeObserver(panelOcclusion) }
         panelOcclusion = nil
         if let panelMotion { NotificationCenter.default.removeObserver(panelMotion) }
@@ -2348,7 +2349,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         pageOutTimer = nil
         let due = SessionRules.call(["rule": "pageHidden", "due": true, "closed": isClosed, "out": pageOut, "ready": isReady, "visible": visible(),
                                      "hasKeys": hasKeys, "wantsKeyboard": pageWantsKeyboard, "resizing": pageResizing])
-        guard due["takeOut"] as? Bool == true else { return }
+        guard due["takeOut"] as? Bool == true, !pageLent else { return }
         cover.endNow()
         webView.removeFromSuperview()
         pageOut = true
@@ -2365,6 +2366,35 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         content.addSubview(webView)
         pageOut = false
         Diagnostics.note("Margin's window \(id): its page back in its window (\(why))")
+    }
+
+    // ---- its page lent to the screen's cover (ScreenCover.swift) ----
+
+    // While the screen's cover is up over this window, its page (the web view itself, moved, never drawn or loaded again)
+    // is on the cover, at the same place on the screen: the theme's loader goes on moving while macOS changes Space under
+    // the cover. Given back as the cover goes (`pageBack`), and when the window closes.
+    private(set) var pageLent = false
+    private(set) var pageLends = 0
+    // Lent into `view`, a view of a panel at `frame` on the screen (AppKit's): whether it was.
+    func lendPage(to view: NSView, frame: CGRect) -> Bool {
+        guard !isClosed, !pageLent, !pageOut, isReady, let content = panel.contentView, webView.superview === content else { return false }
+        let at = MarginWindowGeometry.lentFrame(panel: panel.frame, in: frame)
+        guard at.size == content.bounds.size else { return false }
+        pageLent = true
+        pageLends += 1
+        webView.frame = at
+        view.addSubview(webView)
+        Diagnostics.note("Margin's window \(id): its page lent to the screen's cover (at \(Int(at.minX)),\(Int(at.minY)) \(Int(at.width))×\(Int(at.height)))")
+        return true
+    }
+    // Its page back in its window from the cover, at its size, on top as it was. Nothing if it isn't lent.
+    func pageBack(_ why: String) {
+        guard pageLent else { return }
+        pageLent = false
+        guard !isClosed, let content = panel.contentView else { webView.removeFromSuperview(); return }
+        webView.frame = content.bounds
+        content.addSubview(webView)
+        Diagnostics.note("Margin's window \(id): its page back in its window from the screen's cover (\(why))")
     }
     func windowDidMove(_ notification: Notification) { if panel.frame != interfaceFrame { panel.setFrame(interfaceFrame, display: false) }; updatePage() }
     func windowWillEnterFullScreen(_ notification: Notification) {
@@ -2443,10 +2473,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     func layoutMark() -> Int? {
-        guard asked, isReady, !isClosed, !pageOut, webView.window === panel else { return nil }
+        guard asked, isReady, !isClosed, !pageOut, webView.window === panel || pageLent else { return nil }
         let mark = core.drawnMark
         guard mark > 0, !core.drawnThrough(mark) else { return nil }
-        guard panelCanDraw(panel) else {
+        // (Lent to the screen's cover, it draws there, over every Space.)
+        guard pageLent || panelCanDraw(panel) else {
             Diagnostics.note("Margin's window \(id): layout pending on a hidden panel (active \(panel.isOnActiveSpace), ordered \(panel.isVisible))")
             return nil
         }
@@ -3365,8 +3396,16 @@ final class MarginWindows {
             Diagnostics.note("Margin's window \(c.id): screen cover: a hosted window shows through its page area: none (no picture taken)")
             return false
         }
-        return screenCoverPanel.show(over: c.window) { Diagnostics.note("Margin's window \(c.id): \($0)") }
+        guard screenCoverPanel.show(over: c.window, say: { Diagnostics.note("Margin's window \(c.id): \($0)") }) else { return false }
+        // Its page lent to the cover, live, over the picture; given back as the cover goes, whatever lets it go.
+        if !controllers.contains(where: { $0.pageLent }), let view = screenCoverPanel.view, let frame = screenCoverPanel.frame,
+           c.lendPage(to: view, frame: frame) {
+            screenCoverPanel.willHide = { [weak c] in c?.pageBack("the screen's cover let go") }
+        }
+        return true
     }
+    // Whether the screen's cover is up with a page lent to it, live.
+    var screenCoverLive: Bool { screenCoverPanel.isUp && controllers.contains { $0.pageLent } }
 
     func keptActiveChanged(_ pids: Set<pid_t>) {
         guard pids != keptActive else { return }

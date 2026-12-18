@@ -2141,6 +2141,34 @@ func hostTests() {
               "\(String(describing: result)) \(covers) \(w.calls)")
         hostRun { await e.quitAll() }
     }
+    // The cover with Margin's live page on it (the real screen, 2026-12-17: a picture held the theme's loader still): the
+    // screen held by it, never frozen while it's up; frozen again only as it goes, its page given back under the freeze.
+    for how in ["a launch", "Open in Margin", "a staged launch"] {
+        let (w, e) = groupedWorld()
+        if how == "a staged launch" { w.stagedBundles.insert("com.apple.TextEdit") }
+        var up = false, frozenUnder = 0, ticksUnder = 0
+        var covers: [(on: Bool, frozen: Bool)] = []
+        e.screenCover = { [unowned w] on in covers.append((on, w.frozen)); up = on; return on }
+        e.screenCoverLive = { up }
+        w.onClock = { [unowned w] in
+            guard up else { return }
+            ticksUnder += 1
+            if w.frozen { frozenUnder += 1 }
+        }
+        let result: HostResult?
+        if how == "Open in Margin" {
+            _ = w.start("com.apple.TextEdit", policy: .regular, windows: 1)
+            result = hostRun { await e.open(app: textEdit, in: placed(page), marginWindow: 1, marginSpace: 100, takeOutside: true) }
+        } else {
+            result = open(e, textEdit)
+        }
+        w.onClock = nil
+        check("the live cover holds the screen in the freeze's place, frozen only as it goes (\(how))",
+              result == .shown(textEdit.id, placed: true) && covers.map(\.on) == [true, false] && ticksUnder > 0 && frozenUnder == 0 &&
+              !w.frozen && w.current == FakeHostWorld.marginSpace && e.hosts[textEdit.id]?.direct != nil,
+              "\(String(describing: result)) \(covers) under \(ticksUnder) frozen \(frozenUnder) \(w.calls)")
+        hostRun { await e.quitAll() }
+    }
     // (Warp, the real Mac 2026-12-17: its failed launch left on the Desktop, forgotten by Margin's quit, met by the next
     // session as "open outside Margin", its row's close giving it back.)
     do {
