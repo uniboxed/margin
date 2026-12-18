@@ -463,6 +463,53 @@ func multiHostTests() {
               && e.knownAppMinimums["com.apple.FaceTime"] == nil, "\(b) \(String(describing: h?.minSize)) \(w.raised) \(e.knownAppMinimums)")
     }
 
+    // ---- a Safari pane (window mode) cut wider than its pane: its ⌘P sheet centred on its pane, its window moved by
+    // Accessibility (no tile to move), kept there while its sheet is up, put back by its placing after (docs/PEEK-SPLIT.md
+    // §4b; decisions/2026-12-18-route27-panes.md) ----
+    do {
+        let (w, e) = world()
+        let copy = FakeSafariCopy(w) { w.running(bundleId: "com.apple.Safari").first?.pid }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        var covers: [(HostID, String?)] = []
+        e.onChrome = { covers.append(($0, $1)) }
+        var lines: [String] = []
+        let echo = Diagnostics.echo
+        Diagnostics.echo = { lines.append($0) }
+        defer { Diagnostics.echo = echo }
+        _ = open(e, textEdit)
+        w.launchWindows = 0 // (Safari started by Margin, with no window of its own)
+        let pane = HostTarget.safariWindow(nil, .pane(1))
+        _ = layout(e, textEdit, left, [HostExtra(target: pane, role: .pane, rect: right)], focused: pane.id)
+        let pw = e.hosts[pane.id]?.window ?? 0, pid = e.hosts[pane.id]?.pid ?? 0
+        w.wins[pw]?.minSize = CGSize(width: 700, height: 400)
+        let narrower = CGRect(x: 914, y: 41, width: 590, height: 933), held = CGRect(x: 812, y: 41, width: 700, height: 933)
+        _ = layout(e, textEdit, CGRect(x: 276, y: 41, width: 630, height: 933), [HostExtra(target: pane, role: .pane, rect: narrower)], focused: pane.id)
+        check("sheet in a cut pane: set up: a Safari pane in window mode, cut (its minimum learnt), held within the display",
+              e.hosts[pane.id].map { $0.mode == .window && e.isCut($0) } == true && w.bounds(window: pw) == held, "\(String(describing: w.bounds(window: pw)))")
+        w.sheetWindow = pw
+        var done = ""
+        hostRun { done = await e.sheetKey(pane.id, pid: pid, .print); while e.chromeBusy { await Task.yield() } }
+        let centred = w.bounds(window: pw)
+        let backdrop = covers.last.flatMap { c in c.1.flatMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] } }?["backdrop"]
+        check("sheet in a cut pane: ⌘P: its window centred on its pane by Accessibility (its size kept), the key passed on, its sheet seen and under the backdrop",
+              centred.map { abs($0.midX - narrower.midX) <= 1 && $0.size == held.size } == true && w.keysPassed.last?.pid == pid
+              && done.contains("centred") && done.contains("its sheet seen") && covers.last?.0 == pane.id && backdrop != nil,
+              "\(done) \(String(describing: centred)) \(covers.suffix(2))")
+        polls(w, e, 8)
+        check("sheet in a cut pane: left centred while its sheet is up (the reconciler never puts it back meanwhile)", w.bounds(window: pw) == centred, "\(String(describing: w.bounds(window: pw)))")
+        w.sheetWindow = nil
+        w.hideSheet(pw)
+        e.lookAtChrome()
+        hostRun { while e.chromeBusy || e.busy { await Task.yield() } }
+        e.lookAtChrome()
+        hostRun { while e.chromeBusy || e.busy { await Task.yield() } }
+        check("sheet in a cut pane: its sheet gone: put back where its layout says, its backdrop gone",
+              w.bounds(window: pw) == held && covers.last.map { $0.0 == pane.id && $0.1 == nil } == true
+              && lines.contains { $0.contains("its sheet gone: its window put back where its layout says") },
+              "\(String(describing: w.bounds(window: pw))) \(covers.suffix(3))")
+    }
+
     // ---- a card over main, both ordinary windows: put back at their rects ----
     do {
         let (w, e) = world()

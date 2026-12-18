@@ -213,7 +213,8 @@ final class FakeHostWorld: HostSystem {
     func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? {
         guard wins[window]?.pid == pid else { return nil }
         if let shown = chromeShows[window] { return shown }
-        return HostChromeRead(focus: isToolbarOut(window) ? "address" : "page", sheet: false, dialog: nil, find: nil)
+        let sheet = wins[window]?.fullScreen != true && serverExtra.contains { $0.number == 99_000 + window }
+        return HostChromeRead(focus: isToolbarOut(window) ? "address" : "page", sheet: sheet, dialog: nil, find: nil)
     }
     func chromeAct(pid: pid_t, window: Int, _ action: HostChromeAction) async -> Bool {
         chromeActs.append("\(window) \(action)")
@@ -238,8 +239,15 @@ final class FakeHostWorld: HostSystem {
     }
     // A sheet up on window `n` as AppKit draws one in full screen: its toolbar forced down, the window, its toolbar and
     // the sheet raised to the modal panels' level 8, the sheet hanging from its top edge's middle.
+    // A window-mode (ordinary) window's sheet forces no toolbar down and raises nothing: only listed, hanging from its top,
+    // and Accessibility's read says it's up (`chromeRead`).
     func showSheet(_ n: Int) {
         guard let pid = wins[n]?.pid, let f = bounds(window: n) else { return }
+        if wins[n]?.fullScreen != true {
+            serverExtra.removeAll { $0.pid == pid && $0.number == 99_000 + n }
+            serverExtra.append(ServerWindow(number: 99_000 + n, pid: pid, layer: 0, bounds: CGRect(x: f.midX - sheetSize.width / 2, y: f.minY + sheetTop, width: sheetSize.width, height: sheetSize.height), onScreen: true))
+            return
+        }
         toolbarOut.insert(n)
         toolbarRestsAt[n] = nil
         let layer = sheetRaises ? 8 : 0

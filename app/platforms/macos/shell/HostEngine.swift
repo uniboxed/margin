@@ -1601,7 +1601,11 @@ final class HostEngine {
     private var liveMovedAt = -Double.infinity
     private var chromeSlowSaid = false
 
-    private var chromeHosts: [Host] { visibleHosts.filter { $0.safariWindow != nil && $0.phase == .shown && $0.mode == .fullScreen } }
+    // (A window-mode one too while its print or save key's run or sheet is its (decisions/2026-12-18-route27-panes.md):
+    // its sheet's backdrop and its window put back after it are the look's, as a full-screen one's.)
+    private var chromeHosts: [Host] {
+        visibleHosts.filter { $0.safariWindow != nil && $0.phase == .shown && ($0.mode == .fullScreen || sheetKeys[$0.id] != nil || movedForSheet.contains($0.id)) }
+    }
 
     // The watch kept on every Safari a window of which is visible, let go of the others (each poll: a set's compare).
     private func keepChromeWatch() {
@@ -1701,6 +1705,7 @@ final class HostEngine {
         // (A host no longer shown in full screen: its print or save key's hold let go (its layout placed it since); never
         // while its run is under way.)
         for id in sheetKeys.keys where sheetKeys[id] == "up" && !list.contains(where: { $0.id == id }) { sheetKeys[id] = nil; sheetBefore[id] = nil }
+        for id in movedForSheet where !list.contains(where: { $0.id == id }) && !puttingBack.contains(id) && sheetKeys[id] == nil { movedForSheet.remove(id) }
     }
 
     // What the window server says alone, at once, never waiting on a look under way: a toolbar coming down is covered by
@@ -1745,7 +1750,7 @@ final class HostEngine {
         return ["safari": true, "visible": true, "toolbarOut": out != nil, "toolbarHeight": out?.height ?? 0, "windowRaised": windowLayer(h) > 0,
                 "sheet": read?.sheet ?? false, "focus": read?.focus ?? "unread", "dialog": dialog, "find": find,
                 "focusTries": chromeTries[h.id] ?? 0, "window": around.window ?? NSNull(), "others": around.others, "sheetKey": sheetKeys[h.id] ?? "none",
-                "movedForSheet": false]
+                "movedForSheet": movedForSheet.contains(h.id)]
     }
 
     // Its own window's box and its app's other windows on screen, at any layer (the window server's read: a sheet stays at
@@ -1793,6 +1798,8 @@ final class HostEngine {
                 sheetBefore[h.id] = nil
                 Diagnostics.note("host: \(h.id): its print or save sheet gone")
             }
+            // (Never while its key's run is under way: its sheet not come yet is no sheet gone.)
+            if (answer["putBack"] as? Bool) == true, sheetKeys[h.id] != "awaited" { putBackAfterSheet(h) }
             var covers: [String: Any] = [:]
             if let bar = answer["bar"] as? NSNumber { covers["bar"] = bar }
             if let d = answer["dialog"] as? [String: Any] { covers["dialog"] = d }
@@ -1825,9 +1832,14 @@ final class HostEngine {
     // toolbar never shown for its panel, nor a bar of Margin's; in a split, the panel centred on its pane). The screen
     // frozen, the key passed on to Safari exactly as pressed (a page that takes it still gets it), its sheet waited for
     // on the window server's word, then Margin's backdrop and its window lifted, the screen released once its page says
-    // the backdrop's drawn. No sheet by the cap: the screen released. Never moved for its sheet (a window is never moved
-    // between Spaces or out of its pane). Safari prints and saves: Margin replaces nothing of its panel.
+    // the backdrop's drawn. No sheet by the cap: the screen released. A window-mode window off its pane's middle (a
+    // split's cut pane) is centred on it first, by Accessibility (no tile needed: decisions/2026-12-18-route27-panes.md),
+    // kept there while its sheet is up and put back by the engine's own placing after (`putBackAfterSheet`); a tile is
+    // left where its group put it (never wider than its pane on this route). Safari prints and saves: Margin replaces
+    // nothing of its panel.
     private var sheetKeys: [HostID: String] = [:] // chrome.rs `SheetKey`: "awaited" while its run waits, "up" once seen
+    private var movedForSheet: Set<HostID> = []
+    private var puttingBack: Set<HostID> = []
     private var backdropDrawn: Set<HostID> = [] // its page said its backdrop's drawn since its key was passed
 
     // A key the guard took passed on to its app as pressed (its own combination: the hot key matches it exactly). True:
@@ -1841,7 +1853,8 @@ final class HostEngine {
 
     // What was done, for the log.
     func sheetKey(_ id: HostID, pid: pid_t, _ key: AppKey) async -> String {
-        guard let h = hosts[id], h.pid == pid, chromeHosts.contains(where: { $0 === h }) else {
+        guard let h = hosts[id], h.pid == pid,
+              chromeHosts.contains(where: { $0 === h }) || h.safariWindow != nil && h.phase == .shown && h.mode == .window && isVisible(id) else {
             return passKey(pid: pid, key) ? "passed on (not a Safari window shown in full screen: nothing covered)" : "not passed on (refused)"
         }
         // (Its run under way: a press heard again meanwhile is left, never passed twice. Its sheet up already: Safari's
@@ -1858,11 +1871,13 @@ final class HostEngine {
             sheetKeys[id] = nil
             return passKey(pid: pid, key) ? "passed on (no longer shown: nothing covered)" : "not passed on (refused)"
         }
-        // (Never moved sideways for its sheet: no window frame given.)
-        let begun = core.sheetKeyBegin(pane: pageOf(h), window: nil, tolerance: Double(options.tolerance), every: options.every)
-        // (Its toolbar out before the key (its address field's) is no sheet's sign.)
+        // (A window-mode window moved sideways for its sheet, by Accessibility: its frame given; a tile's never.)
+        let windowMode = h.mode == .window && h.direct == nil
+        let begun = core.sheetKeyBegin(pane: pageOf(h), window: windowMode ? sys.bounds(window: h.window) : nil, tolerance: Double(options.tolerance), every: options.every)
+        // (Its toolbar out before the key (its address field's) is no sheet's sign. A window-mode window's sheet forces no
+        // toolbar down: its box listed, hanging from its top, is its sign.)
         let outBefore = toolbarOut(h) != nil
-        func seen() -> Bool { windowLayer(h) > 0 || !outBefore && toolbarOut(h) != nil }
+        func seen() -> Bool { windowLayer(h) > 0 || !outBefore && toolbarOut(h) != nil || windowMode && sheetHole(h) != nil }
         var a: [String: Any] = [:], frozen = false, said: [String] = []
         while true {
             a["now"] = sys.now()
@@ -1870,6 +1885,13 @@ final class HostEngine {
             if a["sheet"] as? Bool == true {
                 let hole = sheetHole(h)
                 a["hole"] = hole != nil
+                // (Past the page area (Margin's sidebar, its edge): how far its window slides, the core's `sheet_shift`; a
+                // window-mode window only. Asked once, before it's slid.)
+                if let hole, a["shifted"] == nil, windowMode {
+                    let area = placement.page
+                    a["shift"] = core.call(["type": "sheetShift", "hole": [hole.minX, hole.minY, hole.width, hole.height].map(Double.init),
+                                            "area": [area.minX, area.minY, area.width, area.height].map(Double.init), "tolerance": Double(options.tolerance)])["dx"] ?? NSNull()
+                }
             }
             if a["covered"] as? Bool == true { a["drawn"] = backdropDrawn.contains(id) }
             let step = core.sheetKeyNext(begun.run, a)
@@ -1877,11 +1899,20 @@ final class HostEngine {
             case "freeze":
                 frozen = holdFreeze()
                 a["frozen"] = frozen
-            case "move", "shift":
-                // (Never moved for its sheet: a window stays where its layout put it.)
-                a[step["step"] as? String == "move" ? "moved" : "shifted"] = false
+            case "move":
+                let x = (step["x"] as? NSNumber)?.doubleValue ?? 0
+                let moved = await moveForSheet(h, x: CGFloat(x))
+                if moved { movedForSheet.insert(id) }
+                a["moved"] = moved
+                said.append(moved ? "its window centred on its pane (x \(Int(x)))" : "its window not moved (Accessibility's frame didn't take)")
+            case "shift":
+                let dx = (step["dx"] as? NSNumber)?.doubleValue ?? 0
+                let x = (sys.bounds(window: h.window)?.minX ?? 0) + CGFloat(dx)
+                let slid = await moveForSheet(h, x: x)
+                if slid { movedForSheet.insert(id) }
+                a["shifted"] = slid
                 a["shift"] = NSNull()
-                said.append("its window not moved")
+                said.append(slid ? "its window slid \(Int(dx)) pt so its sheet stays inside the page area" : "its window not slid (Accessibility's frame didn't take)")
             case "passKey":
                 backdropDrawn.remove(id)
                 sheetBefore[id] = Set((sys.serverWindows(pid: pid) ?? []).filter(\.onScreen).map(\.number))
@@ -1901,6 +1932,7 @@ final class HostEngine {
                 a["covered"] = true
             case "putBack":
                 _ = await place(h)
+                movedForSheet.remove(id)
                 a["putBack"] = true
             case "unfreeze":
                 releaseFreeze(frozen)
@@ -1910,6 +1942,7 @@ final class HostEngine {
                 if !sheet {
                     sheetKeys[id] = nil
                     sheetBefore[id] = nil
+                    movedForSheet.remove(id)
                     said.append("no sheet within \(Int((HostCore.shared.constant("sheetWait") ?? 1) * 1000)) ms (the page took the key, or none came): nothing covered")
                 } else if a["drawn"] as? Bool != true {
                     said.append("its backdrop not said drawn: the screen released at the cap")
@@ -1921,9 +1954,50 @@ final class HostEngine {
                 releaseFreeze(frozen && a["unfrozen"] == nil)
                 sheetKeys[id] = nil
                 sheetBefore[id] = nil
+                if movedForSheet.contains(id) { _ = await place(h); movedForSheet.remove(id) }
                 return "the run's answer unread (\(step["error"] as? String ?? "?")): released"
             }
         }
+    }
+
+    // A window-mode window moved sideways for its sheet, its left edge to `x`, its size kept (Accessibility: it's on
+    // Margin's Space, the current one). True: there (the window server's bounds, `settled`).
+    private func moveForSheet(_ h: Host, x: CGFloat) async -> Bool {
+        guard h.mode == .window, h.direct == nil, let f = sys.bounds(window: h.window) else { return false }
+        let want = f.offsetBy(dx: x - f.minX, dy: 0)
+        var refresh = true
+        guard await setFrame(h, want, size: false, refresh: &refresh) else { return false }
+        let got = await settled(h, at: want, from: f)
+        return abs(got.minX - want.minX) <= options.tolerance
+    }
+
+    // Its print or save sheet gone with its window moved for it: put back where the layout says (the engine's own
+    // placing, in its queue, under the freeze), the backdrop kept over it until then (chrome.rs `put_back`).
+    private func putBackAfterSheet(_ h: Host) {
+        guard movedForSheet.contains(h.id), !puttingBack.contains(h.id) else { return }
+        puttingBack.insert(h.id)
+        let id = h.id
+        Task { await serial(what: "sheetPutBack") {
+            let frozen = self.holdFreeze()
+            let placed = self.hosts[id].flatMap { self.isVisible(id) ? $0 : nil }
+            var back = false
+            if let placed { back = await self.place(placed) }
+            self.movedForSheet.remove(id)
+            self.puttingBack.remove(id)
+            // (Its backdrop taken down under the same freeze, the screen released once its page says it's drawn so (at
+            // most `sheetDrawnWait`): the window put back never seen through the old hole.)
+            if let placed {
+                self.backdropDrawn.remove(id)
+                let last = self.chromeLast[id]
+                self.chromeApply([placed], [self.chromeFacts(placed, read: HostChromeRead(focus: last?.focus ?? "unread", sheet: false, dialog: last?.dialog, find: last?.find))], act: false)
+                if self.chromeSent[id] == nil {
+                    _ = await self.wait(HostCore.shared.constant("sheetDrawnWait") ?? 0.25) { self.backdropDrawn.contains(id) }
+                }
+            }
+            self.releaseFreeze(frozen)
+            Diagnostics.note("host: \(id): its sheet gone: its window \(placed == nil ? "not shown any more: left to its layout" : back ? "put back where its layout says" : "not put back (its placing didn't take: the reconciler's next)")")
+            self.lookAtChrome()
+        } }
     }
 
     // While a Safari window is visible and Safari is the front app (a sheet comes from what's done in it: ⌘P, ⌘S, a
@@ -2228,6 +2302,7 @@ final class HostEngine {
             if host.phase == .parked { continue }
             if host.guestFullScreen != nil && !host.gone { continue }
             // (Its window moved for its print or save sheet: left where it is until the sheet's gone, then put back.)
+            if movedForSheet.contains(id) { host.offPageReads = 0; continue }
             // (A member too once the show's late watch is over: right after a show, a member off screen is placed again,
             // `backOnScreen`; later, its app ordered it out (ordersOut after, 2026-11-17 19:08: in Margin's Space, off
             // screen, for good): brought forward like a window-mode one, its app's own reopen the rung that brings it.)
