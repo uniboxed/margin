@@ -242,6 +242,15 @@ protocol HostSystem: AnyObject {
     // 27.3: leftover full-screen Spaces taken over by a short-lived helper process that then exits (SpaceSweep.swift).
     // True: it ran and took each over; the caller reads which are gone.
     func sweepSpaces(_ spaces: [UInt64]) async -> Bool
+    // 27.3: a leftover holding only placeholder tiles taken away by the Dock's exit (DockTiles.swift `DockExit`), only
+    // ever under Margin's screen cover (HostEngine `exitLeftovers`). Whether it's offered on this run.
+    var exitsLeftovers: Bool { get }
+    // `space` made its display's current Space in `previous`'s place (shown, made current, `previous` hidden), both on
+    // one display and `previous` its current one in the same read. False: not sent.
+    func makeCurrent(_ space: UInt64, hiding previous: UInt64) -> Bool
+    // The Dock asked to take `space` (current) out of full screen as its placeholder `window` in `tile` closes, and to go
+    // to `goto` after: its answer (false: refused, "not the current space" among others; nil: not sent, or no reply).
+    func exitLeftover(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool?
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool
     func reserved(space: UInt64) -> SlotEdges?
 
@@ -343,6 +352,9 @@ extension HostSystem {
     // (A stand-in that doesn't play it: unread.)
     func unownedFullScreenSpaces() -> [UInt64]? { nil }
     func sweepSpaces(_ spaces: [UInt64]) async -> Bool { false }
+    var exitsLeftovers: Bool { false }
+    func makeCurrent(_ space: UInt64, hiding previous: UInt64) -> Bool { false }
+    func exitLeftover(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool? { nil }
     func windowOwner(_ window: Int) -> pid_t? { nil }
     func pointer() -> CGPoint? { nil }
     // (A stand-in that doesn't play it: none.)
@@ -1491,6 +1503,18 @@ final class RealHostSystem: HostSystem {
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + SpaceSweep.runWait) { if process.isRunning { process.terminate() } }
         }
+    }
+    // The Dock's exit of a leftover (DockTiles.swift `DockExit`): set by the shell when its calls are there.
+    var leftoverExit: DockExit?
+    var exitsLeftovers: Bool { leftoverExit != nil && !PrivateCalls.inTests }
+    func makeCurrent(_ space: UInt64, hiding previous: UInt64) -> Bool {
+        guard let leftoverExit, !PrivateCalls.inTests, let d = display(of: space), d.current == previous,
+              d.spaces.contains(where: { $0.id == previous }) else { return false }
+        return leftoverExit.makeCurrent(space, hiding: previous, display: d.display)
+    }
+    func exitLeftover(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool? {
+        guard let leftoverExit, !PrivateCalls.inTests else { return nil }
+        return leftoverExit.exit(space, tile: tile, window: window, goto: goto)
     }
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool { slots.reserve(edges, space: space) }
     func reserved(space: UInt64) -> SlotEdges? { slots.reserved(space: space) }

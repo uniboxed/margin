@@ -619,6 +619,14 @@ final class FakeHostWorld: HostSystem {
         noteListing()
     }
     func advance() {
+        // (The Dock's exit of a leftover, as on 27.3: its transition back to `goto`, then the leftover gone.)
+        for (space, e) in exits where clock + 1e-9 >= e.at {
+            exits[space] = nil
+            if otherDisplay.contains(space) { otherCurrent = e.goto } else { current = e.goto; currentSince = clock }
+            tiles[space] = nil
+            owner[space] = nil
+            noteListing()
+        }
         for n in pending.keys.sorted() {
             guard var p = pending[n], var w = wins[n] else { pending[n] = nil; continue }
             let since = clock - p.asked + 1e-9
@@ -1408,6 +1416,29 @@ final class FakeHostWorld: HostSystem {
         }
         for space in spaces where (tiles[space] ?? []).isEmpty { tiles[space] = nil; owner[space] = nil }
         noteListing()
+        return true
+    }
+    // The Dock's exit (DockTiles.swift `DockExit`), as the real Mac had it (27.3, 2026-12-18): refused unless the
+    // leftover is its display's current Space ("not the current space") and owned by nobody, with that tile and
+    // window; Margin's own live Space accepted and nothing changes (a placeholder can't be taken out of a live Space);
+    // else the Dock goes back to `goto` (its transition, `exitTakes`) and the leftover is gone. `fail` "exit": refused;
+    // "exitSilent": accepted, nothing changes. `exitsLeftovers` false: not offered on this run.
+    var exitsLeftovers = true
+    var exitTakes = 0.53
+    var exits: [UInt64: (at: Double, goto: UInt64)] = [:]
+    func makeCurrent(_ space: UInt64, hiding previous: UInt64) -> Bool {
+        calls.append("show \(space) hiding \(previous)")
+        guard !fail.contains("makeCurrent"), spaceType(space) != nil, currentSpace(onDisplayOf: space) == previous,
+              otherDisplay.contains(space) == otherDisplay.contains(previous) else { return false }
+        if otherDisplay.contains(space) { otherCurrent = space } else { current = space; currentSince = clock }
+        return true
+    }
+    func exitLeftover(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool? {
+        calls.append("exit \(space) \(tile) \(window) \(goto)")
+        guard exitsLeftovers, !fail.contains("exit"), currentSpace(onDisplayOf: space) == space,
+              tiles[space]?.contains(tile) == true, tileWindow[tile] == window, owner[space] == nil, !theirSpaces.contains(space) else { return false }
+        guard space != Self.marginSpace, !fail.contains("exitSilent") else { return true }
+        exits[space] = (clock + exitTakes, goto)
         return true
     }
     func reserve(_ edges: SlotEdges, space: UInt64) -> Bool {

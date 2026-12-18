@@ -115,6 +115,18 @@ final class HostEngine {
         var pageFocusEvery = 0.03
         var toolbarEvery = 0.01
         var destroyWait = 1.5
+        // A leftover holding only placeholder tiles taken away by the Dock's exit under the screen's cover
+        // (`exitLeftovers`): Margin's window shown in full screen waited for this long at most, the leftover current this
+        // long before the exit (the real Mac 27.3: accepted 0.15–0.3 s after), the leftover gone and Margin's Space
+        // current again this long at most (0.64 s measured), and this many a time.
+        var leftoverExit = true
+        var leftoverShownWait = 3.0
+        var leftoverSettle = 0.2
+        var leftoverGoneWait = 2.0
+        var leftoverExitLimit = 4
+        // ...and after the last one gone, the Dock given this long to settle before anything else (the next admission's
+        // pair read once refused just after an exit: "could not verify the source pair (docked)", the real Mac 27.3).
+        var leftoverAfter = 0.35
         var windowPlaceWait = HostCore.wait("windowPlaceWait", 0.6) // a window-mode host's frame set by Accessibility: at most this long for the window server's bounds
         var placeSettle = HostCore.wait("placeSettle", 0.1) // ...or as soon as its bounds changed and then held this long (the size it took: its own limits)
         var parkWait = 0.6 // two tries of 300 ms, as the parker
@@ -8750,6 +8762,137 @@ final class HostEngine {
             heldLeftovers = left
             Diagnostics.note("host: leftover full-screen Spaces \(when): \(gathering.count) holding placeholder tiles, \(left.count) now (\(left.map(String.init).joined(separator: ", ")))")
         }
+    }
+
+    // ---- leftover Spaces holding only placeholders: the Dock's exit, under the cover ----
+
+    // The leftovers the Dock's exit may take away now, beside Margin's Space `space` (decisions/2026-12-18-leftover-
+    // space-exit.md): every check of the sweep's (`destroyDeadSpaces`): listed, full screen, owned by nobody, never
+    // Margin's own, not the one shown on its display (Margin's Space is: the person is looking at Margin, nothing else),
+    // and every tile a placeholder (a window, owned by no running app: never a Space with a live window). Read again
+    // right before each is made current.
+    private func placeholderLeftover(_ leftover: UInt64, beside space: UInt64) -> Bool {
+        guard leftover != space, sys.spaceExists(leftover) == true, sys.spaceType(leftover) == ManagedSpace.fullScreenType,
+              sys.unownedFullScreenSpaces()?.contains(leftover) == true, sys.currentSpace(onDisplayOf: leftover) == space,
+              let tiles = sys.tiles(of: leftover), !tiles.isEmpty else { return false }
+        return tiles.allSatisfy { tile in sys.tileWindow(tile).map { $0 > 0 && !liveWindow($0) } ?? false }
+    }
+    private func placeholderLeftovers(beside space: UInt64) -> [UInt64] {
+        (sys.unownedFullScreenSpaces() ?? []).sorted().filter { placeholderLeftover($0, beside: space) }
+    }
+
+    // Margin's window `window` going into full screen (its first entry, from macOS's slide: MarginWindowController
+    // `onFirstEntry`; a later one once it's in: `onEnteredFullScreen`), `space` its full-screen Space once it's there:
+    // each leftover beside it holding only placeholder tiles, which nothing else removes and which outlives its owner
+    // until logout (decisions/2026-12-18-placeholder-tiles.md), taken away by the Dock's exit (DockTiles.swift
+    // `DockExit`), the person seeing Margin's cover and live page meanwhile, never the leftover:
+    // - once `shown` (Margin's window drawn in its Space: the cover is a picture of it), the screen's cover held over
+    //   the transitions (none: nothing done, left for the window's next entry);
+    // - the leftover made current (the Dock refuses any other), `leftoverSettle`, then the exit with Margin's Space to
+    //   go to after: the Dock slides back to it under the cover and the leftover goes;
+    // - refused, or not gone within `leftoverGoneWait`: Margin's Space made current again; two or more refused are
+    //   handed to the sweep helper to gather into one (`destroyDeadSpaces`' gathering), said.
+    // Through `serial`, after the launch's sweep (which gathers two or more into one first) and before the item the
+    // window shows again at launch, which the page asks for during the slide (with an app shown through the page area
+    // no cover is possible): queued at the slide's start, waited for. Nothing queued when no leftover holds only
+    // placeholders (one read). Margin started in the background with no window: nothing until its window's entry.
+    var exitsLeftovers: Bool { options.leftoverExit && sys.exitsLeftovers }
+    private var leftoverExitQueued = false
+    func exitLeftovers(marginWindow window: Int, marginSpace space: @escaping @MainActor () -> UInt64?, shown: @escaping @MainActor () -> Bool) async {
+        guard exitsLeftovers, window > 0, !quitting, !leftoverExitQueued, anyPlaceholderLeftover() else { return }
+        leftoverExitQueued = true
+        await serial {
+            self.leftoverExitQueued = false
+            await self.exitLeftoversNow(window, space, shown)
+        }
+    }
+    // Whether any leftover, on any display, holds only placeholders (Margin's Space not known yet).
+    private func anyPlaceholderLeftover() -> Bool {
+        (sys.unownedFullScreenSpaces() ?? []).contains { leftover in
+            leftover != marginSpace && sys.currentSpace(onDisplayOf: leftover) != leftover &&
+                (sys.tiles(of: leftover)).map { !$0.isEmpty && $0.allSatisfy { t in sys.tileWindow(t).map { $0 > 0 && !liveWindow($0) } ?? false } } == true
+        }
+    }
+
+    private func exitLeftoversNow(_ window: Int, _ spaceOf: @escaping @MainActor () -> UInt64?, _ shown: @escaping @MainActor () -> Bool) async {
+        guard !quitting, anyPlaceholderLeftover() else { return }
+        var space: UInt64 = 0
+        guard await wait(options.leftoverShownWait, {
+            guard shown(), let s = spaceOf(), s > 0 else { return false }
+            space = s
+            return true
+        }), !quitting else {
+            return Diagnostics.note("host: leftover full-screen Spaces holding only placeholder tiles: Margin's window \(window) not shown in full screen within \(options.leftoverShownWait) s: left for its next entry")
+        }
+        // (Read again once shown: the person may have gone to another Space meanwhile.)
+        let found = placeholderLeftovers(beside: space)
+        guard !found.isEmpty, sys.currentSpace(onDisplayOf: space) == space, !sys.screenAway() else { return }
+        Diagnostics.note("host: leftover full-screen Spaces \(found.map(String.init).joined(separator: ", ")) holding only placeholder tiles: Margin's window \(window) shown in full screen in \(space): the Dock's exit under the screen's cover")
+        guard let (gone, refused) = await exitUnderCover(found, window, space) else { return }
+        // (The fallback, the cover down: two or more the exit didn't take, still holding only placeholders, gathered
+        // into one by the sweep helper, as at launch.)
+        let left = refused.filter { placeholderLeftover($0, beside: space) }
+        Diagnostics.note("host: leftover full-screen Spaces holding only placeholder tiles: \(gone.count) of \(found.count) taken away by the Dock's exit\(left.isEmpty ? "" : "; \(left.map(String.init).joined(separator: ", ")) still listed\(left.count >= 2 ? ": handed to the sweep to gather into one" : "")")")
+        if left.count >= 2 {
+            _ = await sys.sweepSpaces(left)
+            let still = placeholderLeftovers(beside: space)
+            heldLeftovers = still
+            Diagnostics.note("host: leftover full-screen Spaces after the gathering: \(still.count) holding placeholder tiles (\(still.map(String.init).joined(separator: ", ")))")
+        } else if !gone.isEmpty {
+            heldLeftovers = heldLeftovers.filter { !gone.contains($0) }
+        }
+    }
+
+    // `found` exited one by one under the screen's cover over Margin's window `window`: the ones gone, the ones not.
+    // Nil: no cover over the transitions, nothing done.
+    private func exitUnderCover(_ found: [UInt64], _ window: Int, _ space: UInt64) async -> (gone: [UInt64], refused: [UInt64])? {
+        // (The cover is over the Margin window the engine knows: this one, for this operation, if none or another.)
+        let before = marginWindow
+        marginWindow = window
+        defer { if marginWindow == window { marginWindow = before } }
+        guard holdCover() else {
+            Diagnostics.note("host: leftover full-screen Spaces \(found.map(String.init).joined(separator: ", ")) holding only placeholder tiles: no screen cover over Margin's window \(window): left for its next entry")
+            return nil
+        }
+        defer { releaseCover() }
+        guard coverAbove else {
+            Diagnostics.note("host: leftover full-screen Spaces \(found.map(String.init).joined(separator: ", ")) holding only placeholder tiles: the screen's cover isn't over the transitions: left for Margin's window's next entry")
+            return nil
+        }
+        var gone: [UInt64] = [], refused: [UInt64] = []
+        for leftover in found.prefix(options.leftoverExitLimit) {
+            // (Every check again, right before it's made current; the person still on Margin's Space.)
+            guard !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space else { break }
+            guard placeholderLeftover(leftover, beside: space), let tile = sys.tiles(of: leftover)?.first,
+                  let placeholder = sys.tileWindow(tile) else { continue }
+            let t0 = sys.now()
+            guard sys.makeCurrent(leftover, hiding: space) else {
+                Diagnostics.note("host: leftover full-screen Space \(leftover): not made current: left")
+                refused.append(leftover)
+                continue
+            }
+            await sys.sleep(options.leftoverSettle)
+            let answer = sys.exitLeftover(leftover, tile: tile, window: placeholder, goto: space)
+            let went = answer == true ? await wait(options.leftoverGoneWait, {
+                self.sys.spaceExists(leftover) == false && self.sys.currentSpace(onDisplayOf: space) == space
+            }) : false
+            if went {
+                gone.append(leftover)
+                Diagnostics.note("host: leftover full-screen Space \(leftover) (placeholder tile \(tile), window \(placeholder)) taken away by the Dock's exit under the screen's cover in \(Int((sys.now() - t0) * 1000)) ms, Margin's Space \(space) current again")
+            } else {
+                refused.append(leftover)
+                Diagnostics.note("host: leftover full-screen Space \(leftover): the Dock's exit \(answer == nil ? "not sent or unanswered" : answer == true ? "accepted, but the Space still listed or Margin's Space not current after \(options.leftoverGoneWait) s" : "refused")")
+            }
+            // (Back on Margin's Space whatever happened: the Dock's `gotospace` does it, or this.)
+            if let now = sys.currentSpace(onDisplayOf: space), now != space {
+                let back = sys.makeCurrent(space, hiding: now)
+                let there = back ? await wait(options.leftoverGoneWait, { self.sys.currentSpace(onDisplayOf: space) == space }) : false
+                Diagnostics.note("host: Margin's Space \(space) made current again after the leftover's exit (from \(now)): \(there ? "done" : "not done")")
+                if !there { break }
+            }
+        }
+        if !gone.isEmpty { await sys.sleep(options.leftoverAfter) }
+        return (gone, refused)
     }
 
     // ---- all panes active (PanesActive.swift) ----

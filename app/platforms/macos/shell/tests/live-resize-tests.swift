@@ -145,4 +145,169 @@ func liveResizeTests() {
         check("dead Spaces (27.3): a sweep that doesn't run leaves the Space listed and says so",
               w.tiles[dead] != nil && l.all.contains { $0.contains("0 of 1 removed") && $0.contains("still listed \(dead)") && $0.contains("didn't finish") }, "\(l.all.filter { $0.contains("leftover") })")
     }
+
+    // ---- a leftover holding only placeholders taken away by the Dock's exit under the screen's cover, as Margin's
+    // window enters full screen (decisions/2026-12-18-leftover-space-exit.md) ----
+    final class Cover { var ups: [Bool] = []; var up = false; var above = true; var refuses = false }
+    // A stand-in with Margin's Space current and its tiles read, an engine whose cover is recorded; `leftover` adds a
+    // full-screen Space nobody owns holding placeholder tiles (windows no app owns).
+    func exitWorld() -> (FakeHostWorld, HostEngine, Cover) {
+        let (w, e, _) = world()
+        w.tilesOn = true
+        let c = Cover()
+        e.screenCover = { on in
+            if on, c.refuses { return false }
+            c.ups.append(on)
+            c.up = on
+            return on
+        }
+        e.screenCoverAbove = { c.up && c.above }
+        return (w, e, c)
+    }
+    func leftover(_ w: FakeHostWorld, _ space: UInt64, tiles: [UInt64]) {
+        w.tiles[space] = tiles
+        for t in tiles { w.tileWindow[t] = Int(t) + 90000; w.placeholders.insert(t) }
+    }
+    func exit(_ e: HostEngine, shown: @escaping @MainActor () -> Bool = { true }) {
+        _ = hostRun { await e.exitLeftovers(marginWindow: FakeHostWorld.marginWindow, marginSpace: { FakeHostWorld.marginSpace }, shown: shown); return true }
+    }
+    func covered(_ w: FakeHostWorld, _ c: Cover) -> (() -> Void, () -> [String]) {
+        var seen: [String] = []
+        return ({ w.onCall = { call in if call.hasPrefix("show ") || call.hasPrefix("exit ") || call.hasPrefix("current ") { seen.append("\(call)\(c.up ? " covered" : "")") } } }, { seen })
+    }
+    let margin = FakeHostWorld.marginSpace
+    do {
+        let (w, e, c) = exitWorld()
+        leftover(w, 8006, tiles: [8101, 8102])
+        let (watch, seen) = covered(w, c)
+        watch()
+        let (l, restore) = listen()
+        exit(e)
+        restore()
+        check("leftover exit: one holding only placeholders made current under the cover, then the Dock's exit with Margin's Space to go to",
+              seen() == ["show 8006 hiding \(margin) covered", "exit 8006 8101 98101 \(margin) covered"], "\(seen())")
+        check("leftover exit: … the leftover gone, Margin's Space current again, one cover let go after, said",
+              w.tiles[8006] == nil && w.current == margin && c.ups == [true, false] && !c.up &&
+                  l.all.contains { $0.contains("leftover full-screen Space 8006") && $0.contains("taken away by the Dock's exit") } &&
+                  l.all.contains { $0.contains("1 of 1 taken away") }, "\(w.calls.suffix(4)) \(c.ups) \(l.all.filter { $0.contains("leftover") })")
+        let m = w.calls.count
+        exit(e)
+        check("leftover exit: none left: nothing made current, no cover", !w.calls.dropFirst(m).contains { $0.hasPrefix("show") || $0.hasPrefix("exit") } && c.ups == [true, false], "\(w.calls.dropFirst(m))")
+    }
+    // Which Spaces: never one owned (the person's own full-screen apps), one with a live window, an empty one (the
+    // sweep's), one on another display, one with a tile whose window isn't said, nor Margin's own.
+    do {
+        let (w, e, c) = exitWorld()
+        _ = open(e, textEdit)
+        let edit = window(w, "com.apple.TextEdit")
+        leftover(w, 8006, tiles: [8101])
+        leftover(w, 8007, tiles: [8201])
+        w.tileWindow[8201] = edit // (a live window)
+        leftover(w, 8008, tiles: [8301])
+        w.theirSpaces.insert(8008)
+        w.owner[8008] = 4242 // (the person's own)
+        w.tiles[8009] = [] // (empty: the sweep's)
+        w.tiles[8010] = [8401] // (a tile whose window isn't said)
+        leftover(w, 700, tiles: [8501])
+        w.otherDisplay.insert(700)
+        w.otherCurrent = 701
+        leftover(w, 8011, tiles: [8601, 8602])
+        w.tileWindow[8602] = edit // (a placeholder beside a live window)
+        let (watch, seen) = covered(w, c)
+        watch()
+        exit(e)
+        check("leftover exit: only the leftover holding only placeholders on Margin's display is exited; owned, live, empty, unsaid, another display's and mixed ones untouched",
+              seen().filter { $0.hasPrefix("exit") } == ["exit 8006 8101 98101 \(margin) covered"] && seen().filter { $0.hasPrefix("show") }.count == 1 &&
+                  [8007, 8008, 8009, 8010, 700, 8011].allSatisfy { w.tiles[$0] != nil } && w.tiles[8006] == nil && w.current == margin, "\(seen())")
+    }
+    // When: only under a cover over the transitions, Margin's window shown, Margin's Space the current one, the exit offered.
+    for (name, setUp) in [
+        ("no cover", { (w: FakeHostWorld, e: HostEngine, c: Cover) in c.refuses = true }),
+        ("a cover that isn't over the transitions", { (w: FakeHostWorld, e: HostEngine, c: Cover) in c.above = false }),
+        ("another Space current", { (w: FakeHostWorld, e: HostEngine, c: Cover) in w.current = FakeHostWorld.desktop }),
+        ("the exit not offered on this run", { (w: FakeHostWorld, e: HostEngine, c: Cover) in w.exitsLeftovers = false }),
+        ("the exit off (MarginLeftoverExit)", { (w: FakeHostWorld, e: HostEngine, c: Cover) in e.options.leftoverExit = false }),
+        ("the screen away", { (w: FakeHostWorld, e: HostEngine, c: Cover) in w.away = true }),
+    ] as [(String, (FakeHostWorld, HostEngine, Cover) -> Void)] {
+        let (w, e, c) = exitWorld()
+        leftover(w, 8006, tiles: [8101])
+        setUp(w, e, c)
+        let m = w.calls.count
+        exit(e)
+        check("leftover exit: \(name): nothing made current, nothing sent, the leftover left for the next entry",
+              !w.calls.dropFirst(m).contains { $0.hasPrefix("show") || $0.hasPrefix("exit") || $0.hasPrefix("sweep") } && w.tiles[8006] != nil && !c.up,
+              "\(w.calls.dropFirst(m)) \(c.ups)")
+    }
+    do {
+        let (w, e, c) = exitWorld()
+        leftover(w, 8006, tiles: [8101])
+        let started = w.clock
+        exit(e) { false }
+        check("leftover exit: Margin's window never shown: no cover, nothing sent, given up after its wait",
+              !w.calls.contains { $0.hasPrefix("show") || $0.hasPrefix("exit") } && c.ups.isEmpty && w.tiles[8006] != nil &&
+                  w.clock - started >= e.options.leftoverShownWait - 0.05, "\(w.calls.suffix(3)) \(w.clock - started)")
+        var shownAt = 0.0
+        let (w2, e2, _) = exitWorld()
+        leftover(w2, 8006, tiles: [8101])
+        exit(e2) { if shownAt == 0 { shownAt = w2.clock + 0.3 }; return w2.clock >= shownAt }
+        check("leftover exit: … shown a moment after the entry: waited for, then exited", w2.tiles[8006] == nil && w2.current == margin, "\(w2.calls.suffix(3))")
+    }
+    // The stand-in as the Dock is: refused unless the leftover is current, so it's made current first; refused there
+    // anyway (or accepted with nothing changed): Margin's Space made current again; two or more such: the fallback,
+    // gathered into one by the sweep helper, said.
+    do {
+        let w = FakeHostWorld()
+        w.tilesOn = true
+        leftover(w, 8006, tiles: [8101])
+        check("leftover exit: the stand-in's Dock refuses a leftover that isn't current, takes it once it is",
+              w.exitLeftover(8006, tile: 8101, window: 98101, goto: margin) == false && w.makeCurrent(8006, hiding: margin) &&
+                  w.exitLeftover(8006, tile: 8101, window: 98101, goto: margin) == true, "\(w.calls)")
+    }
+    do {
+        let (w, e, c) = exitWorld()
+        w.fail.insert("makeCurrent")
+        leftover(w, 8006, tiles: [8101])
+        exit(e)
+        check("leftover exit: not made current: no exit sent, the leftover kept, Margin's Space current, the cover let go",
+              !w.calls.contains { $0.hasPrefix("exit") } && w.tiles[8006] != nil && w.current == margin && c.ups == [true, false], "\(w.calls.suffix(3))")
+    }
+    for how in ["exit", "exitSilent"] {
+        let (w, e, c) = exitWorld()
+        e.options.leftoverGoneWait = 0.3
+        w.fail.insert(how)
+        leftover(w, 8006, tiles: [8101])
+        leftover(w, 8007, tiles: [8102, 8103])
+        let (watch, seen) = covered(w, c)
+        watch()
+        let (l, restore) = listen()
+        exit(e)
+        restore()
+        let gathered = w.gatheredSpaces.first
+        let backs = seen().filter { $0 == "show \(margin) hiding 8006 covered" || $0 == "show \(margin) hiding 8007 covered" }
+        check("leftover exit (\(how == "exit" ? "refused" : "accepted, nothing changed")): each made current and exited under the cover, Margin's Space made current again after each",
+              seen().filter { $0.hasPrefix("exit") }.count == 2 && backs.count == 2 && seen().allSatisfy { $0.hasSuffix("covered") } && w.current == margin, "\(seen())")
+        check("leftover exit (\(how == "exit" ? "refused" : "accepted, nothing changed")): the fallback: both handed to the sweep after the cover went, gathered into one, said",
+              w.calls.contains("sweep 8006,8007") && c.ups == [true, false] && gathered.map { w.tiles[$0] == [8101, 8102, 8103] } == true &&
+                  w.tiles[8006] == nil && w.tiles[8007] == nil &&
+                  l.all.contains { $0.contains("0 of 2 taken away") && $0.contains("handed to the sweep to gather into one") },
+              "\(w.calls.suffix(3)) \(c.ups) \(l.all.filter { $0.contains("leftover") })")
+    }
+    do {
+        let (w, e, _) = exitWorld()
+        w.fail.insert("exit")
+        leftover(w, 8006, tiles: [8101])
+        let (l, restore) = listen()
+        exit(e)
+        restore()
+        check("leftover exit: one refused alone: left as it is (no sweep), said", !w.calls.contains { $0.hasPrefix("sweep") } && w.tiles[8006] != nil &&
+                  w.current == margin && l.all.contains { $0.contains("refused") } && l.all.contains { $0.contains("still listed") && !$0.contains("gather") },
+              "\(l.all.filter { $0.contains("leftover") })")
+    }
+    do {
+        let (w, e, _) = exitWorld()
+        for i in 0..<6 { leftover(w, 8006 + UInt64(i), tiles: [8101 + UInt64(i)]) }
+        exit(e)
+        check("leftover exit: at most leftoverExitLimit (4) a time", w.calls.filter { $0.hasPrefix("exit") }.count == 4 &&
+                  (0..<6).filter { w.tiles[8006 + UInt64($0)] == nil }.count == 4 && w.current == margin, "\(w.calls.filter { $0.hasPrefix("exit") })")
+    }
 }

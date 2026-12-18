@@ -14,8 +14,10 @@ import AppKit
 import ObjectiveC
 import XPC
 
+// AppKit's own shared connection to the Dock's full-screen service, and its synchronous send. Nil unless both methods
+// are there with the signatures checked (27.3: `@24@0:8@16`, `v36@0:8@16B24@?28`).
 @MainActor
-final class DockTiles {
+struct DockConnection {
     private typealias Connect = @convention(c) (AnyClass, Selector, NSString) -> AnyObject?
     private typealias Send = @convention(c) (AnyObject, Selector, xpc_object_t, Bool, @convention(block) (xpc_object_t?) -> Void) -> Void
     nonisolated static let service = "com.apple.dock.fullscreen"
@@ -25,11 +27,8 @@ final class DockTiles {
     private let connect: Connect
     private let send: Send
 
-    // Nil unless both methods are there with the signatures checked (27.3: `@24@0:8@16`, `v36@0:8@16B24@?28`), and
-    // never in the tests (`MarginDockTiles` NO: off).
     init?() {
-        guard GroupCalls.requested, UserDefaults.standard.object(forKey: "MarginDockTiles") as? Bool != false,
-              let dock = NSClassFromString("NSDockConnection"),
+        guard let dock = NSClassFromString("NSDockConnection"),
               let connectMethod = class_getClassMethod(dock, connectSelector),
               let connectEncoding = method_getTypeEncoding(connectMethod), String(cString: connectEncoding) == "@24@0:8@16",
               let sendMethod = class_getInstanceMethod(dock, sendSelector),
@@ -41,17 +40,35 @@ final class DockTiles {
     }
 
     // One request, its reply (nil: no connection, or no reply). Synchronous, on the main thread, as AppKit sends them.
+    func request(_ body: xpc_object_t) -> xpc_object_t? {
+        guard let connection = connect(dockClass, connectSelector, Self.service as NSString) else { return nil }
+        var reply: xpc_object_t?
+        send(connection, sendSelector, body, true) { reply = $0 }
+        guard let reply, xpc_get_type(reply) == XPC_TYPE_DICTIONARY else { return nil }
+        return reply
+    }
+}
+
+@MainActor
+final class DockTiles {
+    private let dock: DockConnection
+
+    // Nil unless the connection's methods are there (DockConnection), and never in the tests (`MarginDockTiles` NO: off).
+    init?() {
+        guard GroupCalls.requested, UserDefaults.standard.object(forKey: "MarginDockTiles") as? Bool != false,
+              let dock = DockConnection() else { return nil }
+        self.dock = dock
+    }
+
+    // One request, its reply (nil: no connection, or no reply).
     private func request(_ message: UInt64, window: Int, parent: UInt64, left: Bool?) -> xpc_object_t? {
-        guard window > 0, parent > 0, let connection = connect(dockClass, connectSelector, Self.service as NSString) else { return nil }
+        guard window > 0, parent > 0 else { return nil }
         let body = xpc_dictionary_create(nil, nil, 0)
         xpc_dictionary_set_uint64(body, "message", message)
         xpc_dictionary_set_uint64(body, "wid", UInt64(window))
         xpc_dictionary_set_uint64(body, "spid", parent)
         if let left { xpc_dictionary_set_bool(body, "left", left) }
-        var reply: xpc_object_t?
-        send(connection, sendSelector, body, true) { reply = $0 }
-        guard let reply, xpc_get_type(reply) == XPC_TYPE_DICTIONARY else { return nil }
-        return reply
+        return dock.request(body)
     }
 
     // The Dock's word that `window` can join `parent` now (its `add`, and no Space change under way). Nil: unread.
@@ -68,5 +85,79 @@ final class DockTiles {
               xpc_dictionary_get_bool(reply, "success") else { return nil }
         let tile = xpc_dictionary_get_uint64(reply, "spid")
         return tile > 0 ? tile : nil
+    }
+}
+
+// The Dock's exit of a leftover full-screen Space (decisions/2026-12-18-leftover-space-exit.md): a Space nobody owns
+// any more, holding only placeholder tiles of closed windows (decisions/2026-12-18-placeholder-tiles.md), which no
+// other call removes and which outlives its owner until logout. The Dock's own exit (AppKit's
+// `_NSFullScreenDockConnectionSendExitForSpace`, Mission Control's exit button) takes it away:
+// - message 2, exit: `wid` (the placeholder's window), `spid` (the leftover), `subspid` (the placeholder's tile),
+//   `exitForClose` true, `oldtransition` false, `gotospace` (a Space's name, `SLSSpaceCopyName`: where the Dock goes
+//   after). The reply's `success`, and the transition's `duration` (0.5 s).
+// The Dock refuses it unless the leftover is its display's current Space ("not the current space"), so it's made
+// current first, as the window server shows a Space: shown (`SLSShowSpaces`), made current
+// (`SLSManagedDisplaySetCurrentSpace`), the one before hidden (`SLSHideSpaces`). Made current alone, a jumble of
+// several Spaces' windows was drawn. Measured on the real Mac (27.3, 26C62): accepted 0.15–0.3 s after it's current,
+// the Dock back on `gotospace` 0.53 s later and the leftover gone 0.1 s after that; its content is seen meanwhile, so
+// it's only ever sent under Margin's screen cover (HostEngine `exitLeftovers`). A placeholder alone can't be taken out
+// of a live Space this way (success, nothing changes): only a whole ownerless Space goes.
+@MainActor
+final class DockExit {
+    private typealias MainConnectionID = @convention(c) () -> UInt32
+    private typealias ShowHide = @convention(c) (UInt32, CFArray) -> Int32
+    private typealias SetCurrent = @convention(c) (UInt32, CFString, UInt64) -> Void
+    private typealias CopyName = @convention(c) (UInt32, UInt64) -> Unmanaged<CFString>?
+    private let dock: DockConnection
+    private let connection: MainConnectionID
+    private let show: ShowHide
+    private let hide: ShowHide
+    private let setCurrent: SetCurrent
+    private let copyName: CopyName
+
+    // Nil off the single Space's route (and so in the tests), off by `MarginLeftoverExit` NO, or with any call missing.
+    init?(_ resolver: PrivateResolver) {
+        guard GroupCalls.requested, UserDefaults.standard.object(forKey: "MarginLeftoverExit") as? Bool != false,
+              let dock = DockConnection(),
+              let cid = resolver.function("SLSMainConnectionID", in: .skyLight),
+              let show = resolver.function("SLSShowSpaces", in: .skyLight),
+              let hide = resolver.function("SLSHideSpaces", in: .skyLight),
+              let current = resolver.function("SLSManagedDisplaySetCurrentSpace", in: .skyLight),
+              let name = resolver.function("SLSSpaceCopyName", in: .skyLight) else { return nil }
+        self.dock = dock
+        connection = unsafeBitCast(cid, to: MainConnectionID.self)
+        self.show = unsafeBitCast(show, to: ShowHide.self)
+        self.hide = unsafeBitCast(hide, to: ShowHide.self)
+        setCurrent = unsafeBitCast(current, to: SetCurrent.self)
+        copyName = unsafeBitCast(name, to: CopyName.self)
+    }
+
+    // `space` made `display`'s current Space in `previous`'s place: shown, made current, `previous` hidden. The caller
+    // reads the display's current Space after.
+    func makeCurrent(_ space: UInt64, hiding previous: UInt64, display: String) -> Bool {
+        let cid = connection()
+        guard cid != 0, space > 0, previous > 0, space != previous, !display.isEmpty else { return false }
+        _ = show(cid, [NSNumber(value: space)] as CFArray)
+        setCurrent(cid, display as CFString, space)
+        _ = hide(cid, [NSNumber(value: previous)] as CFArray)
+        return true
+    }
+
+    // The Dock asked to take `space` out of full screen as its placeholder `window` (in `tile`) closes, and to go to
+    // `goto` after: its `success` (nil: no name for `goto`, no connection, or no reply). Refused unless `space` is current.
+    func exit(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool? {
+        let cid = connection()
+        guard cid != 0, space > 0, tile > 0, window > 0, goto > 0,
+              let name = copyName(cid, goto)?.takeRetainedValue() as String?, !name.isEmpty else { return nil }
+        let body = xpc_dictionary_create(nil, nil, 0)
+        xpc_dictionary_set_uint64(body, "message", 2)
+        xpc_dictionary_set_uint64(body, "wid", UInt64(window))
+        xpc_dictionary_set_uint64(body, "spid", space)
+        xpc_dictionary_set_uint64(body, "subspid", tile)
+        xpc_dictionary_set_bool(body, "exitForClose", true)
+        xpc_dictionary_set_bool(body, "oldtransition", false)
+        name.withCString { xpc_dictionary_set_string(body, "gotospace", $0) }
+        guard let reply = dock.request(body) else { return nil }
+        return xpc_dictionary_get_bool(reply, "success")
     }
 }

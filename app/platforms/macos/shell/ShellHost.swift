@@ -36,6 +36,8 @@ extension Shell {
             system.fixtureKeepsWindows = { enabled() ? DevHooks.fixtureKeepsWindows($0) : nil }
         }
         system.embeddedApp = { [weak self] in self?.appCatalog?.embeddedURL($0) }
+        // (The Dock's exit of a leftover holding only placeholder tiles, under the screen's cover: DockTiles.swift `DockExit`.)
+        system.leftoverExit = DockExit(resolver)
         system.screenHeld = { [weak self] on in self?.marginWindows?.screenHeld(on) }
         let engine = HostEngine(system: system, marker: hostMarkerURL, observation: RealHostObservation())
         engine.options.directTiles = system.directTilesAvailable
@@ -70,6 +72,8 @@ extension Shell {
         engine.onEvent = { event in Diagnostics.note("host: event \(event)") }
         host = engine
         if let session = hosted { wire(engine, to: session); prepareBrowserOnce() } // (Margin's window was opened first)
+        // (Margin's window in full screen before the engine started: its leftovers looked at now, after the launch's sweep.)
+        for c in marginWindows?.controllers ?? [] where c.isFullScreen { exitLeftovers(c) }
         Diagnostics.note("host: on: apps are hosted in Margin's page area")
     }
 

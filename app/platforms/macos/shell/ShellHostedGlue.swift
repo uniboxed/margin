@@ -165,6 +165,24 @@ final class LateHostEngine: HostedEngine {
 }
 
 extension Shell {
+    // Margin's window going into full screen (its first entry, from macOS's slide; a later one, once in; or in already
+    // as the engine starts): leftover full-screen Spaces holding only placeholder tiles taken away by the Dock's exit
+    // under the screen's cover, once the window is shown in its Space (HostEngine `exitLeftovers`,
+    // decisions/2026-12-18-leftover-space-exit.md).
+    func exitLeftovers(_ controller: MarginWindowController) {
+        guard !options.harness, let host, host.exitsLeftovers, !controller.isClosed else { return }
+        let number = controller.number
+        Task { [weak controller] in
+            await host.exitLeftovers(marginWindow: number, marginSpace: { [weak controller] in
+                guard let controller, controller.isFullScreen, !controller.isClosed else { return nil }
+                return host.hostingSpace(ofWindow: number, allowDesktop: false)
+            }, shown: { [weak controller] in
+                guard let controller else { return false }
+                return !controller.isClosed && controller.isShown && controller.isFullScreen && controller.window.isVisible && controller.onCurrentSpace()
+            })
+        }
+    }
+
     // The engine's hooks to the session (the Safari windows it asks for, its loading steps, its events): when the
     // session is made with an engine already there, or when the engine starts after the session.
     func wire(_ host: HostEngine, to session: HostedSession) {
@@ -321,6 +339,8 @@ extension Shell {
             if session?.options.hostsWindowed == true { session?.pageAreaBack(controller) }
         }
         windows.onFirstEntry = { [weak self, weak session] controller in
+            // (Queued as macOS's slide begins, before the item the window shows again: `exitLeftovers`.)
+            self?.exitLeftovers(controller)
             guard let self, !self.options.harness, let host = self.host,
                   UserDefaults.standard.object(forKey: "MarginPrepareBrowser") as? Bool != false else { return }
             Task { [weak controller, weak session] in
@@ -328,7 +348,10 @@ extension Shell {
                 await session?.startSafariDuringEntry(controller, host: host)
             }
         }
-        windows.onEnteredFullScreen = { [weak session] controller in session?.enteredFullScreen(controller) }
+        windows.onEnteredFullScreen = { [weak self, weak session] controller in
+            self?.exitLeftovers(controller)
+            session?.enteredFullScreen(controller)
+        }
         windows.onPagePress = { [weak session] controller, at in session?.pagePressed(controller, at: at) }
         windows.onPaneClick = { [weak session] controller, result in session?.paneClicked(controller, result) }
         // All panes active (PanesActive.swift): the split and the front app to the engine, its front process to the tap.
