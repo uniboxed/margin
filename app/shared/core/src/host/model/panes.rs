@@ -1,6 +1,6 @@
 //! Cut panes (docs/CORE-REFACTOR.md step 2 part 3; docs/PEEK-SPLIT.md §4b): where a visible host's window goes for
-//! its page area (`frame`: the page area, a card's rect, a split's pane cut at its window's own minimum, a window held
-//! at its minimum), whether a pane is cut, the panes a cut pane's window lies under (kept behind them) and the order
+//! its page area (`frame`: the page area, a card's rect, a split's pane cut at its window's own minimum (a tile's or a
+//! window-mode window's), a window held at its minimum), whether a pane is cut, the panes a cut pane's window lies under (kept behind them) and the order
 //! that keeps each behind the ones it lies under. (The cut pane's arrows and their slide went 2026-11-28: a pane opens
 //! to fit its app in the page instead, docs/FLEX-SPLIT.md step 1.)
 //!
@@ -111,20 +111,21 @@ impl HostModel {
 
     // ---- a host's window frame ----
 
-    /// Where a host's window goes for a page area (`p`, else its own placement): window mode, a card: the page area;
-    /// a split's pane: cut at its window's minimum (`pane_frame`); else the page area, or (its own minimum wider or
-    /// taller) that minimum, its right edge and top the page area's (`layout::fit`).
+    /// Where a host's window goes for a page area (`p`, else its own placement): a card: the page area; a split's
+    /// pane (a tile's or a window-mode window's, decisions/2026-12-18-route27-panes.md): cut at its window's minimum
+    /// (`pane_frame`); else window mode: the page area; else the page area, or (its own minimum wider or taller) that
+    /// minimum, its right edge and top the page area's (`layout::fit`).
     pub fn frame(&self, h: Handle, p: Option<&Placement>) -> Rect {
         let pl = p.copied().unwrap_or_else(|| self.placement_for(h));
         let Some(s) = self.get(h) else { return pl.page };
-        if s.mode == Mode::Window {
-            return pl.page;
-        }
         if s.rect.is_some() {
             if s.role == Role::Card {
                 return pl.page;
             }
             return self.pane_frame(h, &pl.page, &pl.area);
+        }
+        if s.mode == Mode::Window {
+            return pl.page;
         }
         let min = as_taken(s.min_size.map(|(w, h)| Size::new(w, h)));
         layout::fit(&cg::standard(&pl.page), min, &cg::standard(&pl.area))
@@ -132,12 +133,47 @@ impl HostModel {
 
     /// A pane's window frame (`layout::cut`, away from the other panes), held within the display while it isn't a tile
     /// in Margin's Space (macOS keeps a tile past the display's edge, never a full-screen Space's reservation).
+    /// A window-mode window is drawn over a tile, never under it: its rest never laid over a visible tile's pane while
+    /// another way has none (the other alignment held within the display, else its rest past the display's edge).
     pub fn pane_frame(&self, h: Handle, pane: &Rect, area: &Rect) -> Rect {
         let (pane, area) = (cg::standard(pane), cg::standard(area));
         let page = cg::standard(&self.live_page.unwrap_or(self.placement.page));
-        let f = layout::cut(&pane, as_taken(self.pane_min(h)), &area, &page, None, None);
-        let not_tile = self.get(h).is_none_or(|s| !s.tiled || s.no_tiles);
-        if !cg::same(&f, &pane) && not_tile { layout::within(&cg::standard(&f), &area) } else { f }
+        let min = as_taken(self.pane_min(h));
+        let f = layout::cut(&pane, min, &area, &page, None, None);
+        let s = self.get(h);
+        let not_tile = s.is_none_or(|s| !s.tiled || s.no_tiles);
+        if cg::same(&f, &pane) || !not_tile {
+            return f;
+        }
+        let held = layout::within(&cg::standard(&f), &area);
+        if !s.is_some_and(|s| s.mode == Mode::Window) || !self.over_tile(h, &held) {
+            return held;
+        }
+        let at_end = |end: f64, page_end: f64| Some(end >= page_end - 1.0);
+        let other = layout::cut(
+            &pane,
+            min,
+            &area,
+            &page,
+            at_end(pane.max_x(), page.max_x()),
+            at_end(pane.max_y(), page.max_y()),
+        );
+        let other = layout::within(&cg::standard(&other), &area);
+        if !self.over_tile(h, &other) {
+            return other;
+        }
+        if !self.over_tile(h, &f) { f } else { held }
+    }
+
+    /// Whether a window-mode window at `f` would be drawn over another visible host that's a tile in Margin's Space.
+    fn over_tile(&self, h: Handle, f: &Rect) -> bool {
+        self.any_visible(|o, s| {
+            o != h
+                && s.tiled
+                && !s.no_tiles
+                && s.role != Role::Card
+                && self.page_within(s).is_some_and(|x| cg::meets(&x, f))
+        })
     }
 
     /// Its placement with its window's frame for its page area (`p`, else its own).
@@ -171,7 +207,7 @@ impl HostModel {
     /// Whether a visible pane's window is wider or taller than its pane (cut), and so lies partly under another.
     pub fn is_cut(&self, h: Handle) -> bool {
         let Some(s) = self.get(h) else { return false };
-        if s.mode == Mode::Window || s.role == Role::Card {
+        if s.role == Role::Card {
             return false;
         }
         let Some(r) = s.rect else { return false };
@@ -181,15 +217,22 @@ impl HostModel {
 
     /// The visible panes a cut pane's window (at `at`, else its frame) lies under (it passes its own pane into
     /// theirs), back to front: it's kept behind them. None for one that isn't cut, or whose rest is past the display's
-    /// edge or under Margin's window. Into `out` (the first of them when it's shorter); how many.
+    /// edge or under Margin's window; never a tile for a window-mode window (drawn over tiles whatever the order: no
+    /// order to keep). Into `out` (the first of them when it's shorter); how many.
     pub fn lying_under(&self, h: Handle, at: Option<Rect>, out: &mut [Handle]) -> usize {
         if !self.is_cut(h) {
             return 0;
         }
         let f = at.unwrap_or_else(|| self.frame(h, None));
+        let window_mode = self.get(h).is_some_and(|s| s.mode == Mode::Window);
         let mut n = 0;
         self.any_visible(|o, s| {
-            if o != h && s.role != Role::Card && self.page_within(s).is_some_and(|x| cg::meets(&x, &f)) {
+            let tile = s.tiled && !s.no_tiles;
+            if o != h
+                && s.role != Role::Card
+                && !(window_mode && tile)
+                && self.page_within(s).is_some_and(|x| cg::meets(&x, &f))
+            {
                 if n < out.len() {
                     out[n] = o;
                 }

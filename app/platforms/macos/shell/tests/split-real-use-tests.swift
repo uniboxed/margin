@@ -275,8 +275,8 @@ private func splitRealUseMinimumTests() {
     w2.appVersions["com.apple.Notes"] = "4.13 (2750)"
     w2.start("com.apple.Notes", policy: .regular, windows: 1)
     check("split real use 2: …and not for another version of it", e2.knownMinimum(of: notes) == nil, "\(String(describing: e2.knownMinimum(of: notes)))")
-    // A pane's rect below it: opened and shown, never refused (docs/PEEK-SPLIT.md §4b); its ordinary window at its pane's
-    // rect, its size its app's own business (a window-mode host's minimum is never Margin's).
+    // A pane's rect below it: opened and shown, never refused, cut (docs/PEEK-SPLIT.md §4b): its ordinary window at its
+    // app's kept minimum, held within the display, its pane the hole (decisions/2026-12-18-route27-panes.md).
     let w3 = FakeHostWorld()
     w3.appVersions["com.apple.Notes"] = "4.12 (2700)"
     let e3 = HostEngine(system: w3, marker: marker, pid: 1)
@@ -287,8 +287,9 @@ private func splitRealUseMinimumTests() {
     var shown = false
     if case .shown? = res[notes.id] { shown = true }
     let notesFrame = w3.bounds(window: e3.hosts[notes.id]?.window ?? 0)
-    check("split real use 2: a pane's rect below its app's known minimum (456 of 700): opened and shown, never refused, its window at its pane's rect, its pane the hole",
-          shown && w3.calls.filter { $0.hasPrefix("launch") }.count == launches + 1 && e3.hosts[notes.id]?.mode == .window && notesFrame == right
+    check("split real use 2: a pane's rect below its app's known minimum (456 of 700): opened and shown, never refused, cut: its window at that minimum held within the display, its pane the hole",
+          shown && w3.calls.filter { $0.hasPrefix("launch") }.count == launches + 1 && e3.hosts[notes.id]?.mode == .window
+          && notesFrame == CGRect(x: 812, y: 41, width: 700, height: 933)
           && e3.visible[notes.id]?.rect == right && e3.visible.count == 2,
           "\(res) \(e3.visible) \(String(describing: notesFrame))")
 }

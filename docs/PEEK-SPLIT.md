@@ -228,9 +228,9 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
 ## 4c. A window-mode pane's floor (2026-12-06, Tirth: "split doesn't work in windowed mode properly")
 
 A window-mode app (one that can't go full screen: VoiceOver Utility, Calculator, System Information) is centred in its
-pane as it's centred in the page area. It can't be cut as a tile is (§4b): a window-mode window lies over full-screen
-tiles, never under them, so a rest before its pane draws over the pane beside it, and a rest past the display's edge
-was ruled out above. The real screen, 2026-12-06: VoiceOver Utility's fixed 857×553 in a pane of 665, pinned to the
+pane as it's centred in the page area. It isn't cut as a tile is (§4b) while its floor holds: a window-mode window lies
+over full-screen tiles, never under them, so a rest before its pane draws over a tile beside it, and a rest past the
+display's edge was ruled out above (when the floor can't hold, it's cut after all: below). The real screen, 2026-12-06: VoiceOver Utility's fixed 857×553 in a pane of 665, pinned to the
 pane's left with its right cut off; the reconciler's `frameWindow` tried twice to fit it, and the split's drawing waited
 out its 1.5 s for windows that couldn't be in place.
 
@@ -238,6 +238,8 @@ out its 1.5 s for windows that couldn't be in place.
   after its show raises it). A resizable one: its own minimum, learnt when it's asked for less and takes more
   (`learn_window_min`); none learnt: none (it takes any pane's size). margin-core's `layout::window_floor`; the
   engine's `floor(of:)`. A tile has none: its pane cuts it (§4b) and its minimum is the arrow's (FLEX-SPLIT.md step 1).
+  What a resizable one learns is its minimum too (the engine's `learnWindowMinimum`: the core's `learn_min`, told to
+  the page with the panes' minimums, kept as its app's).
 - **Told** with the panes' minimums (the session's `refresh_pane_minimums`, ports `floor` and `set_pane_floors`,
   defaults none for a platform whose splits don't host window mode): the page's `paneMin` gives a floor as `[w,h,1]`
   (host-app.ts `paneFloors`). Asked again whenever Margin's window is told the hosted window (`announceHosted`'s
@@ -245,7 +247,14 @@ out its 1.5 s for windows that couldn't be in place.
 - **Laid out:** split.ts's `treeMin` takes each pane's floor where it's more than the least, so the pane's CSS minimum,
   a divider's drag and keys, the sidebar's edge (`floor()`) and the room check of an add, a drop or a turn all keep it.
   Only while every floor fits the page area with the rest at their least: else none (a window that came bigger than
-  what's left, its floor unknown when it was added, is shown as before rather than the panes past the page card).
+  what's left, its floor unknown when it was added, is shown cut, below, rather than the panes past the page card).
+- **Cut when its floor doesn't hold** (macOS 27, 2026-12-18, decisions/2026-12-18-route27-panes.md: every pane but a
+  group member's is window mode there): as a tile's (§4b), at its window's minimum (a resizable one's learnt from its
+  placing and kept as its app's in `minimums.json`, as a tile's was; a fixed size's its size, never its app's), its
+  rest away from the other panes and held within the display, so under the window-mode pane beside it, kept behind it
+  (`lyingUnder`, `repairCutOrder`, the poll). It never lies under a tile (a group member's: it's drawn over tiles
+  whatever the order): a rest that would be over one goes the other way (held within the display), else past the
+  display's edge (margin-core's `pane_frame`).
 
 ## 5. Order of work
 

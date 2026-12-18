@@ -2,8 +2,8 @@
 // the stand-in world (host-tests.swift `FakeHostWorld`) on the route from macOS 27 (ordinary windows, their apps placed
 // in Margin's Space, a parked one's app hidden) with a layout of two and three hosts at rects of their own: main and a
 // split's pane, a card over them (a Safari window in the card's role, made by the stand-in for its profile's copy).
-// With one visible host nothing changes: every older check is that. (A cut pane, its window wider than its pane and
-// kept behind the panes it lies under (§4b), was the old route's full-screen panes': a window-mode pane is never cut.)
+// With one visible host nothing changes: every older check is that. A cut pane (§4b), its window wider than its pane
+// and kept behind the panes it lies under, is a window-mode pane's on this route too (decisions/2026-12-18-route27-panes.md).
 import AppKit
 import Foundation
 
@@ -375,22 +375,92 @@ func multiHostTests() {
               && !FileManager.default.fileExists(atPath: markerURL.path), "\(given) \(later.closed) \(next.leftSafariWindows)")
     }
 
-    // ---- a pane below its window's minimum: shown cut (docs/PEEK-SPLIT.md §4b), its window at its own minimum, the rest
-    // away from the other panes (past the display's edge for the pane at the page's end). (Its pane's rect is what's
-    // sent on this route, the window keeping its own minimum: never sent narrower was the old route's tiles'.) ----
+    // ---- a pane below its window's minimum: shown cut (docs/PEEK-SPLIT.md §4b), its window at its own minimum (window
+    // mode: learnt from its placing, no tile to read it from), the rest away from the other panes and held within the
+    // display (a window-mode window never past its edge), so under the pane beside it, kept behind it; the middle of three
+    // too (decisions/2026-12-18-route27-panes.md) ----
     do {
         let (w, e) = world()
+        w.byRaise = true // (the window server's order: the raise order)
         w.minSize["com.apple.Notes"] = CGSize(width: 700, height: 400)
+        let maps = HostTarget.app("com.apple.Maps") // (a third app; no minimum: never cut)
+        w.installed.insert("com.apple.Maps")
+        var told: [[HostShownWindow]] = []
+        e.hostedWindows = { told.append($0) }
         _ = open(e, notes)
+        _ = open(e, maps)
         _ = open(e, textEdit)
-        let n = window(w, "com.apple.Notes")
+        let n = window(w, "com.apple.Notes"), edit = window(w, "com.apple.TextEdit")
         let r = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
-        let shown: Bool = { if case .shown? = r[notes.id] { return true }; return false }()
-        let b = w.bounds(window: n) ?? .zero
-        let want = HostLayout.cut(right, min: CGSize(width: 700, height: 400), in: FakeHostWorld.display, page: page, endX: nil, endY: nil)
-        check("multi-host: a pane narrower than its window's minimum: shown cut, its window at its minimum, its start at its pane's and the rest past the display's edge (894…1594)",
-              shown && b == want && b == CGRect(x: 894, y: 41, width: 700, height: 933) && e.visible[notes.id]?.rect == right,
-              "\(r) \(b) want \(want)")
+        let h = e.hosts[notes.id]
+        let held = CGRect(x: 812, y: 41, width: 700, height: 933)
+        check("cut pane (window mode): its minimum learnt from its placing (more than its pane asked), kept as its app's and told as its pane's",
+              shown(r[notes.id]) && h?.minSize == CGSize(width: 700, height: 0) && e.minimum(of: notes.id) == CGSize(width: 700, height: 0)
+              && e.knownAppMinimums["com.apple.Notes"] == CGSize(width: 700, height: 0), "\(r) \(String(describing: h?.minSize)) \(e.knownAppMinimums)")
+        check("cut pane (window mode): at the page's end: cut, its window at its minimum held within the display, its rest under the left pane, behind it",
+              h.map { e.isCut($0) } == true && w.bounds(window: n) == held && w.inFront(n, of: edit) == false && e.visible[notes.id]?.rect == right,
+              "\(String(describing: w.bounds(window: n))) \(w.raised)")
+        let first = told.last?.first { $0.window == n }
+        check("cut pane (window mode): …told with its pane the hole, its window's frame apart, tucked",
+              first?.rect == right && first?.frame == held && first?.tucked == true, "\(String(describing: first))")
+        w.autoOnScreen = true // (the on-screen list read as the raise order)
+        let calls1 = w.activeCalls.count
+        _ = hostRun { await e.focus(notes.id, fronted: false) }
+        check("cut pane (window mode): focused: its app given the keys without a raise, never made front by a raising call",
+              w.activeCalls.dropFirst(calls1).contains { $0.hasPrefix("focusWithoutRaise ") && $0.hasSuffix(" \(n)") } && !w.activeCalls.dropFirst(calls1).contains { $0.hasPrefix("makeFront ") && $0.hasSuffix(" \(n)") }
+              && w.inFront(n, of: edit) == false, "\(w.activeCalls.dropFirst(calls1)) \(w.raised)")
+        // Its app brought in front some other way (⌘-Tab): macOS raised its window over the left pane; put back under it.
+        w.raised.removeAll { $0 == n }
+        w.raised.insert(n, at: 0)
+        let calls2 = w.activeCalls.count
+        let notesPid = h?.pid ?? 0
+        let repaired = hostRun { await e.repairCutOrder(notesPid) } ?? false
+        let ei = w.raised.firstIndex(of: edit) ?? 99, ni = w.raised.firstIndex(of: n) ?? -1
+        check("cut pane (window mode): its app brought in front by ⌘-Tab (its window raised over the left pane): the left pane over it again, its keys without a raise",
+              repaired && ei < ni && w.activeCalls.dropFirst(calls2).contains { $0.hasPrefix("focusWithoutRaise ") && $0.hasSuffix(" \(n)") }, "\(repaired) \(w.raised) \(w.activeCalls.dropFirst(calls2))")
+        let calls3 = w.activeCalls.count
+        let again = hostRun { await e.repairCutOrder(notesPid) } ?? true
+        check("cut pane (window mode): …its app in front again with its window already behind: nothing done", !again && w.activeCalls.count == calls3, "\(w.activeCalls.dropFirst(calls3))")
+        // Its window raised with no app activated (the app ordering it front itself): the poll finds it and puts it back.
+        func pollOnly(_ k: Int) { for _ in 0..<k { w.clock += 0.25; e.poll(); _ = hostRun { await w.sleep(0.001); return true }; _ = hostRun { await w.sleep(0.001); return true } } }
+        w.raised.removeAll { $0 == n }
+        w.raised.insert(n, at: 0)
+        let calls4 = w.activeCalls.count
+        pollOnly(1)
+        let ei4 = w.raised.firstIndex(of: edit) ?? 99, ni4 = w.raised.firstIndex(of: n) ?? -1
+        check("cut pane (window mode): its window raised over the left pane with no activation: the next poll puts it back under, its keys without a raise",
+              ei4 < ni4 && w.activeCalls.dropFirst(calls4).contains { $0.hasPrefix("focusWithoutRaise ") && $0.hasSuffix(" \(n)") }, "\(w.raised) \(w.activeCalls.dropFirst(calls4))")
+        let calls5 = w.activeCalls.count
+        pollOnly(2)
+        check("cut pane (window mode): …later polls with it behind: nothing done", w.activeCalls.count == calls5, "\(w.activeCalls.dropFirst(calls5))")
+        // The middle of three: its rest under the first pane (392…1092), behind it.
+        _ = hostRun { await e.focus(textEdit.id, fronted: true) }
+        let a = CGRect(x: 276, y: 41, width: 404, height: 933), b = CGRect(x: 688, y: 41, width: 404, height: 933), c = CGRect(x: 1100, y: 41, width: 404, height: 933)
+        _ = layout(e, textEdit, a, [HostExtra(target: notes, role: .pane, rect: b), HostExtra(target: maps, role: .pane, rect: c)])
+        let second = told.last?.first { $0.window == n }
+        check("cut pane (window mode): the middle of three: its window's rest under the first pane (392…1092), told tucked, behind it",
+              w.bounds(window: n) == CGRect(x: 392, y: 41, width: 700, height: 933) && second?.tucked == true && w.inFront(n, of: edit) == false,
+              "\(String(describing: w.bounds(window: n))) \(String(describing: second)) \(w.raised)")
+        // A new layout of two (a divider moved): its pane's new rect, held within the display again.
+        _ = layout(e, textEdit, CGRect(x: 276, y: 41, width: 630, height: 933), [HostExtra(target: notes, role: .pane, rect: CGRect(x: 914, y: 41, width: 590, height: 933))])
+        check("cut pane (window mode): its pane's rect changed (a divider moved): held within the display again, behind the left pane",
+              w.bounds(window: n) == held && w.inFront(n, of: edit) == false, "\(String(describing: w.bounds(window: n))) \(w.raised)")
+    }
+
+    // ---- a fixed-size window (FaceTime here, 900×600 and not resizable): its size its minimum, never its app's ----
+    do {
+        let (w, e) = world()
+        w.byRaise = true
+        w.fixedSize["com.apple.FaceTime"] = CGSize(width: 900, height: 600)
+        _ = open(e, faceTime)
+        _ = open(e, textEdit)
+        let f = window(w, "com.apple.FaceTime"), edit = window(w, "com.apple.TextEdit")
+        _ = layout(e, textEdit, left, [HostExtra(target: faceTime, role: .pane, rect: right)])
+        let h = e.hosts[faceTime.id]
+        let b = w.bounds(window: f) ?? .zero
+        check("cut pane (window mode): a fixed-size window wider than its pane: cut at its size, held within the display, behind the left pane; never kept as its app's",
+              h.map { e.isCut($0) } == true && b.maxX == 1512 && b.width == 900 && w.inFront(f, of: edit) == false
+              && e.knownAppMinimums["com.apple.FaceTime"] == nil, "\(b) \(String(describing: h?.minSize)) \(w.raised) \(e.knownAppMinimums)")
     }
 
     // ---- a card over main, both ordinary windows: put back at their rects ----

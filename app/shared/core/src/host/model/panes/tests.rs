@@ -126,6 +126,63 @@ fn tucked_order_as_given_without_a_chain_and_on_a_loop() {
     m.set_live_page(None);
 }
 
+/// A window-mode window (every pane but main on macOS 27: decisions/2026-12-18-route27-panes.md) is cut as a tile is,
+/// held within the display; drawn over a tile whatever the order, its rest never laid over one while another way has
+/// none, and it never lies under one.
+#[test]
+fn a_window_mode_pane_is_cut_its_rest_never_over_a_tile() {
+    let mut m = model();
+    let main = pane(&mut m, "edit", Some(LEFT), None, 0);
+    let notes = pane(&mut m, "notes", Some(RIGHT), Some((700.0, 400.0)), 1);
+    m.set_int(notes, Field::Tiled, 0);
+    m.set_int(notes, Field::Mode, 1);
+    // Beside a window-mode main: held within the display, its rest under main's pane, kept behind it.
+    m.set_int(main, Field::Tiled, 0);
+    m.set_int(main, Field::Mode, 1);
+    assert_eq!(m.frame(notes, None), Rect::new(812.0, 41.0, 700.0, 933.0));
+    assert!(m.is_cut(notes) && !m.is_cut(main));
+    assert!(m.lies_under(notes, main) && m.tucked(notes, None));
+    assert!(m.over_under(notes, &[10 + 1, 10]) && !m.over_under(notes, &[10, 10 + 1]));
+    // Beside main as a tile (a group member): never over it; at the page's end, its rest past the display's edge.
+    m.set_int(main, Field::Tiled, 1);
+    m.set_int(main, Field::Mode, 0);
+    assert_eq!(m.frame(notes, None), Rect::new(894.0, 41.0, 700.0, 933.0));
+    assert!(m.is_cut(notes) && !m.tucked(notes, None) && !m.lies_under(notes, main));
+    // Its pane a card: never cut.
+    m.set_int(notes, Field::Role, Role::Card as i64);
+    assert!(!m.is_cut(notes));
+    assert_eq!(m.frame(notes, None), RIGHT);
+}
+
+#[test]
+fn a_window_mode_pane_between_a_tile_and_another_lies_under_the_other() {
+    let mut m = model();
+    let a = Rect::new(276.0, 41.0, 404.0, 933.0);
+    let b = Rect::new(688.0, 41.0, 404.0, 933.0);
+    let c = Rect::new(1100.0, 41.0, 404.0, 933.0);
+    let first = pane(&mut m, "edit", Some(a), None, 0);
+    let notes = pane(&mut m, "notes", Some(b), Some((700.0, 400.0)), 1);
+    let maps = pane(&mut m, "maps", Some(c), None, 2);
+    for h in [notes, maps] {
+        m.set_int(h, Field::Tiled, 0);
+        m.set_int(h, Field::Mode, 1);
+    }
+    // Its rest before it would be over the first (a tile): after it instead, under the last (window mode), behind it.
+    assert_eq!(m.frame(notes, None), Rect::new(688.0, 41.0, 700.0, 933.0));
+    let mut under = [0; 4];
+    assert_eq!(m.lying_under(notes, None, &mut under), 1);
+    assert_eq!(under[0], maps);
+    assert!(!m.lies_under(notes, first));
+    // The first one window mode too: before it, as a tile's (a chain).
+    m.set_int(first, Field::Tiled, 0);
+    m.set_int(first, Field::Mode, 1);
+    assert_eq!(m.frame(notes, None), Rect::new(392.0, 41.0, 700.0, 933.0));
+    assert!(m.lies_under(notes, first) && !m.lies_under(notes, maps));
+    // A drag's page area: the frame given for it (what a live drag sends) cut the same way.
+    let q = Placement { page: b, ..m.placement() };
+    assert_eq!(m.frame(notes, Some(&q)), Rect::new(392.0, 41.0, 700.0, 933.0));
+}
+
 #[test]
 fn a_frame_for_each_role_and_mode() {
     let mut m = model();

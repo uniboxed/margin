@@ -394,7 +394,8 @@ impl HostModel {
                 return LiveSend::None;
             }
         }
-        let page = if s.tiled { self.frame(h, Some(&q)) } else { q.page };
+        // (A window-mode pane's too: cut at its window's minimum, as a tile's.)
+        let page = if s.tiled || s.rect.is_some() { self.frame(h, Some(&q)) } else { q.page };
         if s.tiled
             && let Some(home) = home
             && let Some(rect) = self.tile_rect(h, Some(&q), &home)

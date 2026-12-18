@@ -6209,8 +6209,10 @@ final class HostEngine {
         return .shown(host.id, placed: placed)
     }
 
-    // The page area for a window-mode host (Margin's own layout's, its window its whole width).
-    private func windowArea(_ host: Host) -> CGRect { pageOf(host) }
+    // The page area for a window-mode host (Margin's own layout's, its window its whole width); a split's pane narrower
+    // or lower than its window's minimum: its cut frame, the rest away from the other panes (docs/PEEK-SPLIT.md §4b,
+    // decisions/2026-12-18-route27-panes.md).
+    private func windowArea(_ host: Host) -> CGRect { isCut(host) ? frame(host) : pageOf(host) }
 
     // macOS may cap an ordinary window at the desktop's usable height.
     // If it fills the width, keep its top edge flush with Margin's toolbar.
@@ -6239,7 +6241,7 @@ final class HostEngine {
     @discardableResult private func placeWindow(_ host: Host) async -> Bool {
         if host.direct != nil { return await fitDirect(host) }
         guard host.phase == .shown, host.mode == .window, host.guestFullScreen == nil else { return false }
-        let page = windowArea(host)
+        var page = windowArea(host)
         guard page.width >= 1, page.height >= 1 else {
             emit(.failed(host.id, .place, "no page area"))
             return false
@@ -6250,6 +6252,9 @@ final class HostEngine {
         }
         if keepPlacement(host, frame: now, page: page) { return true }
         host.draggedIn = nil
+        // (A fixed size: its size now is its minimum, its pane cut at it; never kept as its app's, another of its windows
+        // may be another size.)
+        if !host.resizable, learnWindowMinimum(host, now.size, keep: false) { page = windowArea(host) }
         // (There already, or placed by Margin before and still there: at its own limits, centred. A switch to it sets
         // nothing. The core's: `window_frame`.)
         // A centred frame from a smaller desktop window is not evidence of
@@ -6283,6 +6288,8 @@ final class HostEngine {
                     func r(_ c: CGRect) -> String { "\(Int(c.minX)),\(Int(c.minY)) \(Int(c.width))×\(Int(c.height))" }
                     Diagnostics.note("host: \(host.id): its window keeps a frame of its own (\(Int(got.width))×\(Int(got.height)) for \(r(page)))\(own == nil ? ": no longer" : ""): never sized again in this page area")
                 }
+                // (Its minimum as a tile's would be: kept as its app's, and a split's pane cut at it from now.)
+                if let learnt, learnWindowMinimum(host, learnt, keep: true) { page = windowArea(host) }
             }
             if HostLayout.near(got, want, within: options.tolerance) { return true }
             // Its own size limits (or a position it adjusted): the size it took, centred, set once more (position only).
@@ -6997,7 +7004,7 @@ final class HostEngine {
     var knownAppMinimums: [String: CGSize] {
         var out: [String: CGSize] = [:]
         for key in core.minimumApps() { if let m = appMinimum(key) { out[key] = m } }
-        for h in hosts.values where h.mode != .window { if let m = h.minSize { out[appKey(h.target)] = m } }
+        for h in hosts.values where h.mode != .window || h.resizable { if let m = h.minSize { out[appKey(h.target)] = m } }
         return out
     }
     // A host's minimum as just learnt, kept as its app's (and saved) when it's new for that app's version.
@@ -7051,6 +7058,18 @@ final class HostEngine {
         Diagnostics.note("host: \(host.id): its window's own minimum \(Int(m.width))×\(Int(m.height)) (its tile's): never sized smaller, the sidebar's edge stops there while it's shown")
         rememberMinimum(host, m)
         // (A split's pane's too: its page's divider stops there, docs/PEEK-SPLIT.md §4.)
+        if shown == host.id || mainHost === host || isVisible(host.id) { sayMinimum() }
+        return true
+    }
+
+    // A window-mode host's window's own minimum (a resizable one's as learnt from a placing, `keep`: kept as its app's;
+    // a fixed size's its size): no tile to read it from on macOS 27 (decisions/2026-12-18-route27-panes.md), the
+    // core's as a tile's minimum is (its pane cut at it, told to its page). True: it changed.
+    private func learnWindowMinimum(_ host: Host, _ m: CGSize, keep: Bool) -> Bool {
+        guard host.mode == .window, core.learnMin(host.handle, m) == .changed else { return false }
+        let now = host.minSize ?? .zero
+        Diagnostics.note("host: \(host.id): its window's own minimum \(Int(now.width))×\(Int(now.height)) (window mode, \(keep ? "learnt from a placing" : "its fixed size")): its pane cut at it")
+        if keep { rememberMinimum(host, now) }
         if shown == host.id || mainHost === host || isVisible(host.id) { sayMinimum() }
         return true
     }
