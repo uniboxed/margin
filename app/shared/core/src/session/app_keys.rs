@@ -57,9 +57,19 @@ pub fn page_command(command: AppCommand, repeat: bool) -> Option<String> {
 }
 
 impl Core {
-    /// The Margin window Margin's keys go to: the one hosting, else the one in front.
+    /// The Margin window Margin's keys go to: the one hosting, else the one in front. With several Margin windows, each
+    /// in a Space of its own, the one on the Space shown when the one hosting isn't there: the person is looking at it
+    /// (2026-12-18: ⌘T in the first window, the second hosting, opened the second's palette and took them there).
     pub(crate) fn key_window(&self) -> Option<i64> {
-        self.hosting().or_else(|| self.ports.window(None))
+        let hosting = self.hosting();
+        let shown = self.pip.borrow().presence.as_ref().map(|p| p.shown.clone()).unwrap_or_default();
+        if !shown.is_empty() && hosting.is_none_or(|h| !shown.contains(&h)) {
+            let front = self.ports.window(None).filter(|w| shown.contains(w));
+            if let Some(w) = front.or_else(|| shown.iter().next().copied()) {
+                return Some(w);
+            }
+        }
+        hosting.or_else(|| self.ports.window(None))
     }
 
     /// A key of Margin's pressed (`repeat`: a held key's repeat): `{ refused }` (the start screen up: nothing of

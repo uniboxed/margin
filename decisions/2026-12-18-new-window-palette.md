@@ -20,6 +20,10 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
   - Once its page is drawn, the new window gets the same `palette` command ⌘T sends.
   - Margin's window opens it on "+ New Tab" (`paletteKeyOptions`).
   - The first window of a launch is unchanged: it resumes the item it showed last.
+- **Margin's keys go to the window looked at.**
+  - Margin's keys (⌘T, ⌘N, the tab keys) went to the window hosting, even when the person was in another Margin window's Space.
+  - The real Mac, 17:14:38: ⌘T in the first window, the second hosting Music, opened the second window's palette. Its pick took the person there.
+  - Now, with a Margin window on the Space shown and the one hosting not there, the keys go to the shown one: the key window if it's shown, else the first shown. The core's `key_window` reads Picture in picture's presence.
 - **A window closed with apps in its Space.**
   - A Margin window holds its close while its Space holds members of its group, even when another window hosts. Before, only a hosting window held its close.
   - Each member is given back out of that Space (`HostEngine.releaseGroup`), then parked on its Desktop (its app hidden).
@@ -36,8 +40,14 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
 - `host-tests.swift`, each with the Dock's add-tile and with a companion's pair:
   - Three Margin windows: an app moves from the first window to the second and the third. The third gets an app of its own. The app goes back to the first window; each window's Space keeps only its own members. Margin's quit gives every member of every group back.
   - A Margin window closed while another hosts: its two apps go out of its Space to their Desktop, hidden, never asked to quit. The first window's member is kept. One of them, shown in the first window afterwards, joins that window's group.
-- `keys_tests.rs`: ⌘N's answer names the window hosting.
+- `keys_tests.rs`:
+  - ⌘N's answer names the window hosting.
+  - With another Margin window on the Space shown, the palette and ⌘N go to that one.
+  - With the hosting one shown, they go to it again.
 
 ## Not changed
 
+- An app still launching for one window when the person goes to another Margin window (⌘N right after Margin opens: the real Mac, 17:13:00) can't join its window's group, its Space not current.
+  - It fails as before: that window's launcher, the app's window left on its Desktop.
+  - Picked again, it's taken in from there ("retrying the same launch after a failed placement": placed in 1.1 s at 17:13:19).
 - One Margin window still hosts at a time. A window whose item another window took shows its card until it's in front again.

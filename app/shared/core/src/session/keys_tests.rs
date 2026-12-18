@@ -52,6 +52,12 @@ fn margins_keys_go_to_the_window_hosting_else_in_front_never_while_starting() {
     assert_eq!(r["window"], json!(2));
     assert!(s.core().read(|x| x.cycled_at.contains_key(&2)), "the tab keys' picks a cycle's");
     assert_eq!(run(&s, "new-window", false), json!({ "newWindow": true, "window": 2 }), "from the window hosting");
+    // (Another Margin window on the Space shown, the one hosting not: that one's, the person looking at it.)
+    s.input(&json!({ "type": "presence", "front": "margin", "shown": [1] }));
+    assert_eq!(run(&s, "palette", false)["window"], json!(1), "the window on the Space shown");
+    assert_eq!(run(&s, "new-window", false), json!({ "newWindow": true, "window": 1 }));
+    s.input(&json!({ "type": "presence", "front": "margin", "shown": [2] }));
+    assert_eq!(run(&s, "palette", false)["window"], json!(2), "the one hosting, shown");
     assert_eq!(run(&s, "nonsense", false)["refused"], json!("no such key"));
     s.core().edit(Field::Start, |x| x.start.shown = true);
     assert_eq!(run(&s, "palette", false)["refused"], json!("the start screen is up"));
