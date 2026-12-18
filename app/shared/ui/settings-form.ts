@@ -349,6 +349,21 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
       help: 'Apps that can go full screen only with a Dock icon, such as Music or Reminders, keep theirs. Turned off, every app Margin opens shows in the Dock. Applies to apps Margin opens from now on.',
       checked: s.hideAppsFromDock !== false,
     }));
+    // When Margin quits (Margin.app's ShellQuit.swift; the rules: margin-core session/quit.rs): what becomes of the apps it
+    // opened, and whether ⌘Q asks first (its prompt lists the open apps, each to quit or keep open).
+    const appsAtQuit = s.appsAtQuit === 'keep' ? 'keep' : 'quit';
+    list.push(field({ id: 'quitGroup', kind: 'group', label: 'When Margin quits' }));
+    list.push(field({
+      id: 'appsAtQuit', kind: 'choice', label: 'Apps Margin opened',
+      help: 'Apps kept open move out of Margin onto your desktop, with their Dock icons. Apps you opened yourself always stay open.',
+      value: appsAtQuit,
+      options: [{ id: 'quit', label: 'Quit with Margin' }, { id: 'keep', label: 'Keep open' }].map((o) => ({ ...o, selected: o.id === appsAtQuit })),
+    }));
+    list.push(field({
+      id: 'askBeforeQuit', kind: 'toggle', label: 'Ask before quitting with ⌘Q',
+      help: 'Lists the open apps so you can choose which ones quit with Margin. Quitting from the menu or the Dock does what’s set above.',
+      checked: s.askBeforeQuit !== false,
+    }));
   }
   // The active theme's own settings: after Margin's, under their own heading, so they don't read as Margin's.
   list.push(...themeOwnFields(s, ui.theme ?? null));
@@ -415,7 +430,7 @@ export { SETTINGS_CATEGORY_IDS } from './actions.ts'; // (the same ids, in this 
 export const DEFAULT_CATEGORY: SettingsCategory = 'appearance';
 const TABS_FIELDS = new Set(['nestWebTabs', 'nestAppTabs', 'favoritesScope', 'archiveAfterHours', 'sleepAfterHours', 'neverSleepSites', 'wakeAll', 'saveMemory']);
 const BROWSING_FIELDS = new Set(['engine', 'searchSuggestions', 'forgetPalette', 'keepHistory', 'clearHistory', 'blockGestures', 'swipeNavigation', 'pullToRefresh', 'marginFullscreenAuto', 'fullscreenOnly', 'frameWhenHidden', 'defaultBrowser', 'quickWindows', 'openAtSignIn', 'autoPeekPins', 'autoPip', 'newTabHint']);
-const APPS_FIELDS = new Set(['hideAppsFromDock']);
+const APPS_FIELDS = new Set(['hideAppsFromDock', 'quitGroup', 'appsAtQuit', 'askBeforeQuit']);
 const KEYBOARD_FIELDS = new Set(['shortcuts', ...Object.keys(SHORTCUT_FIELDS), 'appShortcuts', ...Object.keys(APP_SHORTCUT_FIELDS), 'resetShortcuts']);
 
 /** The category a field is in (one of SETTINGS_CATEGORIES'): Appearance for the themes' fields and any field not listed. */

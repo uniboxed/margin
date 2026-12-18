@@ -1704,9 +1704,13 @@ func glueScenario() async {
   keys.press("Meta+KeyQ")
   let said = shell.quitPrompt?.view?.note.stringValue ?? ""
   check("quit: ⌘Q with a hosted app in front: Margin's prompt, nothing quit, nothing given back yet", shell.quitPrompt?.isUp == true && untouched(), "\(world.calls.suffix(3))")
-  check("quit: the prompt asks about Margin and says what quitting closes, in numbers and Margin's own words (no title, no address, no app's name)",
+  // (Since 2026-12-18 the apps are listed by name, each with a box, Margin's checked; the tabs counted, never a title or an address.)
+  let listed = shell.quitPrompt?.apps ?? []
+  check("quit: the prompt asks about Margin, counts the tabs (no title, no address) and lists the apps Margin opened, checked",
         shell.quitPrompt?.view?.title.stringValue == "Are you sure you want to quit Margin?"
-        && said == "Margin will close 2 open tabs and quit 2 apps it opened. Your tabs stay in their spaces, but unsaved work may be lost." && !said.contains("example") && !said.contains("TextEdit") && !said.contains("Calculator"), said)
+        && said == "Margin will close 2 open tabs. They stay in their spaces." && !said.contains("example")
+        && Set(listed.map(\.app.bundleId)) == Set(world.apps.values.map(\.bundle)) && listed.count == 2 && listed.allSatisfy { $0.byMargin && $0.checked }
+        && shell.quitPrompt?.view?.footer?.stringValue == "Unsaved work in the checked apps may be lost.", "\(said) \(listed.map(\.app.bundleId))")
   if let escape = QuitPrompt.choice(keyCode: 53, command: false) { shell.quitPrompt?.choose(escape) }
   shell.track()
   check("quit: Cancel (Escape): the prompt gone, everything as it was, ⌘Q still Margin's first; a cancel that gives the keys back",

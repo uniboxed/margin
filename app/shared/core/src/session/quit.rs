@@ -1,8 +1,9 @@
 //! Margin's quit prompt (the Mac's QuitPrompt and ShellQuit; Windows' the same): when it asks, what each choice does,
 //! and what it says: what quitting closes, counted. Web items with a page (their browser windows closed, the items kept
 //! in their spaces), apps Margin started (quit), and apps the person had open themselves that Margin hosts (given back as
-//! they were, left open). Numbers and Margin's own words only: never a title, an address or an app's name. The Mac's
-//! ShellQuit decides the choices in Swift until it switches.
+//! they were, left open). The counts' words are numbers and Margin's own words only. Since 2026-12-18 the Mac's prompt
+//! also lists the apps by name, each to keep or quit (below): never a tab's title or address. The Mac's ShellQuit
+//! decides the choices in Swift until it switches.
 
 /// The counts the prompt is made from (the shell's: its open items with a page, its engine's hosted apps).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -42,6 +43,82 @@ impl QuitSummary {
             );
         }
         out
+    }
+}
+
+// ---- the apps listed (2026-12-18, Tirth: "ask whether they want the apps to be handed over … or quit them … give them a
+// list of apps … they can unselect/select", and the same in Settings for when the prompt doesn't show) ----
+//
+// With an app Margin hosts open, the prompt lists the apps by name, each with a box: checked, it quits with Margin;
+// unchecked, it stays open (out of Margin, on the Desktop, with its Dock icon). An app Margin opened starts as Settings ›
+// Apps says (`AppsAtQuit`: quit with Margin unless "Keep open"); one the person opened themselves starts unchecked
+// (Margin never quits it unless it's checked). A quit that doesn't ask (the menu's, the Dock's, asking off) does what
+// Settings says. The tabs are still counted, never named.
+
+/// Settings › Apps, "Apps Margin opened" when Margin quits (`appsAtQuit`): quit with it (the default), or kept open.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AppsAtQuit {
+    #[default]
+    Quit,
+    Keep,
+}
+
+impl AppsAtQuit {
+    /// The setting's stored word (`quit`, `keep`); anything else (unset, unknown): the default.
+    pub fn parse(word: Option<&str>) -> AppsAtQuit {
+        match word {
+            Some("keep") => AppsAtQuit::Keep,
+            _ => AppsAtQuit::Quit,
+        }
+    }
+    pub fn word(self) -> &'static str {
+        match self {
+            AppsAtQuit::Quit => "quit",
+            AppsAtQuit::Keep => "keep",
+        }
+    }
+}
+
+/// Whether an app listed starts checked (quits with Margin): one Margin opened as the setting says, the person's own never.
+pub fn checked_at_first(by_margin: bool, setting: AppsAtQuit) -> bool {
+    by_margin && setting == AppsAtQuit::Quit
+}
+
+/// What a quit that doesn't ask does with an app (the menu's, the Dock's, asking off): the same as its first check.
+pub fn quits_unasked(by_margin: bool, setting: AppsAtQuit) -> bool {
+    checked_at_first(by_margin, setting)
+}
+
+/// "Always quit" with the apps listed: the setting it leaves for the quits that don't ask, from the boxes of the apps
+/// Margin opened (`checked`): all checked, quit; none, keep open; some of each (or none listed): unchanged (None).
+pub fn remembered(checked: &[bool]) -> Option<AppsAtQuit> {
+    if checked.is_empty() {
+        None
+    } else if checked.iter().all(|c| *c) {
+        Some(AppsAtQuit::Quit)
+    } else if checked.iter().all(|c| !*c) {
+        Some(AppsAtQuit::Keep)
+    } else {
+        None
+    }
+}
+
+/// The prompt's words above the list: the open tabs it closes, counted (empty: none).
+pub fn tabs_note(tabs: usize) -> String {
+    match tabs {
+        0 => String::new(),
+        1 => "Margin will close 1 open tab. It stays in its space.".to_string(),
+        n => format!("Margin will close {n} open tabs. They stay in their spaces."),
+    }
+}
+
+/// The line under the list, as the boxes are now: what happens to the unchecked apps and to unsaved work in the checked.
+pub fn list_footer(quitting: usize, staying: usize) -> String {
+    match (quitting > 0, staying > 0) {
+        (true, true) => "Unchecked apps stay open on your desktop. Unsaved work in the others may be lost.".to_string(),
+        (true, false) => "Unsaved work in the checked apps may be lost.".to_string(),
+        (false, true) => "Unchecked apps stay open on your desktop.".to_string(),
+        (false, false) => String::new(),
     }
 }
 
@@ -96,7 +173,49 @@ pub fn asks(by_key: bool, setting: bool) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{QuitChoice, QuitDo, QuitSummary, after, asks};
+    use super::{
+        AppsAtQuit, QuitChoice, QuitDo, QuitSummary, after, asks, checked_at_first, list_footer, quits_unasked,
+        remembered, tabs_note,
+    };
+
+    #[test]
+    fn the_apps_listed() {
+        assert_eq!(AppsAtQuit::parse(None), AppsAtQuit::Quit, "unset: quit with Margin, as before");
+        assert_eq!(AppsAtQuit::parse(Some("keep")), AppsAtQuit::Keep);
+        assert_eq!(AppsAtQuit::parse(Some("quit")), AppsAtQuit::Quit);
+        assert_eq!(AppsAtQuit::parse(Some("Keep")), AppsAtQuit::Quit, "an unknown word: the default");
+        assert_eq!(AppsAtQuit::Keep.word(), "keep");
+        assert_eq!(AppsAtQuit::Quit.word(), "quit");
+        // (An app Margin opened as the setting says; the person's own never checked at first, never quit unasked.)
+        assert!(checked_at_first(true, AppsAtQuit::Quit));
+        assert!(!checked_at_first(true, AppsAtQuit::Keep));
+        assert!(!checked_at_first(false, AppsAtQuit::Quit));
+        assert!(!checked_at_first(false, AppsAtQuit::Keep));
+        assert!(
+            quits_unasked(true, AppsAtQuit::Quit)
+                && !quits_unasked(true, AppsAtQuit::Keep)
+                && !quits_unasked(false, AppsAtQuit::Quit)
+        );
+        // (Always quit: all of Margin's checked, quit; none, keep; some of each or none listed, unchanged.)
+        assert_eq!(remembered(&[true, true]), Some(AppsAtQuit::Quit));
+        assert_eq!(remembered(&[false]), Some(AppsAtQuit::Keep));
+        assert_eq!(remembered(&[true, false]), None);
+        assert_eq!(remembered(&[]), None);
+    }
+
+    #[test]
+    fn the_words_around_the_list() {
+        assert_eq!(tabs_note(0), "");
+        assert_eq!(tabs_note(1), "Margin will close 1 open tab. It stays in its space.");
+        assert_eq!(tabs_note(3), "Margin will close 3 open tabs. They stay in their spaces.");
+        assert_eq!(
+            list_footer(2, 1),
+            "Unchecked apps stay open on your desktop. Unsaved work in the others may be lost."
+        );
+        assert_eq!(list_footer(1, 0), "Unsaved work in the checked apps may be lost.");
+        assert_eq!(list_footer(0, 2), "Unchecked apps stay open on your desktop.");
+        assert_eq!(list_footer(0, 0), "");
+    }
 
     #[test]
     fn what_each_choice_does() {

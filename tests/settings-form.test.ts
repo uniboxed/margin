@@ -387,14 +387,31 @@ test('Settings › Apps (Margin.app\'s window on the Mac): hide apps from the Do
   assert.equal(f.kind, 'toggle');
   assert.equal(f.checked, true, 'on by default');
   assert.match(f.label, /Hide apps from the Dock when Margin opens them \(might not work with some apps\)/);
-  assert.deepEqual(app.settingsForm!.fields.map((x) => x.id), ['hideAppsFromDock'], 'the Apps category: only it (no split panes laid out)');
+  assert.deepEqual(app.settingsForm!.fields.map((x) => x.id), ['hideAppsFromDock', 'quitGroup', 'appsAtQuit', 'askBeforeQuit'], 'the Apps category: it and when Margin quits (no split panes laid out)');
   assert.equal(vm({ hideAppsFromDock: false }, { ...SAFARI, appDock: true }).settingsForm!.fields.find((x) => x.id === 'hideAppsFromDock')!.checked, false);
   assert.deepEqual((saveField(f, false, {}) as { payload: { patch: unknown } }).payload.patch, { hideAppsFromDock: false });
+  // When Margin quits: the apps it opened quit with it unless "Keep open"; ⌘Q asks unless turned off.
+  const at = app.settingsForm!.fields.find((x) => x.id === 'appsAtQuit')!;
+  assert.equal(at.kind, 'choice');
+  assert.equal(at.label, 'Apps Margin opened');
+  assert.deepEqual(at.options.map((o) => [o.id, o.label, o.selected]), [['quit', 'Quit with Margin', true], ['keep', 'Keep open', false]]);
+  assert.equal(vm({ appsAtQuit: 'keep' }, { ...SAFARI, appDock: true }).settingsForm!.fields.find((x) => x.id === 'appsAtQuit')!.value, 'keep');
+  assert.equal(vm({ appsAtQuit: 'other' }, { ...SAFARI, appDock: true }).settingsForm!.fields.find((x) => x.id === 'appsAtQuit')!.value, 'quit', 'an unknown word: the default');
+  assert.deepEqual((saveField(at, 'keep', {}) as { payload: { patch: unknown } }).payload.patch, { appsAtQuit: 'keep' });
+  assert.equal(saveField(at, 'quit', {}), null, 'the one chosen already: nothing to save');
+  assert.equal(saveField(at, 'later', {}), null, 'not one of its options: nothing');
+  const ask = app.settingsForm!.fields.find((x) => x.id === 'askBeforeQuit')!;
+  assert.equal(ask.kind, 'toggle');
+  assert.equal(ask.checked, true, 'asks unless turned off');
+  assert.equal(vm({ askBeforeQuit: false }, { ...SAFARI, appDock: true }).settingsForm!.fields.find((x) => x.id === 'askBeforeQuit')!.checked, false);
+  assert.deepEqual((saveField(ask, false, {}) as { payload: { patch: unknown } }).payload.patch, { askBeforeQuit: false });
+  assert.equal(app.settingsForm!.fields.find((x) => x.id === 'quitGroup')!.label, 'When Margin quits');
+  for (const id of ['quitGroup', 'appsAtQuit', 'askBeforeQuit']) assert.equal(categoryOf(id), 'apps');
   // Not offered (a browser's Settings): no Apps category, asked for it: Appearance; never a field.
   const browser = vm({}, SAFARI);
   assert.ok(!browser.settingsTab!.categories.some((c) => c.id === 'apps'));
   assert.equal(browser.settingsTab!.current.id, 'appearance');
-  assert.ok(!settingsFields({}, SAFARI).some((x) => x.id === 'hideAppsFromDock'));
+  assert.ok(!settingsFields({}, SAFARI).some((x) => ['hideAppsFromDock', 'appsAtQuit', 'askBeforeQuit'].includes(x.id)));
   assert.equal(categoryOf('hideAppsFromDock'), 'apps');
 });
 

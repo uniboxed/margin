@@ -91,8 +91,10 @@ extension Shell {
             over = true
             then()
         }
+        // (The apps as the person chose: the prompt's boxes, else Settings' "When Margin quits".)
+        let plan = quitPlanNow()
         Task {
-            await host.quitAll()
+            await host.quitAll(keeping: plan.keeping, alsoQuitting: plan.alsoQuitting)
             await host.retireGroupWindow()
             finish()
         }

@@ -269,6 +269,29 @@ fn rule(req: &Object) -> Value {
             let summary = margin_core::session::quit::QuitSummary { tabs: n("tabs"), apps: n("apps"), kept: n("kept") };
             json!({ "note": summary.note() })
         }
+        // The prompt with the apps listed (core session/quit.rs): `{ tabs, quitting, staying }` → its words above and
+        // under the list; `{ setting, byMargin }` → whether an app starts checked; `{ setting, checked }` → what Always
+        // quit leaves the setting (null: unchanged).
+        "quitListWords" => {
+            let n = |k: &str| json::num(req.get(k)).filter(|n| *n >= 0.0).map_or(0, |n| n as usize);
+            json!({
+                "note": margin_core::session::quit::tabs_note(n("tabs")),
+                "footer": margin_core::session::quit::list_footer(n("quitting"), n("staying")),
+            })
+        }
+        "quitAppChecked" => {
+            let setting = margin_core::session::quit::AppsAtQuit::parse(req.get("setting").and_then(Value::as_str));
+            let by_margin = req.get("byMargin").and_then(Value::as_bool).unwrap_or(false);
+            json!({ "checked": margin_core::session::quit::checked_at_first(by_margin, setting) })
+        }
+        "quitRemembered" => {
+            let checked: Vec<bool> = req
+                .get("checked")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_bool).collect())
+                .unwrap_or_default();
+            json!({ "setting": margin_core::session::quit::remembered(&checked).map(|s| s.word()) })
+        }
         other => json!({ "error": format!("no such rule: {other}") }),
     }
 }
@@ -602,6 +625,15 @@ mod tests {
             call(json!({"rule":"quitNote","tabs":0,"apps":1,"kept":1}))["note"],
             json!("Margin will quit 1 app it opened. Unsaved work may be lost. 1 app you opened yourself stays open.")
         );
+        assert_eq!(
+            call(json!({"rule":"quitListWords","tabs":2,"quitting":1,"staying":1})),
+            json!({"note":"Margin will close 2 open tabs. They stay in their spaces.","footer":"Unchecked apps stay open on your desktop. Unsaved work in the others may be lost."})
+        );
+        assert_eq!(call(json!({"rule":"quitAppChecked","byMargin":true}))["checked"], json!(true));
+        assert_eq!(call(json!({"rule":"quitAppChecked","byMargin":true,"setting":"keep"}))["checked"], json!(false));
+        assert_eq!(call(json!({"rule":"quitAppChecked","byMargin":false,"setting":"quit"}))["checked"], json!(false));
+        assert_eq!(call(json!({"rule":"quitRemembered","checked":[false,false]}))["setting"], json!("keep"));
+        assert_eq!(call(json!({"rule":"quitRemembered","checked":[true,false]}))["setting"], json!(null));
         assert!(call(json!([1]))["error"].is_string());
     }
 

@@ -1187,7 +1187,11 @@ final class HostEngine {
     // launch's recovery: a window not given back (`leftWindows`), an app asked to quit and still running then (asked
     // again if it still runs).
     // The order, the hold and who's asked are the core's run (host/closing.rs `QuitAllRun`); each step done here.
-    func quitAll() async {
+    // What the person chose for the apps (the quit prompt's list, else Settings' "When Margin quits", core/session/quit.rs):
+    // `keeping`, apps Margin started kept open, handed over to the person first (`handOverAtQuit`) so the run gives them
+    // back as it gives back theirs, never asked to quit; `alsoQuitting`, apps the person had open themselves, asked to
+    // quit once theirs are given back (`quitChosen`), the same polite ask, never forced.
+    func quitAll(keeping: Set<pid_t> = [], alsoQuitting: [HostApp] = []) async {
         releaseActivesNow(why: "Margin quits")
         quitting = true
         if liveOn { dragging(false) }
@@ -1204,10 +1208,11 @@ final class HostEngine {
                 }
             }
         }
-        await serial(held: held) {
+        await serial(held: held, what: "quitAll()") {
             let started = self.sys.now()
             self.quitAsked = []
             self.leftWindows = []
+            let handed = self.handOverAtQuit(keeping)
             var order: [HostID] = []
             quitting: while true {
                 let next = self.core.quitAllNext(run, now: self.sys.now(), aheadOver: true, shown: self.shown, hosts: Array(self.hosts.keys),
@@ -1246,6 +1251,8 @@ final class HostEngine {
                 }
             }
             for bundle in self.woken.keys.sorted() { self.releaseWoken(bundleId: bundle) }
+            self.dockHandedOver(handed)
+            self.quitChosen(alsoQuitting)
             // An earlier close may have recorded a window while its
             // application was still quitting. A dead process needs no recovery.
             self.leftWindows.removeAll { !self.sys.processRuns(pid: $0.pid) }
@@ -1255,6 +1262,73 @@ final class HostEngine {
             Diagnostics.note("host: quit: everything given back in \(self.ms(since: started)) ms (\(order.count) host\(order.count == 1 ? "" : "s") at once"
                              + (finishing.isEmpty ? "" : "; still quitting on their own, not waited for: \(finishing.joined(separator: ", "))")
                              + (left == 0 ? "" : "; \(left) window\(left == 1 ? "" : "s") not given back: in the marker for the next launch") + ")")
+        }
+    }
+
+    // The apps hosted now, for Margin's quit prompt and its plan (ShellQuit.swift): each running app once (an app with two
+    // items hosted is one app), its launch, and whether Margin started it (one it'd ask to quit: `launched`) or the
+    // person did (given back as it was, unless they choose to quit it).
+    struct QuitApp: Equatable { let app: HostApp; let byMargin: Bool }
+    func quitApps() -> [QuitApp] {
+        var seen = Set<pid_t>()
+        var out: [QuitApp] = []
+        for host in hosts.values.sorted(by: { $0.id.raw < $1.id.raw }) {
+            guard case .app = host.target, !seen.contains(host.pid) else { continue }
+            if let mine = launched[host.pid] {
+                seen.insert(host.pid)
+                out.append(QuitApp(app: mine, byMargin: true))
+            } else if let theirs = sys.app(pid: host.pid) {
+                seen.insert(host.pid)
+                out.append(QuitApp(app: theirs, byMargin: false))
+            }
+        }
+        return out
+    }
+
+    // Margin quits with apps it started kept open (the person's choice): each one the person's from now, as one they
+    // opened themselves is (the separate-document hand-over's way: no longer `launchedByMargin`, out of `launched`), its
+    // windows held as Open in Margin holds a lent one (`borrowed`, its launch: a single-Space member is returned to its
+    // Desktop as a loan is, its identity still checked), so the quit's run gives its windows back to the Desktop, never
+    // closes them first and never asks it to quit, and the next launch's recovery (the marker) leaves it running. One started with no Dock icon is noted: its icon given back once
+    // its windows are home (`dockHandedOver`). Only a launch still Margin's and still running is handed over.
+    private func handOverAtQuit(_ pids: Set<pid_t>) -> [HostApp] {
+        var dockless: [HostApp] = []
+        var names: [String] = []
+        for pid in pids.sorted() {
+            guard let app = launched[pid], sys.processRuns(pid: pid) else { continue }
+            for host in hosts.values where host.pid == pid {
+                host.launchedByMargin = false
+                if host.borrowed == nil { host.borrowed = app }
+            }
+            launched[pid] = nil
+            names.append(app.bundleId)
+            if sys.policy(pid: pid) != .regular { dockless.append(app) }
+        }
+        guard !names.isEmpty else { return [] }
+        saveMarker()
+        Diagnostics.note("host: quit: kept open as the person chose, handed over to the Desktop, not asked to quit: \(names.joined(separator: ", "))")
+        return dockless
+    }
+
+    // Apps Margin started with no Dock icon and kept open at its quit: their Dock icon given back now that their windows
+    // are on the Desktop (`launchDocked`, LaunchServices' open of the running instance: a regular app in place, never
+    // activated, its windows as they are; docked.rs). Not waited for: Margin is quitting. One gone meanwhile, or regular
+    // already, is left as it is.
+    private func dockHandedOver(_ apps: [HostApp]) {
+        for app in apps {
+            guard app.identifies(sys.app(pid: app.pid)), sys.policy(pid: app.pid) != .regular else { continue }
+            let asked = sys.launchDocked(bundleId: app.bundleId, arguments: [], hidden: false)
+            Diagnostics.note("host: quit: \(app.bundleId) (pid \(app.pid)) kept open: " + (asked ? "its Dock icon asked back" : "its Dock icon couldn't be asked back (LaunchServices refused): it runs on with none"))
+        }
+    }
+
+    // Apps the person opened themselves and chose to quit with Margin: asked to quit (politely, once, never forced, never
+    // waited for) once their windows are given back, each only if it's still that same launch.
+    private func quitChosen(_ apps: [HostApp]) {
+        for app in apps {
+            guard launched[app.pid] == nil, app.matches(sys.app(pid: app.pid)) else { continue }
+            let asked = sys.terminate(pid: app.pid)
+            Diagnostics.note("host: quit: \(app.bundleId) (pid \(app.pid)), opened by the person, asked to quit as they chose" + (asked ? "" : " (the ask not taken)"))
         }
     }
 

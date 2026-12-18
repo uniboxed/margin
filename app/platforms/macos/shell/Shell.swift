@@ -160,6 +160,7 @@ final class Shell: ExtensionLinkDelegate {
     var quitPrompt: QuitPrompt? // Margin's quit prompt, while it's up (ShellQuit.swift)
     var quitChoices: [QuitChoice] = [] // how each prompt was taken down, the last few (the tests read them)
     var quitsAsked = 0 // Margin's quit asked of the app (Options.quit) by the prompt's Quit or Always quit (the tests read it)
+    var quitPlan: QuitPlan? // the apps as the prompt's Quit or Always quit left them (ShellQuit.swift); nil: as the setting says
     var devHooks: DevHooks? // DEV-HOOK: the dev-only test hook (DevHooks.swift), only with Options.devHooksOn
     // ---- user themes (ShellThemes.swift) ----
     lazy var userThemes = UserThemes(harness: options.harness, themeStore: options.themeStore ?? ThemeStoreClient.environmentStore)

@@ -247,6 +247,12 @@ extension Shell {
         let profiles = DataSetWindowSource(data: data, library: library, pick: { [weak self] in self?.hostedProfile() }, keeper: options.harness ? nil : .appDefaults,
                                            settingsKeeper: options.harness ? nil : .appDefaults)
         hostedSettings = profiles
+        // (Asking before ⌘Q turned off before it was a setting, "Always quit" in the app's defaults (`MarginAskBeforeQuit`
+        // NO): carried into Settings › Apps once, so its switch shows what Margin does.)
+        if !options.harness, profiles.drawnSettings[Shell.askBeforeQuitSetting] == nil, !options.asksBeforeQuit() {
+            profiles.perform("updateSettings", ["patch": [Shell.askBeforeQuitSetting: false]])
+            Diagnostics.note("quit: asking before ⌘Q was off in the app's defaults: Settings › Apps says so now")
+        }
         // (A key changed in Margin's Settings held at once: the keys come from these settings.)
         profiles.onKeys = { [weak self] in self?.hostedKeysChanged() }
         // (Margin as macOS's default browser: Settings › Browsing's switch, the core's one question: LINK-ROUTING.md.)
@@ -401,7 +407,7 @@ extension Shell {
             Diagnostics.note("Margin's keys \(active ? "held: Margin or an app it hosts is in front" : "let go: another app is in front\(front)")")
         }
         shortcuts.set(active: active)
-        let guards = ShortcutSet.guardsQuit(asks: options.asksBeforeQuit(), quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
+        let guards = ShortcutSet.guardsQuit(asks: asksBeforeQuit, quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
                                             marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if guards != shortcuts.guardsQuit { Diagnostics.note("⌘Q \(guards ? "is Margin's first: it asks before it quits" : "let go: the front app's own")") }
         shortcuts.setQuitGuard(active: guards)

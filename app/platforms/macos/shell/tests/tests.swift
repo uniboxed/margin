@@ -507,6 +507,56 @@ final class FakeRegistrar: HotKeyRegistrar {
         other.resignKey()
         check("quit prompt: its keys taken by something else: `left` (cancelled, nothing given back), once", left == [.left] && !other.isUp, "\(left)")
     }
+    // The apps listed (2026-12-18): a box each, Margin's checked unless the setting keeps them, the person's unchecked.
+    do {
+        let mine = HostEngine.QuitApp(app: HostApp(pid: 41, bundleId: "com.apple.TextEdit", launchedAt: 1), byMargin: true)
+        let calc = HostEngine.QuitApp(app: HostApp(pid: 42, bundleId: "com.apple.calculator", launchedAt: 2), byMargin: true)
+        let theirs = HostEngine.QuitApp(app: HostApp(pid: 43, bundleId: "com.apple.Music", launchedAt: 3), byMargin: false)
+        let rows = [QuitAppRow(mine, name: "TextEdit", setting: "quit"), QuitAppRow(calc, name: "Calculator", setting: "quit"), QuitAppRow(theirs, name: "Music", setting: "quit")]
+        check("quit prompt list: Margin's apps start checked, the person's unchecked; Keep open starts Margin's unchecked too",
+              rows.map(\.checked) == [true, true, false]
+              && QuitAppRow(mine, name: "", setting: "keep").checked == false && QuitAppRow(theirs, name: "", setting: "keep").checked == false
+              && QuitAppRow(mine, name: "", setting: "unknown").checked == true)
+        check("quit prompt list: the words above it count the tabs only; under it, what happens to the unchecked and the checked",
+              QuitAppRow.words(tabs: 2, rows: rows) == ("Margin will close 2 open tabs. They stay in their spaces.", "Unchecked apps stay open on your desktop. Unsaved work in the others may be lost.")
+              && QuitAppRow.words(tabs: 0, rows: Array(rows.prefix(2))) == ("", "Unsaved work in the checked apps may be lost."), "\(QuitAppRow.words(tabs: 2, rows: rows))")
+        let prompt = QuitPrompt(note: QuitAppRow.words(tabs: 2, rows: rows).note, tabs: 2, apps: rows, harness: true)
+        let view = prompt.view
+        check("quit prompt list: a box per app, the header's box mixed, the footer's words, its own height",
+              view?.checks.map(\.state) == [.on, .on, .off] && view?.all?.state == .mixed && view?.all?.title == "Quit with Margin"
+              && view?.footer?.stringValue == "Unchecked apps stay open on your desktop. Unsaved work in the others may be lost."
+              && prompt.frame.height > 236 && view?.list?.hasVerticalScroller == false && view?.buttons.map(\.title) == ["Always quit", "Cancel", "Quit"],
+              "\(String(describing: view?.checks.map(\.state))) \(prompt.frame.size)")
+        view?.turn(2)
+        check("quit prompt list: a box turned: the app checked, the header's box all, the footer's words follow",
+              prompt.apps.map(\.checked) == [true, true, true] && view?.all?.state == .on && view?.footer?.stringValue == "Unsaved work in the checked apps may be lost.")
+        view?.all?.press()
+        check("quit prompt list: the header's box with all checked: none", prompt.apps.map(\.checked) == [false, false, false] && view?.all?.state == .off
+              && view?.checks.allSatisfy { $0.state == .off } == true && view?.footer?.stringValue == "Unchecked apps stay open on your desktop.")
+        view?.all?.press()
+        check("quit prompt list: and again: all", prompt.apps.allSatisfy(\.checked) && view?.all?.state == .on)
+        view?.checks[0].press()
+        let plan = QuitPlan(rows: prompt.apps)
+        check("quit prompt list: the plan: Margin's unchecked kept open, the person's checked quit (by its launch)",
+              plan.keeping == [41] && plan.alsoQuitting == [theirs.app] && QuitPlan(rows: rows).keeping.isEmpty && QuitPlan(rows: rows).alsoQuitting.isEmpty, "\(plan)")
+        check("quit prompt list: a quit that doesn't ask: the setting's (Keep open keeps every one Margin opened; the person's never quit)",
+              QuitPlan.unasked([mine, calc, theirs], setting: "keep").keeping == [41, 42] && QuitPlan.unasked([mine, calc, theirs], setting: "keep").alsoQuitting.isEmpty
+              && QuitPlan.unasked([mine, calc, theirs], setting: "quit") == QuitPlan())
+        var all = rows; all[2].checked = true
+        var none = rows; none[0].checked = false; none[1].checked = false; none[2].checked = true
+        var some = rows; some[0].checked = false
+        check("quit prompt list: Always quit leaves the setting as Margin's apps' boxes say: all quit, none keep, some of each unchanged (the person's never counted)",
+              QuitAppRow.remembered(all) == "quit" && QuitAppRow.remembered(none) == "keep" && QuitAppRow.remembered(some) == nil && QuitAppRow.remembered([QuitAppRow(theirs, name: "", setting: "quit")]) == nil)
+        let many = (0..<9).map { QuitAppRow(app: HostApp(pid: pid_t(100 + $0), bundleId: "b\($0)", launchedAt: 1), name: "App \($0)", byMargin: true, checked: true) }
+        let long = QuitPrompt(note: "", tabs: 0, apps: many, harness: true)
+        check("quit prompt list: past six apps it scrolls, the card no taller than six rows'", long.view?.list?.hasVerticalScroller == true
+              && long.frame.height < prompt.frame.height + 4 * QuitPromptView.rowHeight && long.view?.note.isHidden == true && long.view?.checks.count == 9, "\(long.frame.size) \(prompt.frame.size)")
+        var picked: [QuitChoice] = []
+        prompt.onChoice = { picked.append($0) }
+        prompt.show(over: CGRect(x: 0, y: 33, width: 1512, height: 949))
+        view?.buttons.first { $0.title == "Quit" }?.press()
+        check("quit prompt list: Quit with the boxes as they are; the boxes still read after", picked == [.quit] && prompt.apps.map(\.checked) == [false, true, true])
+    }
     var quits: [Bool] = []
     keys.onQuit = { quits.append($0) }
     keys.setQuitGuard(active: true)

@@ -3129,6 +3129,60 @@ func hostTests() {
         hostRun { await e.quitAll() }
         check("quitting from parked gives all native Spaces back", clean(w) && w.apps.isEmpty, "\(w.calls)")
     }
+    // The person's choice at Margin's quit (the prompt's list, Settings' "When Margin quits", 2026-12-18): an app Margin
+    // started kept open is handed over (its window back on its Desktop, never closed, never asked to quit, out of the
+    // marker) and given its Dock icon back; an app the person opened and chose to quit is asked to, once it's given back.
+    for keep in [true, false] {
+        let (w, e) = groupedWorld()
+        _ = open(e, textEdit)
+        // (TextEdit's Calculator beside it, parked: kept too, hidden away while parked, back on its Desktop at the quit.)
+        _ = open(e, HostTarget.app("com.apple.calculator"))
+        let c = pid(w, "com.apple.calculator"), cw = window(w, "com.apple.calculator")
+        _ = open(e, textEdit)
+        let p = pid(w, "com.apple.TextEdit"), n = window(w, "com.apple.TextEdit")
+        let q = w.start("com.apple.Notes", policy: .regular, windows: 1)
+        let m = window(w, "com.apple.Notes")
+        _ = hostRun { await e.open(app: notes, in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace, takeOutside: true) }
+        let listed = e.quitApps()
+        check("quit apps: each hosted app once, Margin's by its launch, the person's by theirs (\(keep))",
+              listed.map(\.byMargin) == [false, true, true] && listed.map(\.app.pid) == [q, p, c] && listed[1].app == e.launched[p] && e.hosts[notes.id]?.personApp == true,
+              "\(listed) \(w.calls.suffix(8))")
+        let dockless = w.apps[p]?.policy == .accessory
+        w.dockFullScreen.insert("com.apple.TextEdit")
+        let theirs = listed.first { !$0.byMargin }?.app
+        hostRun { await e.quitAll(keeping: keep ? [p, c] : [], alsoQuitting: keep ? theirs.map { [$0] } ?? [] : []) }
+        if keep {
+            check("quit apps: Margin's app kept: on its Desktop, still running, never closed or asked to quit, out of the marker, its Dock icon given back",
+                  dockless && w.apps[p] != nil && !w.calls.contains("terminate \(p)") && w.apps[p]?.windows.contains(n) == true
+                  && w.spaces(window: n) == [FakeHostWorld.desktop] && e.launched[p] == nil && e.hosts.isEmpty
+                  && w.calls.contains("dock com.apple.TextEdit") && w.apps[p]?.policy == .regular,
+                  "dockless \(dockless) running \(w.apps[p] != nil) windows \(String(describing: w.apps[p]?.windows)) n \(n) spaces \(String(describing: w.spaces(window: n))) launched \(e.launched[p] != nil) hosts \(e.hosts.keys) policy \(String(describing: w.apps[p]?.policy)) \(w.calls.suffix(14))")
+            check("quit apps: a parked app kept: on its Desktop, shown, never closed or asked to quit",
+                  w.apps[c] != nil && !w.calls.contains("terminate \(c)") && w.spaces(window: cw) == [FakeHostWorld.desktop] && !w.hidden.contains(c) && clean(w),
+                  "spaces \(String(describing: w.spaces(window: cw))) hidden \(w.hidden) \(w.calls.suffix(14))")
+            check("quit apps: the person's app chosen: given back, then asked to quit once", w.calls.filter { $0 == "terminate \(q)" }.count == 1
+                  && at(w, "terminate \(q)") > (w.calls.lastIndex { $0.contains("\(m)") } ?? -1) - 1, "\(w.calls.suffix(14))")
+        } else {
+            check("quit apps: nothing chosen: Margin's apps asked to quit, the person's left running, no Dock icon asked",
+                  w.calls.contains("terminate \(p)") && w.calls.contains("terminate \(c)") && !w.calls.contains("terminate \(q)") && w.apps[q] != nil && !w.calls.contains("dock com.apple.TextEdit"),
+                  "\(w.calls.suffix(14))")
+        }
+    }
+    // (The same kept app placed by process assignment, no single Space: its process let go to its Desktop, never closed.)
+    do {
+        let (w, e, url) = ordinary()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        let p = pid(w, "com.apple.TextEdit"), n = window(w, "com.apple.TextEdit"), o = pid(w, "com.apple.Notes")
+        let placedFirst = w.assignments.contains { $0.0 == p }
+        hostRun { await e.quitAll(keeping: [p]) }
+        let marker = HostMarker.read(url)
+        check("quit apps: a kept app placed by process assignment: back on its Desktop, shown, running, not in the marker; the other quit",
+              placedFirst && w.apps[p] != nil && !w.calls.contains("terminate \(p)") && w.spaces(window: n) == [FakeHostWorld.desktop] && !w.hidden.contains(p)
+              && w.assignments.last { $0.0 == p }?.1 == FakeHostWorld.desktop && !w.calls.contains("close \(n)") && w.calls.contains("terminate \(o)")
+              && marker?.apps.contains { $0.pid == p } != true,
+              "placed \(placedFirst) spaces \(String(describing: w.spaces(window: n))) hidden \(w.hidden) assignments \(w.assignments) \(w.calls.suffix(12))")
+    }
     // A member's row closed: out of the single Space to its Desktop (its membership ends as before), then brought back
     // to the current Space by process placement under the freeze and its close button pressed there, closed before its
     // app is asked to quit (never asked to quit with it open on its Desktop), its launch let go after.
