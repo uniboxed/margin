@@ -305,7 +305,6 @@ func glueScenario() async {
   options.appCatalog.icons = AppIconCache(folder: root.appendingPathComponent("icons"))
   var host = HostEngine.Options()
   host.every = 0.01
-  host.privateRetire = 0
   options.hostOptions = host
   // Keep the preference local. The final key goes through AppKit as it does in Margin.
   final class Quit { var asks = true; var asked = 0 }
@@ -1898,7 +1897,6 @@ func glueResumeScenario() async {
   options.appCatalog.icons = AppIconCache(folder: root.appendingPathComponent("icons"))
   var host = HostEngine.Options()
   host.every = 0.01
-  host.privateRetire = 0
   options.hostOptions = host
   let link = SocketLink(dispatch: FakeDispatch(), safariSince: { nil }, wake: Notification.Name("com.unibox.margin.test.resume.\(ProcessInfo.processInfo.processIdentifier)"))
   let shell = Shell(link: link, apps: ScriptedApps(), hotKeys: FakeKeys(), options: options)

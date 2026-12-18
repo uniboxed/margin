@@ -28,7 +28,6 @@ func resilienceScenario() async {
   options.appCatalog.icons = AppIconCache(folder: root.appendingPathComponent("icons"))
   var host = HostEngine.Options()
   host.every = 0.01
-  host.privateRetire = 0
   options.hostOptions = host
   let link = SocketLink(dispatch: FakeDispatch(), safariSince: { nil }, wake: Notification.Name("com.unibox.margin.test.resilience.\(ProcessInfo.processInfo.processIdentifier)"))
   let shell = Shell(link: link, apps: ScriptedApps(), hotKeys: FakeKeys(), options: options)
