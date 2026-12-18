@@ -1,6 +1,4 @@
-# Margin's page panel on whole points, and a windowless launch covered from its activation
-
-2026-12-17
+# Margin's page panel on whole points, and a windowless launch covered from its activation (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

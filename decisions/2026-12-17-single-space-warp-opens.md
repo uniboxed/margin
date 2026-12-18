@@ -1,6 +1,4 @@
-# Single-Space: Warp's second open, the shift on its first, and its launch left outside
-
-2026-12-17
+# Single-Space: Warp's second open, the shift on its first, and its launch left outside (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

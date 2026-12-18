@@ -1,6 +1,4 @@
-# The freeze kept under the live cover
-
-2026-12-17
+# The freeze kept under the live cover (`feat/arcadia-library`, 2026-12-17)
 
 Part of 2026-12-17 "live page on screen cover" is withdrawn.
 

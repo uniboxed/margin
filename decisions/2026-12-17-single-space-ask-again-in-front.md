@@ -1,6 +1,4 @@
-# Single-Space: ask a launch into full screen again when another app took the front
-
-2026-12-17
+# Single-Space: ask a launch into full screen again when another app took the front (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

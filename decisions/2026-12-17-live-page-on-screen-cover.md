@@ -1,6 +1,4 @@
-# Margin's live page on the screen's cover, in the freeze's place
-
-2026-12-17
+# Margin's live page on the screen's cover, in the freeze's place (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

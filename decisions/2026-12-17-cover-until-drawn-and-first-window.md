@@ -1,6 +1,4 @@
-# The screen's cover held to the first window, and let go only once Margin's page has drawn
-
-2026-12-17
+# The screen's cover held to the first window, and let go only once Margin's page has drawn (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

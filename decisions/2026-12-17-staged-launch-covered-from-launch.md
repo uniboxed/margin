@@ -1,6 +1,4 @@
-# A staged launch is covered from its launch
-
-2026-12-17
+# A staged launch is covered from its launch (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

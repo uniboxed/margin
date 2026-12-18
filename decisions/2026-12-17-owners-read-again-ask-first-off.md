@@ -1,6 +1,4 @@
-# Both owners read again after an entry; the full-screen ask from Margin's Space first turned off
-
-2026-12-17
+# Both owners read again after an entry; the full-screen ask from Margin's Space first turned off (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

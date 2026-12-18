@@ -1,6 +1,4 @@
-# Fresh documents admitted by the Dock's add-tile, under a cover raised above the transitions
-
-2026-12-17
+# Fresh documents admitted by the Dock's add-tile, under a cover raised above the transitions (`feat/arcadia-library`, 2026-12-17)
 
 ## Why
 

@@ -1,6 +1,4 @@
-# Margin's page panel follows its window's own height on a notched display
-
-2026-12-17
+# Margin's page panel follows its window's own height on a notched display (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 

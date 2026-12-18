@@ -1,6 +1,4 @@
-# A fresh launch's full screen asked from Margin's Space first
-
-2026-12-17
+# A fresh launch's full screen asked from Margin's Space first (`feat/arcadia-library`, 2026-12-17)
 
 ## What happened
 
