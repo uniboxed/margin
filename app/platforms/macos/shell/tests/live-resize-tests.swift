@@ -453,11 +453,41 @@ func liveResizeTests() {
         let after = Array(w.calls[m...])
         check("dead Spaces (27.3): the empty leftovers, not shown, go to the helper in one run and are gone",
               after.contains("sweep \(dead),\(empty)") && w.tiles[dead] == nil && w.tiles[empty] == nil, "\(after)")
-        check("dead Spaces (27.3): one holding a closed window's placeholder tile is left alone (taken over, it stays listed)",
+        check("dead Spaces (27.3): one alone holding a closed window's placeholder tile is left alone (taken over, it stays listed)",
               w.tiles[held] != nil && !after.contains { $0.hasPrefix("sweep") && $0.contains("\(held)") }, "\(after)")
         check("dead Spaces (27.3): no destroy or tile destroy is sent, and the shown one, a live window's and the person's own are kept",
               !after.contains { $0.hasPrefix("destroy") } && w.tiles[alive] != nil && w.tiles[theirs] != nil && w.tiles[shown] != nil
               && !after.contains { $0.hasPrefix("current") }, "\(after)")
+    }
+    // Two or more holding placeholder tiles (decisions/2026-12-18-gather-placeholder-leftovers.md): handed to the helper with
+    // the empty ones, which gathers their tiles into one Space of its own and sweeps the emptied ones: one left.
+    do {
+        let (w, _, _) = world()
+        let empty: UInt64 = 8001, a: UInt64 = 8006, b: UInt64 = 8007, c: UInt64 = 8008
+        w.tiles[empty] = []
+        for (space, tile) in [(a, UInt64(8101)), (b, 8102), (c, 8103)] {
+            w.tiles[space] = [tile]
+            w.tileWindow[tile] = Int(tile) + 90000
+            w.placeholders.insert(tile)
+        }
+        w.tiles[c]?.append(8104)
+        w.tileWindow[8104] = 98104
+        w.placeholders.insert(8104)
+        let again = HostEngine(system: w, marker: nil, pid: 2)
+        again.options.privateRetire = 0
+        again.options.processPlacement = true
+        let (l, restore) = listen()
+        _ = hostRun { await again.sweepAtLaunch(); return true }
+        restore()
+        let gathered = w.gatheredSpaces.first
+        check("dead Spaces (27.3): three holding placeholder tiles go to the helper with the empty one; their tiles gathered into one, the rest gone",
+              w.calls.contains("sweep \(empty),\(a),\(b),\(c)") && [empty, a, b, c].allSatisfy { w.tiles[$0] == nil } &&
+                  gathered.map { w.tiles[$0] == [8101, 8102, 8103, 8104] } == true &&
+                  l.all.contains { $0.contains("3 holding placeholder tiles, 1 now (\(gathered ?? 0))") },
+              "\(w.calls.suffix(4)) \(w.tiles) \(l.all.filter { $0.contains("leftover") })")
+        _ = hostRun { await again.sweepAtLaunch(); return true }
+        check("dead Spaces (27.3): … and that one, alone, left as it is at the next sweep", w.calls.filter { $0.hasPrefix("sweep") }.count == 1 &&
+                  gathered.map { w.tiles[$0] != nil } == true, "\(w.calls.suffix(4))")
     }
     do {
         let (w, _, _) = world()

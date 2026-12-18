@@ -1369,10 +1369,20 @@ final class FakeHostWorld: HostSystem {
         return true
     }
     // (The helper's run: each Space it's given leaves the list, as the window manager removes it when the helper exits.)
+    var gatheredSpaces: [UInt64] = [] // the Spaces the sweep's gathering made
     func sweepSpaces(_ spaces: [UInt64]) async -> Bool {
         calls.append("sweep \(spaces.map(String.init).joined(separator: ","))")
         guard !fail.contains("sweep") else { return false }
-        for space in spaces { tiles[space] = nil; owner[space] = nil }
+        // (The helper's gathering, SpaceSweep.swift: two or more holding placeholder tiles, every one moved into a new
+        // Space of the helper's own, left listed with only them; the emptied ones then swept as the empty ones.)
+        let held = spaces.filter { !(tiles[$0] ?? []).isEmpty }
+        if held.count >= 2 {
+            let gathered = (tiles.keys.max() ?? 9000) + 1
+            tiles[gathered] = held.flatMap { tiles[$0] ?? [] }
+            for space in held { tiles[space] = [] }
+            gatheredSpaces.append(gathered)
+        }
+        for space in spaces where (tiles[space] ?? []).isEmpty { tiles[space] = nil; owner[space] = nil }
         noteListing()
         return true
     }

@@ -11794,24 +11794,34 @@ final class HostEngine {
         // its display (the Desktop isn't switched to), never Margin's own or a host's, never one with a live window.
         if options.processPlacement {
             let ours = Set([marginSpace] + hosts.values.compactMap(\.fullScreenSpace) + Array(ownSpaces))
-            let candidates = unowned.sorted().filter { space in
+            func candidate(_ space: UInt64) -> Bool {
                 !ours.contains(space) && sys.currentSpace(onDisplayOf: space) != space &&
                     !(sys.tiles(of: space) ?? []).contains { liveWindow(sys.tileWindow($0)) }
             }
+            let candidates = unowned.sorted().filter(candidate)
             // (One still holding a closed window's placeholder tile can't be removed: taken over, it stays listed, and
-            // nothing an app sends removes the tile (decisions/2026-12-18-placeholder-tiles.md). Left alone, said once.)
+            // nothing an app sends removes the tile (decisions/2026-12-18-placeholder-tiles.md). Two or more: the
+            // helper gathers their tiles into one Space of its own first, then sweeps the emptied ones with the empty
+            // ones: one leftover is left, holding them all. One alone is left as it is, said once.)
             let held = candidates.filter { !(sys.tiles(of: $0) ?? []).isEmpty }
             let dead = candidates.filter { !held.contains($0) }
+            let gathering = held.count >= 2 ? held : []
             if !held.isEmpty, held != heldLeftovers {
                 heldLeftovers = held
-                Diagnostics.note("host: leftover full-screen Spaces \(when) holding placeholder tiles of closed windows, which macOS keeps until the person logs out: \(held.map(String.init).joined(separator: ", "))")
+                Diagnostics.note("host: leftover full-screen Spaces \(when) holding placeholder tiles of closed windows, which macOS keeps until the person logs out: \(held.map(String.init).joined(separator: ", "))\(gathering.isEmpty ? "" : ": gathered into one")")
             }
-            guard !dead.isEmpty else { return }
-            let ran = await sys.sweepSpaces(dead)
+            let sweep = (dead + gathering).sorted()
+            guard !sweep.isEmpty else { return }
+            let ran = await sys.sweepSpaces(sweep)
             var removed: [UInt64] = []
-            for space in dead where await wait(options.destroyWait, { self.sys.spaceExists(space) == false }) { removed.append(space) }
-            let kept = dead.filter { !removed.contains($0) }
-            Diagnostics.note("host: leftover full-screen Spaces \(when): \(removed.count) of \(dead.count) removed (\(removed.map(String.init).joined(separator: ", ")))\(kept.isEmpty ? "" : "; still listed \(kept.map(String.init).joined(separator: ", "))")\(ran ? "" : " (the sweep didn't finish)")")
+            for space in sweep where await wait(options.destroyWait, { self.sys.spaceExists(space) == false }) { removed.append(space) }
+            let kept = sweep.filter { !removed.contains($0) }
+            Diagnostics.note("host: leftover full-screen Spaces \(when): \(removed.count) of \(sweep.count) removed (\(removed.map(String.init).joined(separator: ", ")))\(kept.isEmpty ? "" : "; still listed \(kept.map(String.init).joined(separator: ", "))")\(ran ? "" : " (the sweep didn't finish)")")
+            if !gathering.isEmpty {
+                let left = (sys.unownedFullScreenSpaces() ?? []).filter { candidate($0) && !(sys.tiles(of: $0) ?? []).isEmpty }.sorted()
+                heldLeftovers = left
+                Diagnostics.note("host: leftover full-screen Spaces \(when): \(gathering.count) holding placeholder tiles, \(left.count) now (\(left.map(String.init).joined(separator: ", ")))")
+            }
             return
         }
         let ours = Set([marginSpace] + hosts.values.compactMap(\.fullScreenSpace) + Array(ownSpaces))

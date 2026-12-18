@@ -106,6 +106,17 @@ struct GroupCalls {
         return true
     }
 
+    // A tile (a leftover's placeholder: SpaceSweep.swift) moved into `space`, one of this process's own, at `index`
+    // (its layout's end). Its limit raised first (`capacity`).
+    func gather(_ tile: UInt64, into space: UInt64, at index: Int) -> Bool {
+        let cid = connection()
+        guard cid != 0, tile != 0, space != 0, tile != space, index >= 1,
+              let batch = create(cid)?.takeRetainedValue() else { return false }
+        move(batch, tile, space, UInt64(index))
+        commit(batch, 0)
+        return true
+    }
+
     // Keep one of our own windows in the incoming Space until the move
     // is confirmed. AppKit can then retire the Space by closing that window.
     func companion(shell: Int, joining source: UInt64?) -> NSWindow? {

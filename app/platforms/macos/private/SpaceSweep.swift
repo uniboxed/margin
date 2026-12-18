@@ -11,15 +11,23 @@
 // Only a Space that is still listed, full screen, owned by nobody, not the one shown on its display, and holding no
 // window of a running app is touched, read twice at least `settle` apart and once more just before the move. A Space
 // another app is entering full screen into gets its owner within milliseconds; one Margin holds is never unowned.
+//
+// A leftover that still holds a closed window's placeholder tile can't be removed (decisions/2026-12-18-placeholder-
+// tiles.md): taken over, it stays listed. But a placeholder can be moved out of it into a Space of the mover's own
+// (measured 2026-12-18: two leftovers emptied that way, then swept). So two or more of those on one display are
+// gathered first (`gather`): a companion of the helper's own makes a Space, every placeholder tile is moved into it,
+// and the emptied leftovers are taken over as the empty ones are. The companion's own tile goes as the helper exits, and
+// that one Space is left holding only the placeholders: one leftover in Mission Control, however many there were.
 import AppKit
 
 enum SpaceSweep {
     static let flag = "--sweep-full-screen-spaces"
     static let limit = 8 // Spaces per run
+    static let tileLimit = 16 // placeholder tiles gathered per run
     static let settle: TimeInterval = 1 // between the first read and the move
     static let stepWait: TimeInterval = 4 // each window or tile change
-    static let watchdog: TimeInterval = 15 // the helper's own limit
-    static let runWait: TimeInterval = 20 // Margin's wait for the helper (then a SIGTERM)
+    static let watchdog: TimeInterval = 25 // the helper's own limit
+    static let runWait: TimeInterval = 30 // Margin's wait for the helper (then a SIGTERM)
 
     // One full-screen Space as the managed displays list it.
     struct Row: Equatable {
@@ -83,13 +91,58 @@ enum SpaceSweep {
         func read() -> [Row] { sky.managedDisplaySpaces().map(rows) ?? [] }
         func row(_ id: UInt64) -> Row? { read().first { $0.id == id } }
         let started = Date()
-        var taken: [UInt64] = []
+        // (Its gathering companions stay open until it exits: their tiles go with it.)
+        let gatherers = gather(ids, calls: calls, row: row, read: read, since: started)
+        defer { withExtendedLifetime(gatherers) {} }
+        var taken: [UInt64] = [], held: [UInt64] = []
         for id in ids {
-            guard leftover(row(id), live: live) else { continue }
+            guard let r = row(id), leftover(r, live: live) else { continue }
+            // (Still holding a placeholder: one alone on its display, or one the gathering didn't empty. Left listed.)
+            guard r.tiles.isEmpty else { held.append(id); continue }
             if take(id, calls: calls, row: row, read: read, since: started) { taken.append(id) }
         }
-        Diagnostics.note("space sweep: \(taken.count) of \(ids.count) taken over (\(taken.map(String.init).joined(separator: ", "))), exiting")
-        return taken.count == ids.count
+        Diagnostics.note("space sweep: \(taken.count) of \(ids.count) taken over (\(taken.map(String.init).joined(separator: ", ")))\(held.isEmpty ? "" : ", \(held.map(String.init).joined(separator: ", ")) still holding placeholders"), exiting")
+        return taken.count + held.count == ids.count
+    }
+
+    // Leftovers holding placeholder tiles, two or more on a display: every tile moved into one Space of a companion of
+    // the helper's own (`tileLimit` at most). The companions, to keep open until the helper exits.
+    private static func gather(_ ids: [UInt64], calls: GroupCalls, row: (UInt64) -> Row?, read: () -> [Row], since: Date) -> [NSWindow] {
+        let held = ids.compactMap(row).filter { leftover($0, live: live) && !$0.tiles.isEmpty }
+        var companions: [NSWindow] = []
+        var moved = 0
+        for (display, rows) in Dictionary(grouping: held, by: \.display).sorted(by: { $0.key < $1.key }) where rows.count >= 2 {
+            guard moved < tileLimit, let screen = screen(display), let first = calls.companion(on: screen, joining: nil) else { continue }
+            companions.append(first)
+            var own: Row?
+            guard wait(stepWait, { own = read().first { $0.windows == [first.windowNumber] }; return own != nil }), let g = own else {
+                Diagnostics.note("space sweep: no Space of its own on display \(display) to gather into")
+                continue
+            }
+            // (Read again, at least `settle` after the first read, before the first move.)
+            let left = settle - Date().timeIntervalSince(since)
+            if left > 0 { RunLoop.main.run(until: Date().addingTimeInterval(left)) }
+            var from: [UInt64] = []
+            var here = 0
+            gathering: for r in rows.sorted(by: { $0.id < $1.id }) {
+                for tile in r.tiles {
+                    guard moved < tileLimit else { break gathering }
+                    guard leftover(row(r.id), live: live), row(r.id)?.tiles.contains(tile) == true,
+                          let now = row(g.id), now.windows.first == first.windowNumber else { continue gathering }
+                    let n = now.tiles.count
+                    guard calls.capacity(n + 1, space: g.id), calls.gather(tile, into: g.id, at: n),
+                          wait(stepWait, { row(g.id)?.tiles.contains(tile) == true && row(r.id)?.tiles.contains(tile) == false }) else {
+                        Diagnostics.note("space sweep: tile \(tile) of \(r.id) not moved into \(g.id)")
+                        break gathering
+                    }
+                    moved += 1
+                    here += 1
+                    if from.last != r.id { from.append(r.id) }
+                }
+            }
+            Diagnostics.note("space sweep: \(here) placeholder tile\(here == 1 ? "" : "s") of \(from.map(String.init).joined(separator: ", ")) gathered into \(g.id)")
+        }
+        return companions
     }
 
     // A window a running app owns (the window server's own placeholder, or no owner: none).
