@@ -157,6 +157,9 @@ protocol HostedEngine: AnyObject {
     // started again with Margin's hosting arguments.
     func safariRun() -> HostSafariRun?
     func restartSafari(pid: pid_t) async -> HostSafariRestart
+    // The browser started hidden with no Dock icon behind Margin's window (margin-core session/start.rs
+    // `start_browser_behind`): nil, not started (why said).
+    func startBehind(bundleId: String) async -> (app: HostApp?, why: String)
 }
 extension HostedEngine {
     func groupAlreadyFront(_ id: HostID, shell: Int) -> Bool { false }
@@ -291,6 +294,7 @@ extension HostedEngine {
     // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
     func safariRun() -> HostSafariRun? { nil }
     func restartSafari(pid: pid_t) async -> HostSafariRestart { .notRestarted("no engine to restart it") }
+    func startBehind(bundleId: String) async -> (app: HostApp?, why: String) { (nil, "no engine to start it") }
 }
 
 extension HostEngine: HostedEngine {}
@@ -892,6 +896,13 @@ final class HostedSession {
                     case .restarted(let now): self.drive(self.core.answer(id, ["restarted": true, "pid": Int(now)]))
                     case .notRestarted(let why): self.drive(self.core.answer(id, ["restarted": false, "why": why]))
                     }
+                }
+            case "start":
+                // (The browser started behind Margin's window at its start: margin-core session/start.rs.)
+                let bundle = args["bundle"] as? String ?? safariIdentifier
+                startNow {
+                    let (app, why) = await self.engine.startBehind(bundleId: bundle)
+                    self.drive(self.core.answer(id, app != nil ? ["started": true, "pid": Int(app!.pid)] : ["started": false, "why": why]))
                 }
             default:
                 drive(core.answer(id, ["error": "not an engine operation"]))

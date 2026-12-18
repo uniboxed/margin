@@ -154,6 +154,7 @@ final class LateHostEngine: HostedEngine {
     func showsAlone(_ id: HostID) -> Bool { resolve()?.showsAlone(id) ?? true }
     func safariRun() -> HostSafariRun? { resolve()?.safariRun() }
     func restartSafari(pid: pid_t) async -> HostSafariRestart { await resolve()?.restartSafari(pid: pid) ?? .notRestarted("the host engine is off") }
+    func startBehind(bundleId: String) async -> (app: HostApp?, why: String) { await resolve()?.startBehind(bundleId: bundleId) ?? (nil, "the host engine is off") }
     func liveFollowers() -> (follow: Int, visible: Int) { resolve()?.liveFollowers() ?? (0, 0) }
     var knownAppMinimums: [String: CGSize] { resolve()?.knownAppMinimums ?? [:] }
     func toolbarsRest(_ ids: [HostID]) async -> String? { await resolve()?.toolbarsRest(ids) }

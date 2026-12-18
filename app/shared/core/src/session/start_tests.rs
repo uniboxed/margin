@@ -617,7 +617,6 @@ fn the_browser_made_ready_its_four_steps() {
     );
     // Not possible out of sight, no window in time, not started: not prepared, said, over.
     for (why, out_of_sight, full, started) in [
-        ("the early full screen isn't available, so it can't be made ready out of sight", false, true, true),
         ("no Margin window in full screen with its page area within 0 s", true, false, true),
         ("com.apple.Safari couldn't be started with no Dock icon", true, true, false),
     ] {
@@ -642,6 +641,36 @@ fn the_browser_made_ready_its_four_steps() {
         pump(&s, &world, prepare(&s, Value::Null), 10, &mut usual) == [Command::Reply { to: 3, value: Value::Null }]
     );
     assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+}
+
+#[test]
+fn on_macos_27_the_browser_is_only_started_behind_margins_window() {
+    // (Nothing can be made ready out of sight: Safari started hidden once Margin's window is in full screen and nothing
+    // is being resumed or opened, no profile woken, no window asked; its first web item then only asks a window.)
+    let (s, world, lib) = session();
+    put(&lib, "spaces", "s1", json!({ "name": "Home", "order": 0, "profile": "" }));
+    let seen = pump(&s, &world, prepare(&s, json!(" Safari ")), 10, &mut usual);
+    assert_eq!(kinds(&seen), ["engine start", "reply"]);
+    let Command::Engine { args, .. } = &seen[0] else { panic!() };
+    assert_eq!(Value::Object(args.clone()), json!({ "bundle": "com.apple.Safari" }));
+    assert_eq!(s.done(), ["browser started behind Margin's window, hidden with no Dock icon, 0 ms into the start"]);
+    assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+    // Not started (the engine's word), or no Margin window in full screen in time: said, over, nothing else asked.
+    for (why, full) in [("Safari runs already", true), ("no Margin window in full screen within 0 s", false)] {
+        let (s, world, _) = session();
+        input(&s, json!({ "type": "options", "options": { "prepareWindowWait": 0.1 } }));
+        if !full {
+            world.not_full_screen.borrow_mut().push(1);
+        }
+        let mut answers = |c: &Command| match c {
+            Command::Engine { op, .. } if op == "start" => json!({ "started": false, "why": "Safari runs already" }),
+            c => usual(c),
+        };
+        let seen = pump(&s, &world, prepare(&s, Value::Null), 10, &mut answers);
+        assert_eq!(s.done(), [format!("browser not started behind Margin's window: {why}")]);
+        assert_eq!(kinds(&seen), if full { vec!["engine start", "reply"] } else { vec!["reply"] });
+        assert_eq!(s.core().read(|st| st.start.startup), Startup::Done);
+    }
 }
 
 #[test]

@@ -617,11 +617,21 @@ func preparedBrowserTests(_ library: Library) {
         hostRun { await r.engine.quitAll() }
     }
     do {
-        // Never prepared from macOS 27 (nothing can be made ready out of sight there): nothing started, said.
+        // From macOS 27 nothing can be made ready out of sight: Safari only started behind Margin's window, hidden with no
+        // Dock icon, no window asked of it, nothing hosted; its first web item takes that launch (`enteringSafari`).
         let r = rig()
         let lines = prepare(r)
-        check("prepared: not prepared (no early full screen): nothing started, said", r.w.calls.isEmpty && r.engine.hosts.isEmpty
-              && lines.contains { $0.contains("browser not prepared") && $0.contains("out of sight") }, "\(r.w.calls) \(lines.filter { $0.contains("prepared") })")
+        let started = r.w.running(bundleId: "com.apple.Safari").first?.pid
+        check("prepared: from macOS 27 Safari only started behind Margin's window, hidden, no window asked",
+              r.w.calls == ["launch com.apple.Safari"] && r.engine.hosts.isEmpty && started.map { r.w.hidden.contains($0) } == true
+              && started.flatMap { r.w.apps[$0]?.policy } == .accessory && r.engine.launchedPid(bundleId: safariIdentifier) == started
+              && !r.links.types().contains("newWindow")
+              && lines.contains { $0.contains("browser started behind Margin's window") }, "\(r.w.calls) \(lines.filter { $0.contains("browser") })")
+        // Run again with Safari running: never a second one, said.
+        let again = prepare(r)
+        check("prepared: Safari running already: not started again, said", r.w.calls == ["launch com.apple.Safari"]
+              && again.contains { $0.contains("browser not started behind Margin's window: Safari runs already") }, "\(again.filter { $0.contains("browser") })")
+        hostRun { await r.engine.quitAll() }
     }
     // ---- a profile with no window, woken through Safari's menu for a web item's first show (2026-11-17 14:05) ----
     func wakeRig() -> (Rig, () -> Int?) {

@@ -597,7 +597,7 @@ impl Core {
             return skip("Safari was opened outside Margin (asked about at its first show)".into());
         }
         if !self.ports.prepares_out_of_sight() {
-            return skip("the early full screen isn't available, so it can't be made ready out of sight".into());
+            return self.start_browser_behind(bundle, started).await;
         }
         // 1. the browser started at once, beside Margin's own window going full screen, not after it.
         let mut starting = self
@@ -659,6 +659,47 @@ impl Core {
         // 4. its window made ready out of sight, one at a time with the person's requests.
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move { c.prepare_window(w, p, started).await });
+    }
+
+    /// macOS 27: no window can be made ready out of sight (no private Space to park one in), so the browser is only
+    /// started, hidden with no Dock icon, behind Margin's window: its first web item then asks a window of a running
+    /// Safari whose copies have linked (~1 s), not of one still starting (~4–5 s: the real Mac 2026-12-18 14:56, its
+    /// first web tab after an app). Started once Margin's window is in full screen and the item it shows again is in
+    /// place (nothing being resumed or opened), so that item's launch and placing aren't slowed. A web item shown again
+    /// starts it itself (the entry's start, HostedSession `startSafariDuringEntry`): nothing here then. Its restored
+    /// windows are closed by the poll's sweep, as for any Safari Margin starts (SafariWaker `sweep`).
+    async fn start_browser_behind(&self, bundle: &str, started: f64) {
+        let skip = |why: String| {
+            self.note(format!("browser not started behind Margin's window: {why}"));
+            self.preparation_over();
+        };
+        let wait = self.options.borrow().prepare_window_wait;
+        let up = || self.ports.window(None).is_some_and(|w| self.ports.window_full_screen(w));
+        let Some(w) = (if self.wait(wait, up).await { self.ports.window(None) } else { None }) else {
+            return skip(format!("no Margin window in full screen within {} s", whole(wait)));
+        };
+        let last = if self.options.borrow().resumes_last { self.last_item_of(w) } else { None };
+        if matches!(&last, Some((_, Target::Web { .. }, _))) {
+            return skip("its item shown again is a web item: Safari started by its show".into());
+        }
+        let settled = || self.read(|s| s.resuming.is_none()) && self.hosting().is_none();
+        if !self.wait(wait, settled).await {
+            return skip(format!("its item shown again still opening after {} s", whole(wait)));
+        }
+        let answer = self
+            .exec
+            .command(super::Command::Engine { op: "start".into(), args: super::object(json!({ "bundle": bundle })) })
+            .await;
+        if json::flag(answer.get("started")) == Some(true) {
+            let ms = ((self.ports.now() - started) * 1000.0).round() as i64;
+            self.note(format!(
+                "browser started behind Margin's window, hidden with no Dock icon, {ms} ms into the start"
+            ));
+        } else {
+            let why = answer.get("why").and_then(Value::as_str).unwrap_or("not started");
+            self.note(format!("browser not started behind Margin's window: {why}"));
+        }
+        self.preparation_over();
     }
 
     /// A profile's main window made (a show's, hosting.rs `request_window`): the start's preparation of it, left for

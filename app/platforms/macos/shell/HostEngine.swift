@@ -1017,6 +1017,27 @@ final class HostEngine {
         }
     }
 
+    // Safari started hidden with no Dock icon behind Margin's window at its start, an app (or nothing) shown again
+    // (margin-core session/start.rs `start_browser_behind`): its first web item then asks a window of a running Safari
+    // whose copies have linked. Taken by that item's open as the entry's start is (`enteringSafari`: unhidden, Margin's
+    // launch); its restored windows closed by the poll's sweep. Never when any Safari runs (the person's included), keys
+    // are held (an app reads them as it starts), Margin quits, the screen is away, or a launch is pending already.
+    func startBehind(bundleId: String) async -> (app: HostApp?, why: String) {
+        await serial(planned: true) { () -> (app: HostApp?, why: String) in
+            guard bundleId == self.options.safariBundle, bundleId == safariIdentifier else { return (nil, "not Safari") }
+            guard !self.quitting else { return (nil, "Margin quits") }
+            guard self.sys.running(bundleId: bundleId).isEmpty else { return (nil, "Safari runs already") }
+            guard self.enteringSafari == nil else { return (nil, "a start of Safari's is pending already") }
+            guard self.sys.heldModifierKeys().isEmpty else { return (nil, "keys are held") }
+            guard !self.sys.screenAway() else { return (nil, "the screen is away") }
+            let ready = await self.makeReady(nil, bundle: bundleId, wanted: { !self.quitting }, hidden: true)
+            guard case .launched(let app) = ready.outcome else { return (nil, "Safari didn't start") }
+            self.enteringSafari = app
+            Diagnostics.note("host: Safari started behind Margin's window, hidden with no Dock icon (pid \(app.pid))")
+            return (app, "")
+        }
+    }
+
     // A cancelled resume must not leave a second, idle browser. Only the
     // exact, unclaimed launch is ours to release. Never quit a replacement.
     func releaseUnusedStart(_ app: HostApp) async {
@@ -3553,7 +3574,7 @@ final class HostEngine {
             if case .safariWindow = target, let pending = enteringSafari, pending.identifies(first) {
                 enteringSafari = nil
                 startedNow = true
-                times.append("launch during full-screen entry")
+                times.append("launched before its window was asked (at Margin's start)")
                 if sys.isHidden(pid: first.pid) == true { _ = sys.unhide(pid: first.pid) }
             }
         case .failed(.superseded):
@@ -9238,6 +9259,7 @@ final class HostEngine {
         }
         exited(pid)
         let late = lateQuits.removeValue(forKey: pid)
+        if !runs, enteringSafari?.pid == pid { enteringSafari = nil } // (a Safari started ahead, gone before its window was asked)
         if actives.kept[pid] != nil || actives.touched[pid] != nil { actives.gone(pid); onKeptActive?(Set(actives.kept.keys)) }
         let gone = hosts.values.filter { $0.pid == pid }
         // (A host whose close goes on in the background: its own run finishes it.)
