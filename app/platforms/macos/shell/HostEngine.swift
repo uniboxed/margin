@@ -5434,6 +5434,20 @@ final class HostEngine {
             // Space. Under the screen's cover then, held by its move: `placeProcess`.)
             // (And as its Margin window closes, `releaseGroupNow`: its parked apps not the active one, as at the quit.)
             let away = !quitting && sys.currentSpace(onDisplayOf: d.space) != d.space
+            if away, memberIntact(d, host), let now = sys.currentSpace(onDisplayOf: d.space) {
+                // (Its Space made the one shown first, and settled, before its app's activation and its exit: an exit asked
+                // as the activation's own switch there was still under way left its window in no Space, the real Mac
+                // 2026-12-18 17:34:29.)
+                let sent = sys.spaceType(now) == ManagedSpace.desktopType ? sys.setCurrentSpace(d.space, from: now, launchDesktop: now)
+                    : sys.makeCurrent(d.space, hiding: now) || sys.setCurrentSpace(d.space, from: now, launchDesktop: nil)
+                var still = 0
+                let there = sent ? await wait(options.fullScreenWait, every: options.memberEvery) {
+                    still = self.sys.currentSpace(onDisplayOf: d.space) == d.space ? still + 1 : 0
+                    return Double(still) * self.options.memberEvery >= 0.3
+                } : false
+                Diagnostics.note("host: \(host.id): the last in Margin's Space \(d.space), not the Space shown (\(now)): made current for its exit\(there ? "" : sent ? " (not seen)" : " (not asked)")")
+                guard there, memberIntact(d, host) else { return false }
+            }
             if quitting || away || releasing, memberIntact(d, host), (sys.frontProcess() ?? sys.frontApp()) != host.pid {
                 let made = await sys.activate(pid: host.pid, window: d.document, focus: nil) { self.memberIntact(d, host) }
                 let when = quitting ? "at its quit" : away ? "\(d.space), not the Space shown" : "as its Margin window closes"

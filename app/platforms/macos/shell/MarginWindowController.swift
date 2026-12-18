@@ -2432,7 +2432,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Not hosting, a window whose Space holds members of its own (parked apps of its group: HostEngine
     // `releaseGroup`) is held too, while they're given back: `closeHold` the extra time it may take.
     private(set) var closeHeld = false
+    // On the Space shown as its close began (its Space can be gone by the time it closes): `MarginWindows.closed`.
+    private(set) var closedWhereLooked = false
     func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if !closeHeld { closedWhereLooked = window.isOnActiveSpace }
         let extra = owner?.closeHold?(self)
         guard hosting || extra != nil, let hold = owner?.onClosing else { return true }
         if closeHeld { return false } // (pressed again while held: it closes once that's done)
@@ -2460,7 +2463,15 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             push(#"{"type":"command","name":"close-selection"}"#)
         case .source(let type): ask(type, [:])
         case .newWindow: _ = owner?.openNew(from: self)
+        case .closeWindow: closeByPerson()
         }
+    }
+
+    // Closed as its close button closes it: held while what it hosts is parked and its Space's apps given back
+    // (`windowShouldClose`), closed at once with nothing to hold.
+    func closeByPerson() {
+        Diagnostics.note("Margin's window \(id): Close Window")
+        if windowShouldClose(window) { window.close() }
     }
 
     // ---- the page ----
@@ -3335,6 +3346,11 @@ final class MarginWindows {
     func perform(_ action: MarginMenuAction) {
         if holdsMenu() { return Diagnostics.note("Margin's menu: \(action.rawValue) not now, the start screen is up") }
         if action == .newWindow { openNew(); return }
+        // (The one on the Space shown: never a window the person isn't looking at, the last key one in another Space.)
+        if action == .closeWindow, let shown = controllers.first(where: { $0.window.isOnActiveSpace && $0.window.isVisible }) {
+            shown.run(action)
+            return
+        }
         front?.run(action)
         front?.menuItemRan()
     }
@@ -3352,6 +3368,7 @@ final class MarginWindows {
     }
 
     func closed(_ controller: MarginWindowController) {
+        let looked = !closingAll && !options.harness && (controller.closedWhereLooked || controller.window.isOnActiveSpace)
         controllers.removeAll { $0 === controller }
         if lastKey === controller { lastKey = nil }
         controller.teardown() // (closing already)
@@ -3359,6 +3376,17 @@ final class MarginWindows {
         Diagnostics.note("Margin's window \(controller.id) closed (\(controllers.count) open; Margin keeps running)")
         onClosed?(controller.id, closingAll)
         paneSceneChanged()
+        // (Closed where the person was looking: another Margin window shown, its Space made current once macOS has taken
+        // the closed one's down, never the Desktop macOS falls back to; the real Mac 2026-12-18 18:05:17.)
+        guard looked, let next = lastKey ?? controllers.last else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self, weak next] in
+            guard let self, let next, !next.isClosed, !self.controllers.contains(where: { $0.window.isOnActiveSpace }) else { return }
+            let space = self.showSpace(next.window.windowNumber)
+            let front = self.takeFront(next.window.windowNumber)
+            if !front { NSApp.activate(ignoringOtherApps: true) }
+            next.window.makeKeyAndOrderFront(nil)
+            Diagnostics.note("Margin's window \(next.id) shown after window \(controller.id) closed (its Space \(space ? "made current" : "not made current"))")
+        }
     }
 
     // The screen held still by a freeze, or shown again (the host system's, from its freezer): each window's theme cover

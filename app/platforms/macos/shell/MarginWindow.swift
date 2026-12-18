@@ -267,7 +267,7 @@ enum MarginWindowGeometry {
 // ---- Margin's menu bar ----
 
 enum MarginMenuAction: String, CaseIterable {
-    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", toggleSidebar = "toggle-sidebar"
+    case newTab = "new-tab", newWindow = "new-window", closeTab = "close-tab", closeWindow = "close-window", toggleSidebar = "toggle-sidebar"
 }
 
 // What each of Margin's own items does: a word to the window's page, a request of its source, or a window.
@@ -275,6 +275,7 @@ enum MarginWindowEffect: Equatable {
     case page(String) // JSON pushed into the page (marginApp.receive)
     case source(String) // asked of the window's source (MarginWindowSource.perform), for the window
     case newWindow
+    case closeWindow // the window closed as its close button closes it (MarginWindowController `closeByPerson`)
 }
 
 extension MarginMenuAction {
@@ -284,6 +285,7 @@ extension MarginMenuAction {
         case .toggleSidebar: return .page(#"{"type":"command","name":"toggle-sidebar"}"#)
         case .closeTab: return .source("closeTab")
         case .newWindow: return .newWindow
+        case .closeWindow: return .closeWindow
         }
     }
 }
@@ -342,7 +344,8 @@ enum MarginMenu {
             own("New Window", .newWindow, "n"),
             .separator(),
             own("Close Tab", .closeTab, "w"),
-            item("Close Window", #selector(NSWindow.performClose(_:)), "w", [.command, .shift]),
+            // (Margin's own: AppKit's performClose found no window to send it to in full screen, the item never enabled.)
+            own("Close Window", .closeWindow, "w", [.command, .shift]),
         ])
         _ = menu("Edit", [
             item("Undo", Selector(("undo:")), "z"),

@@ -37,6 +37,11 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
   - Now the same is done whenever that Space isn't the one shown, and as a closing window gives its apps back.
   - A move from another window's Space runs under the screen's cover until it's placed. The Space switch the app's activation makes is out of sight, and the destination window's Space is made current again after.
   - The test world now models the failure (`inactiveExitLost`): an exit while its app isn't active leaves its window in no Space. The new test fails with the fix taken out, its window in no Space as on the real Mac.
+  - Activation alone wasn't enough: the real Mac at 17:34:29 still lost the window. The exit had been asked while the activation's own switch to that Space was still under way. Now that Space is made current and settled (0.3 s) first, then the app is activated, then the exit is asked. Placed at 17:39:43 and every run after.
+  - That momentary switch made the first window key, and its "brought in front" took the item back the moment the move was over (17:39:44: Music moved straight back). The core's `focused` now ignores a window brought in front while another window is being shown that same item (`requested`). The person's own return, once that show is over, takes it back as before. Real runs: window 1 → 2 → 1 → 2, each move about 2 s under the cover.
+- **Closing a window.**
+  - Close Window (⇧⌘W with Margin in front) was AppKit's `performClose`. In full screen it found no window, so it was never enabled. It's now Margin's own item, for the Margin window on the Space shown.
+  - Once a window the person was looking at closes, another Margin window's Space is made current, never the Desktop macOS falls back to. That window takes its item back from the Desktop the closed window's apps were given to (real run, 18:12:16: two apps given back in 1.6 s, the first window shown, TextEdit in it 0.8 s later).
   - The core's elsewhere card (`elsewhere.rs`) takes the item back when its window is in front again.
   - A direct tile move from one window's Space into another's was not tried: no read of it on macOS 27.3 yet.
 
@@ -46,6 +51,8 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
   - Three Margin windows: an app moves from the first window to the second and the third. The third gets an app of its own. The app goes back to the first window; each window's Space keeps only its own members. Margin's quit gives every member of every group back.
   - The first window's only app asked of the second, the person on the second's Space, its app not active: made active for its exit, then placed in the second's Space, the first's Space as it was.
   - A Margin window closed while another hosts: its two apps go out of its Space to their Desktop, hidden, never asked to quit. The first window's member is kept. One of them, shown in the first window afterwards, joins that window's group.
+- `start_tests.rs`: a window brought in front while another is being shown its item takes nothing back; once that's over, it does.
+- `margin-window-tests.swift`: ⇧⌘W is Margin's own Close Window.
 - `keys_tests.rs`:
   - ⌘N's answer names the window hosting.
   - With another Margin window on the Space shown, the palette and ⌘N go to that one.
@@ -56,4 +63,7 @@ Tirth, after per-window groups (`2026-12-18-group-per-window.md`):
 - An app still launching for one window when the person goes to another Margin window (⌘N right after Margin opens: the real Mac, 17:13:00) can't join its window's group, its Space not current.
   - It fails as before: that window's launcher, the app's window left on its Desktop.
   - Picked again, it's taken in from there ("retrying the same launch after a failed placement": placed in 1.1 s at 17:13:19).
+- A hosted app's own ⇧⌘W still does nothing (it would take its window out of Margin). Close Window needs Margin in front (a click in Margin's page area, or Margin's menu).
+- An app given back as its window closes is sometimes not hidden on its Desktop (TextEdit, 18:12:16: "not hidden on its Desktop"). It was taken back into the first window at once there. Another window's item shown there instead would leave it in sight on the Desktop.
+- Calculator and other apps that can't go full screen fail in window mode ("process placement did not reach Space"), as at 13:27:33 with a single window: not from this change.
 - One Margin window still hosts at a time. A window whose item another window took shows its card until it's in front again.

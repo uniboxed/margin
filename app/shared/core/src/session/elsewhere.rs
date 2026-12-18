@@ -107,6 +107,19 @@ impl Core {
             return;
         }
         let Some(w) = self.ports.window(Some(window)) else { return };
+        // (In front by Margin's own doing: another window's show of this very item, under way, took its app out of this
+        // window's Space, made current for its exit. Taken back then, the app moved back at once, the real Mac 2026-12-18
+        // 17:39:44. The person's own return here, once that show is over, takes it back.)
+        if let Some(other) = self
+            .ports
+            .window_ids()
+            .into_iter()
+            .find(|o| *o != window && self.requested_in(*o).as_deref() == Some(item.as_str()))
+        {
+            return self.note(format!(
+                "Margin's window {window} in front while window {other} is being shown its item {item}: left there"
+            ));
+        }
         if self.item_value(&item).is_none() {
             self.set_elsewhere_item(window, None);
             return self.ports.set_elsewhere(w, None, None, None);

@@ -280,7 +280,8 @@ func marginWindowTests() {
           && bar.items[0].submenu?.items.last?.keyEquivalent == "q")
     check("hosted: Edit's keys for the UI's fields (copy, paste, select all)",
           [#selector(NSText.copy(_:)), #selector(NSText.paste(_:)), #selector(NSText.cut(_:)), #selector(NSText.selectAll(_:))].allSatisfy { sel in items.contains { $0.action == sel } })
-    check("hosted: ⌘W closes the tab, ⇧⌘W the window", items.contains { $0.action == #selector(NSWindow.performClose(_:)) && $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == [.command, .shift] })
+    check("hosted: ⌘W closes the tab, ⇧⌘W the window (Margin's own item)", MarginMenu.item(.closeWindow, in: bar).map { $0.keyEquivalent == "w" && $0.keyEquivalentModifierMask == [.command, .shift] } == true
+          && MarginMenuAction.closeWindow.effect == .closeWindow)
     for action in MarginMenuAction.allCases {
         guard let item = MarginMenu.item(action, in: bar), let selector = item.action, let to = item.target as? MarginMenuTarget, to === target else { check("hosted: an item for \(action), to Margin's target", false); continue }
         _ = to.perform(selector, with: item) // as AppKit sends a chosen item's action to its target

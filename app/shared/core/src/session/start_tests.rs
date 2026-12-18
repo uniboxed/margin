@@ -330,6 +330,28 @@ fn a_window_in_front_takes_its_item_back() {
     assert!(pump(&s, &world, out, 10, &mut usual).is_empty());
 }
 
+/// A Margin window in front by Margin's own doing while another window is being shown its item (that show took the
+/// app out of this window's Space, made current for the app's exit): it takes nothing back (the real Mac 2026-12-18
+/// 17:39:44: Music moved back at once). Once that show is over, the person's return takes it back.
+#[test]
+fn a_window_in_front_while_its_item_moves_takes_nothing_back() {
+    for (moving, back) in [(true, false), (false, true)] {
+        let (s, world, lib) = session();
+        world.windows.borrow_mut().push(2);
+        put(&lib, "tabs", "a", json!({ "target": { "kind": "app", "bundleId": "com.a", "name": "A" } }));
+        set(&s, json!({ "elsewhere": { "put": [[1, "a"]] } }));
+        if moving {
+            set(&s, json!({ "requested": { "put": [[2, "a"]] }, "hostingWindow": { "put": [[2]] } }));
+        }
+        acts(&world);
+        let out = input(&s, json!({ "type": "windowFocused", "window": 1 }));
+        let ran = kinds(&pump(&s, &world, out, 10, &mut usual));
+        assert_eq!(s.core().requested_in(1), None, "moving {moving}");
+        assert_eq!(s.core().shown_in(1).is_some(), back, "moving {moving}: {ran:?}");
+        assert_eq!(s.core().elsewhere_in(1).is_some(), !back, "its card kept while it moves");
+    }
+}
+
 #[test]
 fn a_window_closing_while_it_hosts_parks_first_then_closes() {
     let (s, world, _) = session();
