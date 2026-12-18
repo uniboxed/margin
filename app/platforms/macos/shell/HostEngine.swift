@@ -4781,9 +4781,21 @@ final class HostEngine {
               await accountedWindows(host.pid, known: [d.document]),
               host.outsideOpens == 0, !asking(host), ownsWindow(host), verifiedPair(d, host),
               !sys.screenAway(), group.ready(), !quitAsked.contains(host.pid) else { return false }
+        let before = Set((sys.serverWindows(pid: host.pid) ?? []).map(\.number))
+        let asked = sys.now()
         askQuit(host.pid, bundle: launch.bundleId)
+        // (Its app may answer with a question instead (unsaved work: TextEdit's "keep this new document?", the real Mac
+        // 2026-12-18 06:31:13): up in this Space, which stays its own as Margin goes, where the person is. Nothing to wait
+        // for then: the person answers it once Margin is gone, so Margin's quit is never held `quitWait` for it.)
+        var question = false
         let left = await wait(options.quitWait, every: options.lookEvery) {
-            !self.sys.processRuns(pid: host.pid) && self.sys.tiles(of: d.space) == [d.base] && group.ownsShell()
+            if !self.sys.processRuns(pid: host.pid) { return self.sys.tiles(of: d.space) == [d.base] && group.ownsShell() }
+            question = self.asking(host) || self.questionSince(host, before: before)
+            return question
+        }
+        if question {
+            Diagnostics.note("host: \(host.id): its app answered Margin's quit with a question \(ms(since: asked)) ms after it was asked: left in its full-screen Space with it, where the person is")
+            return true
         }
         guard left else {
             Diagnostics.warn("host: final guest still present after quit request")
@@ -7768,12 +7780,24 @@ final class HostEngine {
         var revealedHere = false
         var released = false
         var askingNow = false
+        // (Its app asked to quit by this row's close with its window still open: when, and its app's windows then. Its
+        // answer is watched from then (core host/close.rs `watches_answer`): a window of its app's made since is the
+        // question it answered with.)
+        var quitAskedAt: Double?
+        var windowsAtAsk: Set<Int> = []
         closing: while true {
             // (Margin quits meanwhile: a revealed window and its app left alone, never pressed or asked to quit again.)
             if revealedHere, quitting {
                 core.closeEnd(run)
                 revealedWindows[host.window]?.closing = false
                 Diagnostics.note("host: \(id): Margin quits while its revealed window is up: left to the person, its app not asked to quit")
+                break closing
+            }
+            // (...or while its app's answer to this close's quit is watched: the watch over, its app asked already; a
+            // question it puts up is on its Desktop, where the person lands as Margin's Space goes.)
+            if quitAskedAt != nil, quitting {
+                core.closeEnd(run)
+                step("watched")
                 break closing
             }
             let sharesApp = hosts.values.contains { $0 !== host && $0.pid == host.pid }
@@ -7786,6 +7810,7 @@ final class HostEngine {
             // (A row's close: whether its app asks something read at each step, Accessibility's word too: what the observed
             // model can't see, a sheet or an alert as macOS 27 draws it.)
             askingNow = exit == .watched ? await isAsking(host) : asking(host)
+            if !askingNow, quitAskedAt != nil { askingNow = questionSince(host, before: windowsAtAsk) }
             // macOS can report a sheet as a standard window. Let the normal prompt
             // flow reveal it first, then check for other documents before quitting.
             if checkDocuments {
@@ -7848,6 +7873,10 @@ final class HostEngine {
                 case "keepsWindows":
                     answer = sys.keepsWindowsAtQuit(pid: host.pid)
                 case "inMargin": answer = sys.spaces(window: host.window)?.contains(marginSpace) == true
+                case "runs" where quitAskedAt != nil:
+                    // (Its answer watched: still running as this close's ask. Gone, or taken back by the poll `quitWait`
+                    // after it (Margin's again, said not quit): the watch is over.)
+                    answer = sys.processRuns(pid: host.pid) && core.exitsHas(host.pid)
                 case "pressable":
                     // (Accessibility presses its close button on the current Space, where it reads windows.)
                     current = sys.currentSpace(onDisplayOf: host.originalSpace ?? marginSpace)
@@ -7865,6 +7894,14 @@ final class HostEngine {
                 }
             case "wait":
                 await sys.sleep((next["every"] as? NSNumber)?.doubleValue ?? options.every)
+            case "bringToReveal":
+                // Its app answered this close's quit with a question (unsaved work), its window home on its Desktop, out
+                // of sight: brought back into Margin's Space by process placement (`bringToPress`, the entry kept so the
+                // close lets it go after), only while Margin's Space is the one the person sees. Seen: it's revealed next.
+                let here = !quitting && marginSpace > 0 && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
+                answer = here ? await bringToPress(host, to: marginSpace, why: "to be revealed: left on its Desktop") : false
+                step(answer == true ? "brought back" : "not brought back")
+                Diagnostics.note("host: \(id): its app answered its quit with a question \(ms(since: quitAskedAt ?? started)) ms after it was asked, its window on its Desktop: \(answer == true ? "brought back into Margin's Space to be revealed" : here ? "couldn't be brought back: left there" : "Margin's Space not the one shown: left there")")
             case "reveal":
                 // Its window in front of Margin's with its keys (`reveal`), its question answered by the person. Not
                 // brought: closed as before (hidden first, or taken home).
@@ -7883,7 +7920,7 @@ final class HostEngine {
                     }
                 }
                 step(came ? "revealed" : "not revealed")
-                let why = again ? "still open after its press (\(askingNow ? "its app asking: that press's question up" : "a prompt holds it"))" : "its app is asking something as its row closes"
+                let why = quitAskedAt != nil ? "its app answered its quit with a question" : again ? "still open after its press (\(askingNow ? "its app asking: that press's question up" : "a prompt holds it"))" : "its app is asking something as its row closes"
                 Diagnostics.note("host: \(id): \(why): its window \(came ? "revealed in front of Margin's with its keys, no longer a host" : "couldn't be revealed: \(again ? "taken home" : "hidden and closed as before")")")
             case "left":
                 // (Still asking at `quit`, or still open after its press in front: its prompt cancelled, or still at it.
@@ -7998,8 +8035,21 @@ final class HostEngine {
                     launched[host.pid] = app
                     revealedWindows[host.window]?.app = nil
                 }
+                let before = Set((sys.serverWindows(pid: host.pid) ?? []).map(\.number))
                 askQuitWatched(host.pid, bundle: bundle(), id: id)
                 step("asked to quit")
+                // (Its window still open: its app's answer watched from here (the core's `watches_answer`). Never under
+                // way meanwhile: the poll goes on and Margin's quit ends the watch at once.)
+                if !revealedHere, sys.bounds(window: host.window) != nil {
+                    quitAskedAt = sys.now()
+                    windowsAtAsk = before
+                    if let b = background {
+                        underWay[b] = nil
+                        background = nil
+                        activity()
+                        observer.sync(observed())
+                    }
+                }
             case "terminate":
                 answer = quitAsk(host.pid)
             case "quitEnd":
@@ -8011,6 +8061,7 @@ final class HostEngine {
                 // launch's recovery finishes it while that app (the person's, or one of Margin's that didn't quit) still runs.
                 leftWindows.append(markerWindow(host))
             case "closed":
+                if quitAskedAt != nil, !revealedHere { step("watched") }
                 break closing
             default:
                 core.closeEnd(run)
@@ -8049,8 +8100,9 @@ final class HostEngine {
     // A close's `bring` (core host/closing.rs): its window brought to the current Space to have its close button pressed
     // (Accessibility presses there only), by process placement, the route's one way between Spaces: its launch assigned
     // there (the entry kept, so the close lets it go after), its window read there within `parkWait`. Under the freeze
-    // (close.rs `press_freeze`: not covered). Only a launch of its app's that's still the one it was.
-    private func bringToPress(_ host: Host, to current: UInt64?) async -> Bool {
+    // (close.rs `press_freeze`: not covered). Only a launch of its app's that's still the one it was. Also a close's
+    // `bringToReveal`: its window brought back into Margin's Space from its Desktop, its app's question with it (`why`).
+    private func bringToPress(_ host: Host, to current: UInt64?, why: String = "to be closed: quit with it open") async -> Bool {
         let n = host.window
         guard let current, marginSpace > 0, let app = sys.app(pid: host.pid), let date = app.launchedAt,
               sys.windowOwner(n) == host.pid, sys.bounds(window: n) != nil else { return false }
@@ -8064,7 +8116,7 @@ final class HostEngine {
         saveMarker()
         guard sys.assign(app, to: current),
               await wait(options.parkWait, every: options.memberEvery, { self.sys.spaces(window: n)?.contains(current) == true }) else {
-            Diagnostics.note("host: \(host.id): its window didn't come to the current Space to be closed: quit with it open")
+            Diagnostics.note("host: \(host.id): its window didn't come to the current Space \(why)")
             return false
         }
         return true
@@ -8155,13 +8207,16 @@ final class HostEngine {
     // it was left, Save or Don't Save, or closed it): its row's close finishes as it would have (core host/close.rs
     // `left_gone_quits`): its app asked to quit and its exit watched, as a row's close asks, when Margin started it (that
     // same launch), no host has its app now, nor another revealed window, and no other window of its app's is open (one
-    // in a Space, not tiny: the person's work). Else Margin's again as before (asked at Margin's quit). Without this, an
-    // app Margin started (no Dock icon) ran on with no window, unseen, until Margin quit.
+    // in a Space, not tiny, ordered in: the person's work). Else Margin's again as before (asked at Margin's quit). Without
+    // this, an app Margin started (no Dock icon) ran on with no window, unseen, until Margin quit. (A window its app keeps
+    // ordered out isn't one: TextEdit's 500×500 one, never drawn, held it running after its last document was closed,
+    // the real Mac 2026-12-18 06:37:25.)
     private func finishLeft(_ r: Revealed) {
         let same = r.app.map { a in sys.app(pid: r.pid).map { HostExits.sameLaunch(a.launchedAt, $0.launchedAt) } ?? false } ?? false
         let shares = hosts.values.contains { $0.pid == r.pid } || revealedWindows.values.contains { $0.pid == r.pid && $0.window != r.window }
         let others = (sys.serverWindows(pid: r.pid) ?? []).contains {
             $0.number != r.window && $0.layer == 0 && $0.bounds.width >= 100 && $0.bounds.height >= 100 && !(sys.spaces(window: $0.number) ?? []).isEmpty
+                && sys.orderedIn(window: $0.number) != false
         }
         var f: HostClose.Facts = [.anApp]
         if same { f.insert(.launchedByMargin) }
@@ -8315,6 +8370,19 @@ final class HostEngine {
     private func isAsking(_ host: Host) async -> Bool {
         if asking(host) { return true }
         return await sys.asking(pid: host.pid, window: host.window) == true
+    }
+
+    // The question an app answered its quit with, by the window server's word: Accessibility lists no window of an app's
+    // off the current Space, so a sheet on a window taken home to its Desktop isn't read there (TextEdit's "keep this new
+    // document?" sheet, the real Mac 2026-12-18: Accessibility listed none of its windows, the window server a 390×318
+    // window of its app's on that Desktop 0.3 s after the ask). A window of its app's made since its quit was asked (not
+    // among `before`, its windows then), not its own, drawn at layer 0 or above (a sheet; an app-modal alert), not a
+    // sliver (100×50 at least), in a Space.
+    private func questionSince(_ host: Host, before: Set<Int>) -> Bool {
+        (sys.serverWindows(pid: host.pid) ?? []).contains { w in
+            !before.contains(w.number) && w.number != host.window && w.layer >= 0 && w.alpha > 0
+                && w.bounds.width >= 100 && w.bounds.height >= 50 && !(sys.spaces(window: w.number) ?? []).isEmpty
+        }
     }
 
     // Whether its app shows something over its window now (a sheet hanging from it, an alert of its own): `isAsking`,

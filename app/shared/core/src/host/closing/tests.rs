@@ -207,7 +207,8 @@ fn at_margins_quit_an_app_keeping_its_windows_goes_home_first_then_is_asked_and_
     let mut r = CloseRun::new(Exit::Watched, W);
     drive(&mut r, 0.0, f, &[None, None, None, None, None, Some(true), Some(true), None]);
     assert_eq!(r.next(&at(0.0, f, None)), CloseStep::AskQuitWatched);
-    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Closed);
+    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Read(CloseRead::Runs), "its answer to its quit watched");
+    assert_eq!(r.next(&at(0.0, f, Some(false))), CloseStep::Closed);
 }
 
 #[test]
@@ -824,4 +825,115 @@ fn after_its_press_taken_its_app_asking_is_revealed_at_once_then_left_only_once_
     assert_eq!(r.next(&at(1.6, f, Some(true))), CloseStep::ClosedFirst(CloseFirstEnd::StillOpen));
     assert_eq!(r.next(&at(1.6, f, None)), CloseStep::Reveal);
     assert_eq!(r.next(&at(1.6, f, Some(true))), CloseStep::Press);
+}
+
+/// Drives a run to `until` (included), answering each read as `read` says, a press or a bring as taken, and every other
+/// step with none; the steps.
+fn drive_to(r: &mut CloseRun, f: Facts, read: impl Fn(CloseRead) -> bool, until: CloseStep) -> Vec<CloseStep> {
+    let mut steps = vec![];
+    let mut answer = None;
+    while steps.last() != Some(&until) {
+        assert!(steps.len() < 40, "never came to {until:?}: {steps:?}");
+        let step = r.next(&at(0.0, f, answer));
+        answer = match step {
+            CloseStep::Read(what) => Some(read(what)),
+            CloseStep::Press | CloseStep::Bring => Some(true),
+            _ => None,
+        };
+        steps.push(step);
+    }
+    steps
+}
+
+/// A row's close of a window-mode app keeping its windows across a quit (TextEdit): out of sight, its frame back, home,
+/// its app asked, then its answer watched (its process read).
+fn kept_asked(r: &mut CloseRun, f: Facts) {
+    let steps = drive_to(r, f, |what| what == CloseRead::KeepsWindows, CloseStep::AskQuitWatched);
+    assert_eq!(
+        steps,
+        [
+            CloseStep::Hide { finishing: true },
+            CloseStep::Detach,
+            CloseStep::GiveBack(GiveBack::Frame),
+            CloseStep::Read(CloseRead::KeepsWindows),
+            CloseStep::Home,
+            CloseStep::Read(CloseRead::InMargin),
+            CloseStep::ReleaseOthers,
+            CloseStep::AskQuitWatched,
+        ]
+    );
+    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Read(CloseRead::Runs));
+}
+
+#[test]
+fn a_kept_app_answering_its_quit_with_a_question_is_brought_back_and_revealed_its_quit_standing() {
+    // (TextEdit, an edited untitled document, the real Mac 2026-12-18 06:04:58: its "keep this new document?" sheet up
+    // on its Desktop 0.3 s after its quit was asked, out of sight; it never quit.)
+    let f = Facts { window_mode: true, frame_changed: true, covered: true, ..app() };
+    let asking = Facts { asking: true, ..f };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    kept_asked(&mut r, f);
+    // Still running, nothing asked yet: watched until `quit` after its ask (at 0).
+    assert_eq!(r.next(&at(0.1, f, Some(true))), CloseStep::Wait { until: 6.0, every: 0.02 });
+    assert_eq!(r.next(&at(0.12, f, None)), CloseStep::Read(CloseRead::Runs));
+    // Its question up: brought back into Margin's place and revealed there, the person's to answer.
+    assert_eq!(r.next(&at(0.3, asking, Some(true))), CloseStep::BringToReveal, "never left out of sight");
+    assert_eq!(r.next(&at(0.4, asking, Some(true))), CloseStep::Reveal);
+    // Revealed: its quit stands (never asked again, never pressed); the shell follows the revealed window.
+    assert_eq!(r.next(&at(0.4, asking, Some(true))), CloseStep::Closed);
+    assert!(r.is_done());
+}
+
+#[test]
+fn a_kept_apps_question_not_brought_or_not_revealed_is_left_where_it_is_or_taken_home_again() {
+    let f = Facts { window_mode: true, frame_changed: true, covered: true, ..app() };
+    let asking = Facts { asking: true, ..f };
+    // Not brought (Margin's Space not the current one): left where it is, its exit watched by the shell as before.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    kept_asked(&mut r, f);
+    assert_eq!(r.next(&at(0.3, asking, Some(true))), CloseStep::BringToReveal);
+    assert_eq!(r.next(&at(0.3, asking, Some(false))), CloseStep::Closed);
+    // Brought but not revealed: taken home again, never left in Margin's place unseen.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    kept_asked(&mut r, f);
+    assert_eq!(r.next(&at(0.3, asking, Some(true))), CloseStep::BringToReveal);
+    assert_eq!(r.next(&at(0.4, asking, Some(true))), CloseStep::Reveal);
+    assert_eq!(r.next(&at(0.4, asking, Some(false))), CloseStep::Home);
+    assert_eq!(r.next(&at(0.4, f, None)), CloseStep::Closed);
+}
+
+#[test]
+fn a_kept_app_that_quits_or_runs_on_without_asking_ends_its_watch_at_its_exit_or_quit() {
+    let f = Facts { window_mode: true, covered: true, ..app() };
+    // Gone: over at once.
+    let mut r = CloseRun::new(Exit::Watched, W);
+    kept_asked(&mut r, f);
+    assert_eq!(r.next(&at(0.5, f, Some(false))), CloseStep::Closed);
+    // Still running at `quit` after its ask, nothing asked (an iPad app's own 5 s watchdog, Maps): over, its exit the
+    // shell's to watch as before (taken back, said not quit).
+    let mut r = CloseRun::new(Exit::Watched, W);
+    kept_asked(&mut r, f);
+    assert_eq!(r.next(&at(5.9, f, Some(true))), CloseStep::Wait { until: 6.0, every: 0.02 });
+    assert_eq!(r.next(&at(6.0, f, None)), CloseStep::Read(CloseRead::Runs));
+    assert_eq!(r.next(&at(6.0, f, Some(true))), CloseStep::Closed);
+}
+
+#[test]
+fn only_a_rows_close_with_its_window_still_open_watches_its_apps_answer() {
+    assert!(close::watches_answer(Exit::Watched, false, &app()));
+    assert!(!close::watches_answer(Exit::Watched, true, &app()), "closed by its close button: nothing to show");
+    assert!(!close::watches_answer(Exit::AtQuit, false, &app()), "Margin's quit: the person lands on its Desktop");
+    assert!(!close::watches_answer(Exit::Waited, false, &app()), "a failed open's: waited for");
+    assert!(!close::watches_answer(Exit::Watched, false, &Facts { copy_window: true, ..app() }));
+    assert!(!close::watches_answer(Exit::Watched, false, &Facts { an_app: false, ..app() }));
+    // Closed first (pressable, then gone): asked, over at once (as before).
+    let f = Facts { window_mode: true, covered: true, ..app() };
+    let mut r = CloseRun::new(Exit::Watched, W);
+    let steps = drive_to(&mut r, f, |what| what == CloseRead::Pressable, CloseStep::AskQuitWatched);
+    assert!(steps.contains(&CloseStep::ClosedFirst(CloseFirstEnd::Closed)), "{steps:?}");
+    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Closed);
+    // Margin's quit, kept, home: asked, never watched.
+    let mut r = CloseRun::new(Exit::AtQuit, W);
+    drive_to(&mut r, f, |what| what == CloseRead::KeepsWindows || what == CloseRead::InMargin, CloseStep::AskQuit);
+    assert_eq!(r.next(&at(0.0, f, None)), CloseStep::Read(CloseRead::Open));
 }

@@ -721,6 +721,7 @@ fn close_step_json(step: super::closing::CloseStep) -> Value {
         S::Bring => plain("bring"),
         S::Press => plain("press"),
         S::ClosedFirst(end) => json!({ "step": "closedFirst", "end": end.name() }),
+        S::BringToReveal => plain("bringToReveal"),
         S::Reveal => plain("reveal"),
         S::Left => plain("left"),
         S::Home => plain("home"),
@@ -1714,7 +1715,9 @@ mod tests {
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "read", "what": "inMargin" }));
         assert_eq!(next(&mut core, json!(false)), json!({ "step": "releaseOthers" }));
         assert_eq!(next(&mut core, Value::Null), json!({ "step": "askQuitWatched" }));
-        assert_eq!(next(&mut core, Value::Null), json!({ "step": "closed" }));
+        // (Kept, taken home: its app's answer to its quit watched, its exit or a question.)
+        assert_eq!(next(&mut core, Value::Null), json!({ "step": "read", "what": "runs" }));
+        assert_eq!(next(&mut core, json!(false)), json!({ "step": "closed" }));
         assert!(core.closes.is_empty(), "its last step forgets it");
         assert_eq!(next(&mut core, Value::Null), json!({ "error": "no such run" }));
         assert!(call(&mut core, json!({ "type": "closeBegin", "exit": "later", "waits": waits }))["error"].is_string());

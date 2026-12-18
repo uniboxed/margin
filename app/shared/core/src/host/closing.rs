@@ -35,7 +35,13 @@
 //! 6. Its app's other windows released (no other host shares it), then its app asked to quit by the close's kind:
 //!    Margin's quit asks once, a row's close asks and watches in the background, a failed open waits for it within
 //!    `quit` (`QuitRun`: not gone then, its window on the Desktop from a private place, and the host failed `quit`).
-//! 7. At Margin's quit, what's unfinished for the marker (a window still open), then the host forgotten (`Closed`).
+//! 7. A row's close that asked its app with its window still open (close.rs `watches_answer`: kept, taken home; or its
+//!    press didn't close it): its app's answer watched until its exit or `quit` after the ask. Asking something
+//!    instead of quitting (a save or keep-this-document question, out of sight where its window went): its window
+//!    brought back into Margin's place (`BringToReveal`) and revealed there (`Reveal`), the person's to answer, its
+//!    app's quit standing (answered: it quits; cancelled: its window the person's, left). Not brought or not revealed:
+//!    left where it is, its exit watched as before.
+//! 8. At Margin's quit, what's unfinished for the marker (a window still open), then the host forgotten (`Closed`).
 //!
 //! Margin's quit (`QuitAllRun`): the operation under way (and a row's close finishing in the background) waited for
 //! `quit_held` at most; every host closed at once,
@@ -205,6 +211,10 @@ pub enum CloseStep {
     /// Margin's, the keys given to it, so the person sees and answers what it asks (never hidden or parked again, no
     /// longer a host); give whether it came.
     Reveal,
+    /// A row's close's app answered its quit with a question, its window out of sight (taken home first): its window
+    /// brought back into Margin's place (the Mac: Margin's Space, while it's the current one), to be revealed there;
+    /// give whether it came.
+    BringToReveal,
     /// A revealed window still asking at `quit`, or still open at `close` after its press once more (its prompt
     /// cancelled): left where the person puts it, its app never asked to quit. Forgotten next.
     Left,
@@ -292,6 +302,14 @@ enum Phase {
     CopyClose,
     Release,
     Quit,
+    /// Its app asked to quit with its window open: its answer watched until `until` (`quit` after the ask), its exit
+    /// or a question, whichever comes first.
+    Watch {
+        until: Option<f64>,
+    },
+    /// Its app answered its quit with a question: its window brought back into Margin's place, then revealed.
+    BringToReveal,
+    RevealAnswer,
     Quitting(QuitRun),
     /// At Margin's quit: its window still open (read first), then whether it's in Margin's place.
     Unfinished {
@@ -608,12 +626,51 @@ impl CloseRun {
                             return CloseStep::AskQuit;
                         }
                         Exit::Watched => {
-                            self.phase = Phase::Unfinished { open: false };
+                            self.phase = if !self.revealed && close::watches_answer(self.exit, self.closed, h) {
+                                Phase::Watch { until: None }
+                            } else {
+                                Phase::Unfinished { open: false }
+                            };
                             return CloseStep::AskQuitWatched;
                         }
                         Exit::Waited => self.phase = Phase::Quitting(QuitRun::new(w.quit, w.every)),
                     }
                 }
+                Phase::Watch { until } => {
+                    let cap = *until.get_or_insert(f.now + w.quit);
+                    // (A question instead of its exit: the person's to answer, never left out of sight.)
+                    if h.asking {
+                        answer = None;
+                        self.phase = Phase::BringToReveal;
+                        continue;
+                    }
+                    match answer.take() {
+                        None => return CloseStep::Read(CloseRead::Runs),
+                        // (Gone: its quit taken. Still running at `quit`: its exit watched as before, the shell's.)
+                        Some(false) => self.phase = Phase::Forget,
+                        Some(true) if f.now >= cap => self.phase = Phase::Forget,
+                        Some(true) => return CloseStep::Wait { until: cap, every: w.every },
+                    }
+                }
+                Phase::BringToReveal => match answer.take() {
+                    None => return CloseStep::BringToReveal,
+                    Some(true) => self.phase = Phase::RevealAnswer,
+                    // (Not brought: left where it is, its exit watched as before.)
+                    Some(false) => self.phase = Phase::Forget,
+                },
+                Phase::RevealAnswer => match answer.take() {
+                    None => return CloseStep::Reveal,
+                    // (Revealed: the person's to answer, its quit standing; the shell follows it from here.)
+                    Some(true) => {
+                        self.revealed = true;
+                        self.phase = Phase::Forget;
+                    }
+                    // (Brought but not revealed: taken home again, never left in Margin's place unseen.)
+                    Some(false) => {
+                        self.phase = Phase::Forget;
+                        return CloseStep::Home;
+                    }
+                },
                 Phase::Quitting(q) => {
                     let step = q.next(&QuitFacts { now: f.now, answer: answer.take(), private_space: h.private_space });
                     if q.is_done() {
