@@ -37,6 +37,11 @@ into the leftover empty space too".
 - **No cover: the freeze in its place.** When no cover over the transitions can be had, Margin's screen freeze is
   held instead (a cover that isn't over the transitions is let go first). This happens when a hosted window, or a page
   not drawn yet, shows through the page area.
+  - Never at the full-screen entry itself. Frozen 0.02 s after Margin's window was said shown (12:32:42.70), the
+    screen held black for the freeze's 1.3 s: Margin's page wasn't on the screen yet. The recording's black lasted
+    1.8 s, against 0.4–0.6 s at the entries with a cover. (The cover is a picture of Margin's own window, not of the
+    screen, so it has no such wait.) With no cover at the entry, the exit is tried once more `leftoverFreezeLater`
+    (1.5 s) later with the freeze allowed. By then the row shown again at launch has opened and drawn.
   - The freeze is the one app switches use, and macOS lets go of it at about 2 s, so it covers one leftover only.
   - A try begins only within `leftoverFreezeStart` (0.6 s) of the freeze.
   - The freeze is let go before the Dock's 0.35 s settling, not after.
@@ -55,19 +60,23 @@ into the leftover empty space too".
     made current again from the Desktop, and both tiles exited: "(placeholder tiles 16488, 16483) taken away by the
     Dock's exit under the screen's cover in 1490 ms".
   - A recording at 8 frames a second shows Margin's page and loader throughout; the leftover never shows.
+  - The freeze, with the cover turned off by a local build for the test only (not kept): Calendar's one-tile leftover,
+    Reminders' row shown again at launch.
+    - 12:32:42, frozen at the entry: refused as the Dock switched to the Desktop for HostsMachine, made current again,
+      then "taken away by the Dock's exit under the freeze in 1284 ms (try 2)". The screen was held black, as above.
+    - 12:39:08, deferred: nothing at the entry. At 12:39:11.888, after Reminders was shown, "taken away by the Dock's
+      exit under the freeze in 767 ms".
+    - The recording at 10 frames a second shows the normal 0.6 s of black at the entry. From then to its end, through
+      the freeze, every frame is Margin with Reminders shown, unchanged.
   - The person's own full-screen Spaces (Safari, T3 Code, Dia) were untouched.
-- **Unit checks:** 3,340. The stand-in's Dock now takes out the tile it's given and the Space with its last, and a
+- **Unit checks:** 3,342. The stand-in's Dock now takes out the tile it's given and the Space with its last, and a
   Space made current can be taken from it (`takeScreen`). The new checks:
   - each tile in turn;
-  - no cover, and a cover not over the transitions: under the freeze, one leftover;
+  - no cover, and a cover not over the transitions: nothing at the entry, then under the freeze 1.5 s later, one
+    leftover;
   - neither a cover nor a freeze: nothing;
   - the screen taken before the exit, once and every time;
   - refused as the screen was taken;
   - refused while the Dock's switch is still running;
   - the screen taken between two tiles;
   - the freeze's time bound.
-
-## Left
-
-- The freeze path's retry, now with the switch wait, isn't yet seen succeeding on the real screen. The 12:17 run used
-  the freeze before the wait was added, and the 12:22 run had a cover.
