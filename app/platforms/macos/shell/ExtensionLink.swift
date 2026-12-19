@@ -67,14 +67,29 @@ struct SafariDispatch: ExtensionDispatch {
     // with its Dock icon that Margin then took for the person's, every start after an install or a quick relaunch saying
     // "browser not prepared: Safari was opened outside Margin" (the real Mac 2026-12-18, 12:39–15:29: Margin started at
     // 15:29:44.5, its appUp went to the Safari the last one had asked to quit, a new Safari started at 15:29:45).
+    // A Margin that didn't quit cleanly leaves its Safari in the marker unasked (an install's quit, 2026-12-18 22:22:
+    // its window a group member whose return was refused, so its app wasn't asked), and this launch's recovery quits it
+    // (`recoverNow`, every app of the marker still that launch). The recovery ran 0.1 s after the first message went,
+    // the Safari exited 0.4 s later, and the message started a new one: the person's to Margin, never quit with it.
+    // So a Safari of a gone Margin's marker counts as quitting, asked or not; this Margin's own marker only once asked.
     static func quittingSafari() -> NSRunningApplication? {
         guard let url = lastMarker, let marker = HostMarker.read(url) else { return nil }
-        let asked = marker.apps.filter { $0.bundleId == safariIdentifier && $0.quitAsked == true && $0.launchedAt != nil }
-        guard !asked.isEmpty else { return nil }
-        return NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).first { app in
-            guard !app.isTerminated, let started = app.launchDate?.timeIntervalSince1970 else { return false }
-            return asked.contains { $0.pid == app.processIdentifier && HostExits.sameLaunch($0.launchedAt, started) }
-        }
+        let writer = NSRunningApplication(processIdentifier: marker.pid)
+        let writerRuns = writer.map { !$0.isTerminated && $0.bundleIdentifier == Bundle.main.bundleIdentifier } ?? false
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated }
+        guard let pid = quitting(marker, ownPid: getpid(), writerRuns: writerRuns,
+                                 running: running.map { ($0.processIdentifier, $0.launchDate?.timeIntervalSince1970) }) else { return nil }
+        return running.first { $0.processIdentifier == pid }
+    }
+    // Which running Safari (its pid, its launch) the marker's Margin is quitting or the recovery will quit; nil: none.
+    static func quitting(_ marker: HostMarker, ownPid: pid_t, writerRuns: Bool, running: [(pid: pid_t, launchedAt: Double?)]) -> pid_t? {
+        let own = marker.pid == ownPid
+        if !own, writerRuns { return nil } // another Margin's, running: its apps are its own
+        let records = marker.apps.filter { $0.bundleId == safariIdentifier && $0.launchedAt != nil && (!own || $0.quitAsked == true) }
+        return running.first { app in
+            guard let started = app.launchedAt else { return false }
+            return records.contains { $0.pid == app.pid && HostExits.sameLaunch($0.launchedAt, started) }
+        }?.pid
     }
     static let quittingWait = 10.0
 
