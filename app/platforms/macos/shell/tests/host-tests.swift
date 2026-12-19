@@ -1909,7 +1909,8 @@ func hostTests() {
                 }
             }
             var wanted = edges
-            wanted.left += divider.x - FakeHostWorld.tileDisplay.minX - FullScreenGroup.baseWidth
+            // (The guest's tile starts the spacing past the divider: -1 at rest, more negative for a page past the left.)
+            wanted.left += divider.x - FakeHostWorld.tileDisplay.minX + w.spacing.width
             wanted.right -= Double(tiles.count - 2)
             w.tileRects[tiles[1]] = wanted.inset(FakeHostWorld.tileDisplay)
             return true
@@ -2016,6 +2017,34 @@ func hostTests() {
         e.pageToolbarEnabled = { true }
         hostRun { await e.pageRectChanged(placed(belowBar)) }
         check("restoring the toolbar does not count the app inset twice", w.bounds(window: h.window) == belowBar)
+        hostRun { await e.quitAll() }
+    }
+    // The Library slides a hosted page past the display's edge, its width kept (2026-12-18-library-slides-hosted.md):
+    // past the right by a negative right reservation, past the left by the gap after Margin's base tile, never by a
+    // left reservation (that moves Margin's own tile and its panel).
+    do {
+        let (w, e) = groupedWorld()
+        let space = FakeHostWorld.marginSpace
+        _ = open(e, textEdit, page)
+        guard let h = e.hosts[textEdit.id] else { check("a sliding test has its document", false); return }
+        check("at rest: the page itself, the spacing -1", w.bounds(window: h.window) == page && w.spacing.width == -1,
+              "\(String(describing: w.bounds(window: h.window))) \(w.spacing)")
+        let pastRight = page.offsetBy(dx: 147, dy: 0)
+        hostRun { await e.pageRectChanged(placed(pastRight)) }
+        check("a page past the right edge: the window there, its width kept, the right reservation negative",
+              w.bounds(window: h.window) == pastRight && (w.reservation[space]?.right ?? 0) < 0 &&
+              w.reservation[space]?.left == 0 && w.spacing.width == -1,
+              "\(String(describing: w.bounds(window: h.window))) \(String(describing: w.reservation[space])) \(w.spacing)")
+        var pastLeft = page
+        pastLeft.origin.x = FakeHostWorld.display.minX - 147
+        hostRun { await e.pageRectChanged(placed(pastLeft)) }
+        check("a page past the left edge: the window there, its width kept, by the spacing, no left reservation",
+              w.bounds(window: h.window) == pastLeft && w.reservation[space]?.left == 0 &&
+              w.spacing.width == pastLeft.minX - (FakeHostWorld.display.minX + FullScreenGroup.baseWidth),
+              "\(String(describing: w.bounds(window: h.window))) \(String(describing: w.reservation[space])) \(w.spacing)")
+        hostRun { await e.pageRectChanged(placed(page)) }
+        check("back at rest: the page itself, the spacing -1 again", w.bounds(window: h.window) == page && w.spacing.width == -1,
+              "\(String(describing: w.bounds(window: h.window))) \(w.spacing)")
         hostRun { await e.quitAll() }
     }
     for neighbor in [false, true] {

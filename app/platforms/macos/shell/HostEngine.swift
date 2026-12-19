@@ -8153,10 +8153,11 @@ final class HostEngine {
     // The one shown is a member of the single Space: it fills the page area as it follows a drag (a window-mode one may
     // be smaller, centred).
     var shownFillsPage: Bool { shown.flatMap { hosts[$0] }.map { $0.direct != nil } ?? false }
-    // Whether the one shown can be placed past the display's edge: a member can, past its right edge, its group laid out
-    // with a negative right reservation and the divider at the page's left (the core's host/layout.rs `group`): a theme's
-    // Library slides the page there, its width kept, as Arc's (Tirth, 2026-12-18). A window-mode one can't (its own
-    // Space's reservation is never negative): made room for.
+    // Whether the one shown can be placed past the display's edge: a member can, its group laid out by the core's
+    // host/layout.rs `group`: past the right edge with a negative right reservation, past the left with the gap after
+    // Margin's base tile (never a left reservation, which moves Margin's own tile): a theme's Library slides the page
+    // there, its width kept, as Arc's, on either side (Tirth, 2026-12-18). A window-mode one can't (its own Space's
+    // reservation is never negative): made room for.
     var shownPassesEdge: Bool { shownFillsPage }
 
     // The page area during a drag (each of the page's layouts): the one shown follows, at most one change a display frame

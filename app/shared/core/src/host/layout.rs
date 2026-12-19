@@ -115,13 +115,13 @@ pub fn plan(p: &Placement) -> Option<Edges> {
     Some(edges)
 }
 
-/// `page` inside `area` along every edge but the right one, which it may pass, at least a point of it on the area.
-fn within_but_right(page: &Rect, area: &Rect) -> bool {
+/// `page` inside `area` along its top and bottom; its left and right may pass the area's, at least a point of it on it.
+fn across(page: &Rect, area: &Rect) -> bool {
     [page.x, page.y, page.width, page.height].iter().all(|v| v.is_finite())
-        && page.min_x() >= area.min_x()
         && page.min_y() >= area.min_y()
         && page.max_y() <= area.max_y()
         && page.min_x() + 1.0 <= area.max_x()
+        && page.max_x() - 1.0 >= area.min_x()
 }
 
 /// One fixed base and overlapping full-screen documents. Both divider
@@ -140,14 +140,18 @@ pub struct GroupLayout {
 /// remainder must be reserved at the trailing edge even with a right sidebar.
 /// The adapter supplies the observed base width and verified guest count.
 ///
-/// A page may pass the area's right edge (a theme's Library sliding the page past the window's edge, its width kept,
-/// as Arc's): its right reservation is then negative, which macOS takes, laying the members out past the display's
-/// edge and drawing them clipped there (the real Mac, 27.3, 2026-12-18: a right reservation of -147 put TextEdit's
-/// window at 280, 1577 wide, on a 1710 pt display; 10 again gave it its 1420 back). Never past any other edge (a
-/// left one would move Margin's own tile), and at least a point of the page on the area.
+/// A page may pass the area's left or right edge (a theme's Library sliding the page past the window's edge, its width
+/// kept, as Arc's), macOS drawing the members clipped there (the real Mac, 27.3, 2026-12-18, TextEdit's window, a 1710
+/// pt display):
+/// - past the right: a negative right reservation (-147 put the window at 280, 1577 wide; 10 again, 1420 back);
+/// - past the left: the base kept at the area's left, its minimum, and the gap after it as far back as the page starts
+///   (a gap of -438 after a 281 pt base put the window at -157, Margin's own window and panel still at 0; -1 again
+///   gave it back). Never a negative left reservation, which would move Margin's own tile and its panel with it.
+///
+/// Never past the top or bottom, and at least a point of the page on the area.
 pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
     let behind = guests.checked_sub(1)?;
-    if !base.is_finite() || base < 1.0 || base.fract() != 0.0 || !within_but_right(&p.page, &p.area) {
+    if !base.is_finite() || base < 1.0 || base.fract() != 0.0 || !across(&p.page, &p.area) {
         return None;
     }
     let mut reserved = edges_of(p);
@@ -156,7 +160,10 @@ pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
     }
     let page = reserved.inset(&p.area);
     reserved.right += f64::from(behind) * base;
-    let base_first_x = page.min_x() + base;
+    // (The base's first point after the area's left, or the page's: the gap after it starts the page.)
+    let base_first_x = page.min_x().max(p.area.min_x()) + base;
+    let spacing = page.min_x() - base_first_x;
+    reserved.left = reserved.left.max(0.0);
     let guest_first_x = page.max_x();
     // Never send an impossible reservation or a divider outside the page.
     if ![reserved.left, reserved.top, reserved.bottom].iter().all(|v| v.is_finite() && *v >= 0.0)
@@ -169,7 +176,7 @@ pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
     {
         return None;
     }
-    Some(GroupLayout { reserved, spacing: -base, base_first_x, guest_first_x })
+    Some(GroupLayout { reserved, spacing, base_first_x, guest_first_x })
 }
 
 /// A hosted window's tile rect in Margin's Space that puts its full-screen window at the page area: `home` (Margin's
@@ -446,7 +453,7 @@ mod tests {
         for n in [0, u32::MAX] {
             assert!(group(&p, n, 48.0).is_none());
         }
-        for x in [-0.1, 1400.0, f64::INFINITY, f64::NAN] {
+        for x in [-1132.0, 1400.0, f64::INFINITY, f64::NAN] {
             assert!(group(&Placement { page: Rect { x, ..p.page }, ..p }, 1, 48.0).is_none());
         }
         for y in [-0.1, 60.0] {
@@ -467,6 +474,23 @@ mod tests {
         let two = group(&p, 2, 48.0).unwrap();
         assert_eq!(two.reserved.right, -147.0 + 48.0, "the other members' room still reserved after it");
         let edge = Placement { page: Rect::new(1709.0, 42.0, 1420.0, 1055.0), ..p };
+        assert!(group(&edge, 1, 1.0).is_some(), "a point of it on the display");
+    }
+
+    #[test]
+    fn a_page_past_the_left_edge_keeps_its_width_by_the_gap_after_the_base_never_a_left_reservation() {
+        // (The sidebar on the right: the Library in from the right, the page 157 pt left past the window's edge.)
+        let area = Rect::new(0.0, 34.0, 1710.0, 1073.0);
+        let p = Placement { area, display: area, page: Rect::new(-147.0, 42.0, 1420.0, 1055.0) };
+        let g = group(&p, 1, 1.0).unwrap();
+        assert_eq!(g.reserved, Edges { left: 0.0, right: 437.0, top: 8.0, bottom: 10.0 }, "Margin's tile never moved");
+        assert_eq!(g.base_first_x, 1.0, "the base at the area's left, its minimum");
+        assert_eq!(g.base_first_x + g.spacing, -147.0, "the gap after it back to the page's left");
+        assert_eq!(g.guest_first_x, 1273.0);
+        // At rest (the page beside a right sidebar): the base's minimum past the page's left, as before.
+        let rest = group(&Placement { page: Rect::new(10.0, 42.0, 1420.0, 1055.0), ..p }, 1, 1.0).unwrap();
+        assert_eq!((rest.base_first_x, rest.spacing, rest.reserved.left), (11.0, -1.0, 10.0));
+        let edge = Placement { page: Rect::new(-1419.0, 42.0, 1420.0, 1055.0), ..p };
         assert!(group(&edge, 1, 1.0).is_some(), "a point of it on the display");
     }
 

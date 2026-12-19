@@ -219,7 +219,9 @@ final class FullScreenGroup {
                   let tiles = system.tiles(of: space), verified(tiles), tiles[1] == tile else { return false }
             adjacent = tile
         }
-        if force || applied == nil {
+        // (The gap changes only for a page past the area's left: a Library sliding it there with the sidebar on the
+        // right, the base kept at the left; core host/layout.rs `group`.)
+        if force || applied == nil || applied?.spacing != plan.spacing {
             guard system.setTileSpacing(plan.spacing, space: space) else { return false }
         }
         if force || applied?.edges != plan.edges {
