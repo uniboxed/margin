@@ -551,6 +551,12 @@ func pageStripTests() {
           wholeBefore != nil && wholeAfter == wholeBefore && before != nil && after.map { $0.minY == before!.minY + 12 && $0.height == before!.height - 12 && $0.minX == before!.minX } == true
           && panesBefore.count == 2 && zip(panesBefore, panesAfter).allSatisfy { $1.minY == $0.minY + 12 && $1.height == $0.height - 12 && $1.minX == $0.minX },
           "\(String(describing: wholeAfter)) \(String(describing: before)) \(String(describing: after)) \(panesBefore) \(panesAfter)")
+    // (The toolbar turned off: its room above the page area gone, the page's top inset 8: the strip the band past it.)
+    let off = #"{"insets":{"left":260,"top":8,"right":8,"bottom":8},"radius":6,"radii":[6,6,6,6],"container":{"width":1512,"height":949},"mode":"fullscreen","pageHosted":true,"split":"sp","panes":[{"id":"a","rect":[260,8,618,933]},{"id":"b","rect":[886,8,618,933]}]}"#
+    _ = Array(off.utf8).withUnsafeBufferPointer { model.setLayout($0) }
+    let offStrip = model.strip
+    _ = Array(geometry.utf8).withUnsafeBufferPointer { model.setLayout($0) }
+    check("page strip: it follows the page's own top: the toolbar's room gone (8), a strip of 44; back (40), 12 again", offStrip == 44 && model.strip == 12, "\(offStrip) \(model.strip)")
     check("page strip: a band the room holds draws none; none said: none", model.setBand(30) && model.strip == 0 && !model.setBand(nil) && model.strip == 0)
     // The engine's layout of the moment the strip moves: its top row as the page now lays it out.
     let t = HostTarget.safariWindow("1")

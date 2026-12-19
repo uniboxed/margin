@@ -1356,7 +1356,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     private func sayStrip() {
         guard asked else { return }
+        stripSaid = core.strip
         push(#"{"type":"hostStrip","height":"# + "\(Int(core.strip.rounded(.up)))}")
+    }
+    // The strip its page was last told (`sayStrip`).
+    private var stripSaid: CGFloat = 0
+    // The strip is the band past the page area's top inset, so it moves with the page's own layout too: the toolbar
+    // turned off or on (its room above the page area gone or back: 12 pt to 44 in Arcadia), a theme with another top.
+    // Its page told again then, and its windows placed again, as a new band does (`setBand`). Before, only a new band
+    // said it: the toolbar turned off over a split left a 12 pt strip drawn over a 44 pt one (the real Mac 2026-12-19).
+    private func followStrip() {
+        guard asked, core.strip != stripSaid else { return }
+        Diagnostics.note("Margin's window \(id): its page's top moved: \(core.strip > 0 ? "a strip of \(Int(core.strip)) pt over the page area's top now" : "no strip over the page area's top now")")
+        sayStrip()
+        if hosting { owner?.onPageRect?(self, window.pageRect); owner?.onPanes?(self) }
     }
     func setCopySlow(_ on: Bool) {
         guard core.setCopySlow(on) else { return }
@@ -2942,6 +2955,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // (A split's panes laid out again with the page area where it was: a divider dragged, the axis or the order
             // changed. The session places the panes' windows, docs/PEEK-SPLIT.md §4.)
             if hosting, panesChanged { owner?.onPanes?(self) }
+            followStrip()
         case .peekRect(let next):
             // Where the theme draws the preview card page (overlay.ts reportPeekPage), in the window: the card's window goes there.
             guard next != cardRect else { return }
