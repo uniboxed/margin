@@ -1993,6 +1993,8 @@ func hostTests() {
         belowBar.size.height -= 32
         e.pageToolbarEnabled = { true }
         w.extraTitleBand.insert("com.apple.TextEdit")
+        var edgeSaid: [Bool] = []
+        e.hostedTile = { edgeSaid.append($0) }
         let result = open(e, textEdit, belowBar)
         guard let h = e.hosts[textEdit.id] else { check("a title row test has its document", false); return }
         check("a grouped launch asks for an app-managed row without enabling the menu agent",
@@ -2000,6 +2002,8 @@ func hostTests() {
         check("reserve only the part of the top toolbar the app did not already reserve",
               result == .shown(textEdit.id, placed: true) && w.reservation[space]?.top == 10 && w.bounds(window: h.window) == belowBar,
               "result \(String(describing: result)) frame \(String(describing: w.bounds(window: h.window)))")
+        check("a member: Margin's window told its page can't pass the window's edge (the group never places it there: its Library makes room)",
+              e.hosts[textEdit.id]?.direct != nil && !edgeSaid.isEmpty && !edgeSaid.contains(true), "\(edgeSaid)")
         check("a neighbor without the inset uses the full reservation",
               open(e, notes, belowBar) == .shown(notes.id, placed: true) && w.reservation[space]?.top == 40)
         check("reselecting the first app restores its own inset",

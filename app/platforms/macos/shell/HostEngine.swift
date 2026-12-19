@@ -535,9 +535,9 @@ final class HostEngine {
     // Told the window of a host its row's close takes out of sight (core host/closing.rs `Hide`), before `hostedWindow`
     // says it's no longer the one shown: its hole closed at once, never kept (MarginWindowController `closeHole`).
     var hostedClosed: ((Int) -> Void)?
-    // Whether the window shown lies in a tile of Margin's Space (`shownFillsPage`: it can be placed past the display's
-    // edge), said before each window `hostedWindow` says and when its tile goes: Margin's window decides with it whether
-    // its page area may pass the window's edge (the core's `page_slides`).
+    // Whether the window shown may be placed past the display's edge (`shownPassesEdge`), said before each window
+    // `hostedWindow` says and when its tile goes: Margin's window decides with it whether its page area may pass the
+    // window's edge (the core's `page_slides`: a theme's Library slides the page then, else makes room).
     var hostedTile: ((Bool) -> Void)?
     // Asked as a switch's freeze is about to be let go, Margin's window told the new holes (`untilDrawn`): the Margin
     // window hosting's last push that changes its page area (a number, core page/drawn.rs) and a check that's true once
@@ -3276,7 +3276,7 @@ final class HostEngine {
 
     private func announceHosted() {
         sayMinimum()
-        hostedTile?(shownFillsPage)
+        hostedTile?(shownPassesEdge)
         sayHostedWindows()
         let now = shownWindow
         guard now != hostedSaid else { return }
@@ -8153,6 +8153,12 @@ final class HostEngine {
     // The one shown is a member of the single Space: it fills the page area as it follows a drag (a window-mode one may
     // be smaller, centred).
     var shownFillsPage: Bool { shown.flatMap { hosts[$0] }.map { $0.direct != nil } ?? false }
+    // Whether the one shown can be placed past the display's edge: none can. A member is laid out by its group's divider
+    // and the Space's shared reservation, which never place a page past the area (the core's host/layout.rs `group`
+    // refuses one: "not fitted", the window left where it was); a window-mode one by its own Space's. So a theme's
+    // Library makes room for it (the page narrower from its left, as the sidebar's edge dragged), never slides the page
+    // past the window's edge over a window that can't follow (Tirth, 2026-12-18: the Library over TextEdit's left side).
+    var shownPassesEdge: Bool { false }
 
     // The page area during a drag (each of the page's layouts): the one shown follows, at most one change a display frame
     // and one in flight; the newest wins. Not Margin's desired page area yet: that's the drag's end (`pageRectChanged`).
