@@ -412,9 +412,12 @@ nonisolated enum HostLayout {
     }
     // A page area with a window's own title bar and toolbar (`chrome` points) above it, under Margin's bar there: the
     // window's frame for it. An empty area: as it is.
-    static func underBar(_ area: CGRect, chrome: CGFloat) -> CGRect {
+    // `top`: the highest a window's top may be (Margin's content area's top), the frame's top kept there, its bottom
+    // where it was.
+    static func underBar(_ area: CGRect, chrome: CGFloat, top: CGFloat = -.greatestFiniteMagnitude) -> CGRect {
         guard area.width >= 1, area.height >= 1, chrome > 0, chrome.isFinite else { return area }
-        return CGRect(x: area.minX, y: area.minY - chrome, width: area.width, height: area.height + chrome)
+        let y = max(area.minY - chrome, top.isFinite ? min(top, area.minY) : area.minY - chrome)
+        return CGRect(x: area.minX, y: y, width: area.width, height: area.maxY - y)
     }
 
     static func atPageArea(_ bounds: CGRect, _ area: CGRect, ownFor: CGRect? = nil, within: CGFloat) -> Bool {

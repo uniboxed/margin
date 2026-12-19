@@ -9170,14 +9170,66 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
         // Its own title bar and toolbar under Margin's window above the pane (the page's strip below them), its page in
         // the pane: Margin's window told the band as the layout began.
         // (Its rect the page's from before the strip: placed below the strip from the start, never a failed place first.)
-        let paneUnder = CGRect(x: right.minX, y: right.minY + 12 - 52, width: right.width, height: right.height - 12 + 52)
+        // (Its top never above Margin's content area's: macOS keeps it there.)
+        let paneUnder = HostLayout.underBar(CGRect(x: right.minX, y: right.minY + 12, width: right.width, height: right.height - 12), chrome: 52, top: shown.area.minY)
         check("split pane: Safari's toolbar room said to Margin's window, its window's toolbar above the pane below the strip, its page in it",
-              bands == [52] && w.wins[p]?.frame.map { HostLayout.near($0, paneUnder, within: 1) } == true
+              !bands.isEmpty && bands.allSatisfy { $0 == 52 } && w.wins[p]?.frame.map { HostLayout.near($0, paneUnder, within: 1) } == true
               && !lines.all.contains { $0.contains("pane") && $0.contains("didn't take its place") },
               "\(bands) \(String(describing: w.wins[p]?.frame)) \(lines.all.suffix(4))")
         _ = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [], focused: main.id,
                                         in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
         check("split pane: the split gone, no band", bands.last == .some(nil), "\(bands)")
+        done()
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+    do {
+        // Safari's main shown in window mode (its admission into the group declined: a fallback): its toolbar lies under
+        // Margin's window as a pane's does, the band said once its mode is known, its window placed under it from then,
+        // its top never above Margin's content area's.
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        // (Its admission declined: no direct tile for it here, so it's placed in window mode, as a declined one is.)
+        e.options.directTiles = false
+        var bands: [CGFloat?] = []
+        e.onBand = { window, band in if window == FakeHostWorld.marginWindow { bands.append(band) }; return 0 }
+        let main = HostTarget.safariWindow(nil)
+        let hosted = open(e, main)
+        let n = e.hosts[main.id]?.window ?? 0
+        let page = placed().page
+        let under = HostLayout.underBar(page, chrome: 52, top: placed().area.minY)
+        check("main in window mode (a fallback): the band said once it's known, its window's toolbar above its page",
+              hosted == .shown(main.id, placed: true) && e.hosts[main.id]?.direct == nil && e.hosts[main.id]?.mode == .window
+              && bands.last == .some(52) && w.wins[n]?.frame.map { HostLayout.near($0, under, within: 1) } == true,
+              "\(String(describing: hosted)) \(String(describing: e.hosts[main.id]?.mode)) \(bands) \(String(describing: w.wins[n]?.frame)) \(under)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+    do {
+        // A split laid out before its main is open (a split restored at launch, or one picked whose main isn't open):
+        // main is admitted into the group at its own pane, a tile with no toolbar, the pane in window mode beside it. Main
+        // was refused the group during a layout of several, went to window mode with Safari's toolbar in sight, and its
+        // process placement failed with a Safari started with a Dock icon (the real Mac 2026-12-19 02:53:08).
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        let main = HostTarget.safariWindow(nil), pane = HostTarget.safariWindow(nil, .pane(1))
+        let left = CGRect(x: 50, y: 60, width: 700, height: 850), right = CGRect(x: 760, y: 60, width: 700, height: 850)
+        var shown = placed()
+        shown.display = FakeHostWorld.display
+        let (lines, done) = listen()
+        let r = hostRun { await e.setLayout(main: main, mainRect: left, extras: [HostExtra(target: pane, role: .pane, rect: right)],
+                                            focused: main.id, in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        let mainShown: Bool = { if case .shown? = r[main.id] { return true }; return false }()
+        let paneShown: Bool = { if case .shown? = r[pane.id] { return true }; return false }()
+        check("split laid out before its main is open: main admitted into the group at its pane (a member, no window mode), the pane in window mode beside it",
+              mainShown && paneShown && e.hosts[main.id]?.direct != nil && e.hosts[main.id]?.mode != .window && e.hosts[pane.id]?.mode == .window
+              && !lines.all.contains { $0.contains("\(main.id) native result ordinary") } && said(lines, "a split's main not open yet: opened alone first") == 1,
+              "\(r) \(String(describing: e.hosts[main.id]?.mode)) \(lines.all.filter { $0.contains("native result") || $0.contains("failed") }.suffix(6))")
         done()
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}

@@ -741,8 +741,10 @@ final class HostEngine {
             self.takingOutside = takeOutside && !asksFirst ? target.id : nil
             defer { self.openWanted = nil; self.openAsksFirst = nil; self.takingOutside = nil }
             // (Several visible, or it was in another role: a layout of it alone, the others parked.)
-            if self.alone(target.id) { self.sayBand(extras: []) }
-            let r = self.alone(target.id) ? await self.openNow(target) : await self.applyLayout(main: target, mainRect: nil, extras: [], focused: nil)[target.id] ?? .failed(.window, "not laid out")
+            let lone = self.alone(target.id)
+            if lone { self.sayBand(extras: [], main: target.id) }
+            let r = lone ? await self.openNow(target) : await self.applyLayout(main: target, mainRect: nil, extras: [], focused: nil)[target.id] ?? .failed(.window, "not laid out")
+            if lone { self.sayBand(extras: [], main: target.id) }
             return r
         }
     }
@@ -771,10 +773,14 @@ final class HostEngine {
     // a pane's window is a window-mode window, its title bar and toolbar drawn: tucked under Margin's window, `tucksToolbar`,
     // the strip its page draws below them), else nil. Its page lays its panes out again then; the session's next layout
     // places them there. It answers how far the strip moved (0: not at all).
-    // Said by every layout (`applyLayout`), and by a show or open of one host alone (no split then).
+    // Said by every layout (`applyLayout`), and by a show or open of one host alone (no split then), before and after
+    // its placing. Main too: a Safari main window shown in window mode (its admission into the group declined: a
+    // fallback) has the same toolbar to lie under it.
     var onBand: ((Int, CGFloat?) -> CGFloat)?
-    @discardableResult private func sayBand(extras: [HostExtra]) -> CGFloat {
-        let band: CGFloat? = groupOperations != nil && extras.contains { e in if case .safariWindow = e.target { return e.role == .pane }; return false } ? options.toolbarRoom : nil
+    @discardableResult private func sayBand(extras: [HostExtra], main: HostID?) -> CGFloat {
+        let pane = extras.contains { e in if case .safariWindow = e.target { return e.role == .pane }; return false }
+        let tuckedMain = main.flatMap { hosts[$0] }.map { $0.role == .main && $0.phase == .shown && tucksToolbar($0) } ?? false
+        let band: CGFloat? = groupOperations != nil && (pane || tuckedMain) ? options.toolbarRoom : nil
         return onBand?(marginWindow, band) ?? 0
     }
 
@@ -813,10 +819,24 @@ final class HostEngine {
     // didn't open stays in its split, its box Margin's word, 2026-11-29). Main left alone keeps its pane's rect; anything
     // else left alone goes to the page area.
     private func applyLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
+        // (A split whose main isn't open yet (restored at launch, or picked with its main closed): main opened alone
+        // first, so it's admitted into the group as any first show is (a tile, no toolbar), then the split laid out
+        // around it, as a split added to a main shown already is. Opened within the split, it was never admitted (the
+        // group's admission is a lone show's) and went to window mode, Safari's toolbar in sight (the real Mac
+        // 2026-12-19 02:53). Only with the group, and only as a lone show would be (at most one host visible: today's
+        // one-host way, `openNow`, outside any layout); its result is the split's.)
+        if groupOperations != nil, hosts[main.id] == nil, extras.contains(where: { $0.role == .pane }), alone(main.id) {
+            Diagnostics.note("host: \(main.id): a split's main not open yet: opened alone first (into the group), the split laid out around it after")
+            _ = await openNow(main)
+        }
         // (The strip just changed: this layout's rects were its page's before it, its page's new ones said after this
         // layout. Its top row moved as its page moves it, so it's placed where it'll be from the start.)
-        let moved = HostLayout.belowStrip(sayBand(extras: extras), mainRect: mainRect, extras: extras)
-        return await layOut(main: main, mainRect: moved.mainRect, extras: moved.extras, focused: focused)
+        let moved = HostLayout.belowStrip(sayBand(extras: extras, main: main.id), mainRect: mainRect, extras: extras)
+        let results = await layOut(main: main, mainRect: moved.mainRect, extras: moved.extras, focused: focused)
+        // (Main in window mode only now (its admission into the group declined): its toolbar under a strip from now,
+        // its page's new rects placing it again after this layout.)
+        sayBand(extras: extras, main: main.id)
+        return results
     }
     private func layOut(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
         var results: [HostID: HostResult] = [:]
@@ -1163,10 +1183,11 @@ final class HostEngine {
             }
             // (Several visible, or it was in another role: a layout of it alone, the others parked.)
             guard self.alone(id) else { return await self.applyLayout(main: host.target, mainRect: nil, extras: [], focused: nil)[id] ?? .failed(.window, "not laid out") }
-            self.sayBand(extras: [])
+            self.sayBand(extras: [], main: id)
             var r: HostResult = self.shown == id ? .shown(id, placed: await self.place(host)) : await self.bringIn(host, isNew: false)
             // (Quit to have no Dock icon again: opened again as a first open, behind the loader, the one shown before parked.)
             if case .failed(.redock, _) = r { r = await self.openNow(host.target) }
+            self.sayBand(extras: [], main: id)
             return r
         }
     }
@@ -7360,14 +7381,19 @@ final class HostEngine {
     // is at least that tall (`TOOLBAR_ROOM`, card.rs `default_card_rect`), drawn by Margin's panel over the window.
     private func windowArea(_ host: Host) -> CGRect {
         let area = isCut(host) ? frame(host) : pageOf(host)
-        return tucksToolbar(host) ? HostLayout.underBar(area, chrome: options.toolbarRoom) : area
+        guard tucksToolbar(host) else { return area }
+        // (Never above Margin's content area's top: macOS keeps a window's top at or below it (a pane's asked at 22 went
+        // to 34, the real Mac 2026-12-19 03:10:57), and a frame it won't take is a failed place. Its toolbar's rest lies
+        // under the page's strip.)
+        return HostLayout.underBar(area, chrome: options.toolbarRoom, top: placementFor(host).area.minY)
     }
     private func tucksToolbar(_ host: Host) -> Bool {
         guard groupOperations != nil, isSafari(host), host.direct == nil else { return false }
         switch host.id.safariRole {
         case .card: return true
         case .pane: return host.role == .pane
-        case .main: return false
+        // (Main in window mode: a fallback, its admission into the group declined.)
+        case .main: return host.role == .main && host.mode == .window
         }
     }
 
