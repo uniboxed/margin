@@ -707,8 +707,13 @@ impl Core {
         let Some(after) = self.card(profile).filter(|a| a.open && a.window == w) else { return };
         if !self.layout_of(w).is_some_and(|l| l.extras.iter().any(|e| e.item == item)) {
             self.note("Preview: the card wasn't shown (refused or failed: see the layout's line)".into());
-            self.ports.push(w, r#"{"type":"toast","text":"Not enough room for that card"}"#);
-            return self.drop_card(profile, w);
+            self.drop_card(profile, w);
+            // (Its page opened as a tab of its space instead, as a click does with no preview: never dropped, never
+            // left to the browser outside Margin (three links clicked and lost, the real Mac 2026-12-18 23:43).)
+            if !self.open_card_as_tab(w, &after) {
+                self.ports.push(w, r#"{"type":"toast","text":"Couldn't open that preview"}"#);
+            }
+            return;
         }
         c = after;
         c.ready = true;
@@ -880,6 +885,41 @@ impl Core {
 
     /// Expand: the card's page a new item of its space, its tab moved into the profile's main window (its page kept),
     /// shown as main; the card window parked for the next preview.
+    /// A card that couldn't be shown: its page a new item of its space (its opener's, else the window's), shown in
+    /// Margin's window `w` as a pick is. False: not a web page, or the library made no item.
+    fn open_card_as_tab(&self, w: i64, c: &Card) -> bool {
+        if !self.web_address(&c.url) {
+            return false;
+        }
+        let p = c.profile.clone();
+        let space = c.space.clone().or_else(|| self.space_of_window(w));
+        let target = Target::Web { browser: self.browser_of(&p), profile: Some(p) };
+        let mut payload =
+            object(json!({ "windowId": w, "url": c.url, "title": c.title, "target": target.json(), "front": true }));
+        if let Some(space) = &space {
+            payload.insert("spaceId".into(), json!(space));
+        }
+        if self.nested_opener(&c.opener) {
+            payload.insert("openerId".into(), json!(c.opener));
+        }
+        let out = self.library.perform("addItem", &payload);
+        let made = if out.ok { out.result.get("tabId").and_then(Value::as_str).map(str::to_string) } else { None };
+        let Some(item) = made else {
+            self.note(format!("Preview: its page not opened as a tab ({})", out.error.as_deref().unwrap_or("?")));
+            return false;
+        };
+        self.note(format!("Preview: its page opened as item {item} instead"));
+        self.set_requested(w, Some(&item));
+        self.ports.changed();
+        let Some(core) = self.rc() else { return true };
+        let url = c.url.clone();
+        self.exec.enqueue(async move {
+            core.show(&item, Some(&url), None, Some(w)).await;
+            core.settle_hosting();
+        });
+        true
+    }
+
     pub(crate) fn expand_card(&self, window: Option<i64>, space: Option<&str>) {
         let Some(w) = self.ports.window(window) else { return };
         let Some(c) = self.open_card_in(w) else { return };

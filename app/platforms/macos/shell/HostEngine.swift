@@ -7108,6 +7108,7 @@ final class HostEngine {
                 }
                 return result
             case "giveUp":
+                let away = awayFromMargin(host)
                 let failed = next["failed"] as? String
                 let showPrevious = next["showPrevious"] as? Bool == true ? previous : nil
                 if isNew {
@@ -7225,6 +7226,7 @@ final class HostEngine {
                     if dockRetry != nil, quitDone, !quitting, openWanted?() != false {
                         return .failed(.redock, "its window wasn't placed with no Dock icon: started again with it")
                     }
+                    await backToMargin(host, why: "its open failed", away: away)
                     if let showPrevious, previousReady(showPrevious) {
                         _ = await bringIn(showPrevious, isNew: false, retrying: true)
                     }
@@ -8577,14 +8579,43 @@ final class HostEngine {
     private func previousReady(_ previous: Host) -> Bool { previous.phase == .parked && shown == nil && hosts[previous.id] != nil }
     private func giveUp(_ host: Host, isNew: Bool, _ step: HostStep, _ reason: String, previous: Host?) async -> HostResult {
         if closedWhilePlaced(host, step, reason) { return .failed(step, "its window closed while it was placed again") }
+        let away = awayFromMargin(host)
         let result = fail(host.id, step, reason)
         await backOut(host)
         if isNew { await closeNow(host.id, why: "its open failed") } else { await park(host) }
+        await backToMargin(host, why: "its show failed", away: away)
         if let previous, previousReady(previous) {
             Diagnostics.note("host: \(previous.id) shown again after \(host.id)'s show failed")
             _ = await bringIn(previous, isNew: false, retrying: true)
         }
         return result
+    }
+
+    // A failed open or show never leaves the person outside Margin: another Space current (its app's own full-screen
+    // one, or the Desktop it left for), or its app in front. Margin's Space shown again and its window brought in front
+    // (the preview card's Safari window in a Space of its own: the screen left on Safari's or the Desktop, the real Mac
+    // 2026-12-18 23:43:33 and 2026-12-19 00:00:22; Tirth: "it opened safari outside").
+    // Read before its window is closed (its own Space goes with it): the person taken away from Margin by this open,
+    // the failed app's own full-screen Space or a Desktop current, or the failed app in front over Margin's. Never so
+    // for another app's Space the person went to meanwhile.
+    private func awayFromMargin(_ host: Host) -> Bool {
+        guard marginWindow != 0, marginSpace != 0, let now = sys.currentSpace(onDisplayOf: marginSpace) else { return false }
+        if now == marginSpace { return (sys.frontProcess() ?? sys.frontApp()) == host.pid }
+        return sys.fullScreenSpaceOwners()?[now] == host.pid || sys.spaceType(now) == ManagedSpace.desktopType
+    }
+    private func backToMargin(_ host: Host, why: String, away: Bool) async {
+        guard away, marginWindow != 0, marginSpace != 0, !quitting, openWanted?() != false else { return }
+        let now = sys.currentSpace(onDisplayOf: marginSpace)
+        let front = sys.frontProcess() ?? sys.frontApp()
+        var shown = now == marginSpace
+        if let now, now != marginSpace {
+            let desktop = sys.spaceType(now) == ManagedSpace.desktopType
+            let sent = desktop ? sys.setCurrentSpace(marginSpace, from: now, launchDesktop: now)
+                               : sys.makeCurrent(marginSpace, hiding: now) || sys.setCurrentSpace(marginSpace, from: now, launchDesktop: nil)
+            shown = sent ? await wait(options.tileMoveWait, every: options.memberEvery) { self.sys.currentSpace(onDisplayOf: self.marginSpace) == self.marginSpace } : false
+        }
+        let fronted = makeMarginFront(window: marginWindow)
+        Diagnostics.note("host: \(host.id): \(why) away from Margin's Space (\(now.map(String.init) ?? "none") current, front pid \(front.map(String.init) ?? "none")): Margin's Space \(shown ? "shown" : "not shown") again, its window \(fronted ? "in front" : "not in front")")
     }
 
     // Out of full screen, wherever it is (on the current Space by Accessibility, or anywhere through its copy).

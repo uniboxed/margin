@@ -9092,6 +9092,35 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
         withExtendedLifetime(copy) {}
     }
     do {
+        // The card's window never out of its own full-screen Space (every ask out not taken): the card fails, and the
+        // person is never left on Safari's Space: Margin's shown again, its window in front (Tirth: "it opened safari
+        // outside", the real Mac 2026-12-18 23:43:33).
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        let main = HostTarget.safariWindow(nil), peek = HostTarget.safariWindow(nil, .card)
+        _ = open(e, main)
+        copy.opensFullScreen = true
+        copy.exitWorks = false
+        w.fail.insert("exitFullScreen")
+        let (lines, done) = listen()
+        let card = CGRect(x: 374, y: 106, width: 1032, height: 803)
+        let r = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [HostExtra(target: peek, role: .card, rect: card)], focused: peek.id,
+                                            in: placed(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        let failedCard: Bool = { if case .failed? = r[peek.id] { return true }; return false }()
+        // (Its window brought in front by `makeFront`: the stand-in has no process of Margin's own to take it.)
+        check("card never out of its own Space: failed, Margin's Space current again, its window asked in front, main still a member",
+              failedCard && w.current == FakeHostWorld.marginSpace && w.activeCalls.contains { $0.hasPrefix("makeFront ") }
+              && said(lines, "its open failed away from Margin's Space") == 1 && said(lines, "Margin's Space shown again") == 1
+              && e.hosts[main.id]?.direct != nil,
+              "\(r) current \(w.current) \(w.activeCalls.suffix(3)) \(lines.all.suffix(6))")
+        done()
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+    do {
         // A Safari Margin started missing from LaunchServices' list when it's made ready again (the launch's preparation,
         // 2026-12-10 18:51:30: another asked for, refused, the preparation given up): the one Margin started used, never a
         // second launch.

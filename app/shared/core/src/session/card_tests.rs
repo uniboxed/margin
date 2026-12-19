@@ -128,6 +128,43 @@ fn a_pages_click_answered_at_once_then_the_card_laid_out_at_its_rect_the_page_to
     assert_eq!(s.core().card_url("s-default").as_deref(), Some("https://docs.example.org/guide"));
 }
 
+// The engine couldn't show the card (its window not placed: the real Mac 2026-12-18 23:43, three links clicked and lost,
+// the screen left on Safari's): its page opened as a new tab of its space instead, shown in the window, never dropped.
+#[test]
+fn a_card_the_engine_couldnt_show_opens_its_page_as_a_tab_of_its_space() {
+    let (s, world, lib) = hosted();
+    let msg = json!({ "id": "peek-1", "url": "https://docs.example.org/guide", "notAfter": later() });
+    let out = peek(&s, "open", json!({ "profile": "s-default", "window": 90, "msg": msg }));
+    let mut failing = |c: &Command| match c {
+        Command::Engine { op, args } if op == "setLayout" => {
+            let mut rows = vec![json!(["safari:s-default", { "shown": "safari:s-default", "placed": true }, "shown"])];
+            if json::array(args.get("extras")).is_some_and(|e| !e.is_empty()) {
+                rows.push(json!(["safari:s-default#card", { "failed": "windowMode", "why": "Could not safely place this app in Margin." }, "failed"]));
+            }
+            json!({ "results": rows })
+        }
+        c => super::requests_tests::usual(c),
+    };
+    pump(&s, &world, out, &mut failing);
+    let done = s.done();
+    let item = done
+        .iter()
+        .find_map(|l| l.strip_prefix("Preview: its page opened as item ")?.strip_suffix(" instead").map(str::to_string))
+        .unwrap_or_else(|| panic!("its page an item: {done:?}"));
+    let made = lib.lib.item("tabs", &item).expect("the library's");
+    assert_eq!(
+        (made["url"].clone(), made["spaceId"].clone()),
+        (json!("https://docs.example.org/guide"), json!("home"))
+    );
+    assert!(s.core().card("s-default").is_none(), "no card left");
+    assert!(
+        done.contains(&"Preview: the card wasn't shown (refused or failed: see the layout's line)".to_string()),
+        "{done:?}"
+    );
+    assert!(done.contains(&format!("{item}: shown in Safari window 90")), "shown in main's window: {done:?}");
+    assert!(!pushes(&acts(&world)).iter().any(|p| p["type"] == json!("toast")), "no toast: it opened");
+}
+
 #[test]
 fn refusals_said_in_the_swifts_words_and_answered_no() {
     let (s, world, _) = hosted();
