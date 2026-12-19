@@ -1126,7 +1126,9 @@ const withRuntime = Object.assign(T, {
     return {
       page: page ? box(page) : null,
       pageToolbar: root?.getAttribute('m-page-toolbar') ?? null,
-      paneToolbar: root?.getAttribute('m-pane-toolbar') ?? null,
+      // (The sidebar's address and its site controls: the toolbar off, the focused pane's.)
+      sidebar: { address: root?.querySelector('.address, .m-toolbar-address')?.textContent?.trim() ?? null, siteTools: !!root?.querySelector('m-site-tools [data-tool=controls]') },
+      front: rt.runtime!.vm?.tab ? String(rt.runtime!.vm.tab.id) : null,
       bars: [...(page?.querySelectorAll(':scope > m-page-toolbar') ?? [])].map((b) => ({
         face: b.hasAttribute('m-face'), room: b.getAttribute('m-in-pane'), hidden: getComputedStyle(b).visibility === 'hidden',
         pointer: getComputedStyle(b).pointerEvents, z: getComputedStyle(b).zIndex, tools: [...b.querySelectorAll('[data-tool]')].map((t) => t.getAttribute('data-tool')),
@@ -1134,6 +1136,7 @@ const withRuntime = Object.assign(T, {
       })),
       panes: [...(page?.querySelectorAll('m-pane') ?? [])].map((p) => ({
         id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), tools: p.hasAttribute('m-tools'),
+        host: rt.runtime!.vm?.split?.panes.find((v) => String(v.id) === p.getAttribute('m-pane-id'))?.host ?? null,
         strip: (() => { const c = p.querySelector(':scope > m-chrome > m-chrome-bar'); return c ? getComputedStyle(c).visibility : null; })(), ...box(p),
       })),
       bands: [...(page?.querySelectorAll('m-divider[m-band]') ?? [])].map((d) => ({ under: d.hasAttribute('m-tools-over'), ...box(d) })),

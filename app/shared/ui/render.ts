@@ -62,8 +62,6 @@ ${HINT_STYLE}
 /* The outer card keeps the theme's border. Its content box, also a split's flex box, starts below the bar. */
 [m-page-toolbar]{--m-bar-height:40px}
 [m-page-toolbar=compact]{--m-bar-height:32px}
-[m-pane-toolbar]{--m-bar-height:40px}
-[m-pane-toolbar=compact]{--m-bar-height:32px}
 [m-page-toolbar] m-page{padding-top:var(--m-bar-height)!important}
 /* These theme slots are siblings of the card. The default loader is already measured inside its content box. */
 [m-page-toolbar] :is(m-launcher,m-page-loader:not([m-default])){margin-top:var(--m-bar-height)!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
@@ -117,17 +115,17 @@ m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
 m-site-panel button[data-tool="pin"]{width:32px}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
-:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div{display:flex;align-items:center;min-width:0;gap:2px;flex:1 1 0}
-:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div:last-child{justify-content:flex-end}
-:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div:nth-child(2){flex:0 1 auto;gap:0;max-width:calc(100cqw - var(--m-tool-slots)*68px - 4px)}
-:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 6px 0 2px}
+[m-page-toolbar=compact] m-page-toolbar>div{display:flex;align-items:center;min-width:0;gap:2px;flex:1 1 0}
+[m-page-toolbar=compact] m-page-toolbar>div:last-child{justify-content:flex-end}
+[m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:0 1 auto;gap:0;max-width:calc(100cqw - var(--m-tool-slots)*68px - 4px)}
+[m-page-toolbar=compact] m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 6px 0 2px}
 @container (max-width:600px){
   m-page-toolbar button:not([data-tool],.m-tool-url){display:none}
-  :is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar:where(:not(:has(.m-tool-title)))>div:nth-child(2){max-width:calc(100cqw - 272px)}
+  [m-page-toolbar=compact] m-page-toolbar:where(:not(:has(.m-tool-title)))>div:nth-child(2){max-width:calc(100cqw - 272px)}
 }
 @container (max-width:380px){
-  :is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div{flex:0 0 auto;gap:0}
-  :is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div:nth-child(2){flex:1 1 0;max-width:none;justify-content:center}
+  [m-page-toolbar=compact] m-page-toolbar>div{flex:0 0 auto;gap:0}
+  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:1 1 0;max-width:none;justify-content:center}
 }
 @container (max-width:450px){m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}

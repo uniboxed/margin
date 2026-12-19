@@ -1,11 +1,11 @@
 // The app's own controls. The page content box (including split panes) starts below the bar.
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
-// A split shown in Margin's own window (Tirth, 2026-12-19): each pane has its own toolbar along its top rather than one
-// bar over all of them. With the toolbar on, the live one is the focused pane's and every other pane gets the same bar
-// drawn for its own page (`m-face`), a press on it focusing that pane first and then doing what was pressed; with the
-// toolbar off only the focused pane has one, in the band Margin already draws there over Safari's own toolbar (the
-// covered route's strip, a stacked pane's band). Each bar is laid over its pane's column: a top pane's from the page
-// area's top (the room the toolbar keeps there, none with it off) down past the strip, a stacked pane's over its band.
+// A split shown in Margin's own window with the toolbar on (Tirth, 2026-12-19): each pane has its own toolbar along its
+// top rather than one bar over all of them. The live one is the focused pane's and every other pane gets the same bar
+// drawn for its own page (`m-face`), a press on it focusing that pane first and then doing what was pressed. Each bar is
+// laid over its pane's column: a top pane's from the page area's top down past the strip Margin draws over Safari's own
+// toolbar, a stacked pane's over its band. With the toolbar off there's no bar over the panes: the sidebar's address
+// and site controls are the focused pane's (its tab is the one in front), as for a single page.
 import type { Rt } from '../runtime.ts';
 import type { SpaceChip, SplitPaneView, ViewModel } from '../view-model.ts';
 import type { SplitKid, SplitNode } from '../../../../extension/shared/split-tree.ts';
@@ -87,7 +87,7 @@ export function paneRooms(tree: SplitNode, safari: (id: string) => boolean): Map
   return out;
 }
 
-/** A pane's toolbar's least height (px): a button's and a little room. */
+/** A pane's toolbar's least height (px): a button's and a little room (a stacked pane's band). */
 const PANE_TOOLS_MIN = 28;
 
 type Pin = { id: string, name: string, profile?: string };
@@ -132,15 +132,10 @@ export function installToolbar(rt: Rt) {
     const b = (host as typeof host & { hostChrome?: Record<string, { bar?: number | null }> }).hostChrome?.[id]?.bar;
     return typeof b === 'number' && Number.isFinite(b) && b > 0 ? b : 0;
   };
-  // Whether a pane has room for a toolbar of its own: `padded`, the page area keeping the toolbar's room above its panes.
-  const roomy = (bars: NonNullable<ReturnType<typeof splitBars>>, id: string, padded: boolean) => {
+  // Whether a pane has room for a toolbar of its own (the toolbar on: its room kept above the page area's top panes).
+  const roomy = (bars: NonNullable<ReturnType<typeof splitBars>>, id: string) => {
     const room = bars.rooms.get(id);
-    return room === 'band' || (room === 'top' && (padded || stripOf(id) >= PANE_TOOLS_MIN));
-  };
-  const devSite = (url: string) => {
-    const sites = rt.state?.settings?.developerSites;
-    if (!Array.isArray(sites) || !sites.length) return false;
-    try { return sites.includes(new URL(url).hostname); } catch { return false; }
+    return room === 'top' || room === 'band';
   };
   let previous: unknown[] = [], generation = 0;
   // A split's panes each with a toolbar (the focused pane has the live one): set by `beforeLayout`, laid out after the
@@ -216,11 +211,10 @@ export function installToolbar(rt: Rt) {
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
     const profile = space?.profile || host.platform.features?.profileNames?.fallback?.safari || '';
-    // (A split: the focused pane's own bar, with the toolbar off too, where its pane has room for one.)
-    const bars = splitBars(vm);
-    const padded = settings?.pageToolbar === true || (!!web && !!tab && devSite(tab.url));
-    paneMode = !!bars?.focused && roomy(bars, String(bars.focused.id), padded);
-    const persistent = (settings?.pageToolbar === true || paneMode) && !vm.window.pageOutside;
+    // (A split with the toolbar on: the focused pane's own bar, where its pane has room for one. Off: the sidebar's.)
+    const bars = settings?.pageToolbar === true ? splitBars(vm) : null;
+    paneMode = !!bars?.focused && roomy(bars, String(bars.focused.id));
+    const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [compact, tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
       settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins, paneMode] : persistent
@@ -238,7 +232,6 @@ export function installToolbar(rt: Rt) {
     tintTab = null;
     const token = ++generation;
     root.removeAttribute('m-page-toolbar');
-    root.removeAttribute('m-pane-toolbar');
     root.removeAttribute('m-site-tools');
     if (!web && !persistent) return;
 
@@ -279,8 +272,7 @@ export function installToolbar(rt: Rt) {
     };
 
     const showBar = (dev: boolean, leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) => {
-      // (A pane's own bar with the toolbar off: no room kept above the page area, the bar in its pane's band.)
-      root.setAttribute(paneMode && !padded ? 'm-pane-toolbar' : 'm-page-toolbar', compact && !dev ? 'compact' : '');
+      root.setAttribute('m-page-toolbar', compact && !dev ? 'compact' : '');
       bar = doc.createElement('m-page-toolbar');
       bar.setAttribute('role', 'toolbar');
       bar.setAttribute('aria-label', 'Page toolbar');
@@ -596,7 +588,7 @@ export function installToolbar(rt: Rt) {
     const siteButton = button('Site controls', 'controls', (b) => tools(b));
     siteButton.setAttribute('aria-haspopup', 'dialog');
     siteButton.setAttribute('aria-expanded', 'false');
-    if (!above && !paneMode) {
+    if (!above) {
       const address = root.querySelector('.address, .m-toolbar-address');
       if (!address || view.actionAt(address)?.name !== 'palette.open') return;
       let wrapper = address.closest('.address-bar, m-site-row');
@@ -659,7 +651,7 @@ export function installToolbar(rt: Rt) {
     watched = [];
   }
 
-  // A pane's bar for a pane not focused (the toolbar on): its page's controls as the live bar draws them, each press
+  // A pane's bar for a pane not focused: its page's controls as the live bar draws them, each press
   // focusing the pane first (`split.focus`), what was pressed done once it's the focused one (`pendingPress`).
   function faceOf(p: SplitPaneView, compact: boolean): HTMLElement {
     const el = doc.createElement('m-page-toolbar');
@@ -749,7 +741,6 @@ export function installToolbar(rt: Rt) {
     if (!bars?.focused || !page || !root || !slot) { unplace(); return; }
     const pr = page.getBoundingClientRect();
     const k = page.offsetWidth > 0 ? pr.width / page.offsetWidth : 1;
-    const padded = root.hasAttribute('m-page-toolbar');
     const gap = parseFloat(rt.win.getComputedStyle(page).getPropertyValue('--m-split-gap')) || SPLIT_GAP;
     const bands = [...page.querySelectorAll<HTMLElement>('m-divider[m-band]')];
     type Box = { el: HTMLElement, left: number, top: number, width: number, height: number, above: number, over: HTMLElement | null };
@@ -760,8 +751,8 @@ export function installToolbar(rt: Rt) {
       const r = el.getBoundingClientRect();
       const left = (r.left - pr.left) / k - page.clientLeft, top = (r.top - pr.top) / k - page.clientTop, width = r.width / k;
       if (room === 'top') {
-        // (From the page area's top: the toolbar's room kept there, none with it off; down past the strip.)
-        const above = padded ? Math.max(0, top) : 0;
+        // (From the page area's top, the toolbar's room kept there, down past the strip.)
+        const above = Math.max(0, top);
         const height = above + stripOf(id);
         if (height >= PANE_TOOLS_MIN) boxes.set(id, { el, left, top: top - above, width, height, above, over: null });
       } else if (room === 'band') {
@@ -796,9 +787,9 @@ export function installToolbar(rt: Rt) {
       slot.removeAttribute('m-in-pane');
       slot.setAttribute('m-pane-unplaced', '');
     }
-    const compact = root.getAttribute('m-page-toolbar') === 'compact' || root.getAttribute('m-pane-toolbar') === 'compact';
+    const compact = root.getAttribute('m-page-toolbar') === 'compact';
     const wanted = new Set<string>();
-    if (rt.state?.settings?.pageToolbar === true && mine) {
+    if (mine) {
       for (const p of bars.split.panes) {
         const id = String(p.id), b = boxes.get(id);
         if (id === focusedId || !b) continue;

@@ -1,11 +1,12 @@
 // A split's panes each with their own toolbar (behaviors/toolbar.ts; Tirth, 2026-12-19: "if the toolbar is on, every
-// split window should have its own toolbar on top; if the toolbar is off, whichever is in focus should be shown"), in
+// split window should have its own toolbar on top; if the toolbar is off, whichever is in focus should be shown" in the
+// sidebar), in
 // Arcadia (the compact bar) and Material (the full one), in real engines (Playwright's WebKit and Chromium):
 // - the toolbar on: one bar over each pane's column, from the page area's top down past Margin's strip over Safari's
 //   toolbar (Margin.app's covered route), the focused pane's the live one, the others' (`m-face`) their own pages';
 //   a press on one focuses its pane, then does what was pressed;
-// - the toolbar off: only the focused pane's, in the strip's room (none where the strip is too short for one), no room
-//   kept above the page area;
+// - the toolbar off (Tirth: "we are showing it on the sidebar"): no bar over the panes, the sidebar's address and site
+//   controls the focused pane's, following the focus;
 // - stacked: the lower pane's over the band above it (the band's title and grip gone, the pointer through to the
 //   divider but on a button).
 // `npm run test:theme`.
@@ -26,7 +27,7 @@ const near = (a: number, b: number, e = 1.5) => Math.abs(a - b) <= e;
 
 for (const [name, engine] of ENGINES) {
   for (const [id, dir] of themesInScope(THEMES)) {
-    test(`${id}: each pane of a split has its own toolbar, the focused one's with the toolbar off, in ${name}`, { skip: absent(engine) }, async () => {
+    test(`${id}: each pane of a split has its own toolbar, the sidebar the focused one's with the toolbar off, in ${name}`, { skip: absent(engine) }, async () => {
       const browser = await engine.launch({ headless: true });
       try {
         const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -87,23 +88,34 @@ for (const [name, engine] of ENGINES) {
         const now = s.bars.find((b) => !b.face)!;
         assert.ok(near(now.left, other.left), 'the live bar moved to the pane focused');
 
-        // The toolbar off: only the focused pane's, in the strip's room; none where the strip is too short for one.
+        // The toolbar off: no bar over the panes, whatever the strip; the sidebar's address and site controls are the
+        // focused pane's, and follow the focus to the other pane.
         await ev(() => T.rtSettings({ pageToolbar: false }));
         await frames(page);
-        s = await read();
-        assert.equal(s.bars.length, 0, `a 12 pt strip has no room for a bar: ${JSON.stringify(s.bars)}`);
-        const flat = s.panes[0].top;
-        await strip(44);
+        const flat = (await read()).panes[0].top;
+        for (const h of [12, 44]) {
+          await strip(h);
+          await frames(page);
+          s = await read();
+          assert.equal(s.bars.length, 0, `no bar over the panes (a ${h} pt strip): ${JSON.stringify(s.bars)}`);
+          assert.equal(s.pageToolbar, null, 'no room kept above the page area');
+          assert.ok(s.panes.every((p) => !p.tools && p.strip === 'visible'), 'each pane keeps its strip');
+          assert.ok(near(s.panes[0].top, flat), 'the panes where they were');
+        }
+        const sidebarOf = async (pane: string) => {
+          s = await read();
+          const mine = s.panes.find((p) => p.focused)!;
+          assert.equal(mine.id, pane);
+          assert.equal(s.front, pane, 'its tab the one in front');
+          assert.ok(s.sidebar.siteTools, 'the sidebar has the site controls');
+          assert.ok(mine.host && s.sidebar.address?.includes(mine.host.replace(/^www\./, '')), `the sidebar's address is the focused pane's: ${JSON.stringify({ sidebar: s.sidebar, mine })}`);
+          return s.sidebar.address;
+        };
+        const first = await sidebarOf(other.id!);
+        await ev((t) => T.rtApply('activate', Number(t)), focused.id);
         await frames(page);
-        s = await read();
-        assert.equal(s.bars.length, 1, 'the focused pane\'s only');
-        assert.equal(s.pageToolbar, null, 'no room kept above the page area');
-        assert.ok(s.paneToolbar != null);
-        assert.ok(near(s.panes[0].top, flat), 'the panes where they were');
-        const mine = s.panes.find((p) => p.focused)!;
-        assert.ok(near(s.bars[0].left, mine.left) && near(s.bars[0].top, mine.top) && near(s.bars[0].height, 44), `over the focused pane's strip: ${JSON.stringify({ bar: s.bars[0], mine })}`);
-        assert.ok(!s.bars[0].face);
-        assert.equal(s.panes.find((p) => !p.focused)!.strip, 'visible', 'the other pane keeps its strip\'s title');
+        const second = await sidebarOf(focused.id!);
+        assert.notEqual(first, second, 'the address follows the focus');
 
         // Stacked, the toolbar on: the lower pane's bar over the band above it.
         await ev(() => T.rtSettings({ pageToolbar: true }));
