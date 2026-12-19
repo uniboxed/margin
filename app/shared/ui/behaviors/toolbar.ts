@@ -1,7 +1,15 @@
 // The app's own controls. The page content box (including split panes) starts below the bar.
 // A theme can style the bar, but cannot dispatch a screenshot or a Safari command by name.
+// A split shown in Margin's own window (Tirth, 2026-12-19): each pane has its own toolbar along its top rather than one
+// bar over all of them. With the toolbar on, the live one is the focused pane's and every other pane gets the same bar
+// drawn for its own page (`m-face`), a press on it focusing that pane first and then doing what was pressed; with the
+// toolbar off only the focused pane has one, in the band Margin already draws there over Safari's own toolbar (the
+// covered route's strip, a stacked pane's band). Each bar is laid over its pane's column: a top pane's from the page
+// area's top (the room the toolbar keeps there, none with it off) down past the strip, a stacked pane's over its band.
 import type { Rt } from '../runtime.ts';
-import type { SpaceChip, ViewModel } from '../view-model.ts';
+import type { SpaceChip, SplitPaneView, ViewModel } from '../view-model.ts';
+import type { SplitKid, SplitNode } from '../../../../extension/shared/split-tree.ts';
+import { inSafari, topPanes, SAFARI_TOOLBAR, SPLIT_GAP } from './split.ts';
 import type { LoadedTheme } from '../theme-loader.ts';
 import { baseSheet } from '../render.ts';
 import { checkCssValue } from '../sanitize.ts';
@@ -65,6 +73,23 @@ const paths: Partial<Record<ToolIcon, string>> = {
   top: 'M3 4h18v16H3zM3 10h18',
 };
 
+/** Where a split's pane has room for its own toolbar: `top`, along the page area's top (the toolbar's room above it and
+ *  the strip over Safari's toolbar at its own top); `band`, a stacked pane under the band over its Safari toolbar (a
+ *  column's kid with a Safari pane at its top: split.ts `nodeDividers`); `none`, under a plain gap. By pane id. */
+export type PaneRoom = 'top' | 'band' | 'none';
+export function paneRooms(tree: SplitNode, safari: (id: string) => boolean): Map<string, PaneRoom> {
+  const out = new Map<string, PaneRoom>();
+  const walk = (k: SplitKid, room: PaneRoom) => {
+    if (typeof k === 'string') { out.set(k, room); return; }
+    k.kids.forEach((kid, i) => walk(kid, k.axis === 'horizontal' || i === 0 ? room : topPanes(kid).some(safari) ? 'band' : 'none'));
+  };
+  walk(tree, 'top');
+  return out;
+}
+
+/** A pane's toolbar's least height (px): a button's and a little room. */
+const PANE_TOOLS_MIN = 28;
+
 type Pin = { id: string, name: string, profile?: string };
 function validPin(p: any): p is Pin {
   return typeof p?.id === 'string' && p.id.length > 0 && p.id.length <= 200 && typeof p.name === 'string' && !!p.name && p.name.length <= 96;
@@ -84,8 +109,48 @@ export function installToolbar(rt: Rt) {
   }
   const offTint = host.toolbarTints?.onChange((id, url) => {
     if (id === tintTab?.id && url === tintTab.url) paintTint();
+    for (const f of faces.values()) if (f.tab === id && f.url === url) paintFace(f.el, id, url);
   });
+  function paintFace(el: HTMLElement, id: number | null, url: string) {
+    const color = id == null ? null : host.toolbarTints?.get(id, url, false);
+    el.style.setProperty('--m-tab-color', color ?? '');
+    el.style.setProperty('--m-tab-ink', color ? toolbarInk(color) : '');
+  }
+
+  // The split shown in Margin's own window, its panes' rooms and its focused pane; null: none.
+  function splitBars(vm: ViewModel) {
+    const h = host as typeof host & { pageHosted?: boolean };
+    const split = vm.split;
+    if (!h.appWindow || !h.pageHosted || !split || vm.window.pageOutside || split.panes.length < 2) return null;
+    const tree: SplitNode = split.tree ?? { axis: split.axis, kids: split.panes.map((p) => String(p.id)), ratios: split.panes.map((p) => p.ratio) };
+    const byId = new Map(split.panes.map((p) => [String(p.id), p]));
+    const rooms = paneRooms(tree, (id) => { const p = byId.get(id); return !!p && inSafari(p); });
+    return { split, rooms, focused: split.panes.find((p) => p.active) ?? null };
+  }
+  // The strip Margin draws along a top pane over Safari's toolbar (host-app.ts `withStrip`: the covered route's): its height.
+  const stripOf = (id: string) => {
+    const b = (host as typeof host & { hostChrome?: Record<string, { bar?: number | null }> }).hostChrome?.[id]?.bar;
+    return typeof b === 'number' && Number.isFinite(b) && b > 0 ? b : 0;
+  };
+  // Whether a pane has room for a toolbar of its own: `padded`, the page area keeping the toolbar's room above its panes.
+  const roomy = (bars: NonNullable<ReturnType<typeof splitBars>>, id: string, padded: boolean) => {
+    const room = bars.rooms.get(id);
+    return room === 'band' || (room === 'top' && (padded || stripOf(id) >= PANE_TOOLS_MIN));
+  };
+  const devSite = (url: string) => {
+    const sites = rt.state?.settings?.developerSites;
+    if (!Array.isArray(sites) || !sites.length) return false;
+    try { return sites.includes(new URL(url).hostname); } catch { return false; }
+  };
   let previous: unknown[] = [], generation = 0;
+  // A split's panes each with a toolbar (the focused pane has the live one): set by `beforeLayout`, laid out after the
+  // split's panes are drawn (`afterRender`). The other panes' bars (`m-face`) by pane id; a press on one waiting for its
+  // pane to be the focused one (its tab in front) before it's done.
+  let paneMode = false;
+  const faces = new Map<string, { el: HTMLElement, key: string, tab: number | null, url: string }>();
+  let pendingPress: { tab: string, action: string, at: number } | null = null;
+  let lastVm: ViewModel | null = null;
+  let watcher: ResizeObserver | null = null, watched: Element[] = [];
   // State pushes often repeat the same values in new arrays. Skip rebuilding controls, parsing
   // addresses or serializing the user's site list during gestures and unrelated tab updates.
   const same = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b)
@@ -151,11 +216,15 @@ export function installToolbar(rt: Rt) {
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
     const profile = space?.profile || host.platform.features?.profileNames?.fallback?.safari || '';
-    const persistent = settings?.pageToolbar === true && !vm.window.pageOutside;
+    // (A split: the focused pane's own bar, with the toolbar off too, where its pane has room for one.)
+    const bars = splitBars(vm);
+    const padded = settings?.pageToolbar === true || (!!web && !!tab && devSite(tab.url));
+    paneMode = !!bars?.focused && roomy(bars, String(bars.focused.id), padded);
+    const persistent = (settings?.pageToolbar === true || paneMode) && !vm.window.pageOutside;
     const localTitle = vm.localAddress || tab?.host || host.pageOpening || 'New Tab';
     const key = web ? [compact, tab.id, tab.url, profile, shown.color, vm.window.side, vm.window.pinnedOpen, host.pageState, host.systemDark,
-      settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins] : persistent
-      ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle] : [];
+      settings?.pageToolbar, settings?.developerSites, settings?.toolbarPins, paneMode] : persistent
+      ? ['local', compact, vm.window.side, vm.window.pinnedOpen, host.systemDark, vm.localAddress, localTitle, paneMode] : [];
     if (next) key.push(next.theme, shown.id, shown.color, next.appearance, next.palette?.['--m-bg'], next.palette?.['--m-fg'], settings?.instantHighlights);
     if (!slot?.inert && key.length === previous.length && key.every((v, i) => same(v, previous[i])) && (!bar || bar.isConnected)) {
       if (tintTab && tintTab.loading !== loading) { tintTab.loading = loading; paintTint(); }
@@ -169,6 +238,7 @@ export function installToolbar(rt: Rt) {
     tintTab = null;
     const token = ++generation;
     root.removeAttribute('m-page-toolbar');
+    root.removeAttribute('m-pane-toolbar');
     root.removeAttribute('m-site-tools');
     if (!web && !persistent) return;
 
@@ -209,7 +279,8 @@ export function installToolbar(rt: Rt) {
     };
 
     const showBar = (dev: boolean, leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) => {
-      root.setAttribute('m-page-toolbar', compact && !dev ? 'compact' : '');
+      // (A pane's own bar with the toolbar off: no room kept above the page area, the bar in its pane's band.)
+      root.setAttribute(paneMode && !padded ? 'm-pane-toolbar' : 'm-page-toolbar', compact && !dev ? 'compact' : '');
       bar = doc.createElement('m-page-toolbar');
       bar.setAttribute('role', 'toolbar');
       bar.setAttribute('aria-label', 'Page toolbar');
@@ -525,7 +596,7 @@ export function installToolbar(rt: Rt) {
     const siteButton = button('Site controls', 'controls', (b) => tools(b));
     siteButton.setAttribute('aria-haspopup', 'dialog');
     siteButton.setAttribute('aria-expanded', 'false');
-    if (!above) {
+    if (!above && !paneMode) {
       const address = root.querySelector('.address, .m-toolbar-address');
       if (!address || view.actionAt(address)?.name !== 'palette.open') return;
       let wrapper = address.closest('.address-bar, m-site-row');
@@ -568,5 +639,202 @@ export function installToolbar(rt: Rt) {
     else actions.push(...pinned, extensions);
     showBar(dev, compact ? [] : [...navigation(), siteButton], [address], actions);
   }
-  return { beforeLayout, wantsBar, hold, close, busy: () => !!panel, destroy() { offTint?.(); close(); } };
+  // ---- a split's panes' bars ----------------------------------------------------------------------------------------
+
+  const px = (v: number) => `${Math.round(v * 2) / 2}px`;
+  const PLACED = ['left', 'top', 'width', 'height', 'right', '--m-tools-height'];
+
+  function unplace() {
+    for (const f of faces.values()) f.el.remove();
+    faces.clear();
+    const page = view.pageEl as HTMLElement | null;
+    for (const p of page?.querySelectorAll<HTMLElement>('m-pane[m-tools]') ?? []) { p.removeAttribute('m-tools'); p.style.removeProperty('--m-tools-above'); }
+    for (const d of page?.querySelectorAll('m-divider[m-tools-over]') ?? []) d.removeAttribute('m-tools-over');
+    if (slot?.hasAttribute('m-in-pane') || slot?.hasAttribute('m-pane-unplaced')) {
+      slot.removeAttribute('m-in-pane');
+      slot.removeAttribute('m-pane-unplaced');
+      for (const name of PLACED) slot.style.removeProperty(name);
+    }
+    watcher?.disconnect();
+    watched = [];
+  }
+
+  // A pane's bar for a pane not focused (the toolbar on): its page's controls as the live bar draws them, each press
+  // focusing the pane first (`split.focus`), what was pressed done once it's the focused one (`pendingPress`).
+  function faceOf(p: SplitPaneView, compact: boolean): HTMLElement {
+    const el = doc.createElement('m-page-toolbar');
+    el.setAttribute('m-face', '');
+    el.setAttribute('role', 'toolbar');
+    el.setAttribute('aria-label', `Toolbar of ${p.title || p.host || 'this pane'}`);
+    if (typeof host.systemDark === 'boolean') el.setAttribute('m-system', host.systemDark ? 'dark' : 'light');
+    const press = (action: string | null) => {
+      pendingPress = action ? { tab: String(p.tabId), action, at: Date.now() } : null;
+      rt.dispatch('split.focus', p.tabId, 'behavior');
+    };
+    const ns = 'http://www.w3.org/2000/svg';
+    const make = (label: string, icon: ToolIcon | null, action: string | null, text = '') => {
+      const b = doc.createElement('button');
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      view.help(b, label);
+      if (icon) {
+        const svg = doc.createElementNS(ns, 'svg'), path = doc.createElementNS(ns, 'path');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        const outline = !compact && paths[icon];
+        if (outline) path.setAttribute('d', outline);
+        else drawGlyph(path, toolGlyphs[icon]);
+        svg.append(path);
+        b.append(svg);
+        b.dataset.tool = icon;
+      }
+      if (text) {
+        const span = doc.createElement('span');
+        span.textContent = text;
+        b.append(span);
+      }
+      b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (e.isTrusted && b.isConnected && !rt.destroyed) { close(); press(action); }
+      });
+      return b;
+    };
+    let url: URL | null = null;
+    if (/^https?:\/\//i.test(p.url)) { try { url = new URL(p.url); } catch { /* its title instead */ } }
+    const rows = (leading: HTMLElement[], middle: HTMLElement[], trailing: HTMLElement[]) => {
+      if (!compact) { el.append(...leading, ...middle, ...trailing); return; }
+      el.style.setProperty('--m-tool-slots', String(Math.max(leading.length, trailing.length)));
+      for (const group of [leading, middle, trailing]) {
+        const row = doc.createElement('div');
+        row.append(...group);
+        el.append(row);
+      }
+    };
+    if (!url) {
+      const title = p.title || p.host || 'New Tab';
+      const label = make('Search or enter address', null, 'palette.open', title);
+      label.className = 'm-tool-url m-tool-title';
+      label.dir = 'ltr';
+      view.help(label, title + ' — Search or enter address');
+      rows([], [label], []);
+      return el;
+    }
+    url.username = url.password = '';
+    const nav = (['back', 'forward', 'reload'] as const).map((n) => make(n[0].toUpperCase() + n.slice(1), n, 'nav.' + n));
+    const display = compact ? url.host : url.href;
+    const shown = /^www\.[^.]+\.[^.]/.test(url.hostname) ? display.replace('www.', '') : display;
+    const address = make('Search or enter address', null, 'palette.open', shown);
+    view.help(address, url.href);
+    address.dir = 'ltr';
+    address.className = 'm-tool-url';
+    const copy = make('Copy URL', 'copy', 'tab.copyUrl');
+    const site = make('Site controls', 'controls', null);
+    if (compact) rows(nav, [copy, address], [site]);
+    else rows([...nav, site], [address], [copy]);
+    return el;
+  }
+
+  // Each pane's bar laid over its pane's column (after the split's panes are drawn, and again as they're resized).
+  function place(vm: ViewModel) {
+    lastVm = vm;
+    const page = view.pageEl as HTMLElement | null, root = view.rootElement();
+    const bars = paneMode && page && slot && !slot.inert ? splitBars(vm) : null;
+    if (!bars?.focused || !page || !root || !slot) { unplace(); return; }
+    const pr = page.getBoundingClientRect();
+    const k = page.offsetWidth > 0 ? pr.width / page.offsetWidth : 1;
+    const padded = root.hasAttribute('m-page-toolbar');
+    const gap = parseFloat(rt.win.getComputedStyle(page).getPropertyValue('--m-split-gap')) || SPLIT_GAP;
+    const bands = [...page.querySelectorAll<HTMLElement>('m-divider[m-band]')];
+    type Box = { el: HTMLElement, left: number, top: number, width: number, height: number, above: number, over: HTMLElement | null };
+    const boxes = new Map<string, Box>();
+    for (const el of page.querySelectorAll<HTMLElement>('m-pane[m-pane-id]')) {
+      const id = el.getAttribute('m-pane-id')!;
+      const room = bars.rooms.get(id);
+      const r = el.getBoundingClientRect();
+      const left = (r.left - pr.left) / k - page.clientLeft, top = (r.top - pr.top) / k - page.clientTop, width = r.width / k;
+      if (room === 'top') {
+        // (From the page area's top: the toolbar's room kept there, none with it off; down past the strip.)
+        const above = padded ? Math.max(0, top) : 0;
+        const height = above + stripOf(id);
+        if (height >= PANE_TOOLS_MIN) boxes.set(id, { el, left, top: top - above, width, height, above, over: null });
+      } else if (room === 'band') {
+        // (Over the band above it, a gap's width left at the band's top: the pane above's edge and the divider's grip.)
+        const over = bands.find((d) => { const b = d.getBoundingClientRect(); return Math.abs(b.bottom - r.top) < 2 && b.right > r.left + 1 && b.left < r.right - 1; }) ?? null;
+        const band = over ? over.getBoundingClientRect().height / k : SAFARI_TOOLBAR;
+        const height = band - gap >= PANE_TOOLS_MIN ? band - gap : band;
+        if (height >= PANE_TOOLS_MIN) boxes.set(id, { el, left, top: top - height, width, height, above: height, over });
+      }
+    }
+    const marked = new Set<HTMLElement>(), overs = new Set<HTMLElement>();
+    const put = (bar: HTMLElement, b: Box, band: boolean) => {
+      bar.setAttribute('m-in-pane', band ? 'band' : 'top');
+      bar.style.left = px(b.left);
+      bar.style.top = px(b.top);
+      bar.style.width = px(b.width);
+      bar.style.height = px(b.height);
+      bar.style.right = 'auto';
+      bar.style.setProperty('--m-tools-height', px(b.height));
+      b.el.setAttribute('m-tools', '');
+      b.el.style.setProperty('--m-tools-above', px(b.above));
+      marked.add(b.el);
+      if (b.over) overs.add(b.over);
+    };
+    const focusedId = String(bars.focused.id);
+    const mine = boxes.get(focusedId);
+    if (mine) {
+      slot.removeAttribute('m-pane-unplaced');
+      put(slot, mine, bars.rooms.get(focusedId) === 'band');
+    } else {
+      // (Its pane not drawn yet: the bar kept out of sight till it is, never across the page area's top.)
+      slot.removeAttribute('m-in-pane');
+      slot.setAttribute('m-pane-unplaced', '');
+    }
+    const compact = root.getAttribute('m-page-toolbar') === 'compact' || root.getAttribute('m-pane-toolbar') === 'compact';
+    const wanted = new Set<string>();
+    if (rt.state?.settings?.pageToolbar === true && mine) {
+      for (const p of bars.split.panes) {
+        const id = String(p.id), b = boxes.get(id);
+        if (id === focusedId || !b) continue;
+        wanted.add(id);
+        const tab = typeof p.tabId === 'number' ? p.tabId : null;
+        const key = JSON.stringify([p.tabId, p.url, p.title, p.host, compact, host.systemDark, rt.themeInfo.id]);
+        let f = faces.get(id);
+        if (!f || f.key !== key || !f.el.isConnected || f.el.parentElement !== page) {
+          f?.el.remove();
+          f = { el: faceOf(p, compact), key, tab, url: p.url };
+          faces.set(id, f);
+          page.append(f.el);
+          paintFace(f.el, tab, p.url);
+        }
+        put(f.el, b, bars.rooms.get(id) === 'band');
+      }
+    }
+    for (const [id, f] of faces) if (!wanted.has(id)) { f.el.remove(); faces.delete(id); }
+    for (const p of page.querySelectorAll<HTMLElement>('m-pane[m-tools]')) if (!marked.has(p)) { p.removeAttribute('m-tools'); p.style.removeProperty('--m-tools-above'); }
+    for (const d of page.querySelectorAll('m-divider[m-tools-over]')) if (!overs.has(d as HTMLElement)) d.removeAttribute('m-tools-over');
+    for (const d of overs) if (!d.hasAttribute('m-tools-over')) d.setAttribute('m-tools-over', '');
+    // (Followed as the panes and the page area are resized: a divider dragged, the sidebar's edge.)
+    const RO = (rt.win as typeof rt.win & { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+    // (Only when what's watched changes: a new watch reports at once, and one asked from its own report loops.)
+    const watch = [page, ...[...boxes.values()].map((b) => b.el)];
+    if (RO && (watch.length !== watched.length || watch.some((el, i) => el !== watched[i]))) {
+      watcher ??= new RO(() => { if (!rt.destroyed && lastVm) place(lastVm); });
+      watcher.disconnect();
+      for (const el of watch) watcher.observe(el);
+      watched = watch;
+    }
+  }
+
+  function afterRender(vm: ViewModel) {
+    place(vm);
+    // (A press on a pane's bar not focused: done once its pane is the focused one, or forgotten.)
+    const press = pendingPress;
+    if (!press) return;
+    if (Date.now() - press.at > 3000) { pendingPress = null; return; }
+    if (!vm.tab || String(vm.tab.id) !== press.tab || !paneMode) return;
+    pendingPress = null;
+    rt.win.setTimeout(() => { if (!rt.destroyed) rt.dispatch(press.action, undefined, 'behavior'); }, 0);
+  }
+
+  return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, destroy() { offTint?.(); close(); unplace(); watcher = null; } };
 }

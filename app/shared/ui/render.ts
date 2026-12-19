@@ -62,6 +62,8 @@ ${HINT_STYLE}
 /* The outer card keeps the theme's border. Its content box, also a split's flex box, starts below the bar. */
 [m-page-toolbar]{--m-bar-height:40px}
 [m-page-toolbar=compact]{--m-bar-height:32px}
+[m-pane-toolbar]{--m-bar-height:40px}
+[m-pane-toolbar=compact]{--m-bar-height:32px}
 [m-page-toolbar] m-page{padding-top:var(--m-bar-height)!important}
 /* These theme slots are siblings of the card. The default loader is already measured inside its content box. */
 [m-page-toolbar] :is(m-launcher,m-page-loader:not([m-default])){margin-top:var(--m-bar-height)!important;border-top-left-radius:0!important;border-top-right-radius:0!important}
@@ -83,6 +85,16 @@ m-site-tools{position:absolute;right:5px;top:50%;transform:translateY(-50%)}
 m-page-toolbar,m-site-panel{color-scheme:light dark;--tool-bg:var(--m-toolbar-background,Canvas);--tool-fg:var(--m-toolbar-color,CanvasText);background:var(--tool-bg);color:var(--tool-fg);font:13px/1.3 system-ui,sans-serif}
 m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(--m-bar-height));gap:2px;padding:2px 7px;overflow:hidden;border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom:1px solid color-mix(in srgb,currentColor 12%,transparent);container-type:inline-size}
 m-page[m-resize-clipped]>m-page-toolbar{inset:var(--m-resize-bar);transition:none}
+/* A split's panes' own toolbars (behaviors/toolbar.ts): each over its pane's column, under the panes (the focused one's
+   ring and its mask drawn round its bar and page as one card), Margin's strip over Safari's toolbar under it; over a
+   stacked pane's band the band's title and grip go, the pointer through it to the divider but on a button. */
+m-page>m-page-toolbar[m-in-pane]{z-index:0;bottom:auto}
+m-page>m-page-toolbar[m-pane-unplaced]{visibility:hidden!important}
+m-page>m-page-toolbar[m-in-pane=band]{pointer-events:none}
+m-page>m-page-toolbar[m-in-pane=band] button{pointer-events:auto}
+m-pane[m-tools]::before,m-pane[m-tools]::after{top:calc(-1 * var(--m-tools-above,0px))!important}
+m-pane[m-tools]>m-chrome>m-chrome-bar{visibility:hidden!important}
+m-divider[m-tools-over]::before,m-divider[m-tools-over]::after,m-divider[m-tools-over]>m-band-title{visibility:hidden!important}
 [m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button{box-sizing:border-box;display:flex;flex:none;align-items:center;justify-content:center;gap:9px;width:28px;height:28px;padding:0;border:0;border-radius:var(--m-toolbar-radius,7px);background:none;color:inherit;font:inherit;cursor:default;min-width:0}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
@@ -103,17 +115,17 @@ m-site-panel>div>div{display:flex}
 m-site-panel>div>div>button:first-child{flex:1}
 m-site-panel button[data-tool="pin"]{width:32px}
 m-site-panel [data-tool="pin"][aria-pressed=true] svg{fill:currentColor}
-[m-page-toolbar=compact] m-page-toolbar>div{display:flex;align-items:center;min-width:0;gap:2px;flex:1 1 0}
-[m-page-toolbar=compact] m-page-toolbar>div:last-child{justify-content:flex-end}
-[m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:0 1 auto;gap:0;max-width:calc(100cqw - var(--m-tool-slots)*68px - 4px)}
-[m-page-toolbar=compact] m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 6px 0 2px}
+:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div{display:flex;align-items:center;min-width:0;gap:2px;flex:1 1 0}
+:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div:last-child{justify-content:flex-end}
+:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div:nth-child(2){flex:0 1 auto;gap:0;max-width:calc(100cqw - var(--m-tool-slots)*68px - 4px)}
+:is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar .m-tool-url{flex:0 1 auto;width:auto;padding:0 6px 0 2px}
 @container (max-width:600px){
   m-page-toolbar button:not([data-tool],.m-tool-url){display:none}
-  [m-page-toolbar=compact] m-page-toolbar:where(:not(:has(.m-tool-title)))>div:nth-child(2){max-width:calc(100cqw - 272px)}
+  :is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar:where(:not(:has(.m-tool-title)))>div:nth-child(2){max-width:calc(100cqw - 272px)}
 }
 @container (max-width:380px){
-  [m-page-toolbar=compact] m-page-toolbar>div{flex:0 0 auto;gap:0}
-  [m-page-toolbar=compact] m-page-toolbar>div:nth-child(2){flex:1 1 0;max-width:none;justify-content:center}
+  :is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div{flex:0 0 auto;gap:0}
+  :is([m-page-toolbar=compact],[m-pane-toolbar=compact]) m-page-toolbar>div:nth-child(2){flex:1 1 0;max-width:none;justify-content:center}
 }
 @container (max-width:450px){m-page-toolbar:not(:has(.m-tool-title)) :is([data-tool="copy"],[data-tool="camera"],[data-tool="inspector"],[data-tool="console"]){display:none}}
 @container (max-width:250px){m-page-toolbar :is([data-tool="extensions"],[data-tool="sidebar"]){display:none}}

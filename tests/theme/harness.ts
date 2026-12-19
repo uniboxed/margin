@@ -1116,6 +1116,29 @@ const withRuntime = Object.assign(T, {
       layout: (rt.host.layouts.at(-1) as { split?: string, panes?: { id: string, rect: number[] }[] } | undefined)?.panes ?? null,
     };
   },
+  // A split's panes' own toolbars (behaviors/toolbar.ts): each bar's box, whether it's a pane's not focused (`face`), where
+  // it lies (`room`: over a top pane or a stacked pane's band), its tools and whether it takes the pointer; each pane's
+  // box, whether it has a bar and its strip cover's visibility; the bands under a bar; the root's toolbar attributes.
+  rtPaneToolbars() {
+    const page = rt.target.querySelector('m-page') as HTMLElement | null;
+    const root = rt.runtime!.view.rootElement();
+    const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+    return {
+      page: page ? box(page) : null,
+      pageToolbar: root?.getAttribute('m-page-toolbar') ?? null,
+      paneToolbar: root?.getAttribute('m-pane-toolbar') ?? null,
+      bars: [...(page?.querySelectorAll(':scope > m-page-toolbar') ?? [])].map((b) => ({
+        face: b.hasAttribute('m-face'), room: b.getAttribute('m-in-pane'), hidden: getComputedStyle(b).visibility === 'hidden',
+        pointer: getComputedStyle(b).pointerEvents, tools: [...b.querySelectorAll('[data-tool]')].map((t) => t.getAttribute('data-tool')),
+        address: b.querySelector('.m-tool-url')?.textContent ?? null, label: b.getAttribute('aria-label'), ...box(b),
+      })),
+      panes: [...(page?.querySelectorAll('m-pane') ?? [])].map((p) => ({
+        id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), tools: p.hasAttribute('m-tools'),
+        strip: (() => { const c = p.querySelector(':scope > m-chrome > m-chrome-bar'); return c ? getComputedStyle(c).visibility : null; })(), ...box(p),
+      })),
+      bands: [...(page?.querySelectorAll('m-divider[m-band]') ?? [])].map((d) => ({ under: d.hasAttribute('m-tools-over'), ...box(d) })),
+    };
+  },
   // A split's key as Margin.app's runs it (docs/FLEX-SPLIT.md step 4): the pane beside the focused one toward `dir`
   // focused, or the focused one moved there; whether it did, and what the host was asked.
   rtSplitKey(verb: 'focus' | 'move', dir: 'left' | 'right' | 'top' | 'bottom') {

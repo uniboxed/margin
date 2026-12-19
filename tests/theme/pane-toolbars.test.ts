@@ -1,0 +1,132 @@
+// A split's panes each with their own toolbar (behaviors/toolbar.ts; Tirth, 2026-12-19: "if the toolbar is on, every
+// split window should have its own toolbar on top; if the toolbar is off, whichever is in focus should be shown"), in
+// Arcadia (the compact bar) and Material (the full one), in real engines (Playwright's WebKit and Chromium):
+// - the toolbar on: one bar over each pane's column, from the page area's top down past Margin's strip over Safari's
+//   toolbar (Margin.app's covered route), the focused pane's the live one, the others' (`m-face`) their own pages';
+//   a press on one focuses its pane, then does what was pressed;
+// - the toolbar off: only the focused pane's, in the strip's room (none where the strip is too short for one), no room
+//   kept above the page area;
+// - stacked: the lower pane's over the band above it (the band's title and grip gone, the pointer through to the
+//   divider but on a button).
+// `npm run test:theme`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium, webkit } from 'playwright';
+import { absent, enginesInScope } from './engines.ts';
+import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL } from './package.ts';
+import type { Harness } from './harness.ts';
+import { frames } from '../support/frames.ts';
+
+declare const T: Harness;
+
+const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
+const THEMES = [['arcadia', ARCADIA], ['material', MATERIAL]] as const;
+const script = harnessScript();
+const near = (a: number, b: number, e = 1.5) => Math.abs(a - b) <= e;
+
+for (const [name, engine] of ENGINES) {
+  for (const [id, dir] of themesInScope(THEMES)) {
+    test(`${id}: each pane of a split has its own toolbar, the focused one's with the toolbar off, in ${name}`, { skip: absent(engine) }, async () => {
+      const browser = await engine.launch({ headless: true });
+      try {
+        const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (e) => errors.push(e.message));
+        await context.route('**/*', (route) => route.abort());
+        await page.setContent('<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"></body></html>');
+        await page.addScriptTag({ content: script });
+        const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
+        assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
+        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true,
+          platform: { os: 'mac', browser: 'safari', app: true }, settings: { pageToolbar: true } }));
+        const tabs = (await ev(() => T.rtTodayIds(2))) as number[];
+        assert.ok(await ev((t) => T.rtSplit(t), tabs), 'a split of two');
+        await frames(page);
+        const read = () => ev(() => T.rtPaneToolbars());
+
+        // The toolbar on, no strip: a bar over each pane's column, from the page area's top to the pane's.
+        let s = await read();
+        assert.equal(s.panes.length, 2);
+        assert.equal(s.bars.length, 2, `a bar for each pane: ${JSON.stringify(s.bars)}`);
+        const focused = s.panes.find((p) => p.focused)!, other = s.panes.find((p) => !p.focused)!;
+        const live = s.bars.find((b) => !b.face)!, face = s.bars.find((b) => b.face)!;
+        assert.ok(live && face);
+        for (const [bar, pane] of [[live, focused], [face, other]] as const) {
+          assert.equal(bar.room, 'top');
+          assert.ok(near(bar.left, pane.left) && near(bar.width, pane.width), `over its pane's column: ${JSON.stringify({ bar, pane })}`);
+          assert.ok(near(bar.top, s.page!.top) && near(bar.bottom, pane.top), `from the page area's top to its pane's: ${JSON.stringify({ bar, pane, page: s.page })}`);
+          assert.ok(pane.tools);
+        }
+        assert.ok(live.tools.includes('controls'), 'the live bar has the site controls');
+        for (const tool of ['back', 'forward', 'reload']) assert.ok(face.tools.includes(tool), `the other pane's bar has ${tool}`);
+        assert.ok(face.address, 'its page named');
+        assert.ok(face.right <= live.left + 0.5 || face.left >= live.right - 0.5, 'side by side, not over each other');
+
+        // Margin's strip along the top panes (12 pt, Arcadia's): each bar down past it, the strip's own cover under it.
+        const strip = (h: number) => ev((m) => T.rtHostChrome(m), Object.fromEntries(s.panes.map((p) => [p.id!, { bar: h, dialog: null, find: null }])));
+        await strip(12);
+        await frames(page);
+        s = await read();
+        for (const bar of s.bars) {
+          const pane = s.panes.find((p) => near(p.left, bar.left))!;
+          assert.ok(near(bar.bottom, pane.top + 12), `down past the strip: ${JSON.stringify({ bar, pane })}`);
+          assert.equal(pane.strip, 'hidden', 'the strip\'s own cover under the bar');
+        }
+
+        // A press on the other pane's reload: its pane focused, then reloaded once it's the focused one.
+        const before = (await ev(() => T.rtPerformed())).length;
+        await page.locator('m-page > m-page-toolbar[m-face] [data-tool=reload]').click();
+        const asked = (await ev(() => T.rtSent())).filter(([type]) => type === 'activateTab').map(([, p]) => String(p.tabId));
+        assert.deepEqual(asked.slice(-1), [other.id], 'the pane focused first');
+        await ev((t) => T.rtApply('activate', Number(t)), other.id);
+        await frames(page);
+        await page.waitForTimeout(50);
+        assert.deepEqual((await ev(() => T.rtPerformed())).slice(before).filter((n) => n.startsWith('nav.')), ['nav.reload'], 'then reloaded');
+        s = await read();
+        const now = s.bars.find((b) => !b.face)!;
+        assert.ok(near(now.left, other.left), 'the live bar moved to the pane focused');
+
+        // The toolbar off: only the focused pane's, in the strip's room; none where the strip is too short for one.
+        await ev(() => T.rtSettings({ pageToolbar: false }));
+        await frames(page);
+        s = await read();
+        assert.equal(s.bars.length, 0, `a 12 pt strip has no room for a bar: ${JSON.stringify(s.bars)}`);
+        const flat = s.panes[0].top;
+        await strip(44);
+        await frames(page);
+        s = await read();
+        assert.equal(s.bars.length, 1, 'the focused pane\'s only');
+        assert.equal(s.pageToolbar, null, 'no room kept above the page area');
+        assert.ok(s.paneToolbar != null);
+        assert.ok(near(s.panes[0].top, flat), 'the panes where they were');
+        const mine = s.panes.find((p) => p.focused)!;
+        assert.ok(near(s.bars[0].left, mine.left) && near(s.bars[0].top, mine.top) && near(s.bars[0].height, 44), `over the focused pane's strip: ${JSON.stringify({ bar: s.bars[0], mine })}`);
+        assert.ok(!s.bars[0].face);
+        assert.equal(s.panes.find((p) => !p.focused)!.strip, 'visible', 'the other pane keeps its strip\'s title');
+
+        // Stacked, the toolbar on: the lower pane's bar over the band above it.
+        await ev(() => T.rtSettings({ pageToolbar: true }));
+        await strip(0);
+        await ev((t) => T.rtSplit(t, { axis: 'vertical' }), tabs);
+        await frames(page);
+        s = await read();
+        assert.equal(s.bands.length, 1, 'a band above the lower pane');
+        const lower = s.panes.reduce((a, b) => (b.top > a.top ? b : a));
+        const overBand = s.bars.find((b) => b.room === 'band');
+        assert.ok(overBand, `a bar over the band: ${JSON.stringify(s.bars)}`);
+        assert.ok(near(overBand.bottom, lower.top) && overBand.height >= 28 && overBand.top >= s.bands[0].top - 0.5, `over the band: ${JSON.stringify({ overBand, band: s.bands[0], lower })}`);
+        assert.equal(overBand.pointer, 'none', 'the pointer through to the divider but on a button');
+        assert.ok(s.bands[0].under);
+        assert.equal(s.bars.filter((b) => b.room === 'top').length, 1, 'and the top pane\'s');
+
+        // Not hosted: no pane bars, the page's one bar.
+        await ev(() => T.rtPageState('empty'));
+        await frames(page);
+        s = await read();
+        assert.ok(s.bars.every((b) => !b.face && b.room == null), `the page's own bar only: ${JSON.stringify(s.bars)}`);
+        assert.deepEqual(errors, []);
+      } finally { await browser.close(); }
+    });
+  }
+}
