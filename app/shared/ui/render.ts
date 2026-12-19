@@ -87,10 +87,12 @@ m-page-toolbar{position:absolute;inset:0 0 auto;height:var(--m-tools-height,var(
 m-page[m-resize-clipped]>m-page-toolbar{inset:var(--m-resize-bar);transition:none}
 /* A split's panes' own toolbars (behaviors/toolbar.ts): each over its pane's column, under the panes (the focused one's
    ring and its mask drawn round its bar and page as one card), Margin's strip over Safari's toolbar under it; over a
-   stacked pane's band the band's title and grip go, the pointer through it to the divider but on a button. */
+   stacked pane's band, above the band itself whichever comes first (the split draws its dividers again after the bar
+   at times: the real Mac 2026-12-19, the band's ground over the bar), its title and grip gone, the pointer through it
+   to the divider but on a button. */
 m-page>m-page-toolbar[m-in-pane]{z-index:0;bottom:auto}
 m-page>m-page-toolbar[m-pane-unplaced]{visibility:hidden!important}
-m-page>m-page-toolbar[m-in-pane=band]{pointer-events:none}
+m-page>m-page-toolbar[m-in-pane=band]{pointer-events:none;z-index:1}
 m-page>m-page-toolbar[m-in-pane=band] button{pointer-events:auto}
 m-pane[m-tools]::before,m-pane[m-tools]::after{top:calc(-1 * var(--m-tools-above,0px))!important}
 m-pane[m-tools]>m-chrome>m-chrome-bar{visibility:hidden!important}

@@ -1129,7 +1129,7 @@ const withRuntime = Object.assign(T, {
       paneToolbar: root?.getAttribute('m-pane-toolbar') ?? null,
       bars: [...(page?.querySelectorAll(':scope > m-page-toolbar') ?? [])].map((b) => ({
         face: b.hasAttribute('m-face'), room: b.getAttribute('m-in-pane'), hidden: getComputedStyle(b).visibility === 'hidden',
-        pointer: getComputedStyle(b).pointerEvents, tools: [...b.querySelectorAll('[data-tool]')].map((t) => t.getAttribute('data-tool')),
+        pointer: getComputedStyle(b).pointerEvents, z: getComputedStyle(b).zIndex, tools: [...b.querySelectorAll('[data-tool]')].map((t) => t.getAttribute('data-tool')),
         address: b.querySelector('.m-tool-url')?.textContent ?? null, label: b.getAttribute('aria-label'), ...box(b),
       })),
       panes: [...(page?.querySelectorAll('m-pane') ?? [])].map((p) => ({

@@ -671,6 +671,13 @@ export function installToolbar(rt: Rt) {
       pendingPress = action ? { tab: String(p.tabId), action, at: Date.now() } : null;
       rt.dispatch('split.focus', p.tabId, 'behavior');
     };
+    // (A press on the bar itself, not a button: its pane focused, as a press on its page would.)
+    el.addEventListener('click', (e) => {
+      if (!e.isTrusted || !el.isConnected || rt.destroyed || (e.target as Element | null)?.closest?.('button')) return;
+      e.stopPropagation();
+      close();
+      press(null);
+    });
     const ns = 'http://www.w3.org/2000/svg';
     const make = (label: string, icon: ToolIcon | null, action: string | null, text = '') => {
       const b = doc.createElement('button');

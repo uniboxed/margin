@@ -117,6 +117,9 @@ for (const [name, engine] of ENGINES) {
         assert.ok(overBand, `a bar over the band: ${JSON.stringify(s.bars)}`);
         assert.ok(near(overBand.bottom, lower.top) && overBand.height >= 28 && overBand.top >= s.bands[0].top - 0.5, `over the band: ${JSON.stringify({ overBand, band: s.bands[0], lower })}`);
         assert.equal(overBand.pointer, 'none', 'the pointer through to the divider but on a button');
+        // (Above the band's own ground whichever is drawn first: the split draws its dividers again after the bar at
+        // times, the real Mac 2026-12-19.)
+        assert.equal(overBand.z, '1', 'above the band');
         assert.ok(s.bands[0].under);
         assert.equal(s.bars.filter((b) => b.room === 'top').length, 1, 'and the top pane\'s');
 

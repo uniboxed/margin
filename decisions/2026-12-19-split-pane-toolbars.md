@@ -20,6 +20,7 @@ their toolbar under Margin's window.
   band above it, but a gap's height at the band's top. The focused pane has the live bar. The others have the same
   bar drawn for their own page (`m-face`: back, forward, reload, the address, copy, site controls). A press on one
   focuses its pane (`split.focus`), then does what was pressed once that pane's tab is in front (forgotten after 3 s).
+  A press on the bar itself, not on a button, only focuses its pane.
 - **The toolbar off:** only the focused pane's live bar, in the room Margin already draws over Safari's toolbar there:
   the strip (44 pt: 52 − 8) or a stacked pane's band. No room is kept above the page area (`m-pane-toolbar` on the
   root, never `m-page-toolbar`'s padding), so the layout is as it was. The other panes keep their strip's title and
@@ -28,6 +29,11 @@ their toolbar under Margin's window.
   ring extended up over it (`--m-tools-above`), so the ring goes round bar and page together. The strip's own cover is
   hidden under a bar. A band under a bar loses its title and grip, and the bar lets the pointer through to the divider
   except on its buttons, so the band can still be dragged.
+- **The strip follows the page's own top.** The strip is the band past the page area's top inset, so turning the
+  toolbar off or on moves it (12 pt to 44 in Arcadia). Margin's window told its page only when the band changed, so on
+  the real Mac the toolbar turned off over a split left a 12 pt strip drawn where a 44 pt one was, with no room for
+  the focused pane's bar. Margin's window now tells its page again, and places its windows again, whenever a layout
+  of its page moves the strip (MarginWindowController `followStrip`).
 - Placed after the split's panes are drawn (the toolbar's `afterRender`, the behaviour now after the split's and the
   covers'), and again as panes and the page area are resized (a ResizeObserver, re-observed only when what it watches
   changes: a new watch reports at once).
@@ -36,7 +42,8 @@ their toolbar under Margin's window.
 column, from the page area's top to its pane's, then down past a 12 pt strip, the strip's cover hidden under it; a
 press on the other pane's reload focuses it and then reloads it, and the live bar moves there; the toolbar off with a
 12 pt strip draws no bar, with a 44 pt one only the focused pane's, the panes where they were; stacked, the lower
-pane's bar over the band, pointer through, the band marked. The theme tests that use the toolbar or splits all pass
+pane's bar over the band, pointer through, the band marked. margin-window-tests "page strip: it follows the page's own
+top…" (the toolbar's room gone: 44; back: 12). The theme tests that use the toolbar or splits all pass
 (426).
 
 **Left open.** A stacked pane that isn't Safari has only a plain gap above it, so no bar of its own with the toolbar
