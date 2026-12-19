@@ -24,7 +24,7 @@
      the corners Margin.app draws over a hosted window are the sidebar's. While
      a space slides in, the ground mixed toward the one coming in, as it's drawn
      in its own light or dark (--frame-to). */
-  --base: #f1f0f3;
+  --base: #f0f0f0;
   --base-to: var(--base);
   --frame-own: color-mix(in srgb, var(--space-color) 30%, var(--base));
   --frame-to: color-mix(in srgb, var(--space-to) 30%, var(--base-to));
@@ -40,7 +40,9 @@
      more or less (what a translucent white over it comes to, as one colour:
      a row's × stands on the same): a faint one under the pointer, a
      near-white pill for the tab shown. */
-  --fg: #1c1b20;
+  /* Arc's words: the space's colour at 13.5% of its brightness (Cra's reading of Arc, docs/arc-reverse-engineering.md
+     there: Theme.swift's ink), so a yellow space's words are a deep olive, a blue one's a deep navy. */
+  --fg: color-mix(in srgb, var(--space-shown) 13.5%, #000);
   --muted: rgba(0, 0, 0, 0.5);
   --ink: #000;
   --icon: rgba(0, 0, 0, 0.6);
@@ -49,6 +51,8 @@
      brighter top edge; the Today line a hairline of black at 15%, the bottom bar's edge 1 pt of black at 5%. */
   --hover: rgba(0, 0, 0, 0.05);
   --pill: rgba(0, 0, 0, 0.05);
+  --pill-hover: rgba(0, 0, 0, 0.09);
+  --address-fg: rgba(0, 0, 0, 0.87);
   --rule: rgba(0, 0, 0, 0.15);
   --bar-rule: rgba(0, 0, 0, 0.05);
   --press: rgba(0, 0, 0, 0.07);
@@ -56,7 +60,7 @@
   --field-hover: color-mix(in srgb, #fff 55%, var(--frame));
   --input: rgba(255, 255, 255, 0.65);
   --active: color-mix(in srgb, #fff 78%, var(--frame));
-  --active-shadow: 0 0.75px 2px rgba(0, 0, 0, 0.2), inset 0 1px 1.5px rgba(255, 255, 255, 0.5);
+  --active-shadow: 0 1px 1.6px rgba(0, 0, 0, 0.16), inset 0 1px 1.5px rgba(255, 255, 255, 0.5);
   --behind: color-mix(in srgb, #fff 50%, var(--frame));
   --border: rgba(0, 0, 0, 0.1);
   --cover: color-mix(in srgb, var(--frame) 55%, #fff);
@@ -74,14 +78,13 @@
   --danger: #d70015;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Arc's easeOutCubic (docs/ARC-MOTION.md) */
-  /* Where the page card is: inside the frame (8 px), right of the sidebar when
-     it's docked; its corner Arc's, 6 px (measured: docs/ARC-SIDEBAR.md "The
-     window and the page card"; Tirth's, 2026-11-25). The sidebar out over the
-     page sits in the same frame with the same corner (Tirth's, 2026-11-25: the
-     panel and the page card the same height and the same corners), so both
-     read these. */
-  --frame-inset: 8px;
+  /* Where the page card is: inside the frame (Arc's 10 pt), right of the sidebar when it's docked; its corner Arc's,
+     6 pt (measured: docs/ARC-SIDEBAR.md "The window and the page card"; Arc's look throughout since 2026-12-18,
+     decisions/2026-12-18-arcadia-as-arc.md). The sidebar out over the page is Arc's own panel (--float-*). */
+  --frame-inset: 10px;
   --frame-radius: 6px;
+  --float-inset: 5px;
+  --float-radius: 12px;
   /* The page card's left: beside the sidebar, or beside Arc's Library (417 pt) as far as it's come in (--lib-p): moved
      by --card-shift (in Margin's own window the card keeps its width and slides past the window's right edge, Arc's). */
   /* (Whole points: the card's left and right move together, so its width never changes by a rounding point, and a
@@ -110,23 +113,25 @@
 }
 @media (prefers-color-scheme: dark) {
   .arcadia {
-    --base: #1c1c20;
-    --fg: #f4f3f7;
-    --muted: rgba(255, 255, 255, 0.55);
+    --base: #2a2a2a;
+    --fg: rgba(255, 255, 255, 0.92);
+    --muted: rgba(255, 255, 255, 0.6);
     --ink: #fff;
-    --icon: rgba(255, 255, 255, 0.65);
+    --icon: rgba(255, 255, 255, 0.55);
     /* Arc's dark (measured in a dark space: a row's hover lightens by white at 10%, every channel); the address pill as
        its hover, as in light. */
     --hover: rgba(255, 255, 255, 0.1);
     --pill: rgba(255, 255, 255, 0.1);
+    --pill-hover: rgba(255, 255, 255, 0.145);
+    --address-fg: rgba(255, 255, 255, 0.65);
     --rule: var(--border);
     --bar-rule: var(--border);
     --press: rgba(255, 255, 255, 0.12);
     --field: color-mix(in srgb, #fff 9%, var(--frame));
     --field-hover: color-mix(in srgb, #fff 13%, var(--frame));
     --input: rgba(0, 0, 0, 0.22);
-    --active: color-mix(in srgb, #fff 18%, var(--frame));
-    --active-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+    --active: color-mix(in srgb, #fff 13%, var(--frame));
+    --active-shadow: none;
     --behind: color-mix(in srgb, #fff 10%, var(--frame));
     --border: rgba(255, 255, 255, 0.12);
     --cover: color-mix(in srgb, var(--frame) 80%, #000);
@@ -147,20 +152,22 @@
 }
 /* A space sliding in (the themes README, "A space sliding in"): the ground mixed toward its own as it's drawn in its
    light or dark, whichever this window's is now. */
-.arcadia[m-space-blend-appearance="light"] { --base-to: #f1f0f3; }
-.arcadia[m-space-blend-appearance="dark"] { --base-to: #1c1c20; }
+.arcadia[m-space-blend-appearance="light"] { --base-to: #f0f0f0; }
+.arcadia[m-space-blend-appearance="dark"] { --base-to: #2a2a2a; }
 /* Its copy beside this one (Margin's .m-swipe-ghost) in its own colour, light or dark and ground, as it'll be drawn
    once it lands: its text never dark on the dark ground it slides onto. Past halfway (m-space-blend-past) the rest of
    the sidebar, what doesn't slide, takes them too. (The same values as the root's above, light and dark:
    tests/theme/arcadia.test.ts holds them to those.) */
 .arcadia[m-space-blend-appearance] .margin-sidebar .m-swipe-ghost { --space-color: var(--space-to); --space-shown: var(--space-to); --frame: var(--frame-to); color: var(--fg); }
 .arcadia[m-space-blend-appearance="light"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="light"] .margin-sidebar {
-  --fg: #1c1b20;
+  --fg: color-mix(in srgb, var(--space-shown) 13.5%, #000);
   --muted: rgba(0, 0, 0, 0.5);
   --ink: #000;
   --icon: rgba(0, 0, 0, 0.6);
   --hover: rgba(0, 0, 0, 0.05);
   --pill: rgba(0, 0, 0, 0.05);
+  --pill-hover: rgba(0, 0, 0, 0.09);
+  --address-fg: rgba(0, 0, 0, 0.87);
   --rule: rgba(0, 0, 0, 0.15);
   --bar-rule: rgba(0, 0, 0, 0.05);
   --press: rgba(0, 0, 0, 0.07);
@@ -168,26 +175,28 @@
   --field-hover: color-mix(in srgb, #fff 55%, var(--frame));
   --input: rgba(255, 255, 255, 0.65);
   --active: color-mix(in srgb, #fff 78%, var(--frame));
-  --active-shadow: 0 0.75px 2px rgba(0, 0, 0, 0.2), inset 0 1px 1.5px rgba(255, 255, 255, 0.5);
+  --active-shadow: 0 1px 1.6px rgba(0, 0, 0, 0.16), inset 0 1px 1.5px rgba(255, 255, 255, 0.5);
   --behind: color-mix(in srgb, #fff 50%, var(--frame));
   --border: rgba(0, 0, 0, 0.1);
   --cover: color-mix(in srgb, var(--frame) 55%, #fff);
 }
 .arcadia[m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-appearance="dark"] .margin-sidebar {
-  --fg: #f4f3f7;
-  --muted: rgba(255, 255, 255, 0.55);
+  --fg: rgba(255, 255, 255, 0.92);
+  --muted: rgba(255, 255, 255, 0.6);
   --ink: #fff;
-  --icon: rgba(255, 255, 255, 0.65);
+  --icon: rgba(255, 255, 255, 0.55);
   --hover: rgba(255, 255, 255, 0.1);
   --pill: rgba(255, 255, 255, 0.1);
+  --pill-hover: rgba(255, 255, 255, 0.145);
+  --address-fg: rgba(255, 255, 255, 0.65);
   --rule: var(--border);
   --bar-rule: var(--border);
   --press: rgba(255, 255, 255, 0.12);
   --field: color-mix(in srgb, #fff 9%, var(--frame));
   --field-hover: color-mix(in srgb, #fff 13%, var(--frame));
   --input: rgba(0, 0, 0, 0.22);
-  --active: color-mix(in srgb, #fff 18%, var(--frame));
-  --active-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+  --active: color-mix(in srgb, #fff 13%, var(--frame));
+  --active-shadow: none;
   --behind: color-mix(in srgb, #fff 10%, var(--frame));
   --border: rgba(255, 255, 255, 0.12);
   --cover: color-mix(in srgb, var(--frame) 80%, #000);
@@ -223,10 +232,12 @@
   --field-hover: rgba(255, 255, 255, 0.55);
   --behind: rgba(255, 255, 255, 0.5);
 }
-.arcadia[m-background]:not([m-appearance="dark"]):not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar { --hover: rgba(0, 0, 0, 0.05); --pill: rgba(0, 0, 0, 0.05); }
+.arcadia[m-background]:not([m-appearance="dark"]):not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background]:not([m-space-blend-appearance="dark"]) .margin-sidebar { --hover: rgba(0, 0, 0, 0.05); --pill: rgba(0, 0, 0, 0.05); --pill-hover: rgba(0, 0, 0, 0.09); --address-fg: rgba(0, 0, 0, 0.87); }
 .arcadia[m-background][m-appearance="dark"]:not([m-space-blend-past]) .margin-sidebar, .arcadia[m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar .m-swipe-ghost, .arcadia[m-space-blend-past][m-space-blend-background][m-space-blend-appearance="dark"] .margin-sidebar {
   --hover: rgba(255, 255, 255, 0.1);
   --pill: rgba(255, 255, 255, 0.1);
+  --pill-hover: rgba(255, 255, 255, 0.145);
+  --address-fg: rgba(255, 255, 255, 0.65);
   --field: rgba(255, 255, 255, 0.09);
   --field-hover: rgba(255, 255, 255, 0.13);
   --behind: rgba(255, 255, 255, 0.1);
@@ -239,7 +250,7 @@
 .arcadia ul { list-style: none; margin: 0; padding: 0; }
 .arcadia .spacer { flex: 1; }
 
-/* Hidden: the page in the frame (8 px all round), or, with the frame off,
+/* Hidden: the page in the frame (10 pt all round), or, with the frame off,
    the whole window. The same on every page, the launcher's and Settings' too. */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: var(--frame-inset); --card-shift: 0px; }
 .arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: 0px; --card-inset: 0px; --card-radius: 0px; }
@@ -269,7 +280,7 @@ m-page-toolbar[m-system="dark"], .arcadia[m-appearance="dark"] m-page-toolbar { 
 m-page-toolbar {
   --m-toolbar-background: var(--m-tab-color, var(--bar-base, light-dark(#f6f6f7, #242426)));
   --m-toolbar-color: var(--m-tab-ink, var(--bar-ink, light-dark(#626265, #cdcdcf)));
-  border-bottom-color: color-mix(in srgb, currentColor 10%, transparent);
+  border-bottom-color: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.05)); /* Arc's line under its toolbar: 5% */
 }
 m-page-toolbar button { width: 32px; height: 26px; border-radius: 6px; }
 m-page-toolbar button svg { width: 17px; height: 17px; }
@@ -405,26 +416,39 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia[m-starting] .spaces::before { content: ""; flex: none; width: 14px; height: 14px; margin: 6px 58px 6px 6px; border-radius: 5px; background: var(--press); box-shadow: 26px 0 0 var(--press), 52px 0 0 var(--press); }
 @keyframes arcadia-breathe { to { opacity: 0.45; } }
 
-/* Page-load indicator: a small pill centered over the page, in the frame's
-   8 px top strip (at the top of the page with no frame). Fades and widens
-   in, pulses gently while loading, fades out. */
+/* Page-load indicator, Arc's (Cra's measurements of Arc: LoadingIndicator, LoadingIndicatorPlacement): a 48 × 4 pill
+   centred over the page card, 3 pt from the window's top (in the frame's top strip; at the top of the page with no
+   frame), the ink at 76%. While a page loads it breathes: in over 0.7 s, out by 1.35 s, nothing until 1.6 s, each step
+   eased. Past 3 s, a longer load: the pill opens (scaled out from its own width) to a 130 pt track of the ink at 18% (0.35 s, ease-out), a stroke of
+   the ink sweeping along it every 1.12 s (its front across in the first third, its back in the second, linear). */
 .loader {
   position: absolute;
-  top: -6px;
+  top: calc(3px - var(--card-inset));
   left: 50%;
-  width: 48px;
+  width: 130px;
   height: 4px;
-  transform: translateX(-50%) scaleX(0.85);
+  transform: translateX(-50%);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 200ms var(--ease), transform 200ms var(--ease), visibility 0s linear 200ms;
+  transition: opacity 200ms var(--ease), visibility 0s linear 200ms;
 }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 2px; }
-.arcadia.loading .loader { opacity: 1; visibility: visible; transform: translateX(-50%) scaleX(1); transition: opacity 200ms var(--ease), transform 200ms var(--ease); }
-.loader-bar { width: 100%; height: 100%; border-radius: 2px; background: var(--ink); opacity: 0.6; }
-.arcadia.loading .loader-bar { animation: arcadia-pulse 1.2s ease-in-out 200ms infinite; }
-@keyframes arcadia-pulse { 50% { opacity: 0.3; } }
+.arcadia.loading .loader { opacity: 1; visibility: visible; transition: opacity 200ms var(--ease); }
+.loader-bar, .loader::before, .loader::after { position: absolute; inset: 0; border-radius: 2px; }
+.loader-bar { left: 41px; right: 41px; background: color-mix(in srgb, var(--ink) 76%, transparent); opacity: 0; }
+.loader::before { content: ""; background: color-mix(in srgb, var(--ink) 18%, transparent); opacity: 0; transform-origin: 50% 50%; }
+.loader::after { content: ""; background: color-mix(in srgb, var(--ink) 76%, transparent); clip-path: inset(0 100% 0 0 round 2px); }
+.arcadia.loading .loader-bar { animation: arcadia-load-wait 1.6s ease-in-out infinite, arcadia-load-long 0s linear 3s both; }
+.arcadia.loading .loader::before { animation: arcadia-load-track 350ms cubic-bezier(0, 0, 0.58, 1) 3s both; }
+.arcadia.loading .loader::after { animation: arcadia-load-sweep 1.12s linear 3.35s infinite; }
+@keyframes arcadia-load-wait { 0% { opacity: 0; } 43.75% { opacity: 1; } 84.375%, 100% { opacity: 0; } }
+@keyframes arcadia-load-long { to { visibility: hidden; } }
+@keyframes arcadia-load-track { from { transform: scaleX(0.369); } to { opacity: 1; } }
+@keyframes arcadia-load-sweep {
+  0% { clip-path: inset(0 100% 0 0 round 2px); }
+  33.04% { clip-path: inset(0 0 0 0 round 2px); }
+  66.07%, 100% { clip-path: inset(0 0 0 100% round 2px); }
+}
 @keyframes arcadia-spin { to { transform: rotate(360deg); } }
 /* Margin's trackpad gestures on the page (pull to refresh, swipe back and
    forward): a round badge over the page card. --g is how far the fingers
@@ -451,8 +475,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 @media (prefers-reduced-motion: reduce) {
   .gesture, .gesture .line-icon { animation: none !important; transition: none; translate: none; }
   .loader { transition: opacity 150ms linear, visibility 0s linear 150ms; }
-  .arcadia.loading .loader { transition: opacity 150ms linear; }
-  .arcadia.loading .loader-bar { animation: none; }
+  .arcadia.loading .loader { transition: opacity 150ms linear; animation: none; }
+  .arcadia.loading .loader-bar { animation: none; opacity: 1; }
+  .arcadia.loading .loader::before, .arcadia.loading .loader::after { animation: none; }
   /* The page card's ring stands still (an arc in its tile), the skeleton doesn't breathe, the card goes at once. */
   .opening-mark::after, .arcadia[m-starting][m-page-state="empty"] .page-loader::after, .arcadia > m-startup::after, .arcadia[m-starting] .tabs::after { animation: none; }
   .arcadia .page-loader { transition: none; }
@@ -474,21 +499,19 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   color: var(--fg);
   -webkit-font-smoothing: antialiased;
 }
-/* Hidden or out over the page: a floating card in the page card's frame, as
-   tall as the page card and with its corner (--frame-inset, --frame-radius),
-   which never moves the page. Arc's rim (a 1 pt line of white at 30% just
-   inside its edge: an outline, so it lies over the space's background Margin
-   draws in the panel, m-ground) and soft shadow (black at about 17%, σ 4 pt:
-   9 px in WebKit, as the page card's 3 pt is 7 px). */
+/* Hidden or out over the page: Arc's floating panel (docs/ARC-SIDEBAR.md, the peek): 5 pt from the window's left, top
+   and bottom, its corner 12 pt, which never moves the page. Arc's rim (a 1 pt line of white at 30% just inside its
+   edge: an outline, so it lies over the space's background Margin draws in the panel, m-ground) and soft shadow
+   (black at about 17%, σ 4 pt: 9 px in WebKit, as the page card's 3 pt is 7 px). */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar {
-  top: var(--frame-inset);
-  left: var(--frame-inset);
-  height: calc(100% - 2 * var(--frame-inset));
-  border-radius: var(--frame-radius);
+  top: var(--float-inset);
+  left: var(--float-inset);
+  height: calc(100% - 2 * var(--float-inset));
+  border-radius: var(--float-radius);
   outline: 1px solid rgba(255, 255, 255, 0.3);
   outline-offset: -1px;
   box-shadow: 0 1px 9px rgba(0, 0, 0, 0.17);
-  transform: translateX(calc(-100% - 2 * var(--frame-inset)));
+  transform: translateX(calc(-100% - 2 * var(--float-inset)));
   visibility: hidden;
   transition: transform 236ms var(--peek-spring), visibility 0s linear 236ms;
 }
@@ -535,13 +558,27 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    give way instead of squeezing. Arc's (measured): 32 pt buttons 2 pt apart,
    7.5 pt from the window's top, the last 6 pt from the sidebar's edge. */
 .margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 32px; margin: 7.5px -2px 6.5px 0; overflow: hidden; }
+/* Arc's buttons (Cra's reading of Arc 1.177): a 6 pt corner; the fill under the pointer fading in and out over 150 ms
+   with a slow start; a press shrinks the fill (not the glyph) to 0.93, Back's arrow 1.5 pt back, Forward's on. */
 .margin-sidebar :is(.keep-open, .bar-button) {
+  position: relative;
+  isolation: isolate;
   flex: none;
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border-radius: 6px;
+}
+.margin-sidebar :is(.keep-open, .bar-button)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: transparent;
+  pointer-events: none;
+  transition: background-color 150ms cubic-bezier(0.62, 0, 0.82, 1), transform 150ms cubic-bezier(0.62, 0, 0.82, 1);
 }
 .margin-sidebar .top .spacer { align-self: stretch; height: 32px; }
 /* The top bar's icons as Arc's (measured 2026-11-27), Margin's own drawings: the sidebar toggle, Back, Forward and
@@ -551,8 +588,14 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .nav-back { translate: -0.09px 0.45px; }
 .margin-sidebar .nav-forward { translate: 0 0.44px; }
 .margin-sidebar .nav-reload { width: 13.945px; height: 16.963px; translate: -0.06px 0.03px; }
-.margin-sidebar :is(.keep-open, .bar-button):hover { background: var(--hover); }
-.margin-sidebar :is(.keep-open, .bar-button):active { background: var(--field-hover); }
+.margin-sidebar :is(.keep-open, .bar-button):is(:hover, :active)::before { background: var(--hover); }
+.margin-sidebar :is(.keep-open, .bar-button):active::before { transform: scale(0.93); }
+.margin-sidebar .bar-button.nav svg { transition: transform 150ms cubic-bezier(0.62, 0, 0.82, 1); }
+.margin-sidebar .bar-button.nav[aria-label="Back"]:active svg { transform: translateX(-1.5px); }
+.margin-sidebar .bar-button.nav[aria-label="Forward"]:active svg { transform: translateX(1.5px); }
+@media (prefers-reduced-motion: reduce) {
+  .margin-sidebar :is(.keep-open, .bar-button)::before, .margin-sidebar .bar-button.nav svg { transition: none; }
+}
 .margin-sidebar :is(.keep-open, .bar-button, .address, .clear):focus-visible { outline: 2px solid var(--drop); outline-offset: -2px; }
 /* Windowed: the window's buttons go at the row's start (Margin.app puts them in this box, centred). Not in full
    screen. Arc's: the first at 12 pt from the window's left, the sidebar toggle at 77. */
@@ -560,25 +603,33 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia[data-mode="windowed"] .window-controls { display: block; flex: none; width: 62px; height: 16px; margin: 0 1px 0 4px; }
 
 /* The address pill: the site of the tab in front; a click opens the command
-   bar. Arc's (measured): 36 pt tall, the rows' width and corner, the ground
-   darkened 5%, its text 12 pt in (12.5 px); under the pointer its tools at
-   the right (Copy URL, site controls), over the text's end. */
+   bar. Arc's (measured; Cra's reading of Arc 1.177 for its corner, text and
+   hover): 36 pt tall, the rows' width, a 12 pt corner, the ground darkened
+   (black at 4.5%, white at 9.5% in dark), darker under the pointer (9%,
+   14.5%: 150 ms, ease-out); its text 13 pt in (13 pt, regular, black at 87%,
+   white at 65%), its end faded rather than cut with "…"; under the pointer
+   its tools at the right (Copy URL, site controls), over the text's end,
+   faded in over 140 ms. */
 .margin-sidebar .address-bar { position: relative; flex: none; height: 36px; margin-bottom: 8px; }
 .margin-sidebar .address {
   display: flex;
   align-items: center;
   width: 100%;
   height: 100%;
-  padding: 0 12px;
-  border-radius: 10px;
+  padding: 0 13px;
+  border-radius: 12px;
   background: var(--pill);
-  font-size: 12.5px;
-  font-weight: 450;
+  color: var(--address-fg);
+  font-size: 13px;
+  font-weight: 400;
   text-align: left;
+  transition: background-color 150ms cubic-bezier(0, 0, 0.58, 1);
 }
-.margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.margin-sidebar .address-tools { position: absolute; top: 4px; right: 6px; display: none; gap: 0; }
-.margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { display: flex; }
+.margin-sidebar .address:hover { background: var(--pill-hover); }
+.margin-sidebar .address .host { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; mask-image: linear-gradient(to left, transparent 2px, #000 18px); }
+.margin-sidebar .address-tools { position: absolute; top: 4px; right: 5px; display: flex; gap: 0; opacity: 0; visibility: hidden; transition: opacity 140ms cubic-bezier(0, 0, 0.58, 1), visibility 0s linear 140ms; }
+.margin-sidebar .address-bar:is(:hover, :focus-within) .address-tools { opacity: 1; visibility: visible; transition: opacity 140ms cubic-bezier(0, 0, 0.58, 1); }
+@media (prefers-reduced-motion: reduce) { .margin-sidebar :is(.address, .address-tools) { transition: none; } }
 .margin-sidebar .address-bar:is(:hover, :focus-within) .host {
   mask-image: linear-gradient(to left, transparent var(--cover, 54px), #000 calc(var(--cover, 54px) + 12px));
 }
@@ -590,7 +641,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia[m-site-tools] .margin-sidebar .address-bar .address { padding-right: calc(var(--tools-width) + 10px); }
 .arcadia[m-site-tools] .address-bar .address-tools { right: calc(var(--tools-width) + 5px); }
 .arcadia[m-site-tools] .address-bar .address-tool.site { display: none; }
-.margin-sidebar .address-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 7px; color: var(--ink); }
+.margin-sidebar .address-tool { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 9px; color: var(--ink); }
 .margin-sidebar .address-tool :is(.line-icon, .fill-icon) { opacity: 0.6; }
 .margin-sidebar .addr-link { width: 14.698px; height: 14.716px; }
 .margin-sidebar .addr-boost { width: 17px; height: 17px; }
@@ -622,7 +673,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .space-title :is(.title-chevron, .title-more) { flex: none; display: none; place-items: center; width: 26px; height: 26px; padding: 0; border-radius: 7px; color: var(--muted); }
 /* The chevron (a stroked V) and ••• (three dots), at Arc's sizes and weights (measured). */
 .margin-sidebar .space-title .title-chevron:hover { background: var(--hover); }
+.margin-sidebar .title-chevron .line-icon { transition: transform 120ms ease-in-out; }
 .margin-sidebar .title-chevron[aria-expanded="false"] .line-icon { transform: rotate(-90deg); }
+@media (prefers-reduced-motion: reduce) { .margin-sidebar .title-chevron .line-icon { transition: none; } }
 .margin-sidebar .pins:not(.expanded) { display: none; }
 .margin-sidebar .space-title .title-chevron .line-icon { width: 11.067px; height: 6.568px; }
 .margin-sidebar .space-title .title-more .fill-icon { width: 12.215px; height: 2.687px; }
@@ -708,12 +761,14 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):hover { --row: var(--hover); }
 .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder):focus-visible { box-shadow: inset 0 0 0 2px var(--drop); }
-/* A press (Margin's m-pressed): the row shrinks a little while the button
-   is down, and eases back as it comes up. */
-.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder) { transition: transform 180ms var(--ease); }
-.margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { transform: scale(0.98); transition: transform 100ms var(--ease); }
+/* A press (Margin's m-pressed), Arc's (Cra's reading of Arc's code): a tab, a pin and "+ New Tab" shrink to 0.992 on
+   a spring (response 0.2 s, damping 0.5, sampled into one linear() easing) while the button is down, and spring back
+   as it comes up; a folder's row doesn't move. */
+.margin-sidebar { --row-press: linear(0, 0.113, 0.366, 0.647, 0.888, 1.054, 1.141, 1.163, 1.142, 1.1, 1.054, 1.016, 0.99, 0.976, 0.973, 0.977, 0.984, 0.992, 0.998, 1.002, 1.004, 1.004, 1.004, 1.002, 1); }
+.margin-sidebar :is(.tab, .pin, .new-tab-row) { transition: transform 400ms var(--row-press); }
+.margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed { transform: scale(0.992); }
 @media (prefers-reduced-motion: reduce) {
-  .margin-sidebar :is(.tab, .pin, .new-tab-row, .folder).m-pressed { transform: none; }
+  .margin-sidebar :is(.tab, .pin, .new-tab-row).m-pressed { transform: none; }
 }
 /* The tab shown: a clearly lighter pill (near-white, a soft shadow under it). */
 .margin-sidebar :is(.tab, .pin, .new-tab-row).active { --row: var(--active); box-shadow: var(--active-shadow); }
@@ -806,7 +861,10 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .pin .close-icon { width: 14px; height: 14px; }
 .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)) .icon { visibility: visible; }
 .margin-sidebar :is(.tab, .pin):is(:hover, :focus-visible, :has(> :focus-visible)):has(> .icon) { padding-right: 31px; }
-.margin-sidebar .icon:hover { background-image: linear-gradient(var(--press), var(--press)); }
+.margin-sidebar .icon { transition: background-color 100ms cubic-bezier(0, 0, 0.58, 1); }
+/* Under the pointer, Arc's: the row's hover once more over the row's (100 ms, ease-out). */
+.margin-sidebar .icon:hover { background-color: var(--hover); }
+@media (prefers-reduced-motion: reduce) { .margin-sidebar .icon { transition: none; } }
 
 /* Drag and drop (Margin's m-drag and m-drop): a copy of the row follows the
    pointer (the row stays), and glides into its new place once dropped.
@@ -904,7 +962,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .margin-sidebar .chip-face::after { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: var(--dot); opacity: 0; transform: scale(0.4); }
 .margin-sidebar .chip-icon { position: relative; display: block; }
 .margin-sidebar .chip-icon, .margin-sidebar .chip-face::after { transition: transform 230ms cubic-bezier(0.42, 0, 0.58, 1), opacity 230ms cubic-bezier(0.42, 0, 0.58, 1); }
-.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { filter: grayscale(1); opacity: 0.65; }
+.margin-sidebar .chip:not(.active):not(:hover) .chip-icon { filter: saturate(0.2); opacity: 0.45; } /* Arc's (Cra's reading): its colour at 20%, faded to 45% */
 /* Crowded: the space in front's icon (24 pt), the others dots; a dot under the pointer and the front one swap. */
 .margin-sidebar .spaces[m-crowded] .chip { min-width: 0; }
 .margin-sidebar .spaces[m-crowded] .chip.active,
@@ -1106,7 +1164,7 @@ m-menu[m-creation] .tab-menu {
   color: light-dark(#030304, #fff);
   position: relative; overflow: visible;
   width: 210px; min-width: 0; max-height: none;
-  padding: 8px; border-radius: 13px;
+  padding: 8px; border-radius: 12px;
   box-shadow: 0 4px 12px #0002, 0 1px 3px #0001;
   transform-origin: calc(100% - 16px) calc(100% + 6px);
   animation: arcadia-pop-grow 100ms var(--ease-out-cubic) both, arcadia-pop-show 50ms var(--ease-out-cubic) both;
@@ -1119,15 +1177,17 @@ m-menu[m-creation] .tab-menu::after {
   m-menu[m-creation] .tab-menu { max-height: calc(100vh - 70px); overflow: hidden auto; }
   m-menu[m-creation] .tab-menu::after { display: none; }
 }
-m-menu[m-creation] .menu-item { height: 40px; padding: 0 12px 0 0; border-radius: 8px; font-size: 13px; font-weight: 570; }
-m-menu[m-creation] .menu-keys { color: var(--surface-link); }
+/* Arc's "+" menu (Cra's readings of Arc's SidebarCreationMenu): 40 pt rows at a 7 pt corner, 13 pt semibold; the keys
+   12 pt medium, spaced 2.5 pt, ending 21 pt from the panel's edge. */
+m-menu[m-creation] .menu-item { height: 40px; padding: 0 13px 0 0; border-radius: 7px; font-size: 13px; font-weight: 600; }
+m-menu[m-creation] .menu-keys { color: var(--surface-link); font-size: 12px; font-weight: 500; letter-spacing: 2.5px; }
 /* Keep the tint on very pale or deep spaces without losing the shortcut. */
 @supports (color: oklch(from red l c h)) {
   m-menu[m-creation] .menu-keys {
     color: light-dark(oklch(from var(--space-color) .61 min(c, .095) h), oklch(from var(--space-color) .83 min(c, .1) h));
   }
 }
-m-menu[m-creation] .menu-separator { margin: 8px 4px; }
+m-menu[m-creation] .menu-separator { margin: 8px 2px; }
 @media (prefers-contrast: more) {
   .arcadia :is(m-menu,m-prompt,m-notice,m-toast,m-site-panel,m-tool-hint,.release-card,.mini-player) { --surface-line: light-dark(#0008,#fff8); }
   m-menu[m-creation] .menu-keys { color: var(--surface-ink); }
@@ -1148,16 +1208,27 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .margin-sidebar .bar .add[aria-expanded="true"] .plus-icon { rotate: 45deg; }
 
 /* ---- Site controls and extensions ------------------------------------- */
+/* A control's tooltip, Arc's (Cra's readings of Arc, ArcTooltip): a 28 pt capsule, 10 pt in, 12 pt medium, its
+   longest line 280 pt; in the space's deepest shade: on a dark one, black with 30% of it, its words white with 15%; on
+   a light one, white with 10% of it, its words black with 30%; a hairline of white at 10% round it, no shadow. Its keys
+   as caps, 10 pt bold. */
 .arcadia m-tool-hint {
+  --tip-shade: color-mix(in srgb, var(--space-color) 60%, #000);
   position: fixed; z-index: 2147483632; pointer-events: none;
-  width: max-content; max-width: min(240px, 100vw - 10px);
-  padding: 5px 9px; border-radius: 7px;
-  font-size: 12px; font-weight: 530; text-align: center; overflow-wrap: anywhere;
-  background: var(--surface); color: var(--surface-ink); box-shadow: var(--surface-edge);
+  display: flex; align-items: center; justify-content: center;
+  width: max-content; max-width: min(300px, 100vw - 10px); min-height: 28px;
+  padding: 5px 10px; border-radius: 14px;
+  font-size: 12px; font-weight: 500; line-height: 1.3; text-align: center; overflow-wrap: anywhere;
+  background: light-dark(color-mix(in srgb, var(--tip-shade) 10%, #fff), color-mix(in srgb, var(--tip-shade) 30%, #000));
+  color: light-dark(color-mix(in srgb, var(--tip-shade) 30%, #000), color-mix(in srgb, var(--tip-shade) 15%, #fff));
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 0 0 0.5px light-dark(rgba(0, 0, 0, 0.12), transparent);
+}
+@supports (color: oklch(from red l c h)) {
+  .arcadia m-tool-hint { --tip-shade: oklch(from var(--space-color) 0.46 c h); }
 }
 .arcadia m-tool-hint kbd {
-  display: inline-block; margin-left: 6px; padding: 1px 4px; border-radius: 4px; vertical-align: .5px;
-  background: var(--surface-box); color: var(--surface-link); font: inherit; font-size: 11px; white-space: nowrap;
+  display: inline-grid; place-items: center; min-width: 19px; height: 19px; margin-left: 6px; padding: 0 4px; border-radius: 4.5px;
+  background: light-dark(rgba(0, 0, 0, 0.06), rgba(255, 255, 255, 0.14)); color: inherit; font: inherit; font-size: 10px; font-weight: 700; white-space: nowrap;
 }
 .arcadia :is(m-page-toolbar,m-site-tools) button[aria-expanded=true] { background: color-mix(in srgb,currentColor 10%,transparent); }
 .arcadia m-site-panel {
@@ -1177,8 +1248,15 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   background: var(--tip-line, var(--surface-line));
 }
 .arcadia m-site-panel[m-pointed]::after { top: -10.5px; background: var(--surface); }
+/* Site controls, Arc's (its 1.170 popover, Cra's readings): 262 pt wide, its content 13 pt in; Arc's neutral greys
+   (#F4F4F5, #272728 in dark), its tiles and buttons at a 7 pt corner, its quiet words grey, not the space's. */
 .arcadia m-site-panel.site-card {
-  width: min(236px,100vw - 12px); padding: 10px; border-radius: 19px;
+  --surface: light-dark(#f4f4f5, #272728);
+  --surface-box: light-dark(rgba(0, 0, 0, 0.05), rgba(255, 255, 255, 0.07));
+  --surface-focus: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.09));
+  --surface-link: light-dark(#6e6e73, #979798);
+  width: min(262px,100vw - 12px); padding: 9px 13px 10px; border-radius: 19px;
+  background: var(--surface);
   color: light-dark(#323234,#f6f6f7);
   --tip-line: light-dark(#0005,#ffffff40);
   box-shadow: 0 0 0 .5px var(--tip-line), 0 5px 16px #0003, 0 1px 4px #0001;
@@ -1188,18 +1266,18 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   .arcadia m-site-panel.site-card { --badge: oklch(from var(--space-color) .46 min(c, .13) h); }
 }
 .arcadia .site-card strong {
-  display: flex; align-items: center; flex: none; padding: 9px 0 7px; opacity: 1; font-size: 14px; font-weight: 650;
+  display: flex; align-items: center; flex: none; padding: 11px 0 10px; line-height: 17px; opacity: 1; font-size: 14px; font-weight: 700;
 }
 .arcadia .site-card strong button {
   width: auto; height: 20px; padding: 0 5px; margin-left: auto; border-radius: 5px;
-  font-size: 12px; color: var(--surface-link); opacity: 0;
+  font-size: 12px; font-weight: 600; color: var(--surface-link); opacity: 0;
 }
 .arcadia .site-card strong:is(:hover, :focus-within, :has(+ section:hover), :has(+ .site-setting:hover)) button { opacity: 1; }
 .arcadia .site-card section { display: grid; gap: 8px; flex: none; grid-auto-columns: minmax(0,1fr); }
 .arcadia .site-card .site-actions { grid-auto-flow: column; }
 .arcadia .site-card .site-actions + .site-actions { margin-top: 6px; }
 .arcadia .site-card :is(section,footer) button {
-  height: 32px; justify-content: center; padding: 0; border-radius: 6px; background: var(--surface-box);
+  height: 32px; justify-content: center; padding: 0; border-radius: 7px; background: var(--surface-box);
 }
 .arcadia .site-card .site-actions button {
   background: linear-gradient(light-dark(white,#ffffff12),transparent);
@@ -1211,7 +1289,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia .site-card .site-actions [data-tool=camera] svg { width: 21px; height: 21px; }
 .arcadia .site-card .site-actions [data-tool=scan] svg { width: 19px; height: 20px; }
 .arcadia .site-card .site-actions button:disabled svg { opacity: .65; }
-.arcadia .site-card .site-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 4px; }
+.arcadia .site-card .site-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); margin-bottom: 6px; }
 .arcadia .site-card .site-manage { grid-column: 1/-1; }
 .arcadia .site-tiles > div { position: relative; }
 .arcadia .site-card .site-pin { font-size: 16px; font-weight: 650; color: var(--surface-link); }
@@ -1221,12 +1299,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 }
 .arcadia .site-tiles [data-tool=pin] svg { width: 11px; height: 11px; }
 .arcadia .site-card button.site-setting {
-  gap: 8px; padding: 4px 0; height: 43px; font-size: 14px; line-height: 16px; font-weight: 580; color: inherit;
+  gap: 8px; padding: 4px 0; height: 43px; font-size: 14px; line-height: 16px; font-weight: 600; color: inherit;
 }
 .arcadia .site-setting > * { pointer-events: none; }
-.arcadia .site-setting small { font-size: 13px; font-weight: 450; padding: 0; opacity: .66; }
+.arcadia .site-setting small { font-size: 13px; font-weight: 400; padding: 0; color: var(--surface-link); opacity: 1; }
 .arcadia .site-setting svg {
-  box-sizing: border-box; width: 32px; height: 32px; padding: 8px;
+  box-sizing: border-box; width: 32px; height: 32px; padding: 9.5px;
   border-radius: 50%; color: white; background: var(--badge);
 }
 .arcadia .site-setting[aria-pressed=false] svg { opacity: .4; }
@@ -1234,14 +1312,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia .site-card .site-setting[aria-pressed=true] small { color: var(--surface-link); opacity: 1; }
 .arcadia .site-card footer {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--surface-line); font-size: 14px; font-weight: 530;
+  margin-top: 13px; padding-top: 12px; border-top: 1px solid light-dark(rgba(0, 0, 0, 0.1), rgba(255, 255, 255, 0.1)); font-size: 14px; font-weight: 600;
 }
 .arcadia .site-card .site-host {
-  display: flex; gap: 5px; align-items: center; min-width: 0; height: 32px; padding: 0 9px;
-  border-radius: 7px; background: var(--surface-box);
+  display: flex; gap: 6px; align-items: center; min-width: 0; height: 32px; padding: 0 10px;
+  border-radius: 8px; background: var(--surface-box);
 }
-.arcadia .site-card footer button { width: 32px; border-radius: 50%; background: color-mix(in srgb, currentColor 12%, transparent); }
-.arcadia .site-host svg { width: 14px; height: 14px; }
+.arcadia .site-card footer button { width: 32px; border-radius: 50%; background: light-dark(rgba(0, 0, 0, 0.08), rgba(255, 255, 255, 0.04)); }
+.arcadia .site-host svg { width: 12px; height: 12px; }
 .arcadia .site-card .site-origin { white-space: normal; overflow-wrap: anywhere; padding: 10px 5px 5px; }
 .arcadia .site-card .site-origin[hidden] { display: none; }
 .arcadia .site-card button:enabled:hover,
@@ -1253,7 +1331,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* A notice near the left edge (e.g. "Margin works in full screen"), above
    the page, never in the way for long. */
-.notice, .prompt, .toast-pill {
+.notice, .prompt {
   background: var(--surface); color: var(--surface-ink);
   box-shadow: var(--surface-edge);
   overflow-wrap: anywhere; -webkit-font-smoothing: antialiased;
@@ -1292,9 +1370,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .prompt button.danger, .notice button.danger { background: #c92c39; color: white; }
 :is(.prompt,.notice) button:is(.primary,.danger):hover { box-shadow: inset 0 0 0 20px #0001; }
 @media (prefers-reduced-motion: no-preference) {
-  .arcadia :is(m-site-panel, .prompt, .toast-pill) {
+  .arcadia :is(m-site-panel, .prompt) {
     animation: arcadia-pop-grow 100ms var(--ease-out-cubic), arcadia-pop-show 50ms var(--ease-out-cubic);
   }
+  /* Arc's toast grows from its top's middle, 0.4 to its size on a spring (stiffness 440, damping 28: past it by 3.5%
+     at 0.2 s), no fade. */
+  .arcadia .toast-pill { transform-origin: 50% 0; animation: arcadia-toast-in 400ms linear(0, 0.11 6.25%, 0.33 12.5%, 0.57 18.75%, 0.77 25%, 0.92 31.25%, 1 37.5%, 1.05 43.75%, 1.06 50%, 1.05 56.25%, 1.04 62.5%, 1.01 75%, 1); }
   .arcadia m-tool-hint { animation: arcadia-pop-show 50ms var(--ease-out-cubic); }
   .site-card :is(.site-actions, .site-tiles, footer) button svg, .site-setting svg {
     transition: transform 155ms cubic-bezier(.2,.85,.32,1.35);
@@ -1304,19 +1385,23 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* ---- The command bar ------------------------------------------------------- */
 
-/* As Arc's command bar (docs/ARC-COMMAND-BAR.md, measured on screen and read from its code, 2026-11-27): a panel across
-   the middle of the window, its top at 32.2% of the window's height, growing down with its rows (never vertically
-   centred), 766 pt wide; a 64 pt header (the icon, an 18 px field) over a hairline, then rows 46 pt tall 4 pt apart,
-   10 pt in from its sides; the selected row in the space's colour. Its edge: a 0.5 pt dark line outside, a 1 pt light
-   one inside. No motion: it's there at once, and gone at once. Light or dark as the system is (Arc's colours, each its
-   own for both); its fill opaque, with a little of the space's colour (Arc's is a material over the page, which
-   Margin's window can't see through to). Laid out left-to-right in any language. */
+/* As Arc's command bar (docs/ARC-COMMAND-BAR.md, measured on screen and read from its code, 2026-11-27; brought to
+   Cra's later readings of Arc 1.175–1.178 on 2026-12-18, decisions/2026-12-18-arcadia-as-arc.md): a panel across the
+   middle of the window, its top 168.5 pt above the window's middle at any height, growing down with its rows (never
+   vertically centred), 766 pt wide; a 64 pt header (a 12 pt magnifier, an 18 pt medium field, its text 52 pt in, as
+   the rows' titles) over a 1 pt hairline, then rows 46 pt tall 4 pt apart, 10 pt in from its sides, 12 under the
+   last; the selected row the space's colour at 86%. Its edge: a 0.5 pt dark line outside, a 1 pt light one inside;
+   Arc's deep shadow (black at 41%, σ 44 pt, 24 pt down). No motion: it's there at once, and gone at once. Light or
+   dark as the system is (Arc's neutral greys, no space colour in them: Arc's is a material over the page, which
+   Margin's window can't see through to, so its colour as one). Laid out left-to-right in any language. */
 .arcadia[m-appearance=light] .palette { color-scheme: light; }
 .arcadia[m-appearance=dark] .palette { color-scheme: dark; }
 .arcadia, .arcadia .palette {
-  --bar: light-dark(color-mix(in srgb, var(--space-color) 5%, #f7f7f8), color-mix(in srgb, var(--space-color) 10%, #2c2a29));
-  --bar-fg: light-dark(rgba(0, 0, 0, .8), rgba(255, 255, 255, .9));
-  --bar-muted: light-dark(rgba(0, 0, 0, .45), rgba(255, 255, 255, .45));
+  --bar: light-dark(#f6f6f6, #262626);
+  --bar-fg: light-dark(rgba(0, 0, 0, .85), rgb(214, 214, 214));
+  --bar-muted: light-dark(rgba(0, 0, 0, .4), rgb(117, 117, 117));
+  --bar-placeholder: light-dark(rgba(0, 0, 0, .45), rgb(163, 162, 162));
+  --bar-typed: light-dark(rgba(0, 0, 0, .85), rgb(230, 231, 233));
   --bar-hover: light-dark(#0000000d, #ffffff0d);
   --bar-divider: light-dark(#0000001a, #ffffff1a);
   --bar-outer: light-dark(#00000040, #000000f2);
@@ -1327,6 +1412,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 @media (prefers-contrast: more) {
   .arcadia, .arcadia .palette {
     --bar-muted: light-dark(#000000b8, #ffffffc7);
+    --bar-placeholder: light-dark(#000000b8, #ffffffc7);
     --bar-outer: light-dark(#00000099, #000000f2);
     --bar-inner: light-dark(#ffffffb3, #ffffff80);
   }
@@ -1338,31 +1424,32 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    neither takes the pointer, a press on the page reaching it (ui/host-app.ts hitRects).) */
 .palette-layer { --layer-left: 0px; position: absolute; top: 0; right: 0; bottom: 0; left: var(--layer-left); z-index: 5; }
 .arcadia:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .palette-layer { --layer-left: var(--width); }
-.arcadia[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--frame-inset) + var(--width)); }
+.arcadia[data-sidebar="peek"] .palette-layer { --layer-left: calc(var(--float-inset) + var(--width)); }
 /* Catches clicks outside; the page isn't dimmed. */
 .palette-layer .backdrop { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; background: transparent; }
 .palette {
   --rows: 5;
 
   /* Five rows (the header, the list's padding, the rows and the gaps between them); more scroll, the selection
-     followed. Its top at Arc's 32.2% of the window (Arc: 305.5 of 949 pt), never so low it leaves the window. */
-  --full: calc(64px + 6px + var(--rows) * 46px + (var(--rows) - 1) * 4px + 10px);
+     followed. Its top Arc's 168.5 pt above the window's middle (Arc 1.178, at 520, 684 and 900 pt tall), never above
+     8 pt, never so low it leaves the window. */
+  --full: calc(64px + 6px + var(--rows) * 46px + (var(--rows) - 1) * 4px + 12px);
 
   position: absolute;
-  top: 32.2%;
+  top: max(8px, calc(50% - 168.5px));
   left: calc(50% - var(--layer-left) / 2);
   transform: translateX(-50%);
   width: min(766px, calc(100% + var(--layer-left) - 32px));
-  max-height: min(var(--full), calc(67.8% - 16px));
+  max-height: min(var(--full), calc(100% - max(8px, calc(50% - 168.5px)) - 16px));
   direction: ltr;
   display: flex;
   flex-direction: column;
   background: var(--bar);
   color: var(--bar-fg);
   border-radius: 12px;
-  box-shadow: 0 0 0 0.5px var(--bar-outer), inset 0 0 0 1px var(--bar-inner), 0 30px 80px rgba(0, 0, 0, 0.34), 0 6px 18px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 0 0 0.5px var(--bar-outer), inset 0 0 0 1px var(--bar-inner), 0 24px 88px rgba(0, 0, 0, 0.41), 0 6px 18px rgba(0, 0, 0, 0.12);
   overflow: hidden;
-  font: 14px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   user-select: none;
 }
@@ -1370,25 +1457,26 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 @media (max-height: 418px) { .palette { --rows: 4; } }
 @media (max-height: 357px) { .palette { --rows: 3; } }
 
-/* 64 high to the hairline: the icon 26 pt in, the text 55 pt in (Arc's). */
+/* 64 high to the hairline: the icon 26 pt in (12 pt, centred 32 in), the text 52 pt in, 22 from the right (Arc's). */
 .palette .search {
   position: relative;
   flex: none;
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 14px;
   height: 64px;
   box-sizing: border-box;
-  padding: 0 18px 0 26px;
+  padding: 0 22px 0 26px;
 }
-/* The hairline under the header, 11 pt in from each side (Arc's, just past its rows' 10). */
-.palette .search::after { content: ""; position: absolute; left: 11px; right: 11px; bottom: 0; height: 0.5px; background: var(--bar-divider); pointer-events: none; }
-.palette .search-icon { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--bar-muted); stroke-width: 2.2; stroke-linecap: round; }
-/* Site search (Arc's): the site's pill before the field, 24 pt, corner 12, in its brand colour; the bar's selected row
-   in that colour too; "Search <site>" and a Tab key cap at the field's end while what's typed names a site. */
-.palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 24px; margin-right: -5px; padding: 0 10px; border-radius: 12px; background: var(--site); box-shadow: 0 0 12px color-mix(in srgb, var(--site) 45%, transparent); color: var(--site-ink, #fff); font-size: 13px; font-weight: 600; white-space: nowrap; }
-.palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 8px; color: var(--bar-muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
-.palette .site-hint kbd { padding: 2px 6px; border-radius: 5px; background: var(--bar-box); color: var(--bar-fg); font: inherit; font-size: 11px; font-weight: 600; }
+/* The hairline under the header: 1 pt, 16 pt in from each side (Arc's). */
+.palette .search::after { content: ""; position: absolute; left: 16px; right: 16px; bottom: 0; height: 1px; background: var(--bar-divider); pointer-events: none; }
+.palette .search-icon { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--bar-placeholder); stroke-width: 2.4; stroke-linecap: round; }
+/* Site search (Arc's): the site's pill before the field, 23 pt, round, 10.5 pt in, in its brand colour with a glow of
+   it; the bar's selected row in that colour too; "Search <site>" (13 pt semibold, faint) and a Tab key cap (23 pt,
+   corner 6) at the field's end while what's typed names a site. */
+.palette .site-pill { flex: none; display: inline-flex; align-items: center; height: 23px; margin-right: -4px; padding: 0 10.5px; border-radius: 11.5px; background: var(--site); box-shadow: 0 0 15px color-mix(in srgb, var(--site) 30%, transparent); color: var(--site-ink, #fff); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.palette .site-hint { flex: none; display: inline-flex; align-items: center; gap: 10px; color: light-dark(rgba(0, 0, 0, .33), rgba(255, 255, 255, .33)); font-size: 13px; font-weight: 600; white-space: nowrap; }
+.palette .site-hint kbd { display: inline-flex; align-items: center; height: 23px; padding: 0 4px; border-radius: 6px; background: light-dark(rgba(0, 0, 0, .04), rgba(255, 255, 255, .04)); color: light-dark(rgba(0, 0, 0, .67), rgba(255, 255, 255, .67)); font: inherit; font-size: 13px; font-weight: 600; }
 .palette:has(.site-pill) .result[aria-selected="true"] { background: var(--site); color: var(--site-ink, #fff); }
 .palette:has(.site-pill) [aria-selected="true"] .avatar.search-glyph { color: var(--site-ink, #fff); }
 /* No rows (a site chosen, nothing typed yet): the header alone, no hairline (Arc's). */
@@ -1403,13 +1491,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--bar-fg);
+  color: var(--bar-typed);
   caret-color: AccentColor;
   font: inherit;
   font-size: 18px;
+  font-weight: 500;
   outline: none;
 }
-.palette .query::placeholder { color: var(--bar-muted); }
+.palette .query::placeholder { color: var(--bar-placeholder); }
 /* The completion after what's typed (and any selected text): Arc's soft highlight, not the system's blue. */
 .palette .query::selection { background: var(--bar-selection); color: var(--bar-fg); }
 /* A search's row: Arc's magnifier, 12 pt in its 24 pt slot. */
@@ -1419,16 +1508,17 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette [aria-selected="true"] .avatar.search-glyph { color: inherit; }
 .palette .results {
   box-sizing: border-box;
-  min-height: min(calc(67.8vh - 80px), calc(min(var(--rows), var(--m-results-floor, 0)) * 50px + 12px));
+  min-height: min(calc(50vh + 168.5px - 96px), calc(min(var(--rows), var(--m-results-floor, 0)) * 50px + 14px)); /* (n rows, the gaps between, 6 over and 12 under) */
   overflow-anchor: none;
   margin: 0;
-  padding: 6px 10px 10px;
+  padding: 6px 10px 12px;
   overflow-y: auto;
   overscroll-behavior: none;
   scrollbar-width: none;
-  scroll-padding: 6px 0 10px; /* the selection scrolled into view keeps the padding */
+  scroll-padding: 6px 0 12px; /* the selection scrolled into view keeps the padding */
 }
-/* 46 pt rows, 4 pt apart, corner 4 (Arc's): the icon's 24 pt slot 10 pt in, the title 42 pt in, the arrow 10 pt from the right. */
+/* 46 pt rows, 4 pt apart, corner 6 (Arc's, on screen): the icon's 24 pt slot 10 pt in, the title 42 pt in (52 from the
+   bar's edge), 13 pt medium, the arrow 12 pt from the right. */
 .palette .result {
   display: flex;
   align-items: center;
@@ -1436,8 +1526,8 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   position: relative;
   height: 46px;
   box-sizing: border-box;
-  padding: 0 10px;
-  border-radius: 4px;
+  padding: 0 12px 0 10px;
+  border-radius: 6px;
 }
 .palette .result + .result { margin-top: 4px; }
 .palette .result[role="option"]::before { content: ""; position: absolute; inset: -2px 0 100%; }
@@ -1449,12 +1539,12 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette .result[aria-disabled="true"]:hover { background: var(--bar-hover); }
 .palette { --pick-ink: #fff; }
 .palette.dark-ink { --pick-ink: #111; }
-.palette .result[aria-selected="true"] { background: var(--space-color); color: var(--pick-ink); }
+.palette .result[aria-selected="true"] { background: color-mix(in srgb, var(--space-color) 86%, transparent); color: var(--pick-ink); }
 .palette .result.empty { color: var(--bar-muted); justify-content: center; }
 /* Each icon fills a 24 px slot: favicons 16 px in it (on a white tile when
    selected), letters on a 16 px tile, emoji at 15 px. */
 .palette .avatar { width: 24px; height: 24px; }
-.palette img.avatar { box-sizing: content-box; width: 16px; height: 16px; padding: 4px; border-radius: 5px; }
+.palette img.avatar { box-sizing: content-box; width: 16px; height: 16px; padding: 4px; border-radius: 4px; }
 .palette [aria-selected="true"] img.avatar { background: #fff; }
 .palette .avatar.letter { width: 16px; height: 16px; margin: 0 4px; }
 .palette .avatar.emoji { display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
@@ -1462,30 +1552,31 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .palette img.avatar.app, .palette [aria-selected="true"] img.avatar.app { width: 22px; height: 22px; margin: 0; padding: 1px; border-radius: 0; background: none; }
 /* The title keeps its room; the detail after it ("— weather.com", Arc's) gives way first. */
 .palette .title { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
-.palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--bar-muted); font-weight: 500; }
+.palette .detail { flex: 0 100 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--bar-muted); font-weight: 400; }
 .palette .spacer { flex: 1 0 0; }
 /* Where it is (a space's name, "Switch to Tab"), as Arc's: its words, no pill. */
 .palette .badge { flex: none; color: var(--bar-muted); font-size: 13px; font-weight: 500; }
-.palette [aria-selected="true"] :is(.badge, .detail) { color: inherit; opacity: .9; }
+.palette [aria-selected="true"] :is(.badge, .detail) { color: inherit; opacity: .85; }
 .palette .go-button {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 5px;
-  background: var(--bar-box);
-  color: var(--bar-muted);
+  width: 24px;
+  height: 24px;
+  margin-left: 2px;
+  border-radius: 4px;
+  background: light-dark(rgba(0, 0, 0, .05), rgba(255, 255, 255, .05));
+  color: light-dark(rgba(0, 0, 0, .65), rgb(189, 189, 189));
 }
-.palette .arrow-icon { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.palette .arrow-icon { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 /* Selected, Arc's white box with the arrow in the row's colour. */
 .palette [aria-selected="true"] .go-button { background: var(--pick-ink); color: var(--space-color); }
 /* A command (Arc's Type-Travel row): its icon in a 22 pt rounded box in the icon's 24 pt slot, the line drawing 14 pt in
    the text's colour (black lines: darkened in light, made white in dark and on the selected row); its title's words,
    then a capsule for a space (its icon, else a dot in its colour, on a tint of it) or a folder (a folder glyph); its
    keys, a cap each, on the right. Greyed (it can't run now): its parts faded, its row selectable as any. */
-.palette .cmd-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin: 0 1px; border-radius: 5px; background: var(--bar-box); }
+.palette .cmd-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0; border-radius: 4px; background: light-dark(rgba(0, 0, 0, .05), rgba(255, 255, 255, .05)); }
 .palette .cmd-icon img { width: 14px; height: 14px; opacity: 0.75; }
 .palette [aria-selected="true"] .cmd-icon { background: rgba(255, 255, 255, 0.22); }
 .palette [aria-selected="true"] .cmd-icon img { filter: invert(1); opacity: 1; }
@@ -1934,20 +2025,36 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
   .mini-player:is(:hover, :has(:focus-visible)) :is(.mini-text, .mini-dismiss, .mini-card ~ .mini-card) { transition-delay: 0s; }
 }
 
+/* A toast, Arc's (Cra's readings of Arc 1.177, ShinyToast): 8 pt under the page card's top, 9 pt in from its right;
+   42 pt tall, 12 and 10 pt in, its corner 12; 14 pt semibold, white; the space's colour (deepened enough for white
+   words) at 80% under a wash of black from 20% to 40%, a hairline of black at 30% inside its edge, no shadow. */
 .toast-slot {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: calc(var(--card-inset) + 8px);
+  right: calc(var(--card-inset) + 9px);
   z-index: 60;
   pointer-events: none;
 }
 .toast-pill {
-  padding: 8px 14px;
-  border-radius: 999px;
-  max-width: min(420px,100vw - 32px);
-  font-size: 12.5px;
-  font-weight: 500;
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  max-width: min(420px, 100vw - 32px);
+  background: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.4)), color-mix(in srgb, color-mix(in srgb, var(--space-color) 70%, #000) 80%, transparent);
+  color: #fff;
+  box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.3);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
 }
+@supports (color: oklch(from red l c h)) {
+  .toast-pill { background: linear-gradient(rgba(0, 0, 0, 0.2), rgba(0, 0, 0, 0.4)), oklch(from var(--space-color) min(l, 0.55) c h / 0.8); }
+}
+@keyframes arcadia-toast-in { from { scale: 0.4; } }
 
 /* ---- The preview card and Quick Tab (docs/PEEK-SPLIT.md §2, §3) ---------------------------------------
    Laid over the page area alone (Margin's --m-page-* while a card is up): the page dimmed around the card (main shows
@@ -2499,14 +2606,14 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .lib-spaces { flex: 1; min-height: 0; display: flex; gap: 24px; padding: 48px 24px; overflow-x: auto; overscroll-behavior: contain; }
 .lib-card {
   position: relative; flex: none; width: 240px; height: 100%; display: flex; flex-direction: column; overflow: hidden;
-  border-radius: 10px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, #f1f0f3));
+  border-radius: 10px; background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, #f0f0f0));
   box-shadow: 0 0.5px 16px rgba(0, 0, 0, 0.155); color: var(--fg); font-size: 13px;
 }
 /* (Each card drawn on its own space's background by Margin (m-ground="space": its colours, its grain, its picture), as
    Arc's Spaces; the card's text in that space's own colours (light on a dark space), `m-grounded` while it's drawn.
    Its shadow measured on Arc's (Tirth's screenshot, 2026-11-26): 7% darker by the edge, 4% 5 pt out, gone by 20 pt.) */
 .lib-card[m-grounded] { --fg: var(--m-fg); --muted: var(--m-fg-2); --hover: var(--m-hover); --active: var(--m-selected); color: var(--fg); }
-@media (prefers-color-scheme: dark) { .lib-card { background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, #1c1c20)); } }
+@media (prefers-color-scheme: dark) { .lib-card { background: var(--card-ground, color-mix(in srgb, var(--card-color) 30%, #2a2a2a)); } }
 .lc-head { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 13px; }
 .lc-emoji { flex: none; width: 20px; font-size: 16px; text-align: center; }
 .lib-card.iconless .lc-emoji { display: none; }
@@ -2831,8 +2938,8 @@ a.lc-row:hover { background: var(--hover); }
   transform: translateX(calc(-1 * var(--card-shift)));
 }
 .arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
-.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--frame-inset); }
-.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--frame-inset))); }
+.arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
+.arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }
 .arcadia[data-side="right"] .peek-zone { left: auto; right: 0; }
 .arcadia[data-side="right"] .resizer { right: auto; left: -4px; }
 .arcadia[data-side="right"] .resizer::after { right: auto; left: 6px; }
@@ -2844,7 +2951,7 @@ a.lc-row:hover { background: var(--hover); }
 .arcadia[data-side="right"] .palette-layer { left: 0; right: var(--layer-left); }
 .arcadia[data-side="right"] .palette { left: calc(50% + var(--layer-left) / 2); }
 .arcadia[data-side="right"] .notice { left: auto; right: 12px; }
-.arcadia[data-side="right"] .toast-slot { right: auto; left: 16px; }
+.arcadia[data-side="right"] .toast-slot { right: auto; left: calc(var(--card-inset) + 9px); }
 .arcadia[data-side="right"] .library { left: auto; right: 0; transform: translateX(calc((1 - var(--lib-p)) * 100%)); }
 .arcadia[data-side="right"] .library::before { transform: scaleX(-1); }
 .arcadia[data-side="right"] :is(.lib-rail, .lib-bottom) { left: auto; right: 8px; }

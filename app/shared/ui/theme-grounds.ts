@@ -51,8 +51,8 @@ function paletteOn(ground: Rgb, appearance: Appearance): Record<string, string> 
 type Draw = (space: Rgb, appearance: Appearance) => { ground: Rgb, texture: string | null, lights: string | null };
 // Each theme's: its default colour (a space with none of its own), and its ground from the space's colour.
 const GROUNDS: Record<string, { space: string, draw: Draw }> = {
-  // --frame: color-mix(in srgb, var(--space-color) 30%, var(--base)); --base #f1f0f3, #1c1c20 in dark.
-  arcadia: { space: '#6c5ce7', draw: (s, a) => ({ ground: mix(s, 0.3, hex(a === 'dark' ? '#1c1c20' : '#f1f0f3')), texture: null, lights: null }) },
+  // --frame: color-mix(in srgb, var(--space-color) 30%, var(--base)); --base #f0f0f0, #2a2a2a in dark.
+  arcadia: { space: '#6c5ce7', draw: (s, a) => ({ ground: mix(s, 0.3, hex(a === 'dark' ? '#2a2a2a' : '#f0f0f0')), texture: null, lights: null }) },
   // --tint: oklch(from var(--space) 0.9 min(c, 0.1) h), dotted (18 px); #16151a in dark, fainter dots.
   neubrutalism: {
     space: '#ffd23f',

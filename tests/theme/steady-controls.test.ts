@@ -241,7 +241,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         __rt.host.setState(__rt.mock.state);
       }, words);
       const full = (await results()).height;
-      assert.equal(full, 326);
+      assert.equal(full, 328); // (Arc's: five rows, 12 pt under the last; measured 328.5)
       const schemes = await page.evaluate(() => {
         const root = document.querySelector('.arcadia')!;
         const bar = document.querySelector('.palette')!;
