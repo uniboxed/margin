@@ -78,13 +78,14 @@
   --danger: #d70015;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Arc's easeOutCubic (docs/ARC-MOTION.md) */
-  /* Where the page card is: inside the frame (Arc's 10 pt), right of the sidebar when it's docked; its corner Arc's,
-     6 pt (measured: docs/ARC-SIDEBAR.md "The window and the page card"; Arc's look throughout since 2026-12-18,
+  /* Where the page card is: inside the frame, right of the sidebar when it's docked; its corner Arc's, 6 pt (measured:
+     docs/ARC-SIDEBAR.md "The window and the page card"; Arc's look throughout since 2026-12-18,
      decisions/2026-12-18-arcadia-as-arc.md). The sidebar out over the page is Arc's own panel (--float-*). */
-  --frame-inset: 10px;
-  /* Its top level with the top row's buttons (their hover's top, 8 pt down; Tirth, 2026-12-18): the page card and the
-     sidebar's buttons start on one line. */
-  --frame-top: 8px;
+  /* The same 8 pt on every side (Tirth, 2026-12-18, decisions/2026-12-18-card-even-frame.md): the top level with the top
+     row's buttons (their hover's top, 8 pt down), the right and bottom as much, and on the left the sidebar's own 8 pt
+     padding (--pad) between its rows and the card. Arc's is 10 pt. */
+  --frame-inset: 8px;
+  --frame-top: var(--frame-inset);
   --frame-radius: 6px;
   --float-inset: 5px;
   --float-radius: 12px;

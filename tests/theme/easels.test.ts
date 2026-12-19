@@ -73,6 +73,8 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
               server.document = structuredClone(payload.document);
               return { revision: ++server.revision, invite: 'https://sharing.example/#easel=test' };
             }
+            // (On the Mac, Media is the folders' pictures and videos, Margin.app's: one video, its thumbnail none.)
+            if (type === 'media') return payload.thumbs ? { thumbs: {} } : { allowed: true, rows: [{ id: 'm1', kind: 'video', title: 'Clip.mov', at: Date.now(), size: 10, folder: 'Downloads', local: true }] };
             if (type === 'history.activity') return { rows: [{ title: 'Sample', at: Date.now(), kind: payload.kind === 'media' ? 'video' : 'request', url: 'https://a.example/' }] };
             if (type === 'downloads') {
               if (payload.choose) file = true;
@@ -163,7 +165,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         await boost.waitFor({ state: 'detached' });
         await page.evaluate(() => T.rtDispatch('activity.media'));
         const activity = page.locator('[data-activity]');
-        await activity.getByText('Video ·', { exact: false }).waitFor();
+        await activity.getByRole('button', { name: 'Clip.mov, video' }).waitFor();
         await activity.getByText('Downloads', { exact: true }).click();
         await activity.getByText('Download requested ·', { exact: false }).waitFor();
         await activity.getByText('Choose folder…').click();
