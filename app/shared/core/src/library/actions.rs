@@ -38,7 +38,7 @@ mod selection;
 
 /// The actions the library takes (LT:810 `ACTION_NAMES`: `Object.keys(ACTIONS).sort()`, UTF-16 order); any other name
 /// is refused (`unsupported`).
-pub const ACTION_NAMES: [&str; 59] = [
+pub const ACTION_NAMES: [&str; 60] = [
     "activateTab",
     "addAirTrafficRule",
     "addFavorite",
@@ -87,6 +87,7 @@ pub const ACTION_NAMES: [&str; 59] = [
     "restoreArchive",
     "restoreLastArchive",
     "routeUrl",
+    "separatePin",
     "setFolderIcon",
     "setFolderOpen",
     "setSpace",
@@ -259,6 +260,7 @@ fn act(s: &LibState, action: &str, cx: &mut Cx) -> Option<Done> {
         "unpin" => unpin(s, cx),
         "openPin" => open_pin(s, cx),
         "resetPin" => reset_pin(s, cx),
+        "separatePin" => separate_pin(s, cx),
         "renamePin" => rename_pin(s, cx),
         "renameTab" => rename_tab(s, cx),
         "movePin" => move_pin(s, cx),
@@ -1245,6 +1247,32 @@ fn reset_pin(s: &LibState, cx: &mut Cx) -> Done {
         "url": &*pin.url, "target": target_of_json(pin.target.as_ref()), "spaceId": &*pin.space_id,
     }));
     Ok((next, json!({ "pin": &*pin.id, "item": item.map(|k| &*k.id) })))
+}
+
+/// `separatePin` (Arc's "Separate From Pinned Tab", Tirth 2026-12-18): a drifted pin's item, where it went, no longer
+/// the pin's: a tab of today's, the newest, shown; the pin closed at its own address, as it was pinned. Refused when the
+/// pin has no item there or its item never left the pin's address (nothing to separate: `resetPin`'s case).
+fn separate_pin(s: &LibState, cx: &mut Cx) -> Done {
+    let Some(pin) = cx.str("pinId").and_then(|id| s.pins.iter().find(|x| *x.id == *id)) else {
+        return refuse("no such pin");
+    };
+    let Some(item) = s.kept.values().find(|k| k.pinned_by.as_deref() == Some(&*pin.id) && *k.space_id == *pin.space_id)
+    else {
+        return refuse("not open");
+    };
+    if js::normalize_url(&item.url) == js::normalize_url(&pin.url) {
+        return refuse("not drifted");
+    }
+    let top = kept::last_place(s) + 1.0;
+    let mut next = order::bind_tab_to_pin(s, &item.id, None);
+    if let Some(k) = next.kept.get(&item.id) {
+        let k = Rc::new(Item { order: top, ..(**k).clone() });
+        Rc::make_mut(&mut next.kept).insert(k.id.clone(), k);
+    }
+    let w = cx.win();
+    next = used(&next, &item.id, w.as_deref(), cx.now);
+    cx.push(item_request("activateTab", cx.window_id(), item));
+    Ok((next, json!({ "pin": &*pin.id, "item": &*item.id })))
 }
 
 /// `{ ...k, url, title: title || k.title }` for the item `id` (LT:566, 633).

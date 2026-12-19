@@ -31,7 +31,7 @@ fn the_entry_answers_as_library_js() {
     let v = |name: &str, args: &str| serde_json::from_str::<Value>(&call(name, args, &c)).unwrap();
     assert_eq!(v("nope", "[]"), json!({ "error": "no function nope" }));
     assert!(v("perform", "[").get("error").is_some(), "not JSON: an error");
-    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(59));
+    assert_eq!(v("actions", "[]")["value"].as_array().map(Vec::len), Some(60));
     assert_eq!(
         v("perform", r#"[{}, "nothing", {}, {"now": 1}]"#),
         json!({ "value": { "ok": false, "error": "unsupported", "changes": [], "requests": [] } }),

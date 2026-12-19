@@ -671,8 +671,11 @@ else is ignored and logged.
 - Tabs and pins: `tab.activate` (tab), `tab.close` (tab), `tab.new` (none:
   the palette for a new tab; or a space), `tab.pin` (tab), `tab.unpin` (pin),
   `tab.copyUrl`, `tab.mute`, `tab.duplicate`, `tab.unload`, `tab.reopenLast`,
-  `tab.rename`, `tab.setTitle`, `pin.open` (pin), `pin.reset` (drifted sticky pin),
+  `tab.rename`, `tab.setTitle`, `pin.open` (pin), `pin.reset` (drifted sticky pin), `pin.separate` (a drifted pin's page out as a tab of today's, the pin closed),
   `pin.rename`, `pin.setTitle`.
+  A ⌘-click on a `pin.reset` control separates instead, and while ⌘ is held your root has `m-command`,
+  so the control can say so (Arcadia: "Back to Pinned URL", with ⌘ "Separate From Pinned Tab").
+  A control's `data-help-kind` (a short lowercase word) is put on its tooltip as `m-kind`, for your CSS to draw it.
 - Favorites: `favorite.open`, `favorite.add`, `favorite.remove`, `favorite.move`, `favorite.reset`.
 - `pins.toggle` folds the pinned group for this space in this window. Use `space.pinsExpanded` to show it.
 - `folder.icon` takes a folder ID and opens the icon menu. `folder.setIcon` takes `{ folder, emoji }`.

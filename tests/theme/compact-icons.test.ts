@@ -147,7 +147,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
     } finally { await browser.close(); }
   });
 
-  test('drifted pins have separate, working reset and close targets in ' + name, { skip: absent(engine) }, async () => {
+  test('drifted pins: the icon is the way back (⌘: separate), Arc\'s, beside working rename and close targets in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 1100, height: 820 }, reducedMotion: 'reduce' });
@@ -170,15 +170,36 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await pin.locator('.title.m-renaming').count(), 1);
         await page.keyboard.press('Escape');
         assert.equal(await pin.locator('.m-renaming').count(), 0);
-        await pin.hover();
+        await pin.locator('.title').hover();
         const reset = pin.locator('.reset'), close = pin.locator('.close');
-        const targets = await pin.evaluate(el => ['.avatar', '.reset', '.title', '.close'].map(selector => {
+        // Arc's: the icon is the way back (the button under it, to the title's start), then the title, then the close.
+        const targets = await pin.evaluate(el => ['.reset', '.title', '.close'].map(selector => {
           const node = el.querySelector(selector)!, box = node.getBoundingClientRect();
           return [box.left, box.right, node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2))];
         }));
         assert.ok(targets.every(([x, , hit], i) => hit && (!i || targets[i - 1][1] <= x)), JSON.stringify(targets));
+        assert.ok(await pin.evaluate(el => {
+          const box = el.querySelector('.avatar')!.getBoundingClientRect();
+          return el.querySelector('.reset')!.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+        }), 'the icon: the way back');
+        const look = () => pin.evaluate(el => {
+          const shown = (s: string) => { const n = el.querySelector(s); return !!n && getComputedStyle(n).visibility === 'visible' && getComputedStyle(n).display !== 'none'; };
+          return { hint: shown('.pin-hint'), back: shown('.pin-hint .back'), apart: shown('.pin-hint .apart'), slash: shown('.pin-slash'), close: shown('.close'),
+            rise: getComputedStyle(el.querySelector('.title')!).translate };
+        });
+        assert.deepEqual(await look(), { hint: false, back: false, apart: false, slash: true, close: true, rise: 'none' }, 'over the title: the slash, the close');
+        await reset.hover();
+        assert.deepEqual(await look(), { hint: true, back: true, apart: false, slash: false, close: false, rise: '0px -6px' }, 'over the icon: Back to Pinned URL under the title');
+        assert.equal(await reset.getAttribute('data-help'), await pin.locator('.title').textContent(), 'its tooltip: the tab\'s title');
+        await page.keyboard.down('Meta');
+        assert.deepEqual(await look(), { hint: true, back: false, apart: true, slash: false, close: false, rise: '0px -6px' }, '⌘: Separate From Pinned Tab');
+        await page.keyboard.up('Meta');
+        assert.equal((await look()).back, true, '⌘ let go: back again');
+        await reset.click({ modifiers: ['Meta'] });
+        assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'separatePin').at(-1)?.[1].pinId), 'pin-1000', '⌘-click: separated');
         await reset.click();
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'resetPin').at(-1)?.[1].pinId), 'pin-1000');
+        await pin.locator('.title').hover(); // (the close hides while the pointer is on the icon, as Arc's)
         await close.click();
         assert.equal(await page.evaluate(() => T.rtSent().filter(([k]) => k === 'closeTab').at(-1)?.[1].tabId), 1000);
       }

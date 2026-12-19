@@ -2010,6 +2010,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // click on a folder), the rest run.
   function themeClick(name: string, arg: unknown, info: { element: Element; event: Event; }) {
     const event = info?.event;
+    // A drifted pin's way back with ⌘: its page out of the pin as a tab of today's (Arc's Separate From Pinned Tab).
+    if (name === 'pin.reset' && (event as MouseEvent)?.metaKey) name = 'pin.separate';
     if (behaviors.rename?.editingContains(event?.target)) return;
     if ((event as MouseEvent)?.ctrlKey && (!host.appWindow || host.platform.os === 'mac') && ROW_ACTIONS.has(name)) return;
     if (behaviors.drag?.justDropped()) return;
@@ -2146,6 +2148,19 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     backgroundPicker: installBackgroundPicker(rt, { materials, feedback }),
   });
   const list = Object.values(behaviors);
+
+  // ⌘ held: the theme's root marked `m-command` (Arc's "Separate From Pinned Tab" over a drifted pin's icon in place of
+  // "Back to Pinned URL"; a ⌘-click there separates it: themeClick). From the keys while the window has them, and from
+  // each pointer move's own modifiers (a sidebar over another app's window gets no keys).
+  let commandHeld = false;
+  const holdCommand = (on: boolean) => {
+    if (on === commandHeld || destroyed) return;
+    commandHeld = on;
+    view.rootElement()?.toggleAttribute('m-command', on);
+  };
+  for (const type of ['keydown', 'keyup']) rt.listen(win, type, (e: KeyboardEvent) => holdCommand(e.metaKey), true);
+  for (const type of ['pointerover', 'pointermove']) rt.listen(container, type, (e: PointerEvent) => holdCommand(e.metaKey), true);
+  rt.listen(win, 'blur', () => holdCommand(false));
 
   // Keystrokes in Margin's UI stay away from the page's own shortcuts.
   const stopKeys = (e: Event) => { if (view.owns(e.target)) e.stopPropagation(); };

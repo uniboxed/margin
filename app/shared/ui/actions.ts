@@ -55,6 +55,7 @@ export const ACTIONS = Object.freeze({
   'tab.pinAt': Object.freeze({ tab: 'tab', folder: 'folder?', before: 'pin-or-folder?' }),
   'pin.open': 'pin',
   'pin.reset': 'pin',
+  'pin.separate': 'pin',
   'pin.rename': 'pin',
   'pin.setTitle': Object.freeze({ pin: 'pin', name: 'name' }),
   'pin.copyUrl': 'pin',
@@ -567,6 +568,7 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'tab.pinAt': return send('pinTab', { tabId: arg.tab, folderId: arg.folder, beforeId: arg.before });
     case 'pin.open': return send('openPin', { pinId: arg, windowId, ...show });
     case 'pin.reset': return send('resetPin', { pinId: arg, windowId, ...show });
+    case 'pin.separate': return send('separatePin', { pinId: arg, windowId });
     case 'pin.setTitle': return send('renamePin', { pinId: arg.pin, title: arg.name });
     case 'pin.move': return send('movePin', { pinId: arg.pin, folderId: arg.folder, beforeId: arg.before });
     case 'favorite.open': return send('openFavorite', { favoriteId: arg, windowId, ...show });

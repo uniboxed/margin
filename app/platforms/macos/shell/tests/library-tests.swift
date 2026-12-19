@@ -67,7 +67,7 @@ extension Tests {
       "setSpace", "createSpace", "renameSpace", "deleteSpace", "orderSpaces", "moveTabToSpace", "moveTab", "pinTab", "unpin", "openPin",
       "movePin", "createFolder", "renameFolder", "setFolderOpen", "deleteFolder", "moveFolder", "activateTab", "newTab", "closeTab",
       "clearToday", "restoreArchive", "addItem", "updateItem", "itemClosed", "removeItem", "setSpaceProfile", "forgetWindow",
-    ]) && lib.actions.count == 59 && lib.actions.contains("arrangeSplit") && lib.actions.contains("setFolderIcon"))
+    ]) && lib.actions.count == 60 && lib.actions.contains("arrangeSplit") && lib.actions.contains("separatePin") && lib.actions.contains("setFolderIcon"))
     check("library: empty at first, not imported", lib.spaces().isEmpty && lib.items().isEmpty && !lib.isImported)
     var told: [Set<String>] = []
     // (Each observer reads the library again, as Margin's window does during the core's call.)

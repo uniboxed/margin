@@ -37,6 +37,10 @@ test('M2.2 sticky pins: bound tab stays attached on sub-navigation, marks drifte
   assert.equal(menu[0].action, 'pin.reset');
   assert.equal(checkAction('pin.reset', 'p-gh', contextFromState(s)).ok, true);
   assert.deepEqual(requestFor('pin.reset', 'p-gh', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'resetPin', payload: { pinId: 'p-gh', windowId: 1 } });
+  // Arc's Separate From Pinned Tab: the page out of the pin as a tab of today's (margin-core's `separatePin`).
+  assert.deepEqual([menu[1].label, menu[1].action], ['Separate From Pinned Tab', 'pin.separate']);
+  assert.equal(checkAction('pin.separate', 'p-gh', contextFromState(s)).ok, true);
+  assert.deepEqual(requestFor('pin.separate', 'p-gh', { state: s, ui: { windowId: 1 } }), { kind: 'send', type: 'separatePin', payload: { pinId: 'p-gh', windowId: 1 } });
 
   // Unpinned (the pin gone, its tab unbound): the tab is back in Today.
   const unpinned = plainState({ windows: { 1: 'personal' }, tabs: [prTab] });

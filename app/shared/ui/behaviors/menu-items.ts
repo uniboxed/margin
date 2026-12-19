@@ -152,6 +152,7 @@ export function menuItems(target: MenuTarget | null | undefined, { state, space,
       const isWeb = /^https?:\/\//i.test(pin.url ?? '');
       const liveTab = shown?.tabId != null ? state.tabs?.[shown.tabId] : null;
       if (shown?.drifted) item('Reset to Pinned URL', 'pin.reset', pin.id);
+      if (shown?.drifted) item('Separate From Pinned Tab', 'pin.separate', pin.id);
       item('Unpin', 'tab.unpin', pin.id);
       if (canAddFav(pin.url)) item('Add to Favorites', 'favorite.addPin', pin.id);
       item('Rename Pin', 'pin.rename', pin.id);

@@ -306,7 +306,7 @@ template{display:none!important}
 [contenteditable].m-renaming{cursor:text;user-select:text;-webkit-user-select:text}
 `;
 
-// `m-passthrough`, `m-away`, `m-sidebar-fixed`, `m-page-slides`, `m-page-state`, `m-starting` and `m-startup` are the host's and the
+// `m-passthrough`, `m-away`, `m-sidebar-fixed`, `m-page-slides`, `m-page-state`, `m-starting`, `m-startup` and `m-command` are the host's and the
 // runtime's, on the theme's root (a theme can't write m- attributes of its own; its CSS can select
 // them). `m-page-state` (Margin.app's own window: ui/runtime.ts followPage): `shown`, a hosted window
 // shows through the page's place, which draws nothing; `loading`, an item is being opened: the page
@@ -322,6 +322,7 @@ template{display:none!important}
 // `m-page-quiet` (Margin.app's own window, ui/runtime.ts followQuiet): Margin's `<m-page-quiet>` over the page's place,
 // the page's own colour over the loader while a browser brings an open tab in front (issue #43); the loader under it
 // never fades out while it's there.
+// `m-command` (ui/runtime.ts): ⌘ is held (a drifted pin's "Separate From Pinned Tab" in place of its way back).
 // The others: the pointer over the page's slot
 // goes to the page under it, past the root's own background (the in-page
 // host sets it while the pointer is there; what the theme draws over the

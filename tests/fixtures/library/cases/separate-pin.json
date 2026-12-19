@@ -1,0 +1,247 @@
+{
+ "about": "separatePin (Arc's Separate From Pinned Tab, 2026-12-18): a drifted pin's page leaves the pin as today's newest tab, the pin closed at its own address.",
+ "from": "hand",
+ "cases": [
+  {
+   "about": "a drifted pin's item, where it went, a tab of today's (the newest), shown; the pin closed; then nothing left to separate",
+   "values": {
+    "spaces": {
+     "a": {
+      "name": "A",
+      "emoji": "",
+      "color": "",
+      "order": 0,
+      "browser": "safari",
+      "profile": null
+     }
+    },
+    "pins": {
+     "p-1": {
+      "spaceId": "a",
+      "url": "https://a.com/",
+      "title": "A",
+      "folderId": null,
+      "pos": 0,
+      "target": {
+       "kind": "web",
+       "browser": "safari",
+       "profile": null
+      }
+     }
+    },
+    "tabs": {
+     "t-x": {
+      "url": "https://a.com/watch?v=1",
+      "title": "Video",
+      "icon": "",
+      "spaceId": "a",
+      "order": 0,
+      "lastUsed": 5,
+      "selected": false,
+      "target": {
+       "kind": "web",
+       "browser": "safari",
+       "profile": null
+      },
+      "pinnedBy": "p-1"
+     },
+     "t-y": {
+      "url": "https://b.com/",
+      "title": "B",
+      "icon": "",
+      "spaceId": "a",
+      "order": 3,
+      "lastUsed": 50,
+      "selected": true,
+      "target": {
+       "kind": "web",
+       "browser": "safari",
+       "profile": null
+      }
+     }
+    }
+   },
+   "steps": [
+    {
+     "perform": "separatePin",
+     "payload": {
+      "windowId": 1,
+      "pinId": "p-1"
+     },
+     "env": {
+      "now": 6001,
+      "ids": []
+     },
+     "expect": {
+      "ok": true,
+      "result": {
+       "pin": "p-1",
+       "item": "t-x"
+      },
+      "changes": [
+       {
+        "collection": "tabs",
+        "id": "t-x",
+        "value": {
+         "url": "https://a.com/watch?v=1",
+         "title": "Video",
+         "icon": "",
+         "spaceId": "a",
+         "order": 4,
+         "lastUsed": 6001,
+         "selected": true,
+         "target": {
+          "kind": "web",
+          "browser": "safari",
+          "profile": null
+         }
+        }
+       },
+       {
+        "collection": "tabs",
+        "id": "t-y",
+        "value": {
+         "url": "https://b.com/",
+         "title": "B",
+         "icon": "",
+         "spaceId": "a",
+         "order": 3,
+         "lastUsed": 50,
+         "selected": false,
+         "target": {
+          "kind": "web",
+          "browser": "safari",
+          "profile": null
+         }
+        }
+       },
+       {
+        "collection": "windows",
+        "id": "1",
+        "value": {
+         "spaceId": "a"
+        }
+       }
+      ],
+      "requests": [
+       {
+        "type": "activateTab",
+        "windowId": 1,
+        "item": "t-x",
+        "url": "https://a.com/watch?v=1",
+        "target": {
+         "kind": "web",
+         "browser": "safari",
+         "profile": null
+        },
+        "spaceId": "a"
+       }
+      ]
+     }
+    },
+    {
+     "perform": "separatePin",
+     "payload": {
+      "windowId": 1,
+      "pinId": "p-1"
+     },
+     "env": {
+      "now": 6002,
+      "ids": []
+     },
+     "expect": {
+      "ok": false,
+      "result": null,
+      "error": "not open",
+      "changes": [],
+      "requests": []
+     }
+    }
+   ]
+  },
+  {
+   "about": "a pin at its own address, or none: nothing to separate",
+   "values": {
+    "spaces": {
+     "a": {
+      "name": "A",
+      "emoji": "",
+      "color": "",
+      "order": 0,
+      "browser": "safari",
+      "profile": null
+     }
+    },
+    "pins": {
+     "p-1": {
+      "spaceId": "a",
+      "url": "https://a.com/",
+      "title": "A",
+      "folderId": null,
+      "pos": 0,
+      "target": {
+       "kind": "web",
+       "browser": "safari",
+       "profile": null
+      }
+     }
+    },
+    "tabs": {
+     "t-x": {
+      "url": "https://a.com/",
+      "title": "Video",
+      "icon": "",
+      "spaceId": "a",
+      "order": 0,
+      "lastUsed": 5,
+      "selected": false,
+      "target": {
+       "kind": "web",
+       "browser": "safari",
+       "profile": null
+      },
+      "pinnedBy": "p-1"
+     }
+    }
+   },
+   "steps": [
+    {
+     "perform": "separatePin",
+     "payload": {
+      "windowId": 1,
+      "pinId": "p-1"
+     },
+     "env": {
+      "now": 6001,
+      "ids": []
+     },
+     "expect": {
+      "ok": false,
+      "result": null,
+      "error": "not drifted",
+      "changes": [],
+      "requests": []
+     }
+    },
+    {
+     "perform": "separatePin",
+     "payload": {
+      "windowId": 1,
+      "pinId": "p-9"
+     },
+     "env": {
+      "now": 6002,
+      "ids": []
+     },
+     "expect": {
+      "ok": false,
+      "result": null,
+      "error": "no such pin",
+      "changes": [],
+      "requests": []
+     }
+    }
+   ]
+  }
+ ]
+}

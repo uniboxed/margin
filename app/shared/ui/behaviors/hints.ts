@@ -42,6 +42,8 @@ export function installHints(rt: Rt) {
     const tip = doc.createElement('m-tool-hint');
     tip.setAttribute('aria-hidden', 'true');
     tip.textContent = button.dataset.help ?? '';
+    // (Its kind, for the theme to draw it: `data-help-kind` on the control, `m-kind` on the hint, e.g. a row's title.)
+    if (button.dataset.helpKind && /^[a-z][a-z0-9-]{0,31}$/.test(button.dataset.helpKind)) tip.setAttribute('m-kind', button.dataset.helpKind);
     const action = view.actionOf(button)?.name;
     const command = button.dataset.tool === 'sidebar' || action === 'sidebar.toggle' ? 'toggle-sidebar'
       : button.dataset.tool === 'copy' || action === 'tab.copyUrl' ? 'copy-url' : null;

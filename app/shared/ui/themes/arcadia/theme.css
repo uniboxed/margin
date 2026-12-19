@@ -1880,23 +1880,40 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 
 /* Nested folders: each level indents by the step a folder's pins have (.pin.nested, 16 px), the rows as they were up to depth 1. */
 .margin-sidebar .pins :is(.pin.nested, .folder) { margin-left: calc(min(var(--depth, 0) * 16px, 40%)); }
-/* Use the space between favicon and title for the return action. Neither
-   the title nor the close target moves when the pointer enters the slash. */
-.pin .pin-slash {
-  flex: none; width: 20px; height: 26px; padding: 0; margin-inline: -9px;
-  display: grid; place-items: center; border-radius: 6px;
+/* A pin away from its address (drifted), Arc's (Tirth's recording, 2026-12-18): a slash between its icon and its title,
+   and the icon is the way back. Under the pointer the room before the title shades (the row's left corners), the slash
+   goes, the title rises 6 pt and "Back to Pinned URL" shows under it, 11 pt, muted; with ⌘ held (Margin's root
+   `m-command`), "Separate From Pinned Tab" (a ⌘-click: the page out as a tab of today's, `pin.separate`). The row's
+   close button hides meanwhile; the tooltip is the tab's title, Arc's dark pill. The icon lies over the button, the
+   pointer passing through it. */
+.margin-sidebar .pin.drifted .avatar { position: relative; z-index: 1; pointer-events: none; }
+.margin-sidebar .pin .pin-home {
+  position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; width: 44px;
+  padding: 0; border: 0; border-radius: 11.5px 0 0 11.5px; background: none;
 }
-.pin-slash::before, .pin-slash svg { grid-area: 1 / 1; pointer-events: none; }
-.pin-slash::before {
-  content: ""; width: 2px; height: 15px; border-radius: 1px;
+.margin-sidebar .pin .pin-home:is(:hover, :focus-visible) { background: var(--press); }
+.margin-sidebar .pin-slash {
+  flex: none; width: 2px; height: 15px; border-radius: 1px;
   background: currentColor; opacity: .36; transform: rotate(9deg);
 }
-.pin-slash svg { width: 14px; height: 14px; opacity: 0; transform: rotate(-35deg); }
-.pin .pin-slash:is(:hover,:focus-visible) { background: var(--press); }
-.pin-slash:is(:hover,:focus-visible)::before { opacity: 0; }
-.pin-slash:is(:hover,:focus-visible) svg { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: no-preference) {
-  .pin-slash svg { transition: transform 150ms var(--ease-out-cubic); }
+.margin-sidebar .pin-hint {
+  position: absolute; left: 46px; right: 10px; top: calc(50% + 1px);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 11px; font-weight: 450; line-height: 14px; color: var(--muted);
+  visibility: hidden; pointer-events: none;
+}
+.margin-sidebar .pin-hint .apart, .arcadia[m-command] .margin-sidebar .pin-hint .back { display: none; }
+.arcadia[m-command] .margin-sidebar .pin-hint .apart { display: inline; }
+.margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-hint { visibility: visible; }
+.margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .pin-slash { visibility: hidden; }
+.margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .title { translate: 0 -6px; }
+.margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)) > .icon { visibility: hidden; }
+.margin-sidebar .pin:has(> .pin-home:is(:hover, :focus-visible)):has(> .icon) { padding-right: 10px; }
+/* The row's tooltip (a pin's title over its icon): Arc's, as over a dot: a dark pill in the space's colour, white. */
+.arcadia m-tool-hint[m-kind="row"] {
+  min-height: 27px; padding: 4px 12px; border-radius: 13.5px;
+  background: color-mix(in srgb, var(--space-color) 22%, #15120b); color: #fff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); font-size: 13px; font-weight: 600;
 }
 .pin.muted .avatar, .tab.muted .avatar, .favorite-tile.muted .avatar { opacity: 0.65; }
 
