@@ -80,12 +80,52 @@ export function installScroll(rt: Rt) {
     void rt.host.send('setSidebarScroll', { top, ...where() });
   }
 
+  // The list's own scroller, a theme's (`m-scroller="tabs"`, Arcadia's Arc's thin knob, docs in themes/README.md): its
+  // knob's place and length as `--m-scroller-top` and `--m-scroller-size` (px, within the list's box), the scroller
+  // marked `m-scrolling` from a scroll of the person's until SHOWN_MS after the last; at once no longer as the pointer
+  // comes onto the sidebar's resize edge (`m-resize`): the last one wins, the scroller or the edge.
+  const SHOWN_MS = 900;
+  let shownTimer: Timer | null = null;
+  const scroller = () => (view.marked('m-scroller', 'tabs')[0] ?? null) as HTMLElement | null;
+  function hideScroller() {
+    clearTimeout(shownTimer);
+    shownTimer = null;
+    scroller()?.removeAttribute('m-scrolling');
+  }
+  function showScroller(el: HTMLElement) {
+    const bar = scroller();
+    if (!bar) return;
+    const { scrollTop, scrollHeight, clientHeight } = el;
+    const range = scrollHeight - clientHeight;
+    if (range < 1) return hideScroller();
+    const inset = 3, track = Math.max(0, clientHeight - 2 * inset);
+    const length = Math.min(track, Math.max(24, track * clientHeight / scrollHeight));
+    const at = inset + (track - length) * Math.min(1, Math.max(0, scrollTop / range));
+    bar.style.setProperty('--m-scroller-top', Math.round(at * 2) / 2 + 'px');
+    bar.style.setProperty('--m-scroller-size', Math.round(length * 2) / 2 + 'px');
+    if (!bar.hasAttribute('m-scrolling')) bar.setAttribute('m-scrolling', '');
+    clearTimeout(shownTimer);
+    shownTimer = setTimeout(hideScroller, SHOWN_MS);
+  }
+  // A scroll over the resize edge (it lies over the list's own edge, where the knob is): the list's, as anywhere in it.
+  rt.listen(container, 'wheel', (e: WheelEvent) => {
+    if (e.ctrlKey || !(e.target instanceof Element) || !e.target.closest('[m-resize]')) return;
+    const el = list();
+    if (!el || el.scrollHeight <= el.clientHeight) return;
+    const k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientHeight : 1;
+    el.scrollBy({ top: e.deltaY * k, behavior: 'instant' });
+  }, { capture: true, passive: true });
+  rt.listen(container, 'pointermove', (e: PointerEvent) => {
+    if (shownTimer != null && !e.buttons && e.target instanceof Element && e.target.closest('[m-resize]')) hideScroller();
+  }, { capture: true, passive: true });
+
   // Scroll events don't bubble: listened for in the capture phase.
   rt.listen(container, 'scroll', (e: Event) => {
     const el = list();
     if (!el || e.target !== el) return;
     if (watched) arrows();
     if (settingScroll) { settingScroll = false; return; }
+    showScroller(el);
     gen++;
     top = Math.max(0, Math.round(el.scrollTop));
     saveTimer ??= setTimeout(flush, SAVE_MS);
@@ -126,6 +166,6 @@ export function installScroll(rt: Rt) {
     /** The list's element (drag and drop scrolls it near its edges). */
     element: list,
     busy: () => false,
-    destroy() { observe(null); clearTimeout(saveTimer); },
+    destroy() { observe(null); clearTimeout(saveTimer); clearTimeout(shownTimer); },
   };
 }

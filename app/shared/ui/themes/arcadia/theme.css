@@ -716,10 +716,21 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    the bottom bar, never the page. The one place that rubber-bands. Arc's room after the last row, 121 pt (Cra's
    SidebarListHeight.spaceAfterLastRow; Tirth, 2026-12-18): a list that fits with it doesn't scroll, a longer one
    scrolls on past its last row by as much. Its scroller Arc's thin one (Cra's SidebarScroller: a 4 pt knob 3 pt in from
-   the sidebar's edge, an overlay that hides when still): macOS's own overlay scroller at its small size, at the
-   sidebar's edge, none while a swipe between spaces moves the list (Arc's knob hides for one, never sliding along). */
-.margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 5px var(--pad) 121px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.margin-sidebar:is(.m-swiping, .m-settling) .tabs-section, .margin-sidebar .m-swipe-ghost .tabs-section { scrollbar-width: none; }
+   the sidebar's edge, an overlay that hides when still), drawn here (`.tab-scroller`), not macOS's, whose fade can't be
+   asked for: none while a swipe between spaces moves the list (Arc's knob hides for one, never sliding along). */
+.margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 5px var(--pad) 121px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+/* The knob: Margin places it (`--m-scroller-top`, `--m-scroller-size`) and marks it `m-scrolling` from a scroll until
+   0.9 s after the last (ui/behaviors/scroll.ts). Over the resize edge while the list scrolls, the edge's bar hidden;
+   the pointer coming onto the edge hides the knob at once, fading quickly, and the edge's bar shows (Tirth,
+   2026-12-18: "a bit quicker"). */
+.margin-sidebar .tab-scroller { position: absolute; z-index: 3; top: 0; bottom: 0; right: calc(3px - var(--pad)); width: 4px; pointer-events: none; }
+.margin-sidebar .tab-scroller::before {
+  content: ""; position: absolute; left: 0; width: 4px; top: var(--m-scroller-top, 0px); height: var(--m-scroller-size, 0px);
+  border-radius: 2px; background: var(--ink); opacity: 0; transition: opacity 160ms var(--ease);
+}
+.margin-sidebar .tab-scroller[m-scrolling]::before { opacity: 0.4; transition-duration: 60ms; }
+.margin-sidebar:is(.m-swiping, .m-settling) .tab-scroller, .margin-sidebar .m-swipe-ghost .tab-scroller { display: none; }
+.arcadia:not([data-side="right"]) .margin-sidebar:has(.tab-scroller[m-scrolling]) .resizer::after { opacity: 0; }
 /* Arc's rows: 41 pt apart (a 36 pt fill, 5 pt between). */
 .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: 5px; }
 .margin-sidebar .pins { position: relative; }
@@ -1086,7 +1097,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   border-radius: 2px;
   background: var(--ink);
   opacity: 0;
-  transition: opacity 150ms var(--ease);
+  transition: opacity 90ms var(--ease);
 }
 .resizer:hover::after, .resizer.m-resizing::after { opacity: 0.22; }
 .arcadia.m-resizing { cursor: col-resize; }

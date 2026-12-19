@@ -752,6 +752,7 @@ Opt in with attributes; they stay on the element, so CSS can select them.
 | `m-drop` | `tabs`, `pins`, `folder`, `space` | where a drag can land |
 | `m-rename` | `space`, `folder`, `tab` | double-click edits the name in place |
 | `m-scroll` | `tabs`, `palette`, `archive` | the list's scroll is remembered per window |
+| `m-scroller` | `tabs` | your own scroller for the tab list: Margin sets `--m-scroller-top` and `--m-scroller-size` (px, in the list's box) for its knob and marks it `m-scrolling` while the list scrolls (0.9 s after the last scroll, or until the pointer comes onto `m-resize`) |
 | `m-swipe` | `spaces` | a sideways swipe moves between spaces |
 | `m-fit` | `items` | Margin sets `m-crowded` on the bar while its items, laid out by your rules without it, would overflow its width (read again whenever the bar's size or its items change, before anything is painted): draw the crowded bar another way (Arcadia, as Arc: the space in front's icon, the others as dots) |
 | `m-ground` | `float` | your sidebar's panel: while Margin's sidebar is hidden or out over the page (where the background is cut out for the page card), Margin draws the space's background inside it too, lined up with the window's, under its content and clipped to its corners (see "A space's background") |

@@ -406,6 +406,8 @@ const BEHAVIORS: Record<string, string[]> = {
   'm-peek': ['left', 'right', 'top', 'bottom'],
   'm-rename': ['space', 'folder', 'tab', 'pin', 'favorite'],
   'm-scroll': ['tabs', 'palette', 'archive'],
+  // (The tab list's own scroller, drawn by the theme: Margin places its knob and marks it `m-scrolling`, ui/behaviors/scroll.ts.)
+  'm-scroller': ['tabs'],
   'm-swipe': ['spaces'],
   // (Margin says when the bar's items don't fit at their roomy size: `m-crowded`, ui/behaviors/fit.ts.)
   'm-fit': ['items'],
