@@ -557,6 +557,10 @@ final class HostEngine {
     // window's Desktop for the ask and slides to its new Space. The freeze covers that only ~1.7 s; a slow Safari showed
     // the Desktop with a small window on it, then the slide (Tirth, 2026-12-10). Returns whether it's up.
     var screenCover: ((Bool) -> Bool)?
+    // Asked before that cover over a new Safari window's ask, when Margin's page area may show a hosted window through
+    // it: a picture of that page taken (its browser's copy), for the cover to draw under Margin's (MarginWindows
+    // `coverPage`); returns once it's there or given up (`coverPageWait` at most). Nil: none taken.
+    var prepareScreenCover: (() async -> Void)?
     // Whether the screen's cover is up in its own Space over macOS's transitions (MarginWindows `screenCoverAbove`,
     // CoverSpace.swift): then it holds the screen in the freeze's place, and no freeze is taken under it (a freeze holds
     // every frame still, Margin's live page on the cover with it; the cover over the transitions hides them alone).
@@ -737,6 +741,7 @@ final class HostEngine {
             self.takingOutside = takeOutside && !asksFirst ? target.id : nil
             defer { self.openWanted = nil; self.openAsksFirst = nil; self.takingOutside = nil }
             // (Several visible, or it was in another role: a layout of it alone, the others parked.)
+            if self.alone(target.id) { self.sayBand(extras: []) }
             let r = self.alone(target.id) ? await self.openNow(target) : await self.applyLayout(main: target, mainRect: nil, extras: [], focused: nil)[target.id] ?? .failed(.window, "not laid out")
             return r
         }
@@ -759,6 +764,18 @@ final class HostEngine {
             let r = await self.applyLayout(main: main, mainRect: mainRect, extras: extras, focused: focused)
             return r
         }
+    }
+
+    // The covered route on the Mac (decisions/2026-12-19-pane-toolbar-covered.md): told to Margin's window `marginWindow`
+    // as a layout begins, Safari's toolbar room (`options.toolbarRoom`) while it shows a split with a Safari pane (on 27
+    // a pane's window is a window-mode window, its title bar and toolbar drawn: tucked under Margin's window, `tucksToolbar`,
+    // the strip its page draws below them), else nil. Its page lays its panes out again then; the session's next layout
+    // places them there. It answers how far the strip moved (0: not at all).
+    // Said by every layout (`applyLayout`), and by a show or open of one host alone (no split then).
+    var onBand: ((Int, CGFloat?) -> CGFloat)?
+    @discardableResult private func sayBand(extras: [HostExtra]) -> CGFloat {
+        let band: CGFloat? = groupOperations != nil && extras.contains { e in if case .safariWindow = e.target { return e.role == .pane }; return false } ? options.toolbarRoom : nil
+        return onBand?(marginWindow, band) ?? 0
     }
 
     // The keys to a visible host (a press in its pane: docs/PEEK-SPLIT.md §1): it's the one shown from now, the visible
@@ -796,6 +813,12 @@ final class HostEngine {
     // didn't open stays in its split, its box Margin's word, 2026-11-29). Main left alone keeps its pane's rect; anything
     // else left alone goes to the page area.
     private func applyLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
+        // (The strip just changed: this layout's rects were its page's before it, its page's new ones said after this
+        // layout. Its top row moved as its page moves it, so it's placed where it'll be from the start.)
+        let moved = HostLayout.belowStrip(sayBand(extras: extras), mainRect: mainRect, extras: extras)
+        return await layOut(main: main, mainRect: moved.mainRect, extras: moved.extras, focused: focused)
+    }
+    private func layOut(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
         var results: [HostID: HostResult] = [:]
         // (One in the layout twice, and a card below its app's known minimum: refused before anything is made for it, a
         // window it would only refuse. A pane never is: its window is cut, docs/PEEK-SPLIT.md §4b. The core's.)
@@ -1140,6 +1163,7 @@ final class HostEngine {
             }
             // (Several visible, or it was in another role: a layout of it alone, the others parked.)
             guard self.alone(id) else { return await self.applyLayout(main: host.target, mainRect: nil, extras: [], focused: nil)[id] ?? .failed(.window, "not laid out") }
+            self.sayBand(extras: [])
             var r: HostResult = self.shown == id ? .shown(id, placed: await self.place(host)) : await self.bringIn(host, isNew: false)
             // (Quit to have no Dock icon again: opened again as a first open, behind the loader, the one shown before parked.)
             if case .failed(.redock, _) = r { r = await self.openNow(host.target) }
@@ -1735,6 +1759,19 @@ final class HostEngine {
                (sys.tiles(of: d.space).map { !$0.contains(d.tile) } ?? false) || (sys.tileWindow(d.tile).map { $0 != host.window } ?? false) {
                 windowGone(host)
                 continue
+            }
+            // (A window parked aside (`parkAside`) that macOS or its app put back on the display, all of it: macOS kept
+            // Safari's parked card window on screen again as a split's pane window went into its own full-screen Space
+            // and back, drawn over the page (the real Mac 2026-12-19 02:42). Parked aside again, else minimized.)
+            if host.phase == .parked, parkedAside.contains(host.window), !reparking.contains(host.id),
+               let b = sys.bounds(window: host.window), b.intersection(placement.display).width > 2 {
+                let id = host.id
+                reparking.insert(id)
+                Diagnostics.note("host: \(id): its window \(host.window), parked aside, back in sight at \(Int(b.minX)),\(Int(b.minY)): parked again")
+                Task {
+                    await self.serial { await self.parkAsideAgain(id) }
+                    self.reparking.remove(id)
+                }
             }
             // AXHidden can remove a window from both lists until the app is shown again.
             if host.phase == .parked { continue }
@@ -3791,9 +3828,16 @@ final class HostEngine {
             // Margin takes it in: covered from the ask, Margin's live page on the cover (the real screen, 2026-12-17:
             // Safari's window seen whole on Margin's Space for 0.2 s before the entry's cover went up).
             // A question Safari puts up meanwhile is never under it (read every half second, and before its own wait).
-            var safariCovered = options.directTiles && groupOperations != nil &&
-                !quitting && destination == .fullScreen(marginSpace) && !sys.screenAway() &&
-                sys.currentSpace(onDisplayOf: marginSpace) == marginSpace && holdCover()
+            // (A hosted window showing through Margin's page area, as main does under a preview card's first window: a
+            // picture of its page taken first, for the cover to hold it as it is, `prepareScreenCover`; else no cover, and
+            // Safari's new full-screen Space and its Desktop were seen, ~2 s, decisions/2026-12-19-first-card-under-cover.md.)
+            func mayCoverSafari() -> Bool {
+                options.directTiles && groupOperations != nil &&
+                    !quitting && destination == .fullScreen(marginSpace) && !sys.screenAway() &&
+                    sys.currentSpace(onDisplayOf: marginSpace) == marginSpace
+            }
+            if mayCoverSafari(), coverHolds == 0, let prepare = prepareScreenCover { await prepare() }
+            var safariCovered = mayCoverSafari() && holdCover()
             var safariAskRead = sys.now()
             func uncoverSafari() { if safariCovered { safariCovered = false; releaseCover() } }
             func uncoverSafariIfAsking() async {
@@ -6804,6 +6848,16 @@ final class HostEngine {
                 assignments[pid] = entry
                 host.away = true
                 saveMarker()
+                // (Its process assigned to Margin's Space already (the preview card's window before it): assigned there
+                // again, macOS moves nothing, and a split's pane window, out of its own full-screen Space onto its
+                // Desktop, stayed there ("process placement did not reach", the real Mac 2026-12-19 02:42:13). Assigned to
+                // that Desktop first, then to Margin's Space: a change each time. Only for a new Safari window placed the
+                // first time, under the screen's cover: the process's other windows go along, there and back.)
+                if host.safariWindow != nil, !host.everShown,
+                   assignments[pid]?.destination == target.space, source != target.space, sys.spaceType(source) == ManagedSpace.desktopType,
+                   sys.assign(launch, to: source) {
+                    Diagnostics.note("host: \(host.id): its process assigned to Margin's Space already: assigned to its window's Desktop \(source) first, then back")
+                }
                 let sent = sys.assign(launch, to: target.space)
                 let arrived = sent ? await wait(options.parkWait, every: options.memberEvery, {
                     self.sys.spaces(window: host.window) == [target.space]
@@ -6855,8 +6909,10 @@ final class HostEngine {
             // (On 27 a window-mode window in Margin's Space is drawn over a member whatever the order, so the extension
             // ordering it behind does nothing: the preview card's window, parked as the card closed, stayed over the page,
             // empty, the real Mac 2026-12-19 00:23:10. Minimized instead (as a leftover is: `minimizeOther`), restored at
-            // its next placement (`placeProcess`); one that doesn't minimize is left where it is, said.)
-            await minimizeParked(host)
+            // its next placement (`placeProcess`); one that doesn't minimize is left where it is, said. Moved aside first,
+            // past its display's edge under Margin's frame (`parkAside`): minimized, it showed in the Dock beside Safari's
+            // icon (Tirth, 2026-12-19); minimized only where no edge is free.)
+            if await !parkAside(host) { await minimizeParked(host) }
         }
         if !sharesPage {
             guard let entry = assignments[pid], let app = await controlledLaunch(host),
@@ -6881,6 +6937,41 @@ final class HostEngine {
         return true
     }
 
+    // A window-mode window parked while another window of its app is shown (`parkProcess`), moved aside: past its
+    // display's right edge (else its left), at its bottom, where macOS keeps the least of a window on its display (a
+    // point's width and the height of its title bar, the real Mac 2026-12-19: 1 × 52 pt at its corner), under Margin's
+    // frame, outside the page area. Never toward another display (it'd be seen there). Taken only when Accessibility
+    // put it where nothing of it is in the page area or on another display; else false (minimized instead). Its next
+    // placement puts it back at its rect, as any placing does.
+    private var parkedAside: Set<Int> = []
+    private var reparking: Set<HostID> = []
+    private func parkAsideAgain(_ id: HostID) async {
+        guard let host = hosts[id], host.phase == .parked, parkedAside.remove(host.window) != nil else { return }
+        if await !parkAside(host) { await minimizeParked(host) }
+    }
+    private func parkAside(_ host: Host) async -> Bool {
+        let pid = host.pid, n = host.window, display = placement.display, page = placement.page
+        guard sys.windowOwner(n) == pid, display.width >= 1, display.height >= 1, page.width >= 1,
+              let frame = await sys.frame(pid: pid, window: n), frame.width >= 1, frame.height >= 1 else { return false }
+        let others = (sys.displayFrames() ?? [display]).filter { !HostLayout.near($0, display, within: 1) }
+        for x in [display.maxX - 1, display.minX - frame.width + 1] {
+            // (Wherever macOS puts it up and down, in that column: no other display there.)
+            let column = CGRect(x: x, y: display.minY - frame.height, width: frame.width, height: display.height + frame.height * 2)
+            guard !others.contains(where: { $0.intersects(column) }) else { continue }
+            var refresh = true
+            guard await setFrame(host, CGRect(x: x, y: display.maxY - 1, width: frame.width, height: frame.height), size: false, refresh: &refresh),
+                  let now = await sys.frame(pid: pid, window: n) else { continue }
+            let seen = now.intersection(display)
+            if !others.contains(where: { $0.intersects(now) }), seen.isNull || (seen.width <= 2 && !seen.intersects(page)) {
+                parkedAside.insert(n)
+                Diagnostics.note("host: \(host.id): parked over another window of its app shown: its window \(n) moved aside, past its display's \(x > display.midX ? "right" : "left") edge (\(Int(now.minX)),\(Int(now.minY)))")
+                return true
+            }
+        }
+        Diagnostics.note("host: \(host.id): parked over another window of its app shown: its window \(n) not moved aside (another display there, or Accessibility kept it in sight): minimized")
+        return false
+    }
+
     // A window-mode window parked while another window of its app is shown (`parkProcess`): minimized, Accessibility's
     // word waited for (`closeWait` at most). Restored at its next placement (`restoreParked`).
     private var parkedMinimized: Set<Int> = []
@@ -6901,6 +6992,7 @@ final class HostEngine {
     // the one Margin started, the real Mac 2026-12-19 00:28:15: the card shown again failed at once, its window unlisted.)
     private func restoreParked(_ host: Host) async {
         let pid = host.pid, n = host.window
+        parkedAside.remove(n) // (its placement puts it back at its rect)
         guard parkedMinimized.remove(n) != nil, host.launchedByMargin, launched[pid]?.identifies(sys.app(pid: pid)) == true,
               hosts[host.id] === host, await sys.window(pid: pid, number: n)?.minimized == true else { return }
         let back = await sys.restore(pid: pid, window: n)
@@ -7263,7 +7355,21 @@ final class HostEngine {
     // The page area for a window-mode host (Margin's own layout's, its window its whole width); a split's pane narrower
     // or lower than its window's minimum: its cut frame, the rest away from the other panes (docs/PEEK-SPLIT.md §4b,
     // decisions/2026-12-18-route27-panes.md).
-    private func windowArea(_ host: Host) -> CGRect { isCut(host) ? frame(host) : pageOf(host) }
+    // A Safari card's window in window mode (macOS 27: a normal window, its title bar and toolbar its own) lies with them
+    // under the theme's card bar, its page in the card's page (decisions/2026-12-19-card-toolbar-under-bar.md): the bar
+    // is at least that tall (`TOOLBAR_ROOM`, card.rs `default_card_rect`), drawn by Margin's panel over the window.
+    private func windowArea(_ host: Host) -> CGRect {
+        let area = isCut(host) ? frame(host) : pageOf(host)
+        return tucksToolbar(host) ? HostLayout.underBar(area, chrome: options.toolbarRoom) : area
+    }
+    private func tucksToolbar(_ host: Host) -> Bool {
+        guard groupOperations != nil, isSafari(host), host.direct == nil else { return false }
+        switch host.id.safariRole {
+        case .card: return true
+        case .pane: return host.role == .pane
+        case .main: return false
+        }
+    }
 
     // macOS may cap an ordinary window at the desktop's usable height.
     // If it fills the width, keep its top edge flush with Margin's toolbar.

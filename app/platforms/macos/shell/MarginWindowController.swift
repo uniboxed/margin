@@ -1339,6 +1339,25 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // The browser's copy asked to show the item is slow, or no longer (the session's, docs/LINK-RESILIENCE.md §1 rule
     // 8): the loader at once, and its page told, which says "Safari is slow…" under it.
+    // The covered route on the Mac (decisions/2026-12-19-pane-toolbar-covered.md): Safari's toolbar over a window-mode
+    // pane (its title bar and toolbar, `band` points) lies under Margin's window above the page area; what the room
+    // above doesn't hold is a strip its page draws at the page area's top (`hostStrip`, core page `strip`), the panes and
+    // the page area below it. Nil: none. Its holes cut again and the windows placed again as it changes.
+    var strip: CGFloat { core.strip }
+    // How far the strip moved (its new height less its old: 0, none changed); its hosted windows' rects follow it.
+    @discardableResult func setBand(_ band: CGFloat?) -> CGFloat {
+        let was = core.strip
+        guard core.setBand(band) else { return 0 }
+        defer { if hosting { owner?.onPageRect?(self, window.pageRect); owner?.onPanes?(self) } }
+        Diagnostics.note("Margin's window \(id): \(core.strip > 0 ? "a strip of \(Int(core.strip)) pt over the page area's top (a window's toolbar under Margin's window)" : "no strip over the page area's top")")
+        sayStrip()
+        updatePage()
+        return core.strip - was
+    }
+    private func sayStrip() {
+        guard asked else { return }
+        push(#"{"type":"hostStrip","height":"# + "\(Int(core.strip.rounded(.up)))}")
+    }
     func setCopySlow(_ on: Bool) {
         guard core.setCopySlow(on) else { return }
         settlePage()
@@ -2906,6 +2925,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 Diagnostics.note("Margin's window \(id): a new window: its palette open")
             }
             if !chromeCovers.isEmpty { push(chromeJSON) }
+            if core.strip > 0 { sayStrip() }
             if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
             guard taken else { return }
@@ -3457,6 +3477,35 @@ final class MarginWindows {
         get { screenCoverPanel.space }
         set { screenCoverPanel.space = newValue }
     }
+    // A picture of the hosted page that shows through a Margin window's page area (its web view's, from its browser's
+    // copy: `hostPicture`), at that window's frame (the window server's coordinates), taken just before a screen cover is
+    // asked over it (HostEngine `prepareScreenCover`): the cover's under Margin's picture. Used once, `coverPageFresh` at most.
+    struct CoverPage {
+        let shell: Int
+        let window: Int // the hosted window's number
+        let image: CGImage
+        let frame: CGRect
+        let at: Date
+        // Whether it fills every part of the page area that shows a hosted window through it.
+        func covers(_ hole: CGRect?, _ holes: [CGRect]) -> Bool {
+            let all = (hole.map { [$0] } ?? []) + holes
+            return !all.isEmpty && all.allSatisfy { frame.insetBy(dx: -1, dy: -1).contains($0) }
+        }
+    }
+    var coverPage: CoverPage?
+    static let coverPageFresh: TimeInterval = 3
+    // The Margin window `shell` on the active Space, shown, whose page area shows a hosted window through it: its id
+    // (the session's key) and that hole. Nil: none (nothing to take a picture of for a cover).
+    func seeThrough(shell: Int?) -> (id: Int, hole: CGRect)? {
+        guard !options.harness, let c = controllers.first(where: {
+            $0.number == shell && $0.onCurrentSpace() && $0.window.isVisible
+        }), let hole = c.hole else { return nil }
+        return (c.id, hole)
+    }
+    // The covered route's band for Margin's window `shell` (HostEngine `onBand`), nil: none.
+    func setBand(_ band: CGFloat?, shell: Int) -> CGFloat {
+        controllers.first { $0.number == shell }?.setBand(band) ?? 0
+    }
     // Whether the screen's cover is up in that Space, over macOS's own transitions: what a freeze would hold, it holds.
     var screenCoverAbove: Bool { screenCoverPanel.isUp && screenCoverPanel.above }
     func screenCover(_ on: Bool, shell: Int?) -> Bool {
@@ -3470,11 +3519,21 @@ final class MarginWindows {
         // (A hosted window showing through its page area: a picture of Margin's windows is never opaque there, so none is
         // taken. Under the freeze while a swipe's theme cover moved, 1.04 s passed between the window's ask and that
         // picture's refusal (2026-12-10 20:45:26, 20:53:54, the real screen); a refused one now says its picture's time.)
+        // With a picture of that hosted page just taken (`coverPage`, by its browser's copy), drawn under Margin's: covered.
+        var under: [(CGImage, CGRect)] = []
+        var hosted: Int?
         if c.hole != nil || !c.holes.isEmpty {
-            Diagnostics.note("Margin's window \(c.id): screen cover: a hosted window shows through its page area: none (no picture taken)")
-            return false
+            let page = coverPage
+            coverPage = nil
+            guard let page, page.shell == c.number, Date().timeIntervalSince(page.at) < MarginWindows.coverPageFresh, page.covers(c.hole, c.holes) else {
+                Diagnostics.note("Margin's window \(c.id): screen cover: a hosted window shows through its page area: none (no picture taken)")
+                return false
+            }
+            under = [(page.image, page.frame)]
+            hosted = page.window
         }
-        guard screenCoverPanel.show(over: c.window, say: { Diagnostics.note("Margin's window \(c.id): \($0)") }) else { return false }
+        guard screenCoverPanel.show(over: c.window, under: under, hosted: hosted, say: { Diagnostics.note("Margin's window \(c.id): \($0)") }) else { return false }
+        if !under.isEmpty { Diagnostics.note("Margin's window \(c.id): screen cover: its hosted page's picture under it") }
         // Its page lent to the cover, live, over the picture; given back as the cover goes, whatever lets it go.
         if !controllers.contains(where: { $0.pageLent }), let view = screenCoverPanel.view, let frame = screenCoverPanel.frame,
            c.lendPage(to: view, frame: frame) {

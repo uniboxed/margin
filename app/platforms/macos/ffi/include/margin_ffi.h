@@ -790,6 +790,8 @@ bool margin_page_set_outside(MarginPage *page, const uint8_t *label, size_t labe
 bool margin_page_set_stuck(MarginPage *page, const uint8_t *why, size_t len, bool has);
 bool margin_page_set_copy_slow(MarginPage *page, bool on); // the browser's copy slow for the item shown, or no longer
 bool margin_page_copy_slow(const MarginPage *page); // the loader says so
+bool margin_page_set_band(MarginPage *page, double band, bool has); // the covered route's band (Safari's toolbar under Margin's window over a pane; has false: none); true: its strip changed
+double margin_page_strip(const MarginPage *page); // the strip its page draws at the page area's top for it; 0: none
 uint8_t margin_page_set_hosted(MarginPage *page, bool has, int64_t number); // 0 the same none, 1 the same window, 2 another
 bool margin_page_hosted_closed(MarginPage *page, int64_t number); // its row's close took it out of sight: no hole of it; true: place the holes again
 bool margin_page_set_panes_cover(MarginPage *page, const uint8_t *json, size_t len); // a split's panes covered by their own loaders ([{ item, label, app, hold }]; []: over); true: changed

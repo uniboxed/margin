@@ -207,6 +207,8 @@ protocol HostSystem: AnyObject {
     // The screen locked, the display asleep, or the session not the one on the console: the on-screen list says nothing
     // of where Margin's windows should be then.
     func screenAway() -> Bool
+    // Every active display's frame (the window server's coordinates, top left), nil: unread.
+    func displayFrames() -> [CGRect]?
     // Each display's current Space as the window server lists it (for the log), nil: unread.
     func currentSpaces() -> [String]?
     func bounds(window: Int) -> CGRect? // model bounds, top-left coordinates; nil: gone or unknown
@@ -378,6 +380,7 @@ extension HostSystem {
     func orderedIn(window: Int) -> Bool? { nil }
     func associatedWindows(_ window: Int) -> [Int]? { nil }
     func screenAway() -> Bool { false }
+    func displayFrames() -> [CGRect]? { nil }
     func currentSpaces() -> [String]? { nil }
     // (A stand-in that doesn't play the tiles: none, the host as before.)
     func tiles(of space: UInt64) -> [UInt64]? { nil }
@@ -1385,6 +1388,13 @@ final class RealHostSystem: HostSystem {
         guard number > 0, let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, CGWindowID(number)) as? [[String: Any]],
               let w = list.first(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue == number }) else { return nil }
         return ((w[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false, (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1)
+    }
+    func displayFrames() -> [CGRect]? {
+        var count: UInt32 = 0
+        guard CGGetActiveDisplayList(0, nil, &count) == .success, count > 0 else { return nil }
+        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
+        guard CGGetActiveDisplayList(count, &ids, &count) == .success else { return nil }
+        return ids.prefix(Int(count)).map { CGDisplayBounds($0) }
     }
     func screenAway() -> Bool {
         if batching, let memo = awayMemo { return memo }

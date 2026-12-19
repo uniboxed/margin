@@ -399,6 +399,24 @@ nonisolated enum HostLayout {
         var out = MarginRect()
         return margin_layout_window_frame(page.marginRect, now.marginRect, resizable, ownFor != nil, (ownFor ?? .zero).marginRect, placedBefore, Double(within), &out) ? CGRect(out) : nil
     }
+    // A split's rects as its page lays them out once its strip moved by `by` (margin-core page/mod.rs `panes`: a pane
+    // reaching into the strip starts below it): the panes along the top (main's own and each pane's, the topmost row)
+    // `by` lower and as much shorter; the rest, and a card, as they were. Screen points, y down.
+    static func belowStrip(_ by: CGFloat, mainRect: CGRect?, extras: [HostExtra]) -> (mainRect: CGRect?, extras: [HostExtra]) {
+        let rows = ([mainRect].compactMap { $0 } + extras.filter { $0.role == .pane }.map(\.rect))
+        guard by != 0, let top = rows.map(\.minY).min() else { return (mainRect, extras) }
+        func moved(_ r: CGRect) -> CGRect {
+            abs(r.minY - top) < 0.5 && r.height > by ? CGRect(x: r.minX, y: r.minY + by, width: r.width, height: r.height - by) : r
+        }
+        return (mainRect.map(moved), extras.map { e in e.role == .pane ? HostExtra(target: e.target, role: e.role, rect: moved(e.rect)) : e })
+    }
+    // A page area with a window's own title bar and toolbar (`chrome` points) above it, under Margin's bar there: the
+    // window's frame for it. An empty area: as it is.
+    static func underBar(_ area: CGRect, chrome: CGFloat) -> CGRect {
+        guard area.width >= 1, area.height >= 1, chrome > 0, chrome.isFinite else { return area }
+        return CGRect(x: area.minX, y: area.minY - chrome, width: area.width, height: area.height + chrome)
+    }
+
     static func atPageArea(_ bounds: CGRect, _ area: CGRect, ownFor: CGRect? = nil, within: CGFloat) -> Bool {
         margin_layout_at_page_area(bounds.marginRect, area.marginRect, ownFor != nil, (ownFor ?? .zero).marginRect, Double(within))
     }

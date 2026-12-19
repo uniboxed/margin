@@ -166,3 +166,51 @@ func coverEffectTests() {
     }
     check("cover effects: a style the page names read, another none", CoverStyle(rawValue: "cloth") == .cloth && CoverStyle(rawValue: "circle") == nil && CoverStyle(rawValue: "") == nil)
 }
+
+// The screen's cover over a page area that shows a hosted window (ScreenCover.swift `composite`, MarginWindows
+// `coverPage`): the page's picture drawn under Margin's where its window is, at its own shape from the window's bottom.
+@MainActor
+func screenCoverCompositeTests() {
+    func image(_ w: Int, _ h: Int, _ fill: (CGContext) -> Void) -> CGImage {
+        let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        fill(ctx)
+        return ctx.makeImage()!
+    }
+    // (Margin's picture of a 100 × 50 pt display at 2×: opaque, but for a hole at 20,10 (top left) 60 × 30 pt.)
+    let display = CGRect(x: 0, y: 0, width: 100, height: 50)
+    let margin = image(200, 100) { c in
+        c.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        c.clear(CGRect(x: 40, y: 100 - 20 - 60, width: 120, height: 60))
+    }
+    let red = image(30, 15) { c in c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 30, height: 15)) }
+    func pixel(_ img: CGImage, _ x: Int, _ yTop: Int) -> [UInt8] {
+        var px = [UInt8](repeating: 0, count: 4)
+        let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.draw(img, in: CGRect(x: -x, y: -(img.height - 1 - yTop), width: img.width, height: img.height))
+        return px
+    }
+    check("screen cover: Margin's picture with a hosted window showing through is see-through", !ScreenCover.opaque(margin))
+    // The window at the hole's frame, its page's picture its shape (2:1): drawn there, under Margin's.
+    let whole = ScreenCover.composite(margin, display: display, under: [(red, CGRect(x: 20, y: 10, width: 60, height: 30))])
+    check("screen cover: the page's picture under Margin's fills the hole: opaque, the page in the hole, Margin's around it",
+          whole.map { ScreenCover.opaque($0) && pixel($0, 100, 50)[0] > 240 && pixel($0, 100, 50)[2] < 10 && pixel($0, 5, 5)[2] > 240 && pixel($0, 5, 5)[0] < 10 } == true)
+    // A page shorter than its window (Safari's toolbar over its top): from the window's bottom, its top left see-through.
+    let short = ScreenCover.composite(margin, display: display, under: [(red, CGRect(x: 20, y: 10, width: 60, height: 40))])
+    check("screen cover: a page's picture shorter than its window drawn from its bottom; the rest still see-through (no cover)",
+          short.map { !ScreenCover.opaque($0) && pixel($0, 100, 75)[0] > 240 && pixel($0, 100, 25)[3] < 10 } == true)
+    // Margin's opaque backdrop behind the hosted window (its own window, green): under the page's picture, never over it.
+    // (The channels read through the device colour space: a pure colour's others are near 0, not 0.)
+    let backdrop = image(200, 100) { c in c.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 200, height: 100)) }
+    let backed = ScreenCover.composite(margin, behind: backdrop, display: display, under: [(red, CGRect(x: 20, y: 10, width: 60, height: 40))])
+    check("screen cover: Margin's windows behind the hosted window drawn under its page's picture: the page in front of them, they show where it doesn't reach",
+          backed.map { ScreenCover.opaque($0) && pixel($0, 100, 75)[0] > 240 && pixel($0, 100, 75)[1] < 80 && pixel($0, 100, 25)[1] > 200 && pixel($0, 100, 25)[0] < 80 && pixel($0, 5, 5)[2] > 240 } == true)
+    check("screen cover: nothing under it: Margin's own picture, still see-through", ScreenCover.composite(margin, display: display, under: []).map { !ScreenCover.opaque($0) } == true)
+    // Whether a page picture covers the page area's holes (MarginWindows.CoverPage `covers`).
+    let page = MarginWindows.CoverPage(shell: 1, window: 7, image: red, frame: CGRect(x: 20, y: 10, width: 60, height: 30), at: Date())
+    check("screen cover: a page's picture covers the holes inside its window's frame, not one outside it, not none",
+          page.covers(CGRect(x: 20, y: 10, width: 60, height: 30), []) && page.covers(nil, [CGRect(x: 30, y: 15, width: 10, height: 10)])
+          && !page.covers(CGRect(x: 20, y: 10, width: 60, height: 30), [CGRect(x: 0, y: 0, width: 10, height: 10)]) && !page.covers(nil, []))
+}

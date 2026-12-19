@@ -1149,6 +1149,29 @@ pub unsafe extern "C" fn margin_page_copy_slow(page: *const MarginPage) -> bool 
     unsafe { page.as_ref() }.is_some_and(|p| p.page.copy_slow())
 }
 
+/// The covered route's band (core page `set_band`): the top band of what's shown in the page area that lies under
+/// Margin's window above it (points; `has` false: none, not covered), Safari's toolbar over a window-mode pane. True:
+/// its strip changed (its page told `hostStrip`, its holes cut and the windows placed again).
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_set_band(page: *mut MarginPage, band: f64, has: bool) -> bool {
+    // SAFETY: the contract above.
+    let Some(p) = (unsafe { page.as_mut() }) else { return false };
+    p.page.set_band(has.then_some(band))
+}
+
+/// The strip its page draws at the page area's top for that band (core page `strip`); 0: none.
+///
+/// # Safety
+/// `page` null or a live page.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_page_strip(page: *const MarginPage) -> f64 {
+    // SAFETY: the contract above.
+    unsafe { page.as_ref() }.map_or(0.0, |p| p.page.strip())
+}
+
 /// Its card while its item is in another Margin window or parked (none: no card). False: nothing new.
 ///
 /// # Safety

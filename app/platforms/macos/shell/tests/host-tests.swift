@@ -324,11 +324,16 @@ final class FakeHostWorld: HostSystem {
         return true
     }
 
+    var assignSameMovesNothing = false
+    var assignedTo: [pid_t: UInt64] = [:]
     func assign(_ app: HostApp, to space: UInt64) -> Bool {
         guard app.identifies(self.app(pid: app.pid)) else { return false }
         assignments.append((app.pid, space))
         guard !fail.contains("assign") else { return false }
-        if !fail.contains("assignNoOp"), !assignAfterActivation || frontedApps.contains(app.pid) {
+        // (macOS 27: a process assigned again to the Space it's assigned to moves nothing, the real Mac 2026-12-19.)
+        let same = assignSameMovesNothing && assignedTo[app.pid] == space
+        assignedTo[app.pid] = space
+        if !same, !fail.contains("assignNoOp"), !assignAfterActivation || frontedApps.contains(app.pid) {
             for n in apps[app.pid]?.windows ?? [] where wins[n]?.fullScreen == false {
                 wins[n]?.spaces = [space]
             }
@@ -1368,6 +1373,8 @@ final class FakeHostWorld: HostSystem {
         return (shows(number), 1)
     }
     func screenAway() -> Bool { away }
+    var displays: [CGRect]?
+    func displayFrames() -> [CGRect]? { displays }
     func currentSpaces() -> [String]? { ["\(current)\(blank ? " (not listed)" : "")"] }
     func spaces(window: Int) -> [UInt64]? {
         if let h = toolbarHost(window) ?? stripHost(window) { return spaces(window: h) }
@@ -9063,6 +9070,11 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
         copy.ignoresExits = 1
         // (Minimized, a window isn't listed by the window server at all on 27.3: its owner reads as none.)
         w.ownerRead = { [unowned w] n, pid in n > 0 && w.wins[n]?.minimized == true ? nil : pid }
+        // (Main shows through Margin's page area: a picture of its page asked first, for the screen's cover over the card
+        // window's ask to hold it; that Space and the Desktop showed ~2 s with no cover, the real Mac 2026-12-19.)
+        var steps: [String] = []
+        e.prepareScreenCover = { steps.append("picture") }
+        e.screenCover = { on in steps.append(on ? "cover" : "uncover"); return on }
         let (lines, done) = listen()
         let card = CGRect(x: 374, y: 106, width: 1032, height: 803)
         let r = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [HostExtra(target: peek, role: .card, rect: card)], focused: peek.id,
@@ -9074,19 +9086,98 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
               && copy.fullScreens.contains { $0.hasSuffix(" off") } && w.calls.contains("fullScreen false \(n)")
               && said(lines, "at ask 2") == 1 && said(lines, "placement declined") == 0 && e.hosts[main.id]?.direct != nil,
               "\(r) \(String(describing: w.spaces(window: n))) \(copy.fullScreens) \(w.calls.suffix(12)) \(lines.all.suffix(6))")
-        // Closed, the card's window is parked over main: minimized, since on 27 a window-mode window is drawn over the
-        // member whatever the order (left over the page, empty, the real Mac 00:23:10); shown again, restored first.
+        check("card from a member: its main page's picture asked before the screen's cover over its window's ask, the cover let go after",
+              steps.first == "picture" && steps.dropFirst().first == "cover" && steps.last == "uncover" && steps.filter { $0 == "picture" }.count == 1, "\(steps)")
+        // Its own title bar and toolbar (a normal window's, 52 pt) lie under the theme's card bar, its page in the card's
+        // page (they showed under Margin's bar, the real Mac 2026-12-19).
+        let underBar = CGRect(x: card.minX, y: card.minY - 52, width: card.width, height: card.height + 52)
+        check("card from a member: its window's toolbar under the card's bar, its page in the card's page",
+              w.wins[n]?.frame.map { HostLayout.near($0, underBar, within: 1) } == true, "\(String(describing: w.wins[n]?.frame)) \(underBar)")
+        // Closed, the card's window is parked over main, out of sight: on 27 a window-mode window is drawn over the
+        // member whatever the order (left over the page, empty, the real Mac 00:23:10). Moved aside, past its display's
+        // right edge under Margin's frame: minimized, it showed in the Dock (Tirth, 2026-12-19). Shown again, at its rect.
+        let display = FakeHostWorld.display
+        var shown = placed()
+        shown.display = display
+        let asideR = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [], focused: main.id,
+                                                 in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        check("card from a member: closed: its window parked, moved aside past its display's right edge (not minimized), main still shown a member",
+              e.hosts[peek.id]?.phase == .parked && w.wins[n]?.minimized != true && !w.calls.contains("minimize \(n)")
+              && w.wins[n]?.frame?.minX == display.maxX - 1 && e.hosts[main.id]?.direct != nil
+              && said(lines, "its window \(n) moved aside, past its display's right edge") == 1, "\(asideR) \(String(describing: w.wins[n]?.frame)) \(w.calls.suffix(8)) \(lines.all.suffix(4))")
+        // Put back on the display by macOS (it did, as a split's pane window went into its own full-screen Space and
+        // back, the real Mac 02:42): parked aside again at the next poll.
+        w.wins[n]?.frame = CGRect(x: 480, y: 67, width: 1032, height: 855)
+        let (heard, heardDone) = listen()
+        for _ in 0..<3 { e.poll(); hostRun { await w.sleep(0.25) } }
+        check("card from a member: parked aside, put back in sight: parked aside again by the poll",
+              w.wins[n]?.frame?.minX == display.maxX - 1 && w.wins[n]?.minimized != true && e.hosts[peek.id]?.phase == .parked
+              && said(heard, "parked aside, back in sight at 480,67: parked again") == 1 && said(heard, "its window \(n) moved aside") == 1,
+              "\(String(describing: w.wins[n]?.frame)) \(heard.all.suffix(4))")
+        heardDone()
+        let backR = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [HostExtra(target: peek, role: .card, rect: card)], focused: peek.id,
+                                                in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        let shownBack: Bool = { if case .shown? = backR[peek.id] { return true }; return false }()
+        check("card from a member: shown again from aside: the same window, at the card's rect again",
+              shownBack && e.hosts[peek.id]?.window == n && w.wins[n]?.frame.map { HostLayout.near($0, underBar, within: 1) } == true
+              && w.spaces(window: n) == [FakeHostWorld.marginSpace], "\(backR) \(String(describing: w.wins[n]?.frame))")
+        // Another display on each side: nowhere aside it'd be out of sight. Minimized; shown again, restored first.
+        w.displays = [display, display.offsetBy(dx: display.width, dy: 0), display.offsetBy(dx: -display.width, dy: 0)]
         let closedR = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [], focused: main.id,
-                                                  in: placed(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
-        check("card from a member: closed: its window parked, minimized, main still shown a member",
+                                                  in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        check("card from a member: closed, another display on each side: its window parked, minimized, main still shown a member",
               e.hosts[peek.id]?.phase == .parked && w.wins[n]?.minimized == true && w.calls.contains("minimize \(n)") && e.hosts[main.id]?.direct != nil
+              && said(lines, "its window \(n) not moved aside") == 1
               && said(lines, "parked over another window of its app shown: its window \(n) minimized") == 1, "\(closedR) \(w.calls.suffix(8)) \(lines.all.suffix(4))")
         let again = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [HostExtra(target: peek, role: .card, rect: card)], focused: peek.id,
-                                                in: placed(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+                                                in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
         let shownAgain: Bool = { if case .shown? = again[peek.id] { return true }; return false }()
         check("card from a member: shown again: its window restored, in Margin's Space, the same window",
-              shownAgain && e.hosts[peek.id]?.window == n && w.wins[n]?.minimized == false && w.calls.contains("restore \(n)") && w.spaces(window: n) == [FakeHostWorld.marginSpace]
+              steps.filter { $0 == "picture" }.count == 1 && shownAgain && e.hosts[peek.id]?.window == n && w.wins[n]?.minimized == false && w.calls.contains("restore \(n)") && w.spaces(window: n) == [FakeHostWorld.marginSpace]
               && said(lines, "minimized as it was parked restored") == 1, "\(again) \(w.calls.suffix(8)) \(lines.all.suffix(4))")
+        // A split's pane next, the card parked: Safari opens its window in full screen too, out onto its Desktop; its
+        // process is assigned to Margin's Space already (the card's), and assigned there again macOS moves nothing (the
+        // real Mac 02:42:13, "process placement did not reach"). Assigned to that Desktop first, then back: it arrives.
+        w.displays = nil
+        w.assignSameMovesNothing = true
+        w.assignedTo[pid(w, "com.apple.Safari")] = FakeHostWorld.marginSpace
+        _ = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [], focused: main.id,
+                                        in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
+        let pane = HostTarget.safariWindow(nil, .pane(1))
+        let right = CGRect(x: 760, y: 60, width: 700, height: 850)
+        let before = w.assignments.count
+        var bands: [CGFloat?] = []
+        // (Margin's window: a room of 40 above its page area, so Safari's 52 makes a strip of 12; it answers the move.)
+        var strip: CGFloat = 0
+        e.onBand = { window, band in
+            guard window == FakeHostWorld.marginWindow else { return 0 }
+            bands.append(band)
+            let was = strip
+            strip = band.map { max(0, $0 - 40) } ?? 0
+            return strip - was
+        }
+        let paneR = hostRun { await e.setLayout(main: main, mainRect: CGRect(x: 50, y: 60, width: 700, height: 850), extras: [HostExtra(target: pane, role: .pane, rect: right)],
+                                                focused: pane.id, in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        let p = e.hosts[pane.id]?.window ?? 0
+        let paneShown: Bool = { if case .shown? = paneR[pane.id] { return true }; return false }()
+        let sp = pid(w, "com.apple.Safari")
+        let assigned = w.assignments.dropFirst(before).filter { $0.0 == sp }.map(\.1)
+        check("split pane after the card: its window out of its own full-screen Space, its process assigned to its Desktop first and then Margin's Space: shown in Margin's Space",
+              paneShown && p > 0 && w.spaces(window: p) == [FakeHostWorld.marginSpace] && e.hosts[pane.id]?.mode == .window
+              && assigned.suffix(2).last == FakeHostWorld.marginSpace && assigned.count >= 2 && assigned[assigned.count - 2] != FakeHostWorld.marginSpace
+              && said(lines, "assigned to Margin's Space already: assigned to its window's Desktop") == 1,
+              "\(paneR) \(assigned) \(String(describing: w.spaces(window: p))) \(lines.all.suffix(6))")
+        // Its own title bar and toolbar under Margin's window above the pane (the page's strip below them), its page in
+        // the pane: Margin's window told the band as the layout began.
+        // (Its rect the page's from before the strip: placed below the strip from the start, never a failed place first.)
+        let paneUnder = CGRect(x: right.minX, y: right.minY + 12 - 52, width: right.width, height: right.height - 12 + 52)
+        check("split pane: Safari's toolbar room said to Margin's window, its window's toolbar above the pane below the strip, its page in it",
+              bands == [52] && w.wins[p]?.frame.map { HostLayout.near($0, paneUnder, within: 1) } == true
+              && !lines.all.contains { $0.contains("pane") && $0.contains("didn't take its place") },
+              "\(bands) \(String(describing: w.wins[p]?.frame)) \(lines.all.suffix(4))")
+        _ = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [], focused: main.id,
+                                        in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
+        check("split pane: the split gone, no band", bands.last == .some(nil), "\(bands)")
         done()
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}

@@ -233,6 +233,11 @@ extension Shell {
             self?.marginWindows?.screenCover(on, shell: host?.marginWindow) ?? false
         }
         host.screenCoverAbove = { [weak self] in self?.marginWindows?.screenCoverAbove ?? false }
+        host.onBand = { [weak self] shell, band in self?.marginWindows?.setBand(band, shell: shell) ?? 0 }
+        host.prepareScreenCover = { [weak self, weak session, weak host] in
+            guard let self, let session, let host else { return }
+            await self.takeCoverPage(session, shell: host.marginWindow)
+        }
         let before = host.onEvent
         // (A notification of a hosted app's: the shell's read now, then fast for a while: the hosting core's schedule.)
         host.onWake = { [weak self] in self?.soon() }
@@ -613,5 +618,76 @@ extension Shell {
             }
             if let next = out["fetch"] as? JSONObject { self.fetchSuggestions(next) }
         }
+    }
+}
+
+// (Whether `Shell.answer` has answered.)
+private final class AnswerOnce { var done = false }
+
+extension Shell {
+    // How long a cover's page picture is waited for (HostEngine `prepareScreenCover`): Safari's capture of a full-screen
+    // page and its answer, ~100–250 ms on the real Mac; past it, no cover, as before.
+    static let coverPageWait: TimeInterval = 0.5
+
+    // A picture of the Safari page that shows through Margin's window `shell`'s page area, taken by its copy
+    // (`hostPicture`, `whole`) for the screen's cover about to go up over a new Safari window's ask (MarginWindows
+    // `coverPage`): its first preview card's window, which Safari opens in a full-screen Space of its own while its main
+    // window is in Margin's, showed that Space and the Desktop for ~2 s with no cover (Tirth, 2026-12-19;
+    // decisions/2026-12-19-first-card-under-cover.md). Nothing taken when nothing shows through, the shown item isn't a
+    // Safari page, or the picture is late; one taken is dropped if the page shown changed meanwhile.
+    func takeCoverPage(_ session: HostedSession, shell: Int) async {
+        guard let windows = marginWindows, let (id, _) = windows.seeThrough(shell: shell),
+              let item = session.shown[id], let open = session.open[item], let profile = open.profile,
+              open.host.raw.hasPrefix("safari:"), session.engine.shown == open.host,
+              let window = session.safariWindows[SafariKey(profile, open.host.safariRole)],
+              let number = session.engine.shownWindow, let frame = MarginWindowController.serverBounds(number) else { return }
+        let t0 = CACurrentMediaTime()
+        let answer = await Shell.answer(within: Shell.coverPageWait) {
+            await session.links.request(profile: profile, "hostPicture", ["windowId": window, "itemId": item, "whole": true])
+        }
+        let ms = Int((CACurrentMediaTime() - t0) * 1000)
+        guard let answer else {
+            Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover not taken within \(ms) ms")
+            return
+        }
+        guard answer.error == nil, let data = answer.result?["data"] as? String, let image = Shell.pageImage(data) else {
+            Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover: none (\(answer.error ?? "not the tab in front"), \(ms) ms)")
+            return
+        }
+        guard session.shown[id] == item, session.engine.shownWindow == number,
+              MarginWindowController.serverBounds(number) == frame, windows.seeThrough(shell: shell) != nil else {
+            Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover dropped: what it shows changed meanwhile")
+            return
+        }
+        windows.coverPage = MarginWindows.CoverPage(shell: shell, window: number, image: image, frame: frame, at: Date())
+        Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover taken in \(ms) ms (\(image.width)×\(image.height))")
+    }
+
+    // `work`'s answer, or nil once `seconds` have passed first (the work goes on, its answer then dropped).
+    static func answer<T>(within seconds: TimeInterval, _ work: @escaping @MainActor () async -> T) async -> T? {
+        let once = AnswerOnce()
+        return await withCheckedContinuation { (go: CheckedContinuation<T?, Never>) in
+            Task { @MainActor in
+                let value = await work()
+                guard !once.done else { return }
+                once.done = true
+                go.resume(returning: value)
+            }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                guard !once.done else { return }
+                once.done = true
+                go.resume(returning: nil)
+            }
+        }
+    }
+
+    // A JPEG or PNG data URL's picture (16 MiB at most), nil: not one.
+    static func pageImage(_ text: String) -> CGImage? {
+        guard text.utf8.count <= 16 * 1024 * 1024,
+              let prefix = ["data:image/jpeg;base64,", "data:image/png;base64,"].first(where: { text.hasPrefix($0) }),
+              let bytes = Data(base64Encoded: String(text.dropFirst(prefix.count))),
+              let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) == 1 else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 }

@@ -310,6 +310,9 @@ final class PageCore {
     }
     func setStuck(_ why: String?) -> Bool { withText(why) { margin_page_set_stuck(page, $0, $1, $2) } }
     func setCopySlow(_ on: Bool) -> Bool { margin_page_set_copy_slow(page, on) }
+    // The covered route's band (nil: none): true when its strip changed.
+    func setBand(_ band: CGFloat?) -> Bool { margin_page_set_band(page, Double(band ?? 0), band != nil) }
+    var strip: CGFloat { CGFloat(margin_page_strip(page)) }
     var copySlow: Bool { margin_page_copy_slow(page) }
     // A field of Margin's wants the keys (its page's `focus`, kept as it's read), and whether a press on Margin's UI
     // leaves the keyboard where it is now (an app shown, no field of Margin's: core/page/press.rs).

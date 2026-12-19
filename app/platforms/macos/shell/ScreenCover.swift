@@ -5,8 +5,10 @@
 // panel takes the presses meanwhile (nothing under it is meant to be pressed then) and never the keys.
 //
 // Only over a window that's opaque where it's seen: a page area showing a hosted window through its hole would be a hole
-// in the picture too (no other app's window is read: no Screen Recording permission), so then no cover. Its own window's
-// picture needs no permission (ThemeCover's). Gone by `copyFullScreenMax`'s bound at the latest (`cap`).
+// in the picture too (no other app's window is read: no Screen Recording permission), so then no cover, unless a picture
+// of that hosted page is given (`under`: its web view's, from its browser's copy, MarginWindows `coverPage`), drawn under
+// Margin's where the window is (decisions/2026-12-19-first-card-under-cover.md). Its own window's picture needs no
+// permission (ThemeCover's). Gone by `copyFullScreenMax`'s bound at the latest (`cap`).
 //
 // Margin's own page is lent to it while it's up (MarginWindows `screenCover`, MarginWindowController `lendPage`), at the
 // same place on the screen, over the picture: the theme's loader goes on moving while macOS changes Space under it (a
@@ -46,14 +48,27 @@ final class ScreenCover {
     // Its frame on the screen (AppKit's), while it's up.
     var frame: CGRect? { panel?.frame }
 
-    // Up over `window`'s frame, from its picture now: whether it's up (why not said).
-    func show(over window: NSWindow, say: @escaping (String) -> Void) -> Bool {
+    // Up over `window`'s frame, from its picture now: whether it's up (why not said). `under`: pictures of the hosted
+    // windows that show through its page area (each at its frame, the window server's coordinates), drawn under Margin's
+    // own picture as the screen has them (`composite`): with them, a page area showing a hosted window is covered too.
+    func show(over window: NSWindow, under: [(CGImage, CGRect)] = [], hosted: Int? = nil, say: @escaping (String) -> Void) -> Bool {
         // (Asked again while going: kept up, the going called off; its page is lent to it again.)
         self.say = say
         if let c = closing { c.invalidate(); closing = nil; armCap(say); return true }
         if panel != nil { return true }
         let t0 = CACurrentMediaTime()
-        guard let (picture, count) = ScreenCover.picture(over: window) else { say("screen cover: no picture of Margin's windows"); return false }
+        guard let (own, behind, count) = ScreenCover.pictures(over: window, around: under.isEmpty ? nil : hosted) else {
+            say(under.isEmpty ? "screen cover: no picture of Margin's windows" : "screen cover: no picture of Margin's windows around its hosted window \(hosted.map(String.init) ?? "?")")
+            return false
+        }
+        var picture = own
+        if !under.isEmpty {
+            guard let display = ScreenCover.displayBounds(window), let whole = ScreenCover.composite(own, behind: behind, display: display, under: under) else {
+                say("screen cover: the hosted page's picture couldn't be drawn under Margin's: none")
+                return false
+            }
+            picture = whole
+        }
         guard ScreenCover.opaque(picture) else { say("screen cover: Margin's \(count) window(s) see-through where they're seen (a hosted window shown): none (its picture in \(Int((CACurrentMediaTime() - t0) * 1000)) ms)"); return false }
         let frame = window.screen?.frame ?? window.frame
         let p = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -150,25 +165,69 @@ final class ScreenCover {
     private typealias ArrayImage = @convention(c) (CGRect, CFArray, UInt32) -> Unmanaged<CGImage>?
     private static let arrayImage: ArrayImage? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImageFromArray").map { unsafeBitCast($0, to: ArrayImage.self) }
 
+    // `window`'s display, in the window server's coordinates (top left).
+    static func displayBounds(_ window: NSWindow) -> CGRect? {
+        guard let screen = window.screen,
+              let display = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value else { return nil }
+        return CGDisplayBounds(display)
+    }
+
+    // Margin's picture of `display` over pictures of the hosted windows under it (and Margin's windows behind those,
+    // `behind`, under them), each at its frame (the window server's
+    // coordinates): the screen as it is, where Margin's own picture is see-through (its page area's hole). A page's picture
+    // is its web view's, which may be shorter than its window (Safari's toolbar shown over it): drawn at its own shape,
+    // at the bottom of its frame, as the web view is; what it doesn't reach stays see-through (and the cover isn't up).
+    static func composite(_ picture: CGImage, behind: CGImage? = nil, display: CGRect, under: [(CGImage, CGRect)]) -> CGImage? {
+        guard display.width > 0, display.height > 0,
+              let ctx = CGContext(data: nil, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        let scale = CGFloat(picture.width) / display.width
+        ctx.interpolationQuality = .high
+        if let behind { ctx.draw(behind, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height)) }
+        for (image, frame) in under where image.width > 0 && image.height > 0 && frame.width > 0 && frame.height > 0 {
+            let w = frame.width * scale
+            let h = min(frame.height * scale, w * CGFloat(image.height) / CGFloat(image.width))
+            ctx.draw(image, in: CGRect(x: (frame.minX - display.minX) * scale, y: (display.maxY - frame.maxY) * scale, width: w, height: h))
+        }
+        ctx.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        return ctx.makeImage()
+    }
+
     // The window server's picture of `window`'s display as Margin's own windows on it paint it (its page, its panel, its
     // ground: each a window of its own; another app's never read), at their best resolution, with how many. Nil: none.
     static func picture(over window: NSWindow) -> (CGImage, Int)? {
+        guard let (above, _, count) = pictures(over: window, around: nil) else { return nil }
+        return (above, count)
+    }
+
+    // The same, in two when `hosted` (a hosted window's number) is given: Margin's windows in front of it, and those behind
+    // it (its backdrop, opaque behind a hosted window: drawn over a page's picture, it hid it under the cover, black on
+    // the real screen 2026-12-19), nil when none is behind it. The window server's order, front to back. Nil: no picture,
+    // or `hosted` isn't on the screen.
+    static func pictures(over window: NSWindow, around hosted: Int?) -> (above: CGImage, below: CGImage?, count: Int)? {
         guard let arrayImage, let screen = window.screen,
               let display = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
               let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return nil }
         let rect = CGDisplayBounds(display)
         let me = getpid()
-        let ids: [CGWindowID] = list.compactMap { w in
-            guard (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == me,
-                  let n = (w[kCGWindowNumber as String] as? NSNumber)?.uint32Value,
-                  let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b), r.intersects(rect) else { return nil }
-            return n
+        let number = { (w: [String: Any]) in (w[kCGWindowNumber as String] as? NSNumber)?.intValue }
+        let split = hosted.flatMap { h in list.firstIndex { number($0) == h } }
+        if hosted != nil, split == nil { return nil }
+        var above: [CGWindowID] = [], below: [CGWindowID] = []
+        for (i, w) in list.enumerated() {
+            guard (w[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == me, let n = number(w),
+                  let b = w[kCGWindowBounds as String] as? NSDictionary, let r = CGRect(dictionaryRepresentation: b), r.intersects(rect) else { continue }
+            if let split, i > split { below.append(CGWindowID(n)) } else { above.append(CGWindowID(n)) }
         }
-        guard !ids.isEmpty else { return nil }
-        let pointers = ids.map { UnsafeRawPointer(bitPattern: UInt($0)) }
-        let array = pointers.withUnsafeBufferPointer { CFArrayCreate(nil, UnsafeMutablePointer(mutating: $0.baseAddress), $0.count, nil) }
-        guard let array, let image = arrayImage(rect, array, 1 | 8)?.takeRetainedValue() else { return nil }
-        return (image, ids.count)
+        func image(_ ids: [CGWindowID]) -> CGImage? {
+            let pointers = ids.map { UnsafeRawPointer(bitPattern: UInt($0)) }
+            let array = pointers.withUnsafeBufferPointer { CFArrayCreate(nil, UnsafeMutablePointer(mutating: $0.baseAddress), $0.count, nil) }
+            return array.flatMap { arrayImage(rect, $0, 1 | 8)?.takeRetainedValue() }
+        }
+        guard !above.isEmpty, let front = image(above) else { return nil }
+        if below.isEmpty { return (front, nil, above.count) }
+        guard let back = image(below) else { return nil }
+        return (front, back, above.count + below.count)
     }
 
     // Whether a picture is opaque everywhere (its alpha read at 64 × 40 cells: a hole of a page area is far bigger).

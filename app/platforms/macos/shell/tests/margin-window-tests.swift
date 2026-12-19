@@ -526,3 +526,42 @@ func marginWindowTests() {
               FrontMechanism.raised.rawValue == NSWindow.Level.normal.rawValue + 1 && FrontMechanism.raised.rawValue < NSWindow.Level.floating.rawValue)
     }
 }
+
+// The covered route on the Mac (decisions/2026-12-19-pane-toolbar-covered.md): Safari's toolbar over a split's
+// window-mode pane (52 pt) lies under Margin's window above the page area; what the room above it (the page area's top
+// inset) doesn't hold is a strip at the page area's top, the page area and its panes below it. The real core page.
+@MainActor
+func pageStripTests() {
+    let model = PageCore(pointerEvery: 0.05)
+    model.configure(grace: nil, switchGrace: nil, startupLabel: "", order: false, raised: 1000, normal: 0)
+    model.setFullScreen(true)
+    let content = FakeHostWorld.display
+    let geometry = #"{"insets":{"left":260,"top":40,"right":8,"bottom":8},"radius":6,"radii":[6,6,6,6],"container":{"width":1512,"height":949},"mode":"fullscreen","pageHosted":true,"split":"sp","panes":[{"id":"a","rect":[260,40,618,901]},{"id":"b","rect":[886,40,618,901]}]}"#
+    _ = Array(geometry.utf8).withUnsafeBufferPointer { model.setLayout($0) }
+    _ = model.setHosting(true)
+    let wholeBefore = model.update(content: content, display: content)?.rect
+    let before = model.hostedPlacement(content: content, display: content)?.page
+    let panesBefore = model.panes(content: content)?.panes.map(\.rect) ?? []
+    check("page strip: none until a band is said", model.strip == 0 && !model.setBand(nil))
+    check("page strip: Safari's toolbar (52) under a room of 40: a strip of 12", model.setBand(52) && model.strip == 12 && !model.setBand(52))
+    let wholeAfter = model.update(content: content, display: content)?.rect
+    let after = model.hostedPlacement(content: content, display: content)?.page
+    let panesAfter = model.panes(content: content)?.panes.map(\.rect) ?? []
+    check("page strip: the hosted window's place and each pane 12 pt lower and shorter, the page area itself whole",
+          wholeBefore != nil && wholeAfter == wholeBefore && before != nil && after.map { $0.minY == before!.minY + 12 && $0.height == before!.height - 12 && $0.minX == before!.minX } == true
+          && panesBefore.count == 2 && zip(panesBefore, panesAfter).allSatisfy { $1.minY == $0.minY + 12 && $1.height == $0.height - 12 && $1.minX == $0.minX },
+          "\(String(describing: wholeAfter)) \(String(describing: before)) \(String(describing: after)) \(panesBefore) \(panesAfter)")
+    check("page strip: a band the room holds draws none; none said: none", model.setBand(30) && model.strip == 0 && !model.setBand(nil) && model.strip == 0)
+    // The engine's layout of the moment the strip moves: its top row as the page now lays it out.
+    let t = HostTarget.safariWindow("1")
+    let mainRect = CGRect(x: 280, y: 74, width: 700, height: 1000), top = CGRect(x: 990, y: 74, width: 700, height: 500)
+    let below = CGRect(x: 990, y: 582, width: 700, height: 492), card = CGRect(x: 400, y: 200, width: 900, height: 700)
+    let extras = [HostExtra(target: t, role: .pane, rect: top), HostExtra(target: t, role: .pane, rect: below), HostExtra(target: t, role: .card, rect: card)]
+    let moved = HostLayout.belowStrip(12, mainRect: mainRect, extras: extras)
+    check("page strip: the layout's top row 12 lower and shorter (main's and the top pane's), a stacked pane below it and a card as they were",
+          moved.mainRect == CGRect(x: 280, y: 86, width: 700, height: 988) && moved.extras.map(\.rect) == [CGRect(x: 990, y: 86, width: 700, height: 488), below, card],
+          "\(String(describing: moved.mainRect)) \(moved.extras.map(\.rect))")
+    let back = HostLayout.belowStrip(-12, mainRect: moved.mainRect, extras: moved.extras)
+    check("page strip: the strip gone, the top row back up; none moved: all as they were",
+          back.mainRect == mainRect && back.extras == extras && HostLayout.belowStrip(0, mainRect: mainRect, extras: extras).extras == extras)
+}
