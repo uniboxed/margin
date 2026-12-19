@@ -1252,6 +1252,82 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     printf("setup %lu tiles, %lu total Spaces on test display\n", readTiles(dst).count,
            [spaces()[key][@"Spaces"] count]);
     GUARD(SAFE && current(key) == dst && matches(shell, base, dst, ownerPID));
+    // --group-side: can two guests be visible side by side, each its own tile at its own width (a split's panes as
+    // full-screen tiles, none with a toolbar)? Only the divider next to the base was known to move a guest. Tried here,
+    // each step read back from the window server: the first guest's tile sized by SLSTileSpaceMoveSpacersForSize, a
+    // positive gap, and the divider call with other spacer arguments. Then the group's own layout is put back and
+    // checked before the run goes on as --group does, to its verified removal.
+    if (getenv("MARGIN_LAB_SIDE")) {
+      NSArray *order = readTiles(dst);
+      GUARD(order.count == 6);
+      __block unsigned w1 = 0, w2 = 0, w3 = 0, w4 = 0, w5 = 0;
+      for (int k = 1; k < 6; k++)
+        for (int i = 0; i < 5; i++)
+          if (ts[i].unsignedLongLongValue == [order[k] unsignedLongLongValue])
+          {
+            unsigned w = ids[i].unsignedIntValue;
+            if (k == 1) w1 = w; else if (k == 2) w2 = w; else if (k == 3) w3 = w; else if (k == 4) w4 = w; else w5 = w;
+          }
+      GUARD(w1 && w2 && w5);
+      unsigned (^win)(int) = ^unsigned(int k) { return k == 1 ? w1 : k == 2 ? w2 : k == 3 ? w3 : k == 4 ? w4 : w5; };
+      CGRect expected = CGRectMake(area.origin.x + 260, area.origin.y + top, 1132, 892 - top);
+      void (^report)(const char *) = ^(const char *label) {
+        NSMutableString *line = [NSMutableString stringWithFormat:@"side %s: tiles %lu;", label, (unsigned long)readTiles(dst).count];
+        for (int k = 1; k < 6; k++) {
+          CGRect r = CGRectNull;
+          int e = bounds(cid, win(k), &r);
+          [line appendFormat:@" g%d %@%@", k, e ? @"?" : NSStringFromRect(r), [readTiles(dst) containsObject:order[k]] ? @"" : @" (out)"];
+        }
+        NSDictionary *m = val(dst)[@"TileLayoutManager"];
+        [line appendFormat:@" | spacing %@ layout %@ reserved %@", m[@"Inter-Tile Spacing"], m[@"Layout Rect"], m[@"ReservedArea"]];
+        puts(line.UTF8String);
+      };
+      void (^dump)(const char *) = ^(const char *label) {
+        NSDictionary *m = val(dst)[@"TileLayoutManager"];
+        printf("side %s manager: %s\n", label, [[m description] stringByReplacingOccurrencesOfString:@"\n" withString:@" "].UTF8String);
+      };
+      dump("start");
+      report("start");
+      const CGFloat half = (1132 - 8) / 2;
+      CGPoint middle = CGPointMake(area.origin.x + 260 + half, area.origin.y);
+      BOOL kept = YES;
+      GUARD(SAFE && current(key) == dst);
+      gap(cid, dst, CGSizeMake(8, 0));
+      tick(.6);
+      report("1 gap 8");
+      kept = readTiles(dst).count == 6;
+      if (kept && SAFE) {
+        divide(cid, dst, 2, 0, middle, 1);
+        tick(.6);
+        report("2 divider (2, 0) at the middle");
+        dump("2");
+        kept = readTiles(dst).count == 6;
+      }
+      if (kept && SAFE) {
+        divide(cid, dst, 3, 0, CGPointMake(area.origin.x + 1392, area.origin.y), 1);
+        tick(.6);
+        report("3 divider (3, 0) at the page's right");
+        kept = readTiles(dst).count == 6;
+      }
+      // Back: the second divider to the page's right first, then the group's own gap, reservation and divider.
+      divide(cid, dst, 2, 0, CGPointMake(area.origin.x + 1392, area.origin.y), 1);
+      tick(.4);
+      report("4 divider (2, 0) at the page's right");
+      MarginGroupLayout back;
+      GUARD(plan(260, 5, &back));
+      gap(cid, dst, CGSizeMake(back.spacing, 0));
+      apply(back, NO);
+      position(back, NO);
+      BOOL restored = waitFor(2, ^BOOL {
+        CGRect a, b;
+        return !bounds(cid, w1, &a) && !bounds(cid, w2, &b) && CGRectEqualToRect(a, expected) &&
+               CGRectEqualToRect(b, expected);
+      });
+      report("5 restored");
+      dump("5");
+      printf("side kept all tiles %d, restored %d\n", kept, restored);
+      GUARD(restored && SAFE && current(key) == dst && readTiles(dst).count == 6);
+    }
     for (int i = 0; i < 5; i++) {
       GUARD(matches(ids[i].intValue, ts[i].unsignedLongLongValue, dst, tasks[i].processIdentifier));
       // The host resolves the AX document and checks for sheets during

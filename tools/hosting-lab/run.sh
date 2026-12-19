@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 case "${1:---dry-run}" in
-  --group|--group-drag|--group-interface|--group-abrupt|--group-recover|--group-overview|--group-return|--group-interrupted|--dry-run|--self-check|--desktop|--full-screen|--joined|--joined-release|--joined-return|--exchange|--early|--size-first|--regular|--regular-early|--active-host|--local|--inset-control) ;;
+  --group|--group-side|--group-drag|--group-interface|--group-abrupt|--group-recover|--group-overview|--group-return|--group-interrupted|--dry-run|--self-check|--desktop|--full-screen|--joined|--joined-release|--joined-return|--exchange|--early|--size-first|--regular|--regular-early|--active-host|--local|--inset-control) ;;
   *) echo "Use $0 --dry-run to list supported tests." >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || exit 2
@@ -15,7 +15,7 @@ case "${1:---dry-run}" in
     xcrun clang -fobjc-arc -fmodules -Wall -Wextra -fsyntax-only -I../../app/platforms/macos/ffi/include Group.m
     echo "--group, --group-abrupt, --group-interrupted, --group-return, --group-overview, --group-interface, --group-drag and --group-recover check five native documents on an idle Mac"
     ;;
-  --group|--group-drag|--group-interface|--group-abrupt|--group-overview|--group-return|--group-interrupted|--group-recover)
+  --group|--group-side|--group-drag|--group-interface|--group-abrupt|--group-overview|--group-return|--group-interrupted|--group-recover)
     if [ "$(uname -m)" != arm64 ] || [ "$(sw_vers -buildVersion)" != 26C62 ]; then
       echo "Group test requires the verified build (arm64, 26C62)." >&2
       exit 2
@@ -23,7 +23,7 @@ case "${1:---dry-run}" in
     cargo build --quiet --locked --release -p margin-ffi
     xcrun clang -fobjc-arc -fmodules -Wall -Wextra -framework Cocoa -framework Security -framework WebKit -framework QuartzCore \
       -I../../app/platforms/macos/ffi/include Group.m "${CARGO_TARGET_DIR:-../../target}/release/libmargin_ffi.a" -o "$out/lab"
-    unset MARGIN_LAB_DRAG MARGIN_LAB_INTERFACE MARGIN_LAB_ABRUPT MARGIN_LAB_OWNER MARGIN_LAB_INTERRUPTED MARGIN_LAB_RETURN MARGIN_LAB_OVERVIEW
+    unset MARGIN_LAB_DRAG MARGIN_LAB_INTERFACE MARGIN_LAB_ABRUPT MARGIN_LAB_OWNER MARGIN_LAB_INTERRUPTED MARGIN_LAB_RETURN MARGIN_LAB_OVERVIEW MARGIN_LAB_SIDE
     case "$1" in
       --group-interface|--group-drag)
         if [ "$1" = --group-drag ]; then export MARGIN_LAB_DRAG=1; fi
@@ -33,6 +33,7 @@ case "${1:---dry-run}" in
         "$out/lab" --check-interface
         ;;
       --group-recover) export MARGIN_LAB_OWNER=1 ;;
+      --group-side) export MARGIN_LAB_SIDE=1 ;;
       --group-overview) export MARGIN_LAB_OVERVIEW=1 ;;
       --group-return) export MARGIN_LAB_RETURN=1 ;;
       --group-interrupted) export MARGIN_LAB_INTERRUPTED=1 MARGIN_LAB_ABRUPT=1 ;;
