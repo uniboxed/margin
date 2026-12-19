@@ -2737,6 +2737,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         }
         if type == "workspace" { return ["ok": true, "result": await workspace.request(payload)] }
         if type == "downloads" { return ["ok": true, "result": await workspace.downloads(payload)] }
+        if type == "media" { return ["ok": true, "result": await workspace.media(payload)] }
         if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
         if type == "pageTool" { return await pageTool(payload) }
         // The window's own full screen (ui/actions.ts window.fullscreen's request), not the source's.

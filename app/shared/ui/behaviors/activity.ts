@@ -5,6 +5,9 @@ import { PANEL_STYLE } from '../easel-style.ts';
 import { easelLink } from '../easel-art.ts';
 
 type Activity = { kind: string, title: string, at: number, url?: string, id?: string, size?: number };
+// A picture or video in the person's Desktop, Documents or Downloads (Margin.app's `media`, Arc's Media): an opaque id,
+// never a path; `local` false when it's in iCloud only (no thumbnail: never fetched for one).
+type Media = { id: string, kind: 'image' | 'video', title: string, at: number, size: number, folder: string, local: boolean };
 const labels: Record<string, string> = {
   video: 'Video', audio: 'Audio', request: 'Download requested', file: 'File', image: 'Image', movie: 'Movie', music: 'Audio file',
 };
@@ -45,6 +48,15 @@ dialog.docked header,dialog.docked nav{background:none;box-shadow:none;padding:9
 .docked main{overflow:auto}
 .docked section{min-height:92px}
 [hidden]{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;padding:0 2px 8px}
+.grid>button{position:relative;display:block;aspect-ratio:1;width:100%;min-height:0;padding:0;border:0;border-radius:9px;overflow:hidden;background:var(--line,color-mix(in srgb,currentColor 11%,transparent))}
+.grid>button:focus-visible{outline:2px solid var(--accent,#2876dc);outline-offset:1px}
+.grid img{display:block;width:100%;height:100%;object-fit:cover}
+.grid>button>em{position:absolute;inset:0;display:grid;place-items:center;font-style:normal;font-size:22px;opacity:.45}
+.grid>button>i{position:absolute;right:6px;bottom:6px;display:grid;place-items:center;min-width:22px;height:18px;padding:0 5px;border-radius:9px;background:#0009;color:#fff;font-style:normal;font-size:10px}
+.empty{margin:18% 24px 0;text-align:center}
+.empty strong{white-space:normal;font-size:15px;margin-bottom:6px}
+.empty small{white-space:normal;margin-bottom:14px}
 `;
 
 export function installActivity(rt: Rt) {
@@ -73,11 +85,104 @@ export function installActivity(rt: Rt) {
     const mac = rt.host.appWindow && rt.host.platform.os === 'mac';
     let files: Activity[] = [], rows: Activity[] = [];
     let version = 0, timer = 0, filter = 'all', off = false, loadingFiles = false;
+    // Media in Margin.app on a Mac: Arc's, the pictures and videos in the three folders, as a grid (else the pages that
+    // played, from history).
+    let pictures: Media[] | null = null, mediaAllowed = false, mediaMode = false;
+    const thumbs = new Map<string, string>(), asked = new Set<string>();
+    let wanted: string[] = [], thumbTimer = 0;
+    const seen = new IntersectionObserver(entries => {
+      for (const e of entries) if (e.isIntersecting) { const id = (e.target as HTMLElement).dataset.id!; if (!asked.has(id)) { asked.add(id); wanted.push(id); } }
+      if (wanted.length && !thumbTimer) thumbTimer = win.setTimeout(fetchThumbs, 30);
+    }, { root: list, rootMargin: '240px 0px' });
+    async function fetchThumbs() {
+      thumbTimer = 0;
+      const ids = wanted.splice(0, 60);
+      if (wanted.length) thumbTimer = win.setTimeout(fetchThumbs, 30);
+      const res = await send('media', { thumbs: ids, size: 120 });
+      if (!host.isConnected) return;
+      for (const [id, url] of Object.entries(res?.thumbs ?? {})) {
+        if (typeof url !== 'string' || !/^data:image\/(jpeg|png);base64,/.test(url)) continue;
+        thumbs.set(id, url);
+        const tile = list.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+        if (tile) showThumb(tile, url);
+      }
+    }
+    function showThumb(tile: HTMLElement, url: string) {
+      const img = tile.querySelector('img') ?? el('img');
+      img.alt = '';
+      img.src = url;
+      tile.querySelector('em')?.remove();
+      if (!img.parentNode) tile.prepend(img);
+    }
+    async function readMedia(p: Record<string, boolean> = {}) {
+      const ticket = ++version;
+      const res = await send('media', p);
+      if (ticket !== version || !host.isConnected) return;
+      mediaAllowed = res?.allowed === true;
+      pictures = Array.isArray(res?.rows) ? res.rows : [];
+      status.textContent = !res ? 'Media unavailable.' : res.error === 'busy' ? 'Still reading…' : mediaAllowed ? pictures!.length + ' in Desktop, Documents and Downloads' : '';
+      folder.textContent = mediaAllowed ? 'Desktop, Documents and Downloads' : 'Not shown yet';
+      forget.hidden = !mediaAllowed;
+      drawMedia();
+    }
+    function drawMedia() {
+      seen.disconnect();
+      const query = search.value.trim().toLowerCase();
+      const result = doc.createDocumentFragment();
+      if (!mediaAllowed) {
+        const box = el('div');
+        box.className = 'empty';
+        const allow = button('Show Media from These Folders', () => void readMedia({ allow: true }));
+        allow.className = 'primary';
+        box.append(el('strong', 'Nothing here yet!'), el('small', 'Save media to your Documents, Desktop, and Download Folders to see them here.'), allow);
+        list.replaceChildren(box);
+        return;
+      }
+      const found = (pictures ?? []).filter(m => (filter === 'all' || (filter === 'images' ? m.kind === 'image' : m.kind === 'video'))
+        && m.title.toLowerCase().includes(query));
+      let previous = '', grid: HTMLElement | null = null;
+      for (const m of found) {
+        const day = new Date(m.at).toLocaleDateString(undefined, { dateStyle: 'medium' });
+        if (day !== previous || !grid) {
+          result.append(el('h3', day));
+          grid = el('div');
+          grid.className = 'grid';
+          result.append(grid);
+        }
+        previous = day;
+        const tile = el('button');
+        tile.type = 'button';
+        // (Opened in its app; with ⌘, shown in the Finder.)
+        tile.onclick = async (e) => {
+          const res = await send('media', e.metaKey ? { reveal: m.id } : { open: m.id });
+          if (!res?.ok) status.textContent = 'File unavailable. Refresh the list.';
+        };
+        tile.dataset.id = m.id;
+        tile.setAttribute('aria-label', m.title + (m.kind === 'video' ? ', video' : ''));
+        rt.view.help(tile, m.title);
+        const known = thumbs.get(m.id);
+        if (known) showThumb(tile, known);
+        else tile.append(el('em', m.kind === 'video' ? '▶' : '▧'));
+        if (m.kind === 'video') tile.append(el('i', '▶'));
+        if (m.local && !known) seen.observe(tile);
+        grid!.append(tile);
+      }
+      if (!found.length) {
+        const box = el('div');
+        box.className = 'empty';
+        box.append(el('strong', query || filter !== 'all' ? 'No matches' : 'Nothing here yet!'),
+          el('small', query || filter !== 'all' ? '' : 'Save media to your Documents, Desktop, and Download Folders to see them here.'));
+        result.append(box);
+      }
+      list.replaceChildren(result);
+    }
     const send = async (type: string, payload: object) => {
       try { return await rt.host.send(type, payload); } catch { return null; }
     };
     const dismiss = () => {
       win.clearTimeout(timer);
+      win.clearTimeout(thumbTimer);
+      seen.disconnect();
       version++;
       if (!dock) dialog.close();
       host.remove();
@@ -91,7 +196,7 @@ export function installActivity(rt: Rt) {
     };
     const media = button('Media', () => switchTo(false)), saved = button('Downloads', () => switchTo(true));
     const choose = button('Choose folder…', () => void refreshFiles({ choose: true }));
-    const forget = button('Disconnect', () => void refreshFiles({ forget: true }));
+    const forget = button('Disconnect', () => void (mediaMode ? readMedia({ forget: true }) : refreshFiles({ forget: true })));
     const refresh = button('Refresh', () => { void read(); void refreshFiles({}); });
     const done = button('Done', dismiss);
     done.className = 'primary';
@@ -101,6 +206,7 @@ export function installActivity(rt: Rt) {
     status.setAttribute('aria-live', 'polite');
     search.type = 'search';
     function draw() {
+      if (mediaMode) return drawMedia();
       const query = search.value.trim().toLowerCase();
       const found = [...files.filter(f => (downloads || f.kind !== 'file') && f.title.toLowerCase().includes(query)), ...rows]
         .filter(r => filter === 'all' || (filter === 'files' ? !!r.id : filter === 'requests' ? r.kind === 'request'
@@ -144,11 +250,13 @@ export function installActivity(rt: Rt) {
       loadingFiles = choose.disabled = forget.disabled = false;
       if (!host.isConnected) return;
       files = Array.isArray(res?.rows) ? res.rows : [];
+      if (mediaMode) return;
       folder.textContent = res?.error ? 'Couldn’t read this folder' : res?.folder ? 'Folder · ' + res.folder : dock ? 'Local files' : 'Include files from a folder on this Mac';
       forget.hidden = !res?.folder && !res?.error;
       draw();
     }
     async function read() {
+      if (mediaMode) return readMedia();
       const ticket = ++version;
       const answer = await send('history.activity', { kind: downloads ? 'downloads' : 'media', query: search.value });
       if (ticket !== version || !host.isConnected) return;
@@ -160,14 +268,19 @@ export function installActivity(rt: Rt) {
     function switchTo(next: boolean) {
       win.clearTimeout(timer);
       downloads = next;
+      mediaMode = !next && !!mac;
       filter = 'all';
+      seen.disconnect();
+      choose.hidden = mediaMode;
+      forget.hidden = mediaMode ? !mediaAllowed : forget.hidden;
+      forget.textContent = mediaMode ? 'Stop Showing' : 'Disconnect';
       rows = [];
       search.value = '';
       search.placeholder = downloads ? 'Search downloads' : 'Search media';
       search.setAttribute('aria-label', search.placeholder);
       media.setAttribute('aria-pressed', String(!downloads));
       saved.setAttribute('aria-pressed', String(downloads));
-      const filters = downloads ? ['all','requests',...(mac ? ['files'] : [])] : ['all','video','audio',...(mac ? ['image'] : [])];
+      const filters = downloads ? ['all','requests',...(mac ? ['files'] : [])] : mediaMode ? ['all','images','videos'] : ['all','video','audio'];
       footer.replaceChildren(...filters.map(f => {
         const b = button(f[0].toUpperCase() + f.slice(1), () => {
           filter = f;
@@ -180,7 +293,10 @@ export function installActivity(rt: Rt) {
       list.replaceChildren(el('p', 'Loading…'));
       void read();
     }
-    search.oninput = () => { version++; win.clearTimeout(timer); timer = win.setTimeout(read, 100); };
+    search.oninput = () => {
+      if (mediaMode) return drawMedia(); // (the list as read: only what shows changes)
+      version++; win.clearTimeout(timer); timer = win.setTimeout(read, 100);
+    };
     close = dismiss;
     dialog.oncancel = e => { e.preventDefault(); dismiss(); };
     dialog.onkeydown = e => e.stopPropagation();

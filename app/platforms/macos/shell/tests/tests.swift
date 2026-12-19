@@ -111,6 +111,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     themeTests() // theme-tests.swift
     storeClientTests() // store-client-tests.swift: the theme store's client, a stand-in transport
     appsTests() // apps-tests.swift: installed apps for the palette, fake bundles in a temporary folder
+    mediaTests() // media-tests.swift: the Library's Media, the pictures and videos of the folders read
     relayTests() // relay-tests.swift: Chrome's and Edge's relay, the real helper
     behaviourWorldTests() // behaviour-world.swift: Chameleon's switches and their stand-ins (tools/screen-tests)
     hostReconcilerTests() // host-reconciler-tests.swift: the hosting core's reconciler, a table row per case

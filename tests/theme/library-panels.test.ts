@@ -34,6 +34,19 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           if (type === 'easel.list') return [{ id: 'a', title: 'Ideas', count: 1, updated: Date.now() }];
           if (type === 'easel.read') return { id: 'a', title: 'Ideas', revision: 1, cards: [] };
           if (type === 'downloads') return {};
+          if (type === 'media') {
+            // (Margin.app's: asked to show the folders first; then two, each thumbnail a 1-pixel PNG.)
+            const m = (window as any).__media ??= { allowed: false, sent: [] as unknown[] };
+            m.sent.push(p);
+            if (p!.allow) m.allowed = true;
+            if (p!.forget) m.allowed = false;
+            if (p!.thumbs) return { thumbs: Object.fromEntries((p!.thumbs as string[]).map(id => [id, 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='])) };
+            if (p!.open || p!.reveal) return { ok: true };
+            return m.allowed ? { allowed: true, rows: [
+              { id: 'm1', kind: 'image', title: 'Beach.png', at: Date.now(), size: 10, folder: 'Desktop', local: true },
+              { id: 'm2', kind: 'video', title: 'Clip.mov', at: Date.now() - 1, size: 10, folder: 'Downloads', local: true },
+            ] } : { allowed: false, rows: [] };
+          }
           if (type === 'history.activity') return rt.mock.state.settings.keepHistory === false ? { rows: [], off: true }
             : { rows: [{ kind: p!.kind, title: 'Page from ' + p!.kind, at: Date.now(), url: 'https://example.org/' }] };
           return send(type, p);
@@ -181,7 +194,7 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.equal(await rail.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true);
         assert.equal(await panel.count(), 0);
         assert.equal(await rail.locator('.lib-section').first().getAttribute('data-icon'), 'routing');
-        for (const id of ['downloads', 'media']) {
+        for (const id of ['downloads']) {
           await select(id);
           const entry = panel.getByText('Page from ' + id, { exact: true });
           await entry.hover();
@@ -193,9 +206,31 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           assert.equal(await page.locator('dialog:modal').count(), 0);
           assert.equal(await page.evaluate(() => JSON.stringify((window as any).__rt.runtime.vm.library).includes('Page from')), false);
         }
+        // Media, Arc's: the pictures and videos in Desktop, Documents and Downloads, once allowed; a grid, each its
+        // thumbnail, its name as its tooltip; opened in its app, ⌘: shown in the Finder. Never a page from history.
+        await select('media');
+        await panel.getByText('Nothing here yet!', { exact: true }).waitFor();
+        await panel.getByText('Show Media from These Folders').click();
+        const tiles = panel.locator('.grid > button');
+        await tiles.first().waitFor();
+        assert.deepEqual(await tiles.evaluateAll(els => els.map(e => e.getAttribute('aria-label'))), ['Beach.png', 'Clip.mov, video']);
+        await panel.locator('.grid img').first().waitFor();
+        assert.equal(await panel.getByText('Page from media').count(), 0, 'no page from history');
+        await tiles.first().hover();
+        assert.equal(await panel.locator('m-tool-hint').textContent(), 'Beach.png');
+        await tiles.first().click();
+        await tiles.nth(1).click({ modifiers: ['Meta'] });
+        const sent = await page.evaluate(() => (window as any).__media.sent);
+        assert.deepEqual(sent.filter((x: any) => x.open || x.reveal), [{ open: 'm1' }, { reveal: 'm2' }]);
+        assert.ok(sent.some((x: any) => x.thumbs?.includes('m1')), 'thumbnails asked for what shows');
+        await panel.locator('input[type=search]').fill('clip');
+        assert.equal(await tiles.count(), 1, 'search: only what matches');
+        assert.equal(sent.filter((x: any) => !x.thumbs && !x.open && !x.reveal).length, (await page.evaluate(() => (window as any).__media.sent)).filter((x: any) => !x.thumbs && !x.open && !x.reveal).length, 'searching never reads the folders again');
+        await panel.getByText('Stop Showing').click();
+        await panel.getByText('Show Media from These Folders').waitFor();
         await page.evaluate(() => T.rtSettings({ keepHistory: false }));
+        await select('downloads');
         await panel.getByText('Keep history is off.', { exact: true }).waitFor();
-        assert.equal(await panel.getByText('Page from media').count(), 0);
         await select('routing');
         await panel.getByRole('switch').click();
         assert.ok(await page.evaluate(() => T.rtSent().some(([k,p]) => k === 'toggleAirTrafficRule' && p.ruleId === 'rule-1')));
