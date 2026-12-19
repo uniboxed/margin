@@ -742,13 +742,13 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    around it, a hairline in the middle 10 pt in from the rows' edges; "↓ Clear"
    at its right while the pointer is anywhere in the sidebar, at once. Clear as
    Arc's (Tirth's screenshot beside Arcadia's, 2026-11-27): no fill, its words
-   on the sidebar itself in New Tab's muted colour, ending 10 pt in from the
-   rows' right edge; the line stopping 8 pt before its arrow while it shows,
+   on the sidebar itself in New Tab's muted colour, ending 6 pt in from the
+   rows' right edge (Tirth, 2026-12-18: a bit further right than Arc's 10); the line stopping 8 pt before its arrow while it shows,
    and running to 10 pt in while it doesn't (the pointer elsewhere, or no
    tabs today), as Arc's (Tirth, 2026-11-27). */
 .margin-sidebar .today-split { position: relative; flex: none; display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 10px; }
 .margin-sidebar .today-split .rule { flex: 1; height: 0.5px; background: var(--rule); }
-.margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 3px; height: 17px; margin-right: -4px; padding: 0 4px 0 6px; border-radius: 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.margin-sidebar .clear { flex: none; display: none; align-items: center; gap: 3px; height: 17px; margin-right: -8px; padding: 0 4px 0 6px; border-radius: 4px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .margin-sidebar .clear-icon { width: 7.738px; height: 9.362px; stroke-width: 1.362; }
 /* Pointer capture hands hover to the theme root. Keep the divider still through the drag. */
 .margin-sidebar:hover .clear, .arcadia.m-dragging .margin-sidebar .clear, .margin-sidebar .clear:focus-visible { display: flex; }

@@ -70,13 +70,47 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         assert.notEqual(shades[0], shades[1]);
         await page.locator('.tabs-section').evaluate(el => el.scrollTo(0, 0));
       });
-      await t.test('overflow controls follow the scroll position and respect reduced motion', async () => {
+      // Arc's: an arrow only while the tab shown has scrolled out of the list, on its side; a click brings it back.
+      await t.test('the arrows show only while the tab shown is scrolled out of sight, on its side, and bring it back', async () => {
         const up = page.locator('.scroll-jump.up'), down = page.locator('.scroll-jump.down');
+        const list = page.locator('.tabs-section');
+        const ids = await page.locator('.tabs-section .tab[data-tab-id]').evaluateAll(els => els.map(el => el.getAttribute('data-tab-id')!));
+        const show = (id: string) => page.evaluate((id) => {
+          const rt = (window as any).__rt as HarnessRt;
+          const tabs = Object.fromEntries(Object.entries(rt.mock.state.tabs as Record<string, any>).map(([k, t]) => [k, { ...t, active: String(k) === id }]));
+          rt.mock.state = { ...rt.mock.state, tabs };
+          rt.host.setState(rt.mock.state);
+        }, id).then(() => page.waitForFunction((id) => document.querySelector(`.tabs-section .tab[data-tab-id="${id}"]`)?.classList.contains('active'), id));
+        const shown = () => page.evaluate(() => {
+          const row = document.querySelector('.tabs-section .tab.active')!.getBoundingClientRect(), box = document.querySelector('.tabs-section')!.getBoundingClientRect();
+          return row.top >= box.top - 1 && row.bottom <= box.bottom + 1;
+        });
+        const hidden = async () => [await up.isHidden(), await down.isHidden()];
+        // A tab well down the list (under the pinned rows) shown. In sight: no arrow.
+        const id = ids[0];
+        await show(id);
+        await list.evaluate(el => { const row = el.querySelector('.tab.active')!.getBoundingClientRect(), box = el.getBoundingClientRect(); el.scrollTop += row.top - box.top - (box.height - row.height) / 2; });
+        assert.ok(await shown());
+        await down.waitFor({ state: 'hidden' });
+        assert.deepEqual(await hidden(), [true, true], 'the tab shown in sight: no arrow');
+        // The list at its top, the tab below it: ↓ alone; its click brings it back.
+        await list.evaluate(el => el.scrollTo(0, 0));
+        await down.waitFor();
+        assert.equal(await up.isHidden(), true, 'below the list: only ↓');
         await down.click();
         await down.waitFor({ state: 'hidden' });
+        assert.ok(await shown(), 'the click brought it back in sight');
+        assert.equal(await up.isHidden(), true);
+        // The list at its end, the tab above it: ↑ alone, and back.
+        await list.evaluate(el => el.scrollTo(0, el.scrollHeight));
+        await up.waitFor();
+        assert.equal(await down.isHidden(), true, 'above the list: only ↑');
         await up.click();
         await up.waitFor({ state: 'hidden' });
-        assert.equal(await page.locator('.tabs-section').evaluate(el => el.scrollTop), 0);
+        assert.ok(await shown(), 'brought back in sight');
+        assert.equal(await down.isHidden(), true);
+        await show(ids[0]);
+        await list.evaluate(el => el.scrollTo(0, 0));
       });
       await t.test('the list\'s own scroller shows as it scrolls, over the resize edge, and gives way to the edge at once', async () => {
         const list = page.locator('.tabs-section');

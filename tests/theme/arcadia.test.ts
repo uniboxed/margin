@@ -1194,7 +1194,8 @@ for (const [engineName, engine] of ENGINES) {
       });
 
       // Clear as Arc's (Tirth's screenshot beside Arcadia's, 2026-11-27: Arcadia's sat on a patch of the space's flat
-      // colour, over the grain, the line running under it): no fill; its words 10 pt in from the rows' right edge; the
+      // colour, over the grain, the line running under it): no fill; its words 6 pt in from the rows' right edge
+      // (Tirth, 2026-12-18: a bit further right than Arc's 10); the
       // line stopping 8 pt before its arrow while it shows, to 10 pt in while it doesn't (the pointer elsewhere, or no
       // tabs today), as Arc's.
       await t.test('"↓ Clear" as Arc\'s: no fill, the line stopping 8 pt before its arrow; hidden or none, the line to 10 pt in', async () => {
@@ -1222,7 +1223,7 @@ for (const [engineName, engine] of ENGINES) {
         const c = shown.clear!;
         assert.equal(c.fill, 'rgba(0, 0, 0, 0)', 'no fill');
         assert.ok(Math.abs(c.gap - 8) < 0.5, `the line 8 pt before the arrow (${c.gap})`);
-        assert.ok(Math.abs(c.inset - 10) < 1, `its words 10 pt in from the rows' right edge (${c.inset})`);
+        assert.ok(Math.abs(c.inset - 6) < 1, `its words 6 pt in from the rows' right edge (${c.inset})`);
         assert.ok(c.middle < 1, `the arrow on the line (${c.middle})`);
         await away();
         // No tabs today: no Clear, the line to 10 pt in (the space's tabs put back after).

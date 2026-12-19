@@ -27,18 +27,29 @@ export function installScroll(rt: Rt) {
 
   let watched: HTMLElement | null = null;
   let up: HTMLButtonElement | null = null, down: HTMLButtonElement | null = null;
+  // Arcadia's arrows, Arc's: one shows only while the row shown (the tab, pin, split or New Tab open now) has
+  // scrolled wholly out of the list, on its side (↑ above, ↓ below); a click brings that row back to the list's middle.
+  // None for a row not drawn (in a closed folder) or a list too short to have them.
+  const ROW_SHOWN = ':is(.tab, .pin, .split-row, .new-tab-row).active';
+  function shownRow(): HTMLElement | null {
+    const row = watched?.querySelector<HTMLElement>(ROW_SHOWN) ?? null;
+    return row && row.getBoundingClientRect().height > 0 ? row : null;
+  }
   function arrows() {
     if (!watched || !up || !down) return;
-    const { scrollTop, scrollHeight, clientHeight } = watched;
-    const hideUp = clientHeight < 76 || scrollTop < 1;
-    const hideDown = clientHeight < 76 || scrollTop + clientHeight >= scrollHeight - 1;
+    const row = watched.clientHeight < 76 ? null : shownRow();
+    const r = row?.getBoundingClientRect(), box = watched.getBoundingClientRect();
+    const hideUp = !r || r.bottom > box.top + 1;
+    const hideDown = !r || r.top < box.bottom - 1;
     if (up.hidden !== hideUp) up.hidden = hideUp;
     if (down.hidden !== hideDown) down.hidden = hideDown;
   }
   const size = rt.themeInfo.id === 'arcadia' && typeof ResizeObserver === 'function' ? new ResizeObserver(arrows) : null;
   function jump(e: MouseEvent) {
-    if (!e.isTrusted || !watched) return;
-    watched.scrollTo({ top: e.currentTarget === up ? 0 : watched.scrollHeight,
+    const row = shownRow();
+    if (!e.isTrusted || !watched || !row) return;
+    const r = row.getBoundingClientRect(), box = watched.getBoundingClientRect();
+    watched.scrollTo({ top: watched.scrollTop + (r.top - box.top) - (box.height - r.height) / 2,
       behavior: rt.win.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
   function observe(el: HTMLElement | null) {
@@ -139,7 +150,7 @@ export function installScroll(rt: Rt) {
   return {
     afterRender(vm: ViewModel) {
       if (!vm.ready) return;
-      if (size) observe(list());
+      if (size) { observe(list()); arrows(); } // (the row shown may have changed with no scroll)
       if (!asked && list()) { asked = true; restore(); }
       if (pendingTop != null) apply(pendingTop);
     },
