@@ -386,6 +386,11 @@ func privateCallsTests() {
         fakeValuesAnswer = 3
         check("slot: an edge that isn't a number reads as unknown", sky.reservedEdges(of: 7) == nil)
         fakeValuesAnswer = 0
+        fakeSkyCalls = []
+        check("slot: a negative right edge sent (the tiles past the display's right edge, a Library's slide); never a negative other edge",
+              sky.reserveEdges(of: 7, left: 0, right: -147, top: 8, bottom: 10) && fakeSkyCalls == ["cid", "reserve 42 7 m15 0.0 -147.0 8.0 10.0"]
+              && !sky.reserveEdges(of: 7, left: 0, right: 8, top: -1, bottom: 0) && !sky.reserveEdges(of: 7, left: 0, right: 8, top: 0, bottom: -1)
+              && !sky.reserveEdges(of: 7, left: 0, right: -.infinity, top: 0, bottom: 0), "\(fakeSkyCalls)")
         check("slot: zeros give the whole Space back", sky.reserveEdges(of: 7, left: 0, right: 0, top: 0, bottom: 0) && sky.reservedEdges(of: 7)?.left == 0)
     }
     do {

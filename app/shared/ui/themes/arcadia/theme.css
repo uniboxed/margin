@@ -2946,6 +2946,13 @@ a.lc-row:hover { background: var(--hover); }
   right: var(--width);
   transform: translateX(calc(-1 * var(--card-shift)));
 }
+/* (A hosted app with the sidebar on the right: its window can't pass the display's left edge, where its group's
+   reservation would move Margin's own tile (core host/layout.rs `group`): the Library makes room for it there, the page
+   narrower from its right, as before. Margin's own pages still slide.) */
+.arcadia[data-side="right"][m-page-slides][m-page-state="shown"]:not([m-sidebar-fixed]) { --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p)), 1px); }
+.arcadia[data-side="right"][m-page-slides][m-page-state="shown"]:not([m-sidebar-fixed]) :is(.page, .card-edge, .launcher-slot, .page-loader) {
+  left: var(--card-inset); right: var(--card-left); transform: none; translate: none; --m-library-follow: 0;
+}
 .arcadia[data-side="right"] .margin-sidebar { left: auto; right: 0; }
 .arcadia[data-side="right"]:is([data-sidebar="hidden"], [data-sidebar="peek"]) .margin-sidebar { right: var(--float-inset); }
 .arcadia[data-side="right"][data-sidebar="hidden"] .margin-sidebar { transform: translateX(calc(100% + 2 * var(--float-inset))); }

@@ -2002,8 +2002,8 @@ func hostTests() {
         check("reserve only the part of the top toolbar the app did not already reserve",
               result == .shown(textEdit.id, placed: true) && w.reservation[space]?.top == 10 && w.bounds(window: h.window) == belowBar,
               "result \(String(describing: result)) frame \(String(describing: w.bounds(window: h.window)))")
-        check("a member: Margin's window told its page can't pass the window's edge (the group never places it there: its Library makes room)",
-              e.hosts[textEdit.id]?.direct != nil && !edgeSaid.isEmpty && !edgeSaid.contains(true), "\(edgeSaid)")
+        check("a member: Margin's window told its page may pass the window's edge (its Library slides the page, its width kept)",
+              e.hosts[textEdit.id]?.direct != nil && edgeSaid.last == true, "\(edgeSaid)")
         check("a neighbor without the inset uses the full reservation",
               open(e, notes, belowBar) == .shown(notes.id, placed: true) && w.reservation[space]?.top == 40)
         check("reselecting the first app restores its own inset",

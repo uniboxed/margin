@@ -457,8 +457,11 @@ nonisolated struct SkyLight: @unchecked Sendable {
     // manager lays the Space's tile out again and the app sizes its full-screen window to it.
     // Zeros give the whole Space back. Any process may set another app's Space (no ownership, no
     // permission), and the reservation outlives the process that set it. True means it was sent.
+    // The right edge may be negative: the Space's tiles laid out past the display's right edge, drawn clipped there (a
+    // Library sliding the page past the window's edge; the real Mac, 27.3, 2026-12-18: -147 put a member's window 147
+    // pt past it, its width grown by as much, and 10 again gave it back). Never the other three.
     func reserveEdges(of space: UInt64, left: Double, right: Double, top: Double, bottom: Double) -> Bool {
-        guard space > 0, [left, right, top, bottom].allSatisfy({ $0.isFinite && $0 >= 0 }),
+        guard space > 0, [left, top, bottom].allSatisfy({ $0.isFinite && $0 >= 0 }), right.isFinite,
               let cid = connection(), cid != 0, let spaceSetEdgeReservation else { return false }
         spaceSetEdgeReservation(cid, space, 15, left.rounded(), right.rounded(), top.rounded(), bottom.rounded())
         return true // sent; reservedEdges(of:) and the window's bounds are the caller's check

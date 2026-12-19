@@ -13,7 +13,8 @@ nonisolated struct SlotEdges: Equatable, Sendable {
     var isZero: Bool { left == 0 && right == 0 && top == 0 && bottom == 0 }
     // Whole points: a fractional reservation makes AppKit leave full screen.
     var whole: SlotEdges { SlotEdges(left: left.rounded(), right: right.rounded(), top: top.rounded(), bottom: bottom.rounded()) }
-    var usable: Bool { [left, right, top, bottom].allSatisfy { $0.isFinite && $0 >= 0 } }
+    // (The right edge may be negative: a group's members laid out past the display's right edge, a Library's slide.)
+    var usable: Bool { [left, top, bottom].allSatisfy { $0.isFinite && $0 >= 0 } && right.isFinite }
     // The frame less these edges (top-left coordinates).
     func inset(_ frame: CGRect) -> CGRect {
         CGRect(x: frame.minX + left, y: frame.minY + top, width: frame.width - left - right, height: frame.height - top - bottom)

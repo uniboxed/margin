@@ -115,6 +115,15 @@ pub fn plan(p: &Placement) -> Option<Edges> {
     Some(edges)
 }
 
+/// `page` inside `area` along every edge but the right one, which it may pass, at least a point of it on the area.
+fn within_but_right(page: &Rect, area: &Rect) -> bool {
+    [page.x, page.y, page.width, page.height].iter().all(|v| v.is_finite())
+        && page.min_x() >= area.min_x()
+        && page.min_y() >= area.min_y()
+        && page.max_y() <= area.max_y()
+        && page.min_x() + 1.0 <= area.max_x()
+}
+
 /// One fixed base and overlapping full-screen documents. Both divider
 /// positions are in global display coordinates. During a live return the
 /// protected document leads the pair instead of the base.
@@ -130,18 +139,28 @@ pub struct GroupLayout {
 /// Every gap cancels one base width. One offsets the base itself, the
 /// remainder must be reserved at the trailing edge even with a right sidebar.
 /// The adapter supplies the observed base width and verified guest count.
+///
+/// A page may pass the area's right edge (a theme's Library sliding the page past the window's edge, its width kept,
+/// as Arc's): its right reservation is then negative, which macOS takes, laying the members out past the display's
+/// edge and drawing them clipped there (the real Mac, 27.3, 2026-12-18: a right reservation of -147 put TextEdit's
+/// window at 280, 1577 wide, on a 1710 pt display; 10 again gave it its 1420 back). Never past any other edge (a
+/// left one would move Margin's own tile), and at least a point of the page on the area.
 pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
     let behind = guests.checked_sub(1)?;
-    if !base.is_finite() || base < 1.0 || base.fract() != 0.0 || !p.area.contains_rect(&p.page) {
+    if !base.is_finite() || base < 1.0 || base.fract() != 0.0 || !within_but_right(&p.page, &p.area) {
         return None;
     }
-    let mut reserved = plan(p)?;
+    let mut reserved = edges_of(p);
+    if p.page.width < 1.0 || p.page.height < 1.0 || p.area.width < 1.0 || p.area.height < 1.0 {
+        return None;
+    }
     let page = reserved.inset(&p.area);
     reserved.right += f64::from(behind) * base;
     let base_first_x = page.min_x() + base;
     let guest_first_x = page.max_x();
     // Never send an impossible reservation or a divider outside the page.
-    if !reserved.usable()
+    if ![reserved.left, reserved.top, reserved.bottom].iter().all(|v| v.is_finite() && *v >= 0.0)
+        || !reserved.right.is_finite()
         || !base_first_x.is_finite()
         || !guest_first_x.is_finite()
         || !page.height.is_finite()
@@ -427,9 +446,28 @@ mod tests {
         for n in [0, u32::MAX] {
             assert!(group(&p, n, 48.0).is_none());
         }
-        for x in [-0.1, 1200.0, f64::INFINITY, f64::NAN] {
+        for x in [-0.1, 1400.0, f64::INFINITY, f64::NAN] {
             assert!(group(&Placement { page: Rect { x, ..p.page }, ..p }, 1, 48.0).is_none());
         }
+        for y in [-0.1, 60.0] {
+            assert!(group(&Placement { page: Rect { y, ..p.page }, ..p }, 1, 48.0).is_none(), "past the top or bottom");
+        }
+    }
+
+    #[test]
+    fn a_page_past_the_right_edge_keeps_its_width_by_a_negative_right_reservation() {
+        // (The real Mac, 2026-12-18: the Library opened, Arcadia's card 157 pt right, its width kept.)
+        let area = Rect::new(0.0, 34.0, 1710.0, 1073.0);
+        let p = Placement { area, display: area, page: Rect::new(437.0, 42.0, 1420.0, 1055.0) };
+        let g = group(&p, 1, 1.0).unwrap();
+        assert_eq!(g.reserved, Edges { left: 437.0, right: -147.0, top: 8.0, bottom: 10.0 });
+        assert_eq!(g.base_first_x + g.spacing, 437.0, "the divider at the page's left");
+        assert_eq!(g.guest_first_x, 1857.0, "its right past the display's");
+        assert_eq!(g.reserved.inset(&area).width, 1420.0, "its width kept");
+        let two = group(&p, 2, 48.0).unwrap();
+        assert_eq!(two.reserved.right, -147.0 + 48.0, "the other members' room still reserved after it");
+        let edge = Placement { page: Rect::new(1709.0, 42.0, 1420.0, 1055.0), ..p };
+        assert!(group(&edge, 1, 1.0).is_some(), "a point of it on the display");
     }
 
     #[test]

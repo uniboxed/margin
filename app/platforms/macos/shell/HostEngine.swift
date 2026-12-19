@@ -5796,7 +5796,7 @@ final class HostEngine {
               let list = sys.tiles(of: space), let base = list.first,
               groups[space]?.verified(list) ?? (list.count == 1),
               sys.tileWindow(base) == marginWindow, let spacing = groups[space]?.originalSpacing ?? sys.tileSpacing(space),
-              let edges = sys.reserved(space: space), edges.usable, HostLayout.plan(placementFor(host)) != nil,
+              let edges = sys.reserved(space: space), edges.usable, FullScreenGroup.Plan(placementFor(host), guests: 1) != nil,
               ownsWindow(host) else { return .ordinary }
         let shell = marginWindow, document = host.window
         // Only the explicit Open in Margin action can lend a desktop window.
@@ -8153,12 +8153,11 @@ final class HostEngine {
     // The one shown is a member of the single Space: it fills the page area as it follows a drag (a window-mode one may
     // be smaller, centred).
     var shownFillsPage: Bool { shown.flatMap { hosts[$0] }.map { $0.direct != nil } ?? false }
-    // Whether the one shown can be placed past the display's edge: none can. A member is laid out by its group's divider
-    // and the Space's shared reservation, which never place a page past the area (the core's host/layout.rs `group`
-    // refuses one: "not fitted", the window left where it was); a window-mode one by its own Space's. So a theme's
-    // Library makes room for it (the page narrower from its left, as the sidebar's edge dragged), never slides the page
-    // past the window's edge over a window that can't follow (Tirth, 2026-12-18: the Library over TextEdit's left side).
-    var shownPassesEdge: Bool { false }
+    // Whether the one shown can be placed past the display's edge: a member can, past its right edge, its group laid out
+    // with a negative right reservation and the divider at the page's left (the core's host/layout.rs `group`): a theme's
+    // Library slides the page there, its width kept, as Arc's (Tirth, 2026-12-18). A window-mode one can't (its own
+    // Space's reservation is never negative): made room for.
+    var shownPassesEdge: Bool { shownFillsPage }
 
     // The page area during a drag (each of the page's layouts): the one shown follows, at most one change a display frame
     // and one in flight; the newest wins. Not Margin's desired page area yet: that's the drag's end (`pageRectChanged`).

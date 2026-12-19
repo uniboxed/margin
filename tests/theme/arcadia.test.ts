@@ -125,7 +125,9 @@ for (const [name, engine] of ENGINES) {
       await page.setContent('<!doctype html><body style="margin:0"></body>');
       await page.addScriptTag({ content: script });
       await page.evaluate(p => T.loadBuiltin(p, 'arcadia'), pkg);
-      for (const side of ['left', 'right']) for (const gradient of [true, false]) for (const toolbar of [true, false]) {
+      // (The sidebar on the left only: on the right a hosted window can't pass the display's left edge, so the Library
+      // makes room for it there: the right side's test in "Arcadia's package".)
+      for (const side of ['left']) for (const gradient of [true, false]) for (const toolbar of [true, false]) {
         await page.evaluate(({ side, gradient, toolbar }) => {
           T.mountRuntime({ container: 'document', hosted: true, platform: { browser: 'safari', os: 'mac', app: true },
             settings: { sidebarSide: side, sidebarPinnedOpen: true, pageToolbar: toolbar } });
@@ -181,6 +183,8 @@ for (const [name, engine] of ENGINES) {
       await page.addScriptTag({ content: script });
       await page.evaluate(p => T.loadBuiltin(p, 'arcadia'), pkg);
       for (const side of ['left', 'right']) for (const hosted of [true, false]) {
+        // (A hosted window with the sidebar on the right: room made, nothing slides: the right side's test.)
+        if (side === 'right' && hosted) continue;
         await page.evaluate(({ side, hosted }) => {
           T.mountRuntime({ container: 'document', appWindow: true, hosted, platform: { browser: 'safari', os: 'mac', app: true },
             settings: { sidebarSide: side, sidebarPinnedOpen: true, pageToolbar: true } });
@@ -1035,14 +1039,24 @@ for (const [name, engine] of ENGINES) {
           near1((await box('.library'))!.left, W - 417 / 2, 'half way in: half of it in from the right');
           await page.evaluate(() => { const r = document.querySelector('.arcadia') as HTMLElement; r.removeAttribute('m-library-swipe'); r.style.removeProperty('--m-library-progress'); T.rtDispatch('library.close'); });
           await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open);
-          // Margin's own window (m-page-slides): the page slides left past the window's edge, its width kept.
+          // Margin's own window (m-page-slides): its own page slides left past the window's edge, its width kept.
           await mount({ mode: 'windowed', settings: { sidebarSide: 'right' } });
           const before = (await layout())!;
-          await page.evaluate(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); r.setAttribute('m-page-slides', ''); T.rtDispatch('library.open'); });
+          await page.evaluate(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-slides', ''); T.rtDispatch('library.open'); });
           await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open);
           await page.waitForFunction(() => (T.rtLayouts().at(-1)?.right ?? 0) === 417);
           const slid = (await layout())!;
           assert.deepEqual([slid.right, slid.left, W - slid.left - slid.right], [417, before.left - (417 - 260), W - before.left - before.right], 'slid left past the edge, as wide as before');
+          await page.evaluate(() => T.rtDispatch('library.close'));
+          await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open);
+          // A hosted app's window there (m-page-state shown) can't pass the display's left edge (its group's reservation
+          // would move Margin's own tile): room made for it, its left where it was.
+          await page.waitForFunction((left) => T.rtLayouts().at(-1)?.left === left, before.left);
+          await page.evaluate(() => { const r = document.querySelector('.arcadia')!; r.setAttribute('m-page-state', 'shown'); T.rtDispatch('library.open'); });
+          await page.waitForFunction(() => (window as any).__rt.runtime.vm.library.open);
+          await page.waitForFunction(() => (T.rtLayouts().at(-1)?.right ?? 0) === 417);
+          const room = (await layout())!;
+          assert.deepEqual([room.left, room.right], [before.left, 417], 'a hosted app: room made, nothing past the edge');
           await page.evaluate(() => T.rtDispatch('library.close'));
           await page.waitForFunction(() => !(window as any).__rt.runtime.vm.library.open);
         } finally {
