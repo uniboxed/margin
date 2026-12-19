@@ -225,3 +225,17 @@ test('Preview click: the copy passes a page\'s box on only as numbers in bounds'
   }
 });
 
+
+// Safari starts Margin's background again often (each time Margin.app is brought forward), numbering every tab and
+// window anew: a page that kept its first hello's window took its window for one Margin.app doesn't draw, and its
+// Shift-click went to the link in place (2026-12-19, decisions/2026-12-19-page-knows-its-window-again.md).
+test('Preview click: a page asks its tab and window again after its background starts again, and takes the window appDrawn names', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const core = await readFile(new URL('../extension/content/core.ts', import.meta.url), 'utf8');
+  assert.match(core, /const greet = \(\) => send\('hello'\)/, 'hello is one function');
+  assert.match(core, /relinked = \(\) => \{\s*void greet\(\);/, 'asked again at a new epoch (its background started again)');
+  assert.match(core, /void greet\(\);\n/, 'and as the page starts');
+  const drawn = core.slice(core.indexOf("message?.type === 'appDrawn'"));
+  assert.match(drawn.slice(0, 600), /helloWindowId = message\.windowId;\s*render\(\);/, 'appDrawn (said to the tab in front of its window) gives this page its window');
+  assert.match(core, /drawsWindow\(appLink, windowId \?\? helloWindowId\)/, 'what marginHere asks with');
+});

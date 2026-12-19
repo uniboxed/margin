@@ -394,7 +394,10 @@ export function startCore() {
   if (document.readyState === 'complete') setTimeout(logTiming);
   else addEventListener('load', () => setTimeout(logTiming), { once: true });
   void refresh();
-  send('hello').then((ctx) => {
+  // Which tab and window this page is, asked as it starts and again after its background started again (relinked,
+  // below): Safari numbers every tab and window anew then, and a page holding the old ones takes its window for one
+  // Margin.app doesn't draw (no preview's Shift-click, no keys) or, through the stored tabs, another tab's.
+  const greet = () => send('hello').then((ctx) => {
     if (dormant) return;
     if (!ctx) return render(); // no background: what the state says
     helloAnswered = true;
@@ -423,6 +426,7 @@ export function startCore() {
     reportColor(); // (and whether it's one Margin.app draws: below)
     updateTint?.();
   });
+  void greet();
 
   // Safari gives extensions no favicons: tell the background which icon this
   // page uses (it fetches and stores it once per site). Again on load, for
@@ -496,8 +500,12 @@ export function startCore() {
       if (!dormant) void send('mediaState', report);
     },
   });
-  // (What it plays said again to a background that started again: the mini player's and picture in picture's.)
-  relinked = () => mediaWatcher.again();
+  // A background that started again: which tab and window this page is asked again (greet), and what it plays said
+  // again (the mini player's and picture in picture's).
+  relinked = () => {
+    void greet();
+    mediaWatcher.again();
+  };
   // The preview's link clicks (content/peek.ts): only in a window Margin.app draws, never in a copy that stood back; the
   // card asked of the background (which asks the app: background/peek.ts), the link opening as it would have when
   // the app doesn't take it in time.
@@ -565,6 +573,11 @@ export function startCore() {
     // Whether Margin.app draws over this window, as it changes (background.ts appLink.onDrawn).
     if (message?.type === 'appDrawn' && Number.isInteger(message.windowId) && typeof message.drawn === 'boolean') {
       if (!appLink) return;
+      // (Said to the tab in front of that window: this page's window, though the page held another number for it.)
+      if (helloWindowId !== message.windowId) {
+        helloWindowId = message.windowId;
+        render();
+      }
       setAppLink({ ...appLink, drawn: { ...(appLink.drawn ?? {}), [message.windowId]: message.drawn } });
     }
   };
