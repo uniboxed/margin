@@ -150,14 +150,23 @@ function pageOf(url: string | undefined) {
 
 // The person's things the palette can offer for this window (Margin's own actions are the core's commands:
 // `commandItems`). `ctx`: { windowId, tabId }.
+// Margin's Settings: its own tab in Margin.app's window (margin://settings), the new tab page's #settings over a browser.
+function isSettingsPage(url: string | undefined) {
+  return !!url && (/^margin:\/\/settings\/?$/i.test(url) || (V.isLauncherPage(url) && /#settings$/i.test(url)));
+}
+
 function paletteItems(state: State, ctx: { windowId: number | null; tabId: number | null; }): Ranked[] {
   const spaceId = V.activeSpaceId(state, ctx.windowId);
   const spaceOf = (id: string | undefined) => state.spaces.find((s) => s.id === id);
   const items: Ranked[] = [];
+  // (Settings open in another space: not offered, which would take you there; the Settings command opens this space's
+  // (Tirth, 2026-12-18).)
+  const settingsElsewhere = (url: string | undefined, space: string | undefined) => isSettingsPage(url) && space !== spaceId;
 
   for (const t of Object.values(state.tabs ?? {})) {
     if (V.isPlaceholderPage(t.url)) continue;
     const space = spaceOf(state.tabSpace?.[t.id]);
+    if (settingsElsewhere(t.url, state.tabSpace?.[t.id])) continue;
     // (Learned by its item, Margin.app's: the same open or not; a browser's tab by its id.)
     const key = `tab:${t.mid ?? t.id}`;
     const title = V.isLauncherPage(t.url) && /#settings$/i.test(t.url) ? 'Settings' : t.title || t.url || 'Untitled';
@@ -179,6 +188,7 @@ function paletteItems(state: State, ctx: { windowId: number | null; tabId: numbe
   // Margin's tabs that aren't open (state/model.ts keptTabs): chosen, one
   // opens in this window.
   for (const k of Object.values(state.keptTabs ?? {})) {
+    if (settingsElsewhere(k.url, k.spaceId)) continue;
     const space = spaceOf(k.spaceId);
     const key = `tab:${k.id}`;
     const title = k.title || k.url;

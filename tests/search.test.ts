@@ -160,6 +160,17 @@ test('Settings: the core\'s command, first for its name and for its internal add
   }
 });
 
+test('Settings open in another space: not offered, the command opening this space\'s first; this space\'s own still offered', () => {
+  const elsewhere = withCommands(paletteState({ tabs: [tab(20, 3, 'Settings', 'margin://settings', 'work')] }));
+  const rows = rankPalette(elsewhere, 'settings', ctx);
+  assert.ok(!rows.some((r) => r.id === 'tab:20'), 'Work\'s Settings tab: never a row, it would take you to Work');
+  assert.equal(rows[0].id, 'cmd:settings');
+  const kept = withCommands({ ...paletteState(), keptTabs: { k1: { id: 'k1', url: 'margin://settings', title: 'Settings', spaceId: 'work', lastActive: 9 } } } as any);
+  assert.ok(!rankPalette(kept, 'settings', ctx).some((r) => r.id === 'tab:k1'), 'nor one kept there, not open');
+  const here = withCommands(paletteState({ tabs: [tab(21, 3, 'Settings', 'margin://settings', 'personal')] }));
+  assert.ok(rankPalette(here, 'settings', ctx).some((r) => r.id === 'tab:21'), 'this space\'s own Settings tab: offered');
+});
+
 // The palette's search (DECISIONS.md "The palette's search: the engine from macOS, its suggestions").
 test('palette: past searches never crowd the top; "Search for" first, then the engine\'s suggestions', () => {
   const s = paletteState({
