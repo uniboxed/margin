@@ -98,6 +98,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     chromiumSetupTests() // app/engines/chromium/mac/tests/chromium-setup-tests.swift: Settings › Browser's reads of Chrome's and Edge's files
     oneMargin()
     quitBeat()
+    reopenNote()
     idleQuit()
     privateCallsTests() // private-calls-tests.swift
     quickBarTests() // quick-bar-tests.swift: the quick window's bar: its follower's math, one look's step, its pushes
@@ -962,4 +963,20 @@ final class FakeRegistrar: HotKeyRegistrar {
     plain.markFailed = { keptOn.append($0) }
     for t in [10.0, 20, 30, 40] { plain.pageStopped(at: t, sinceLoad: 1) }
     check("pages' JIT: with it on, stops never count", keptOn.isEmpty && !plain.failed)
+}
+
+// The note an update's quit leaves with Margin's window open (ReopenNote.swift): the next start opens its window.
+@MainActor func reopenNote() {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("margin-reopen-\(ProcessInfo.processInfo.processIdentifier)")
+    let url = dir.appendingPathComponent("Margin").appendingPathComponent(ReopenNote.fileName)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    check("reopen note: none, nothing to reopen", ReopenNote.take(url: url) == false)
+    ReopenNote.leave(url: url)
+    check("reopen note: left, its folder made", FileManager.default.fileExists(atPath: url.path))
+    check("reopen note: taken fresh, the window reopened", ReopenNote.take(url: url) == true)
+    check("reopen note: read once (removed)", !FileManager.default.fileExists(atPath: url.path) && ReopenNote.take(url: url) == false)
+    ReopenNote.leave(url: url)
+    check("reopen note: one older than \(Int(ReopenNote.fresh)) s is stale (no window), and removed",
+          ReopenNote.take(url: url, now: Date().addingTimeInterval(ReopenNote.fresh + 5)) == false && !FileManager.default.fileExists(atPath: url.path))
+    check("reopen note: Application Support/Margin/reopen", ReopenNote.defaultURL.path.hasSuffix("Application Support/Margin/reopen"))
 }

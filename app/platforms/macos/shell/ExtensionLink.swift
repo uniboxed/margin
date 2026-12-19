@@ -47,9 +47,11 @@ protocol ExtensionDispatch {
 let marginExtensionIdentifier = "com.unibox.margin.Extension"
 let safariIdentifier = "com.apple.Safari"
 
-// When Safari started, if it's running.
+// When Safari started, if it's running. (LaunchServices often publishes no launchDate for an app with no Dock icon, as
+// the Safari Margin starts: its process's own start then, as HostSystem's `hostApp` reads it.)
+func launchDate(_ app: NSRunningApplication) -> Date? { app.launchDate ?? StartTrace.started(app.processIdentifier) }
 func safariRunningSince() -> Date? {
-    NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated }.compactMap(\.launchDate).min()
+    NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated }.compactMap(launchDate).min()
 }
 
 // SFSafariApplication.dispatchMessage, as one JSON string (userInfo.e). Never
@@ -72,13 +74,15 @@ struct SafariDispatch: ExtensionDispatch {
     // (`recoverNow`, every app of the marker still that launch). The recovery ran 0.1 s after the first message went,
     // the Safari exited 0.4 s later, and the message started a new one: the person's to Margin, never quit with it.
     // So a Safari of a gone Margin's marker counts as quitting, asked or not; this Margin's own marker only once asked.
+    // (Its launch read as `launchDate` reads it: the dockless Safari Margin starts had none from LaunchServices, so the
+    // first fix never matched it, the real Mac 2026-12-18 23:50:11.)
     static func quittingSafari() -> NSRunningApplication? {
         guard let url = lastMarker, let marker = HostMarker.read(url) else { return nil }
         let writer = NSRunningApplication(processIdentifier: marker.pid)
         let writerRuns = writer.map { !$0.isTerminated && $0.bundleIdentifier == Bundle.main.bundleIdentifier } ?? false
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated }
         guard let pid = quitting(marker, ownPid: getpid(), writerRuns: writerRuns,
-                                 running: running.map { ($0.processIdentifier, $0.launchDate?.timeIntervalSince1970) }) else { return nil }
+                                 running: running.map { ($0.processIdentifier, launchDate($0)?.timeIntervalSince1970) }) else { return nil }
         return running.first { $0.processIdentifier == pid }
     }
     // Which running Safari (its pid, its launch) the marker's Margin is quitting or the recovery will quit; nil: none.

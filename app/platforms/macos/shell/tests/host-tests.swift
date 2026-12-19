@@ -9021,6 +9021,28 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
         withExtendedLifetime(copy) {}
     }
     do {
+        // Margin's quit with the Safari it started a member of the single Space and its copy not linked (an install
+        // reloading the extension: "normal not asked of its copy (not linked)", its return refused, the real Mac 2026-12-18
+        // 23:50:03): that Safari is asked to quit all the same, never left running after Margin.
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        let hosted = open(e, .safariWindow(nil))
+        let sp = pid(w, "com.apple.Safari")
+        check("quit, Margin's Safari a member: (hosted in full screen, a member)",
+              hosted == .shown(HostTarget.safariWindow(nil).id, placed: true) && e.hosts[HostTarget.safariWindow(nil).id]?.direct != nil, "\(String(describing: hosted))")
+        copy.answersFullScreen = false
+        copy.exitWorks = false
+        let (lines, done) = listen()
+        hostRun { await e.quitAll() }
+        check("quit, Margin's Safari a member whose return was refused (its copy not linked): asked to quit all the same, once",
+              w.calls.filter { $0 == "terminate \(sp)" }.count == 1 && said(lines, "the Safari Margin started (pid \(sp)) asked to quit") == 1,
+              "\(w.calls.suffix(10)) \(lines.all.suffix(4))")
+        done()
+        withExtendedLifetime(copy) {}
+    }
+    do {
         // A Safari Margin started missing from LaunchServices' list when it's made ready again (the launch's preparation,
         // 2026-12-10 18:51:30: another asked for, refused, the preparation given up): the one Margin started used, never a
         // second launch.

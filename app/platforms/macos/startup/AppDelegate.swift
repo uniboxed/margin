@@ -108,7 +108,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // again): only with Option held (`showSetup`; scripts/make-xcode.sh names it in the storyboard).
         watching = atLogin || CommandLine.arguments.contains("--watch")
         let background = CommandLine.arguments.contains("--background") || atLogin
-        if background || Self.startedForLink() {
+        // (The build before this one quit for it with its window open: opened as it was, not in the background.)
+        let reopen = !atLogin && ReopenNote.take()
+        if reopen, !optionHeld {
+            watching = false // (no waiting for a browser: the person's window is open)
+            StartTrace.mark("reopened after an update: its window asked for")
+            _ = Self.startedForLink() // (its note read and removed: this start is the person's)
+            showMarginWindow()
+            Diagnostics.note("Margin.app started again after an update with its window open before: Margin's own window opened")
+        } else if background || Self.startedForLink() {
             startedInBackground = true
             NSApp.setActivationPolicy(.accessory)
             Diagnostics.note(atLogin ? "Margin.app opened at login: no set-up window" : background ? "Margin.app started with --background: no set-up window" : "Margin.app started for a link (the extension's note): no set-up window")
@@ -128,7 +136,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         signal(SIGTERM, SIG_IGN)
         terminating = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         // Not from inside the handler: quitting waits on the main queue (the goodbye sent).
-        terminating?.setEventHandler { RunLoop.main.perform { NSApp.terminate(nil) } }
+        terminating?.setEventHandler { [weak self] in
+            self?.signalled = true
+            RunLoop.main.perform { NSApp.terminate(nil) }
+        }
         terminating?.resume()
         // (The login item first: whether margin-helper is on decides whether this app waits for a browser at all.)
         addLoginItemOnce()
@@ -319,7 +330,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    private var signalled = false // a SIGTERM's quit: an installer's (scripts/app-swap.sh), or a newer Margin's endOthers
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // (Quitting for another build with Margin's window open: that build opens its window: ReopenNote.swift.)
+        if signalled || bundle?.quitting == true, shell.marginWindows?.controllers.isEmpty == false {
+            ReopenNote.leave()
+            Diagnostics.note("Margin.app quits for another build with its window open: the next start opens its window")
+        }
         let beat = QuitBeat.start()
         shell.stop {
             beat.stop()

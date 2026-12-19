@@ -1353,9 +1353,17 @@ final class HostEngine {
                         let pid = pid_t(truncating: n)
                         // A refused detach may be a sheet, changed owner or
                         // missing membership. The final sweep must honor it.
+                        // (Not the Safari Margin started, its windows all its copies' and nothing asked or of the person's
+                        // open in it: its window can be left in Margin's Space when its copy can't be asked to make it
+                        // normal (the link down as an install reloads the extension). Skipped, that Safari ran on after
+                        // Margin, its window in a full-screen Space of its own, the real Mac 2026-12-18 22:22, 23:30 and
+                        // 23:50: decisions/2026-12-18-install-reopens-margin.md.)
                         if self.groupOperations != nil && self.hosts.values.contains(where: {
                             $0.pid == pid && ($0.direct != nil || $0.directHome != nil)
-                        }) { continue }
+                        }) {
+                            guard self.safariOnlyCopies(pid) else { continue }
+                            Diagnostics.note("host: quit: the Safari Margin started (pid \(pid)) asked to quit, its window still in Margin's Space (its return refused)")
+                        }
                         if let app = self.launched[pid] { self.askQuit(pid, bundle: app.bundleId) }
                     }
                 default: break quitting // ("finish")
@@ -9285,6 +9293,16 @@ final class HostEngine {
         leftSafariWindows.removeAll { $0.pid == pid } // its windows went with it
         Diagnostics.note("host: \(entry.app.bundleId) (pid \(pid)) quit \(ms(since: entry.askedAt)) ms after its row's close asked it")
         saveMarker()
+    }
+
+    // The Safari Margin started (`launched`, that same launch), every host of it a copy's window with no question up, and
+    // nothing of the person's open in it: Margin's to quit at its quit, wherever its windows are.
+    private func safariOnlyCopies(_ pid: pid_t) -> Bool {
+        let mine = hosts.values.filter { $0.pid == pid }
+        guard let launch = launched[pid], launch.bundleId == options.safariBundle, launch.identifies(sys.app(pid: pid)),
+              !mine.isEmpty, mine.allSatisfy({ isSafari($0) && $0.launchedByMargin && !asking($0) }),
+              let first = mine.first, !safariOthersOpen(first) else { return false }
+        return true
     }
 
     // An app a row's close asked to quit, `quitWait` later: still that same launch running, it didn't quit: Margin's
