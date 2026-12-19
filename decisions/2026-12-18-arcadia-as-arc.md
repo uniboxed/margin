@@ -21,7 +21,7 @@ open, so read Cra's UI and bring Arcadia's look and feel to it, that is, to Arc'
 
 ## Decision
 
-- **The frame.** The page card sits 10 pt in from the window's top, right and bottom, Arc's (it was 8, Tirth's choice of 2026-11-25). Its corner stays Arc's 6 pt.
+- **The frame.** The page card sits 10 pt in from the window's right and bottom, Arc's (it was 8, Tirth's choice of 2026-11-25). Its top is 8 pt down, level with the top of the top row's buttons' hover square (Tirth's choice, the same day): those buttons moved half a point down to 8–40 pt (Arc's 7.5), so the window's buttons centre on 24 pt (Arc's 24) and the address pill stays at 46. Its corner stays Arc's 6 pt.
 - **The floating sidebar** (hidden, out over the page): Arc's own panel, 5 pt from the window's edges with a 12 pt corner. Before, it was in the card's frame with the card's corner (also Tirth's 2026-11-25 choice).
 - **Colours.**
   - The ground under the space's colour is a neutral grey: #f0f0f0 (it was #f1f0f3, faintly violet) and #2a2a2a in dark (it was #1c1c20, darker than Arc's material ever is). `ui/theme-grounds.ts` follows.
@@ -43,6 +43,8 @@ open, so read Cra's UI and bring Arcadia's look and feel to it, that is, to Arc'
   - The × fades its hover in over 100 ms.
   - The title's chevron turns in 120 ms.
   - Inactive spaces' icons are 20% colour at 45%.
+  - The list keeps Arc's 121 pt of room after its last row (Cra's `SidebarListHeight.spaceAfterLastRow`, asked for by Tirth): a list that fits with it doesn't scroll.
+  - Its scroller is macOS's overlay one at its small size (`scrollbar-width: thin`): a 4 pt knob 3 pt in from the sidebar's edge on the real Mac, Cra's `SidebarScroller` (Tirth found the regular one too wide). It hides when still, as Arc's, and is gone while a swipe between spaces moves the list (Arc's knob hides then instead of sliding along). Its colour stays macOS's: a custom scroller would take its width from the rows and never hide.
 - **The command bar:**
   - Its top is 168.5 pt above the window's middle at any height (it was 32.2% of the height, right at one height only).
   - Arc's neutral greys, no space colour in them.
@@ -64,7 +66,8 @@ open, so read Cra's UI and bring Arcadia's look and feel to it, that is, to Arc'
 ## Tests
 
 - `tests/theme/arcadia.test.ts` holds the new values:
-  - the card 10 pt in;
+  - the card 10 pt in at the right and bottom, its top at 8 pt, level with the top row's buttons;
+  - the list's 121 pt after its last row, its thin scroller, none during a swipe;
   - the floating sidebar 5 pt in at a 12 pt corner;
   - the command bar's top 168.5 pt above the middle;
   - the swipe copies' palette the root's.

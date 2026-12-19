@@ -307,7 +307,7 @@ for (const [name, engine] of ENGINES) {
         assert.ok(await page.evaluate(() => T.rtCount('.tab.asleep')) > 0, 'sleeping tabs are marked');
         assert.equal(await page.evaluate(() => T.rtCount('[m-action], m-for, m-if')), 0, 'no template syntax left');
         // Keep open: the page's card beside the 260 px sidebar, in the 8 px frame, its corners Arc's 6 px.
-        assert.deepEqual(await layout(), { left: 260, top: 10, right: 10, bottom: 10, radius: 6, width: 1280, height: 800, windowId: 1, mode: 'inpage' });
+        assert.deepEqual(await layout(), { left: 260, top: 8, right: 10, bottom: 10, radius: 6, width: 1280, height: 800, windowId: 1, mode: 'inpage' });
       });
 
       await t.test('the width is the theme\'s setting (160–500, step 10); hidden, the page sits in the frame or fills the window', async () => {
@@ -316,7 +316,7 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', settings: { themes: { 'arcadia': { sidebarWidth: 900 } } } }));
         assert.equal((await layout())!.left, 260, 'out of range: the default');
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', settings: { sidebarPinnedOpen: false } }));
-        assert.deepEqual(await layout(), { left: 10, top: 10, right: 10, bottom: 10, radius: 6, width: 1280, height: 800, windowId: 1, mode: 'inpage' }, 'the frame alone around the page');
+        assert.deepEqual(await layout(), { left: 10, top: 8, right: 10, bottom: 10, radius: 6, width: 1280, height: 800, windowId: 1, mode: 'inpage' }, 'the frame alone around the page');
         assert.equal(await page.evaluate(() => T.rtCount('.peek-zone')), 1);
         await page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, mode: 'inpage', settings: { sidebarPinnedOpen: false, frameWhenHidden: false } }));
         assert.deepEqual(await layout(), { left: 0, top: 0, right: 0, bottom: 0, radius: 0, width: 1280, height: 800, windowId: 1, mode: 'inpage' }, 'no frame: the whole window');
@@ -334,7 +334,7 @@ for (const [name, engine] of ENGINES) {
         await page.evaluate(() => T.rtSetUi({ sidebar: 'peek' }));
         await page.waitForFunction(() => document.querySelector('.margin-sidebar')!.getAnimations().length === 0);
         const panel = await page.evaluate(() => { const el = document.querySelector('.margin-sidebar')!; const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: innerHeight - r.bottom, radius: getComputedStyle(el).borderTopLeftRadius, corners: new Set(['borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomRightRadius', 'borderBottomLeftRadius'].map((k) => (getComputedStyle(el) as any)[k])).size }; });
-        assert.deepEqual([card.left, card.top, card.bottom, card.radius], [10, 10, 10, 6], 'the card in its frame');
+        assert.deepEqual([card.left, card.top, card.bottom, card.radius], [10, 8, 10, 6], 'the card in its frame');
         assert.deepEqual(panel, { left: 5, top: 5, bottom: 5, radius: '12px', corners: 1 }, 'Arc\'s panel: 5 pt in, its corner 12 pt');
         await page.evaluate(() => T.rtSetUi({ sidebar: null }));
       });
@@ -1097,9 +1097,9 @@ for (const [engineName, engine] of ENGINES) {
       };
 
       // (8 pt in and Arc's 6 pt corner, the sidebar out over the page's too: Tirth, 2026-11-25; Arc's inset is 10 pt.)
-      await t.test('the page card: Arc\'s 10 pt in, its 6 pt corner, one shadow and no hairline', async () => {
+      await t.test('the page card: Arc\'s 10 pt in (its top 8, level with the top row\'s buttons), its 6 pt corner, one shadow and no hairline', async () => {
         const card = (await rect('.card-edge'))!;
-        assert.deepEqual([card.top, 1280 - card.right, 800 - card.bottom], [10, 10, 10]);
+        assert.deepEqual([card.top, 1280 - card.right, 800 - card.bottom], [8, 10, 10], 'its top level with the top row\'s buttons');
         assert.equal(await ev(() => T.rtComputed('.card-edge', 'border-top-left-radius')), '6px');
         const shadow = await ev(() => T.rtComputed('.card-edge', 'box-shadow'));
         assert.match(shadow!, /^rgba\(0, 0, 0, 0\.25\) 0px 1px 7px( 0px)?$/, `Arc's one shadow (${shadow})`);
@@ -1107,9 +1107,10 @@ for (const [engineName, engine] of ENGINES) {
 
       await t.test('the sizes Arc measures: top buttons, the address pill, the title row, rows, folders, the bottom bar', async () => {
         const toggle = (await rect('.keep-open'))!;
-        assert.deepEqual([toggle.width, toggle.height, toggle.top], [32, 32, 7.5], 'the top bar\'s buttons: 32 pt, 7.5 pt down');
+        assert.deepEqual([toggle.width, toggle.height, toggle.top], [32, 32, 8], 'the top bar\'s buttons: 32 pt, 8 pt down');
+        assert.equal(toggle.top, (await rect('.card-edge'))!.top, 'the page card\'s top level with them');
         const controls = (await rect('.window-controls'))!;
-        assert.deepEqual([controls.left, controls.y], [12, 23.5], 'the window\'s buttons from 12 pt, centred on the bar');
+        assert.deepEqual([controls.left, controls.y], [12, 24], 'the window\'s buttons from 12 pt, centred on the bar (Arc\'s 24)');
         assert.equal(toggle.left, 77, 'the sidebar toggle at 77 pt, as Arc\'s');
         const pill = (await rect('.address'))!;
         assert.deepEqual([pill.left, pill.top, pill.height], [8, 46, 36], 'the address pill');

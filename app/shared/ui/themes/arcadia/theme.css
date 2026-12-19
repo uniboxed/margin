@@ -82,6 +82,9 @@
      6 pt (measured: docs/ARC-SIDEBAR.md "The window and the page card"; Arc's look throughout since 2026-12-18,
      decisions/2026-12-18-arcadia-as-arc.md). The sidebar out over the page is Arc's own panel (--float-*). */
   --frame-inset: 10px;
+  /* Its top level with the top row's buttons (their hover's top, 8 pt down; Tirth, 2026-12-18): the page card and the
+     sidebar's buttons start on one line. */
+  --frame-top: 8px;
   --frame-radius: 6px;
   --float-inset: 5px;
   --float-radius: 12px;
@@ -92,6 +95,7 @@
   --card-shift: round(calc((var(--library-width) - var(--width)) * var(--lib-p)), 1px);
   --card-left: calc(var(--width) + var(--card-shift));
   --card-inset: var(--frame-inset);
+  --card-top: var(--frame-top);
   --card-radius: var(--frame-radius);
   /* Arc's rows coming and going (Margin's row motion, ui/row-motion.ts ARC_ROWS: Arc's measured curves, a folder's
      rows out from under it). */
@@ -253,7 +257,7 @@
 /* Hidden: the page in the frame (10 pt all round), or, with the frame off,
    the whole window. The same on every page, the launcher's and Settings' too. */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: var(--frame-inset); --card-shift: 0px; }
-.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: 0px; --card-inset: 0px; --card-radius: 0px; }
+.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) { --card-left: 0px; --card-inset: 0px; --card-top: 0px; --card-radius: 0px; }
 
 /* ---- The frame and the page card ------------------------------------------- */
 
@@ -261,7 +265,7 @@
    itself stays clear (the page shows through). */
 .page, .card-edge, .launcher-slot, .page-loader {
   position: absolute;
-  top: var(--card-inset);
+  top: var(--card-top);
   right: var(--card-inset);
   bottom: var(--card-inset);
   left: var(--card-left);
@@ -423,7 +427,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    the ink sweeping along it every 1.12 s (its front across in the first third, its back in the second, linear). */
 .loader {
   position: absolute;
-  top: calc(3px - var(--card-inset));
+  top: calc(3px - var(--card-top));
   left: 50%;
   width: 130px;
   height: 4px;
@@ -556,8 +560,8 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
    toggle (Keep open / Auto-hide), and back, forward, reload by the page.
    It wraps and shows one line, so in a narrow sidebar the last buttons
    give way instead of squeezing. Arc's (measured): 32 pt buttons 2 pt apart,
-   7.5 pt from the window's top, the last 6 pt from the sidebar's edge. */
-.margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 32px; margin: 7.5px -2px 6.5px 0; overflow: hidden; }
+   8 pt from the window's top (the page card's top level with them), the last 6 pt from the sidebar's edge. */
+.margin-sidebar .top { flex: none; display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; height: 32px; margin: 8px -2px 6px 0; overflow: hidden; }
 /* Arc's buttons (Cra's reading of Arc 1.177): a 6 pt corner; the fill under the pointer fading in and out over 150 ms
    with a slow start; a press shrinks the fill (not the glyph) to 0.93, Back's arrow 1.5 pt back, Forward's on. */
 .margin-sidebar :is(.keep-open, .bar-button) {
@@ -709,8 +713,13 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .scroll-jump[hidden], .m-dragging .scroll-jump, .m-swipe-ghost .scroll-jump { display: none; }
 
 /* One list for the pinned area and the tabs; it scrolls under the top and
-   the bottom bar, never the page. The one place that rubber-bands. */
-.margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 5px var(--pad) 8px; overflow-y: auto; overscroll-behavior: contain; }
+   the bottom bar, never the page. The one place that rubber-bands. Arc's room after the last row, 121 pt (Cra's
+   SidebarListHeight.spaceAfterLastRow; Tirth, 2026-12-18): a list that fits with it doesn't scroll, a longer one
+   scrolls on past its last row by as much. Its scroller Arc's thin one (Cra's SidebarScroller: a 4 pt knob 3 pt in from
+   the sidebar's edge, an overlay that hides when still): macOS's own overlay scroller at its small size, at the
+   sidebar's edge, none while a swipe between spaces moves the list (Arc's knob hides for one, never sliding along). */
+.margin-sidebar .tabs-section { flex: 1; min-height: 0; margin: 0 calc(-1 * var(--pad)); padding: 5px var(--pad) 121px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.margin-sidebar:is(.m-swiping, .m-settling) .tabs-section, .margin-sidebar .m-swipe-ghost .tabs-section { scrollbar-width: none; }
 /* Arc's rows: 41 pt apart (a 36 pt fill, 5 pt between). */
 .margin-sidebar :is(.pins, .tabs) { display: flex; flex-direction: column; gap: 5px; }
 .margin-sidebar .pins { position: relative; }
@@ -2030,7 +2039,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
    words) at 80% under a wash of black from 20% to 40%, a hairline of black at 30% inside its edge, no shadow. */
 .toast-slot {
   position: fixed;
-  top: calc(var(--card-inset) + 8px);
+  top: calc(var(--card-top) + 8px);
   right: calc(var(--card-inset) + 9px);
   z-index: 60;
   pointer-events: none;

@@ -65,7 +65,7 @@ Part A is the study; Part B is the plan. Built on the branch (2026-11-25): steps
   grain image (the AX tree has an image named `grain` over the window). Margin draws the space's own colour and
   texture (M2.9), so the sidebar's colour is Margin's, not measured here.
 - **Followed in Arcadia** since 2026-12-18 (`decisions/2026-12-18-arcadia-as-arc.md`): the page card 10 pt in with its
-  6 pt corner, and the sidebar out over the page Arc's 5 pt / 12 pt panel below. (From 2026-11-25 until then, Tirth's
+  6 pt corner (its top 8 pt down, level with the top row's buttons, Tirth's choice), and the sidebar out over the page Arc's 5 pt / 12 pt panel below. (From 2026-11-25 until then, Tirth's
   choice: the card 8 pt in, the panel in the card's frame with its corners.)
 - **The sidebar out over the page (the peek)**: a floating panel 5 pt from the window's left, top and bottom, the
   sidebar's width; its corner about 12 pt (its inner contour fits a 23–24 px circle); a 1 pt rim just inside its edge,
