@@ -420,6 +420,78 @@ test('hostWindows, issue #124: every window of the profile and its tabs\' addres
   assert.ok(listed.every((w) => w.urls.every((u) => u.length <= 2048)), 'each cut at 2048 characters');
 });
 
+// (Its tags, windows and pins are memory only: lost when Safari starts this copy's background again, every tab with a
+// new id. A click on a page as it started (the real screen, 2026-12-19): the page it went to never said, the row and
+// address left on the page before, and the item's next show made its page again in a new tab.)
+test('hostTags: after its background started again, each item\'s tab found again from the app\'s word, never guessed; a page gone to then said', async () => {
+  const f = fakeTabs([
+    // Main (505): the item shown went to another page (its tab in front); another item's tab at its address; the
+    // person's own page; a pane (508); the card (509); the person's own window (600).
+    { id: 1, windowId: 505, url: 'https://walmart.example/', active: true },
+    { id: 2, windowId: 505, url: 'https://b.example/page#x', active: false },
+    { id: 3, windowId: 505, url: 'https://own.example/', active: false },
+    { id: 4, windowId: 508, url: 'https://c.example/', active: true },
+    { id: 5, windowId: 509, url: 'https://card.example/', active: true },
+    { id: 6, windowId: 600, url: 'https://a.example/', active: true },
+  ]);
+  const said: [number, Record<string, unknown>][] = [];
+  const sent: [number, unknown][] = [];
+  const api = { ...f.api, sendMessage: async (id: number, m: unknown) => { sent.push([id, m]); } };
+  const h = createHostedTabs(() => api, async (d) => d, (w, m) => { said.push([w, m]); return true; });
+  const answer = await h.retag({ windows: [
+    { windowId: 505, role: 'main', front: 't-aaaa', items: [{ itemId: 't-aaaa', url: 'https://a.example/', pinned: true }, { itemId: 't-bbbb', url: 'https://b.example/page' }, { itemId: 't-dddd', url: 'https://d.example/' }] },
+    { windowId: 508, role: 'pane', front: null, items: [{ itemId: 't-cccc', url: 'https://c.example' }] },
+    { windowId: 509, role: 'card', front: CARD_ITEM, items: [{ itemId: CARD_ITEM, url: 'https://card.example/' }, { itemId: 't-eeee', url: 'https://card.example/' }] },
+  ] });
+  assert.deepEqual([...h.tags()].sort(), [['peek-card', 5], ['t-aaaa', 1], ['t-bbbb', 2], ['t-cccc', 4]], 'the shown one by its window\'s front tab, the others by their address; d has none: none');
+  assert.deepEqual(answer.tags.map((t) => [t.itemId, t.tabId, t.url]), [['t-aaaa', 1, 'https://walmart.example/'], ['t-bbbb', 2, 'https://b.example/page#x'], ['t-cccc', 4, 'https://c.example/'], [CARD_ITEM, 5, 'https://card.example/']]);
+  assert.deepEqual(f.calls, [], 'nothing made, moved or closed');
+  assert.ok(h.isHosted(505) && h.isHosted(508) && h.isCard(509) && !h.isHosted(600), 'its windows the app\'s again; the person\'s never');
+  assert.ok(h.isPinned(1) && !h.isPinned(2), 'a pin\'s tab: its links open the card again');
+  assert.deepEqual(sent, [[1, { type: 'peekPinned', on: true }], [5, { type: 'cardWindow', on: true }]]);
+  // Its next load is said again (its row and address follow it), and the person's own tab never.
+  h.tabUpdated(1, { status: 'complete' }, { id: 1, windowId: 505, url: 'https://walmart.example/cart', title: 'Cart', status: 'complete' });
+  h.tabUpdated(3, { status: 'complete' }, { id: 3, windowId: 505, url: 'https://own.example/', title: 'Own', status: 'complete' });
+  assert.deepEqual(said, [[505, { type: 'visit', itemId: 't-aaaa', tabId: 1, url: 'https://walmart.example/cart', title: 'Cart', load: true }]]);
+  // Its next show takes the tab tagged, one Safari call (no page made again).
+  assert.deepEqual(await h.show({ windowId: 505, itemId: 't-aaaa', url: 'https://a.example/' }), { tabId: 1, created: false });
+  assert.deepEqual(f.calls, ['update 1 active']);
+});
+
+test('hostTags: a tag still kept is kept; the shown one\'s front tab never taken when it\'s another item\'s page, or several are at its address', async () => {
+  const f = fakeTabs([
+    { id: 1, windowId: 9, url: 'https://a.example/', active: true },
+    { id: 2, windowId: 9, url: 'https://b.example/', active: false },
+  ]);
+  const h = createHostedTabs(() => f.api);
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  assert.equal(h.tags().get('t-aaaa'), 1);
+  // (Kept: never moved to another tab at its address.)
+  f.tabs.set(3, { id: 3, windowId: 9, url: 'https://a.example/', active: false });
+  await h.retag({ windows: [{ windowId: 9, role: 'main', front: 't-aaaa', items: [{ itemId: 't-aaaa', url: 'https://a.example/' }] }] });
+  assert.equal(h.tags().get('t-aaaa'), 1);
+  // The front tab at another of its items' addresses: not the shown one's (b gets it by its address).
+  const g = fakeTabs([{ id: 1, windowId: 9, url: 'https://b.example/', active: true }]);
+  const h2 = createHostedTabs(() => g.api);
+  await h2.retag({ windows: [{ windowId: 9, role: 'main', front: 't-aaaa', items: [{ itemId: 't-aaaa', url: 'https://a.example/' }, { itemId: 't-bbbb', url: 'https://b.example/' }] }] });
+  assert.deepEqual([...h2.tags()], [['t-bbbb', 1]]);
+  // Two tabs at its address: none (never a guess), the front tab not taken either.
+  const k = fakeTabs([{ id: 1, windowId: 9, url: 'https://z.example/', active: true }, { id: 2, windowId: 9, url: 'https://a.example/', active: false }, { id: 3, windowId: 9, url: 'https://a.example/', active: false }]);
+  const h3 = createHostedTabs(() => k.api);
+  await h3.retag({ windows: [{ windowId: 9, role: 'main', front: 't-aaaa', items: [{ itemId: 't-aaaa', url: 'https://a.example/' }] }] });
+  assert.deepEqual([...h3.tags()], []);
+  // What isn't a window or an item: nothing; the card's item only in the card's window.
+  const n = await h3.retag({ windows: [{ windowId: 'x', items: [] }, { windowId: 9, role: 'main', front: CARD_ITEM, items: [{ itemId: CARD_ITEM, url: 'https://z.example/' }] }, null] });
+  assert.deepEqual(n, { tags: [] });
+  assert.equal(h3.isCard(9), false);
+  assert.deepEqual(await createHostedTabs(() => k.api).retag({}), { tags: [] });
+});
+
+test('hostTags is a request the app may make', async () => {
+  const { APP_REQUESTS } = await import('../extension/background/link.ts');
+  assert.ok(APP_REQUESTS.has('hostTags'));
+});
+
 test('hostMayClose: the item\'s tab asked as sleep would ask it (its window\'s close past the app\'s cap), the app\'s never-sleep list passed on; no tab: nothing to lose', async () => {
   const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const h = createHostedTabs(() => f.api);
@@ -551,6 +623,49 @@ test('opener fallback: one report per new tab even when its address arrives late
   h.forgetTarget(301);
   assert.equal(await h.targetAddress(301, 'https://gone.example/', windows), false);
   assert.deepEqual(pushed, [{ type: 'hostTabOpened', openerItemId: 't-aaaa', tabId: 300, url: 'https://new.example/', active: false, windowType: 'normal' }]);
+});
+
+// (Safari says no opener for a page's new tab (no `openerTabId`) and has no onCreatedNavigationTarget: a result link
+// that opens a new tab showed its page in Margin's page area while Margin's row and address stayed on the page before,
+// the real screen 2026-12-19. Its opener: the tab Margin last showed in that window.)
+test('opener fallback, Safari: a new tab with no opener in one of the app\'s windows is taken as opened from the tab Margin shows there', async () => {
+  const f = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }, { id: 7, windowId: 70, url: 'https://own.example/', active: true }]);
+  const pushed: [number, Record<string, unknown>][] = [];
+  const h = createHostedTabs(() => withMove(f), async (d) => d, (w, msg) => pushed.push([w, msg]));
+  const windows = { async get() { return { type: 'normal' }; } };
+  await h.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' }); // (tab 100)
+  await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' }); // (tab 101, the one shown now)
+  const tab = { id: 300, windowId: 9, url: '', active: true };
+  f.tabs.set(300, tab);
+  assert.equal(await h.createdTarget(tab, windows), false, 'no address yet');
+  assert.equal(await h.targetAddress(300, 'https://walmart.example/', windows), true);
+  assert.deepEqual(pushed, [[9, { type: 'hostTabOpened', openerItemId: 't-bbbb', tabId: 300, url: 'https://walmart.example/', active: true, windowType: 'normal' }]]);
+  // Its address known at once: said at once.
+  f.tabs.set(301, { id: 301, windowId: 9, url: 'https://c.example/', active: false });
+  assert.equal(await h.createdTarget({ id: 301, windowId: 9, url: 'https://c.example/', active: false }, windows), true);
+  assert.equal(pushed[1][1].openerItemId, 't-bbbb');
+  // Never: the person's own window, ⌘T's new-tab page, the card's window, a tab the copy makes for a show, a blank one
+  // left by a move.
+  f.tabs.set(302, { id: 302, windowId: 70, url: 'https://x.example/', active: true });
+  assert.equal(await h.createdTarget({ id: 302, windowId: 70, url: 'https://x.example/', active: true }, windows), false);
+  assert.equal(await h.createdTarget({ id: 303, windowId: 9, url: NEW_TAB, active: true }, windows), false);
+  const made: number[] = [];
+  const g = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
+  const api = { ...withMove(g), async create(p: { windowId: number, url: string, active: boolean }) {
+    const t = await g.api.create(p);
+    // (Safari's onCreated for the show's own tab, heard before its create is answered.)
+    made.push(t.id);
+    void h2.createdTarget({ ...t }, windows).then((said) => { if (said) made.push(-1); });
+    return t;
+  } };
+  const said2: unknown[] = [];
+  const h2 = createHostedTabs(() => api, async (d) => d, (_w, m) => said2.push(m));
+  await h2.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  await h2.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(made, [100, 101], 'a show\'s own tabs never said as a page\'s');
+  assert.deepEqual(said2.filter((m) => (m as { type: string }).type === 'hostTabOpened'), []);
+  assert.equal(pushed.length, 2);
 });
 
 test('a shared browser window takes only the reported new tab and keeps its page', async () => {

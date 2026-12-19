@@ -17,6 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{Value, json};
 
+use super::card::CARD_TAG;
 use super::hosting::HostTarget;
 use super::route::plain;
 use super::state::role_name;
@@ -186,6 +187,91 @@ impl Core {
         let p = p.to_string();
         self.exec.spawn(async move {
             c.relearn_safari_windows(&p).await;
+            c.retag_safari_items(&p).await;
         });
+    }
+
+    /// Profile `p`'s items' tabs tagged again by its copy (`hostTags`, background/hosted.ts `retag`), once its windows
+    /// are looked for after a new link: a copy whose background started again has lost its tags (memory only, every tab
+    /// with a new id), so a page an item's tab went to was never said (its row and address stayed on the page before,
+    /// the real screen 2026-12-19), its pin's links stopped opening the card, and its next show made the page again in a
+    /// new tab. Each of Margin's windows of `p` said with its items (`open` there) and the one it shows (the item a
+    /// Margin window or a layout shows there: one only, else none). The copy's answer: each tab id kept, and a page the
+    /// item shown went to meanwhile taken as a visit would be (visits.rs: its row and address, history).
+    pub(crate) async fn retag_safari_items(&self, p: &str) {
+        let stored: Vec<(Role, i64)> =
+            self.read(|s| s.safari_windows.iter().filter(|((q, _), _)| q == p).map(|((_, r), id)| (*r, *id)).collect());
+        if stored.is_empty() {
+            return;
+        }
+        let in_front: Vec<String> = self.read(|s| {
+            let mut v: Vec<String> = s.shown.values().cloned().collect();
+            for l in s.layouts.values() {
+                v.push(l.main.clone());
+                v.extend(l.extras.iter().map(|e| e.item.clone()));
+            }
+            v
+        });
+        let mut windows = Vec::new();
+        let mut fronts: BTreeMap<String, (String, i64)> = BTreeMap::new();
+        for (role, id) in &stored {
+            if *role == Role::Card {
+                let url = self.card_url(p).unwrap_or_default();
+                windows.push(json!({ "windowId": id, "role": "card", "front": CARD_TAG,
+                    "items": [{ "itemId": CARD_TAG, "url": url }] }));
+                continue;
+            }
+            let host = HostTarget::Safari(p.to_string(), *role).id();
+            let items: Vec<String> =
+                self.read(|s| s.open.iter().filter(|(_, o)| o.host == host).map(|(i, _)| i.clone()).collect());
+            let shown: BTreeSet<&String> = items.iter().filter(|i| in_front.contains(i)).collect();
+            let front = (shown.len() == 1).then(|| shown.into_iter().next().cloned()).flatten();
+            if let Some(f) = &front {
+                fronts.insert(f.clone(), (self.item_url(f).unwrap_or_default(), *id));
+            }
+            let list: Vec<Value> = items
+                .iter()
+                .map(|i| {
+                    json!({ "itemId": i, "url": self.item_url(i).unwrap_or_default(),
+                        "pinned": self.pinned_or_favorite(i) })
+                })
+                .collect();
+            let role = if *role == Role::Main { "main" } else { "pane" };
+            windows.push(json!({ "windowId": id, "role": role, "front": front, "items": list }));
+        }
+        let answer = self.ask_held(p, "hostTags", object(json!({ "windows": windows })), || true).await;
+        let Some(result) = answer.result else {
+            let why = answer.error.as_deref().unwrap_or("no answer");
+            self.note(format!("Safari tabs of {p}: not tagged again by its copy ({why})"));
+            return;
+        };
+        let tags = result.get("tags").and_then(Value::as_array).cloned().unwrap_or_default();
+        let mut found = 0;
+        for t in &tags {
+            let (Some(item), Some(tab)) = (t.get("itemId").and_then(Value::as_str), swift_int(t.get("tabId"))) else {
+                continue;
+            };
+            if item == CARD_TAG || self.open_item(item).is_none_or(|o| o.profile.as_deref() != Some(p)) {
+                continue;
+            }
+            found += 1;
+            self.edit(Field::SafariTabs, |s| s.safari_tabs.insert(item.to_string(), tab));
+            // (The page the item shown went to while its copy couldn't say it: taken as its visit would have been.)
+            let url = t.get("url").and_then(Value::as_str).unwrap_or("");
+            let Some((was, window)) = fronts.get(item) else { continue };
+            if t.get("status").and_then(Value::as_str) != Some("complete")
+                || page(url).is_none()
+                || page(url) == page(was)
+            {
+                continue;
+            }
+            self.note(format!("Safari tab of {item}: went to another page while its copy started again: taken"));
+            let title = t.get("title").and_then(Value::as_str).unwrap_or("");
+            let msg = object(json!({ "itemId": item, "tabId": tab, "url": url, "title": title, "load": true }));
+            self.visit("safari", p, Some(*window), &msg);
+        }
+        if found > 0 {
+            self.note(format!("Safari tabs of {p}: {found} tagged again by its copy"));
+        }
     }
 }

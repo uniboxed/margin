@@ -432,6 +432,11 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.windows();
   },
+  // …and what each of them holds, its tabs tagged again (its tags lost with the background: hosted.ts retag).
+  async hostTags(message: { windows?: unknown }, sender: BrowserMessageSender) {
+    if (!sender?.app) throw new Error('the app\'s request only');
+    return hostedTabs.retag(message);
+  },
   async hostPicture(message: { windowId?: number, itemId?: string, screenshot?: boolean, tabId?: number, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.picture(message);

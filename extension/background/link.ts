@@ -166,8 +166,9 @@ export const APP_REQUESTS = new Set([
   'userThemes',
   // Margin.app hosting this profile's window in its page area (background/hosted.ts): an item's tab shown, closed, muted, navigated, promoted from Peek.
   'hostShow', 'hostClose', 'hostMayClose', 'hostPicture', 'hostMute', 'hostNavigate', 'hostPromotePeek', 'hostAdoptTab',
-  // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows).
-  'hostWindows',
+  // …and its windows found again after this copy's background started again, Safari's new ids for them (hosted.ts windows),
+  // and its items' tabs tagged again there (hosted.ts retag).
+  'hostWindows', 'hostTags',
   // The preview card (background/peek.ts, hosted.ts): the app's answer to a page's click, the card's page closed.
   'peekAnswer', 'hostCardClose',
   // A link from another app in a quick window (background/quick.ts, margin-core session/quick.rs).

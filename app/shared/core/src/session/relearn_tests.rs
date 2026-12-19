@@ -241,3 +241,108 @@ fn a_split_whose_windows_ids_went_stale_finds_them_by_their_pages_and_shows_both
         s.done()
     );
 }
+
+/// The copy's tags lost with its background (memory only, every tab with a new id): once its windows are looked for,
+/// each of Margin's windows said with its items and the one it shows (`hostTags`), each tab id it answers kept, and the
+/// page the item shown went to meanwhile taken as its visit (its row and address follow it: the real screen,
+/// 2026-12-19, a click on a page as its copy started again left the row on the page before).
+#[test]
+fn a_copy_linked_again_tags_its_items_tabs_again_and_a_page_gone_to_meanwhile_is_taken() {
+    let (s, world, lib) = session();
+    // (In a space, as a row is; the library's ids.)
+    lib.put("spaces", "sp", json!({ "name": "Home", "emoji": "", "color": "", "order": 0 }));
+    two_windows(&s, &world, &lib);
+    let web = json!({ "kind": "web", "browser": "safari", "profile": "p" });
+    item(&lib, "t-a", json!({ "url": "https://t.example/a", "title": "T", "spaceId": "sp", "target": web }));
+    super::set(&s, json!({ "open": { "put": [["t-a", "safari:p", "p"]] }, "shown": { "put": [[1, "t-a"]] } }));
+    let mut asked: Vec<Value> = Vec::new();
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    let seen = pump(&s, &world, out, &mut |c| {
+        if let Some(v) = listed(c) {
+            return v;
+        }
+        match c {
+            Command::Ask { kind, payload, .. } if kind == "hostTags" => {
+                asked.push(Value::Object(payload.clone()));
+                json!({ "result": { "tags": [
+                    { "itemId": "t-a", "tabId": 41, "url": "https://walmart.example/", "title": "Walmart", "status": "complete" },
+                    { "itemId": "a", "tabId": 40, "url": "https://elsewhere.example/", "title": "E", "status": "complete" },
+                    { "itemId": "b", "tabId": 42, "url": "https://b.example/", "title": "B", "status": "complete" },
+                    { "itemId": "someone-elses", "tabId": 43, "url": "https://x.example/", "title": "X", "status": "complete" },
+                ] } })
+            }
+            c => usual(c),
+        }
+    });
+    let k = kinds(&seen);
+    let at = |name: &str| k.iter().position(|x| x == name);
+    assert!(at("ask hostWindows") < at("ask hostTags") && at("ask hostTags").is_some(), "after its windows: {k:?}");
+    let windows = asked[0]["windows"].as_array().cloned().unwrap_or_default();
+    let main = windows.iter().find(|w| w["windowId"] == json!(505)).expect("main, by its new id");
+    assert_eq!(main["role"], json!("main"));
+    assert_eq!(main["front"], json!("t-a"), "the item it shows");
+    assert_eq!(
+        main["items"],
+        json!([{ "itemId": "a", "url": "https://a.example/one#top", "pinned": false },
+               { "itemId": "t-a", "url": "https://t.example/a", "pinned": false }])
+    );
+    let pane = windows.iter().find(|w| w["windowId"] == json!(508)).expect("pane1");
+    assert_eq!((pane["role"].clone(), pane["front"].clone()), (json!("pane"), Value::Null), "none shown there");
+    let tabs = |i: &str| s.core().read(|x| x.safari_tabs.get(i).copied());
+    // (b's too, before its pane's window, which no split needs, is let go: its item closed with it.)
+    assert_eq!((tabs("t-a"), tabs("a"), tabs("someone-elses")), (Some(41), Some(40), None));
+    assert!(s.done().iter().any(|l| l == "Safari tabs of p: 3 tagged again by its copy"), "{:?}", s.done());
+    let field = |i: &str, k: &str| lib.lib.item("tabs", i).and_then(|v| v.get(k).cloned());
+    assert_eq!(
+        (field("t-a", "url"), field("t-a", "title")),
+        (Some(json!("https://walmart.example/")), Some(json!("Walmart")))
+    );
+    assert!(
+        s.done().iter().any(|l| l == "Safari tab of t-a: went to another page while its copy started again: taken")
+    );
+    // (An item not shown: its page never taken from its tag, whatever it says.)
+    assert!(!s.done().iter().any(|l| l.starts_with("Safari tab of a:")), "{:?}", s.done());
+    assert_eq!(field("a", "url"), Some(json!("https://a.example/one#top")));
+}
+
+#[test]
+fn a_page_still_loading_or_the_same_page_is_never_taken_and_a_copy_without_hosttags_changes_nothing() {
+    for (status, url) in [("loading", "https://walmart.example/"), ("complete", "https://a.example/one")] {
+        let (s, world, lib) = session();
+        two_windows(&s, &world, &lib);
+        super::set(&s, json!({ "shown": { "put": [[1, "a"]] } }));
+        let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+        pump(&s, &world, out, &mut |c| {
+            if let Some(v) = listed(c) {
+                return v;
+            }
+            match c {
+                Command::Ask { kind, .. } if kind == "hostTags" => json!({ "result": { "tags": [
+                    { "itemId": "a", "tabId": 41, "url": url, "title": "T", "status": status }] } }),
+                c => usual(c),
+            }
+        });
+        assert_eq!(s.core().read(|x| x.safari_tabs.get("a").copied()), Some(41), "{status}");
+        assert_eq!(
+            lib.lib.item("tabs", "a").and_then(|v| v.get("url").cloned()),
+            Some(json!("https://a.example/one#top"))
+        );
+        assert!(!s.done().iter().any(|l| l.contains("went to another page")), "{status}");
+    }
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| {
+        if let Some(v) = listed(c) {
+            return v;
+        }
+        match c {
+            Command::Ask { kind, .. } if kind == "hostTags" => {
+                json!({ "error": "not a request Margin's UI makes: hostTags" })
+            }
+            c => usual(c),
+        }
+    });
+    assert!(s.done().iter().any(|l| l.starts_with("Safari tabs of p: not tagged again by its copy")), "{:?}", s.done());
+    assert!(s.core().read(|x| x.safari_tabs.is_empty()));
+}

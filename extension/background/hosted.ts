@@ -112,6 +112,11 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
   const byItem = new Map<string, number>();
   // Browsers without onCreatedNavigationTarget may supply only an opener until the first URL change.
   const pendingTargets = new Map<number, number>();
+  // Safari says no opener for a page's new tab (no `openerTabId`, no onCreatedNavigationTarget): the tab Margin last
+  // showed in each of its windows (a show's, a retag's), taken as the opener of a page's new tab there; and the windows
+  // a show is under way in, whose new tabs are the show's own, never a page's.
+  const frontIn = new Map<number, number>();
+  const showing = new Map<number, number>();
   // A shared host may take only the tab we reported, while it is still where it opened.
   const targets = new Map<number, { source: number, from: number, to: number }>();
   const cards = new Set<number>(); // the card windows (one per copy: its profile's)
@@ -272,6 +277,16 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     }
     return tab?.id == null ? null : tab;
   }
+  // A new tab's opener when the browser says none (Safari): in one of the app's windows (an item shown there; never
+  // the card's, a popup, one the person's), not a show's own tab or a blank one left by a move, nor a new-tab page
+  // (⌘T, handed back: handlers.ts), the tab Margin last showed there while it's still an item's. Else none.
+  function openerIn(tab: Tab, url: string | undefined) {
+    const win = tab.windowId;
+    if (tab.id == null || win == null || !shownIn.has(win) || cards.has(win) || popups.has(win)) return undefined;
+    if (showing.has(win) || blanking.has(win) || (url && isNewTabPage(url))) return undefined;
+    const front = frontIn.get(win);
+    return front != null && front !== tab.id && tagged(front) ? front : undefined;
+  }
 
   return {
     /** A new window made around an item's tab open in another of Margin's windows (a split's pane window, docs/
@@ -317,9 +332,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       return title ? { win, title } : { win };
     },
     async createdTarget(tab: Tab & { openerTabId?: number }, windows: { get(id: number): Promise<{ type?: string }> }) {
-      const sourceTabId = tab.openerTabId;
-      if (tab.id == null || sourceTabId == null || !tagged(sourceTabId) || cards.has(tab.windowId ?? -1)) return false;
       const url = tab.pendingUrl || tab.url;
+      const sourceTabId = tab.openerTabId ?? openerIn(tab, url);
+      if (tab.id == null || sourceTabId == null || !tagged(sourceTabId) || cards.has(tab.windowId ?? -1)) return false;
       if (!url || url === 'about:blank') {
         pendingTargets.set(tab.id, sourceTabId);
         return false;
@@ -508,7 +523,20 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       const color = colors.get(out.tabId);
       return color ? { ...out, color } : out;
     },
+    /** An item's tab shown in `win` (`showInNow`), the window's new tabs meanwhile its own (`openerIn`), its tab then the
+     * one a page's new tab there is taken as opened from. */
     async showIn(win: number, itemId: string, url: string, tabsNow = tabs) {
+      showing.set(win, (showing.get(win) ?? 0) + 1);
+      try {
+        const out = await this.showInNow(win, itemId, url, tabsNow);
+        frontIn.set(win, out.tabId);
+        return out;
+      } finally {
+        const n = (showing.get(win) ?? 1) - 1;
+        if (n > 0) showing.set(win, n); else showing.delete(win);
+      }
+    },
+    async showInNow(win: number, itemId: string, url: string, tabsNow = tabs) {
       // The item's tab where this copy last showed it, in this window (a split's pane, main, switched back to): brought
       // to the front with one Safari call (Safari's calls are most of a show's time, each slower with Safari behind
       // Margin: issue #43). Taken only if Safari's answer has that tab in this window; else, or gone, found as below.
@@ -591,6 +619,62 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         if (urls.length < TABS_LISTED && url) urls.push(url.slice(0, URL_LISTED));
       }
       return { windows: [...by].map(([windowId, urls]) => ({ windowId, urls })) };
+    },
+    /** Margin.app's word of what each of its windows of this profile holds (`hostTags`), once it has found them again
+     * after this copy's background started again: its tags, its windows and its pins are gone then (memory only, every
+     * tab with a new id), so a page an item's tab went to was never said (`visit`: its row and address stayed on the
+     * page before, the real screen 2026-12-19), its pin's links stopped opening the card, and its next show made the
+     * item's page again in a new tab. Each window kept as one the app hosts (the card's as the card's), and each item's
+     * tab found again there, never guessed:
+     * - a tag still kept, its tab still open: kept;
+     * - the item it shows (`front`): the one untagged tab of its window at its address, else its window's tab in front
+     *   (the page it went to), only when no other item of that window is at that tab's address;
+     * - each other item: the one untagged tab of its window at its address.
+     * A pin's tab said to its page again (`peekPinned`), the card's (`cardWindow`). Answers each item's tab found and
+     * its page now (`tags`), for the app to take a page gone to meanwhile; nothing made, moved or closed. */
+    async retag({ windows }: { windows?: unknown }) {
+      const list = Array.isArray(windows) ? windows.slice(0, WINDOWS_LISTED) : [];
+      const out: { itemId: string, tabId: number, url: string, title: string, status: string }[] = [];
+      for (const w of list as { windowId?: unknown, role?: unknown, front?: unknown, items?: unknown }[]) {
+        if (!Number.isInteger(w?.windowId) || !Array.isArray(w.items)) continue;
+        const win = w.windowId as number;
+        const card = w.role === 'card';
+        const items = (w.items as { itemId?: unknown, url?: unknown, pinned?: unknown }[])
+          .filter((i) => typeof i?.itemId === 'string' && ITEM.test(i.itemId) && (i.itemId === CARD_ITEM) === card)
+          .slice(0, TABS_LISTED)
+          .map((i) => ({ itemId: i.itemId as string, address: typeof i.url === 'string' && SHOWN.test(i.url) && i.url.length <= 8192 ? plain(i.url) : null, pinned: i.pinned === true }));
+        const there = await tabs().query({ windowId: win }).catch(() => null);
+        if (!there) continue;
+        if (card) cards.add(win); else shownIn.add(win);
+        const front = typeof w.front === 'string' ? w.front : null;
+        const at = (address: string | null) => (t: Tab) => address != null && t.id != null && !tagged(t.id) && plain(t.url || t.pendingUrl) === address;
+        // (The item it shows first: its tab is the one most likely to have gone to another page.)
+        for (const i of [...items].sort((a, b) => Number(b.itemId === front) - Number(a.itemId === front))) {
+          let tab: Tab | null = await own(i.itemId, null);
+          if (!tab) {
+            const same = there.filter(at(i.address));
+            tab = same.length === 1 ? same[0] : null;
+            if (!tab && i.itemId === front && same.length === 0) {
+              const shown = there.find((t) => t.active && t.id != null && !tagged(t.id));
+              const others = new Set(items.filter((o) => o.itemId !== i.itemId).map((o) => o.address));
+              if (shown && !others.has(plain(shown.url || shown.pendingUrl))) tab = shown;
+            }
+            if (tab?.id == null) continue;
+            byItem.set(i.itemId, tab.id);
+            placed.set(i.itemId, { tabId: tab.id, windowId: tab.windowId ?? win });
+          }
+          if (tab.id == null) continue;
+          if (i.itemId === front && (tab.windowId ?? win) === win) frontIn.set(win, tab.id);
+          if (card) tellPage(tab.id, true);
+          else if (i.pinned !== pinnedTabs.has(tab.id)) {
+            if (i.pinned) pinnedTabs.add(tab.id); else pinnedTabs.delete(tab.id);
+            tellPinned(tab.id, i.pinned);
+          }
+          const t = tab as Tab & { title?: string, status?: string };
+          out.push({ itemId: i.itemId, tabId: tab.id, url: String(t.url || t.pendingUrl || '').slice(0, 8192), title: String(t.title ?? '').slice(0, 300), status: String(t.status ?? '') });
+        }
+      }
+      return { tags: out };
     },
     async picture({ windowId, itemId, screenshot, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, tabId?: number, url?: string }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');
@@ -847,7 +931,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     hostedItemTab,
     /** A window closed: not the card's any more. */
     windowRemoved(windowId: number) {
-      cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId);
+      cards.delete(windowId); shownIn.delete(windowId); made.delete(windowId); popups.delete(windowId); frontIn.delete(windowId);
       for (const [item, p] of placed) if (p.windowId === windowId) placed.delete(item);
     },
     /** A tab attached to a window (tabs.onAttached: a move, this copy's or not): where it is now, for an item's next show. */
