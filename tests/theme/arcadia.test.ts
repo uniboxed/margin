@@ -1076,7 +1076,7 @@ for (const [name, engine] of ENGINES) {
 // Arcadia as Arc's sidebar (M2.10, docs/ARC-SIDEBAR.md: every number below was measured in Arc 1.174.2), in WebKit
 // and Chromium through the runtime: the page card (8 pt in, Arc's 6 pt corner, its one shadow, no hairline); the
 // sidebar's sizes (32 pt top buttons, the 36 pt address pill and title row, rows 41 pt apart with 36 pt fills, a
-// folder's 22 × 16 glyph and its pins 16 pt in, titles 35 pt into their row, the 50 pt bottom bar under its edge);
+// folder's 22 × 16 glyph and its pins 16 pt in, titles 35 pt into their row, the 48 pt bottom bar under its edge, its buttons level with the card's bottom);
 // a row's hover (black at 5%, at once); what shows only under the pointer (the space's chevron and •••, the address
 // pill's tools, "↓ Clear" while the pointer is anywhere in the sidebar); the inert controls doing nothing; and the
 // space's ••• opening the space's own menu under it.
@@ -1112,6 +1112,11 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual([card.top, 1280 - card.right, 800 - card.bottom], [8, 8, 8], 'its top level with the top row\'s buttons, its right and bottom as much');
         const rows = await ev(() => Math.max(...[...document.querySelectorAll('.margin-sidebar .tab')].map((el) => el.getBoundingClientRect().right)));
         assert.equal(card.left - rows!, 8, `the same 8 pt between the sidebar's rows and the card (${card.left - rows!})`);
+        // The page-load line: centred in the strip above the card (as far from the window's top as from the card's),
+        // and over the card's middle.
+        const line = (await rect('.loader'))!;
+        assert.deepEqual([line.top, card.top - line.bottom, line.height], [2, 2, 4], `the load line centred in the top strip (${line.top}–${line.bottom})`);
+        assert.ok(Math.abs((line.left + line.right) / 2 - (card.left + card.right) / 2) < 0.5, 'over the card\'s middle');
         assert.equal(await ev(() => T.rtComputed('.card-edge', 'border-top-left-radius')), '6px');
         const shadow = await ev(() => T.rtComputed('.card-edge', 'box-shadow'));
         assert.match(shadow!, /^rgba\(0, 0, 0, 0\.25\) 0px 1px 7px( 0px)?$/, `Arc's one shadow (${shadow})`);
@@ -1142,7 +1147,8 @@ for (const [engineName, engine] of ENGINES) {
         assert.deepEqual(rows.slice(1).map((y, i) => y - rows[i]), [41, 41, 41, 41, 41], 'rows 41 pt apart');
         assert.equal(await ev(() => T.rtComputed('.margin-sidebar .pin .title', 'font-size')), '13.5px');
         const bar = (await rect('.bar'))!, archive = (await rect('.bar .archive'))!, add = (await rect('.bar .add'))!;
-        assert.deepEqual([bar.height, archive.left, archive.width, bar.right - add.right, add.width], [50, 8, 32, 8, 32], 'the bottom bar');
+        assert.deepEqual([bar.height, archive.left, archive.width, bar.right - add.right, add.width], [48, 8, 32, 8, 32], 'the bottom bar');
+        assert.equal(add.bottom, (await rect('.card-edge'))!.bottom, 'its buttons level with the page card\'s bottom');
         assert.match((await ev(() => T.rtComputed('.bar', 'box-shadow')))!, /rgba\(0, 0, 0, 0\.05\) 0px -1px 0px/, 'its edge');
       });
 

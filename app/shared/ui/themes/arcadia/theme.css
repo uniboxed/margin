@@ -422,13 +422,13 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 @keyframes arcadia-breathe { to { opacity: 0.45; } }
 
 /* Page-load indicator, Arc's (Cra's measurements of Arc: LoadingIndicator, LoadingIndicatorPlacement): a 48 × 4 pill
-   centred over the page card, 3 pt from the window's top (in the frame's top strip; at the top of the page with no
-   frame), the ink at 76%. While a page loads it breathes: in over 0.7 s, out by 1.35 s, nothing until 1.6 s, each step
+   centred over the page card, and centred in the frame's top strip, between the window's top and the card's (Tirth,
+   2026-12-18; Arc's is 3 pt from the window's top); 3 pt down the page with no frame. The ink at 76%. While a page loads it breathes: in over 0.7 s, out by 1.35 s, nothing until 1.6 s, each step
    eased. Past 3 s, a longer load: the pill opens (scaled out from its own width) to a 130 pt track of the ink at 18% (0.35 s, ease-out), a stroke of
    the ink sweeping along it every 1.12 s (its front across in the first third, its back in the second, linear). */
 .loader {
   position: absolute;
-  top: calc(3px - var(--card-top));
+  top: calc((var(--card-top) - 4px) / 2 - var(--card-top));
   left: 50%;
   width: 130px;
   height: 4px;
@@ -438,6 +438,7 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
   pointer-events: none;
   transition: opacity 200ms var(--ease), visibility 0s linear 200ms;
 }
+.arcadia:not(.framed):is([data-sidebar="hidden"], [data-sidebar="peek"]) .loader { top: 3px; }
 .arcadia.loading .loader { opacity: 1; visibility: visible; transition: opacity 200ms var(--ease); }
 .loader-bar, .loader::before, .loader::after { position: absolute; inset: 0; border-radius: 2px; }
 .loader-bar { left: 41px; right: 41px; background: color-mix(in srgb, var(--ink) 76%, transparent); opacity: 0; }
@@ -933,16 +934,18 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 .arcadia.m-drag-tab .margin-sidebar .pins:not(.has) .drop-hint { display: block; line-height: 33px; text-align: center; color: var(--muted); font-size: 13px; }
 
 /* The bottom bar: archive at the left, the spaces in the middle (the
-   current one strong, the others faded), "+" at the right. Arc's (measured):
-   50 pt tall under a 1 pt edge across the sidebar, its buttons 32 pt, 8 pt
-   from the sidebar's sides. */
+   current one strong, the others faded), "+" at the right, under a 1 pt edge
+   across the sidebar, its buttons 32 pt, 8 pt from the sidebar's sides. 48 pt
+   tall, not Arc's 50: its buttons 8 pt from the window's bottom, level with
+   the page card's bottom as the top row is with its top
+   (decisions/2026-12-18-bottom-bar-even-frame.md). */
 .margin-sidebar .bar {
   flex: none;
   display: grid;
   grid-template-columns: 32px minmax(0, 1fr) 32px;
   column-gap: 1px;
   align-items: center;
-  height: 50px;
+  height: 48px;
   margin: 0 calc(-1 * var(--pad));
   padding: 0 var(--pad);
   box-shadow: 0 -1px 0 var(--bar-rule);
