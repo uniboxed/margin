@@ -23,6 +23,8 @@
 //   Margin window (the app's `elsewhere`), asked just before the window leaves. Only while the item's tab is the one in
 //   front there (else it'd be of something else). JPEG, at most PICTURE.width px wide. Answers `{ data }` (a data
 //   URL, or null). Never kept here, never logged, never stored: the app keeps it in memory while the card shows.
+//   `whole: true`: at the size Safari draws it (not made smaller), PICTURE.wholeQuality, for the app's screen cover over
+//   a new window's ask (the page held as it is under it, a moment: MarginWindows `coverPage`).
 //
 // The tags (item → tab) are this copy's memory only: a copy restarted finds an item's tab again by its address.
 // Nothing here touches the copy's own spaces: its usual tab tracking goes on as for any tab.
@@ -79,7 +81,7 @@ function timedTabs(api: HostedTabsApi, steps: string[]): HostedTabsApi {
   };
 }
 
-export const PICTURE = { width: 1600, quality: 60 } as const;
+export const PICTURE = { width: 1600, quality: 60, wholeQuality: 80 } as const;
 // What `windows` lists at most (a profile has a few windows of Margin's; the person's own are listed too, never used).
 const WINDOWS_LISTED = 50;
 const TABS_LISTED = 200;
@@ -676,7 +678,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       }
       return { tags: out };
     },
-    async picture({ windowId, itemId, screenshot, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, tabId?: number, url?: string }) {
+    async picture({ windowId, itemId, screenshot, whole, tabId, url }: { windowId?: unknown, itemId?: unknown, screenshot?: boolean, whole?: boolean, tabId?: number, url?: string }) {
       if (!Number.isInteger(windowId)) throw new Error('no window');
       if (typeof itemId !== 'string' || !ITEM.test(itemId)) throw new Error('no item');
       const capture = tabs().captureVisibleTab;
@@ -686,8 +688,9 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       // A user-requested copy keeps the visible viewport at native resolution. Never guess a tab
       // by URL. If it moved, navigated or lost focus during capture, discard the image.
       if (screenshot && (tab.id !== tabId || !url || !/^https?:\/\//i.test(url) || tab.url !== url || tab.pendingUrl)) return { data: null };
-      const shot = await capture.call(tabs(), windowId as number, { format: 'jpeg', quality: screenshot ? 95 : PICTURE.quality }).catch(() => null);
+      const shot = await capture.call(tabs(), windowId as number, { format: 'jpeg', quality: screenshot ? 95 : whole === true ? PICTURE.wholeQuality : PICTURE.quality }).catch(() => null);
       if (typeof shot !== 'string' || !PICTURE_URL.test(shot)) return { data: null };
+      if (!screenshot && whole === true) return { data: shot };
       if (screenshot) {
         const after = await own(itemId, null);
         return after?.active && after.windowId === windowId && after.id === tabId && after.url === url && !after.pendingUrl && shot.length <= 16 * 1024 * 1024

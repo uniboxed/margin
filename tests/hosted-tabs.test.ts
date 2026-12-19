@@ -207,6 +207,12 @@ test('hostPicture: the item\'s page while its tab is in front, made smaller; not
   assert.deepEqual(await h.picture({ windowId: 9, itemId: 't-aaaa' }), { data: 'data:image/jpeg;base64,QUJDsmall' });
   assert.deepEqual(shots, [9]);
   assert.deepEqual(shrunk, [[1600, 0.6]]);
+  // `whole`: the screen cover's, at the size Safari draws it (never made smaller), its own quality.
+  const qualities: number[] = [];
+  const whole = createHostedTabs(() => ({ ...f.api, async captureVisibleTab(_w: number, o: { quality: number }) { qualities.push(o.quality); return 'data:image/jpeg;base64,QUJD'; } }), async () => { throw new Error('not made smaller'); });
+  await whole.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
+  assert.deepEqual(await whole.picture({ windowId: 9, itemId: 't-aaaa', whole: true }), { data: 'data:image/jpeg;base64,QUJD' });
+  assert.deepEqual(qualities, [80]);
   // Another item in front: the first one's picture would be of it.
   await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
   assert.deepEqual(await h.picture({ windowId: 9, itemId: 't-aaaa' }), { data: null });

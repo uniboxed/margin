@@ -437,7 +437,7 @@ export const handlers = {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.retag(message);
   },
-  async hostPicture(message: { windowId?: number, itemId?: string, screenshot?: boolean, tabId?: number, url?: string }, sender: BrowserMessageSender) {
+  async hostPicture(message: { windowId?: number, itemId?: string, screenshot?: boolean, whole?: boolean, tabId?: number, url?: string }, sender: BrowserMessageSender) {
     if (!sender?.app) throw new Error('the app\'s request only');
     return hostedTabs.picture(message);
   },
