@@ -1736,6 +1736,8 @@ final class FakeSafariCopy {
     var fullScreenWorks = true // Safari's window goes full screen when asked
     var exitWorks = true // …and out of it when asked (false: the copy answers, Safari's window stays as it is)
     var ignoresEntries = 0 // this many asks into full screen answered and not done (Safari mid-change), then done
+    var ignoresExits = 0 // this many asks out of full screen answered and not done (Safari still on its way in), then done
+    var opensFullScreen = false // Safari opens the window it's asked for in full screen, in a Space of its own (its main window full screen: the real Mac 2026-12-19)
     var busyAsks = 0 // this many asks not taken by the copy (busy with another call for the window), then taken
     var answersAfter = 0.0 // its asks into full screen read this late (Safari's extension slow under load), then done
     var closes = true // the copy closes a window when asked
@@ -1768,6 +1770,7 @@ final class FakeSafariCopy {
             world.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [opensIn ?? FakeHostWorld.desktop], frame: windowFrame ?? bounds)
             world.apps[pid]?.windows.append(n)
             windowOf[id] = n
+            if opensFullScreen { world.applyFullScreen(pid: pid, window: n, true) }
         }
         return HostSafariWindow(id: id, bounds: bounds)
     }
@@ -1789,6 +1792,7 @@ final class FakeSafariCopy {
         guard answersFullScreen, let n = windowOf[id], let p = world.wins[n]?.pid else { return false }
         if busyAsks > 0 { busyAsks -= 1; return false }
         if on, ignoresEntries > 0 { ignoresEntries -= 1; return true }
+        if !on, ignoresExits > 0 { ignoresExits -= 1; return true }
         if on ? fullScreenWorks : exitWorks { world.applyFullScreen(pid: p, window: n, on) }
         return true
     }
@@ -9040,6 +9044,51 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
               w.calls.filter { $0 == "terminate \(sp)" }.count == 1 && said(lines, "the Safari Margin started (pid \(sp)) asked to quit") == 1,
               "\(w.calls.suffix(10)) \(lines.all.suffix(4))")
         done()
+        withExtendedLifetime(copy) {}
+    }
+    do {
+        // The preview card with Safari's main window a member: Safari opens the card's window in full screen, in a Space
+        // of its own (as it does any new window while its main one is full screen), and the copy's ask out comes while it's
+        // still on its way in and does nothing. Asked again by Accessibility, it's out, and the card is shown in window
+        // mode in Margin's Space (every card failed, the real Mac 2026-12-19 00:00:20 and 00:06:57).
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        let main = HostTarget.safariWindow(nil), peek = HostTarget.safariWindow(nil, .card)
+        let hosted = open(e, main)
+        check("card from a member: (main hosted in full screen, a member)", hosted == .shown(main.id, placed: true) && e.hosts[main.id]?.direct != nil, "\(String(describing: hosted))")
+        copy.opensFullScreen = true
+        copy.ignoresExits = 1
+        // (Minimized, a window isn't listed by the window server at all on 27.3: its owner reads as none.)
+        w.ownerRead = { [unowned w] n, pid in n > 0 && w.wins[n]?.minimized == true ? nil : pid }
+        let (lines, done) = listen()
+        let card = CGRect(x: 374, y: 106, width: 1032, height: 803)
+        let r = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [HostExtra(target: peek, role: .card, rect: card)], focused: peek.id,
+                                            in: placed(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        let n = e.hosts[peek.id]?.window ?? 0
+        let shownCard: Bool = { if case .shown? = r[peek.id] { return true }; return false }()
+        check("card from a member: opened in its own full-screen Space, the copy's ask out not taken, asked again by Accessibility: shown in window mode in Margin's Space",
+              shownCard && n > 0 && w.spaces(window: n) == [FakeHostWorld.marginSpace] && w.wins[n]?.fullScreen == false && e.hosts[peek.id]?.mode == .window
+              && copy.fullScreens.contains { $0.hasSuffix(" off") } && w.calls.contains("fullScreen false \(n)")
+              && said(lines, "at ask 2") == 1 && said(lines, "placement declined") == 0 && e.hosts[main.id]?.direct != nil,
+              "\(r) \(String(describing: w.spaces(window: n))) \(copy.fullScreens) \(w.calls.suffix(12)) \(lines.all.suffix(6))")
+        // Closed, the card's window is parked over main: minimized, since on 27 a window-mode window is drawn over the
+        // member whatever the order (left over the page, empty, the real Mac 00:23:10); shown again, restored first.
+        let closedR = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [], focused: main.id,
+                                                  in: placed(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        check("card from a member: closed: its window parked, minimized, main still shown a member",
+              e.hosts[peek.id]?.phase == .parked && w.wins[n]?.minimized == true && w.calls.contains("minimize \(n)") && e.hosts[main.id]?.direct != nil
+              && said(lines, "parked over another window of its app shown: its window \(n) minimized") == 1, "\(closedR) \(w.calls.suffix(8)) \(lines.all.suffix(4))")
+        let again = hostRun { await e.setLayout(main: main, mainRect: nil, extras: [HostExtra(target: peek, role: .card, rect: card)], focused: peek.id,
+                                                in: placed(), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
+        let shownAgain: Bool = { if case .shown? = again[peek.id] { return true }; return false }()
+        check("card from a member: shown again: its window restored, in Margin's Space, the same window",
+              shownAgain && e.hosts[peek.id]?.window == n && w.wins[n]?.minimized == false && w.calls.contains("restore \(n)") && w.spaces(window: n) == [FakeHostWorld.marginSpace]
+              && said(lines, "minimized as it was parked restored") == 1, "\(again) \(w.calls.suffix(8)) \(lines.all.suffix(4))")
+        done()
+        hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
     do {
