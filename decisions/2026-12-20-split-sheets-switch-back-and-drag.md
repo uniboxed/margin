@@ -48,9 +48,9 @@ in another space:
   `set_follow_frame` since 2026-12-10): each hole is its window's bounds within its pane's rect; the gap at a growing
   pane's edge is the ground's colour for a moment. Margin's window reads the panes' bounds at each placing in a follow,
   and the engine tells it each tick's tiles landed before the tick's freeze lets go, so the windows and their holes are
-  revealed together. The tiles' settle read (`liveLandSettle`, 9 ms) stays at every tick: skipped after a drag's first
-  two ticks (the nine drags looked at were a column's), a row's divider dragged fast had macOS take every tile out of
-  Margin's Space at once (below).
+  revealed together. The tiles' settle read (`liveLandSettle`, 9 ms) is only at a drag's first two ticks now (nine drags
+  that day: not one tile laid out again after it landed). Put back at every tick for an hour when a drag took the
+  split apart (below), then taken off again: the build before any of this broke the same way.
 - **The arrows are live in a drag**: read in the same frame as the sizes the drag draws, every pane read before any is
   drawn. The opened pane's back arrow is none in a drag (nothing is open then).
 
@@ -65,13 +65,15 @@ in another space:
 
 - The switch back is held frozen for its ~220 ms rather than shown sooner; what the page spends it on (its space's
   slide, a theme drawn) isn't measured yet.
-- **A row's divider dragged fast took the split apart** (the real Mac 2026-12-20 18:09:17, the settle skipped): 3.4 s
-  into a drag of the divider between the top pane and the bottom row (ticks every 19.7 ms, 8 not followed in time, 6
-  revealed off their rect), macOS moved all four windows out of Margin's Space, each into a full-screen Space of its
-  own, its tiles gone from Margin's. Margin has no way back from that yet: each window stays a member (`forgetDeparted`
-  ends a membership only for a window on a Desktop), every placing's return is refused ("member intact false"), and
-  each show brings those Spaces forward instead. The settle is back at every tick; a way back for members macOS put in
-  Spaces of their own (out of them, then in again as a split's windows are at a restore) is still to be made.
+- **A divider's drag takes the split apart when its first bottom pane is cut to the left** (the real Mac 2026-12-20
+  18:09:17, then every drag tried from 18:18 to 18:26, slow or fast, a row's or a column's, on this branch and on
+  519d0b69, the build before this work): macOS moved all four windows out of Margin's Space at the drag's first tick or
+  two, each into a full-screen Space of its own, their tiles gone from Margin's. Every one of those drags began with the
+  bottom row's first pane narrower than Safari's 574 pt, its window hanging left under the sidebar (`layout::cut`, a
+  pane at the page's start; its tile's gap after the base about -237 pt); the drags that held (18:03, 18:08) began with
+  that window at the page area's left. Laid out at rest (a restore) the same tiles hold. Not fixed yet. Margin has no
+  way back from it either: each window stays a member (`forgetDeparted` ends a membership only for a window on a
+  Desktop), every placing's return is refused ("member intact false"), and each show brings those Spaces forward.
 - A row's divider drag is still slow: each of the four tiles lands in turn (34-58 ms each, a tick every 52.7 ms over a
   29 s drag), Safari's full-screen toolbar strips shown and hidden throughout. A column's (two tiles moving) was
   followed every 17 ms without the settle. The fenced divider for a split's tiles is untried.

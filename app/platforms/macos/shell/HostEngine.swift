@@ -9182,8 +9182,8 @@ final class HostEngine {
                 // a moment after its writes, each step of it shown if revealed at once.)
                 // (Read again a window-server frame after: a tile can be laid out again after it first reads at its rect (a
                 // row's divider dragged, the real Mac 2026-12-19 21:28: a pane blank at each drag's start, revealed between).
-                // Every tick: skipped after a drag's first two ticks (2026-12-20, ~9 ms a tick), a row's divider dragged
-                // fast took every tile out of Margin's Space at once, 3.4 s in (the real Mac 2026-12-20 18:09:17).)
+                // Only at a drag's start, its first two ticks: never seen after (the real Mac, 2026-12-20: nine drags, not
+                // one tile laid out again after it landed), and ~9 ms a tick saved, the panes following the pointer closer.)
                 func revealTiles() async {
                     guard tickFrozen else { return }
                     let until = sys.now() + options.liveLandWait
@@ -9191,7 +9191,7 @@ final class HostEngine {
                         tilesSent.allSatisfy { h, want in self.sys.bounds(window: h.window).map { HostLayout.near($0, want, within: self.options.tolerance) } ?? true }
                     }
                     var there = await wait(options.liveLandWait, every: options.liveLandEvery) { landed() }
-                    if there, !tilesSent.isEmpty {
+                    if there, !tilesSent.isEmpty, liveStats.reveals < 2 {
                         await sys.sleep(options.liveLandSettle)
                         if !landed() {
                             liveStats.strayed += 1
