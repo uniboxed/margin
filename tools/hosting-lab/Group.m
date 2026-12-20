@@ -94,11 +94,30 @@ static NSScreen *screen(unsigned ident) {
       return s;
   return nil;
 }
+// MARGIN_LAB_IGNORE_SPACES (comma-separated ids): leftover full-screen Spaces from an earlier run, named by whoever runs
+// the lab, left out of every read here. macOS 27.3 keeps one that holds a closed window's placeholder until logout
+// (decisions/2026-12-18-placeholder-tiles.md) and moves it back onto the test display as that display is attached.
+// Nothing of it is touched; every other Space is checked as before.
 static NSDictionary *spaces(void) {
+  static NSSet *ignored;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    NSMutableSet *set = [NSMutableSet set];
+    for (NSString *part in [@(getenv("MARGIN_LAB_IGNORE_SPACES") ?: "") componentsSeparatedByString:@","])
+      if (part.longLongValue > 0) [set addObject:@(part.longLongValue)];
+    ignored = set;
+  });
   NSMutableDictionary *d = [NSMutableDictionary dictionary];
   for (NSDictionary *item in CFBridgingRelease(displayList(cid)))
-    if (item[@"Display Identifier"])
-      d[item[@"Display Identifier"]] = item;
+    if (item[@"Display Identifier"]) {
+      if (!ignored.count) { d[item[@"Display Identifier"]] = item; continue; }
+      NSMutableDictionary *row = [item mutableCopy];
+      row[@"Spaces"] = [item[@"Spaces"] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *space, NSDictionary *bindings) {
+        (void)bindings;
+        return ![ignored containsObject:@([space[@"id64"] longLongValue])];
+      }]];
+      d[item[@"Display Identifier"]] = row;
+    }
   return d;
 }
 static NSArray *on(unsigned wid) {
@@ -207,13 +226,14 @@ static int childMain(unsigned ident, pid_t parent, NSString *path) {
   NSMutableArray<NSWindow *> *windows = [NSMutableArray array];
   CloseQuestion *question = nil;
   BOOL dismissing = NO;
-  double end = now() + 86;
+  double end = now() + (getenv("MARGIN_LAB_TWIN") ? 150 : 86);
   while (!stop && getppid() == parent && screen(ident) && now() < end) {
     @autoreleasepool {
       NSString *next = [path stringByAppendingFormat:@"-%lu", (unsigned long)windows.count];
       if ([[NSFileManager defaultManager] fileExistsAtPath:[next stringByAppendingString:@"-go"]]) {
         NSScreen *s = screen(ident);
-        if (!s || !NSScreen.screensHaveSeparateSpaces || getppid() != parent || windows.count >= 1)
+        if (!s || !NSScreen.screensHaveSeparateSpaces || getppid() != parent ||
+            windows.count >= (getenv("MARGIN_LAB_TWIN") ? 2 : 1))
           return 12;
         NSRect rect = NSMakeRect(NSMinX(s.frame) + 70, NSMinY(s.frame) + 70, 760, 535);
         NSWindow *w =
@@ -254,7 +274,15 @@ static int childMain(unsigned ident, pid_t parent, NSString *path) {
                         }];
           }
           [w toggleFullScreen:nil];
+        } else if (windows.count == 2) {
+          // (MARGIN_LAB_TWIN: a second window of the same app, into full screen too.)
+          [w toggleFullScreen:nil];
         }
+      }
+      // (MARGIN_LAB_TWIN: the second window closed, alone in its own full-screen Space by then, which goes with it.)
+      if (windows.count == 2 && [NSFileManager.defaultManager fileExistsAtPath:[path stringByAppendingString:@"-close1"]]) {
+        [windows[1] close];
+        [windows removeObjectAtIndex:1];
       }
       if (windows.count && !question &&
           [NSFileManager.defaultManager fileExistsAtPath:[path stringByAppendingString:@"-ask"]]) {
@@ -1259,7 +1287,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     // each step read back from the window server: the first guest's tile sized by SLSTileSpaceMoveSpacersForSize, a
     // positive gap, and the divider call with other spacer arguments. Then the group's own layout is put back and
     // checked before the run goes on as --group does, to its verified removal.
-    if (getenv("MARGIN_LAB_SIDE") && !getenv("MARGIN_LAB_SPLIT")) {
+    if (getenv("MARGIN_LAB_SIDE") && !getenv("MARGIN_LAB_SPLIT") && !getenv("MARGIN_LAB_MULTI")) {
       NSArray *order = readTiles(dst);
       GUARD(order.count == 6);
       __block unsigned w1 = 0, w2 = 0, w3 = 0, w4 = 0, w5 = 0;
@@ -1330,6 +1358,348 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       report("5 restored");
       dump("5");
       printf("side kept all tiles %d, restored %d\n", kept, restored);
+      GUARD(restored && SAFE && current(key) == dst && readTiles(dst).count == 6);
+    }
+    // --group-side with MARGIN_LAB_MULTI: a split of three and four full-screen panes, each laid out at index 1 in
+    // turn (WindowServer lays out only tiles 0 and 1; the rest keep their rects). The base keeps its width: the divider
+    // stays at the page's left and a pane's own left edge comes from the gap, the room the gap takes from every tile
+    // given back by the right reservation (negative past the display), so no relayout on the way asks a tile below its
+    // minimum. The guests not shown are laid out past the display's right edge. Read back from the window server at
+    // every step; five hit points on each pane with no app put in front; the gaps' owner; the dividers dragged.
+    if (getenv("MARGIN_LAB_MULTI")) {
+      NSArray *order0 = readTiles(dst);
+      GUARD(order0.count == 6);
+      const int n = 6;
+      const CGFloat D = area.size.width, X = area.origin.x, Y = area.origin.y, H = area.size.height;
+      const CGFloat x0 = X + 260, width = D - 260 - 8, gapW = 8;
+      CGRect full = CGRectMake(x0, Y + top, width, H - top - 8);
+      const CGFloat f0 = 260 + baseWidth;  // the base's width: the divider just past the page's left
+      __block CGFloat sNow = -baseWidth, rNow = NAN;
+      // (Heap arrays: a block can't capture a C array.)
+      int slots[5]; Sid *tl = calloc(5, sizeof(Sid)); unsigned *wl = calloc(5, sizeof(unsigned)); pid_t *pl = calloc(5, sizeof(pid_t));
+      for (int k = 0; k < 5; k++) {
+        slots[k] = -1;
+        for (int i = 0; i < 5; i++) if (ts[i].unsignedLongLongValue == [order0[k + 1] unsignedLongLongValue]) slots[k] = i;
+        GUARD(slots[k] >= 0);
+        tl[k] = ts[slots[k]].unsignedLongLongValue; wl[k] = ids[slots[k]].unsignedIntValue; pl[k] = tasks[slots[k]].processIdentifier;
+      }
+      // (k = 0…4: the guests by their place in the group at the start; panes are taken from the front.)
+      BOOL (^lay)(int, CGRect) = ^BOOL(int k, CGRect r) {
+        Sid tile = tl[k];
+        if (![readTiles(dst)[1] isEqual:@(tile)]) moveTile(cid, tile, dst, 1);
+        CGFloat s = r.origin.x - (X + f0);
+        CGFloat R = D - s * (n - 1) - f0 - r.size.width;
+        CGFloat T = r.origin.y - Y, B = Y + H - CGRectGetMaxY(r);
+        if (isnan(rNow)) rNow = val(dst)[@"TileLayoutManager"][@"ReservedArea"][@"Right"] ? [val(dst)[@"TileLayoutManager"][@"ReservedArea"][@"Right"] doubleValue] : 0;
+        // (Whichever write first leaves the most room for tile 1 in between.)
+        CGFloat reservationFirst = (s - sNow) * (n - 1), spacingFirst = R - rNow;
+        if (reservationFirst >= spacingFirst) {
+          reserve(cid, dst, 15, 0, R, T, B);
+          gap(cid, dst, CGSizeMake(s, 0));
+        } else {
+          gap(cid, dst, CGSizeMake(s, 0));
+          reserve(cid, dst, 15, 0, R, T, B);
+        }
+        divide(cid, dst, 1, 0, CGPointMake(X + f0, Y), 1);
+        sNow = s; rNow = R;
+        if (getenv("MARGIN_LAB_NOWAIT_ONCE")) return YES;
+        return waitFor(.5, ^BOOL { CGRect a; return !bounds(cid, wl[k], &a) && CGRectEqualToRect(a, r); });
+      };
+      CGRect *want = calloc(5, sizeof(CGRect));
+      for (int k = 0; k < 5; k++) want[k] = full;
+      void (^report)(const char *, int) = ^(const char *label, int panes) {
+        NSMutableString *line = [NSMutableString stringWithFormat:@"multi %s: tiles %lu;", label, (unsigned long)readTiles(dst).count];
+        CGRect hb = CGRectNull; bounds(cid, shell, &hb);
+        [line appendFormat:@" base %@;", NSStringFromRect(hb)];
+        for (int k = 0; k < 5; k++) {
+          CGRect a = CGRectNull; bounds(cid, wl[k], &a);
+          BOOL in = [readTiles(dst) containsObject:@(tl[k])];
+          [line appendFormat:@" g%d %@%@%@", k, in ? @"" : @"(out) ", NSStringFromRect(a), CGRectEqualToRect(a, want[k]) ? @"" : @" (!)"];
+          if (k < panes) [line appendFormat:@" hits %d", hits(wl[k], want[k])];
+          [line appendString:@";"];
+        }
+        puts(line.UTF8String);
+      };
+      // Every tile of the group in order, each with its window (for a step that loses one).
+      void (^tileList)(const char *) = ^(const char *label) {
+        NSMutableString *line = [NSMutableString stringWithFormat:@"multi tiles %s:", label];
+        for (NSNumber *t in readTiles(dst)) {
+          NSDictionary *v = val(t.unsignedLongLongValue);
+          CGRect a = CGRectNull;
+          unsigned w = [v[@"TileWindowID"] unsignedIntValue];
+          if (w) bounds(cid, w, &a);
+          [line appendFormat:@" %@(w%u %@ %@)", t, w, v[@"TileType"] ?: @"?", NSStringFromRect(a)];
+        }
+        puts(line.UTF8String);
+      };
+      // The owner of a gap's middle (a window number): none of the guests is the wanted answer.
+      void (^gapOwner)(CGRect) = ^(CGRect g) {
+        double topY = NSMaxY(NSScreen.screens.firstObject.frame);
+        NSInteger w = [NSWindow windowNumberAtPoint:NSMakePoint(CGRectGetMidX(g), topY - CGRectGetMidY(g)) belowWindowWithWindowNumber:0];
+        BOOL guest = NO;
+        for (int k = 0; k < 5; k++) if ((NSInteger)wl[k] == w) guest = YES;
+        printf("multi gap %s: window %ld%s\n", NSStringFromRect(g).UTF8String, (long)w, guest ? " (a guest)" : w == shell ? " (the base)" : "");
+      };
+      report("start", 0);
+      // M0: a guest's TileRect written by Margin (not its owner): expected ignored.
+      {
+        NSDictionary *rect = @{@"X" : @(x0 + 100), @"Y" : @(Y + top), @"Width" : @(500), @"Height" : @(full.size.height)};
+        setVals(cid, tl[2], (__bridge CFDictionaryRef) @{@"TileRect" : rect});
+        tick(.4);
+        CGRect a = CGRectNull; bounds(cid, wl[2], &a);
+        printf("multi M0 TileRect written on g2 (index 3): window %s, tile %s\n", NSStringFromRect(a).UTF8String,
+               [[val(tl[2])[@"TileRect"] description] stringByReplacingOccurrencesOfString:@"\n" withString:@" "].UTF8String);
+      }
+      // M1: the guests not shown (g3, g4) past the display's right edge.
+      double t0 = now();
+      for (int k = 4; k >= 3; k--) {
+        want[k] = CGRectMake(X + D + 40, full.origin.y, width, full.size.height);
+        printf("multi M1 g%d off the display %d\n", k, lay(k, want[k]));
+      }
+      printf("multi M1 took %.1f ms\n", (now() - t0) * 1000);
+      report("M1 two guests off the display", 0);
+      GUARD(SAFE && readTiles(dst).count == 6);
+      // M2: three panes, right to left.
+      const CGFloat w3 = floor((width - 2 * gapW) / 3);
+      CGRect p3[3] = {CGRectMake(x0, full.origin.y, w3, full.size.height),
+                      CGRectMake(x0 + w3 + gapW, full.origin.y, w3, full.size.height),
+                      CGRectMake(x0 + 2 * (w3 + gapW), full.origin.y, width - 2 * (w3 + gapW), full.size.height)};
+      t0 = now();
+      for (int k = 2; k >= 0; k--) { want[k] = p3[k]; printf("multi M2 pane %d laid %d\n", k, lay(k, p3[k])); }
+      printf("multi M2 three panes in %.1f ms\n", (now() - t0) * 1000);
+      tick(.3);
+      report("M2 three panes, no app put in front", 3);
+      gapOwner(CGRectMake(x0 + w3, full.origin.y, gapW, full.size.height));
+      gapOwner(CGRectMake(x0 + 2 * w3 + gapW, full.origin.y, gapW, full.size.height));
+      GUARD(SAFE && readTiles(dst).count == 6);
+      for (int k = 2; k >= 0; k--) { selectGuest(pl[k]); tick(.3); }
+      tick(2);
+      report("M3 each app put in front, then 2 s", 3);
+      // M4: the divider between panes 0 and 1 dragged 120 pt left in 30 steps (pane 1 then pane 0 each step).
+      double worst = 0, sum = 0; int fails = 0; CGFloat baseDrift = 0;
+      for (int step = 1; step <= 30; step++) {
+        CGFloat d = -4 * step;
+        CGRect a = p3[0], b = p3[1];
+        a.size.width += d; b.origin.x += d; b.size.width -= d;
+        double s0 = now();
+        want[1] = b; want[0] = a;
+        BOOL okB = lay(1, b), okA = lay(0, a), ok = okB && okA;
+        double el = (now() - s0) * 1000;
+        worst = MAX(worst, el); sum += el; fails += !ok;
+        CGRect hb; if (!bounds(cid, shell, &hb)) baseDrift = MAX(baseDrift, fabs(hb.size.width - f0));
+      }
+      printf("multi M4 divider 0|1 dragged: 30 steps, mean %.1f ms, worst %.1f ms, %d missed, base width off by %.0f at most\n", sum / 30, worst, fails, baseDrift);
+      report("M4 after the drag", 3);
+      // M5: the divider between panes 1 and 2 dragged 90 pt right in 30 steps (pane 2 then pane 1).
+      worst = 0; sum = 0; fails = 0; baseDrift = 0;
+      CGRect b0 = want[1], c0 = p3[2];
+      for (int step = 1; step <= 30; step++) {
+        CGFloat d = 3 * step;
+        CGRect b = b0, c = c0;
+        b.size.width += d; c.origin.x += d; c.size.width -= d;
+        double s0 = now();
+        want[2] = c; want[1] = b;
+        BOOL okC = lay(2, c), okB = lay(1, b), ok = okC && okB;
+        double el = (now() - s0) * 1000;
+        worst = MAX(worst, el); sum += el; fails += !ok;
+        CGRect hb; if (!bounds(cid, shell, &hb)) baseDrift = MAX(baseDrift, fabs(hb.size.width - f0));
+      }
+      printf("multi M5 divider 1|2 dragged: 30 steps, mean %.1f ms, worst %.1f ms, %d missed, base width off by %.0f at most\n", sum / 30, worst, fails, baseDrift);
+      // M5b: the same divider back, both panes' writes sent before waiting for either (pipelined), per-step times kept.
+      {
+        double times[30]; int missed = 0;
+        CGRect b1 = want[1], c1 = want[2];
+        for (int step = 1; step <= 30; step++) {
+          CGFloat d = -3 * step;
+          CGRect b = b1, c = c1;
+          b.size.width += d; c.origin.x += d; c.size.width -= d;
+          double s0 = now();
+          want[2] = c; want[1] = b;
+          setenv("MARGIN_LAB_NOWAIT_ONCE", "1", 1);
+          lay(2, c); lay(1, b);
+          unsetenv("MARGIN_LAB_NOWAIT_ONCE");
+          BOOL ok = waitFor(.5, ^BOOL { CGRect x, y; return !bounds(cid, wl[2], &x) && !bounds(cid, wl[1], &y) &&
+                                         CGRectEqualToRect(x, c) && CGRectEqualToRect(y, b); });
+          times[step - 1] = (now() - s0) * 1000; missed += !ok;
+        }
+        double sorted[30]; memcpy(sorted, times, sizeof sorted);
+        qsort_b(sorted, 30, sizeof(double), ^int(const void *x, const void *y) { double d = *(const double *)x - *(const double *)y; return d < 0 ? -1 : d > 0; });
+        double total = 0; for (int i = 0; i < 30; i++) total += times[i];
+        printf("multi M5b pipelined: mean %.1f ms, median %.1f, p95 %.1f, worst %.1f, %d missed\n", total / 30, sorted[15], sorted[28], sorted[29], missed);
+      }
+      tick(.5);
+      report("M5 after the drag", 3);
+      GUARD(SAFE && readTiles(dst).count == 6);
+      // M6: four panes (g3 brought in from past the display).
+      const CGFloat w4 = floor((width - 3 * gapW) / 4);
+      t0 = now();
+      for (int k = 3; k >= 0; k--) {
+        want[k] = CGRectMake(x0 + k * (w4 + gapW), full.origin.y, k == 3 ? width - 3 * (w4 + gapW) : w4, full.size.height);
+        lay(k, want[k]);
+      }
+      printf("multi M6 four panes in %.1f ms\n", (now() - t0) * 1000);
+      selectGuest(pl[3]); tick(.5);
+      report("M6 four panes", 4);
+      GUARD(SAFE && readTiles(dst).count == 6);
+      // M7: stacked, pane 0 on top, pane 1 below (g2, g3 past the display), then g4 laid on the whole height past the
+      // display last, to give the base its height back.
+      // (Margin's panel is a child window of its base, at the display's frame (MarginWindowController.attachPanel): one
+      // here too, to see whether it moves as the base takes a stacked pane's height.)
+      NSPanel *child = [[NSPanel alloc] initWithContentRect:s.frame styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+                                                    backing:NSBackingStoreBuffered defer:NO];
+      child.releasedWhenClosed = NO;
+      child.opaque = NO;
+      child.backgroundColor = NSColor.clearColor;
+      child.ignoresMouseEvents = YES;
+      child.level = host.level;
+      [child setFrame:s.frame display:NO];
+      [host addChildWindow:child ordered:NSWindowAbove];
+      tick(.3);
+      void (^childAt)(const char *) = ^(const char *label) {
+        CGRect a = CGRectNull; bounds(cid, (unsigned)child.windowNumber, &a);
+        printf("multi M7 child of the base %s: server %s, AppKit %s, its Space the group %d\n", label, NSStringFromRect(a).UTF8String,
+               NSStringFromRect(child.frame).UTF8String, [on((unsigned)child.windowNumber) containsObject:@(dst)]);
+      };
+      childAt("before");
+      for (int k = 3; k >= 2; k--) { want[k] = CGRectMake(X + D + 40, full.origin.y, width, full.size.height); lay(k, want[k]); }
+      const CGFloat hh = floor((full.size.height - gapW) / 2);
+      want[1] = CGRectMake(x0, full.origin.y + hh + gapW, width, full.size.height - hh - gapW);
+      want[0] = CGRectMake(x0, full.origin.y, width, hh);
+      lay(1, want[1]);
+      lay(0, want[0]);
+      report("M7 stacked, before the filler", 2);
+      tileList("stacked");
+      tick(.3);
+      childAt("with the base at a stacked pane's height");
+      lay(4, want[4]);
+      tick(.3);
+      report("M7 stacked, a guest past the display laid last", 2);
+      childAt("after the filler");
+      [host removeChildWindow:child];
+      [child close];
+      gapOwner(CGRectMake(x0, full.origin.y + hh, width, gapW));
+      GUARD(SAFE && readTiles(dst).count == 6);
+      // M9 (MARGIN_LAB_TWIN): a second window of g0's app admitted as its own tile (as the guests were: its own
+      // full-screen Space, a companion joined there, moved to index 1), then g0 and its twin side by side. The run
+      // stops after it (the test display's removal takes the extra tile with it).
+      if (getenv("MARGIN_LAB_TWIN")) {
+        // (First g0 on the whole page at index 1, its gap small: a seventh tile then takes only that gap from tile 1.)
+        want[0] = full;
+        printf("multi M9 g0 on the whole page first %d\n", lay(0, full));
+        setVals(cid, dst, (__bridge CFDictionaryRef) @{@"Max Tile Config" : @{@"Width" : @7, @"Height" : @1}});
+        GUARD(waitFor(1, ^BOOL { return [val(dst)[@"TileLayoutManager"][@"Max Tile Config"][@"Width"] intValue] == 7; }));
+        show(cid, (__bridge CFStringRef)key, desk);
+        GUARD(waitFor(1.5, ^BOOL { return current(key) == desk; }));
+        tick(.3);
+        NSString *cpath = ch[slots[0]];
+        GUARD([@"" writeToFile:[cpath stringByAppendingString:@"-1-go"] atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+        NSString *file2 = [cpath stringByAppendingString:@"-1"];
+        GUARD(waitFor(2, ^BOOL { return [NSFileManager.defaultManager fileExistsAtPath:file2]; }));
+        unsigned w2 = [[[NSDictionary dictionaryWithContentsOfFile:file2] objectForKey:@"window"] unsignedIntValue];
+        pid_t p0 = pl[0];
+        GUARD(w2 && waitFor(3, ^BOOL { return isFull(key, w2, p0) > 0; }));
+        GUARD(waitFor(3, ^BOOL { Sid sp = isFull(key, w2, p0); return sp && current(key) == sp; }));
+        tick(.9);
+        Sid source = isFull(key, w2, p0);
+        printf("multi M9 twin window %u of pid %d in its own Space %llu (current %llu), tiles there %lu\n", w2, p0, source, current(key), (unsigned long)readTiles(source).count);
+        GUARD(source && source != dst && readTiles(source).count == 1);
+        Sid tile2 = [readTiles(source).firstObject unsignedLongLongValue];
+        NSWindow *anchor = window(s);
+        anchor.ignoresMouseEvents = NO; anchor.opaque = YES; anchor.backgroundColor = NSColor.windowBackgroundColor;
+        SEL join = NSSelectorFromString(@"_joinTiledFullScreenSpace:usingPosition:");
+        Method meth = class_getInstanceMethod(NSWindow.class, join);
+        GUARD(meth && !strcmp(method_getTypeEncoding(meth), "B32@0:8Q16Q24"));
+        BOOL (*enter)(id, SEL, Sid, Sid) = (void *)method_getImplementation(meth);
+        GUARD(enter(anchor, join, source, 2));
+        GUARD(waitFor(2, ^BOOL { return readTiles(source).count == 2; }));
+        printf("multi M9 companion joined the twin's Space\n");
+        tick(.5);
+        show(cid, (__bridge CFStringRef)key, dst);
+        GUARD(waitFor(1.5, ^BOOL { return current(key) == dst; }));
+        tick(.4);
+        moveTile(cid, tile2, dst, 1);
+        GUARD(waitFor(1, ^BOOL { return [readTiles(dst) containsObject:@(tile2)]; }));
+        [anchor close];
+        tick(.8);
+        printf("multi M9 twin moved in: tiles %lu, index %lu, current is the group %d\n", (unsigned long)readTiles(dst).count,
+               (unsigned long)[readTiles(dst) indexOfObject:@(tile2)], current(key) == dst);
+        // Side by side: the twin at the right half (laid at index 1), then g0 at the left half. n is now 7.
+        const CGFloat hw = floor((width - gapW) / 2);
+        CGRect L = CGRectMake(x0, full.origin.y, hw, full.size.height), Rr = CGRectMake(x0 + hw + gapW, full.origin.y, width - hw - gapW, full.size.height);
+        // (the other guests past the display first, with n = 7)
+        void (^lay7)(Sid, unsigned, CGRect) = ^(Sid tile, unsigned w, CGRect r) {
+          if (![readTiles(dst)[1] isEqual:@(tile)]) moveTile(cid, tile, dst, 1);
+          CGFloat s7 = r.origin.x - (X + f0), R7 = D - s7 * 6 - f0 - r.size.width;
+          CGFloat T7 = r.origin.y - Y, B7 = Y + H - CGRectGetMaxY(r);
+          if ((s7 - sNow) * 6 >= R7 - rNow) { reserve(cid, dst, 15, 0, R7, T7, B7); gap(cid, dst, CGSizeMake(s7, 0)); }
+          else { gap(cid, dst, CGSizeMake(s7, 0)); reserve(cid, dst, 15, 0, R7, T7, B7); }
+          divide(cid, dst, 1, 0, CGPointMake(X + f0, Y), 1);
+          sNow = s7; rNow = R7;
+          BOOL ok = waitFor(.5, ^BOOL { CGRect a; return !bounds(cid, w, &a) && CGRectEqualToRect(a, r); });
+          CGRect a = CGRectNull; bounds(cid, w, &a);
+          printf("multi M9 laid %u at %s: %d (%s), tiles %lu\n", w, NSStringFromRect(r).UTF8String, ok, NSStringFromRect(a).UTF8String, (unsigned long)readTiles(dst).count);
+        };
+        CGRect off = CGRectMake(X + D + 40, full.origin.y, width, full.size.height);
+        for (int k = 1; k < 4; k++) lay7(ts[slots[k]].unsignedLongLongValue, ids[slots[k]].unsignedIntValue, off);
+        lay7(tile2, w2, Rr);
+        lay7(tl[0], wl[0], L);
+        tick(.4);
+        CGRect a0 = CGRectNull, a2 = CGRectNull, hb = CGRectNull;
+        bounds(cid, wl[0], &a0); bounds(cid, w2, &a2); bounds(cid, shell, &hb);
+        printf("multi M9 one app's two windows: tiles %lu; base %s; first %s hits %d; twin %s hits %d\n", (unsigned long)readTiles(dst).count,
+               NSStringFromRect(hb).UTF8String, NSStringFromRect(a0).UTF8String, hits(wl[0], L), NSStringFromRect(a2).UTF8String, hits(w2, Rr));
+        selectGuest(p0);
+        tick(1.5);
+        bounds(cid, wl[0], &a0); bounds(cid, w2, &a2);
+        printf("multi M9 after its app put in front and 1.5 s: first %s hits %d; twin %s hits %d; tiles %lu\n",
+               NSStringFromRect(a0).UTF8String, hits(wl[0], L), NSStringFromRect(a2).UTF8String, hits(w2, Rr), (unsigned long)readTiles(dst).count);
+        // Out again as a pair, never closed among three tiles or more (a closed window there stays a placeholder until
+        // logout, decisions/2026-12-18-placeholder-tiles.md): a spare full-screen Space of the lab's own, made without
+        // a switch, the twin moved into it as its second tile, then the spare's own window closed, leaving the twin
+        // alone in that Space, as it came; it goes with the twin's window as its app exits.
+        NSWindow *aux = window(s);
+        [shells addObject:aux];
+        SEL bg9 = NSSelectorFromString(@"_enterFullScreenModeForRestoration");
+        Method m9 = class_getInstanceMethod(NSWindow.class, bg9);
+        GUARD(m9 && !strcmp(method_getTypeEncoding(m9), "v16@0:8"));
+        ((void (*)(id, SEL))method_getImplementation(m9))(aux, bg9);
+        GUARD(waitFor(2, ^BOOL { Sid sp = isFull(key, aux.windowNumber, getpid()); return sp && readTiles(sp).count == 1; }));
+        Sid spare9 = isFull(key, aux.windowNumber, getpid());
+        printf("multi M9 spare %llu made, current is the group %d\n", spare9, current(key) == dst);
+        moveTile(cid, tile2, spare9, 1);
+        GUARD(waitFor(2, ^BOOL { return readTiles(spare9).count == 2 && readTiles(dst).count == 6; }));
+        [aux close];
+        GUARD(waitFor(2, ^BOOL { return [readTiles(spare9) isEqual:@[ @(tile2) ]]; }));
+        tick(.5);
+        setVals(cid, dst, (__bridge CFDictionaryRef) @{@"Max Tile Config" : @{@"Width" : @6, @"Height" : @1}});
+        tileList("after the twin left");
+        GUARD(trigger(cpath, @"-close1") && waitFor(3, ^BOOL { return ![[spaces()[key][@"Spaces"] valueForKey:@"id64"] containsObject:@(spare9)]; }));
+        printf("multi M9 the twin's window closed alone in its Space: that Space gone\n");
+        printf("multi M9 twin back alone in its own Space %llu: tiles there %lu, group tiles %lu, current is the group %d\n",
+               spare9, (unsigned long)readTiles(spare9).count, (unsigned long)readTiles(dst).count, current(key) == dst);
+        GUARD(SAFE && current(key) == dst && readTiles(dst).count == 6);
+      }
+      // M8: back: every guest on the whole page, the one selected before this block last.
+      for (int k = 4; k >= 0; k--) {
+        want[k] = full;
+        BOOL ok = lay(k, full);
+        if (!ok || readTiles(dst).count != 6 || ![readTiles(dst) containsObject:@(tl[k])]) {
+          printf("multi M8 g%d laid %d\n", k, ok);
+          tileList("in M8");
+        }
+      }
+      sNow = -baseWidth;
+      MarginGroupLayout back;
+      GUARD(plan(260, 5, &back));
+      gap(cid, dst, CGSizeMake(back.spacing, 0));
+      apply(back, NO);
+      position(back, NO);
+      BOOL restored = waitFor(2, ^BOOL {
+        for (int k = 0; k < 5; k++) { CGRect a; if (bounds(cid, wl[k], &a) || !CGRectEqualToRect(a, full)) return NO; }
+        return YES;
+      });
+      report("M8 restored", 0);
+      printf("multi restored %d\n", restored);
       GUARD(restored && SAFE && current(key) == dst && readTiles(dst).count == 6);
     }
     // --group-side with MARGIN_LAB_SPLIT: a split's two panes as two full-screen tiles side by side, with the group's
