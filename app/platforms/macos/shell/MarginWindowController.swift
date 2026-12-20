@@ -1588,6 +1588,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // A window's bounds by the window server (CGWindowListCopyWindowInfo: no permission needed for bounds). Each such read
     // waits for this process's Core Animation transaction to reach the window server (SLSConnectionSynchronizeSLSCATransaction),
     // which held Margin's page's frames back on the main thread (issue #14): the shell's private read is used where there's one.
+    // The windows on the screen, front to back, by number (the window server's order). Empty: unread.
+    nonisolated static func serverOrder() -> [Int] {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else { return [] }
+        return list.compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue }
+    }
     nonisolated static func serverBounds(_ number: Int) -> CGRect? {
         guard let n = CGWindowID(exactly: number), let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, n) as? [[String: Any]],
               let raw = list.first?[kCGWindowBounds as String] else { return nil }
@@ -3530,6 +3535,16 @@ final class MarginWindows {
         }
         init(shell: Int, window: Int, image: CGImage, frame: CGRect, at: Date) {
             self.init(shell: shell, parts: [Part(window: window, image: image, frame: frame)], at: at)
+        }
+        // The parts back to front as the window server has them (`front`: on-screen windows, front to back); one it
+        // doesn't list keeps its place among those it doesn't list, behind the rest; nothing read: as they were.
+        static func backToFront(_ parts: [Part], front: [Int]) -> [Part] {
+            guard !front.isEmpty else { return parts }
+            let rank = Dictionary(front.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+            return parts.enumerated().sorted { a, b in
+                let x = rank[a.element.window] ?? Int.max, y = rank[b.element.window] ?? Int.max
+                return x != y ? x > y : a.offset < b.offset
+            }.map(\.element)
         }
         // Whether it fills every part of the page area that shows a hosted window through it: each hole inside one of
         // its windows' frames.

@@ -860,12 +860,13 @@ final class HostEngine {
     func liveFollowers() -> (follow: Int, visible: Int) { core.liveFollowers() }
 
     // `setLayout`'s steps, in the engine's queue.
-    // A host coming in beside the ones shown (a split's new pane: opened, or unparked): the ones shown keep their rects
-    // and stay shown until it's in place (under its own loader meanwhile), then they're laid out again all at once, a
-    // tile's rects sent in one go (the real screen, 2026-11-21 13:26:01: main shrunk at once, an empty box beside it for
-    // the 1.4 s the new pane took). One that doesn't come: they're laid out as asked all the same (a pane whose window
-    // didn't open stays in its split, its box Margin's word, 2026-11-29). Main left alone keeps its pane's rect; anything
-    // else left alone goes to the page area.
+    // A host coming in beside the ones shown (a split's new pane: opened, or unparked): the ones shown stay shown and
+    // are laid out again all at once before it opens, a tile's rects sent in one go, under one freeze with Margin's
+    // window told their new places; it comes in beside them under its own pane's loader (no longer an empty box, the
+    // real screen's 2026-11-21 13:26:01, why they once waited for it; waiting showed them cropped at their old rects,
+    // then jumping, 2026-12-20). One that doesn't come leaves the split (a pane whose window didn't open, 2026-11-29: its
+    // box Margin's word), which lays the rest out again. Main left alone keeps its pane's rect; anything else left alone
+    // goes to the page area.
     private func applyLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
         // (A split whose main isn't open yet (restored at launch, or picked with its main closed): main opened alone
         // first, so it's admitted into the group as any first show is (a tile, no toolbar), then the split laid out
@@ -934,10 +935,10 @@ final class HostEngine {
             case nil: accepted.append(x)
             }
         }
-        // (Main shown already and staying: the others come in beside it, the ones shown laid out again after them; only
-        // when those can be laid out again in place, a tile's rect or a window's frame: a plain member's placing is out of
-        // full screen and in, its app activated after, under its own loader: placed first, as before, so the newcomer
-        // still comes in last, in front. The ones shown take their new role and rect now unless they're held so; the
+        // (Main shown already and staying: the others come in beside it, the ones shown laid out again just before
+        // them; only when those can be laid out again in place, a tile's rect or a window's frame: a plain member's
+        // placing is out of full screen and in, its app activated after, under its own loader: placed first, as
+        // before, so the newcomer still comes in last, in front. The ones shown take their new role and rect now unless they're held so; the
         // layout is the layout's from now: the core's `layout_begin`.)
         let order = [main] + accepted.map(\.target)
         let roles = Dictionary([(main.id, HostRole.main)] + accepted.map { ($0.target.id, $0.role) }, uniquingKeysWith: { a, _ in a })
@@ -1004,15 +1005,30 @@ final class HostEngine {
             case "mainFailed":
                 if let target { results[target.id] = .failed(.window, "main wasn't shown"); core.setLayout(target.id, nil) }
             case "relayHeld":
-                // The ones shown, laid out again now the others are in: every tile's rect sent in one go, then waited for
-                // together. (One that didn't come too: the session keeps a pane whose window didn't open in its split, its
-                // box Margin's word, so the ones shown take their rects beside it, never left over it (Tirth, 2026-11-29).)
+                // The ones shown, laid out again: every tile's rect sent in one go, then waited for together. Before the
+                // first newcomer opens (`early`, the core's run): the panes shown take their new rects at once, the
+                // newcomer comes in beside them under its own loader, nothing of theirs moving after it (Tirth,
+                // 2026-12-20: a split grown showed them cropped at their old rects for ~2.5 s, then each jumped to its
+                // new one as the screen's cover let go). Under one freeze, until Margin's window has their new places
+                // (`sayHostedWindows`, said mid-layout) and its page drew them: no frame with a window moved and its
+                // hole not. (A newcomer that then doesn't come leaves the split, which lays the rest out again.)
+                let early = next["early"] as? Bool == true
                 let cameIn = arriving.allSatisfy { if case .shown? = results[$0] { return true }; return false }
                 let list = core.layoutRelayHeld().compactMap { byHandle[$0] }
                 let t1 = sys.now()
+                let frozen = early ? holdFreeze() : false
                 await placeTogether(list)
                 for h in list { results[h.id] = .shown(h.id, placed: isVisible(h.id)) }
-                Diagnostics.note("host: layout: \(list.map(\.id.description).joined(separator: ", ")) laid out again with \(arriving.map(\.description).joined(separator: ", ")) in \(ms(since: t1)) ms, \(cameIn ? "once \(arriving.count == 1 ? "it was" : "they were") in place" : arriving.count == 1 ? "though it didn't come" : "though not all of them came")")
+                var drawn: String?
+                if early {
+                    if visibleHosts.count > 1 { await frontVisible(raisesOnly: true) }
+                    sayHostedWindows(midLayout: true)
+                    drawn = await untilDrawn(frozen)
+                    releaseFreeze(frozen)
+                }
+                let how = early ? "before \(arriving.count == 1 ? "it" : "they") came in\(drawn.map { " (\($0))" } ?? "")"
+                    : cameIn ? "once \(arriving.count == 1 ? "it was" : "they were") in place" : arriving.count == 1 ? "though it didn't come" : "though not all of them came"
+                Diagnostics.note("host: layout: \(list.map(\.id.description).joined(separator: ", ")) laid out again with \(arriving.map(\.description).joined(separator: ", ")) in \(ms(since: t1)) ms, \(how)")
             case "parkDropped":
                 // What's no longer in the layout: parked (a member as it is, a window-mode window at its frame).
                 for h in before where roles[h.id] == nil && h.phase == .shown && hosts[h.id] === h {
@@ -1102,7 +1118,10 @@ final class HostEngine {
     // a cut pane lying under another behind the ones it lies under, the focused one too, given the keys without a
     // raise; a pane raised over a cut one lying under it by `raiseOver`): read here, each window's bounds and the window
     // server's order, then raised as it says. The plan is made before the first raise, as this did.
-    private func frontVisible(fresh: Set<HostID> = []) async {
+    // (`raisesOnly`: the order alone, no keys given: a layout's panes shown laid out again before its newcomer opens, a
+    // cut pane's window moved over the pane beside it, in front of it from before (the real Mac 2026-12-20: the cut pane
+    // covered half its neighbour until the layout's end fronted them, then jumped under it).)
+    private func frontVisible(fresh: Set<HostID> = [], raisesOnly: Bool = false) async {
         let wanted = versioned { core.frontWanted() }.compactMap { byHandle[$0] } // (back to front)
         guard let top = wanted.last else { return }
         let bounds = wanted.map { sys.bounds(window: $0.window) }, order = serverOrder(of: wanted), fresh = fresh.compactMap { hosts[$0]?.handle }
@@ -1116,6 +1135,7 @@ final class HostEngine {
             guard let h = host(r.host) else { continue }
             if let below = host(r.over) { _ = await raiseOver(h, below) } else { _ = await front(h) }
         }
+        if raisesOnly { return }
         // (The keys: the focused one's, by a raise when it's in front of the others, without one when it's cut.)
         if plan.keys {
             if plan.cutFocused, let f = focused { _ = sys.focusWithoutRaise(pid: f.pid, window: f.window) } else { _ = await front(top) }
@@ -3776,8 +3796,10 @@ final class HostEngine {
     // ([]) when it's one again: nothing said while only one ever is. Not mid-way through a layout's change (said at
     // its end, as it is then).
     // `live`: a drag's frame (`follow`): each one's rect as the page measured it in that frame, not its window's frame yet.
-    private func sayHostedWindows(live: HostPlacement? = nil) {
-        guard !applyingLayout, let tell = hostedWindows else { return }
+    // (`midLayout`: a layout's held panes laid out again before its newcomer opens: said then, the newcomer not among
+    // them yet (not shown), its pane under its own loader.)
+    private func sayHostedWindows(live: HostPlacement? = nil, midLayout: Bool = false) {
+        guard !applyingLayout || midLayout, let tell = hostedWindows else { return }
         let list = visibleHosts
         let now: [HostShownWindow] = list.count > 1 ? list.map { h in
             // (Its pane, the hole; its window's frame apart: a cut pane's window is wider or taller, docs/PEEK-SPLIT.md §4b.)

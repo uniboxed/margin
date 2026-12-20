@@ -1346,6 +1346,7 @@ impl HostCore {
                 use super::layout_run::LayoutStep;
                 let Some(r) = self.layout_runs.get_mut(&run) else { return json!({ "error": "no such run" }) };
                 let step = r.next(shown, count);
+                let early = r.relayed_early();
                 if r.is_done() {
                     self.layout_runs.remove(&run);
                 }
@@ -1354,7 +1355,7 @@ impl HostCore {
                     LayoutStep::Open(id) => json!({ "step": "open", "id": id }),
                     LayoutStep::Held(id) => json!({ "step": "held", "id": id }),
                     LayoutStep::MainFailed(id) => json!({ "step": "mainFailed", "id": id }),
-                    LayoutStep::RelayHeld => json!({ "step": "relayHeld" }),
+                    LayoutStep::RelayHeld => json!({ "step": "relayHeld", "early": early }),
                     LayoutStep::ParkDropped => json!({ "step": "parkDropped" }),
                     LayoutStep::EndAndFocus => json!({ "step": "endAndFocus" }),
                     LayoutStep::Front => json!({ "step": "front" }),

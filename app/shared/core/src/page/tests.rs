@@ -1060,6 +1060,22 @@ fn a_split_grown_keeps_the_panes_it_had_seen_only_the_new_one_loads() {
     p.place_hole(C);
     assert_eq!(p.holes(), &[a3, b3, c3]);
     assert!(p.panes_cover().is_some_and(|c| c.stays.is_empty()));
+    // A narrow pane's window cut (wider than its pane, lying mostly over the pane beside it): its hole still its own
+    // pane's, as said, never its neighbour's (the real Mac, 2026-12-20: the narrow pane a loader, a strip of ground
+    // beside the wide one).
+    let narrow = br#"{"insets":{"left":248,"top":8,"right":8,"bottom":8},"radius":10,"radii":[10,10,10,10],"container":{"width":1512,"height":982},"mode":"fullscreen","pageHosted":true,"split":"s","panes":[{"id":"a","rect":[248,8,826,966]},{"id":"b","rect":[1080,8,200,966]},{"id":"c","rect":[1286,8,218,966]}]}"#;
+    assert!(p.set_layout_bytes(narrow).taken);
+    let (a4, b4, c4) = (
+        Rect::new(248.0, 8.0, 826.0, 966.0),
+        Rect::new(1080.0, 8.0, 200.0, 966.0),
+        Rect::new(1286.0, 8.0, 218.0, 966.0),
+    );
+    p.set_visible(&[shown(5, a4), shown(6, b4), shown(7, c4)]);
+    // (b's window 574 wide, right-aligned on its pane: 706 to 1280, most of it over a.)
+    p.set_frames([(5, a4), (6, Rect::new(706.0, 8.0, 574.0, 966.0)), (7, c4)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[a4, b4, c4], "each hole its own pane's");
+    assert_eq!(loading(&p), ["c"], "(c held until the cover ends)");
 
     // A window named that isn't seen now (another layout's): covered, as the layout before's.
     let (mut q, a, b) = split_hosting();

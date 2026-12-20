@@ -125,7 +125,7 @@ private func splitRealUseSessionTests() {
           session.shown[1] == a && engine.visible.count == 1 && bounds(safari) == page && engine.hosts[safari]?.mode == .window && w.spaces(window: win(safari)) == [FakeHostWorld.marginSpace] && w.switchesSeen == 0,
           "\(String(describing: session.shown[1])) \(engine.visible) \(String(describing: bounds(safari))) \(page) \(w.switchesSeen)")
 
-    // ---- 1. a split made from it: main kept until the pane's window is in ----
+    // ---- 1. a split made from it: main laid out at its pane first, the pane's window coming in beside it ----
     w.autoOnScreen = true
     w.byRaise = true
     newUnraisable = true
@@ -135,7 +135,7 @@ private func splitRealUseSessionTests() {
     w.onClock = {
         let paneIn = engine.hosts[pane1].map { h in w.spaces(window: h.window) == [FakeHostWorld.marginSpace] && h.rect.map { w.bounds(window: h.window) == $0 } == true } ?? false
         if paneIn, paneInAt == nil { paneInAt = w.clock }
-        if paneInAt == nil, !w.frozen, let now = bounds(safari), now != mainWas { mainMovedEarly.append("\(w.clock): main at \(now)") }
+        if paneInAt == nil, !w.frozen, let now = bounds(safari), now != mainWas { mainMovedEarly.append("\(w.clock): main at \(String(describing: now))") }
     }
     let freezes = w.frozenFor.count, calls = w.calls.count
     lines = []
@@ -146,17 +146,19 @@ private func splitRealUseSessionTests() {
     let rects = panes()
     let sp = library.split(ofItem: a)?.id ?? ""
     // (The pick's moment first, its panes covered under it, let go before the window is asked: screen.rs `PickHold::Panes`.
-    // Main's window placed at its pane's rect only after the pane's was at its own.)
+    // Main's window placed at its pane's rect before the pane's window is framed (layout_run.rs step 3, 2026-12-20: the
+    // page seen resized at once, never cropped at its old rect then jumping), under a freeze; seen meanwhile only there.)
     let moment = w.frozenFor.dropFirst(freezes).first
     let framed = w.calls.dropFirst(calls).filter { $0.hasPrefix("frame ") }
     let paneFramed = framed.firstIndex { $0.hasPrefix("frame \(win(pane1)) ") }, mainFramed = framed.firstIndex { $0.hasPrefix("frame \(win(safari)) ") }
-    check("split real use 1: main kept its rect and stayed shown until the new pane was in place (never shrunk with an empty box beside it)",
-          moment == 0 && mainMovedEarly.isEmpty && paneFramed != nil && mainFramed.map { $0 > paneFramed! } == true, "\(String(describing: moment)) \(mainMovedEarly.prefix(3)) \(framed)")
+    check("split real use 1: main laid out at its pane's rect before the new pane's window was framed, seen only there meanwhile (the pane beside it under its loader)",
+          moment == 0 && mainMovedEarly.allSatisfy { $0.hasSuffix("main at \(String(describing: rects[a]))") }
+          && paneFramed != nil && mainFramed.map { $0 < paneFramed! } == true, "\(String(describing: moment)) \(mainMovedEarly.prefix(3)) \(framed)")
     check("split real use 1: …then both at their <m-pane>s, the split shown, the pane focused",
           session.layout[1]?.split == sp && !sp.isEmpty && bounds(safari) == rects[a] && bounds(pane1) == rects[b] && engine.visible.count == 2 && engine.shown == pane1,
           "\(rects) \(String(describing: bounds(safari))) \(String(describing: bounds(pane1)))")
-    check("split real use 1: …said as one change: main laid out again with the pane once it was in",
-          lines.contains { $0.contains("host: layout: \(safari) laid out again with \(pane1)") }, "\(lines.filter { $0.contains("layout") })")
+    check("split real use 1: …said as one change: main laid out again with the pane before it came in",
+          lines.contains { $0.contains("host: layout: \(safari) laid out again with \(pane1)") && $0.contains("before it came in") }, "\(lines.filter { $0.contains("layout") })")
     // (Side by side the panes don't overlap: their order isn't chased, fix/pane-fronting. Its copy asked only to pick its
     // window among Safari's as its app is made active, never as a raise's fallback.)
     let paneActivations = w.calls.filter { $0.hasPrefix("activate") }

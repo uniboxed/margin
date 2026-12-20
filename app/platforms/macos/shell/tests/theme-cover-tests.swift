@@ -231,4 +231,15 @@ func screenCoverCompositeTests() {
     let both = ScreenCover.composite(gapped, display: display, under: split.parts.map { ($0.image, $0.frame) })
     check("screen cover: a split's pictures under Margin's fill both holes: opaque, each pane its own, Margin's between them",
           both.map { ScreenCover.opaque($0) && pixel($0, 60, 50)[0] > 240 && pixel($0, 140, 50)[1] > 200 && pixel($0, 140, 50)[0] < 80 && pixel($0, 100, 50)[2] > 240 } == true)
+    // A cut pane (its window wider than its pane, tucked under the pane beside it): its picture drawn behind that pane's,
+    // as the window server has them, never over it (a split grown, 2026-12-20: it lay over its neighbour, then jumped).
+    let wide = CGRect(x: 20, y: 10, width: 50, height: 30), cut = CGRect(x: 40, y: 10, width: 40, height: 30)
+    let parts: [MarginWindows.CoverPage.Part] = [.init(window: 7, image: tallRed, frame: wide), .init(window: 8, image: green, frame: cut)]
+    let ordered = MarginWindows.CoverPage.backToFront(parts, front: [99, 7, 8])
+    let tucked = ScreenCover.composite(gapped, display: display, under: ordered.map { ($0.image, $0.frame) })
+    check("screen cover: a split's pictures drawn back to front as the window server has them: the cut pane's under its neighbour where they overlap",
+          ordered.map(\.window) == [8, 7] && tucked.map { pixel($0, 120, 50)[0] > 240 && pixel($0, 150, 50)[1] > 200 } == true
+          && MarginWindows.CoverPage.backToFront(parts, front: []).map(\.window) == [7, 8]
+          && MarginWindows.CoverPage.backToFront(parts, front: [8]).map(\.window) == [7, 8],
+          "\(ordered.map(\.window))")
 }

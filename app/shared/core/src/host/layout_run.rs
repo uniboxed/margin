@@ -7,7 +7,11 @@
 //! 2. Main first, then each other host back to front beside it: one shown already and staying is placed again (or,
 //!    held by `layout_begin`, left for step 3); any other is opened (or shown from parked). Main failing fails the rest
 //!    ("main wasn't shown"), each taken out of the layout; any failure takes that one out of it.
-//! 3. The held ones laid out again together, once the others are in (`layout_relay_held`).
+//! 3. The held ones laid out again together (`layout_relay_held`): before the first one opened, so the panes shown take
+//!    their new rects at once and the newcomer comes in beside them under its own loader, nothing of the ones shown
+//!    moving after it (Tirth, 2026-12-20: a split grown showed its panes cropped at their old rects for ~2.5 s, then
+//!    each jumped to its new one as the screen's cover let go: "the other 2 should've just resized"). Once the hosts
+//!    are through when none was opened.
 //! 4. What's no longer in the layout parked.
 //! 5. One left alone of a layout of several: at the page area (`layout_end_alone`); the focus (`layout_focus`).
 //! 6. The visible ones fronted, back to front, the focused one last: only when the layout has several or had several.
@@ -58,7 +62,8 @@ pub enum LayoutStep {
     Held(String),
     /// Main wasn't shown: this one fails too and leaves the layout.
     MainFailed(String),
-    /// Lay the held ones out again together (`layout_relay_held`).
+    /// Lay the held ones out again together (`layout_relay_held`): before the first one opened (`relayed_early`), else
+    /// once the hosts are through.
     RelayHeld,
     /// Park what's no longer in the layout (each one shown before, not in it now).
     ParkDropped,
@@ -97,6 +102,9 @@ pub struct LayoutRun {
     main_failed: bool,
     failed: BTreeSet<String>,
     phase: Phase,
+    /// The held ones laid out again already; `early`: before a host was opened.
+    relayed: bool,
+    early: bool,
 }
 
 impl LayoutRun {
@@ -116,6 +124,8 @@ impl LayoutRun {
             main_failed: false,
             failed: BTreeSet::new(),
             phase: Phase::Hosts,
+            relayed: false,
+            early: false,
         }
     }
 
@@ -129,6 +139,12 @@ impl LayoutRun {
 
     pub fn is_done(&self) -> bool {
         self.phase == Phase::Done
+    }
+
+    /// Whether the held ones were laid out again before a host was opened (the shell then tells Margin's window their
+    /// new places at once, the newcomer still to come).
+    pub fn relayed_early(&self) -> bool {
+        self.early
     }
 
     /// The hosts that failed (each taken out of the layout by the shell as it's said).
@@ -171,12 +187,19 @@ impl LayoutRun {
                         self.asked = Some(id.clone());
                         return LayoutStep::Place(id);
                     }
+                    // (The ones held laid out again first: the newcomer opens beside them at their new rects.)
+                    if !self.held.is_empty() && !self.relayed {
+                        self.relayed = true;
+                        self.early = true;
+                        return LayoutStep::RelayHeld;
+                    }
                     self.asked = Some(id.clone());
                     return LayoutStep::Open(id);
                 }
                 Phase::Relay => {
                     self.phase = Phase::Park;
-                    if !self.held.is_empty() {
+                    if !self.held.is_empty() && !self.relayed {
+                        self.relayed = true;
                         return LayoutStep::RelayHeld;
                     }
                 }
@@ -240,14 +263,16 @@ mod tests {
     }
 
     #[test]
-    fn main_first_the_staying_placed_the_new_opened_the_held_left_then_the_rest_in_order() {
+    fn main_first_the_staying_placed_the_held_laid_out_again_before_the_new_one_opens_then_the_rest_in_order() {
         // (a stays, b is held, c is new: a split of three, two shown before.)
         let mut r = LayoutRun::new(ids(&["a", "b", "c"]), set(&["a", "b"]), set(&["b"]), 2);
         assert_eq!(r.next(None, None), LayoutStep::Place("a".into()));
         assert_eq!(r.next(Some(true), None), LayoutStep::Held("b".into()));
+        assert!(!r.relayed_early());
+        assert_eq!(r.next(None, None), LayoutStep::RelayHeld, "the ones shown at their new rects first");
+        assert!(r.relayed_early());
         assert_eq!(r.next(None, None), LayoutStep::Open("c".into()));
-        assert_eq!(r.next(Some(true), None), LayoutStep::RelayHeld);
-        assert_eq!(r.next(None, None), LayoutStep::ParkDropped);
+        assert_eq!(r.next(Some(true), None), LayoutStep::ParkDropped, "laid out again once only");
         assert_eq!(r.next(None, None), LayoutStep::EndAndFocus);
         assert_eq!(r.next(None, Some(3)), LayoutStep::Front);
         assert_eq!(r.next(None, None), LayoutStep::Announce);

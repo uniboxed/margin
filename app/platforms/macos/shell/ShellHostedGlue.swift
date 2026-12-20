@@ -700,6 +700,10 @@ extension Shell {
             Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover dropped: what it shows changed meanwhile")
             return
         }
+        // (Drawn back to front as the window server has them, the screen as it is: a cut pane's window, wider than its
+        // pane and tucked under the pane beside it (docs/PEEK-SPLIT.md §4b), drawn in the layout's order lay over that
+        // pane in the cover's picture, then jumped back under it as the cover let go (a split grown, 2026-12-20).)
+        parts = MarginWindows.CoverPage.backToFront(parts, front: MarginWindowController.serverOrder())
         windows.coverPage = MarginWindows.CoverPage(shell: shell, parts: parts, at: Date())
         let sizes = parts.map { "\($0.image.width)×\($0.image.height)" }.joined(separator: ", ")
         Diagnostics.note("Margin's window \(id): \(parts.count > 1 ? "its \(parts.count) panes' pictures" : "its page's picture") for the screen's cover taken in \(ms) ms (\(sizes))")

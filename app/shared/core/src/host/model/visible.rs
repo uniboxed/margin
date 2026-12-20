@@ -88,7 +88,8 @@ pub enum Refusal {
 }
 
 /// A layout's start (`layout_begin`): the hosts visible before it (back to front), the ones coming in (in the
-/// layout's order), the ones shown held at their rects until the newcomers are in (back to front), and whether any is.
+/// layout's order), the ones shown held at their rects until the run lays them out again, just before the newcomers
+/// open (layout_run.rs step 3; back to front), and whether any is.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct LayoutBegun {
     pub before: Vec<Handle>,
@@ -602,7 +603,7 @@ impl HostModel {
     }
 
     /// A layout's start, the extras accepted: main at `main_rect` (None: the page area), each extra at its rect back
-    /// to front. The ones shown already keep their rects until the newcomers are in (`held`), only when every one laid
+    /// to front. The ones shown already keep their rects until the run lays them out again (`held`), only when every one laid
     /// out again can be in place (a tile's rect, a window's frame) and main stays shown; the others take their role and
     /// rect now. The layout is the layout's from now (`applying`) until `layout_end_alone`.
     pub fn layout_begin(&mut self, main: &str, main_rect: Option<Rect>, extras: &[LayoutExtra]) -> LayoutBegun {
@@ -658,8 +659,8 @@ impl HostModel {
         LayoutBegun { before, arriving, held: held_ids, deferring }
     }
 
-    /// The ones held, laid out again now the others came in: each at its role and rect as asked; their hosts back
-    /// to front.
+    /// The ones held, laid out again (before the newcomers open: layout_run.rs step 3): each at its role and rect as
+    /// asked; their hosts back to front.
     pub fn layout_relay_held(&mut self) -> Vec<Handle> {
         let held = std::mem::take(&mut self.held);
         let mut out = Vec::with_capacity(held.len());

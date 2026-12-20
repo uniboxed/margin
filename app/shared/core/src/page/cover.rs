@@ -249,7 +249,13 @@ impl Page {
             let out = |w: i64| cover.old.contains(&w) || Some(w) == self.closed;
             for v in &self.visible {
                 if !out(v.window) {
-                    let f = self.frames.iter().find(|(w, _)| *w == v.window).map_or(v.rect, |(_, r)| *r);
+                    // (Said in the new layout: its hole as the engine said it, which lies in its own pane. Its window's
+                    // frame can be wider (a cut pane's, docs/PEEK-SPLIT.md §4b) and lie mostly in the pane beside it: by
+                    // that, a grown split's narrow pane lost its hole to its neighbour, a strip of ground beside it,
+                    // 2026-12-20. A page seen kept in its window, not said yet: where its window is.)
+                    let staying = cover.stays.iter().any(|(n, _)| *n == v.window);
+                    let framed = self.frames.iter().find(|(w, _)| *w == v.window).map(|(_, r)| *r);
+                    let f = if staying { framed.unwrap_or(v.rect) } else { v.rect };
                     windows.push((v.window, f));
                 }
             }

@@ -149,11 +149,12 @@ private func paneFrontingCase(stacked: Bool) {
           && bounds(safari) == engine.visible[safari]?.rect && bounds(pane1) == engine.visible[pane1]?.rect && engine.visible[pane1]?.rect != nil,
           "\(String(describing: session.layout[1])) \(engine.visible)")
     // (The pick's moment first, its panes covered under it, let go before anything opens: screen.rs `PickHold::Panes`.
-    // Main's window placed at its pane's rect only after the pane's was at its own.)
+    // Main's window placed at its pane's rect before the pane's is framed: the page seen resized at once, the pane coming
+    // in beside it (layout_run.rs step 3, 2026-12-20).)
     let framed = w.calls.dropFirst(mark).filter { $0.hasPrefix("frame ") }
     let paneFramed = framed.firstIndex { $0.hasPrefix("frame \(paneWindow) ") }, mainFramed = framed.firstIndex { $0.hasPrefix("frame \(mainWindow) ") }
-    check("\(name) C: main kept its rect and stayed shown until the pane was in, the pick's hold let go before anything opened",
-          w.frozenFor.dropFirst(freezes).first == 0 && !mainMovedEarly && paneFramed != nil && mainFramed.map { $0 > paneFramed! } == true,
+    check("\(name) C: main laid out at its pane's rect before the pane's window was framed, the pick's hold let go before anything opened",
+          w.frozenFor.dropFirst(freezes).first == 0 && paneFramed != nil && mainFramed.map { $0 < paneFramed! } == true,
           "\(w.frozenFor.dropFirst(freezes)) \(mainMovedEarly) \(framed)")
     check("\(name) A: panes that don't overlap (side by side, or stacked: ordinary windows, no toolbar of their own above them), one first open fronts once: never raised again, its copy asked only to pick its window among Safari's (never as a raise's fallback)",
           raisedAgain.isEmpty && paneCopy != nil && copyAsked.allSatisfy { int($0.payload["windowId"]) == paneCopy },
