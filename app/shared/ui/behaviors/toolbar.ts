@@ -9,7 +9,7 @@
 import type { Rt } from '../runtime.ts';
 import type { SpaceChip, SplitPaneView, ViewModel } from '../view-model.ts';
 import type { SplitKid, SplitNode } from '../../../../extension/shared/split-tree.ts';
-import { inSafari, topPanes, SAFARI_TOOLBAR, SPLIT_GAP } from './split.ts';
+import { topPanes, SAFARI_TOOLBAR, SPLIT_GAP } from './split.ts';
 import type { LoadedTheme } from '../theme-loader.ts';
 import { baseSheet } from '../render.ts';
 import { checkCssValue } from '../sanitize.ts';
@@ -74,8 +74,8 @@ const paths: Partial<Record<ToolIcon, string>> = {
 };
 
 /** Where a split's pane has room for its own toolbar: `top`, along the page area's top (the toolbar's room above it and
- *  the strip over Safari's toolbar at its own top); `band`, a stacked pane under the band over its Safari toolbar (a
- *  column's kid with a Safari pane at its top: split.ts `nodeDividers`); `none`, under a plain gap. By pane id. */
+ *  the strip over Safari's toolbar at its own top); `band`, a stacked pane under the band above it (a column's kid with
+ *  a banded pane at its top: split.ts `nodeDividers`; the toolbar on, every pane); `none`, under a plain gap. By id. */
 export type PaneRoom = 'top' | 'band' | 'none';
 export function paneRooms(tree: SplitNode, safari: (id: string) => boolean): Map<string, PaneRoom> {
   const out = new Map<string, PaneRoom>();
@@ -124,9 +124,9 @@ export function installToolbar(rt: Rt) {
     if (!h.appWindow || !h.pageHosted || !split || vm.window.pageOutside || split.panes.length < 2) return null;
     const tree: SplitNode = split.tree ?? { axis: split.axis, kids: split.panes.map((p) => String(p.id)), ratios: split.panes.map((p) => p.ratio) };
     const byId = new Map(split.panes.map((p) => [String(p.id), p]));
-    // (A bare Safari pane, its toolbar taken off by Margin.app, has no band above it: `none`, as an app's.)
-    const bare = !!(host as typeof host & { safariBare?: boolean }).safariBare;
-    const rooms = paneRooms(tree, (id) => { const p = byId.get(id); return !bare && !!p && inSafari(p); });
+    // (The toolbar on, every stacked pane has a band above it for its bar, a Safari pane's or an app's, whether or not
+    // Safari's windows have their toolbar: split.ts `banded`.)
+    const rooms = paneRooms(tree, (id) => byId.has(id));
     return { split, rooms, focused: split.panes.find((p) => p.active) ?? null };
   }
   // The strip Margin draws along a top pane over Safari's toolbar (host-app.ts `withStrip`: the covered route's): its height.

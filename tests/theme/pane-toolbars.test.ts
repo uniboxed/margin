@@ -135,6 +135,28 @@ for (const [name, engine] of ENGINES) {
         assert.ok(s.bands[0].under);
         assert.equal(s.bars.filter((b) => b.room === 'top').length, 1, 'and the top pane\'s');
 
+        // Safari's windows with no toolbar (Margin.app's `hostBare`): the band stays for the lower pane's bar, as tall
+        // as the top pane's bar and a gap, and the bar over it as tall as the top one; the toolbar off, the gap alone.
+        await ev(() => T.rtSafariBare(true));
+        await frames(page);
+        s = await read();
+        const topBar = s.bars.find((b) => b.room === 'top')!, bareBand = s.bars.find((b) => b.room === 'band');
+        assert.equal(s.bands.length, 1, `a band above the lower pane still: ${JSON.stringify(s.bands)}`);
+        assert.ok(topBar && bareBand, `a bar for each pane: ${JSON.stringify(s.bars)}`);
+        const lowerBare = s.panes.reduce((a, b) => (b.top > a.top ? b : a));
+        assert.ok(near(bareBand.height, topBar.height) && near(bareBand.bottom, lowerBare.top), `the lower pane's bar as tall as the top one's, down to its pane: ${JSON.stringify({ topBar, bareBand, lowerBare })}`);
+        const over = s.bands[0].height - bareBand.height;
+        assert.ok(over > 0.5 && over <= 24, `the band the bar's and a gap, not Safari's toolbar's: ${JSON.stringify({ band: s.bands[0], bareBand })}`);
+        assert.ok(s.bands[0].under, 'the band under the bar');
+        await ev(() => T.rtSettings({ pageToolbar: false }));
+        await frames(page);
+        s = await read();
+        assert.equal(s.bands.length, 0, `the toolbar off: no band, the gap alone: ${JSON.stringify(s.bands)}`);
+        assert.equal(s.bars.length, 0, 'and no bar');
+        await ev(() => T.rtSettings({ pageToolbar: true }));
+        await ev(() => T.rtSafariBare(false));
+        await frames(page);
+
         // Not hosted: no pane bars, the page's one bar.
         await ev(() => T.rtPageState('empty'));
         await frames(page);

@@ -31,6 +31,9 @@
 //   a stacked split out only once the gap the page drew is that tall (margin-core session/layout.rs `band_short`).
 //   Once Margin.app has taken Safari's toolbar off its windows (`hostBare`, the host's `safariBare`: SafariBare.swift),
 //   there's no toolbar to rest there: a Safari pane is spaced as an app's, the gap alone, no band and no title.
+// - The toolbar on (Settings' `pageToolbar`, Margin's own window on the Mac): every stacked pane has its own bar in the
+//   band above it (behaviors/toolbar.ts), a Safari pane's or an app's: the band is the bar's height and a gap (the top
+//   panes' bars as tall), or Safari's toolbar's where that's taller (its toolbar still on: SafariBare.swift).
 // - Each pane a card of its own: its corners where it meets another pane masked in the theme's ground, the page card's
 //   own corners left to it (`--m-pane-clip`, `maskClip`).
 // - A pane whose window is opening beside the panes shown (Margin.app's `paneLoading`: its item): `<m-pane m-loading>`
@@ -109,6 +112,9 @@ export const SPLIT_GAP = 8;
  *  A copy of margin-core's `TOOLBAR_ROOM` (app/shared/core/src/host/layout.rs): keep the two equal until the build
  *  writes the core's constants out for the UI. */
 export const SAFARI_TOOLBAR = 52;
+/** A page toolbar's height (px), the full bar's and the compact one's (Arcadia's): render.ts `--m-bar-height`, kept
+ *  equal (tests/split-view.test.ts). A stacked pane's own bar (behaviors/toolbar.ts) is as tall as the top panes'. */
+export const PAGE_BAR = { full: 40, compact: 32 } as const;
 const STEP = 0.02;
 const BIG_STEP = 0.1;
 
@@ -386,13 +392,28 @@ export function installSplit(rt: Rt) {
   // Its tree (a flat split's: one node of its panes).
   const treeOfSplit = (split: Split): SplitNode => split.tree ?? { axis: split.axis, kids: split.panes.map((p) => String(p.id)), ratios: split.panes.map((p) => p.ratio) };
   const paneById = (split: Split, id: string) => split.panes.find((p) => String(p.id) === id) ?? null;
-  // A pane with a band above it when stacked: a Safari pane, while Safari's windows have their toolbar (Margin.app's
-  // `hostBare`: none once it took them off, SafariBare.swift; a bare Safari pane is spaced as an app's, the gap alone).
-  const banded = (p: { url?: string | null }) => !host().safariBare && inSafari(p);
+  // Each pane with a bar of its own, the toolbar on (behaviors/toolbar.ts `splitBars`: Margin's own window on the Mac,
+  // its page hosted there).
+  const paneBars = () => {
+    const h = host();
+    return rt.state?.settings?.pageToolbar === true && !!h.appWindow && !!h.pageHosted && !rt.vm?.window?.pageOutside && h.platform?.os === 'mac';
+  };
+  // A pane with a band above it when stacked: any, its bar's, the toolbar on; else a Safari pane, while Safari's windows
+  // have their toolbar (Margin.app's `hostBare`: none once it took them off, SafariBare.swift; a bare Safari pane is
+  // spaced as an app's, the gap alone).
+  const banded = (p: { url?: string | null }) => paneBars() || (!host().safariBare && inSafari(p));
   const safariOf = (split: Split) => (id: string) => { const p = paneById(split, id); return !!p && banded(p); };
   // The band above a stacked web pane: its window's top band where Margin.app says it (Windows' Chrome and Edge, their
-  // band under Margin's window in the gap: `hostBand`), else Safari's toolbar.
-  const bandOf = () => { const b = host().paneBand; return typeof b === 'number' && b > 0 ? b : SAFARI_TOOLBAR; };
+  // band under Margin's window in the gap: `hostBand`), else Safari's toolbar. The toolbar on: a bar's height and a gap
+  // (the theme's), Safari's toolbar's where it's taller and still on.
+  const bandOf = () => {
+    const b = host().paneBand;
+    const own = typeof b === 'number' && b > 0 ? b : SAFARI_TOOLBAR;
+    if (!paneBars()) return own;
+    const el = page();
+    const tools = (rt.themeInfo?.id === 'arcadia' ? PAGE_BAR.compact : PAGE_BAR.full) + (el ? gapOf(el) : SPLIT_GAP);
+    return host().safariBare ? tools : Math.max(own, tools);
+  };
 
   // ---- the drawn tree: a node's element, its kids', its dividers' ----
 
@@ -800,7 +821,7 @@ export function installSplit(rt: Rt) {
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, cover, host().keysHeld ?? null,
-      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, floorsKey(split, el)]);
+      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, paneBars(), floorsKey(split, el)]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);

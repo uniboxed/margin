@@ -5,10 +5,11 @@
 // margin-core's library's (tests/fixtures/library, its Rust tests): the states here are plain data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
 import type { SplitGroup, State } from '../types/margin';
@@ -256,6 +257,12 @@ test('split view, UI: stacked, the gap above a Safari pane is a band its full-sc
   assert.deepEqual(dividerSizes({ axis: 'vertical', panes: [app('a'), web('b')] }, 60), [60], 'a theme\'s gap wider than the band: the gap');
   assert.deepEqual(dividerSizes({ axis: 'horizontal', panes: [web('a'), web('b'), web('c')] }, 10), [10, 10], 'side by side: the toolbars rest under Margin\'s top frame, no band');
   assert.deepEqual(dividerSizes({ axis: 'vertical', panes: [web('a'), { id: 'm', url: 'margin://settings' }] }, 8), [8], 'Margin\'s own page has no toolbar');
+});
+
+test('split view, UI: a stacked pane\'s own bar is as tall as the page toolbar (render.ts `--m-bar-height`)', () => {
+  const css = readFileSync(new URL('../app/shared/ui/render.ts', import.meta.url), 'utf8');
+  assert.ok(css.includes(`[m-page-toolbar]{--m-bar-height:${PAGE_BAR.full}px}`), 'the full bar');
+  assert.ok(css.includes(`[m-page-toolbar=compact]{--m-bar-height:${PAGE_BAR.compact}px}`), 'the compact bar');
 });
 
 test('split view, UI: ⌃⇧= adds the item used last that isn\'t in front or a pane; none: null (the palette then)', () => {
