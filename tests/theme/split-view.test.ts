@@ -277,6 +277,25 @@ for (const [name, engine] of ENGINES) {
         // Both fit: no arrow.
         await ev((m) => T.rtPaneMin(m), {});
         await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow where every app fits'); });
+        // Live as a divider's dragged (Tirth, 2026-12-20): a pane narrowed past its app's minimum shows its arrow, on its
+        // cut edge, while the divider's still held; widened again in the same drag, it's gone before the divider's let go.
+        await ev((m) => T.rtPaneMin(m), { [cutId]: [Math.round(room / 2) - 40, 300] });
+        p = await ev(() => T.rtPanes());
+        await frames(page);
+        assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'it fits at the start: no arrow');
+        const dx = p.dividers[0].x, dy = p.dividers[0].y;
+        await page.mouse.move(dx, dy);
+        await page.mouse.down();
+        for (let i = 1; i <= 4; i++) { await page.mouse.move(dx + 30 * i, dy); await frames(page); }
+        let live = await ev(() => T.rtPaneArrows());
+        assert.ok(live[1].width < Math.round(room / 2) - 40 && live[1].arrow?.shown && live[1].arrow.edge === 'right' && !live[1].arrow.opened && !live[0].arrow,
+          `cut mid-drag: its arrow at once: ${JSON.stringify(live.map((a) => [a.width, a.arrow]))}`);
+        for (let i = 3; i >= 0; i--) { await page.mouse.move(dx + 30 * i, dy); await frames(page); }
+        live = await ev(() => T.rtPaneArrows());
+        assert.ok(live.every((a) => !a.arrow), `widened again mid-drag: gone at once: ${JSON.stringify(live.map((a) => [a.width, a.arrow]))}`);
+        await page.mouse.up();
+        await ev((m) => T.rtPaneMin(m), {});
+        await eventually(async () => { assert.ok((await ev(() => T.rtPaneArrows())).every((a) => !a.arrow), 'no arrow where every app fits'); });
 
         // Another split shown (a switch to its row, Tirth's recording 2026-11-29): its own drawing held back (`m-moving`:
         // its dividers hidden, taking no pointer) until a window is in each of its panes, never over the windows before.

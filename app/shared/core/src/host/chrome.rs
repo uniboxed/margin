@@ -175,9 +175,16 @@ pub struct Chrome {
     /// question's own window. With the bar from its first moment: Safari raises its window a moment after its toolbar
     /// starts down (19:55: the bar drawn under it for 0.2 s); the page area is a hole, so what's under it still shows.
     pub lift: bool,
-    /// Margin's backdrop over the whole page area, a sheet up (or a window moved for one, not back yet); never with the
-    /// bar.
+    /// Margin's backdrop over the item's own box (its pane in a split, else the page area), a sheet up with Safari's
+    /// toolbar down under it (or a window moved for one, not back yet); never with the bar. A sheet with nothing of
+    /// Safari's to hide (its windows have no toolbar: SafariBare) has none: the page and a split's other panes stay in
+    /// sight (Tirth, 2026-12-20: ⌘S in a split hid every pane but its sheet).
     pub backdrop: Option<Backdrop>,
+    /// The sheet's own box while one is up (x, y, width, height, pt from the item's box's top left), read: nothing of
+    /// Margin's page is drawn over it (a split's dividers, its panes' rings, loaders and arrows), so a sheet wider or
+    /// taller than its pane is never cut by the split's lines (the real Mac, 2026-12-20 16:58:05: Print's panel crossed
+    /// by a divider).
+    pub sheet: Option<[f64; 4]>,
     /// The sheet the print or save key's run saw is gone (or the window moved for it has no sheet any more): its run's
     /// hold let go.
     pub sheet_over: bool,
@@ -192,7 +199,11 @@ pub struct Chrome {
 impl Chrome {
     /// Nothing drawn over the window (the page given the keys or not).
     pub fn covers_nothing(&self) -> bool {
-        self.bar.is_none() && self.dialog.is_none() && self.find.is_none() && self.backdrop.is_none()
+        self.bar.is_none()
+            && self.dialog.is_none()
+            && self.find.is_none()
+            && self.backdrop.is_none()
+            && self.sheet.is_none()
     }
 }
 
@@ -201,20 +212,36 @@ impl Chrome {
 /// recording, 2 px a point).
 pub const SHEET_TOP_WITHIN: f64 = 240.0;
 
+/// How far a sheet's middle may be from its window's (pt): AppKit hangs it centred.
+pub const SHEET_CENTRED_WITHIN: f64 = 2.0;
+
 /// The sheet's own box among its app's other windows (`Facts::others`): one hanging from its window's top area (its top
 /// within `SHEET_TOP_WITHIN` below the window's, its middle within the window's width), taller than a strip (the toolbar
 /// is one, at most `STRIP_MAX_HEIGHT`) and shorter than its window (a window its app is making, a pane coming in, is as
 /// tall: the real screen, 2026-11-30 22:38:07, taken for a sheet a moment), the largest of those; only while something
-/// says a sheet is up (its toolbar forced down, Accessibility's sheet, its window raised: a page's own dialog window hangs
-/// there too and is Margin's card). None: not read yet.
+/// says a sheet is up (its toolbar forced down, Accessibility's sheet, its window raised, its print or save key's run: a
+/// page's own dialog window hangs there too and is Margin's card). None: not read yet.
 pub fn sheet_rect(f: &Facts) -> Option<[f64; 4]> {
-    if !(f.toolbar_out || f.sheet || f.window_raised) {
+    // (Its print or save key's run, awaited or its sheet up, says so too: a Safari with no toolbar keeps its tile's layer
+    // and Accessibility can't answer while Safari draws a print preview, so its sheet read as gone between two looks and
+    // back 27 ms later, Margin's lines over it a moment (the real Mac, 2026-12-20 17:44:38). Only windows new since its
+    // key are listed then.)
+    if !(f.toolbar_out || f.sheet || f.window_raised || f.sheet_key != SheetKey::None) {
         return None;
     }
     let w = f.window?;
     f.others
         .iter()
-        .filter(|r| r.iter().all(|v| v.is_finite()) && r[2] > 0.0 && r[3] > STRIP_MAX_HEIGHT && r[3] < w[3] * 0.9)
+        // (As tall as its window or taller only when centred on it, as AppKit hangs a sheet: a pane's window shorter
+        // than its sheet (the real Mac, 2026-12-20 16:58:05: Print's panel 490 pt under a 445-pt pane) still has one; a
+        // window its app is making is placed anywhere.)
+        .filter(|r| {
+            let centred = ((r[0] + r[2] / 2.0) - (w[0] + w[2] / 2.0)).abs() <= SHEET_CENTRED_WITHIN;
+            r.iter().all(|v| v.is_finite())
+                && r[2] > 0.0
+                && r[3] > STRIP_MAX_HEIGHT
+                && (r[3] < w[3] * 0.9 || centred && r[2] < w[2])
+        })
         .filter(|r| {
             let middle = r[0] + r[2] / 2.0;
             middle >= w[0] && middle <= w[0] + w[2] && r[1] >= w[1] - 2.0 && r[1] <= w[1] + SHEET_TOP_WITHIN
@@ -239,8 +266,11 @@ pub fn decide(f: &Facts) -> Chrome {
     let height = if f.toolbar_height > 0.0 { f.toolbar_height } else { 52.0 };
     let reset = tries_reset(f);
     let focus_page = address && (if reset { 0 } else { f.focus_tries }) < FOCUS_TRIES;
-    // (The backdrop only with its hole: never over a sheet it can't place. Till then, Margin's bar over the toolbar.)
-    let backdrop = hole.filter(|_| sheet || f.moved_for_sheet).map(|h| Backdrop { hole: Some(h) });
+    // (The backdrop only with its hole: never over a sheet it can't place. Till then, Margin's bar over the toolbar. Only
+    // while Safari's toolbar is down under the sheet, or its window moved for it isn't back: nothing else of Safari's to
+    // hide, the page stays in sight, the sheet's box kept clear of Margin's lines.)
+    let sheet_box = hole.filter(|_| sheet || f.moved_for_sheet);
+    let backdrop = sheet_box.filter(|_| f.toolbar_out || f.moved_for_sheet).map(|h| Backdrop { hole: Some(h) });
     // (Covered while its keys are being handed to its page too: its toolbar takes a moment to slide back up after (the
     // real screen, 2026-11-29 20:33:59: 0.16 s shown again); never once that's given up on. Never a bar for a sheet, nor
     // while its key's sheet is awaited: the screen is frozen then, the backdrop next.)
@@ -248,11 +278,17 @@ pub fn decide(f: &Facts) -> Chrome {
     let dialog = f.dialog.clone().filter(|d| d.coverable && !d.kind.is_empty());
     Chrome {
         focus_page,
-        lift: backdrop.is_some() || bar.is_some() || f.window_raised || dialog.as_ref().is_some_and(|d| d.raised),
+        // (A sheet raised with nothing to cover: Safari's own above Margin's window, as it raises it; never Margin's
+        // window over it, which would hide what's outside the page's holes.)
+        lift: backdrop.is_some()
+            || bar.is_some()
+            || f.window_raised && !(sheet && f.dialog.is_none())
+            || dialog.as_ref().is_some_and(|d| d.raised),
         bar,
         dialog,
         find: f.find.clone(),
         backdrop,
+        sheet: sheet_box,
         sheet_over: (f.sheet_key == SheetKey::Up || f.moved_for_sheet) && !sheet,
         put_back: f.moved_for_sheet && !sheet,
         tries_reset: reset,
@@ -450,6 +486,37 @@ mod tests {
         assert_eq!(decide(&f).backdrop, Some(Backdrop { hole: Some(panel) }));
     }
 
+    /// Safari's windows with no toolbar (SafariBare), a pane of a split: Print's panel hangs from its window's top, its
+    /// toolbar never comes down (the real Mac, 2026-12-20 16:58:05). Nothing of Safari's to hide: no backdrop (it hid
+    /// every pane but the sheet), Margin's window not lifted over it, its box said so the page keeps its lines off it.
+    #[test]
+    fn a_sheet_with_no_toolbar_down_keeps_the_page_in_sight_and_its_box_clear() {
+        let window = [0.0, 0.0, 1412.0, 445.0];
+        let panel = [316.0, 0.0, 780.0, 490.0];
+        let f = Facts { sheet: true, focus: Focus::Other, window: Some(window), others: vec![panel], ..safari() };
+        let c = decide(&f);
+        assert!(!c.covers_nothing());
+        assert_eq!((c.backdrop, c.sheet, c.bar, c.lift), (None, Some(panel), None, false));
+        // (Raised to the modal layer by Safari: still Safari's own above, Margin's window not lifted over it.)
+        let c = decide(&Facts { window_raised: true, sheet: false, ..f.clone() });
+        assert_eq!((c.backdrop, c.sheet, c.lift), (None, Some(panel), false));
+        // (Its toolbar down under it, as before: the backdrop with its hole, lifted.)
+        let c = decide(&Facts { toolbar_out: true, ..f.clone() });
+        assert_eq!((c.backdrop, c.sheet, c.lift), (Some(Backdrop { hole: Some(panel) }), Some(panel), true));
+        // (Its print key's sheet up, nothing else saying so (Accessibility can't while Safari draws its print preview, the
+        // real Mac 2026-12-20 17:44:38): its box still read, never gone between two looks.)
+        let c = decide(&Facts { sheet: false, sheet_key: SheetKey::Up, ..f.clone() });
+        assert_eq!((c.sheet, c.sheet_over, c.lift), (Some(panel), false, false));
+        // (Gone: nothing, and the run's hold let go.)
+        let c = decide(&Facts { sheet: false, others: vec![], sheet_key: SheetKey::Up, ..f });
+        assert_eq!((c.sheet, c.sheet_over, c.lift), (None, true, false));
+        // (Raised, its box not read yet, no toolbar down: Safari's own above, nothing drawn; the leave-page question's
+        // raised window: covered, lifted as before.)
+        assert_eq!(decide(&Facts { window_raised: true, ..safari() }), Chrome::default());
+        let leave = Dialog { raised: true, ..dialog("leave", true) };
+        assert!(decide(&Facts { window_raised: true, focus: Focus::Dialog, dialog: Some(leave), ..safari() }).lift);
+    }
+
     #[test]
     fn the_sheets_box_is_the_window_hanging_from_its_windows_top_only_while_a_sheet_is_up() {
         let window = [10.0, 0.0, 1234.0, 933.0];
@@ -469,6 +536,19 @@ mod tests {
         // (A strip isn't one; with no box of its own window: none.)
         assert_eq!(sheet_rect(&Facts { others: vec![[10.0, 0.0, 1234.0, 52.0]], ..up.clone() }), None);
         assert_eq!(sheet_rect(&Facts { window: None, ..up.clone() }), None);
+        // (Taller than its window, centred on it, narrower: a short pane's sheet (the real Mac, 2026-12-20); as tall and
+        // off its middle, or as wide: never.)
+        let short = [0.0, 0.0, 1412.0, 445.0];
+        let print = [316.0, 3.0, 780.0, 490.0];
+        assert_eq!(sheet_rect(&Facts { window: Some(short), others: vec![print], ..up.clone() }), Some(print));
+        assert_eq!(
+            sheet_rect(&Facts { window: Some(short), others: vec![[100.0, 3.0, 780.0, 490.0]], ..up.clone() }),
+            None
+        );
+        assert_eq!(
+            sheet_rect(&Facts { window: Some(short), others: vec![[0.0, 0.0, 1412.0, 445.0]], ..up.clone() }),
+            None
+        );
         // (Of two hanging there: the larger.)
         let small = [500.0, 52.0, 200.0, 100.0];
         assert_eq!(sheet_rect(&Facts { others: vec![small, panel], ..up }), Some(panel));

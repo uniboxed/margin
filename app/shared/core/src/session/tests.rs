@@ -230,6 +230,8 @@ struct World {
     // (The engine's freeze for a pick's hold, screen.rs: off unless a test turns it on; the tokens given.)
     holds_screen: Cell<bool>,
     hold_tokens: Cell<i64>,
+    // (The copy's window at each hosted window's place, by host id (HostEngine `copyWindowByPlace`).)
+    pub(super) places: RefCell<BTreeMap<String, i64>>,
     // (The OS's own pictures of hosts' windows, by host id (Windows': from the window's surface); the waits asked.)
     host_pictures: RefCell<BTreeMap<String, String>>,
     picture_waits: RefCell<Vec<f64>>,
@@ -449,6 +451,10 @@ impl Ports for Reentrant {
         self.reenter("hostPicture");
         self.0.picture_waits.borrow_mut().push(wait);
         self.0.host_pictures.borrow().get(host).cloned()
+    }
+    fn safari_window_at(&self, _profile: &str, host: &str) -> Option<i64> {
+        self.reenter("safariWindowAt");
+        self.0.places.borrow().get(host).copied()
     }
     fn hold_screen(&self, window: i64) -> Option<i64> {
         self.reenter("holdScreen");

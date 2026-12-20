@@ -1179,8 +1179,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         pushLayout(#"{"type":"pageMin","width":"# + (w.map { String(Int($0)) } ?? "null") + "}")
     }
 
+    // A followed frame landed (HostEngine `liveFrameLanded`): the hole placed again where the window is now; a split's,
+    // every pane's (a tick's tiles landed, before its freeze lets go: the windows and their holes seen together).
     func followedFrame(_ number: Int) {
-        guard followingPage, hosted == number, visibleHosts.isEmpty else { return }
+        guard followingPage, visibleHosts.isEmpty ? hosted == number : visibleHosts.contains(where: { $0.window == number }) else { return }
         updateHole()
     }
 
@@ -1541,6 +1543,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // the page's card as it takes each rect; the ground in the gap, never the backdrop. The model's bounds: no wait
         // for this process's transaction, issue #14.)
         if followingPage { core.setFollowFrame(hosted.flatMap { hostedBounds($0) }) }
+        // (A split's: each pane's window read again, its hole where it is, never ahead of it (core page `set_frames`; the
+        // real Mac, 2026-12-20: cuts between the panes as a divider moved). Not said to the page meanwhile.)
+        if followingPage, !visibleHosts.isEmpty { readVisible() }
         let out = core.placeHole(content: contentFrame)
         let fill = out.fill.map { NSColor($0) } ?? .windowBackgroundColor
         switch out.ground {

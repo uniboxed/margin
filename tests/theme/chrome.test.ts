@@ -376,16 +376,18 @@ for (const [name, engine] of ENGINES) {
         assert.ok(near(c[0].box.left, p.panes[1].left) && near(c[0].box.width, p.panes[1].width), `its pane's box: ${JSON.stringify(c[0].box)} ${JSON.stringify(p.panes[1])}`);
         assert.ok(c[0].bar?.inside && c[0].dialog?.inside && c[0].card?.inside, 'nothing of it outside its pane');
         assert.deepEqual(c[0].buttons.map((b) => [b.title, b.def]), [['Close', true]]);
-        // A pane's sheet: the backdrop over the whole page area, both panes, its hole from that pane's box.
+        // A pane's sheet: the backdrop over that pane alone, its hole from that pane's box; the split's other pane stays in
+        // sight, not Margin's to press (Tirth, 2026-12-20: ⌘S hid every pane but the one saving).
         const second = String(tabs[1]);
         await ev((m) => T.rtHostChrome(m), { [second]: { bar: null, dialog: null, find: null, backdrop: { hole: [20, 30, 300, 200] } } });
         await frames(page);
         k = await ev(() => T.rtChromeBackdrop());
-        assert.ok(k.length === 1 && k[0].item === second && near2(k[0].backdrop, k[0].page, 8), `over both panes: ${JSON.stringify(k)}`);
+        assert.ok(k.length === 1 && k[0].item === second && near2(k[0].backdrop, p.panes[1], 2), `over its own pane: ${JSON.stringify(k)} ${JSON.stringify(p.panes[1])}`);
         const paneHole = { left: p.panes[1].left + 20, top: p.panes[1].top + 30, right: p.panes[1].left + 320, bottom: p.panes[1].top + 230 };
         bhits = await ev(() => T.rtPageHits());
         assert.ok(!bhits.some((r) => overlaps(r, paneHole)), `its hole at its pane's sheet: ${JSON.stringify(bhits)} ${JSON.stringify(paneHole)}`);
-        assert.ok(bhits.some(([l, t, w, h]) => l <= p.panes[0].left + 10 && l + w >= p.panes[0].left + 10 && t <= p.panes[0].top + 50 && t + h >= p.panes[0].top + 50), 'the other pane under it, Margin\'s to press');
+        assert.ok(bhits.some(([l, t, w, h]) => l <= p.panes[1].left + 10 && l + w >= p.panes[1].left + 10 && t <= p.panes[1].top + 10 && t + h >= p.panes[1].top + 10), 'its pane beside the hole, Margin\'s to press');
+        assert.ok(!bhits.some(([l, t, w, h]) => l <= p.panes[0].left + 10 && l + w >= p.panes[0].left + 10 && t <= p.panes[0].top + 50 && t + h >= p.panes[0].top + 50), `the other pane not under it: ${JSON.stringify(bhits)}`);
         // (A sheet wider than its pane crosses the split's divider (the real screen, 2026-11-30 22:58): with the backdrop
         // up, the divider is neither drawn nor pressable, so the hole shows the sheet alone; back once the sheet's gone.)
         const divs = await ev(() => T.rtDividers());
@@ -405,6 +407,22 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const back = await ev(() => T.rtDividers());
         assert.ok(back.length > 0 && back.every((d) => d.visibility === 'visible'), `the dividers back with the sheet gone: ${JSON.stringify(back)}`);
+        // A sheet with nothing of Safari's to hide (no toolbar: only its box said): no backdrop, every pane in sight, but
+        // Margin's own lines kept off it (the real Mac, 2026-12-20: Print's panel, taller than its pane, cut by the
+        // divider), and the app told once that's drawn, and again once it's gone (its print key's freeze ends with it).
+        await ev((m) => T.rtHostChrome(m), { [second]: { bar: null, dialog: null, find: null, sheet: [20, 0, 300, 900] } });
+        await frames(page);
+        assert.equal((await ev(() => T.rtChromeBackdrop())).length, 0, 'no backdrop for a bare window\'s sheet');
+        const bare = await ev(() => T.rtDividers());
+        assert.ok(bare.length > 0 && bare.every((d) => d.visibility === 'hidden' && d.pointer === 'none'), `the dividers off the sheet: ${JSON.stringify(bare)}`);
+        const bareArrows = await ev(() => T.rtPaneArrows());
+        assert.ok(bareArrows.every((a) => !a.arrow || !a.arrow.shown), `no pane's arrow over it: ${JSON.stringify(bareArrows)}`);
+        const bareHits = await ev(() => T.rtPageHits());
+        assert.ok(!bareHits.some(([l, t, w, h]) => l <= p.panes[0].left + 10 && l + w >= p.panes[0].left + 10 && t <= p.panes[0].top + 50 && t + h >= p.panes[0].top + 50), `every pane still its own window's: ${JSON.stringify(bareHits)}`);
+        await ev((m) => T.rtHostChrome(m), {});
+        await frames(page);
+        const again = await ev(() => T.rtDividers());
+        assert.ok(again.length > 0 && again.every((d) => d.visibility === 'visible'), `the dividers back with the bare sheet gone: ${JSON.stringify(again)}`);
 
         // The theme's own look, light and dark: its CSS styles each part; each nearly opaque (it hides Safari's own under it:
         // a see-through bar would show Safari's toolbar), its words readable on it.

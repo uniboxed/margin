@@ -171,3 +171,30 @@ fn a_page_colour_is_kept_only_as_rrggbb_the_newest_items_at_most() {
     assert_eq!(c.page_color("t-0").as_deref(), Some("#111111"), "said again: the newest");
     assert_eq!(c.page_color("t-1"), None);
 }
+
+#[test]
+fn a_split_whose_windows_are_all_open_picked_from_margins_own_page_is_held_until_every_pane_is_in() {
+    // (The real Mac, 2026-12-20: Settings in the page area, a split of four Safari panes; back to the split, the page
+    // area's loader ("Opening …") 120 ms in, then its panes one by one; covered quiet instead, the page area white for
+    // 220 ms, no page's colour known. Its windows all open: the screen held, as a split's switch is, Settings kept until
+    // every pane is in; no loader, quiet or not.)
+    let (s, world, _lib) = two_splits(true);
+    world.holds_screen.set(true);
+    *world.shown.borrow_mut() = None;
+    s.core().set_layout_of(1, None);
+    s.core().edit(Field::Shown, |st| st.shown.clear());
+    s.core().set_hosting(None);
+    acts(&world);
+    let out = pick_c(&s);
+    let a = acts(&world);
+    assert!(a.iter().any(|v| v[0] == "holdScreen"), "held at the pick: {a:?}");
+    assert!(!a.iter().any(|v| v[0] == "setPanesCover"), "no pane to open: {a:?}");
+    assert!(s.core().holding(1));
+    let seen = pump(&s, &world, out, &mut super::layouts_tests::laid_out(&[]));
+    let laid = seen.iter().position(|c| matches!(c, Command::Engine { op, .. } if op == "setLayout"));
+    let freed = seen.iter().position(|c| matches!(c, Command::Engine { op, .. } if op == "releaseScreen"));
+    assert!(matches!((laid, freed), (Some(l), Some(f)) if l < f), "laid out, then let go: {seen:?}");
+    assert!(!s.core().holding(1));
+    let q = quiet_and_showing(&acts(&world));
+    assert!(!q.iter().any(|v| v[0] == "pageQuiet" || v[0] == "setShowing" && v[4] == "slow"), "no cover: {q:?}");
+}

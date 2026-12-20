@@ -1853,7 +1853,7 @@ mod tests {
         assert_eq!(got["chrome"][1]["lift"], true);
         assert_eq!(
             got["chrome"][2],
-            json!({ "focusPage": false, "bar": null, "dialog": null, "find": null, "lift": false, "backdrop": null, "sheetOver": false, "putBack": false, "triesReset": false })
+            json!({ "focusPage": false, "bar": null, "dialog": null, "find": null, "lift": false, "backdrop": null, "sheet": null, "sheetOver": false, "putBack": false, "triesReset": false })
         );
     }
 

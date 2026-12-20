@@ -564,6 +564,10 @@ impl Ports for SwiftPorts {
     fn url_host(&self, url: &str) -> Option<String> {
         Self::string(&self.ask(json!({ "port": "urlHost", "url": url })), "host")
     }
+    fn safari_window_at(&self, profile: &str, host: &str) -> Option<i64> {
+        // (Only after a copy started again, a window found by nothing else: rare, JSON.)
+        json::int(self.ask(json!({ "port": "safariWindowAt", "profile": profile, "host": host })).get("id"))
+    }
     fn hold_screen(&self, window: i64) -> Option<i64> {
         // (Once a pick that changes the page area's layout: rare, JSON.)
         json::int(self.ask(json!({ "port": "holdScreen", "window": window })).get("token"))

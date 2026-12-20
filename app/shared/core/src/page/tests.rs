@@ -496,6 +496,51 @@ fn several_hosts_holes() {
 }
 
 #[test]
+fn a_splits_followed_holes_are_where_its_windows_are_read_never_ahead_of_them() {
+    // A split's divider dragged (the real Mac, 2026-12-20): each pane's hole moved with the page's frame, its window a tick
+    // behind; a growing pane showed what was under Margin's page, a shrinking one's window past its neighbour's edge.
+    let mut p = hosting();
+    p.set_hosted(Some(1));
+    p.settle(1.0);
+    let left = Rect::new(248.0, 8.0, 620.0, 966.0);
+    let right = Rect::new(876.0, 8.0, 628.0, 966.0);
+    let shown = [
+        Shown { window: 1, rect: left, z: 0, role: role::MAIN, focused: true },
+        Shown { window: 2, rect: right, z: 1, role: role::PANE, focused: false },
+    ];
+    p.set_visible(&shown);
+    p.set_frames([(1, left), (2, right)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[left, right]);
+    // The follow begins, the divider 40 pt right: the page's new rects, the windows not read in it yet: the rects.
+    p.set_following(true);
+    let wide = Rect::new(248.0, 8.0, 660.0, 966.0);
+    let narrow = Rect::new(916.0, 8.0, 588.0, 966.0);
+    let moved = [
+        Shown { window: 1, rect: wide, z: 0, role: role::MAIN, focused: true },
+        Shown { window: 2, rect: narrow, z: 1, role: role::PANE, focused: false },
+    ];
+    p.set_visible(&moved);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[wide, narrow], "none read in the follow: never the bounds read before it");
+    // Read a tick behind: the growing pane's hole is its window, the ground beside it; the shrinking one's, its pane's
+    // rect, its window's overhang under the ground.
+    p.set_frames([(1, left), (2, right)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[left, narrow], "each hole where its window is, never ahead of it");
+    // Landed: the rects.
+    p.set_frames([(1, wide), (2, narrow)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[wide, narrow]);
+    // A new follow: none read in it yet, the rects again.
+    p.set_following(false);
+    p.set_following(true);
+    p.set_visible(&shown);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[left, right]);
+}
+
+#[test]
 fn layout_reports() {
     let mut p = Page::default();
     assert!(!p.set_layout_bytes(b"{\"insets\":1}").taken);

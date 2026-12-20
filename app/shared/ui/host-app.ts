@@ -84,10 +84,12 @@ function engineOf(v: any): { id: string, name: string } | null {
 // Margin's covers over Safari's own chrome (behaviors/chrome.ts): as Margin.app says them, checked.
 export type HostChromeDialog = { kind: 'alert' | 'confirm' | 'prompt' | 'leave', from: string, message: string, value: string | null, buttons: string[], rect: [number, number, number, number] | null };
 export type HostChromeFind = { value: string, matches: string, height: number };
-// Margin's backdrop over the whole page area while a sheet is up (Print, Save As), with one hole at the sheet's own box
-// (x, y, width, height, pt from the item's box's top left; null: not read yet, the backdrop whole).
+// Margin's backdrop over the item's own box (its pane in a split, else the page area) while a sheet is up with Safari's
+// toolbar down under it (Print, Save As), with one hole at the sheet's own box (x, y, width, height, pt from the item's
+// box's top left; null: not read yet, the backdrop whole).
 export type HostChromeBackdrop = { hole: [number, number, number, number] | null };
-export type HostChromeCovers = { bar: number | null, dialog: HostChromeDialog | null, find: HostChromeFind | null, backdrop?: HostChromeBackdrop | null };
+// `sheet`: the sheet's own box while one is up (the same way): nothing of Margin's page drawn over it.
+export type HostChromeCovers = { bar: number | null, dialog: HostChromeDialog | null, find: HostChromeFind | null, backdrop?: HostChromeBackdrop | null, sheet?: [number, number, number, number] | null };
 // The keys that hold an app's start, in macOS's order (margin-core host/keys.rs `ORDER`).
 const HELD_KEYS = ['⌃', '⌥', '⇧', '⌘'];
 export const CHROME_ACTIONS = new Set(['press', 'focusField', 'findPrevious', 'findNext', 'findDone', 'focusFind']);
@@ -123,8 +125,11 @@ export function hostChromeOf(appWindow: boolean, v: any): Record<string, HostChr
     const bar = pt(c.bar, 120);
     const b = c.backdrop;
     const backdrop: HostChromeBackdrop | null = b && typeof b === 'object' && !Array.isArray(b) ? { hole: holeOf(b.hole) } : null;
-    if (bar == null && !dialog && !find && !backdrop) continue;
-    out[item] = backdrop ? { bar, dialog, find, backdrop } : { bar, dialog, find };
+    const sheet = holeOf(c.sheet);
+    if (bar == null && !dialog && !find && !backdrop && !sheet) continue;
+    const covers: HostChromeCovers = backdrop ? { bar, dialog, find, backdrop } : { bar, dialog, find };
+    if (sheet) covers.sheet = sheet;
+    out[item] = covers;
   }
   return out;
 }
@@ -623,7 +628,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     }
     return { ...hostChrome, 'm-page': bar };
   };
-  // The items whose backdrop was just taken down: their page's word that it's drawn without it still goes to Margin.app
+  // The items whose backdrop (or sheet's box) was just taken down: their page's word that it's drawn without it still goes to Margin.app
   // (its freeze waits for it: the window put back after a sheet never seen through the old hole), once.
   const backdropGone = new Set<string>();
   // The hosted windows on screen in Margin's own window (the overlay's, from Margin.app's `hostedFrame` and `hostedFrames`:
@@ -974,7 +979,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     // "findNext", "findDone", "focusFind"): Safari's own control under it, through Margin.app.
     // (Its backdrop over a sheet drawn: Margin.app's print or save key may release the screen, HostEngine `sheetKey`.)
     chromeDrawn(item: string) {
-      if (!appWindow || !(hostChrome[item]?.backdrop || backdropGone.delete(item))) return;
+      if (!appWindow || !(hostChrome[item]?.backdrop || hostChrome[item]?.sheet || backdropGone.delete(item))) return;
       void send('chromeDrawn', { item });
     },
     chromeAction(item: string, action: string, title?: string) {
@@ -1381,8 +1386,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         case 'hostChrome': {
           const next = hostChromeOf(appWindow, msg.items);
           if (JSON.stringify(next) === JSON.stringify(hostChrome)) return;
-          for (const [item, c] of Object.entries(hostChrome)) if (c.backdrop && !next[item]?.backdrop) backdropGone.add(item);
-          for (const item of Object.keys(next)) if (next[item]?.backdrop) backdropGone.delete(item);
+          // (A sheet's box with no backdrop counts the same: the page's lines kept off it, told drawn as they come back.)
+          const up = (c: HostChromeCovers | undefined) => !!(c?.backdrop || c?.sheet);
+          for (const [item, c] of Object.entries(hostChrome)) if (up(c) && !up(next[item])) backdropGone.add(item);
+          for (const item of Object.keys(next)) if (up(next[item])) backdropGone.delete(item);
           hostChrome = next;
           return emit();
         }

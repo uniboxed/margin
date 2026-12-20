@@ -5,13 +5,15 @@
 // - `<m-chrome-bar>`: over the band of Safari's full-screen toolbar, its height (`--m-chrome-bar`), while it's down for
 //   a reason not known yet, or while the keys are handed from its address field to its page: the item's title and
 //   site.
-// - `<m-chrome m-backdrop m-item>` on the page area itself (over every pane of a split), while a sheet (Print, Save As,
-//   Export as PDF) is up: `<m-chrome-backdrop>`, opaque, in the theme's look, with one hole at the sheet's own box
-//   (`m-hole` while it has one: cut out by its clip path), so only Safari's panel shows (Tirth, 2026-11-30: neither
-//   Safari's toolbar nor a bar of Margin's); it never takes the pointer itself: `<m-chrome-shield>`s around the hole do
-//   (one over all of it before the sheet's box is read), so a click in the hole reaches Safari's panel and one beside
-//   it nothing under the backdrop. Once drawn, the app is told (host `chromeDrawn`: its print or save key's freeze may
-//   end).
+// - `<m-chrome m-backdrop m-item>` in the page area, over the item's own box (its pane in a split, else the page area),
+//   while a sheet (Print, Save As, Export as PDF) is up with Safari's toolbar down under it: `<m-chrome-backdrop>`,
+//   opaque, in the theme's look, with one hole at the sheet's own box (`m-hole` while it has one: cut out by its clip
+//   path), so only Safari's panel shows of that window (Tirth, 2026-11-30: neither Safari's toolbar nor a bar of
+//   Margin's); a split's other panes stay in sight (Tirth, 2026-12-20). It never takes the pointer itself:
+//   `<m-chrome-shield>`s around the hole do (one over all of it before the sheet's box is read), so a click in the hole
+//   reaches Safari's panel and one beside it nothing under the backdrop. A sheet with nothing of Safari's to hide (its
+//   windows have no toolbar) has no backdrop, only its box (`sheet`): the page keeps its own lines off it (below). Once
+//   either is drawn, the app is told (host `chromeDrawn`: its print or save key's freeze may end).
 // - `<m-chrome-find>`: over Safari's find banner, its height (`--m-chrome-find`): the find field as typed
 //   (`<m-chrome-field m-find>`), Safari's count (`<m-chrome-matches>`), previous, next and Done
 //   (`<m-chrome-button m-find="previous|next|done">`).
@@ -28,12 +30,12 @@ import type { HostChromeCovers } from '../host-app.ts';
 
 type Face = { title?: string, host?: string, url?: string };
 
-// While a sheet's backdrop is up (`m-sheet-up` on the page area), nothing of Margin's own is drawn or pressable under it
-// in the page area: a split's dividers, its panes' rings, loaders and titles (the real screen, 2026-11-30 22:58: a
-// sheet wider than its pane crossed the split's divider, drawn over it through the backdrop's hole). The backdrop alone
-// covers the page area then; its hole shows Safari's sheet and nothing else. One sheet of rules for every theme
-// (adopted: the page's style policy allows it).
-const SHEET_UP_CSS = `m-page[m-sheet-up] :is(m-divider, m-pane-loader, m-pane-unopened, m-band-title),
+// While a sheet is up (`m-sheet-up` on the page area), nothing of Margin's own is drawn or pressable in the page area
+// where it could cross the sheet: a split's dividers, its panes' rings, loaders, titles and arrows (the real screen,
+// 2026-11-30 22:58: a sheet wider than its pane crossed the split's divider; the real Mac, 2026-12-20 16:58:05: Print's
+// panel taller than its pane, cut by the divider under it). One sheet of rules for every theme (adopted: the page's
+// style policy allows it).
+const SHEET_UP_CSS = `m-page[m-sheet-up] :is(m-divider, m-pane-loader, m-pane-unopened, m-band-title, m-pane-open),
 m-page[m-sheet-up] m-pane::before, m-page[m-sheet-up] m-pane::after { visibility: hidden !important; pointer-events: none !important; }`;
 let sheetUpSheet: CSSStyleSheet | null = null;
 
@@ -79,15 +81,19 @@ export function installChrome(rt: Rt) {
     return e;
   };
 
-  // The backdrop over the whole page area with its sheet's hole (from the item's box's top left, in the page area's
-  // padding box: the covers' own origin), and the shields around it that take the pointer.
+  // The backdrop over the item's own box (its pane in a split, else the whole page area) with its sheet's hole (from the
+  // item's box's top left; the root laid over the box, in the page area's padding box: the covers' own origin), and the
+  // shields around it that take the pointer. (A split's other panes never under it: Tirth, 2026-12-20.)
   function drawBackdrop(area: HTMLElement, box: HTMLElement, item: string, hole: [number, number, number, number] | null) {
     const a = area.getBoundingClientRect(), b = box.getBoundingClientRect();
+    const half = (v: number) => Math.round(v * 2) / 2;
     // For a single hosted tab the sheet's origin is below Margin's own toolbar.
     // Split panes already include that inset in their measured positions.
     const offset = area === box && area.querySelector(':scope > m-page-toolbar') ? parseFloat(rt.win.getComputedStyle(area).paddingTop) || 0 : 0;
-    const at = hole ? [hole[0] + b.left - a.left - area.clientLeft, hole[1] + b.top - a.top - area.clientTop + offset, hole[2], hole[3]].map((v) => Math.round(v * 2) / 2) : null;
-    const key = JSON.stringify(at);
+    // (Its pane's box in the page area: the root laid there; the page area's own: the whole of it, as before.)
+    const frame = area === box ? null : [b.left - a.left - area.clientLeft, b.top - a.top - area.clientTop, b.width, b.height].map(half);
+    const at = hole ? (frame ? [hole[0], hole[1], hole[2], hole[3]] : [hole[0] + b.left - a.left - area.clientLeft, hole[1] + b.top - a.top - area.clientTop + offset, hole[2], hole[3]]).map(half) : null;
+    const key = JSON.stringify([at, frame]);
     let root = [...area.children].find((x) => x.localName === 'm-chrome' && x.hasAttribute('m-backdrop') && x.getAttribute('m-item') === item) as HTMLElement | undefined;
     if (root && root.getAttribute('m-drawn') === key) return;
     if (!root) {
@@ -95,6 +101,8 @@ export function installChrome(rt: Rt) {
       area.appendChild(root);
     }
     root.setAttribute('m-drawn', key);
+    if (frame) Object.assign(root.style, { inset: 'auto', left: `${frame[0]}px`, top: `${frame[1]}px`, width: `${frame[2]}px`, height: `${frame[3]}px` });
+    else for (const k of ['inset', 'left', 'top', 'width', 'height']) root.style.removeProperty(k);
     root.replaceChildren();
     const back = el('m-chrome-backdrop', undefined, { 'aria-hidden': 'true' });
     // (Never the pointer's: the shields are.)
@@ -196,6 +204,9 @@ export function installChrome(rt: Rt) {
     }
   }
 
+  // The sheets up with no backdrop, last drawn: each item's box, as said.
+  let sheetsSaid = new Map<string, string>();
+
   // (Its box's covers: its bar, its find bar, a dialog's card; the backdrop is the page area's.)
   const boxed = (c: HostChromeCovers | undefined) => !!c && (c.bar != null || !!c.dialog || !!c.find);
 
@@ -214,6 +225,7 @@ export function installChrome(rt: Rt) {
       }
     }
     let sheetUp = false;
+    const sheets = new Map<string, string>();
     for (const [item, c] of Object.entries(all)) {
       const box = boxOf(item);
       if (!box) continue;
@@ -221,8 +233,16 @@ export function installChrome(rt: Rt) {
       if (c.backdrop) {
         drawBackdrop(area, box, item, c.backdrop.hole);
         sheetUp = true;
+      } else if (c.sheet) {
+        sheets.set(item, JSON.stringify(c.sheet));
+        sheetUp = true;
       }
     }
+    // (A sheet with no backdrop: the page's lines kept off it; told drawn when that starts, moves or ends, as a backdrop
+    // is, so the print or save key's freeze ends with it.)
+    for (const [item, key] of sheets) if (sheetsSaid.get(item) !== key) drawnSoon(item);
+    for (const item of sheetsSaid.keys()) if (!sheets.has(item)) drawnSoon(item);
+    sheetsSaid = sheets;
     if (sheetUp) adoptSheetUp(area);
     if (sheetUp !== area.hasAttribute('m-sheet-up')) area.toggleAttribute('m-sheet-up', sheetUp);
   }

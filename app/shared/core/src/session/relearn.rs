@@ -17,6 +17,10 @@
 //!   guess. (The real screen, 2026-12-20: a split's main window, its page gone to another while the copy started
 //!   again, found by no page; its id kept stale, every visit from it dropped (visits.rs: not a window of Margin's), so
 //!   its items' addresses never caught up and it was never found again, each new tab refused for hours.)
+//! - By its place, when neither can tell (`Ports::safari_window_at`): the one window of the copy's at the window
+//!   server's bounds of the window the engine hosts for that role, unclaimed, no other hosted window there (the real
+//!   Mac, 2026-12-20 17:40:41: a split's pane whose page was in another window of that Safari too, found by no page and
+//!   not by elimination, its pane "Couldn't open" at every show).
 //! - Found: its new id kept (and as one Margin made, `made`), said. Not found: left as it was, said, and kept as lost
 //!   (`window_lost`): a show refused there makes the profile a new main window (requests.rs `show_web`).
 
@@ -176,6 +180,21 @@ impl Core {
         if let Some((role, id)) = eliminated {
             picks.insert(role, id);
         }
+        // (By its place, what neither could tell: the one of the copy's windows unclaimed at the bounds of the window the
+        // engine hosts for that role, the platform's read (`safari_window_at`).)
+        let mut placed: BTreeSet<Role> = BTreeSet::new();
+        for (role, _) in &stale {
+            if picks.contains_key(role) {
+                continue;
+            }
+            let host = HostTarget::Safari(p.to_string(), *role).id();
+            let Some(id) = self.ports.safari_window_at(p, &host) else { continue };
+            let unclaimed = free.iter().any(|(w, _)| *w == id) && !picks.values().any(|w| *w == id);
+            if unclaimed {
+                picks.insert(*role, id);
+                placed.insert(*role);
+            }
+        }
         let mut moved = BTreeMap::new();
         for (role, old) in &stale {
             let name = role_name(*role);
@@ -195,6 +214,8 @@ impl Core {
             });
             let how = if eliminated == Some((*role, new)) {
                 "by elimination (every other window of its copy's Margin's)"
+            } else if placed.contains(role) {
+                "by its place (where the window it hosts is)"
             } else {
                 "by its pages"
             };

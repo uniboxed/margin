@@ -65,6 +65,10 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
 
     // ---- a divider's drag: the two panes beside it follow, the third and the base kept ----
     let moves0 = w.directMoves, freezes0 = w.freezes
+    // (Margin's window told each tick's tiles landed while the tick's freeze still holds: its holes placed again where
+    // the windows are, revealed with them.)
+    var landedFrozen: [Bool] = []
+    e.liveFrameLanded = { [unowned w] _ in landedFrozen.append(w.frozen) }
     let on = e.dragging(true)
     var frames: [(CGRect, CGRect)] = []
     for step in 1...6 {
@@ -84,6 +88,9 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
     check("pane tiles: the drag's frames each under a freeze, revealed after; only the two panes that change moved in",
           w.freezes > freezes0 && !w.frozen && w.directMoves - moves0 <= 2 * frames.count,
           "freezes \(w.freezes - freezes0), frozen \(w.frozen), moves \(w.directMoves - moves0)")
+    check("pane tiles: each tick's holes placed again where its tiles landed, before its freeze lets go",
+          landedFrozen.filter { $0 }.count >= frames.count / 2, "\(landedFrozen)")
+    e.liveFrameLanded = nil
     _ = e.dragging(false)
     let endFreezes = w.freezes
     _ = hostRun { await e.pageRectChanged(placement, rects: [main.id: a, pane1.id: b, pane2.id: r2]) }

@@ -6947,6 +6947,31 @@ func hostTests() {
         }
     }
     do {
+        // A hosted Safari window found again by its place after its copy started again (margin-core session/relearn.rs;
+        // the real Mac, 2026-12-20 17:40:41): the one of its copy's windows at the window server's bounds of it, never
+        // where two are, nor where another hosted window is too, nor for a host not hosted.
+        let (w, e, _, copy) = safariWorld()
+        let safari = HostTarget.safariWindow(nil)
+        _ = open(e, safari)
+        let mine = copy.windowOf[7914] ?? 0
+        let place = w.bounds(window: mine) ?? .zero
+        let elsewhere = CGRect(x: 5, y: 5, width: 300, height: 200)
+        var listed: [(id: Int, bounds: CGRect)] = [(id: 9001, bounds: place), (id: 9002, bounds: elsewhere)]
+        e.safariCopyWindows = { _ in listed }
+        let found = e.copyWindowByPlace(safari.id, profile: "default")
+        listed.append((id: 9003, bounds: place.offsetBy(dx: 0.5, dy: 0)))
+        let two = e.copyWindowByPlace(safari.id, profile: "default")
+        listed = [(id: 9002, bounds: elsewhere)]
+        let none = e.copyWindowByPlace(safari.id, profile: "default")
+        e.safariCopyWindows = { _ in nil }
+        let unread = e.copyWindowByPlace(safari.id, profile: "default")
+        let notHosted = e.copyWindowByPlace(HostTarget.safariWindow("Work").id, profile: "Work")
+        check("host: a hosted Safari window found again by its place: the one of its copy's there; none where two are, none there, its list unread, or it not hosted",
+              mine > 0 && found == 9001 && two == nil && none == nil && unread == nil && notHosted == nil,
+              "\(String(describing: found)) \(String(describing: two)) \(String(describing: none)) \(String(describing: unread)) \(String(describing: notHosted))")
+        hostRun { await e.quitAll() }
+    }
+    do {
         // A copy that isn't reading (stalled): the poll's try at closing its left window holds no open up (the merge
         // review, 2026-11-25: the try ran in the engine's queue, so every open and switch waited for that copy).
         let (w, e, _, copy) = safariWorld()

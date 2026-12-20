@@ -547,6 +547,24 @@ test("the app host in Margin's own window: Margin's covers over Safari's own chr
   host.chromeDrawn('t-z');
   await tick();
   assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'a backdrop taken down: told once');
+  // A sheet's box with no backdrop (2026-12-20: a window with no toolbar to hide): kept, alone or not; a bad box is none;
+  // told drawn as a backdrop is, and once more when it's gone.
+  host.receive({ type: 'hostChrome', items: { 't-s': { sheet: [-40, 0, 780, 900] }, 't-t': { bar: 52, sheet: [0, 0, 0, 5] }, 't-u': { sheet: 'x' } } });
+  assert.deepEqual(host.hostChrome, {
+    't-s': { bar: null, dialog: null, find: null, sheet: [-40, 0, 780, 900] },
+    't-t': { bar: 52, dialog: null, find: null },
+  }, 'the sheet\'s box, checked; a bad one: none');
+  b.posts.length = 0;
+  host.chromeDrawn('t-s');
+  host.chromeDrawn('t-t');
+  await tick();
+  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-s' }]], 'drawn: told for a sheet\'s box');
+  host.receive({ type: 'hostChrome', items: {} });
+  b.posts.length = 0;
+  host.chromeDrawn('t-s');
+  host.chromeDrawn('t-s');
+  await tick();
+  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-s' }]], 'a sheet\'s box gone: told once');
   host.receive({ type: 'hostChrome', items: [] });
   assert.deepEqual(host.hostChrome, {}, 'not an object: none');
   const over = createAppHost({ hello: hello(), post: b.post });

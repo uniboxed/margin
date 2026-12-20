@@ -258,6 +258,8 @@ pub struct Page {
     following: bool,
     /// The hosted window's bounds read in this follow (`set_follow_frame`; none: none read, the page area then).
     follow_frame: Option<Rect>,
+    /// Several hosts' bounds (`frames`) read in this follow: each pane's hole where its window is, never ahead of it.
+    frames_followed: bool,
     hole: Option<Rect>,
     holes: Vec<Rect>,
     pane_holes: Vec<PaneHole>,
@@ -346,6 +348,7 @@ impl Page {
             frames: Vec::new(),
             following: false,
             follow_frame: None,
+            frames_followed: false,
             hole: None,
             holes: Vec::new(),
             pane_holes: Vec::new(),
@@ -901,9 +904,15 @@ impl Page {
     }
 
     /// The visible hosts' windows' bounds as the window server read them (`readVisible`: those it could read).
+    /// Read in a follow (a split's divider dragged): each pane's hole is then its window's bounds in its pane's rect, as
+    /// `set_follow_frame` keeps one window's (the real Mac, 2026-12-20: a split's holes moved with the page's frame, each
+    /// window a tick behind them, so a growing pane showed what was under Margin's page and a shrinking one's window
+    /// showed past its neighbour's edge: cuts between the panes as the divider moved; now the ground's colour, the
+    /// theme's, a moment at a growing pane's edge).
     pub fn set_frames(&mut self, frames: impl IntoIterator<Item = (i64, Rect)>) {
         self.frames.clear();
         self.frames.extend(frames);
+        self.frames_followed = self.following;
     }
 
     /// `followsPage`: the hosted window follows a drag live (the hole is the page area meanwhile, where its window is
@@ -914,6 +923,7 @@ impl Page {
         }
         self.following = on;
         self.follow_frame = None;
+        self.frames_followed = false;
         true
     }
 
@@ -1118,7 +1128,9 @@ impl Page {
                 if Some(v.window) == self.closed {
                     continue;
                 }
-                let bounds = if self.following {
+                // (In a follow: its window's bounds once read in it (`set_frames`), else its rect; never the bounds read
+                // before the follow began, the windows since moved.)
+                let bounds = if self.following && !self.frames_followed {
                     v.rect
                 } else {
                     self.frames.iter().find(|(w, _)| *w == v.window).map_or(v.rect, |(_, r)| *r)

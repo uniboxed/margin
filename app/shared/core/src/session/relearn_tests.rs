@@ -426,6 +426,43 @@ fn a_main_window_whose_page_moved_is_never_guessed_beside_another_window_or_one_
     assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&90)), "{:?}", s.done());
 }
 
+#[test]
+fn a_window_found_by_neither_its_pages_nor_elimination_is_found_by_its_place_only_where_the_engine_says() {
+    // (The real Mac, 2026-12-20 17:40:41: a split's pane whose page was in another window of that Safari too, found by
+    // no page and not by elimination (a window of the copy's not Margin's), its pane "Couldn't open" at every show.)
+    let (s, world, lib) = session();
+    split_whose_main_page_moved(&s, &world, &lib);
+    world.places.borrow_mut().insert("safari:p".into(), 600);
+    let mut listed = moved_page_listed(true);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| listed(c).unwrap_or_else(|| usual(c)));
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&600)), "{:?}", s.done());
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Pane(1))) == Some(&508)), "its pages' still");
+    assert_eq!(s.core().window_now("p", 90), 600);
+    assert!(!s.core().window_lost("p", 90));
+    assert!(
+        s.done().iter().any(|l| l
+            == "Safari window of p's main: its id 90 gone (its copy started again), found again as 600 by its place (where the window it hosts is)"),
+        "{:?}",
+        s.done()
+    );
+    // The place naming a window another role was found in, or none the copy lists: never taken.
+    for at in [508, 777] {
+        let (s, world, lib) = session();
+        split_whose_main_page_moved(&s, &world, &lib);
+        world.places.borrow_mut().insert("safari:p".into(), at);
+        let mut listed = moved_page_listed(true);
+        let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+        pump(&s, &world, out, &mut |c| listed(c).unwrap_or_else(|| usual(c)));
+        assert!(
+            s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&90)),
+            "{at}: {:?}",
+            s.done()
+        );
+        assert!(s.core().window_lost("p", 90));
+    }
+}
+
 /// The engine keeps the copy's id it was told of each window; asked by one from before its copy started again, the
 /// copy is asked by the one it has now (the real screen, 2026-12-20: a pane's front asked by 266, three renames old).
 #[test]

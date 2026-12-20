@@ -712,22 +712,26 @@ export function installSplit(rt: Rt) {
     return axis === 'horizontal' ? (atEnd ? 'right' : 'left') : (atEnd ? 'bottom' : 'top');
   }
   // Each pane's arrow as it is now: on a pane that opening would widen (or lengthen), on its cut edge; on the one opened,
-  // on the edge it was on, pointing back. Read again after each layout (the panes' sizes are the page's).
+  // on the edge it was on, pointing back. Read again after each layout (the panes' sizes are the page's), each frame of
+  // a divider's drag too, so an arrow comes and goes as its pane is cut, live (Tirth, 2026-12-20). Every pane's read
+  // first, then drawn: a change to one never makes the page lay out again before the next is read.
   function arrows() {
+    if (arrowsFrame) { rt.win.cancelAnimationFrame(arrowsFrame); arrowsFrame = 0; }
     moving();
     const split = shown();
     const el = page();
     if (!el) return;
-    for (const p of allPanes(el)) {
+    const all = allPanes(el).map((p) => {
       const id = p.getAttribute('m-pane-id') ?? '';
       const pane = split ? paneById(split, id) : null;
       let at: { edge: SplitSide, back: boolean } | null = null;
-      if (split && pane && !drag) {
-        if (opened && opened.split === split.id && opened.item === id) at = { edge: opened.edge, back: true };
+      if (split && pane) {
+        if (opened && !drag && opened.split === split.id && opened.item === id) at = { edge: opened.edge, back: true };
         else if (!motion) { const o = openedSizes(split, id); if (o) at = { edge: edgeOf(id, o.axis), back: false }; }
       }
-      arrow(p, pane, at);
-    }
+      return [p, pane, at] as const;
+    });
+    for (const [p, pane, at] of all) arrow(p, pane, at);
   }
   // A new split's own drawing held back until its windows are in place (`m-moving`; the header's "Another split
   // shown"). Only in Margin's own window, once it has said its windows (never over a browser, nor in a page that hasn't
@@ -1022,6 +1026,8 @@ export function installSplit(rt: Rt) {
         pair = kids.length === ratios.length && kids[index + 1] ? [kids[index], kids[index + 1]] : null;
       }
       view.flushLayout?.();
+      // (The arrows in the same frame as the sizes they're read from: live as the divider moves, never a frame behind.)
+      arrows();
     };
     frame = rt.win.requestAnimationFrame(apply);
     timer = rt.later(apply, 50);

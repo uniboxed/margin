@@ -74,6 +74,9 @@ pub enum PickHold {
     Cover,
     /// A split's panes each covered by its own loader (module docs).
     Panes,
+    /// A split whose windows are all open picked where nothing is hosted, past the chain's cap: each pane quiet in its
+    /// page's colour until every one is in (module docs).
+    Quiet,
 }
 
 /// What `pick_hold` decides with, read at the pick.
@@ -109,6 +112,12 @@ pub fn pick_hold(f: &PickFacts) -> PickHold {
         return PickHold::Panes;
     }
     if !f.hosting {
+        // (Its windows all open, Margin's own page in front: held as a split's switch is, the page before kept until the
+        // whole split is in, never the page area's loader a moment later nor its panes coming in one by one; past the
+        // cap, quiet.)
+        if f.several_after && f.split_shows && f.all_hosted {
+            return if f.held_for.is_none_or(|t| t < HOLD_CHAIN_MAX) { PickHold::Hold } else { PickHold::Quiet };
+        }
         return PickHold::None;
     }
     if f.all_hosted && f.held_for.is_none_or(|t| t < HOLD_CHAIN_MAX) { PickHold::Hold } else { PickHold::Cover }
@@ -341,6 +350,9 @@ impl Core {
             Some(PickHold::Panes) => self.note(format!(
                 "{item}: picked in Margin's window {w}: its split drawn at once, each pane its own loader until its window is in"
             )),
+            Some(PickHold::Quiet) => self.note(format!(
+                "{item}: picked in Margin's window {w}: its split's windows all open: each pane in its page's colour until every one is in"
+            )),
             _ => {}
         }
         done == Some(PickHold::Hold)
@@ -407,7 +419,7 @@ impl Core {
     /// The decision carried out for `item` in `w`, as it was (a hold the engine didn't take: None; a split's panes
     /// that can't be listed: covered whole). A decision other than its panes' ends a split's panes cover there first.
     fn screen_as(&self, w: i64, item: &str, decision: PickHold) -> Option<PickHold> {
-        if matches!(decision, PickHold::Hold | PickHold::Cover) {
+        if matches!(decision, PickHold::Hold | PickHold::Cover | PickHold::Quiet) {
             self.uncover_panes(w);
         }
         match decision {
@@ -424,6 +436,15 @@ impl Core {
                 let (label, app) = self.pick_label(item);
                 self.cover(w, &label, app.as_deref(), &[]);
                 Some(PickHold::Cover)
+            }
+            PickHold::Quiet => {
+                // (Its loader quiet: the wait is only its windows coming in, each pane's box its page's colour (the
+                // page's own, its last said); the loader's words only past `QUIET_FOR`. Kept until the pick's show is
+                // over (`after_pick`): its panes' holes open together, never one window and then the rest.)
+                let (label, app) = self.pick_label(item);
+                let panes = self.split_of_item(item).map(|s| s.panes).unwrap_or_default();
+                self.cover(w, &label, app.as_deref(), &panes);
+                Some(PickHold::Quiet)
             }
             PickHold::Panes => {
                 let Some(list) = self.cover_list(w, item) else { return self.screen_as(w, item, PickHold::Cover) };
@@ -636,6 +657,16 @@ mod tests {
         assert_eq!(pick_hold(&past), PickHold::Cover, "nothing to open, past the cap: no pane would say anything");
         assert_eq!(pick_hold(&PickFacts { same: true, ..split }), PickHold::None);
         assert_eq!(pick_hold(&PickFacts { same_split: true, ..split }), PickHold::None, "a pane of the split shown");
+        // (Its windows all open, Margin's Settings in front (the real Mac 2026-12-20: the page area's loader at 120 ms,
+        // then its panes one by one; quiet, a white page area 220 ms with no page's colour known): held.)
+        let back = PickFacts { hosting: false, several_before: false, all_hosted: true, ..split };
+        assert_eq!(pick_hold(&back), PickHold::Hold, "a split back from Margin's own page: held");
+        let back_past = PickFacts { held_for: Some(HOLD_CHAIN_MAX), ..back };
+        assert_eq!(pick_hold(&back_past), PickHold::Quiet, "past the cap: quiet");
+        assert_eq!(pick_hold(&PickFacts { split_shows: false, ..back }), PickHold::None, "shown alone: its own switch");
+        assert_eq!(pick_hold(&PickFacts { several_after: false, ..back }), PickHold::None, "one item: its own switch");
+        assert_eq!(pick_hold(&PickFacts { same: true, ..back }), PickHold::None);
+        assert_eq!(close_hold(true, &back), PickHold::Hold, "Margin's own page closed, the split next");
         assert_eq!(close_hold(true, &split), PickHold::Panes);
         assert_eq!(close_hold(false, &split), PickHold::None);
     }

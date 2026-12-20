@@ -217,6 +217,14 @@ pub trait Ports {
     fn hold_screen(&self, _window: i64) -> Option<i64> {
         None
     }
+    /// The one window of a Safari copy's at the place of a window the engine hosts (`host`: its id), by the copy's own
+    /// list of its windows and their bounds and the window server's bounds of the hosted one, within a point, no other
+    /// hosted window there too (HostEngine `copyWindowByPlace`): asked only when the copy's background started again and
+    /// that window's id was found neither by its pages nor by elimination (relearn.rs). None: none, or more than one, or
+    /// not read (a platform that keeps no such list).
+    fn safari_window_at(&self, _profile: &str, _host: &str) -> Option<i64> {
+        None
+    }
     /// A picture of a host's window as it shows now, taken by the OS itself (a JPEG or PNG data address), within
     /// `wait` seconds: asked first for an item's card in another Margin window (elsewhere.rs `page_picture`), the
     /// copy's `hostPicture` asked when it gives none. Windows takes one of any hosted window from its own surface; the

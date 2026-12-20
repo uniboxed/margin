@@ -156,6 +156,9 @@ protocol HostedEngine: AnyObject {
     // token; nil: not held. Let go once Margin's page has drawn what it picked (`releasePick`).
     func holdPick() -> Int?
     func releasePick(_ token: Int) async
+    // A Safari window found again by its place (margin-core session/relearn.rs, HostEngine `copyWindowByPlace`): the
+    // one window a profile's copy lists where the host's window is; nil: none, or not that sure.
+    func copyWindowByPlace(_ id: HostID, profile: String) -> Int?
     // A Safari the person opened (margin-core session/restart.rs, HostEngine): the one running (nil: none), and it
     // started again with Margin's hosting arguments.
     func safariRun() -> HostSafariRun?
@@ -294,6 +297,7 @@ extension HostedEngine {
     func chromeDrawn(_ id: HostID) {}
     func holdPick() -> Int? { nil }
     func releasePick(_ token: Int) async {}
+    func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { nil }
     func start(bundleId: String) async -> HostApp? { nil }
     // (A stand-in hosts no Safari: nothing to ask about, nothing restarted.)
     func safariRun() -> HostSafariRun? { nil }
@@ -1027,6 +1031,8 @@ final class HostedSession {
         case "urlHost": return (ask["url"] as? String).flatMap { URL(string: $0)?.host }.map { ["host": $0] } ?? [:]
         // (A pick that changes the page area's layout, margin-core session/screen.rs: the screen held until its show is over.)
         case "holdScreen": return engine.holdPick().map { ["token": $0] } ?? [:]
+        // (A Safari window found again by its place, margin-core session/relearn.rs.)
+        case "safariWindowAt": return engine.copyWindowByPlace(HostID(raw: ask["host"] as? String ?? ""), profile: ask["profile"] as? String ?? "").map { ["id": $0] } ?? [:]
         // (A Safari show's question, margin-core session/restart.rs: the Safari running, as the engine reads it.)
         case "safariRun": return engine.safariRun().map { ["pid": Int($0.pid), "hosting": $0.hosting, "hosted": $0.hosted] } ?? [:]
         default: return [:]

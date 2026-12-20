@@ -2496,13 +2496,13 @@ final class HostEngine {
         return (window, list.filter { $0.number != h.window && !hosted.contains($0.number) && $0.onScreen }.map { rel($0.bounds) })
     }
 
-    // Its sheet's box now, on the screen (top left), nil: not read (the core's: its answer's backdrop hole, chrome.rs
-    // `sheet_rect`, from its box's top left).
+    // Its sheet's box now, on the screen (top left), nil: not read (the core's: its answer's `sheet`, chrome.rs
+    // `sheet_rect`, from its box's top left; said with or without a backdrop).
     private func sheetHole(_ h: Host) -> CGRect? {
         let last = chromeLast[h.id]
         let facts = chromeFacts(h, read: HostChromeRead(focus: "other", sheet: true, dialog: last?.dialog, find: last?.find))
         let answer = (core.call(["type": "chrome", "facts": [facts]])["chrome"] as? [[String: Any]])?.first
-        guard let r = (answer?["backdrop"] as? [String: Any])?["hole"] as? [NSNumber], r.count == 4 else { return nil }
+        guard let r = answer?["sheet"] as? [NSNumber], r.count == 4 else { return nil }
         let box = pageOf(h)
         return CGRect(x: box.minX + CGFloat(truncating: r[0]), y: box.minY + CGFloat(truncating: r[1]), width: CGFloat(truncating: r[2]), height: CGFloat(truncating: r[3]))
     }
@@ -2540,11 +2540,13 @@ final class HostEngine {
             if let d = answer["dialog"] as? [String: Any] { covers["dialog"] = d }
             if let f = answer["find"] as? [String: Any] { covers["find"] = f }
             if let b = answer["backdrop"] as? [String: Any] { covers["backdrop"] = b }
+            if let r = answer["sheet"] as? [NSNumber], r.count == 4 { covers["sheet"] = r }
             if (answer["lift"] as? Bool) == true, !covers.isEmpty { covers["lift"] = true }
             let json = covers.isEmpty ? nil : (try? JSONSerialization.data(withJSONObject: covers, options: [.sortedKeys])).flatMap { String(data: $0, encoding: .utf8) }
             if chromeSent[h.id] != json {
                 let hole = (covers["backdrop"] as? [String: Any]).map { _ in "backdrop with its sheet's hole" }
-                let kinds = [hole, covers["bar"] != nil ? "its toolbar's bar" : nil, (covers["dialog"] as? [String: Any]).map { "a \($0["kind"] ?? "?") card" }, covers["find"] != nil ? "a find bar" : nil].compactMap { $0 }
+                let clear = covers["sheet"] != nil && covers["backdrop"] == nil ? "its sheet's box kept clear of its lines" : nil
+                let kinds = [hole, clear, covers["bar"] != nil ? "its toolbar's bar" : nil, (covers["dialog"] as? [String: Any]).map { "a \($0["kind"] ?? "?") card" }, covers["find"] != nil ? "a find bar" : nil].compactMap { $0 }
                 Diagnostics.note("host: \(h.id): Safari's own chrome \(kinds.isEmpty ? "gone: no covers" : "covered by Margin's \(kinds.joined(separator: ", "))")\(covers["lift"] != nil ? ", Margin's window lifted over it" : "")")
                 chromeSent[h.id] = json
                 onChrome?(h.id, json)
@@ -2610,9 +2612,11 @@ final class HostEngine {
         let windowMode = h.mode == .window && h.direct == nil
         let begun = core.sheetKeyBegin(pane: pageOf(h), window: windowMode ? sys.bounds(window: h.window) : nil, tolerance: Double(options.tolerance), every: options.every)
         // (Its toolbar out before the key (its address field's) is no sheet's sign. A window-mode window's sheet forces no
-        // toolbar down: its box listed, hanging from its top, is its sign.)
+        // toolbar down, nor does one of a Safari with no toolbar (SafariBare), whose tile Safari doesn't raise: its box
+        // listed, hanging from its top, is its sign (the real Mac, 2026-12-20 16:58:05: Print's panel up 0.4 s after the
+        // key in a split's pane, "no sheet within 1000 ms"). Only windows new since the key are looked at.)
         let outBefore = toolbarOut(h) != nil
-        func seen() -> Bool { windowLayer(h) > 0 || !outBefore && toolbarOut(h) != nil || windowMode && sheetHole(h) != nil }
+        func seen() -> Bool { windowLayer(h) > 0 || !outBefore && toolbarOut(h) != nil || sheetHole(h) != nil }
         var a: [String: Any] = [:], frozen = false, said: [String] = []
         while true {
             a["now"] = sys.now()
@@ -9177,7 +9181,9 @@ final class HostEngine {
                 // (Revealed once every tile sent is at its rect, `liveLandWait` at most: the window server lays a tile out
                 // a moment after its writes, each step of it shown if revealed at once.)
                 // (Read again a window-server frame after: a tile can be laid out again after it first reads at its rect (a
-                // row's divider dragged, the real Mac 2026-12-19 21:28: a pane blank at each drag's start, revealed between).)
+                // row's divider dragged, the real Mac 2026-12-19 21:28: a pane blank at each drag's start, revealed between).
+                // Only at a drag's start, its first two ticks: never seen after (the real Mac, 2026-12-20: nine drags, not
+                // one tile laid out again after it landed), and ~9 ms a tick saved, the panes following the pointer closer.)
                 func revealTiles() async {
                     guard tickFrozen else { return }
                     let until = sys.now() + options.liveLandWait
@@ -9185,7 +9191,7 @@ final class HostEngine {
                         tilesSent.allSatisfy { h, want in self.sys.bounds(window: h.window).map { HostLayout.near($0, want, within: self.options.tolerance) } ?? true }
                     }
                     var there = await wait(options.liveLandWait, every: options.liveLandEvery) { landed() }
-                    if there, !tilesSent.isEmpty {
+                    if there, !tilesSent.isEmpty, liveStats.reveals < 2 {
                         await sys.sleep(options.liveLandSettle)
                         if !landed() {
                             liveStats.strayed += 1
@@ -9194,6 +9200,9 @@ final class HostEngine {
                     }
                     liveStats.reveals += 1
                     if !there { liveStats.revealedOff += 1 }
+                    // (Margin's holes placed again where the tiles landed, still frozen: revealed with them, never a
+                    // tick's holes ahead of their windows.)
+                    liveFrameLanded?(host.window)
                     releaseFreeze(tickFrozen)
                     tickFrozen = false
                 }
@@ -10444,6 +10453,20 @@ final class HostEngine {
         let there = listed.filter { HostLayout.near($0.bounds, place) }
         guard there.count == 1, let found = there.first else { return nil }
         let hostedThere = hosts.values.contains { $0.pid == entry.pid && $0.window != number && sys.bounds(window: $0.window).map { HostLayout.near($0, place) } == true }
+        return hostedThere ? nil : found.id
+    }
+
+    // A hosted Safari window found among its copy's windows by its place, after its copy started again and its pages
+    // couldn't tell (margin-core session/relearn.rs; the real Mac, 2026-12-20 17:40:41: a split's pane whose page was
+    // in another window of that Safari too, kept stale, its pane "Couldn't open"): the one window its copy lists at the
+    // window server's bounds of the hosted window (within a point), when no other window Margin hosts is there too.
+    // Nil: not hosted, its window unread, the copy's list not had, none there, or more than one (never a guess).
+    func copyWindowByPlace(_ id: HostID, profile: String) -> Int? {
+        guard let h = hosts[id], !h.gone, h.window > 0, let place = sys.bounds(window: h.window), place.width > 0, place.height > 0,
+              let listed = safariCopyWindows?(profile) else { return nil }
+        let there = listed.filter { HostLayout.near($0.bounds, place) }
+        guard there.count == 1, let found = there.first else { return nil }
+        let hostedThere = hosts.values.contains { $0 !== h && !$0.gone && $0.window > 0 && sys.bounds(window: $0.window).map { HostLayout.near($0, place) } == true }
         return hostedThere ? nil : found.id
     }
 
