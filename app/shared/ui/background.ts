@@ -169,6 +169,42 @@ export function cutOutAll(w: number, h: number, boxes: readonly PageBox[]): stri
   return `M0 0H${n(w)}V${n(h)}H0Z` + boxes.map(boxPath).join('');
 }
 
+/** A split pane's box as drawn (`<m-pane>`'s border box, in the window's pixels), its corners' radii, and whether its bar is above it. */
+export type PaneCorners = PageBox & { tools: boolean };
+
+/**
+ * Margin.app's holes, each split pane's window's rounded where its pane is (`roundAtPanes`): the core rounds a hole's
+ * corners only on the page card's corners (margin-core page/holes.rs `hole_radii`), so a pane's inner corners (where it
+ * meets another pane) would be square. The theme rounds them in its ground (`--m-pane-ground`, a flat colour); while a
+ * space's background shows, that colour is off (ui/render.ts) and the layer rounds them itself, so the background's
+ * colour, grain and picture show there as in the gaps. A hole is a pane's when that pane covers most of it (a window
+ * that lags a drag by a frame is still its pane's); each corner the core left square takes the pane's radius, but for
+ * the upper ones under the pane's own bar (its card goes on up). A hole no pane covers keeps its corners.
+ */
+export function roundAtPanes(holes: readonly PageBox[], panes: readonly PaneCorners[]): PageBox[] {
+  if (!panes.length) return holes.map((h) => ({ ...h, radii: [...h.radii] }));
+  const overlap = (a: PageBox, b: PageBox) => Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left))
+    * Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
+  return holes.map((h) => {
+    const area = h.width * h.height;
+    let best: PaneCorners | null = null;
+    let most = 0;
+    for (const p of panes) {
+      const o = overlap(h, p);
+      if (o > most) { most = o; best = p; }
+    }
+    if (!best || !(area > 0) || most < area / 2) return { ...h, radii: [...h.radii] };
+    const pane = best;
+    const radii = [0, 1, 2, 3].map((i) => {
+      const own = h.radii?.[i] ?? 0;
+      if (own > 0) return own;
+      if (pane.tools && i < 2) return 0;
+      return Math.max(0, pane.radii[i] ?? 0);
+    });
+    return { ...h, radii };
+  });
+}
+
 function boxPath(box: PageBox): string {
   const n = (v: number) => String(Math.round(v * 100) / 100);
   if (!(box.width > 0 && box.height > 0)) return '';
@@ -188,10 +224,12 @@ export function backgroundVars(vars: Record<string, string> | null): [string, st
 
 export type SpaceBackgroundLayer = ReturnType<typeof createBackground>;
 
-export function createBackground({ doc, container, onChange }: {
+export function createBackground({ doc, container, onChange, panes }: {
   doc: Document, container: ShadowRoot | Document,
   /** A picture came (loaded, or failed): to be drawn again. */
   onChange?: () => void,
+  /** A split's panes as drawn, their windows' holes rounded there (`roundAtPanes`); none: holes cut as said. */
+  panes?: () => readonly PaneCorners[],
 }) {
   const win = doc.defaultView!; // (a page that draws a theme has a window)
   // The element the variables are set on, and those set (each changed only where it differs).
@@ -414,7 +452,8 @@ export function createBackground({ doc, container, onChange }: {
 
   function clip() {
     size = { width: win.innerWidth, height: win.innerHeight };
-    cut = holes ? cutOutAll(size.width, size.height, holes) : cutOut(size.width, size.height, box);
+    const split = holes?.length && panes ? panes() : [];
+    cut = holes ? cutOutAll(size.width, size.height, split.length ? roundAtPanes(holes, split) : holes) : cutOut(size.width, size.height, box);
     writeState();
   }
 

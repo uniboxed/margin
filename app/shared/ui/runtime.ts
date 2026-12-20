@@ -387,7 +387,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // The shown space's background (M2.9: ui/background.ts): Margin's layer under the theme, cut out of the page card at
   // every layout, its variables on the container.
   // (A space's picture loaded, or failed: drawn again.)
-  const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); } });
+  const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners() });
   const viewOptions: ViewOptions = {
     controlHints: !!host.appWindow,
     sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),

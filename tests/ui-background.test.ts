@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { contrast, hexToRgb, luminance, oklch, oklchOf, over, rgbCss, rgbToHex } from '../app/shared/ui/color.ts';
 import { SAMPLES, appearanceOf, drawnColor, groundAt, layerAt, layerCss, lookOf, type Look } from '../app/shared/ui/background-look.ts';
-import { backgroundVars, cutOut } from '../app/shared/ui/background.ts';
+import { backgroundVars, cutOut, roundAtPanes } from '../app/shared/ui/background.ts';
 import { cornerFill } from '../app/shared/ui/host-app.ts';
 import { checkCssValue } from '../app/shared/ui/sanitize.ts';
 import { backgroundOf } from '../extension/state/model.ts';
@@ -139,6 +139,29 @@ test('background: the page card cut out of the window (rounded as drawn), the va
   assert.deepEqual(backgroundVars(null), []);
   assert.deepEqual(backgroundVars({ '--m-bg': '#123456', '--m-fg': 'rgba(1, 2, 3, 0.5)' }), [['--m-bg', '#123456'], ['--m-fg', 'rgba(1, 2, 3, 0.5)']]);
   assert.deepEqual(backgroundVars({ '--m-bg': 'url(x)', 'color': 'red', '--m-x': 'red;}*{color:red' }), [], 'only Margin\'s names, only plain values');
+});
+
+test('background: a split pane\'s window rounded where its pane is, but on the page card\'s corners and under its own bar', () => {
+  // Two panes side by side: the core rounds only the page card's corners (left pane's left, right pane's right).
+  const holes = [
+    { left: 260, top: 8, width: 360, height: 784, radii: [10, 0, 0, 10] },
+    { left: 628, top: 8, width: 364, height: 784, radii: [0, 10, 10, 0] },
+  ];
+  const panes = [
+    { left: 260, top: 8, width: 360, height: 784, radii: [8, 8, 8, 8], tools: false },
+    { left: 628, top: 8, width: 364, height: 784, radii: [8, 8, 8, 8], tools: false },
+  ];
+  assert.deepEqual(roundAtPanes(holes, panes).map((h) => h.radii), [[10, 8, 8, 10], [8, 10, 10, 8]], 'inner corners the pane\'s, outer the core\'s');
+  // Each with its bar above it: the upper corners square (the card goes on up over the bar).
+  assert.deepEqual(roundAtPanes(holes, panes.map((p) => ({ ...p, tools: true }))).map((h) => h.radii), [[10, 0, 8, 10], [0, 10, 10, 8]]);
+  // A window a frame behind a drag: still its pane's (most of it under that pane).
+  assert.deepEqual(roundAtPanes([{ ...holes[0], width: 340 }], panes)[0].radii, [10, 8, 8, 10]);
+  // A window outside every pane: kept as said.
+  assert.deepEqual(roundAtPanes([{ left: 100, top: 100, width: 100, height: 100, radii: [16, 16, 16, 16] }], panes)[0].radii, [16, 16, 16, 16]);
+  assert.deepEqual(roundAtPanes([{ left: 0, top: 0, width: 300, height: 100, radii: [0, 0, 0, 0] }], panes)[0].radii, [0, 0, 0, 0], 'a hole mostly outside the panes: as said');
+  assert.deepEqual(roundAtPanes(holes, []).map((h) => h.radii), holes.map((h) => h.radii), 'no split: as said');
+  // The holes said are never changed.
+  assert.deepEqual(holes[0].radii, [10, 0, 0, 10]);
 });
 
 test('cornerFill with Margin\'s ground: outside the card its colour, under a sharp shadow the theme still paints the shadow\'s, inside the card as before', () => {

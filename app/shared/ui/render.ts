@@ -155,6 +155,13 @@ m-page[m-split]{isolation:isolate}
 m-pane{z-index:1}
 m-divider::before,m-divider::after,m-divider>m-band-title{z-index:2}
 m-pane::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:0 0 0 100vmax var(--m-pane-ground,transparent);clip-path:var(--m-pane-clip,inset(0));pointer-events:none}
+/* While a space's background shows (its layer under everything, cut at Margin.app's holes), the gaps between panes and
+   their inner corners are that background (its colour, grain and picture), never a flat colour over it: no divider
+   colour, no ground in the masks, the layer rounding each pane's window's hole itself (ui/background.ts roundAtPanes).
+   Not while the theme's own ground comes in over the layer, a slide to a space with none (its m-space-blend-appearance
+   without m-space-blend-background): the gaps take that ground with the rest of the frame. */
+[m-background]:is(:not([m-space-blend-appearance]),[m-space-blend-background]) m-page[m-split] m-divider{background:none!important}
+[m-background]:is(:not([m-space-blend-appearance]),[m-space-blend-background]) m-page[m-split] m-pane{--m-pane-ground:transparent!important}
 m-pane>m-pane-loader{position:absolute;inset:0;border-radius:inherit;display:flex;background:Canvas;color:CanvasText;color-scheme:light dark;flex-direction:column;align-items:center;justify-content:center;gap:10px;overflow:hidden;pointer-events:none;font:500 13px/1.3 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
 m-pane-loader>m-pane-spinner{display:block;flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:2px solid color-mix(in srgb,currentColor 18%,transparent);border-top-color:color-mix(in srgb,currentColor 70%,transparent);animation:m-pane-spin .9s linear infinite}
 m-pane-loader>m-pane-label{display:block;max-width:90%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.72}
@@ -1678,6 +1685,32 @@ export class View {
       left: r.left, top: r.top, width: r.width, height: r.height,
       radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(radius),
     };
+  }
+
+  /**
+   * A split's panes as drawn (each `<m-pane>`'s border box in the window's pixels, as `measurePageOuter`), their corners'
+   * radii (top left, clockwise) and whether the pane's own bar is above it (`m-tools`): where the space's background
+   * rounds its windows' holes (ui/background.ts `roundAtPanes`). Empty with no split shown.
+   */
+  measurePaneCorners(): { left: number, top: number, width: number, height: number, radii: number[], tools: boolean }[] {
+    const el = this.pageEl;
+    if (!el || !el.isConnected || !el.hasAttribute('m-split')) return [];
+    const win = this.doc.defaultView!;
+    return [...el.querySelectorAll('m-pane[m-pane-id]')].flatMap((p) => {
+      const r = p.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) return [];
+      const cs = win.getComputedStyle(p);
+      const radius = (v: string) => {
+        const first = String(v ?? '').trim().split(/\s+/)[0] ?? '';
+        const n = parseFloat(first) || 0;
+        return first.endsWith('%') ? (n / 100) * Math.min(r.width, r.height) : n;
+      };
+      return [{
+        left: r.left, top: r.top, width: r.width, height: r.height,
+        radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(radius),
+        tools: p.hasAttribute('m-tools'),
+      }];
+    });
   }
 
   /**

@@ -453,6 +453,11 @@ on the page card (its border, a shadow around it) would run across the gaps:
 let it stand down (a border in the gap's colour, its width kept so nothing
 moves; a shadow off) and draw it on each pane instead. Keep any transition on the grip (≤
 150 ms, none with `prefers-reduced-motion`): nothing about the boxes animates.
+While a space's background shows (`m-background` on your root), Margin turns
+the divider's colour and `--m-pane-ground` off and rounds each pane's window
+in the background's own cut, so the gaps and inner corners show the background
+(its colour, grain and picture) as the frame does; your colours come back
+without one, and while a slide brings your own ground in over it.
 All five built-in themes show how (each theme.css, "Split View").
 
 **Settings.** The `settings` part lays out `settingsForm.fields` (Margin's
