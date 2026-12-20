@@ -623,7 +623,7 @@ fn covered(items: &[(&str, bool)]) -> Vec<cover::CoverPane> {
             label: format!("{i}!"),
             app: None,
             hold: *hold,
-            stays: false,
+            ..Default::default()
         })
         .collect()
 }
@@ -952,6 +952,7 @@ fn the_page_seen_kept_in_its_window_stays_seen_in_its_pane_only_the_new_pane_loa
                 app: None,
                 hold: *hold,
                 stays: *stays,
+                ..Default::default()
             })
             .collect()
     };
@@ -982,7 +983,7 @@ fn the_page_seen_kept_in_its_window_stays_seen_in_its_pane_only_the_new_pane_loa
     p.set_frames([(9, b), (2, a)]);
     p.place_hole(C);
     assert_eq!(p.holes(), &[b, a]);
-    assert!(p.panes_cover().is_some_and(|c| c.stays.is_none()), "said in the new layout: placed by where it lies");
+    assert!(p.panes_cover().is_some_and(|c| c.stays.is_empty()), "said in the new layout: placed by where it lies");
 
     // Not said to stay (the page seen not one of the split's windows): covered, as the layout before's.
     let (mut q, _, _) = split_hosting();
@@ -992,7 +993,7 @@ fn the_page_seen_kept_in_its_window_stays_seen_in_its_pane_only_the_new_pane_loa
     q.set_panes_cover(stays(&[("a", true, false), ("b", false, false)]));
     q.place_hole(C);
     assert!(q.holes().is_empty(), "{:?}", q.holes());
-    // Several visible as it began (a split's windows): which is which isn't the page's to say: covered, as ever.
+    // Several visible as it began (a split's windows), no window named: which is which isn't the page's to say: covered.
     let (mut r, a2, b2) = split_hosting();
     r.set_hosted(Some(5));
     r.set_visible(&[shown(5, a2), shown(6, b2)]);
@@ -1010,4 +1011,64 @@ fn the_page_seen_kept_in_its_window_stays_seen_in_its_pane_only_the_new_pane_loa
     t.set_panes_cover(stays(&[("a", true, false), ("b", false, true)]));
     t.place_hole(C);
     assert!(t.holes().is_empty(), "{:?}", t.holes());
+}
+
+// A split grown by a pane (Tirth, 2026-12-20: "it loaded all split tabs for some reason, when the other 2 should've just
+// resized"): each pane it had, said to stay with its window named, keeps that window seen inside its own pane, wherever
+// its frame lies; only the new pane loads. A window named that isn't seen now, or closed, is covered as before.
+#[test]
+fn a_split_grown_keeps_the_panes_it_had_seen_only_the_new_one_loads() {
+    let (mut p, a, b) = split_hosting();
+    let shown = |w: i64, r: Rect| Shown { window: w, rect: r, z: w, role: role::PANE, focused: false };
+    // The split [a | b] shown: windows 5 and 6.
+    p.set_hosted(Some(6));
+    p.set_visible(&[shown(5, a), shown(6, b)]);
+    p.set_frames([(5, a), (6, b)]);
+    p.settle(1.0);
+    p.place_hole(C);
+    assert_eq!(p.holes().len(), 2);
+    let pane = |item: &str, hold: bool, window: Option<i64>| cover::CoverPane {
+        item: item.into(),
+        label: format!("{item}!"),
+        hold,
+        stays: window.is_some(),
+        host: window.map(|w| format!("safari:x#{w}")),
+        window,
+        ..Default::default()
+    };
+    // c added on the right: a and b stay in windows 5 and 6, c's window to make (held).
+    assert!(p.set_panes_cover(vec![pane("a", false, Some(5)), pane("b", false, Some(6)), pane("c", true, None)]));
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[a, b], "the panes it had, seen as they were");
+    assert_eq!(loading(&p), ["c"], "only the new pane loads");
+    // The page's split laid out with c (each a third): each window kept inside its own pane, though its frame is wider.
+    let third = br#"{"insets":{"left":248,"top":8,"right":8,"bottom":8},"radius":10,"radii":[10,10,10,10],"container":{"width":1512,"height":982},"mode":"fullscreen","pageHosted":true,"split":"s","panes":[{"id":"a","rect":[248,8,412,966]},{"id":"b","rect":[668,8,412,966]},{"id":"c","rect":[1088,8,416,966]}]}"#;
+    assert!(p.set_layout_bytes(third).taken);
+    p.place_hole(C);
+    let (a3, b3) = (Rect::new(248.0, 8.0, 412.0, 966.0), Rect::new(880.0, 8.0, 200.0, 966.0));
+    assert_eq!(
+        p.holes(),
+        &[a3, b3],
+        "a in its own pane; b's window (still at its old rect) only where it meets b's pane"
+    );
+    assert_eq!(loading(&p), ["c"]);
+    // The new layout said: placed as any other.
+    let c3 = Rect::new(1088.0, 8.0, 416.0, 966.0);
+    let b3 = Rect::new(668.0, 8.0, 412.0, 966.0);
+    p.set_visible(&[shown(5, a3), shown(6, b3), shown(7, c3)]);
+    p.set_frames([(5, a3), (6, b3), (7, c3)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[a3, b3, c3]);
+    assert!(p.panes_cover().is_some_and(|c| c.stays.is_empty()));
+
+    // A window named that isn't seen now (another layout's): covered, as the layout before's.
+    let (mut q, a, b) = split_hosting();
+    q.set_hosted(Some(6));
+    q.set_visible(&[shown(5, a), shown(6, b)]);
+    q.set_frames([(5, a), (6, b)]);
+    q.settle(1.0);
+    q.set_panes_cover(vec![pane("a", false, Some(8)), pane("b", false, Some(6)), pane("c", true, None)]);
+    q.place_hole(C);
+    assert_eq!(q.holes(), &[b], "only b's window, seen, stays");
+    assert_eq!(loading(&q), ["a", "c"]);
 }

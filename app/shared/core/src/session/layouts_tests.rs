@@ -1022,6 +1022,55 @@ fn a_row_dropped_beside_the_page_seen_keeps_that_page_in_its_window_the_new_pane
     assert_eq!(mains, ["main"], "the page seen's window as main: {mains:?}");
 }
 
+// A split grown by a pane dropped on its left (Tirth, 2026-12-20: "it loaded all split tabs for some reason, when the
+// other 2 should've just resized"): the panes it had keep their windows (main, `#pane1`), the new one gets the next
+// (`#pane2`), never `#pane1` with the page that was there moved into a new window; the cover keeps both seen, each
+// with its host named, and holds only the new pane.
+#[test]
+fn a_split_grown_keeps_each_pane_in_its_window_and_seen_only_the_new_one_loads() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().push("s-default".into());
+    for (i, url) in [("a", "https://a/"), ("b", "https://b/"), ("c", "https://c/")] {
+        item(
+            &lib,
+            i,
+            json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": url, "title": i }),
+        );
+    }
+    // (c dropped on the split's left: the library's split is [c, a, b].)
+    lib.put("splits", "sp", json!({ "panes": ["c", "a", "b"] }));
+    let core = s.core();
+    core.edit(Field::Layouts, |st| {
+        st.layouts.insert(
+            1,
+            Layout {
+                main: "a".into(),
+                main_rect: None,
+                extras: vec![Extra { item: "b".into(), role: "pane".into(), rect: Rect::ZERO }],
+                focused: "b".into(),
+                split: Some("sp".into()),
+            },
+        )
+    });
+    world.hosted.borrow_mut().extend(["safari:s-default".to_string(), "safari:s-default#pane1".to_string()]);
+    core.edit(Field::Shown, |st| st.shown.insert(1, "b".into()));
+    let all = ["c".to_string(), "a".to_string(), "b".to_string()];
+    assert_eq!(core.split_laid_order(1, "sp", &all, "a"), ["a", "b", "c"], "the panes it had first, as they were");
+    // (Another window, or another split laid out there: the split's order, as before.)
+    assert_eq!(core.split_laid_order(2, "sp", &all, "a"), ["a", "c", "b"]);
+    assert_eq!(core.split_laid_order(1, "other", &all, "a"), ["a", "c", "b"]);
+    let list = core.cover_list(1, "c").expect("a split's panes");
+    assert_eq!(
+        list.iter().map(|p| (p.item.as_str(), p.hold, p.stays, p.host.as_deref())).collect::<Vec<_>>(),
+        [
+            ("c", true, false, None),
+            ("a", false, true, Some("safari:s-default")),
+            ("b", false, true, Some("safari:s-default#pane1")),
+        ],
+        "c's window (#pane2) to make, held; a and b kept seen in their windows"
+    );
+}
+
 // The split laid out there already keeps its main whatever is shown (`split_main`'s first rule).
 #[test]
 fn a_splits_main_is_the_one_laid_out_there_already() {

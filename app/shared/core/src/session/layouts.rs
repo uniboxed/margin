@@ -217,7 +217,8 @@ impl Core {
                     self.panes.borrow_mut().item.insert(id.clone(), id.clone());
                 }
             }
-            let extras: Vec<Extra> = panes
+            let extras: Vec<Extra> = self
+                .split_laid_order(w, &split.id, &panes, &main)
                 .iter()
                 .filter(|p| **p != main && !kept.contains(p))
                 .map(|p| Extra { item: p.clone(), role: host_role_name(HostRole::Pane).into(), rect: Rect::ZERO })
@@ -282,6 +283,27 @@ impl Core {
         had.or_else(|| self.shown_in(w).filter(|s| webs.contains(s)))
             .or_else(|| webs.first().cloned())
             .or_else(|| panes.first().cloned())
+    }
+
+    /// The order a split's panes `panes` (in the split's order) are laid out in `w`: `main` first, then the panes this
+    /// split already has laid out there, in the order they were (so each keeps its profile's window: `#pane1`… go by this
+    /// order), then the rest in the split's order. A pane added before one it had (dropped on its left) is never given
+    /// that pane's window, which would move the page it showed into a new one (Tirth, 2026-12-20: "it loaded all split
+    /// tabs").
+    pub(crate) fn split_laid_order(&self, w: i64, split: &str, panes: &[String], main: &str) -> Vec<String> {
+        let had: Vec<String> = self
+            .layout_of(w)
+            .filter(|l| l.split.as_deref() == Some(split))
+            .map(|l| l.extras.iter().filter(|e| e.role != "card").map(|e| e.item.clone()).collect())
+            .unwrap_or_default();
+        let mut out = vec![main.to_string()];
+        out.extend(had.into_iter().filter(|i| i != main && panes.contains(i)));
+        for p in panes {
+            if !out.contains(p) {
+                out.push(p.clone());
+            }
+        }
+        out
     }
 
     /// The split's panes as `w`'s page lays them out now, each pane's rect by its item (`items` in that order: the

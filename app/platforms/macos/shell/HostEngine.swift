@@ -3652,6 +3652,7 @@ final class HostEngine {
 
     // A host's window's own minimum as learnt (its tile's), nil: none known (a split's page never lays its pane below it).
     func minimum(of id: HostID) -> CGSize? { hosts[id]?.minSize }
+    func window(of id: HostID) -> Int? { hosts[id].flatMap { !$0.gone && $0.window > 0 ? $0.window : nil } }
     // A window-mode host's window's floor in a split's pane (docs/PEEK-SPLIT.md §4c, margin-core's `window_floor`): its
     // window can't be made smaller, and a window-mode window doesn't lie under the next pane as a tile does (it's drawn
     // over it, or past the display's edge), so its pane is never laid out below it. A fixed size: its size now; a

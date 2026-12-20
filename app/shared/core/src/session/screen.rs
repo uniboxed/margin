@@ -202,7 +202,10 @@ impl Core {
             }
         }
         let Some(main) = self.split_main(w, &split.id, &panes, &webs) else { return split.panes.clone() };
-        std::iter::once(main.clone()).chain(split.panes.iter().filter(|p| **p != main).cloned()).collect()
+        let mut order = self.split_laid_order(w, &split.id, &panes, &main);
+        // (The split's other panes, not laid out (an app's second item, a browser not hosted so), after them as before.)
+        order.extend(split.panes.iter().filter(|p| !order.contains(p)).cloned().collect::<Vec<_>>());
+        order
     }
 
     /// A split's panes as its cover lists them (`PickHold::Panes`) in `w`: the ones it can host, as `show_split` takes
@@ -218,15 +221,18 @@ impl Core {
         let split = self.split_of_item(item)?;
         let order = self.laid_order(w, &split);
         let shown = self.shown_in(w);
+        // (This split laid out there now: the panes it grows from, each kept in the window it's in: `laid_order` keeps
+        // each its profile's window.)
+        let laid = self.layout_of(w).filter(|l| l.split.as_deref() == Some(split.id.as_str()));
         let (mut apps, mut mains, mut panes) = (BTreeSet::new(), BTreeSet::new(), BTreeMap::<String, u8>::new());
         let mut out = Vec::new();
         for i in &order {
-            let hold = match self.target_of(i) {
+            let (host, hold) = match self.target_of(i) {
                 Some(Target::App { bundle, .. }) => {
-                    if !apps.insert(bundle) {
+                    if !apps.insert(bundle.clone()) {
                         continue;
                     }
-                    false
+                    (HostTarget::App(bundle).id(), false)
                 }
                 Some(Target::Web { browser, profile }) if browser == "safari" => {
                     let p = self.resolve(profile.as_deref());
@@ -237,24 +243,33 @@ impl Core {
                         *n = n.saturating_add(1);
                         Role::Pane(*n)
                     };
-                    !self.ports.is_hosted(&HostTarget::Safari(p, role).id())
+                    let id = HostTarget::Safari(p, role).id();
+                    let hold = !self.ports.is_hosted(&id);
+                    (id, hold)
                 }
                 // (Chrome's or Edge's: its item's own window, held until it's there.)
                 Some(Target::Web { .. }) => match self.own_window_host(i) {
-                    Some(id) => !self.ports.is_hosted(&id),
+                    Some(id) => {
+                        let hold = !self.ports.is_hosted(&id);
+                        (id, hold)
+                    }
                     None => continue,
                 },
                 _ => continue,
             };
             let (label, app) = self.pick_label(i);
-            // (The page seen there now, its window kept as its pane's: the main window of its profile, an app's, its own.)
-            let stays = !hold
-                && shown.as_deref() == Some(i.as_str())
+            // (Kept in its window, seen in its pane while the rest come: a pane the split laid out there has already, or
+            // the page seen there now, its window kept as its pane's: the main window of its profile, an app's, its own.)
+            let had = laid
+                .as_ref()
+                .is_some_and(|l| l.main == *i || l.extras.iter().any(|e| e.item == *i && e.role != "card"));
+            let seen = shown.as_deref() == Some(i.as_str())
                 && match self.target_of(i) {
                     Some(Target::Web { browser, .. }) if browser == "safari" => order.first() == Some(i),
                     _ => true,
                 };
-            out.push(CoverPane { item: i.clone(), label, app, hold, stays });
+            let stays = !hold && (had || seen);
+            out.push(CoverPane { item: i.clone(), label, app, hold, stays, host: stays.then_some(host), window: None });
         }
         out.sort_by_key(|c| split.panes.iter().position(|p| *p == c.item));
         (out.len() >= 2).then_some(out)

@@ -39,8 +39,9 @@ use crate::geometry::Rect;
 use crate::passthrough::{Cg, Edges, Holes};
 
 /// One pane covered: its item (the page's pane id), its loader's name, the app whose icon it shows (a bundle id),
-/// whether its loader stays until the cover ends, and whether it's the page shown there now, kept in its own window
-/// (`stays`: module docs).
+/// whether its loader stays until the cover ends, and whether it's shown there now, kept in its own window (`stays`:
+/// module docs). A pane that stays names its host (`host`, the session's id for it) and, once Margin.app has looked it
+/// up, that host's window (`window`): the window kept seen in that pane.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CoverPane {
     pub item: String,
@@ -48,6 +49,8 @@ pub struct CoverPane {
     pub app: Option<String>,
     pub hold: bool,
     pub stays: bool,
+    pub host: Option<String>,
+    pub window: Option<i64>,
 }
 
 impl CoverPane {
@@ -66,6 +69,8 @@ impl CoverPane {
                         app: p.get("app").and_then(Value::as_str).map(str::to_string),
                         hold: p.get("hold").and_then(Value::as_bool).unwrap_or(false),
                         stays: p.get("stays").and_then(Value::as_bool).unwrap_or(false),
+                        host: p.get("host").and_then(Value::as_str).map(str::to_string),
+                        window: p.get("window").and_then(Value::as_i64).filter(|n| *n > 0),
                     })
                 })
                 .collect(),
@@ -76,7 +81,16 @@ impl CoverPane {
     pub fn list_json(list: &[CoverPane]) -> String {
         Value::Array(
             list.iter()
-                .map(|p| serde_json::json!({ "item": p.item, "label": p.label, "app": p.app, "hold": p.hold, "stays": p.stays }))
+                .map(|p| {
+                    let mut o = serde_json::json!({ "item": p.item, "label": p.label, "app": p.app, "hold": p.hold, "stays": p.stays });
+                    if let Some(h) = &p.host {
+                        o["host"] = Value::from(h.as_str());
+                    }
+                    if let Some(w) = p.window {
+                        o["window"] = Value::from(w);
+                    }
+                    o
+                })
                 .collect(),
         )
         .to_string()
@@ -93,15 +107,15 @@ pub struct Cover {
     pub(super) old: Vec<i64>,
     /// The windows said hosted since, with their frames as read (the last one said hosted is the page's `hosted`).
     pub(super) frames: Vec<(i64, Rect)>,
-    /// The page seen as it began, kept in its own window: that window and its pane's item (module docs), until the
-    /// engine says it in the new layout.
-    pub(super) stays: Option<(i64, String)>,
+    /// The pages seen as it began, each kept in its own window: that window and its pane's item (module docs), until
+    /// the engine says it in the new layout.
+    pub(super) stays: Vec<(i64, String)>,
 }
 
 impl Cover {
     pub(super) fn new(panes: Vec<CoverPane>, old: Vec<i64>) -> Cover {
         let open = vec![false; panes.len()];
-        Cover { panes, open, old, frames: Vec::new(), stays: None }
+        Cover { panes, open, old, frames: Vec::new(), stays: Vec::new() }
     }
 
     /// The panes still loading: not let through yet, or held until the end.
@@ -112,9 +126,7 @@ impl Cover {
     pub(super) fn said(&mut self, window: i64) {
         self.old.retain(|w| *w != window);
         // (Said in the new layout: placed by where it lies, as any other.)
-        if self.stays.as_ref().is_some_and(|(w, _)| *w == window) {
-            self.stays = None;
-        }
+        self.stays.retain(|(w, _)| *w != window);
     }
 
     pub(super) fn frame(&mut self, window: i64, frame: Option<Rect>) {
@@ -171,26 +183,38 @@ impl Page {
             }
             _ => {
                 let mut old: Vec<i64> = self.hosted.into_iter().chain(self.visible.iter().map(|v| v.window)).collect();
-                // (The page seen, hosted alone, its pane said to stay in its window: kept seen in that pane, at its frame
-                // as it is: module docs.)
                 let staying: Vec<&CoverPane> = panes.iter().filter(|p| p.stays).collect();
-                let stays = match (self.hosted, self.visible.len() <= 1, staying.as_slice()) {
-                    (Some(n), true, [one]) if self.visible.iter().all(|v| v.window == n) && Some(n) != self.closed => {
-                        Some((n, one.item.clone()))
-                    }
-                    _ => None,
+                let seen = |n: i64| {
+                    Some(n) != self.closed && (self.hosted == Some(n) || self.visible.iter().any(|v| v.window == n))
                 };
+                // (Each pane said to stay with its window named, that window seen now: kept seen in that pane, at its
+                // frame as it is: a split grown keeps the panes it had, only the new one loads. Else the page seen,
+                // hosted alone, its one pane said to stay: as before, by the window hosted.)
+                let mut stays: Vec<(i64, String)> = Vec::new();
+                for p in &staying {
+                    if let Some(n) = p.window.filter(|n| seen(*n) && !stays.iter().any(|(w, _)| w == n)) {
+                        stays.push((n, p.item.clone()));
+                    }
+                }
+                if stays.is_empty() {
+                    if let (Some(n), true, [one]) = (self.hosted, self.visible.len() <= 1, staying.as_slice()) {
+                        if self.visible.iter().all(|v| v.window == n) && Some(n) != self.closed {
+                            stays.push((n, one.item.clone()));
+                        }
+                    }
+                }
                 let mut cover = Cover::new(panes, Vec::new());
-                if let Some((n, item)) = stays {
+                for (n, item) in stays {
                     old.retain(|w| *w != n);
-                    let frame = self
-                        .hosted_frame
+                    let hosted = (self.hosted == Some(n)).then_some(self.hosted_frame).flatten();
+                    let frame = hosted
                         .or(self.frames.iter().find(|(w, _)| *w == n).map(|(_, r)| *r))
+                        .or(self.visible.iter().find(|v| v.window == n).map(|v| v.rect))
                         .or(self.page_rect);
                     if let Some(f) = frame {
                         cover.frames.push((n, f));
                     }
-                    cover.stays = Some((n, item));
+                    cover.stays.push((n, item));
                 }
                 cover.old = old;
                 self.cover = Some(cover);
@@ -237,7 +261,7 @@ impl Page {
             for (w, f) in &windows {
                 let mut best: Option<(usize, Rect, f64)> = None;
                 // (The page seen kept in its window: inside its own pane only, wherever it lies now.)
-                let own = cover.stays.as_ref().filter(|(n, _)| n == w).map(|(_, item)| item.as_str());
+                let own = cover.stays.iter().find(|(n, _)| n == w).map(|(_, item)| item.as_str());
                 for (i, cp) in cover.panes.iter().enumerate() {
                     if own.is_some_and(|item| item != cp.item) {
                         continue;
@@ -301,8 +325,10 @@ mod tests {
                 app: Some("com.apple.Notes".into()),
                 hold: false,
                 stays: true,
+                host: Some("app:com.apple.Notes".into()),
+                window: Some(42),
             },
-            CoverPane { item: "b".into(), label: "Page \"1\"".into(), app: None, hold: true, stays: false },
+            CoverPane { item: "b".into(), label: "Page \"1\"".into(), app: None, hold: true, ..Default::default() },
         ];
         assert_eq!(CoverPane::read_list(CoverPane::list_json(&list).as_bytes()), Some(list.clone()));
         assert_eq!(CoverPane::read_list(b"[]"), Some(vec![]));

@@ -127,6 +127,9 @@ protocol HostedEngine: AnyObject {
     func follow(_ placement: HostPlacement, rects: [HostID: CGRect])
     func pageRectChanged(_ placement: HostPlacement, rects: [HostID: CGRect]) async -> Bool
     func minimum(of id: HostID) -> CGSize?
+    // A host's window now (its number), nil: none, or gone: a split's pane kept in its window while the split grows
+    // (`setPanesCover`'s `window`, margin-core page/cover.rs).
+    func window(of id: HostID) -> Int?
     // A window-mode host's window's floor in a split's pane (docs/PEEK-SPLIT.md §4c), nil: none.
     func floor(of id: HostID) -> CGSize?
     // `id` would be shown today's one-host way: no other host visible, it (if visible) main at the page area (HostEngine
@@ -280,6 +283,7 @@ extension HostedEngine {
     func follow(_ placement: HostPlacement, rects: [HostID: CGRect]) { follow(placement) }
     func pageRectChanged(_ placement: HostPlacement, rects: [HostID: CGRect]) async -> Bool { await pageRectChanged(placement) }
     func minimum(of id: HostID) -> CGSize? { nil }
+    func window(of id: HostID) -> Int? { nil }
     func floor(of id: HostID) -> CGSize? { nil }
     func showsAlone(_ id: HostID) -> Bool { true }
     func liveFollowers() -> (follow: Int, visible: Int) { (shownFillsPage ? 1 : 0, shown == nil ? 0 : 1) }
@@ -1007,7 +1011,7 @@ final class HostedSession {
         case "setPaneMinimums": held(int(ask["window"]))?.setPaneMinimums(Self.sizes(ask["minimums"])); return [:]
         case "setPaneFloors": held(int(ask["window"]))?.setPaneFloors(Self.sizes(ask["minimums"])); return [:]
         case "setPanesUnopened": held(int(ask["window"]))?.setPanesUnopened((ask["items"] as? [Any] ?? []).compactMap { $0 as? String }); return [:]
-        case "setPanesCover": held(int(ask["window"]))?.setPanesCover(ask["panes"] as? String ?? "[]"); return [:]
+        case "setPanesCover": held(int(ask["window"]))?.setPanesCover(Self.paneWindows(ask["panes"] as? String ?? "[]", engine)); return [:]
         case "followsPage": held(int(ask["window"]))?.followsPage(ask["on"] as? Bool == true); return [:]
         case "hostedMoved": held(int(ask["window"]))?.hostedMoved(); return [:]
         case "minimum": return engine.minimum(of: HostID(raw: ask["host"] as? String ?? "")).map { ["size": [Double($0.width), Double($0.height)]] } ?? [:]
@@ -1148,6 +1152,21 @@ final class HostedSession {
         guard let page = Self.rect(o["page"]), let area = Self.rect(o["area"]) else { return nil }
         return HostPlacement(page: page, area: area, display: Self.rect(o["display"]) ?? .zero)
     }
+    // A split's panes cover (the session's list) with each pane that stays given its host's window now (`window`), its
+    // page core keeping that window seen in that pane while the rest come (page/cover.rs). A list that isn't one, or a
+    // pane whose host has no window: as it was.
+    static func paneWindows(_ json: String, _ engine: HostedEngine) -> String {
+        guard let data = json.data(using: .utf8), var list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return json }
+        var named = false
+        for i in list.indices {
+            guard let host = list[i]["host"] as? String, let n = engine.window(of: HostID(raw: host)), n > 0 else { continue }
+            list[i]["window"] = n
+            named = true
+        }
+        guard named, let out = try? JSONSerialization.data(withJSONObject: list), let text = String(data: out, encoding: .utf8) else { return json }
+        return text
+    }
+
     private static func sizes(_ v: Any?) -> [String: CGSize] {
         var out: [String: CGSize] = [:]
         for r in v as? [[Any]] ?? [] where r.count == 3 {
