@@ -234,6 +234,7 @@ extension Shell {
         }
         host.screenCoverAbove = { [weak self] in self?.marginWindows?.screenCoverAbove ?? false }
         host.onBand = { [weak self] shell, band in self?.marginWindows?.setBand(band, shell: shell) ?? 0 }
+        host.onBare = { [weak self] on in self?.marginWindows?.setSafariBare(on) }
         host.prepareScreenCover = { [weak self, weak session, weak host] in
             guard let self, let session, let host else { return }
             await self.takeCoverPage(session, shell: host.marginWindow)

@@ -52,6 +52,21 @@ extension Shell {
         }
         Diagnostics.note("host: owned launches, direct full-screen tiles \(engine.options.directTiles ? "available" : "unavailable"), process placement for ordinary windows")
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
+        // Safari with no toolbar at all in its windows (SafariBare.swift): its toolbar configurations pinned hidden at each
+        // start of Safari, read from its own files (Full Disk Access), its windows' toolbars made again by Accessibility.
+        // Without either, as before (`defaults write com.unibox.margin MarginSafariBare -bool NO`: as before too).
+        engine.options.safariBareArguments = {
+            guard UserDefaults.standard.object(forKey: "MarginSafariBare") as? Bool != false else { return (nil, "off: MarginSafariBare is NO") }
+            guard SafariAX.trusted else { return (nil, "Accessibility isn't on, so its windows' toolbars can't be made again") }
+            // DEV-HOOK: the on-screen check with no Full Disk Access for Margin: Safari's preferences read from a copy
+            // (`MarginDevSafariPreferences`, a property list's path), only while MarginDevHooks is YES.
+            if UserDefaults.standard.bool(forKey: "MarginDevHooks"), let path = UserDefaults.standard.string(forKey: "MarginDevSafariPreferences"), // DEV-HOOK
+               let saved = NSDictionary(contentsOfFile: path) as? [String: Any] { // DEV-HOOK
+                let list = SafariBare.arguments(saved: saved, profiles: []) // DEV-HOOK
+                return (list, "dev hook: \(list.count / 2) toolbar configurations from a copy of Safari's preferences") // DEV-HOOK
+            } // DEV-HOOK
+            return SafariBare.arguments()
+        }
         // Settings › Apps, "Hide apps from the Dock when Margin opens them" (on unless turned off in Margin's window:
         // its settings, kept in the library's set), asked at each start of an app.
         engine.pageToolbarEnabled = { [weak self] in

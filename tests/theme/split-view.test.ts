@@ -461,6 +461,20 @@ for (const [name, engine] of ENGINES) {
         assert.ok(near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with that band between them: ${JSON.stringify(p.layout)}`);
         await ev((b) => T.rtPaneBand(b), 0);
         await frames(page);
+        // Safari's windows with no toolbar (Margin.app took it off: `hostBare`, SafariBare.swift): nothing rests above a
+        // stacked Safari pane, so it's spaced as an app's, the gap alone, no band and no name; back once it's not said.
+        await ev((on) => T.rtSafariBare(on), true);
+        await frames(page);
+        p = await ev(() => T.rtPanes());
+        for (const [i, dv] of p.dividers.entries()) {
+          assert.ok(!dv.band && dv.height < 20 && !dv.label, `the gap above pane ${i + 1}, no band: ${dv.height} ${dv.label}`);
+          assert.ok(near(p.panes[i].top + p.panes[i].height + dv.height, p.panes[i + 1].top, 1), 'the gap between them');
+        }
+        assert.ok(near(p.layout![1].rect[1] - (p.layout![0].rect[1] + p.layout![0].rect[3]), p.dividers[0].height, 1), `the panes sent with the gap between them: ${JSON.stringify(p.layout)}`);
+        await ev((on) => T.rtSafariBare(on), false);
+        await frames(page);
+        p = await ev(() => T.rtPanes());
+        assert.ok(p.dividers.every((dv: { band: boolean, height: number }) => dv.band && dv.height >= 52), 'the bands back');
         // Room for another stacked pane counts the bands: three floors (Arc's 220) and two plain gaps would fit in 694,
         // not with two 52 pt bands.
         await ev((t) => T.rtSplit(t, { axis: 'vertical' }), tabs.slice(0, 2));

@@ -29,6 +29,8 @@
 //   Edge window whose own top band (its title and address bar) lies above its page under Margin's window: the band is
 //   as tall as Margin.app says that band is (`hostBand`, the host's `paneBand`), not Safari's 52, and Margin's core lays
 //   a stacked split out only once the gap the page drew is that tall (margin-core session/layout.rs `band_short`).
+//   Once Margin.app has taken Safari's toolbar off its windows (`hostBare`, the host's `safariBare`: SafariBare.swift),
+//   there's no toolbar to rest there: a Safari pane is spaced as an app's, the gap alone, no band and no title.
 // - Each pane a card of its own: its corners where it meets another pane masked in the theme's ground, the page card's
 //   own corners left to it (`--m-pane-clip`, `maskClip`).
 // - A pane whose window is opening beside the panes shown (Margin.app's `paneLoading`: its item): `<m-pane m-loading>`
@@ -373,7 +375,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneBand?: number, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneBand?: number, safariBare?: boolean, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -384,7 +386,10 @@ export function installSplit(rt: Rt) {
   // Its tree (a flat split's: one node of its panes).
   const treeOfSplit = (split: Split): SplitNode => split.tree ?? { axis: split.axis, kids: split.panes.map((p) => String(p.id)), ratios: split.panes.map((p) => p.ratio) };
   const paneById = (split: Split, id: string) => split.panes.find((p) => String(p.id) === id) ?? null;
-  const safariOf = (split: Split) => (id: string) => { const p = paneById(split, id); return !!p && inSafari(p); };
+  // A pane with a band above it when stacked: a Safari pane, while Safari's windows have their toolbar (Margin.app's
+  // `hostBare`: none once it took them off, SafariBare.swift; a bare Safari pane is spaced as an app's, the gap alone).
+  const banded = (p: { url?: string | null }) => !host().safariBare && inSafari(p);
+  const safariOf = (split: Split) => (id: string) => { const p = paneById(split, id); return !!p && banded(p); };
   // The band above a stacked web pane: its window's top band where Margin.app says it (Windows' Chrome and Edge, their
   // band under Margin's window in the gap: `hostBand`), else Safari's toolbar.
   const bandOf = () => { const b = host().paneBand; return typeof b === 'number' && b > 0 ? b : SAFARI_TOOLBAR; };
@@ -795,7 +800,7 @@ export function installSplit(rt: Rt) {
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, cover, host().keysHeld ?? null,
-      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), floorsKey(split, el)]);
+      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, floorsKey(split, el)]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);
@@ -832,7 +837,7 @@ export function installSplit(rt: Rt) {
           const d = dividers[i];
           if (!d) return;
           // (In a column: a band above a Safari pane at the top of the kid below.)
-          const below = node.axis === 'vertical' ? topPanes(node.kids[i + 1]).map((id) => paneById(split, id)).find((p) => !!p && inSafari(p)) ?? null : null;
+          const below = node.axis === 'vertical' ? topPanes(node.kids[i + 1]).map((id) => paneById(split, id)).find((p) => !!p && banded(p)) ?? null : null;
           band(d, below);
           const orient = node.axis === 'horizontal' ? 'vertical' : 'horizontal';
           if (d.getAttribute('aria-orientation') !== orient) d.setAttribute('aria-orientation', orient);
@@ -1325,7 +1330,7 @@ export function installSplit(rt: Rt) {
     const { width, height } = room;
     const el = page();
     const gap = el ? gapOf(el) : SPLIT_GAP;
-    const safari = (id: string) => inSafari({ url: urls[id] ?? '' });
+    const safari = (id: string) => banded({ url: urls[id] ?? '' });
     // (Each pane's own floor too: a window-mode window that can't be made smaller, §4c.)
     const own = floorsOf();
     const needW = treeMin(tree, 'horizontal', at, safari, gap, bandOf(), own);

@@ -95,6 +95,51 @@ final class SafariAX: @unchecked Sendable {
         }
     }
 
+    // ---- Safari's toolbars made again (SafariBare.swift) ----
+    // View › Tab Layout (its items known by their identifiers in any language: TabBarStyleCompact, …Separate, …Vertical,
+    // the one in use marked) switched to another layout and back: Safari makes every window's toolbar again from its
+    // saved configuration (the launch arguments' hidden one). The menu is never opened. The layout the person had (the one
+    // marked) is pressed back straight after, again if that press isn't taken (three times at most).
+
+    /// Whether they were made again with the person's layout back, and what was done or why not (the log's).
+    func rebuildToolbars(pid: pid_t, done: @escaping @MainActor (Bool, String) -> Void) {
+        guard Self.trusted else { return done(false, "Accessibility isn't on") }
+        queue.async {
+            func attr(_ e: AXUIElement, _ a: String) -> AnyObject? { var v: AnyObject?; return AXUIElementCopyAttributeValue(e, a as CFString, &v) == .success ? v : nil }
+            func kids(_ e: AXUIElement) -> [AXUIElement] { (attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? [] }
+            func finish(_ ok: Bool, _ said: String) { DispatchQueue.main.async { MainActor.assumeIsolated { done(ok, said) } } }
+            let app = AXUIElementCreateApplication(pid)
+            // (Each press waits for Safari's main thread, which makes every window's toolbar again in it.)
+            AXUIElementSetMessagingTimeout(app, 3)
+            guard let barValue = attr(app, kAXMenuBarAttribute), CFGetTypeID(barValue) == AXUIElementGetTypeID() else { return finish(false, "its menu bar didn't read") }
+            var layouts: [String: AXUIElement] = [:]
+            search: for top in kids(barValue as! AXUIElement) {
+                for menu in kids(top) {
+                    for item in kids(menu) where attr(item, "AXIdentifier") as? String == "TabBarStyle" {
+                        for sub in kids(item) { for i in kids(sub) { if let id = attr(i, "AXIdentifier") as? String, id.hasPrefix("TabBarStyle") { layouts[id] = i } } }
+                        break search
+                    }
+                }
+            }
+            func marked() -> String? {
+                layouts.first { (attr($0.value, "AXMenuItemMarkChar") as? String).map { !$0.isEmpty } == true }?.key
+            }
+            func name(_ id: String?) -> String { id.map { String($0.dropFirst("TabBarStyle".count)) } ?? "none" }
+            guard let start = marked() else { return finish(false, layouts.isEmpty ? "View › Tab Layout not found" : "no Tab Layout marked") }
+            let other = start == "TabBarStyleCompact" ? "TabBarStyleSeparate" : "TabBarStyleCompact"
+            guard let away = layouts[other], let back = layouts[start] else { return finish(false, "Tab Layout's \(name(other)) not found") }
+            guard AXUIElementPerformAction(away, kAXPressAction as CFString) == .success else { return finish(false, "Tab Layout's \(name(other)) didn't press") }
+            // (The mark isn't kept up to date until the menu is shown: each press's own answer says it was taken.)
+            for tries in 1...3 {
+                if AXUIElementPerformAction(back, kAXPressAction as CFString) == .success {
+                    return finish(true, "Tab Layout \(name(start)) → \(name(other)) → \(name(start))\(tries > 1 ? " (pressed back \(tries) times)" : "")")
+                }
+                usleep(100_000)
+            }
+            finish(false, "the person's Tab Layout (\(name(start))) not pressed back: left at \(name(other))")
+        }
+    }
+
     /// The Show Sidebar item pressed (its title now its "Hide Sidebar": Safari's sidebar closes). False: not pressed.
     func pressSidebarMenu(pid: pid_t, done: @escaping @MainActor (Bool) -> Void) {
         guard Self.trusted else { return done(false) }

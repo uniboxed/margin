@@ -95,6 +95,7 @@ final class FakeRegistrar: HotKeyRegistrar {
     libraryVectorsTests() // library-vectors-tests.swift: the Mac's outcome of a decided change (the cut through an emoji)
     profilesTests()
     safariProfilesTests() // safari-profiles-tests.swift
+    safariBareTests() // safari-bare-tests.swift: Safari's launch arguments for no toolbar
     chromiumSetupTests() // app/engines/chromium/mac/tests/chromium-setup-tests.swift: Settings › Browser's reads of Chrome's and Edge's files
     oneMargin()
     quitBeat()

@@ -193,6 +193,14 @@ final class HostEngine {
         // of the app's own settings is written.)
         var appArguments = ["-NSMenuEnableMenuBarAgent", "NO", "-NSDisableAutomaticTermination", "YES"]
         var safariArguments = ["-NSMenuEnableMenuBarAgent", "NO", "-AutoShowToolbarInFullScreen", "YES", "-NSDisableAutomaticTermination", "YES"]
+        // Safari with no toolbar at all in the windows Margin hosts (SafariBare.swift, decisions/2026-12-20-safari-bare-built.md):
+        // the arguments that pin each of its toolbar configurations hidden, read at each start of Safari (nil: none, and
+        // why: the app's need Full Disk Access to read Safari's own, and are off with `MarginSafariBare` NO; a test's are
+        // its own). A Safari started with them has every window's toolbar made again, hidden, through Accessibility
+        // (`bareSweep`): at most once every `bareEvery`, its toolbar windows waited for to go `bareWait` at most.
+        var safariBareArguments: () -> (arguments: [String]?, why: String) = { (nil, "not asked for") }
+        var bareWait = 1.5
+        var bareEvery = 2.0
         // (Chrome and Edge: started with no window of their own, their copies asked for each window Margin hosts. Never
         // AppKit's `-Key value` pairs: Chromium reads a bare argument as an address to open.)
         var chromiumArguments = ["--no-startup-window"]
@@ -796,14 +804,16 @@ final class HostEngine {
     // admission declined, a fallback): one shown so now, before its layout, and after it, as it was placed.
     @discardableResult private func sayBand(extras: [HostExtra], main: HostID?) -> CGFloat {
         let tiles = options.paneTiles && groupOperations != nil
-        let pane = extras.contains { e in
-            guard case .safariWindow = e.target, e.role == .pane else { return false }
-            guard tiles else { return true }
-            guard let h = hosts[e.target.id] else { return false }
-            return h.direct == nil && h.phase == .shown
+        // (Each such window's own top: its toolbar's room, or its title bar alone once it's bare, `tuckHeight`.)
+        var tops: [CGFloat] = []
+        for e in extras {
+            guard case .safariWindow = e.target, e.role == .pane else { continue }
+            guard tiles else { tops.append(hosts[e.target.id].map(tuckHeight) ?? options.toolbarRoom); continue }
+            guard let h = hosts[e.target.id], h.direct == nil, h.phase == .shown else { continue }
+            tops.append(tuckHeight(h))
         }
-        let tuckedMain = main.flatMap { hosts[$0] }.map { $0.role == .main && $0.phase == .shown && tucksToolbar($0) } ?? false
-        let band: CGFloat? = groupOperations != nil && (pane || tuckedMain) ? options.toolbarRoom : nil
+        if let m = main.flatMap({ hosts[$0] }), m.role == .main, m.phase == .shown, tucksToolbar(m) { tops.append(tuckHeight(m)) }
+        let band: CGFloat? = groupOperations != nil ? tops.max() : nil
         return onBand?(marginWindow, band) ?? 0
     }
 
@@ -1941,6 +1951,7 @@ final class HostEngine {
         }
         observe()
         checkToolbars()
+        bareSweep()
         keepChromeWatch()
         keepChromeTick()
         // (While a Safari window is shown, not only when a toolbar's out or a cover's up: an event of Safari's missed (the
@@ -1956,7 +1967,7 @@ final class HostEngine {
     // the display's top after the tile has landed lower down. Never move a grouped strip.
     private var toolbarSaid: [Int: String] = [:]
     private func checkToolbars() {
-        guard let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .fullScreen, let app = observer.model.apps[host.pid],
+        guard let id = shown, let host = hosts[id], host.phase == .shown, host.mode == .fullScreen, !isBare(host), let app = observer.model.apps[host.pid],
               let mine = app.windows[host.window], let spaces = mine.spaces, !spaces.isEmpty else { return }
         let f = mine.bounds
         var seen: [Int: String] = [:]
@@ -1972,6 +1983,155 @@ final class HostEngine {
         // (Each host's toolbars remembered while it's parked: shown again as it was, nothing said. A few dozen at most:
         // forgotten all at once past 64.)
         if toolbarSaid.count > 64 { toolbarSaid = seen }
+    }
+
+    // ---- Safari with no toolbar (SafariBare.swift, decisions/2026-12-20-safari-bare-built.md) ----
+    // A Safari started with its toolbar configurations pinned hidden (`safariBareArguments`) has every window's toolbar
+    // made again through Accessibility (View › Tab Layout away and back, SafariAX) once a window Margin hosts is made:
+    // before a new window is taken into Margin's group (`bareBefore`: still an ordinary window, its toolbar inside it,
+    // so its full-screen toolbar window never exists), else at the poll (`bareSweep`). Each window's toolbar is then
+    // checked: a full-screen one's toolbar window gone (the window server's), a window-mode one's by Accessibility, its
+    // own top measured (its title bar: what's tucked under Margin's bar, `tuckHeight`). A window whose toolbar stays is
+    // never tried again (a profile made since Safari started, whose identifier isn't pinned). Margin's own reads of
+    // Safari's toolbar (the chrome watcher's, a reveal's wait) skip a bare window; its page draws no band above a
+    // stacked Safari pane once Safari's windows are bare (`onBare`).
+    private var bareSafari: Set<pid_t> = []
+    private var bareTried: Set<Int> = []
+    private(set) var bareWindows: Set<Int> = []
+    private var bareTops: [Int: CGFloat] = [:]
+    private var bareMeasured: [Int: Double] = [:]
+    private var bareRunning = false
+    private var bareAt = -Double.infinity
+    // Safaris whose arguments were read for the pin (one a Margin before this one started), and those whose toolbars
+    // couldn't be made again (Accessibility refused, the menu not found): their windows keep a toolbar.
+    private var bareChecked: Set<pid_t> = []
+    private var bareRefused: Set<pid_t> = []
+    var onBare: ((Bool) -> Void)?
+    private var bareSaid = false
+
+    private func isBare(_ host: Host) -> Bool { bareWindows.contains(host.window) }
+    private func bareDue(_ host: Host) -> Bool {
+        bareSafari.contains(host.pid) && isSafari(host) && !host.gone && !bareTried.contains(host.window)
+    }
+
+    // Its own full-screen toolbar window (the 52-pt one; a bare window's title strip, 32 pt and clear, isn't one), at
+    // rest or out, in any Space: its number, nil: none.
+    private func fullScreenToolbar(pid: pid_t, window: Int) -> Int? {
+        guard let f = sys.bounds(window: window), let list = sys.serverWindows(pid: pid) else { return nil }
+        let others = Set(hosts.values.map(\.window))
+        return list.first { w in
+            w.number != window && !others.contains(w.number) && w.layer == 0 && w.bounds.height > 40 && w.bounds.height <= WindowKinds.stripMaxHeight
+                && WindowKinds.toolbarOf(w.bounds, window: f)
+        }?.number
+    }
+
+    // Before a Safari window is taken into Margin's group: every window's toolbar made again, so this one has none when
+    // it goes full screen.
+    private func bareBefore(_ host: Host) async {
+        guard bareDue(host) else { return }
+        await bareRebuild(host.pid, why: "\(host.id) before it's taken in")
+    }
+
+    // At the poll: a window of a pinned Safari's shown since the last rebuild made again (at most once every
+    // `bareEvery`, never while an operation is under way); a bare window-mode one's top measured once it can be read.
+    private func bareSweep() {
+        // (A Safari a Margin before this one started pinned, still running: known by its arguments, read once.)
+        for h in hosts.values where isSafari(h) && !bareSafari.contains(h.pid) && !bareChecked.contains(h.pid) {
+            bareChecked.insert(h.pid)
+            if sys.processArguments(pid: h.pid)?.contains(where: { $0.hasPrefix("-" + SafariBare.configurationPrefix) }) == true {
+                bareSafari.insert(h.pid)
+                Diagnostics.note("host: Safari (pid \(h.pid)) started with its toolbars pinned hidden by a Margin before this one")
+            }
+        }
+        guard !bareSafari.isEmpty, !quitting else { return sayBare() }
+        bareSafari = bareSafari.filter { sys.processRuns(pid: $0) }
+        let windows = Set(hosts.values.map(\.window))
+        bareTried.formIntersection(windows)
+        bareWindows.formIntersection(windows)
+        bareTops = bareTops.filter { windows.contains($0.key) }
+        sayBare()
+        guard !bareRunning, !busy else { return }
+        if sys.now() - bareAt >= options.bareEvery, let due = hosts.values.first(where: { bareDue($0) && $0.phase == .shown }) {
+            let pid = due.pid, id = due.id
+            Task { await self.bareRebuild(pid, why: "\(id) shown with its toolbar") }
+            return
+        }
+        // (A window-mode window made again while it couldn't be read (parked, on another Space): read once it's shown.)
+        for h in visibleHosts where bareSafari.contains(h.pid) && isSafari(h) && h.direct == nil && bareTried.contains(h.window)
+            && !bareWindows.contains(h.window) && sys.now() - (bareMeasured[h.window] ?? -.infinity) >= options.bareEvery {
+            bareMeasured[h.window] = sys.now()
+            let window = h.window
+            Task {
+                guard let top = await self.sys.safariTop(pid: h.pid, window: window), !top.toolbar, let host = self.hosts[h.id], host.window == window else { return }
+                self.bareMeasuredTop(host, top.top)
+            }
+        }
+    }
+
+    // Every window's toolbar of that Safari made again, then each hosted window's checked.
+    private func bareRebuild(_ pid: pid_t, why: String) async {
+        guard bareSafari.contains(pid), !bareRunning, !quitting else { return }
+        bareRunning = true
+        defer { bareRunning = false; bareAt = sys.now() }
+        let t0 = sys.now()
+        let list = hosts.values.filter { $0.pid == pid && isSafari($0) && !$0.gone }
+        let r = await sys.rebuildSafariToolbars(pid: pid)
+        for h in list { bareTried.insert(h.window) }
+        guard r.done else {
+            Diagnostics.warn("host: Safari's toolbars (\(why)) not made again: \(r.said): its windows keep their toolbar")
+            bareRefused.insert(pid)
+            sayBare()
+            return
+        }
+        let tiles = list.filter { $0.direct != nil || $0.mode == .fullScreen }
+        _ = await wait(options.bareWait, every: options.lookEvery) {
+            tiles.allSatisfy { self.fullScreenToolbar(pid: pid, window: $0.window) == nil }
+        }
+        var bare: [String] = [], kept: [String] = []
+        for h in list where hosts[h.id] === h {
+            if h.direct != nil || h.mode == .fullScreen {
+                if fullScreenToolbar(pid: pid, window: h.window) == nil { bareWindows.insert(h.window); bare.append(h.id.description) } else { bareWindows.remove(h.window); kept.append(h.id.description) }
+                continue
+            }
+            // (A window-mode window: by Accessibility, when it reads; else once it's shown, `bareSweep`.)
+            guard let top = await sys.safariTop(pid: pid, window: h.window), hosts[h.id] === h else { continue }
+            if top.toolbar { bareWindows.remove(h.window); kept.append(h.id.description) } else { bare.append(h.id.description); bareMeasuredTop(h, top.top) }
+        }
+        Diagnostics.note("host: Safari's toolbars made again (\(why)) in \(ms(since: t0)) ms: \(r.said); no toolbar: \(bare.isEmpty ? "none read" : bare.joined(separator: ", "))")
+        if !kept.isEmpty { Diagnostics.warn("host: Safari's toolbar still there after it was made again: \(kept.joined(separator: ", ")) (its configuration not pinned: a profile made since Safari started?): kept as it is") }
+        sayBare()
+    }
+
+    // A window-mode window found bare, its own top measured: what's tucked under Margin's bar from now; placed again if
+    // shown (its toolbar's height no longer above its page).
+    private func bareMeasuredTop(_ host: Host, _ top: CGFloat) {
+        let was = tuckHeight(host)
+        bareWindows.insert(host.window)
+        if top > 0, top < options.toolbarRoom { bareTops[host.window] = top }
+        sayBare()
+        guard tucksToolbar(host), abs(tuckHeight(host) - was) > 0.5, host.phase == .shown, host.mode == .window else { return }
+        let id = host.id
+        Diagnostics.note("host: \(id): no toolbar any more, its own top \(Int(top)) pt: placed again under Margin's bar")
+        Task { await self.serial { if let h = self.hosts[id], h.phase == .shown { await self.placeWindow(h) } } }
+    }
+
+    // What a window-mode Safari window lies with under Margin's bar: its title bar and toolbar (`toolbarRoom`), or its
+    // title bar alone once it's bare.
+    private func tuckHeight(_ host: Host) -> CGFloat {
+        guard isBare(host) else { return options.toolbarRoom }
+        return bareTops[host.window] ?? bareTops.values.max() ?? options.toolbarRoom
+    }
+
+    // Told to the page once it changes: Safari's windows are bare. Said as soon as a pinned Safari runs, before any of
+    // its windows is laid out (its page's split drawn with no band from the first: a band dropped once a split was laid
+    // out moved its panes after their windows were placed, the real Mac 2026-12-20 00:29); taken back if its toolbars
+    // couldn't be made again.
+    private func sayBare() {
+        let on = bareSafari.contains { sys.processRuns(pid: $0) && !bareRefused.contains($0) }
+        guard on != bareSaid else { return }
+        bareSaid = on
+        Diagnostics.note("host: Safari's windows \(on ? "have no toolbar: no band drawn above a stacked Safari pane" : "have their toolbar: a band above a stacked Safari pane")")
+        onBare?(on)
     }
 
     // ---- Safari's own chrome (margin-core host/chrome.rs: the rules; SafariChrome.swift: the reads) ----
@@ -2456,14 +2616,14 @@ final class HostEngine {
     }
     // Its own full-screen toolbar window (resting or out), nil: none found.
     private func toolbarWindow(_ host: Host) -> Int? {
-        guard let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
+        guard !isBare(host), let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
         let others = Set(hosts.values.map(\.window))
         return list.first { w in w.number != host.window && !others.contains(w.number) && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) }?.number
     }
 
     // Its own full-screen toolbar out over its window now (the window server's read): how far and its height.
     private func toolbarOut(_ host: Host) -> (over: Int, height: Double)? {
-        guard let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
+        guard !isBare(host), let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
         let others = Set(hosts.values.map(\.window))
         let spaces = sys.spaces(window: host.window)
         for w in list where w.number != host.window && !others.contains(w.number) && w.onScreen && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) {
@@ -2520,7 +2680,7 @@ final class HostEngine {
 
     // How far its own full-screen toolbar window is out over its window's top now (pt), nil: resting (or none).
     private func toolbarOver(_ host: Host) -> Int? {
-        guard let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
+        guard !isBare(host), let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
         let others = Set(hosts.values.map(\.window))
         let spaces = sys.spaces(window: host.window)
         for w in list where w.number != host.window && !others.contains(w.number) && w.onScreen && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) {
@@ -6221,6 +6381,9 @@ final class HostEngine {
                 else { return .failed }
             }
             guard wanted(), ownsWindow(host), destination == target else { return .failed }
+            // (Safari with no toolbar: this window's made again while it's still an ordinary one, before the cover.)
+            await bareBefore(host)
+            guard wanted(), ownsWindow(host), destination == target else { return .failed }
             if !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space {
                 covered = holdCover()
             }
@@ -6585,6 +6748,12 @@ final class HostEngine {
         guard await paneSettled() else {
             Diagnostics.note("host: \(host.id): its own full-screen Space \(src) not settled within \(Int(options.fullScreenWait)) s")
             return paneOut()
+        }
+        // (A pane born in its own Space: its toolbar made again there, out of sight, before it's taken in; what's read
+        // below is read after it.)
+        if paneBorn {
+            await bareBefore(host)
+            guard wanted(), !asking(host), source() == src, sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document else { return paneOut() }
         }
         // The new tile can be listed before its reservation is published.
         // Only wait for a missing answer. Never clear an existing inset.
@@ -7516,7 +7685,7 @@ final class HostEngine {
         // (Never above Margin's content area's top: macOS keeps a window's top at or below it (a pane's asked at 22 went
         // to 34, the real Mac 2026-12-19 03:10:57), and a frame it won't take is a failed place. Its toolbar's rest lies
         // under the page's strip.)
-        return HostLayout.underBar(area, chrome: options.toolbarRoom, top: placementFor(host).area.minY)
+        return HostLayout.underBar(area, chrome: tuckHeight(host), top: placementFor(host).area.minY)
     }
     private func tucksToolbar(_ host: Host) -> Bool {
         guard groupOperations != nil, isSafari(host), host.direct == nil else { return false }
@@ -7727,6 +7896,7 @@ final class HostEngine {
                                    launchWait: options.launchWait, every: options.every)
         var asked: Bool?
         var docked = false, trial = false
+        var pinned = false // (a Safari started with its toolbars pinned hidden: SafariBare.swift)
         var exitsFrom: Double?
         var keysFrom: Double?
         var live: [HostApp] = []
@@ -7797,11 +7967,18 @@ final class HostEngine {
                     core.launchEnd(run)
                     return done(.reused(other))
                 }
-                let arguments = bundle == options.safariBundle ? options.safariArguments
+                var arguments = bundle == options.safariBundle ? options.safariArguments
                     : HostTarget.isChromium(bundle: bundle) ? options.chromiumArguments : hostedAppArguments
                 if hidden, quitting || wanted?() == false {
                     core.launchEnd(run)
                     return done(.failed(.superseded))
+                }
+                // (Safari with no toolbar: every toolbar configuration pinned hidden for this process, SafariBare.swift.)
+                if bundle == options.safariBundle, bundle == safariIdentifier {
+                    let bare = options.safariBareArguments()
+                    pinned = bare.arguments.map { !$0.isEmpty } ?? false
+                    if let list = bare.arguments { arguments += list }
+                    Diagnostics.note("host: Safari's toolbar: \(pinned ? "pinned hidden (\(bare.why)): none in the windows Margin hosts once each is made again" : "as before, auto-hidden (\(bare.why))")")
                 }
                 let launch = launchForHosting(bundle, arguments: arguments, hidden: hidden)
                 asked = launch.asked
@@ -7810,6 +7987,10 @@ final class HostEngine {
             case "launched":
                 guard let pid, let app = live.first(where: { $0.pid == pid }) else { core.launchEnd(run); return done(.failed(.noProcess)) }
                 launched[app.pid] = app
+                if pinned {
+                    bareSafari.insert(app.pid)
+                    sayBare()
+                }
                 saveMarker()
                 return done(.launched(app))
             case "failed":

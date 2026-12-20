@@ -1283,6 +1283,19 @@ final class FakeHostWorld: HostSystem {
         return true
     }
     func safariAutoShowsToolbar() -> Bool? { autoShow }
+    // Safari's toolbars made again (SafariBare.swift): said, taken unless `rebuildRefused`; a window's own top 28 pt with
+    // no toolbar unless `safariTops` says otherwise.
+    var rebuildRefused = false
+    var safariTops: [Int: (top: CGFloat, toolbar: Bool)] = [:]
+    func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        calls.append("rebuild toolbars \(pid)")
+        guard apps[pid] != nil, !rebuildRefused else { return (false, "refused") }
+        return (true, "the stand-in's")
+    }
+    func safariTop(pid: pid_t, window: Int) async -> (top: CGFloat, toolbar: Bool)? {
+        guard wins[window]?.pid == pid else { return nil }
+        return safariTops[window] ?? (28, false)
+    }
 
     // ---- the window server ----
     var serverExtra: [ServerWindow] = [] // windows only the window server lists (a small panel, another layer)

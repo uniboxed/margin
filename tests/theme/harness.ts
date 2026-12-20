@@ -1203,6 +1203,9 @@ const withRuntime = Object.assign(T, {
   rtAppMin(apps: Record<string, readonly [number, number]>) { Object.assign(rt.host, { appMinimums: apps }); rt.host.setState(rt.mock.state); },
   // The band above a stacked pane's window as Margin.app says it (`hostBand`: Windows' Chrome and Edge), 0: Safari's own.
   rtPaneBand(band: number) { Object.assign(rt.host, { paneBand: band }); rt.host.setState(rt.mock.state); },
+  // Safari's windows without their toolbar as Margin.app says it (`hostBare`, SafariBare.swift): no band above a
+  // stacked Safari pane.
+  rtSafariBare(on: boolean) { Object.assign(rt.host, { safariBare: on }); rt.host.setState(rt.mock.state); },
   // Stacked ⇄ side by side (the UI's `split.toggleAxis`) with the page area as Margin.app last measured it: what was sent,
   // and the toast shown.
   rtSplitAxis(splitId: string, width: number, height = 800) {

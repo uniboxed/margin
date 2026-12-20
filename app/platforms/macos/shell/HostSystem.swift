@@ -129,6 +129,14 @@ protocol HostSystem: AnyObject {
     func safariSidebar(pid: pid_t) async -> HostSidebar
     func pressSafariSidebar(pid: pid_t) async -> Bool
     func safariAutoShowsToolbar() -> Bool? // Safari's own AutoShowToolbarInFullScreen; nil: not readable
+    // Every Safari window's toolbar made again from its saved configuration (View › Tab Layout switched away and back,
+    // SafariAX; SafariBare.swift): whether it was, the person's layout back, and what was done or why not (the log's).
+    func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String)
+    // A Safari window's own top through Accessibility: from its window's top edge down to its page's (its title bar, and
+    // its toolbar when it has one), and whether it has a toolbar. Nil: unread (not on the current Space, no page yet).
+    func safariTop(pid: pid_t, window: Int) async -> (top: CGFloat, toolbar: Bool)?
+    // The arguments a process was started with (its own, after its executable's path); nil: unread.
+    func processArguments(pid: pid_t) -> [String]?
     func frame(pid: pid_t, window: Int) async -> CGRect? // its position and size (top-left coordinates); nil: unread
     // Its position, and its size too when `size` (a resizable window). True: Accessibility took both.
     func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool) async -> Bool
@@ -343,6 +351,10 @@ extension HostSystem {
     func uninterrupted(since started: Double) -> Bool { false }
     func frontApp() -> pid_t? { nil }
     func focusPage(pid: pid_t, window: Int) async -> Bool { false }
+    // (A stand-in that doesn't play Safari's toolbars: not made again, unread.)
+    func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) { (false, "not played") }
+    func safariTop(pid: pid_t, window: Int) async -> (top: CGFloat, toolbar: Bool)? { nil }
+    func processArguments(pid: pid_t) -> [String]? { nil }
     // (A stand-in that doesn't play the keyboard: nothing held.)
     func heldModifierKeys() -> [String] { [] }
     // (A stand-in that doesn't play Safari's chrome: unread, never taken, never watched.)
@@ -526,6 +538,38 @@ nonisolated final class HostAX: @unchecked Sendable {
                 c.resume(returning: false)
             }
         }
+    }
+
+    // Its window's top edge to its page's top (the scroll area its web area is in), and whether a toolbar is among its
+    // elements: walked breadth first, at most 96 elements read.
+    func safariTop(pid: pid_t, window: Int) async -> (top: CGFloat, toolbar: Bool)? {
+        guard !refuses, AXIsProcessTrusted() else { return nil }
+        return await withCheckedContinuation { c in
+            queue.async {
+                guard let w = self.element(pid, window), let origin = self.point(w, kAXPositionAttribute) else { return c.resume(returning: nil) }
+                var queue: [(AXUIElement, AXUIElement?)] = [(w, nil)], read = 0, toolbar = false
+                var page: CGPoint?
+                while !queue.isEmpty, read < 96 {
+                    let (e, scroll) = queue.removeFirst()
+                    read += 1
+                    let role = self.attr(e, kAXRoleAttribute) as? String
+                    if role == "AXToolbar" { toolbar = true; continue }
+                    if role == "AXWebArea" {
+                        if page == nil { page = self.point(scroll ?? e, kAXPositionAttribute) }
+                        continue
+                    }
+                    let kids = (self.attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []
+                    queue.append(contentsOf: kids.map { ($0, role == "AXScrollArea" ? e : scroll) })
+                }
+                guard let page else { return c.resume(returning: nil) }
+                c.resume(returning: (page.y - origin.y, toolbar))
+            }
+        }
+    }
+    private func point(_ e: AXUIElement, _ name: String) -> CGPoint? {
+        guard let v = attr(e, name), CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
+        var p = CGPoint.zero
+        return AXValueGetValue(v as! AXValue, .cgPoint, &p) ? p : nil
     }
 
     func setFullScreen(pid: pid_t, window: Int, _ on: Bool) async -> Bool {
@@ -1361,6 +1405,37 @@ final class RealHostSystem: HostSystem {
     func pressSafariSidebar(pid: pid_t) async -> Bool {
         guard let menu = sidebarMenu() else { return false }
         return await withCheckedContinuation { c in menu.press(pid: pid) { c.resume(returning: $0) } }
+    }
+
+    func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        guard let menu = sidebarMenu() else { return (false, "Safari's menus aren't pressed here") }
+        guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return (false, "Safari isn't running") }
+        return await withCheckedContinuation { c in menu.rebuildToolbars(pid: pid) { c.resume(returning: ($0, $1)) } }
+    }
+    func safariTop(pid: pid_t, window: Int) async -> (top: CGFloat, toolbar: Bool)? {
+        guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return nil }
+        return await ax.safariTop(pid: pid, window: window)
+    }
+    // KERN_PROCARGS2: its argument count, its executable's path, then each argument, NUL-ended (a process of the same
+    // user's: no permission).
+    func processArguments(pid: pid_t) -> [String]? {
+        var mib: [Int32] = [CTL_KERN, KERN_PROCARGS2, pid]
+        var size = 0
+        guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 4, size < 1 << 22 else { return nil }
+        var buf = [UInt8](repeating: 0, count: size)
+        guard sysctl(&mib, 3, &buf, &size, nil, 0) == 0, size > 4 else { return nil }
+        let argc = Int(buf.withUnsafeBytes { $0.load(as: Int32.self) })
+        var i = 4
+        while i < size, buf[i] != 0 { i += 1 } // its executable's path
+        while i < size, buf[i] == 0 { i += 1 }
+        var out: [String] = []
+        while i < size, out.count < argc {
+            let start = i
+            while i < size, buf[i] != 0 { i += 1 }
+            out.append(String(decoding: buf[start..<i], as: UTF8.self))
+            i += 1
+        }
+        return out.count == argc ? Array(out.dropFirst()) : nil
     }
 
     // Safari's own preference (in its container, or the old place); never written.

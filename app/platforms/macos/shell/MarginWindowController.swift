@@ -1354,6 +1354,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         updatePage()
         return core.strip - was
     }
+    // Whether Safari's windows have no toolbar (MarginWindows `setSafariBare`), told to its page.
+    func sayBare() {
+        push(#"{"type":"hostBare","on":"# + (owner?.safariBare == true ? "true" : "false") + "}")
+    }
     private func sayStrip() {
         guard asked else { return }
         stripSaid = core.strip
@@ -2939,6 +2943,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             }
             if !chromeCovers.isEmpty { push(chromeJSON) }
             if core.strip > 0 { sayStrip() }
+            if owner?.safariBare == true { sayBare() }
             if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
             guard taken else { return }
@@ -3519,6 +3524,14 @@ final class MarginWindows {
     // The covered route's band for Margin's window `shell` (HostEngine `onBand`), nil: none.
     func setBand(_ band: CGFloat?, shell: Int) -> CGFloat {
         controllers.first { $0.number == shell }?.setBand(band) ?? 0
+    }
+    // Safari's windows have no toolbar (HostEngine `onBare`, SafariBare.swift): each window's page told (`hostBare`), so
+    // its split draws no band above a stacked Safari pane; a window opened later told as its page draws.
+    private(set) var safariBare = false
+    func setSafariBare(_ on: Bool) {
+        guard on != safariBare else { return }
+        safariBare = on
+        for c in controllers { c.sayBare() }
     }
     // Whether the screen's cover is up in that Space, over macOS's own transitions: what a freeze would hold, it holds.
     var screenCoverAbove: Bool { screenCoverPanel.isUp && screenCoverPanel.above }

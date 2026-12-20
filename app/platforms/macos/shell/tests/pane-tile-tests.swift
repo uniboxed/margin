@@ -155,4 +155,64 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
               w.clock - t0 < 3, "\(w.clock - t0) s")
         withExtendedLifetime(copy) {}
     }
+
+    // ---- Safari with no toolbar (SafariBare.swift, decisions/2026-12-20-safari-bare-built.md) ----
+    // Its Safari started with its toolbar configurations pinned hidden: every window's toolbar made again before each new
+    // window is taken in (main by the Dock's tile, each pane by the Dock's tile or from the Space it was born in), never
+    // again at the poll once each was; its page told Safari's windows are bare. One that wasn't pinned: never made again.
+    for born in [false, true] {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        let pin = ["-NSToolbar Configuration BrowserToolbarIdentifier-v6", "{\"TB Is Shown\"=0;}"]
+        e.options.safariBareArguments = { (pin, "a test's") }
+        var bare: [Bool] = []
+        e.onBare = { bare.append($0) }
+        let mine = born ? "born in its own Space" : "the Dock's tile"
+        let alone = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
+        let p = pid(w, "com.apple.Safari")
+        check("bare (\(mine)): Safari started with its toolbar configurations pinned hidden, after Margin's own arguments",
+              w.lastArguments == e.options.safariArguments + pin, "\(w.lastArguments)")
+        let made = w.calls.firstIndex(of: "rebuild toolbars \(p)"), tile = w.calls.firstIndex { $0.hasPrefix("dockTile ") }
+        check("bare (\(mine)): main's toolbar made again before the Dock takes its window in",
+              alone == .shown(main.id, placed: true) && made != nil && tile != nil && made! < tile!, "\(String(describing: alone)) \(w.calls)")
+        if born {
+            copy.opensFullScreen = true
+            copy.opensSettling = 1.0
+        }
+        let before = w.calls.count
+        let three = hostRun { await e.setLayout(main: main, mainRect: r0, extras: [HostExtra(target: pane1, role: .pane, rect: r1), HostExtra(target: pane2, role: .pane, rect: r2)],
+                                                focused: pane1.id, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        let added = Array(w.calls[before...])
+        check("bare (\(mine)): each new pane's toolbar made again before it's taken in, once each",
+              [main, pane1, pane2].allSatisfy { shown(three, $0.id) && e.hosts[$0.id]?.direct != nil }
+              && added.filter { $0 == "rebuild toolbars \(p)" }.count == 2, "\(three) \(added.filter { $0.hasPrefix("rebuild") || $0.hasPrefix("dockTile") })")
+        let count = w.calls.filter { $0.hasPrefix("rebuild toolbars") }.count
+        for _ in 0..<3 {
+            e.poll()
+            _ = hostRun { await w.sleep(2.5); return true }
+        }
+        check("bare (\(mine)): nothing made again at the poll once each window was", w.calls.filter { $0.hasPrefix("rebuild toolbars") }.count == count)
+        check("bare (\(mine)): its page told Safari's windows have no toolbar, once", bare == [true], "\(bare)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+    do {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        var bare: [Bool] = []
+        e.onBare = { bare.append($0) }
+        _ = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
+        e.poll()
+        _ = hostRun { await w.sleep(2.5); return true }
+        check("bare: a Safari not started pinned (no Full Disk Access, or turned off): its toolbar never made again, its page never told",
+              w.lastArguments == e.options.safariArguments && !w.calls.contains { $0.hasPrefix("rebuild toolbars") } && bare.isEmpty,
+              "\(w.lastArguments) \(bare)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
 }

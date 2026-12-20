@@ -124,7 +124,9 @@ export function installToolbar(rt: Rt) {
     if (!h.appWindow || !h.pageHosted || !split || vm.window.pageOutside || split.panes.length < 2) return null;
     const tree: SplitNode = split.tree ?? { axis: split.axis, kids: split.panes.map((p) => String(p.id)), ratios: split.panes.map((p) => p.ratio) };
     const byId = new Map(split.panes.map((p) => [String(p.id), p]));
-    const rooms = paneRooms(tree, (id) => { const p = byId.get(id); return !!p && inSafari(p); });
+    // (A bare Safari pane, its toolbar taken off by Margin.app, has no band above it: `none`, as an app's.)
+    const bare = !!(host as typeof host & { safariBare?: boolean }).safariBare;
+    const rooms = paneRooms(tree, (id) => { const p = byId.get(id); return !bare && !!p && inSafari(p); });
     return { split, rooms, focused: split.panes.find((p) => p.active) ?? null };
   }
   // The strip Margin draws along a top pane over Safari's toolbar (host-app.ts `withStrip`: the covered route's): its height.
