@@ -3554,13 +3554,16 @@ final class MarginWindows {
         let unread = numbers.filter { MarginWindowController.serverBounds($0) == nil }
         return unread.isEmpty ? "unknown" : "window \(unread.map(String.init).joined(separator: ", ")) not read"
     }
-    func seenThrough(shell: Int?) -> (id: Int, holes: [CGRect], windows: [(number: Int, frame: CGRect)])? {
+    // (`engine`: the host engine's windows shown, back to front, taken when it knows more of them than this window was
+    // told: a split being restored.)
+    func seenThrough(shell: Int?, engine: [Int] = []) -> (id: Int, holes: [CGRect], windows: [(number: Int, frame: CGRect)])? {
         guard !options.harness, let c = controllers.first(where: {
             $0.number == shell && $0.onCurrentSpace() && $0.window.isVisible
         }) else { return nil }
         let holes = (c.hole.map { [$0] } ?? []) + c.holes
         guard !holes.isEmpty else { return nil }
-        let numbers = c.visibleHosts.isEmpty ? (c.hosted.map { [$0] } ?? []) : c.visibleHosts.map(\.window)
+        let told = c.visibleHosts.isEmpty ? (c.hosted.map { [$0] } ?? []) : c.visibleHosts.map(\.window)
+        let numbers = engine.count > told.count ? engine : told
         var windows: [(number: Int, frame: CGRect)] = []
         for n in numbers {
             guard let frame = MarginWindowController.serverBounds(n) else { return nil }

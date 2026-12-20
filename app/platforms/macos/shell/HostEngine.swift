@@ -4002,6 +4002,14 @@ final class HostEngine {
 
     // The host whose window is `number` (a Safari window the extension made: closed by its copy).
     func target(ofWindow number: Int) -> HostTarget? { hosts.values.first { $0.window == number }?.target }
+    // The windows shown in Margin's page area now, back to front (a split's panes; the one shown alone): what a cover's
+    // pictures are taken of (Shell `takeCoverPage`). The engine's own: Margin's window is told a layout's panes only at
+    // its end, so while a split is restored it knew main alone, its first pane's hole open beside it.
+    func seenWindows() -> [Int] {
+        let list = visibleHosts.filter { $0.phase == .shown && $0.window > 0 }
+            .sorted { (core.layout($0.id)?.z ?? 0) < (core.layout($1.id)?.z ?? 0) }
+        return list.isEmpty ? (shownWindow.map { [$0] } ?? []) : list.map(\.window)
+    }
     // The host of a window, with its Safari profile and its copy's id for it (a cover's picture of each pane, Shell
     // `takeCoverPage`), nil: none.
     func host(ofWindow number: Int) -> (id: HostID, profile: String?, copy: Int?)? {

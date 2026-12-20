@@ -238,7 +238,7 @@ extension Shell {
         host.onBare = { [weak self] on in self?.marginWindows?.setSafariBare(on) }
         host.prepareScreenCover = { [weak self, weak session, weak host] in
             guard let self, let session, let host else { return }
-            await self.takeCoverPage(session, shell: host.marginWindow) { host.host(ofWindow: $0) }
+            await self.takeCoverPage(session, shell: host.marginWindow, engine: { host.seenWindows() }) { host.host(ofWindow: $0) }
         }
         let before = host.onEvent
         // (A notification of a hosted app's: the shell's read now, then fast for a while: the hosting core's schedule.)
@@ -628,8 +628,9 @@ private final class AnswerOnce { var done = false }
 
 extension Shell {
     // How long a cover's page picture is waited for (HostEngine `prepareScreenCover`): Safari's capture of a full-screen
-    // page and its answer, ~100–250 ms on the real Mac; past it, no cover, as before.
-    static let coverPageWait: TimeInterval = 0.5
+    // page and its answer, ~100–250 ms on the real Mac, the first after Safari started past 0.5 s (a split's first pane
+    // as it was restored, 2026-12-20); past it, no cover, as before. Waited with Margin's page live, its loaders moving.
+    static let coverPageWait: TimeInterval = 0.8
 
     // A picture of the Safari page that shows through Margin's window `shell`'s page area, taken by its copy
     // (`hostPicture`, `whole`) for the screen's cover about to go up over a new Safari window's ask (MarginWindows
@@ -640,9 +641,9 @@ extension Shell {
     // with no cover, its show under a bare freeze past its 1.7 s (decisions/2026-12-20-split-pane-under-cover.md).
     // Nothing taken when nothing shows through, a window that does isn't a Safari page's, or a picture is late; those
     // taken are dropped if what's shown changed meanwhile.
-    func takeCoverPage(_ session: HostedSession, shell: Int, hostOf: (Int) -> (id: HostID, profile: String?, copy: Int?)?) async {
+    func takeCoverPage(_ session: HostedSession, shell: Int, engine: () -> [Int] = { [] }, hostOf: (Int) -> (id: HostID, profile: String?, copy: Int?)?) async {
         guard let windows = marginWindows else { return }
-        guard let seen = windows.seenThrough(shell: shell) else {
+        guard let seen = windows.seenThrough(shell: shell, engine: engine()) else {
             Diagnostics.note("Margin's window \(shell): its page's picture for the screen's cover: none (\(windows.seenThroughWhyNot(shell: shell)))")
             return
         }
@@ -691,7 +692,7 @@ extension Shell {
             parts.append(MarginWindows.CoverPage.Part(window: a.number, image: image, frame: a.frame))
         }
         let ms = Int((CACurrentMediaTime() - t0) * 1000)
-        guard session.shown[id] == shownItem, let now = windows.seenThrough(shell: shell), now.id == id,
+        guard session.shown[id] == shownItem, let now = windows.seenThrough(shell: shell, engine: engine()), now.id == id,
               now.windows.count == seen.windows.count,
               zip(now.windows, seen.windows).allSatisfy({ $0.number == $1.number && $0.frame == $1.frame }),
               asks.allSatisfy({ a in hostOf(a.number).map { h in a.item.map { session.open[$0]?.host == h.id } ?? true } == true }) else {

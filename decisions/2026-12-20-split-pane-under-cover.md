@@ -23,6 +23,9 @@ and waited out the whole `bareWait` (1.5 s) for a window known to keep its toolb
   real Mac, asked by item, a split's restore found no item yet ("no item of 0 shown"), then its main read "not the tab in
   front"; asked of the copy's record of the app's windows, the restored windows read as none ("not a window of the
   app's": that record is lost when the copy's background starts again). A refusal now says why, in the log.
+- **The windows the engine shows:** a split being restored tells Margin's window its panes only at the layout's end, so
+  the windows pictured are the engine's (`HostEngine.seenWindows`, back to front) when it knows more of them. A picture
+  is waited for 0.8 s (the first after Safari started took past 0.5 s), twice that for several, Margin's page live.
 - **A bare freeze renewed at a quiet moment:** where there's still no cover, a show's freeze held 0.8 s or more (or let
   go by its watchdog meanwhile) is let go and taken again at once (`renewFreeze`) after Safari's toolbars were made again
   and as a new tile is placed, only with Margin's Space current, the show's own freeze the only hold, nothing quitting.
@@ -40,6 +43,11 @@ none for a window with no tab or a private one); theme-cover-tests "screen cover
 both drawn under Margin's, opaque, Margin's own between them); pane-tile-tests "bare (on its Desktop / born in its own
 Space): a pane's toolbar made again in 1.0 s under its show's bare freeze …" (no freeze over 1.7 s; renewed after the
 rebuild, or as it's placed when born in its own Space; nothing renewed for a quick one; both fail without the change).
+
+**On the real Mac** (the three-pane split restored at Margin's start, 2026-12-20 12:40): the third pane's ask under the
+cover, "its 2 panes' pictures for the screen's cover taken in 101 ms", its toolbar made again (863 ms) and its entry
+under it, shown in 1444 ms; the second's (its first pane's picture late) under a freeze renewed after 1283 ms; no
+freeze let go by its watchdog.
 
 **Left open.** A pane whose split shows a window that isn't a Safari page (an app beside Safari panes) still has no
 cover: no picture can be taken of it. Its show relies on the renewal, and a pane Safari opens in a Space of its own is
