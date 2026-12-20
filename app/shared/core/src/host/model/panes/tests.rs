@@ -86,14 +86,31 @@ fn three_panes_a_chain() {
     let first = pane(&mut m, "edit", Some(a), None, 0);
     let notes = pane(&mut m, "notes", Some(b), Some((700.0, 400.0)), 1);
     let maps = pane(&mut m, "maps", Some(c), Some((600.0, 400.0)), 2);
-    assert_eq!(m.frame(notes, None), Rect::new(392.0, 41.0, 700.0, 933.0));
+    // Tiles: each at its pane's start, never before it (a tile left of the page area takes the group apart in a
+    // drag), the middle one's rest under the last, the last one's past the display's edge.
+    assert_eq!(m.frame(notes, None), Rect::new(688.0, 41.0, 700.0, 933.0));
     assert_eq!(m.frame(maps, None), Rect::new(1100.0, 41.0, 600.0, 933.0));
     assert!(m.is_cut(notes) && m.is_cut(maps));
-    // The last one not a tile: held within the display, under the middle one, which lies under the first.
-    m.set_int(maps, Field::Tiled, 0);
+    assert!(m.lies_under(notes, maps) && !m.lies_under(maps, notes) && !m.lies_under(notes, first));
+    let mut out = [0; 4];
+    for given in [[notes, maps], [maps, notes]] {
+        assert_eq!(m.tucked_order(&given, &mut out), 2);
+        assert_eq!(&out[..2], &[notes, maps], "given {given:?}");
+    }
+    // A cut tile is never left of its pane, wherever the panes are.
+    for x in [276.0, 300.0, 688.0, 900.0, 1100.0] {
+        let r = Rect::new(x, 41.0, 404.0, 933.0);
+        m.set_rect(notes, Field::Rect, Some(r));
+        assert_eq!(m.frame(notes, None).min_x(), x, "at {x}");
+    }
+    m.set_rect(notes, Field::Rect, Some(b));
+    // Neither a tile: held within the display, the last one under the middle one, which lies under the first.
+    for h in [notes, maps] {
+        m.set_int(h, Field::Tiled, 0);
+    }
+    assert_eq!(m.frame(notes, None), Rect::new(392.0, 41.0, 700.0, 933.0));
     assert_eq!(m.frame(maps, None), Rect::new(912.0, 41.0, 600.0, 933.0));
     // Each behind the ones it lies under, whatever order they're given in.
-    let mut out = [0; 4];
     for given in [[notes, maps], [maps, notes]] {
         assert_eq!(m.tucked_order(&given, &mut out), 2);
         assert_eq!(&out[..2], &[maps, notes], "given {given:?}");
@@ -207,10 +224,14 @@ fn a_frame_for_each_role_and_mode() {
     assert_eq!(m.frame(main, Some(&other)), LEFT);
     // A drag's page area: a split's pane laid out away from the others within it (at the page's end: its start).
     let p = pane(&mut m, "p", Some(Rect::new(894.0, 41.0, 400.0, 933.0)), Some((500.0, 0.0)), 1);
+    // (A tile: at its pane's start wherever it is.)
+    assert_eq!(m.frame(p, None).min_x(), 894.0, "a tile: its start at its pane's");
+    m.set_int(p, Field::Tiled, 0);
     assert_eq!(m.frame(p, None).min_x(), 794.0, "not at the page's end: its end at its pane's");
     m.set_live_page(Some(Rect::new(276.0, 41.0, 1018.0, 933.0)));
     assert_eq!(m.frame(p, None).min_x(), 894.0, "at the drag's page's end: its start at its pane's");
     m.set_live_page(None);
+    m.set_int(p, Field::Tiled, 1);
     // Its tile's rect from Margin's own tile.
     let home = Rect::new(0.0, 0.0, 1512.0, 982.0);
     assert!(m.tile_rect(p, None, &home).is_some());

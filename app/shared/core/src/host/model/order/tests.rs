@@ -180,7 +180,8 @@ fn two_cut_panes_out_of_order_raised_both() {
     let maps = host(&mut m, "maps", Some(c), Role::Pane, 2);
     m.set_rect(notes, Field::MinSize, Some(Rect::new(0.0, 0.0, 700.0, 400.0)));
     m.set_rect(maps, Field::MinSize, Some(Rect::new(0.0, 0.0, 600.0, 400.0)));
-    // The last one not a tile: held within the display, under the middle one.
+    // Neither cut one a tile: held within the display, the last under the middle one, under the first.
+    m.set_int(notes, Field::Tiled, 0);
     m.set_int(maps, Field::Tiled, 0);
     m.set_shown(Some("edit"), 1.0);
     let wanted = m.front_plan(&[None, None, None], None, &[]).wanted;

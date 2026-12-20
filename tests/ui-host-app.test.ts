@@ -1302,6 +1302,10 @@ test("the app host in Margin's own window: the outside card and its Open in Marg
   assert.equal(host.outsideActivates, false);
   const desktop = createAppHost({ hello: hello({ host: 'app-window', pageState: 'outside', outsideActivates: true }), post: bridge().post });
   assert.equal(desktop.outsideActivates, true);
+  // A split's panes as tiles in Margin's Space (the single-Space route): said by the hello alone, never over a browser.
+  assert.equal(host.paneTiles, false);
+  assert.equal(createAppHost({ hello: hello({ host: 'app-window', paneTiles: true }), post: bridge().post }).paneTiles, true);
+  assert.equal(createAppHost({ hello: hello({ paneTiles: true }), post: bridge().post }).paneTiles, false);
   assert.equal(host.perform('minimized.restore'), false, 'not the minimized card: no Show it here');
   await Promise.resolve();
   assert.deepEqual(b.posts.filter((p) => p.op === 'perform').map((p) => p.name), ['outside.take']);

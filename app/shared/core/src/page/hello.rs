@@ -43,6 +43,9 @@ pub struct HelloFacts<'a> {
     pub pane_unopened: &'a str,
     /// An outside app can be brought forward but its windows must stay on their desktop.
     pub outside_activates: bool,
+    /// A split's panes are tiles in Margin's Space (the single-Space route): a cut one's rest across is past its pane's
+    /// end, never before it (host/model/panes.rs `pane_frame`), so its page draws its arrow there.
+    pub pane_tiles: bool,
 }
 
 /// A string as JSONSerialization writes it, quoted.
@@ -105,6 +108,9 @@ impl Page {
         o.push_str(if slides { ",\"pageSlides\":true" } else { ",\"pageSlides\":false" });
         if f.outside_activates {
             o.push_str(",\"outsideActivates\":true");
+        }
+        if f.pane_tiles {
+            o.push_str(",\"paneTiles\":true");
         }
         o.push_str(",\"layoutText\":true,\"saidText\":true,\"marginPage\":");
         opt(&mut o, f.margin_page);
@@ -202,6 +208,7 @@ mod tests {
             theme: None,
             pane_unopened: "[]",
             outside_activates: false,
+            pane_tiles: false,
         };
         let h = p.hello(&f);
         let v: serde_json::Value = serde_json::from_str(&h).unwrap_or_default();
@@ -210,6 +217,9 @@ mod tests {
         assert!(v.get("outsideActivates").is_none());
         let external = p.hello(&HelloFacts { outside_activates: true, ..f.clone() });
         assert!(external.contains("\"outsideActivates\":true"));
+        assert!(v.get("paneTiles").is_none());
+        let tiles = p.hello(&HelloFacts { pane_tiles: true, ..f.clone() });
+        assert!(tiles.contains("\"paneTiles\":true"));
         let on_windows: serde_json::Value =
             serde_json::from_str(&p.hello(&HelloFacts { os: "windows", ..f.clone() })).unwrap_or_default();
         assert_eq!(on_windows["platform"]["os"], "windows", "the platform's own OS, never a fixed one");

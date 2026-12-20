@@ -2029,6 +2029,7 @@ pub struct MarginHelloFacts {
     pub theme: MarginBytes,
     pub pane_unopened: MarginBytes,
     pub outside_activates: bool,
+    pub pane_tiles: bool,
 }
 
 /// The page's hello: its JSON text (freed with `margin_buffer_free`); null for a null page or facts.
@@ -2068,6 +2069,7 @@ pub unsafe extern "C" fn margin_page_hello(
         theme: f.theme.text(),
         pane_unopened: f.pane_unopened.text().unwrap_or(""),
         outside_activates: f.outside_activates,
+        pane_tiles: f.pane_tiles,
     };
     let text = p.page.hello(&facts).into_bytes().into_boxed_slice();
     // SAFETY: writable (the contract).

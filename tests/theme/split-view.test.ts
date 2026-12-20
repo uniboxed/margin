@@ -262,6 +262,19 @@ for (const [name, engine] of ENGINES) {
           assert.ok(a[0].arrow && !a[1].arrow && a[0].arrow.edge === 'left' && a[0].arrow.left < 20, `the left pane's arrow on its left edge: ${JSON.stringify(a)}`);
           return a;
         });
+        // Its panes tiles in Margin's Space (macOS): a cut tile's rest is past its pane's end (never before it, under the
+        // sidebar), so its arrow is on its right edge; back to the left one as before.
+        await ev((on) => T.rtPaneTiles(on), true);
+        await eventually(async () => {
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(a[0].arrow && !a[1].arrow && a[0].arrow.edge === 'right', `a tile's arrow on its right edge: ${JSON.stringify(a)}`);
+        });
+        await ev((on) => T.rtPaneTiles(on), false);
+        arrows = await eventually(async () => {
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(a[0].arrow && a[0].arrow.edge === 'left' && a[0].arrow.left < 20, `back on its left edge: ${JSON.stringify(a)}`);
+          return a;
+        });
         await page.mouse.move(arrows[0].arrow!.x, arrows[0].arrow!.y);
         await page.mouse.down();
         await page.mouse.up();

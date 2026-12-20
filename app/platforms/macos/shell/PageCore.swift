@@ -206,7 +206,8 @@ final class PageCore {
                                      browser: b(0), mode: b(1), state: b(2), windows: b(3), themes: b(4), apps: b(5), margin_page: b(6),
                                      pane_min: b(7), app_min: b(8), pane_loading: b(9), picture: b(10),
                                      hosted_frame: b(11), hosted_frames: b(12), theme: b(13), pane_unopened: b(14),
-                                     outside_activates: !singleSpace && HostDestination.hostsAppsHere)
+                                     outside_activates: !singleSpace && HostDestination.hostsAppsHere,
+                                     pane_tiles: singleSpace)
             var len = 0
             guard let p = margin_page_hello(page, &f, &len) else { return "null" }
             defer { margin_buffer_free(p, len) }

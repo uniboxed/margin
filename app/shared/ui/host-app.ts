@@ -1002,6 +1002,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get pageSlow() { return pageSlow; },
     get pageRestorable() { return pageRestorable; },
     outsideActivates: appWindow && hello?.outsideActivates === true,
+    // (A split's panes are tiles in Margin's Space: a cut one's rest across past its pane's end, `behaviors/split.ts` `edgeOf`.)
+    paneTiles: appWindow && hello?.paneTiles === true,
     get pagePicture() { return pageState === 'elsewhere' ? pagePicture : null; },
     /** The quiet loader's fills (Margin's own window; null: none). */
     get pageQuiet() { return appWindow ? pageQuiet : null; },

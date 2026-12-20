@@ -133,16 +133,24 @@ impl HostModel {
 
     /// A pane's window frame (`layout::cut`, away from the other panes), held within the display while it isn't a tile
     /// in Margin's Space (macOS keeps a tile past the display's edge, never a full-screen Space's reservation).
+    /// A tile's across at its pane's start, its rest under the pane after it or past the display's edge, never before
+    /// it: a tile starting left of the page area (a first pane's rest under the sidebar) makes the group's gap negative,
+    /// and the first tick of any divider's drag then had macOS take every tile out of Margin's Space, each into a
+    /// full-screen Space of its own (the real Mac 2026-12-20, decisions/2026-12-20-split-drag-keeps-its-tiles.md; at rest
+    /// the same tiles held). Each tile then lies under the one after it only: a chain.
     /// A window-mode window is drawn over a tile, never under it: its rest never laid over a visible tile's pane while
     /// another way has none (the other alignment held within the display, else its rest past the display's edge).
     pub fn pane_frame(&self, h: Handle, pane: &Rect, area: &Rect) -> Rect {
         let (pane, area) = (cg::standard(pane), cg::standard(area));
         let page = cg::standard(&self.live_page.unwrap_or(self.placement.page));
         let min = as_taken(self.pane_min(h));
-        let f = layout::cut(&pane, min, &area, &page, None, None);
         let s = self.get(h);
         let not_tile = s.is_none_or(|s| !s.tiled || s.no_tiles);
-        if cg::same(&f, &pane) || !not_tile {
+        if !not_tile {
+            return layout::cut(&pane, min, &area, &page, Some(false), None);
+        }
+        let f = layout::cut(&pane, min, &area, &page, None, None);
+        if cg::same(&f, &pane) {
             return f;
         }
         let held = layout::within(&cg::standard(&f), &area);

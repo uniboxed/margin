@@ -66,14 +66,8 @@ in another space:
 - The switch back is held frozen for its ~220 ms rather than shown sooner; what the page spends it on (its space's
   slide, a theme drawn) isn't measured yet.
 - **A divider's drag takes the split apart when its first bottom pane is cut to the left** (the real Mac 2026-12-20
-  18:09:17, then every drag tried from 18:18 to 18:26, slow or fast, a row's or a column's, on this branch and on
-  519d0b69, the build before this work): macOS moved all four windows out of Margin's Space at the drag's first tick or
-  two, each into a full-screen Space of its own, their tiles gone from Margin's. Every one of those drags began with the
-  bottom row's first pane narrower than Safari's 574 pt, its window hanging left under the sidebar (`layout::cut`, a
-  pane at the page's start; its tile's gap after the base about -237 pt); the drags that held (18:03, 18:08) began with
-  that window at the page area's left. Laid out at rest (a restore) the same tiles hold. Not fixed yet. Margin has no
-  way back from it either: each window stays a member (`forgetDeparted` ends a membership only for a window on a
-  Desktop), every placing's return is refused ("member intact false"), and each show brings those Spaces forward.
+  18:09-18:26, a row's or a column's, slow or fast, on this branch and on 519d0b69): fixed in
+  `decisions/2026-12-20-split-drag-keeps-its-tiles.md` (a cut tile hangs right, never left of the page area).
 - A row's divider drag is still slow: each of the four tiles lands in turn (34-58 ms each, a tick every 52.7 ms over a
   29 s drag), Safari's full-screen toolbar strips shown and hidden throughout. A column's (two tiles moving) was
   followed every 17 ms without the settle. The fenced divider for a split's tiles is untried.

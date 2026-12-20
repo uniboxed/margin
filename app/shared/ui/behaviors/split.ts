@@ -396,7 +396,7 @@ export function installSplit(rt: Rt) {
   let placedKey = '';
   let movingFor: { key: string, timer: ReturnType<typeof setTimeout> } | null = null;
 
-  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, pageHosted?: boolean, paneBand?: number, safariBare?: boolean, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
+  const host = () => rt.host as typeof rt.host & { appWindow?: boolean, paneTiles?: boolean, pageHosted?: boolean, paneBand?: number, safariBare?: boolean, paneMinimums?: Record<string, [number, number]>, paneFloors?: Record<string, [number, number]>, appMinimums?: Record<string, [number, number]>, paneLoading?: { item: string, name: string, bundleId?: string | null } | null, panesCover?: { item: string, name: string, bundleId?: string | null }[], keysHeld?: { keys: string[], app: string | null } | null, panesUnopened?: string[], hostedFrames?: { role: string, box: Box4 }[], note?: (text: string) => void };
   const page = () => view.pageEl as HTMLElement | null;
   /** The split shown here now: the item in front a pane of it, a window hosted in the page area. */
   const shown = (vm: ViewModel | null = rt.vm): Split | null => {
@@ -702,8 +702,9 @@ export function installSplit(rt: Rt) {
     m.timer = rt.later(step, 50);
   }
   // The edge a pane's arrow is on (`layout::cut`'s rule along the axis it opens on first: a pane at the page's end is
-  // cut past it, any other before it).
+  // cut past it, any other before it; a tile across, its rest always past its end, margin-core `pane_frame`).
   function edgeOf(item: string, axis: Axis): SplitSide {
+    if (axis === 'horizontal' && host().paneTiles) return 'right';
     const el = page();
     const p = paneEl(item)?.getBoundingClientRect();
     // (At the page's end: no pane past it along that axis. The page's own box has the theme's border and padding.)
