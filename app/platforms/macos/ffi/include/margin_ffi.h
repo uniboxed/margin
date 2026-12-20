@@ -81,6 +81,11 @@ void margin_buffer_free(uint8_t *ptr, size_t len);
 // The layout (host/layout.rs), typed: no JSON, no allocation.
 bool margin_layout_plan(const MarginPlacement *placement, MarginEdges *out);
 bool margin_layout_group(const MarginPlacement *placement, uint32_t guests, double base, MarginGroupLayout *out);
+// One of a split's panes as a tile of the group: `pane` its tile's rect, the placement's page the split's (host/layout.rs
+// `group_pane`). False: refused, nothing written.
+bool margin_layout_group_pane(const MarginPlacement *placement, MarginRect pane, uint32_t guests, double base, MarginGroupLayout *out);
+// Whether a pane's reservation is written before its gap, from the layout written now (null: none yet).
+bool margin_layout_group_reservation_first(const MarginGroupLayout *now, const MarginGroupLayout *next, uint32_t guests);
 bool margin_layout_tile(const MarginPlacement *placement, MarginRect home, MarginRect *out);
 MarginRect margin_layout_fit(MarginRect page, double min_width, double min_height, MarginRect area);
 MarginRect margin_layout_cut(MarginRect pane, double min_width, double min_height, MarginRect area, MarginRect page, int8_t end_x, int8_t end_y);

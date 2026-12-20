@@ -59,11 +59,24 @@ final class FullScreenGroup {
         let edges: SlotEdges
         let spacing: CGSize
         let divider: CGPoint
+        // A split's pane's (`split` given, its page not the pane's): the order of its writes decided (`reservationFirst`).
+        let pane: Bool
 
-        init?(_ placement: HostPlacement, guests: Int, titleInset: CGFloat = 0) {
-            var input = placement.margin, layout = MarginGroupLayout()
-            guard let count = UInt32(exactly: guests), count > 0,
-                  margin_layout_group(&input, count, Double(FullScreenGroup.baseWidth), &layout) else { return nil }
+        // `split`: the split's own page while the placement's page is one of its panes (decisions/2026-12-19-split-
+        // panes-as-tiles.md): the divider kept where that page puts it, so the base never changes width, the pane's
+        // left given by the gap and the right reservation giving back what the gap takes from every other tile
+        // (core host/layout.rs `group_pane`). Nil, or the page itself: the page's own layout, as before.
+        init?(_ placement: HostPlacement, guests: Int, titleInset: CGFloat = 0, split: CGRect? = nil) {
+            var layout = MarginGroupLayout()
+            guard let count = UInt32(exactly: guests), count > 0 else { return nil }
+            pane = split.map { $0 != placement.page } ?? false
+            if let split, pane {
+                var whole = HostPlacement(page: split, area: placement.area, display: placement.display).margin
+                guard margin_layout_group_pane(&whole, placement.page.marginRect, count, Double(FullScreenGroup.baseWidth), &layout) else { return nil }
+            } else {
+                var input = placement.margin
+                guard margin_layout_group(&input, count, Double(FullScreenGroup.baseWidth), &layout) else { return nil }
+            }
             let e = layout.reserved
             // Reserving the leading inset moves the entire shell tile, including
             // its auxiliary windows. Keep its origin fixed and let the divider
@@ -71,6 +84,25 @@ final class FullScreenGroup {
             edges = SlotEdges(left: 0, right: e.right, top: max(0, e.top - titleInset), bottom: e.bottom)
             spacing = CGSize(width: layout.spacing, height: 0)
             divider = CGPoint(x: layout.base_first_x, y: placement.area.minY)
+        }
+
+        // (The two values the order of the writes is decided by: core `group_reservation_first`.)
+        fileprivate var layout: MarginGroupLayout {
+            var g = MarginGroupLayout()
+            g.reserved = MarginEdges(left: edges.left, right: edges.right, top: edges.top, bottom: edges.bottom)
+            g.spacing = spacing.width
+            g.base_first_x = divider.x
+            return g
+        }
+
+        // Whether the reservation is written before the gap, going from `now` (nil: nothing of a plan written yet) to
+        // this plan: to or from a split's pane, whichever leaves the tile after the base more room in between, so no tile
+        // is asked below its minimum on the way (WindowServer would take one out); else the gap first, as always.
+        func reservationFirst(from now: Plan?, guests: Int) -> Bool {
+            guard pane || now?.pane == true else { return false }
+            guard let now, let count = UInt32(exactly: guests) else { return true }
+            var a = now.layout, b = layout
+            return margin_layout_group_reservation_first(&a, &b, count)
         }
     }
 
@@ -119,10 +151,10 @@ final class FullScreenGroup {
 
     // A divider write may be accepted without the document following it.
     // Repair only that outstanding edge, once, without moving any tile.
-    func repairEdge(_ tile: UInt64, placement: HostPlacement) {
+    func repairEdge(_ tile: UInt64, placement: HostPlacement, split: CGRect? = nil) {
         guard trackingTile == tile else { return }
         trackingTile = nil
-        guard uses(placement, tile: tile), let plan = applied, ready(), adjacent == tile else { return }
+        guard uses(placement, tile: tile, split: split), let plan = applied, ready(), adjacent == tile else { return }
         if !ops.position(plan.divider, space, nil) { adjacent = nil }
     }
 
@@ -169,9 +201,9 @@ final class FullScreenGroup {
         return true
     }
 
-    func uses(_ placement: HostPlacement, tile: UInt64) -> Bool {
+    func uses(_ placement: HostPlacement, tile: UInt64, split: CGRect? = nil) -> Bool {
         guard let applied, let member = members[tile] else { return false }
-        return Plan(placement, guests: guests, titleInset: member.titleInset) == applied
+        return Plan(placement, guests: guests, titleInset: member.titleInset, split: split) == applied
     }
 
     func add(_ member: Member, tile: UInt64) {
@@ -205,13 +237,22 @@ final class FullScreenGroup {
     // divider next to the base can be dragged. Reorder once on the first
     // changed frame. A left drag changes just the divider. Other edges
     // still update the shared reservation.
-    func fit(_ placement: HostPlacement, tile: UInt64, force: Bool, tracking: Bool = false) -> Bool {
+    // A split's pane (`split`: the split's page) is laid out the same way, one at a time: moved next to the base, its own
+    // gap and reservation written, every other tile keeping the rect it had there (decisions/2026-12-19-split-panes-as-
+    // tiles.md). The two writes go in whichever order leaves the tile next to the base more room in between.
+    func fit(_ placement: HostPlacement, tile: UInt64, force: Bool, tracking: Bool = false, split: CGRect? = nil) -> Bool {
         if !dead.isEmpty, let tiles = system.tiles(of: space) { prune(tiles) }
-        guard let member = members[tile], let plan = Plan(placement, guests: guests, titleInset: member.titleInset) else { return false }
+        guard let member = members[tile], let plan = Plan(placement, guests: guests, titleInset: member.titleInset, split: split) else { return false }
         // The reservation is shared. A parked document may still have a
         // frame from a previous drag, even when this plan is current.
         trackingTile = nil
         if !force, plan == applied, system.bounds(window: member.window) == placement.page { return true }
+        // (A split's pane already at its rect stays as it is: every tile but the one next to the base keeps its rect, so
+        // moving it in would only take it through the rect of the one before it and back (the real Mac, 2026-12-19: a
+        // grid's bottom pane, unchanged by its top row's divider, moved in at every frame of that drag).)
+        if !force, split != nil, let b = system.bounds(window: member.window),
+           abs(b.minX - placement.page.minX) <= 1, abs(b.minY - placement.page.minY) <= 1,
+           abs(b.width - placement.page.width) <= 1, abs(b.height - placement.page.height) <= 1 { return true }
         if adjacent != tile {
             guard ready() else { return false }
             adjacent = nil
@@ -219,13 +260,20 @@ final class FullScreenGroup {
                   let tiles = system.tiles(of: space), verified(tiles), tiles[1] == tile else { return false }
             adjacent = tile
         }
-        // (The gap changes only for a page past the area's left: a Library sliding it there with the sidebar on the
-        // right, the base kept at the left; core host/layout.rs `group`.)
-        if force || applied == nil || applied?.spacing != plan.spacing {
-            guard system.setTileSpacing(plan.spacing, space: space) else { return false }
+        // (The gap changes for a page past the area's left (a Library sliding it there with the sidebar on the right, the
+        // base kept at the left; core host/layout.rs `group`) and for a split's pane, whose left it gives.)
+        func writeSpacing() -> Bool {
+            guard force || applied == nil || applied?.spacing != plan.spacing else { return true }
+            return system.setTileSpacing(plan.spacing, space: space)
         }
-        if force || applied?.edges != plan.edges {
-            guard system.reserve(plan.edges, space: space) else { return false }
+        func writeEdges() -> Bool {
+            guard force || applied?.edges != plan.edges else { return true }
+            return system.reserve(plan.edges, space: space)
+        }
+        if plan.reservationFirst(from: applied, guests: guests) {
+            guard writeEdges(), writeSpacing() else { return false }
+        } else {
+            guard writeSpacing(), writeEdges() else { return false }
         }
         applied = plan
         guard ops.position(plan.divider, space, tracking ? shell : nil) else { adjacent = nil; return false }

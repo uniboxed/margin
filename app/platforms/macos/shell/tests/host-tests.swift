@@ -321,6 +321,8 @@ final class FakeHostWorld: HostSystem {
     func tileSpacing(_ space: UInt64) -> CGSize? { tilesOn ? spacing : nil }
     func setTileSpacing(_ value: CGSize, space: UInt64) -> Bool {
         spacing = value
+        calls.append("spacing \(Int(value.width))")
+        layGroup(space)
         return true
     }
 
@@ -1248,9 +1250,13 @@ final class FakeHostWorld: HostSystem {
     var exitTransient: Double = 0
     var transientUntil: [Int: Double] = [:]
     var fullScreenReportDelay: Double = 0 // Space listed before AXFullScreen reflects the change
+    // A window still on its way into the full-screen Space it was born in, until this clock: Accessibility reads it out
+    // of full screen, and a companion's join into its Space is refused (Safari's pane, the real Mac 2026-12-19 21:07:29).
+    var settlingUntil: [Int: Double] = [:]
     func isFullScreen(pid: pid_t, window: Int) async -> Bool? {
         guard axReads(window), !fullScreenUnread.contains(window), !fail.contains("ax") else { return nil }
         if let started = askedAt[window], clock - started < fullScreenReportDelay { return false }
+        if let until = settlingUntil[window], clock < until { return false }
         return wins[window].flatMap { $0.pid == pid ? $0.fullScreen : nil }
     }
     var main: [pid_t: Int] = [:] // the app's main window; none set: its last window
@@ -1512,6 +1518,7 @@ final class FakeHostWorld: HostSystem {
         }
         reservation[space] = edges
         reserves.append((space, edges))
+        layGroup(space)
         for (n, p) in pending where p.space == space && p.reservedAt == nil { pending[n]?.reservedAt = clock; if p.deliveredAt == nil { reservedEarly.insert(n) } }
         return true
     }
@@ -1568,10 +1575,35 @@ final class FakeHostWorld: HostSystem {
         let inset = Self.band + (bundle.map(extraTitleBand.contains) == true ? 30 : 0)
         return CGRect(x: r.minX, y: r.minY + inset, width: r.width, height: r.height - inset)
     }
+    // The 27.3 group's own layout (decisions/2026-12-19-split-panes-as-tiles.md), once a divider was set in that Space
+    // (`groupDivider`): the layout rect is the display less the reservation; the tile after the base starts the gap past
+    // the divider and takes the layout's width less the gap once per tile after the base, less the base's own width, the
+    // layout's whole height; every other tile keeps its rect. Laid out again at every write (the gap, the reservation, a
+    // tile moved in or within). One laid below its window's minimum is recorded (`laidTooSmall`): WindowServer takes a
+    // tile out then.
+    var groupDivider: [UInt64: CGFloat] = [:]
+    var laidTooSmall: [(tile: UInt64, rect: CGRect)] = []
+    @discardableResult func layGroup(_ space: UInt64) -> Bool {
+        guard tilesOn, let divider = groupDivider[space], let list = tiles[space], list.count >= 2,
+              let edges = reservation[space] else { return false }
+        let layout = edges.inset(Self.tileDisplay)
+        let gaps = CGFloat(list.count - 1), base = divider - layout.minX
+        let r = CGRect(x: divider + spacing.width, y: layout.minY,
+                       width: layout.width - spacing.width * gaps - base, height: layout.height)
+        tileRects[list[1]] = r
+        if let n = tileWindow[list[1]], let pid = wins[n]?.pid, let bundle = apps[pid]?.bundle, let min = minSize[bundle],
+           r.width < min.width || r.height < min.height + Self.band {
+            laidTooSmall.append((list[1], r))
+        } else if r.width < 1 || r.height < 1 {
+            laidTooSmall.append((list[1], r))
+        }
+        return true
+    }
     func relayFirstTwo(_ space: UInt64) {
         guard tilesOn, let list = tiles[space], !list.isEmpty else { return }
         relaid += 1
         relayPending = true
+        if layGroup(space) { return }
         let full = Self.tileDisplay
         if list.count == 1 { tileRects[list[0]] = full; return }
         let half = ((full.width - 12) / 2).rounded(.down)
@@ -1745,6 +1777,7 @@ final class FakeSafariCopy {
     var ignoresEntries = 0 // this many asks into full screen answered and not done (Safari mid-change), then done
     var ignoresExits = 0 // this many asks out of full screen answered and not done (Safari still on its way in), then done
     var opensFullScreen = false // Safari opens the window it's asked for in full screen, in a Space of its own (its main window full screen: the real Mac 2026-12-19)
+    var opensSettling = 0.0 // …and it's on its way in that long after (`FakeHostWorld.settlingUntil`)
     var busyAsks = 0 // this many asks not taken by the copy (busy with another call for the window), then taken
     var answersAfter = 0.0 // its asks into full screen read this late (Safari's extension slow under load), then done
     var closes = true // the copy closes a window when asked
@@ -1777,7 +1810,10 @@ final class FakeSafariCopy {
             world.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [opensIn ?? FakeHostWorld.desktop], frame: windowFrame ?? bounds)
             world.apps[pid]?.windows.append(n)
             windowOf[id] = n
-            if opensFullScreen { world.applyFullScreen(pid: pid, window: n, true) }
+            if opensFullScreen {
+                world.applyFullScreen(pid: pid, window: n, true)
+                if opensSettling > 0 { world.settlingUntil[n] = world.clock + opensSettling }
+            }
         }
         return HostSafariWindow(id: id, bounds: bounds)
     }
@@ -1919,15 +1955,17 @@ func hostTests() {
                     world.lagging[doc] = nil
                 }
             }
-            var wanted = edges
-            // (The guest's tile starts the spacing past the divider: -1 at rest, more negative for a page past the left.)
-            wanted.left += divider.x - FakeHostWorld.tileDisplay.minX + w.spacing.width
-            wanted.right -= Double(tiles.count - 2)
-            w.tileRects[tiles[1]] = wanted.inset(FakeHostWorld.tileDisplay)
-            return true
+            // (The guest's tile starts the spacing past the divider: -1 at rest, more negative for a page past the left,
+            // a split's pane's left past it; the group's own law, `layGroup`.)
+            _ = edges
+            w.groupDivider[s] = divider.x
+            return w.layGroup(s)
         }, detach: { tile, spare in
             w.moveTile(tile, to: spare, index: 1)
         }, companion: { _, source in
+            if let source, (w.tiles[source] ?? []).contains(where: { t in w.tileWindow[t].flatMap { w.settlingUntil[$0] }.map { w.clock < $0 } == true }) {
+                return nil
+            }
             let s = source ?? w.nextId
             let t = w.nextId + 1, n = w.nextWindow
             w.nextId += 2
@@ -7160,6 +7198,7 @@ func hostTests() {
 
     windowModeTests(world: world, grouped: { let (w, e) = groupedWorld(dock: true); return (w, e, folder.appendingPathComponent("\(made)/\(HostMarker.fileName)")) }, asked: groupedTriple)
     refusedFullScreenTests(world: world, grouped: groupedTriple) // (the full-screen ask's route: the Dock's add-tile not there)
+    paneTileTests(grouped: { let (w, e) = groupedWorld(dock: true); return (w, e, folder.appendingPathComponent("\(made)/\(HostMarker.fileName)")) })
     session1405Tests(world: world, grouped: { let (w, e) = groupedWorld(dock: true); return (w, e, folder.appendingPathComponent("\(made)/\(HostMarker.fileName)")) }, asked: groupedTriple)
 
     // ---- one at a time ----
@@ -9138,6 +9177,9 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
         // A split's pane next, the card parked: Safari opens its window in full screen too, out onto its Desktop; its
         // process is assigned to Margin's Space already (the card's), and assigned there again macOS moves nothing (the
         // real Mac 02:42:13, "process placement did not reach"). Assigned to that Desktop first, then back: it arrives.
+        // (The pane in window mode, the fallback a declined admission takes: a pane taken in as a tile has its own checks,
+        // `paneTileTests`.)
+        e.options.paneTiles = false
         w.displays = nil
         w.assignSameMovesNothing = true
         w.assignedTo[pid(w, "com.apple.Safari")] = FakeHostWorld.marginSpace
@@ -9209,8 +9251,8 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
     }
     do {
         // A split laid out before its main is open (a split restored at launch, or one picked whose main isn't open):
-        // main is admitted into the group at its own pane, a tile with no toolbar, the pane in window mode beside it. Main
-        // was refused the group during a layout of several, went to window mode with Safari's toolbar in sight, and its
+        // main is admitted into the group at its own pane, a tile with no toolbar, the pane a tile beside it. Main was
+        // refused the group during a layout of several, went to window mode with Safari's toolbar in sight, and its
         // process placement failed with a Safari started with a Dock icon (the real Mac 2026-12-19 02:53:08).
         let (w, e, _) = grouped()
         w.launchWindows = 0
@@ -9226,10 +9268,14 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
                                             focused: main.id, in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
         let mainShown: Bool = { if case .shown? = r[main.id] { return true }; return false }()
         let paneShown: Bool = { if case .shown? = r[pane.id] { return true }; return false }()
-        check("split laid out before its main is open: main admitted into the group at its pane (a member, no window mode), the pane in window mode beside it",
-              mainShown && paneShown && e.hosts[main.id]?.direct != nil && e.hosts[main.id]?.mode != .window && e.hosts[pane.id]?.mode == .window
+        let mainAt = e.hosts[main.id].flatMap { w.bounds(window: $0.window) }, paneAt = e.hosts[pane.id].flatMap { w.bounds(window: $0.window) }
+        check("split laid out before its main is open: main admitted into the group at its pane (a member, no window mode), the pane a tile beside it",
+              mainShown && paneShown && e.hosts[main.id]?.direct != nil && e.hosts[main.id]?.mode != .window
+              && e.hosts[pane.id]?.direct != nil && e.hosts[pane.id]?.mode != .window
+              && mainAt.map { HostLayout.near($0, left, within: 1) } == true && paneAt.map { HostLayout.near($0, right, within: 1) } == true
+              && w.laidTooSmall.isEmpty
               && !lines.all.contains { $0.contains("\(main.id) native result ordinary") } && said(lines, "a split's main not open yet: opened alone first") == 1,
-              "\(r) \(String(describing: e.hosts[main.id]?.mode)) \(lines.all.filter { $0.contains("native result") || $0.contains("failed") }.suffix(6))")
+              "\(r) \(String(describing: e.hosts[main.id]?.mode)) \(String(describing: mainAt)) \(String(describing: paneAt)) \(w.laidTooSmall) \(lines.all.filter { $0.contains("native result") || $0.contains("failed") }.suffix(6))")
         done()
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}

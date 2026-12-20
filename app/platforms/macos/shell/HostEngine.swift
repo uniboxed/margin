@@ -87,6 +87,10 @@ final class HostEngine {
         // A fresh document admitted by the Dock's add-tile (`admitDocked`, DockTiles.swift) when the group's operations
         // have it: no ask of its own, no Space of its own, no Space change. Off: the ask and its own Space, as before.
         var dockTiles = true
+        // A split's panes taken into Margin's group as tiles too, each laid out at its pane by its own gap and reservation
+        // (decisions/2026-12-19-split-panes-as-tiles.md): full screen, no toolbar, from the strip's top to the page's
+        // bottom, as a lone show is. Off: a pane in window mode, as before.
+        var paneTiles = true
         // ...its app's activation for that ask again (AXFrontmost: it activates itself) seen at most this long after, its
         // Desktop then made current if macOS hasn't (the real Mac, 2026-12-07 22:33:36: Notes front 58 ms after its ask).
         var askAgainFrontWait = 0.5
@@ -225,6 +229,13 @@ final class HostEngine {
         var tileEvery = 0.002
         var liveFrame = 1.0 / 120
         var liveWait = 0.05
+        // A split's tiles sent in one drag frame, under one freeze: revealed once each is at its rect, this long at most.
+        var liveLandWait = 0.15
+        var liveLandEvery = 0.002
+        // …and read again this long after they're there (a window-server frame at 120 Hz) before the reveal.
+        var liveLandSettle = 0.009
+        // A pane born in its own full-screen Space whose admission stopped: tried once more this long after.
+        var paneAdmitAgain = 0.3
         // All panes active (PanesActive.swift): each change applied once per main-queue turn (off: at once, the tests').
         var activesCoalesced = true
     }
@@ -667,6 +678,9 @@ final class HostEngine {
         var lastAsk: Double?
         var grouped = false
         var perHost: [HostID: PerHost] = [:]
+        // A split's frozen ticks (`pumpLive`'s reveal): how many, how many a tile strayed from its rect after it first read
+        // there (waited for again), how many revealed with one still off its rect (`liveLandWait` over).
+        var reveals = 0, strayed = 0, revealedOff = 0
         mutating func landed(_ id: HostID, _ t: Double) { followed.append(t); perHost[id, default: PerHost()].followed.append(t) }
         mutating func missed(_ id: HostID) { late += 1; perHost[id, default: PerHost()].late += 1 }
         mutating func sent(_ id: HostID) { perHost[id, default: PerHost()].sent += 1 }
@@ -678,6 +692,7 @@ final class HostEngine {
             let q = LiveStats.quantile
             var out = "\(asked) page area changes (every \(q(gaps, 0.5)) ms, p95 \(q(gaps, 0.95)))"
             out += ", \(frames) sent to every window that follows (\(asked - frames) coalesced), followed \(followed.count) (median \(q(followed, 0.5)) ms, p95 \(q(followed, 0.95)) ms), \(late) not followed within the wait, \(held) frames held by an operation"
+            if reveals > 0 { out += "; \(reveals) frozen ticks, \(strayed) a tile strayed after it landed, \(revealedOff) revealed off its rect" }
             if perHost.count > 1 {
                 out += "; \(together) of \(ticks) sends with more than one window at once; each: "
                 out += perHost.keys.sorted { $0.raw < $1.raw }.map { id in
@@ -777,8 +792,16 @@ final class HostEngine {
     // its placing. Main too: a Safari main window shown in window mode (its admission into the group declined: a
     // fallback) has the same toolbar to lie under it.
     var onBand: ((Int, CGFloat?) -> CGFloat)?
+    // A Safari pane taken in as a tile (`paneTile`) has no toolbar to lie under: only one in window mode does (its
+    // admission declined, a fallback): one shown so now, before its layout, and after it, as it was placed.
     @discardableResult private func sayBand(extras: [HostExtra], main: HostID?) -> CGFloat {
-        let pane = extras.contains { e in if case .safariWindow = e.target { return e.role == .pane }; return false }
+        let tiles = options.paneTiles && groupOperations != nil
+        let pane = extras.contains { e in
+            guard case .safariWindow = e.target, e.role == .pane else { return false }
+            guard tiles else { return true }
+            guard let h = hosts[e.target.id] else { return false }
+            return h.direct == nil && h.phase == .shown
+        }
         let tuckedMain = main.flatMap { hosts[$0] }.map { $0.role == .main && $0.phase == .shown && tucksToolbar($0) } ?? false
         let band: CGFloat? = groupOperations != nil && (pane || tuckedMain) ? options.toolbarRoom : nil
         return onBand?(marginWindow, band) ?? 0
@@ -975,8 +998,26 @@ final class HostEngine {
     }
 
     // Hosts already shown, laid out again at their new rects as one change (a layout's): each placed in turn.
+    // (A tile is laid out moved next to Margin's own, where for a moment it takes the rect of the one laid out before it:
+    // the larger ones first, so that moment's rect is never smaller than its own, nor below its window's minimum, which
+    // would make macOS take a tile out (decisions/2026-12-19-split-panes-as-tiles.md). Windows keep their order.)
+    // (A split's tiles under one freeze: each tile laid out in turn passes through the rect of the one before it and
+    // through each of its own writes (the real Mac, 2026-12-19: a grid's three tiles re-arranged, a pane for ~10 ms at
+    // another's place), which no frame shows then; revealed once every one is at its rect.)
     private func placeTogether(_ list: [Host]) async {
-        for h in list { _ = await place(h) }
+        let frozen = list.contains(where: { $0.direct?.split != nil }) ? holdFreeze() : false
+        defer { releaseFreeze(frozen) }
+        for h in Self.tilesLargestFirst(list.map { ($0, $0.direct != nil, frame($0)) }) { _ = await place(h) }
+    }
+    nonisolated static func tilesLargestFirst<T>(_ list: [(T, Bool, CGRect)]) -> [T] {
+        let tiles = list.enumerated().filter { $0.element.1 }.sorted { a, b in
+            let x = a.element.2, y = b.element.2
+            if x.width != y.width { return x.width > y.width }
+            if x.height != y.height { return x.height > y.height }
+            return a.offset < b.offset
+        }
+        var next = tiles.makeIterator()
+        return list.map { $0.1 ? next.next()!.element.0 : $0.0 }
     }
 
     // Every visible host's app in front back to front, the focused one last (its app active, its window key): their
@@ -1233,8 +1274,22 @@ final class HostEngine {
             // (Several visible: the layout held as it is while each is placed again (docs/PEEK-SPLIT.md §4). The core's
             // hold, the page's own way: every one still laid out kept, the one placed shown when nothing is.)
             let several = self.core.hold(id, page: true)
-            let placed = await self.place(host)
-            for h in self.visibleHosts where h !== host { _ = await self.place(h) }
+            // (A split's tiles placed again as a layout's are (`placeTogether`): under one freeze, the larger ones first.
+            // Each laid out moved next to Margin's own takes the rect of the one before it for a moment: unfrozen, a pane
+            // blank for ~50 ms as a divider's drag ended, one drag in three (the real Mac, 2026-12-19 21:18:24, 21:20:49).)
+            let others = self.visibleHosts.filter { $0 !== host }
+            var placed = false
+            if others.contains(where: { $0.direct?.split != nil }) || host.direct?.split != nil {
+                let frozen = self.holdFreeze()
+                defer { self.releaseFreeze(frozen) }
+                for h in Self.tilesLargestFirst(([host] + others).map { ($0, $0.direct != nil, self.frame($0)) }) {
+                    let done = await self.place(h)
+                    if h === host { placed = done }
+                }
+            } else {
+                placed = await self.place(host)
+                for h in others { _ = await self.place(h) }
+            }
             if several {
                 if case .set(let h) = self.core.release() { self.shown = self.host(h)?.id }
                 self.settleVisible()
@@ -4856,6 +4911,7 @@ final class HostEngine {
         let spacing: CGSize
         let edges: SlotEdges
         var layout: HostPlacement?
+        var split: CGRect? // (the split's page it was last laid out in, as one of its panes; nil: the page area itself)
     }
 
     private func ownsNativeDocument(pid: pid_t, number: Int, source: UInt64, tile: UInt64) -> Bool {
@@ -4912,13 +4968,25 @@ final class HostEngine {
         return await wait(options.lookWait, every: options.lookEvery, { ready() })
     }
 
+    // A split's pane taken into the group as a tile (`options.paneTiles`): only with the group, only in a pane's role.
+    private func paneTile(_ host: Host) -> Bool { options.paneTiles && groupOperations != nil && host.role == .pane }
+
+    // The split's own page while `host` is laid out at its pane (a pane's rect, main's in a split: `rect`), for its tile's
+    // layout (`FullScreenGroup.Plan`'s `split`): `page` the page area this layout is for (a drag's frame, else Margin's).
+    // Nil: laid out at the page area itself, as a lone show is.
+    private func splitPage(_ host: Host, _ page: CGRect? = nil, live: Bool = false) -> CGRect? {
+        (live ? liveRects[host.id] ?? host.rect : host.rect) != nil ? page ?? placement.page : nil
+    }
+
     // The base remains the display's width. The second tile starts at
     // base.width + spacing.width. Only the other three edges are shared.
     // Live changes reuse the core's coalescing and in-flight frame limit.
-    private func layoutDirect(_ host: Host, _ p: HostPlacement, force: Bool = false, tracking: Bool = false) -> Bool {
+    // (`split`: the split's page while it's laid out at a pane, `splitPage`.)
+    private func layoutDirect(_ host: Host, _ p: HostPlacement, force: Bool = false, tracking: Bool = false, split: CGRect? = nil) -> Bool {
         guard let d = host.direct, d.space == marginSpace, d.shell == marginWindow, d.document == host.window,
-              let group = groups[d.space], group.fit(p, tile: d.tile, force: force, tracking: tracking) else { return false }
+              let group = groups[d.space], group.fit(p, tile: d.tile, force: force, tracking: tracking, split: split) else { return false }
         host.direct?.layout = p
+        host.direct?.split = split
         return true
     }
 
@@ -4963,7 +5031,7 @@ final class HostEngine {
         }
         for retry in [false, true] {
             let p = fitted(host)
-            guard current(), layoutDirect(host, p, force: retry) else { return false }
+            guard current(), layoutDirect(host, p, force: retry, split: splitPage(host)) else { return false }
             let fit = await wait(retry ? options.memberWait : options.tileWait, every: options.memberEvery) {
                 self.sys.bounds(window: d.document).map { HostLayout.near($0, p.page, within: self.options.tolerance) } == true
             }
@@ -5103,7 +5171,7 @@ final class HostEngine {
                     Diagnostics.note("host: the single Space's group empty: Margin's Space \(group.space) as it was")
                 }
             } else if let survivor = survivor(in: group), let tile = survivor.direct?.tile {
-                _ = group.fit(fitted(survivor), tile: tile, force: true)
+                _ = group.fit(fitted(survivor), tile: tile, force: true, split: splitPage(survivor))
             }
         }
         groupSettle = pending
@@ -5246,7 +5314,7 @@ final class HostEngine {
         guard group.ready() else {
             return stop("the group not ready (tiles \(sys.tiles(of: s) ?? []), \(group.members.count) members, reserved \(String(describing: sys.reserved(space: s))))")
         }
-        guard FullScreenGroup.Plan(fitted(host), guests: group.guests + 1) != nil else {
+        guard FullScreenGroup.Plan(fitted(host), guests: group.guests + 1, split: splitPage(host)) != nil else {
             return stop("no layout for \(group.guests + 1) guests")
         }
         var member = FullScreenGroup.Member(launch: launch, window: d.document, identity: key)
@@ -5506,7 +5574,7 @@ final class HostEngine {
             }
         } else if let survivor = survivor(in: group),
                   let tile = survivor.direct?.tile, let tiles = sys.tiles(of: d.space), group.verified(tiles) {
-            _ = group.fit(fitted(survivor), tile: tile, force: true)
+            _ = group.fit(fitted(survivor), tile: tile, force: true, split: splitPage(survivor))
         }
         saveMarker()
     }
@@ -5715,7 +5783,10 @@ final class HostEngine {
                 return false
             }
             let sent = await setFullScreen(host, false)
-            guard await wait(3, every: options.lookEvery, { returned() }) else {
+            // (At Margin's quit, an exit not taken isn't waited for: an install's quit, the copies unlinked as the extension
+            // reloads, waited 3 s for each of a split's Safari tiles, its Safari asked to quit that much later and still
+            // quitting when the new build started (the real Mac 2026-12-19 20:40: "already open outside Margin").)
+            guard await wait(quitting && !sent ? options.lookEvery : 3, every: options.lookEvery, { returned() }) else {
                 Diagnostics.warn("host: \(host.id) return exit \(sent) unconfirmed, membership \(sys.spaces(window: d.document) ?? []), tiles \(sys.tiles(of: spare) ?? [])")
                 return false
             }
@@ -5815,7 +5886,7 @@ final class HostEngine {
             guard current(), sys.currentSpace(onDisplayOf: s) == s, sys.spaces(window: document) == home,
                   let group = groups[s] ?? FullScreenGroup(ops, system: sys, space: s, shell: shell, base: base),
                   group.space == s, group.shell == shell, group.base == base, group.ready(),
-                  FullScreenGroup.Plan(fitted(host), guests: group.guests + 1) != nil else {
+                  FullScreenGroup.Plan(fitted(host), guests: group.guests + 1, split: splitPage(host)) != nil else {
                 Diagnostics.note("host: \(host.id): not asked of the Dock (try \(attempt)): \(offReasons().isEmpty ? "" : offReasons() + ", ")current Space \(sys.currentSpace(onDisplayOf: s) ?? 0), its window in \(sys.spaces(window: document) ?? []) (it was in \(home)), group ready \(groups[s]?.ready().description ?? "none yet")")
                 return nil
             }
@@ -5924,13 +5995,15 @@ final class HostEngine {
         // From 27.3 single-Space is the only full-screen route (decisions/2026-12-17-remove-tile-and-document-routes.md).
         // Without its group, ordinary placement takes the window.
         guard let ops = groupOperations else { return .ordinary }
-        if applyingLayout, host.rect != nil || core.layoutCount > 1 { return .ordinary }
-        guard options.directTiles, case .fullScreen(let space) = target, host.id.safariRole == .main, host.role == .main,
+        // (A split's pane is taken in within its layout, at its pane (`paneTile`); anything else only as a lone show.)
+        let pane = paneTile(host)
+        if applyingLayout, !pane, host.rect != nil || core.layoutCount > 1 { return .ordinary }
+        guard options.directTiles, case .fullScreen(let space) = target, pane || (host.id.safariRole == .main && host.role == .main),
               host.directAttempt == .ready || retry, !quitting, !host.fixedLauncher,
               let list = sys.tiles(of: space), let base = list.first,
               groups[space]?.verified(list) ?? (list.count == 1),
               sys.tileWindow(base) == marginWindow, let spacing = groups[space]?.originalSpacing ?? sys.tileSpacing(space),
-              let edges = sys.reserved(space: space), edges.usable, FullScreenGroup.Plan(placementFor(host), guests: 1) != nil,
+              let edges = sys.reserved(space: space), edges.usable, FullScreenGroup.Plan(placementFor(host), guests: 1, split: splitPage(host)) != nil,
               ownsWindow(host) else { return .ordinary }
         let shell = marginWindow, document = host.window
         // Only the explicit Open in Margin action can lend a desktop window.
@@ -5943,10 +6016,15 @@ final class HostEngine {
                 borrowed.identifies(launch) && assignments[host.pid] == nil && launched[host.pid] == nil &&
                 sys.isHidden(pid: host.pid) == false && ownsWindow(host)
         }
+        // (Another host of the same process only for a window a copy made, beside the others its copy made: a browser's
+        // main and its panes, each a window of its own; the lab's two windows of one app, side by side as tiles.)
+        func sharesProcess() -> Bool {
+            hosts.values.contains { $0 !== host && $0.pid == host.pid && (!pane || host.safariWindow == nil || $0.safariWindow == nil) }
+        }
         guard eligibleForGroup(), host.outsideOpens == 0,
-              !applyingLayout, host.rect == nil, !liveOn, !sys.screenAway(),
-              !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
-              FullScreenGroup.Plan(fitted(host), guests: list.count) != nil else { return .ordinary }
+              pane || (!applyingLayout && host.rect == nil), !liveOn, !sys.screenAway(),
+              !sharesProcess(),
+              FullScreenGroup.Plan(fitted(host), guests: list.count, split: splitPage(host)) != nil else { return .ordinary }
         let guest = presentationGuest(host, launch: launch)
         var request = guest.flatMap { presentations?.reserve($0, pane: 0) }
         if guest != nil && request == nil { Diagnostics.note("host: native presentation reservation disagreed") }
@@ -6157,7 +6235,7 @@ final class HostEngine {
             // asked again at its next selection; the full-screen ask below only where the Dock has no such request.
             if ops.dockTile != nil, options.dockTiles {
                 guard host.directHome == nil, desktop == space || sys.spaceType(desktop) == ManagedSpace.desktopType,
-                      !applyingLayout, !liveOn, host.rect == nil, isSafari(host) || host.mode == .fullScreen else { return .ordinary }
+                      pane || (!applyingLayout && host.rect == nil), !liveOn, isSafari(host) || host.mode == .fullScreen else { return .ordinary }
                 switch await admitDocked(host, launch: launch, ops: ops, space: space, base: base, shell: shell,
                                          document: document, spacing: spacing, edges: edges, start: start) {
                 case true?: return await admitted()
@@ -6329,6 +6407,19 @@ final class HostEngine {
         let restoring = restored != nil &&
             host.launchedByMargin && host.borrowed == nil && !host.taken && !isSafari(host) &&
             !applyingLayout && host.rect == nil
+        // (A split's Safari pane made by its copy while Safari's main is a member: Safari opens every new window in full
+        // screen in a Space of its own (decisions/2026-12-19-card-window-route27.md), so the pane arrives a one-tile Space
+        // already, the very place a full-screen ask would have put it: taken into the group from there, as any tile
+        // asked in is. Its Space's one tile, its window and its owner are checked below as for any entry.)
+        let paneBorn = restored != nil && pane && isSafari(host) && host.safariWindow != nil &&
+            host.launchedByMargin && host.borrowed == nil && !host.taken && !retry
+        // (One not taken in from there is still a window in a full-screen Space of its own: window mode's exit from it
+        // (`leaveOwnSpace`), the way a pane was shown before panes were tiles, never a failed pane.)
+        func paneOut() -> DirectResult {
+            guard paneBorn, wanted(), ownsWindow(host), destination == target else { return .failed }
+            Diagnostics.note("host: \(host.id): not taken in from its own Space \(source().map(String.init) ?? "none"): window mode")
+            return .ordinary
+        }
         var selectedRestoration: Double?
         defer {
             if let selectedRestoration, sys.uninterrupted(since: selectedRestoration),
@@ -6452,9 +6543,12 @@ final class HostEngine {
             } else { failed.append("no owners read") }
             return failed
         }
-        guard !asking(host), await launchPrompt(in: src) == false, wanted(), !asking(host) else {
+        // (A pane born in its Space: Accessibility can't always read a window in a Space not shown, its answer unread
+        // then; a window its copy made a moment ago asks nothing. Taken as no question, every other read below as for any.)
+        let prompt = await launchPrompt(in: src)
+        guard !asking(host), prompt == false || (paneBorn && prompt == nil), wanted(), !asking(host) else {
             Diagnostics.note("host: \(host.id): could not verify both owners after entry into \(src) (a question, or another item picked)")
-            return .failed
+            return paneOut()
         }
         var failedReads = unverified()
         if !failedReads.isEmpty {
@@ -6466,9 +6560,31 @@ final class HostEngine {
             }
             guard failedReads.isEmpty, wanted(), !asking(host) else {
                 Diagnostics.note("host: \(host.id): could not verify both owners after entry into \(src) (\(failedReads.isEmpty ? "a question, or another item picked" : failedReads.joined(separator: ", ")), read for \(ms(since: t0)) ms)")
-                return .failed
+                return paneOut()
             }
             Diagnostics.note("host: \(host.id): both owners verified after entry into \(src) \(ms(since: t0)) ms later")
+        }
+        // (A pane born in its Space: taken in only once Safari's own entry into it has finished, Accessibility reading it in
+        // full screen. Still on its way, the companion's join into its Space is refused: "no companion window", the pane
+        // left in window mode, its Space settled 0.48 s after (the real Mac 2026-12-19 21:07:29).)
+        func paneSettled() async -> Bool {
+            guard paneBorn else { return true }
+            let t0 = sys.now()
+            var settled = false
+            _ = await wait(options.fullScreenWait, every: options.lookEvery) {
+                guard wanted(), !self.asking(host), !self.quitting, source() == src, self.sys.tiles(of: src) == [tile],
+                      self.sys.tileWindow(tile) == document else { return true }
+                settled = await self.sys.isFullScreen(pid: host.pid, window: document) == true
+                return settled
+            }
+            if settled, sys.now() - t0 > options.lookEvery {
+                Diagnostics.note("host: \(host.id): its own full-screen Space \(src) settled in \(ms(since: t0)) ms, then taken in")
+            }
+            return settled && wanted() && !asking(host) && source() == src && sys.tiles(of: src) == [tile]
+        }
+        guard await paneSettled() else {
+            Diagnostics.note("host: \(host.id): its own full-screen Space \(src) not settled within \(Int(options.fullScreenWait)) s")
+            return paneOut()
         }
         // The new tile can be listed before its reservation is published.
         // Only wait for a missing answer. Never clear an existing inset.
@@ -6485,18 +6601,33 @@ final class HostEngine {
             guard restored == nil, host.directHome == src, host.original != nil,
                   await accountedWindows(host.pid, known: [document]), wanted(), source() == src else { return .failed }
         }
-        guard eligibleForGroup(), !applyingLayout, host.rect == nil,
+        guard eligibleForGroup(), pane || (!applyingLayout && host.rect == nil),
               host.outsideOpens == 0, !liveOn, !sys.screenAway(),
-              !hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }),
-              restored == nil || restoring, sys.reserved(space: src)?.isZero == true else {
-            Diagnostics.note("host: \(host.id) group entry declined after transition, outside opens \(host.outsideOpens), reserved \(String(describing: sys.reserved(space: src))), layout \(applyingLayout), away \(sys.screenAway())")
-            return .failed
+              !sharesProcess(),
+              restored == nil || restoring || paneBorn, sys.reserved(space: src)?.isZero == true else {
+            Diagnostics.note("host: \(host.id) group entry declined after transition, outside opens \(host.outsideOpens), reserved \(String(describing: sys.reserved(space: src))), layout \(applyingLayout), away \(sys.screenAway()), restored \(restored ?? 0)")
+            // (A Safari pane declined here is still a window in a full-screen Space of its own: window mode's exit from
+            // it (`leaveOwnSpace`) is the way it was shown before panes were tiles.)
+            return paneBorn || (pane && isSafari(host)) ? .ordinary : .failed
         }
         let d = DirectTile(source: src, tile: tile, space: space, base: base, shell: shell,
                            document: document, spacing: spacing, edges: edges)
-        guard await admitGroup(host, d, launch: launch, ops: ops) else {
+        // (A pane born in its Space, its admission stopped with its Space and Margin's as they were: tried once more, a
+        // moment on, before it's left in window mode.)
+        func againForPane() async -> Bool {
+            guard paneBorn, wanted(), !asking(host), !quitting, !sys.screenAway() else { return false }
+            await sys.sleep(options.paneAdmitAgain)
+            guard wanted(), !asking(host), !quitting, ownsWindow(host), source() == src, sys.tiles(of: src) == [tile],
+                  sys.tileWindow(tile) == document, sys.tiles(of: space) == list, sys.tileWindow(base) == shell,
+                  sys.spaces(window: shell) == [space], await sys.isFullScreen(pid: host.pid, window: document) == true else { return false }
+            Diagnostics.note("host: \(host.id): its admission tried again from its own Space \(src)")
+            return await admitGroup(host, d, launch: launch, ops: ops)
+        }
+        var admittedNow = await admitGroup(host, d, launch: launch, ops: ops)
+        if !admittedNow { admittedNow = await againForPane() }
+        guard admittedNow else {
             Diagnostics.warn("host: \(host.id) admission stopped at \(sys.currentSpace(onDisplayOf: space) ?? 0), document \(sys.spaces(window: document) ?? []), source \(src), shell \(space)")
-            return .failed
+            return paneOut()
         }
         return await admitted()
     }
@@ -7082,7 +7213,7 @@ final class HostEngine {
             guard current() else { return false }
             questionUp = asking(host)
             if !questionUp { questionUp = await sys.asking(pid: host.pid, window: d.document) != false }
-            return current() && fitted(host) == placement && group.uses(placement, tile: d.tile) && group.ready() &&
+            return current() && fitted(host) == placement && group.uses(placement, tile: d.tile, split: splitPage(host)) && group.ready() &&
                 member.window == d.document && prior.window == old.document
         }
         func onTop(_ n: Int) -> Bool { n == d.document || (questionUp && n != 0 && sys.windowOwner(n) == host.pid) }
@@ -7147,7 +7278,7 @@ final class HostEngine {
         if !isNew, !retrying, host.phase == .parked, host.direct != nil, !applyingLayout,
            let old = before(host.id), let space = host.direct?.space, space == marginSpace, old.direct?.space == space,
            host.direct?.shell == marginWindow, alone(host.id),
-           let tile = host.direct?.tile, groups[space]?.uses(fitted(host), tile: tile) == true {
+           let tile = host.direct?.tile, groups[space]?.uses(fitted(host), tile: tile, split: splitPage(host)) == true {
             return await switchGrouped(from: old, to: host, started: started)
         }
         let retryDirect = options.directTiles && !isNew && !retrying &&
@@ -8437,7 +8568,7 @@ final class HostEngine {
             // Only a live size change of the selected document is coordinated.
             // Keep the exact final edge and the parked windows' frames throughout.
             let tracking = host.direct != nil && host.rect == nil && liveRects.isEmpty
-            return layoutDirect(host, fit, tracking: tracking) ? fit.page : nil
+            return layoutDirect(host, fit, tracking: tracking, split: splitPage(host, p.page, live: true)) ? fit.page : nil
         }
         switch versioned({ core.liveSend(host.handle, p, given: liveRects[host.id], home: nil) }) {
         case .none, .tile: return nil // (a tile only in a member of the single Space's, above)
@@ -8497,18 +8628,54 @@ final class HostEngine {
                d.shell == marginWindow, d.document == host.window, !host.gone,
                group.members[d.tile]?.window == d.document, !asking(host), !sys.screenAway(),
                sys.currentSpace(onDisplayOf: d.space) == d.space {
-                group.repairEdge(d.tile, placement: p)
+                group.repairEdge(d.tile, placement: p, split: d.split)
             }
             if !t.sends.isEmpty, let host = byHandle[t.shown] {
-                let free = t.sends.compactMap { byHandle[$0] }
+                let sends = t.sends.compactMap { byHandle[$0] }
+                let free = sends.filter { $0.direct != nil } + sends.filter { $0.direct == nil }
                 var sentNow: [Host] = []
+                // (A split's tiles, sent first, under one freeze each tick, revealed before a window-mode window's frame is
+                // sent: a tile moved next to Margin's takes the rect of the one before it for a moment, and passes through
+                // each of its own writes (the real Mac, 2026-12-19: a divider between two Safari tiles dragged, a pane for
+                // 10-20 ms at x -504 or 1594, one read in five). The freeze takes ~5 ms and its reveal ~5 ms there; every
+                // frame shown is then a whole tick's, the panes and Margin's page together. A lone page's tile, laid out
+                // by its divider alone, needs none.)
+                var tickFrozen = free.contains(where: { $0.direct?.split != nil }) ? holdFreeze() : false
+                defer { releaseFreeze(tickFrozen) }
+                var tilesSent: [(Host, CGRect)] = []
+                // (Revealed once every tile sent is at its rect, `liveLandWait` at most: the window server lays a tile out
+                // a moment after its writes, each step of it shown if revealed at once.)
+                // (Read again a window-server frame after: a tile can be laid out again after it first reads at its rect (a
+                // row's divider dragged, the real Mac 2026-12-19 21:28: a pane blank at each drag's start, revealed between).)
+                func revealTiles() async {
+                    guard tickFrozen else { return }
+                    let until = sys.now() + options.liveLandWait
+                    func landed() -> Bool {
+                        tilesSent.allSatisfy { h, want in self.sys.bounds(window: h.window).map { HostLayout.near($0, want, within: self.options.tolerance) } ?? true }
+                    }
+                    var there = await wait(options.liveLandWait, every: options.liveLandEvery) { landed() }
+                    if there, !tilesSent.isEmpty {
+                        await sys.sleep(options.liveLandSettle)
+                        if !landed() {
+                            liveStats.strayed += 1
+                            there = await wait(max(0, until - sys.now()), every: options.liveLandEvery) { landed() }
+                        }
+                    }
+                    liveStats.reveals += 1
+                    if !there { liveStats.revealedOff += 1 }
+                    releaseFreeze(tickFrozen)
+                    tickFrozen = false
+                }
                 for h in free {
+                    if tickFrozen, h.direct == nil { await revealTiles() }
                     let at = sys.now()
                     guard let want = await sendLive(h, t.frame) else { continue }
                     core.liveSent(h.handle, at: at, want: want)
                     liveStats.sent(h.id)
                     sentNow.append(h)
+                    if h.direct != nil { tilesSent.append((h, want)) }
                 }
+                await revealTiles()
                 if !sentNow.isEmpty {
                     liveStats.ticks += 1
                     if sentNow.count > 1 { liveStats.together += 1 }

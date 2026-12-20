@@ -229,6 +229,69 @@ pub unsafe extern "C" fn margin_layout_group(
     true
 }
 
+/// One of a split's panes as a tile of the group (host/layout.rs `group_pane`): `pane` its tile's rect, the placement's
+/// page the split's. No output on refusal.
+///
+/// # Safety
+/// `p` readable, `out` writable (either null returns false).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_layout_group_pane(
+    p: *const MarginPlacement,
+    pane: MarginRect,
+    guests: u32,
+    base: f64,
+    out: *mut MarginGroupLayout,
+) -> bool {
+    if p.is_null() || out.is_null() {
+        return false;
+    }
+    // SAFETY: the contract above.
+    let p: Placement = unsafe { *p }.into();
+    let Some(g) = layout::group_pane(&p, &pane.into(), guests, base) else { return false };
+    let e = g.reserved;
+    // SAFETY: out writable.
+    unsafe {
+        *out = MarginGroupLayout {
+            reserved: MarginEdges { left: e.left, right: e.right, top: e.top, bottom: e.bottom },
+            spacing: g.spacing,
+            base_first_x: g.base_first_x,
+            guest_first_x: g.guest_first_x,
+        };
+    }
+    true
+}
+
+/// Whether a pane's reservation is written before its gap (host/layout.rs `group_reservation_first`): `now` the layout
+/// written now (null: none yet).
+///
+/// # Safety
+/// `now` null or readable, `next` readable (null: true).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_layout_group_reservation_first(
+    now: *const MarginGroupLayout,
+    next: *const MarginGroupLayout,
+    guests: u32,
+) -> bool {
+    if next.is_null() {
+        return true;
+    }
+    let read = |g: MarginGroupLayout| layout::GroupLayout {
+        reserved: layout::Edges {
+            left: g.reserved.left,
+            right: g.reserved.right,
+            top: g.reserved.top,
+            bottom: g.reserved.bottom,
+        },
+        spacing: g.spacing,
+        base_first_x: g.base_first_x,
+        guest_first_x: g.guest_first_x,
+    };
+    // SAFETY: the contract above.
+    let next = read(unsafe { *next });
+    let now = if now.is_null() { None } else { Some(read(unsafe { *now })) };
+    layout::group_reservation_first(now.as_ref(), &next, guests)
+}
+
 /// A hosted window's tile rect in Margin's Space (host/layout.rs `tile`). False: none.
 ///
 /// # Safety

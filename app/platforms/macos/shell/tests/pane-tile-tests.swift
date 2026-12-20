@@ -1,0 +1,158 @@
+// A split's panes as tiles of Margin's group (decisions/2026-12-19-split-panes-as-tiles.md), part of host-tests.swift's
+// run on the stand-in world with the Dock's add-tile: each pane taken in as a tile and laid out at its pane by its own
+// gap and right reservation, the base's width never changed, no tile ever laid below its window's minimum on the way
+// (`FakeHostWorld.layGroup`: macOS lays out only the base and the tile after it, every other tile keeping its rect).
+// Three panes side by side, a divider's drag, stacked, back to main alone, a pane closed: out of the group first, so
+// no placeholder is left in Margin's Space.
+import AppKit
+import Foundation
+
+func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
+    let page = CGRect(x: 276, y: 41, width: 1228, height: 933)
+    var placement = HostPlacement(page: page, area: FakeHostWorld.display)
+    placement.display = FakeHostWorld.display
+    func pid(_ w: FakeHostWorld, _ bundle: String) -> pid_t { w.running(bundleId: bundle).first?.pid ?? 0 }
+    final class Lines { var all: [String] = [] }
+    func listen() -> (Lines, () -> Void) {
+        let l = Lines(), echo = Diagnostics.echo
+        Diagnostics.echo = { l.all.append($0) }
+        return (l, { Diagnostics.echo = echo })
+    }
+    func near(_ w: FakeHostWorld, _ e: HostEngine, _ id: HostID, _ r: CGRect) -> Bool {
+        e.hosts[id].flatMap { w.bounds(window: $0.window) }.map { HostLayout.near($0, r, within: 1) } == true
+    }
+    func at(_ w: FakeHostWorld, _ e: HostEngine, _ id: HostID) -> String {
+        e.hosts[id].flatMap { w.bounds(window: $0.window) }.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))×\(Int($0.height))" } ?? "none"
+    }
+    func shown(_ r: [HostID: HostResult], _ id: HostID) -> Bool { if case .shown? = r[id] { return true }; return false }
+
+    let main = HostTarget.safariWindow(nil), pane1 = HostTarget.safariWindow(nil, .pane(1)), pane2 = HostTarget.safariWindow(nil, .pane(2))
+    let third = ((page.width - 16) / 3).rounded(.down)
+    let r0 = CGRect(x: page.minX, y: page.minY, width: third, height: page.height)
+    let r1 = CGRect(x: r0.maxX + 8, y: page.minY, width: third, height: page.height)
+    let r2 = CGRect(x: r1.maxX + 8, y: page.minY, width: page.maxX - r1.maxX - 8, height: page.height)
+
+    let (w, e, _) = grouped()
+    w.launchWindows = 0
+    w.serverPlaceholders = true // (macOS 27.3: a window closed among three tiles or more stays a placeholder of the window server's)
+    let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+    copy.wire(e)
+    e.requestRoleWindow = { p, _ in copy.request(p) }
+    var bands: [CGFloat?] = []
+    e.onBand = { window, band in
+        if window == FakeHostWorld.marginWindow { bands.append(band) }
+        return 0
+    }
+    let space = FakeHostWorld.marginSpace
+    func layout(_ mainRect: CGRect?, _ extras: [HostExtra], focused: HostID) -> [HostID: HostResult] {
+        hostRun { await e.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement,
+                                    marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+    }
+
+    // ---- three panes side by side, opened together with main ----
+    let (lines, done) = listen()
+    let three = layout(r0, [HostExtra(target: pane1, role: .pane, rect: r1), HostExtra(target: pane2, role: .pane, rect: r2)], focused: pane1.id)
+    let base = w.tiles[space]?.first
+    let baseWidth = base.flatMap { w.tileRects[$0]?.width }
+    check("pane tiles: three Safari panes opened as a split: each a tile of Margin's group (no window mode), each at its pane",
+          [main, pane1, pane2].allSatisfy { shown(three, $0.id) && e.hosts[$0.id]?.direct != nil && e.hosts[$0.id]?.mode != .window }
+          && near(w, e, main.id, r0) && near(w, e, pane1.id, r1) && near(w, e, pane2.id, r2) && w.tiles[space]?.count == 4,
+          "\(three) \(at(w, e, main.id)) \(at(w, e, pane1.id)) \(at(w, e, pane2.id)) tiles \(w.tiles[space] ?? []) \(lines.all.filter { $0.contains("native result") || $0.contains("failed") || $0.contains("declined") }.suffix(8))")
+    check("pane tiles: no tile laid out below its window's minimum on the way, nothing taken out", w.laidTooSmall.isEmpty, "\(w.laidTooSmall)")
+    check("pane tiles: no toolbar room said for panes taken in as tiles (nothing of Safari's toolbar to lie under)",
+          !bands.isEmpty && bands.allSatisfy { $0 == nil }, "\(bands)")
+    done()
+
+    // ---- a divider's drag: the two panes beside it follow, the third and the base kept ----
+    let moves0 = w.directMoves, freezes0 = w.freezes
+    let on = e.dragging(true)
+    var frames: [(CGRect, CGRect)] = []
+    for step in 1...6 {
+        let d = CGFloat(step) * 20
+        let a = CGRect(x: r0.minX, y: r0.minY, width: r0.width + d, height: r0.height)
+        let b = CGRect(x: r1.minX + d, y: r1.minY, width: r1.width - d, height: r1.height)
+        frames.append((a, b))
+        e.follow(placement, rects: [main.id: a, pane1.id: b, pane2.id: r2])
+        _ = hostRun { await w.sleep(0.05); return true }
+    }
+    let (a, b) = frames.last!
+    check("pane tiles: a divider dragged: both panes beside it follow to the drag's last frame, the third kept where it is",
+          on && near(w, e, main.id, a) && near(w, e, pane1.id, b) && near(w, e, pane2.id, r2),
+          "\(at(w, e, main.id)) \(at(w, e, pane1.id)) \(at(w, e, pane2.id))")
+    // (Each frame's tiles under one freeze, revealed once they're at their rects; the third pane, already at its rect,
+    // never moved in: two moves a frame at most.)
+    check("pane tiles: the drag's frames each under a freeze, revealed after; only the two panes that change moved in",
+          w.freezes > freezes0 && !w.frozen && w.directMoves - moves0 <= 2 * frames.count,
+          "freezes \(w.freezes - freezes0), frozen \(w.frozen), moves \(w.directMoves - moves0)")
+    _ = e.dragging(false)
+    let endFreezes = w.freezes
+    _ = hostRun { await e.pageRectChanged(placement, rects: [main.id: a, pane1.id: b, pane2.id: r2]) }
+    // (The drag's end places each pane again: under one freeze, as a layout's are, never a pane shown mid-way.)
+    check("pane tiles: the drag's end places the panes again under one freeze, revealed after",
+          w.freezes == endFreezes + 1 && !w.frozen, "freezes \(w.freezes - endFreezes), frozen \(w.frozen)")
+    check("pane tiles: the base's width the same through the drag, nothing laid out below a minimum",
+          base.flatMap { w.tileRects[$0]?.width } == baseWidth && w.laidTooSmall.isEmpty, "\(String(describing: baseWidth)) \(w.laidTooSmall)")
+
+    // ---- stacked: main on top, the first pane below it, the second pane parked ----
+    let half = ((page.height - 8) / 2).rounded(.down)
+    let top = CGRect(x: page.minX, y: page.minY, width: page.width, height: half)
+    let bottom = CGRect(x: page.minX, y: page.minY + half + 8, width: page.width, height: page.height - half - 8)
+    let stacked = layout(top, [HostExtra(target: pane1, role: .pane, rect: bottom)], focused: main.id)
+    check("pane tiles: stacked: main on top and the pane below it, each at its own, the dropped pane parked and still a member",
+          shown(stacked, main.id) && shown(stacked, pane1.id) && near(w, e, main.id, top) && near(w, e, pane1.id, bottom)
+          && e.hosts[pane2.id]?.phase == .parked && e.hosts[pane2.id]?.direct != nil && w.laidTooSmall.isEmpty,
+          "\(stacked) \(at(w, e, main.id)) \(at(w, e, pane1.id)) \(String(describing: e.hosts[pane2.id]?.phase)) \(w.laidTooSmall)")
+
+    // ---- main alone again ----
+    let alone = layout(nil, [], focused: main.id)
+    check("pane tiles: main alone again: at the page area as a lone show, the panes parked members",
+          shown(alone, main.id) && near(w, e, main.id, page) && e.hosts[pane1.id]?.phase == .parked && e.hosts[pane1.id]?.direct != nil,
+          "\(alone) \(at(w, e, main.id)) \(String(describing: e.hosts[pane1.id]?.phase))")
+
+    // ---- a pane closed: out of the group as a pair before its window closes ----
+    let paneTile = e.hosts[pane1.id]?.direct?.tile
+    hostRun { await e.close(pane1.id) }
+    check("pane tiles: a pane closed with four tiles in: its tile out of Margin's Space, no placeholder left there",
+          e.hosts[pane1.id] == nil && paneTile != nil && w.tiles[space]?.contains(paneTile!) == false
+          && !(w.tiles[space] ?? []).contains { t in w.tileWindow[t].map { w.wins[$0]?.pid == FakeHostWorld.serverPid } ?? true },
+          "tiles \(w.tiles[space] ?? []) \(w.tileWindow)")
+    hostRun { await e.quitAll() }
+    withExtendedLifetime(copy) {}
+
+    // ---- panes Safari opens in full screen, each in a Space of its own (its main window a member: every new window of
+    // Safari's then, the real Mac 2026-12-19): taken into the group from there as tiles, never refused ----
+    do {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        func layout(_ mainRect: CGRect?, _ extras: [HostExtra], focused: HostID) -> [HostID: HostResult] {
+            hostRun { await e.setLayout(main: main, mainRect: mainRect, extras: extras, focused: focused, in: placement,
+                                        marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        }
+        // (Main opened as the app opens it, alone, a member of the group.)
+        let alone = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
+        check("pane tiles: (main opened alone first: a member)", alone == .shown(main.id, placed: true) && e.hosts[main.id]?.direct != nil,
+              "\(String(describing: alone)) \(at(w, e, main.id)) \(String(describing: e.hosts[main.id]?.mode))")
+        copy.opensFullScreen = true
+        copy.opensSettling = 1.0 // (each still on its way in a second after it's born: its Space's join refused until then)
+        let (lines, done) = listen()
+        let three = layout(r0, [HostExtra(target: pane1, role: .pane, rect: r1), HostExtra(target: pane2, role: .pane, rect: r2)], focused: pane1.id)
+        done()
+        check("pane tiles: panes Safari opened in full screen, each in a Space of its own and still on its way in: taken in from there once settled, each a tile at its pane",
+              [main, pane1, pane2].allSatisfy { shown(three, $0.id) && e.hosts[$0.id]?.direct != nil }
+              && near(w, e, main.id, r0) && near(w, e, pane1.id, r1) && near(w, e, pane2.id, r2) && w.tiles[space]?.count == 4
+              && !lines.all.contains { $0.contains("declined after transition") || $0.contains("admission stopped") }
+              && lines.all.filter { $0.contains("settled in") && $0.contains("then taken in") }.count == 2,
+              "\(three) \(at(w, e, main.id)) \(at(w, e, pane1.id)) \(at(w, e, pane2.id)) tiles \(w.tiles[space] ?? []) direct \([main, pane1, pane2].map { e.hosts[$0.id]?.direct?.tile ?? 0 }) modes \([main, pane1, pane2].map { String(describing: e.hosts[$0.id]?.mode) }) \(lines.all.filter { $0.contains("host:") }.suffix(30))")
+        // Margin's quit with the copies unlinked (an install's: the extension reloads): their exits not taken, never
+        // waited for 3 s each, so its Safari is asked to quit soon (still quitting when the new build started, 2026-12-19).
+        copy.answersFullScreen = false
+        let t0 = w.clock
+        hostRun { await e.quitAll() }
+        check("pane tiles: Margin's quit with the copies unlinked: the exits not taken aren't waited for",
+              w.clock - t0 < 3, "\(w.clock - t0) s")
+        withExtendedLifetime(copy) {}
+    }
+}

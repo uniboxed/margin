@@ -179,6 +179,49 @@ pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
     Some(GroupLayout { reserved, spacing, base_first_x, guest_first_x })
 }
 
+/// One of a split's panes as a tile of the group (decisions/2026-12-19-split-panes-as-tiles.md): `pane` its tile's rect
+/// (its pane's frame), `p.page` the split's page, which keeps the divider where the page alone puts it, so the base's
+/// width never changes. macOS lays out only the base and the tile after it, every other tile keeping the rect it had
+/// there; the room it shares out is the layout's width less the gap once per gap between tiles (`guests` of them). So
+/// the pane's left comes from the gap after the base (`spacing`, any sign), and the right reservation gives back what
+/// the gap takes from every other gap: the pane's distance from the area's right less `spacing` per tile behind it
+/// (negative past the display's edge). Its top and bottom are the pane's own. For the page itself (`pane` = `p.page`, a
+/// page from the area's left on) it's `group`'s layout.
+///
+/// Measured in the lab (26C62, a 1400 × 900 display): three and four panes side by side, two stacked, exact to the
+/// point, the base's width unchanged throughout.
+pub fn group_pane(p: &Placement, pane: &Rect, guests: u32, base: f64) -> Option<GroupLayout> {
+    let page = group(p, guests, base)?;
+    let behind = f64::from(guests.checked_sub(1)?);
+    if !across(pane, &p.area) || pane.width < 1.0 || pane.height < 1.0 {
+        return None;
+    }
+    let edges = edges_of(&Placement { page: *pane, ..*p });
+    let at = edges.inset(&p.area);
+    let spacing = at.min_x() - page.base_first_x;
+    let right = edges.right - spacing * behind;
+    if ![spacing, right].iter().all(|v| v.is_finite())
+        || ![edges.top, edges.bottom].iter().all(|v| v.is_finite() && *v >= 0.0)
+        || at.width < 1.0
+        || at.height < 1.0
+    {
+        return None;
+    }
+    let reserved = Edges { left: page.reserved.left, right, top: edges.top, bottom: edges.bottom };
+    Some(GroupLayout { reserved, spacing, base_first_x: page.base_first_x, guest_first_x: at.max_x() })
+}
+
+/// Which of a pane's two writes goes first (`group_pane`), from the layout written now (`now`, None: none written
+/// yet, the reservation first): the reservation when that leaves the tile after the base more room in between than the
+/// gap would, else the gap. With the gap first the room is the layout's width less the new gap per tile (every tile
+/// counted, the base too: `guests` gaps); with the reservation first, the new reservation and the old gap. Never a
+/// moment's room below what either end leaves: no tile asked below its minimum on the way (WindowServer takes one out).
+pub fn group_reservation_first(now: Option<&GroupLayout>, next: &GroupLayout, guests: u32) -> bool {
+    let Some(now) = now else { return true };
+    let gaps = f64::from(guests);
+    (next.spacing - now.spacing) * gaps >= next.reserved.right - now.reserved.right
+}
+
 /// A hosted window's tile rect in Margin's Space that puts its full-screen window at the page area: `home` (Margin's
 /// own tile, the display's from its top left, the menu bar's band included) less the page's edges. Measured in the
 /// kit (2026-11-17): home 0,0 1512×982, page 248,41 1256×933 in 0,33 1512×949 → tile 248,8 1256×966. A page past the
@@ -459,6 +502,99 @@ mod tests {
         for y in [-0.1, 60.0] {
             assert!(group(&Placement { page: Rect { y, ..p.page }, ..p }, 1, 48.0).is_none(), "past the top or bottom");
         }
+    }
+
+    // The lab's split (decisions/2026-12-19-split-panes-as-tiles.md): a 1400 × 900 display at -1400, the page 260 from
+    // its left, 42 from its top, 8 from its right and bottom, a 1 pt base, five guests. Tile 1's room, as WindowServer
+    // shares it out: the layout's width less the gap per tile after the base, less the base's own width.
+    fn lab() -> Placement {
+        let area = Rect::new(-1400.0, 0.0, 1400.0, 900.0);
+        Placement { area, display: area, page: Rect::new(-1140.0, 42.0, 1132.0, 850.0) }
+    }
+    fn laid(p: &Placement, g: &GroupLayout, guests: u32) -> Rect {
+        let width = p.area.width - g.reserved.right - g.reserved.left.min(0.0);
+        let base = g.base_first_x - p.area.min_x();
+        let room = width - g.spacing * f64::from(guests) - base;
+        Rect::new(
+            g.base_first_x + g.spacing,
+            p.area.min_y() + g.reserved.top,
+            room,
+            p.area.height - g.reserved.top - g.reserved.bottom,
+        )
+    }
+
+    #[test]
+    fn a_pane_is_laid_at_its_rect_with_the_base_kept_whatever_its_place() {
+        let p = lab();
+        let w3 = ((1132.0f64 - 16.0) / 3.0).floor();
+        let panes = [
+            Rect::new(-1140.0, 42.0, w3, 850.0),
+            Rect::new(-1140.0 + w3 + 8.0, 42.0, w3, 850.0),
+            Rect::new(-1140.0 + 2.0 * (w3 + 8.0), 42.0, 1132.0 - 2.0 * (w3 + 8.0), 850.0),
+            Rect::new(-1140.0, 42.0, 1132.0, 421.0),
+            Rect::new(-1140.0, 471.0, 1132.0, 421.0),
+            Rect::new(-500.0, 42.0, 1132.0, 850.0),
+        ];
+        let page = group(&p, 5, 1.0).unwrap();
+        for pane in panes {
+            let g = group_pane(&p, &pane, 5, 1.0).unwrap();
+            assert_eq!(g.base_first_x, page.base_first_x, "the divider the page's");
+            assert_eq!(laid(&p, &g, 5), pane, "{pane:?}");
+            assert_eq!(g.guest_first_x, pane.max_x());
+        }
+        // (The middle of three panes, 372 wide at -760: the gap from the base's first point, the right reservation its
+        // 388 from the area's right less that gap for each of the four tiles behind it.)
+        let middle = group_pane(&p, &panes[1], 5, 1.0).unwrap();
+        assert_eq!(middle.spacing, -760.0 - (-1139.0));
+        assert_eq!(middle.reserved.right, (0.0 - (-388.0)) - middle.spacing * 4.0);
+    }
+
+    #[test]
+    fn the_page_as_its_own_pane_is_the_group_layout() {
+        let area = Rect::new(0.0, 34.0, 1710.0, 1073.0);
+        let past = Placement { area, display: area, page: Rect::new(437.0, 42.0, 1420.0, 1055.0) };
+        for p in [lab(), past] {
+            for guests in 1..=5 {
+                assert_eq!(group_pane(&p, &p.page, guests, 1.0), group(&p, guests, 1.0));
+            }
+        }
+    }
+
+    #[test]
+    fn a_pane_off_the_area_or_past_its_top_or_bottom_is_refused() {
+        let p = lab();
+        for pane in [
+            Rect::new(-1140.0, 41.0 - 42.0, 500.0, 850.0),
+            Rect::new(-1140.0, 42.0, 500.0, 900.0),
+            Rect::new(0.0, 42.0, 500.0, 850.0),
+            Rect::new(-1140.0, 42.0, 0.5, 850.0),
+            Rect::new(f64::NAN, 42.0, 500.0, 850.0),
+        ] {
+            assert!(group_pane(&p, &pane, 5, 1.0).is_none(), "{pane:?}");
+        }
+        assert!(group_pane(&p, &p.page, 0, 1.0).is_none());
+    }
+
+    #[test]
+    fn the_write_that_leaves_more_room_goes_first() {
+        let p = lab();
+        let full = group(&p, 5, 1.0).unwrap();
+        let right = group_pane(&p, &Rect::new(-570.0, 42.0, 562.0, 850.0), 5, 1.0).unwrap();
+        // (From the whole page to the right half: the gap grows by 569, four times over the reservation's change.)
+        assert!(group_reservation_first(None, &right, 5));
+        let first = group_reservation_first(Some(&full), &right, 5);
+        let next = |a: &GroupLayout, b: &GroupLayout, reservation: bool| {
+            let mid = if reservation {
+                GroupLayout { reserved: b.reserved, ..*a }
+            } else {
+                GroupLayout { spacing: b.spacing, ..*a }
+            };
+            laid(&p, &mid, 5).width
+        };
+        assert!(next(&full, &right, first) >= next(&full, &right, !first));
+        let back = group_reservation_first(Some(&right), &full, 5);
+        assert!(next(&right, &full, back) >= next(&right, &full, !back));
+        assert!(next(&right, &full, back) >= 562.0, "never below either end");
     }
 
     #[test]
