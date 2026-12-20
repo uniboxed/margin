@@ -12,6 +12,11 @@ That was before the cover and its lent page were on the screen, while Margin's o
   That means two frames at least since it went up, and the page lent to it has said it drew the state pushed at the
   lend (`MarginWindowController.lentDrawn`, from `drawnMark` and `drawnThrough`).
 - It is let go after 0.3 s at most, and is called off if the cover or the holds go first.
+- Without a freeze under it (an app reopened under the cover, a member's close), the same white showed for two frames:
+  the page was lent to the cover in the same moment the cover was ordered in, so Margin's window was seen with no page
+  in it before the cover's first frame (Calendar, 02:48:34 and 02:50:35). The page is now lent only once the cover has
+  been up for two frames (`MarginWindows.lendWhenUp`). Until then the cover shows its picture, and a freeze under it
+  waits for the lend as well.
 
 ## A member's close showed ~1.6 s of the Desktop
 

@@ -3556,6 +3556,8 @@ final class MarginWindows {
         guard screenCoverPanel.isUp, let up = screenCoverPanel.upAt else { return true }
         let since = CACurrentMediaTime() - up
         guard since >= ScreenCover.drawnMin else { return false }
+        // (Its page still to be lent (`lendWhenUp`): not yet, `coverDrawnMax` at most.)
+        if lendTimer != nil { return since >= MarginWindows.coverDrawnMax }
         guard let drawn = controllers.first(where: { $0.pageLent })?.lentDrawn else { return true }
         return drawn() || since >= MarginWindows.coverDrawnMax
     }
@@ -3585,14 +3587,39 @@ final class MarginWindows {
         }
         guard screenCoverPanel.show(over: c.window, under: under, hosted: hosted, say: { Diagnostics.note("Margin's window \(c.id): \($0)") }) else { return false }
         if !under.isEmpty { Diagnostics.note("Margin's window \(c.id): screen cover: its hosted page's picture under it") }
-        // Its page lent to the cover, live, over the picture; given back as the cover goes, whatever lets it go.
+        lendWhenUp(c)
+        return true
+    }
+    // Its page lent to the cover, live, over the picture, once the cover is on the screen (`ScreenCover.drawnMin` since
+    // it went up); given back as the cover goes, whatever lets it go. Lent at once, Margin's window was seen with no page
+    // in it, the whole screen white for two frames, before the cover's first frame (Calendar's first open, the real Mac
+    // 2026-12-20 02:48:34). Nothing if the cover went (or went up again) meanwhile.
+    private var lendTimer: Timer?
+    private func lendWhenUp(_ c: MarginWindowController) {
+        lendTimer?.invalidate()
+        lendTimer = nil
+        let show = screenCoverPanel.shows
+        if tryLend(c, show: show) { return }
+        lendTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { [weak self, weak c] t in
+            MainActor.assumeIsolated {
+                guard let self, let c, !self.tryLend(c, show: show) else {
+                    t.invalidate()
+                    if self?.lendTimer === t { self?.lendTimer = nil }
+                    return
+                }
+            }
+        }
+    }
+    // Lent, or nothing more to do (the cover gone or up again since): true; still too soon: false.
+    private func tryLend(_ c: MarginWindowController, show: Int) -> Bool {
+        guard screenCoverPanel.isUp, screenCoverPanel.shows == show, let up = screenCoverPanel.upAt else { return true }
+        guard CACurrentMediaTime() - up >= ScreenCover.drawnMin else { return false }
         if !controllers.contains(where: { $0.pageLent }), let view = screenCoverPanel.view, let frame = screenCoverPanel.frame,
            c.lendPage(to: view, frame: frame) {
             screenCoverPanel.willHide = { [weak c] in c?.pageBack("the screen's cover let go") }
         }
         return true
     }
-
 
     func keptActiveChanged(_ pids: Set<pid_t>) {
         guard pids != keptActive else { return }
