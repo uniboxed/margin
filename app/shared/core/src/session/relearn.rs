@@ -10,8 +10,15 @@
 //! - Only a window whose id the copy no longer has is looked for. It's the window whose tabs hold the most of the pages
 //!   Margin shows in it (its items' addresses, the card's page), and only if no other window holds as many, it holds
 //!   one at least, and no other of Margin's windows is found there too. Blank pages tell nothing.
-//! - Found: its new id kept (and as one Margin made, `made`), said. Not found: left as it was, said; never guessed.
-//!   (A window holding only a blank page is one: its next show is refused as before, and Margin's next start finds it.)
+//! - By elimination, when its pages can't tell (`by_elimination`): the one stale window of Margin's left unmatched is the
+//!   one window of the copy's left unclaimed, only when every window the copy lists is one of Margin's (as many as
+//!   Margin has of that profile, fewer than the copy's cap) and the engine still hosts that role's window (so it's
+//!   still among them). Each of the copy's windows is then one of Margin's, so that last one can be no other's: never a
+//!   guess. (The real screen, 2026-12-20: a split's main window, its page gone to another while the copy started
+//!   again, found by no page; its id kept stale, every visit from it dropped (visits.rs: not a window of Margin's), so
+//!   its items' addresses never caught up and it was never found again, each new tab refused for hours.)
+//! - Found: its new id kept (and as one Margin made, `made`), said. Not found: left as it was, said, and kept as lost
+//!   (`window_lost`): a show refused there makes the profile a new main window (requests.rs `show_web`).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,6 +33,10 @@ use crate::hosted_browser::Role;
 
 /// How many renames are kept (`window_renames`).
 const RENAMES_KEPT: usize = 32;
+
+/// How many windows a copy lists at most (extension/background/hosted.ts `WINDOWS_LISTED`): a list as long may have
+/// left some out, so it's never taken as every window.
+const WINDOWS_LISTED: usize = 50;
 
 /// Whether a copy's error says the window asked for isn't one its browser has (Safari's words, Chrome's).
 pub(crate) fn window_not_found(error: &str) -> bool {
@@ -62,6 +73,24 @@ pub(crate) fn match_windows(
     }
     picks.retain(|_, id| seen.get(id) == Some(&1));
     picks
+}
+
+/// The last of Margin's stale windows matched by elimination (the module's rule), after `match_windows`: `wants`' one
+/// role left unmatched, when it's one of `allowed` (the copy's list whole, its window still hosted), to `windows`' one
+/// window left unclaimed. None: more or fewer than one of either left.
+pub(crate) fn by_elimination(
+    wants: &[(Role, BTreeSet<String>)],
+    windows: &[(i64, BTreeSet<String>)],
+    picks: &BTreeMap<Role, i64>,
+    allowed: &BTreeSet<Role>,
+) -> Option<(Role, i64)> {
+    let roles: Vec<Role> = wants.iter().map(|(r, _)| *r).filter(|r| !picks.contains_key(r)).collect();
+    let claimed: BTreeSet<i64> = picks.values().copied().collect();
+    let left: Vec<i64> = windows.iter().map(|(id, _)| *id).filter(|id| !claimed.contains(id)).collect();
+    match (roles.as_slice(), left.as_slice()) {
+        ([role], [id]) if allowed.contains(role) => Some((*role, *id)),
+        _ => None,
+    }
 }
 
 /// An address as compared: its fragment and last slash left out (`route::plain`), blank pages none.
@@ -102,6 +131,7 @@ impl Core {
                     .collect()
             })
             .unwrap_or_default();
+        let listed_n = listed.len();
         let live: BTreeSet<i64> = listed.iter().map(|(id, _)| *id).collect();
         let stale: Vec<(Role, i64)> = stored.iter().filter(|(_, id)| !live.contains(id)).copied().collect();
         if stale.is_empty() {
@@ -129,7 +159,23 @@ impl Core {
                 (*role, pages)
             })
             .collect();
-        let picks = match_windows(&wants, &free);
+        let mut picks = match_windows(&wants, &free);
+        // (Every window the copy lists one of Margin's: as many as Margin has of the profile, the copy's cap not reached.)
+        let items_of_p = self.read(|s| s.item_windows.values().filter(|(q, _)| q == p).count());
+        let whole = listed_n < WINDOWS_LISTED && listed_n == stored.len() + items_of_p;
+        let allowed: BTreeSet<Role> = if whole {
+            stale
+                .iter()
+                .map(|(r, _)| *r)
+                .filter(|r| self.ports.is_hosted(&HostTarget::Safari(p.to_string(), *r).id()))
+                .collect()
+        } else {
+            BTreeSet::new()
+        };
+        let eliminated = by_elimination(&wants, &free, &picks, &allowed);
+        if let Some((role, id)) = eliminated {
+            picks.insert(role, id);
+        }
         let mut moved = BTreeMap::new();
         for (role, old) in &stale {
             let name = role_name(*role);
@@ -137,16 +183,23 @@ impl Core {
                 self.note(format!(
                     "Safari window of {p}'s {name}: its id {old} gone (its copy started again), not found among its copy's windows: left as it was"
                 ));
+                self.windows_lost.borrow_mut().insert((p.to_string(), *old));
                 continue;
             };
+            self.windows_lost.borrow_mut().remove(&(p.to_string(), *old));
             self.edit(Field::SafariWindows, |s| s.safari_windows.insert((p.to_string(), *role), new));
             self.edit(Field::Made, |s| {
                 if s.made.remove(old) {
                     s.made.insert(new);
                 }
             });
+            let how = if eliminated == Some((*role, new)) {
+                "by elimination (every other window of its copy's Margin's)"
+            } else {
+                "by its pages"
+            };
             self.note(format!(
-                "Safari window of {p}'s {name}: its id {old} gone (its copy started again), found again as {new} by its pages"
+                "Safari window of {p}'s {name}: its id {old} gone (its copy started again), found again as {new} {how}"
             ));
             moved.insert(*old, new);
             let mut renames = self.window_renames.borrow_mut();
@@ -160,6 +213,11 @@ impl Core {
             }
         }
         moved
+    }
+
+    /// Whether profile `p`'s window `window` went stale and wasn't found again by its copy's last list (`relearn_safari_windows`).
+    pub(crate) fn window_lost(&self, p: &str, window: i64) -> bool {
+        self.windows_lost.borrow().contains(&(p.to_string(), window))
     }
 
     /// The id a Safari window of profile `p` has now, for one a request was made with (`window`): the same when it

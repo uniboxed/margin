@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use super::relearn::{match_windows, window_not_found};
+use super::relearn::{by_elimination, match_windows, window_not_found};
 use super::requests_tests::{item, kinds, pump, usual};
 use super::*;
 
@@ -345,4 +345,185 @@ fn a_page_still_loading_or_the_same_page_is_never_taken_and_a_copy_without_hostt
     });
     assert!(s.done().iter().any(|l| l.starts_with("Safari tabs of p: not tagged again by its copy")), "{:?}", s.done());
     assert!(s.core().read(|x| x.safari_tabs.is_empty()));
+}
+
+#[test]
+fn the_last_stale_window_is_the_last_window_left_only_when_both_are_one_and_its_role_may_be() {
+    let wants = vec![(Role::Main, urls(&["https://google.example"])), (Role::Pane(1), urls(&["https://c"]))];
+    let windows = vec![(505, urls(&["https://about.google.example"])), (508, urls(&["https://c"]))];
+    let picks = match_windows(&wants, &windows);
+    assert_eq!(picks.get(&Role::Main), None, "its page gone to another: not by its pages");
+    let all: BTreeSet<Role> = [Role::Main, Role::Pane(1)].into();
+    assert_eq!(by_elimination(&wants, &windows, &picks, &all), Some((Role::Main, 505)));
+    // Its role not allowed (the copy's list not whole, or its window not hosted): none.
+    assert_eq!(by_elimination(&wants, &windows, &picks, &BTreeSet::new()), None);
+    // Two windows left, or two roles: none.
+    let more = [windows.clone(), vec![(600, urls(&["https://x"]))]].concat();
+    assert_eq!(by_elimination(&wants, &more, &picks, &all), None);
+    let two = vec![(Role::Main, urls(&["https://g"])), (Role::Pane(2), urls(&["https://h"]))];
+    assert_eq!(by_elimination(&two, &windows, &BTreeMap::new(), &all), None);
+}
+
+/// Profile `p`'s split as the real screen had it (2026-12-20): its main window (90) showing `a`, whose page went to
+/// another while its copy started again, and pane1 (92) showing `b`; both hosted by the engine.
+fn split_whose_main_page_moved(s: &Session, world: &World, lib: &TestLibrary) {
+    two_windows(s, world, lib);
+    world.hosted.borrow_mut().extend(["safari:p".to_string(), "safari:p#pane1".to_string()]);
+}
+
+fn moved_page_listed(extra: bool) -> impl FnMut(&Command) -> Option<Value> {
+    move |c| match c {
+        Command::Ask { kind, .. } if kind == "hostWindows" => {
+            let mut windows = vec![
+                json!({ "windowId": 505, "urls": ["https://about.google.example/"] }),
+                json!({ "windowId": 508, "urls": ["https://b.example"] }),
+            ];
+            if extra {
+                windows.push(json!({ "windowId": 600, "urls": ["https://someone-elses.example/"] }));
+            }
+            Some(json!({ "result": { "windows": windows } }))
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn a_main_window_whose_page_moved_is_found_by_elimination_when_every_window_of_its_copy_is_margins() {
+    let (s, world, lib) = session();
+    split_whose_main_page_moved(&s, &world, &lib);
+    let mut listed = moved_page_listed(false);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| listed(c).unwrap_or_else(|| usual(c)));
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&505)), "{:?}", s.done());
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Pane(1))) == Some(&508)));
+    assert_eq!(s.core().window_now("p", 90), 505);
+    assert!(!s.core().window_lost("p", 90));
+    assert!(
+        s.done().iter().any(|l| l
+            == "Safari window of p's main: its id 90 gone (its copy started again), found again as 505 by elimination (every other window of its copy's Margin's)"),
+        "{:?}",
+        s.done()
+    );
+}
+
+#[test]
+fn a_main_window_whose_page_moved_is_never_guessed_beside_another_window_or_one_the_engine_lost() {
+    // A window of the copy's that isn't Margin's: which is main's can't be told.
+    let (s, world, lib) = session();
+    split_whose_main_page_moved(&s, &world, &lib);
+    let mut listed = moved_page_listed(true);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| listed(c).unwrap_or_else(|| usual(c)));
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&90)));
+    assert!(s.core().window_lost("p", 90), "kept as lost");
+    // The engine no longer hosting main's window (closed meanwhile): the window left may be another's.
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    world.hosted.borrow_mut().push("safari:p#pane1".to_string());
+    let mut listed = moved_page_listed(false);
+    let out = s.input(&json!({ "type": "linked", "profile": "p", "browser": "safari" }));
+    pump(&s, &world, out, &mut |c| listed(c).unwrap_or_else(|| usual(c)));
+    assert!(s.core().read(|x| x.safari_windows.get(&("p".into(), Role::Main)) == Some(&90)), "{:?}", s.done());
+}
+
+/// The engine keeps the copy's id it was told of each window; asked by one from before its copy started again, the
+/// copy is asked by the one it has now (the real screen, 2026-12-20: a pane's front asked by 266, three renames old).
+#[test]
+fn the_engines_asks_by_a_windows_old_id_go_to_its_id_now() {
+    let (s, world, lib) = session();
+    two_windows(&s, &world, &lib);
+    s.core().window_renames.borrow_mut().insert(("p".into(), 92), 374);
+    s.core().window_renames.borrow_mut().insert(("p".into(), 374), 483);
+    let mut asked: Vec<(String, Value)> = Vec::new();
+    for (n, flow) in [(5, "safariFocus"), (6, "safariFullScreen"), (7, "closeWindow"), (8, "safariPageLayout")] {
+        let out = s.input(
+            &json!({ "type": "call", "id": n, "flow": flow, "args": { "profile": "p", "windowId": 92, "on": false } }),
+        );
+        pump(&s, &world, out, &mut |c| {
+            if let Command::Ask { kind, payload, .. } = c {
+                asked.push((kind.clone(), payload.get("windowId").cloned().unwrap_or_default()));
+            }
+            usual(c)
+        });
+    }
+    assert_eq!(
+        asked.iter().map(|(k, w)| format!("{k} {w}")).collect::<Vec<_>>(),
+        ["hostFocusWindow 483", "setWindowState 483", "closeWindow 483", "hostPageLayout 483"]
+    );
+    assert!(s.done().iter().any(|l| l == "Safari window 483 brought in front by its copy: done"), "{:?}", s.done());
+    assert!(
+        s.done().iter().any(|l| l == "Safari window 92 of p: asked by its id from before its copy started again: 483"),
+        "{:?}",
+        s.done()
+    );
+}
+
+/// Its main window's id gone and not found again (another window of the copy's beside it): a new tab's show there is
+/// refused, so the main window is given up as a closed one and a new one made for it, the tab shown there; never left
+/// with nothing shown (the real screen, 2026-12-20: every new tab refused for hours, `Window not found`).
+#[test]
+fn a_show_refused_in_a_main_window_lost_for_good_makes_a_new_one_and_shows_its_tab_there() {
+    let (s, world, lib) = session();
+    split_whose_main_page_moved(&s, &world, &lib);
+    let mut listed = moved_page_listed(true);
+    let mut shows: Vec<Value> = Vec::new();
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a", "windowId": 1 } }));
+    let seen = pump(&s, &world, out, &mut |c| {
+        if let Some(v) = listed(c) {
+            return v;
+        }
+        match c {
+            Command::Ask { kind, payload, .. } if kind == "hostShow" => {
+                let w = payload.get("windowId").cloned().unwrap_or_default();
+                shows.push(w.clone());
+                if w == json!(700) {
+                    json!({ "result": { "tabId": 7, "created": true } })
+                } else {
+                    json!({ "error": "Invalid call to tabs.create(). Window not found." })
+                }
+            }
+            Command::Engine { op, args } if op == "close" => {
+                let host = args["host"].as_str().unwrap_or("").to_string();
+                world.hosted.borrow_mut().retain(|h| *h != host);
+                json!({})
+            }
+            // (The engine's open of a host it doesn't have asks for its window: `requestWindow`, made as 700.)
+            Command::Engine { op, args } if op == "open" && args["target"]["kind"] == json!("safari") => {
+                super::set(&s, json!({ "safariWindows": { "put": [["p", "main", 700]] } }));
+                world.hosted.borrow_mut().push("safari:p".into());
+                usual(c)
+            }
+            c => usual(c),
+        }
+    });
+    let k = kinds(&seen);
+    assert_eq!(shows, [json!(90), json!(700)], "{k:?}");
+    let at = |name: &str| k.iter().position(|x| x == name);
+    assert!(at("engine close") < k.iter().rposition(|x| x == "engine open"), "closed, then made again: {k:?}");
+    assert_eq!(s.core().read(|x| x.safari_tabs.get("a").copied()), Some(7), "shown");
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a"));
+    assert!(
+        s.done().iter().any(|l| l
+            == "Safari window of p's main: its id 90 gone and not found again among its copy's windows: given up, a new one made for a"),
+        "{:?}",
+        s.done()
+    );
+    assert!(!s.core().window_lost("p", 90));
+}
+
+/// The same refusal while the copy still answers nothing of its windows: nothing known lost, nothing made again.
+#[test]
+fn a_show_refused_with_its_copys_windows_unknown_makes_no_window() {
+    let (s, world, lib) = session();
+    split_whose_main_page_moved(&s, &world, &lib);
+    let out = s.input(&json!({ "type": "library", "request": { "type": "activateTab", "item": "a", "windowId": 1 } }));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Ask { kind, .. } if kind == "hostWindows" => json!({ "error": "no answer" }),
+        Command::Ask { kind, .. } if kind == "hostShow" => {
+            json!({ "error": "Invalid call to tabs.create(). Window not found." })
+        }
+        c => usual(c),
+    });
+    assert!(!kinds(&seen).contains(&"engine close".to_string()), "{:?}", kinds(&seen));
+    assert!(s.done().iter().any(|l| l.starts_with("a: its tab wasn't shown (Invalid call")), "{:?}", s.done());
 }

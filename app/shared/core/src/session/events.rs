@@ -60,7 +60,7 @@ impl Core {
     /// A host gone: a profile's main window's pane windows go with it (docs/PEEK-SPLIT.md §4); it's out of every layout
     /// (a layout whose main went is gone with it); its items have no page; a profile's window by that id forgotten, its
     /// copy's loading with it for a main one; the preview card told; the loading drawn again.
-    fn host_gone(&self, host: &str) {
+    pub(crate) fn host_gone(&self, host: &str) {
         let panes: Vec<(String, Role)> = self.read(|s| {
             s.safari_windows
                 .keys()

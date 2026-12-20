@@ -615,10 +615,25 @@ impl Core {
         self.item_url(&item).filter(|u| u.to_lowercase().starts_with("http"))
     }
 
+    /// The id the engine asks a profile's window by (its copy's, as it was when the engine was told it), as its copy has it
+    /// now (`window_now`): Safari gives every window a new id when the copy's background starts again (relearn.rs), and
+    /// the engine keeps the one it was told, so its asks by the old one were refused (`Window not found`: the real
+    /// screen, 2026-12-20, a pane's front asked by an id three renames old). Said when it's another.
+    fn id_now(&self, p: &str, window_id: i64) -> i64 {
+        let now = self.window_now(p, window_id);
+        if now != window_id {
+            self.note(format!(
+                "Safari window {window_id} of {p}: asked by its id from before its copy started again: {now}"
+            ));
+        }
+        now
+    }
+
     /// A window a profile's copy made for Margin, closed by that copy (by the copy's id). True: the copy asked Safari,
     /// and its own list confirms it's gone.
     pub(crate) async fn close_window(&self, profile: Option<&str>, window_id: i64) -> bool {
         let p = self.resolve(profile);
+        let window_id = self.id_now(&p, window_id);
         self.edit(Field::SafariWindows, |s| s.safari_windows.retain(|(k, _), id| !(k == &p && *id == window_id)));
         let answer = self.ask_held(&p, "closeWindow", object(json!({ "windowId": window_id })), || true).await;
         let called = answer.result.as_ref().is_some_and(|r| WindowCallAnswer::from_result(r).called());
@@ -642,6 +657,7 @@ impl Core {
     /// 2026-12-10); it still ends on the link's evidence and at Margin's quit (`ask_held`). Out of it, as before.
     pub(crate) async fn safari_full_screen(&self, profile: Option<&str>, window_id: i64, on: bool) -> bool {
         let p = self.resolve(profile);
+        let window_id = self.id_now(&p, window_id);
         let request = Ask::SetWindowState {
             window_id,
             state: if on { State::Fullscreen } else { State::Normal },
@@ -670,6 +686,7 @@ impl Core {
     /// A Safari window Margin hosts brought in front of its app's others by its copy (`hostFocusWindow`). True: done.
     pub(crate) async fn safari_focus(&self, profile: Option<&str>, window_id: i64) -> bool {
         let p = self.resolve(profile);
+        let window_id = self.id_now(&p, window_id);
         let not_after = (self.ports.wall() + 2.0) * 1000.0;
         let answer = self
             .ask_held(&p, "hostFocusWindow", object(json!({ "windowId": window_id, "notAfter": not_after })), || {
@@ -694,6 +711,8 @@ impl Core {
         within: f64,
     ) -> Value {
         let p = self.resolve(profile);
+        // (Asked as often as a drag lays a tile out: its id as its copy has it now, unsaid.)
+        let window_id = self.window_now(&p, window_id);
         let not_after = (self.ports.wall() + within.max(0.0)) * 1000.0;
         let payload = object(json!({ "windowId": window_id, "whole": whole, "below": below, "notAfter": not_after }));
         let answer = self.ask_held(&p, "hostPageLayout", payload, || self.link_wanted(&p)).await;

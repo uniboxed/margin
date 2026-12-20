@@ -731,53 +731,90 @@ impl Core {
                 return Go::Stop;
             }
         }
-        let Some(window_id) = self.safari_window(p, Role::Main) else {
-            self.note(format!("{item}: no {browser} window of its profile"));
-            let_go();
-            return Go::Stop;
-        };
         let url = if address.is_empty() { "about:blank" } else { address };
         let pinned = self.pinned_or_favorite(item);
-        let payload = object(json!({ "windowId": window_id, "itemId": item, "url": url, "pinned": pinned }));
-        // (A tab switch alone: its loader from the ask too, the page's switch grace keeping a quick one unseen.)
-        if !comes {
-            self.showing_quiet(w, Some(&label), app, pace, &quiet);
-        }
-        // (A pick holding the screen: its tab shown before the windows move, or its loader once it's slow: screen.rs.)
-        let result = match self
-            .tab_under_hold(w, &label, &quiet, self.ask_show(w, item, p, payload, &label, pace))
-            .await
-        {
-            Asked::Tab(result) => result,
-            Asked::Not => {
+        // (Its window made again once at most: its old one's id gone and not found again, below.)
+        let mut remade = false;
+        let (window_id, result) = loop {
+            let Some(window_id) = self.safari_window(p, Role::Main) else {
+                self.note(format!("{item}: no {browser} window of its profile"));
                 let_go();
                 return Go::Stop;
+            };
+            let payload = object(json!({ "windowId": window_id, "itemId": item, "url": url, "pinned": pinned }));
+            // (A tab switch alone: its loader from the ask too, the page's switch grace keeping a quick one unseen.)
+            if !comes && !remade {
+                self.showing_quiet(w, Some(&label), app, pace, &quiet);
             }
-            Asked::Moved(result) => {
-                let_go();
-                // (Its tab in front in its window, but another window's show took the engine while it waited: the later
-                // pick keeps it. This window keeps the item as its card, as when another window hosts.)
-                self.set_open(item, Some(OpenItem { host: id.to_string(), profile: Some(p.to_string()) }));
-                if let Some(tab) = swift_int(result.get("tabId")) {
-                    self.set_safari_tab(item, Some(tab));
+            // (A pick holding the screen: its tab shown before the windows move, or its loader once it's slow: screen.rs.)
+            match self.tab_under_hold(w, &label, &quiet, self.ask_show(w, item, p, payload, &label, pace)).await {
+                Asked::Tab(result) => break (window_id, result),
+                Asked::Not => {
+                    // (Its window's id gone with its copy's background and not found again among its copy's windows
+                    // (relearn.rs): every show there would be refused, nothing shown for good. Its profile's main window
+                    // given up as a closed one is (events.rs `host_gone`) and a new one made for this show, once.)
+                    if !remade
+                        && self.window_lost(p, window_id)
+                        && self.safari_window(p, Role::Main) == Some(window_id)
+                        && self.show_overtaken(w, item).is_none()
+                    {
+                        remade = true;
+                        if self.main_window_again(p, window_id, &target, w, item).await {
+                            continue;
+                        }
+                    }
+                    let_go();
+                    return Go::Stop;
                 }
-                self.show_elsewhere(item, w, None);
-                self.note(format!(
-                    "{item}: its tab in front in {browser} window {window_id}, another Margin window hosting since: its card here"
-                ));
-                return Go::Stop;
+                Asked::Moved(result) => {
+                    let_go();
+                    // (Its tab in front in its window, but another window's show took the engine while it waited: the
+                    // later pick keeps it. This window keeps the item as its card, as when another window hosts.)
+                    self.set_open(item, Some(OpenItem { host: id.to_string(), profile: Some(p.to_string()) }));
+                    if let Some(tab) = swift_int(result.get("tabId")) {
+                        self.set_safari_tab(item, Some(tab));
+                    }
+                    self.show_elsewhere(item, w, None);
+                    self.note(format!(
+                        "{item}: its tab in front in {browser} window {window_id}, another Margin window hosting since: its card here"
+                    ));
+                    return Go::Stop;
+                }
             }
         };
         self.set_open(item, Some(OpenItem { host: id.to_string(), profile: Some(p.to_string()) }));
         if let Some(tab) = swift_int(result.get("tabId")) {
             self.set_safari_tab(item, Some(tab));
         }
-        if comes && there && !self.host(&target, w, item).await {
+        if comes && there && !remade && !self.host(&target, w, item).await {
             let_go();
             return Go::Stop;
         }
         self.note(format!("{item}: shown in {browser} window {window_id}"));
         Go::On
+    }
+
+    /// Profile `p`'s main window made again for `item`'s show in `w`: its old one's id (`old`) gone with its copy's
+    /// background and not found again among its copy's windows (relearn.rs `window_lost`), so no show there can ever be
+    /// answered. The old one given up as a closed one is: the engine's close (out of sight, its copy asked to close it,
+    /// which can't by that id: kept to be closed later, HostEngine `leftSafariWindows`), its items with no page, its
+    /// split's panes let go (events.rs `host_gone`). Then hosted again, which asks its copy for a new window (`newWindow`,
+    /// at the item's address: `request_window`). True: a main window of `p`'s is hosted again, by another id.
+    async fn main_window_again(&self, p: &str, old: i64, target: &HostTarget, w: i64, item: &str) -> bool {
+        let host = target.id();
+        self.note(format!(
+            "Safari window of {p}'s main: its id {old} gone and not found again among its copy's windows: given up, a new one made for {item}"
+        ));
+        self.windows_lost.borrow_mut().remove(&(p.to_string(), old));
+        if self.ports.is_hosted(&host) {
+            self.engine("close", json!({ "host": host })).await;
+        }
+        // (As the engine's word of its close would: said or not, it's gone for Margin now.)
+        self.host_gone(&host);
+        if self.show_overtaken(w, item).is_some() || !self.host(target, w, item).await {
+            return false;
+        }
+        self.safari_window(p, Role::Main).is_some_and(|n| n != old)
     }
 
     /// A web item's show in a window of its own (a browser with a window per item, `Options::item_windows`): its window
