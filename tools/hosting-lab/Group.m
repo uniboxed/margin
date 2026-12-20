@@ -1003,7 +1003,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
          NSStringFromRect(area).UTF8String, desk);
   // Match the signed host's base during live resize. Preserve the
   // original geometry for the independent recovery and exit controls.
-  const CGFloat baseWidth = getenv("MARGIN_LAB_DRAG") ? 1 : 48;
+  // (MARGIN_LAB_BASE1: Margin's own base width, 1, for --group-side's split.)
+  const CGFloat baseWidth = getenv("MARGIN_LAB_DRAG") || getenv("MARGIN_LAB_BASE1") ? 1 : 48;
   int step = 0;
   NSMutableArray<NSTask *> *tasks = [NSMutableArray array];
   NSMutableArray<NSString *> *ch = [NSMutableArray array];
@@ -1038,7 +1039,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
   NSWindow *host = window(s);
   [shells addObject:host];
   host.minFullScreenContentSize = NSMakeSize(baseWidth, 32);
-  if (!getenv("MARGIN_LAB_DRAG"))
+  // (--group-side with MARGIN_LAB_SIDE_FLEX: no upper bound, as Margin's own window has none: MarginWindow.swift.)
+  if (!getenv("MARGIN_LAB_DRAG") && !getenv("MARGIN_LAB_SIDE_FLEX"))
     host.maxFullScreenContentSize = NSMakeSize(baseWidth, 900);
 #define SAFE (safe(before, key, ident))
 #define GUARD(cond)                                                                                          \
@@ -1257,7 +1259,7 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
     // each step read back from the window server: the first guest's tile sized by SLSTileSpaceMoveSpacersForSize, a
     // positive gap, and the divider call with other spacer arguments. Then the group's own layout is put back and
     // checked before the run goes on as --group does, to its verified removal.
-    if (getenv("MARGIN_LAB_SIDE")) {
+    if (getenv("MARGIN_LAB_SIDE") && !getenv("MARGIN_LAB_SPLIT")) {
       NSArray *order = readTiles(dst);
       GUARD(order.count == 6);
       __block unsigned w1 = 0, w2 = 0, w3 = 0, w4 = 0, w5 = 0;
@@ -1273,6 +1275,8 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       CGRect expected = CGRectMake(area.origin.x + 260, area.origin.y + top, 1132, 892 - top);
       void (^report)(const char *) = ^(const char *label) {
         NSMutableString *line = [NSMutableString stringWithFormat:@"side %s: tiles %lu;", label, (unsigned long)readTiles(dst).count];
+        CGRect hb = CGRectNull;
+        [line appendFormat:@" base %@%@", bounds(cid, shell, &hb) ? @"?" : NSStringFromRect(hb), [readTiles(dst) containsObject:order[0]] ? @"" : @" (out)"];
         for (int k = 1; k < 6; k++) {
           CGRect r = CGRectNull;
           int e = bounds(cid, win(k), &r);
@@ -1326,6 +1330,123 @@ static int probe(TestDisplay *d, NSDictionary *before, NSString *name) {
       report("5 restored");
       dump("5");
       printf("side kept all tiles %d, restored %d\n", kept, restored);
+      GUARD(restored && SAFE && current(key) == dst && readTiles(dst).count == 6);
+    }
+    // --group-side with MARGIN_LAB_SPLIT: a split's two panes as two full-screen tiles side by side, with the group's
+    // own layout only. macOS lays out the base and the tile after it (index 1); every other tile keeps the frame it had
+    // when it was last there. So pane B is laid out at the right half from index 1, then pane A is moved to index 1 and
+    // laid out at the left half, B kept where it was. Read back from the window server at each step, with five hit
+    // points on each pane, again after 2 s, then each pane put back on the whole page (B first, then A).
+    if (getenv("MARGIN_LAB_SPLIT")) {
+      NSArray *order = readTiles(dst);
+      GUARD(order.count == 6);
+      int ia = -1, ib = -1;
+      for (int i = 0; i < 5; i++) {
+        if (ts[i].unsignedLongLongValue == [order[1] unsignedLongLongValue]) ia = i;
+        if (ts[i].unsignedLongLongValue == [order[2] unsignedLongLongValue]) ib = i;
+      }
+      GUARD(ia >= 0 && ib >= 0);
+      Sid ta = ts[ia].unsignedLongLongValue, tb = ts[ib].unsignedLongLongValue;
+      unsigned wa = ids[ia].unsignedIntValue, wb = ids[ib].unsignedIntValue;
+      pid_t pa = tasks[ia].processIdentifier, pb = tasks[ib].processIdentifier;
+      const CGFloat x0 = area.origin.x + 260, width = 1400 - 260 - 8, gapW = 8, half = floor((width - gapW) / 2);
+      CGRect full = CGRectMake(x0, area.origin.y + top, width, 900 - top - 8);
+      CGRect left = CGRectMake(x0, full.origin.y, half, full.size.height);
+      CGRect right = CGRectMake(x0 + half + gapW, full.origin.y, width - half - gapW, full.size.height);
+      BOOL (^layoutFor)(CGRect, MarginGroupLayout *) = ^BOOL(CGRect r, MarginGroupLayout *out) {
+        MarginRect display = {area.origin.x, area.origin.y, area.size.width, area.size.height};
+        MarginRect page = {r.origin.x, r.origin.y, r.size.width, r.size.height};
+        MarginPlacement placement = {page, display, display};
+        return margin_layout_group(&placement, 5, baseWidth, out);
+      };
+      void (^lay)(Sid, CGRect) = ^(Sid tile, CGRect r) {
+        MarginGroupLayout l;
+        if (!layoutFor(r, &l)) { printf("split: no layout for %s\n", NSStringFromRect(r).UTF8String); return; }
+        // (MARGIN_LAB_SHIFT: a pane right of the page's left laid out from the page's own layout, its left edge given by
+        // a wider gap after the base, so the base keeps its width. Fails: the gap counts once per tile (n − 1), so the
+        // two tiles' room goes below their minimums and macOS takes tiles out, the base among them: 6 tiles to 3.)
+        if (getenv("MARGIN_LAB_SHIFT") && r.origin.x > x0) {
+          CGRect from = CGRectMake(x0, r.origin.y, CGRectGetMaxX(r) - x0, r.size.height);
+          MarginGroupLayout f;
+          if (layoutFor(from, &f)) { f.spacing += r.origin.x - x0; l = f; }
+        }
+        if (![readTiles(dst)[1] isEqual:@(tile)]) moveTile(cid, tile, dst, 1);
+        gap(cid, dst, CGSizeMake(l.spacing, 0));
+        apply(l, NO);
+        position(l, NO);
+      };
+      void (^show)(const char *, CGRect, CGRect) = ^(const char *label, CGRect ra, CGRect rb) {
+        CGRect a = CGRectNull, b = CGRectNull, hb = CGRectNull;
+        bounds(cid, wa, &a); bounds(cid, wb, &b); bounds(cid, shell, &hb);
+        NSArray *now = readTiles(dst);
+        NSMutableString *others = [NSMutableString string];
+        for (int i = 0; i < 5; i++) if (i != ia && i != ib) {
+          CGRect o = CGRectNull; bounds(cid, ids[i].unsignedIntValue, &o);
+          [others appendFormat:@" g%d %@", i, NSStringFromRect(o)];
+        }
+        printf("split %s: tiles %lu, A at index %lu, B at index %lu; base %s A %s B %s | A hits %d, B hits %d,"
+               " A matches %d, B matches %d |%s\n", label, (unsigned long)now.count,
+               (unsigned long)[now indexOfObject:@(ta)], (unsigned long)[now indexOfObject:@(tb)],
+               NSStringFromRect(hb).UTF8String, NSStringFromRect(a).UTF8String, NSStringFromRect(b).UTF8String,
+               hits(wa, ra), hits(wb, rb), CGRectEqualToRect(a, ra), CGRectEqualToRect(b, rb), others.UTF8String);
+      };
+      show("start", left, right);
+      lay(tb, right);
+      tick(.6);
+      show("1 B laid out at the right half from index 1", left, right);
+      GUARD(SAFE && readTiles(dst).count == 6);
+      lay(ta, left);
+      tick(.6);
+      show("2 A laid out at the left half from index 1", left, right);
+      GUARD(SAFE && readTiles(dst).count == 6);
+      selectGuest(pb);
+      tick(.5);
+      show("3 B's app in front", left, right);
+      selectGuest(pa);
+      tick(.5);
+      show("4 A's app in front", left, right);
+      tick(2);
+      show("5 after 2 s", left, right);
+      // The divider between them dragged 120 pt left: A's edge live (A at index 1), B's after (B to index 1 and back).
+      CGRect left2 = left, right2 = right;
+      left2.size.width -= 120; right2.origin.x -= 120; right2.size.width += 120;
+      double t0 = now();
+      lay(ta, left2);
+      BOOL aMoved = waitFor(.5, ^BOOL { CGRect a; return !bounds(cid, wa, &a) && CGRectEqualToRect(a, left2); });
+      printf("split 6 A's edge moved %d in %.1f ms\n", aMoved, (now() - t0) * 1000);
+      show("6 A narrower, B as it was", left2, right);
+      t0 = now();
+      lay(tb, right2);
+      lay(ta, left2);
+      BOOL bMoved = waitFor(.5, ^BOOL { CGRect a, b; return !bounds(cid, wa, &a) && !bounds(cid, wb, &b) &&
+                                         CGRectEqualToRect(a, left2) && CGRectEqualToRect(b, right2); });
+      printf("split 7 B followed %d in %.1f ms\n", bMoved, (now() - t0) * 1000);
+      selectGuest(pa);
+      tick(.4);
+      show("7 B wider, A in front", left2, right2);
+      // Stacked: B at the bottom half, A at the top half.
+      const CGFloat hh = floor((full.size.height - gapW) / 2);
+      CGRect topR = CGRectMake(x0, full.origin.y, width, hh);
+      CGRect bottomR = CGRectMake(x0, full.origin.y + hh + gapW, width, full.size.height - hh - gapW);
+      lay(tb, bottomR);
+      tick(.5);
+      lay(ta, topR);
+      tick(.5);
+      selectGuest(pb);
+      tick(.4);
+      selectGuest(pa);
+      tick(.6);
+      show("8 stacked, A on top, B below", topR, bottomR);
+      // Back: B on the whole page, then A, the selected one last (as the run before this block left it).
+      lay(tb, full);
+      tick(.5);
+      lay(ta, full);
+      BOOL restored = waitFor(2, ^BOOL {
+        CGRect a, b;
+        return !bounds(cid, wa, &a) && !bounds(cid, wb, &b) && CGRectEqualToRect(a, full) && CGRectEqualToRect(b, full);
+      });
+      show("9 restored", full, full);
+      printf("split restored %d\n", restored);
       GUARD(restored && SAFE && current(key) == dst && readTiles(dst).count == 6);
     }
     for (int i = 0; i < 5; i++) {
