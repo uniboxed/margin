@@ -9,7 +9,9 @@
 // D. an address field that keeps taking the keys back: given back `FOCUS_TRIES` times, then left, never covered;
 // E. the page's word for an action read as one, or refused;
 // H. a hosted Safari window's ⌘P (HostEngine `sheetKey`, margin-core host/sheet.rs): one freeze, the key passed on as
-//    pressed, its sheet covered by the backdrop with the sheet's hole; a page that takes the key: nothing but the key.
+//    pressed, its sheet covered by the backdrop with the sheet's hole; a page that takes the key: nothing but the key;
+// I. keys going back and forth between the address field and the page: given back FOCUS_TRIES times, then left (two
+//    panes of a split taking them from each other: pane-tile-tests.swift).
 import AppKit
 import Foundation
 
@@ -181,6 +183,7 @@ func chromeTests() {
 
     // D. An address field that takes the keys back each time (its page never takes them): given back FOCUS_TRIES times,
     // then left; never covered (what's typed would go to a field no one sees).
+    w.clock += 2.5 // (a while after the last time its keys were there: its count starts over)
     w.toolbarOut.insert(main)
     w.pageListedAt[main] = w.clock + 100
     let tried = w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count
@@ -211,6 +214,7 @@ func chromeTests() {
 
     // G. The keys in the address field, its toolbar resting (its popover up over the page), no event of Safari's heard:
     // the next poll's look gives its page the keys.
+    w.clock += 2.5 // (a while after D's given-up field: its count starts over)
     w.chromeShows[main] = HostChromeRead(focus: "address", sheet: false, dialog: nil, find: nil)
     let beforeG = w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count
     look()
@@ -299,6 +303,36 @@ func chromeTests() {
     check("sheet key: a page that takes the key: passed on, released at the cap, nothing drawn or moved",
           w.freezes == freezes1 + 1 && w.reveals == w.freezes && w.clock - t2 >= 0.99 && window.chromeSaid.count == said2
             && w.calls.filter { $0.hasPrefix("tileRect") || $0.hasPrefix("frame \(main) ") }.count == moves && w.bounds(window: main) == page && done.contains("no sheet"), "\(done) \(w.clock - t2)")
+
+    // I. The keys read in the address field and in the page in turn, a look ~33 ms apart (something putting them back
+    // each time): its page given them FOCUS_TRIES times, then left. A read of its page between two of the field's never
+    // starts the count again (before, each did: 1 961 tries in 77 s on the real Mac, 2026-12-19).
+    w.chromeShows[main] = HostChromeRead(focus: "page", sheet: false, dialog: nil, find: nil)
+    look(heard: true)
+    w.clock += 2.5 // (out of the field for longer than the hold on end: whatever count there was starts again)
+    look(heard: true)
+    let triedI = w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count
+    for i in 0..<60 {
+        w.chromeShows[main] = HostChromeRead(focus: i % 2 == 0 ? "address" : "page", sheet: false, dialog: nil, find: nil)
+        look(heard: true)
+        w.clock += 0.033
+    }
+    let triesI = w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count - triedI
+    check("chrome: keys going back and forth between its address field and its page: given back 3 times, then left",
+          triesI == 3, "\(triesI)")
+    // (Out of the field for the hold on end, then back in it, as a person's next accidental click: given back again.)
+    w.chromeShows[main] = HostChromeRead(focus: "page", sheet: false, dialog: nil, find: nil)
+    look(heard: true)
+    w.clock += 2.5
+    w.chromeShows[main] = HostChromeRead(focus: "address", sheet: false, dialog: nil, find: nil)
+    look(heard: true)
+    check("chrome: …the keys out of the field for a while, then back in it: given back again",
+          w.calls.filter { $0 == "focusPage \(pid) \(main)" }.count - triedI == 4, "\(w.calls.filter { $0.hasPrefix("focusPage") }.count)")
+    w.chromeShows[main] = HostChromeRead(focus: "page", sheet: false, dialog: nil, find: nil)
+    look(heard: true)
+    w.clock += 2.5
+    look(heard: true)
+    w.chromeShows[main] = nil
 
     // E. The page's word for an action.
     check("chrome: the page's word read as an action, or refused",

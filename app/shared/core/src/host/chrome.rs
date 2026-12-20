@@ -8,11 +8,16 @@
 //! window's toolbar is forced visible while one is up, AppKit's `_enableFullScreenForceVisibleForToolbar:`, no
 //! setting). Not `alert`, `confirm`, `prompt` (a card in its tab), the leave-page question (an alert window of its
 //! app's) nor Find (a banner at the page's top). So:
-//! - the keys in the address field are never left there (nor a toolbar down with no sheet over a window whose keys
-//!   aren't readable, one not key: its address field has them): the page is given them (Margin's address field, ⌘L and the
-//!   palette are Margin's; one in Safari's is always an accident). Not while a sheet or a dialog holds the window (the
-//!   field can't have them then), and at most `FOCUS_TRIES` times in a row (an app that keeps taking them back isn't
-//!   fought);
+//! - the keys in the address field are never left there: the page is given them (Margin's address field, ⌘L and the
+//!   palette are Margin's; one in Safari's is always an accident). Only for the window whose keys are read there (its
+//!   app's key window): never for one whose keys are `Elsewhere` (another window of its app's is key), whatever its
+//!   toolbar does. Giving that one's page the keys makes it key and its sibling the elsewhere one, so two Safari panes of
+//!   a split took them from each other at ~30 Hz (the real Mac, 2026-12-19 22:56:21 for 28.8 s and 23:38:24 for 48.1 s,
+//!   a clear strip over each read as its toolbar out). Not while a sheet or a dialog holds the window (the field can't
+//!   have them then), and at most `FOCUS_TRIES` times in a row (an app that keeps taking them back isn't fought), the
+//!   count started again only once they've been read out of its address field for `FOCUS_TRY_HOLD` on end
+//!   (`Chrome::tries_reset`): a read of its page between two of the field's never does, so keys going back and forth
+//!   run the tries out;
 //! - a sheet up (Print, Save As, Export as PDF; from ⌘P or ⌘S, the page's own `print()`, Safari's menu): Margin's
 //!   backdrop over the whole page area (every pane of a split), opaque, in its theme's look, with one hole at the
 //!   sheet's own box (the window server's read), so only Safari's panel shows, the toolbar it brought down under the
@@ -36,6 +41,11 @@ use super::kinds::STRIP_MAX_HEIGHT;
 
 /// Times in a row the page is given the keys back while the address field keeps taking them; then left.
 pub const FOCUS_TRIES: u32 = 3;
+
+/// How long a window's keys must be read out of its address field on end before its tries start again (s): a read of its
+/// page in between two of the field's (the keys moving back and forth) never starts the count again, so the tries run
+/// out.
+pub const FOCUS_TRY_HOLD: f64 = 2.0;
 
 /// Where a hosted window's keys are, as its app says.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -126,6 +136,9 @@ pub struct Facts {
     pub find: Option<Find>,
     /// Times in a row its page was just given the keys and its address field took them back.
     pub focus_tries: u32,
+    /// Seconds its keys have been read out of its address field (anywhere but there and `Elsewhere`) on end, from the
+    /// first such read after the last one there; none: not read out since (or never tried).
+    pub out_for: Option<f64>,
     /// Its app's other windows on screen, at any layer (the window server's read: the sheet, the toolbar it forced
     /// down; a sheet stays at its window's own layer when Safari doesn't raise it, the real screen 2026-11-30 22:04),
     /// each (x, y, width, height) pt from its box's top left (its pane, else the page area); Margin's hosted windows
@@ -171,6 +184,9 @@ pub struct Chrome {
     /// Its window, moved for a sheet that's gone, put back where the layout says (the engine's own placing), under the
     /// backdrop.
     pub put_back: bool,
+    /// Its tries start again (before this answer's try, if any): its keys read out of its address field for
+    /// `FOCUS_TRY_HOLD` on end.
+    pub tries_reset: bool,
 }
 
 impl Chrome {
@@ -217,9 +233,12 @@ pub fn decide(f: &Facts) -> Chrome {
     let sheet = f.sheet || f.window_raised || hole.is_some() || f.sheet_key != SheetKey::None && f.toolbar_out;
     let awaited = f.sheet_key == SheetKey::Awaited;
     let held = sheet || awaited || f.dialog.is_some();
-    let address = !held && (f.focus == Focus::Address || f.focus == Focus::Elsewhere && f.toolbar_out);
+    // (Its own keys read in its address field only: a window whose keys are elsewhere isn't its app's key one, and
+    // giving its page them would take them from the window that is.)
+    let address = !held && f.focus == Focus::Address;
     let height = if f.toolbar_height > 0.0 { f.toolbar_height } else { 52.0 };
-    let focus_page = address && f.focus_tries < FOCUS_TRIES;
+    let reset = tries_reset(f);
+    let focus_page = address && (if reset { 0 } else { f.focus_tries }) < FOCUS_TRIES;
     // (The backdrop only with its hole: never over a sheet it can't place. Till then, Margin's bar over the toolbar.)
     let backdrop = hole.filter(|_| sheet || f.moved_for_sheet).map(|h| Backdrop { hole: Some(h) });
     // (Covered while its keys are being handed to its page too: its toolbar takes a moment to slide back up after (the
@@ -236,7 +255,15 @@ pub fn decide(f: &Facts) -> Chrome {
         backdrop,
         sheet_over: (f.sheet_key == SheetKey::Up || f.moved_for_sheet) && !sheet,
         put_back: f.moved_for_sheet && !sheet,
+        tries_reset: reset,
     }
+}
+
+/// Whether a window's tries start again (`Chrome::tries_reset`): only once its keys have been read out of its address
+/// field for `FOCUS_TRY_HOLD` on end (the read now may be the field's again: a person's next accidental click, minutes
+/// on). Any window, any app: the count, and how long they've been out, are the platform's.
+pub fn tries_reset(f: &Facts) -> bool {
+    f.focus_tries > 0 && f.out_for.is_some_and(|s| s >= FOCUS_TRY_HOLD)
 }
 
 #[cfg(test)]
@@ -275,10 +302,111 @@ mod tests {
         // Margin's bar till the sheet's box is read.)
         let f = Facts { focus: Focus::Address, toolbar_out: true, sheet: true, ..safari() };
         assert_eq!(decide(&f), Chrome { bar: Some(52.0), lift: true, ..Chrome::default() });
-        // (A window not key: its toolbar down with no sheet is its address field's doing; at rest, nothing.)
+        // (A window not key, its toolbar down: never its page given the keys (they'd be taken from the key window); its
+        // toolbar covered as one down for a reason not known; at rest, nothing.)
         let f = Facts { focus: Focus::Elsewhere, toolbar_out: true, ..safari() };
-        assert_eq!(decide(&f), Chrome { focus_page: true, bar: Some(52.0), lift: true, ..Chrome::default() });
+        assert_eq!(decide(&f), Chrome { bar: Some(52.0), lift: true, ..Chrome::default() });
         assert_eq!(decide(&Facts { focus: Focus::Elsewhere, ..safari() }), Chrome::default());
+    }
+
+    /// Two Safari panes of one split, each with a strip read as its toolbar out (the real Mac, 2026-12-19 22:56:21: a
+    /// clear 32-pt one), the keys moving between them as a page given them makes its window key. Played as the platform
+    /// plays it: each look reads both, the one whose page is given the keys becomes key, and the platform hands them back
+    /// (or doesn't: its read can race the move). Before, the one not key (`Elsewhere`) had its page given them, so they
+    /// went back and forth for good; a try's count started again at every read of its page.
+    #[test]
+    fn two_panes_never_take_the_keys_from_each_other() {
+        let mut key = 0usize;
+        let mut tries = [0u32; 2];
+        let mut given = 0;
+        for _ in 0..200 {
+            let facts: Vec<Facts> = (0..2)
+                .map(|i| Facts {
+                    focus: if i == key { Focus::Page } else { Focus::Elsewhere },
+                    toolbar_out: true,
+                    focus_tries: tries[i],
+                    ..safari()
+                })
+                .collect();
+            for (i, f) in facts.iter().enumerate() {
+                let c = decide(f);
+                if c.focus_page {
+                    tries[i] += 1;
+                    given += 1;
+                    key = i; // (its window made key; the hand-back raced and lost)
+                } else if c.tries_reset {
+                    tries[i] = 0;
+                }
+            }
+        }
+        assert_eq!(given, 0, "a pane whose keys are elsewhere never has its page given them");
+    }
+
+    /// The keys read in its address field and in its page in turn, ~33 ms apart (something putting them back each
+    /// time), played as the platform keeps the count: its page given them `FOCUS_TRIES` times, then left for good. Before,
+    /// each read of its page started the count again, so they were given 1 961 times in the real Mac's 77 s.
+    #[test]
+    fn a_window_whose_keys_go_back_and_forth_is_tried_focus_tries_times_then_left() {
+        // (The platform's part: the count, and since when the keys have been read out of the field.)
+        struct Platform {
+            tries: u32,
+            out_at: Option<f64>,
+            given: Vec<f64>,
+        }
+        impl Platform {
+            fn read(&mut self, t: f64, focus: Focus) {
+                let f = Facts {
+                    focus,
+                    toolbar_out: focus == Focus::Address,
+                    focus_tries: self.tries,
+                    out_for: self.out_at.map(|at| t - at),
+                    ..safari()
+                };
+                let c = decide(&f);
+                if c.tries_reset {
+                    self.tries = 0;
+                }
+                if c.focus_page {
+                    self.tries += 1;
+                    self.given.push(t);
+                }
+                if matches!(focus, Focus::Address | Focus::Elsewhere) {
+                    self.out_at = None;
+                } else if self.out_at.is_none() {
+                    self.out_at = Some(t);
+                }
+            }
+        }
+        let mut p = Platform { tries: 0, out_at: None, given: vec![] };
+        let mut t = 0.0;
+        for n in 0..3000 {
+            p.read(t, if n % 2 == 0 { Focus::Address } else { Focus::Page });
+            t += 0.033;
+        }
+        assert_eq!(p.given.len(), FOCUS_TRIES as usize, "{:?}", p.given);
+        // (Given up, the keys left in the field (a person typing there): never taken again, however long.)
+        for _ in 0..100 {
+            p.read(t, Focus::Address);
+            t += 5.0;
+        }
+        assert_eq!(p.given.len(), FOCUS_TRIES as usize);
+        // (Out of the field for the hold on end, then back in it (a person's next accidental click, minutes on): tried
+        // again, the count started over.)
+        p.read(t, Focus::Page);
+        t += 300.0;
+        p.read(t, Focus::Address);
+        assert_eq!((p.given.len(), p.tries), (FOCUS_TRIES as usize + 1, 1));
+        // (The rule itself.)
+        let f = Facts { focus: Focus::Page, focus_tries: FOCUS_TRIES, out_for: Some(FOCUS_TRY_HOLD), ..safari() };
+        assert!(decide(&f).tries_reset);
+        assert!(
+            !decide(&Facts { out_for: Some(FOCUS_TRY_HOLD - 0.01), ..f.clone() }).tries_reset,
+            "out for less: kept"
+        );
+        assert!(!decide(&Facts { out_for: None, ..f.clone() }).tries_reset, "not read out since: kept");
+        let back = decide(&Facts { focus: Focus::Address, toolbar_out: true, ..f.clone() });
+        assert!(back.tries_reset && back.focus_page, "back in the field after the hold: tried again at once");
+        assert!(!decide(&Facts { focus_tries: 0, ..f }).tries_reset, "nothing to start again");
     }
 
     #[test]
@@ -417,8 +545,13 @@ mod tests {
             r#"{"safari":true,"visible":true,"toolbarOut":true,"toolbarHeight":52,"focus":"address","focusTries":1}"#,
         )
         .unwrap();
-        assert_eq!((f.focus, f.toolbar_out, f.focus_tries), (Focus::Address, true, 1));
+        assert_eq!((f.focus, f.toolbar_out, f.focus_tries, f.out_for), (Focus::Address, true, 1, None));
         assert!(decide(&f).focus_page);
+        let f: Facts =
+            serde_json::from_str(r#"{"safari":true,"visible":true,"focus":"page","focusTries":2,"outFor":2.5}"#)
+                .unwrap();
+        assert_eq!(f.out_for, Some(2.5));
+        assert_eq!(serde_json::to_value(decide(&f)).unwrap()["triesReset"], true);
         let out = serde_json::to_value(decide(&Facts { toolbar_out: true, ..safari() })).unwrap();
         assert_eq!(out["bar"], 52.0);
         assert_eq!(out["focusPage"], false);

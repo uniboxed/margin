@@ -299,6 +299,78 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
+
+    // ---- two Safari panes' keys (margin-core host/chrome.rs) ----
+    // Two panes of a split, each a tile in full screen, a strip read as its toolbar out over each, the keys in main: the
+    // pane's keys read `elsewhere`. Its page was given them, which made its window key and main's keys elsewhere; the
+    // hand-back to main lost its race with Safari's own move, and they went back and forth at ~30 Hz (the real Mac,
+    // 2026-12-19 22:56:21 for 28.8 s and 23:38:24 for 48.1 s, Margin's window lifted and its bar on and off with it).
+    // Never now: only a window whose own keys are in its address field has its page given them. A clear strip (alpha 0,
+    // the real one: "OUT over its window by 32 pt … alpha 0.00") isn't out at all.
+    do {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        w.toolbarAbove = ["com.apple.Safari"]
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        var said: [(id: HostID, json: String?)] = []
+        e.onChrome = { said.append(($0, $1)) }
+        let half = ((page.width - 8) / 2).rounded(.down)
+        let left = CGRect(x: page.minX, y: page.minY, width: half, height: page.height)
+        let right = CGRect(x: left.maxX + 8, y: page.minY, width: page.maxX - left.maxX - 8, height: page.height)
+        let two = hostRun { await e.setLayout(main: main, mainRect: left, extras: [HostExtra(target: pane1, role: .pane, rect: right)], focused: main.id,
+                                              in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        let p = pid(w, "com.apple.Safari")
+        let m = e.hosts[main.id]?.window ?? -1, n = e.hosts[pane1.id]?.window ?? -1
+        // (Each its own full-screen toolbar window, resting above it: the stand-in's tiles are made without.)
+        w.makeToolbar(for: m)
+        w.makeToolbar(for: n)
+        check("pane keys: set up: two Safari panes, each a tile in full screen with its own toolbar",
+              shown(two, main.id) && shown(two, pane1.id) && e.hosts[main.id]?.mode == .fullScreen && e.hosts[pane1.id]?.mode == .fullScreen
+              && w.toolbarOf[m] != nil && w.toolbarOf[n] != nil,
+              "\(two) \([main, pane1].map { String(describing: e.hosts[$0.id]?.mode) }) \(w.toolbarOf) \(m) \(n)")
+        func look() {
+            hostRun {
+                while e.busy { await Task.yield() }
+                if let watched = w.chromeWatched[p] { watched() } else { e.poll() }
+                while e.chromeBusy { await Task.yield() }
+            }
+        }
+        e.poll()
+        look()
+        w.keyFollowsFocus = true
+        w.handBackTakes = false
+        w.keyReads = ("page", "elsewhere")
+        w.focused[p] = m
+        w.toolbarOut.formUnion([m, n])
+        let focused0 = w.pageFocused.count, said0 = said.count
+        for _ in 0..<60 {
+            look()
+            w.clock += 0.033
+        }
+        check("pane keys: a strip out over each pane, the keys in main: the other's page never given them, the keys never moved",
+              w.pageFocused.count == focused0 && w.focused[p] == m && !w.activeCalls.contains("focusWithoutRaise \(p) \(m)"),
+              "\(w.pageFocused.dropFirst(focused0)) \(String(describing: w.focused[p]))")
+        let covers = said.dropFirst(said0)
+        check("pane keys: …each strip covered by Margin's bar, said once each, never on and off",
+              covers.count == 2 && Set(covers.map(\.id)) == [main.id, pane1.id] && covers.allSatisfy { $0.json?.contains("\"bar\":52") == true },
+              "\(covers)")
+        // (A clear strip over each instead: not out, so nothing drawn and the keys left.)
+        if let t = w.toolbarOf[m] { w.transparentWindows.insert(t) }
+        if let t = w.toolbarOf[n] { w.transparentWindows.insert(t) }
+        let focused1 = w.pageFocused.count
+        for _ in 0..<10 {
+            look()
+            w.clock += 0.033
+        }
+        let last = { (id: HostID) in said.last { $0.id == id }.map { $0.json } ?? nil }
+        check("pane keys: …a clear strip over each: not out, nothing drawn, the keys left",
+              last(main.id) == nil && last(pane1.id) == nil && w.pageFocused.count == focused1 && w.focused[p] == m,
+              "\(said.suffix(4)) \(w.pageFocused.dropFirst(focused1))")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
 }
 
 // What a test's SafariBare repair was asked (HostEngine's `safariBareRepair`, called off the engine's queue): the

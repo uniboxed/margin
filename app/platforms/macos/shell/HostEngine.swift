@@ -873,8 +873,15 @@ final class HostEngine {
         // group's admission is a lone show's) and went to window mode, Safari's toolbar in sight (the real Mac
         // 2026-12-19 02:53). Only with the group, and only as a lone show would be (at most one host visible: today's
         // one-host way, `openNow`, outside any layout); its result is the split's.)
+        // (Its loader kept up from main's open to the layout's end (`loadingKept`): main's open alone ended with "loading
+        // done" and the pane's began "loading" again 0–36 ms after, in 25 of 30 split restores on the real Mac
+        // (2026-12-19), the page's loader fading out over its 120 ms and back at once: a blink.)
+        var kept = false
+        defer { if kept { loadingKept = false; say(loading: nil) } }
         if groupOperations != nil, hosts[main.id] == nil, extras.contains(where: { $0.role == .pane }), alone(main.id) {
             Diagnostics.note("host: \(main.id): a split's main not open yet: opened alone first (into the group), the split laid out around it after")
+            kept = true
+            loadingKept = true
             _ = await openNow(main)
         }
         // (The strip just changed: this layout's rects were its page's before it, its page's new ones said after this
@@ -1009,7 +1016,7 @@ final class HostEngine {
                 hostedSaid = nil
                 announceHosted()
                 // (The arriving one's loader off last: its hole and the others' new ones are said just before.)
-                if loadingHeld { loadingHeld = false; say(loading: nil) }
+                if loadingHeld || loadingKept { loadingHeld = false; loadingKept = false; say(loading: nil) }
                 // (A switch: its freeze held until Margin's window has drawn its new holes, not only been told them.)
                 drawnSaid = await untilDrawn(switchFrozen)
                 break laying
@@ -2228,6 +2235,9 @@ final class HostEngine {
     var onChrome: ((HostID, String?) -> Void)?
     private var chromeSent: [HostID: String] = [:]
     private var chromeTries: [HostID: Int] = [:]
+    // Since when each one's keys have been read out of its address field on end (chrome.rs `Facts::out_for`): its tries
+    // start again only once that's `FOCUS_TRY_HOLD`, so keys going back and forth run them out.
+    private var chromeOutAt: [HostID: Double] = [:]
     private var chromeWatched: Set<pid_t> = []
     private var chromeWatchSaid: [pid_t: Bool] = [:]
     private var chromeLooking = false
@@ -2338,6 +2348,7 @@ final class HostEngine {
             onChrome?(id, nil)
         }
         for id in chromeTries.keys where !list.contains(where: { $0.id == id }) { chromeTries[id] = nil }
+        for id in chromeOutAt.keys where !list.contains(where: { $0.id == id }) { chromeOutAt[id] = nil }
         for id in chromeLast.keys where !list.contains(where: { $0.id == id }) { chromeLast[id] = nil }
         for id in dialogSeen.keys where !list.contains(where: { $0.id == id }) { dialogSeen[id] = nil }
         // (A host no longer shown in full screen: its print or save key's hold let go (its layout placed it since); never
@@ -2387,7 +2398,7 @@ final class HostEngine {
         let around = windowsAround(h)
         return ["safari": true, "visible": true, "toolbarOut": out != nil, "toolbarHeight": out?.height ?? 0, "windowRaised": windowLayer(h) > 0,
                 "sheet": read?.sheet ?? false, "focus": read?.focus ?? "unread", "dialog": dialog, "find": find,
-                "focusTries": chromeTries[h.id] ?? 0, "window": around.window ?? NSNull(), "others": around.others, "sheetKey": sheetKeys[h.id] ?? "none",
+                "focusTries": chromeTries[h.id] ?? 0, "outFor": chromeOutAt[h.id].map { sys.now() - $0 as Any } ?? NSNull(), "window": around.window ?? NSNull(), "others": around.others, "sheetKey": sheetKeys[h.id] ?? "none",
                 "movedForSheet": movedForSheet.contains(h.id)]
     }
 
@@ -2423,11 +2434,16 @@ final class HostEngine {
         for (i, h) in list.enumerated() {
             let answer = i < answers.count ? answers[i] : [:]
             let keys = facts[i]["focus"] as? String
-            if act, (answer["focusPage"] as? Bool) == true {
-                chromeTries[h.id, default: 0] += 1
-                focus.append(h)
-            } else if act, keys != "address" && keys != "elsewhere" {
-                chromeTries[h.id] = nil
+            // (The count the core's (chrome.rs `tries_reset`): started again only once its keys have been read out of its
+            // address field for a while on end, never by a read of its page between two of the field's: two panes of a
+            // split once took the keys from each other at ~30 Hz for 48 s, each read of a page starting the count again.)
+            if act {
+                if (answer["triesReset"] as? Bool) == true { chromeTries[h.id] = nil }
+                if (answer["focusPage"] as? Bool) == true {
+                    chromeTries[h.id, default: 0] += 1
+                    focus.append(h)
+                }
+                if keys == "address" || keys == "elsewhere" { chromeOutAt[h.id] = nil } else if chromeOutAt[h.id] == nil { chromeOutAt[h.id] = sys.now() }
             }
             // (Its print or save key's sheet gone: the run's hold let go; its window, moved for it, put back by the
             // engine's own placing, under the backdrop: the core's, chrome.rs `sheet_over`, `put_back`.)
@@ -2707,12 +2723,15 @@ final class HostEngine {
         return list.first { w in w.number != host.window && !others.contains(w.number) && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) }?.number
     }
 
-    // Its own full-screen toolbar out over its window now (the window server's read): how far and its height.
+    // Its own full-screen toolbar out over its window now (the window server's read): how far and its height. A clear
+    // strip (alpha 0) never is: nothing of it shows, and one read as out over a split's pane that wasn't key had its page
+    // given the keys from the one that was, back and forth (the real Mac, 2026-12-19 22:56:21: "OUT over its window by
+    // 32 pt … alpha 0.00").
     private func toolbarOut(_ host: Host) -> (over: Int, height: Double)? {
         guard !isBare(host), let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
         let others = Set(hosts.values.map(\.window))
         let spaces = sys.spaces(window: host.window)
-        for w in list where w.number != host.window && !others.contains(w.number) && w.onScreen && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) {
+        for w in list where w.number != host.window && !others.contains(w.number) && w.onScreen && w.alpha > 0 && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) {
             let over = Int((w.bounds.maxY - f.minY).rounded())
             guard over > 2 else { continue }
             if let spaces, let its = sys.spaces(window: w.number), its != spaces { continue }
@@ -2764,12 +2783,13 @@ final class HostEngine {
         return line
     }
 
-    // How far its own full-screen toolbar window is out over its window's top now (pt), nil: resting (or none).
+    // How far its own full-screen toolbar window is out over its window's top now (pt), nil: resting (or none; a clear
+    // strip, alpha 0, as `toolbarOut`).
     private func toolbarOver(_ host: Host) -> Int? {
         guard !isBare(host), let f = sys.bounds(window: host.window), let list = sys.serverWindows(pid: host.pid) else { return nil }
         let others = Set(hosts.values.map(\.window))
         let spaces = sys.spaces(window: host.window)
-        for w in list where w.number != host.window && !others.contains(w.number) && w.onScreen && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) {
+        for w in list where w.number != host.window && !others.contains(w.number) && w.onScreen && w.alpha > 0 && w.bounds.height <= WindowKinds.stripMaxHeight && WindowKinds.toolbarOf(w.bounds, window: f) {
             let over = Int((w.bounds.maxY - f.minY).rounded())
             guard over > 2 else { continue }
             if let spaces, let its = sys.spaces(window: w.number), its != spaces { continue }
@@ -3738,6 +3758,10 @@ final class HostEngine {
     // (While a layout brings a host in beside the ones shown (`applyLayout`'s `deferring`), its loader stays up until the
     // whole layout is done: the ones shown are laid out again only then.)
     private var loadingHeld = false
+    // (A split whose main isn't open yet: its loader kept up from main's open alone, before the layout, to the layout's
+    // end, so "loading done" isn't said between main's open and its panes'. Only the loader's word: unlike
+    // `loadingHeld`, main's reveal is its own as a lone show's.)
+    private var loadingKept = false
 
     // One screen cover (`screenCover`) for every step holding it, as the freeze's holds: a full-screen entry inside a
     // launch's own cover shares it, and it's let go as the last lets go.
@@ -3803,7 +3827,7 @@ final class HostEngine {
         if freezeVirtual { freezeVirtual = false; if cancelCoverReveal() { sys.reveal() } } else { sys.reveal() }
     }
     private func say(loading id: HostID?) {
-        if id == nil, loadingHeld { return }
+        if id == nil, loadingHeld || loadingKept { return }
         guard id != loadingSaid else { return }
         loadingSaid = id
         loading?(id)

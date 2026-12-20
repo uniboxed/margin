@@ -176,8 +176,17 @@ final class FakeHostWorld: HostSystem {
         guard apps[pid] != nil else { return false }
         serverFront = nil
         front = pid
+        if keyFollowsFocus, handBackTakes { focused[pid] = window }
         return true
     }
+    // Safari's key window as the chrome's reads see it (off unless a test turns it on): a window's page given the keys
+    // makes it its app's key (focused) window; the hand-back to the one key before (`focusWithoutRaise`) takes, or loses
+    // its race with Safari's own move (`handBackTakes` false: the real Mac, 2026-12-19 22:56, two panes' keys back and
+    // forth); `keyReads`: each window's read (`chromeRead`), the key one's and the others' ("elsewhere": the app's
+    // focused element in another of its windows).
+    var keyFollowsFocus = false
+    var handBackTakes = true
+    var keyReads: (key: String, other: String)?
     func makeFront(pid: pid_t, window: Int) -> Bool {
         activeCalls.append("makeFront \(pid) \(window)")
         guard apps[pid] != nil else { return false }
@@ -199,6 +208,7 @@ final class FakeHostWorld: HostSystem {
         calls.append("focusPage \(pid) \(window)")
         guard wins[window]?.pid == pid, pageListedAt[window].map({ clock >= $0 }) ?? true else { return false }
         pageFocused.append(window)
+        if keyFollowsFocus { focused[pid] = window }
         if toolbarOut.contains(window) { toolbarRestsAt[window] = min(toolbarRestsAt[window] ?? .infinity, clock + pageFocusRests) }
         if !unraisable.contains(window) { raised.removeAll { $0 == window }; raised.insert(window, at: 0) }
         return true
@@ -213,6 +223,7 @@ final class FakeHostWorld: HostSystem {
     func chromeRead(pid: pid_t, window: Int) async -> HostChromeRead? {
         guard wins[window]?.pid == pid else { return nil }
         if let shown = chromeShows[window] { return shown }
+        if let reads = keyReads { return HostChromeRead(focus: focused[pid] == window ? reads.key : reads.other, sheet: false, dialog: nil, find: nil) }
         let sheet = wins[window]?.fullScreen != true && serverExtra.contains { $0.number == 99_000 + window }
         return HostChromeRead(focus: isToolbarOut(window) ? "address" : "page", sheet: sheet, dialog: nil, find: nil)
     }
@@ -9350,6 +9361,8 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
         var shown = placed()
         shown.display = FakeHostWorld.display
         let (lines, done) = listen()
+        var loadings: [HostID?] = []
+        e.loading = { loadings.append($0) }
         let r = hostRun { await e.setLayout(main: main, mainRect: left, extras: [HostExtra(target: pane, role: .pane, rect: right)],
                                             focused: main.id, in: shown, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) } ?? [:]
         let mainShown: Bool = { if case .shown? = r[main.id] { return true }; return false }()
@@ -9362,6 +9375,11 @@ func session1405Tests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: ()
               && w.laidTooSmall.isEmpty
               && !lines.all.contains { $0.contains("\(main.id) native result ordinary") } && said(lines, "a split's main not open yet: opened alone first") == 1,
               "\(r) \(String(describing: e.hosts[main.id]?.mode)) \(String(describing: mainAt)) \(String(describing: paneAt)) \(w.laidTooSmall) \(lines.all.filter { $0.contains("native result") || $0.contains("failed") }.suffix(6))")
+        // (One loader from main's open to the layout's end: never "loading done" between main's open alone and its pane's
+        // (the real Mac, 2026-12-19: done, then loading again 0–36 ms after, in 25 of 30 split restores: a blink).)
+        check("split laid out before its main is open: its loader up from main's open to the whole layout's end, never done between",
+              loadings.first == .some(main.id) && loadings.contains(.some(pane.id)) && loadings.last == .some(nil) && loadings.filter { $0 == nil }.count == 1,
+              "\(loadings)")
         done()
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
