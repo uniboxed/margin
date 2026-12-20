@@ -119,6 +119,52 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
     hostRun { await e.quitAll() }
     withExtendedLifetime(copy) {}
 
+    // ---- Margin quits for another build (an install) with a split of Safari panes whose question state it can't read:
+    // that Safari stays Margin's in the marker, for the next build's recovery to ask it to quit, never "already open
+    // outside Margin" to it (the real Mac, 2026-12-20 15:43:51). An ordinary quit leaves it to the person, as before. ----
+    for update in [true, false] {
+        let (w, e, markerURL) = grouped()
+        w.launchWindows = 0
+        w.serverPlaceholders = true
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        let opened = hostRun { await e.setLayout(main: main, mainRect: r0, extras: [HostExtra(target: pane1, role: .pane, rect: r1), HostExtra(target: pane2, role: .pane, rect: r2)],
+                                                 focused: pane1.id, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        let safari = pid(w, "com.apple.Safari")
+        e.quitForAnotherBuild = update
+        // (Read as it returns from the single Space, unread once it's out of full screen: the real Mac's pane3.)
+        w.unreadablePrompt = { [unowned w] n in w.wins[n]?.fullScreen == false }
+        let (lines, done) = listen()
+        hostRun { await e.quitAll() }
+        w.unreadablePrompt = nil
+        let marked = HostMarker.read(markerURL)?.apps.contains { $0.pid == safari } == true
+        let unverified = lines.all.contains { $0.contains("its app left running, not asked to quit") }
+        check(update ? "pane tiles: Margin quits for another build, its Safari unverified: left running, still Margin's in the marker for the next build"
+                     : "pane tiles: an ordinary quit, its Safari unverified: left running and to the person, not in the marker",
+              shown(opened, main.id) && unverified && w.apps[safari] != nil && marked == update,
+              "\(opened) unverified \(unverified) running \(w.apps[safari] != nil) marked \(marked) \(lines.all.filter { $0.contains("Safari") || $0.contains("unverified") || $0.contains("left running") }.suffix(6))")
+        done()
+        withExtendedLifetime(copy) {}
+        // The next build: its recovery quits that Safari, and what waits for the recovery (the browser made ready at
+        // launch, the link's messages: ShellHost `startHost`) sees no Safari after it, never the last build's taken for
+        // the person's (the real Mac 2026-12-20 16:15:07.649).
+        guard update else { continue }
+        let next = HostEngine(system: w, marker: markerURL, pid: 2)
+        next.recovery = Task { [weak next] in
+            await next?.recover()
+            next?.recovery = nil
+        }
+        let during = next.recovery != nil
+        let after = hostRun { () -> (Bool, HostSafariRun?) in
+            await next.recovered()
+            return (next.recovery == nil, next.safariRun())
+        }
+        check("pane tiles: the next build's recovery quits the Safari the last build kept, and what waits for it sees none running",
+              during && after?.0 == true && after?.1 == nil && w.apps[safari] == nil,
+              "during \(during) after \(String(describing: after)) running \(w.apps[safari] != nil)")
+    }
+
     // ---- panes Safari opens in full screen, each in a Space of its own (its main window a member: every new window of
     // Safari's then, the real Mac 2026-12-19): taken into the group from there as tiles, never refused ----
     do {

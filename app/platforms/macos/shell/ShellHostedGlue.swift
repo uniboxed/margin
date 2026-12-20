@@ -43,6 +43,12 @@ final class ShellHostedLinks: HostedLinks {
         guard let entry = entry(profile), entry.connection.isUp, entry.mirror.hasState else { return nil }
         return ExtWindow.parse(entry.mirror.windows).map(\.id)
     }
+    // What a profile's copy lists of its windows now, with their places (HostEngine `safariCopyWindows`); nil while it
+    // isn't linked or hasn't said its windows yet.
+    func copyWindows(of profile: String) -> [(id: Int, bounds: CGRect)]? {
+        guard let entry = entry(profile), entry.connection.isUp, entry.mirror.hasState else { return nil }
+        return ExtWindow.parse(entry.mirror.windows).compactMap { w in w.bounds.map { (w.id, $0) } }
+    }
     func linkEpoch(of profile: String) -> String? {
         guard let entry = entry(profile), entry.connection.isUp else { return nil }
         return entry.connection.hello.epoch
@@ -207,6 +213,8 @@ extension Shell {
         host.requestBrowserWindow = { [weak session] profile, item in await session?.requestBrowserWindow(profile, item: item) }
         host.hostedWindows = { [weak session] list in session?.hostedWindows(list) }
         host.closeSafariWindow = { [weak session] profile, id in await session?.closeSafariWindow(profile, id) ?? false }
+        let links = ShellHostedLinks(shell: self)
+        host.safariCopyWindows = { profile in links.copyWindows(of: profile) }
         host.safariFullScreen = { [weak session] profile, id, on in await session?.safariFullScreen(profile, id, on) ?? false }
         host.safariFocus = { [weak session] profile, id in await session?.safariFocus(profile, id) ?? false }
         host.safariLinked = { [weak session] profile in await session?.safariLinked(profile) ?? false }
@@ -348,7 +356,12 @@ extension Shell {
             return Diagnostics.note("hosted: browser not prepared at launch (MarginPrepareBrowser is NO)")
         }
         let setting = UserDefaults.standard.string(forKey: DefaultBrowser.key)
-        Task { await session.prepareBrowser(setting: setting) }
+        // (After the launch's recovery: a Safari the last Margin started, which it quits, isn't the person's.)
+        let host = host
+        Task {
+            await host?.recovered()
+            await session.prepareBrowser(setting: setting)
+        }
     }
 
     // Margin's windows joined to the session: which window is which, their page areas, the first run's editor.

@@ -332,6 +332,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var signalled = false // a SIGTERM's quit: an installer's (scripts/app-swap.sh), or a newer Margin's endOthers
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // (Quitting for another build: the engine keeps a Safari it can't verify Margin's for that build, which asks it to
+        // quit: decisions/2026-12-20-stale-safari-ids-after-an-update.md.)
+        if signalled || bundle?.quitting == true { shell.host?.quitForAnotherBuild = true }
         // (Quitting for another build with Margin's window open: that build opens its window: ReopenNote.swift.)
         if signalled || bundle?.quitting == true, shell.marginWindows?.controllers.isEmpty == false {
             ReopenNote.leave()

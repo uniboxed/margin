@@ -51,8 +51,17 @@ let safariIdentifier = "com.apple.Safari"
 // the Safari Margin starts: its process's own start then, as HostSystem's `hostApp` reads it.)
 func launchDate(_ app: NSRunningApplication) -> Date? { app.launchDate ?? StartTrace.started(app.processIdentifier) }
 func safariRunningSince() -> Date? {
-    NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated }.compactMap(launchDate).min()
+    runningSafaris().compactMap(launchDate).min()
 }
+// The Safaris whose processes still run. (NSWorkspace's list lags an exit: the real Mac 2026-12-20, 16:15:07.820, the
+// Safari the last Margin left exited, still listed as running when the dispatch waiting for that exit looked, so its
+// message went to no Safari and SafariServices started a new one at 16:15:09.8, taken for the person's: every show
+// after an install failed "already open outside Margin". Its process asked, as HostSystem's `processRuns` asks it.)
+func runningSafaris() -> [NSRunningApplication] {
+    NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated && processLives($0.processIdentifier) }
+}
+// (EPERM: it runs, as another user's; ESRCH: gone.)
+func processLives(_ pid: pid_t) -> Bool { pid > 0 && (kill(pid, 0) == 0 || errno == EPERM) }
 
 // SFSafariApplication.dispatchMessage, as one JSON string (userInfo.e). Never
 // while Safari isn't running: it would open Safari. Refused here, `done` is
@@ -80,7 +89,7 @@ struct SafariDispatch: ExtensionDispatch {
         guard let url = lastMarker, let marker = HostMarker.read(url) else { return nil }
         let writer = NSRunningApplication(processIdentifier: marker.pid)
         let writerRuns = writer.map { !$0.isTerminated && $0.bundleIdentifier == Bundle.main.bundleIdentifier } ?? false
-        let running = NSRunningApplication.runningApplications(withBundleIdentifier: safariIdentifier).filter { !$0.isTerminated }
+        let running = runningSafaris()
         guard let pid = quitting(marker, ownPid: getpid(), writerRuns: writerRuns,
                                  running: running.map { ($0.processIdentifier, launchDate($0)?.timeIntervalSince1970) }) else { return nil }
         return running.first { $0.processIdentifier == pid }
@@ -96,22 +105,39 @@ struct SafariDispatch: ExtensionDispatch {
         }?.pid
     }
     static let quittingWait = 10.0
+    // Whether the launch's recovery runs (HostEngine `recovery`, the shell's; nil in a harness): it may be quitting a
+    // Safari the last Margin started, the marker's rule its own (the core's host/recovery.rs), so a message waits for
+    // it first, `quittingWait` at most, then for that Safari's exit as above.
+    nonisolated(unsafe) static var recovering: (() -> Bool)?
 
     func dispatch(_ name: String, _ info: JSONObject, done: @escaping @MainActor (String?) -> Void) {
         guard safariRunningSince() != nil else { return done("Safari isn't running") }
         guard let json = jsonString(info) else { return done("not JSON") }
         Task {
+            if Self.recovering?() == true {
+                let t0 = Date()
+                while Self.recovering?() == true, Date().timeIntervalSince(t0) < Self.quittingWait {
+                    try? await Task.sleep(nanoseconds: 50_000_000)
+                }
+                if safariRunningSince() == nil {
+                    Diagnostics.note("\(name) not handed to Safari: the launch's recovery over \(Int(Date().timeIntervalSince(t0) * 1000)) ms on, no Safari running")
+                    return done("Safari isn't running")
+                }
+            }
             // (That Safari's exit waited for first, `quittingWait` at most: gone, nothing dispatched, as when no Safari
             // runs; still running (it didn't quit: unsaved work), dispatched to it as before.)
             if let dying = Self.quittingSafari() {
                 let pid = dying.processIdentifier, t0 = Date()
-                while !dying.isTerminated, kill(pid, 0) == 0, Date().timeIntervalSince(t0) < Self.quittingWait {
+                while !dying.isTerminated, processLives(pid), Date().timeIntervalSince(t0) < Self.quittingWait {
                     try? await Task.sleep(nanoseconds: 100_000_000)
                 }
+                let waited = Int(Date().timeIntervalSince(t0) * 1000)
                 if safariRunningSince() == nil {
-                    Diagnostics.note("\(name) not handed to Safari: the Safari the last Margin asked to quit (pid \(pid)) quit \(Int(Date().timeIntervalSince(t0) * 1000)) ms on, no Safari running")
+                    Diagnostics.note("\(name) not handed to Safari: the Safari the last Margin asked to quit (pid \(pid)) quit \(waited) ms on, no Safari running")
                     return done("Safari isn't running")
                 }
+                let still = runningSafaris().map { "\($0.processIdentifier)" }.joined(separator: ", ")
+                Diagnostics.note("\(name) handed to Safari after \(waited) ms: the Safari the last Margin asked to quit (pid \(pid)), Safari running (pid \(still))")
             }
             do {
                 try await SFSafariApplication.dispatchMessage(withName: name, toExtensionWithIdentifier: marginExtensionIdentifier, userInfo: ["e": json])

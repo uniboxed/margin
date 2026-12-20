@@ -90,7 +90,15 @@ extension Shell {
             Diagnostics.note("host: tiles off (MarginTiles is NO): direct full-screen tiles off")
         }
         // (No marker: a clean quit before. The leftover full-screen Spaces macOS kept are still swept.)
-        if hasMarker { Task { await engine.recover() } } else { Task { await engine.sweepAtLaunch() } }
+        // (The recovery's run kept while it runs: the browser made ready at launch and the link's messages to Safari wait
+        // for it, HostEngine `recovery`, SafariDispatch `recovering`.)
+        if hasMarker {
+            engine.recovery = Task { [weak engine] in
+                await engine?.recover()
+                engine?.recovery = nil
+            }
+            if !options.harness { SafariDispatch.recovering = { [weak engine] in engine?.recovery != nil } }
+        } else { Task { await engine.sweepAtLaunch() } }
         engine.onEvent = { event in Diagnostics.note("host: event \(event)") }
         host = engine
         if let session = hosted { wire(engine, to: session); prepareBrowserOnce() } // (Margin's window was opened first)

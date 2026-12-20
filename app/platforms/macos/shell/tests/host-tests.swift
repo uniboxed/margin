@@ -6906,6 +6906,47 @@ func hostTests() {
         check("host: … closed by its copy on a later poll, the marker gone", !copy.isOpen(7914) && e.leftSafariWindows.isEmpty && !FileManager.default.fileExists(atPath: markerURL.path), "\(copy.isOpen(7914)) \(e.leftSafariWindows) \(String(describing: HostMarker.read(markerURL))) \(w.apps.keys) \(e.launched.keys)")
     }
     do {
+        // A left window whose copy started again (an update reloads it: every window a new id) before it was closed: its
+        // id names nothing now ("Window not found" every 2 s for as long as Margin ran, the real Mac 2026-12-20). Found
+        // among its copy's windows by its place, closed by its new id; one its copy lists nowhere is forgotten after a
+        // few tries while linked, never while its copy isn't linked.
+        for kind in ["by its place", "nowhere", "not linked"] {
+            let (w, e, markerURL, copy) = safariWorld()
+            copy.closes = false
+            w.fail = ["assignNoOp"]
+            _ = open(e, .safariWindow("Work"))
+            w.fail = []
+            let n = copy.windowOf[7914] ?? 0
+            let other = w.nextWindow // (another window of its copy's, elsewhere)
+            copy.windowOf = kind == "by its place" ? [9001: n] : [9002: other] // (its copy started again: new ids only)
+            copy.closes = true
+            let elsewhere = CGRect(x: 5, y: 5, width: 300, height: 200)
+            e.closeSafariWindow = { [unowned copy] _, id in copy.windowOf[id] != nil && copy.close(id) }
+            e.safariCopyWindows = { [unowned copy, unowned w] _ in
+                kind == "not linked" ? nil : copy.windowOf.map { (id: $0.key, bounds: $0.value == n ? (w.bounds(window: n) ?? .zero) : elsewhere) }
+            }
+            let asked = copy.closed.count
+            for _ in 0..<(HostEngine.leftUnfoundTries + 1) {
+                e.poll()
+                _ = hostRun { while e.leftTrying { await Task.yield() } }
+                w.clock += 2.5
+            }
+            let since = Array(copy.closed[asked...])
+            switch kind {
+            case "by its place":
+                check("host: a left window whose copy started again: found by its place, closed by its new id, the marker gone",
+                      w.wins[n] == nil && since == [9001] && e.leftSafariWindows.isEmpty && !FileManager.default.fileExists(atPath: markerURL.path),
+                      "\(since) \(e.leftSafariWindows) \(w.wins[n] != nil)")
+            case "nowhere":
+                check("host: … one its copy lists nowhere: forgotten after \(HostEngine.leftUnfoundTries) tries, never closed by a guess, its window left as it is",
+                      since.isEmpty && e.leftSafariWindows.isEmpty && w.wins[n] != nil, "\(since) \(e.leftSafariWindows)")
+            default:
+                check("host: … its copy not linked: kept to close later, never forgotten for it",
+                      e.leftSafariWindows.count == 1 && w.wins[n] != nil, "\(since) \(e.leftSafariWindows)")
+            }
+        }
+    }
+    do {
         // A copy that isn't reading (stalled): the poll's try at closing its left window holds no open up (the merge
         // review, 2026-11-25: the try ran in the engine's queue, so every open and switch waited for that copy).
         let (w, e, _, copy) = safariWorld()

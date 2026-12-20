@@ -30,5 +30,13 @@ extension Tests {
           && SafariDispatch.quitting(marker(7, [app(50)]), ownPid: 9, writerRuns: false, running: [(pid: 50, launchedAt: nil)]) == nil)
     check("dispatch: another app of the marker: not Safari",
           SafariDispatch.quitting(marker(7, [app(50, "com.apple.Notes")]), ownPid: 9, writerRuns: false, running: safari) == nil)
+    // Whether a Safari still runs is its process's word, not NSWorkspace's list, which lags an exit (the real Mac
+    // 2026-12-20 16:15:07.820: a message sent to a Safari gone 59 ms before started a new one).
+    let child = Process()
+    child.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+    let ran = (try? child.run()) != nil
+    if ran { child.waitUntilExit() }
+    check("dispatch: a process that exited (reaped): not running; this one: running; no pid: not running",
+          ran && !processLives(child.processIdentifier) && processLives(getpid()) && !processLives(0))
   }
 }

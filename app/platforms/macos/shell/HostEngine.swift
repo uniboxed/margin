@@ -500,6 +500,13 @@ final class HostEngine {
     // attempt, only the same launch with the same sole window can be retried.
     private var failedPlacements: [pid_t: (app: HostApp, window: Int, at: Double)] = [:]
     private(set) var leftSafariWindows: [HostMarker.SafariWindow] = [] // Safari windows Margin asked for, their close not confirmed
+    // A left window's tries while its copy was linked and listed neither its id nor a window where it is (by entry).
+    private var leftUnfound: [HostMarker.SafariWindow: Int] = [:]
+    static let leftUnfoundTries = 3
+    // A Safari Margin started, left running unverified at a quit for another build: still Margin's in the marker, so the
+    // build that starts next asks it to quit in its recovery, as this quit would have (decisions/2026-12-20-stale-safari-
+    // ids-after-an-update.md). Never asked to quit by this Margin.
+    private var nextBuildsSafari: [pid_t: HostApp] = [:]
     // The page area and the display's area (top-left coordinates): the core's (every host's own page area is read there).
     private(set) var placement: HostPlacement { get { core.placement } set { core.placement = newValue } }
     var pageRect: CGRect { placement.page }
@@ -548,6 +555,13 @@ final class HostEngine {
     private var hostedWindowsSaid: [HostShownWindow] = []
     // Wired by the shell to the copy's close of a window it made for Margin (the profile, the copy's id). True: asked.
     var closeSafariWindow: ((String?, Int) async -> Bool)?
+    // Wired by the shell to what a profile's copy lists of its windows now (the copy's id and bounds, top-left
+    // coordinates), nil while that copy isn't linked: a left window whose id its copy no longer has is found there by its
+    // place (`closeLeftSafariWindows`).
+    var safariCopyWindows: ((String) -> [(id: Int, bounds: CGRect)]?)?
+    // Margin quitting because another build takes its place (an install): told by the app as its quit begins. A Safari
+    // Margin started and couldn't verify at that quit stays Margin's in the marker (`nextBuildsSafari`).
+    var quitForAnotherBuild = false
     // Wired by the shell to the copy's `setWindowState` (the profile, the copy's id, full screen or normal): a Safari
     // window's full screen, which Accessibility can't set while it's on another Space. True: the copy asked Safari.
     var safariFullScreen: ((String?, Int, Bool) async -> Bool)?
@@ -3628,6 +3642,12 @@ final class HostEngine {
     func sweepAtLaunch() async {
         await serial { await self.destroyDeadSpaces("at launch") }
     }
+
+    // The launch's recovery while it runs (the shell's, ShellHost `startHost`), and what waits for it: the browser made
+    // ready at launch, which would take a Safari the recovery is quitting for the person's (an update's start, the real
+    // Mac 2026-12-20 16:15:07.649: "Safari was opened outside Margin" 0.2 s before the recovery quit the last build's).
+    var recovery: Task<Void, Never>?
+    func recovered() async { await recovery?.value }
 
     // At launch, before anything is hosted: a crashed Margin's windows given back, its apps quit, its Spaces given back.
     func recover() async {
@@ -7359,7 +7379,15 @@ final class HostEngine {
             Diagnostics.note("host: \(host.id): no recorded launch for placement")
             return false
         }
-        let current = NativeFocus.currentLaunch(app) { sys.app(pid: pid) }
+        var current = NativeFocus.currentLaunch(app) { sys.app(pid: pid) }
+        // (Unread while its process runs: read again for up to 0.5 s. A Safari Margin started read as nothing for an
+        // instant as it made itself a normal app, 50 ms before that was seen: the real Mac 2026-12-20 16:30:31, its
+        // placement failed and Margin quit it.)
+        let unreadSince = sys.now()
+        while current == nil, sys.processRuns(pid: pid), sys.now() - unreadSince < 0.5 {
+            await sys.sleep(0.05)
+            current = NativeFocus.currentLaunch(app) { sys.app(pid: pid) }
+        }
         guard app.identifies(current) else {
             Diagnostics.note("host: \(host.id): launch \(current?.launchedAt == nil ? "unavailable" : "changed") at placement")
             return false
@@ -9509,6 +9537,10 @@ final class HostEngine {
             // asked by this close or the quit's last pass: decisions/2026-12-16-signed-single-space.md.)
             if grouped, exit == .atQuit, host.launchedByMargin, let why = await quitUnverified(host) {
                 host.launchedByMargin = false
+                if quitForAnotherBuild, isSafari(host), let app = launched[host.pid] {
+                    nextBuildsSafari[host.pid] = app
+                    Diagnostics.note("host: \(id): its Safari kept Margin's for the next build (Margin quits for another build), which asks it to quit")
+                }
                 launched[host.pid] = nil
                 saveMarker()
                 Diagnostics.note("host: \(id): returned from the single Space, \(why): its app left running, not asked to quit")
@@ -10361,22 +10393,58 @@ final class HostEngine {
 
     // The Safari windows whose close wasn't confirmed: each closed by its copy, while it's still that Safari's (the
     // same pid and launch) and its window is there.
+    // Its id can be stale: Safari gives every window a new id when its copy's background starts again (an update of
+    // Margin reloads it), and the core's renames (session/relearn.rs) are this Margin's only, so an entry kept across a
+    // quit, or made before a restart the core never saw, names no window of its copy's. Asked by it, the copy answered
+    // "Window not found" every 2 s for as long as Margin ran (the real Mac, 2026-12-20 15:43:51 on). So when its copy is
+    // linked and lists no window by that id, the window is found by its place: the one window of its copy's at the
+    // window server's bounds of it, no window Margin hosts there too, and closed by that id. Found by neither for
+    // `leftUnfoundTries` tries while linked: forgotten, said (decisions/2026-12-20-stale-safari-ids-after-an-update.md).
     private func closeLeftSafariWindows() async {
         for entry in leftSafariWindows {
             guard let now = sys.app(pid: entry.pid), now.bundleId == options.safariBundle, HostExits.sameLaunch(entry.appLaunchedAt, now.launchedAt),
                   entry.number.map({ sys.bounds(window: $0) != nil }) ?? true else {
                 leftSafariWindows.removeAll { $0 == entry } // gone (with its Safari, or closed by the person)
+                leftUnfound[entry] = nil
                 continue
             }
+            var id = entry.safariWindow
+            var how = ""
+            if let profile = entry.profile, let listed = safariCopyWindows?(profile), !listed.contains(where: { $0.id == id }) {
+                guard let found = leftWindowByPlace(entry, listed) else {
+                    let tries = (leftUnfound[entry] ?? 0) + 1
+                    leftUnfound[entry] = tries
+                    if tries >= Self.leftUnfoundTries {
+                        leftSafariWindows.removeAll { $0 == entry }
+                        leftUnfound[entry] = nil
+                        Diagnostics.warn("host: a Safari window Margin asked for (the copy's \(id)\(entry.number.map { ", window \($0)" } ?? "")): its copy no longer has that id and lists no window where it is, \(tries) tries: forgotten, left as it is")
+                    }
+                    continue
+                }
+                id = found
+                how = " (its id \(entry.safariWindow) gone as its copy started again: found as \(found) by its place)"
+            }
             // (A normal window first: Safari doesn't close one in full screen, seen 2026-11-15; a no-op for one that's normal.)
-            if let ask = safariFullScreen { _ = await ask(entry.profile, entry.safariWindow, false) }
-            guard let closer = closeSafariWindow, await closer(entry.profile, entry.safariWindow) else { continue }
+            if let ask = safariFullScreen { _ = await ask(entry.profile, id, false) }
+            guard let closer = closeSafariWindow, await closer(entry.profile, id) else { continue }
             do { // (the copy's word is the confirmation: closeAskedSafariWindow)
                 leftSafariWindows.removeAll { $0 == entry }
-                Diagnostics.note("host: a Safari window Margin asked for (the copy's \(entry.safariWindow)) closed later by its copy")
+                leftUnfound[entry] = nil
+                Diagnostics.note("host: a Safari window Margin asked for (the copy's \(id)) closed later by its copy\(how)")
             }
         }
         saveMarker()
+    }
+
+    // A left window found among its copy's windows by its place (`listed`: the copy's ids and bounds): the one at the
+    // window server's bounds of its window (within a point), when no window Margin hosts is there too. Nil: its window
+    // unknown or gone, none there, or more than one (never a guess).
+    private func leftWindowByPlace(_ entry: HostMarker.SafariWindow, _ listed: [(id: Int, bounds: CGRect)]) -> Int? {
+        guard let number = entry.number, let place = sys.bounds(window: number), place.width > 0, place.height > 0 else { return nil }
+        let there = listed.filter { HostLayout.near($0.bounds, place) }
+        guard there.count == 1, let found = there.first else { return nil }
+        let hostedThere = hosts.values.contains { $0.pid == entry.pid && $0.window != number && sys.bounds(window: $0.window).map { HostLayout.near($0, place) } == true }
+        return hostedThere ? nil : found.id
     }
 
     // ---- what the system says ----
@@ -11081,6 +11149,8 @@ final class HostEngine {
         m.apps = launched.values.sorted { $0.pid < $1.pid }.map {
             HostMarker.App(pid: $0.pid, bundleId: $0.bundleId, launchedAt: $0.launchedAt, quitAsked: quitting && quitAsked.contains($0.pid) ? true : nil)
         } + core.exitsAll().map { HostMarker.App(pid: $0.app.pid, bundleId: $0.app.bundleId, launchedAt: $0.app.launchedAt, quitAsked: true) }
+          + nextBuildsSafari.values.filter { launched[$0.pid] == nil && sys.processRuns(pid: $0.pid) }.sorted { $0.pid < $1.pid }
+              .map { HostMarker.App(pid: $0.pid, bundleId: $0.bundleId, launchedAt: $0.launchedAt) }
         // (A host whose close goes on in the background too: given back by the next launch's recovery after a crash.)
         m.windows = (Array(hosts.values) + closingHosts.values).sorted { $0.window < $1.window }.map(markerWindow) + leftWindows
         m.leftSafariWindows = leftSafariWindows.isEmpty ? nil : leftSafariWindows

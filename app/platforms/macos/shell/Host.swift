@@ -277,7 +277,7 @@ nonisolated struct HostMarker: Codable, Equatable, Sendable {
     }
     // A Safari window Margin asked a copy for and whose close wasn't confirmed: closed by that copy later (the poll,
     // the next launch's recovery). `number`: the window server's, when it was found.
-    struct SafariWindow: Codable, Equatable, Sendable {
+    struct SafariWindow: Codable, Hashable, Sendable {
         var safariWindow: Int
         var profile: String?
         var pid: Int32
