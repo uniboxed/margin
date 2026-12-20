@@ -2687,7 +2687,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             pasteboard.clearContents()
             return ["ok": true, "result": pasteboard.writeObjects([image])]
         }
+        // (Safari's windows with no toolbar (SafariBare.swift): no extension button to list or press, and reading the
+        // hidden toolbar by Accessibility made Safari save it hidden into the person's own settings (the real Mac
+        // 2026-12-20 00:59:10). The menu bar's tools still work.)
         guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests,
+              !(owner?.safariBare == true && tool.onToolbar),
               let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari",
               let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
         if tool == .extensions {

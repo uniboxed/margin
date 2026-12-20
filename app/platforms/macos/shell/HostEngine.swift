@@ -201,6 +201,11 @@ final class HostEngine {
         var safariBareArguments: () -> (arguments: [String]?, why: String) = { (nil, "not asked for") }
         var bareWait = 1.5
         var bareEvery = 2.0
+        // The pinned configurations Safari saved hidden into the person's own settings, put back shown (SafariBare
+        // `repair`; the ones put back), every `bareRepairEvery` while a pinned Safari runs and once after it's gone. Off
+        // the engine's queue. A test's records what it's asked.
+        var safariBareRepair: @Sendable ([String]) -> [String] = { _ in [] }
+        var bareRepairEvery = 5.0
         // (Chrome and Edge: started with no window of their own, their copies asked for each window Margin hosts. Never
         // AppKit's `-Key value` pairs: Chromium reads a bare argument as an address to open.)
         var chromiumArguments = ["--no-startup-window"]
@@ -2008,6 +2013,12 @@ final class HostEngine {
     private var bareRefused: Set<pid_t> = []
     var onBare: ((Bool) -> Void)?
     private var bareSaid = false
+    // The identifiers the pinned Safaris have pinned (their arguments), the last check of their saved settings
+    // (`bareRepair`), one under way, and whether a pinned Safari ran at the last sweep (one more check after it's gone).
+    private var bareIds: Set<String> = []
+    private var bareRepairAt = -Double.infinity
+    private var bareRepairing = false
+    private var bareRan = false
 
     private func isBare(_ host: Host) -> Bool { bareWindows.contains(host.window) }
     private func bareDue(_ host: Host) -> Bool {
@@ -2038,13 +2049,18 @@ final class HostEngine {
         // (A Safari a Margin before this one started pinned, still running: known by its arguments, read once.)
         for h in hosts.values where isSafari(h) && !bareSafari.contains(h.pid) && !bareChecked.contains(h.pid) {
             bareChecked.insert(h.pid)
-            if sys.processArguments(pid: h.pid)?.contains(where: { $0.hasPrefix("-" + SafariBare.configurationPrefix) }) == true {
+            if let list = sys.processArguments(pid: h.pid), list.contains(where: { $0.hasPrefix("-" + SafariBare.configurationPrefix) }) {
                 bareSafari.insert(h.pid)
+                bareIds.formUnion(SafariBare.pinnedIdentifiers(arguments: list))
                 Diagnostics.note("host: Safari (pid \(h.pid)) started with its toolbars pinned hidden by a Margin before this one")
             }
         }
-        guard !bareSafari.isEmpty, !quitting else { return sayBare() }
         bareSafari = bareSafari.filter { sys.processRuns(pid: $0) }
+        // (Its saved settings checked while it runs, and once more after it's gone.)
+        let runs = !bareSafari.isEmpty
+        if (runs || bareRan) && !quitting && sys.now() - bareRepairAt >= options.bareRepairEvery { bareRepair(after: !runs) }
+        bareRan = runs
+        guard runs, !quitting else { return sayBare() }
         let windows = Set(hosts.values.map(\.window))
         bareTried.formIntersection(windows)
         bareWindows.formIntersection(windows)
@@ -2100,6 +2116,24 @@ final class HostEngine {
         Diagnostics.note("host: Safari's toolbars made again (\(why)) in \(ms(since: t0)) ms: \(r.said); no toolbar: \(bare.isEmpty ? "none read" : bare.joined(separator: ", "))")
         if !kept.isEmpty { Diagnostics.warn("host: Safari's toolbar still there after it was made again: \(kept.joined(separator: ", ")) (its configuration not pinned: a profile made since Safari started?): kept as it is") }
         sayBare()
+    }
+
+    // The pinned configurations Safari saved hidden into the person's own settings put back shown (SafariBare `repair`),
+    // off the engine's queue: said when any was. `after`: the last check, its Safari gone.
+    private func bareRepair(after: Bool) {
+        guard !bareRepairing, !bareIds.isEmpty else { return }
+        bareRepairing = true
+        bareRepairAt = sys.now()
+        let ids = bareIds.sorted(), repair = options.safariBareRepair
+        Task.detached {
+            let put = repair(ids)
+            await self.bareRepaired(put, after: after)
+        }
+    }
+    private func bareRepaired(_ put: [String], after: Bool) {
+        bareRepairing = false
+        guard !put.isEmpty else { return }
+        Diagnostics.note("host: Safari saved its toolbar hidden into its own settings\(after ? " (as it quit)" : ""): put back shown: \(put.joined(separator: ", "))")
     }
 
     // A window-mode window found bare, its own top measured: what's tucked under Margin's bar from now; placed again if
@@ -7977,7 +8011,7 @@ final class HostEngine {
                 if bundle == options.safariBundle, bundle == safariIdentifier {
                     let bare = options.safariBareArguments()
                     pinned = bare.arguments.map { !$0.isEmpty } ?? false
-                    if let list = bare.arguments { arguments += list }
+                    if let list = bare.arguments { arguments += list; bareIds.formUnion(SafariBare.pinnedIdentifiers(arguments: list)) }
                     Diagnostics.note("host: Safari's toolbar: \(pinned ? "pinned hidden (\(bare.why)): none in the windows Margin hosts once each is made again" : "as before, auto-hidden (\(bare.why))")")
                 }
                 let launch = launchForHosting(bundle, arguments: arguments, hidden: hidden)

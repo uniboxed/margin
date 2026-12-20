@@ -168,6 +168,8 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         e.requestRoleWindow = { p, _ in copy.request(p) }
         let pin = ["-NSToolbar Configuration BrowserToolbarIdentifier-v6", "{\"TB Is Shown\"=0;}"]
         e.options.safariBareArguments = { (pin, "a test's") }
+        let repairs = BareRepairs()
+        e.options.safariBareRepair = { repairs.ask($0) }
         var bare: [Bool] = []
         e.onBare = { bare.append($0) }
         let mine = born ? "born in its own Space" : "the Dock's tile"
@@ -196,6 +198,9 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         }
         check("bare (\(mine)): nothing made again at the poll once each window was", w.calls.filter { $0.hasPrefix("rebuild toolbars") }.count == count)
         check("bare (\(mine)): its page told Safari's windows have no toolbar, once", bare == [true], "\(bare)")
+        let asked = repairs.asked
+        check("bare (\(mine)): the pinned configuration's saved settings checked while Safari runs, every 5 s at most",
+              !asked.isEmpty && asked.count <= 3 && asked.allSatisfy { $0 == ["BrowserToolbarIdentifier-v6"] }, "\(asked)")
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
@@ -206,13 +211,23 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         copy.wire(e)
         var bare: [Bool] = []
         e.onBare = { bare.append($0) }
+        let repairs = BareRepairs()
+        e.options.safariBareRepair = { repairs.ask($0) }
         _ = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
         e.poll()
         _ = hostRun { await w.sleep(2.5); return true }
-        check("bare: a Safari not started pinned (no Full Disk Access, or turned off): its toolbar never made again, its page never told",
-              w.lastArguments == e.options.safariArguments && !w.calls.contains { $0.hasPrefix("rebuild toolbars") } && bare.isEmpty,
-              "\(w.lastArguments) \(bare)")
+        check("bare: a Safari not started pinned (no Full Disk Access, or turned off): its toolbar never made again, its page never told, its settings never checked",
+              w.lastArguments == e.options.safariArguments && !w.calls.contains { $0.hasPrefix("rebuild toolbars") } && bare.isEmpty && repairs.asked.isEmpty,
+              "\(w.lastArguments) \(bare) \(repairs.asked)")
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
+}
+
+// What a test's SafariBare repair was asked (HostEngine's `safariBareRepair`, called off the engine's queue).
+nonisolated final class BareRepairs: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [[String]] = []
+    func ask(_ ids: [String]) -> [String] { lock.lock(); list.append(ids); lock.unlock(); return [] }
+    var asked: [[String]] { lock.lock(); defer { lock.unlock() }; return list }
 }

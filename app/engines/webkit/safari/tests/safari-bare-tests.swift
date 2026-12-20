@@ -46,4 +46,24 @@ func safariBareTests() {
     let back = (try? PropertyListSerialization.propertyList(from: Data(odd.utf8), options: [], format: nil)) as? [String]
     check("safari bare: a string's quotes, backslashes and control characters", back == ["a\"b\\c\nd\u{1}"], odd)
     check("safari bare: no saved preferences read under the tests", SafariBare.savedPreferences() == nil)
+
+    // A configuration a pinned Safari saved hidden into the person's settings: put back shown (`repaired`), whether it
+    // saved its live toolbar (a boolean) or the argument's own value (text); its numbers back as numbers, the rest kept.
+    let live: [String: Any] = ["TB Is Shown": false, "TB Display Mode": 2, "TB Item Identifiers": items]
+    let fixedLive = SafariBare.repaired(live)
+    check("safari bare: saved hidden (a boolean): shown again, the rest kept",
+          (fixedLive?["TB Is Shown"] as? Bool) == true && (fixedLive?["TB Display Mode"] as? Int) == 2 && (fixedLive?["TB Item Identifiers"] as? [String]) == items,
+          "\(fixedLive ?? [:])")
+    let fixedText = SafariBare.repaired(["TB Is Shown": "0", "TB Display Mode": "2", "TB Size Mode": "1", "TB Icon Size Mode": "1", "TB Item Identifiers": items])
+    check("safari bare: saved hidden (the argument's text): shown again, its modes numbers again",
+          (fixedText?["TB Is Shown"] as? Bool) == true && (fixedText?["TB Display Mode"] as? Int) == 2 && (fixedText?["TB Size Mode"] as? Int) == 1
+          && (fixedText?["TB Icon Size Mode"] as? Int) == 1 && (fixedText?["TB Item Identifiers"] as? [String]) == items, "\(fixedText ?? [:])")
+    check("safari bare: saved shown, or with no shown value: left alone",
+          SafariBare.repaired(["TB Is Shown": true, "TB Display Mode": "2"]) == nil && SafariBare.repaired(["TB Is Shown": "1"]) == nil
+          && SafariBare.repaired(["TB Display Mode": 2]) == nil)
+    check("safari bare: the identifiers an argument list pins",
+          SafariBare.pinnedIdentifiers(arguments: ["-NSMenuEnableMenuBarAgent", "NO"] + args) == SafariBare.pinnedIdentifiers(profiles: ["A8C3B0E9-7380-47F2-B49C-8AEF2960A155"])
+          && SafariBare.pinnedIdentifiers(arguments: ["-NSToolbar Configuration bad id", "{}"]).isEmpty,
+          "\(SafariBare.pinnedIdentifiers(arguments: args))")
+    check("safari bare: nothing repaired under the tests", SafariBare.repair(ids: ["BrowserToolbarIdentifier-v6"]).isEmpty)
 }

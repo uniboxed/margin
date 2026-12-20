@@ -55,6 +55,7 @@ extension Shell {
         // Safari with no toolbar at all in its windows (SafariBare.swift): its toolbar configurations pinned hidden at each
         // start of Safari, read from its own files (Full Disk Access), its windows' toolbars made again by Accessibility.
         // Without either, as before (`defaults write com.unibox.margin MarginSafariBare -bool NO`: as before too).
+        engine.options.safariBareRepair = { SafariBare.repair(ids: $0) }
         engine.options.safariBareArguments = {
             guard UserDefaults.standard.object(forKey: "MarginSafariBare") as? Bool != false else { return (nil, "off: MarginSafariBare is NO") }
             guard SafariAX.trusted else { return (nil, "Accessibility isn't on, so its windows' toolbars can't be made again") }

@@ -347,6 +347,14 @@ nonisolated enum SafariTool: Equatable, Sendable {
         }
     }
 
+    // Read from or pressed on the window's toolbar (its extension buttons), not the menu bar.
+    var onToolbar: Bool {
+        switch self {
+        case .extensions, .button: return true
+        default: return false
+        }
+    }
+
     static func extensionID(_ id: String) -> Bool {
         // AX identifiers vary between Safari versions. An unidentified toolbar button (even one
         // whose label is an extension's name) must never turn into a shortcut.
