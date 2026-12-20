@@ -233,6 +233,7 @@ extension Shell {
             self?.marginWindows?.screenCover(on, shell: host?.marginWindow) ?? false
         }
         host.screenCoverAbove = { [weak self] in self?.marginWindows?.screenCoverAbove ?? false }
+        host.screenCoverDrawn = { [weak self] in self?.marginWindows?.screenCoverDrawn ?? true }
         host.onBand = { [weak self] shell, band in self?.marginWindows?.setBand(band, shell: shell) ?? 0 }
         host.onBare = { [weak self] on in self?.marginWindows?.setSafariBare(on) }
         host.prepareScreenCover = { [weak self, weak session, weak host] in

@@ -300,6 +300,7 @@ final class HostEngine {
         // Why its fresh launch's window never reached a place Margin can take it from (its window never ordered in, or
         // restored in a full-screen Space of its own and not left): the failures a failed first show quits it for.
         var launchAdrift: String?
+        var assignRefused = false // (its window kept on its Desktop by macOS as its process was assigned: no Dock-icon retry)
         var dockSaid = false // (why it wasn't given its Dock icon, said once)
         var outsideOpens = 0
         // Polls in a row its window's bounds didn't read.
@@ -589,6 +590,11 @@ final class HostEngine {
     // CoverSpace.swift): then it holds the screen in the freeze's place, and no freeze is taken under it (a freeze holds
     // every frame still, Margin's live page on the cover with it; the cover over the transitions hides them alone).
     var screenCoverAbove: (() -> Bool)?
+    // Whether that cover is on the screen as it's meant to be seen (MarginWindows `screenCoverDrawn`: two frames since it
+    // went up, the page lent to it drawn there). A freeze under it is let go only then (`holdCover`): let go at once, the
+    // screen showed one frame with Margin's page gone from its window and not yet on the cover, the whole screen white
+    // (the real screen, 2026-12-20, an app's first open). Nil: let go at once (the harness, the tests).
+    var screenCoverDrawn: (() -> Bool)?
     // Told a normal window of the hosted app shown that's on screen in Margin's Space, reaches outside the page area and
     // came while nothing was being opened (its Settings or second document, dragged over the sidebar): Margin's window
     // lets it in front until it's gone (nil). See `lookForOthers`.
@@ -3697,10 +3703,33 @@ final class HostEngine {
         // (A freeze held already, from before the cover: let go once the cover is over the transitions, holding the
         // screen in its place.)
         if freezeHolds > 0, !freezeVirtual, coverAbove, sys.freezeLive {
-            sys.reveal()
             freezeVirtual = true
-            Diagnostics.note("host: the freeze let go for the screen's cover over the transitions")
+            revealUnderCover(since: sys.now())
         }
+        return true
+    }
+    // The freeze under the cover let go once the cover is on the screen (`screenCoverDrawn`), looked at each half frame,
+    // `coverRevealMax` at most; nothing if the cover or the holds went meanwhile (`revealHeld`, `releaseCover`).
+    static let coverRevealMax: Double = 0.3
+    private var coverReveal: DispatchWorkItem?
+    private func revealUnderCover(since t0: Double) {
+        coverReveal = nil
+        guard freezeVirtual, coverHolds > 0, sys.freezeLive else { return }
+        let waited = sys.now() - t0
+        if screenCoverDrawn?() ?? true || waited >= Self.coverRevealMax {
+            sys.reveal()
+            Diagnostics.note("host: the freeze let go for the screen's cover over the transitions" + (waited > 0.001 ? " (\(Int(waited * 1000)) ms on, the cover \(screenCoverDrawn?() ?? true ? "drawn" : "NOT drawn"))" : ""))
+            return
+        }
+        let item = DispatchWorkItem { [weak self] in self?.revealUnderCover(since: t0) }
+        coverReveal = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 120, execute: item)
+    }
+    // A reveal under the cover still to come, called off: whether there was one (the freeze is still on then).
+    private func cancelCoverReveal() -> Bool {
+        guard let item = coverReveal else { return false }
+        item.cancel()
+        coverReveal = nil
         return true
     }
     // (A cover that is only a panel, in the ordinary Spaces' tier, doesn't hide macOS's own drawing of a window going
@@ -3710,8 +3739,10 @@ final class HostEngine {
         guard coverHolds > 0 else { return }
         coverHolds -= 1
         guard coverHolds == 0 else { return }
-        // (Holds still on the screen: frozen again for them as the cover goes, its page back under the freeze.)
-        if freezeVirtual, freezeHolds > 0, sys.freeze() { freezeVirtual = false }
+        // (Holds still on the screen: frozen again for them as the cover goes, its page back under the freeze; still
+        // frozen when its reveal hadn't come yet.)
+        if freezeVirtual, freezeHolds > 0, cancelCoverReveal() || sys.freeze() { freezeVirtual = false }
+        else if cancelCoverReveal() { sys.reveal() }
         _ = screenCover?(false)
     }
     // The cover up in its own Space over the transitions.
@@ -3722,7 +3753,8 @@ final class HostEngine {
     private var screenHeld: Bool { sys.freezeLive || (freezeVirtual && coverAbove) }
     // The freeze's holds all let go: the screen revealed (nothing to reveal under the cover).
     private func revealHeld() {
-        if freezeVirtual { freezeVirtual = false } else { sys.reveal() }
+        // (Under the cover with its reveal still to come: the freeze is still on, let go now.)
+        if freezeVirtual { freezeVirtual = false; if cancelCoverReveal() { sys.reveal() } } else { sys.reveal() }
     }
     private func say(loading id: HostID?) {
         if id == nil, loadingHeld { return }
@@ -5437,6 +5469,46 @@ final class HostEngine {
         host.directHome = nil
     }
 
+    // A member's way out of the group as its row closes (`releaseDirect`), held off the screen: its app's own activation
+    // as its window leaves takes the display to its exit Space and the Desktop, and its window shrinks out of full
+    // screen there, until `stayCurrent` brings Margin's Space back. Seen whole, ~1.6 s of black, the Desktop with its
+    // windows, the window shrinking and a flat green frame (Contacts' row closed, the real Mac 2026-12-20 02:10:51).
+    // Only while Margin's Space is the one showing. Its hole closed first, its page drawn without it, so Margin's window
+    // is opaque there; then the screen's cover over the transitions, on the screen before anything moves, else (a hole
+    // of another's still open, no cover in its own Space) the freeze.
+    enum GroupExitHold { case none, cover, freeze }
+    private func holdForGroupExit(_ host: Host) async -> GroupExitHold {
+        guard let d = host.direct, !quitting, !releasing, marginWindow != 0, !sys.screenAway(),
+              sys.currentSpace(onDisplayOf: d.space) == d.space else { return .none }
+        if shown == host.id || visibleHosts.contains(where: { $0 === host }) {
+            hostedClosed?(host.window)
+            if let page = layoutDrawn?(), !page.drawn() {
+                let cap = HostCore.shared.constant("layoutDrawnWait") ?? 0.25
+                _ = await wait(cap, every: HostCore.shared.constant("layoutDrawnEvery") ?? 0.004, page.drawn)
+            }
+        }
+        if holdCover() {
+            if coverAbove {
+                if let drawn = screenCoverDrawn, !drawn() { _ = await wait(Self.coverRevealMax, every: 1.0 / 120, drawn) }
+                Diagnostics.note("host: \(host.id): its way out of Margin's Space under the screen's cover")
+                return .cover
+            }
+            releaseCover()
+        }
+        if holdFreeze() {
+            Diagnostics.note("host: \(host.id): its way out of Margin's Space under the freeze (no screen cover over the transitions)")
+            return .freeze
+        }
+        return .none
+    }
+    private func letGoGroupExit(_ held: GroupExitHold) {
+        switch held {
+        case .none: break
+        case .cover: releaseCover()
+        case .freeze: releaseFreeze(true)
+        }
+    }
+
     private enum DirectResult { case placed, ordinary, failed }
 
     // An app's one native slot only. Browser selection also needs the
@@ -6867,7 +6939,11 @@ final class HostEngine {
               host.role == .main, case .fullScreen(let space) = target,
               sys.spaceType(desktop) == ManagedSpace.desktopType, sys.desktop(onDisplayOf: space) == desktop,
               sys.currentSpace(onDisplayOf: space) == space, wanted() else { return false }
-        if sys.spaces(window: old) == [desktop], screenHeld,
+        // (Not on the single Space's route: its app's activation with its window on a Desktop not shown makes the Dock
+        // switch there, seen as the freeze ran out, and macOS still keeps a window that can't go full screen out of
+        // Margin's full-screen Space, assigned or not (Calculator, the real Mac 2026-12-20 02:06:17: the Desktop shown,
+        // then "process placement did not reach Space"). Its chooser's replacement is still waited for below.)
+        if groupOperations == nil, sys.spaces(window: old) == [desktop], screenHeld,
            await controlledLaunch(host) != nil, wanted() {
             _ = await sys.frontmost(pid: pid)
             if sys.spaces(window: old) == [desktop], await controlledLaunch(host) != nil, wanted(),
@@ -7220,6 +7296,15 @@ final class HostEngine {
                 if !arrived {
                     if sent, await finishChooser(host, launch: launch, from: source, to: target) { return true }
                     Diagnostics.warn("host: \(host.id): process placement did not reach Space \(target.space)")
+                    // (A launch of Margin's own whose fixed-size window macOS keeps on its Desktop (one that can't go full screen,
+                    // on the single Space's route): quit as the open fails (`giveUp`, `launchAdrift`), never left running
+                    // outside Margin for the next open to call "already open outside Margin". Never started again with
+                    // its Dock icon for it: a regular app's window isn't moved either.)
+                    if groupOperations != nil, case .app = host.target, host.safariWindow == nil, host.fixedLauncher, host.freshLaunch, !host.everShown,
+                       sys.spaces(window: host.window) == [source], sys.spaceType(source) == ManagedSpace.desktopType {
+                        host.launchAdrift = "its window stayed on its Desktop: macOS didn't move it into Margin's full-screen Space"
+                        host.assignRefused = true
+                    }
                     return false
                 }
             }
@@ -7604,7 +7689,7 @@ final class HostEngine {
                     }
                     var dockRetry: (bundle: String, version: String)?
                     if quitFresh, let bundle = host.bundleId, let version = version(of: host.pid) {
-                        if !host.startedDocked, hidesFromDock(), !dockRetried.contains(bundle),
+                        if !host.startedDocked, !host.assignRefused, hidesFromDock(), !dockRetried.contains(bundle),
                            core.dockKnown(bundle, version: version) == nil || core.dockLaunch(bundle, version: version, hideFromDock: true).docked,
                            openWanted?() != false {
                             dockRetry = (bundle, version)
@@ -9200,7 +9285,9 @@ final class HostEngine {
             // (Moved out with the others at Margin's quit (`returnGroupAtOnce`): still a member's close, verified alike.)
             let grouped = host.direct != nil || returnedAtQuit.contains(id)
             if grouped, exit == .atQuit, let d = host.direct, await quitFinalGuest(host, d) { return }
+            let held = await holdForGroupExit(host)
             await releaseDirect(host)
+            letGoGroupExit(held)
             if grouped && !sys.processRuns(pid: host.pid) {
                 assignments[host.pid] = nil
                 launched[host.pid] = nil

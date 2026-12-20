@@ -2408,6 +2408,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // the cover. Given back as the cover goes (`pageBack`), and when the window closes.
     private(set) var pageLent = false
     private(set) var pageLends = 0
+    // Whether the page lent has drawn on the cover since (nil: nothing to wait for): its state pushed again with a number
+    // as it's lent, answered once WebKit has drawn it there. Until then the cover isn't let show the screen (HostEngine
+    // `holdCover`): moved, a web view draws nothing for a frame or more, and the window it left shows its bare ground
+    // (one white frame over the whole screen at an app's first open, the real screen 2026-12-20).
+    private(set) var lentDrawn: (() -> Bool)?
     // Lent into `view`, a view of a panel at `frame` on the screen (AppKit's): whether it was.
     func lendPage(to view: NSView, frame: CGRect) -> Bool {
         guard !isClosed, !pageLent, !pageOut, isReady, let content = panel.contentView, webView.superview === content else { return false }
@@ -2418,6 +2423,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         webView.frame = at
         view.addSubview(webView)
         Diagnostics.note("Margin's window \(id): its page lent to the screen's cover (at \(Int(at.minX)),\(Int(at.minY)) \(Int(at.width))×\(Int(at.height)))")
+        let before = core.drawnMark
+        pushLayout(pageStateJSON)
+        let mark = core.drawnMark
+        lentDrawn = mark > before ? { [weak self] in self.map { $0.isClosed || !$0.pageLent || $0.core.drawnThrough(mark) } ?? true } : nil
         return true
     }
     // Its page back in its window from the cover, at its size, on top as it was. Nothing if it isn't lent. Its state
@@ -2426,6 +2435,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func pageBack(_ why: String) -> (() -> Bool)? {
         guard pageLent else { return nil }
         pageLent = false
+        lentDrawn = nil
         guard !isClosed, let content = panel.contentView else { webView.removeFromSuperview(); return nil }
         webView.frame = content.bounds
         content.addSubview(webView)
@@ -3539,6 +3549,16 @@ final class MarginWindows {
     }
     // Whether the screen's cover is up in that Space, over macOS's own transitions: what a freeze would hold, it holds.
     var screenCoverAbove: Bool { screenCoverPanel.isUp && screenCoverPanel.above }
+    // Whether the cover is on the screen as it's meant to be seen (true: none up): two frames at least since it went up,
+    // and the page lent to it drawn there (`lentDrawn`), `coverDrawnMax` at most. Until then a freeze under it is kept.
+    static let coverDrawnMax: TimeInterval = 0.25
+    var screenCoverDrawn: Bool {
+        guard screenCoverPanel.isUp, let up = screenCoverPanel.upAt else { return true }
+        let since = CACurrentMediaTime() - up
+        guard since >= ScreenCover.drawnMin else { return false }
+        guard let drawn = controllers.first(where: { $0.pageLent })?.lentDrawn else { return true }
+        return drawn() || since >= MarginWindows.coverDrawnMax
+    }
     func screenCover(_ on: Bool, shell: Int?) -> Bool {
         guard on else {
             screenCoverPanel.hide()

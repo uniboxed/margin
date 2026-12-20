@@ -43,6 +43,8 @@ final class ScreenCover {
     private var closing: Timer?
     private var say: ((String) -> Void)?
     var isUp: Bool { panel != nil && closing == nil }
+    // When it went up (CACurrentMediaTime), while it's up.
+    private(set) var upAt: CFTimeInterval?
     // Its view, while it's up: a lent page goes in it.
     var view: NSView? { panel?.contentView }
     // Its frame on the screen (AppKit's), while it's up.
@@ -103,6 +105,7 @@ final class ScreenCover {
         p.setFrame(frame, display: false)
         p.orderFrontRegardless()
         panel = p
+        upAt = CACurrentMediaTime()
         shows += 1
         above = space?.raise(p.windowNumber) ?? false
         say("screen cover: up over Margin's window \(window.windowNumber) (its picture \(picture.width)×\(picture.height), \(Int((CACurrentMediaTime() - t0) * 1000)) ms\(above ? ", in its own Space over the transitions" : space == nil ? "" : ", its own Space refused: a panel"))")
@@ -155,6 +158,7 @@ final class ScreenCover {
         closing = nil
         guard let p = panel else { return }
         panel = nil
+        upAt = nil
         if above { space?.lower(); above = false }
         p.orderOut(nil)
         p.contentView = nil

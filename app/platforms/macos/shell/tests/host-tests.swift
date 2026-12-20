@@ -3615,6 +3615,65 @@ func hostTests() {
         hostRun { await e.quitAll() }
         check("a member's row closed: … Margin's quit after it leaves nothing", w.apps.isEmpty && clean(w), "\(w.calls)")
     }
+    // A fixed-size app that can't go full screen (Calculator) on the single Space's route, macOS keeping its window on
+    // its Desktop as its process is assigned to Margin's Space (27.3, the real Mac 2026-12-20 02:06:15): never activated
+    // (its activation took the display to that Desktop, seen), its open failed, the app Margin started quit, never
+    // started again with its Dock icon; the next open a fresh launch, never "already open outside Margin".
+    do {
+        let (w, e, _) = groupedTriple()
+        w.fail.insert("assignNoOp")
+        let calc = HostTarget.app("com.apple.calculator")
+        var calcPid: pid_t?
+        w.onStartedWindow = { [unowned w] n in if calcPid == nil { calcPid = w.wins[n]?.pid } }
+        let before = w.calls.count
+        let r = open(e, calc)
+        hostRun { await e.closesOver() }
+        w.onStartedWindow = nil
+        let calls = Array(w.calls.dropFirst(before))
+        let refused: Bool = { if case .failed? = r { return true }; return false }()
+        check("single Space: a window macOS keeps on its Desktop as its process is assigned: never activated, its open failed, its app quit, no Dock-icon retry",
+              refused && calcPid != nil && w.running(bundleId: "com.apple.calculator").isEmpty && !calls.contains("frontmost \(calcPid ?? -1)")
+              && !calls.contains("dock com.apple.calculator") && e.launched.isEmpty && e.hosts[calc.id] == nil && !w.frozen,
+              "\(String(describing: r)) pid \(String(describing: calcPid)) \(calls)")
+        w.fail.remove("assignNoOp")
+        let again = open(e, calc)
+        check("single Space: … its next open a fresh launch, placed", again == .shown(calc.id, placed: true), "\(String(describing: again)) \(w.calls.dropFirst(before))")
+        hostRun { await e.quitAll() }
+    }
+    // The member shown, its row closed with Margin's Space showing: its hole closed first (Margin's window opaque there),
+    // then its way out of the group (its exit from full screen, its app's activation taking the display to its Desktop)
+    // under the screen's cover over the transitions, on the screen before anything moves; with no such cover, under the
+    // freeze. Never seen (Contacts' row closed, the real Mac 2026-12-20 02:10:51: ~1.6 s of the Desktop and its exit).
+    for coverAbove in [true, false] {
+        let (w, e, _) = groupedTriple()
+        _ = open(e, notes)
+        _ = open(e, textEdit)
+        let n = window(w, "com.apple.TextEdit")
+        let shownFirst = e.shown == textEdit.id && e.hosts[textEdit.id]?.direct != nil
+        var up = false
+        var covers: [Bool] = []
+        e.screenCover = { on in covers.append(on); up = on; return on }
+        e.screenCoverAbove = { coverAbove && up }
+        e.screenCoverDrawn = { true }
+        var holeClosedAt: Int?
+        e.hostedClosed = { [unowned w] m in if m == n, holeClosedAt == nil { holeClosedAt = w.calls.count } }
+        var exitHeld: Bool?
+        var exitAt: Int?
+        w.onCall = { [unowned w] c in
+            if c == "fullScreen false \(n)", exitHeld == nil { exitHeld = up && coverAbove || w.frozen; exitAt = w.calls.count }
+        }
+        let before = w.calls.count
+        hostRun { await e.closeOutOfSight(textEdit.id) }
+        hostRun { await e.closesOver() }
+        w.onCall = nil
+        let how = coverAbove ? "under the screen's cover" : "under the freeze, no cover over the transitions"
+        check("the member shown, its row closed: its hole closed first, then out of the group \(how), let go after; closed",
+              shownFirst && (holeClosedAt ?? Int.max) < (exitAt ?? -1) && exitHeld == true && !up && !w.frozen
+              && (coverAbove ? covers == [true, false] : covers.allSatisfy { !$0 } || covers == [true, false])
+              && w.wins[n] == nil && e.hosts[textEdit.id] == nil,
+              "shown \(shownFirst) hole \(String(describing: holeClosedAt)) exit \(String(describing: exitAt)) held \(String(describing: exitHeld)) covers \(covers) frozen \(w.frozen) \(w.calls.dropFirst(before))")
+        hostRun { await e.quitAll() }
+    }
     // A member's row closed, its app keeping its windows across a quit (TextEdit) with unsaved work: out of the single
     // Space to its Desktop, its frame back, home, its app asked to quit, and it answers with a sheet on that Desktop, out
     // of sight (the real Mac, 2026-12-18 06:04:58: never seen, TextEdit left running, its reopen in Margin failed). Its
@@ -4636,9 +4695,23 @@ func hostTests() {
             } else {
                 w.assignAfterActivation = true
             }
+            var started: pid_t?
+            w.onStartedWindow = { [unowned w] n in if started == nil { started = w.wins[n]?.pid } }
             let result = open(e, textEdit)
             w.onClock = nil
+            w.onStartedWindow = nil
             let n = window(w, "com.apple.TextEdit")
+            if grouped && !replacing {
+                // (The single Space's route: never activated for a second try (its Desktop shown by it on the real Mac,
+                // and macOS keeps a window that can't go full screen out of Margin's Space all the same, 2026-12-20).)
+                let refused: Bool = { if case .failed? = result { return true }; return false }()
+                check("single Space: a fixed chooser macOS keeps on its Desktop: never activated, its Desktop never current, its open failed, the app Margin started quit",
+                      refused && started != nil && !w.calls.contains("frontmost \(started ?? -1)") && w.current == 100
+                      && w.running(bundleId: "com.apple.TextEdit").isEmpty && !w.frozen && e.launched.isEmpty
+                      && w.calls.filter { $0 == "launch com.apple.TextEdit" }.count == 1, "\(String(describing: result)) \(w.calls)")
+                hostRun { await e.quitAll() }
+                continue
+            }
             // (Its document, unlike the chooser, can go full screen: into the group when there is one, else placed at the page.)
             check("a fixed chooser can finish its first placement after activation or hand off to its document (replacement \(replacing), group \(grouped))",
                   result == .shown(textEdit.id, placed: true) && w.shows(n) && w.current == 100 &&
