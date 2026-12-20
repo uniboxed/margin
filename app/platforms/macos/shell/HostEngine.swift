@@ -201,11 +201,15 @@ final class HostEngine {
         var safariBareArguments: () -> (arguments: [String]?, why: String) = { (nil, "not asked for") }
         var bareWait = 1.5
         var bareEvery = 2.0
-        // The pinned configurations Safari saved hidden into the person's own settings, put back shown (SafariBare
-        // `repair`; the ones put back), every `bareRepairEvery` while a pinned Safari runs and once after it's gone. Off
-        // the engine's queue. A test's records what it's asked.
-        var safariBareRepair: @Sendable ([String]) -> [String] = { _ in [] }
+        // The pinned configurations Safari saved hidden into the person's own settings, put back as the person had them
+        // (SafariBare `repair`, while the pin's marker is there; its identifiers, and whether the pinned Safari is gone:
+        // the marker cleared once it's settled; the ones put back), every `bareRepairEvery` while a pinned Safari runs
+        // (its own timer, `bareTimer`: whether anything's hosted or not) and once as soon as it's gone (its exit heard,
+        // `appQuit`, or the poll's read). Off the engine's queue. A test's records what it's asked.
+        var safariBareRepair: @Sendable ([String], Bool) -> [String] = { _, _ in [] }
         var bareRepairEvery = 5.0
+        // (Nil: no timer, a test's: `bareTick` called by the test.)
+        var bareTimer: Double? = PrivateCalls.inTests ? nil : 5.0
         // (Chrome and Edge: started with no window of their own, their copies asked for each window Margin hosts. Never
         // AppKit's `-Key value` pairs: Chromium reads a bare argument as an address to open.)
         var chromiumArguments = ["--no-startup-window"]
@@ -2020,11 +2024,14 @@ final class HostEngine {
     var onBare: ((Bool) -> Void)?
     private var bareSaid = false
     // The identifiers the pinned Safaris have pinned (their arguments), the last check of their saved settings
-    // (`bareRepair`), one under way, and whether a pinned Safari ran at the last sweep (one more check after it's gone).
+    // (`bareRepair`), one under way, one more asked while it was (true: the one after it's gone), whether a pinned Safari
+    // ran at the last look (one more check after it's gone), and the timer that looks while one runs.
     private var bareIds: Set<String> = []
     private var bareRepairAt = -Double.infinity
     private var bareRepairing = false
+    private var bareRepairAgain: Bool?
     private var bareRan = false
+    private var bareTicker: Timer?
 
     private func isBare(_ host: Host) -> Bool { bareWindows.contains(host.window) }
     private func bareDue(_ host: Host) -> Bool {
@@ -2057,15 +2064,12 @@ final class HostEngine {
             bareChecked.insert(h.pid)
             if let list = sys.processArguments(pid: h.pid), list.contains(where: { $0.hasPrefix("-" + SafariBare.configurationPrefix) }) {
                 bareSafari.insert(h.pid)
+                bareRan = true
                 bareIds.formUnion(SafariBare.pinnedIdentifiers(arguments: list))
                 Diagnostics.note("host: Safari (pid \(h.pid)) started with its toolbars pinned hidden by a Margin before this one")
             }
         }
-        bareSafari = bareSafari.filter { sys.processRuns(pid: $0) }
-        // (Its saved settings checked while it runs, and once more after it's gone.)
-        let runs = !bareSafari.isEmpty
-        if (runs || bareRan) && !quitting && sys.now() - bareRepairAt >= options.bareRepairEvery { bareRepair(after: !runs) }
-        bareRan = runs
+        let runs = bareTick()
         guard runs, !quitting else { return sayBare() }
         let windows = Set(hosts.values.map(\.window))
         bareTried.formIntersection(windows)
@@ -2124,22 +2128,64 @@ final class HostEngine {
         sayBare()
     }
 
-    // The pinned configurations Safari saved hidden into the person's own settings put back shown (SafariBare `repair`),
-    // off the engine's queue: said when any was. `after`: the last check, its Safari gone.
+    // The pinned Safaris' saved settings looked at (the poll's, and `bareTimer`'s while one runs, whether anything's
+    // hosted or not): checked every `bareRepairEvery` while one runs, and at once, whenever the last check was, once the
+    // last is gone. Whether one still runs.
+    @discardableResult func bareTick() -> Bool {
+        let was = !bareSafari.isEmpty
+        bareSafari = bareSafari.filter { sys.processRuns(pid: $0) }
+        let runs = !bareSafari.isEmpty
+        if !quitting {
+            if !runs, was || bareRan { bareRepair(after: true) }
+            else if runs, sys.now() - bareRepairAt >= options.bareRepairEvery { bareRepair(after: false) }
+        }
+        bareRan = runs
+        keepBareTimer()
+        return runs
+    }
+    // A pinned Safari's exit heard (`appQuit`): its saved settings checked at once, the last one gone.
+    private func bareGone(_ pid: pid_t) {
+        guard bareSafari.remove(pid) != nil, bareSafari.isEmpty else { return }
+        bareRan = false
+        if !quitting { bareRepair(after: true) }
+        keepBareTimer()
+    }
+    private func keepBareTimer() {
+        let want = !bareSafari.isEmpty && !quitting
+        if want, bareTicker == nil, let every = options.bareTimer {
+            let t = Timer(timeInterval: every, repeats: true) { [weak self] _ in MainActor.assumeIsolated { _ = self?.bareTick() } }
+            t.tolerance = every / 4
+            RunLoop.main.add(t, forMode: .common)
+            bareTicker = t
+        } else if !want, let t = bareTicker {
+            t.invalidate()
+            bareTicker = nil
+        }
+    }
+
+    // The pinned configurations Safari saved hidden into the person's own settings put back (SafariBare `repair`), off
+    // the engine's queue: said when any was. `after`: the check once its Safari's gone. One asked while one's under way
+    // runs as soon as that one ends (the one after it's gone never dropped).
     private func bareRepair(after: Bool) {
-        guard !bareRepairing, !bareIds.isEmpty else { return }
+        guard !bareIds.isEmpty else { return }
+        guard !bareRepairing else { bareRepairAgain = (bareRepairAgain ?? false) || after; return }
         bareRepairing = true
         bareRepairAt = sys.now()
         let ids = bareIds.sorted(), repair = options.safariBareRepair
         Task.detached {
-            let put = repair(ids)
+            let put = repair(ids, after)
             await self.bareRepaired(put, after: after)
         }
     }
     private func bareRepaired(_ put: [String], after: Bool) {
         bareRepairing = false
-        guard !put.isEmpty else { return }
-        Diagnostics.note("host: Safari saved its toolbar hidden into its own settings\(after ? " (as it quit)" : ""): put back shown: \(put.joined(separator: ", "))")
+        if !put.isEmpty {
+            Diagnostics.note("host: Safari saved its toolbar hidden into its own settings\(after ? " (as it quit)" : ""): put back as the person had it: \(put.joined(separator: ", "))")
+        }
+        if let again = bareRepairAgain {
+            bareRepairAgain = nil
+            bareRepair(after: again)
+        }
     }
 
     // A window-mode window found bare, its own top measured: what's tucked under Margin's bar from now; placed again if
@@ -8108,6 +8154,8 @@ final class HostEngine {
                 launched[app.pid] = app
                 if pinned {
                     bareSafari.insert(app.pid)
+                    bareRan = true
+                    keepBareTimer()
                     sayBare()
                 }
                 saveMarker()
@@ -10185,6 +10233,7 @@ final class HostEngine {
     // still running: nothing changes (still hosted, still Margin's), said once. (The core's, host/gone.rs.)
     private func appQuit(_ pid: pid_t) {
         let runs = sys.processRuns(pid: pid)
+        if !runs { bareGone(pid) } // (a pinned Safari: its saved settings checked at once)
         if !runs { versions[pid] = nil; safariFirstHosted[pid] = nil; minimizedOthers[pid] = nil; othersLeft[pid] = nil } // (its version read again for whatever runs as that pid next)
         let ids = hosts.values.filter { $0.pid == pid }.map(\.id.description).sorted()
         let said = core.saidQuit(pid: pid, runs: runs, ours: !ids.isEmpty || launched[pid] != nil, busy: busy)

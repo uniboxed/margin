@@ -16,11 +16,12 @@
 // - Safari writes a pinned window's live toolbar back into the person's own settings at times, hidden (the real Mac
 //   2026-12-20: once Margin's site controls read the hidden toolbar by Accessibility, `TB Is Shown` false saved for
 //   BrowserToolbarIdentifier-v6, the value the argument gave, its numbers as text). Saved so, a window Safari opens in
-//   full screen outside Margin would start with no toolbar. So Margin puts `TB Is Shown` back (`repair`) before it
-//   starts Safari pinned and every few seconds while a pinned Safari runs (HostEngine's bare sweep), through the
-//   preferences daemon, as Safari's own writes go. Only the identifiers Margin pinned, and only that one value (and the
-//   numbers the argument gave as text, made numbers again); a saved hidden toolbar is one Safari itself shows again at
-//   its next window.
+//   full screen outside Margin would start with no toolbar. So Margin puts `TB Is Shown` back (`repair`) before every
+//   start of Safari it makes, every few seconds while a pinned Safari runs and once it has quit (HostEngine's bare
+//   repair), through the preferences daemon, as Safari's own writes go. Only while the pin's marker is there (recorded
+//   in Margin's own settings at each pinned start: the identifiers, when, each one's value as the person had it), only
+//   those identifiers, only back to that value (and the numbers the argument gave as text, made numbers again): a
+//   toolbar the person hid stays hidden. The marker's cleared once a repair with no pinned Safari running settled it.
 //
 // Only configuration keys, items and the profiles' ids are read; never logged.
 
@@ -84,23 +85,72 @@ nonisolated enum SafariBare {
             .filter { !$0.isEmpty && $0.count <= 160 && $0.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) }
     }
 
-    // A saved configuration as it should be again (`repair`): nil when its toolbar isn't saved hidden. `TB Is Shown`
-    // true; the modes the argument gave as text (`plistText`) numbers again; everything else as saved.
-    static let modeKeys = ["TB Display Mode", "TB Icon Size Mode", "TB Size Mode"]
-    static func repaired(_ config: [String: Any]) -> [String: Any]? {
-        let shown: Bool?
-        switch config["TB Is Shown"] {
-        case let n as NSNumber: shown = n.boolValue
-        case let t as String: shown = (t as NSString).boolValue
-        default: shown = nil
+    // `TB Is Shown` as saved: a boolean (Safari's own writes), or text (the argument's own value, `plistText`), nil: none.
+    static func shownValue(_ config: [String: Any]?) -> Bool? {
+        switch config?["TB Is Shown"] {
+        case let n as NSNumber: return n.boolValue
+        case let t as String: return (t as NSString).boolValue
+        default: return nil
         }
-        guard shown == false else { return nil }
-        var out = config
-        out["TB Is Shown"] = true
-        for k in modeKeys { if let t = out[k] as? String, let n = Int(t) { out[k] = n } }
-        return out
     }
 
+    // ---- The pin's marker (decisions/2026-12-20-safari-repair-marker-and-card-cache.md) ----
+    // Recorded in Margin's own settings each time Margin starts Safari pinned (`arguments()`): the identifiers pinned,
+    // when, and each one's `TB Is Shown` as the person had it before the pin. Only while it's there is anything put back
+    // (`repair`), and only to the value it holds: a toolbar the person hid themselves stays hidden. Cleared by a repair
+    // that read and settled every identifier it holds with no pinned Safari running (after it quit, before a launch).
+    struct Marker: Equatable {
+        var at: Date
+        var shown: [String: Bool]
+
+        init(at: Date, shown: [String: Bool]) { self.at = at; self.shown = shown }
+        init?(_ plist: Any?) {
+            guard let d = plist as? [String: Any], let at = d["at"] as? Double, let ids = d["shown"] as? [String: Any] else { return nil }
+            var shown: [String: Bool] = [:]
+            for (id, v) in ids { if let n = v as? NSNumber { shown[id] = n.boolValue } }
+            guard !shown.isEmpty else { return nil }
+            self.at = Date(timeIntervalSince1970: at)
+            self.shown = shown
+        }
+        var plist: [String: Any] { ["at": at.timeIntervalSince1970, "shown": shown] }
+    }
+    static let markerKey = "MarginSafariBarePin"
+    static func marker(in defaults: UserDefaults) -> Marker? { Marker(defaults.object(forKey: markerKey)) }
+    static func setMarker(_ m: Marker?, in defaults: UserDefaults) {
+        if let m { defaults.set(m.plist, forKey: markerKey) } else { defaults.removeObject(forKey: markerKey) }
+    }
+    // The marker for a pin of `ids` from Safari's saved configurations (`saved`): each one's `TB Is Shown` as saved, shown
+    // when none is saved (Safari's default). An identifier an earlier marker still holds (its repair not done) keeps that
+    // value: what's saved now may be the damage. A value saved as text is the argument's own (Safari writes a boolean),
+    // saved by a pinned Safari before any marker: the person's was shown.
+    static func marker(saved: [String: Any], ids: [String], earlier: Marker?, at: Date) -> Marker {
+        var shown: [String: Bool] = [:]
+        for id in ids {
+            if let was = earlier?.shown[id] { shown[id] = was; continue }
+            let config = saved[configurationPrefix + id] as? [String: Any]
+            shown[id] = config?["TB Is Shown"] is String ? true : shownValue(config) ?? true
+        }
+        return Marker(at: at, shown: shown)
+    }
+
+    // A saved configuration as it should be again (`repair`): nil when nothing's to change. Only one saved hidden is
+    // changed: `TB Is Shown` back to `shown` (the person's, the marker's); the modes the argument gave as text
+    // (`plistText`) numbers again; everything else as saved. One saved shown is left alone (whoever showed it).
+    static let modeKeys = ["TB Display Mode", "TB Icon Size Mode", "TB Size Mode"]
+    static func repaired(_ config: [String: Any], to shown: Bool) -> [String: Any]? {
+        guard shownValue(config) == false else { return nil }
+        var out = config
+        var changed = !(config["TB Is Shown"] is NSNumber) || shown
+        out["TB Is Shown"] = shown
+        for k in modeKeys { if let t = out[k] as? String, let n = Int(t) { out[k] = n; changed = true } }
+        return changed ? out : nil
+    }
+
+    // Safari's preferences as `repair` reads and writes them: the preferences daemon's, or a test's.
+    struct Preferences {
+        var read: (String) -> Any?
+        var write: ([String: [String: Any]]) -> Bool // set each and synchronize: whether it was
+    }
     // Safari's preferences domain as the preferences daemon knows it (its container's; the old one with no container).
     private static func domain() -> CFString {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -108,28 +158,53 @@ nonisolated enum SafariBare {
         return FileManager.default.fileExists(atPath: container.path)
             ? container.appendingPathComponent("com.apple.Safari").path as CFString : "com.apple.Safari" as CFString
     }
-    // Each of `ids` whose configuration Safari saved hidden, put back shown (`repaired`): the ones put back. Never under
-    // tests; off the main thread (a call to the preferences daemon).
-    static func repair(ids: [String]) -> [String] {
-        guard !PrivateCalls.inTests, !ids.isEmpty else { return [] }
+    private static func daemon() -> Preferences {
         let domain = domain()
         _ = CFPreferencesAppSynchronize(domain)
-        var done: [String] = []
-        for id in ids {
-            let key = (configurationPrefix + id) as CFString
-            guard let config = CFPreferencesCopyAppValue(key, domain) as? [String: Any], let fixed = repaired(config) else { continue }
-            CFPreferencesSetAppValue(key, fixed as CFDictionary, domain)
-            done.append(id)
-        }
-        if !done.isEmpty { _ = CFPreferencesAppSynchronize(domain) }
-        return done
+        return Preferences(
+            read: { CFPreferencesCopyAppValue($0 as CFString, domain) },
+            write: { values in
+                for (k, v) in values { CFPreferencesSetAppValue(k as CFString, v as CFDictionary, domain) }
+                return CFPreferencesAppSynchronize(domain)
+            })
     }
 
+    // Each identifier the marker holds (of `ids`, when given) whose configuration Safari saved hidden, put back to the
+    // marker's value (`repaired`): the ones put back. `final` (no pinned Safari runs: it quit, or one's about to be
+    // started): the marker cleared once every identifier it holds was read and settled. Nothing without a marker. Never
+    // under tests; off the main thread but at a launch (calls to the preferences daemon).
+    static func repair(ids: [String]?, final: Bool) -> [String] {
+        guard !PrivateCalls.inTests else { return [] }
+        guard marker(in: .standard) != nil else { return [] }
+        return repair(ids: ids, final: final, defaults: .standard, preferences: daemon())
+    }
+    static func repair(ids: [String]?, final: Bool, defaults: UserDefaults, preferences: Preferences) -> [String] {
+        guard let m = marker(in: defaults) else { return [] }
+        let wanted = ids.map(Set.init)
+        var fixed: [String: [String: Any]] = [:]
+        var settled = true
+        for (id, shown) in m.shown.sorted(by: { $0.key < $1.key }) {
+            guard wanted?.contains(id) ?? true else { settled = false; continue }
+            let key = configurationPrefix + id
+            guard let config = preferences.read(key) as? [String: Any], let put = repaired(config, to: shown) else { continue }
+            fixed[key] = put
+        }
+        if !fixed.isEmpty, !preferences.write(fixed) { return [] }
+        if final, settled { setMarker(nil, in: defaults) }
+        return fixed.keys.map { String($0.dropFirst(configurationPrefix.count)) }.sorted()
+    }
+
+    // Before every start of Safari Margin makes, pinned or not (`MarginSafariBare` off too): what a pinned Safari saved
+    // hidden before (the marker's) put back, the marker cleared. On the main thread at Safari's launch; nothing to do
+    // (one read of Margin's own settings) with no marker.
+    static func repairBeforeLaunch() -> [String] { repair(ids: nil, final: true) }
+
     // What `arguments` reads, read now: nil and why when it can't be (no Full Disk Access, Safari's files not as
-    // expected). Read on the main thread at Safari's launch: a property list, one small database query and one call to the
-    // preferences daemon (`repair`).
+    // expected). Read on the main thread at Safari's launch, after `repairBeforeLaunch`: a property list (whether Safari's
+    // preferences can be read at all), one small database query and calls to the preferences daemon (the pinned
+    // configurations as Safari has them now, the repair's writes in). The marker recorded for the pin.
     static func arguments() -> (arguments: [String]?, why: String) {
-        guard let saved = savedPreferences() else { return (nil, "Safari's preferences aren't readable (no Full Disk Access)") }
+        guard let file = savedPreferences() else { return (nil, "Safari's preferences aren't readable (no Full Disk Access)") }
         var profiles: [String] = []
         switch SafariProfiles.read() {
         case .read(let list): profiles = list.map(\.serverId)
@@ -138,11 +213,21 @@ nonisolated enum SafariBare {
         case .busy: return (nil, "Safari's profiles were busy")
         case .failed(let why): return (nil, "Safari's profiles didn't read (\(why))")
         }
-        // (A configuration a pinned Safari saved hidden before, put back first: no pinned Safari runs now.)
-        let put = repair(ids: pinnedIdentifiers(profiles: profiles))
+        let ids = pinnedIdentifiers(profiles: profiles)
+        let saved = current(file: file, ids: ids, preferences: daemon())
         let list = arguments(saved: saved, profiles: profiles)
-        return (list, "\(list.count / 2) toolbar configurations, \(profiles.filter { $0 != SafariProfiles.defaultServerId }.count) other profiles"
-            + (put.isEmpty ? "" : "; \(put.count) saved hidden by a pinned Safari before, put back shown"))
+        if !list.isEmpty { setMarker(marker(saved: saved, ids: ids, earlier: marker(in: .standard), at: Date()), in: .standard) }
+        return (list, "\(list.count / 2) toolbar configurations, \(profiles.filter { $0 != SafariProfiles.defaultServerId }.count) other profiles")
+    }
+    // Safari's saved preferences with each pinned configuration as the preferences daemon has it (what a repair just
+    // wrote, the file read before it not): the file's where the daemon has none.
+    static func current(file: [String: Any], ids: [String], preferences: Preferences) -> [String: Any] {
+        var out = file
+        for id in ids {
+            let key = configurationPrefix + id
+            if let v = preferences.read(key) as? [String: Any] { out[key] = v }
+        }
+        return out
     }
 
     // A value as an old-style (OpenStep) property list, as the argument domain reads it: strings quoted, numbers and

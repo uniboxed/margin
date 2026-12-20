@@ -169,7 +169,7 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         let pin = ["-NSToolbar Configuration BrowserToolbarIdentifier-v6", "{\"TB Is Shown\"=0;}"]
         e.options.safariBareArguments = { (pin, "a test's") }
         let repairs = BareRepairs()
-        e.options.safariBareRepair = { repairs.ask($0) }
+        e.options.safariBareRepair = { repairs.ask($0, $1) }
         var bare: [Bool] = []
         e.onBare = { bare.append($0) }
         let mine = born ? "born in its own Space" : "the Dock's tile"
@@ -200,7 +200,7 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         check("bare (\(mine)): its page told Safari's windows have no toolbar, once", bare == [true], "\(bare)")
         let asked = repairs.asked
         check("bare (\(mine)): the pinned configuration's saved settings checked while Safari runs, every 5 s at most",
-              !asked.isEmpty && asked.count <= 3 && asked.allSatisfy { $0 == ["BrowserToolbarIdentifier-v6"] }, "\(asked)")
+              !asked.isEmpty && asked.count <= 3 && asked.allSatisfy { $0.ids == ["BrowserToolbarIdentifier-v6"] && !$0.after }, "\(asked)")
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
@@ -212,7 +212,7 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         var bare: [Bool] = []
         e.onBare = { bare.append($0) }
         let repairs = BareRepairs()
-        e.options.safariBareRepair = { repairs.ask($0) }
+        e.options.safariBareRepair = { repairs.ask($0, $1) }
         _ = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
         e.poll()
         _ = hostRun { await w.sleep(2.5); return true }
@@ -222,12 +222,104 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
+
+    // The check once a pinned Safari is gone (decisions/2026-12-20-safari-repair-marker-and-card-cache.md): at once,
+    // whenever the last check was (never held by the 5 s between checks); one asked while a check is under way runs as
+    // soon as that one ends; heard from its exit (NSWorkspace's notice) or read by a look with nothing hosted (`bareTick`,
+    // the timer's: the poll stops with nothing hosted).
+    func pinnedSafari(_ repairs: BareRepairs) -> (FakeHostWorld, HostEngine, FakeSafariCopy, pid_t) {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        e.options.safariBareArguments = { (["-NSToolbar Configuration BrowserToolbarIdentifier-v6", "{\"TB Is Shown\"=0;}"], "a test's") }
+        e.options.safariBareRepair = { repairs.ask($0, $1) }
+        _ = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
+        return (w, e, copy, pid(w, "com.apple.Safari"))
+    }
+    // (A check runs off the engine's queue: real time to come back.)
+    func settled(_ done: () -> Bool) -> Bool {
+        let until = Date().addingTimeInterval(5)
+        while !done(), Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.002)) }
+        return done()
+    }
+    do {
+        let repairs = BareRepairs()
+        let (w, e, copy, p) = pinnedSafari(repairs)
+        e.poll()
+        let first = settled { repairs.asked.count == 1 }
+        w.quitNow(p) // (the person quits Safari, a second after the last check)
+        let after = settled { repairs.asked.count == 2 }
+        check("bare: a pinned Safari quit within 5 s of the last check: its settings checked again at once, as the one after it's gone",
+              first && after && repairs.asked.last?.after == true && repairs.asked.first?.after == false, "\(repairs.asked)")
+        e.poll()
+        _ = hostRun { await w.sleep(6); return true }
+        e.poll()
+        e.bareTick()
+        check("bare: …and never again once it's gone", settled { true } && repairs.asked.count == 2, "\(repairs.asked)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+    do {
+        let repairs = BareRepairs()
+        let (w, e, copy, p) = pinnedSafari(repairs)
+        repairs.hold()
+        e.poll()
+        _ = settled { repairs.waiting }
+        w.quitNow(p) // (its exit heard while the check is under way)
+        repairs.release()
+        let both = settled { repairs.asked.count == 2 }
+        check("bare: a pinned Safari quit while a check was under way: checked again, as the one after it's gone, once that one ended",
+              both && repairs.asked.map(\.after) == [false, true], "\(repairs.asked)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+    do {
+        let repairs = BareRepairs()
+        let (w, e, copy, p) = pinnedSafari(repairs)
+        e.bareTick()
+        let one = settled { repairs.asked.count == 1 }
+        _ = hostRun { await w.sleep(2); return true }
+        e.bareTick()
+        let held = settled { true } && repairs.asked.count == 1
+        _ = hostRun { await w.sleep(4); return true }
+        e.bareTick()
+        let two = settled { repairs.asked.count == 2 }
+        check("bare: the timer's look while a pinned Safari runs (the poll's or not): checked every 5 s at most",
+              one && held && two && repairs.asked.allSatisfy { !$0.after }, "\(repairs.asked)")
+        // (Its process gone with no notice heard: the next look's read.)
+        let saved = w.onAppQuit
+        w.onAppQuit = nil
+        w.quitNow(p)
+        w.onAppQuit = saved
+        e.bareTick()
+        check("bare: a pinned Safari gone with its exit unheard: checked at once by the next look, as the one after it's gone",
+              settled { repairs.asked.count == 3 } && repairs.asked.last?.after == true, "\(repairs.asked)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
 }
 
-// What a test's SafariBare repair was asked (HostEngine's `safariBareRepair`, called off the engine's queue).
+// What a test's SafariBare repair was asked (HostEngine's `safariBareRepair`, called off the engine's queue): the
+// identifiers, and whether its Safari was gone. `hold`: the next ask waits for `release` (a check under way).
 nonisolated final class BareRepairs: @unchecked Sendable {
     private let lock = NSLock()
-    private var list: [[String]] = []
-    func ask(_ ids: [String]) -> [String] { lock.lock(); list.append(ids); lock.unlock(); return [] }
-    var asked: [[String]] { lock.lock(); defer { lock.unlock() }; return list }
+    private var list: [(ids: [String], after: Bool)] = []
+    private var gate: DispatchSemaphore? // (the next ask's)
+    private var waitingOn: DispatchSemaphore? // (the ask waiting now)
+    func ask(_ ids: [String], _ after: Bool) -> [String] {
+        lock.lock()
+        let g = gate
+        gate = nil
+        waitingOn = g
+        lock.unlock()
+        g?.wait()
+        lock.lock(); list.append((ids, after)); waitingOn = nil; lock.unlock()
+        return []
+    }
+    func hold() { lock.lock(); gate = DispatchSemaphore(value: 0); lock.unlock() }
+    func release() { lock.lock(); let g = waitingOn ?? gate; gate = nil; lock.unlock(); g?.signal() }
+    var waiting: Bool { lock.lock(); defer { lock.unlock() }; return waitingOn != nil }
+    var asked: [(ids: [String], after: Bool)] { lock.lock(); defer { lock.unlock() }; return list }
 }

@@ -55,10 +55,15 @@ extension Shell {
         // Safari with no toolbar at all in its windows (SafariBare.swift): its toolbar configurations pinned hidden at each
         // start of Safari, read from its own files (Full Disk Access), its windows' toolbars made again by Accessibility.
         // Without either, as before (`defaults write com.unibox.margin MarginSafariBare -bool NO`: as before too).
-        engine.options.safariBareRepair = { SafariBare.repair(ids: $0) }
+        // (Its saved toolbars put back only while the pin's marker is there, only to the person's own values; its ids
+        // the marker's, `final` once the pinned Safari is gone. SafariBare `repair`.)
+        engine.options.safariBareRepair = { _, after in SafariBare.repair(ids: nil, final: after) }
         engine.options.safariBareArguments = {
-            guard UserDefaults.standard.object(forKey: "MarginSafariBare") as? Bool != false else { return (nil, "off: MarginSafariBare is NO") }
-            guard SafariAX.trusted else { return (nil, "Accessibility isn't on, so its windows' toolbars can't be made again") }
+            // (What a pinned Safari saved hidden before put back first, whatever the flag: a pin of an earlier run's.)
+            let put = SafariBare.repairBeforeLaunch()
+            let before = put.isEmpty ? "" : "; \(put.count) saved hidden by a pinned Safari before, put back as they were"
+            guard UserDefaults.standard.object(forKey: "MarginSafariBare") as? Bool != false else { return (nil, "off: MarginSafariBare is NO" + before) }
+            guard SafariAX.trusted else { return (nil, "Accessibility isn't on, so its windows' toolbars can't be made again" + before) }
             // DEV-HOOK: the on-screen check with no Full Disk Access for Margin: Safari's preferences read from a copy
             // (`MarginDevSafariPreferences`, a property list's path), only while MarginDevHooks is YES.
             if UserDefaults.standard.bool(forKey: "MarginDevHooks"), let path = UserDefaults.standard.string(forKey: "MarginDevSafariPreferences"), // DEV-HOOK
@@ -66,7 +71,8 @@ extension Shell {
                 let list = SafariBare.arguments(saved: saved, profiles: []) // DEV-HOOK
                 return (list, "dev hook: \(list.count / 2) toolbar configurations from a copy of Safari's preferences") // DEV-HOOK
             } // DEV-HOOK
-            return SafariBare.arguments()
+            let pinned = SafariBare.arguments()
+            return (pinned.arguments, pinned.why + before)
         }
         // Settings › Apps, "Hide apps from the Dock when Margin opens them" (on unless turned off in Margin's window:
         // its settings, kept in the library's set), asked at each start of an app.
