@@ -17,8 +17,11 @@
 // (a press on another switches to it in a page: that page is on its way out).
 // In Margin's own window a tab's row also drops on the page (docs/FLEX-SPLIT.md step 2): the split behavior says
 // where (ui/behaviors/split.ts dropAt: beside the page shown, between two panes, in a pane's place) and draws its mark
-// (`m-drop-zone`); the drop runs `split.drop` and the copy fades into the page. (The pointer stays Margin's over the
-// page's holes while the button is held: Margin.app's pass-through changes nothing then.)
+// (`m-drop-zone`); the drop runs `split.drop`, and the mark and the copy stay until the page shows the drop (the split
+// with the row's pane, or its panes' loaders: split.ts keepDrop), so the screen Margin.app freezes for it still has
+// them; then the mark goes and the copy fades into the page. (The pointer stays Margin's over the page's holes while the
+// button is held: Margin.app's pass-through changes nothing then.) There a tab's row pressed doesn't switch before it
+// drags (behaviors/press.ts: its switch waits; a drag begun drops it).
 import type { Rt } from '../runtime.ts';
 import { dropAction, dropTarget } from './drop-rules.ts';
 
@@ -38,6 +41,8 @@ export function installDrag(rt: Rt) {
   let droppedAt = -Infinity;
   let scrolling = 0;
   let marked: Element | null = null;
+  // A copy dropped on the page, waiting for the page to show it (split.ts keepDrop) before it fades.
+  let handing: HTMLElement | null = null;
 
   // Whether a move is still the press's: its button held. In Margin's own window, until its release: a press there
   // gets its moves and its release wherever they go (Margin.app's press tap delivers a press on its panel with its drags
@@ -125,9 +130,10 @@ export function installDrag(rt: Rt) {
     // The Mac panel hands the keyboard to the activated tab. Its mouse
     // press still belongs to this window, including the eventual release.
     if (rt.host.windowHover && (dragging ?? pending)?.pointerType === 'mouse') return;
-    reset();
+    // (A drop on the page waiting to be shown stays: the window Margin.app brings in for it may take the focus.)
+    reset({ keepHanding: true });
   });
-  rt.listen(win, 'pagehide', reset);
+  rt.listen(win, 'pagehide', () => reset());
   rt.listen(doc, 'keydown', (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;
     pending = null;
@@ -140,6 +146,7 @@ export function installDrag(rt: Rt) {
     if (!from) return;
     const el = from.el.isConnected ? from.el : rowEl(from.kind, from.id); // drawn again meanwhile
     if (!el?.parentNode) return;
+    rt.behaviors.press?.dragStarted?.(); // (a press's switch still waiting: not sent)
     note(`sidebar drag: a ${from.kind}'s row`);
     // (A selection made before the press, or one an engine began anyway: gone, as the copy takes over.)
     try { doc.getSelection?.()?.removeAllRanges(); } catch {}
@@ -228,9 +235,10 @@ export function installDrag(rt: Rt) {
     return null;
   }
 
-  // On the page: where the split behavior says the row goes (none: not a drop there). A tab's press switched the page to
-  // it: the first time it's over the page, what was shown before the press is asked back, and the row goes beside or
-  // into that (behaviors/press.ts switchBack; its marks once it's shown).
+  // On the page: where the split behavior says the row goes (none: not a drop there). A tab's press that switched the
+  // page to it (a long press, held still before it dragged): the first time it's over the page, what was shown before
+  // the press is asked back, and the row goes beside or into that (behaviors/press.ts switchBack; its marks once it's
+  // shown). A press whose switch waited switched nothing: nothing asked back.
   function pageAt(x: number, y: number, d: { kind: string, id: any }) {
     if (d.kind === 'tab' && rt.behaviors.split?.onPage?.(x, y)) rt.behaviors.press?.switchBack?.();
     const place = rt.behaviors.split?.dropAt?.(x, y, { kind: d.kind, id: d.id });
@@ -289,12 +297,13 @@ export function installDrag(rt: Rt) {
     scrolling = requestAnimationFrame(step);
   }
 
-  function endDrag() {
+  // `keepMark`: the page's mark left for the split behavior to take away (a drop on the page: split.ts keepDrop).
+  function endDrag({ keepMark = false } = {}) {
     const d = dragging;
     dragging = null;
     if (!d) return null;
     mark();
-    rt.behaviors.split?.markDrop?.(null);
+    if (!keepMark) rt.behaviors.split?.markDrop?.(null);
     if (scrolling) cancelAnimationFrame(scrolling);
     scrolling = 0;
     d.el.classList.remove('m-dragging');
@@ -310,7 +319,7 @@ export function installDrag(rt: Rt) {
     droppedAt = Date.now();
     glideBack(d.ghost, d.kind, d.id);
   }
-  function reset() {
+  function reset({ keepHanding = false } = {}) {
     pending = null;
     if (dragging) {
       note('sidebar drag: interrupted');
@@ -322,12 +331,18 @@ export function installDrag(rt: Rt) {
       landing.ghost.remove();
       landing = null;
     }
+    if (handing && !keepHanding) {
+      const ghost = handing;
+      handing = null;
+      ghost.remove();
+      rt.behaviors.split?.markDrop?.(null);
+    }
     finishReturn?.();
   }
 
   function drop(x: number, y: number) {
     move(x, y);
-    const d = endDrag();
+    const d = endDrag({ keepMark: !!(dragging?.where as any)?.page && !dragging?.selection });
     if (!d) return;
     droppedAt = Date.now();
     const where = (d.where as any);
@@ -351,8 +366,14 @@ export function installDrag(rt: Rt) {
       return fadeOut(d.ghost); // into another space: not in this list any more
     }
     if (where.page) {
-      if (!rt.dispatch(name, arg, 'behavior')) return glideBack(d.ghost, d.kind, d.id);
-      return fadeOut(d.ghost); // into the page: shown there
+      // (Refused: the mark at once, the copy back.)
+      if (!rt.dispatch(name, arg, 'behavior')) { rt.behaviors.split?.markDrop?.(null); return glideBack(d.ghost, d.kind, d.id); }
+      // Into the page: the mark and the copy kept until it's shown there, then the copy fades as the mark goes.
+      const ghost = d.ghost;
+      handing = ghost;
+      const kept = rt.behaviors.split?.keepDrop?.(where.page, () => { if (handing === ghost) handing = null; fadeOut(ghost); });
+      if (!kept) { handing = null; rt.behaviors.split?.markDrop?.(null); fadeOut(ghost); }
+      return;
     }
     if (where.unpin) {
       const tabId = pins.find((p) => p.id === d.id)?.tabId ?? null;
@@ -453,7 +474,7 @@ export function installDrag(rt: Rt) {
     justDropped: () => Date.now() - droppedAt < 400,
     /** Where the drag would drop now (tests, the theme's own checks). */
     where: () => dragging?.where ?? null,
-    reset,
-    destroy: reset,
+    reset: () => reset(),
+    destroy: () => reset(),
   };
 }

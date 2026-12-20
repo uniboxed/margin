@@ -1505,6 +1505,31 @@ const withRuntime = Object.assign(T, {
   },
   // As Margin's own behaviors run it (the overlay's keys): its answer, awaited when it's a request's.
   rtBehavior(name: string, arg?: unknown) { return rt.runtime!.dispatch(name, arg, 'behavior'); },
+  // A drop on the page sent, its mark kept until the page shows it (behaviors/split.ts keepDrop); a press's switch
+  // waiting (behaviors/press.ts, Margin's window with a page hosted); the drag's copies still drawn.
+  rtDropKept() { return { kept: rt.runtime!.dropping.kept, ghosts: rt.target.querySelectorAll('.m-drag-ghost').length }; },
+  rtPressWaiting() { return rt.runtime!.dropping.pressWaiting; },
+  // The page area as Margin.app last measured it (what a drop's room is checked against: split.ts refusesDrop).
+  rtHostLayout(width: number, height = 800) { Object.assign(rt.host, { layout: { container: { width, height }, insets: { left: 0, top: 0, right: 0, bottom: 0 } } }); },
+  // A press on a row (as the mouse makes it, in this task: no time passes) and, `up`, its release and click; what was
+  // sent while it was down, and after. `hold`: ms held still before the release.
+  async rtPressRow(id: number | string, { up = true, hold = 0 } = {}) {
+    const el = rowEl(id);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const at = { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, bubbles: true, composed: true, cancelable: true };
+    const sent = () => rt.host.sent.filter((s) => s.type === 'activateTab').map((s) => (s.payload as { tabId?: unknown })?.tabId);
+    rt.host.sent.length = 0;
+    el.dispatchEvent(new PointerEvent('pointerdown', { ...at, buttons: 1 }));
+    const down = sent();
+    const waiting = rt.runtime!.dropping.pressWaiting;
+    if (hold) await new Promise((r) => setTimeout(r, hold));
+    const held = sent();
+    if (!up) return { down, waiting, held, after: held };
+    el.dispatchEvent(new PointerEvent('pointerup', { ...at, buttons: 0 }));
+    el.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }));
+    return { down, waiting, held, after: sent() };
+  },
   // --- Rows by what they are (every theme: their classes differ), for the pending intents and the rows' motion ----
   // A tab's or a pin's row: the element whose click activates or opens it (tab.activate, pin.open) with this id.
   rtRow(id: number | string) { return rowEl(id); },

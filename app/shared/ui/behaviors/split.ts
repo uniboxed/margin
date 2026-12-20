@@ -194,6 +194,8 @@ export function expandSizes(sizes: number[], needs: (number | null | undefined)[
 
 /** A pane's part at each edge where a row dropped goes beside it (the rest: in its place). */
 export const DROP_EDGE = 0.25;
+/** How long a drop's mark waits at most for the page to show the drop (behaviors/drag.ts: then the copy fades too). */
+export const HANDOFF_MS = 1500;
 export type DropBox = { left: number, top: number, width: number, height: number };
 export type DropSide = SplitSide | 'middle';
 /**
@@ -1103,6 +1105,9 @@ export function installSplit(rt: Rt) {
   // The mark of where it goes: Margin's own element over the page (`m-kind`: side, beside, replace), drawn by the
   // theme's CSS (themes/README.md `m-drop-zone`); none: null.
   let dropMark: HTMLElement | null = null;
+  // A drop on the page sent, its mark kept until the page shows it: the dropped row's id and item, what to do once it's
+  // shown (the drag's copy fades), the fallback's timer.
+  let handoff: { tab: unknown, item: string, done: (() => void) | null, timer: ReturnType<typeof setTimeout> } | null = null;
   // The dragged row's item: its id (an open one's UI number, else a kept item's id), its item's id, its address.
   function rowItem(id: unknown) {
     const st: any = rt.state;
@@ -1152,8 +1157,10 @@ export function installSplit(rt: Rt) {
     const b = el.getBoundingClientRect();
     return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom;
   }
-  // The mark drawn where `place` goes (null: taken away). Its box in Margin's pixels (the page's zoom: rt.scale).
+  // The mark drawn where `place` goes (null: taken away). Its box in Margin's pixels (the page's zoom: rt.scale). (A
+  // drop's mark still kept: let go first.)
   function markDrop(place: { kind: string, rect: DropBox } | null) {
+    if (handoff) endHandoff();
     if (!place) { dropMark?.remove(); dropMark = null; return; }
     const root = view.rootElement();
     if (!root) return;
@@ -1166,6 +1173,35 @@ export function installSplit(rt: Rt) {
     const r = place.rect;
     dropMark.setAttribute('m-kind', place.kind);
     Object.assign(dropMark.style, { left: `${r.left * k}px`, top: `${r.top * k}px`, width: `${r.width * k}px`, height: `${r.height * k}px` });
+  }
+  /**
+   * A drop on the page sent (`split.drop`'s argument): its mark stays, so the screen Margin.app holds while the drop's
+   * windows come still shows where it goes, and goes once the page shows it: the split shown has the dropped row's pane,
+   * or its panes are covered by their loaders (`panesCover`); HANDOFF_MS at most. Then `done` (the drag's copy fades).
+   * Whether there's a mark to keep.
+   */
+  function keepDrop(arg: { tab: unknown } | null, done: () => void) {
+    if (handoff) endHandoff();
+    if (!dropMark?.isConnected || !arg) return false;
+    const it = rowItem(arg.tab);
+    handoff = { tab: arg.tab, item: it?.item ?? String(arg.tab), done, timer: rt.later(endHandoff, HANDOFF_MS) };
+    return true;
+  }
+  function endHandoff() {
+    const h = handoff;
+    if (!h) return;
+    handoff = null;
+    rt.cancel(h.timer);
+    dropMark?.remove();
+    dropMark = null;
+    h.done?.();
+  }
+  // Each redraw: the drop shown yet (its pane in the split shown, or the panes' loaders up)?
+  function handedOver(vm: ViewModel | null) {
+    const h = handoff;
+    if (!h) return;
+    const split = shown(vm);
+    if (host().panesCover?.length || split?.panes.some((p) => p.tabId === h.tab || String(p.id) === h.item)) endHandoff();
   }
   // Why a drop's panes (`split.drop`'s argument) can't be laid out, null: they can: the tree it would make, each pane at
   // its least size, as an add's (refusesAdd).
@@ -1228,7 +1264,7 @@ export function installSplit(rt: Rt) {
   }
 
   return {
-    afterRender(vm: ViewModel) { pair = null; if (!drag) sync(vm); },
+    afterRender(vm: ViewModel) { pair = null; if (!drag) sync(vm); handedOver(vm); },
     focusToward,
     moveToward,
     selectionAxis(panes: { id: string, url: string }[]) {
@@ -1243,6 +1279,9 @@ export function installSplit(rt: Rt) {
     dropAt,
     onPage,
     markDrop,
+    keepDrop,
+    /** Whether a drop's mark is kept, waiting for the page to show it (tests). */
+    keepingDrop: () => handoff != null,
     refusesDrop,
     busy: () => drag != null,
     /** The page area's least width while a split is shown (each pane's floor and the gaps): the sidebar's edge stops

@@ -10,11 +10,19 @@
 // (themes/arcadia/sidebar.js, "A press switches".)
 // A tab's row pressed and dragged onto the page (docs/FLEX-SPLIT.md step 2) goes beside or into what was shown before
 // the press: the drag asks for that back (`switchBack`) as it first reaches the page.
+// In Margin's own window with a window hosted in the page area, a switch is a whole hosted window's swap: a tab's row
+// that drags doesn't switch on the press there, or a drag onto the page would swap the page to the dragged tab and back
+// before the split (a flash, unfrozen). Its switch waits: on the release, no drag begun, or once the press has held
+// still SWITCH_HOLD_MS (a long press still switches as the button's held); a drag begun takes it back unsent, so there's
+// nothing to switch back (decisions/2026-12-20-split-drop-smooth.md).
 import type { Rt } from '../runtime.ts';
+import { DRAG_START_PX } from './drag.ts';
 
 // The actions a press runs, and the rows that show `m-pressed`.
 const SWITCHES = new Set(['tab.activate', 'pin.open', 'space.switch']);
 const PRESSED_ROWS = new Set(['tab.activate', 'pin.open', 'folder.toggle', 'tab.new']);
+/** How long a still press on a tab's row waits, in Margin's window with a page hosted, before it switches anyway. */
+export const SWITCH_HOLD_MS = 150;
 
 export function installPress(rt: Rt) {
   const { view, doc } = rt;
@@ -23,6 +31,27 @@ export function installPress(rt: Rt) {
   let pressedEl: Element | null = null;
   // The tab shown before a press switched to another (null: the press switched nothing).
   let before: number | string | null = null;
+  // A press's switch not sent yet (Margin's window, a page hosted, a tab's row that drags): its action, the press's
+  // point, its pointer, its timer, and whether the pointer has moved off the drag's start since.
+  let deferred: { name: string, arg: unknown, el: Element, event: PointerEvent, pointerId: number, x: number, y: number, moved: boolean, timer: ReturnType<typeof setTimeout> } | null = null;
+  const drop = () => { if (deferred) rt.cancel(deferred.timer); deferred = null; };
+  // The switch sent (what was shown before it kept, for switchBack).
+  const send = (name: string, arg: unknown, el: Element, event: PointerEvent, tabId: number | null) => {
+    const shown = rt.vm?.tab?.id ?? null;
+    before = tabId != null && shown != null && shown !== tabId ? shown : null;
+    rt.dispatch(name, arg, 'theme', { element: el, event });
+  };
+  const fire = () => {
+    const d = deferred;
+    drop();
+    if (!d || rt.behaviors.drag?.active()) return;
+    send(d.name, d.arg, d.el, d.event, d.arg as number);
+  };
+  // Whether a press's switch waits (a tab's row that drags, Margin's window with a page hosted).
+  const waits = (name: string, target: EventTarget | null) => {
+    const h = rt.host as { appWindow?: boolean, pageHosted?: boolean };
+    return name === 'tab.activate' && !!h.appWindow && !!h.pageHosted && view.behaviorAt(target, 'm-drag')?.value === 'tab';
+  };
 
   const release = () => {
     pressedEl?.classList.remove('m-pressed');
@@ -31,6 +60,7 @@ export function installPress(rt: Rt) {
 
   rt.listen(rt.container, 'pointerdown', (e: PointerEvent) => {
     release();
+    drop();
     pressed = null;
     away = false;
     before = null;
@@ -66,19 +96,34 @@ export function installPress(rt: Rt) {
     // A second press on a tab on its way already: nothing more.
     if (tabId != null && rt.ui.switchingTo === tabId) { pressed = { name: hit.name, arg: hit.arg }; return; }
     pressed = { name: hit.name, arg: hit.arg };
-    const shown = vm?.tab?.id ?? null;
-    before = tabId != null && shown != null && shown !== tabId ? shown : null;
+    if (tabId != null && waits(hit.name, e.target)) {
+      deferred = { name: hit.name, arg: hit.arg, el: hit.el, event: e, pointerId: e.pointerId, x: e.clientX, y: e.clientY, moved: false, timer: rt.later(() => { if (deferred && !deferred.moved) fire(); }, SWITCH_HOLD_MS) };
+      return;
+    }
     const own = rt.ownTab();
     away = !rt.host.appWindow && own != null && ((tabId != null && tabId !== own) || (rt.ui.switchingTo != null && rt.ui.switchingTo !== own));
-    rt.dispatch(hit.name, hit.arg, 'theme', { element: hit.el, event: e });
+    send(hit.name, hit.arg, hit.el, e, tabId);
   });
+  // (Moved off the drag's start: a drag, not a long press; its switch waits for the release, if no drag begins.)
+  rt.listen(doc, 'pointermove', (e: PointerEvent) => {
+    const d = deferred;
+    if (!d || d.moved || e.pointerId !== d.pointerId) return;
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) * (rt.scale?.() || 1) >= DRAG_START_PX) d.moved = true;
+  }, true);
   const cancel = () => { release(); if (pressed?.close) pressed = null; };
-  rt.listen(doc, 'pointerup', release, true);
-  rt.listen(doc, 'pointercancel', cancel, true);
+  rt.listen(doc, 'pointerup', (e: PointerEvent) => {
+    release();
+    if (deferred && e.pointerId === deferred.pointerId) fire();
+  }, true);
+  rt.listen(doc, 'pointercancel', () => { drop(); cancel(); }, true);
   rt.listen(rt.win, 'blur', cancel);
 
   return {
-    /** A switch already ran on press. A close runs on click, only on the same button
+    /** A drag began from the press: its switch, if it still waits, isn't sent (nothing to switch back from). */
+    dragStarted: drop,
+    /** Whether a press's switch is waiting (tests). */
+    waiting: () => deferred != null,
+    /** A switch already ran on press (or on its release, one that waited). A close runs on click, only on the same button
      * and tab. Dragging off × can otherwise produce a click on the parent row. */
     consumes(name: string, arg: unknown, element: Element, event: Event) {
       if (!pressed || !((event as UIEvent).detail > 0)) return false;

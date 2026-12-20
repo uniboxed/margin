@@ -2272,6 +2272,12 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       focus: (dir: 'left' | 'right' | 'top' | 'bottom') => !!behaviors.split?.focusToward?.(dir),
       move: (dir: 'left' | 'right' | 'top' | 'bottom') => !!behaviors.split?.moveToward?.(dir),
     },
+    /** A row dropped on the page (behaviors/drag.ts, split.ts keepDrop): its mark still kept, waiting for the page to
+     *  show it; a press's switch still waiting (behaviors/press.ts). */
+    dropping: {
+      get kept() { return !!behaviors.split?.keepingDrop?.(); },
+      get pressWaiting() { return !!behaviors.press?.waiting?.(); },
+    },
     card: {
       show: (peek: unknown, opts?: { into?: boolean, gone?: boolean }) => behaviors.card.show(peek, opts),
       openLittleArc: () => behaviors.card.openLittleArc(),

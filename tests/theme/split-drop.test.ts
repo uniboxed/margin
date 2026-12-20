@@ -1,8 +1,10 @@
 // A sidebar tab dropped on the page (docs/FLEX-SPLIT.md step 2) in all five built-in themes, in real engines
 // (Playwright's WebKit and Chromium, headless, every network request refused), as Margin.app's own window draws it
 // while a window is hosted: dragged over the page alone, the half it would take on the nearest edge is marked
-// (`m-drop-zone`, Margin's own element) and a drop asks for a new split there (the press's switch to the row's tab
-// undone as it first reaches the page: it goes beside what was shown); over a split, a pane's ends and the
+// (`m-drop-zone`, Margin's own element) and a drop asks for a new split there (the press switched nothing: its switch
+// waits in Margin's window with a page hosted, and the drag took it back; the row goes beside what was shown); the mark
+// and the copy stay until the page shows the drop (the split with its pane, or its panes' loaders), 1.5 s at most, and
+// go at once when it's refused; a press on a row there switches on its release, or once held still; over a split, a pane's ends and the
 // gap mark the half of a pane it'd take beside it (any side), its middle the pane it would take the place of, and the
 // drop asks for that;
 // a browser's window (not Margin's own) marks nothing; the mark goes with the drag. `npm run test:theme`.
@@ -85,10 +87,17 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         await page.mouse.up();
         await eventually(async () => assert.deepEqual(await sentAdd(), [{ tabId: tabs[1], windowId: 1, nextTo: tabs[0], axis: 'horizontal', at: 1 }]), { timeout: 2000 });
-        // (The press switched to the row's tab, as a press does; over the page, the one shown before asked back, once.)
+        // (The press switched nothing: its switch waited, and the drag took it back. Nothing to ask back either.)
         const activated = await ev(() => T.rtSent().filter(([type]) => type === 'activateTab').map(([, p]) => p?.tabId));
-        assert.deepEqual(activated, [tabs[1], tabs[0]], 'pressed: its tab; over the page: the one shown before, once');
-        assert.equal(await ev(() => T.rtDropZone()), null, 'the mark gone with the drag');
+        assert.deepEqual(activated, [], 'no switch to the dragged tab and back: the page stays as it was');
+        // (The mark and the copy kept until the page shows the drop: the split with the row's pane.)
+        assert.equal((await ev(() => T.rtDropZone()))?.kind, 'side', 'the mark kept after the drop');
+        assert.deepEqual(await ev(() => T.rtDropKept()), { kept: true, ghosts: 1 }, 'the copy kept with it');
+        await ev((t) => T.rtSplit(t), tabs.slice(0, 2));
+        await eventually(async () => assert.equal(await ev(() => T.rtDropZone()), null, 'the mark gone once the split is shown'), { timeout: 2000 });
+        await eventually(async () => assert.deepEqual(await ev(() => T.rtDropKept()), { kept: false, ghosts: 0 }, 'the copy faded with it'), { timeout: 2000 });
+        await ev(() => T.rtNoSplit());
+        await frames(page);
 
         // A split of two: near the second pane's bottom edge, its bottom half marked (a pane split across the split,
         // docs/FLEX-SPLIT.md step 3); its middle, that pane; dropped there, in its place.
@@ -134,6 +143,44 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.up();
         await eventually(async () => assert.deepEqual(await sentAdd(), [{ tabId: tabs[2], windowId: 1, splitId: 'spv-1', beside: String(tabs[0]), side: 'right' }]), { timeout: 2000 });
 
+        // Dropped on the page alone again: the split's panes covered by their loaders (Margin.app's `panesCover`) hand the
+        // mark over too; else it goes on its own (1.5 s).
+        await ev(() => T.rtNoSplit());
+        await frames(page);
+        await drag(tabs[1], box.right - 30, box.y);
+        await eventually(async () => assert.equal((await ev(() => T.rtDropZone()))?.kind, 'side'), { timeout: 2000 });
+        await page.mouse.up();
+        assert.equal((await ev(() => T.rtDropKept())).kept, true);
+        await ev((t) => T.rtPanesCover([{ item: String(t), name: 'Docs' }]), tabs[1]);
+        await eventually(async () => assert.equal(await ev(() => T.rtDropZone()), null, 'the mark gone once the panes are covered'), { timeout: 2000 });
+        await ev(() => T.rtPanesCover([]));
+        await drag(tabs[1], box.right - 30, box.y);
+        await eventually(async () => assert.equal((await ev(() => T.rtDropZone()))?.kind, 'side'), { timeout: 2000 });
+        await page.mouse.up();
+        const t0 = Date.now();
+        assert.equal((await ev(() => T.rtDropKept())).kept, true);
+        await eventually(async () => assert.equal(await ev(() => T.rtDropZone()), null, 'the mark gone on its own'), { timeout: 4000 });
+        assert.ok(Date.now() - t0 >= 1000, `kept a while first (${Date.now() - t0} ms)`);
+        await eventually(async () => assert.equal((await ev(() => T.rtDropKept())).ghosts, 0), { timeout: 2000 });
+        // Refused (no room for the pane beside it): the mark at once, and the copy back to its row.
+        await ev(() => T.rtHostLayout(300));
+        await drag(tabs[1], box.right - 30, box.y);
+        await eventually(async () => assert.equal((await ev(() => T.rtDropZone()))?.kind, 'side'), { timeout: 2000 });
+        await page.mouse.up();
+        assert.equal(await ev(() => T.rtDropZone()), null, 'refused: the mark gone at once');
+        assert.equal((await ev(() => T.rtDropKept())).kept, false);
+        await eventually(async () => assert.equal((await ev(() => T.rtDropKept())).ghosts, 0), { timeout: 2000 });
+
+        // A press on a row in Margin's window with a page hosted: no switch while it's down, its switch on its release
+        // (the click after it nothing more); held still, its switch while it's still down.
+        const click = (await ev((t) => T.rtPressRow(t), tabs[2]))!;
+        assert.deepEqual(click, { down: [], waiting: true, held: [], after: [tabs[2]] }, `switched on the release: ${JSON.stringify(click)}`);
+        await frames(page);
+        const long = (await ev((t) => T.rtPressRow(t, { hold: 400 }), tabs[1]))!;
+        assert.deepEqual(long.down, [], 'not on the press');
+        assert.deepEqual(long.held, [tabs[1]], 'held still: switched while down');
+        assert.deepEqual(long.after, [tabs[1]], 'the release and click: nothing more');
+
         // Not Margin's own window (the overlay over a browser's window, whose page is the browser's): no mark. (Nothing
         // hosted in Margin's window shows its launcher, which has no sidebar to drag from.)
         await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false }));
@@ -142,6 +189,10 @@ for (const [name, engine] of ENGINES) {
         await drag(other, box.right - 30, box.y);
         assert.equal(await ev(() => T.rtDropZone()), null, 'not Margin\'s window: no drop on the page');
         await page.mouse.up();
+        // (There a press switches as it goes down, as anywhere else.)
+        const elsewhere = (await ev((t) => T.rtPressRow(t, { up: false }), other))!;
+        assert.deepEqual(elsewhere.down, [other], 'not Margin\'s window: switched on the press');
+        assert.equal(elsewhere.waiting, false);
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();
