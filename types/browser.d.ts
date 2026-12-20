@@ -188,6 +188,11 @@ interface MarginBrowserApi {
   search?: {
     query(options: { text: string, tabId?: number, disposition?: 'CURRENT_TAB' | 'NEW_TAB' | 'NEW_WINDOW' }): Promise<void>;
   };
+  /** Safari 27.3's and Chrome's: one hidden extension page (Safari keeps one open: engines/webkit/safari/foreground.ts). */
+  offscreen?: {
+    createDocument(options: { url: string, reasons: string[], justification: string }): Promise<void>;
+    hasDocument?(): Promise<boolean>;
+  };
   webNavigation?: {
     onCommitted: BrowserEvent<(details: { tabId: number, frameId: number, documentId?: string, url: string, timeStamp: number, transitionType?: string }) => void>;
     // A new tab or window a page opened, with its source tab (Chromium's; Safari's may not have it).

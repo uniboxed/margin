@@ -239,6 +239,11 @@ To pin it, a unit test: a quit started between two looks gives no second press (
 
 ## 4. The WebKit bug report (ready to file, not filed)
 
+**Still so in Safari 27.3 (2026-12-20), worked around there:** the background's activity again went to a throttler with
+no process, and its page's process ran at priority 4. Safari 27.3's `offscreen` document takes its own activity on the
+extension's process, which is the background page's, so Margin keeps one open
+(decisions/2026-12-20-offscreen-keeps-the-link-awake.md).
+
 **Title:** Web extension background page loses its "Web Extension background content" foreground activity at its
 first navigation, then runs as a background process (timers and WebSocket events delayed by seconds)
 

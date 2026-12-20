@@ -174,13 +174,16 @@ test('the validators agree with what was verified by hand', () => {
   assert.equal(webkitShortcut('Hyper+Down'), null);
 });
 
-test('the `search` permission (chrome.search) is Chrome-only; Safari has no search API', () => {
+test('the `search` permission (chrome.search) is Chrome-only; Safari has no search API; `offscreen` is Safari-only', () => {
   assert.ok(manifestFor('chrome').permissions.includes('search'));
   assert.ok(!manifestFor('safari').permissions.includes('search'));
   // Both: nativeMessaging (Safari's extension handler; Chrome's and Edge's connector, docs/PROTOCOL.md).
   assert.ok(manifestFor('safari').permissions.includes('nativeMessaging'));
   assert.ok(manifestFor('chrome').permissions.includes('nativeMessaging'));
-  assert.deepEqual(manifestFor('chrome').permissions.filter((p: string) => p !== 'search').sort(), manifestFor('safari').permissions.slice().sort(), 'otherwise the same list');
+  // And `offscreen` Safari-only: its one hidden page keeps the extension's process in front (engines/webkit/safari/foreground.ts).
+  assert.ok(manifestFor('safari').permissions.includes('offscreen'));
+  assert.ok(!manifestFor('chrome').permissions.includes('offscreen'));
+  assert.deepEqual(manifestFor('chrome').permissions.filter((p: string) => p !== 'search').sort(), manifestFor('safari').permissions.filter((p: string) => p !== 'offscreen').sort(), 'otherwise the same list');
   assert.equal(CAPABILITIES.chrome.search, 'browser');
   assert.equal(CAPABILITIES.safari.search, 'app');
 });

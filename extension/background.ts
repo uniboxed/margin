@@ -194,6 +194,10 @@ api.tabs.onDetached?.addListener(notInFront);
 setActivationHook(onActivation);
 // Each switch's line goes to Margin.app's log (background/switch-log.ts).
 switchLogTo((line) => appLink.note(line));
+// Safari: the extension's process held at foreground priority from the start, or its timers and its socket to
+// Margin.app run seconds late on a busy Mac (engines/webkit/safari/foreground.ts). Owner or not: a copy that isn't
+// yet may be the one that links.
+void engine.keepForeground?.((line) => appLink.note(line));
 // Coming back to a window (or to Safari) shows its tab without onActivated:
 // that tab is checked too (a stale copy there: tabs.ts ensureCurrent).
 api.windows?.onFocusChanged?.addListener(owned((windowId) => {
