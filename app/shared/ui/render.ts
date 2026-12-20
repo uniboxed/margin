@@ -93,6 +93,13 @@ m-page>m-page-toolbar[m-pane-unplaced]{visibility:hidden!important}
 m-page>m-page-toolbar[m-in-pane=band]{pointer-events:none;z-index:1}
 m-page>m-page-toolbar[m-in-pane=band] button{pointer-events:auto}
 m-pane[m-tools]::before,m-pane[m-tools]::after{top:calc(-1 * var(--m-tools-above,0px))!important}
+/* A pane with its bar is one card with it: drawn above its bar (its ring and corner masks over the bar too, a stacked
+   pane's as a top one's), its theme's edge, ring and shadow taken off its own box and drawn round bar and page by its
+   card (m-pane-card, the pane's own box-shadow and radius: no shadow cast over the bar, none missing beside it). */
+m-pane[m-tools]{z-index:2}
+m-pane[m-tools-card]{box-shadow:none!important}
+m-page>m-pane-card{position:absolute;z-index:1;display:block;box-sizing:border-box;background:none!important;pointer-events:none!important}
+m-page[m-moving]>m-pane-card{visibility:hidden!important}
 m-pane[m-tools]>m-chrome>m-chrome-bar{visibility:hidden!important}
 m-divider[m-tools-over]::before,m-divider[m-tools-over]::after,m-divider[m-tools-over]>m-band-title{visibility:hidden!important}
 [m-card-moving] m-page>m-page-toolbar{inset:var(--m-tools-inset,0 0 auto);border-radius:var(--m-tools-radius,inherit);border-bottom-left-radius:0;border-bottom-right-radius:0;clip-path:inset(var(--m-tools-cut,0px) 0 0);background-color:var(--m-tools-bg,var(--tool-bg));color:var(--m-tools-fg,var(--tool-fg));transition:none}

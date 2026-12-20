@@ -46,6 +46,23 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const read = () => ev(() => T.rtPaneToolbars());
 
+        // Each pane and its bar one card: its theme's edge, ring and shadow drawn round both (`m-pane-card`), none on the
+        // pane's own box (no shadow over the bar, none missing beside it), the pane drawn above its bar (its ring and
+        // corners over the bar too, a stacked pane's as a top one's).
+        const cards = () => ev(() => T.rtPaneCards());
+        const checkCards = async (what: string) => {
+          const list = await cards();
+          assert.equal(list.length, 2, `${what}: both panes with a bar: ${JSON.stringify(list)}`);
+          for (const c of list) {
+            assert.ok(c.card && c.bar != null && near(c.card.top, c.bar), `${what}: its card from its bar's top to its page's bottom: ${JSON.stringify(c)}`);
+            assert.equal(c.own, 'none', `${what}: nothing drawn on the pane's own box`);
+            assert.equal(c.card!.radius, c.radius, `${what}: the card's corners the pane's`);
+            assert.ok(c.above, `${what}: the pane drawn above its bar`);
+          }
+          const mine = list.find((c) => c.focused);
+          assert.ok(mine && mine.card!.shadow !== 'none', `${what}: the focused pane's card has its theme's ring or shadow: ${JSON.stringify(mine)}`);
+        };
+
         // The toolbar on, no strip: a bar over each pane's column, from the page area's top to the pane's.
         let s = await read();
         assert.equal(s.panes.length, 2);
@@ -63,6 +80,7 @@ for (const [name, engine] of ENGINES) {
         for (const tool of ['back', 'forward', 'reload']) assert.ok(face.tools.includes(tool), `the other pane's bar has ${tool}`);
         assert.ok(face.address, 'its page named');
         assert.ok(face.right <= live.left + 0.5 || face.left >= live.right - 0.5, 'side by side, not over each other');
+        await checkCards('side by side');
 
         // Margin's strip along the top panes (12 pt, Arcadia's): each bar down past it, the strip's own cover under it.
         const strip = (h: number) => ev((m) => T.rtHostChrome(m), Object.fromEntries(s.panes.map((p) => [p.id!, { bar: h, dialog: null, find: null }])));
@@ -135,6 +153,8 @@ for (const [name, engine] of ENGINES) {
         assert.ok(s.bands[0].under);
         assert.equal(s.bars.filter((b) => b.room === 'top').length, 1, 'and the top pane\'s');
 
+        await checkCards('stacked');
+
         // Safari's windows with no toolbar (Margin.app's `hostBare`): the band stays for the lower pane's bar, as tall
         // as the top pane's bar and a gap, and the bar over it as tall as the top one; the toolbar off, the gap alone.
         await ev(() => T.rtSafariBare(true));
@@ -148,11 +168,13 @@ for (const [name, engine] of ENGINES) {
         const over = s.bands[0].height - bareBand.height;
         assert.ok(over > 0.5 && over <= 24, `the band the bar's and a gap, not Safari's toolbar's: ${JSON.stringify({ band: s.bands[0], bareBand })}`);
         assert.ok(s.bands[0].under, 'the band under the bar');
+        await checkCards('stacked, bare');
         await ev(() => T.rtSettings({ pageToolbar: false }));
         await frames(page);
         s = await read();
         assert.equal(s.bands.length, 0, `the toolbar off: no band, the gap alone: ${JSON.stringify(s.bands)}`);
         assert.equal(s.bars.length, 0, 'and no bar');
+        assert.deepEqual(await ev(() => T.rtPaneCardCount()), { cards: 0, off: 0 }, 'the toolbar off: no card, each pane\'s own edge and shadow back');
         await ev(() => T.rtSettings({ pageToolbar: true }));
         await ev(() => T.rtSafariBare(false));
         await frames(page);

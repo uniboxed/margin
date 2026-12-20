@@ -1119,6 +1119,31 @@ const withRuntime = Object.assign(T, {
   // A split's panes' own toolbars (behaviors/toolbar.ts): each bar's box, whether it's a pane's not focused (`face`), where
   // it lies (`room`: over a top pane or a stacked pane's band), its tools and whether it takes the pointer; each pane's
   // box, whether it has a bar and its strip cover's visibility; the bands under a bar; the root's toolbar attributes.
+  // Each pane with a bar (behaviors/toolbar.ts): its card round bar and page (`m-pane-card`: its top, shadow and corner),
+  // its bar's top, what's drawn on its own box, and whether it's drawn above its bar.
+  rtPaneCards() {
+    const page = rt.target.querySelector('m-page') as HTMLElement | null;
+    if (!page) return [];
+    const near = (a: DOMRect, b: DOMRect) => Math.abs(a.left - b.left) < 1.5 && Math.abs(a.width - b.width) < 1.5;
+    return [...page.querySelectorAll('m-pane[m-tools]')].map((p) => {
+      const r = p.getBoundingClientRect();
+      const card = [...page.querySelectorAll(':scope > m-pane-card')].find((c) => { const a = c.getBoundingClientRect(); return near(a, r) && Math.abs(a.bottom - r.bottom) < 1.5; });
+      // (Its own: in its column, the one ending nearest its top, past it by a strip at most.)
+      const bar = [...page.querySelectorAll(':scope > m-page-toolbar[m-in-pane]')].filter((t) => { const a = t.getBoundingClientRect(); return near(a, r) && a.top <= r.top + 0.5; })
+        .sort((x, y) => Math.abs(x.getBoundingClientRect().bottom - r.top) - Math.abs(y.getBoundingClientRect().bottom - r.top))[0];
+      const cs = getComputedStyle(p);
+      return {
+        id: p.getAttribute('m-pane-id'), focused: p.hasAttribute('m-focused'), own: cs.boxShadow, radius: cs.borderTopLeftRadius,
+        card: card ? { top: card.getBoundingClientRect().top, shadow: getComputedStyle(card).boxShadow, radius: getComputedStyle(card).borderTopLeftRadius } : null,
+        bar: bar ? bar.getBoundingClientRect().top : null,
+        above: Number(cs.zIndex) > Number(bar ? getComputedStyle(bar).zIndex : 0),
+      };
+    });
+  },
+  rtPaneCardCount() {
+    const page = rt.target.querySelector('m-page') as HTMLElement | null;
+    return { cards: page?.querySelectorAll(':scope > m-pane-card').length ?? 0, off: page?.querySelectorAll('m-pane[m-tools-card]').length ?? 0 };
+  },
   rtPaneToolbars() {
     const page = rt.target.querySelector('m-page') as HTMLElement | null;
     const root = rt.runtime!.view.rootElement();

@@ -145,6 +145,8 @@ export function installToolbar(rt: Rt) {
   // pane to be the focused one (its tab in front) before it's done.
   let paneMode = false;
   const faces = new Map<string, { el: HTMLElement, key: string, tab: number | null, url: string }>();
+  // Each pane with a bar's card round its bar and page (`m-pane-card`, by pane id).
+  const cards = new Map<string, HTMLElement>();
   let pendingPress: { tab: string, action: string, at: number } | null = null;
   let lastVm: ViewModel | null = null;
   let watcher: ResizeObserver | null = null, watched: Element[] = [];
@@ -641,8 +643,10 @@ export function installToolbar(rt: Rt) {
   function unplace() {
     for (const f of faces.values()) f.el.remove();
     faces.clear();
+    for (const c of cards.values()) c.remove();
+    cards.clear();
     const page = view.pageEl as HTMLElement | null;
-    for (const p of page?.querySelectorAll<HTMLElement>('m-pane[m-tools]') ?? []) { p.removeAttribute('m-tools'); p.style.removeProperty('--m-tools-above'); }
+    for (const p of page?.querySelectorAll<HTMLElement>('m-pane[m-tools]') ?? []) { p.removeAttribute('m-tools'); p.removeAttribute('m-tools-card'); p.style.removeProperty('--m-tools-above'); }
     for (const d of page?.querySelectorAll('m-divider[m-tools-over]') ?? []) d.removeAttribute('m-tools-over');
     if (slot?.hasAttribute('m-in-pane') || slot?.hasAttribute('m-pane-unplaced')) {
       slot.removeAttribute('m-in-pane');
@@ -745,7 +749,7 @@ export function installToolbar(rt: Rt) {
     const k = page.offsetWidth > 0 ? pr.width / page.offsetWidth : 1;
     const gap = parseFloat(rt.win.getComputedStyle(page).getPropertyValue('--m-split-gap')) || SPLIT_GAP;
     const bands = [...page.querySelectorAll<HTMLElement>('m-divider[m-band]')];
-    type Box = { el: HTMLElement, left: number, top: number, width: number, height: number, above: number, over: HTMLElement | null };
+    type Box = { el: HTMLElement, left: number, top: number, width: number, height: number, above: number, over: HTMLElement | null, bottom: number };
     const boxes = new Map<string, Box>();
     for (const el of page.querySelectorAll<HTMLElement>('m-pane[m-pane-id]')) {
       const id = el.getAttribute('m-pane-id')!;
@@ -756,16 +760,41 @@ export function installToolbar(rt: Rt) {
         // (From the page area's top, the toolbar's room kept there, down past the strip.)
         const above = Math.max(0, top);
         const height = above + stripOf(id);
-        if (height >= PANE_TOOLS_MIN) boxes.set(id, { el, left, top: top - above, width, height, above, over: null });
+        if (height >= PANE_TOOLS_MIN) boxes.set(id, { el, left, top: top - above, width, height, above, over: null, bottom: top + r.height / k });
       } else if (room === 'band') {
         // (Over the band above it, a gap's width left at the band's top: the pane above's edge and the divider's grip.)
         const over = bands.find((d) => { const b = d.getBoundingClientRect(); return Math.abs(b.bottom - r.top) < 2 && b.right > r.left + 1 && b.left < r.right - 1; }) ?? null;
         const band = over ? over.getBoundingClientRect().height / k : SAFARI_TOOLBAR;
         const height = band - gap >= PANE_TOOLS_MIN ? band - gap : band;
-        if (height >= PANE_TOOLS_MIN) boxes.set(id, { el, left, top: top - height, width, height, above: height, over });
+        if (height >= PANE_TOOLS_MIN) boxes.set(id, { el, left, top: top - height, width, height, above: height, over, bottom: top + r.height / k });
       }
     }
-    const marked = new Set<HTMLElement>(), overs = new Set<HTMLElement>();
+    const marked = new Set<HTMLElement>(), overs = new Set<HTMLElement>(), carded = new Set<string>();
+    // (Its card: the pane's own edge, ring and shadow, as its theme draws them on the pane's box, drawn round its bar and
+    // page together (`m-pane-card`), the pane's own taken off (`m-tools-card`); read with it back on, the same frame.)
+    const card = (id: string, b: Box) => {
+      if (b.el.hasAttribute('m-tools-card')) b.el.removeAttribute('m-tools-card');
+      const cs = rt.win.getComputedStyle(b.el);
+      const shadow = cs.boxShadow, radius = cs.borderRadius;
+      b.el.setAttribute('m-tools-card', '');
+      let c = cards.get(id);
+      if (!c || c.parentElement !== page) {
+        c?.remove();
+        c = doc.createElement('m-pane-card');
+        c.setAttribute('aria-hidden', 'true');
+        cards.set(id, c);
+        page.prepend(c);
+      }
+      const st = c.style;
+      const set = (k: string, v: string) => { if (st.getPropertyValue(k) !== v) st.setProperty(k, v); };
+      set('left', px(b.left));
+      set('top', px(b.top));
+      set('width', px(b.width));
+      set('height', px(Math.max(b.height, b.bottom - b.top)));
+      set('border-radius', radius);
+      set('box-shadow', shadow);
+      carded.add(id);
+    };
     const put = (bar: HTMLElement, b: Box, band: boolean) => {
       bar.setAttribute('m-in-pane', band ? 'band' : 'top');
       bar.style.left = px(b.left);
@@ -776,6 +805,7 @@ export function installToolbar(rt: Rt) {
       bar.style.setProperty('--m-tools-height', px(b.height));
       b.el.setAttribute('m-tools', '');
       b.el.style.setProperty('--m-tools-above', px(b.above));
+      card(b.el.getAttribute('m-pane-id') ?? '', b);
       marked.add(b.el);
       if (b.over) overs.add(b.over);
     };
@@ -810,7 +840,8 @@ export function installToolbar(rt: Rt) {
       }
     }
     for (const [id, f] of faces) if (!wanted.has(id)) { f.el.remove(); faces.delete(id); }
-    for (const p of page.querySelectorAll<HTMLElement>('m-pane[m-tools]')) if (!marked.has(p)) { p.removeAttribute('m-tools'); p.style.removeProperty('--m-tools-above'); }
+    for (const p of page.querySelectorAll<HTMLElement>('m-pane[m-tools]')) if (!marked.has(p)) { p.removeAttribute('m-tools'); p.removeAttribute('m-tools-card'); p.style.removeProperty('--m-tools-above'); }
+    for (const [id, c] of cards) if (!carded.has(id)) { c.remove(); cards.delete(id); }
     for (const d of page.querySelectorAll('m-divider[m-tools-over]')) if (!overs.has(d as HTMLElement)) d.removeAttribute('m-tools-over');
     for (const d of overs) if (!d.hasAttribute('m-tools-over')) d.setAttribute('m-tools-over', '');
     // (Followed as the panes and the page area are resized: a divider dragged, the sidebar's edge.)
