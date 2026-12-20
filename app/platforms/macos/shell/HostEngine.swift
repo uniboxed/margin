@@ -2052,6 +2052,7 @@ final class HostEngine {
     private var bareSafari: Set<pid_t> = []
     private var bareTried: Set<Int> = []
     private(set) var bareWindows: Set<Int> = []
+    private var bareKept: Set<Int> = [] // (read with their toolbar after a rebuild)
     private var bareTops: [Int: CGFloat] = [:]
     private var bareMeasured: [Int: Double] = [:]
     private var bareRunning = false
@@ -2090,9 +2091,10 @@ final class HostEngine {
 
     // Before a Safari window is taken into Margin's group: every window's toolbar made again, so this one has none when
     // it goes full screen.
-    private func bareBefore(_ host: Host) async {
-        guard bareDue(host) else { return }
-        await bareRebuild(host.pid, why: "\(host.id) before it's taken in")
+    // Whether they were made again.
+    @discardableResult private func bareBefore(_ host: Host) async -> Bool {
+        guard bareDue(host) else { return false }
+        return await bareRebuild(host.pid, why: "\(host.id) before it's taken in")
     }
 
     // At the poll: a window of a pinned Safari's shown since the last rebuild made again (at most once every
@@ -2113,6 +2115,7 @@ final class HostEngine {
         let windows = Set(hosts.values.map(\.window))
         bareTried.formIntersection(windows)
         bareWindows.formIntersection(windows)
+        bareKept.formIntersection(windows)
         bareTops = bareTops.filter { windows.contains($0.key) }
         sayBare()
         guard !bareRunning, !busy else { return }
@@ -2134,37 +2137,49 @@ final class HostEngine {
     }
 
     // Every window's toolbar of that Safari made again, then each hosted window's checked.
-    private func bareRebuild(_ pid: pid_t, why: String) async {
-        guard bareSafari.contains(pid), !bareRunning, !quitting else { return }
+    @discardableResult private func bareRebuild(_ pid: pid_t, why: String) async -> Bool {
+        guard bareSafari.contains(pid), !bareRunning, !quitting else { return false }
         bareRunning = true
         defer { bareRunning = false; bareAt = sys.now() }
         let t0 = sys.now()
         let list = hosts.values.filter { $0.pid == pid && isSafari($0) && !$0.gone }
+        // (Its windows known to keep their toolbar (made again before, still there: a profile not pinned) never waited
+        // for: each rebuild waited out the whole `bareWait` for them, under a show's freeze.)
+        let keeps = Set(list.map(\.window)).intersection(bareKept)
         let r = await sys.rebuildSafariToolbars(pid: pid)
         for h in list { bareTried.insert(h.window) }
         guard r.done else {
             Diagnostics.warn("host: Safari's toolbars (\(why)) not made again: \(r.said): its windows keep their toolbar")
             bareRefused.insert(pid)
             sayBare()
-            return
+            return true
         }
-        let tiles = list.filter { $0.direct != nil || $0.mode == .fullScreen }
+        let tiles = list.filter { ($0.direct != nil || $0.mode == .fullScreen) && !keeps.contains($0.window) }
         _ = await wait(options.bareWait, every: options.lookEvery) {
             tiles.allSatisfy { self.fullScreenToolbar(pid: pid, window: $0.window) == nil }
         }
         var bare: [String] = [], kept: [String] = []
         for h in list where hosts[h.id] === h {
             if h.direct != nil || h.mode == .fullScreen {
-                if fullScreenToolbar(pid: pid, window: h.window) == nil { bareWindows.insert(h.window); bare.append(h.id.description) } else { bareWindows.remove(h.window); kept.append(h.id.description) }
+                if fullScreenToolbar(pid: pid, window: h.window) == nil {
+                    bareWindows.insert(h.window); bareKept.remove(h.window); bare.append(h.id.description)
+                } else {
+                    bareWindows.remove(h.window); bareKept.insert(h.window); kept.append(h.id.description)
+                }
                 continue
             }
             // (A window-mode window: by Accessibility, when it reads; else once it's shown, `bareSweep`.)
             guard let top = await sys.safariTop(pid: pid, window: h.window), hosts[h.id] === h else { continue }
-            if top.toolbar { bareWindows.remove(h.window); kept.append(h.id.description) } else { bare.append(h.id.description); bareMeasuredTop(h, top.top) }
+            if top.toolbar {
+                bareWindows.remove(h.window); bareKept.insert(h.window); kept.append(h.id.description)
+            } else {
+                bareKept.remove(h.window); bare.append(h.id.description); bareMeasuredTop(h, top.top)
+            }
         }
         Diagnostics.note("host: Safari's toolbars made again (\(why)) in \(ms(since: t0)) ms: \(r.said); no toolbar: \(bare.isEmpty ? "none read" : bare.joined(separator: ", "))")
         if !kept.isEmpty { Diagnostics.warn("host: Safari's toolbar still there after it was made again: \(kept.joined(separator: ", ")) (its configuration not pinned: a profile made since Safari started?): kept as it is") }
         sayBare()
+        return true
     }
 
     // The pinned Safaris' saved settings looked at (the poll's, and `bareTimer`'s while one runs, whether anything's
@@ -3843,7 +3858,7 @@ final class HostEngine {
         guard coverHolds == 0 else { return }
         // (Holds still on the screen: frozen again for them as the cover goes, its page back under the freeze; still
         // frozen when its reveal hadn't come yet.)
-        if freezeVirtual, freezeHolds > 0, cancelCoverReveal() || sys.freeze() { freezeVirtual = false }
+        if freezeVirtual, freezeHolds > 0, cancelCoverReveal() || freezeNow() { freezeVirtual = false }
         else if cancelCoverReveal() { sys.reveal() }
         _ = screenCover?(false)
     }
@@ -3875,15 +3890,46 @@ final class HostEngine {
             freezeVirtual = true
             return true
         }
-        guard sys.freeze() else { return false }
+        guard freezeNow() else { return false }
         freezeHolds = 1
+        return true
+    }
+    // The screen frozen now, and when (`frozenAt`: how long the freeze has been held, `renewFreeze`).
+    private var frozenAt: Double?
+    private func freezeNow() -> Bool {
+        guard sys.freeze() else { return false }
+        frozenAt = sys.now()
         return true
     }
     // The screen frozen again under the holds there are, when the freezer's watchdog revealed it meanwhile (a step that
     // outlasted its ~1.7 s): the next moment frozen for them all, revealed as the last lets go, as before.
     private func freezeAgain() {
         guard freezeHolds > 0, !screenHeld else { return }
-        if sys.freeze() { freezeVirtual = false }
+        if freezeNow() { freezeVirtual = false }
+    }
+    // A show's freeze (no cover over it: a window that isn't a Safari page's showing through Margin's page area) held
+    // `freezeRenewAfter` or more, or let go by its watchdog meanwhile, at a moment of the show's when nothing on the
+    // screen is on its way (Margin's Space current, the window coming in behind Margin's page, no hole for it yet): let
+    // go and taken again at once, the steps after it with a whole 1.7 s of their own. Held through, a show past the
+    // watchdog's 1.7 s (a pane's, Safari's toolbars made again inside it: 1.7–2.9 s, the real Mac 2026-12-20) had the
+    // rest of its window's way into Margin's Space seen, then everything jump into place. What the screen shows then is
+    // what it held, Margin's loader a moment on.
+    static let freezeRenewAfter = 0.8
+    private func renewFreeze(_ why: String) {
+        guard freezeHolds == 1, !freezeVirtual, !quitting, marginSpace != 0, !sys.screenAway(),
+              sys.currentSpace(onDisplayOf: marginSpace) == marginSpace else { return }
+        guard sys.freezeLive else {
+            if freezeNow() { Diagnostics.note("host: the screen frozen again (\(why)): its freeze's watchdog had let it go") }
+            return
+        }
+        guard let at = frozenAt, sys.now() - at >= Self.freezeRenewAfter else { return }
+        let held = ms(since: at)
+        sys.reveal()
+        if freezeNow() {
+            Diagnostics.note("host: the freeze renewed after \(held) ms (\(why))")
+        } else {
+            Diagnostics.warn("host: the freeze let go after \(held) ms (\(why)) and not taken again: the rest of the show unheld")
+        }
     }
     private func releaseFreeze(_ mine: Bool) {
         guard mine, freezeHolds > 0 else { return }
@@ -3956,6 +4002,8 @@ final class HostEngine {
 
     // The host whose window is `number` (a Safari window the extension made: closed by its copy).
     func target(ofWindow number: Int) -> HostTarget? { hosts.values.first { $0.window == number }?.target }
+    // The host of a window (a cover's picture of each pane, Shell `takeCoverPage`), nil: none.
+    func id(ofWindow number: Int) -> HostID? { number > 0 ? hosts.values.first { $0.window == number && !$0.gone }?.id : nil }
 
     // The full-screen Space `number` (Margin's window) is in, nil if it's in none.
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? {
@@ -6594,8 +6642,9 @@ final class HostEngine {
                 else { return .failed }
             }
             guard wanted(), ownsWindow(host), destination == target else { return .failed }
-            // (Safari with no toolbar: this window's made again while it's still an ordinary one, before the cover.)
-            await bareBefore(host)
+            // (Safari with no toolbar: this window's made again while it's still an ordinary one, before the cover; a
+            // bare freeze over it renewed after it, `renewFreeze`.)
+            if await bareBefore(host) { renewFreeze("\(host.id)'s toolbar made again") }
             guard wanted(), ownsWindow(host), destination == target else { return .failed }
             if !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space {
                 covered = holdCover()
@@ -6965,7 +7014,7 @@ final class HostEngine {
         // (A pane born in its own Space: its toolbar made again there, out of sight, before it's taken in; what's read
         // below is read after it.)
         if paneBorn {
-            await bareBefore(host)
+            if await bareBefore(host) { renewFreeze("\(host.id)'s toolbar made again") }
             guard wanted(), !asking(host), source() == src, sys.tiles(of: src) == [tile], sys.tileWindow(tile) == document else { return paneOut() }
         }
         // The new tile can be listed before its reservation is published.
@@ -7711,6 +7760,9 @@ final class HostEngine {
                 guard ok else { continue showing }
                 step("into Margin's Space", t0)
             case "place":
+                // (A new tile in Margin's Space, behind Margin's page, its hole not open yet: the rest of the show under a
+                // whole freeze of its own, `renewFreeze`.)
+                if frozen, isNew, host.direct != nil { renewFreeze("\(host.id) in Margin's Space") }
                 host.phase = .shown
                 shown = host.id // (Margin's window in front of it from now: hostedWindow)
                 saveMarker()
@@ -7892,10 +7944,13 @@ final class HostEngine {
         let frontMs = ms(since: t0)
         // (Its hole is its window's bounds: the freeze let go once Margin's window has drawn it, as a layout's switch.)
         let drawnSaid = await untilDrawn(frozen)
+        // (Its own freeze let go by its watchdog before the end: said so, not "under the freeze". Let go on purpose
+        // before, `revealNow`: no holds left.)
+        let heldToEnd = !frozen || freezeHolds == 0 || screenHeld
         releaseFreeze(frozen)
         released = true
         // (Shown again from parked: a switch, said as one.)
-        Diagnostics.note("host: \(host.id) \(isNew ? (host.direct == nil ? "shown in window mode" : "shown in full screen") : "switched in") \(total) ms (\(isNew ? "" : (host.direct == nil ? "window mode: " : "full screen: "))\(times.joined(separator: ", "))\(frozen ? "; under the freeze\(drawnSaid.map { ", \($0)" } ?? "")" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted && !frontedBeforeFit ? "; its app in front \(frontMs) ms after" : "")")
+        Diagnostics.note("host: \(host.id) \(isNew ? (host.direct == nil ? "shown in window mode" : "shown in full screen") : "switched in") \(total) ms (\(isNew ? "" : (host.direct == nil ? "window mode: " : "full screen: "))\(times.joined(separator: ", "))\(frozen ? "; under the freeze\(heldToEnd ? "" : " (let go by its watchdog before the end)")\(drawnSaid.map { ", \($0)" } ?? "")" : ""))\(placed ? "" : "; NOT fitted to the page area")\(fronted && !frontedBeforeFit ? "; its app in front \(frontMs) ms after" : "")")
         return .shown(host.id, placed: placed)
     }
 

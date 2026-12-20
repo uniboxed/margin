@@ -213,4 +213,22 @@ func screenCoverCompositeTests() {
     check("screen cover: a page's picture covers the holes inside its window's frame, not one outside it, not none",
           page.covers(CGRect(x: 20, y: 10, width: 60, height: 30), []) && page.covers(nil, [CGRect(x: 30, y: 15, width: 10, height: 10)])
           && !page.covers(CGRect(x: 20, y: 10, width: 60, height: 30), [CGRect(x: 0, y: 0, width: 10, height: 10)]) && !page.covers(nil, []))
+    // A split's panes (decisions/2026-12-20-split-pane-under-cover.md): a picture each, every hole inside one of their
+    // windows' frames; a hole none of them reaches, not covered. Drawn back to front, the page area's holes all filled.
+    let left = CGRect(x: 20, y: 10, width: 28, height: 30), right = CGRect(x: 52, y: 10, width: 28, height: 30)
+    let green = image(14, 15) { c in c.setFillColor(CGColor(red: 0, green: 1, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 14, height: 15)) }
+    let tallRed = image(14, 15) { c in c.setFillColor(CGColor(red: 1, green: 0, blue: 0, alpha: 1)); c.fill(CGRect(x: 0, y: 0, width: 14, height: 15)) }
+    let split = MarginWindows.CoverPage(shell: 1, parts: [.init(window: 7, image: tallRed, frame: left), .init(window: 8, image: green, frame: right)], at: Date())
+    check("screen cover: a split's pictures cover each pane's hole inside its own window's frame, not a hole between or outside them",
+          split.covers(nil, [left, right]) && split.covers(left, [right.insetBy(dx: 2, dy: 2)])
+          && !split.covers(nil, [left, CGRect(x: 40, y: 10, width: 20, height: 30)]) && !split.covers(nil, [left, right, CGRect(x: 85, y: 10, width: 10, height: 10)]))
+    let gapped = image(200, 100) { c in
+        c.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
+        c.fill(CGRect(x: 0, y: 0, width: 200, height: 100))
+        c.clear(CGRect(x: 40, y: 100 - 20 - 60, width: 56, height: 60))
+        c.clear(CGRect(x: 104, y: 100 - 20 - 60, width: 56, height: 60))
+    }
+    let both = ScreenCover.composite(gapped, display: display, under: split.parts.map { ($0.image, $0.frame) })
+    check("screen cover: a split's pictures under Margin's fill both holes: opaque, each pane its own, Margin's between them",
+          both.map { ScreenCover.opaque($0) && pixel($0, 60, 50)[0] > 240 && pixel($0, 140, 50)[1] > 200 && pixel($0, 140, 50)[0] < 80 && pixel($0, 100, 50)[2] > 240 } == true)
 }

@@ -3513,27 +3513,50 @@ final class MarginWindows {
     // A picture of the hosted page that shows through a Margin window's page area (its web view's, from its browser's
     // copy: `hostPicture`), at that window's frame (the window server's coordinates), taken just before a screen cover is
     // asked over it (HostEngine `prepareScreenCover`): the cover's under Margin's picture. Used once, `coverPageFresh` at most.
+    // (A split's panes: one picture each, back to front as the window server has them, each at its own window's frame.)
     struct CoverPage {
+        struct Part {
+            let window: Int // the hosted window's number
+            let image: CGImage
+            let frame: CGRect
+        }
         let shell: Int
-        let window: Int // the hosted window's number
-        let image: CGImage
-        let frame: CGRect
+        let parts: [Part]
         let at: Date
-        // Whether it fills every part of the page area that shows a hosted window through it.
+        init(shell: Int, parts: [Part], at: Date) {
+            self.shell = shell
+            self.parts = parts
+            self.at = at
+        }
+        init(shell: Int, window: Int, image: CGImage, frame: CGRect, at: Date) {
+            self.init(shell: shell, parts: [Part(window: window, image: image, frame: frame)], at: at)
+        }
+        // Whether it fills every part of the page area that shows a hosted window through it: each hole inside one of
+        // its windows' frames.
         func covers(_ hole: CGRect?, _ holes: [CGRect]) -> Bool {
             let all = (hole.map { [$0] } ?? []) + holes
-            return !all.isEmpty && all.allSatisfy { frame.insetBy(dx: -1, dy: -1).contains($0) }
+            return !all.isEmpty && all.allSatisfy { h in parts.contains { $0.frame.insetBy(dx: -1, dy: -1).contains(h) } }
         }
     }
     var coverPage: CoverPage?
     static let coverPageFresh: TimeInterval = 3
     // The Margin window `shell` on the active Space, shown, whose page area shows a hosted window through it: its id
-    // (the session's key) and that hole. Nil: none (nothing to take a picture of for a cover).
-    func seeThrough(shell: Int?) -> (id: Int, hole: CGRect)? {
+    // (the session's key) and those holes. Nil: none (nothing to take a picture of for a cover).
+    // With them, the hosted windows it shows (a split's panes, back to front; the one hosted alone), each at its bounds.
+    func seenThrough(shell: Int?) -> (id: Int, holes: [CGRect], windows: [(number: Int, frame: CGRect)])? {
         guard !options.harness, let c = controllers.first(where: {
             $0.number == shell && $0.onCurrentSpace() && $0.window.isVisible
-        }), let hole = c.hole else { return nil }
-        return (c.id, hole)
+        }) else { return nil }
+        let holes = (c.hole.map { [$0] } ?? []) + c.holes
+        guard !holes.isEmpty else { return nil }
+        let numbers = c.visibleHosts.isEmpty ? (c.hosted.map { [$0] } ?? []) : c.visibleHosts.map(\.window)
+        var windows: [(number: Int, frame: CGRect)] = []
+        for n in numbers {
+            guard let frame = MarginWindowController.serverBounds(n) else { return nil }
+            windows.append((n, frame))
+        }
+        guard !windows.isEmpty else { return nil }
+        return (c.id, holes, windows)
     }
     // The covered route's band for Margin's window `shell` (HostEngine `onBand`), nil: none.
     func setBand(_ band: CGFloat?, shell: Int) -> CGFloat {
@@ -3582,8 +3605,8 @@ final class MarginWindows {
                 Diagnostics.note("Margin's window \(c.id): screen cover: a hosted window shows through its page area: none (no picture taken)")
                 return false
             }
-            under = [(page.image, page.frame)]
-            hosted = page.window
+            under = page.parts.map { ($0.image, $0.frame) }
+            hosted = page.parts.first?.window
         }
         guard screenCoverPanel.show(over: c.window, under: under, hosted: hosted, say: { Diagnostics.note("Margin's window \(c.id): \($0)") }) else { return false }
         if !under.isEmpty { Diagnostics.note("Margin's window \(c.id): screen cover: its hosted page's picture under it") }

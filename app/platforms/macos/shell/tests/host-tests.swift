@@ -1297,10 +1297,12 @@ final class FakeHostWorld: HostSystem {
     // Safari's toolbars made again (SafariBare.swift): said, taken unless `rebuildRefused`; a window's own top 28 pt with
     // no toolbar unless `safariTops` says otherwise.
     var rebuildRefused = false
+    var rebuildTakes = 0.0 // (how long each takes: Safari's took 0.1–1.1 s on the real Mac)
     var safariTops: [Int: (top: CGFloat, toolbar: Bool)] = [:]
     func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
         calls.append("rebuild toolbars \(pid)")
         guard apps[pid] != nil, !rebuildRefused else { return (false, "refused") }
+        if rebuildTakes > 0 { await sleep(rebuildTakes) }
         return (true, "the stand-in's")
     }
     func safariTop(pid: pid_t, window: Int) async -> (top: CGFloat, toolbar: Bool)? {

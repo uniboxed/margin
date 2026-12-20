@@ -204,6 +204,38 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
+    // A pane's show under a bare freeze (no screen cover: none in the stand-in, as on the real Mac with a pane that isn't
+    // a Safari page's showing through), its Safari's toolbars made again in 1 s inside it: never held past the watchdog's
+    // 1.7 s (the second pane of a split ran 1.7–2.9 s under one, the real Mac 2026-12-20, the rest of its way in seen).
+    // Its window on its Desktop, Margin's Space current: renewed after the rebuild. Born in a Space of its own, current
+    // then: not there (the screen would show that Space), at its placing, in Margin's Space. A quick rebuild: none.
+    for (takes, born) in [(1.0, false), (1.0, true), (0.0, false)] {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        e.options.safariBareArguments = { (["-NSToolbar Configuration BrowserToolbarIdentifier-v6", "{\"TB Is Shown\"=0;}"], "a test's") }
+        e.options.safariBareRepair = { _, _ in [] }
+        _ = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
+        copy.opensFullScreen = born
+        copy.opensSettling = born ? 0.5 : 0
+        w.rebuildTakes = takes
+        w.frozenFor = []
+        let (lines, done) = listen()
+        let r = hostRun { await e.setLayout(main: main, mainRect: r0, extras: [HostExtra(target: pane1, role: .pane, rect: r1)],
+                                            focused: pane1.id, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        done()
+        let renewed = lines.all.filter { $0.contains("the freeze renewed after") }
+        let longest = w.frozenFor.max() ?? 0
+        let mine = born ? "born in its own Space" : "on its Desktop"
+        check("bare (\(mine)): a pane's toolbar made again in \(takes) s under its show's bare freeze: \(takes > 0 ? "the freeze renewed \(born ? "as it's placed" : "after it"), none held past 1.7 s" : "nothing renewed")",
+              shown(r, pane1.id) && e.hosts[pane1.id]?.direct != nil && !w.frozen && longest < 1.7
+              && (takes > 0 ? renewed.count == 1 && renewed[0].contains(born ? "in Margin's Space" : "toolbar made again") : renewed.isEmpty),
+              "\(r) frozen for \(w.frozenFor) \(renewed) \(lines.all.filter { $0.contains("rebuild") || $0.contains("made again") || $0.contains("freeze") }.suffix(6))")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
     do {
         let (w, e, _) = grouped()
         w.launchWindows = 0

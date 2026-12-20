@@ -1691,7 +1691,12 @@ extension RealHostSystem: FreezerDelegate {
     func freezer(_ freezer: Freezer, reported: FreezeReport) {
         switch reported {
         case .froze: screenHeld?(true)
-        case .revealed, .revealFailed: screenHeld?(false)
+        case let .revealed(_, why, heldMs), let .revealFailed(_, why, _, _, heldMs):
+            // (Its watchdog's reveal said, with how long it held: what was under way after it was seen.)
+            if why == .watchdog { Diagnostics.warn("host: the freeze let go by its watchdog after \(heldMs) ms: what came after it was seen") }
+            // (A watchdog's report comes a moment late, on its way from the freezer's queue: a freeze taken again
+            // meanwhile (HostEngine `renewFreeze`, `freezeAgain`) is still holding the screen.)
+            if !freezer.isLive { screenHeld?(false) }
         case .freezeFailed: break
         }
     }
