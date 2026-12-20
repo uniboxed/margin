@@ -1036,3 +1036,34 @@ fn a_splits_main_is_the_one_laid_out_there_already() {
     assert_eq!(core.split_main(1, "sp", &both, &both).as_deref(), Some("v"), "laid out so already: kept");
 }
 
+// A placing queued behind a split's layout (its page laid out again as the layout ended) that would send what the
+// layout just placed moves nothing: skipped, once, never the windows placed again after the hold for nothing
+// (fix/split-drop-smooth, 2026-12-20). Rects changed: placed. A later change back to them: placed (one placing skipped).
+#[test]
+fn a_placing_queued_behind_a_splits_layout_that_sends_the_same_is_skipped_once() {
+    let (s, world, lib) = session();
+    dropped_left_world(&s, &world, &lib);
+    let core = s.core();
+    show_split(&s, &world, "d", &mut laid_out(&[]));
+    assert_eq!(core.layout_of(1).and_then(|l| l.split), Some("sp".to_string()));
+    core.set_hosting(Some(1));
+    *world.shown.borrow_mut() = Some("safari:s-default".into());
+    let placings = |s: &Session| {
+        let out = s.input(&json!({ "type": "pageRect", "window": 1 }));
+        let seen = pump(s, &world, out, &mut |c| match c {
+            Command::Engine { op, .. } if op == "pageRectChanged" => json!({ "placed": true }),
+            c => usual(c),
+        });
+        kinds(&seen).iter().filter(|k| *k == "engine pageRectChanged").count()
+    };
+    assert_eq!(placings(&s), 0, "as just placed: {:?}", s.done());
+    assert!(s.done().iter().any(|l| l == "page area changed: as just placed: not placed again"), "{:?}", s.done());
+    assert_eq!(placings(&s), 1, "once only: the next placing goes");
+    // (Just placed by that placing, the same again: skipped too; then its panes laid out elsewhere: placed.)
+    assert_eq!(placings(&s), 0);
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("d".into(), Rect::new(260.0, 8.0, 500.0, 933.0)), ("v".into(), Rect::new(768.0, 8.0, 736.0, 933.0))],
+    ));
+    assert_eq!(placings(&s), 1, "other rects: placed");
+}

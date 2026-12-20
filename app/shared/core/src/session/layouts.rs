@@ -229,6 +229,8 @@ impl Core {
             self.panes.borrow_mut().item.clear();
             if self.layout_of(w).and_then(|l| l.split).as_deref() == Some(split.id.as_str()) {
                 self.refresh_pane_minimums(w);
+                // (What it placed: a placing queued behind it that would send the same is skipped.)
+                self.placed_now(w);
                 return SplitShown::Shown;
             }
             let gone = match laid {
@@ -394,6 +396,8 @@ impl Core {
             self.note("layout: no Margin window to lay it out in".into());
             return Laid::Before;
         };
+        // (Another layout: what was placed before it no longer what's there.)
+        self.placed.borrow_mut().remove(&w);
         let mut after = After::default();
         let laid = self.apply_layout_in(w, main, main_rect, extras, focused, split.as_ref(), kept, &mut after).await;
         // (Its defers, in reverse order of declaration, each only if it was reached.)

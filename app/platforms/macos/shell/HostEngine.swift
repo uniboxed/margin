@@ -782,7 +782,7 @@ final class HostEngine {
             let lone = self.alone(target.id)
             if lone { self.sayBand(extras: [], main: target.id) }
             let r = lone ? await self.openNow(target) : await self.applyLayout(main: target, mainRect: nil, extras: [], focused: nil)[target.id] ?? .failed(.window, "not laid out")
-            if lone { self.sayBand(extras: [], main: target.id) }
+            if lone { self.sayBandHeld(extras: [], main: target.id) }
             return r
         }
     }
@@ -888,10 +888,35 @@ final class HostEngine {
         // layout. Its top row moved as its page moves it, so it's placed where it'll be from the start.)
         let moved = HostLayout.belowStrip(sayBand(extras: extras, main: main.id), mainRect: mainRect, extras: extras)
         let results = await layOut(main: main, mainRect: moved.mainRect, extras: moved.extras, focused: focused)
-        // (Main in window mode only now (its admission into the group declined): its toolbar under a strip from now,
-        // its page's new rects placing it again after this layout.)
-        sayBand(extras: extras, main: main.id)
+        // (Main in window mode only now (its admission into the group declined), a pane's window come in so: its toolbar
+        // under a strip from now, its page's new rects placing it again after this layout, under a hold: `sayBandHeld`.)
+        sayBandHeld(extras: extras, main: main.id)
         return results
+    }
+
+    // The band said after a placing (`sayBand`), and when it moved the strip, the screen held from then until its page's
+    // new rects have placed the windows again (the next `pageRectChanged`, its page's drawing waited for), so the strip
+    // and the windows move in one frame: never the page laid out again around windows still where they were, nor the
+    // windows moved after the hold was let go (a 12 pt jump after a split's pick, the real Mac 2026-12-20;
+    // fix/split-drop-smooth). Let go at `bandHoldMax` at the latest (the poll), or before a window is opened.
+    private var bandHeldAt: Double?
+    private func sayBandHeld(extras: [HostExtra], main: HostID?) {
+        guard sayBand(extras: extras, main: main) != 0, bandHeldAt == nil, holdFreeze() else { return }
+        bandHeldAt = sys.now()
+        Diagnostics.note("host: the strip moved after a placing: the screen held until its page's rects place the windows again")
+    }
+    private func releaseBandHold(_ why: String) async {
+        guard let at = bandHeldAt else { return }
+        bandHeldAt = nil
+        let drawn = await untilDrawn(true)
+        releaseFreeze(true)
+        Diagnostics.note("host: the strip's hold let go \(ms(since: at)) ms after it was taken: \(why)\(drawn.map { " (\($0))" } ?? "")")
+    }
+    private func dropStaleBandHold() {
+        guard let at = bandHeldAt, sys.now() - at >= (HostCore.shared.constant("bandHoldMax") ?? 0.5) else { return }
+        bandHeldAt = nil
+        releaseFreeze(true)
+        Diagnostics.warn("host: the strip's hold held \(ms(since: at)) ms, its page's rects not placed: let go")
     }
     private func layOut(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
         var results: [HostID: HostResult] = [:]
@@ -1302,7 +1327,10 @@ final class HostEngine {
         return await serial(planned: true) {
             self.placement = placement
             for (id, r) in rects { self.core.layoutMove(id, r) } // (each laid out one's rect, its host's and its place's)
-            guard let id = self.shown, let host = self.hosts[id] else { return true }
+            guard let id = self.shown, let host = self.hosts[id] else {
+                await self.releaseBandHold("nothing shown to place")
+                return true
+            }
             // (Several visible: the layout held as it is while each is placed again (docs/PEEK-SPLIT.md §4). The core's
             // hold, the page's own way: every one still laid out kept, the one placed shown when nothing is.)
             let several = self.core.hold(id, page: true)
@@ -1330,6 +1358,9 @@ final class HostEngine {
                 self.hostedWindowsSaid = []
                 self.announceHosted()
             }
+            // (The strip moved after a placing: the windows at its page's new rects now, their holes told: the hold let
+            // go once its page has drawn them.)
+            await self.releaseBandHold("the windows placed at its page's new rects")
             return placed
         }
     }
@@ -1831,6 +1862,7 @@ final class HostEngine {
 
     private func pollNow() {
         if !picks.isEmpty { dropStalePicks() }
+        if bandHeldAt != nil { dropStaleBandHold() }
         // (An operation under way, or a press made away from Margin's Space: a window read mid-way would be taken for a
         // stray and placed alone (2026-11-22: a split's pane, the split gone). Held off.)
         if busy || pressingAway > 0 {
@@ -3894,6 +3926,11 @@ final class HostEngine {
     }
     // A window to open or launch: never under a pick's hold (its own loader is what's seen).
     private func dropPicks(_ why: String) {
+        if bandHeldAt != nil {
+            bandHeldAt = nil
+            releaseFreeze(true)
+            Diagnostics.note("host: the strip's hold let go: \(why)")
+        }
         guard !picks.isEmpty else { return }
         let n = picks.count
         picks = [:]

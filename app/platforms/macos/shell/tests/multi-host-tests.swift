@@ -49,6 +49,44 @@ func multiHostTests() {
     // Parked now: its phase, its app hidden.
     func away(_ w: FakeHostWorld, _ e: HostEngine, _ id: HostID) -> Bool { e.hosts[id].map { $0.phase == .parked && w.hidden.contains($0.pid) } ?? false }
 
+    // ---- the strip moved after a layout (a pane's window come in with its toolbar under Margin's window): the screen
+    // held from the band's word until its page's new rects have placed the windows (the next `pageRectChanged`), so
+    // the strip and the windows move in one frame; never past `bandHoldMax`; nothing held when the strip didn't move
+    // (fix/split-drop-smooth, 2026-12-20: a 12 pt jump after a split's pick, the real Mac) ----
+    do {
+        let (w, e) = world()
+        _ = open(e, textEdit)
+        _ = open(e, notes)
+        // (Margin's window answers how far its strip moved: 12 pt for the band's word after the layout only.)
+        var said = 0, moveOn = 2
+        e.onBand = { window, _ in
+            guard window == FakeHostWorld.marginWindow else { return 0 }
+            said += 1
+            return said == moveOn ? 12 : 0
+        }
+        said = 0
+        let r = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        check("multi-host: the strip moved by the band said after a layout: the screen held after it, its page's rects not placed yet",
+              shown(r[textEdit.id]) && shown(r[notes.id]) && said == 2 && w.frozen, "said \(said), frozen \(w.frozen)")
+        let moved = CGRect(x: right.minX, y: right.minY + 12, width: right.width, height: right.height - 12)
+        _ = hostRun { await e.pageRectChanged(placement, rects: [notes.id: moved]) }
+        check("multi-host: …let go once its page's new rects placed the windows (one frame: strip and windows)",
+              !w.frozen && w.bounds(window: window(w, "com.apple.Notes")) == moved, "frozen \(w.frozen) \(String(describing: w.bounds(window: window(w, "com.apple.Notes"))))")
+        // Its page's rects never placed: let go at the cap, by the poll.
+        said = 0
+        _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        let held = w.frozen
+        polls(w, e, 3)
+        check("multi-host: …its page's rects never placed: held, then let go by the poll at its cap", held && !w.frozen, "held \(held), frozen \(w.frozen)")
+        // The strip not moved: nothing held.
+        said = 0
+        moveOn = 0
+        let freezes = w.freezes
+        _ = layout(e, textEdit, left, [HostExtra(target: notes, role: .pane, rect: right)])
+        check("multi-host: the strip not moved after a layout: nothing held for it", !w.frozen && w.freezes == freezes, "frozen \(w.frozen), freezes \(w.freezes - freezes)")
+        hostRun { await e.quitAll() }
+    }
+
     // ---- a switch to another split whose windows all exist: under one freeze until Margin's window has the new ones
     // (Tirth's recording, 2026-11-29: a window of one split in the other's holes, the ground before across it) ----
     do {

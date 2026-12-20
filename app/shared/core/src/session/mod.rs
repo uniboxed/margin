@@ -1012,6 +1012,10 @@ pub(crate) struct Core {
     /// How the host uses a theme switch's largest page area. None for a drag.
     keeping: Cell<Option<page_area::FollowSize>>,
     placing: Cell<bool>,
+    /// By Margin window: the page area and the hosts' rects just placed there (a split's layout, a placing: what
+    /// `place_again` would send, its token aside) and when, so the one placing queued behind them that would send the
+    /// same, within `PLACED_FOR`, is skipped (page_area.rs `placed_key`; fix/split-drop-smooth).
+    placed: RefCell<std::collections::BTreeMap<i64, (Value, f64)>>,
     /// Hosts asked for (`host`, any window's), counted: a show that waited for its copy outside the queue reads
     /// whether another window's show took the engine meanwhile.
     hosts_asked: Cell<u64>,
@@ -1115,6 +1119,7 @@ impl Session {
             following: Cell::new(false),
             keeping: Cell::new(None),
             placing: Cell::new(false),
+            placed: RefCell::default(),
             hosts_asked: Cell::new(0),
             minimized: RefCell::new(std::collections::BTreeMap::new()),
             outside: RefCell::new(std::collections::BTreeMap::new()),

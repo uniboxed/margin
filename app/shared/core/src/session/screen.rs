@@ -476,6 +476,10 @@ impl Core {
     /// A pick's show is over: its hold let go (once its page has drawn the new holes: the engine's), and its cover too
     /// when it's still the pick.
     pub(crate) async fn after_pick(&self, w: i64, item: &str) {
+        // (A placing its layout queued (its page laid out again as it ended): under the hold, before it's let go.)
+        if self.holds.borrow().held.iter().any(|(hw, hi, _)| *hw == w && hi == item) {
+            self.place_queued(w).await;
+        }
         let tokens = self.take_holds(|hw, hi| hw == w && hi == item);
         for t in tokens {
             self.engine("releaseScreen", json!({ "token": t })).await;
