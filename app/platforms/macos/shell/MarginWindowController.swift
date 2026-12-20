@@ -3543,6 +3543,17 @@ final class MarginWindows {
     // The Margin window `shell` on the active Space, shown, whose page area shows a hosted window through it: its id
     // (the session's key) and those holes. Nil: none (nothing to take a picture of for a cover).
     // With them, the hosted windows it shows (a split's panes, back to front; the one hosted alone), each at its bounds.
+    // Why `seenThrough` found none, said with a refused cover's picture.
+    func seenThroughWhyNot(shell: Int?) -> String {
+        if options.harness { return "the harness" }
+        guard let c = controllers.first(where: { $0.number == shell }) else { return "no Margin window \(shell.map(String.init) ?? "nil")" }
+        if !c.onCurrentSpace() || !c.window.isVisible { return "Margin's window not on the current Space" }
+        if c.hole == nil && c.holes.isEmpty { return "nothing shows through" }
+        let numbers = c.visibleHosts.isEmpty ? (c.hosted.map { [$0] } ?? []) : c.visibleHosts.map(\.window)
+        if numbers.isEmpty { return "no hosted window known" }
+        let unread = numbers.filter { MarginWindowController.serverBounds($0) == nil }
+        return unread.isEmpty ? "unknown" : "window \(unread.map(String.init).joined(separator: ", ")) not read"
+    }
     func seenThrough(shell: Int?) -> (id: Int, holes: [CGRect], windows: [(number: Int, frame: CGRect)])? {
         guard !options.harness, let c = controllers.first(where: {
             $0.number == shell && $0.onCurrentSpace() && $0.window.isVisible

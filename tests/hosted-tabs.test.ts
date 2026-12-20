@@ -213,6 +213,19 @@ test('hostPicture: the item\'s page while its tab is in front, made smaller; not
   await whole.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
   assert.deepEqual(await whole.picture({ windowId: 9, itemId: 't-aaaa', whole: true }), { data: 'data:image/jpeg;base64,QUJD' });
   assert.deepEqual(qualities, [80]);
+  // `whole` with no item named (the screen cover's, by its window alone: a split's pane while it's restored): that
+  // window's own picture, whatever it shows in front, even one this copy has no record of (its background started
+  // again); none for a window with no tab or a private one; an item-less ask otherwise refused as before.
+  assert.deepEqual(await whole.picture({ windowId: 9, whole: true }), { data: 'data:image/jpeg;base64,QUJD' });
+  const restarted = createHostedTabs(() => ({ ...f.api, async captureVisibleTab(_w: number, o: { quality: number }) { qualities.push(o.quality); return 'data:image/jpeg;base64,QUJD'; } }));
+  assert.deepEqual(await restarted.picture({ windowId: 9, whole: true }), { data: 'data:image/jpeg;base64,QUJD' }, 'a window this copy has no record of');
+  assert.deepEqual(await whole.picture({ windowId: 7, whole: true }), { data: null, why: 'no such window' });
+  const secret = fakeTabs([{ id: 5, windowId: 4, url: 'https://a.example/', active: true, incognito: true } as T]);
+  const privately = createHostedTabs(() => ({ ...secret.api, async captureVisibleTab() { throw new Error('never asked'); } }));
+  assert.deepEqual(await privately.picture({ windowId: 4, whole: true }), { data: null, why: 'a private window' });
+  assert.deepEqual(qualities, [80, 80, 80]);
+  await assert.rejects(whole.picture({ windowId: 9 }), /no item/);
+  await assert.rejects(whole.picture({ windowId: 9, whole: true, screenshot: true }), /no item/);
   // Another item in front: the first one's picture would be of it.
   await h.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
   assert.deepEqual(await h.picture({ windowId: 9, itemId: 't-aaaa' }), { data: null });

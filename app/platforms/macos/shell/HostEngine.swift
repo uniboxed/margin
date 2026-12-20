@@ -4002,8 +4002,12 @@ final class HostEngine {
 
     // The host whose window is `number` (a Safari window the extension made: closed by its copy).
     func target(ofWindow number: Int) -> HostTarget? { hosts.values.first { $0.window == number }?.target }
-    // The host of a window (a cover's picture of each pane, Shell `takeCoverPage`), nil: none.
-    func id(ofWindow number: Int) -> HostID? { number > 0 ? hosts.values.first { $0.window == number && !$0.gone }?.id : nil }
+    // The host of a window, with its Safari profile and its copy's id for it (a cover's picture of each pane, Shell
+    // `takeCoverPage`), nil: none.
+    func host(ofWindow number: Int) -> (id: HostID, profile: String?, copy: Int?)? {
+        guard number > 0, let h = hosts.values.first(where: { $0.window == number && !$0.gone }) else { return nil }
+        return (h.id, h.profile, h.safariWindow)
+    }
 
     // The full-screen Space `number` (Margin's window) is in, nil if it's in none.
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? {
@@ -4295,6 +4299,10 @@ final class HostEngine {
             }
             if mayCoverSafari(), coverHolds == 0, let prepare = prepareScreenCover { await prepare() }
             var safariCovered = mayCoverSafari() && holdCover()
+            if !safariCovered, role != .main || hosts.values.contains(where: { $0.pid == app.pid && $0.phase == .shown }) {
+                let why = !mayCoverSafari() ? "not in Margin's full-screen Space now (\(sys.screenAway() ? "away" : "current \(sys.currentSpace(onDisplayOf: marginSpace) ?? 0)"))" : "the cover refused"
+                Diagnostics.note("host: \(id): its window asked for with no screen cover: \(why)")
+            }
             var safariAskRead = sys.now()
             func uncoverSafari() { if safariCovered { safariCovered = false; releaseCover() } }
             func uncoverSafariIfAsking() async {
