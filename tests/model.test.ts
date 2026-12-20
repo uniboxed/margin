@@ -266,6 +266,18 @@ test('view.cycleTab: a split is one row in its newest pane\'s place (its panes a
   // Only the split in the space: nowhere else to go.
   const alone = split(2, { 2: 20, 3: 20 }, [2, 3]);
   assert.equal(view.cycleTab(alone, 1, 2, 1), null, 'the split alone: stay');
+  // One of its panes also a pin's tab (a pinned tab put in a split): from the split, on past both, never back onto it.
+  const pinnedPane = plainState({
+    tabs: [1, 2, 3, 4].map((id) => tab(id, `https://t${id}.com`, { index: id, order: id - 1, active: id === 2, lastActive: id === 2 ? 20 : 0 })),
+    splits: [{ id: 'sp', spaceId: 'personal', axis: 'horizontal', panes: ['t-2', 't-3'], ratios: [0.5, 0.5] }],
+    pins: [{ id: 'p', spaceId: 'personal', url: 'https://t2.com', title: 'Pin', pos: 0 }],
+  });
+  // (Rows: the pin (tab 2), then 4, the split (2, 3), 1.)
+  assert.equal(view.cycleTab(pinnedPane, 1, 2, 1), 1, 'a pinned pane, next: the row after the split');
+  assert.equal(view.cycleTab(pinnedPane, 1, 2, -1), 4, 'a pinned pane, previous: the row before the split');
+  assert.equal(view.cycleTab(pinnedPane, 1, 3, -1), 4, 'its other pane, previous: the same');
+  assert.equal(view.cycleTab(pinnedPane, 1, 1, 1), 2, 'from the last row (wrapping): onto the pin, the split\'s pane');
+  assert.equal(view.cycleTab(pinnedPane, 1, 4, -1), 2, 'up from 4: onto the pin, the split\'s pane');
 });
 
 test('view.withSplits: each split one row in its newest member\'s place; one with no member in the list first', () => {

@@ -421,10 +421,20 @@ function cycleTab(state: State, windowId: number, currentTabId: number | string 
       .map((r) => (Array.isArray(r) ? { ids: r, to: r.reduce((a, b) => (used(b) > used(a) ? b : a)) } : { ids: [r.id], to: r.id })),
   ];
   if (!order.length) return null;
-  const at = order.findIndex((r) => r.ids.includes(currentTabId as number | string)); // (no tab: -1)
+  // (A tab that's both a pin's and a split's pane: the split's row, what's shown. Taken as the pin's, the press went on
+  // to the split and landed on that same pane, the split never left (Tirth's pinned tab in a split, 2026-12-20).)
+  const has = (r: { ids: (number | string)[] }) => r.ids.includes(currentTabId as number | string);
+  const inSplit = order.findIndex((r) => r.ids.length > 1 && has(r));
+  const at = inSplit >= 0 ? inSplit : order.findIndex(has); // (no tab: -1)
   if (at < 0) return dir > 0 ? order[0].to : order[order.length - 1].to;
-  const next = order[(at + dir + order.length) % order.length];
-  return next === order[at] ? null : next.to;
+  // The next row that shows something else: never one of the rows that stand for what's shown (a pin of one of its
+  // panes, the split of a pin's tab), which would land back on it.
+  const here = new Set(order[at].ids);
+  for (let i = 1; i < order.length; i++) {
+    const next = order[(((at + dir * i) % order.length) + order.length) % order.length];
+    if (!here.has(next.to) && !next.ids.some((id) => here.has(id))) return next.to;
+  }
+  return null;
 }
 
 function liveTabId(state: State, id: number | string) {
