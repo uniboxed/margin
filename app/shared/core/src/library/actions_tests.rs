@@ -263,6 +263,70 @@ fn what_three_breaks_showed() {
 }
 
 #[test]
+fn a_pinned_tab_put_in_a_split_is_unpinned() {
+    // (Tirth, 2026-12-20: a pinned tab put in a split is the split's, out of the pinned area; its folder stays.)
+    let values = |splits: Value| {
+        lib(json!({
+            "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } }, "splits": splits,
+            "folders": { "f-1": { "name": "Hello", "spaceId": "a", "open": true } },
+            "pins": {
+                "p-1": { "spaceId": "a", "url": "https://a.com/", "folderId": "f-1" },
+                "p-3": { "spaceId": "a", "url": "https://c.com/" },
+            },
+            "tabs": {
+                "t-1": { "url": "https://a.com/", "spaceId": "a", "order": 0, "lastUsed": 100, "pinnedBy": "p-1" },
+                "t-2": { "url": "https://b.com/", "spaceId": "a", "order": 1, "lastUsed": 50 },
+                "t-3": { "url": "https://c.com/", "spaceId": "a", "order": 2, "lastUsed": 20, "pinnedBy": "p-3" },
+            },
+        }))
+    };
+    let gone = |out: &Outcome, collection: &str, id: &str| {
+        out.changes.iter().any(|c| {
+            c.collection() == collection && c.to_json()["id"] == json!(id) && c.to_json()["deleted"] == json!(true)
+        })
+    };
+    let tab = |out: &Outcome, id: &str| {
+        out.changes
+            .iter()
+            .find(|c| c.collection() == "tabs" && c.to_json()["id"] == json!(id))
+            .map(|c| c.to_json()["value"].clone())
+    };
+    // A tab dropped beside the pinned tab shown: a new split, the pin gone, its item unbound, its folder kept.
+    let out = run(
+        &values(json!({})),
+        "addToSplit",
+        json!({ "tabId": "t-2", "windowId": 1, "nextTo": "t-1", "axis": "horizontal", "at": 1 }),
+        &["abcd"],
+    );
+    assert!(out.ok, "{:?}", out.error);
+    assert!(gone(&out, "pins", "p-1"), "{:?}", out.to_json());
+    assert!(tab(&out, "t-1").is_some_and(|v| v.get("pinnedBy").is_none_or(Value::is_null)), "{:?}", out.to_json());
+    assert!(!gone(&out, "folders", "f-1") && !gone(&out, "pins", "p-3"), "{:?}", out.to_json());
+    assert_eq!(
+        out.requests.iter().map(|r| r["type"].as_str().unwrap_or("")).collect::<Vec<_>>(),
+        ["unpin", "showSplit"]
+    );
+    // A pinned tab added to a split: out of the pinned area too.
+    let split =
+        json!({ "spv-x": { "panes": ["t-1", "t-2"], "spaceId": "a", "axis": "horizontal", "ratios": [0.5, 0.5] } });
+    let out =
+        run(&values(split), "addToSplit", json!({ "tabId": "t-3", "windowId": 1, "splitId": "spv-x" }), &["abcd"]);
+    assert!(out.ok, "{:?}", out.error);
+    assert!(gone(&out, "pins", "p-3") && gone(&out, "pins", "p-1"), "{:?}", out.to_json());
+    // A split of two plain tabs: no pin touched.
+    let plain = lib(json!({
+        "spaces": { "a": { "order": 0 } }, "windows": { "1": { "spaceId": "a" } },
+        "pins": { "p-3": { "spaceId": "a", "url": "https://c.com/" } },
+        "tabs": {
+            "t-1": { "url": "https://a.com/", "spaceId": "a", "order": 0, "lastUsed": 100 },
+            "t-2": { "url": "https://b.com/", "spaceId": "a", "order": 1, "lastUsed": 50 },
+        },
+    }));
+    let out = run(&plain, "addToSplit", json!({ "tabId": "t-2", "windowId": 1, "nextTo": "t-1" }), &["abcd"]);
+    assert!(out.ok && !out.changes.iter().any(|c| c.collection() == "pins"), "{:?}", out.to_json());
+}
+
+#[test]
 fn a_new_tab_behind_or_into_a_split() {
     // (The command bar's ⌘⏎ and ⌥⏎, Arc's, docs/ARC-COMMAND-BAR.md step 8: not library.ts's, so not in the vectors.)
     let s = lib(json!({

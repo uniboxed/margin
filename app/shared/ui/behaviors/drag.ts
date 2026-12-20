@@ -200,14 +200,14 @@ export function installDrag(rt: Rt) {
       const box = tile?.getBoundingClientRect();
       return { zone: 'favorites', rows: tiles.map((r) => view.subjectOf(r)?.id), favorite: tile ? view.subjectOf(tile)?.id ?? null : null, x: box ? (x - box.left) / (box.width || 1) : 0, el: favs.el, rowEl: tile };
     }
-    const tabs = view.behaviorAt(under, 'm-drop', 'tabs');
+    const tabs = view.behaviorAt(under, 'm-drop', 'tabs')?.el ?? below(under, y);
     if (tabs) {
-      const rows = view.marked('m-drag', 'tab').filter((r) => tabs.el.contains(r));
+      const rows = view.marked('m-drag', 'tab').filter((r) => tabs.contains(r));
       const own = view.behaviorAt(under, 'm-drag', 'tab')?.el;
       // The gap between rows, or below the last one: the nearest.
       const row = own && rows.includes(own) ? own : rows.find((r) => y <= r.getBoundingClientRect().bottom + 2.5) ?? rows.at(-1) ?? null;
       const box = row?.getBoundingClientRect();
-      return { zone: 'tabs', rows: rows.map((r) => view.subjectOf(r)?.id), tab: row ? view.subjectOf(row)?.id ?? null : null, y: box ? (y - box.top) / (box.height || 1) : 0, el: tabs.el, rowEl: row };
+      return { zone: 'tabs', rows: rows.map((r) => view.subjectOf(r)?.id), tab: row ? view.subjectOf(row)?.id ?? null : null, y: box ? (y - box.top) / (box.height || 1) : 0, el: tabs, rowEl: row };
     }
     const pins = view.behaviorAt(under, 'm-drop', 'pins');
     const folderZone = view.behaviorAt(under, 'm-drop', 'folder');
@@ -233,6 +233,17 @@ export function installDrag(rt: Rt) {
       if (f?.id != null) return { zone: 'folder', folder: f.id, el: folderZone.el };
     }
     return null;
+  }
+
+  // In the list under the pinned area but on none of its zones (the line between, the room under the last tab): the
+  // tabs', as Arc's whole lower part is (a pin dropped there unpinned; it glided back before, still pinned).
+  function below(under: Element, y: number) {
+    const list = rt.behaviors.scroll?.element();
+    if (!list || !list.contains(under) || view.behaviorAt(under, 'm-drop')) return null;
+    const tabs = view.marked('m-drop', 'tabs').find((el) => list.contains(el));
+    const pins = view.marked('m-drop', 'pins').find((el) => list.contains(el));
+    if (!tabs || (pins && y < pins.getBoundingClientRect().bottom)) return null;
+    return tabs;
   }
 
   // On the page: where the split behavior says the row goes (none: not a drop there). A tab's press that switched the

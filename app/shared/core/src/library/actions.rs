@@ -1193,6 +1193,21 @@ fn remove_pin(s: &LibState, pin: &Pin, cx: &mut Cx) -> Done {
     done(order::remove_pin(s, &pin.id))
 }
 
+/// A split's panes out of the pinned area (Tirth, 2026-12-20: a pinned tab put in a split is the split's, as one dropped
+/// in the tabs is unpinned): each pane bound to a pin, that pin gone as `unpin` takes it (its item stays, in the split;
+/// a folder it leaves empty stays).
+fn unpin_panes(s: &LibState, panes: &[Str], cx: &mut Cx) -> LibState {
+    let mut next = s.clone();
+    for pane in panes {
+        let Some(pin) = next.kept.get(pane).and_then(|k| k.pinned_by.clone()) else { continue };
+        let Some(pin) = next.pins.iter().find(|p| *p.id == *pin).cloned() else { continue };
+        if let Ok((after, _)) = remove_pin(&next, &pin, cx) {
+            next = after;
+        }
+    }
+    next
+}
+
 /// The pin's item in its space: the one bound to it, else one at its address no other pin or favorite has (LT:546,
 /// 562).
 fn pin_item<'s>(s: &'s LibState, pin: &Pin) -> Option<&'s Rc<Item>> {
@@ -1515,6 +1530,7 @@ fn split_of_items(s: &LibState, raw: &[&str], space_id: Option<&str>, focus: Opt
     let ratios = cx.get("ratios").and_then(Value::as_array).map(Vec::as_slice);
     let next = splits::create_split(s, &id, &space_id, raw, axis, ratios);
     let Some(group) = next.splits.iter().find(|g| *g.id == *id).cloned() else { return refuse("not a split") };
+    let next = unpin_panes(&next, &group.panes, cx);
     let focus: Str = match focus.filter(|f| group.panes.iter().any(|x| **x == **f)) {
         Some(f) => f.into(),
         None => match group.panes.last() {
@@ -1577,6 +1593,7 @@ fn into_split(s: &LibState, k: &Item, cx: &mut Cx) -> Done {
         };
         let group = next.splits.iter().find(|g| *g.id == *existing.id).cloned();
         let Some(group) = group.filter(|g| g.panes.contains(&k.id)) else { return refuse("not added") };
+        let next = unpin_panes(&next, &group.panes, cx);
         let request = split_shown(&next, &group, Some(&k.id), cx);
         cx.push(request);
         return Ok((used(&next, &k.id, w.as_deref(), cx.now), json!({ "splitId": &*existing.id })));
