@@ -152,8 +152,9 @@ impl Core {
 
     /// A split's item picked in `w`: the whole split shown, `focus` with the keys. Its panes are the split's items
     /// that can be hosted (web pages in Safari, Mac apps: each app once); fewer than two: `Alone` (the item is shown
-    /// alone). Main is the pane that keeps its window (the window's layout of this split already: its main; else the
-    /// split's first web pane, which uses its profile's main window, else its first pane).
+    /// alone). Main is the pane that keeps its window (`split_main`: the window's layout of this split already: its main;
+    /// else the page shown there when it's one of its web panes; else the split's first web pane, which uses its
+    /// profile's main window, else its first pane).
     ///
     /// Main not shown is never the end of a split made (Tirth, 2026-11-29: a slow window never ends a split made), nor a
     /// pane of it shown alone under the split's boxes (the page draws the split whenever the item in front is one of its
@@ -198,10 +199,7 @@ impl Core {
             self.set_requested(w, Some(focus));
             self.ports.changed();
         }
-        let had = self
-            .layout_of(w)
-            .and_then(|l| (l.split.as_deref() == Some(split.id.as_str()) && panes.contains(&l.main)).then_some(l.main));
-        let mut main = had.or_else(|| webs.first().cloned()).unwrap_or_else(|| panes[0].clone());
+        let mut main = self.split_main(w, &split.id, &panes, &webs).unwrap_or_else(|| panes[0].clone());
         // (The panes kept in the split whose window didn't open as main: not asked again this time, their boxes saying so.)
         let mut kept: Vec<String> = Vec::new();
         let mut again = false;
@@ -267,6 +265,21 @@ impl Core {
             ));
             main = next;
         }
+    }
+
+    /// The pane split `split`'s layout in `w` keeps in its main window (`show_split`'s main; `panes` the ones it can host,
+    /// `webs` its web panes among them): the window's layout of this split already: its main; else the page shown there
+    /// now when it's one of its web panes (a row dropped beside it on any side, docs/FLEX-SPLIT.md step 2: the page seen
+    /// stays in its window, only the dropped one's window is made, never the page seen moved into a new one); else its
+    /// first web pane (its profile's main window); else its first pane. None: no panes. `cover_list` and `pick_hosts` name
+    /// the windows by it (`laid_order`).
+    pub(crate) fn split_main(&self, w: i64, split: &str, panes: &[String], webs: &[String]) -> Option<String> {
+        let had = self
+            .layout_of(w)
+            .and_then(|l| (l.split.as_deref() == Some(split) && panes.contains(&l.main)).then_some(l.main));
+        had.or_else(|| self.shown_in(w).filter(|s| webs.contains(s)))
+            .or_else(|| webs.first().cloned())
+            .or_else(|| panes.first().cloned())
     }
 
     /// The split's panes as `w`'s page lays them out now, each pane's rect by its item (`items` in that order: the

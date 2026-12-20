@@ -942,9 +942,97 @@ fn a_stacked_edge_split_whose_page_never_draws_the_band_is_refused() {
 #[test]
 fn an_edge_splits_panes_covered_each_its_items_window() {
     let (s, world, _lib) = edge_split_world(false);
-    let list = s.core().cover_list("w1").expect("a split's panes");
+    let list = s.core().cover_list(1, "w1").expect("a split's panes");
     assert_eq!(list.iter().map(|p| (p.item.as_str(), p.hold)).collect::<Vec<_>>(), [("w1", true), ("w2", true)]);
     world.hosted.borrow_mut().push("edge:p-e1@w2".into());
-    let list = s.core().cover_list("w1").expect("a split's panes");
+    let list = s.core().cover_list(1, "w1").expect("a split's panes");
     assert_eq!(list.iter().map(|p| (p.item.as_str(), p.hold)).collect::<Vec<_>>(), [("w1", true), ("w2", false)]);
 }
+
+/// Two Safari pages of one profile in a split, the dropped one first (a row dropped on the page's left or top edge,
+/// docs/FLEX-SPLIT.md step 2: `[d, v]`), `v` the page shown alone in its profile's main window before.
+fn dropped_left_world(s: &Session, world: &World, lib: &TestLibrary) {
+    world.profiles.borrow_mut().push("s-default".into());
+    for (i, url) in [("v", "https://v/"), ("d", "https://d/")] {
+        item(
+            lib,
+            i,
+            json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": url, "title": i }),
+        );
+    }
+    lib.put("splits", "sp", json!({ "panes": ["d", "v"] }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("d".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("v".into(), Rect::new(886.0, 8.0, 618.0, 933.0))],
+    ));
+    s.core().edit(Field::SafariWindows, |st| st.safari_windows.insert(("s-default".into(), Role::Main), 90));
+    world.hosted.borrow_mut().push("safari:s-default".into());
+    s.core().edit(Field::Shown, |st| st.shown.insert(1, "v".into()));
+}
+
+// A row dropped beside the page seen, on its left (fix/split-drop-smooth, 2026-12-20): the page seen keeps its window
+// (its profile's main), only the dropped one's window is made (`#pane1`); never the dropped one made main and the page
+// seen moved into a new window under a loader. The cover, the pick's hosts and the layout name the windows alike.
+#[test]
+fn a_row_dropped_beside_the_page_seen_keeps_that_page_in_its_window_the_new_pane_alone_opened() {
+    let (s, world, lib) = session();
+    dropped_left_world(&s, &world, &lib);
+    let core = s.core();
+    assert!(core.split_of_item("d").is_some(), "the split");
+    let both = ["d".to_string(), "v".to_string()];
+    assert_eq!(core.split_main(1, "sp", &both, &both).as_deref(), Some("v"), "the page seen: main");
+    // (Another window, nothing of the split shown there: its first web pane, as before.)
+    assert_eq!(core.split_main(2, "sp", &both, &both).as_deref(), Some("d"));
+    assert_eq!(core.split_main(1, "sp", &both, &both[..1]).as_deref(), Some("d"), "the page seen not a web pane of it");
+    let list = core.cover_list(1, "d").expect("a split's panes");
+    assert_eq!(
+        list.iter().map(|p| (p.item.as_str(), p.hold, p.stays)).collect::<Vec<_>>(),
+        [("d", true, false), ("v", false, true)],
+        "listed in the split's order: the new pane's window (#pane1) to make, held; the page seen in its main window, kept seen"
+    );
+    let facts = core.pick_facts(1, "d", false);
+    assert!(facts.split_shows && !facts.all_hosted, "{facts:?}");
+    assert_eq!(super::screen::pick_hold(&facts), super::screen::PickHold::Panes);
+    // (Its pane window there already: every window the pick needs hosted.)
+    world.hosted.borrow_mut().push("safari:s-default#pane1".into());
+    assert!(core.pick_facts(1, "d", false).all_hosted);
+    world.hosted.borrow_mut().retain(|h| h != "safari:s-default#pane1");
+    // Shown: the layout's main is the page seen, the dropped one its pane.
+    let mut laid = laid_out(&[]);
+    let mut mains: Vec<String> = Vec::new();
+    let seen = show_split(&s, &world, "d", &mut |c: &Command| {
+        if let Command::Engine { op, args } = c
+            && op == "setLayout"
+        {
+            mains.push(args["main"]["role"].as_str().unwrap_or("main").to_string());
+            // (The engine makes the pane's window as it lays it out: the copy's.)
+            core.edit(Field::SafariWindows, |st| st.safari_windows.insert(("s-default".into(), Role::Pane(1)), 91));
+        }
+        laid(c)
+    });
+    let l = core.layout_of(1).unwrap_or_else(|| panic!("laid out: {:?} {:?}", kinds(&seen), s.done()));
+    assert_eq!((l.main.as_str(), l.split.as_deref()), ("v", Some("sp")), "{:?}", s.done());
+    assert_eq!(
+        l.extras.iter().map(|e| e.item.as_str()).collect::<Vec<_>>(),
+        ["d"],
+        "{l:?} {:?} {:?}",
+        kinds(&seen),
+        s.done()
+    );
+    assert_eq!(mains, ["main"], "the page seen's window as main: {mains:?}");
+}
+
+// The split laid out there already keeps its main whatever is shown (`split_main`'s first rule).
+#[test]
+fn a_splits_main_is_the_one_laid_out_there_already() {
+    let (s, world, lib) = session();
+    dropped_left_world(&s, &world, &lib);
+    let core = s.core();
+    let both = ["d".to_string(), "v".to_string()];
+    let mut laid = laid_out(&[]);
+    show_split(&s, &world, "d", &mut laid);
+    assert_eq!(core.layout_of(1).map(|l| l.main), Some("v".to_string()));
+    core.edit(Field::Shown, |st| st.shown.insert(1, "d".into()));
+    assert_eq!(core.split_main(1, "sp", &both, &both).as_deref(), Some("v"), "laid out so already: kept");
+}
+

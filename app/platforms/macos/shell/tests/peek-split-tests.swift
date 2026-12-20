@@ -122,8 +122,11 @@ func peekSplitTests() {
     let b = library.items(space: home).first { $0.value["url"] as? String == "https://b.example/" }?.id ?? ""
     run { _ = library.perform("createSplit", ["windowId": 1, "panes": [a, b]]) }
     let paneCopy = session.safariWindows[SafariKey("s-default", .pane(1))]
-    check("peek from a pane: set up: a split of two web pages, the second in its own Safari window (pane1)",
-          paneCopy != nil && paneCopy != 90 && engine.visible.count == 2 && library.split(ofItem: b) != nil, "\(session.safariWindows) \(engine.visible)")
+    // (b, the page seen as the split was made, keeps its profile's main window; a, the other, in its own Safari window
+    // (pane1): fix/split-drop-smooth, core session/layouts.rs `split_main`.)
+    check("peek from a pane: set up: a split of two web pages, the page seen kept in main's window, the other in its own Safari window (pane1)",
+          paneCopy != nil && paneCopy != 90 && engine.visible.count == 2 && library.split(ofItem: b) != nil && session.layout[1]?.main == b
+          && session.layout[1]?.extras.first { $0.role == .pane }?.item == a, "\(session.safariWindows) \(engine.visible) \(String(describing: session.layout[1]))")
     window.cardRect = card
     // The page's answers since a mark, once one has come: the core asks each from a task of its own, which the session's
     // idle never waits for (core/session/exec.rs `idle`), so on a loaded Mac it came after `run` returned (CI's, 2026-12-11:
@@ -136,9 +139,9 @@ func peekSplitTests() {
     }
     let answers = links.asked.filter { $0.type == "peekAnswer" }.count
     run { session.peekOpen(profile: "s-default", windowId: paneCopy, msg: ["id": "ps-3", "url": "https://docs.example.org/three", "notAfter": later()]) }
-    check("peek from a pane: a click in the second pane's window is taken (answered ok): the card over the split, focused, its opener that pane's item",
+    check("peek from a pane: a click in the pane's own window is taken (answered ok): the card over the split, focused, its opener that pane's item",
           answered(since: answers).contains { $0["ok"] as? Bool == true } && engine.visible.count == 3 && engine.shown == cardId
-          && session.cards["s-default"]?.opener == b, "\(links.asked.dropFirst(answers).map(\.type)) \(engine.visible) \(String(describing: session.cards["s-default"]))")
+          && session.cards["s-default"]?.opener == a, "\(links.asked.dropFirst(answers).map(\.type)) \(engine.visible) \(String(describing: session.cards["s-default"]))")
     // (A window of that profile Margin doesn't host: still refused.)
     let before = links.asked.filter { $0.type == "peekAnswer" }.count
     run { session.peekOpen(profile: "s-default", windowId: 4242, msg: ["id": "ps-4", "url": "https://docs.example.org/four", "notAfter": later()]) }

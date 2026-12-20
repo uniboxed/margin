@@ -146,7 +146,7 @@ impl Core {
         let layout = self.layout_of(w);
         let asked = self.requested_in(w);
         let all_hosted =
-            self.pick_hosts(item, split.as_ref()).is_some_and(|hosts| hosts.iter().all(|h| self.ports.is_hosted(h)));
+            self.pick_hosts(w, item, split.as_ref()).is_some_and(|hosts| hosts.iter().all(|h| self.ports.is_hosted(h)));
         let since = self.holds.borrow().since;
         let relaid = match (&layout, &split) {
             (Some(l), Some(s)) if l.split.as_deref() == Some(s.id.as_str()) => edit || !self.same_panes(w, l, s),
@@ -164,7 +164,7 @@ impl Core {
                 .is_some_and(|s| layout.as_ref().and_then(|l| l.split.as_deref()) == Some(s.id.as_str())),
             all_hosted,
             held_for: since.map(|t| self.ports.now() - t),
-            split_shows: split.is_some() && self.cover_list(item).is_some(),
+            split_shows: split.is_some() && self.cover_list(w, item).is_some(),
         }
     }
 
@@ -179,18 +179,48 @@ impl Core {
         Some(HostTarget::BrowserItem(browser, p, item.to_string()).id())
     }
 
-    /// A split's panes as its cover lists them (`PickHold::Panes`): the ones it can host, as `show_split` takes them
-    /// (an app once, a Safari page), each with its loader's words and icon, a Safari pane whose window isn't there yet
-    /// held until the show's end; None: `item` isn't a split's pane, or fewer than two (shown alone), or Margin's windows
-    /// here don't draw a split's panes (`draws_panes`: the page area's one loader then).
-    pub(crate) fn cover_list(&self, item: &str) -> Option<Vec<CoverPane>> {
+    /// A split's panes in the order `show_split` lays them out in `w`: its main first (`split_main`), the rest in the
+    /// split's order: the order a profile's Safari windows are given in (its main window to the first, `#pane1`… to the
+    /// rest).
+    fn laid_order(&self, w: i64, split: &super::Split) -> Vec<String> {
+        let (mut panes, mut apps, mut webs) = (Vec::new(), BTreeSet::new(), Vec::new());
+        for id in &split.panes {
+            match self.target_of(id) {
+                Some(Target::App { bundle, .. }) => {
+                    if apps.insert(bundle) {
+                        panes.push(id.clone());
+                    }
+                }
+                Some(Target::Web { browser, .. })
+                    if browser == "safari"
+                        || (self.hosts_browser(&browser) && self.options.borrow().item_windows.contains(&browser)) =>
+                {
+                    panes.push(id.clone());
+                    webs.push(id.clone());
+                }
+                _ => {}
+            }
+        }
+        let Some(main) = self.split_main(w, &split.id, &panes, &webs) else { return split.panes.clone() };
+        std::iter::once(main.clone()).chain(split.panes.iter().filter(|p| **p != main).cloned()).collect()
+    }
+
+    /// A split's panes as its cover lists them (`PickHold::Panes`) in `w`: the ones it can host, as `show_split` takes
+    /// them (an app once, a Safari page), each with its loader's words and icon, a Safari pane whose window isn't there
+    /// yet held until the show's end, the page seen there now kept in its window marked (`stays`: its window's hole
+    /// stays open in its pane, page/cover.rs); None: `item` isn't a split's pane, or fewer than two (shown alone), or
+    /// Margin's windows here don't draw a split's panes (`draws_panes`: the page area's one loader then). Its Safari
+    /// windows named in the order `show_split` gives them (`laid_order`), listed in the split's order.
+    pub(crate) fn cover_list(&self, w: i64, item: &str) -> Option<Vec<CoverPane>> {
         if !self.ports.draws_panes() {
             return None;
         }
         let split = self.split_of_item(item)?;
+        let order = self.laid_order(w, &split);
+        let shown = self.shown_in(w);
         let (mut apps, mut mains, mut panes) = (BTreeSet::new(), BTreeSet::new(), BTreeMap::<String, u8>::new());
         let mut out = Vec::new();
-        for i in &split.panes {
+        for i in &order {
             let hold = match self.target_of(i) {
                 Some(Target::App { bundle, .. }) => {
                     if !apps.insert(bundle) {
@@ -217,8 +247,16 @@ impl Core {
                 _ => continue,
             };
             let (label, app) = self.pick_label(i);
-            out.push(CoverPane { item: i.clone(), label, app, hold });
+            // (The page seen there now, its window kept as its pane's: the main window of its profile, an app's, its own.)
+            let stays = !hold
+                && shown.as_deref() == Some(i.as_str())
+                && match self.target_of(i) {
+                    Some(Target::Web { browser, .. }) if browser == "safari" => order.first() == Some(i),
+                    _ => true,
+                };
+            out.push(CoverPane { item: i.clone(), label, app, hold, stays });
         }
+        out.sort_by_key(|c| split.panes.iter().position(|p| *p == c.item));
         (out.len() >= 2).then_some(out)
     }
 
@@ -239,10 +277,10 @@ impl Core {
         laid == wanted
     }
 
-    /// The hosts a pick lays out (its split's panes', or its own), as the layout names them; None: one that isn't
-    /// hosted beside others (not known, Margin's own page, another browser's).
-    fn pick_hosts(&self, item: &str, split: Option<&super::Split>) -> Option<Vec<String>> {
-        let items = split.map_or_else(|| vec![item.to_string()], |s| s.panes.clone());
+    /// The hosts a pick lays out in `w` (its split's panes', in `show_split`'s order: `laid_order`, or its own), as the
+    /// layout names them; None: one that isn't hosted beside others (not known, Margin's own page, another browser's).
+    fn pick_hosts(&self, w: i64, item: &str, split: Option<&super::Split>) -> Option<Vec<String>> {
+        let items = split.map_or_else(|| vec![item.to_string()], |s| self.laid_order(w, s));
         let (mut out, mut mains, mut panes) = (Vec::new(), BTreeSet::new(), BTreeMap::<String, u8>::new());
         for i in &items {
             match self.target_of(i)? {
@@ -319,7 +357,7 @@ impl Core {
         };
         shows.retain(|(w, item)| {
             let split = self.split_of_item(item);
-            let hosts = self.pick_hosts(item, split.as_ref());
+            let hosts = self.pick_hosts(*w, item, split.as_ref());
             let laid_out = self.layout_of(*w).is_some();
             let facts = PickFacts {
                 hosting: self.hosting() == Some(*w) && self.ports.engine_shows(),
@@ -330,7 +368,7 @@ impl Core {
                     .as_ref()
                     .is_some_and(|hs| hs.iter().all(|h| self.ports.is_hosted(h) && Some(h) != gone.as_ref())),
                 held_for: self.holds.borrow().since.map(|t| self.ports.now() - t),
-                split_shows: split.is_some() && self.cover_list(item).is_some(),
+                split_shows: split.is_some() && self.cover_list(*w, item).is_some(),
                 ..PickFacts::default()
             };
             let held = self.screen_as(*w, item, close_hold(hosts.is_some(), &facts));
@@ -373,7 +411,7 @@ impl Core {
                 Some(PickHold::Cover)
             }
             PickHold::Panes => {
-                let Some(list) = self.cover_list(item) else { return self.screen_as(w, item, PickHold::Cover) };
+                let Some(list) = self.cover_list(w, item) else { return self.screen_as(w, item, PickHold::Cover) };
                 // (Something hosted there: the screen held a moment, let go once its page drew the covered split.)
                 let token = (self.hosting() == Some(w) && self.ports.engine_shows())
                     .then(|| self.ports.hold_screen(w))
@@ -406,9 +444,9 @@ impl Core {
     /// At Margin's launch, the item it showed last shown again (start.rs): a split's with a window to open, its panes
     /// covered instead of the page area's loader. True: covered so.
     pub(crate) fn resume_cover(&self, w: i64, item: &str) -> bool {
-        let Some(list) = self.cover_list(item) else { return false };
+        let Some(list) = self.cover_list(w, item) else { return false };
         let split = self.split_of_item(item);
-        let all = self.pick_hosts(item, split.as_ref()).is_some_and(|h| h.iter().all(|h| self.ports.is_hosted(h)));
+        let all = self.pick_hosts(w, item, split.as_ref()).is_some_and(|h| h.iter().all(|h| self.ports.is_hosted(h)));
         if all {
             return false;
         }

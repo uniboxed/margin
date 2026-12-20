@@ -618,7 +618,13 @@ fn split_hosting() -> (Page, Rect, Rect) {
 fn covered(items: &[(&str, bool)]) -> Vec<cover::CoverPane> {
     items
         .iter()
-        .map(|(i, hold)| cover::CoverPane { item: (*i).into(), label: format!("{i}!"), app: None, hold: *hold })
+        .map(|(i, hold)| cover::CoverPane {
+            item: (*i).into(),
+            label: format!("{i}!"),
+            app: None,
+            hold: *hold,
+            stays: false,
+        })
         .collect()
 }
 
@@ -927,4 +933,81 @@ fn while_an_item_opens_the_ground_under_the_page_area_is_its_loaders_colour() {
     p.settle(3.0);
     assert_eq!(p.state(), PageState::Shown);
     assert_eq!(p.place_hole(C).fill, frame);
+}
+
+// A row dropped beside the page seen (fix/split-drop-smooth, 2026-12-20): the page seen, hosted alone and kept in its
+// own window as the split's pane (`stays`), is never covered by a loader while the new pane's window is made: its hole
+// stays inside its own pane (by its item, wherever its frame lies most), its loader gone at once; the new pane's loader
+// alone stays. Said in the new layout, it's placed as any other. Without `stays` (another split, or the page seen in no
+// window of the split): covered as the layout before's, as ever.
+#[test]
+fn the_page_seen_kept_in_its_window_stays_seen_in_its_pane_only_the_new_pane_loads() {
+    let (mut p, a, b) = split_hosting();
+    let stays = |items: &[(&str, bool, bool)]| -> Vec<cover::CoverPane> {
+        items
+            .iter()
+            .map(|(i, hold, stays)| cover::CoverPane {
+                item: (*i).into(),
+                label: format!("{i}!"),
+                app: None,
+                hold: *hold,
+                stays: *stays,
+            })
+            .collect()
+    };
+    // The page seen alone at the page area: its window 9.
+    p.set_hosted(Some(9));
+    p.set_hosted_frame(Some(PAGE));
+    p.settle(1.0);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[PAGE]);
+    // A row dropped on its left: the split `[d, v]`, v the page seen (pane b), d's window to make (held).
+    assert!(p.set_panes_cover(stays(&[("a", true, false), ("b", false, true)])));
+    assert_eq!(p.place_hole(C).ground, Ground::Several);
+    assert_eq!(
+        p.holes(),
+        &[b],
+        "the page seen, inside its own pane only: never in a's, though its frame is both halves"
+    );
+    assert_eq!(loading(&p), ["a"], "only the new pane loads");
+    assert_eq!(p.pane_holes(), &[PaneHole { rect: b, window: 9, card: false }]);
+    // The new pane's window said hosted at its rect: both holes; its loader held until the end.
+    p.set_hosted(Some(2));
+    p.set_hosted_frame(Some(a));
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[b, a]);
+    // The new layout said (9 at its pane, 2 at its own): as any other.
+    let shown = |w: i64, r: Rect| Shown { window: w, rect: r, z: w, role: role::PANE, focused: false };
+    p.set_visible(&[shown(9, b), shown(2, a)]);
+    p.set_frames([(9, b), (2, a)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[b, a]);
+    assert!(p.panes_cover().is_some_and(|c| c.stays.is_none()), "said in the new layout: placed by where it lies");
+
+    // Not said to stay (the page seen not one of the split's windows): covered, as the layout before's.
+    let (mut q, _, _) = split_hosting();
+    q.set_hosted(Some(9));
+    q.set_hosted_frame(Some(PAGE));
+    q.settle(1.0);
+    q.set_panes_cover(stays(&[("a", true, false), ("b", false, false)]));
+    q.place_hole(C);
+    assert!(q.holes().is_empty(), "{:?}", q.holes());
+    // Several visible as it began (a split's windows): which is which isn't the page's to say: covered, as ever.
+    let (mut r, a2, b2) = split_hosting();
+    r.set_hosted(Some(5));
+    r.set_visible(&[shown(5, a2), shown(6, b2)]);
+    r.set_frames([(5, a2), (6, b2)]);
+    r.settle(1.0);
+    r.set_panes_cover(stays(&[("a", false, true), ("b", true, false)]));
+    r.place_hole(C);
+    assert!(r.holes().is_empty(), "{:?}", r.holes());
+    // Closed by its row as the cover began: never.
+    let (mut t, _, _) = split_hosting();
+    t.set_hosted(Some(9));
+    t.set_hosted_frame(Some(PAGE));
+    t.settle(1.0);
+    t.hosted_closed(9);
+    t.set_panes_cover(stays(&[("a", true, false), ("b", false, true)]));
+    t.place_hole(C);
+    assert!(t.holes().is_empty(), "{:?}", t.holes());
 }
