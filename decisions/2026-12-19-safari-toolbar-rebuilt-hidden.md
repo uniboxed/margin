@@ -49,6 +49,7 @@ Read from the window server every 15 ms, Accessibility and screenshots, in Safar
 - **Safari's other ways to hide it.** `setToolbarsVisible:` is called only for popups and locked private windows; `setDocument:` hides it only for popups; `setToolbarItemsHidden:` hides items, not the toolbar.
 - **A press while a window isn't in full screen.** The toggle's menu item is validated again at the end of every full-screen transition (within 0.25 s of leaving it), so no earlier "enabled" state is left to use.
 - **App Intents.** Safari.app and its frameworks hold no App Intents metadata.
+- **Writing Tab Layout instead of pressing it (a rebuild without Accessibility).** `+[TabsPreferences setTabBarStyle:]` (the menu's and Settings' only way) saves `TabBarStyle` and then calls `updateTabBarLayout` on each window itself; nothing in Safari watches the saved value. In Margin's running Safari, with `TB Is Shown` = 0 saved, writing `TabBarStyle` 0 and back to 1 from outside left all three panes' 52-pt toolbars as they were, 3 s after each write. Pressing the menu straight after, with the same saved setting, took all three off. So the rebuild needs Accessibility: a browser-only Margin without it keeps the auto-hidden toolbar.
 
 ## Left open
 
