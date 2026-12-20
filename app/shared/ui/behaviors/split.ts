@@ -115,6 +115,19 @@ export const SAFARI_TOOLBAR = 52;
 /** A page toolbar's height (px), the full bar's and the compact one's (Arcadia's): render.ts `--m-bar-height`, kept
  *  equal (tests/split-view.test.ts). A stacked pane's own bar (behaviors/toolbar.ts) is as tall as the top panes'. */
 export const PAGE_BAR = { full: 40, compact: 32 } as const;
+/** Whether `url` is one of the developer sites (Settings' `developerSites`): its page toolbar the full one, Arcadia's
+ *  too (behaviors/toolbar.ts). */
+export function developerSite(url: string | null | undefined, sites: unknown): boolean {
+  if (!url || !Array.isArray(sites) || !sites.length) return false;
+  try { return sites.includes(new URL(url).hostname); } catch { return false; }
+}
+/** A page toolbar's height as the page draws its top bars: by the theme root's `m-page-toolbar` mark where the toolbar
+ *  set it (behaviors/toolbar.ts `beforeLayout`: compact in Arcadia, the theme coming in's during a theme's change, unless
+ *  the focused page is a developer site's), else by the same rule (the theme's id, a developer site's). */
+export function pageBarHeight(mark: string | null, themeId: string | null | undefined, developer: boolean): number {
+  if (mark !== null) return mark === 'compact' ? PAGE_BAR.compact : PAGE_BAR.full;
+  return themeId === 'arcadia' && !developer ? PAGE_BAR.compact : PAGE_BAR.full;
+}
 const STEP = 0.02;
 const BIG_STEP = 0.1;
 
@@ -406,12 +419,15 @@ export function installSplit(rt: Rt) {
   // The band above a stacked web pane: its window's top band where Margin.app says it (Windows' Chrome and Edge, their
   // band under Margin's window in the gap: `hostBand`), else Safari's toolbar. The toolbar on: a bar's height and a gap
   // (the theme's), Safari's toolbar's where it's taller and still on.
+  // (The bar as tall as the top panes' bars: render.ts `--m-bar-height`, by the root's mark (`pageBarHeight`).)
+  const barOf = () => pageBarHeight(view.rootElement()?.getAttribute('m-page-toolbar') ?? null, rt.themeInfo?.id,
+    developerSite(rt.vm?.tab?.url, rt.state?.settings?.developerSites));
   const bandOf = () => {
     const b = host().paneBand;
     const own = typeof b === 'number' && b > 0 ? b : SAFARI_TOOLBAR;
     if (!paneBars()) return own;
     const el = page();
-    const tools = (rt.themeInfo?.id === 'arcadia' ? PAGE_BAR.compact : PAGE_BAR.full) + (el ? gapOf(el) : SPLIT_GAP);
+    const tools = barOf() + (el ? gapOf(el) : SPLIT_GAP);
     return host().safariBare ? tools : Math.max(own, tools);
   };
 
@@ -450,15 +466,14 @@ export function installSplit(rt: Rt) {
   }
   const leavesIn = (k: SplitKid): string[] => (typeof k === 'string' ? [k] : k.kids.flatMap(leavesIn));
   const along = (axis: Axis) => (axis === 'horizontal' ? 'row' : 'column');
-  // The theme's gap: a plain divider's size (a band is the toolbar's), else its `--m-split-gap`.
+  // The theme's gap: a plain divider's size (a band is the toolbar's; its layout size, never its drawn one: a page
+  // scaled or moving in a transition draws it otherwise), else its `--m-split-gap`.
   const gapOf = (el: HTMLElement) => {
     const d = [...el.querySelectorAll('m-divider')].find((x) => !x.hasAttribute('m-band')) as HTMLElement | undefined;
-    if (!d) {
-      const v = parseFloat(rt.win.getComputedStyle(el).getPropertyValue('--m-split-gap'));
-      return Number.isFinite(v) && v > 0 ? v : SPLIT_GAP;
-    }
-    const b = d.getBoundingClientRect();
-    return d.getAttribute('m-axis') === 'column' ? b.height : b.width;
+    const size = d ? (d.getAttribute('m-axis') === 'column' ? d.offsetHeight : d.offsetWidth) : 0;
+    if (size > 0) return size;
+    const v = parseFloat(rt.win.getComputedStyle(el).getPropertyValue('--m-split-gap'));
+    return Number.isFinite(v) && v > 0 ? v : SPLIT_GAP;
   };
   // A pane's least size, as Margin's core says it (none said: none).
   const least = () => paneLeast(rt.state) ?? NO_LEAST;
@@ -821,7 +836,7 @@ export function installSplit(rt: Rt) {
     const open = sameShape ? openView(split) : null;
     const ratios = new Map(nodes.map(({ key, node }) => [key, ratiosFor(split, key, node)]));
     const key = JSON.stringify([split.id, treeShape, split.panes.map((p) => [p.id, p.active, p.url, p.title, p.host, p.icon, p.letter]), [...ratios], opening, cover, host().keysHeld ?? null,
-      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, paneBars(), floorsKey(split, el)]);
+      kept, open ? [...open.sizes] : null, appsKey(), bandOf(), !!host().safariBare, paneBars(), paneBars() ? barOf() : 0, floorsKey(split, el)]);
     if (key === laidOut && sameShape) return;
     laidOut = key;
     const axis = along(tree.axis);

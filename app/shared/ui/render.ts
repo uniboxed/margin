@@ -1313,6 +1313,12 @@ export type ViewOptions = {
   rowPool?: number,
 };
 
+// A theme root's inline style as what a pane's look hangs on: a slide's blend (--m-space-blend, frame by frame) and the
+// Library's offsets left out.
+function styleKey(style: string | null): string {
+  return (style ?? '').replace(/--m-(space-blend|library-[\w-]+)\s*:[^;]*;?/g, '');
+}
+
 export class View {
   // Its fields (set in its constructor and methods; declared only: nothing at run time).
   declare container: ShadowRoot | Document;
@@ -1696,10 +1702,21 @@ export class View {
     const el = this.pageEl;
     if (!el || !el.isConnected || !el.hasAttribute('m-split')) return [];
     const win = this.doc.defaultView!;
+    const root = this.rootElement();
+    // (What the theme's radii hang on: the theme root's attributes (its class, data-sidebar, its style's own values but
+    // a slide's blend and the Library's offsets, frame by frame), the system's light or dark, the pane's own attributes.)
+    const rootKey = root ? JSON.stringify([root.getAttributeNames().sort().map((n) => n + '=' + (n === 'style' ? styleKey(root.getAttribute(n)) : root.getAttribute(n))),
+      !!win.matchMedia?.('(prefers-color-scheme: dark)').matches]) : '';
     return [...el.querySelectorAll('m-pane[m-pane-id]')].flatMap((p) => {
       const r = p.getBoundingClientRect();
       if (!(r.width > 0 && r.height > 0)) return [];
-      const cs = win.getComputedStyle(p);
+      const key = rootKey + JSON.stringify(p.getAttributeNames().filter((n) => n !== 'style' && n !== 'm-pane-id').sort().map((n) => n + '=' + p.getAttribute(n)));
+      let corners = this.paneCorners.get(p);
+      if (corners?.key !== key) {
+        const cs = win.getComputedStyle(p);
+        corners = { key, raw: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius] };
+        this.paneCorners.set(p, corners);
+      }
       const radius = (v: string) => {
         const first = String(v ?? '').trim().split(/\s+/)[0] ?? '';
         const n = parseFloat(first) || 0;
@@ -1707,11 +1724,13 @@ export class View {
       };
       return [{
         left: r.left, top: r.top, width: r.width, height: r.height,
-        radii: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].map(radius),
+        radii: corners.raw.map(radius),
         tools: p.hasAttribute('m-tools'),
       }];
     });
   }
+  // Each pane's corner radii as its theme gives them (`measurePaneCorners`), read again only once what they hang on changes.
+  private paneCorners = new WeakMap<Element, { key: string, raw: string[] }>();
 
   /**
    * Where the preview card's window goes (docs/PEEK-SPLIT.md §2): the theme's `<m-preview-page>` (in its `preview` part) as the

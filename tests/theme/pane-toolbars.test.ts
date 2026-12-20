@@ -169,6 +169,34 @@ for (const [name, engine] of ENGINES) {
         assert.ok(over > 0.5 && over <= 24, `the band the bar's and a gap, not Safari's toolbar's: ${JSON.stringify({ band: s.bands[0], bareBand })}`);
         assert.ok(s.bands[0].under, 'the band under the bar');
         await checkCards('stacked, bare');
+
+        // A developer site in front: its bar the full one (40) in Arcadia too, and the stacked pane's band and bar as tall
+        // as the top one's (split.ts `bandOf`, by the root's `m-page-toolbar`, as toolbar.ts draws the top ones).
+        const dev = await ev(() => T.rtFrontHost());
+        assert.ok(dev, 'the tab in front has a host');
+        await ev((h) => T.rtSettings({ developerSites: [h] }), dev);
+        await frames(page);
+        s = await read();
+        const devTop = s.bars.find((b) => b.room === 'top')!, devBand = s.bars.find((b) => b.room === 'band');
+        assert.ok(devTop && devBand, `a bar for each pane, a developer site in front: ${JSON.stringify(s.bars)}`);
+        assert.ok(near(devTop.height, 40), `the full bar on top: ${JSON.stringify(devTop)}`);
+        assert.ok(near(devBand.height, devTop.height), `the stacked pane's bar as tall as the top one's, a developer site in front: ${JSON.stringify({ devTop, devBand })}`);
+        await ev(() => T.rtSettings({ developerSites: [] }));
+        await frames(page);
+
+        // A value the cards hang on changed with no render (a space's slide, the system's appearance): the cards
+        // restyled at once, and back.
+        const red = 'rgb(255, 0, 0)';
+        const shadowVar = id === 'arcadia' ? '--pane-shadow' : '--accent';
+        await ev(({ n, v }) => T.rtRootStyle(n, v), { n: shadowVar, v: id === 'arcadia' ? `0 0 0 3px ${red}` : red });
+        await frames(page);
+        let restyled = await cards();
+        assert.ok(restyled.some((c) => c.card?.shadow.includes(red)), `the cards restyled with no render: ${JSON.stringify(restyled)}`);
+        await ev(({ n }) => T.rtRootStyle(n, null), { n: shadowVar });
+        await frames(page);
+        restyled = await cards();
+        assert.ok(restyled.every((c) => !c.card?.shadow.includes(red)), `and back: ${JSON.stringify(restyled)}`);
+        await checkCards('stacked, bare, restyled and back');
         await ev(() => T.rtSettings({ pageToolbar: false }));
         await frames(page);
         s = await read();

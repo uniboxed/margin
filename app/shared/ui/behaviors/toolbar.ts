@@ -640,11 +640,72 @@ export function installToolbar(rt: Rt) {
   const px = (v: number) => `${Math.round(v * 2) / 2}px`;
   const PLACED = ['left', 'top', 'width', 'height', 'right', '--m-tools-height'];
 
+  // Each pane's look as its theme draws it on the pane's own box (its box-shadow and border-radius: edge, ring, shadow),
+  // copied onto its card. Read with the pane's `m-tools-card` off, and only when what it hangs on changed (`lookKey`:
+  // the theme, the pane's own attributes (m-focused), the theme root's (its class, data-sidebar, m-appearance, the
+  // space's colour and a slide's blend in its style, m-space-blend-*), the system's light or dark), never once a frame
+  // while a divider's dragged. A change made with no render (the system's appearance, a space's slide) restyles the
+  // cards at once (`restyleCards`: the theme root's attributes watched, and prefers-color-scheme).
+  const looks = new Map<string, { shadow: string, radius: string }>();
+  let lookRoot: Element | null = null, lookWatch: MutationObserver | null = null;
+  let darkQuery: MediaQueryList | null = null;
+  const lookChanged = () => { if (cards.size) restyleCards(); };
+  const dark = () => (typeof host.systemDark === 'boolean' ? host.systemDark : !!rt.win.matchMedia?.('(prefers-color-scheme: dark)').matches);
+  const attrs = (el: Element, skip: (n: string) => boolean) =>
+    el.getAttributeNames().filter((n) => !skip(n)).sort().map((n) => n + '=' + (n === 'style' ? (el.getAttribute(n) ?? '').replace(/--m-library-[\w-]+:[^;]*;?/g, '') : el.getAttribute(n)));
+  function lookKey(el: HTMLElement, root: Element) {
+    return JSON.stringify([rt.themeInfo.id, dark(), attrs(el, (n) => n === 'style' || n === 'm-pane-id' || n.startsWith('m-tools')), attrs(root, () => false)]);
+  }
+  function lookOf(el: HTMLElement, root: Element) {
+    const key = lookKey(el, root);
+    let look = looks.get(key);
+    if (!look) {
+      const had = el.hasAttribute('m-tools-card');
+      if (had) el.removeAttribute('m-tools-card');
+      const cs = rt.win.getComputedStyle(el);
+      look = { shadow: cs.boxShadow, radius: cs.borderRadius };
+      if (had) el.setAttribute('m-tools-card', '');
+      if (looks.size >= 64) looks.clear();
+      looks.set(key, look);
+    }
+    return look;
+  }
+  function paintCard(c: HTMLElement, look: { shadow: string, radius: string }) {
+    const st = c.style;
+    if (st.getPropertyValue('border-radius') !== look.radius) st.setProperty('border-radius', look.radius);
+    if (st.getPropertyValue('box-shadow') !== look.shadow) st.setProperty('box-shadow', look.shadow);
+  }
+  function restyleCards() {
+    const page = view.pageEl as HTMLElement | null, root = view.rootElement();
+    if (!page || !root || rt.destroyed) return;
+    for (const [id, c] of cards) {
+      const el = [...page.querySelectorAll<HTMLElement>('m-pane[m-pane-id]')].find((p) => p.getAttribute('m-pane-id') === id);
+      if (el) paintCard(c, lookOf(el, root));
+    }
+  }
+  function watchLooks(root: Element | null) {
+    if (root === lookRoot) return;
+    lookWatch?.disconnect();
+    lookRoot = root;
+    if (root) {
+      const MO = (rt.win as typeof rt.win & { MutationObserver?: typeof MutationObserver }).MutationObserver;
+      if (MO) {
+        lookWatch ??= new MO(lookChanged);
+        lookWatch.observe(root, { attributes: true });
+      }
+      if (!darkQuery && rt.win.matchMedia) {
+        darkQuery = rt.win.matchMedia('(prefers-color-scheme: dark)');
+        darkQuery.addEventListener?.('change', lookChanged);
+      }
+    }
+  }
+
   function unplace() {
     for (const f of faces.values()) f.el.remove();
     faces.clear();
     for (const c of cards.values()) c.remove();
     cards.clear();
+    watchLooks(null);
     const page = view.pageEl as HTMLElement | null;
     for (const p of page?.querySelectorAll<HTMLElement>('m-pane[m-tools]') ?? []) { p.removeAttribute('m-tools'); p.removeAttribute('m-tools-card'); p.style.removeProperty('--m-tools-above'); }
     for (const d of page?.querySelectorAll('m-divider[m-tools-over]') ?? []) d.removeAttribute('m-tools-over');
@@ -770,13 +831,12 @@ export function installToolbar(rt: Rt) {
       }
     }
     const marked = new Set<HTMLElement>(), overs = new Set<HTMLElement>(), carded = new Set<string>();
-    // (Its card: the pane's own edge, ring and shadow, as its theme draws them on the pane's box, drawn round its bar and
-    // page together (`m-pane-card`), the pane's own taken off (`m-tools-card`); read with it back on, the same frame.)
+    // (Its card: the pane's own edge, ring and shadow, as its theme draws them on the pane's box (`lookOf`), drawn round
+    // its bar and page together (`m-pane-card`), the pane's own taken off (`m-tools-card`).)
+    watchLooks(root);
     const card = (id: string, b: Box) => {
-      if (b.el.hasAttribute('m-tools-card')) b.el.removeAttribute('m-tools-card');
-      const cs = rt.win.getComputedStyle(b.el);
-      const shadow = cs.boxShadow, radius = cs.borderRadius;
-      b.el.setAttribute('m-tools-card', '');
+      const look = lookOf(b.el, root);
+      if (!b.el.hasAttribute('m-tools-card')) b.el.setAttribute('m-tools-card', '');
       let c = cards.get(id);
       if (!c || c.parentElement !== page) {
         c?.remove();
@@ -791,8 +851,7 @@ export function installToolbar(rt: Rt) {
       set('top', px(b.top));
       set('width', px(b.width));
       set('height', px(Math.max(b.height, b.bottom - b.top)));
-      set('border-radius', radius);
-      set('box-shadow', shadow);
+      paintCard(c, look);
       carded.add(id);
     };
     const put = (bar: HTMLElement, b: Box, band: boolean) => {
@@ -842,6 +901,7 @@ export function installToolbar(rt: Rt) {
     for (const [id, f] of faces) if (!wanted.has(id)) { f.el.remove(); faces.delete(id); }
     for (const p of page.querySelectorAll<HTMLElement>('m-pane[m-tools]')) if (!marked.has(p)) { p.removeAttribute('m-tools'); p.removeAttribute('m-tools-card'); p.style.removeProperty('--m-tools-above'); }
     for (const [id, c] of cards) if (!carded.has(id)) { c.remove(); cards.delete(id); }
+    if (!cards.size) watchLooks(null);
     for (const d of page.querySelectorAll('m-divider[m-tools-over]')) if (!overs.has(d as HTMLElement)) d.removeAttribute('m-tools-over');
     for (const d of overs) if (!d.hasAttribute('m-tools-over')) d.setAttribute('m-tools-over', '');
     // (Followed as the panes and the page area are resized: a divider dragged, the sidebar's edge.)
@@ -867,5 +927,10 @@ export function installToolbar(rt: Rt) {
     rt.win.setTimeout(() => { if (!rt.destroyed) rt.dispatch(press.action, undefined, 'behavior'); }, 0);
   }
 
-  return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, destroy() { offTint?.(); close(); unplace(); watcher = null; } };
+  return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, destroy() {
+    offTint?.(); close(); unplace(); watcher = null;
+    lookWatch = null;
+    darkQuery?.removeEventListener?.('change', lookChanged);
+    darkQuery = null;
+  } };
 }

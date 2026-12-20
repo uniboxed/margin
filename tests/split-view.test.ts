@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
 import type { SplitGroup, State } from '../types/margin';
@@ -263,6 +263,18 @@ test('split view, UI: a stacked pane\'s own bar is as tall as the page toolbar (
   const css = readFileSync(new URL('../app/shared/ui/render.ts', import.meta.url), 'utf8');
   assert.ok(css.includes(`[m-page-toolbar]{--m-bar-height:${PAGE_BAR.full}px}`), 'the full bar');
   assert.ok(css.includes(`[m-page-toolbar=compact]{--m-bar-height:${PAGE_BAR.compact}px}`), 'the compact bar');
+});
+
+test('split view, UI: a stacked pane\'s bar by the rule the top bars follow (the root\'s mark, else Arcadia\'s compact unless a developer site)', () => {
+  assert.equal(pageBarHeight('compact', 'material', false), PAGE_BAR.compact, 'the root\'s mark: the theme coming in\'s');
+  assert.equal(pageBarHeight('', 'arcadia', false), PAGE_BAR.full, 'the root\'s mark: full (a developer site in front, Arcadia)');
+  assert.equal(pageBarHeight(null, 'arcadia', false), PAGE_BAR.compact, 'no mark: Arcadia\'s compact');
+  assert.equal(pageBarHeight(null, 'arcadia', true), PAGE_BAR.full, 'no mark: a developer site, full');
+  assert.equal(pageBarHeight(null, 'material', false), PAGE_BAR.full);
+  assert.equal(developerSite('https://dev.example.com/a', ['dev.example.com']), true);
+  assert.equal(developerSite('https://example.com/', ['dev.example.com']), false);
+  assert.equal(developerSite('not a url', ['x']), false);
+  assert.equal(developerSite('https://x.com/', undefined), false);
 });
 
 test('split view, UI: ⌃⇧= adds the item used last that isn\'t in front or a pane; none: null (the palette then)', () => {

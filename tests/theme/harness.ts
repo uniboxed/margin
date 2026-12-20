@@ -1231,6 +1231,13 @@ const withRuntime = Object.assign(T, {
   // Safari's windows without their toolbar as Margin.app says it (`hostBare`, SafariBare.swift): no band above a
   // stacked Safari pane.
   rtSafariBare(on: boolean) { Object.assign(rt.host, { safariBare: on }); rt.host.setState(rt.mock.state); },
+  // A value set on the theme's root with no render (a space's slide sets its blend so, frame by frame): null, taken off.
+  rtRootStyle(name: string, value: string | null) {
+    const root = rt.runtime!.view.rootElement() as HTMLElement | null;
+    if (value === null) root?.style.removeProperty(name); else root?.style.setProperty(name, value);
+  },
+  // The host of the tab in front (the focused pane's), as the toolbar reads it for a developer site.
+  rtFrontHost() { const url = rt.runtime!.vm?.tab?.url; try { return url ? new URL(url).hostname : null; } catch { return null; } },
   // Stacked ⇄ side by side (the UI's `split.toggleAxis`) with the page area as Margin.app last measured it: what was sent,
   // and the toast shown.
   rtSplitAxis(splitId: string, width: number, height = 800) {
