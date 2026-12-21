@@ -5281,7 +5281,7 @@ final class HostEngine {
         case refused(String)
     }
 
-    private func checkDocument(_ app: HostApp, borrowing: Bool = false) async -> DocumentCheck {
+    private func checkDocument(_ app: HostApp, borrowing: Bool = false, inspectFullScreen: Bool = false) async -> DocumentCheck {
         let pid = app.pid
         guard app.identifies(sys.app(pid: pid)) else { return .refused("launch changed") }
         guard let windows = await sys.windows(pid: pid) else { return .unavailable("document list") }
@@ -5299,7 +5299,7 @@ final class HostEngine {
             else { return .unavailable("document list") }
             window = main
         }
-        guard !window.modal, !window.minimized, !window.fullScreen else { return .refused("document state") }
+        guard !window.modal, !window.minimized, inspectFullScreen || !window.fullScreen else { return .refused("document state") }
         guard let asking = await sys.asking(pid: pid, window: window.number) else { return .unavailable("prompt status") }
         guard !asking else { return .refused("prompt") }
         guard await accountedWindows(pid, known: [window.number]) else { return .refused("unaccounted windows") }
@@ -5327,23 +5327,110 @@ final class HostEngine {
         return await sys.windows(pid: app.pid)?.isEmpty == true
     }
 
-    // A windowless app asked to reopen: the one document it then opens (in Margin's Space, where it's current, or on a
-    // Desktop), within `reopenWindowWait`; nil: none, or not one Margin can take.
+    // A reopened window can still have AppKit's full-screen flag from a previous
+    // tile even though WindowServer has it alone on a normal Desktop. Never send
+    // an exit to a real full-screen Space, a moving window or a different launch.
+    private func repairReopenedWindow(_ app: HostApp, number n: Int, desktop: UInt64,
+                                      shell: Int, space: UInt64, since start: Double) async -> Bool {
+        func unchanged() -> Bool {
+            marginWindow == shell && marginSpace == space && !quitting && !sys.screenAway() &&
+            openWanted?() != false && sys.uninterrupted(since: start) && app.identifies(sys.app(pid: app.pid)) &&
+            (coverAbove || screenHeld) && sys.spaces(window: shell) == [space] && sys.windowOwner(n) == app.pid && sys.spaces(window: n) == [desktop] &&
+            sys.spaceType(desktop) == ManagedSpace.desktopType && sys.desktop(onDisplayOf: space) == desktop &&
+            sys.currentSpace(onDisplayOf: space) == desktop && sys.orderedIn(window: n) == true &&
+            sys.windowOnScreen(n)?.onScreen == true && (sys.frontProcess() ?? sys.frontApp()) == app.pid &&
+            sys.isHidden(pid: app.pid) == false && !isHosted(window: n) && !quickWindows.contains(n) &&
+            revealedWindows[n] == nil && launched[app.pid] == nil && assignments[app.pid] == nil
+        }
+        guard unchanged(), await sys.mainWindow(pid: app.pid) == n, await sys.focusedWindow(pid: app.pid) == n,
+              let info = await sys.window(pid: app.pid, number: n), info.role == "AXWindow/AXStandardWindow",
+              info.canFullScreen, info.fullScreen, !info.modal, !info.minimized,
+              case .verified(let same) = await checkDocument(app, borrowing: true, inspectFullScreen: true),
+              same.number == n, same.fullScreen, unchanged() else { return false }
+        Diagnostics.note("host: clearing stale full-screen state for reopened Desktop window \(n)")
+        return await sys.setFullScreen(pid: app.pid, window: n, false)
+    }
+
+    // setCurrentSpace acknowledges a request. The old Space can still be
+    // current for a few frames. Do not focus or borrow until the switch lands,
+    // and never retry the selection over new input or a third Space.
+    private func selectForWindow(_ target: UInt64, from source: UInt64, desktop: UInt64, since start: Double) async -> Bool {
+        guard sys.uninterrupted(since: start), sys.setCurrentSpace(target, from: source, launchDesktop: desktop) else { return false }
+        let deadline = sys.now() + options.memberWait
+        while !quitting, !sys.screenAway(), sys.uninterrupted(since: start) {
+            let current = sys.currentSpace(onDisplayOf: target)
+            if current == target { return true }
+            guard current == source, sys.now() < deadline else { break }
+            await sys.sleep(options.memberEvery)
+        }
+        return false
+    }
+
+    // Reopening can make the Dock select the app's Desktop. Only undo that
+    // specific activation, under the transition cover, before borrowing the window.
     private func reopenedWindow(_ app: HostApp, id: HostID) async -> HostWindow? {
-        let t0 = sys.now()
+        let t0 = sys.now(), shell = marginWindow, space = marginSpace
+        let initial = sys.currentSpace(onDisplayOf: space)
         guard sys.reopen(pid: app.pid) else { return nil }
-        while sys.now() - t0 < options.reopenWindowWait, !quitting, openWanted?() != false, app.identifies(sys.app(pid: app.pid)) {
+        var candidate: (number: Int, desktop: UInt64, since: Double)?
+        var repaired: Int?
+        var why = "no document"
+        func valid() -> Bool {
+            !quitting && !sys.screenAway() && openWanted?() != false && marginWindow == shell && marginSpace == space &&
+            app.identifies(sys.app(pid: app.pid)) && sys.uninterrupted(since: t0)
+        }
+        func recover(_ desktop: UInt64) async -> Bool {
+            guard initial == space, valid(), desktop != space, sys.desktop(onDisplayOf: space) == desktop,
+                  sys.spaceType(desktop) == ManagedSpace.desktopType, sys.currentSpace(onDisplayOf: space) == desktop,
+                  sys.spaces(window: shell) == [space], (sys.frontProcess() ?? sys.frontApp()) == app.pid,
+                  coverAbove || screenHeld else { return false }
+            return await selectForWindow(space, from: desktop, desktop: desktop, since: t0)
+        }
+        while sys.now() - t0 < options.reopenWindowWait, valid() {
             await sys.sleep(options.lookEvery)
-            guard case let .verified(window) = await checkDocument(app, borrowing: true) else { continue }
-            guard window.canFullScreen, let places = sys.spaces(window: window.number), places.count == 1,
-                  places[0] == marginSpace || sys.spaceType(places[0]) == ManagedSpace.desktopType else {
-                Diagnostics.note("host: \(id): its app ran with no window: reopened, its window \(window.number) not one to take (full screen \(window.canFullScreen), in \(sys.spaces(window: window.number) ?? []))")
-                return nil
+            let window: HostWindow
+            switch await checkDocument(app, borrowing: true, inspectFullScreen: true) {
+            case .refused(let reason), .unavailable(let reason):
+                why = reason
+                candidate = nil
+                if reason == "prompt" { return nil }
+                continue
+            case .verified(let w): window = w
             }
+            guard valid(), let places = sys.spaces(window: window.number), places.count == 1,
+                  let home = places.first, home == space || sys.spaceType(home) == ManagedSpace.desktopType,
+                  window.canFullScreen, repaired == nil || repaired == window.number else {
+                why = "ineligible window or Space"
+                break
+            }
+            if window.fullScreen {
+                why = "full-screen flag on a Desktop"
+                guard home != space, initial == space else { break }
+                // Keep the normal allowance for slow launches. Once we have a document,
+                // bound the inconsistent state separately and never issue a second exit.
+                if let seen = candidate, sys.now() - seen.since >= 1 { break }
+                if repaired != nil { continue }
+                // A genuine full-screen transition can briefly report these same facts.
+                guard let seen = candidate, seen.number == window.number, seen.desktop == home else {
+                    candidate = (window.number, home, sys.now())
+                    continue
+                }
+                guard sys.now() - seen.since >= 0.3 else { continue }
+                guard await repairReopenedWindow(app, number: window.number, desktop: home, shell: shell, space: space, since: t0)
+                else { break }
+                repaired = window.number
+                continue
+            }
+            if home != space && sys.currentSpace(onDisplayOf: space) == home {
+                guard await recover(home) else { return nil }
+            }
+            guard valid(), sys.currentSpace(onDisplayOf: space) == space, sys.windowOwner(window.number) == app.pid,
+                  sys.spaces(window: window.number) == places else { return nil }
             Diagnostics.note("host: \(id): its app ran with no window: reopened, its new window \(window.number) borrowed in \(ms(since: t0)) ms")
             return window
         }
-        Diagnostics.note("host: \(id): its app runs with no window: reopened, no one window of its within \(ms(since: t0)) ms")
+        if let desktop = sys.desktop(onDisplayOf: space) { _ = await recover(desktop) }
+        Diagnostics.note("host: \(id): reopen stopped (\(why)) after \(ms(since: t0)) ms")
         return nil
     }
 
@@ -7592,21 +7679,91 @@ final class HostEngine {
     var desktopPageReady: ((DesktopPage) -> Bool)?
     private(set) var desktopPage: DesktopPage?
     private var desktopTargets: Set<HostID> = []
+    // Landing on the shell is navigation, not a request to close the selected row.
+    // Keep the documents and the split alive. Never change Space in response to a swipe.
+    var returnDesktopPage: ((DesktopPage) -> Bool)?
     private var returningFromDesktop = false
 
-    // A swipe back to the shell is a request to use that Space. Park once and
-    // return the live UI there. Never activate the guest or reverse the swipe.
     private func returnedToShell(_ p: DesktopPage) {
         guard !returningFromDesktop else { return }
+        if returnDesktopPage?(p) == true { return }
         returningFromDesktop = true
         Task {
             await serial {
                 defer { self.returningFromDesktop = false }
                 guard self.desktopPage?.token == p.token, self.marginWindow == p.shell,
-                      self.sys.currentSpace(onDisplayOf: p.space) == p.space, !self.quitting else { return }
-                await self.parkShownNow(why: "returned to Margin’s Space")
+                      self.sys.currentSpace(onDisplayOf: p.space) == p.space, !self.quitting,
+                      self.returnDesktopPage?(p) != true else { return }
+                await self.parkShownNow(why: "returned to Margin’s Space without a panel")
                 if self.desktopPage?.token == p.token { self.endDesktopPage() }
             }
+        }
+    }
+
+    // Activation can leave the document under another window. Give normal
+    // ordering a chance, then raise only the verified utility once. Split panes
+    // have their own ordering and can overlap deliberately.
+    private func confirmDesktopPage(_ p: DesktopPage, host: Host, focus: DesktopFocus,
+                                    ready: (DesktopPage) -> Bool, valid: () -> Bool) async -> Bool {
+        func current() -> Bool {
+            valid() && sys.currentSpace(onDisplayOf: p.space) == p.desktop &&
+            (sys.frontProcess() ?? sys.frontApp()) == host.pid
+        }
+        if p.members.count == 1, !ready(p) {
+            await sys.sleep(options.lookEvery)
+            if !ready(p), current(), await controlledLaunch(host) != nil, current() {
+                _ = await sys.raiseDesktopWindow(focus)
+            }
+        }
+        let visible = await wait(options.memberWait, every: options.lookEvery) {
+            ready(p) && (self.sys.frontProcess() ?? self.sys.frontApp()) == host.pid
+        }
+        return visible && current()
+    }
+
+    private func canResume(_ p: DesktopPage, selected: HostID, on current: UInt64, since started: Double) -> Bool {
+        guard desktopPage?.token == p.token, desktopPage?.members == p.members,
+              !quitting, !sys.screenAway(), sys.uninterrupted(since: started),
+              marginWindow == p.shell, marginSpace == p.space, shown == selected,
+              sys.spaces(window: p.shell) == [p.space], sys.currentSpace(onDisplayOf: p.space) == current else { return false }
+        for m in p.members {
+            guard let h = hosts[m.id], DesktopMember(h) == m, h.phase == .shown, !h.gone,
+                  ownsWindow(h), sys.spaces(window: m.document) == [p.desktop],
+                  launched[m.pid]?.identifies(sys.app(pid: m.pid)) == true else { return false }
+        }
+        return true
+    }
+
+    // Only a deliberate click in the returned page can select its Desktop. Recheck
+    // the whole row and the original launch after waiting in the engine's queue.
+    func resumeDesktopPage(_ token: UUID) async -> Bool {
+        let started = sys.now()
+        return await serial {
+            guard let p = self.desktopPage, p.token == token, let ready = self.desktopPageReady,
+                  let update = self.updateDesktopPage, let member = p.members.first(where: { $0.id == self.shown }),
+                  let host = self.hosts[member.id] else { return false }
+            func valid(_ current: UInt64) -> Bool {
+                self.canResume(p, selected: member.id, on: current, since: started)
+            }
+            guard valid(p.space), let app = await self.controlledLaunch(host), valid(p.space) else { return false }
+            let held = self.holdCover()
+            defer { if held { self.releaseCover() } }
+            if self.coverAbove {
+                guard await self.wait(self.options.memberWait, every: self.options.lookEvery, {
+                    self.screenCoverDrawn?() != false
+                }) else { return false }
+            }
+            guard valid(p.space), await self.selectForWindow(p.desktop, from: p.space, desktop: p.desktop, since: started) else { return false }
+            let focus = DesktopFocus(launch: app, window: member.document, desktop: p.desktop, shell: p.space, started: started)
+            if valid(p.desktop), await self.sys.focusLaunch(focus), valid(p.desktop), update(p),
+               await self.confirmDesktopPage(p, host: host, focus: focus, ready: ready, valid: { valid(p.desktop) }) {
+                self.announceHosted()
+                return true
+            }
+            if valid(p.desktop), await self.selectForWindow(p.space, from: p.desktop, desktop: p.desktop, since: started) {
+                _ = self.returnDesktopPage?(p)
+            }
+            return false
         }
     }
 
@@ -7818,10 +7975,8 @@ final class HostEngine {
                   await wait(options.memberWait, every: options.lookEvery, {
                       (self.sys.frontProcess() ?? self.sys.frontApp()) == p.pid
                   }), valid(), sys.currentSpace(onDisplayOf: space) == source,
-                  sys.windowOnScreen(p.document)?.onScreen == true, presentDesktopPage(p),
-                  await wait(options.memberWait, every: options.lookEvery, { desktopPageReady(p) }),
-                  valid(), sys.currentSpace(onDisplayOf: space) == source,
-                  (sys.frontProcess() ?? sys.frontApp()) == p.pid else { return false }
+                  sys.windowOnScreen(p.document)?.onScreen == true, presentDesktopPage(p) else { return false }
+            guard await confirmDesktopPage(p, host: host, focus: focus, ready: desktopPageReady, valid: valid) else { return false }
             host.resizable = info.resizable
             host.unseen = false
             host.guestFullScreen = nil

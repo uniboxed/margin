@@ -157,6 +157,7 @@ protocol HostSystem: AnyObject {
     // Phone: off screen in Margin's Space until its own reopen made it the front process). True: Accessibility took it.
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool
     func focusLaunch(_ focus: DesktopFocus) async -> Bool
+    func raiseDesktopWindow(_ focus: DesktopFocus) async -> Bool
     func uninterrupted(since started: Double) -> Bool
     // The front app's pid now (NSWorkspace's), for the log; nil: unread.
     func frontApp() -> pid_t?
@@ -354,6 +355,7 @@ extension HostSystem {
     // (A stand-in that doesn't play it: not taken, front app unread.)
     func frontmost(pid: pid_t, focus: NativeFocus?) async -> Bool { false }
     func focusLaunch(_ focus: DesktopFocus) async -> Bool { false }
+    func raiseDesktopWindow(_ focus: DesktopFocus) async -> Bool { false }
     func uninterrupted(since started: Double) -> Bool { false }
     func frontApp() -> pid_t? { nil }
     func focusPage(pid: pid_t, window: Int) async -> Bool { false }
@@ -1323,9 +1325,19 @@ final class RealHostSystem: HostSystem {
     func uninterrupted(since started: Double) -> Bool { DesktopFocus.uninterrupted(since: started) }
 
     func focusLaunch(_ focus: DesktopFocus) async -> Bool {
+        guard let allowed = desktopCheck(focus) else { return false }
+        return await ax.frontmost(pid: focus.launch.pid, allowed: allowed)
+    }
+
+    func raiseDesktopWindow(_ focus: DesktopFocus) async -> Bool {
+        guard let allowed = desktopCheck(focus) else { return false }
+        return await ax.raise(pid: focus.launch.pid, window: focus.window, allowed: allowed)
+    }
+
+    private func desktopCheck(_ focus: DesktopFocus) -> (@Sendable () -> Bool)? {
         let pid = focus.launch.pid
-        guard !PrivateCalls.inTests, let id = CGWindowID(exactly: focus.window), id > 0 else { return false }
-        return await ax.frontmost(pid: pid) { [sky] in
+        guard !PrivateCalls.inTests, let id = CGWindowID(exactly: focus.window), id > 0 else { return nil }
+        return { [sky] in
             guard focus.launch.identifies(NSRunningApplication(processIdentifier: pid).flatMap(Self.hostApp)),
                   let info = CGWindowListCopyWindowInfo(.optionIncludingWindow, id) as? [[String: Any]],
                   info.count == 1, info[0][kCGWindowNumber as String] as? Int == focus.window,

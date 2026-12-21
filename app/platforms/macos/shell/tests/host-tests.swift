@@ -135,6 +135,13 @@ final class FakeHostWorld: HostSystem {
     }
     var inputInterrupted = false
     func uninterrupted(since started: Double) -> Bool { !inputInterrupted }
+    var desktopRaises: [Int] = []
+    func raiseDesktopWindow(_ focus: DesktopFocus) async -> Bool {
+        guard current == focus.desktop, focus.launch.identifies(app(pid: focus.launch.pid)),
+              windowOwner(focus.window) == focus.launch.pid, !inputInterrupted else { return false }
+        desktopRaises.append(focus.window)
+        return true
+    }
     func focusLaunch(_ focus: DesktopFocus) async -> Bool {
         guard current == focus.desktop, focus.launch.identifies(app(pid: focus.launch.pid)),
               windowOwner(focus.window) == focus.launch.pid, !inputInterrupted else { return false }
@@ -1431,6 +1438,7 @@ final class FakeHostWorld: HostSystem {
         otherDisplay.contains(space) ? otherCurrent ?? current : current
     }
     var beforeSelection: (() -> Void)?
+    var delayNextSelection = false
     func setCurrentSpace(_ space: UInt64, from origin: UInt64, launchDesktop: UInt64?) -> Bool {
         beforeSelection?()
         guard currentSpace(onDisplayOf: space) == origin, otherDisplay.contains(space) == otherDisplay.contains(origin),
@@ -1441,6 +1449,15 @@ final class FakeHostWorld: HostSystem {
     func setCurrentSpace(_ space: UInt64) -> Bool {
         calls.append("current \(space)")
         guard !fail.contains("setCurrent") else { return false }
+        if delayNextSelection {
+            delayNextSelection = false
+            onClock = { [unowned self] in
+                self.onClock = nil
+                self.current = space
+                self.currentSince = self.clock
+            }
+            return true
+        }
         current = space
         currentSince = clock
         if space == Self.marginSpace, !blankUntilPlaced { blank = false }
@@ -2355,6 +2372,49 @@ func hostTests() {
                   !w.calls.contains("reopen \(pid)") && host == nil, "\(String(describing: result)) \(w.calls.suffix(12))")
             hostRun { await e.quitAll() }
         }
+    }
+    // An app restored from a tile can reopen on the Desktop with AXFullScreen
+    // still true. The Desktop selected by its activation is not the destination.
+    for state in ["stale", "ordinary", "user input", "other window", "native", "refused"] {
+        let (w, e) = groupedWorld(dock: true)
+        let pid = w.start("local.test.reopen", policy: .regular, windows: 0)
+        let target = HostTarget.app("local.test.reopen")
+        let n = w.nextWindow, home = FakeHostWorld.desktop, shell = FakeHostWorld.marginSpace
+        w.autoOnScreen = true
+        var up = false
+        e.screenCover = { up = $0; return up }
+        e.screenCoverAbove = { up }
+        w.onReopen = { [unowned w] p in
+            w.nextWindow += 1
+            w.wins[n] = FakeHostWorld.Win(pid: p, spaces: [home])
+            w.apps[p]?.windows.append(n)
+            w.focused[p] = n
+            w.front = pid
+            w.current = home
+            if state == "stale" { w.delayNextSelection = true }
+            if state == "native" {
+                _ = w.applyFullScreen(pid: p, window: n, true)
+            } else { w.wins[n]?.fullScreen = state != "ordinary" }
+            if state == "user input" { w.inputInterrupted = true }
+            if state == "refused" { w.fail.insert("exitFullScreen") }
+            if state == "other window" {
+                w.nextWindow += 1
+                w.wins[n + 1] = FakeHostWorld.Win(pid: p, spaces: [home])
+                w.apps[p]?.windows.append(n + 1)
+            }
+            return n
+        }
+        let result = hostRun { await e.open(app: target, in: placed(page), marginWindow: FakeHostWorld.marginWindow, marginSpace: shell) }
+        w.onReopen = nil
+        let exits = w.calls.filter { $0 == "fullScreen false \(n)" }.count
+        let ok = state == "stale" || state == "ordinary"
+        let handled = ok ? (result == .shown(target.id, placed: true) && w.current == shell && e.hosts[target.id]?.direct != nil) :
+            (e.hosts[target.id] == nil && (state != "user input" || w.current == home))
+        check("Desktop reopen: \(state), only a stale flag is cleared, the cover and app ownership are released",
+              handled && exits == (["stale", "refused"].contains(state) ? 1 : 0) &&
+              !up && !w.frozen && w.assignments.isEmpty && !w.hidden.contains(pid) && e.launched.isEmpty,
+              "\(String(describing: result)) \(w.calls.suffix(20))")
+        hostRun { await e.quitAll() }
     }
     for row in ["pinned", "delayed", "aligned", "transient", "unrelated", "transparent"] {
         let (w, e) = groupedWorld()
@@ -3673,6 +3733,54 @@ func hostTests() {
         check("single Space: … its next open a fresh launch, placed", again == .shown(calc.id, placed: true), "\(String(describing: again)) \(w.calls.dropFirst(before))")
         hostRun { await e.quitAll() }
     }
+    do {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        w.fail.insert("assignNoOp")
+        let app = HostTarget.app("com.apple.calculator")
+        var mounts = 0, dismissed = 0, returned = false, blocked = false
+        e.presentDesktopPage = { _ in mounts += 1; return true }
+        e.updateDesktopPage = { _ in returned = false; return true }
+        e.desktopPageReady = { p in !blocked && w.shows(p.document) && w.desktopRaises.contains(p.document) }
+        e.returnDesktopPage = { _ in returned = true; return true }
+        e.dismissDesktopPage = { _ in dismissed += 1 }
+        _ = open(e, app)
+        let token = e.desktopPage?.token ?? UUID(), assignments = w.assignments.count
+        let number = window(w, "com.apple.calculator")
+        check("window mode: a covered utility already in front is raised once by window number",
+              w.desktopRaises == [number] && e.shown == app.id)
+        w.current = FakeHostWorld.marginSpace
+        for _ in 0..<4 { w.clock += 0.25; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: a swipe to Margin keeps the selected app, without another Space change",
+              returned && e.desktopPage?.token == token && e.shown == app.id && w.current == FakeHostWorld.marginSpace &&
+              w.assignments.count == assignments && dismissed == 0, "\(w.calls.suffix(12))")
+        let stale = hostRun { await e.resumeDesktopPage(UUID()) }
+        w.inputInterrupted = true
+        let interrupted = hostRun { await e.resumeDesktopPage(token) }
+        w.inputInterrupted = false
+        check("window mode: an obsolete or interrupted resume cannot change Space",
+              stale == false && interrupted == false && returned && w.current == FakeHostWorld.marginSpace)
+        blocked = true
+        let refused = hostRun { await e.resumeDesktopPage(token) }
+        check("window mode: a document still covered on return leaves the resume page usable",
+              refused == false && returned && w.current == FakeHostWorld.marginSpace && !w.frozen &&
+              w.desktopRaises == [number, number])
+        blocked = false
+        w.delayNextSelection = true
+        let resumed = hostRun { await e.resumeDesktopPage(token) }
+        check("window mode: resume waits for the Desktop before focusing the same document",
+              resumed == true && !returned && w.current == FakeHostWorld.desktop && e.desktopPage?.document == number &&
+              w.shows(number) && w.assignments.count == assignments && mounts == 1 && dismissed == 0 && !w.frozen,
+              "\(w.calls.suffix(15))")
+        w.current = FakeHostWorld.marginSpace
+        e.poll()
+        hostRun { await e.parkShown(why: "another item") }
+        let expired = hostRun { await e.resumeDesktopPage(token) }
+        check("window mode: switching items from the returned page removes it exactly once",
+              expired == false && e.desktopPage == nil && dismissed == 1 && w.current == FakeHostWorld.marginSpace)
+        hostRun { await e.quitAll() }
+    }
     for bundle in ["com.apple.calculator", "com.apple.mobilephone"] {
         let (w, e, _) = groupedTriple()
         w.autoOnScreen = true
@@ -3801,6 +3909,18 @@ func hostTests() {
             check("Desktop split: \(mode) focus neither remounts nor reassigns the windows",
                   e.shown == main.id && w.assignments.count == assignments && mounts == 1 && active.count == 2 &&
                   returns == 0 && w.shows(a) && w.shows(b), "\(w.calls.suffix(12))")
+            if mode == "browser second" || mode == "tile first" {
+                var returned: [Int: pid_t] = [:]
+                e.returnDesktopPage = { p in returned = p.windows; return true }
+                let token = e.desktopPage?.token ?? UUID()
+                w.current = FakeHostWorld.marginSpace
+                e.poll()
+                let resumed = hostRun { await e.resumeDesktopPage(token) }
+                check("Desktop split: \(mode) preserves and resumes the selected pane and its partner",
+                      resumed == true && active.count == 2 && returned == active && w.current == FakeHostWorld.desktop &&
+                      w.shows(a) && w.shows(b) && e.shown == main.id && mounts == 1 && returns == 0 &&
+                      w.assignments.count == assignments, "\(w.calls.suffix(15))")
+            }
             if mode == "utilities" {
                 w.current = FakeHostWorld.marginSpace
                 e.poll()

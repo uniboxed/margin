@@ -349,7 +349,11 @@ func glueScenario() async {
   // (Keep open on, as most of what follows was written for: the sidebar docked beside the hosted app, its edge dragged.
   // Off, while an app is hosted: the block "Keep open off while an app is hosted" below.)
   _ = made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true]])
-  let c = made.open()
+  var pageOptions = MarginWindowController.Options()
+  pageOptions.front = made.options.front
+  pageOptions.pageOutAfter = 0.2
+  let c = made.open(pageOptions)
+  c.visible = { true }
   defer { made.closeAll() }
   world.marginWindow = c.window.windowNumber
   c.hostedBounds = { world.bounds(window: $0) } // (the hosted window's bounds: the stand-in window manager's)
@@ -884,6 +888,36 @@ func glueScenario() async {
     c.windowColors = prior
     defaults.removePersistentDomain(forName: suite)
   }
+  if let calc = engine.hosts.values.first(where: { $0.window == calcWindow }) {
+    let home = c.panel
+    let page = HostEngine.DesktopPage(shell: c.window.windowNumber, space: 100, desktop: 1, members: [.init(calc)])
+    var resumed: UUID?
+    let mounted = c.presentDesktopPage(page) { token in resumed = token; return true }
+    let standby = home.contentView?.subviews.compactMap { $0 as? WindowAppReturnView }.first
+    check("Calculator: the full-screen destination already contains a painted return view during a swipe",
+          mounted && c.webView.window === c.panel && c.panel !== home && standby?.window === home &&
+          standby?.layer?.backgroundColor?.alpha == 1 && standby?.frame.isEmpty == false)
+    c.visible = { false }
+    c.visibilityChanged("both Spaces hidden")
+    let detached = await until(2) { c.pageOut && c.webView.window == nil }
+    c.visible = { true }
+    let arrived = c.returnDesktopPage()
+    check("Calculator: returning after the hidden timeout reattaches the same page", detached && !c.pageOut && c.webView.window === home)
+    let painted = await until(2) { windowAlpha(home, at: holePoints)?.allSatisfy { $0 == 255 } == true }
+    check("Calculator: Margin paints over the former opening, including the centre and edges", painted)
+    c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
+    check("Calculator: the sidebar is home, the app stays selected and the return page accepts the pointer",
+          arrived && c.desktopReturned && c.panel === home && c.webView.window === home && standby?.window === home &&
+          c.hosted == calcWindow && c.panelScene == nil && c.paneScene == nil && !c.panel.ignoresMouseEvents &&
+          c.panel.contentView?.subviews.contains { $0 is NSVisualEffectView && !$0.isHidden } == false)
+    standby?.performResume()
+    let requested = await until(2) { resumed == page.token }
+    c.dismissDesktopPage()
+    let restored = await until(3) { c.refreshWindowControls(); return c.slot?.hits.contains { $0.contains(movedLight) } == true }
+    check("Calculator: resume targets this page, dismiss restores the normal keyboard and title controls",
+          requested && restored && !c.desktopReturned && c.panel === home && c.webView.window === home &&
+          standby?.superview == nil && c.desktopSurface == nil)
+  } else { check("Calculator: a live host for the return-page test", false) }
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents
   c.pointerMoved(CGPoint(x: calcPage.minX + 20, y: calcPage.minY + 20), buttonsDown: false)

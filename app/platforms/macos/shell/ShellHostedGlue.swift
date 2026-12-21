@@ -248,14 +248,19 @@ extension Shell {
         host.refreshWindowControls = { [weak self] in
             for c in self?.marginWindows?.controllers ?? [] { c.refreshWindowControls() }
         }
+        let resume: (UUID) async -> Bool = { [weak host] token in await host?.resumeDesktopPage(token) == true }
+        host.returnDesktopPage = { [weak self] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.returnDesktopPage() == true
+        }
         host.presentDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p) == true
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p, resume: resume) == true
         }
         host.updateDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.desktopSurface?.update(p.windows) == true
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.updateDesktopPage(p, resume: resume) == true
         }
         host.desktopPageReady = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.desktopSurface?.ready == true
+            guard let c = self?.marginWindows?.controllers.first(where: { $0.number == p.shell }) else { return false }
+            return !c.desktopReturned && c.desktopSurface?.documents == p.windows && c.desktopSurface?.ready == true
         }
         host.dismissDesktopPage = { [weak self] p in
             self?.marginWindows?.controllers.first { $0.number == p.shell }?.dismissDesktopPage()

@@ -25,9 +25,18 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
   buttons. Verify the covered buttons don't accept clicks and the rest of the title bar still drags. Move
   the app and change its size or mode. Check for stale masks, unintended click targets and other windows
   showing through. A custom toolbar may have a different tint.
-- [ ] Switch to another app, return, then swipe to Margin's original Space and reopen the item. Check focus,
-  the sidebar and keyboard input. Close the row and quit Margin. Check for a leftover panel, stranded window
-  or unexpected Space switch. A previously running app should keep its existing launch and restore behaviour.
+- [ ] Enter digits in Calculator, then swipe to Margin's full-screen Space. Confirm the selected row stays
+  selected, the page is painted during the swipe and the sidebar works on arrival. Pause there and check
+  for a second Space switch, stray title controls or an unexpected New Tab. Click **Resume Calculator**.
+  The same digits should be visible and the keypad should work. Repeat after 30 seconds on a third Space.
+- [ ] Repeat with a web item and Calculator in a split. **Resume Split View** should bring back both original
+  windows, their sizes and the focused pane. Swipe back again, choose a different row instead of resuming,
+  then close the split and quit. Check for a leftover panel, stranded window or unexpected Space switch.
+- [ ] With HostsMachine running and its last window closed, open it from Margin. If the Dock switches to its
+  Desktop, confirm Margin keeps the transition covered and the document opens in the selected row. Check
+  that the app remains running when the row closes. Repeat with an existing full-screen document and with
+  a sheet open. Margin must leave them alone. During a fresh reopen, switch to another app and stay there.
+  Margin must respect the switch.
 
 ## Live split resizing across apps on macOS (2026-12-20)
 
