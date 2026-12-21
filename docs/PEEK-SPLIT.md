@@ -11,7 +11,7 @@ M2.7) are kept where they fit; their missing native half is this.
 | Preview motion | Quick and light: the backdrop dims and the card fades and scales in, about 150 ms, compositor only; closing reverses it. Reduce Motion: a fade. |
 | Out of the link (2026-12-05) | "The same animation in peek as Arc has": a card a page's click opens grows out of the clicked link and closes back into it, on Arc's measured spring (docs/ARC-MOTION.md); the 150 ms fade and scale stays for the rest (Quick Tab, a card shown again, Expand). |
 | Quick Tab | A quick card from ⌥⌘N over the current space, on the preview's machinery: an address or search first, then the page; Expand into the space, or close. No default-browser change. |
-| Split view | 2–4 panes, any mix of Safari tabs and hosted Mac apps, side by side or stacked, dividers dragged live. Each Safari pane is a Safari window of its own in the space's profile. |
+| Split view | 2–4 panes, any mix of Safari tabs and hosted Mac apps, side by side or stacked, a divider preview while dragging. Each Safari pane is a Safari window of its own in the space's profile. |
 | Mini player | Safari tabs now; hosted apps later (MediaRemote is closed to other apps since macOS 15.4). |
 | Shift+click, auto-preview | On by default while this is a test branch. |
 
@@ -155,9 +155,10 @@ keeps Safari's toolbar down). Then it's the preview card: Expand puts it in the 
   says so with a Try Again (`paneUnopened`, `<m-pane-unopened>`), the other panes keep their rects, and it's tried
   again whenever the split is shown. A new pane comes in beside the panes shown, which keep their rects until it's in
   place, then all are laid out at once.
-- **Dividers:** dragged in the page: the ratios change per frame, the panes are measured and sent, the windows follow
-  live (tiles and window mode; a plain member re-placed at release under its loader). Release: `split.resize` saves
-  the ratios. Double-click a divider: equal sizes.
+- **Dividers** preview the new sizes under the pointer on Mac. The affected panes dim and blur in place.
+  Only the guide and outlines follow the drag. Release sends one layout for placement and `split.resize` saves
+  the ratios. Escape or cancelled pointer capture discards the change. Double-click resets to equal sizes.
+  See [the resize decision](../decisions/2026-12-21-split-resize-preview.md).
 - **Focus:** a click in a pane focuses it (keys, the sidebar's highlight). ⌘W closes the focused pane's tab: the split
   goes on with the rest, or ends at one. The first click in another pane goes through (the pane click tap,
   `PaneClickTap.swift`).

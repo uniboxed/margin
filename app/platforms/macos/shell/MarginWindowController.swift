@@ -110,6 +110,64 @@ protocol MarginWindowSource: AnyObject {
     var onChange: (() -> Void)? { get set }
 }
 
+// The panes are windows behind this transparent panel. AppKit samples them
+// in place. Nothing here takes focus, moves another window or captures pixels.
+final class SplitResizePreview {
+    private final class Shade: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+
+    let initial: [PagePane]
+    private var shades: [NSView] = []
+    private(set) var dragging = true
+
+    init(ground: NSView, content: CGRect, panes: [PagePane], items: Set<String>) {
+        initial = panes
+        guard let panel = ground.superview else { return }
+        for pane in panes where items.contains(pane.item) {
+            let r = pane.rect.intersection(content)
+            guard !r.isEmpty else { continue }
+            // The layout is global, top left. The panel is local, bottom left.
+            let shade = Shade(frame: CGRect(x: r.minX - content.minX, y: content.maxY - r.maxY,
+                                            width: r.width, height: r.height))
+            shade.setAccessibilityElement(false)
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency {
+                let blur = NSVisualEffectView(frame: shade.bounds)
+                blur.blendingMode = .behindWindow
+                blur.material = .sidebar
+                blur.alphaValue = 0.72
+                blur.state = .active
+                shade.addSubview(blur)
+            }
+            let dim = NSView(frame: shade.bounds)
+            dim.wantsLayer = true
+            dim.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.13).cgColor
+            shade.addSubview(dim)
+            panel.addSubview(shade, positioned: .below, relativeTo: ground)
+            shades.append(shade)
+        }
+    }
+
+    func released() { dragging = false }
+
+    func remove(animated: Bool = false) {
+        dragging = false
+        let views = shades
+        shades = []
+        guard !views.isEmpty else { return }
+        if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.12
+                for v in views { v.animator().alphaValue = 0 }
+            } completionHandler: {
+                for v in views { v.removeFromSuperview() }
+            }
+        } else {
+            for v in views { v.removeFromSuperview() }
+        }
+    }
+}
+
 final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate, WKNavigationDelegate {
     struct Options {
         var singleSpace = false
@@ -324,6 +382,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var hasKeys = false // the panel has the keys (asked to be key for a field of Margin's: nothing else)
     private(set) var panelAttached = 0 // times the panel was made this window's child (once, unless macOS lost it)
     private(set) var lastResorts = 0 // the panel not key a moment after it asked: Margin made frontmost instead
+    private(set) var dividerPreview: SplitResizePreview?
     private var pageResizing = false // its page said a change of the sidebar's width began, and not yet that it's over
     // While a new window is unseen, its page can already draw for full screen. Only AppKit's
     // confirmation changes isFullScreen, the mouse, the host's placement and the window's level.
@@ -723,6 +782,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its page let go of (the window closing, or closed by close()).
     func teardown() {
         guard !isClosed else { return }
+        clearDividerPreview()
         sidebarResizing(false)
         graceTimer?.invalidate()
         retryTimer?.invalidate()
@@ -804,7 +864,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // constraints never change for it (the hosted window is a member of its Space under it, not a tile).
     func setHosting(_ on: Bool) {
         guard let hadVisible = core.setHosting(on) else { return }
-        if !on { restoreSplitInterface() }
+        if !on { clearDividerPreview(); restoreSplitInterface() }
         if on {
             let display = window.screen.map { MarginWindowGeometry.fullScreenArea($0) }
             let actual = MarginWindowGeometry.content(of: window.frame)
@@ -2706,6 +2766,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Its page's script runs: its first entry into full screen asked now, after this answer, so the slide comes while
         // the page draws: `enterFirst`.)
         if !firstAsked, !options.harness { DispatchQueue.main.async { [weak self] in self?.enterFirst("its page's script runs") } }
+        clearDividerPreview()
         sidebarResizing(false) // (a page loaded again mid-drag never says it's over)
         guard let owner else { return "null" }
         followAppearance() // (before the page draws anything: its first frame is in the space's light or dark)
@@ -2982,7 +3043,44 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     private var libraryPresentation = LibraryPresentation()
 
+    private func clearDividerPreview() {
+        dividerPreview?.remove()
+        dividerPreview = nil
+    }
+
+    private func splitPreview(_ body: JSONObject) {
+        guard !isClosed else { return }
+        if body["on"] as? Bool == true {
+            clearDividerPreview()
+            guard hosting, !pageResizing, let layout = paneLayout,
+                  layout.split == body["split"] as? String, let items = body["items"] as? [String],
+                  Set(items).count >= 2, Set(items).isSubset(of: layout.panes.map(\.item)) else { return }
+            dividerPreview = SplitResizePreview(ground: ground, content: contentFrame, panes: layout.panes, items: Set(items))
+            return
+        }
+        guard body["on"] as? Bool == false else { return }
+        guard let preview = dividerPreview, preview.dragging, !pageResizing, hosting else {
+            // Even a window with no measured starting panes needs the final layout.
+            if body["json"] != nil { applyPageMessage("layout", body) }
+            return
+        }
+        guard body["json"] != nil else { clearDividerPreview(); return }
+        // Accept the measurement while the live-follow path is gated. Only
+        // release queues placement. A cancelled gesture never starts a resize.
+        sidebarResizing(true, divider: true)
+        applyPageMessage("layout", body)
+        preview.released()
+        sidebarResizing(false, divider: true)
+        if paneLayout?.panes == preview.initial { clearDividerPreview(); return }
+        // A superseded or deduplicated placement can have no completion.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.25) { [weak self, weak preview] in
+            guard let self, let preview, self.dividerPreview === preview else { return }
+            self.clearDividerPreview()
+        }
+    }
+
     func pageSaid(_ op: String, _ body: JSONObject) {
+        if op == "splitPreview" { splitPreview(body); return }
         if op == "tabSelection" {
             hasTabSelection = body["active"] as? Bool == true
             return
@@ -3154,6 +3252,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         hasTabSelection = false
         asked = false
         revealMark = nil
+        clearDividerPreview()
         sidebarResizing(false)
         pages.ready { [weak self] in self?.loadPage() }
     }

@@ -1176,10 +1176,22 @@ const withRuntime = Object.assign(T, {
   },
   rtNoSplit() { rt.mock.state = { ...rt.mock.state, splits: [] } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
   rtPanePaint() {
-    const d = rt.target.querySelector('m-page m-divider')!;
+    const d = rt.target.querySelector('m-page m-divider[m-dragging]') ?? rt.target.querySelector('m-page m-divider')!;
     const p = rt.target.querySelector('m-page m-pane')!;
     const grip = getComputedStyle(d, '::after');
-    return { shift: grip.translate, hidden: grip.visibility === 'hidden', right: getComputedStyle(p, '::after').right };
+    const guide = getComputedStyle(d, '::before');
+    const tip = d.querySelector('m-resize-tip');
+    const outlines = [...rt.target.querySelectorAll('m-pane[m-resize-outline]')].filter(p =>
+      getComputedStyle(p).outlineStyle === 'solid').map(p => p.getAttribute('m-pane-id'));
+    const rect = d.getBoundingClientRect();
+    return { outlines, tip: tip && getComputedStyle(tip).visibility === 'visible' && tip.getBoundingClientRect().width > 80 &&
+      getComputedStyle(tip).pointerEvents === 'none' ? tip.textContent : null,
+      shift: grip.translate, hidden: grip.visibility === 'hidden', right: getComputedStyle(p, '::after').right,
+      guide: guide.content !== 'none' && guide.visibility === 'visible' && guide.pointerEvents === 'none' &&
+        guide.translate === 'none' && grip.opacity === '0' ? {
+          x: rect.left + parseFloat(guide.left) + parseFloat(guide.width) / 2,
+          y: rect.top + parseFloat(guide.top) + parseFloat(guide.height) / 2,
+        } : null };
   },
   rtPanes() {
     const page = rt.target.querySelector('m-page');

@@ -159,6 +159,15 @@ m-pane::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inhe
    divider target, flex sizes and toolbar bands in the measurement tree. */
 m-page[m-live-panes] m-divider{background:none!important}
 m-page[m-live-panes] m-divider>m-band-title,m-page[m-live-panes] m-divider::before,m-page[m-live-panes] m-divider::after{translate:var(--m-live-grip,0px 0px)!important}
+/* A drag keeps the hosted edges in place. Outline only the two changing
+   branches. The label belongs to the captured divider and takes no input. */
+m-pane[m-resize-outline]{outline:1.5px solid color-mix(in srgb,var(--accent,var(--m-accent,#4384ee)) 72%,white)!important;outline-offset:-2px}
+m-page[m-split] m-divider[m-preview]{background:none!important;z-index:4;visibility:visible!important}
+m-page[m-split] m-divider[m-preview]::after{opacity:0!important}
+m-page[m-split] m-divider[m-preview]::before{content:"";position:absolute;z-index:3;pointer-events:none;visibility:visible!important;translate:none!important;inset:0 auto 0 calc(50% - 1px);width:2px;height:auto;border-radius:2px;background:var(--accent,var(--m-accent,#4384ee));box-shadow:0 0 0 1px #fff9,0 1px 4px #0005}
+m-page[m-split] m-divider[m-preview][m-axis="column"]::before{inset:calc(50% - 1px) 0 auto;width:auto;height:2px}
+m-page[m-split] m-divider[m-preview][m-tools-over]::before{top:calc(var(--m-split-gap,8px)/2 - 1px)}
+m-divider>m-resize-tip{display:block;position:absolute;z-index:4;left:50%;top:50%;transform:translate(-50%,-50%);padding:6px 11px;border-radius:20px;background:rgba(28,29,34,.9);box-shadow:inset 0 0 0 1px #ffffff26,0 2px 8px #0002;color:white;font:500 12px/16px -apple-system,BlinkMacSystemFont,system-ui,sans-serif;white-space:nowrap;user-select:none;pointer-events:none!important}
 m-page[m-live-panes] m-pane:not([m-tools]){box-shadow:none!important}
 m-page[m-live-panes="ready"]>[m-tools-for]{translate:var(--m-live-move)!important;width:var(--m-live-width)!important}
 m-page[m-live-panes="ready"]>m-pane-card{height:var(--m-live-height)!important}

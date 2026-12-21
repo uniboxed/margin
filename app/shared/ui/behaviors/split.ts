@@ -15,8 +15,8 @@
 //   the rest hidden (docs/PEEK-SPLIT.md §4b).
 // - A divider dragged: the two kids of its node beside it change size with the pointer, at most once a frame, each
 //   stopping at its least; within SNAP (14 pt) of an even split of the two, they're even (Arc's), with Margin's
-//   alignment haptic as it snaps when the drag is slow (Arc's: 120 pt/s at most); the page measured and reported that
-//   frame (the app's windows follow it live: `split.resizing`, as a drag of the sidebar's edge); let go, `split.resize`
+//   alignment haptic as it snaps when the drag is slow (Arc's: 120 pt/s at most); the runtime measures every frame.
+//   On Mac a pointer drag previews locally and sends the final layout on release. Then `split.resize`
 //   saves that node's ratios (its `path`). Double-click: equal sizes. Focused (Tab), ←/→ (↑/↓ in a column) move it 2%
 //   (⇧: 10%), Home/End to its ends, Enter makes them equal; each saved.
 // - Nothing per frame but a drag's own frames; nothing at all while no split is shown (no listener does any work).
@@ -374,7 +374,7 @@ const keyOf = (path: readonly number[]) => path.join('.');
 export function installSplit(rt: Rt) {
   const { view, doc } = rt;
   // A divider dragged: its node (`key`, its path dotted), the index of the kid before it, the kids' sizes and floors.
-  let drag: { el: Element, pointerId: number, key: string, path: number[], axis: 'row' | 'column', index: number, start: number, sizes: number[], floors: number[], ratios: number[], told: boolean, split: string, snapped: boolean, at: number, pos: number, speed: number } | null = null;
+  let drag: { el: Element, previous: typeof opened, pointerId: number, key: string, path: number[], axis: 'row' | 'column', index: number, start: number, sizes: number[], floors: number[], ratios: number[], told: boolean, split: string, snapped: boolean, at: number, pos: number, speed: number } | null = null;
   // The ratios drawn ahead of the state: a drag's, then the ones just saved until the state has them (or 2 s).
   let held: { split: string, key: string, ratios: number[], until: number } | null = null;
   let frame = 0;
@@ -907,7 +907,30 @@ export function installSplit(rt: Rt) {
     view.scheduleLayout();
   }
 
-  const tell = (on: boolean) => { if (!on) view.flushLayout?.(); rt.resizePage(on); rt.host.perform?.('split.resizing', { on }); };
+  // Only a pointer resize previews. The app can keep the native windows at
+  // their starting frames while the existing flex tree measures the new ones.
+  let preview: { panes: HTMLElement[], tip: HTMLElement } | null = null;
+  function beginPreview() {
+    if (!drag || !rt.host.appWindow || host().platform?.os !== 'mac') return;
+    const group = drag.el.parentElement;
+    if (!group) return;
+    const panes = kidsOf(group).slice(drag.index, drag.index + 2).flatMap(k =>
+      k.localName === 'm-pane' ? [k] : [...k.querySelectorAll<HTMLElement>('m-pane[m-pane-id]')]);
+    if (panes.length < 2) return;
+    for (const p of panes) p.setAttribute('m-resize-outline', '');
+    const tip = doc.createElement('m-resize-tip');
+    tip.textContent = 'Release to resize';
+    tip.setAttribute('aria-hidden', 'true');
+    drag.el.appendChild(tip);
+    drag.el.setAttribute('m-preview', '');
+    preview = { panes, tip };
+  }
+  const tell = (on: boolean) => {
+    if (!on) view.flushLayout?.();
+    rt.resizePage(on);
+    const items = on && preview ? preview.panes.map(p => p.getAttribute('m-pane-id')) : null;
+    rt.host.perform?.('split.resizing', items ? { on, items, split: drag?.split } : { on });
+  };
   const save = (split: Split, path: number[], ratios: number[]) => {
     const norm = ratios.map(round4);
     held = { split: split.id, key: keyOf(path), ratios: norm, until: Date.now() + 2000 };
@@ -972,14 +995,15 @@ export function installSplit(rt: Rt) {
     e.stopPropagation();
     try { at.d.setPointerCapture(e.pointerId); } catch {}
     // (A pane opened: the drag starts from the sizes shown, and those are what it saves.)
-    if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); motion = null; }
+    if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); motion = null; tell(false); }
+    const previous = opened;
     opened = null;
     const index = Number(at.d.getAttribute('m-index'));
     const now = sizesOf(at.key, node.axis);
     const total = now.reduce((a, b) => a + b, 0) || 1;
     const gap = gapOf(el);
     const axis = along(node.axis);
-    drag = { el: at.d, pointerId: e.pointerId, key: at.key, path: at.path, axis, index, start: axis === 'row' ? e.clientX : e.clientY, sizes: now, floors: node.kids.map((k) => floorOf(split, k, node.axis, gap)), ratios: now.map((s) => s / total), told: false, split: split.id, snapped: false, at: e.timeStamp, pos: axis === 'row' ? e.clientX : e.clientY, speed: 0 };
+    drag = { el: at.d, previous, pointerId: e.pointerId, key: at.key, path: at.path, axis, index, start: axis === 'row' ? e.clientX : e.clientY, sizes: now, floors: node.kids.map((k) => floorOf(split, k, node.axis, gap)), ratios: now.map((s) => s / total), told: false, split: split.id, snapped: false, at: e.timeStamp, pos: axis === 'row' ? e.clientX : e.clientY, speed: 0 };
     at.d.setAttribute('m-dragging', '');
     view.rootElement()?.classList.add('m-split-resizing');
   }, true);
@@ -1001,7 +1025,7 @@ export function installSplit(rt: Rt) {
     drag.snapped = snapped;
     if (sameRatios(next, drag.ratios) && next.every((v, i) => v === drag!.ratios[i])) return;
     drag.ratios = next;
-    if (!drag.told) { drag.told = true; tell(true); }
+    if (!drag.told) { drag.told = true; beginPreview(); tell(true); }
     // (At most once a frame: the newest wins, drawn and measured in that frame; a timer too, for a window that gets no
     // frames now, whichever comes first.)
     if (frame) return;
@@ -1033,23 +1057,43 @@ export function installSplit(rt: Rt) {
     frame = rt.win.requestAnimationFrame(apply);
     timer = rt.later(apply, 50);
   });
-  const end = (e: PointerEvent) => {
-    if (!drag || (e?.pointerId != null && e.pointerId !== drag.pointerId)) return;
-    const { el, told, ratios, split: id, key, path } = drag;
-    try { el.releasePointerCapture(e.pointerId); } catch {}
-    el.removeAttribute('m-dragging');
-    view.rootElement()?.classList.remove('m-split-resizing');
-    if (frame) { rt.win.cancelAnimationFrame(frame); rt.cancel(timer); frame = 0; }
+  function end(commit: boolean) {
+    if (!drag) return;
+    const { el, previous, pointerId, told, ratios, split: id, key, path } = drag;
     drag = null;
     pair = null;
+    try { el.releasePointerCapture(pointerId); } catch {}
+    el.removeAttribute('m-dragging');
+    el.removeAttribute('m-preview');
+    if (preview) {
+      preview.tip.remove();
+      for (const p of preview.panes) p.removeAttribute('m-resize-outline');
+      preview = null;
+    }
+    view.rootElement()?.classList.remove('m-split-resizing');
+    if (frame) { rt.win.cancelAnimationFrame(frame); rt.cancel(timer); frame = 0; }
+    if (!told || !commit) opened = previous;
     if (!told) return;
-    held = { split: id, key, ratios: ratios.map(round4), until: Date.now() + 2000 };
+    const split = shown();
+    const saveTo = commit && split?.id === id && el.isConnected ? split : null;
+    if (saveTo) held = { split: id, key, ratios: ratios.map(round4), until: Date.now() + 2000 };
+    // A release may beat the scheduled frame. A cancellation instead lays
+    // out the last committed ratios, including after a pointer reversal.
+    laidOut = '';
     sync(rt.vm);
     tell(false);
-    const split = shown();
-    if (split && split.id === id) save(split, path, ratios);
-  };
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) rt.listen(rt.container, type, end);
+    if (saveTo) save(saveTo, path, ratios);
+  }
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    rt.listen(rt.container, type, (e: PointerEvent) => {
+      if (drag && e.pointerId === drag.pointerId) end(type === 'pointerup');
+    });
+  }
+  rt.listen(rt.win, 'keydown', (e: KeyboardEvent) => {
+    if (drag && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); }
+  }, true);
+  rt.listen(rt.win, 'blur', () => end(false));
+  rt.listen(doc, 'visibilitychange', () => { if (doc.hidden) end(false); });
   rt.listen(rt.container, 'dblclick', (e: MouseEvent) => {
     const split = shown();
     const at = dividerAt(e.target);
@@ -1271,7 +1315,15 @@ export function installSplit(rt: Rt) {
   }
 
   return {
-    afterRender(vm: ViewModel) { pair = null; if (!drag) sync(vm); handedOver(vm); },
+    afterRender(vm: ViewModel) {
+      pair = null;
+      if (drag) {
+        const current = shown(vm);
+        if (!drag.el.isConnected || current?.id !== drag.split || JSON.stringify(shapeOf(treeOfSplit(current))) !== shape) end(false);
+      }
+      if (!drag) sync(vm);
+      handedOver(vm);
+    },
     focusToward,
     moveToward,
     selectionAxis(panes: { id: string, url: string }[]) {
@@ -1390,6 +1442,7 @@ export function installSplit(rt: Rt) {
         : tree.axis === 'vertical' ? 'Not enough room to stack these panes' : 'Not enough room for these panes side by side';
     },
     destroy() {
+      end(false);
       if (frame) { rt.win.cancelAnimationFrame(frame); rt.cancel(timer); }
       if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); motion = null; }
       if (arrowsFrame) rt.win.cancelAnimationFrame(arrowsFrame);

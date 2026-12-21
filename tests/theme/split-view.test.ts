@@ -2,7 +2,7 @@
 // Chromium, headless, every network request refused), as Margin.app's own window draws them while a window is hosted:
 // Margin's <m-pane>s in <m-page>, one per pane flexed by the split's ratios, side by side or stacked, an <m-divider>
 // between each two (the theme's gap and grip), the focused pane's ring; each pane measured and reported with the page;
-// a real drag of a divider changes the ratios as it moves (the app told `split.resizing`, each frame's layout sent),
+// a real drag of a divider changes the ratios as it moves (the runtime measures locally until release),
 // stopping at a pane's minimum; let go, `resizeSplit` saved; a double-click makes them equal. None outside Margin's
 // own window, none while nothing is hosted. `npm run test:theme`.
 import { test } from 'node:test';
@@ -108,11 +108,19 @@ for (const [name, engine] of ENGINES) {
         const d = p.dividers[0];
         await page.mouse.move(d.x, d.y);
         await page.mouse.down();
-        for (let i = 1; i <= 6; i++) { await page.mouse.move(d.x - 30 * i, d.y); await frames(page); }
+        for (let i = 1; i <= 6; i++) {
+          await page.mouse.move(d.x - 30 * i, d.y);
+          await frames(page);
+          const guide = (await ev(() => T.rtPanePaint())).guide;
+          assert.ok(guide && near(guide.x, d.x - 30 * i, 1), 'the guide follows the pointer while the windows stand still ' + JSON.stringify(guide));
+        }
         const mid = await ev(() => T.rtPanes());
         assert.ok(mid.panes[0].width < a.width - 150, `the left pane narrower as it's dragged: ${mid.panes[0].width}`);
         assert.ok(near(mid.layout![0].rect[2], mid.panes[0].width, 1), 'each frame\'s layout sent with the panes as drawn');
         const paint = await ev(() => T.rtPanePaint());
+        assert.equal(paint.tip, 'Release to resize');
+        assert.deepEqual(paint.outlines, tabs.slice(0, 2).map(String));
+        assert.equal((await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').length, 0);
         const lag = d.x - mid.dividers[0].x;
         assert.ok(near(parseFloat(paint.shift), lag) && near(parseFloat(paint.right), -lag),
           'the grip and focus edge stay on the last native opening while measurement follows the pointer ' + JSON.stringify({ paint, lag }));
@@ -124,6 +132,8 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual((await ev(() => T.rtPanes())).layout, mid.layout, 'the painted position never feeds back into sizing');
         await page.mouse.up();
         assert.equal((await ev(() => T.rtPanePaint())).shift, 'none', 'release restores the theme');
+        const cleared = await ev(() => T.rtPanePaint());
+        assert.deepEqual([cleared.guide, cleared.tip, cleared.outlines], [null, null, []], 'release clears the preview');
         await ev(() => T.rtGroundHoles(null));
         await frames(page);
         const performed = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'split.resizing').map(([, arg]) => (arg as { on: boolean }).on);
@@ -132,6 +142,23 @@ for (const [name, engine] of ENGINES) {
         assert.equal(saved.length, 1, 'saved once, at the release');
         assert.equal(saved[0][1].splitId, 'spv-1');
         assert.ok(saved[0][1].ratios[0] < 0.4 && near(saved[0][1].ratios[0] + saved[0][1].ratios[1], 1, 0.01), `its ratios: ${saved[0][1].ratios}`);
+
+        // Abort a second drag before the saved ratios have echoed back.
+        await ev(() => T.rtSentClear());
+        const start = (await ev(() => T.rtPanes())).dividers[0];
+        await page.mouse.move(start.x, start.y);
+        await page.mouse.down();
+        assert.equal((await ev(() => T.rtPanePaint())).tip, null, 'clicks alone show no preview');
+        await page.mouse.move(start.x + 87, start.y);
+        await frames(page);
+        assert.ok((await ev(() => T.rtPanePaint())).guide);
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        await frames(page);
+        const restored = await ev(() => T.rtPanes());
+        assert.ok(near(restored.dividers[0].x, start.x, 1), 'Escape restores the last release');
+        assert.equal((await ev(() => T.rtPanePaint())).tip, null);
+        assert.ok(!(await ev(() => T.rtSent())).some(([type]) => type === 'resizeSplit'), 'cancelling saves nothing');
 
         // Arc's least (220, docs/PEEK-SPLIT.md §4): the divider stops there whatever a pane's window needs (its own 500,
         // Safari's 574: that window is shown cut by Margin.app, §4b), never at the window's minimum.

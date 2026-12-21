@@ -77,6 +77,10 @@ for (const [name, engine] of ENGINES) {
         await page.mouse.down();
         for (let i = 1; i <= 5; i++) { await page.mouse.move(colDivider.x, colDivider.y + 12 * i); await frames(page); }
         const shift = await ev(() => T.rtStyle('m-split-group m-divider', '--m-live-grip'));
+        const { guide, outlines, tip } = await ev(() => T.rtPanePaint());
+        assert.deepEqual(outlines, [b, c], 'only leaves of the affected branches are outlined');
+        assert.equal(tip, 'Release to resize');
+        assert.ok(guide && near(guide.y, colDivider.y + 60), 'a nested row guide tracks the new position ' + JSON.stringify(guide));
         assert.ok(shift && near(parseFloat(shift.split(' ')[1]), -60), 'the nested grip stays over the actual gap ' + shift);
         await page.mouse.up();
         await ev(() => T.rtGroundHoles(null));
@@ -112,6 +116,27 @@ for (const [name, engine] of ENGINES) {
         });
         assert.equal(await page.evaluate(() => document.querySelectorAll('m-pane[m-folded], m-pane-card').length), 0);
         assert.ok(near((await ev(() => T.rtSplitTree())).panes[0].width, pa.width, 1), 'a not moved: b fits its width');
+        // A row above three panes. Removing this split mid-drag must neither
+        // leave a guide on the next split nor commit the former split's ratios.
+        const four = (await ev(() => T.rtTodayIds(4))).map(Number);
+        const [first, ...below] = four.map(String);
+        const rows = { axis: 'vertical', kids: [first, { axis: 'horizontal', kids: below, ratios: below.map(() => 1 / 3) }], ratios: [.5, .5] };
+        await ev(({ four, rows }) => T.rtSplit(four, { id: 'four', axis: 'vertical', tree: rows }), { four, rows });
+        await frames(page);
+        const row = (await ev(() => T.rtSplitTree())).dividers.find(d => d.axis === 'column')!;
+        await ev(() => T.rtSentClear());
+        await page.mouse.move(row.x, row.y);
+        await page.mouse.down();
+        await page.mouse.move(row.x, row.y + 48);
+        await frames(page);
+        assert.deepEqual((await ev(() => T.rtPanePaint())).outlines, four.map(String));
+        await ev(() => T.rtNoSplit());
+        await frames(page);
+        await page.mouse.up();
+        assert.equal(await ev(() => T.rtCount('m-resize-tip, [m-resize-outline], [m-preview]')), 0);
+        assert.ok(!(await ev(() => T.rtSent())).some(([k]) => k === 'resizeSplit'));
+        assert.deepEqual((await ev(() => T.rtPerformedFull())).filter(([k]) => k === 'split.resizing')
+          .slice(-2).map(([, arg]) => (arg as { on: boolean }).on), [true, false]);
         assert.deepEqual(errors, []);
       } finally {
         await browser.close();

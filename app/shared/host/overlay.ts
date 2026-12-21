@@ -54,7 +54,7 @@ const bridge = pickBridge(globalThis);
 // as it comes, no object made of it first): each op's body as its text then, but the hello's, a request's (`send`,
 // answered), the appearance's and a layout report's (its own text already: `layoutText`).
 let saidText = false;
-const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'cover', 'tabSelection']);
+const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'splitPreview', 'cover', 'tabSelection']);
 const post = (op: string, body: Record<string, any> = {}): Promise<any> => {
   if (!bridge) return Promise.reject(new Error('no app'));
   return bridge(saidText && !OWN_BODY.has(op) ? { op, json: JSON.stringify(body) } : { op, ...body });

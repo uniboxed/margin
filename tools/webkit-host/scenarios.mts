@@ -68,6 +68,9 @@ const HANDED = `location.href === 'about:blank'`;
 // Margin's core runs in this page and has the state. It draws nothing there,
 // linked to Margin.app or not (Margin 2 Phase 2 step 5: the app draws Margin's UI).
 const ready = (tab: string) => check(tab, `${tab}: Margin runs here, with the state`, `!!Margin.content?.getState?.().state?.spaces?.length`, 5000);
+// Probe the current background with a read-only request. The old windowState
+// message was retired with browser-managed full screen. No retries in a burst.
+const backgroundReplies = `const said = await Promise.all(Array.from({ length: 20 }, () => Margin.content.send('owner', {}, false))); return said.every(a => a === true)`;
 // No element of Margin's in the page, and no frame painted on it (the first paint handed over, or never there).
 const NOTHING_DRAWN = `[...document.querySelectorAll('*')].every((el) => !el.localName.startsWith('margin-')) && getComputedStyle(document.documentElement, '::after').content === 'none'`;
 const nothingDrawn = (tab: string, label = `${tab}: no element of Margin's in the page, no frame`) => checkPage(tab, label, NOTHING_DRAWN, 3000);
@@ -200,9 +203,9 @@ export const SCENARIOS: Record<string, Step[]> = {
   'bg-page': [
     { op: 'open', name: 'A', url: '/p/A', active: true }, wait(800), { op: 'install' }, ready('A'),
     wait(12000),
-    check('A', 'A: the background still answers 12 s after install (20 requests)', `const said = await Promise.all(Array.from({ length: 20 }, () => Margin.content.send('windowState', {}, false))); return said.every((a) => a && typeof a.fullscreen === 'boolean')`, 4000),
+    check('A', 'A: the background still answers 12 s after install (20 requests)', backgroundReplies, 4000),
     wait(10000),
-    check('A', 'A: and 22 s after', `const said = await Promise.all(Array.from({ length: 20 }, () => Margin.content.send('windowState', {}, false))); return said.every((a) => a && typeof a.fullscreen === 'boolean')`, 4000),
+    check('A', 'A: and 22 s after', backgroundReplies, 4000),
   ],
   // The real extension linked to Margin.app's real end of the link (link-server: app/platforms/macos/shell's
   // ExtensionLink, LinkSocket, LinkMessage, Chunks), through the host's native messaging:

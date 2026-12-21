@@ -3,7 +3,7 @@
 // the item in front, the window takes each pane's box from the page's layout (`paneLayout`), the session places each
 // app's window there (the engine on the stand-in world), the holes are the panes' and the divider takes the pointer
 // (Margin's, never a pane's); the divider dragged in the page (pointer events as WebKit hands a person's): the drag
-// reaches the session (`split.resizing`), the ratios are saved and each window placed at its pane's new box; a
+// previews without moving the apps, the ratios are saved and each window placed at its pane's new box; a
 // double-click: equal sizes.
 import AppKit
 import Foundation
@@ -242,7 +242,7 @@ func glueSplitScenario() async {
     check("…the card gone: <m-page> whole again, the holes the panes'", unclipped == false && c.holes == panes.map(\.rect), "\(String(describing: unclipped)) \(c.holes)")
   }
 
-  // The divider dragged in the page: the drag reaches the session, the ratios are saved, each window placed at its new box.
+  // The divider dragged in the page: only the release may change the native layout.
   func divider(_ type: String, dx: Double = 0) async {
     _ = await js(c.webView, """
       const d = document.querySelector('m-page > m-divider'); const r = d.getBoundingClientRect();
@@ -253,20 +253,38 @@ func glueSplitScenario() async {
       return true
     """)
   }
+  let siblingCount = c.ground.superview?.subviews.count ?? 0
+  let startFrame = c.panel.frame
+  let startFocus = engine.shown
+  let startWindows = [notesWindow, editWindow].map { world.bounds(window: $0) }
+  func stayed() -> Bool {
+    session.resizing == nil && c.paneLayout?.panes == panes && c.panel.frame == startFrame &&
+      engine.shown == startFocus && [notesWindow, editWindow].map { world.bounds(window: $0) } == startWindows
+  }
+  await divider("pointerdown")
+  await divider("pointermove", dx: -65)
+  let previewed = await until(3) { c.dividerPreview?.dragging == true }
+  check("preview adds two noninteractive pane effects in the same panel, leaving focus and frames alone",
+        previewed && c.ground.superview?.subviews.count == siblingCount + 2 && stayed())
+  await divider("pointercancel", dx: -65)
+  let cancelled = await until(3) { c.dividerPreview == nil && c.ground.superview?.subviews.count == siblingCount }
+  check("cancelling restores the original panes and removes the effects", cancelled && stayed())
+
   await divider("pointerdown")
   await divider("pointermove", dx: -60)
-  let reached = await until(5) { session.resizing == c.id }
+  let reached = await until(3) { c.dividerPreview?.dragging == true }
   await divider("pointermove", dx: -120)
-  try? await Task.sleep(nanoseconds: 120_000_000)
+  try? await Task.sleep(nanoseconds: 320_000_000)
+  let tip = await js(c.webView, "return document.querySelector('m-divider[m-preview] m-resize-tip')?.textContent") as? String
+  check("even during a pause only the guide moves", tip == "Release to resize" && stayed())
   await divider("pointerup", dx: -120)
-  let over = await until(5) { session.resizing == nil }
-  c.remeasure()
+  let over = await until(3) { session.resizing == nil && c.dividerPreview?.dragging != true && c.ground.superview?.subviews.count == siblingCount }
   _ = await until(5) { (c.paneLayout?.panes.first?.rect.width ?? 0) < (panes.first?.rect.width ?? 0) - 100 }
   await session.idle()
   let after = c.paneLayout?.panes ?? []
   let ratios = { ((library.values["splits"] as? JSONObject)?[sp] as? JSONObject)?["ratios"] as? [Double] ?? [] }
   _ = await until(3) { (ratios().first ?? 1) < 0.45 }
-  check("the divider dragged: the drag reached the session, Notes' pane 120 pt narrower, the ratios saved",
+  check("the divider dragged: preview gone on release, Notes' pane 120 pt narrower, the ratios saved",
         reached && over && after.count == 2 && abs((after.first?.rect.width ?? 0) - ((panes.first?.rect.width ?? 0) - 120)) <= 2 && ratios().count == 2 && (ratios().first ?? 1) < 0.45,
         "\(reached) \(over) \(after) \(ratios())")
   _ = await until(5) { world.bounds(window: notesWindow) == after.first?.rect }
