@@ -1116,3 +1116,59 @@ fn a_placing_queued_behind_a_splits_layout_that_sends_the_same_is_skipped_once()
     ));
     assert_eq!(placings(&s), 1, "other rects: placed");
 }
+
+// The page removes Safari's 52 pt band while setLayout is still opening windows. A first
+// show can get that measurement before the engine has any shown window to notify.
+#[test]
+fn a_split_remeasured_while_its_windows_open_uses_the_new_rects_once() {
+    for queued in [false, true] {
+        let (s, world, lib) = session();
+        dropped_left_world(&s, &world, &lib);
+        let core = s.core();
+        *world.panes.borrow_mut() = Some((
+            "sp".into(),
+            vec![
+                ("d".into(), Rect::new(260.0, 8.0, 1244.0, 440.0)),
+                ("v".into(), Rect::new(260.0, 500.0, 1244.0, 441.0)),
+            ],
+        ));
+        let mut engine = laid_out(&[]);
+        let mut placed = Vec::new();
+        let seen = show_split(&s, &world, "d", &mut |c| {
+            if let Command::Engine { op, args } = c {
+                if op == "setLayout" {
+                    assert_eq!(args["mainRect"], json!([260.0, 500.0, 1244.0, 441.0]));
+                    *world.panes.borrow_mut() = Some((
+                        "sp".into(),
+                        vec![
+                            ("d".into(), Rect::new(260.0, 8.0, 1244.0, 462.0)),
+                            ("v".into(), Rect::new(260.0, 478.0, 1244.0, 463.0)),
+                        ],
+                    ));
+                    core.edit(Field::SafariWindows, |st| {
+                        st.safari_windows.insert(("s-default".into(), Role::Pane(1)), 91)
+                    });
+                    if queued {
+                        *world.shown.borrow_mut() = Some("safari:s-default".into());
+                    }
+                    core.page_rect_changed(1, &super::page_area::Frame::Ports);
+                    *world.shown.borrow_mut() = Some("safari:s-default".into());
+                } else if op == "pageRectChanged" {
+                    placed.push(args["rects"].clone());
+                    return json!({ "placed": true });
+                }
+            }
+            engine(c)
+        });
+        assert_eq!(
+            placed,
+            [json!([
+                ["safari:s-default#pane1", 260.0, 8.0, 1244.0, 462.0],
+                ["safari:s-default", 260.0, 478.0, 1244.0, 463.0]
+            ])],
+            "queued {queued}, {:?} {:?}",
+            kinds(&seen),
+            s.done()
+        );
+    }
+}

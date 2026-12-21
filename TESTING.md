@@ -2,6 +2,20 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Resizing and restoring Safari splits on macOS (2026-12-20)
+
+- [ ] Restore one Safari pane above three, with the page toolbar off. Check the gap between rows stays at the theme's
+  divider width as each pane appears. Only the new panes should show loaders. Watch for any glimpse of the Desktop.
+- [ ] Drag the horizontal divider slowly, reverse quickly, then release at a different height. Repeat with a column
+  divider and the sidebar. Check the gap, corners, and a narrow pane beside a wider one. Text should keep its scale.
+  On release, all pages should reflow together. Click and scroll in every pane, including the focused one.
+- [ ] Try a very short drag, immediate second drag, and a drag back to the starting size. Switch tabs and full-screen
+  Spaces. Check for any lingering picture or clicks going to the previous layout. Try a playing video on release.
+- [ ] Repeat with a native app beside Safari and with the page toolbar on. Check live resizing where Margin cannot
+  draw every pane. Open Print and Save, then cancel each. Check the sheet and the rest of the split stay usable.
+- [ ] If Mission Control already shows an empty Space after a window closed, reopen Margin. Once a page appears,
+  background cleanup must never switch away from it. An empty Space may remain if Margin cannot cover the transition.
+
 ## Chrome and Edge hosted on the Mac (2026-12-18)
 
 decisions/2026-12-18-mac-chromium-hosting.md, decisions/2026-12-18-browser-settings.md. Needs the person's OK: it

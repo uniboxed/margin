@@ -721,6 +721,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Its page let go of (the window closing, or closed by close()).
     func teardown() {
         guard !isClosed else { return }
+        discardResizeDrawing()
         sidebarResizing(false)
         graceTimer?.invalidate()
         retryTimer?.invalidate()
@@ -799,6 +800,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // constraints never change for it (the hosted window is a member of its Space under it, not a tile).
     func setHosting(_ on: Bool) {
         guard let hadVisible = core.setHosting(on) else { return }
+        if !on { discardResizeDrawing() }
         if on {
             let display = window.screen.map { MarginWindowGeometry.fullScreenArea($0) }
             let actual = MarginWindowGeometry.content(of: window.frame)
@@ -910,6 +912,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // the next item's show takes.
     func closeHole(of number: Int) {
         guard core.hostedClosed(number) else { return }
+        discardResizeDrawing()
         Diagnostics.note("Margin's window \(id): the hosted window \(number) closed: its hole closed at once")
         updateHole()
     }
@@ -961,6 +964,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func setVisibleHosts(_ list: [HostShownWindow]) {
         // (Only their rects new, in a drag's frame: the holes follow, nothing read, said or reordered; docs/PEEK-SPLIT.md §4.)
         let changed = core.setVisible(list)
+        if changed || !followingPage { discardResizeDrawing() }
         visibleHosts = list
         if !followingPage { readVisible() }
         if changed { Diagnostics.note("Margin's window \(id): \(list.isEmpty ? "one hosted window again" : "\(list.count) hosted windows visible (\(list.map { "\($0.window) \($0.role.rawValue)\($0.focused ? " focused" : "")" }.joined(separator: ", ")))")") }
@@ -1021,6 +1025,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func setChrome(item: String, _ json: String?) {
         guard chromeCovers[item] != json else { return }
         chromeCovers[item] = json
+        if json != nil, ground.drawingResize {
+            discardResizeDrawing()
+            hostedMoved()
+        }
         push(chromeJSON)
         let lift = chromeCovers.values.contains { v in
             ((try? JSONSerialization.jsonObject(with: Data(v.utf8))) as? [String: Any])?["lift"] as? Bool == true
@@ -1093,7 +1101,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     private func readVisible() {
         var frames: [Int: CGRect] = [:]
-        for v in visibleHosts { if let b = hostedBounds(v.window) { frames[v.window] = b } }
+        for v in visibleHosts {
+            if ground.drawingResize { frames[v.window] = v.frame }
+            else if let b = hostedBounds(v.window) { frames[v.window] = b }
+        }
         core.setFrames(frames)
     }
     // ...said to the page as they change (`hostedFrames`, in its coordinates), and once ([]) when it's one again.
@@ -1140,7 +1151,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // hosting several). Published as the holes change (`updateHole`), a field of Margin's takes or lets go of the keys,
     // or the Space changes.
     var paneScene: PaneClickScene? {
-        guard hosting, visibleHosts.count > 1, !paneHoles.isEmpty, let slot, pageState == .shown, !isClosed,
+        guard !ground.drawingResize, hosting, visibleHosts.count > 1, !paneHoles.isEmpty, let slot, pageState == .shown, !isClosed,
               options.harness || window.isVisible, onCurrentSpace() else { return nil }
         var panes: [PaneClickScene.Pane] = []
         for h in paneHoles {
@@ -1186,7 +1197,37 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         updateHole()
     }
 
+    func drawResize(_ page: MarginWindows.CoverPage) -> Bool {
+        guard followingPage, hosting, !isClosed, page.shell == number, pageState == .shown, !pageLent, chromeCovers.isEmpty,
+              ground.beginResize(page.parts, hosts: visibleHosts) else { return false }
+        setIgnoring(false)
+        updateHole()
+        return true
+    }
+
+    private var resizeEnd: Task<Void, Never>?
+    func endResizeDrawing() {
+        // The final placement republishes visible hosts under its freeze. A cancelled drag
+        // or an unchanged placement might not publish anything. Never strand the pictures.
+        resizeEnd?.cancel()
+        resizeEnd = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled, let self, self.ground.drawingResize else { return }
+            self.discardResizeDrawing()
+            self.hostedMoved()
+        }
+    }
+
+    private func discardResizeDrawing() {
+        guard ground.drawingResize else { return }
+        resizeEnd?.cancel()
+        resizeEnd = nil
+        ground.endResize()
+        setIgnoring(ignoring)
+    }
+
     func followsPage(_ on: Bool) {
+        if on { discardResizeDrawing() }
         guard core.setFollowing(on) else { return }
         if !on {
             readHosted()
@@ -1321,6 +1362,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // The state the core applied, carried out.
     private func applyPage(_ s: MarginSettled) {
+        if !s.shown { discardResizeDrawing() }
         // (The hole closed, or opened, before the page hears: leaving `shown`, the ground covers the page area at once;
         // into it, the theme's loader is still drawn over the hole until the page fades it.)
         updateHole()
@@ -1542,7 +1584,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (A follow: the hosted window's bounds read again at each placing, the hole where it is, a frame or more behind
         // the page's card as it takes each rect; the ground in the gap, never the backdrop. The model's bounds: no wait
         // for this process's transaction, issue #14.)
-        if followingPage { core.setFollowFrame(hosted.flatMap { hostedBounds($0) }) }
+        if ground.drawingResize { ground.resize(visibleHosts, content: contentFrame) }
+        else if followingPage { core.setFollowFrame(hosted.flatMap { hostedBounds($0) }) }
         // (A split's: each pane's window read again, its hole where it is, never ahead of it (core page `set_frames`; the
         // real Mac, 2026-12-20: cuts between the panes as a divider moved). Not said to the page meanwhile.)
         if followingPage, !visibleHosts.isEmpty { readVisible() }
@@ -1778,6 +1821,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // app's presses).
     // `number`: the press's event number (the window server's), how the pane click tap's own presses are known.
     func pressed(_ at: CGPoint, number: Int = 0) {
+        guard !ground.drawingResize else { return }
         // (Where it goes is the core's: page/press.rs `press_route`: a card open catches a press on the page around its
         // content; a split's press is the pane tap's to claim, else its host's, found by its rect; one host's is its own.
         // Never a press on what the page draws over the page area: a divider, a folded pane's card.)
@@ -1811,7 +1855,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // (What the core decided, carried out: `ignoring` is the core's.)
     private func setIgnoring(_ on: Bool) {
-        if panel.ignoresMouseEvents != on { panel.ignoresMouseEvents = on }
+        let pass = on && !ground.drawingResize
+        if panel.ignoresMouseEvents != pass { panel.ignoresMouseEvents = pass }
     }
 
     // ---- the keys (Margin's UI never makes the hosted app inactive) ----

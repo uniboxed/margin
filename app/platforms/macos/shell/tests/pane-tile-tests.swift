@@ -49,6 +49,26 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
                                     marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
     }
 
+    do {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        var asks = 0
+        e.requestSafariWindow = { profile in
+            asks += 1
+            return asks == 1 ? nil : copy.request(profile)
+        }
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        let opened = hostRun { await e.setLayout(main: main, mainRect: r0, extras: [HostExtra(target: pane1, role: .pane, rect: r1)],
+                                                 focused: pane1.id, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        check("pane tiles: first Safari ask failed, the one retry admits main alone before opening its neighbour",
+              asks == 2 && [main, pane1].allSatisfy { shown(opened, $0.id) && e.hosts[$0.id]?.direct != nil },
+              "asks \(asks), \(opened)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+
     // ---- three panes side by side, opened together with main ----
     let (lines, done) = listen()
     let three = layout(r0, [HostExtra(target: pane1, role: .pane, rect: r1), HostExtra(target: pane2, role: .pane, rect: r2)], focused: pane1.id)
@@ -64,7 +84,7 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
     done()
 
     // ---- a divider's drag: the two panes beside it follow, the third and the base kept ----
-    let moves0 = w.directMoves, freezes0 = w.freezes
+    let moves0 = w.directMoves, freezes0 = w.freezes, sync0 = w.groupSync.count
     // (Margin's window told each tick's tiles landed while the tick's freeze still holds: its holes placed again where
     // the windows are, revealed with them.)
     var landedFrozen: [Bool] = []
@@ -90,6 +110,11 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
           "freezes \(w.freezes - freezes0), frozen \(w.frozen), moves \(w.directMoves - moves0)")
     check("pane tiles: each tick's holes placed again where its tiles landed, before its freeze lets go",
           landedFrozen.filter { $0 }.count >= frames.count / 2, "\(landedFrozen)")
+    let liveWrites = w.groupSync.dropFirst(sync0)
+    check("pane tiles: a column drag starts on the previous tick's last tile, one transfer per step after the first",
+          w.directMoves - moves0 <= frames.count + 1 && liveWrites.count == 2 * frames.count,
+          "moves \(w.directMoves - moves0), writes \(liveWrites.count)")
+    check("pane tiles: live divider writes use the shell's drawing fence", liveWrites.allSatisfy { $0 == e.marginWindow })
     e.liveFrameLanded = nil
     _ = e.dragging(false)
     let endFreezes = w.freezes
@@ -125,6 +150,129 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
           "tiles \(w.tiles[space] ?? []) \(w.tileWindow)")
     hostRun { await e.quitAll() }
     withExtendedLifetime(copy) {}
+
+    // One full-width pane and three below. Every window changes on a row drag. Reversing
+    // the drag must not expose a partially placed row or move the last tile away and back.
+    do {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        let all = [main, pane1, pane2, HostTarget.safariWindow(nil, .pane(3))]
+        func grid(_ delta: CGFloat) -> [CGRect] {
+            var above = top
+            above.size.height += delta
+            return [above] + [r0, r1, r2].map {
+                CGRect(x: $0.minX, y: bottom.minY + delta, width: $0.width, height: bottom.height - delta)
+            }
+        }
+        let start = grid(0)
+        var original = start
+        original[0].size.height -= 22
+        for i in 1..<original.count { original[i].origin.y += 22; original[i].size.height -= 22 }
+        e.measuredSplit = { [unowned e] _ in
+            let rows = e.hosts[main.id] == nil ? original : start
+            return ("same", rows.enumerated().map { PagePane(item: String($0.offset), rect: $0.element) })
+        }
+        let opening = zip(all.dropFirst(), original.dropFirst()).map { HostExtra(target: $0, role: .pane, rect: $1) }
+        let opened = hostRun { await e.setLayout(main: main, mainRect: original[0], extras: opening, focused: pane1.id,
+                                                  in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        check("pane tiles: toolbar band gone while main opened, the remaining panes open at the new row heights",
+              zip(all, start).allSatisfy { near(w, e, $0.id, $1) })
+        e.measuredSplit = nil
+        let moves = w.directMoves
+        let steps: [CGFloat] = [-24, -48, -12, 16, 44, 0]
+        var whole = true
+        var expected = start
+        var readings = 0
+        e.liveFrameLanded = { [unowned w, unowned e] _ in
+            guard w.frozen else { return }
+            readings += 1
+            whole = whole && zip(all, expected).allSatisfy { near(w, e, $0.id, $1) }
+        }
+        let began = e.dragging(true)
+        for delta in steps {
+            expected = grid(delta)
+            e.follow(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), expected)))
+            _ = hostRun { await w.sleep(0.05); return true }
+        }
+        _ = e.dragging(false)
+        check("pane tiles: four windows move as one row in both directions, with only three transfers per tick",
+              began && all.allSatisfy { shown(opened, $0.id) } && readings == steps.count && whole &&
+              w.directMoves - moves == steps.count * 3 && !w.frozen && w.laidTooSmall.isEmpty && w.tiles[space]?.count == 5,
+              "\(opened), \(readings) landings, whole \(whole), \(w.directMoves - moves) transfers, \(w.laidTooSmall)")
+
+        // Safari can supply one picture of every pane. No intermediate native layout
+        // then, even for the first frame, while the pictures are arriving.
+        w.exitsLeftovers = true
+        w.tiles[7091] = [7092]
+        w.tileWindow[7092] = 97092
+        w.placeholders.insert(7092)
+        let beforeExit = w.calls.count
+        hostRun { await e.exitLeftovers(marginWindow: FakeHostWorld.marginWindow, marginSpace: { space }, shown: { true }) }
+        check("pane tiles: a late placeholder cleanup never switches Spaces after a split appears",
+              !w.calls.dropFirst(beforeExit).contains { $0.hasPrefix("show ") || $0.hasPrefix("exit ") } && w.tiles[7091] == [7092])
+        w.tiles[7091] = nil
+        w.tileWindow[7092] = nil
+        w.placeholders.remove(7092)
+        var drawings = 0, ends = 0, pageFrames = 0
+        e.drawResize = { _ in drawings += 1; return true }
+        e.endResizeDrawing = { _ in ends += 1 }
+        e.hostedWindows = { list in if list.count == all.count { pageFrames += 1 } }
+        let before = w.directMoves, freezes = w.freezes
+        let follows = e.dragging(true)
+        for delta in steps.dropLast() {
+            e.follow(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), grid(delta))))
+            _ = hostRun { await w.sleep(0.02); return true }
+        }
+        _ = e.dragging(false)
+        check("pane tiles: a drawn drag sends every changed pane frame with no intermediate freeze or tile transfer",
+              follows && drawings == 1 && ends == 1 && pageFrames == steps.count - 1 && w.directMoves == before &&
+              freezes == w.freezes && zip(all, start).allSatisfy { near(w, e, $0.id, $1) },
+              "drawings \(drawings), ends \(ends), frames \(pageFrames), moves \(w.directMoves - before), freezes \(w.freezes - freezes)")
+        let end = grid(44)
+        var refocused = 0
+        if let h = e.shown.flatMap({ e.hosts[$0] }) {
+            w.front = h.pid
+            w.focused[h.pid] = h.window
+        }
+        // The lower panes' toolbar zones overlap the upper pane. Model the actual
+        // front-to-back order too, independently of Safari's focused window.
+        w.autoOnScreen = true
+        w.byRaise = true
+        w.raised = (Array(all.dropFirst()) + [main]).compactMap { e.hosts[$0.id]?.window }
+        e.safariFocus = { _, _ in refocused += 1; return true }
+        let placed = hostRun { await e.pageRectChanged(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), end))) }
+        check("pane tiles: one covered placement at the last drawn row on release",
+              placed == true && freezes + 1 == w.freezes && !w.frozen && zip(all, end).allSatisfy { near(w, e, $0.id, $1) })
+        check("pane tiles: an already focused Safari pane needs no second focus request on release", refocused == 0)
+        // If Safari has put the top row in front instead, focus alone isn't sufficient.
+        w.raised.reverse()
+        _ = e.dragging(true)
+        e.follow(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), start)))
+        _ = hostRun { await w.sleep(0.02); return true }
+        _ = e.dragging(false)
+        let reordered = hostRun { await e.pageRectChanged(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), start))) }
+        check("pane tiles: release still repairs an overlap when focus alone looks right",
+              reordered == true && refocused > 0 && w.raised.first == e.hosts[pane1.id]?.window && w.raised.last == e.hosts[main.id]?.window)
+        e.drawResize = { _ in await Task.yield(); return false }
+        _ = e.dragging(true)
+        expected = start
+        e.follow(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), grid(16))))
+        e.follow(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), start)))
+        _ = hostRun { await w.sleep(0.1); return true }
+        _ = e.dragging(false)
+        check("pane tiles: pictures refused, the latest waiting frame follows by the native path",
+              ends == 2 && !w.frozen && zip(all, start).allSatisfy { near(w, e, $0.id, $1) })
+        e.drawResize = { _ in await Task.yield(); return true }
+        _ = e.dragging(true)
+        _ = e.dragging(false)
+        _ = hostRun { await w.sleep(0.1); return true }
+        check("pane tiles: release before the pictures arrived, no late drawing", ends == 2 && !e.liveOn)
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
 
     // ---- Margin quits for another build (an install) with a split of Safari panes whose question state it can't read:
     // that Safari stays Margin's in the marker, for the next build's recovery to ask it to quit, never "already open

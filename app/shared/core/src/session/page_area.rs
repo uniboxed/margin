@@ -137,7 +137,7 @@ impl HostRects {
         (0..self.n).any(|i| is(self.host(i))) || self.spill.iter().any(|(h, _)| is(h))
     }
 
-    fn push(&mut self, host: &str, rect: Rect) {
+    pub(super) fn push(&mut self, host: &str, rect: Rect) {
         let b = host.as_bytes();
         if self.n < 5 && self.used + b.len() <= self.text.len() {
             self.text[self.used..self.used + b.len()].copy_from_slice(b);
@@ -341,20 +341,6 @@ impl Core {
             c.place_again(w).await;
         });
         PageRect::Queued
-    }
-
-    /// What a split's layout in `w` just placed (its page area, each pane's rect as laid out now), kept so a placing
-    /// queued behind it that would send the same is skipped (`place_again`).
-    pub(crate) fn placed_now(&self, w: i64) {
-        let Some((placement, _)) = self.ports.hosted_placement(w) else {
-            self.placed.borrow_mut().remove(&w);
-            return;
-        };
-        let mut rects = HostRects::default();
-        self.pane_host_rects(w, &Frame::Ports, &mut rects);
-        self.card_host_rect(w, &Frame::Ports, &mut rects);
-        let now = self.ports.now();
-        self.placed.borrow_mut().insert(w, (placed_key(&placement, &rects), now));
     }
 
     /// A pick's show over in `w` (screen.rs `after_pick`): a placing queued meanwhile (its page laid out again as the

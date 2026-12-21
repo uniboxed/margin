@@ -198,7 +198,8 @@ func liveResizeTests() {
     // sweep's), one on another display, one with a tile whose window isn't said, nor Margin's own.
     do {
         let (w, e, c) = exitWorld()
-        _ = open(e, textEdit)
+        // A live window outside Margin. Once hosting starts no Space can be cleaned up.
+        w.start("com.apple.TextEdit", policy: .regular, windows: 1)
         let edit = window(w, "com.apple.TextEdit")
         leftover(w, 8006, tiles: [8101])
         leftover(w, 8007, tiles: [8201])
@@ -220,11 +221,12 @@ func liveResizeTests() {
               seen().filter { $0.hasPrefix("exit") } == ["exit 8006 8101 98101 \(margin) covered"] && seen().filter { $0.hasPrefix("show") }.count == 1 &&
                   [8007, 8008, 8009, 8010, 700, 8011].allSatisfy { w.tiles[$0] != nil } && w.tiles[8006] == nil && w.current == margin, "\(seen())")
     }
-    // When: only with the screen held (the cover over the transitions, or the freeze), Margin's window shown, Margin's
+    // Only with a cover drawn over the transitions, Margin's window shown, Margin's
     // Space the current one, the exit offered.
     for (name, setUp) in [
-        ("no cover, nor a freeze", { (w: FakeHostWorld, e: HostEngine, c: Cover) in c.refuses = true; w.fail.insert("freeze") }),
-        ("a cover that isn't over the transitions, nor a freeze", { (w: FakeHostWorld, e: HostEngine, c: Cover) in c.above = false; w.fail.insert("freeze") }),
+        ("no cover", { (w: FakeHostWorld, e: HostEngine, c: Cover) in c.refuses = true }),
+        ("a cover below the transitions", { (w: FakeHostWorld, e: HostEngine, c: Cover) in c.above = false }),
+        ("cover never drawn", { (w: FakeHostWorld, e: HostEngine, c: Cover) in e.screenCoverDrawn = { false } }),
         ("another Space current", { (w: FakeHostWorld, e: HostEngine, c: Cover) in w.current = FakeHostWorld.desktop }),
         ("the exit not offered on this run", { (w: FakeHostWorld, e: HostEngine, c: Cover) in w.exitsLeftovers = false }),
         ("the exit off (MarginLeftoverExit)", { (w: FakeHostWorld, e: HostEngine, c: Cover) in e.options.leftoverExit = false }),
@@ -236,36 +238,18 @@ func liveResizeTests() {
         let m = w.calls.count
         exit(e)
         check("leftover exit: \(name): nothing made current, nothing sent, the leftover left for the next entry",
-              !w.calls.dropFirst(m).contains { $0.hasPrefix("show") || $0.hasPrefix("exit") || $0.hasPrefix("sweep") } && w.tiles[8006] != nil && !c.up,
+              !w.calls.dropFirst(m).contains { $0.hasPrefix("show") || $0.hasPrefix("exit") || $0.hasPrefix("sweep") } && w.tiles[8006] != nil && !c.up && w.freezes == 0,
               "\(w.calls.dropFirst(m)) \(c.ups)")
     }
-    // No cover (a hosted window, or a page not drawn yet, seen through Margin's page area: 2026-12-18 11:55:23, an
-    // app's item shown again at launch): the freeze in its place, for one leftover; a cover not over the transitions
-    // let go for it.
-    for (name, setUp) in [
-        ("no cover", { (c: Cover) in c.refuses = true }),
-        ("a cover that isn't over the transitions", { (c: Cover) in c.above = false }),
-    ] as [(String, (Cover) -> Void)] {
+    do {
         let (w, e, c) = exitWorld()
         leftover(w, 8006, tiles: [8101])
-        leftover(w, 8007, tiles: [8102])
-        setUp(c)
-        var seen: [String] = []
-        w.onCall = { call in if call.hasPrefix("show ") || call.hasPrefix("exit ") { seen.append("\(call)\(w.frozen ? " frozen" : "")\(c.up ? " covered" : "")") } }
-        let (l, restore) = listen()
-        var frozeAt = -1.0
-        w.onFreeze = { if frozeAt < 0 { frozeAt = w.clock } }
-        let started = w.clock
+        let ready = w.clock + 0.06
+        e.screenCoverDrawn = { w.clock >= ready }
+        var started = -1.0
+        w.onCall = { call in if call.hasPrefix("show 8006") { started = w.clock } }
         exit(e)
-        restore()
-        check("leftover exit: \(name): never frozen at the entry itself, tried again leftoverFreezeLater (1.5 s) after, said",
-              frozeAt - started >= e.options.leftoverFreezeLater - 0.01 && l.all.contains { $0.contains("tried again in 1.5 s with the freeze allowed") },
-              "\(frozeAt - started) \(l.all.filter { $0.contains("leftover") })")
-        check("leftover exit: \(name): one exited under the freeze, Margin's Space current again, the freeze revealed, the cover not held",
-              seen == ["show 8006 hiding \(margin) frozen", "exit 8006 8101 98101 \(margin) frozen"] && w.tiles[8006] == nil && w.tiles[8007] != nil &&
-                  w.current == margin && !w.frozen && w.freezes == 1 && w.reveals == 1 && !c.up &&
-                  l.all.contains { $0.contains("under the freeze, one at most") } && l.all.contains { $0.contains("taken away by the Dock's exit under the freeze") },
-              "\(seen) \(c.ups) \(w.freezes)/\(w.reveals) \(l.all.filter { $0.contains("leftover") })")
+        check("leftover exit: no switching before the cover is drawn", started >= ready && w.tiles[8006] == nil && !c.up)
     }
     // The screen taken to another Space after the leftover was made current (macOS gave the front to another app,
     // whose window on the Desktop was ordered in: the Dock switched to the Desktop, 2026-12-18 11:50:31): made current
@@ -346,25 +330,6 @@ func liveResizeTests() {
               w.calls.filter { $0.hasPrefix("exit 8006") } == ["exit 8006 8101 98101 \(margin)", "exit 8006 8102 98102 \(margin)", "exit 8006 8102 98102 \(margin)"] &&
                   w.calls.filter { $0.hasPrefix("show 8006") }.count == 2 && w.tiles[8006] == nil && w.current == margin,
               "\(w.calls.filter { $0.hasPrefix("show") || $0.hasPrefix("exit") })")
-    }
-    do {
-        // (Under the freeze, a try begun only within `leftoverFreezeStart` of it.)
-        let (w, e, c) = exitWorld()
-        c.refuses = true
-        leftover(w, 8006, tiles: [8101])
-        w.takeScreen[8006] = (0.1, FakeHostWorld.desktop, 9)
-        exit(e)
-        check("leftover exit: under the freeze, the screen taken every time: tries only within leftoverFreezeStart, then Margin's Space back, the freeze revealed",
-              w.calls.filter { $0.hasPrefix("show 8006") }.count == 3 && w.tiles[8006] != nil && w.current == margin && !w.frozen && w.reveals == 1,
-              "\(w.calls.filter { $0.hasPrefix("show") || $0.hasPrefix("exit") }) \(w.freezes)/\(w.reveals)")
-        let (w2, e2, c2) = exitWorld()
-        c2.refuses = true
-        e2.options.leftoverFreezeStart = 0.25
-        leftover(w2, 8006, tiles: [8101])
-        w2.takeScreen[8006] = (0.1, FakeHostWorld.desktop, 9)
-        exit(e2)
-        check("leftover exit: … a shorter time: fewer tries", w2.calls.filter { $0.hasPrefix("show 8006") }.count == 2 && w2.current == margin && !w2.frozen,
-              "\(w2.calls.filter { $0.hasPrefix("show") })")
     }
     do {
         let (w, e, c) = exitWorld()

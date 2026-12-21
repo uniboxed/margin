@@ -191,7 +191,13 @@ final class FullScreenGroup {
     func verified(_ tiles: [UInt64]) -> Bool {
         prune(tiles)
         guard tiles.first == base, tiles.count == guests + 1, ownsShell() else { return false }
-        return members.allSatisfy { tiles.contains($0.key) && owns($0.key, $0.value, in: space) }
+        let owners = system.windowOwners(members.values.map(\.window))
+        return members.allSatisfy { tile, member in
+            tiles.contains(tile) && owners[member.window] == member.launch.pid &&
+                member.launch.identifies(system.app(pid: member.launch.pid)) &&
+                ops.identity(tile, member.window) == member.identity &&
+                system.spaces(window: member.window) == [space]
+        }
     }
 
     func ready() -> Bool {
@@ -277,7 +283,7 @@ final class FullScreenGroup {
         }
         applied = plan
         guard ops.position(plan.divider, space, tracking ? shell : nil) else { adjacent = nil; return false }
-        if tracking { trackingTile = tile }
+        if tracking, split == nil { trackingTile = tile }
         return true
     }
 }

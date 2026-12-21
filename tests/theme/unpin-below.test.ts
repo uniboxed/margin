@@ -25,14 +25,14 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
       const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
       assert.equal((await ev(({ p }) => T.loadBuiltin(p, 'arcadia'), { p: themeForPage(ARCADIA) })).ok, true);
       await ev(() => T.mountRuntime({ width: 1280, height: 1400, mode: 'fullscreen', closed: false, hosted: true }));
-      await page.waitForTimeout(100);
+      await ev(() => T.rtFrames(2));
       // A short list (three of today's tabs): room under it.
       await ev(() => {
         const keep = new Set(T.rtTodayIds(3).map(String));
         T.rtChange('tabs', (tabs: Record<string, unknown>) => Object.fromEntries(Object.entries(tabs).filter(([id]) => keep.has(id))));
         T.rtChange('build');
       });
-      await page.waitForTimeout(100);
+      await ev(() => T.rtFrames(2));
       const pinId = (await ev(() => T.rtAttr('.pins .pin', 'data-pin-id')))!;
       assert.ok(pinId, 'a pin drawn');
       const pin = (await ev(() => T.rtRect('.pins .pin')))!;

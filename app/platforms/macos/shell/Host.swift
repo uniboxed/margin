@@ -400,6 +400,26 @@ nonisolated enum HostLayout {
         var out = MarginRect()
         return margin_layout_window_frame(page.marginRect, now.marginRect, resizable, ownFor != nil, (ownFor ?? .zero).marginRect, placedBefore, Double(within), &out) ? CGRect(out) : nil
     }
+    // A newly opened Safari may lose the toolbar band between rows. Match the request to
+    // the original boxes first (main needn't be first), then follow those same items only.
+    static func measuredRows(_ main: CGRect?, _ extras: [HostExtra], before: [PagePane], after: [PagePane], page: CGRect) -> (mainRect: CGRect?, extras: [HostExtra])? {
+        guard let main, before != after, before.map(\.item) == after.map(\.item), Set(before.map(\.item)).count == before.count,
+              before.count == extras.count + 1, extras.allSatisfy({ $0.role == .pane }) else { return nil }
+        var remaining = Array(before.indices)
+        func row(_ rect: CGRect) -> CGRect? {
+            guard let index = remaining.firstIndex(where: { before[$0].rect == rect }) else { return nil }
+            let r = after[remaining.remove(at: index)].rect
+            guard r.minX == rect.minX, r.width == rect.width, r.height > 0, page.contains(r) else { return nil }
+            return r
+        }
+        guard let top = row(main) else { return nil }
+        var panes = extras
+        for i in panes.indices {
+            guard let r = row(panes[i].rect) else { return nil }
+            panes[i].rect = r
+        }
+        return (top, panes)
+    }
     // A split's rects as its page lays them out once its strip moved by `by` (margin-core page/mod.rs `panes`: a pane
     // reaching into the strip starts below it): the panes along the top (main's own and each pane's, the topmost row)
     // `by` lower and as much shorter; the rest, and a card, as they were. Screen points, y down.

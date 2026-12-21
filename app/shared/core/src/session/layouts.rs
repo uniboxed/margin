@@ -230,8 +230,6 @@ impl Core {
             self.panes.borrow_mut().item.clear();
             if self.layout_of(w).and_then(|l| l.split).as_deref() == Some(split.id.as_str()) {
                 self.refresh_pane_minimums(w);
-                // (What it placed: a placing queued behind it that would send the same is skipped.)
-                self.placed_now(w);
                 return SplitShown::Shown;
             }
             let gone = match laid {
@@ -867,6 +865,32 @@ impl Core {
         });
         let none_left = others.is_empty();
         self.set_layout_of(w, layout);
+        if let Some((id, items)) = split
+            && self.layout_of(w).and_then(|l| l.split).as_ref() == Some(id)
+            && !parts.iter().any(|p| p.role == HostRole::Card)
+            && let Some(latest) = self.pane_rects_now(w, id, items)
+            && let Some((area, _)) = self.ports.hosted_placement(w)
+        {
+            // Safari's toolbar band can disappear while setLayout opens the windows. Compare
+            // with what we sent, in page order (which needn't be main first). On first show
+            // there may have been no engine window to queue the new measurement against yet.
+            let mut sent = super::page_area::HostRects::default();
+            let mut changed = area != placement;
+            for item in items.iter().filter(|item| shown_items.contains(item)) {
+                if let Some(p) = parts.iter().find(|p| &p.item == item)
+                    && let Some(rect) = p.rect
+                {
+                    sent.push(&p.target.id(), rect);
+                    changed |= latest.get(item) != Some(&rect);
+                }
+            }
+            if changed {
+                self.page_rect_changed(w, &super::page_area::Frame::Ports);
+            } else {
+                let now = self.ports.now();
+                self.placed.borrow_mut().insert(w, (super::page_area::placed_key(&placement, &sent), now));
+            }
+        }
         if split.is_some() && none_left {
             self.ports.set_pane_floors(w, &[]);
             self.ports.set_pane_minimums(w, &[]);

@@ -669,19 +669,20 @@ test('opener fallback, Safari: a new tab with no opener in one of the app\'s win
   assert.equal(await h.createdTarget({ id: 302, windowId: 70, url: 'https://x.example/', active: true }, windows), false);
   assert.equal(await h.createdTarget({ id: 303, windowId: 9, url: NEW_TAB, active: true }, windows), false);
   const made: number[] = [];
+  const created: Promise<boolean>[] = [];
   const g = fakeTabs([{ id: 1, windowId: 9, url: NEW_TAB, active: true }]);
   const api = { ...withMove(g), async create(p: { windowId: number, url: string, active: boolean }) {
     const t = await g.api.create(p);
     // (Safari's onCreated for the show's own tab, heard before its create is answered.)
     made.push(t.id);
-    void h2.createdTarget({ ...t }, windows).then((said) => { if (said) made.push(-1); });
+    created.push(h2.createdTarget({ ...t }, windows));
     return t;
   } };
   const said2: unknown[] = [];
   const h2 = createHostedTabs(() => api, async (d) => d, (_w, m) => said2.push(m));
   await h2.show({ windowId: 9, itemId: 't-aaaa', url: 'https://a.example/' });
   await h2.show({ windowId: 9, itemId: 't-bbbb', url: 'https://b.example/' });
-  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(await Promise.all(created), [false, false]);
   assert.deepEqual(made, [100, 101], 'a show\'s own tabs never said as a page\'s');
   assert.deepEqual(said2.filter((m) => (m as { type: string }).type === 'hostTabOpened'), []);
   assert.equal(pushed.length, 2);

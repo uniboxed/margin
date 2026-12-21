@@ -1,6 +1,4 @@
-# A pinned tab taken below the pinned area, or into a split, is unpinned
-
-**Date:** 2026-12-20
+# A pinned tab taken below the pinned area, or into a split, is unpinned (2026-12-20)
 
 Tirth: a pinned tab moved to the section under the pinned area (today's tabs) comes out of the pinned area, and so does one put in a split; a folder it leaves empty stays.
 

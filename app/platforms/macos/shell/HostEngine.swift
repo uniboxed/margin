@@ -130,16 +130,8 @@ final class HostEngine {
         var leftoverExitLimit = 4
         // ...made current this many times each at most, when the screen is taken to another Space before the exit (an
         // app given the front as Margin's windows leave the screen, its window on the Desktop ordered in: the Dock
-        // switched to the Desktop 0.19 s after the leftover was made current, the real Mac 27.3, 2026-12-18 11:50:31);
-        // under the freeze in the cover's place (a hosted window, or a page not drawn yet, seen through Margin's page
-        // area) one leftover only, and a try begun within this long of the freeze (the freezer lets go at 1.7 s).
+        // switched to the Desktop 0.19 s after the leftover was made current, the real Mac 27.3, 2026-12-18 11:50:31).
         var leftoverTries = 3
-        var leftoverFreezeStart = 0.6
-        // ...the freeze never at the entry itself: the screen frozen 0.02 s after Margin's window was said shown held a
-        // black screen for the freeze's 1.3 s (its page not on the screen yet, the real Mac 27.3, 2026-12-18 12:32:42;
-        // the cover is a picture of Margin's own window, not of the screen). No cover there: tried once more this long
-        // after, the freeze allowed (the item shown again at launch opened and drawn by then).
-        var leftoverFreezeLater = 1.5
         // ...and refused with the leftover still read as current: the Dock's own switch away from it, already begun
         // (its slide still running, the read not changed until it lands: 0.28 s, 12:17:37.073–.352), waited for this
         // long at most before it's made current again.
@@ -705,6 +697,12 @@ final class HostEngine {
     // tile in it) are the core's (host/model/live.rs): the pump asks it each tick and sends what it says.
     var liveOn: Bool { core.liveOn }
     private var livePump: Task<Void, Never>?
+    // Multi-tile moves otherwise stop the display for every intermediate frame. A drawing
+    // belongs to one drag only. A refused or late picture resumes the ordinary live pump.
+    var drawResize: ((Int) async -> Bool)?
+    var endResizeDrawing: ((Int) -> Void)?
+    private var drawing: Task<Void, Never>?
+    private var drawnRelease: (windows: Set<Int>, at: Double)?
     private var liveStats = LiveStats()
     private(set) var lastLive: LiveStats? // (the last drag's numbers, as said: the tests read them)
     var liveForget = 10.0 // (a drag never said over, no page area of it for this long: over)
@@ -722,6 +720,8 @@ final class HostEngine {
         // A split's frozen ticks (`pumpLive`'s reveal): how many, how many a tile strayed from its rect after it first read
         // there (waited for again), how many revealed with one still off its rect (`liveLandWait` over).
         var reveals = 0, strayed = 0, revealedOff = 0
+        var drawn = false
+        var writes: [Double] = [], waits: [Double] = [], covers: [Double] = []
         mutating func landed(_ id: HostID, _ t: Double) { followed.append(t); perHost[id, default: PerHost()].followed.append(t) }
         mutating func missed(_ id: HostID) { late += 1; perHost[id, default: PerHost()].late += 1 }
         mutating func sent(_ id: HostID) { perHost[id, default: PerHost()].sent += 1 }
@@ -732,8 +732,12 @@ final class HostEngine {
         var line: String {
             let q = LiveStats.quantile
             var out = "\(asked) page area changes (every \(q(gaps, 0.5)) ms, p95 \(q(gaps, 0.95)))"
+            if drawn { return out + ", panes drawn locally, windows placed on release" }
             out += ", \(frames) sent to every window that follows (\(asked - frames) coalesced), followed \(followed.count) (median \(q(followed, 0.5)) ms, p95 \(q(followed, 0.95)) ms), \(late) not followed within the wait, \(held) frames held by an operation"
             if reveals > 0 { out += "; \(reveals) frozen ticks, \(strayed) a tile strayed after it landed, \(revealedOff) revealed off its rect" }
+            if !writes.isEmpty {
+                out += "; median tile writes \(q(writes, 0.5)) ms, landing wait \(q(waits, 0.5)) ms, freeze and reveal \(q(covers, 0.5)) ms"
+            }
             if perHost.count > 1 {
                 out += "; \(together) of \(ticks) sends with more than one window at once; each: "
                 out += perHost.keys.sorted { $0.raw < $1.raw }.map { id in
@@ -833,6 +837,7 @@ final class HostEngine {
     // its placing. Main too: a Safari main window shown in window mode (its admission into the group declined: a
     // fallback) has the same toolbar to lie under it.
     var onBand: ((Int, CGFloat?) -> CGFloat)?
+    var measuredSplit: ((Int) -> (split: String, panes: [PagePane])?)?
     // A Safari pane taken in as a tile (`paneTile`) has no toolbar to lie under: only one in window mode does (its
     // admission declined, a fallback): one shown so now, before its layout, and after it, as it was placed.
     @discardableResult private func sayBand(extras: [HostExtra], main: HostID?) -> CGFloat {
@@ -895,13 +900,24 @@ final class HostEngine {
         // (Its loader kept up from main's open to the layout's end (`loadingKept`): main's open alone ended with "loading
         // done" and the pane's began "loading" again 0–36 ms after, in 25 of 30 split restores on the real Mac
         // (2026-12-19), the page's loader fading out over its 120 ms and back at once: a blink.)
+        let opening = groupOperations != nil && hosts[main.id] == nil && extras.contains(where: { $0.role == .pane }) && alone(main.id)
+        let before = opening ? measuredSplit?(marginWindow) : nil
         var kept = false
         defer { if kept { loadingKept = false; say(loading: nil) } }
-        if groupOperations != nil, hosts[main.id] == nil, extras.contains(where: { $0.role == .pane }), alone(main.id) {
+        if opening {
             Diagnostics.note("host: \(main.id): a split's main not open yet: opened alone first (into the group), the split laid out around it after")
             kept = true
             loadingKept = true
-            _ = await openNow(main)
+            let first = await openNow(main)
+            if case .safariWindow = main, case .failed(let step, _) = first {
+                // The layout used to try again inside layoutBegin, which excludes main
+                // from single-window admission. Keep the same one retry outside it, with
+                // the same ownership checks. A question or a different pick ends the ask.
+                guard step == .window || step == .windowMode || step == .launch,
+                      !quitting, openWanted?() != false, hosts[main.id] == nil, alone(main.id) else { return [main.id: first] }
+                let retry = await openNow(main)
+                if case .failed = retry { return [main.id: retry] }
+            }
         }
         // (A split's main macOS took apart from the group into a full-screen Space of its own (`dissolvedTo`): taken back
         // in alone first, at its pane's rect, as a split's main not open yet is, the panes then taken back in from their
@@ -917,7 +933,15 @@ final class HostEngine {
         }
         // (The strip just changed: this layout's rects were its page's before it, its page's new ones said after this
         // layout. Its top row moved as its page moves it, so it's placed where it'll be from the start.)
-        let moved = HostLayout.belowStrip(sayBand(extras: extras, main: main.id), mainRect: mainRect, extras: extras)
+        // Opening main can hide Safari's toolbar. Use the page's new row heights BEFORE the
+        // first pane's picture is taken. A picture at the old height leaves a hole in the cover.
+        var rows = (mainRect: mainRect, extras: extras)
+        if let before, let after = measuredSplit?(marginWindow), before.split == after.split,
+           let fresh = HostLayout.measuredRows(mainRect, extras, before: before.panes, after: after.panes, page: placement.page) {
+            rows = fresh
+            Diagnostics.note("host: split measured again after opening main, before its other panes")
+        }
+        let moved = HostLayout.belowStrip(sayBand(extras: rows.extras, main: main.id), mainRect: rows.mainRect, extras: rows.extras)
         let results = await layOut(main: main, mainRect: moved.mainRect, extras: moved.extras, focused: focused)
         // (Main in window mode only now (its admission into the group declined), a pane's window come in so: its toolbar
         // under a strip from now, its page's new rects placing it again after this layout, under a hold: `sayBandHeld`.)
@@ -1151,7 +1175,7 @@ final class HostEngine {
     // (`raisesOnly`: the order alone, no keys given: a layout's panes shown laid out again before its newcomer opens, a
     // cut pane's window moved over the pane beside it, in front of it from before (the real Mac 2026-12-20: the cut pane
     // covered half its neighbour until the layout's end fronted them, then jumped under it).)
-    private func frontVisible(fresh: Set<HostID> = [], raisesOnly: Bool = false) async {
+    private func frontVisible(fresh: Set<HostID> = [], raisesOnly: Bool = false, keepingFocus: Bool = false) async {
         let wanted = versioned { core.frontWanted() }.compactMap { byHandle[$0] } // (back to front)
         guard let top = wanted.last else { return }
         let bounds = wanted.map { sys.bounds(window: $0.window) }, order = serverOrder(of: wanted), fresh = fresh.compactMap { hosts[$0]?.handle }
@@ -1168,6 +1192,8 @@ final class HostEngine {
         if raisesOnly { return }
         // (The keys: the focused one's, by a raise when it's in front of the others, without one when it's cut.)
         if plan.keys {
+            if keepingFocus, plan.raises.isEmpty, let focused, sys.frontApp() == focused.pid,
+               await sys.focusedWindow(pid: focused.pid) == focused.window { return }
             if plan.cutFocused, let f = focused { _ = sys.focusWithoutRaise(pid: f.pid, window: f.window) } else { _ = await front(top) }
             return
         }
@@ -1389,12 +1415,24 @@ final class HostEngine {
             // blank for ~50 ms as a divider's drag ended, one drag in three (the real Mac, 2026-12-19 21:18:24, 21:20:49).)
             let others = self.visibleHosts.filter { $0 !== host }
             var placed = false
-            if others.contains(where: { $0.direct?.split != nil }) || host.direct?.split != nil {
-                let frozen = self.holdFreeze()
-                defer { self.releaseFreeze(frozen) }
-                for h in Self.tilesLargestFirst(([host] + others).map { ($0, $0.direct != nil, self.frame($0)) }) {
-                    let done = await self.place(h)
-                    if h === host { placed = done }
+            let split = others.contains(where: { $0.direct?.split != nil }) || host.direct?.split != nil
+            // Keep the last placement covered through the change of stacking order and holes too.
+            let release = self.drawnRelease
+            self.drawnRelease = nil
+            let frozen = split && self.holdFreeze()
+            defer { self.releaseFreeze(frozen) }
+            var together = false
+            if split {
+                let panes = Self.tilesLargestFirst(([host] + others).map { ($0, $0.direct != nil, self.frame($0)) })
+                if frozen, let release, self.sys.now() - release.at < 0.35, release.windows == Set(panes.map(\.window)) {
+                    together = await self.placeDrawnSplit(panes)
+                }
+                if together { placed = true }
+                else {
+                    for h in panes {
+                        let done = await self.place(h)
+                        if h === host { placed = done }
+                    }
                 }
             } else {
                 placed = await self.place(host)
@@ -1403,7 +1441,7 @@ final class HostEngine {
             if several {
                 if case .set(let h) = self.core.release() { self.shown = self.host(h)?.id }
                 self.settleVisible()
-                await self.frontVisible()
+                await self.frontVisible(keepingFocus: together)
                 self.hostedSaid = nil
                 self.hostedWindowsSaid = []
                 self.announceHosted()
@@ -1413,6 +1451,35 @@ final class HostEngine {
             await self.releaseBandHold("the windows placed at its page's new rects")
             return placed
         }
+    }
+
+    // One final native tick behind the drawing. As in a live tick, issue the divider
+    // writes without waiting a frame per window, then check the whole row twice. Keep
+    // the ordinary placing and repair path for a missed write or a changed group.
+    private func placeDrawnSplit(_ panes: [Host]) async -> Bool {
+        guard !quitting, !liveOn, panes.count > 1, destination == .fullScreen(marginSpace),
+              panes.allSatisfy({ h in
+                  guard let d = h.direct, d.split != nil, h.role != .card, h.phase == .shown, isSafari(h),
+                        splitPage(h) != nil, d.space == marginSpace else { return false }
+                  return verifiedPair(d, h)
+              }) else { return false }
+        let targets = panes.map { ($0, fitted($0)) }
+        for (h, fit) in targets {
+            guard layoutDirect(h, fit, split: splitPage(h)) else { return false }
+        }
+        func landed() -> Bool {
+            targets.allSatisfy { h, fit in
+                sys.bounds(window: h.window).map { HostLayout.near($0, fit.page, within: options.tolerance) } == true
+            }
+        }
+        guard await wait(options.liveLandWait, every: options.liveLandEvery, landed) else { return false }
+        await sys.sleep(options.liveLandSettle)
+        guard !quitting, !liveOn, landed(), targets.allSatisfy({ h, fit in
+            guard hosts[h.id] === h, let d = h.direct, d.layout == fit, fitted(h) == fit else { return false }
+            return verifiedPair(d, h)
+        }) else { return false }
+        for h in panes { h.placedPage = pageOf(h) }
+        return true
     }
 
     // The one shown parked at once, nothing in its place (Margin's window leaving full screen: the hosted window must
@@ -9086,13 +9153,37 @@ final class HostEngine {
             // (Several visible, docs/PEEK-SPLIT.md §1: every visible member or window-mode window follows, each its own rect.
             // The core's: none under way, not quitting, the one shown shown, and it or another visible one follows.)
             guard core.liveStart(now: sys.now(), quitting: quitting) != nil, let host = shown.flatMap({ hosts[$0] }) else { return false }
+            drawnRelease = nil
             liveStats = LiveStats(since: sys.now(), grouped: host.direct != nil)
             liveMovedAt = sys.now()
             liveRects = [:]
+            let panes = visibleHosts
+            if let drawResize, livePump == nil, !busy, panes.count > 1, panes.allSatisfy({
+                $0.phase == .shown && $0.role != .card && $0.direct?.split != nil && isSafari($0) &&
+                chromeSent[$0.id] == nil && sheetKeys[$0.id] == nil && dialogSeen[$0.id] == nil
+            }) {
+                let shell = marginWindow
+                drawing = Task {
+                    guard !Task.isCancelled else { return }
+                    let drawn = await drawResize(shell)
+                    guard !Task.isCancelled else { return }
+                    self.liveStats.drawn = drawn
+                    if !drawn {
+                        self.drawing = nil
+                        if self.liveOn && self.liveStats.asked > 0 { self.startLivePump() }
+                    }
+                }
+            }
             Diagnostics.note("host: live resize: began, \(host.id) at \(Int(sys.bounds(window: host.window)?.width ?? 0)) pt: " + (liveStats.grouped ? "following the shared Space's divider" : "no tile follows, Margin's Space not told"))
             return true
         }
         guard core.liveEnd() else { return false }
+        drawing?.cancel()
+        drawing = nil
+        if liveStats.drawn {
+            drawnRelease = (Set(visibleHosts.map(\.window)), sys.now())
+            endResizeDrawing?(marginWindow)
+        }
         liveRects = [:]
         Diagnostics.note("host: live resize: in \(ms(since: liveStats.since)) ms: \(liveStats.line) (wait \(Int(options.liveWait * 1000)) ms)" + (liveStats.grouped ? "; shared Space divider" : "; nothing resized, its Space never told"))
         lastLive = liveStats
@@ -9129,6 +9220,9 @@ final class HostEngine {
             // way through them following the page, as the one shown's hole follows the page area: docs/PEEK-SPLIT.md §4.)
             sayHostedWindows(live: p)
         }
+        if drawing == nil { startLivePump() }
+    }
+    private func startLivePump() {
         if livePump == nil { livePump = Task { await self.pumpLive() } }
     }
     private var liveRects: [HostID: CGRect] = [:]
@@ -9145,10 +9239,9 @@ final class HostEngine {
             var next = p
             next.page = liveRects[host.id] ?? host.rect ?? p.page
             let fit = fitted(host, next)
-            // Only a live size change of the selected document is coordinated.
-            // Keep the exact final edge and the parked windows' frames throughout.
-            let tracking = host.direct != nil && host.rect == nil && liveRects.isEmpty
-            return layoutDirect(host, fit, tracking: tracking, split: splitPage(host, p.page, live: true)) ? fit.page : nil
+            // Fence live divider writes with the shell's drawing, including a split's.
+            // Admission, release and repair still use the ordinary divider.
+            return layoutDirect(host, fit, tracking: true, split: splitPage(host, p.page, live: true)) ? fit.page : nil
         }
         switch versioned({ core.liveSend(host.handle, p, given: liveRects[host.id], home: nil) }) {
         case .none, .tile: return nil // (a tile only in a member of the single Space's, above)
@@ -9212,7 +9305,15 @@ final class HostEngine {
             }
             if !t.sends.isEmpty, let host = byHandle[t.shown] {
                 let sends = t.sends.compactMap { byHandle[$0] }
-                let free = sends.filter { $0.direct != nil } + sends.filter { $0.direct == nil }
+                var tiles = sends.filter { $0.direct != nil }
+                let split = tiles.contains { $0.direct?.split != nil }
+                if split, let adjacent = groups[marginSpace]?.adjacent,
+                   let first = tiles.firstIndex(where: { $0.direct?.tile == adjacent }), first > 0 {
+                    // Start where the previous tick ended. Moving a tile into this slot otherwise
+                    // resizes it to the previous pane before it can take its own frame.
+                    tiles.insert(tiles.remove(at: first), at: 0)
+                }
+                let free = tiles + sends.filter { $0.direct == nil }
                 var sentNow: [Host] = []
                 // (A split's tiles, sent first, under one freeze each tick, revealed before a window-mode window's frame is
                 // sent: a tile moved next to Margin's takes the rect of the one before it for a moment, and passes through
@@ -9220,7 +9321,9 @@ final class HostEngine {
                 // 10-20 ms at x -504 or 1594, one read in five). The freeze takes ~5 ms and its reveal ~5 ms there; every
                 // frame shown is then a whole tick's, the panes and Margin's page together. A lone page's tile, laid out
                 // by its divider alone, needs none.)
-                var tickFrozen = free.contains(where: { $0.direct?.split != nil }) ? holdFreeze() : false
+                let beforeFreeze = sys.now()
+                var tickFrozen = split && holdFreeze()
+                let writeStart = sys.now()
                 defer { releaseFreeze(tickFrozen) }
                 var tilesSent: [(Host, CGRect)] = []
                 // (Revealed once every tile sent is at its rect, `liveLandWait` at most: the window server lays a tile out
@@ -9231,7 +9334,8 @@ final class HostEngine {
                 // one tile laid out again after it landed), and ~9 ms a tick saved, the panes following the pointer closer.)
                 func revealTiles() async {
                     guard tickFrozen else { return }
-                    let until = sys.now() + options.liveLandWait
+                    let waitStart = sys.now()
+                    let until = waitStart + options.liveLandWait
                     func landed() -> Bool {
                         tilesSent.allSatisfy { h, want in self.sys.bounds(window: h.window).map { HostLayout.near($0, want, within: self.options.tolerance) } ?? true }
                     }
@@ -9248,8 +9352,12 @@ final class HostEngine {
                     // (Margin's holes placed again where the tiles landed, still frozen: revealed with them, never a
                     // tick's holes ahead of their windows.)
                     liveFrameLanded?(host.window)
+                    let beforeReveal = sys.now()
                     releaseFreeze(tickFrozen)
                     tickFrozen = false
+                    liveStats.writes.append(waitStart - writeStart)
+                    liveStats.waits.append(beforeReveal - waitStart)
+                    liveStats.covers.append((writeStart - beforeFreeze) + (sys.now() - beforeReveal))
                 }
                 for h in free {
                     if tickFrozen, h.direct == nil { await revealTiles() }
@@ -10847,11 +10955,9 @@ final class HostEngine {
     // each leftover beside it holding only placeholder tiles, which nothing else removes and which outlives its owner
     // until logout (decisions/2026-12-18-placeholder-tiles.md), taken away by the Dock's exit (DockTiles.swift
     // `DockExit`), the person seeing Margin's cover and live page meanwhile, never the leftover:
-    // - once `shown` (Margin's window drawn in its Space: the cover is a picture of it), the screen's cover held over
-    //   the transitions; none (a hosted window, or a page not drawn yet, seen through Margin's page area: its picture
-    //   isn't opaque): tried again `leftoverFreezeLater` after, the freeze then allowed in its place, for one leftover
-    //   (never at the entry itself: frozen then, the screen held black); neither: nothing done, left for the window's
-    //   next entry;
+    // - only before a hosted window is shown, with a cover drawn above the transitions. A bare
+    //   freeze expires before a stalled Dock exit returns. A delayed retry once took an entire
+    //   restored split off its active Space (2026-12-20). Leave it for the next entry instead.
     // - the leftover made current (the Dock refuses any other), `leftoverSettle`, then the exit with Margin's Space to
     //   go to after: the Dock slides back to it under the cover and the leftover goes. The screen taken to another Space
     //   meanwhile (macOS gives the front to another app as Margin's windows leave the screen, and that app's window
@@ -10864,17 +10970,13 @@ final class HostEngine {
     // placeholders (one read). Margin started in the background with no window: nothing until its window's entry.
     var exitsLeftovers: Bool { options.leftoverExit && sys.exitsLeftovers }
     private var leftoverExitQueued = false
-    func exitLeftovers(marginWindow window: Int, marginSpace space: @escaping @MainActor () -> UInt64?, shown: @escaping @MainActor () -> Bool, freeze: Bool = false) async {
-        guard exitsLeftovers, window > 0, !quitting, !leftoverExitQueued, anyPlaceholderLeftover() else { return }
+    func exitLeftovers(marginWindow window: Int, marginSpace space: @escaping @MainActor () -> UInt64?, shown: @escaping @MainActor () -> Bool) async {
+        guard exitsLeftovers, window > 0, !quitting, !leftoverExitQueued, self.shown == nil, !liveOn, anyPlaceholderLeftover() else { return }
         leftoverExitQueued = true
-        let later = await serial {
-            self.leftoverExitQueued = false
-            return await self.exitLeftoversNow(window, space, shown, freeze: freeze)
+        defer { leftoverExitQueued = false }
+        await serial {
+            await self.exitLeftoversNow(window, space, shown)
         }
-        // (No cover at the entry: once more in a moment, the freeze allowed, Margin's page on the screen by then.)
-        guard later, !freeze, !quitting else { return }
-        await sys.sleep(options.leftoverFreezeLater)
-        await exitLeftovers(marginWindow: window, marginSpace: space, shown: shown, freeze: true)
     }
     // Whether any leftover, on any display, holds only placeholders (Margin's Space not known yet).
     private func anyPlaceholderLeftover() -> Bool {
@@ -10884,23 +10986,22 @@ final class HostEngine {
         }
     }
 
-    // Whether it's to be tried again with the freeze allowed (no cover, the freeze not allowed this time).
-    private func exitLeftoversNow(_ window: Int, _ spaceOf: @escaping @MainActor () -> UInt64?, _ shown: @escaping @MainActor () -> Bool, freeze: Bool) async -> Bool {
-        guard !quitting, anyPlaceholderLeftover() else { return false }
+    private func exitLeftoversNow(_ window: Int, _ spaceOf: @escaping @MainActor () -> UInt64?, _ shown: @escaping @MainActor () -> Bool) async {
+        guard !quitting, self.shown == nil, !liveOn, anyPlaceholderLeftover() else { return }
         var space: UInt64 = 0
         guard await wait(options.leftoverShownWait, {
             guard shown(), let s = spaceOf(), s > 0 else { return false }
             space = s
             return true
-        }), !quitting else {
+        }), !quitting, self.shown == nil, !liveOn else {
             Diagnostics.note("host: leftover full-screen Spaces holding only placeholder tiles: Margin's window \(window) not shown in full screen within \(options.leftoverShownWait) s: left for its next entry")
-            return false
+            return
         }
         // (Read again once shown: the person may have gone to another Space meanwhile.)
         let found = placeholderLeftovers(beside: space)
-        guard !found.isEmpty, sys.currentSpace(onDisplayOf: space) == space, !sys.screenAway() else { return false }
+        guard !found.isEmpty, sys.currentSpace(onDisplayOf: space) == space, !sys.screenAway() else { return }
         Diagnostics.note("host: leftover full-screen Spaces \(found.map(String.init).joined(separator: ", ")) holding only placeholder tiles: Margin's window \(window) shown in full screen in \(space): the Dock's exit under the screen's cover")
-        guard let (gone, refused) = await exitUnderCover(found, window, space, freeze: freeze) else { return !freeze && freezeLeftover }
+        guard let (gone, refused) = await exitUnderCover(found, window, space) else { return }
         // (The fallback, the cover down: two or more the exit didn't take, still holding only placeholders, gathered
         // into one by the sweep helper, as at launch.)
         let left = refused.filter { placeholderLeftover($0, beside: space) }
@@ -10913,53 +11014,28 @@ final class HostEngine {
         } else if !gone.isEmpty {
             heldLeftovers = heldLeftovers.filter { !gone.contains($0) }
         }
-        return false
     }
-    // (Set by `exitUnderCover` when it had no cover and the freeze wasn't allowed but would have been tried.)
-    private var freezeLeftover = false
 
-    // `found` exited one by one under the screen's cover over Margin's window `window` (or the freeze in its place):
-    // the ones gone, the ones not. Nil: the screen not held, nothing done.
-    private func exitUnderCover(_ found: [UInt64], _ window: Int, _ space: UInt64, freeze: Bool) async -> (gone: [UInt64], refused: [UInt64])? {
-        freezeLeftover = false
+    private func exitUnderCover(_ found: [UInt64], _ window: Int, _ space: UInt64) async -> (gone: [UInt64], refused: [UInt64])? {
         // (The cover is over the Margin window the engine knows: this one, for this operation, if none or another.)
         let before = marginWindow
         marginWindow = window
         defer { if marginWindow == window { marginWindow = before } }
-        let list = found.map(String.init).joined(separator: ", ")
-        // The screen held: the cover over the transitions, else the freeze (2026-12-18 11:55:23: an app's item shown
-        // again at launch left Margin's page area see-through, no cover, the leftover kept).
-        var covered = holdCover()
-        if covered, !coverAbove {
-            releaseCover()
-            covered = false
-            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: the screen's cover isn't over the transitions\(freeze ? ": the freeze instead" : "")")
+        guard holdCover() else { return nil }
+        defer { releaseCover() }
+        guard coverAbove else { return nil }
+        if let drawn = screenCoverDrawn, !drawn() {
+            guard await wait(Self.coverRevealMax, every: 1.0 / 120, drawn) else { return nil }
         }
-        var frozenAt: Double?
-        if !covered, !freeze {
-            freezeLeftover = true
-            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: no screen cover over Margin's window \(window): tried again in \(options.leftoverFreezeLater) s with the freeze allowed, Margin's page on the screen by then")
-            return nil
-        }
-        if !covered {
-            guard holdFreeze() else {
-                Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: no screen cover over Margin's window \(window), nor a freeze: left for its next entry")
-                return nil
-            }
-            frozenAt = sys.now()
-            Diagnostics.note("host: leftover full-screen Spaces \(list) holding only placeholder tiles: no screen cover over Margin's window \(window): under the freeze, one at most")
-        }
-        let held = covered ? "under the screen's cover" : "under the freeze"
-        // (Under the freeze, a try begun only while the freeze has the time for it.)
-        let time = { frozenAt.map { self.sys.now() - $0 < self.options.leftoverFreezeStart } ?? true }
+        guard coverAbove, shown == nil, !liveOn else { return nil }
         var gone: [UInt64] = [], refused: [UInt64] = []
-        for leftover in found.prefix(covered ? options.leftoverExitLimit : 1) {
+        for leftover in found.prefix(options.leftoverExitLimit) {
             // (Every check again, right before it's made current; the person still on Margin's Space.)
-            guard !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space, time() else { break }
+            guard !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == space, coverAbove else { break }
             guard placeholderLeftover(leftover, beside: space) else { continue }
             let t0 = sys.now()
             var answer: Bool?, made = false, tries = 0, stalled = false, out: [UInt64] = []
-            while tries < options.leftoverTries {
+            while tries < options.leftoverTries, coverAbove, !quitting, !sys.screenAway() {
                 tries += 1
                 guard let from = sys.currentSpace(onDisplayOf: space) else { break }
                 if from != leftover {
@@ -10971,7 +11047,7 @@ final class HostEngine {
                 // (Each tile in turn while it's current: the Dock takes out the one it's given, its placeholder window
                 // gone with it, and the Space goes with its last; the real Mac 27.3, 2026-12-18 12:11:13: Discord's of
                 // two taken out, Slack's left in it.)
-                while sys.currentSpace(onDisplayOf: space) == leftover, let tile = sys.tiles(of: leftover)?.first,
+                while coverAbove, !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: space) == leftover, let tile = sys.tiles(of: leftover)?.first,
                       let placeholder = sys.tileWindow(tile) {
                     answer = sys.exitLeftover(leftover, tile: tile, window: placeholder, goto: space)
                     guard answer == true else { break }
@@ -10983,7 +11059,7 @@ final class HostEngine {
                     // (Gone with it: done. Another tile still in it, every one still a placeholder: its next.)
                     guard sys.spaceExists(leftover) != false else { break }
                     answer = nil
-                    guard placeholderLeftover(leftover, beside: space, trying: true), time() else { break }
+                    guard placeholderLeftover(leftover, beside: space, trying: true), coverAbove else { break }
                     tries = 0
                 }
                 if answer == true || stalled { break }
@@ -10995,7 +11071,7 @@ final class HostEngine {
                 // to it, the Dock refusing while it switched (12:11:12.891), that switch waited for (`leftoverSwitchWait`).
                 // Made current again, the leftover checked again, while the screen is still held and its time lasts.)
                 let on = sys.currentSpace(onDisplayOf: space).map(String.init) ?? "none"
-                let again = tries < options.leftoverTries && !quitting && !sys.screenAway() && time() &&
+                let again = tries < options.leftoverTries && !quitting && !sys.screenAway() && coverAbove &&
                     sys.spaceExists(leftover) != false && placeholderLeftover(leftover, beside: space, trying: true)
                 Diagnostics.note("host: leftover full-screen Space \(leftover): \(answer == false ? "the Dock's exit refused, the screen on \(on)" : "the screen taken to \(on) before the Dock's exit") (try \(tries))\(again ? ": made current again" : "")")
                 if !again { break }
@@ -11011,7 +11087,7 @@ final class HostEngine {
             let tiles = out.map(String.init).joined(separator: ", ")
             if went {
                 gone.append(leftover)
-                Diagnostics.note("host: leftover full-screen Space \(leftover) (placeholder tile\(out.count == 1 ? "" : "s") \(tiles)) taken away by the Dock's exit \(held) in \(Int((sys.now() - t0) * 1000)) ms\(tries > 1 ? " (try \(tries))" : ""), Margin's Space \(space) current again")
+                Diagnostics.note("host: leftover full-screen Space \(leftover) (placeholder tile\(out.count == 1 ? "" : "s") \(tiles)) taken away by the Dock's exit under the screen's cover in \(Int((sys.now() - t0) * 1000)) ms\(tries > 1 ? " (try \(tries))" : ""), Margin's Space \(space) current again")
             } else {
                 refused.append(leftover)
                 Diagnostics.note("host: leftover full-screen Space \(leftover): the Dock's exit \(answer == nil ? "not sent or unanswered" : answer == true ? "accepted, but the Space still listed or Margin's Space not current after \(options.leftoverGoneWait) s" : "refused")\(out.isEmpty ? "" : " (placeholder tile\(out.count == 1 ? "" : "s") \(tiles) taken out of it)")")
@@ -11024,14 +11100,7 @@ final class HostEngine {
                 if !there { break }
             }
         }
-        // (The Dock's settling after the last one gone: under the cover, or after the freeze, which has no time for it.)
-        if covered {
-            if !gone.isEmpty { await sys.sleep(options.leftoverAfter) }
-            releaseCover()
-        } else {
-            releaseFreeze(true)
-            if !gone.isEmpty { await sys.sleep(options.leftoverAfter) }
-        }
+        if !gone.isEmpty { await sys.sleep(options.leftoverAfter) }
         return (gone, refused)
     }
 

@@ -520,6 +520,67 @@ final class WindowGroundView: NSView {
         if !isHidden { draw() }
     }
 
+    // For one Safari split drag only. Put each picture below the ground's existing rounded
+    // cut-outs, clipped to its own pane (a tucked window can be wider than its pane). Keep
+    // text at its original size and fill newly exposed space with the page's edge colour.
+    private var pictures: [Int: CALayer] = [:]
+    var drawingResize: Bool { !pictures.isEmpty }
+
+    func beginResize(_ parts: [MarginWindows.CoverPage.Part], hosts: [HostShownWindow]) -> Bool {
+        guard !drawingResize, let layer, parts.count > 1, parts.count == hosts.count,
+              Set(parts.map(\.window)).count == parts.count,
+              Set(parts.map(\.window)) == Set(hosts.map(\.window)),
+              hosts.allSatisfy({ $0.role != .card }),
+              parts.allSatisfy({ p in
+                  p.frame.width > 0 && p.frame.height > 0 &&
+                  abs(CGFloat(p.image.height) * p.frame.width / CGFloat(p.image.width) - p.frame.height) <= 2
+              }) else { return false }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        for p in parts {
+            let clip = CALayer(), image = CALayer()
+            clip.masksToBounds = true
+            clip.backgroundColor = Self.edgeColor(p.image)
+            image.contents = p.image
+            image.bounds = CGRect(origin: .zero, size: p.frame.size)
+            image.anchorPoint = CGPoint(x: 0, y: 1)
+            clip.addSublayer(image)
+            layer.insertSublayer(clip, below: shape)
+            pictures[p.window] = clip
+        }
+        return true
+    }
+
+    private static func edgeColor(_ image: CGImage) -> CGColor {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let space = CGColorSpaceCreateDeviceRGB()
+        pixel.withUnsafeMutableBytes { bytes in
+            let ctx = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+            ctx?.interpolationQuality = .none
+            ctx?.draw(image, in: CGRect(x: 1 - image.width, y: 0, width: image.width, height: image.height))
+        }
+        return CGColor(red: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
+    }
+
+    func resize(_ hosts: [HostShownWindow], content: CGRect) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        for h in hosts {
+            guard let clip = pictures[h.window] else { continue }
+            clip.frame = CGRect(x: h.rect.minX - content.minX, y: content.maxY - h.rect.maxY,
+                                width: h.rect.width, height: h.rect.height)
+            clip.sublayers?.first?.position = CGPoint(x: h.frame.minX - h.rect.minX, y: h.rect.maxY - h.frame.minY)
+        }
+    }
+
+    func endResize() {
+        for clip in pictures.values { clip.removeFromSuperlayer() }
+        pictures.removeAll()
+    }
+
     // The hole's outline from the top left (y down), each corner its own radius.
     static func outline(_ rect: CGRect, radii: [CGFloat]) -> CGPath {
         let limit = min(rect.width, rect.height) / 2

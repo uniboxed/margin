@@ -238,6 +238,7 @@ protocol HostSystem: AnyObject {
     func unownedFullScreenSpaces() -> [UInt64]?
     // The pid owning a window (the window server's own for a placeholder of a closed one); nil: not listed.
     func windowOwner(_ window: Int) -> pid_t?
+    func windowOwners(_ windows: [Int]) -> [Int: pid_t]
     // Every full-screen Space the managed displays list (SLSCopyManagedDisplaySpaces: what Mission Control shows). Nil: unread.
     func listedFullScreenSpaces() -> [UInt64]?
     // ...each with its owner's pid (0: none, Margin's or an emptied one). A window asked into full screen gets its new
@@ -370,6 +371,11 @@ extension HostSystem {
     func makeCurrent(_ space: UInt64, hiding previous: UInt64) -> Bool { false }
     func exitLeftover(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool? { nil }
     func windowOwner(_ window: Int) -> pid_t? { nil }
+    func windowOwners(_ windows: [Int]) -> [Int: pid_t] {
+        var result: [Int: pid_t] = [:]
+        for window in windows { result[window] = windowOwner(window) }
+        return result
+    }
     func pointer() -> CGPoint? { nil }
     // (A stand-in that doesn't play it: none.)
     func focusedWindow(pid: pid_t) async -> Int? { nil }
@@ -1551,6 +1557,23 @@ final class RealHostSystem: HostSystem {
         guard window > 0, let info = CGWindowListCopyWindowInfo([.optionIncludingWindow], CGWindowID(window)) as? [[String: Any]],
               let d = info.first(where: { ($0[kCGWindowNumber as String] as? Int) == window }) else { return nil }
         return (d[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value
+    }
+
+    // A group check needs every owner from this instant. Each separate CGWindowList read can
+    // wait for our Core Animation transaction. Ask once, by number (including offscreen members).
+    func windowOwners(_ windows: [Int]) -> [Int: pid_t] {
+        guard !windows.isEmpty, windows.allSatisfy({ $0 > 0 && CGWindowID(exactly: $0) != nil }) else { return [:] }
+        // CGWindowList takes unboxed window numbers, as in QuickBar.
+        var ids = windows.map { UnsafeRawPointer(bitPattern: $0) }
+        guard let list = CFArrayCreate(nil, &ids, windows.count, nil),
+              let rows = CGWindowListCreateDescriptionFromArray(list) as? [[String: Any]] else { return [:] }
+        var result: [Int: pid_t] = [:]
+        for row in rows {
+            guard let n = row[kCGWindowNumber as String] as? Int,
+                  let pid = row[kCGWindowOwnerPID as String] as? NSNumber, result[n] == nil else { return [:] }
+            result[n] = pid.int32Value
+        }
+        return result
     }
 
     func listedFullScreenSpaces() -> [UInt64]? { readDisplays()?.flatMap(\.fullScreen) }

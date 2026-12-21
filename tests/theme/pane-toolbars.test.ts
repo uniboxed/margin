@@ -16,6 +16,7 @@ import { chromium, webkit } from 'playwright';
 import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, MATERIAL } from './package.ts';
 import type { Harness } from './harness.ts';
+import { until } from '../support/wait.ts';
 import { frames } from '../support/frames.ts';
 
 declare const T: Harness;
@@ -100,7 +101,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(asked.slice(-1), [other.id], 'the pane focused first');
         await ev((t) => T.rtApply('activate', Number(t)), other.id);
         await frames(page);
-        await page.waitForTimeout(50);
+        await until(async () => (await ev(() => T.rtPerformed())).slice(before).includes('nav.reload'), { what: 'the focused pane reload' });
         assert.deepEqual((await ev(() => T.rtPerformed())).slice(before).filter((n) => n.startsWith('nav.')), ['nav.reload'], 'then reloaded');
         s = await read();
         const now = s.bars.find((b) => !b.face)!;

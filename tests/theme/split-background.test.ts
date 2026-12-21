@@ -11,6 +11,7 @@ import { absent, enginesInScope } from './engines.ts';
 import { harnessScript, themeForPage, themesInScope, ARCADIA, GLASS, MATERIAL, NEO, PIXEL } from './package.ts';
 import { decodePng } from './page-card.ts';
 import type { Harness, HarnessRt } from './harness.ts';
+import { until } from '../support/wait.ts';
 import { frames } from '../support/frames.ts';
 
 declare const T: Harness;
@@ -61,7 +62,10 @@ for (const [name, engine] of ENGINES) {
 
         // A background, Margin.app's holes each pane's window (the core's: square where a pane meets another).
         await ev((b) => T.rtChange('setBackground', 'personal', b), LIGHT);
-        await page.waitForTimeout(450);
+        await until(async () => {
+          const { dividers } = await paint();
+          return dividers.length > 0 && dividers.every(([c]) => clear(c));
+        }, { what: 'the divider colours after changing the background' });
         const holes = async () => {
           const s = await ev(() => T.rtPaneToolbars());
           const page0 = s.page!;
@@ -111,7 +115,10 @@ for (const [name, engine] of ENGINES) {
 
         // The background gone: the theme's colours back.
         await ev(() => T.rtChange('setBackground', 'personal', null));
-        await page.waitForTimeout(450);
+        await until(async () => {
+          const { dividers } = await paint();
+          return dividers.length > 0 && dividers.every(([c]) => !clear(c));
+        }, { what: 'the divider colours after changing the background' });
         const back = await paint();
         assert.ok(back.dividers.every(([c]) => !clear(c)), `no background again: the theme's gap colour: ${JSON.stringify(back)}`);
         assert.deepEqual(errors, []);
