@@ -239,6 +239,37 @@ final class FullScreenGroup {
             ops.capacity(2, space)
     }
 
+    // Plan and verify the group before the first write. Reading other windows
+    // in the middle can make WindowServer display a half-built row. Recheck
+    // each move and the entire group before reporting success.
+    func fitPanes(_ panes: [(tile: UInt64, window: Int, placement: HostPlacement, split: CGRect)]) -> Bool {
+        guard !panes.isEmpty, ready() else { return false }
+        var changes: [(UInt64, Plan)] = []
+        for p in panes {
+            guard let m = members[p.tile], m.window == p.window,
+                  let plan = Plan(p.placement, guests: guests, titleInset: m.titleInset, split: p.split),
+                  let b = system.bounds(window: p.window) else { return false }
+            if b != p.placement.page { changes.append((p.tile, plan)) }
+        }
+        trackingTile = nil
+        for (tile, plan) in changes {
+            if adjacent != tile {
+                adjacent = nil
+                guard system.transferTile(tile, to: space, afterBase: true),
+                      let tiles = system.tiles(of: space), tiles.count == guests + 1,
+                      tiles.first == base, tiles[1] == tile,
+                      let m = members[tile], ops.identity(tile, m.window) == m.identity else { return false }
+                adjacent = tile
+            }
+            guard write(plan, force: false, tracking: false) else { return false }
+        }
+        guard let tiles = system.tiles(of: space), verified(tiles), tiles[1] == adjacent else {
+            adjacent = nil
+            return false
+        }
+        return true
+    }
+
     // A selection with identical geometry needs no transaction. Only the
     // divider next to the base can be dragged. Reorder once on the first
     // changed frame. A left drag changes just the divider. Other edges
@@ -266,6 +297,12 @@ final class FullScreenGroup {
                   let tiles = system.tiles(of: space), verified(tiles), tiles[1] == tile else { return false }
             adjacent = tile
         }
+        guard write(plan, force: force, tracking: tracking) else { return false }
+        if tracking, split == nil { trackingTile = tile }
+        return true
+    }
+
+    private func write(_ plan: Plan, force: Bool, tracking: Bool) -> Bool {
         // (The gap changes for a page past the area's left (a Library sliding it there with the sidebar on the right, the
         // base kept at the left; core host/layout.rs `group`) and for a split's pane, whose left it gives.)
         func writeSpacing() -> Bool {
@@ -283,7 +320,6 @@ final class FullScreenGroup {
         }
         applied = plan
         guard ops.position(plan.divider, space, tracking ? shell : nil) else { adjacent = nil; return false }
-        if tracking, split == nil { trackingTile = tile }
         return true
     }
 }

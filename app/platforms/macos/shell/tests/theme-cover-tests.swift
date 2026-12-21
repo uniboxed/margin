@@ -222,25 +222,6 @@ func screenCoverCompositeTests() {
     check("screen cover: a split's pictures cover each pane's hole inside its own window's frame, not a hole between or outside them",
           split.covers(nil, [left, right]) && split.covers(left, [right.insetBy(dx: 2, dy: 2)])
           && !split.covers(nil, [left, CGRect(x: 40, y: 10, width: 20, height: 30)]) && !split.covers(nil, [left, right, CGRect(x: 85, y: 10, width: 10, height: 10)]))
-    let drawing = WindowGroundView(frame: display)
-    let panes = [HostShownWindow(window: 7, rect: left, role: .main, z: 0, focused: true, frame: left),
-                 HostShownWindow(window: 8, rect: right, role: .pane, z: 1, focused: false, frame: right)]
-    check("resize: partial or duplicate pictures never open a hole",
-          !drawing.beginResize(page.parts, hosts: panes) && !drawing.beginResize([split.parts[0], split.parts[0]], hosts: panes) && !drawing.drawingResize)
-    let began = drawing.beginResize(split.parts.reversed(), hosts: panes)
-    var moved = panes
-    moved[0].rect.size.width -= 6
-    moved[1].rect.origin.x -= 6
-    moved[1].rect.size.width += 6
-    moved[1].frame = moved[1].rect
-    drawing.resize(moved, content: display)
-    let clips = drawing.layer?.sublayers?.filter(\.masksToBounds) ?? []
-    check("resize: each picture clipped to its moving pane, keeping its own scale and window, with no animation",
-          began && clips.count == 2 && clips[0].frame == CGRect(x: 46, y: 10, width: 34, height: 30) &&
-          clips[1].frame == CGRect(x: 20, y: 10, width: 22, height: 30) &&
-          clips.allSatisfy { $0.animationKeys() == nil && $0.sublayers?.first?.bounds.size == left.size })
-    drawing.endResize()
-    check("resize: each picture removed together", !drawing.drawingResize && clips.allSatisfy { $0.superlayer == nil })
     let gapped = image(200, 100) { c in
         c.setFillColor(CGColor(red: 0, green: 0, blue: 1, alpha: 1))
         c.fill(CGRect(x: 0, y: 0, width: 200, height: 100))

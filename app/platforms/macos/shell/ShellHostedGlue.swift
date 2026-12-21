@@ -226,16 +226,9 @@ extension Shell {
             guard let session, let id = session.resizing else { return }
             (session.window(id) as? MarginWindowController)?.followedFrame(number)
         }
-        host.drawResize = { [weak self, weak session, weak host] shell in
-            guard let self, let session, let host, let id = session.resizing,
-                  let c = session.window(id) as? MarginWindowController, c.number == shell,
-                  let page = await self.pagePictures(session, shell: shell, engine: { host.seenWindows() },
-                                                      resize: true, hostOf: { host.host(ofWindow: $0) }),
-                  !Task.isCancelled, session.resizing == id, host.liveOn, !host.busy, host.marginWindow == shell else { return false }
-            return c.drawResize(page)
-        }
-        host.endResizeDrawing = { [weak self] shell in
-            self?.marginWindows?.controllers.first { $0.number == shell }?.endResizeDrawing()
+        host.presentLiveFrame = { [weak session] in
+            guard let session, let id = session.resizing else { return }
+            await (session.window(id) as? MarginWindowController)?.presentLiveFrame()
         }
         host.hostedClosed = { [weak session] number in session?.hostedClosed(number) }
         host.layoutDrawn = { [weak session] in session?.layoutDrawn() }
@@ -668,17 +661,10 @@ extension Shell {
     // Nothing taken when nothing shows through, a window that does isn't a Safari page's, or a picture is late; those
     // taken are dropped if what's shown changed meanwhile.
     func takeCoverPage(_ session: HostedSession, shell: Int, engine: () -> [Int] = { [] }, hostOf: (Int) -> (id: HostID, profile: String?, copy: Int?)?) async {
-        let page = await pagePictures(session, shell: shell, engine: engine, resize: false, hostOf: hostOf)
-        marginWindows?.coverPage = page
-    }
-
-    // A drag takes the same local pictures as a Space transition but never consumes or
-    // replaces its cover. Refuse the whole set on a timeout, change of window or cancellation.
-    private func pagePictures(_ session: HostedSession, shell: Int, engine: () -> [Int], resize: Bool, hostOf: (Int) -> (id: HostID, profile: String?, copy: Int?)?) async -> MarginWindows.CoverPage? {
-        guard let windows = marginWindows else { return nil }
+        guard let windows = marginWindows else { return }
         guard let seen = windows.seenThrough(shell: shell, engine: engine()) else {
             Diagnostics.note("Margin's window \(shell): its page's picture for the screen's cover: none (\(windows.seenThroughWhyNot(shell: shell)))")
-            return nil
+            return
         }
         let id = seen.id
         let open = session.open
@@ -701,14 +687,13 @@ extension Shell {
             } else { why = "no host of it" }
             if let why {
                 Diagnostics.note("Margin's window \(id): \(seen.windows.count > 1 ? "its panes' pictures" : "its page's picture") for the screen's cover: none (window \(w.number): \(why))")
-                return nil
+                return
             }
         }
         let t0 = CACurrentMediaTime()
-        let budget = resize ? 0.22 : Shell.coverPageWait * Double(min(asks.count, 2))
+        let budget = Shell.coverPageWait * Double(min(asks.count, 2))
         var parts: [MarginWindows.CoverPage.Part] = []
         for a in asks {
-            guard !Task.isCancelled else { return nil }
             let left = budget - (CACurrentMediaTime() - t0)
             let answer = left > 0.02 ? await Shell.answer(within: left) {
                 await session.links.request(profile: a.profile, "hostPicture", ["windowId": a.copy, "whole": true])
@@ -716,12 +701,12 @@ extension Shell {
             let ms = Int((CACurrentMediaTime() - t0) * 1000)
             guard let answer else {
                 Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover not taken within \(ms) ms\(asks.count > 1 ? " (window \(a.number), \(parts.count) of \(asks.count) taken)" : "")")
-                return nil
+                return
             }
             guard answer.error == nil, let data = answer.result?["data"] as? String, let image = Shell.pageImage(data) else {
                 let why = answer.error ?? (answer.result?["why"] as? String) ?? "none given"
                 Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover: none (\(why); window \(a.number), the copy's \(a.copy), \(ms) ms)")
-                return nil
+                return
             }
             parts.append(MarginWindows.CoverPage.Part(window: a.number, image: image, frame: a.frame))
         }
@@ -731,16 +716,15 @@ extension Shell {
               zip(now.windows, seen.windows).allSatisfy({ $0.number == $1.number && $0.frame == $1.frame }),
               asks.allSatisfy({ a in hostOf(a.number).map { h in a.item.map { session.open[$0]?.host == h.id } ?? true } == true }) else {
             Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover dropped: what it shows changed meanwhile")
-            return nil
+            return
         }
         // (Drawn back to front as the window server has them, the screen as it is: a cut pane's window, wider than its
         // pane and tucked under the pane beside it (docs/PEEK-SPLIT.md §4b), drawn in the layout's order lay over that
         // pane in the cover's picture, then jumped back under it as the cover let go (a split grown, 2026-12-20).)
-        if resize { return MarginWindows.CoverPage(shell: shell, parts: parts, at: Date()) }
         parts = MarginWindows.CoverPage.backToFront(parts, front: MarginWindowController.serverOrder())
+        windows.coverPage = MarginWindows.CoverPage(shell: shell, parts: parts, at: Date())
         let sizes = parts.map { "\($0.image.width)×\($0.image.height)" }.joined(separator: ", ")
         Diagnostics.note("Margin's window \(id): \(parts.count > 1 ? "its \(parts.count) panes' pictures" : "its page's picture") for the screen's cover taken in \(ms) ms (\(sizes))")
-        return MarginWindows.CoverPage(shell: shell, parts: parts, at: Date())
     }
 
     // `work`'s answer, or nil once `seconds` have passed first (the work goes on, its answer then dropped).

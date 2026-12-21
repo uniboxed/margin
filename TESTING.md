@@ -7,12 +7,15 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 - [ ] Restore one Safari pane above three, with the page toolbar off. Check the gap between rows stays at the theme's
   divider width as each pane appears. Only the new panes should show loaders. Watch for any glimpse of the Desktop.
 - [ ] Drag the horizontal divider slowly, reverse quickly, then release at a different height. Repeat with a column
-  divider and the sidebar. Check the gap, corners, and a narrow pane beside a wider one. Text should keep its scale.
-  On release, all pages should reflow together. Click and scroll in every pane, including the focused one.
+  divider and the sidebar. Check the gap, corners, and a narrow pane beside a wider one. Use a responsive page
+  and a playing video or a clock in different panes. Before releasing the pointer, check that the text rewraps,
+  the video or clock keeps moving, and the panes reach the pointer when it pauses. Check for a flash of another
+  pane or a gap when reversing. On release, click and scroll in every pane, including the focused one.
 - [ ] Try a very short drag, immediate second drag, and a drag back to the starting size. Switch tabs and full-screen
-  Spaces. Check for any lingering picture or clicks going to the previous layout. Try a playing video on release.
-- [ ] Repeat with a native app beside Safari and with the page toolbar on. Check live resizing where Margin cannot
-  draw every pane. Open Print and Save, then cancel each. Check the sheet and the rest of the split stay usable.
+  Spaces. Check for any lagging pane or clicks going to the previous layout. Confirm that resize diagnostics
+  report live window placements and no page pictures requested by the gesture.
+- [ ] Repeat with a native app beside Safari and with the page toolbar on. Check live resizing and release. Open
+  Print and Save, then cancel each. Check the sheet and the rest of the split stay usable.
 - [ ] If Mission Control already shows an empty Space after a window closed, reopen Margin. Once a page appears,
   background cleanup must never switch away from it. An empty Space may remain if Margin cannot cover the transition.
 

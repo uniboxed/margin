@@ -1574,6 +1574,7 @@ final class FakeHostWorld: HostSystem {
     var maxTileConfig: [UInt64: Int] = [:]
     var moveRefused = false // the bridge's tile move is sent and nothing moves
     var groupSync: [Int?] = []
+    var onCompanion: (() -> Void)?
     var relaid = 0 // layouts laid out again by a tile change
     var placeholders: Set<UInt64> = [] // tiles left with no window by an app that was killed
     // A tiled window out of full screen leaves its tile in that Space, empty, until its app quits (the real Mac,
@@ -2020,6 +2021,7 @@ func hostTests() {
             w.tileWindow[t] = n
             if let last = w.tiles[s]?.last, let doc = w.tileWindow[last] { w.wins[doc]?.tiled = true }
             w.relayFirstTwo(s)
+            w.onCompanion?()
             return .init(number: n, close: {
                 func retire(_ w: FakeHostWorld) {
                     w.tiles[s]?.removeAll { $0 == t || w.emptyTiles[$0] != nil }
