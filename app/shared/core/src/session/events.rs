@@ -20,7 +20,8 @@ use crate::page::Pace;
 
 /// The engine's events the session acts on, by the names the platform gives them; the others (opened, shown, failed,
 /// promoted…) are the engine's own business.
-pub const KINDS: &[&str] = &["unshown", "revealed", "quitByUser", "windowClosed", "closed", "broughtForward"];
+pub const KINDS: &[&str] =
+    &["unshown", "revealed", "quitByUser", "windowClosed", "closed", "broughtForward", "dissolved"];
 
 impl Core {
     /// An event of the hosting engine's about `host` (its id).
@@ -49,6 +50,10 @@ impl Core {
             // The person's own open of an app it hosts, its window parked (host/gone.rs `to_margin`): Margin in front,
             // showing its item (outside.rs).
             "broughtForward" => return self.bring_forward(host),
+            // Shown, taken apart from the single Space by macOS into a full-screen Space of its own (the Mac's
+            // HostEngine `dissolvedTo`): the item its hosting window shows, shown again, so its windows are taken back in
+            // at once rather than at the next switch back.
+            "dissolved" => return self.shown_again(host),
             _ => return,
         }
         self.ports.changed();
@@ -166,6 +171,27 @@ impl Core {
         self.note(format!("Margin's window {w} back in full screen: {item} hosted again"));
         self.set_requested(w, Some(&item));
         self.ports.changed();
+        let Some(c) = self.rc() else { return };
+        self.exec.enqueue(async move {
+            if c.overtaken(&item, Some(w)) {
+                return;
+            }
+            let target = c.target_of(&item);
+            c.show(&item, None, target, Some(w)).await;
+            c.settle_hosting();
+        });
+    }
+
+    /// The item shown in the hosting window shown again (an engine's `dissolved` about `host`, a host of an open item),
+    /// as Margin's window back in full screen shows it (`page_area_back`). Nothing when that window shows nothing or
+    /// another item has been picked since.
+    pub(crate) fn shown_again(&self, host: &str) {
+        let Some(w) = self.hosting() else { return };
+        let Some(item) = self.shown_in(w) else { return };
+        if !self.read(|s| s.open.values().any(|o| o.host == host)) {
+            return;
+        }
+        self.note(format!("Margin's window {w}: {host} taken apart from its Space by macOS: {item} shown again"));
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
             if c.overtaken(&item, Some(w)) {

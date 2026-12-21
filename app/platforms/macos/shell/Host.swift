@@ -185,6 +185,7 @@ nonisolated enum HostEvent: Equatable, Sendable {
     case closed(HostID)
     case releasedSafariWindow(String?, SafariRole, Int) // leave the document in Safari and forget only its binding
     case unshown(HostID) // the one shown parked with nothing in its place (Margin's window left full screen, its window strayed)
+    case dissolved(HostID) // shown, taken apart from the single Space by macOS into a full-screen Space of its own: shown again to take it back in
 }
 
 nonisolated enum HostPolicy: Equatable, Sendable { case regular, accessory, prohibited }

@@ -336,6 +336,10 @@ final class HostEngine {
         // Out of the single Space by macOS's doing, not Margin's (`forgetDeparted`): the Desktop its window was
         // returned to. From there, and only there, it may enter full screen again at its next show.
         var departedTo: UInt64?
+        // Taken apart from the single Space by macOS into a full-screen Space of its own (`forgetDeparted`): that Space.
+        // From there it's taken back into the group at its next placing, as a pane born in its own Space is (`tryDirect`),
+        // main first and alone (`applyLayout`).
+        var dissolvedTo: UInt64?
         // Its window read as another process's while it returned from the single Space: Margin's quit never asks
         // its app to quit (decisions/2026-12-16-signed-single-space.md: a failed identity check is never overridden).
         var foreignOwnerRead = false
@@ -898,6 +902,18 @@ final class HostEngine {
             kept = true
             loadingKept = true
             _ = await openNow(main)
+        }
+        // (A split's main macOS took apart from the group into a full-screen Space of its own (`dissolvedTo`): taken back
+        // in alone first, at its pane's rect, as a split's main not open yet is, the panes then taken back in from their
+        // own Spaces within the layout (`tryDirect`'s `rejoining`). Within the layout, main would go to window mode.)
+        if groupOperations != nil, extras.contains(where: { $0.role == .pane }) {
+            forgetDeparted()
+            if let m = hosts[main.id], m.dissolvedTo != nil, m.direct == nil, m.phase == .shown, m.role == .main {
+                Diagnostics.note("host: \(main.id): a split's main taken apart from the group: taken back in alone first, the split laid out around it after")
+                kept = true
+                loadingKept = true
+                _ = await place(m)
+            }
         }
         // (The strip just changed: this layout's rects were its page's before it, its page's new ones said after this
         // layout. Its top row moved as its page moves it, so it's placed where it'll be from the start.)
@@ -1906,7 +1922,9 @@ final class HostEngine {
             return
         }
         pollHeldSince = nil
-        forgetDeparted()
+        // (Members macOS took apart into Spaces of their own, one shown: its item shown again at once, its windows taken
+        // back in there (`dissolvedTo`), never left until the next switch back.)
+        if let id = forgetDeparted().first { emit(.dissolved(id)) }
         // (A drag of the sidebar's edge never said over, no page area of it for `liveForget`: over.)
         if core.liveForgotten(now: sys.now(), forget: liveForget) { Diagnostics.note("host: live resize: no page area of the drag for \(Int(liveForget)) s and never said over: over"); dragging(false) }
         countWoken()
@@ -3308,6 +3326,7 @@ final class HostEngine {
         host.directHome = nil
         host.directAttempt = .ready
         host.departedTo = nil
+        host.dissolvedTo = nil
         // (Hosted in window mode, its process placed: never asked into full screen; its failures forgotten.)
         _ = core.adopted(host.handle, canFullScreen: false, fullScreen: false)
         host.window = n
@@ -5627,14 +5646,25 @@ final class HostEngine {
         if let id = shown, let host = mine.first(where: { $0.id == id }) { return host }
         return mine.first
     }
-    private func forgetDeparted() {
+    // (The visible ones found taken apart into Spaces of their own, `dissolvedTo`: the poll's word to its session.)
+    @discardableResult private func forgetDeparted() -> [HostID] {
         settleGroup()
+        var dissolved: [HostID] = []
         for host in Array(hosts.values) {
             guard let d = host.direct, !leaving.contains(host.id), let group = groups[d.space],
                   group.members[d.tile] != nil, host.window == d.document else { continue }
             let out = sys.tiles(of: d.space).map { !$0.contains(d.tile) } ?? (sys.spaceExists(d.space) == false)
             guard out, ownsWindow(host), let places = sys.spaces(window: d.document), places.count == 1,
-                  let desktop = places.first, sys.spaceType(desktop) == ManagedSpace.desktopType else { continue }
+                  let desktop = places.first else { continue }
+            // (Or alone in a full-screen Space of its own, its tile there holding its window: macOS took the group apart,
+            // every member into a Space of its own at once (a divider's drag with a tile left of the page area, the real
+            // Mac 2026-12-20 18:09-18:26). Kept a member, each placing's return was refused ("member intact false") and
+            // each show brought those Spaces forward: taken back in from there instead, `dissolvedTo`.)
+            let own = sys.spaceType(desktop) != ManagedSpace.desktopType
+            if own {
+                guard guestSpace(host, places) == desktop, let tiles = sys.tiles(of: desktop), tiles.count == 1,
+                      let tile = tiles.first, sys.tileWindow(tile) == d.document else { continue }
+            }
             if sys.spaceExists(d.space) == false {
                 // (Its Space gone: nothing of the group's left to fit or restore.)
                 group.remove(d.tile)
@@ -5645,10 +5675,15 @@ final class HostEngine {
             } else {
                 finishRemoval(host, d, group)
             }
-            host.directHome = nil
-            if host.launchedByMargin, host.borrowed == nil { host.departedTo = desktop }
-            Diagnostics.note("host: \(host.id) left the single Space on its own (tile \(d.tile) \(sys.spaceExists(d.space) == false ? "gone with Space \(d.space)" : "no longer in Space \(d.space)"), its window on Desktop \(desktop)): no longer a member")
+            // (Its own full-screen Space its home now: left for window mode from there if it isn't taken back in.)
+            host.directHome = own ? desktop : nil
+            if host.launchedByMargin, host.borrowed == nil {
+                if own { host.dissolvedTo = desktop } else { host.departedTo = desktop }
+            }
+            if own, host.dissolvedTo != nil, isVisible(host.id) { dissolved.append(host.id) }
+            Diagnostics.note("host: \(host.id) left the single Space on its own (tile \(d.tile) \(sys.spaceExists(d.space) == false ? "gone with Space \(d.space)" : "no longer in Space \(d.space)"), its window \(own ? "alone in a full-screen Space of its own \(desktop)" : "on Desktop \(desktop)")): no longer a member\(host.dissolvedTo != nil ? ", taken back in from there at its next placing" : "")")
         }
+        return dissolved
     }
 
     // A question's state as Accessibility reads it. One unread state is no answer (Accessibility can miss a read while
@@ -6503,10 +6538,14 @@ final class HostEngine {
         // (Another host of the same process only for a window a copy made, beside the others its copy made: a browser's
         // main and its panes, each a window of its own; the lab's two windows of one app, side by side as tiles.)
         func sharesProcess() -> Bool {
-            hosts.values.contains { $0 !== host && $0.pid == host.pid && (!pane || host.safariWindow == nil || $0.safariWindow == nil) }
+            let copyMade = pane || (host.dissolvedTo != nil && host.role == .main)
+            return hosts.values.contains { $0 !== host && $0.pid == host.pid && (!copyMade || host.safariWindow == nil || $0.safariWindow == nil) }
         }
+        // (Main taken apart from the group into a Space of its own (`dissolvedTo`) is taken back in at its pane's rect,
+        // alone, before its split is laid out around it: `applyLayout`.)
+        let rejoinAlone = !applyingLayout && host.dissolvedTo != nil && host.role == .main
         guard eligibleForGroup(), host.outsideOpens == 0,
-              pane || (!applyingLayout && host.rect == nil), !liveOn, !sys.screenAway(),
+              pane || (!applyingLayout && host.rect == nil) || rejoinAlone, !liveOn, !sys.screenAway(),
               !sharesProcess(),
               FullScreenGroup.Plan(fitted(host), guests: list.count, split: splitPage(host)) != nil else { return .ordinary }
         let guest = presentationGuest(host, launch: launch)
@@ -6899,8 +6938,12 @@ final class HostEngine {
         // screen in a Space of its own (decisions/2026-12-19-card-window-route27.md), so the pane arrives a one-tile Space
         // already, the very place a full-screen ask would have put it: taken into the group from there, as any tile
         // asked in is. Its Space's one tile, its window and its owner are checked below as for any entry.)
-        let paneBorn = restored != nil && pane && isSafari(host) && host.safariWindow != nil &&
-            host.launchedByMargin && host.borrowed == nil && !host.taken && !retry
+        // (Or a member macOS took apart from the group into a Space of its own (`dissolvedTo`, still that one), main or a
+        // pane: in a full-screen Space of its own alone, as a pane born there is, so taken back in from there the same way.)
+        let rejoining = restored != nil && restored == host.dissolvedTo && (pane || host.role == .main) &&
+            host.launchedByMargin && host.borrowed == nil && !retry
+        let paneBorn = (restored != nil && pane && isSafari(host) && host.safariWindow != nil &&
+            host.launchedByMargin && host.borrowed == nil && !host.taken && !retry) || rejoining
         // (One not taken in from there is still a window in a full-screen Space of its own: window mode's exit from it
         // (`leaveOwnSpace`), the way a pane was shown before panes were tiles, never a failed pane.)
         func paneOut() -> DirectResult {
@@ -7095,7 +7138,7 @@ final class HostEngine {
             guard restored == nil, host.directHome == src, host.original != nil,
                   await accountedWindows(host.pid, known: [document]), wanted(), source() == src else { return .failed }
         }
-        guard eligibleForGroup(), pane || (!applyingLayout && host.rect == nil),
+        guard eligibleForGroup(), pane || (!applyingLayout && host.rect == nil) || rejoinAlone,
               host.outsideOpens == 0, !liveOn, !sys.screenAway(),
               !sharesProcess(),
               restored == nil || restoring || paneBorn, sys.reserved(space: src)?.isZero == true else {
@@ -7133,6 +7176,7 @@ final class HostEngine {
         host.unseen = false
         host.guestFullScreen = nil
         host.departedTo = nil
+        host.dissolvedTo = nil
         host.foreignOwnerRead = false
         host.originalSpace = host.originalSpace ?? sys.desktop(onDisplayOf: space)
         if host.launchedByMargin, assignments[host.pid] == nil, let date = launch.launchedAt, let desktop = host.originalSpace {
@@ -7460,6 +7504,7 @@ final class HostEngine {
         case .ordinary:
             host.mode = .window
             host.departedTo = nil
+            host.dissolvedTo = nil
         }
         // (Each way out below said: a card's window mode failing gave no reason, the real Mac 2026-12-18 23:43.)
         func declined(_ why: String) -> Bool { Diagnostics.note("host: \(host.id): window mode placement declined: \(why)"); return false }

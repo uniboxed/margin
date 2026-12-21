@@ -1686,6 +1686,24 @@ final class FakeHostWorld: HostSystem {
         noteListing()
         return true
     }
+    // macOS taking a member out of another app's full-screen Space on its own, into a full-screen Space of its own, its
+    // tile with it (the real Mac 2026-12-20: a divider's drag with a tile left of the page area, every member so at once).
+    func dissolve(_ window: Int) {
+        guard let tile = tileWindow.first(where: { $0.value == window })?.key, let pid = wins[window]?.pid,
+              let from = tiles.first(where: { $0.value.contains(tile) })?.key else { return }
+        tiles[from] = tiles[from]?.filter { $0 != tile }
+        let space = nextId
+        nextId += 1
+        tiles[space] = [tile]
+        owner[space] = pid
+        wins[window]?.spaces = [space]
+        wins[window]?.tiled = false
+        wins[window]?.member = false
+        wins[window]?.memberFrame = nil
+        wins[window]?.priv = nil
+        relayFirstTwo(from)
+        noteListing()
+    }
     // An app killed (SIGKILL): its windows go, its tiles in another app's Space stay as placeholders (a window number of
     // their own, none of the app's), its own Spaces go.
     func killApp(_ pid: pid_t) {

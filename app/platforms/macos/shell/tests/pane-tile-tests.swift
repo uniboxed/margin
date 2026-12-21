@@ -456,6 +456,52 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
     }
+
+    // ---- macOS taking the group apart (decisions/2026-12-20-split-drag-keeps-its-tiles.md): every member into a
+    // full-screen Space of its own at once (the real Mac 2026-12-20, a divider's drag). Kept members, every placing's
+    // return was refused and each show brought those Spaces forward. The poll ends each membership where it stands and
+    // asks its item shown again; that show takes main back in alone first, then each pane from its own Space: the same
+    // windows, tiles at their panes again, no window mode, nothing new asked of the copy. ----
+    do {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        e.requestRoleWindow = { p, _ in copy.request(p) }
+        var events: [HostEvent] = []
+        e.onEvent = { events.append($0) }
+        let all = [main, pane1, pane2]
+        func lay() -> [HostID: HostResult] {
+            hostRun { await e.setLayout(main: main, mainRect: r0, extras: [HostExtra(target: pane1, role: .pane, rect: r1), HostExtra(target: pane2, role: .pane, rect: r2)],
+                                        focused: pane1.id, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        }
+        let first = lay()
+        let windows = all.map { e.hosts[$0.id]?.window ?? 0 }
+        let asked = copy.asked.count
+        check("taken apart: the split's fixture, three tiles",
+              all.allSatisfy { shown(first, $0.id) && e.hosts[$0.id]?.direct != nil } && w.tiles[space]?.count == 4, "\(first)")
+        for n in windows { w.dissolve(n) }
+        let (lines, done) = listen()
+        events = []
+        e.poll()
+        let said = events.filter { if case .dissolved = $0 { return true }; return false }
+        check("taken apart: the poll ends each membership where it stands and asks its item shown again, once",
+              all.allSatisfy { e.hosts[$0.id]?.direct == nil && e.hosts[$0.id]?.dissolvedTo != nil } && said.count == 1
+              && w.tiles[space] == [FakeHostWorld.marginTile],
+              "\(all.map { String(describing: e.hosts[$0.id]?.direct?.tile) }) \(said) tiles \(w.tiles[space] ?? [])")
+        let again = lay()
+        done()
+        check("taken apart: shown again, main taken back in alone first, then each pane from its own Space: the same windows, tiles at their panes",
+              all.allSatisfy { shown(again, $0.id) && e.hosts[$0.id]?.direct != nil && e.hosts[$0.id]?.mode != .window && e.hosts[$0.id]?.dissolvedTo == nil }
+              && all.map { e.hosts[$0.id]?.window ?? 0 } == windows && copy.asked.count == asked
+              && near(w, e, main.id, r0) && near(w, e, pane1.id, r1) && near(w, e, pane2.id, r2) && w.tiles[space]?.count == 4
+              && lines.all.contains { $0.contains("taken back in alone first") }
+              && lines.all.filter { $0.contains("left the single Space on its own") && $0.contains("of its own") }.count == 3,
+              "\(again) \(at(w, e, main.id)) \(at(w, e, pane1.id)) \(at(w, e, pane2.id)) tiles \(w.tiles[space] ?? []) modes \(all.map { String(describing: e.hosts[$0.id]?.mode) }) \(lines.all.filter { $0.contains("host:") }.suffix(14))")
+        check("taken apart: no tile laid out below its window's minimum on the way back", w.laidTooSmall.isEmpty, "\(w.laidTooSmall)")
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
 }
 
 // What a test's SafariBare repair was asked (HostEngine's `safariBareRepair`, called off the engine's queue): the

@@ -1,4 +1,4 @@
-# A cut tile hangs right, so a divider's drag never takes the split apart (`feat/arcadia-library`, 2026-12-20)
+# A cut tile hangs right, so a divider's drag never takes the split apart; taken apart anyway, Margin takes it back (`feat/arcadia-library`, 2026-12-20)
 
 Follows `decisions/2026-12-20-split-sheets-switch-back-and-drag.md`, whose "Not done" listed it.
 
@@ -58,7 +58,49 @@ layout at rest, but not while it's re-laid every tick.
   - Nothing left Margin's Space. No poll found a window elsewhere, no tile strayed.
   - A column's drag: a tick every 16.7 ms, followed in a median 12.5-15.9 ms.
 
+## If macOS takes the group apart anyway, Margin takes it back
+
+**Before.** When every member was moved into a full-screen Space of its own, Margin was stuck:
+- Each window stayed a member. `forgetDeparted` ended a membership only for a window macOS returned to a Desktop.
+- Every placing first tried to return the member (`place` → `returnDirect` → `leaveGroup`). That was refused
+  ("member intact false"), so nothing moved.
+- Each show brought those Spaces forward instead of Margin's, until Margin was quit.
+
+**Decided.**
+- **The membership ends where it stands** (`forgetDeparted`). This covers a member whose tile left the group's Space
+  and whose window is alone in a full-screen Space of its own: its app's, one tile, holding that window. That Space
+  becomes its `directHome`, and `dissolvedTo` for one Margin made. Anything less certain stays a member, as before.
+- **The poll asks for a show** (`HostEvent.dissolved` → the session's `dissolved` → `shown_again`). If one of those
+  hosts is visible, the item its hosting window shows is shown again at once, as Margin's window back in full screen
+  does. Margin doesn't wait for the next switch back.
+- **Main first.** The show takes a split's main back in alone first (`applyLayout`), at its pane's rect, outside the
+  layout, as a split whose main isn't open yet is. Inside a layout, main would go to window mode.
+- **Then each pane, from its own Space,** within the layout, the way a pane born in its own Space is taken in
+  (`tryDirect`'s `rejoining`, folded into `paneBorn`). They are the same windows: nothing is asked of the copy, and no
+  tab is reloaded.
+- **The fallback.** One not taken back in leaves its own Space for window mode (`leaveOwnSpace`, its `directHome`),
+  never stuck.
+
+**Checks.**
+- **Swift** (pane-tile-tests, "taken apart"): three tiles moved into Spaces of their own (the stand-in's `dissolve`).
+  The poll ends each membership and asks for one show. That show brings all three back as tiles at their panes:
+  - the same windows, main taken in alone first;
+  - nothing asked of the copy, no window mode;
+  - no tile laid below its minimum.
+- **margin-core** (events_tests): `dissolved` shows the hosting window's item again. Nothing happens for a host with no
+  open item, or when nothing is shown.
+- **The real Mac, 19:03.** A build with the old left-hanging rule, to cause the breakup on purpose. The first bottom
+  pane was dragged to 306 pt, and macOS moved all four windows into Spaces of their own at 19:03:27.0.
+  - The poll found all four within 10 ms and asked for the show.
+  - Main was back as a tile at 19:03:32.4, then each pane about 2 s apart.
+  - All four were back in Margin's Space at their panes by 19:03:38.8, the split laid out as before.
+  - The build was then put back to this one.
+
 ## Not done
+
+- The way back takes about 12 s: main's admission from its own Space 4.7 s, each pane about 2 s. Each is the group's
+  admission from a Space of its own, as a pane born there is. It's a fallback; the rule above stops the breakup it was
+  seen for.
 
 - A row's divider drag is still slower: all four tiles move, each laid out after the one before (the group takes one
   tile at a time). Followed in a median 52-54 ms against a column's 13 ms. That's inherent to laying out one tile at a

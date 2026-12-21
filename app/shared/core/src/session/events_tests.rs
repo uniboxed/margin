@@ -302,6 +302,40 @@ fn a_hosting_window_that_loses_its_page_area_parks_and_hosts_its_item_again_once
     assert!(pump(&s, &world, again, &mut usual).is_empty());
 }
 
+/// A shown host taken apart from Margin's Space by macOS (the Mac's HostEngine `dissolvedTo`, a divider's drag, the real
+/// Mac 2026-12-20): the item its hosting window shows, shown again at once, so its windows are taken back in. Nothing
+/// for a host of no open item, or with nothing shown.
+#[test]
+fn a_host_taken_apart_from_margins_space_has_its_item_shown_again() {
+    let (s, world, lib) = session();
+    super::requests_tests::item(
+        &lib,
+        "a",
+        json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" }, "title": "X" }),
+    );
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "shown": { "put": [[1, "a"]] }, "open": { "put": [["a", "app:com.x", null]] } }),
+    );
+    acts(&world);
+    // A host no open item has: nothing.
+    let stray = s.input(&json!({ "type": "hostEvent", "kind": "dissolved", "host": "app:com.y" }));
+    assert!(pump(&s, &world, stray, &mut usual).is_empty());
+    // Its own: shown again, in the queue; its item still shown.
+    let out = s.input(&json!({ "type": "hostEvent", "kind": "dissolved", "host": "app:com.x" }));
+    let seen = pump(&s, &world, out, &mut usual);
+    assert!(kinds(&seen).iter().any(|k| k == "engine open" || k == "engine show"), "{:?}", kinds(&seen));
+    assert!(
+        s.done().iter().any(|l| l == "Margin's window 1: app:com.x taken apart from its Space by macOS: a shown again")
+    );
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a"));
+    // Nothing shown in the hosting window: nothing.
+    set(&s, json!({ "shown": { "del": [1] } }));
+    acts(&world);
+    let none = s.input(&json!({ "type": "hostEvent", "kind": "dissolved", "host": "app:com.x" }));
+    assert!(pump(&s, &world, none, &mut usual).is_empty());
+}
+
 #[test]
 fn a_first_run_with_no_space_makes_personal_and_the_first_page_drawn_opens_its_editor_once() {
     let (s, world, lib) = session();

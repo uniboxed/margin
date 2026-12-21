@@ -1856,6 +1856,7 @@ final class HostedSession {
         let (kind, id): (String, HostID)
         switch event {
         case .unshown(let h): (kind, id) = ("unshown", h)
+        case .dissolved(let h): (kind, id) = ("dissolved", h)
         case .revealed(let h): (kind, id) = ("revealed", h)
         case .quitByUser(let h): (kind, id) = ("quitByUser", h)
         case .windowClosed(let h): (kind, id) = ("windowClosed", h)
