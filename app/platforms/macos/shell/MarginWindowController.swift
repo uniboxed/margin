@@ -204,6 +204,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var desktopSurface: WindowAppSurface?
     private(set) var desktopReturned = false
     private var returnView: WindowAppReturnView?
+    private var desktopLocation: (() -> HostEngine.DesktopLocation)?
     var panel: MarginPanel { desktopReturned ? homePanel : desktopSurface?.panel ?? homePanel }
 
     // Transfer the live WebKit view, including its first responder and hit regions.
@@ -233,22 +234,40 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
     }
 
+    // Both Spaces can remain composited after selecting the Desktop. The
+    // original full-screen pair normally sits one level above apps. Keep the
+    // standby view painted, below the guest and out of the mouse path until
+    // the full-screen Space is actually selected again.
+    private var returnLevel: NSWindow.Level?
+    private func restoreReturnLevel() {
+        guard let level = returnLevel else { return }
+        returnLevel = nil
+        window.level = level
+        homePanel.level = level
+    }
+
     private func prepareReturn() {
         guard let view = returnView else { return }
         let standby = NSView(frame: CGRect(origin: .zero, size: homePanel.frame.size))
         homePanel.contentView = standby
-        homePanel.ignoresMouseEvents = false
+        homePanel.ignoresMouseEvents = true
+        returnLevel = window.level
+        let below = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
+        window.level = below
+        homePanel.level = below
         standby.addSubview(view)
         layOutReturn()
     }
 
-    func presentDesktopPage(_ p: HostEngine.DesktopPage, resume: @escaping (UUID) async -> Bool) -> Bool {
+    func presentDesktopPage(_ p: HostEngine.DesktopPage, location: @escaping () -> HostEngine.DesktopLocation,
+                            resume: @escaping (UUID) async -> Bool) -> Bool {
         guard !isClosed, desktopSurface == nil, homePanel.contentView != nil,
               window.windowNumber == p.shell, isFullScreen else { return false }
         let surface = WindowAppSurface(documents: p.windows, frame: interfaceFrame, harness: options.harness)
         let view = WindowAppReturnView()
         view.configure(p, resume: resume)
         returnView = view
+        desktopLocation = location
         desktopSurface = surface
         transferContent(from: homePanel, to: surface.panel)
         prepareReturn()
@@ -259,9 +278,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard !isClosed, let surface = desktopSurface, let view = returnView else { return false }
         guard !desktopReturned else { return true }
         guard !pageLent else { return true }
-        surface.frontChanged(nil)
+        surface.suspend()
         view.removeFromSuperview()
         desktopReturned = true
+        restoreReturnLevel()
         transferContent(from: surface.panel, to: homePanel)
         // The sidebar can have been detached while both Spaces were hidden.
         // Restore it before using it as the sibling for the opaque fill.
@@ -272,24 +292,46 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return true
     }
 
+    // AppKit can carry a floating panel back to the full-screen Space on
+    // a swipe, leaving its backing on the Desktop. A hidden panel's Space
+    // cannot be an admission condition for returning to the actual app.
+    @discardableResult func remountDesktopPage() -> Bool {
+        guard !isClosed, let old = desktopSurface, desktopLocation?() == .guest else { return false }
+        let source = panel
+        let next = WindowAppSurface(documents: old.documents, frame: interfaceFrame, harness: options.harness)
+        next.panel.backgroundColor = .clear
+        guard options.harness || next.show() else { next.close(); return false }
+        let fromHome = desktopReturned
+        if fromHome { returnView?.removeFromSuperview() }
+        desktopReturned = false
+        desktopSurface = next
+        transferContent(from: source, to: next.panel)
+        if pageOut { pageIn("resuming a windowed page") }
+        if fromHome { prepareReturn() }
+        old.close()
+        updateHole()
+        pointerAgain()
+        Diagnostics.note("Margin's window \(id): restored Desktop panels \(next.panel.windowNumber), \(next.backing.windowNumber)")
+        return true
+    }
+
     func followDesktop(_ pid: pid_t?) {
         guard let surface = desktopSurface else { return }
-        if desktopReturned, let pid, surface.documents.values.contains(pid), surface.panel.isOnActiveSpace {
-            returnView?.removeFromSuperview()
-            desktopReturned = false
-            transferContent(from: homePanel, to: surface.panel)
-            if pageOut { pageIn("resuming a windowed page") }
-            prepareReturn()
-            updateHole()
-            pointerAgain()
+        switch desktopLocation?() {
+        case .home:
+            returnDesktopPage()
+        case .guest:
+            if !desktopReturned { surface.frontChanged(pid) }
+            else if let pid, surface.documents.values.contains(pid) { remountDesktopPage() }
+        case .away, .none:
+            surface.frontChanged(nil)
         }
-        if !desktopReturned { surface.frontChanged(pid) }
     }
 
     func updateDesktopPage(_ p: HostEngine.DesktopPage, resume: @escaping (UUID) async -> Bool) -> Bool {
         guard let surface = desktopSurface, surface.update(p.windows, deferred: desktopReturned) else { return false }
         returnView?.configure(p, resume: resume)
-        if desktopReturned { followDesktop(NSWorkspace.shared.frontmostApplication?.processIdentifier) }
+        if desktopReturned, desktopLocation?() == .guest { return remountDesktopPage() }
         return true
     }
 
@@ -309,6 +351,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard let surface = desktopSurface else { return }
         returnView?.removeFromSuperview()
         returnView = nil
+        desktopLocation = nil
+        restoreReturnLevel()
         desktopSurface = nil
         if !desktopReturned { transferContent(from: surface.panel, to: homePanel) }
         desktopReturned = false
@@ -2670,8 +2714,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func appBecameActive() { tryFullScreen("Margin active") }
     func spaceChanged() {
         restoreSplitInterface()
-        if desktopSurface != nil, window.isOnActiveSpace { returnDesktopPage() }
-        else { followDesktop(NSWorkspace.shared.frontmostApplication?.processIdentifier) }
+        followDesktop(NSWorkspace.shared.frontmostApplication?.processIdentifier)
         // (Its page out and its Space the current one: back in at once, then out again later only if it stays hidden.)
         if pageOut, onCurrentSpace() { pageIn("its Space current"); visibilityChanged("its Space current") }
         core.spaceChanged(now: now())

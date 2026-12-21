@@ -28,7 +28,10 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 - [ ] Enter digits in Calculator, then swipe to Margin's full-screen Space. Confirm the selected row stays
   selected, the page is painted during the swipe and the sidebar works on arrival. Pause there and check
   for a second Space switch, stray title controls or an unexpected New Tab. Click **Resume Calculator**.
-  The same digits should be visible and the keypad should work. Repeat after 30 seconds on a third Space.
+  The same digits should be visible and the keypad should work. Repeat three times and after 30 seconds on
+  a third Space. Check the first open from a hosted full-screen app as well as a second open. A successful
+  resume must stay on the guest Desktop. Check both panels there, the same Calculator window number,
+  the keypad receiving clicks and the sidebar still responding. Watch for a return to **Try Again**.
 - [ ] Repeat with a web item and Calculator in a split. **Resume Split View** should bring back both original
   windows, their sizes and the focused pane. Swipe back again, choose a different row instead of resuming,
   then close the split and quit. Check for a leftover panel, stranded window or unexpected Space switch.

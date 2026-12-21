@@ -252,15 +252,21 @@ extension Shell {
         host.returnDesktopPage = { [weak self] p in
             self?.marginWindows?.controllers.first { $0.number == p.shell }?.returnDesktopPage() == true
         }
-        host.presentDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p, resume: resume) == true
+        host.presentDesktopPage = { [weak self, weak host] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p, location: { [weak host] in
+                host?.desktopLocation(p.token) ?? .away
+            }, resume: resume) == true
+        }
+        host.remountDesktopPage = { [weak self] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.remountDesktopPage() == true
         }
         host.updateDesktopPage = { [weak self] p in
             self?.marginWindows?.controllers.first { $0.number == p.shell }?.updateDesktopPage(p, resume: resume) == true
         }
-        host.desktopPageReady = { [weak self] p in
-            guard let c = self?.marginWindows?.controllers.first(where: { $0.number == p.shell }) else { return false }
-            return !c.desktopReturned && c.desktopSurface?.documents == p.windows && c.desktopSurface?.ready == true
+        host.desktopPageReady = { [weak self, weak host] p in
+            guard let c = self?.marginWindows?.controllers.first(where: { $0.number == p.shell }),
+                  !c.desktopReturned, let surface = c.desktopSurface, surface.documents == p.windows else { return false }
+            return host?.desktopPanelsHere(p, panel: surface.panel.windowNumber, backing: surface.backing.windowNumber) == true && surface.ready
         }
         host.dismissDesktopPage = { [weak self] p in
             self?.marginWindows?.controllers.first { $0.number == p.shell }?.dismissDesktopPage()

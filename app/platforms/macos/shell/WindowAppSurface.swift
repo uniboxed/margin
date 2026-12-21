@@ -133,9 +133,14 @@ final class WindowAppSurface {
         }
     }
 
-    func close() {
+    // Zero alpha still leaves a window in AppKit's ordering and hit tests.
+    func suspend() {
         panel.orderOut(nil)
         backing.orderOut(nil)
+    }
+
+    func close() {
+        suspend()
         panel.close()
         backing.close()
     }

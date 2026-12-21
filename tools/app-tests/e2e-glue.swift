@@ -890,9 +890,15 @@ func glueScenario() async {
   }
   if let calc = engine.hosts.values.first(where: { $0.window == calcWindow }) {
     let home = c.panel
+    let oldLevel = home.level
     let page = HostEngine.DesktopPage(shell: c.window.windowNumber, space: 100, desktop: 1, members: [.init(calc)])
     var resumed: UUID?
-    let mounted = c.presentDesktopPage(page) { token in resumed = token; return true }
+    var location = HostEngine.DesktopLocation.guest
+    let mounted = c.presentDesktopPage(page, location: { location }) { token in resumed = token; return true }
+    let initialPanel = c.panel
+    check("Calculator: the outgoing full-screen pair stays below the app and lets clicks pass",
+          home.level.rawValue < NSWindow.Level.normal.rawValue && c.window.level == home.level &&
+          home.ignoresMouseEvents && c.window.ignoresMouseEvents)
     let standby = home.contentView?.subviews.compactMap { $0 as? WindowAppReturnView }.first
     check("Calculator: the full-screen destination already contains a painted return view during a swipe",
           mounted && c.webView.window === c.panel && c.panel !== home && standby?.window === home &&
@@ -901,8 +907,10 @@ func glueScenario() async {
     c.visibilityChanged("both Spaces hidden")
     let detached = await until(2) { c.pageOut && c.webView.window == nil }
     c.visible = { true }
+    location = .home
     let arrived = c.returnDesktopPage()
-    check("Calculator: returning after the hidden timeout reattaches the same page", detached && !c.pageOut && c.webView.window === home)
+    check("Calculator: returning after the hidden timeout reattaches the same page at its original level",
+          detached && !c.pageOut && c.webView.window === home && home.level == oldLevel && c.window.level == oldLevel)
     let painted = await until(2) { windowAlpha(home, at: holePoints)?.allSatisfy { $0 == 255 } == true }
     check("Calculator: Margin paints over the former opening, including the centre and edges", painted)
     c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
@@ -912,6 +920,22 @@ func glueScenario() async {
           c.panel.contentView?.subviews.contains { $0 is NSVisualEffectView && !$0.isHidden } == false)
     standby?.performResume()
     let requested = await until(2) { resumed == page.token }
+    location = .away
+    c.followDesktop(calc.pid)
+    check("Calculator: a late activation on another Space cannot move the sidebar", c.panel === home && c.desktopReturned)
+    location = .guest
+    c.followDesktop(calc.pid)
+    check("Calculator: the sidebar and app resume on a fresh panel even if the original panel stayed behind",
+          !c.desktopReturned && c.panel !== initialPanel && c.panel !== home && c.webView.window === c.panel &&
+          c.hosted == calcWindow && c.desktopSurface?.documents == page.windows && initialPanel.contentView == nil)
+    let newPanel = c.panel
+    c.followDesktop(calc.pid)
+    check("Calculator: another activation reuses the new panel and leaves the original behind",
+          c.panel === newPanel && home.ignoresMouseEvents && home.level.rawValue < NSWindow.Level.normal.rawValue)
+    location = .home
+    c.followDesktop(nil)
+    check("Calculator: a second swipe restores the same sidebar and button", c.desktopReturned && c.panel === home &&
+          c.webView.window === home && standby?.window === home)
     c.dismissDesktopPage()
     let restored = await until(3) { c.refreshWindowControls(); return c.slot?.hits.contains { $0.contains(movedLight) } == true }
     check("Calculator: resume targets this page, dismiss restores the normal keyboard and title controls",

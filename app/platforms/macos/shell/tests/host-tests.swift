@@ -3781,6 +3781,54 @@ func hostTests() {
               expired == false && e.desktopPage == nil && dismissed == 1 && w.current == FakeHostWorld.marginSpace)
         hostRun { await e.quitAll() }
     }
+    for survives in [true, false] {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        w.fail.insert("assignNoOp")
+        let app = HostTarget.app("com.apple.calculator")
+        let home = FakeHostWorld.marginSpace, desk = FakeHostWorld.desktop
+        var mounts = 0, repairs = 0, firstAt = Double.infinity
+        e.presentDesktopPage = { _ in mounts += 1; firstAt = w.clock; return true }
+        e.updateDesktopPage = { _ in true }
+        e.returnDesktopPage = { _ in true }
+        e.dismissDesktopPage = { _ in }
+        e.remountDesktopPage = { p in
+            guard w.current == p.desktop, w.shows(p.document) else { return false }
+            repairs += 1
+            return true
+        }
+        e.desktopPageReady = { p in survives && repairs > 0 && w.shows(p.document) }
+        let result = open(e, app)
+        check("window mode: the verified utility bypasses the launcher and full-screen assignment waits",
+              firstAt < 1 && !w.assignments.contains { $0.1 == home } && mounts == 1 && repairs == 1,
+              "first \(firstAt), \(w.assignments), \(w.calls.suffix(18))")
+        if survives, let p = e.desktopPage {
+            let panel = w.nextWindow, backing = panel + 1
+            w.nextWindow += 2
+            w.wins[panel] = FakeHostWorld.Win(pid: 42, spaces: [home])
+            w.wins[backing] = FakeHostWorld.Win(pid: 42, spaces: [desk])
+            check("window mode: reject panels split between the shell and Calculator's Desktop",
+                  e.desktopLocation(p.token) == .guest && !e.desktopPanelsHere(p, panel: panel, backing: backing))
+            w.wins[panel]?.spaces = [desk]
+            check("window mode: a new pair on the selected Desktop can reveal the original launch",
+                  result == .shown(app.id, placed: true) && e.desktopPanelsHere(p, panel: panel, backing: backing) &&
+                  w.shows(p.document) && !w.frozen)
+            w.current = home
+            e.poll()
+            check("window mode: an inactive pair or expired token cannot pass as the live destination",
+                  e.desktopLocation(p.token) == .home && e.desktopLocation(UUID()) == .away &&
+                  !e.desktopPanelsHere(p, panel: panel, backing: backing))
+            repairs = 0
+            let resumed = hostRun { await e.resumeDesktopPage(p.token) }
+            check("window mode: a displaced panel during resume is replaced once without reopening the app",
+                  resumed == true && w.current == desk && e.desktopPage?.token == p.token && mounts == 1 && repairs == 1)
+        } else {
+            check("window mode: permanent panel failure bypasses the five-second chooser wait",
+                  !survives && e.desktopPage == nil && w.current == home && w.clock < 3 && !w.frozen,
+                  "\(String(describing: result)), clock \(w.clock), \(w.calls.suffix(12))")
+        }
+        hostRun { await e.quitAll() }
+    }
     for bundle in ["com.apple.calculator", "com.apple.mobilephone"] {
         let (w, e, _) = groupedTriple()
         w.autoOnScreen = true

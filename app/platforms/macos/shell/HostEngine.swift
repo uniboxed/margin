@@ -7673,6 +7673,23 @@ final class HostEngine {
             Dictionary(members.map { ($0.document, $0.pid) }, uniquingKeysWith: { first, _ in first })
         }
     }
+    // During a Space transition both sets of windows can report on-screen
+    // together. Only the selection on the shell's own display determines
+    // which one should host the sidebar.
+    enum DesktopLocation { case home, guest, away }
+    func desktopLocation(_ token: UUID) -> DesktopLocation {
+        guard let p = desktopPage, p.token == token, p.shell == marginWindow, p.space == marginSpace,
+              let current = sys.currentSpace(onDisplayOf: p.space) else { return .away }
+        if current == p.space { return .home }
+        return current == p.desktop ? .guest : .away
+    }
+
+    func desktopPanelsHere(_ p: DesktopPage, panel: Int, backing: Int) -> Bool {
+        desktopLocation(p.token) == .guest && sys.spaces(window: panel) == [p.desktop] &&
+            sys.spaces(window: backing) == [p.desktop]
+    }
+
+    var remountDesktopPage: ((DesktopPage) -> Bool)?
     var updateDesktopPage: ((DesktopPage) -> Bool)?
     var presentDesktopPage: ((DesktopPage) -> Bool)?
     var dismissDesktopPage: ((DesktopPage) -> Void)?
@@ -7715,10 +7732,18 @@ final class HostEngine {
                 _ = await sys.raiseDesktopWindow(focus)
             }
         }
-        let visible = await wait(options.memberWait, every: options.lookEvery) {
-            ready(p) && (self.sys.frontProcess() ?? self.sys.frontApp()) == host.pid
+        func visible() async -> Bool {
+            await wait(options.memberWait, every: options.lookEvery) {
+                ready(p) && (self.sys.frontProcess() ?? self.sys.frontApp()) == host.pid
+            }
         }
-        return visible && current()
+        if await visible() { return current() }
+        // A panel ordered while the Desktop was changing can land on the
+        // outgoing Space. Replace only our panels once, under the same cover.
+        guard current(), let remountDesktopPage, await controlledLaunch(host) != nil, current(),
+              remountDesktopPage(p) else { return false }
+        Diagnostics.note("host: \(host.id): rechecking the interface on Desktop \(p.desktop)")
+        return await visible() && current()
     }
 
     private func canResume(_ p: DesktopPage, selected: HostID, on current: UInt64, since started: Double) -> Bool {
@@ -7758,8 +7783,10 @@ final class HostEngine {
             if valid(p.desktop), await self.sys.focusLaunch(focus), valid(p.desktop), update(p),
                await self.confirmDesktopPage(p, host: host, focus: focus, ready: ready, valid: { valid(p.desktop) }) {
                 self.announceHosted()
+                Diagnostics.note("host: resumed \(p.members.count) window(s) on Desktop \(p.desktop)")
                 return true
             }
+            Diagnostics.note("host: resume not confirmed on Desktop \(p.desktop), front \(self.sys.frontProcess() ?? 0)")
             if valid(p.desktop), await self.selectForWindow(p.space, from: p.desktop, desktop: p.desktop, since: started) {
                 _ = self.returnDesktopPage?(p)
             }
@@ -8037,7 +8064,26 @@ final class HostEngine {
             guard await showProcess(pid) else { return false }
         }
         await restoreParked(host)
-        if groupOperations != nil, case .app = host.target, host.launchedByMargin, host.borrowed == nil,
+        // A fixed utility already identified through AX on the right Desktop
+        // has a usable window. Avoid waiting for a speculative replacement,
+        // assigning it to an unsupported full-screen Space and waiting again.
+        // Leave ambiguous launches and known restoring apps on the chooser path.
+        var utilityDesktop: UInt64?
+        if host.fixedLauncher, host.freshLaunch, !host.unseen, !host.taken, !host.everShown,
+           host.launchedByMargin, host.borrowed == nil, host.role == .main, host.rect == nil,
+           !applyingLayout, !liveOn, core.layoutCount <= 1, groupOperations != nil,
+           presentDesktopPage != nil, desktopPageReady != nil, dismissDesktopPage != nil,
+           desktopPage == nil, target == .fullScreen(marginSpace),
+           let home = sys.desktop(onDisplayOf: marginSpace), sys.spaces(window: host.window) == [home],
+           sys.orderedIn(window: host.window) == true, sys.fullScreenSpaceOwners()?.values.contains(pid) == false,
+           await sys.mainWindow(pid: pid) == host.window,
+           let info = await sys.window(pid: pid, number: host.window),
+           !info.resizable, !info.canFullScreen, !info.fullScreen, !info.modal, !info.minimized,
+           await controlledLaunch(host) != nil, ownsWindow(host), destination == target,
+           sys.spaces(window: host.window) == [home], sys.orderedIn(window: host.window) == true {
+            utilityDesktop = home
+        }
+        if utilityDesktop == nil, groupOperations != nil, case .app = host.target, host.launchedByMargin, host.borrowed == nil,
            host.role == .main, !host.taken, !host.everShown, host.directHome == nil, host.direct == nil,
            !retryDirect, target == .fullScreen(marginSpace) {
             if sys.isHidden(pid: pid) == true, app.identifies(sys.app(pid: pid)), !quitting, openWanted?() != false {
@@ -8167,14 +8213,19 @@ final class HostEngine {
                    sys.assign(launch, to: source) {
                     Diagnostics.note("host: \(host.id): its process assigned to Margin's Space already: assigned to its window's Desktop \(source) first, then back")
                 }
-                let sent = sys.assign(launch, to: target.space)
+                let utility = utilityDesktop == source
+                let sent = !utility && sys.assign(launch, to: target.space)
                 let arrived = sent ? await wait(options.parkWait, every: options.memberEvery, {
                     self.sys.spaces(window: host.window) == [target.space]
                 }) : false
                 if !arrived {
-                    if sent, await presentOnDesktop(host, launch: launch, source: source, target: target) { return true }
-                    if sent, !desktopInterrupted(host), await finishChooser(host, launch: launch, from: source, to: target) { return true }
-                    Diagnostics.warn("host: \(host.id): process placement did not reach Space \(target.space)")
+                    if utility || sent, await presentOnDesktop(host, launch: launch, source: source, target: target) { return true }
+                    // An ordered-out launcher may still hand off to a document.
+                    // A verified, live utility has no such handoff to wait for.
+                    let replacing = sys.orderedIn(window: host.window) == false || sys.windowOwner(host.window) == nil
+                    if sent || (utility && replacing), !desktopInterrupted(host),
+                       await finishChooser(host, launch: launch, from: source, to: target) { return true }
+                    Diagnostics.warn("host: \(host.id): placement not confirmed (Desktop \(source), shell \(target.space), utility \(utility))")
                     // (A launch of Margin's own whose fixed-size window macOS keeps on its Desktop (one that can't go full screen,
                     // on the single Space's route): quit as the open fails (`giveUp`, `launchAdrift`), never left running
                     // outside Margin for the next open to call "already open outside Margin". Never started again with
