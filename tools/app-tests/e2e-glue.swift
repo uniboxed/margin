@@ -787,7 +787,11 @@ func glueScenario() async {
   }
 
   // ---- an app that can't go full screen (Calculator): window mode, Margin's window its whole width below it ----
-  c.titleButtons = { _, _ in [8, 28, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) } }
+  var titleReads = 0
+  c.titleButtons = { _, _ in
+    titleReads += 1
+    return titleReads == 1 ? [] : [8, 28, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) }
+  }
   let since3 = world.calls.count
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'perform', name: 'app.open', arg: { bundleId: '\(GlueHostWorld.calculator)' } }); return true")
   let calculator = HostTarget.app(GlueHostWorld.calculator).id
@@ -819,7 +823,16 @@ func glueScenario() async {
   // (Nothing of the theme's over the page area any more: its loader, fading out as `shown` came, is reported until it's gone.)
   _ = await until(3) { !c.captureAll && c.hits.isEmpty }
   let lights = [15, 35, 55].map { CGPoint(x: centred.minX + CGFloat($0), y: centred.minY + 15) }
-  let covered = await until(3) { lights.allSatisfy { at in c.slot?.hits.contains { $0.contains(at) } == true } }
+  let covered = await until(3) {
+    c.refreshWindowControls()
+    return lights.allSatisfy { at in c.slot?.hits.contains { $0.contains(at) } == true }
+  }
+  check("Calculator: a native background fills the page around the live window, the late controls use AppKit blending",
+        c.windowAppGround?.color == .windowBackgroundColor &&
+        c.windowAppGround?.fills(CGPoint(x: 20, y: 20)) == true &&
+        c.windowAppGround?.fills(CGPoint(x: calcPage.width / 2, y: calcPage.height / 2)) == false &&
+        c.panel.contentView?.subviews.contains { ($0 as? NSVisualEffectView)?.blendingMode == .behindWindow } == true && titleReads >= 2,
+        "title reads \(titleReads), page \(calcPage), surround \(String(describing: c.windowAppGround?.hole))")
   let blocked = lights.allSatisfy { at in
     c.pointerMoved(at, buttonsDown: false)
     return !c.panel.ignoresMouseEvents
@@ -827,6 +840,14 @@ func glueScenario() async {
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.minY + 15), buttonsDown: false)
   check("Calculator: only the three title controls covered, the remaining title bar draggable",
         covered && blocked && c.panel.ignoresMouseEvents, "slot \(String(describing: c.slot))")
+  c.titleButtons = { _, _ in [CGRect(x: 74, y: 26, width: 14, height: 14)] }
+  let movedLight = CGPoint(x: centred.minX + 81, y: centred.minY + 33)
+  let lightsMoved = await until(3) {
+    c.refreshWindowControls()
+    return c.slot?.hits.contains { $0.contains(movedLight) } == true &&
+        lights.allSatisfy { point in c.slot?.hits.contains { $0.contains(point) } != true }
+  }
+  check("Calculator: changed title controls move the mask and release the old hit regions", lightsMoved)
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents
   c.pointerMoved(CGPoint(x: calcPage.minX + 20, y: calcPage.minY + 20), buttonsDown: false)
@@ -1293,7 +1314,7 @@ func glueScenario() async {
         && called("reserve", since: mark).isEmpty && marginUnreserved() && called("frame", since: mark).contains("frame \(editWindow)"),
         "\(String(describing: world.bounds(window: editWindow))) \(world.calls.dropFirst(mark))")
   check("resize: the restored app is visible at the new opening with no loader flash",
-        cardStates().count == statesMark && cardStates().last == "shown" && c.hole == wider && c.pageGround == ground,
+        cardStates().count == statesMark && cardStates().last == "shown" && c.hole == wider && c.pageGround == ground && c.windowAppGround == nil,
         "\(cardStates().dropFirst(statesMark)) hole \(String(describing: c.hole))")
 
   // The resizable app follows the actual sidebar drag before release.

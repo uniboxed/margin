@@ -245,6 +245,18 @@ extension Shell {
         host.screenCover = { [weak self, weak host] on in
             self?.marginWindows?.screenCover(on, shell: host?.marginWindow) ?? false
         }
+        host.refreshWindowControls = { [weak self] in
+            for c in self?.marginWindows?.controllers ?? [] { c.refreshWindowControls() }
+        }
+        host.presentDesktopPage = { [weak self] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p) == true
+        }
+        host.desktopPageReady = { [weak self] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.desktopSurface?.ready == true
+        }
+        host.dismissDesktopPage = { [weak self] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.dismissDesktopPage()
+        }
         host.screenCoverAbove = { [weak self] in self?.marginWindows?.screenCoverAbove ?? false }
         host.screenCoverDrawn = { [weak self] in self?.marginWindows?.screenCoverDrawn ?? true }
         host.onBand = { [weak self] shell, band in self?.marginWindows?.setBand(band, shell: shell) ?? 0 }

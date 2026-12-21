@@ -2,6 +2,20 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Windowed apps on macOS (2026-12-21)
+
+- [ ] Leave Screen Recording off and use Margin's usual Accessibility access. With Calculator quit, open it
+  from Margin in a single page. Check the sidebar stays usable, the live window is centred and typing digits
+  works. Switch to a web item and back twice. The result should persist. Repeat with Phone when it is safe
+  to quit it, without placing a call.
+- [ ] In Light and Dark appearance, look at the page around the app, the corners and the area over the window
+  buttons. Verify the covered buttons don't accept clicks and the rest of the title bar still drags. Move
+  the app and change its size or mode. Check for stale masks, unintended click targets and other windows
+  showing through. A custom toolbar may have a different tint.
+- [ ] Switch to another app, return, then swipe to Margin's original Space and reopen the item. Check focus,
+  the sidebar and keyboard input. Close the row and quit Margin. Check for a leftover panel, stranded window
+  or unexpected Space switch. A previously running app should keep its existing launch and restore behaviour.
+
 ## Live split resizing across apps on macOS (2026-12-20)
 
 - [ ] In a disposable workspace place a browser tab beside a native document. Repeat with two native apps,

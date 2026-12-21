@@ -3673,6 +3673,81 @@ func hostTests() {
         check("single Space: … its next open a fresh launch, placed", again == .shown(calc.id, placed: true), "\(String(describing: again)) \(w.calls.dropFirst(before))")
         hostRun { await e.quitAll() }
     }
+    for bundle in ["com.apple.calculator", "com.apple.mobilephone"] {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        w.fail.insert("assignNoOp")
+        let target = HostTarget.app(bundle)
+        var mounts = 0, returns = 0
+        // The Dock can select the app's Desktop during launch, before Workspace
+        // reports the front process that the window server already sees.
+        let automatic = bundle == "com.apple.mobilephone"
+        if automatic {
+            w.onClock = { [unowned w] in
+                guard let (pid, space) = w.assignments.first, space == FakeHostWorld.marginSpace else { return }
+                w.onClock = nil
+                w.current = FakeHostWorld.desktop
+                w.serverFront = pid
+            }
+        }
+        e.presentDesktopPage = { page in
+            mounts += 1
+            return w.current == page.desktop && w.shows(page.document) && w.frontProcess() == page.pid
+        }
+        e.desktopPageReady = { _ in true }
+        e.dismissDesktopPage = { _ in returns += 1 }
+        let result = open(e, target)
+        let number = window(w, bundle)
+        if automatic {
+            check("window mode: a launch already in front needs no extra Space or focus request",
+                  w.serverFront != nil && w.frontedApps.isEmpty && !w.calls.contains("current \(FakeHostWorld.desktop)"))
+            w.front = w.serverFront
+            w.serverFront = nil
+            w.onClock = nil
+        }
+        check("window mode: \(bundle) stays on its Desktop, the panel follows only that launch",
+              result == .shown(target.id, placed: true) && e.desktopPage?.document == number &&
+              w.spaces(window: number) == [FakeHostWorld.desktop] && w.shows(number) &&
+              e.windowedAppPID(number) != nil && mounts == 1 && !w.frozen,
+              "\(String(describing: result)) \(w.calls) \(w.assignments)")
+        let before = w.assignments.count
+        for _ in 0..<4 { w.clock += 0.25; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: no repeated move when the page changes", w.assignments.count == before)
+        if bundle == "com.apple.calculator" {
+            w.current = FakeHostWorld.marginSpace
+            e.poll()
+            hostRun { _ = await e.pageRectChanged(placed(page)) }
+        } else {
+            hostRun { await e.parkShown(why: "another item") }
+        }
+        check("window mode: back in the shell with the guest parked", e.desktopPage == nil && returns == 1 &&
+              w.current == FakeHostWorld.marginSpace && !w.shows(number))
+        let again = hostRun { await e.show(target.id) }
+        check("window mode: same live window on return", again == .shown(target.id, placed: true) &&
+              mounts == 2 && w.shows(number), "\(String(describing: again)) \(w.calls)")
+        hostRun { await e.quitAll() }
+        check("window mode: quit removes the desktop presentation", e.desktopPage == nil && returns == 2 && w.apps.isEmpty)
+    }
+    for interrupted in [false, true] {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        w.fail.insert("assignNoOp")
+        var cleaned = false
+        e.presentDesktopPage = { _ in true }
+        e.desktopPageReady = { _ in
+            w.inputInterrupted = interrupted
+            return interrupted
+        }
+        e.dismissDesktopPage = { _ in cleaned = true }
+        let result = open(e, .app("com.apple.calculator"))
+        hostRun { await e.closesOver() }
+        let expected = interrupted ? FakeHostWorld.desktop : FakeHostWorld.marginSpace
+        check(interrupted ? "window mode: new input cancels presentation without switching back over the user"
+                          : "window mode: failed panel restores the shell without leaving an app or a cover",
+              { if case .failed? = result { return true }; return false }() && cleaned && e.desktopPage == nil &&
+              w.current == expected && w.apps.isEmpty && !w.frozen, "\(w.calls)")
+    }
     // The member shown, its row closed with Margin's Space showing: its hole closed first (Margin's window opaque there),
     // then its way out of the group (its exit from full screen, its app's activation taking the display to its Desktop)
     // under the screen's cover over the transitions, on the screen before anything moves; with no such cover, under the

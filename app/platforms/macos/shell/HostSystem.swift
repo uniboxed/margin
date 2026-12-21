@@ -621,7 +621,7 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
-    // Ask only for standard title controls, once on presentation. Relative coordinates follow the
+    // Ask only for standard title controls on a visible window. Relative coordinates follow the
     // hosted window while it moves. No edits to another process's controls or style mask.
     func titleButtons(pid: pid_t, window: Int) async -> [CGRect] {
         guard !refuses, AXIsProcessTrusted() else { return [] }
