@@ -251,6 +251,9 @@ extension Shell {
         host.presentDesktopPage = { [weak self] p in
             self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p) == true
         }
+        host.updateDesktopPage = { [weak self] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.desktopSurface?.update(p.windows) == true
+        }
         host.desktopPageReady = { [weak self] p in
             self?.marginWindows?.controllers.first { $0.number == p.shell }?.desktopSurface?.ready == true
         }
@@ -451,6 +454,7 @@ extension Shell {
         windows.onFieldClosed = { [weak session] controller in session?.fieldClosed(controller) }
         windows.onOpen = { [weak session] controller in session?.resumeLast(controller) }
         windows.hostedCorners = { [weak self] window in self?.skyLight?.cornerRadii(of: window) }
+        windows.windowedAppBundle = { [weak self] number in self?.host?.windowedAppBundle(number) }
         windows.windowedApp = { [weak self] number in self?.host?.windowedAppPID(number) }
         windows.hostedBounds = { [weak self] window in self?.skyLight?.modelBounds(of: window) ?? MarginWindowController.serverBounds(window) }
         windows.onSidebarResizing = { [weak session] controller, on, divider, keep in session?.sidebarResizing(controller, on, divider: divider, keep: keep) }

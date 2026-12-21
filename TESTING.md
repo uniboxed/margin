@@ -4,6 +4,19 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 
 ## Windowed apps on macOS (2026-12-21)
 
+- [ ] With Screen Recording off, right-click the space around Calculator or the cover over its title buttons.
+  Choose **Match Background and Toolbar…**, then click a flat part of the toolbar in the system colour picker.
+  Confirm the surround, transparent corners and button cover take that colour. Set a separate background,
+  then cancel a toolbar pick with Escape. Both saved colours should survive reopening. Switch appearance,
+  pick a different colour, then switch back. **Reset Window Colors** should affect only this app and appearance.
+  Right-click inside the app to check its own menu still works.
+- [ ] Split Calculator with Phone, then with a web item opened by Margin. Try both orders, including adding
+  Calculator to a live browser pane. Click and type in each pane, resize, replace a pane, collapse to the
+  secondary item and restore the split. Check the chosen colours stay with each app, the divider is clear
+  and there is no second instance of the app. Try a four-pane layout and repeat after switching away.
+- [ ] With a sheet open on a test document, try adding a utility. Confirm the sheet is preserved. If the new
+  pane cannot be presented, the original document should stay usable. Check that leaving the split and
+  quitting release the extra panel and restore the original Space.
 - [ ] Leave Screen Recording off and use Margin's usual Accessibility access. With Calculator quit, open it
   from Margin in a single page. Check the sidebar stays usable, the live window is centred and typing digits
   works. Switch to a web item and back twice. The result should persist. Repeat with Phone when it is safe

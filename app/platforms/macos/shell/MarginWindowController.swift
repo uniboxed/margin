@@ -221,7 +221,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func presentDesktopPage(_ p: HostEngine.DesktopPage) -> Bool {
         guard !isClosed, desktopSurface == nil, homePanel.contentView != nil,
               window.windowNumber == p.shell, isFullScreen, !options.harness else { return false }
-        let surface = WindowAppSurface(pid: p.pid, document: p.document, frame: interfaceFrame, harness: options.harness)
+        let surface = WindowAppSurface(documents: p.windows, frame: interfaceFrame, harness: options.harness)
         desktopSurface = surface
         transferContent(from: homePanel, to: surface.panel)
         return surface.show()
@@ -1618,44 +1618,127 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard asked else { return }
         let dark = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         guard dark != systemAppearanceSent else { return }
-        if let windowAppGround {
-            // The dynamic NSColor is unchanged, but its layer needs a newly resolved CGColor.
-            windowAppGround.clear()
-            updateWindowAppGround()
-        }
+        if !buttonCovers.isEmpty || !windowAppGrounds.isEmpty { refreshColors() }
+        else { matches.removeAll() }
         systemAppearanceSent = dark
         push(#"{"type":"systemAppearance","dark":"# + (dark ? "true" : "false") + "}")
     }
-    // Only the wallpaper cut expands to the page card. The real window keeps its own
-    // corners and remains the sole click-through area, even while the user drags it.
-    private(set) var windowAppGround: WindowGroundView?
+    // The wallpaper cut expands only around the app whose real window is smaller
+    // than its pane. Hit testing continues to use the original, unexpanded holes.
+    private(set) var windowAppGrounds: [Int: WindowGroundView] = [:]
+    var windowAppGround: WindowGroundView? { hosted.flatMap { windowAppGrounds[$0] } }
     private var windowAppGroundMessage: String?
+    var windowColors = WindowAppColors()
+    private var matches: [String: WindowAppColors.Match] = [:]
+    private var sampler: NSColorSampler?
+    private var darkWindowColors: Bool {
+        NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+    private func colors(for number: Int) -> WindowAppColors.Match {
+        guard let bundle = owner?.windowedAppBundle?(number) else { return .init() }
+        if let match = matches[bundle] { return match }
+        let match = windowColors.match(bundle, dark: darkWindowColors)
+        matches[bundle] = match
+        return match
+    }
+
+    func refreshColors() {
+        matches.removeAll()
+        for view in windowAppGrounds.values { view.clear() }
+        updateHole()
+    }
+
+    // Only a right-click on Margin's surround or a covered control belongs to
+    // this menu. The app keeps all context clicks in the rest of its window.
+    func colorTarget(at point: CGPoint) -> Int? {
+        guard !captureAll, !followingPage, !pageLent, !isClosed, cardHole == nil,
+              !hits.contains(where: { $0.contains(point) }) else { return nil }
+        let height = contentFrame.height
+        for (number, cover) in buttonCovers {
+            if cover.view.superview != nil,
+               ScreenGeometry.appKitRect(cover.view.frame, mainHeight: height).contains(point) { return number }
+            if let view = windowAppGrounds[number] {
+                let rect = ScreenGeometry.appKitRect(view.frame, mainHeight: height)
+                if view.fills(CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)) { return number }
+            }
+        }
+        return nil
+    }
+
+    func showColorMenu(_ event: NSEvent) -> Bool {
+        guard sampler == nil, let content = panel.contentView, onCurrentSpace(),
+              let n = colorTarget(at: ScreenGeometry.topLeftPoint(event.locationInWindow, mainHeight: content.bounds.height)),
+              let pid = owner?.windowedApp?(n), let bundle = owner?.windowedAppBundle?(n) else { return false }
+        let dark = darkWindowColors
+        let menu = WindowAppColors.Menu()
+        guard let part = menu.popUp(at: content.convert(event.locationInWindow, from: nil), in: content,
+                                    custom: colors(for: n) != .init()) else { return true }
+        func apply(_ c: MarginWindowController, _ color: NSColor?) {
+            guard !c.isClosed, c.owner?.windowedApp?(n) == pid, c.owner?.windowedAppBundle?(n) == bundle,
+                  c.buttonCovers[n]?.pid == pid, c.darkWindowColors == dark,
+                  c.windowColors.set(part, color: color, bundle: bundle, dark: dark) else { return }
+            for window in c.owner?.controllers ?? [c] { window.refreshColors() }
+        }
+        if part == .reset { apply(self, nil); return true }
+        guard !isClosed, content === panel.contentView, buttonCovers[n]?.pid == pid else { return true }
+        let picker = NSColorSampler()
+        sampler = picker
+        picker.show { [weak self] color in
+            guard let self else { return }
+            self.sampler = nil
+            apply(self, color)
+        }
+        return true
+    }
+
     private func updateWindowAppGround() {
-        guard let hosted, owner?.windowedApp?(hosted) != nil, visibleHosts.count <= 1,
-              core.backdropGround, let hole = ground.hole, let page = window.pageRect,
-              let content = panel.contentView, !page.isEmpty else {
-            windowAppGround?.removeFromSuperview()
-            windowAppGround = nil
+        guard owner?.windowedApp != nil, let content = panel.contentView, let page = window.pageRect, !page.isEmpty,
+              let hole = ground.hole, cardHole == nil, !visibleHosts.contains(where: { $0.role == .card }) else {
+            for view in windowAppGrounds.values { view.removeFromSuperview() }
+            windowAppGrounds.removeAll()
             windowAppGroundMessage = nil
             return
         }
-        let card = page.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
-        let view = windowAppGround ?? WindowGroundView(frame: .zero)
-        if view.superview == nil {
-            windowAppGround = view
-            view.layer?.masksToBounds = true
-            content.addSubview(view, positioned: .above, relativeTo: ground)
+        let origin = contentFrame.origin
+        func local(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: -origin.x, dy: -origin.y) }
+        var cuts = [WindowGroundView.Hole(rect: hole, radii: ground.radii)] + ground.extras
+        var keep = Set<Int>()
+        func surround(_ number: Int, _ area: CGRect, _ opening: CGRect) {
+            let card = local(area.intersection(page))
+            guard !card.isEmpty, card != opening, card.contains(opening),
+                  let index = cuts.firstIndex(where: { $0.rect == opening }),
+                  owner?.windowedApp?(number) != nil else { return }
+            keep.insert(number)
+            let view = windowAppGrounds[number] ?? WindowGroundView(frame: .zero)
+            if view.superview == nil {
+                windowAppGrounds[number] = view
+                view.layer?.masksToBounds = true
+                content.addSubview(view, positioned: .above, relativeTo: ground)
+            }
+            let rect = ScreenGeometry.appKitRect(card, mainHeight: contentFrame.height)
+            if view.frame != rect { view.frame = rect }
+            let radius = window.pageRadius
+            if view.layer?.cornerRadius != radius { view.layer?.cornerRadius = radius }
+            view.show(color: colors(for: number).background ?? .windowBackgroundColor,
+                      hole: opening.offsetBy(dx: -card.minX, dy: -card.minY), radii: cuts[index].radii)
+            cuts[index] = .init(rect: card, radii: Array(repeating: radius, count: 4))
         }
-        let rect = CGRect(x: card.minX, y: contentFrame.height - card.maxY, width: card.width, height: card.height)
-        let radius = window.pageRadius
-        if view.frame != rect || view.layer?.cornerRadius != radius || windowAppGroundMessage == nil {
-            view.frame = rect
-            view.layer?.cornerRadius = radius
-            let box = [card.minX, card.minY, card.width, card.height]
-            let radii = Array(repeating: radius, count: 4)
-            windowAppGroundMessage = #"{"type":"groundHoles","holes":[{"rect":\#(box),"radii":\#(radii)}]}"#
+        if visibleHosts.count > 1 {
+            for h in paneHoles {
+                if let v = visibleHosts.first(where: { $0.window == h.window }) { surround(h.window, v.rect, local(h.rect)) }
+            }
+        } else if let hosted, core.backdropGround { surround(hosted, page, hole) }
+        for n in windowAppGrounds.keys where !keep.contains(n) {
+            windowAppGrounds.removeValue(forKey: n)?.removeFromSuperview()
         }
-        view.show(color: .windowBackgroundColor, hole: hole.offsetBy(dx: -card.minX, dy: -card.minY), radii: ground.radii)
+        guard !keep.isEmpty else { windowAppGroundMessage = nil; return }
+        let parts = cuts.map { cut -> String in
+            let r = cut.rect
+            let box = [r.minX, r.minY, r.width, r.height]
+            let radii = cut.radii.count == 4 ? cut.radii : [0, 0, 0, 0]
+            return #"{"rect":\#(box),"radii":\#(radii)}"#
+        }
+        windowAppGroundMessage = #"{"type":"groundHoles","holes":[\#(parts.joined(separator: ","))]}"#
     }
 
     private var groundHolesSent: String?
@@ -1670,6 +1753,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private final class ButtonCover {
         let pid: pid_t
         let view = NSVisualEffectView()
+        let tint = NSView()
         var local: CGRect?
         var measuring = false
         var measuredSize: CGSize?
@@ -1680,6 +1764,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // AppKit composites the live toolbar under the material. No screen pixels
             // enter Margin. Its opaque accessibility fallback follows the system.
             view.blendingMode = .behindWindow
+            tint.wantsLayer = true
+            tint.autoresizingMask = [.width, .height]
+            tint.isHidden = true
+            view.addSubview(tint)
             view.material = .underWindowBackground
             view.state = .active
             view.wantsLayer = true
@@ -1763,6 +1851,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             }
             let hit = rect.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
             view.frame = CGRect(x: hit.minX, y: contentFrame.height - hit.maxY, width: hit.width, height: hit.height)
+            let color = colors(for: number).toolbar
+            cover.tint.frame = view.bounds
+            cover.tint.isHidden = color == nil
+            cover.tint.layer?.backgroundColor = color?.cgColor
             next.append(hit)
         }
         for number in buttonCovers.keys where !shown.contains(number) {
@@ -1810,7 +1902,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // see-through in its own bounds, its rounded corners or a margin it draws nothing in, isn't a grey box around it.
         // Else the system's window colour, behind a full-screen app's glass.)
         updateWindowAppGround()
-        let behind = core.backdropGround && windowAppGround == nil ? fill : NSColor.windowBackgroundColor
+        desktopSurface?.fillBehind(windowAppGrounds)
+        let behind = core.backdropGround && windowAppGround == nil ? fill : (hosted.flatMap { windowAppGrounds[$0]?.color } ?? NSColor.windowBackgroundColor)
         if let backdrop, backdrop.backgroundColor != behind { backdrop.backgroundColor = behind }
         // The pointer's slot: the hole, less what the theme draws over it that takes the pointer (`hits`: the palette, a
         // menu, a notice) and the page card's rounded corners where the hole's are its; several: each one's hole (a
@@ -3392,6 +3485,7 @@ final class MarginWindows {
     // A hosted window's bounds (the shell's private call: PrivateCalls.swift `modelBounds`, the window server's own read
     // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
     var windowedApp: ((Int) -> pid_t?)?
+    var windowedAppBundle: ((Int) -> String?)?
     var hostedBounds: ((Int) -> CGRect?)?
     struct Options {
         var singleSpace = false
@@ -3596,6 +3690,7 @@ final class MarginWindows {
         guard pointers == nil else { return }
         pointers = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .pressure, .scrollWheel]) { [weak self] event in
             guard let self, let c = self.controllers.first(where: { $0.panel === event.window }) else { return event }
+            if event.type == .rightMouseDown, c.showColorMenu(event) { return nil }
             self.pointerSaw(event: event, in: c)
             return event
         }

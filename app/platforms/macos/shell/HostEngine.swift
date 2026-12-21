@@ -453,7 +453,7 @@ final class HostEngine {
     private(set) var hosts: [HostID: Host] = [:]
     private var byHandle: [UInt32: Host] = [:]
     private func setHost(_ id: HostID, _ host: Host?) {
-        if desktopPage?.id == id { endDesktopPage() }
+        removeDesktopMember(id)
         if let old = hosts[id] {
             resetDirect(old)
             byHandle[old.handle] = nil
@@ -481,7 +481,9 @@ final class HostEngine {
     private(set) var shown: HostID? {
         get { shownID }
         set {
-            if let page = desktopPage, page.id != newValue { endDesktopPage() }
+            if let page = desktopPage, let id = newValue, !page.members.contains(where: { $0.id == id }), !applyingLayout {
+                endDesktopPage()
+            }
             shownID = newValue
             core.setShown(newValue, now: sys.now())
             announceHosted()
@@ -892,14 +894,23 @@ final class HostEngine {
     // box Margin's word), which lays the rest out again. Main left alone keeps its pane's rect; anything else left alone
     // goes to the page area.
     private func applyLayout(main: HostTarget, mainRect: CGRect?, extras: [HostExtra], focused: HostID?) async -> [HostID: HostResult] {
-        // A Desktop document cannot share a layout with native full-screen tiles. Retire
-        // the whole Desktop presentation before considering any new pane or preview card.
-        if let page = desktopPage, let h = hosts[page.id], !extras.isEmpty || mainRect != nil {
-            guard await retire(h) else { return [main.id: .failed(.park, "Could not hide the windowed app.")] }
+        // A card has overlapping content. Only disjoint panes may share the
+        // Desktop backing, and only with hosts named by this layout.
+        let prior = desktopTargets
+        let rects = [mainRect].compactMap { $0 } + extras.map(\.rect)
+        let ids = Set([main.id] + extras.map { $0.target.id })
+        let split = mainRect != nil && !extras.isEmpty && extras.allSatisfy { $0.role == .pane } &&
+            ids.count == rects.count && rects.allSatisfy { !$0.isEmpty } &&
+            rects.indices.allSatisfy { i in !rects.prefix(i).contains { !$0.intersection(rects[i]).isEmpty } }
+        let keep = (split && ids.count <= 4) || (extras.isEmpty && mainRect == nil)
+        desktopTargets = keep ? ids : []
+        defer { desktopTargets = prior }
+        if let page = desktopPage {
+            if !keep || page.shell != marginWindow || !page.members.contains(where: { ids.contains($0.id) }) {
+                await parkShownNow(why: "leaving a windowed layout")
+                guard desktopPage == nil else { return [main.id: .failed(.park, "Could not hide the windowed layout.")] }
+            }
         }
-        let prior = openingSplit
-        openingSplit = !extras.isEmpty || mainRect != nil
-        defer { openingSplit = prior }
         // (A split whose main isn't open yet (restored at launch, or picked with its main closed): main opened alone
         // first, so it's admitted into the group as any first show is (a tile, no toolbar), then the split laid out
         // around it, as a split added to a main shown already is. Opened within the split, it was never admitted (the
@@ -1425,6 +1436,7 @@ final class HostEngine {
             let others = self.visibleHosts.filter { $0 !== host }
             var placed = false
             let split = others.contains(where: { $0.direct?.split != nil }) || host.direct?.split != nil
+            let desktopSplit = !others.isEmpty && self.desktopOfPage(host) != nil
             // Keep the last placement covered through the change of stacking order and holes too.
             let release = self.splitRelease
             self.splitRelease = nil
@@ -1454,6 +1466,7 @@ final class HostEngine {
                     }
                 }
             } else {
+                if desktopSplit { frozen = self.holdFreeze() }
                 placed = await self.place(host)
                 for h in others { _ = await self.place(h) }
             }
@@ -3284,7 +3297,7 @@ final class HostEngine {
         case .frameWindow:
             // (Its hole read again with its new place: never the place it had before, the window cut by Margin's.)
             if host.mode == .window, host.phase == .shown {
-                if host.guestFullScreen != nil || sys.spaces(window: host.window) != [marginSpace] ||
+                if host.guestFullScreen != nil || sys.spaces(window: host.window) != [desktopOfPage(host) ?? marginSpace] ||
                     sys.windowOnScreen(host.window)?.onScreen == false { return }
                 _ = await placeWindow(host)
                 if isVisible(host.id) { hostedSaid = nil; announceHosted() }
@@ -3920,6 +3933,10 @@ final class HostEngine {
     private var watchedForBounds: [Host] {
         let visible = visibleHosts
         return (visible.isEmpty ? shown.flatMap { hosts[$0] }.map { [$0] } ?? [] : visible).filter { $0.mode == .window && $0.phase == .shown }
+    }
+    func windowedAppBundle(_ number: Int) -> String? {
+        guard let host = watchedForBounds.first(where: { $0.window == number }), case .app(let bundle) = host.target else { return nil }
+        return bundle
     }
     func windowedAppPID(_ number: Int) -> pid_t? {
         guard let host = watchedForBounds.first(where: { $0.window == number }), case .app = host.target else { return nil }
@@ -6642,12 +6659,14 @@ final class HostEngine {
         Diagnostics.note("host: \(host.id): its window asked out of the Dock's Space \(source) after the failed admission\(out ? "" : " (Accessibility didn't take it)")\(left ? ", the Space gone" : ", the Space still there")")
     }
 
-    private func tryDirect(_ host: Host, in target: HostDestination, launch: HostApp, retry: Bool) async -> DirectResult {
+    private func tryDirect(_ host: Host, in target: HostDestination, launch: HostApp, retry: Bool, restoringPane: Bool = false) async -> DirectResult {
         // From 27.3 single-Space is the only full-screen route (decisions/2026-12-17-remove-tile-and-document-routes.md).
         // Without its group, ordinary placement takes the window.
         guard let ops = groupOperations else { return .ordinary }
         // (A split's pane is taken in within its layout, at its pane (`paneTile`); anything else only as a lone show.)
-        let pane = paneTile(host)
+        // Re-admitting a tile we just detached must also work for the main
+        // pane, which already has its split rect during rollback.
+        let pane = paneTile(host) || restoringPane
         if applyingLayout, !pane, host.rect != nil || core.layoutCount > 1 { return .ordinary }
         guard options.directTiles, case .fullScreen(let space) = target, pane || (host.id.safariRole == .main && host.role == .main),
               host.directAttempt == .ready || retry, !quitting, !host.fixedLauncher,
@@ -7546,22 +7565,33 @@ final class HostEngine {
     }
 
     // Some windows explicitly opt out of joining another app's full-screen Space. On 27.3 an
-    // assignment can succeed and still leave that window on its original Desktop. For a single
-    // owned document we can put our interface there instead. Keep both real Space IDs. In
+    // assignment can succeed and still leave that window on its original Desktop. Put our
+    // interface and the other verified panes there together. Keep both real Space IDs. In
     // particular never feed the Desktop to the group, or record an assignment that didn't land.
-    struct DesktopPage {
+    struct DesktopMember: Equatable {
         let id: HostID
         let pid: pid_t
         let document: Int
+        init(_ host: Host) { id = host.id; pid = host.pid; document = host.window }
+    }
+    struct DesktopPage {
+        let token = UUID()
         let shell: Int
         let space: UInt64
         let desktop: UInt64
+        var members: [DesktopMember]
+        var pid: pid_t { members[0].pid }
+        var document: Int { members[0].document }
+        var windows: [Int: pid_t] {
+            Dictionary(members.map { ($0.document, $0.pid) }, uniquingKeysWith: { first, _ in first })
+        }
     }
+    var updateDesktopPage: ((DesktopPage) -> Bool)?
     var presentDesktopPage: ((DesktopPage) -> Bool)?
     var dismissDesktopPage: ((DesktopPage) -> Void)?
     var desktopPageReady: ((DesktopPage) -> Bool)?
     private(set) var desktopPage: DesktopPage?
-    private var openingSplit = false
+    private var desktopTargets: Set<HostID> = []
     private var returningFromDesktop = false
 
     // A swipe back to the shell is a request to use that Space. Park once and
@@ -7572,19 +7602,26 @@ final class HostEngine {
         Task {
             await serial {
                 defer { self.returningFromDesktop = false }
-                guard self.desktopPage?.document == p.document, self.shown == p.id,
-                      let h = self.hosts[p.id], self.desktopOfPage(h) == p.desktop,
+                guard self.desktopPage?.token == p.token, self.marginWindow == p.shell,
                       self.sys.currentSpace(onDisplayOf: p.space) == p.space, !self.quitting else { return }
-                await self.parkShownNow(why: "returned to Margin’s Space", only: h)
-                if self.desktopPage?.document == p.document { self.endDesktopPage() }
+                await self.parkShownNow(why: "returned to Margin’s Space")
+                if self.desktopPage?.token == p.token { self.endDesktopPage() }
             }
         }
     }
 
     private func desktopOfPage(_ host: Host) -> UInt64? {
-        guard let p = desktopPage, p.id == host.id, p.pid == host.pid, p.document == host.window,
-              p.shell == marginWindow, p.space == marginSpace else { return nil }
+        guard let p = desktopPage, p.shell == marginWindow, p.space == marginSpace,
+              p.members.contains(DesktopMember(host)) else { return nil }
         return p.desktop
+    }
+
+    private func removeDesktopMember(_ id: HostID) {
+        guard var p = desktopPage, p.members.contains(where: { $0.id == id }) else { return }
+        p.members.removeAll { $0.id == id }
+        if p.members.isEmpty { endDesktopPage(); return }
+        desktopPage = p
+        _ = updateDesktopPage?(p)
     }
 
     private func endDesktopPage(returnToShell: Bool = true) {
@@ -7606,17 +7643,115 @@ final class HostEngine {
         return current != marginSpace && current != attempt.source
     }
 
+    // A process assignment affects every document. A Desktop split can use only
+    // launches wholly accounted for by Margin, never a loan or an unrelated tab.
+    private func desktopLaunch(_ h: Host, page p: DesktopPage) async -> HostApp? {
+        func matches() -> Bool {
+            hosts[h.id] === h && desktopTargets.contains(h.id) && h.role != .card && h.borrowed == nil &&
+            h.outsideOpens == 0 && !h.foreignOwnerRead && !asking(h) && !h.gone &&
+            !quitting && openWanted?() != false && !sys.screenAway() && ownsWindow(h) &&
+            marginWindow == p.shell && destination == .fullScreen(p.space) &&
+            sys.desktop(onDisplayOf: p.desktop) == sys.desktop(onDisplayOf: p.space) &&
+            !hosts.values.contains { $0 !== h && $0.pid == h.pid && !desktopTargets.contains($0.id) }
+        }
+        guard matches(), let app = await controlledLaunch(h), matches(),
+              let info = await sys.window(pid: h.pid, number: h.window),
+              !info.modal, !info.minimized, matches() else { return nil }
+        return app
+    }
+
+    // Convert only the selected member. All normal native layouts keep their tiles.
+    private func prepareDesktopWindow(_ h: Host, page p: DesktopPage, started: Double) async -> Bool {
+        guard let launch = await desktopLaunch(h, page: p), let date = launch.launchedAt,
+              sys.uninterrupted(since: started) else { return false }
+        if let d = h.direct {
+            guard d.space == p.space, d.shell == p.shell, memberIntact(d, h),
+                  await returnDirect(h, staying: true) else { return false }
+        }
+        guard let locations = sys.spaces(window: h.window), locations == [p.desktop] || locations == [p.space],
+              let info = await sys.window(pid: h.pid, number: h.window), !info.fullScreen,
+              let original = h.original ?? sys.bounds(window: h.window),
+              let home = h.originalSpace ?? assignments[h.pid]?.desktop ?? sys.desktop(onDisplayOf: p.space),
+              sys.spaceType(home) == ManagedSpace.desktopType,
+              launch.identifies(await desktopLaunch(h, page: p)), sys.uninterrupted(since: started),
+              sys.spaces(window: h.window) == locations else { return false }
+        var entry = assignments[h.pid] ?? HostMarker.Assignment(pid: h.pid, bundleId: launch.bundleId, launchedAt: date, desktop: home)
+        guard entry.launch.identifies(launch) else { return false }
+        h.original = original
+        h.originalSpace = home
+        h.taken = true
+        h.mode = .window
+        h.resizable = info.resizable
+        h.unseen = false
+        h.guestFullScreen = nil
+        if locations != [p.desktop] || entry.destination != p.desktop {
+            entry.moved = true
+            assignments[h.pid] = entry
+            h.away = true
+            saveMarker()
+            guard sys.assign(launch, to: p.desktop),
+                  await wait(options.parkWait, every: options.memberEvery, {
+                      self.sys.spaces(window: h.window) == [p.desktop]
+                  }) else { return false }
+            assignments[h.pid]?.destination = p.desktop
+            saveMarker()
+        }
+        return ownsWindow(h) && !desktopInterrupted(h)
+    }
+
+    private func fitDesktopWindow(_ h: Host, page p: DesktopPage, started: Double) async -> Bool {
+        guard await desktopLaunch(h, page: p) != nil, sys.uninterrupted(since: started),
+              sys.currentSpace(onDisplayOf: p.space) == p.desktop, sys.spaces(window: h.window) == [p.desktop],
+              await front(h), sys.uninterrupted(since: started) else { return false }
+        return await placeWindow(h)
+    }
+
+    private func joinDesktopPage(_ h: Host, page old: DesktopPage) async -> Bool {
+        guard let updateDesktopPage, let desktopPageReady, !liveOn,
+              old.members.filter({ desktopTargets.contains($0.id) }).count < 4, !old.members.contains(where: { $0.id == h.id || $0.document == h.window }),
+              sys.currentSpace(onDisplayOf: old.space) == old.desktop else { return false }
+        let started = sys.now()
+        h.desktopAttempt = (started, old.desktop)
+        let held = holdCover()
+        defer { if held { releaseCover() } }
+        if coverAbove {
+            guard await wait(options.memberWait, every: options.lookEvery, { self.screenCoverDrawn?() != false }) else { return false }
+        }
+        guard coverAbove || screenHeld, await prepareDesktopWindow(h, page: old, started: started),
+              desktopPage?.token == old.token, !desktopInterrupted(h),
+              sys.currentSpace(onDisplayOf: old.space) == old.desktop else { return false }
+        var page = old
+        page.members.append(DesktopMember(h))
+        desktopPage = page
+        var joined = false
+        defer { if !joined { removeDesktopMember(h.id) } }
+        guard updateDesktopPage(page), await front(h),
+              await wait(options.memberWait, every: options.lookEvery, { desktopPageReady(page) }),
+              !desktopInterrupted(h), desktopPage?.token == page.token,
+              sys.currentSpace(onDisplayOf: page.space) == page.desktop, openWanted?() != false,
+              page.members.allSatisfy({ member in
+                  sys.windowOwner(member.document) == member.pid && sys.spaces(window: member.document) == [page.desktop]
+              }) else { return false }
+        h.desktopAttempt = nil
+        joined = true
+        return true
+    }
+
     private func presentOnDesktop(_ host: Host, launch: HostApp, source: UInt64, target: HostDestination) async -> Bool {
         guard let presentDesktopPage, let desktopPageReady, dismissDesktopPage != nil, groupOperations != nil,
               case .fullScreen(let space) = target, case .app = host.target, host.mode == .window,
               host.direct == nil, host.borrowed == nil, host.launchedByMargin, host.safariWindow == nil,
-              host.role == .main, host.rect == nil, !applyingLayout, !openingSplit, !liveOn, core.layoutCount <= 1,
+              !liveOn, host.role != .card,
+              (host.role == .main && host.rect == nil && core.layoutCount <= 1 && !applyingLayout) ||
+                  (desktopTargets.contains(host.id) && updateDesktopPage != nil),
               source == host.originalSpace, sys.spaceType(source) == ManagedSpace.desktopType,
               let home = sys.desktop(onDisplayOf: space), sys.desktop(onDisplayOf: source) == home,
               desktopPage == nil else { return false }
         let started = sys.now()
         host.desktopAttempt = (started, source)
-        let p = DesktopPage(id: host.id, pid: host.pid, document: host.window, shell: marginWindow, space: space, desktop: source)
+        let partners = visibleHosts.filter { $0 !== host && desktopTargets.contains($0.id) && $0.phase == .shown }
+        let p = DesktopPage(shell: marginWindow, space: space, desktop: source,
+                            members: [DesktopMember(host)] + partners.map(DesktopMember.init))
         func valid() -> Bool {
             !quitting && openWanted?() != false && !sys.screenAway() && !asking(host) && sys.uninterrupted(since: started) &&
             host.outsideOpens == 0 && hosts[host.id] === host && host.window == p.document &&
@@ -7643,40 +7778,76 @@ final class HostEngine {
         }
         guard (coverAbove || screenHeld), valid(), sys.currentSpace(onDisplayOf: space) == current,
               await controlledLaunch(host) != nil, valid() else { return false }
-        if current != source {
-            guard sys.setCurrentSpace(source, from: space, launchDesktop: source) else { return false }
+        // A utility added beside an existing tile needs the tile's actual
+        // document on this Desktop. Check every launch before detaching any.
+        for h in partners {
+            guard await desktopLaunch(h, page: p) != nil, valid() else { return false }
         }
-        desktopPage = p
-        var mounted = false
-        defer {
-            if !mounted { endDesktopPage(returnToShell: !desktopInterrupted(host)) }
+        var changed: [(host: Host, tiled: Bool)] = []
+        func prepareAndMount() async -> Bool {
+            for h in partners {
+                guard valid() else { return false }
+                changed.append((h, h.direct != nil))
+                guard await prepareDesktopWindow(h, page: p, started: started) else { return false }
+            }
+            guard valid(), let now = sys.currentSpace(onDisplayOf: space), now == source || now == space else { return false }
+            if now != source {
+                guard sys.setCurrentSpace(source, from: space, launchDesktop: source) else { return false }
+            }
+            return await mount()
         }
-        guard await wait(options.memberWait, every: options.lookEvery, {
-            self.sys.currentSpace(onDisplayOf: space) == source && self.sys.windowOnScreen(p.document)?.onScreen == true
-        }), valid(), let info = await sys.window(pid: p.pid, number: p.document),
-              !info.modal, !info.minimized, !info.fullScreen, !info.canFullScreen,
-              await controlledLaunch(host) != nil, valid(), sys.currentSpace(onDisplayOf: space) == source,
-              sys.assign(launch, to: source) else { return false }
-        // The normal-level backing must sit immediately behind this document, above anything else.
-        let focus = DesktopFocus(launch: launch, window: p.document, desktop: source, shell: space, started: started)
-        let focused = (sys.frontProcess() ?? sys.frontApp()) == p.pid ? true : await sys.focusLaunch(focus)
-        guard focused,
-              await wait(options.memberWait, every: options.lookEvery, {
-                  (self.sys.frontProcess() ?? self.sys.frontApp()) == p.pid
-              }), valid(), sys.currentSpace(onDisplayOf: space) == source,
-              sys.windowOnScreen(p.document)?.onScreen == true, presentDesktopPage(p),
-              await wait(options.memberWait, every: options.lookEvery, { desktopPageReady(p) }),
-              valid(), sys.currentSpace(onDisplayOf: space) == source,
-              (sys.frontProcess() ?? sys.frontApp()) == p.pid else { return false }
-        host.resizable = info.resizable
-        host.unseen = false
-        host.guestFullScreen = nil
-        assignments[p.pid]?.destination = source
-        mounted = true
-        host.desktopAttempt = nil
-        saveMarker()
-        Diagnostics.note("host: \(host.id): window declined full screen, Margin's panel joined it on Desktop \(source)")
-        return true
+        func mount() async -> Bool {
+            desktopPage = p
+            var mounted = false
+            defer {
+                if !mounted { endDesktopPage(returnToShell: !desktopInterrupted(host)) }
+            }
+            guard await wait(options.memberWait, every: options.lookEvery, {
+                self.sys.currentSpace(onDisplayOf: space) == source && self.sys.windowOnScreen(p.document)?.onScreen == true
+            }), valid(), let info = await sys.window(pid: p.pid, number: p.document),
+                  !info.modal, !info.minimized, !info.fullScreen, !info.canFullScreen,
+                  await controlledLaunch(host) != nil, valid(), sys.currentSpace(onDisplayOf: space) == source,
+                  sys.assign(launch, to: source) else { return false }
+            for h in partners {
+                guard valid(), await fitDesktopWindow(h, page: p, started: started) else { return false }
+            }
+            // The normal-level backing must sit immediately behind this document, above anything else.
+            let focus = DesktopFocus(launch: launch, window: p.document, desktop: source, shell: space, started: started)
+            let focused = (sys.frontProcess() ?? sys.frontApp()) == p.pid ? true : await sys.focusLaunch(focus)
+            guard focused,
+                  await wait(options.memberWait, every: options.lookEvery, {
+                      (self.sys.frontProcess() ?? self.sys.frontApp()) == p.pid
+                  }), valid(), sys.currentSpace(onDisplayOf: space) == source,
+                  sys.windowOnScreen(p.document)?.onScreen == true, presentDesktopPage(p),
+                  await wait(options.memberWait, every: options.lookEvery, { desktopPageReady(p) }),
+                  valid(), sys.currentSpace(onDisplayOf: space) == source,
+                  (sys.frontProcess() ?? sys.frontApp()) == p.pid else { return false }
+            host.resizable = info.resizable
+            host.unseen = false
+            host.guestFullScreen = nil
+            assignments[p.pid]?.destination = source
+            mounted = true
+            host.desktopAttempt = nil
+            saveMarker()
+            Diagnostics.note("host: \(host.id): Margin joined \(p.members.count) window(s) on Desktop \(source)")
+            return true
+        }
+        if await prepareAndMount() { return true }
+        // A failed admission must leave the original row usable. If the person
+        // left, park instead of reversing their Space or focus change.
+        for (h, tiled) in changed where hosts[h.id] === h && h.phase == .shown && h.direct == nil {
+            if !desktopInterrupted(host), !quitting, openWanted?() != false, destination == target {
+                if tiled, let app = await controlledLaunch(h), !desktopInterrupted(host) {
+                    h.mode = .fullScreen
+                    h.departedTo = source
+                    if case .placed = await tryDirect(h, in: target, launch: app, retry: false, restoringPane: true) { continue }
+                    h.mode = .window
+                }
+                if await placeProcess(h) { _ = await placeWindow(h); continue }
+            }
+            _ = await parkProcess(h)
+        }
+        return false
     }
 
     private func placeProcess(_ host: Host, retryDirect: Bool = false) async -> Bool {
@@ -7728,6 +7899,16 @@ final class HostEngine {
             return false
         }
         guard ownsWindow(host), destination == target else { return false }
+        if let page = desktopPage, desktopTargets.contains(host.id) {
+            if desktopOfPage(host) == page.desktop { return sys.spaces(window: host.window) == [page.desktop] }
+            if await joinDesktopPage(host, page: page) { return true }
+            if case .app = host.target, host.freshLaunch, !host.everShown, host.launchedByMargin,
+               host.borrowed == nil, sys.spaces(window: host.window) == [page.desktop] {
+                host.launchAdrift = "its window could not join the Desktop split"
+                host.assignRefused = true
+            }
+            return false
+        }
         if let d = host.direct {
             if target == .fullScreen(d.space), sys.spaces(window: host.window) == [d.space] {
                 return await fitDirect(host)
@@ -7916,6 +8097,7 @@ final class HostEngine {
             }
         }
         host.phase = .parked
+        removeDesktopMember(host.id)
         if shown == host.id { shown = nil }
         saveMarker()
         if emitting { emit(.parked(host.id)) }
@@ -8289,7 +8471,7 @@ final class HostEngine {
                                 rememberDock(dockRetry.bundle, version: dockRetry.version, needs: false, testedAtLaunch: false)
                             }
                         }
-                        if marginWindow != 0, !desktopInterrupted(host), (sys.frontProcess() ?? sys.frontApp()) == host.pid { _ = makeMarginFront(window: marginWindow) }
+                        if marginWindow != 0, desktopPage == nil, !desktopInterrupted(host), (sys.frontProcess() ?? sys.frontApp()) == host.pid { _ = makeMarginFront(window: marginWindow) }
                         failedPlacements[host.pid] = nil
                         await quitApp(host.pid, bundle: launch.bundleId)
                         quitDone = launched[host.pid] == nil && !sys.processRuns(pid: host.pid)
@@ -9912,6 +10094,15 @@ final class HostEngine {
     }
     private func backToMargin(_ host: Host, why: String, away: Bool) async {
         guard away, marginWindow != 0, marginSpace != 0, !quitting, openWanted?() != false, !desktopInterrupted(host) else { return }
+        if let page = desktopPage, page.shell == marginWindow, page.space == marginSpace {
+            // A rejected newcomer cannot select the empty base behind the surviving panes.
+            guard sys.currentSpace(onDisplayOf: page.space) == page.desktop,
+                  let member = page.members.first(where: { $0.id == shown }) ?? page.members.first,
+                  let survivor = hosts[member.id], desktopOfPage(survivor) == page.desktop,
+                  sys.spaces(window: member.document) == [page.desktop], ownsWindow(survivor) else { return }
+            _ = await front(survivor)
+            return
+        }
         let now = sys.currentSpace(onDisplayOf: marginSpace)
         let front = sys.frontProcess() ?? sys.frontApp()
         var shown = now == marginSpace

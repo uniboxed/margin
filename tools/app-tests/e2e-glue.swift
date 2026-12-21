@@ -848,6 +848,42 @@ func glueScenario() async {
         lights.allSatisfy { point in c.slot?.hits.contains { $0.contains(point) } != true }
   }
   check("Calculator: changed title controls move the mask and release the old hit regions", lightsMoved)
+  do {
+    let suite = "WindowAppColors-" + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    let store = WindowAppColors(defaults)
+    let bundle = GlueHostWorld.calculator
+    let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    let prior = c.windowColors
+    let accent = NSColor(srgbRed: 0.164, green: 0.323, blue: 0.703, alpha: 1)
+    let match = store.set(.both, color: accent, bundle: bundle, dark: dark)
+    let saved = WindowAppColors(defaults).match(bundle, dark: dark)
+    let cancelled = !store.set(.toolbar, color: nil, bundle: bundle, dark: dark)
+    check("Window colors: per-app and per-appearance, cancelling retains the last selection",
+          match && cancelled && saved.background != nil && saved.toolbar == saved.background &&
+          store.match(bundle, dark: dark) == saved && store.match(bundle, dark: !dark) == .init() &&
+          store.match("com.apple.mobilephone", dark: dark) == .init())
+    store.set(.toolbar, color: .white, bundle: bundle, dark: dark)
+    c.windowColors = store
+    c.refreshColors()
+    let tinted = c.panel.contentView?.subviews.compactMap { $0 as? NSVisualEffectView }.contains { v in
+        v.subviews.contains { !$0.isHidden && $0.frame == v.bounds && $0.layer?.backgroundColor == store.match(bundle, dark: dark).toolbar?.cgColor }
+    }
+    func localColorPoint(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: point.x - display.minX, y: point.y - display.minY)
+    }
+    check("Calculator: its selected surround and toolbar tint, menu only on surround and hidden controls",
+          c.windowAppGround?.color == saved.background && tinted == true &&
+          c.colorTarget(at: localColorPoint(movedLight)) == calcWindow &&
+          c.colorTarget(at: localColorPoint(CGPoint(x: calcPage.minX + 32, y: calcPage.midY))) == calcWindow &&
+          c.colorTarget(at: localColorPoint(CGPoint(x: centred.midX, y: centred.midY))) == nil,
+          "tint \(String(describing: tinted)) color \(String(describing: c.windowAppGround?.color))")
+    store.set(.reset, color: nil, bundle: bundle, dark: dark)
+    c.refreshColors()
+    check("Calculator: reset restores automatic colors", store.match(bundle, dark: dark) == .init() && c.windowAppGround?.color == .windowBackgroundColor)
+    c.windowColors = prior
+    defaults.removePersistentDomain(forName: suite)
+  }
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents
   c.pointerMoved(CGPoint(x: calcPage.minX + 20, y: calcPage.minY + 20), buttonsDown: false)
@@ -1836,6 +1872,37 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
   check("a split: no behind-window blur in Margin's window", !(c.panel.contentView?.subviews ?? []).contains { $0 is NSVisualEffectView },
         "\((c.panel.contentView?.subviews ?? []).map { String(describing: type(of: $0)) })")
 
+  // Smaller live windows each get a separate surround without filling the divider.
+  if let owner = c.owner {
+    let prior = owner.windowedApp, priorBundle = owner.windowedAppBundle, original = c.hostedBounds
+    let a = left.insetBy(dx: 60, dy: 60), b = right.insetBy(dx: 80, dy: 40)
+    owner.windowedApp = { n in n == main ? 211 : n == pane ? 212 : nil }
+    owner.windowedAppBundle = { n in n == main ? "app.a" : "app.b" }
+    c.hostedBounds = { $0 == main ? a : $0 == pane ? b : nil }
+    let suite = "SplitColors-" + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    let originalStore = c.windowColors
+    c.windowColors = WindowAppColors(defaults)
+    let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    c.windowColors.set(.background, color: .red, bundle: "app.a", dark: dark)
+    c.windowColors.set(.background, color: .blue, bundle: "app.b", dark: dark)
+    c.setVisibleHosts(c.visibleHosts)
+    c.refreshColors()
+    check("Windowed split: independent colors stay inside their panes, divider and clicks stay intact",
+          c.windowAppGrounds.count == 2 && c.windowAppGrounds[main]?.color == c.windowColors.match("app.a", dark: dark).background &&
+          c.windowAppGrounds[pane]?.color == c.windowColors.match("app.b", dark: dark).background &&
+          c.holes == [a, b] && c.ground.fills(local(gap)) && c.colorTarget(at: local(gap)) == nil &&
+          PassThrough.pageGets(mid(a), c.slot) && PassThrough.pageGets(mid(b), c.slot),
+          "surrounds \(c.windowAppGrounds.keys) holes \(c.holes)")
+    owner.windowedApp = prior
+    owner.windowedAppBundle = priorBundle
+    c.hostedBounds = original
+    c.windowColors = originalStore
+    defaults.removePersistentDomain(forName: suite)
+    c.setVisibleHosts(c.visibleHosts)
+    c.refreshColors()
+    check("Windowed split: no orphaned surround after leaving", c.windowAppGrounds.isEmpty, "")
+  }
   // ---- a card over main ----
   // (A still pointer over where the card's bar comes, in main's hole until then: the page's, through to main.)
   let overBar = CGPoint(x: cardRect.midX, y: cardRect.minY - 20)

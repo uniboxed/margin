@@ -2148,7 +2148,16 @@ func sidebarResizeTests() {
     func count(_ prefix: String, since: Int = 0) -> Int { w.calls.dropFirst(since).filter { $0.hasPrefix(prefix) }.count }
     // The page area for a sidebar edge at `left`, as Margin's layout gives it (Arcadia's: 8 pt from the other edges).
     func page(_ left: CGFloat) -> CGRect { CGRect(x: left, y: 41, width: 1512 - 8 - left, height: 933) }
-    func drag(to lefts: [Double]) { for left in lefts { window.layout.left = left; session.pageRectChanged(window); run() } }
+    // Session idle doesn't wait for the separate live pump. Give each step
+    // one display frame on the stand-in clock, including reversals and app switches.
+    func drag(to lefts: [Double]) {
+        for left in lefts {
+            window.layout.left = left
+            session.pageRectChanged(window)
+            run()
+            run { await w.sleep(0.009) }
+        }
+    }
 
     // Two apps: Notes shown, TextEdit parked, both placed for the page area beside a 260 pt sidebar.
     run { session.openApp("com.apple.TextEdit", windowId: 1) }
@@ -2162,8 +2171,7 @@ func sidebarResizeTests() {
     // ---- a drag: the one shown follows it live (window mode), the parked one left as it is ----
     var mark = w.calls.count
     session.sidebarResizing(window, true)
-    // (Each step a display frame of the stand-in clock: the live pump is a Task of its own beside the session.)
-    for left in [270.0, 285, 300, 322, 340] { window.layout.left = left; session.pageRectChanged(window); run(); run { await w.sleep(0.009) } }
+    drag(to: [270, 285, 300, 322, 340])
     let followed = count("frame \(notes)", since: mark)
     check("resize: while the edge is dragged the one shown follows it live by Accessibility (its frame set as the page area moves, at most once a change), nothing in or out of full screen, the engine's page area as it was",
           followed >= 1 && followed <= 5 && w.bounds(window: notes) == page(340) && count("fullScreen", since: mark) == 0 && engine.pageRect == page(260)
@@ -2222,11 +2230,7 @@ func sidebarResizeTests() {
     check("resize: FaceTime in window mode at the page area", engine.shown == ftId && engine.mode(of: ftId) == .window && w.bounds(window: ft) == page(340), "\(session.done.suffix(4))")
     mark = w.calls.count
     session.sidebarResizing(window, true)
-    // (Each step a display frame of the stand-in clock, as live-resize-tests' drags: the live pump is a Task of its own
-    // beside the session, sending a frame and reading it land on its own sleeps, which `run()` (the session idle) never
-    // waits for, so how far it had got by then was the machine's: on GitHub's virtual Macs the frame at 330 alone, both
-    // runs, 2026-12-03.)
-    for left in [330.0, 300, 280, 250] { window.layout.left = left; session.pageRectChanged(window); run(); run { await w.sleep(0.009) } }
+    drag(to: [330, 300, 280, 250])
     let liveFrames = count("frame \(ft)", since: mark)
     check("resize (window mode): it follows the drag live by Accessibility: its frame set as the page area moves (at most once a change), at the drag's last page area, the hole its bounds (read again as it moves), never the page area around it",
           liveFrames >= 1 && liveFrames <= 4 && w.bounds(window: ft) == page(250) && session.following && !window.followingPage, "\(w.calls.dropFirst(mark))")

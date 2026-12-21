@@ -3748,6 +3748,122 @@ func hostTests() {
               { if case .failed? = result { return true }; return false }() && cleaned && e.desktopPage == nil &&
               w.current == expected && w.apps.isEmpty && !w.frozen, "\(w.calls)")
     }
+    // A real split must keep the same windows alive even when the utility is
+    // added to an already admitted native member. Exercise both launch orders.
+    for mode in ["utilities", "tile first", "browser first", "browser second", "declined", "late failure"] {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        let calc = HostTarget.app("com.apple.calculator")
+        let web = HostTarget.safariWindow(nil)
+        w.onLaunch = { [unowned w] p in
+            guard w.apps[p]?.bundle == "com.apple.Safari" else { return }
+            for n in w.apps[p]?.windows ?? [] { w.wins[n] = nil }
+            w.apps[p]?.windows = []
+        }
+        let copy = FakeSafariCopy(w) { [unowned w] in w.running(bundleId: "com.apple.Safari").first?.pid }
+        copy.wire(e)
+        let main = mode == "browser first" ? web : mode == "tile first" || mode == "late failure" ? textEdit : calc
+        let second = main != calc ? calc : mode == "browser second" ? web : HostTarget.app("com.apple.mobilephone")
+        var active: [Int: pid_t] = [:]
+        var mounts = 0, returns = 0
+        e.presentDesktopPage = { page in mounts += 1; active = page.windows; return true }
+        e.updateDesktopPage = { page in active = page.windows; return true }
+        e.desktopPageReady = { p in
+            mode != "late failure" && (mode != "declined" || p.members.count == 1) &&
+                active == p.windows && p.members.allSatisfy { w.shows($0.document) }
+        }
+        e.dismissDesktopPage = { _ in returns += 1; active = [:] }
+        if main != calc { _ = open(e, main) }
+        w.fail.insert("assignNoOp")
+        let left = CGRect(x: 276, y: 41, width: 610, height: 933)
+        let right = CGRect(x: 894, y: 41, width: 610, height: 933)
+        func split(_ focus: HostTarget) -> [HostID: HostResult] {
+            hostRun { await e.setLayout(main: main, mainRect: left, extras: [.init(target: second, role: .pane, rect: right)],
+                     focused: focus.id, in: placed(page), marginWindow: 1, marginSpace: 100) } ?? [:]
+        }
+        let answer = split(second)
+        let debug = "\(answer) \(w.calls.suffix(22)) \(w.assignments)"
+        if mode == "declined" || mode == "late failure" {
+            check("Desktop split: \(mode) keeps the original document and releases the cover",
+                  e.shown == main.id && e.hosts[main.id]?.phase == .shown && !w.frozen &&
+                  active.count == (main == calc ? 1 : 0) && w.shows(e.hosts[main.id]?.window ?? 0), debug)
+        } else {
+            let a = e.hosts[main.id]?.window ?? 0, b = e.hosts[second.id]?.window ?? 0
+            let leftFrame = w.bounds(window: a) ?? .zero, rightFrame = w.bounds(window: b) ?? .zero
+            check("Desktop split: \(mode) shares one surface and fits both live panes",
+                  answer[main.id] == .shown(main.id, placed: true) && answer[second.id] == .shown(second.id, placed: true) &&
+                  e.shown == second.id && w.current == FakeHostWorld.desktop && w.shows(a) && w.shows(b) &&
+                  Set(active.keys) == Set([a,b]) && leftFrame.midX < right.minX && rightFrame.midX > left.maxX &&
+                  e.hosts[main.id]?.direct == nil && !w.frozen && mounts == 1, "\(debug) \(leftFrame) \(rightFrame)")
+            let assignments = w.assignments.count
+            for _ in 0..<4 { w.clock += 0.25; e.poll() }
+            _ = split(main)
+            check("Desktop split: \(mode) focus neither remounts nor reassigns the windows",
+                  e.shown == main.id && w.assignments.count == assignments && mounts == 1 && active.count == 2 &&
+                  returns == 0 && w.shows(a) && w.shows(b), "\(w.calls.suffix(12))")
+            if mode == "utilities" {
+                w.current = FakeHostWorld.marginSpace
+                e.poll()
+                hostRun { _ = await e.pageRectChanged(placed(page)) }
+            } else {
+                hostRun { await e.parkShown(why: "another layout") }
+            }
+            check("Desktop split: \(mode) both parked, the panel dismissed once",
+                  e.desktopPage == nil && returns == 1 && active.isEmpty && !w.shows(a) && !w.shows(b) &&
+                  w.current == FakeHostWorld.marginSpace && !w.frozen, "\(w.calls.suffix(12))")
+        }
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+    do {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        w.fail.insert("assignNoOp")
+        let calc = HostTarget.app("com.apple.calculator"), phone = HostTarget.app("com.apple.mobilephone")
+        var mounts = 0, returns = 0
+        var documents: [Int: pid_t] = [:]
+        e.presentDesktopPage = { p in mounts += 1; documents = p.windows; return true }
+        e.updateDesktopPage = { p in documents = p.windows; return true }
+        e.desktopPageReady = { p in p.members.allSatisfy { w.shows($0.document) } }
+        e.dismissDesktopPage = { _ in returns += 1; documents = [:] }
+        func grid(_ last: HostTarget) -> [HostID: HostResult] {
+            let a = CGRect(x: 276, y: 41, width: 610, height: 462)
+            let extras = [HostExtra(target: phone, role: .pane, rect: a.offsetBy(dx: 618, dy: 0)),
+                          HostExtra(target: textEdit, role: .pane, rect: a.offsetBy(dx: 0, dy: 470)),
+                          HostExtra(target: last, role: .pane, rect: a.offsetBy(dx: 618, dy: 470))]
+            return hostRun { await e.setLayout(main: calc, mainRect: a, extras: extras, focused: last.id,
+                                               in: placed(page), marginWindow: 1, marginSpace: 100) } ?? [:]
+        }
+        _ = open(e, calc)
+        let first = grid(notes)
+        let numbers = documents
+        let a = window(w, "com.apple.calculator"), b = window(w, "com.apple.mobilephone")
+        let before = w.assignments.count
+        let changed = hostRun { await e.pageRectChanged(placed(page), rects: [
+            calc.id: CGRect(x: 276, y: 41, width: 564, height: 462),
+            phone.id: CGRect(x: 848, y: 41, width: 656, height: 462)
+        ]) }
+        check("Desktop split: growing from one to four and resizing keeps the same live documents",
+              first.count == 4 && numbers.count == 4 && documents == numbers && numbers.keys.allSatisfy(w.shows) &&
+              changed == true && w.bounds(window: a)?.midX == 558 && w.bounds(window: b)?.minX == 848 &&
+              mounts == 1 && w.assignments.count == before, "\(first) \(w.calls.suffix(15))")
+        let old = window(w, "com.apple.Notes")
+        let replacement = HostTarget.app("com.apple.FaceTime")
+        let replaced = grid(replacement)
+        check("Desktop split: replacing a fourth pane parks just its old window",
+              replaced[replacement.id] == .shown(replacement.id, placed: true) && !w.shows(old) &&
+              documents.count == 4 && documents[old] == nil && documents.keys.allSatisfy(w.shows) && mounts == 1,
+              "\(replaced) \(w.calls.suffix(15))")
+        let solo = hostRun { await e.show(phone.id) }
+        check("Desktop split: collapse to the secondary app keeps its document and backing",
+              solo == .shown(phone.id, placed: true) && e.shown == phone.id && documents.count == 1 && documents[b] != nil &&
+              w.shows(b) && !w.shows(a) && returns == 0 && mounts == 1, "\(String(describing: solo)) \(w.calls.suffix(12))")
+        hostRun { await e.close(phone.id); await e.closesOver() }
+        check("Desktop split: closing the last pane puts the interface back on its base once",
+              returns == 1 && documents.isEmpty && e.desktopPage == nil && w.current == FakeHostWorld.marginSpace &&
+              !w.frozen, "\(w.calls.suffix(12))")
+        hostRun { await e.quitAll() }
+    }
     // The member shown, its row closed with Margin's Space showing: its hole closed first (Margin's window opaque there),
     // then its way out of the group (its exit from full screen, its app's activation taking the display to its Desktop)
     // under the screen's cover over the transitions, on the screen before anything moves; with no such cover, under the
