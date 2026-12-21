@@ -3,6 +3,7 @@
 // (windowed and full screen), where the pointer passes through to the window behind, the buttons'
 // place, the menu bar's items and what each does, and the stand-in source's state from a data set.
 import AppKit
+import QuartzCore
 import Foundation
 
 func marginWindowTests() {
@@ -134,6 +135,40 @@ func marginWindowTests() {
               slipped(screen.offsetBy(dx: 0, dy: -32), screen) && slipped(screen.offsetBy(dx: 0, dy: 32), screen) &&
               !slipped(screen, screen) && !slipped(screen.offsetBy(dx: 0, dy: 1080), screen) &&
               !slipped(screen.insetBy(dx: 4, dy: 4), screen))
+    }
+
+    // Separate top and size changes reproduce the carry a combined setFrame can miss.
+    do {
+        let rect = CGRect(x: -20000, y: -20000, width: 1710, height: 1073)
+        let base = MarginWindow(frame: rect, harness: true)
+        let panel = MarginPanel(frame: rect, harness: true)
+        let fixed = panel.frame
+        let backing = MarginBackdrop(frame: fixed)
+        let windows: [NSWindow] = [base, panel, backing]
+        if NSScreen.screens.allSatisfy({ screen in windows.allSatisfy { !screen.frame.intersects($0.frame.insetBy(dx: -1100, dy: -1100)) } }) {
+            base.orderBack(nil)
+            base.addChildWindow(panel, ordered: .above)
+            base.addChildWindow(backing, ordered: .below)
+            let anchor = LiveSplitAnchor(base: base, panel: panel, backing: backing, frame: fixed)
+            func positions() -> [CGRect?] {
+                CATransaction.flush()
+                return [panel, backing].map { MarginWindowController.serverBounds($0.windowNumber) }
+            }
+            let start = positions()
+            var stayed = anchor != nil && panel.parent == nil && backing.parent == nil && start.allSatisfy { $0 != nil }
+            for jump: CGFloat in [579, 0, 413, 0] {
+                base.setFrameTopLeftPoint(CGPoint(x: fixed.minX, y: fixed.maxY - jump))
+                stayed = stayed && base.frame.maxY == fixed.maxY - jump && positions() == start && panel.frame == fixed && backing.frame == fixed
+                base.setFrame(CGRect(x: fixed.minX, y: fixed.minY, width: 640, height: fixed.height - jump), display: false)
+                stayed = stayed && positions() == start && panel.frame == fixed && backing.frame == fixed
+            }
+            check("split: actual panel and backdrop stay fixed across separate row moves and resizes, including server bounds", stayed)
+            anchor?.restore()
+            check("split: ending the gesture restores both child links at their original positions",
+                  panel.parent === base && backing.parent === base && positions() == start)
+            for child in base.childWindows ?? [] { base.removeChildWindow(child) }
+            for w in windows { w.orderOut(nil) }
+        }
     }
 
     // ---- Margin's UI in a non-activating panel (2026-11-17): key only when allowed, never main; the editing keys ----

@@ -333,6 +333,18 @@ pub unsafe extern "C" fn margin_live_send(
     }
 }
 
+/// Hold only this window while a native frame setter is in progress.
+///
+/// # Safety
+/// `core` null or a live core (one thread at a time).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn margin_live_writing(core: *mut HostCore, h: u32, writing: bool) {
+    // SAFETY: the contract above.
+    if let Some(m) = unsafe { model(core) } {
+        m.live_writing(h, writing);
+    }
+}
+
 /// `h` was sent at `at` (when its send began), its window to land at `want`.
 ///
 /// # Safety

@@ -165,20 +165,35 @@ func glueSplitScenario() async {
     check("the pane click tap: Margin's Space current again with the split: a new one", taps.count == 2 && taps.last?.started == 1 && made.paneTap === taps.last)
   }
 
-  // A drag's frame told by the engine (its windows a frame behind at most): the holes are the new rects at once.
+  // A requested step with both apps lagging, then one absent and finally
+  // both landed. The actual ground and hit geometry must move together.
   let list = c.visibleHosts
   let moved = list.enumerated().map { i, v -> HostShownWindow in
     var m = v
     m.rect = i == 0 ? CGRect(x: v.rect.minX, y: v.rect.minY, width: v.rect.width - 80, height: v.rect.height) : CGRect(x: v.rect.minX - 80, y: v.rect.minY, width: v.rect.width + 80, height: v.rect.height)
     return m
   }
+  let originalBounds = c.hostedBounds
+  var live = Dictionary(uniqueKeysWithValues: list.map { ($0.window, $0.rect) })
+  c.hostedBounds = { live[$0] }
   c.followsPage(true)
   c.setVisibleHosts(moved)
-  let liveHoles = c.holes
+  let covered = moved.compactMap { h in live[h.window].map { $0.intersection(h.rect) } }
+  check("a pointer step reveals only the part already covered by each app",
+        covered.count == 2 && c.holes == covered && c.slot?.holes == covered, "\(covered) \(c.holes)")
+  if let first = moved.first {
+    live[first.window] = nil
+    c.followedFrame(first.window)
+    check("an unreadable pane is closed to pixels and clicks", c.holes == Array(covered.dropFirst()) && c.slot?.holes == c.holes)
+    for h in moved { live[h.window] = h.rect }
+    c.followedFrame(first.window)
+    check("both apps landed without another pointer event, the openings and hit regions follow",
+          c.holes == moved.map(\.rect) && c.slot?.holes == c.holes)
+  }
+  c.hostedBounds = originalBounds
   c.followsPage(false)
   c.setVisibleHosts(list)
-  check("a drag's frame: the holes follow the rects the engine says at once (the windows' bounds not read meanwhile), and go back with them",
-        list.count == 2 && liveHoles == moved.map(\.rect) && c.holes == panes.map(\.rect), "\(liveHoles) \(c.holes)")
+  check("a cancelled drag restores both openings", c.holes == panes.map(\.rect))
 
   // The preview card over the split (the real screen, 2026-11-21: the split's gap drawn as a stripe across the card's page):
   // the page draws the card, its window is told visible at its <m-preview-page>, and in the card's page nothing of

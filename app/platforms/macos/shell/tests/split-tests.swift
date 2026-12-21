@@ -31,7 +31,7 @@ private func splitEngineTests() {
     }
     func window(_ w: FakeHostWorld, _ bundle: String) -> Int { w.running(bundleId: bundle).first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0 }
 
-    // ---- a divider's drag: Margin's window told every pane's rect in the frame it's asked, its holes following ----
+    // ---- a divider's drag: each step publishes one coherent set of pane rects ----
     do {
         let (w, e) = world(1)
         var told: [[HostShownWindow]] = []
@@ -43,11 +43,13 @@ private func splitEngineTests() {
         let left2 = CGRect(x: 276, y: 41, width: 410, height: 933), right2 = CGRect(x: 694, y: 41, width: 810, height: 933)
         let mark = told.count
         e.follow(placement, rects: [textEdit.id: left2, notes.id: right2])
-        let atOnce = told.dropFirst(mark).last
-        check("split: a divider's frame: Margin's window told each pane's rect in it at once (its holes follow the page, a frame before the windows at most)",
-              on && atOnce == [HostShownWindow(window: edit, rect: left2, role: .main, z: 0, focused: true, frame: left2), HostShownWindow(window: n, rect: right2, role: .pane, z: 1, focused: false, frame: right2)],
-              "\(on) \(String(describing: atOnce))")
+        check("split: a pointer sample alone never moves the openings before the live pump accepts the frame",
+              on && told.count == mark)
         _ = hostRun { await w.sleep(0.05); return true }
+        let batch = told.dropFirst(mark)
+        check("split: a divider's frame publishes both rects together, once",
+              batch.count == 1 && batch.last == [HostShownWindow(window: edit, rect: left2, role: .main, z: 0, focused: true, frame: left2), HostShownWindow(window: n, rect: right2, role: .pane, z: 1, focused: false, frame: right2)],
+              "\(batch)")
         check("split: …and the windows follow (window-mode windows, placed at their rects)", w.bounds(window: edit) == left2 && w.bounds(window: n) == right2,
               "\(String(describing: w.bounds(window: edit))) \(String(describing: w.bounds(window: n)))")
         let count = told.count

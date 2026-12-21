@@ -6,7 +6,7 @@
 //
 // What it follows: the first run (nothing to import) makes a space and opens the UI's space editor; an app picked
 // in the palette (the page's `app.open`) is an item of the space, and the engine opens it in Margin's page area (a
-// member of Margin's Space at the page area its own Space reserved), given the page area from Margin's own layout;
+// window in the assigned Space at the live page area), given the page area from Margin's own layout;
 // Margin's window is always full screen (shown so, never leaving it: asked, it refuses; taken out by macOS, it goes
 // back and the app shown comes back with it), its whole width, its page drawing its own layout (pageHosted, the
 // sidebar docked), and IN FRONT of what it hosts (its level raised, held by the window server): the page card
@@ -18,10 +18,9 @@
 // highlights the item shown; a switch between two prepared items never shows the loader; a second web item is a tab
 // switch only; ⌘T with a hosted app in front draws the palette over the page area (Margin's window is in front), the
 // pointer there Margin's, and Escape gives the app the keys again; the sidebar's edge dragged in the page (its real
-// handle, pointer events): the sidebar over the hosted window live, nothing placed until it's let go, then the hosted
-// window once at the new page area behind the loader (a window-mode app moved, a full-screen member out and in),
-// twice in a row, Margin still full screen at its whole width, a parked member placed when it's next shown; another
-// app's window let in front and the ordering way of staying in front; `drawn` true for the hosted Safari window only,
+// handle, pointer events): both the fixed-size and resizable apps follow live without leaving the Space. A parked
+// window is placed when shown. The browser tests use the same ordinary-window route. The group has its own tests.
+// Another app's window can come in front. The copy gets `drawn` true for the hosted Safari window only,
 // false for the person's own; ⌘Q with a hosted app in front is Margin's prompt (Cancel keeps everything, another app
 // in front takes it down, ⌘Q again quits), and quitting gives it all back.
 import AppKit
@@ -55,7 +54,7 @@ final class GlueHostWorld: HostSystem {
   var nextId: UInt64 = 1000, nextPid: pid_t = 600, nextWindow = 1_500_000_050
   var onAppQuit: ((pid_t) -> Void)?
   var onLaunch: ((String) -> Void)? // (the test's: what Margin's window shows as an app is launched)
-  var onMove: ((Int, UInt64) -> Void)? // (the test's: as a window is moved to a Space, before it is)
+  var onHide: ((pid_t) -> Void)?
   var listsMarginOnly: Bool { fullScreenSpaces == [Self.marginSpace] }
   // All panes active (PanesActive.swift): off unless a scenario turns it on; each record asked for, in order.
   var panesActive = false
@@ -141,8 +140,21 @@ final class GlueHostWorld: HostSystem {
     return apps[pid] != nil
   }
   func close(pid: pid_t, window: Int) async -> Bool { false }
-  func isHidden(pid: pid_t) -> Bool? { apps[pid] == nil ? nil : false }
-  func unhide(pid: pid_t) -> Bool { apps[pid] != nil }
+  // The ordinary-window route verifies the launch and assigns its windows
+  // together. Hiding it parks them without changing their Space or identity.
+  private var hidden: Set<pid_t> = []
+  func windowOwner(_ window: Int) -> pid_t? { wins[window]?.pid }
+  func assign(_ launch: HostApp, to space: UInt64) -> Bool {
+    guard launch.identifies(app(pid: launch.pid)), let app = apps[launch.pid], spaceExists(space) == true else { return false }
+    return app.windows.filter { wins[$0]?.fullScreen == false }.allSatisfy { move(window: $0, to: space) }
+  }
+  func setHidden(_ on: Bool, for launch: HostApp) async -> Bool {
+    guard launch.identifies(app(pid: launch.pid)) else { return false }
+    if on { onHide?(launch.pid); hidden.insert(launch.pid) } else { hidden.remove(launch.pid) }
+    return true
+  }
+  func isHidden(pid: pid_t) -> Bool? { apps[pid] == nil ? nil : hidden.contains(pid) }
+  func unhide(pid: pid_t) -> Bool { hidden.remove(pid); return apps[pid] != nil }
   func enhancedUserInterface(pid: pid_t) async -> Bool? { false }
   func setEnhancedUserInterface(pid: pid_t, _ on: Bool) async -> Bool { false }
   func keepsWindowsAtQuit(pid: pid_t) -> Bool { false }
@@ -183,7 +195,7 @@ final class GlueHostWorld: HostSystem {
   func onScreenWindows() -> [ServerWindow]? {
     guard lists else { return nil }
     if blank { return [] }
-    let here = wins.keys.sorted().filter { wins[$0]?.priv == nil && wins[$0]?.spaces.contains(current) == true }
+    let here = wins.keys.sorted().filter { wins[$0]?.priv == nil && wins[$0]?.spaces.contains(current) == true && wins[$0].map { !hidden.contains($0.pid) } == true }
     var list = ([marginWindow] + here).compactMap { n in bounds(window: n).map { ServerWindow(number: n, pid: wins[n]?.pid ?? 1, layer: n == marginWindow ? 1 : 0, bounds: $0) } }
     list.insert(contentsOf: extraOnScreen, at: min(1, list.count))
     if hostedFirst, list.count > 1 { list.append(list.removeFirst()) }
@@ -197,7 +209,6 @@ final class GlueHostWorld: HostSystem {
   func reserved(space: UInt64) -> SlotEdges? { reservation[space] ?? .zero }
   func createPrivateSpace() -> UInt64? { let s = nextId; nextId += 1; privates.insert(s); return s }
   func move(window: Int, to space: UInt64) -> Bool {
-    onMove?(window, space)
     guard var w = wins[window] else { return false }
     if privates.contains(space) { w.priv = space } else {
       if w.fullScreen, w.memberFrame == nil, fullScreenSpaces.contains(space) { w.memberFrame = bounds(window: window) } // (a member, at its frame)
@@ -213,7 +224,7 @@ final class GlueHostWorld: HostSystem {
   var freezeLive: Bool { false }
   func watchOpens(pid: pid_t, _ heard: @escaping (Int32) -> Void) -> Bool { true }
   func stopWatchingOpens(pid: pid_t) {}
-  var inMargin: [Int] { wins.keys.filter { wins[$0]?.priv == nil && wins[$0]?.spaces == [Self.marginSpace] }.sorted() }
+  var inMargin: [Int] { wins.keys.filter { wins[$0]?.priv == nil && wins[$0]?.spaces == [Self.marginSpace] && wins[$0].map { !hidden.contains($0.pid) } == true }.sorted() }
 }
 
 // The window server's own picture of one of this process's windows (CGWindowListCreateImage of that window alone, as
@@ -545,8 +556,8 @@ func glueScenario() async {
   check("the engine got the page area from Margin's own layout (the theme's frame around it)", expected != nil && engine.pageRect == expected && c.window.pageRect == expected && (expected?.minX ?? 0) > display.minX + 100,
         "\(engine.pageRect) \(String(describing: expected))")
   let editWindow = world.apps.values.first { $0.bundle == "com.apple.TextEdit" }?.windows.first ?? 0
-  check("the app's window there, a member of Margin's Space, still full screen; Mission Control Margin's Space only", world.bounds(window: editWindow) == expected && world.inMargin == [editWindow]
-        && world.wins[editWindow]?.fullScreen == true && world.listsMarginOnly && world.calls.last == "activate com.apple.TextEdit", "\(String(describing: world.bounds(window: editWindow))) \(world.calls.suffix(3))")
+  check("the app's ordinary window at the page area in Margin's Space, no extra full-screen Space", world.bounds(window: editWindow) == expected && world.inMargin == [editWindow]
+        && world.wins[editWindow]?.fullScreen == false && world.listsMarginOnly && world.calls.last == "activate com.apple.TextEdit", "\(String(describing: world.bounds(window: editWindow))) \(world.calls.suffix(3))")
   check("Margin's window told the app's window, and in front of it: its level still raised, never ordered below anything", c.hosted == editWindow && c.window.level == FrontMechanism.raised
         && c.mechanism == .level && c.yieldOrders == 0, "hosted \(String(describing: c.hosted)) level \(c.window.level.rawValue)")
   // ---- the page card: loading while the app launched, shown now: the page area a hole ----
@@ -627,12 +638,12 @@ func glueScenario() async {
   check("the sidebar highlights the app's item", lit, rows)
 
   // ---- a typed address: a web item, Safari started with no Dock icon, its copy's window, the tab ----
-  // (As the engine moves the app's window out of Margin's Space for this first open: the page area already covered,
+  // (As the engine hides the app for this first open: the page area already covered,
   // and Margin's window committed since, so no frame shows the app's window gone through a hole still open.)
   var atPark: (hole: Bool, commits: Int)?
   let commitsBefore = c.coverCommits
-  world.onMove = { window, space in
-    if window == editWindow, space != GlueHostWorld.marginSpace, atPark == nil { atPark = (c.hole != nil, c.coverCommits) }
+  world.onHide = { pid in
+    if pid == world.wins[editWindow]?.pid, atPark == nil { atPark = (c.hole != nil, c.coverCommits) }
   }
   let since = fake.events.count
   _ = await js(c.webView, "window.webkit.messageHandlers.margin.postMessage({ op: 'send', type: 'newTab', payload: { url: 'https://example.com/' } }); return true")
@@ -641,27 +652,22 @@ func glueScenario() async {
   let web = library.items(space: first).first { $0.value["url"] as? String == "https://example.com/" }?.id ?? ""
   let reqs = fake.all("req", since: since).compactMap { $0["msg"] as? JSONObject }
   let asked = reqs.compactMap { $0["type"] as? String }.filter { $0 != "closeWindow" }
-  check("Safari started with no Dock icon, then a window asked of its copy, put in full screen by it, then the item's tab", world.calls.contains("launch \(safariIdentifier)") && asked == ["newWindow", "setWindowState", "hostShow"], "\(asked)")
-  world.onMove = nil
-  check("a first open: the window shown before leaves Margin's Space only once the page area is covered and Margin's window committed (no frame of it gone through the hole)",
+  check("Safari started with no Dock icon, then a new ordinary window asked of its copy, then the item's tab", world.calls.contains("launch \(safariIdentifier)") && asked == ["newWindow", "hostShow"], "\(asked)")
+  world.onHide = nil
+  check("a first open: the window shown before is hidden only once the page area is covered and Margin's window committed (no frame of it gone through the hole)",
         atPark?.hole == false && (atPark?.commits ?? 0) > commitsBefore, "\(String(describing: atPark)) (commits before \(commitsBefore))")
   // (Tirth, 2026-11-15) a Safari Margin started: the windows it restored are closed; Margin's own one never is.
-  var madeId: Int?
-  for r in reqs where r["type"] as? String == "setWindowState" {
-    let payload = r["payload"] as? JSONObject
-    madeId = int(payload?["windowId"])
-  }
-  var closed: [Int] = []
-  for r in reqs where r["type"] as? String == "closeWindow" {
-    let payload = r["payload"] as? JSONObject
-    if let id = int(payload?["windowId"]) { closed.append(id) }
-  }
-  check("the window Safari had before its copy started (restored) closed, Margin's own never", madeId != nil && !closed.contains(madeId!) && !closed.isEmpty, "made \(String(describing: madeId)) closed \(closed)")
+  // The restored window can be closed during launch, before the first new tab.
   let shown = fake.first("hostShow", since: since)?["payload"] as? JSONObject ?? [:]
+  let madeId = int(shown["windowId"])
+  let closed = fake.all("req").compactMap { $0["msg"] as? JSONObject }.filter { $0["type"] as? String == "closeWindow" }
+    .compactMap { int(($0["payload"] as? JSONObject)?["windowId"]) }
+  check("only the window restored by the test browser was closed, never the hosted one",
+        madeId == 90 && closed == [1], "made \(String(describing: madeId)) closed \(closed)")
   check("hostShow names the copy's new window, the item and its address", int(shown["windowId"]) == 90 && shown["itemId"] as? String == web && shown["url"] as? String == "https://example.com/", "\(shown)")
   let safariWin = engine.hosts[HostTarget.safariWindow("s-default").id]?.window ?? 0
-  check("the engine shows Safari's window in the page area, a member; the app parked, still full screen", engine.shown == HostTarget.safariWindow("s-default").id && engine.hosts[textEdit]?.phase == .parked
-        && engine.pageRect == expected && world.inMargin == [safariWin] && world.bounds(window: safariWin) == expected && world.wins[editWindow]?.fullScreen == true && world.listsMarginOnly)
+  check("the browser window fills the page area and the parked app stays hidden", engine.shown == HostTarget.safariWindow("s-default").id && engine.hosts[textEdit]?.phase == .parked
+        && engine.pageRect == expected && world.inMargin == [safariWin] && world.bounds(window: safariWin) == expected && world.wins[editWindow]?.fullScreen == false && world.isHidden(pid: world.wins[editWindow]?.pid ?? 0) == true && world.listsMarginOnly)
   check("a web item's loader: the pageState message names Safari's bundle id (the browser it opens in: its icon)",
         unseq(c.pushed).contains(#"{"type":"pageState","state":"loading","label":"Safari","bundleId":"com.apple.Safari"}"#), "\(c.pushed.filter { $0.contains("pageState") }.suffix(4))")
 
@@ -689,7 +695,7 @@ func glueScenario() async {
   let switchMs = Int((Date().timeIntervalSince(backAt) * 1000).rounded())
   engine.hostedWindow = hostedBefore
   check("back to the app: no full-screen exit or entry, Safari's window parked as it is", world.inMargin == [editWindow]
-        && !world.calls.suffix(4).contains { $0.hasPrefix("fullScreen") } && c.loadingLabel == nil && c.loadingTabs.isEmpty && world.wins[safariWin]?.fullScreen == true, "\(world.calls.suffix(6))")
+        && !world.calls.suffix(4).contains { $0.hasPrefix("fullScreen") } && c.loadingLabel == nil && c.loadingTabs.isEmpty && world.wins[safariWin]?.fullScreen == false, "\(world.calls.suffix(6))")
   check("back to the app (a prepared, parked window): shown → shown with no loader (nothing said to the page, the hole never closed)",
         c.pageStates.count == statesBefore && !holeClosed && c.pageState == .shown && c.hosted == editWindow && c.hole == page,
         "states \(c.pageStates.dropFirst(statesBefore)) closed \(holeClosed)")
@@ -1276,21 +1282,21 @@ func glueScenario() async {
   let savedWidth = await js(c.webView, "return getComputedStyle(document.querySelector('.arcadia')).getPropertyValue('--m-sidebar-width').trim()") as? String ?? ""
   check("resize: the width saved as Margin's one sidebar width, every theme's (asked of the source), drawn from it", c.asks.contains("updateSettings") && !savedWidth.isEmpty, "\(savedWidth)")
 
-  // A full-screen member parked through that drag (TextEdit, placed for the page area before it): placed when it's next shown.
+  // A resizable app parked through that drag (TextEdit, placed for the page area before it): placed when it's next shown.
   mark = world.calls.count
   statesMark = cardStates().count
   _ = library.perform("activateTab", ["windowId": c.id, "tabId": item])
   guard await until(10, { engine.shown == textEdit }) else { return check("resize: back to the app", false, "\(session.done.suffix(4))") }
   await session.idle()
-  check("resize: a member parked through the drag, shown next: placed for the new page area as it's shown (out of full screen and in, once), its Space's reservation the new page area's alone",
-        world.bounds(window: editWindow) == wider && called("fullScreen", since: mark) == ["fullScreen false", "fullScreen true"] && world.inMargin == [editWindow] && world.listsMarginOnly
-        && called("reserve", since: mark).allSatisfy { $0 == "reserve " + (HostLayout.plan(HostPlacement(page: wider, area: display))?.text ?? "?") } && !called("reserve", since: mark).isEmpty && marginUnreserved(),
-        "\(String(describing: world.bounds(window: editWindow))) \(called("fullScreen", since: mark)) \(called("reserve", since: mark))")
-  check("resize: … behind the loader (the page card loading with its name, then shown), the hole at the new page area",
-        Array(cardStates().dropFirst(statesMark)).contains { $0.hasPrefix("loading") } && cardStates().last == "shown" && c.hole == wider && c.pageGround == ground,
+  check("resize: a parked app returns at the new page size without a Space transition",
+        world.bounds(window: editWindow) == wider && called("fullScreen", since: mark).isEmpty && world.inMargin == [editWindow] && world.listsMarginOnly
+        && called("reserve", since: mark).isEmpty && marginUnreserved() && called("frame", since: mark).contains("frame \(editWindow)"),
+        "\(String(describing: world.bounds(window: editWindow))) \(world.calls.dropFirst(mark))")
+  check("resize: the restored app is visible at the new opening with no loader flash",
+        cardStates().count == statesMark && cardStates().last == "shown" && c.hole == wider && c.pageGround == ground,
         "\(cardStates().dropFirst(statesMark)) hole \(String(describing: c.hole))")
 
-  // That full-screen member shown: the sidebar over it while dragged, placed once when it's let go (the sidebar narrower now).
+  // The resizable app follows the actual sidebar drag before release.
   mark = world.calls.count
   placed = placings()
   statesMark = cardStates().count
@@ -1302,14 +1308,18 @@ func glueScenario() async {
   guard await until(5, { session.resizing == c.id }) else { return check("resize (full screen): the drag reaches the app", false, "\(session.done.suffix(3))") }
   c.remeasure()
   let live2 = await until(5, { c.window.pageRect?.minX == wider.minX - 25 })
-  check("resize (full screen): while dragged, the member stays in sight where it is: the hole its bounds (the page area as it was), the ground in the frame's colour in the gap the narrower sidebar leaves, the page card still shown",
-        live2 && c.pageState == .shown && c.hole == wider && c.ground.hole == inContent(wider) && c.ground.fills(CGPoint(x: inContent(wider).minX - 10, y: inContent(wider).midY)) && !c.ground.fills(CGPoint(x: inContent(wider).midX, y: inContent(wider).midY))
-        && c.ground.color == ground && c.ground.radii == [0, CGFloat(c.layout?.radii[1] ?? 0), CGFloat(c.layout?.radii[2] ?? 0), 0] && cardStates().count == statesMark,
-        "page \(String(describing: c.window.pageRect)) hole \(String(describing: c.ground.hole)) radii \(c.ground.radii) ground \(String(describing: c.ground.color))")
+  let expanded = c.window.pageRect ?? .zero
+  let arrived = await until(3) { world.bounds(window: editWindow) == expanded && c.hole == expanded }
+  check("resize: the live app and opening take the newly exposed strip before release",
+        live2 && arrived && c.pageState == .shown && c.ground.hole == inContent(expanded)
+        && !c.ground.fills(CGPoint(x: inContent(wider).minX - 10, y: inContent(wider).midY))
+        && c.ground.color == ground && c.ground.radii == (c.layout?.radii.map { CGFloat($0) } ?? []) && cardStates().count == statesMark,
+        "page \(expanded) hole \(String(describing: c.ground.hole)) radii \(c.ground.radii)")
+  c.pointerMoved(CGPoint(x: expanded.minX - 10, y: expanded.midY), buttonsDown: false)
+  let framePointer = c.panel.ignoresMouseEvents
   c.pointerMoved(CGPoint(x: wider.minX - 10, y: wider.midY), buttonsDown: false)
-  let gapPointer = c.panel.ignoresMouseEvents
-  c.pointerMoved(CGPoint(x: wider.midX, y: wider.midY), buttonsDown: false)
-  check("resize (full screen): the pointer in the gap is Margin's, over the member the app's", !gapPointer && c.panel.ignoresMouseEvents)
+  check("resize: the sidebar still receives the pointer and the newly exposed strip belongs to the app",
+        !framePointer && c.panel.ignoresMouseEvents)
   // (What seeing through rests on: nothing the page draws covers the middle of its page slot. Every element whose box
   // holds that point, whether or not it takes the pointer, has no background of its own. The theme's loader card, drawn
   // for the placing just before, has faded out by now.)
@@ -1325,27 +1335,25 @@ func glueScenario() async {
     return paints.map((el) => el.localName + '.' + el.className).join(' | ')
   """) as? String
   check("resize: the page draws nothing over the middle of its page slot while shown (the hosted window shows through there)", slotClear == "", slotClear ?? "not read")
-  check("resize (full screen): … and nothing leaves full screen, nothing is reserved or moved: the member where it was", called("fullScreen", since: mark).isEmpty && called("reserve", since: mark).isEmpty
-        && world.bounds(window: editWindow) == wider && engine.pageRect == wider && world.inMargin == [editWindow] && placings() == placed, "\(world.calls.dropFirst(mark))")
+  check("resize (full screen): the app follows live, no Space change or final placement until release", called("fullScreen", since: mark).isEmpty && called("reserve", since: mark).isEmpty
+        && world.bounds(window: editWindow) == expanded && engine.pageRect == wider && world.inMargin == [editWindow] && placings() == placed, "\(world.calls.dropFirst(mark))")
   await handle("pointermove", dx: -30)
   await handle("pointerup", dx: -30)
   guard await until(10, { session.resizing == nil && placings() == placed + 1 && engine.shown == textEdit }) else { return check("resize (full screen): let go", false, "\(session.done.suffix(4))") }
   await session.idle()
   let narrower = c.window.pageRect ?? .zero
-  check("resize (full screen): let go: one exit from full screen and one entry, the member at the new page area in Margin's Space, still full screen; Mission Control Margin's Space only",
+  check("resize (full screen): release commits the final live size once, without a Space transition",
         narrower.minX == wider.minX - 30 && narrower.maxX == wider.maxX && world.bounds(window: editWindow) == narrower && engine.pageRect == narrower
-        && called("fullScreen", since: mark) == ["fullScreen false", "fullScreen true"] && world.inMargin == [editWindow] && world.wins[editWindow]?.fullScreen == true && world.listsMarginOnly
+        && called("fullScreen", since: mark).isEmpty && !called("frame", since: mark).isEmpty && world.inMargin == [editWindow] && world.wins[editWindow]?.fullScreen == false && world.listsMarginOnly
         && placings() == placed + 1, "\(narrower) \(String(describing: world.bounds(window: editWindow))) \(called("fullScreen", since: mark))")
-  check("resize (full screen): its own Space reserved for the new page area alone (never added to the last), nothing on Margin's Space",
-        !called("reserve", since: mark).isEmpty && called("reserve", since: mark).allSatisfy { $0 == "reserve " + (HostLayout.plan(HostPlacement(page: narrower, area: display))?.text ?? "?") } && marginUnreserved(),
-        "\(called("reserve", since: mark))")
+  check("resize: no reservation written on any Space", called("reserve", since: mark).isEmpty && marginUnreserved())
   let refit = Array(cardStates().dropFirst(statesMark))
-  check("resize (full screen): the one placing behind the loader: the page card loading once (with the app's name), then shown once; the hole at the new page area, rounded, the frame's colour its ground",
-        refit == ["loading com.apple.TextEdit", "shown"]
+  check("resize (full screen): no loader on release, the new opening rounded with the theme's ground",
+        refit.isEmpty && c.pageState == .shown
         && c.hole == narrower && c.ground.hole == inContent(narrower) && c.ground.radii == (c.layout?.radii.map { CGFloat($0) } ?? []) && c.pageGround == ground, "\(refit) hole \(String(describing: c.hole))")
   check("resize (full screen): Margin never left full screen and kept its whole width, still in front (its level raised), the theme's colours as reported",
         stillFullScreen() && c.hosted == editWindow && c.window.level == FrontMechanism.raised && c.layout?.fills == Array(repeating: frameCSS, count: 4), "fills \(String(describing: c.layout?.fills))")
-  check("resize (full screen): the theme's loading bar for its item while it's placed again", c.pushed.suffix(max(1, c.pushes - pushesBefore)).contains { $0.contains(#""type":"loading""#) && !$0.contains(#""tabIds":[]"#) } && c.loadingTabs.isEmpty,
+  check("resize (full screen): no item loading bar during a live resize", !c.pushed.suffix(max(0, c.pushes - pushesBefore)).contains { $0.contains(#""type":"loading""#) && !$0.contains(#""tabIds":[]"#) } && c.loadingTabs.isEmpty,
         "\(loadingPushes())")
 
   // Double-click on the handle: the theme's default width, as one change: a second placing right after the first
@@ -1357,7 +1365,7 @@ func glueScenario() async {
   }
   await session.idle()
   check("resize: a double-click on the handle: the default width again, the member placed once for it, a second placing in a row: still hosted and shown, the hole at the page area",
-        world.bounds(window: editWindow) == expected && called("fullScreen", since: mark) == ["fullScreen false", "fullScreen true"]
+        world.bounds(window: editWindow) == expected && called("fullScreen", since: mark).isEmpty && !called("frame", since: mark).isEmpty
         && stillFullScreen() && world.listsMarginOnly && c.hosted == editWindow && engine.shown == textEdit && c.hole == expected && session.shown[c.id] == item, "\(called("fullScreen", since: mark))")
 
   // ---- another app's window opened in Margin's Space (a hosted app's Settings): let in front, then in front again ----
@@ -1709,7 +1717,7 @@ func glueScenario() async {
   check("quit: the prompt asks about Margin, counts the tabs (no title, no address) and lists the apps Margin opened, checked",
         shell.quitPrompt?.view?.title.stringValue == "Are you sure you want to quit Margin?"
         && said == "Margin will close 2 open tabs. They stay in their spaces." && !said.contains("example")
-        && Set(listed.map(\.app.bundleId)) == Set(world.apps.values.map(\.bundle)) && listed.count == 2 && listed.allSatisfy { $0.byMargin && $0.checked }
+        && Set(listed.map(\.app.bundleId)) == Set(world.apps.values.map(\.bundle).filter { $0 != safariIdentifier }) && listed.count == 2 && listed.allSatisfy { $0.byMargin && $0.checked }
         && shell.quitPrompt?.view?.footer?.stringValue == "Unsaved work in the checked apps may be lost.", "\(said) \(listed.map(\.app.bundleId))")
   if let escape = QuitPrompt.choice(keyCode: 53, command: false) { shell.quitPrompt?.choose(escape) }
   shell.track()
@@ -1944,12 +1952,12 @@ func glueResumeScenario() async {
   let notes = HostTarget.app("com.apple.Notes").id
   guard await until(10, { engine.shown == notes && c.pageState == .shown }) else { return check("the item shown again", false, "\(session.done.suffix(5)) \(c.pageStates)") }
   let win = world.apps.values.first { $0.bundle == "com.apple.Notes" }?.windows.first ?? 0
-  // The window dropped from every Space right after it's shown (the real Mac, 2026-11-17, check10): the engine's polls
-  // that follow a show (every 0.1 s for 1.5 s; nothing else polls here) put it back at their first read.
-  world.wins[win]?.spaces = []
+  // A window that returns to a known Desktop is safe to reassign. A missing
+  // Space is a different case, checked separately below.
+  world.wins[win]?.spaces = [GlueHostWorld.desktop]
   let putBack = await until(1.2) { world.inMargin == [win] }
   await session.idle()
-  check("its window in no Space at all right after it's shown: put back into Margin's Space by the polls that follow a show, still the one shown",
+  check("its window back on the Desktop right after it's shown: put back into Margin's Space by the polls that follow a show, still the one shown",
         putBack && engine.shown == notes && c.hosted == win && c.pageState == .shown, "back \(putBack) \(String(describing: world.wins[win]?.spaces)) \(c.pageState.rawValue)")
   // Nothing of Margin's Space on screen though every Space read is right (the real Mac, 2026-11-17: macOS finished its
   // own full-screen change into a Space that was gone): the shell's poll looks at the on-screen list too.
@@ -1969,6 +1977,19 @@ func glueResumeScenario() async {
   check("the sidebar highlights it, the theme's root says shown, no launcher", lit)
   check("the dev hook's front line says what the engine reads of the one shown (its Spaces, on screen or not, the polls so far) and what the window would show by itself at the next launch: the app's bundle id only",
         shell.devFront().hasSuffix(", last app:com.apple.Notes") && shell.devFront().contains("; engine: polls ") && shell.devFront().contains("app:com.apple.Notes window \(win) in [\(GlueHostWorld.marginSpace)]"), String(shell.devFront().suffix(260)))
+
+  // No known source Space means the app cannot be reassigned. Check that
+  // the old opening closes and the window isn't moved to a guessed Desktop.
+  world.wins[win]?.spaces = []
+  engine.poll()
+  let covered = await until(3) { c.hole == nil && engine.shown == nil }
+  check("a window without a source Space is covered and left in place",
+        covered && world.wins[win]?.spaces == [] && world.inMargin.isEmpty)
+  world.wins[win]?.spaces = [GlueHostWorld.desktop]
+  _ = library.perform("activateTab", ["windowId": c.id, "tabId": item])
+  guard await until(5, { c.hosted == win && c.pageState == .shown && c.hole == c.window.pageRect }) else {
+    return check("the same window returns once its Desktop is known", false)
+  }
 
   // ---- a theme per space (2026-11-20): each window draws the theme of the space it shows ----
   do {

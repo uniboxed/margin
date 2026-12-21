@@ -1175,6 +1175,12 @@ const withRuntime = Object.assign(T, {
     return { did, sent: rt.host.sent.map((s): [string, any] => [s.type, s.payload]) };
   },
   rtNoSplit() { rt.mock.state = { ...rt.mock.state, splits: [] } as typeof rt.mock.state; rt.host.setState(rt.mock.state); },
+  rtPanePaint() {
+    const d = rt.target.querySelector('m-page m-divider')!;
+    const p = rt.target.querySelector('m-page m-pane')!;
+    const grip = getComputedStyle(d, '::after');
+    return { shift: grip.translate, hidden: grip.visibility === 'hidden', right: getComputedStyle(p, '::after').right };
+  },
   rtPanes() {
     const page = rt.target.querySelector('m-page');
     const box = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2 }; };

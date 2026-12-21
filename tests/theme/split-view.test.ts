@@ -49,7 +49,7 @@ for (const [name, engine] of ENGINES) {
         assert.equal((await ev(() => T.rtPanes())).panes.length, 0, 'nothing hosted: no panes in the launcher');
 
         // Hosting: the split's panes.
-        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
+        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true, platform: { browser: 'safari', os: 'mac', marginFullscreen: true } }));
         // In the list, the split is one row in its newest pane's place: a tab opened after it is above it, an older
         // one below (Tirth, 2026-12-06: new tabs were drawn under his splits).
         await ev((t) => T.rtSplit(t), tabs.slice(1, 3));
@@ -101,6 +101,10 @@ for (const [name, engine] of ENGINES) {
 
         // A real drag of the divider: the panes follow each frame, the app told it's being dragged, then the ratios saved.
         await ev(() => T.rtSentClear());
+        // Native openings arrive in stacking order, independent of the pointer.
+        const holes = (layout: typeof p.layout) => layout!.map(({ rect: [left, top, width, height] }) =>
+          ({ left, top, width, height, radii: [0, 0, 0, 0] })).reverse();
+        await ev(boxes => T.rtGroundHoles(boxes), holes(p.layout));
         const d = p.dividers[0];
         await page.mouse.move(d.x, d.y);
         await page.mouse.down();
@@ -108,7 +112,19 @@ for (const [name, engine] of ENGINES) {
         const mid = await ev(() => T.rtPanes());
         assert.ok(mid.panes[0].width < a.width - 150, `the left pane narrower as it's dragged: ${mid.panes[0].width}`);
         assert.ok(near(mid.layout![0].rect[2], mid.panes[0].width, 1), 'each frame\'s layout sent with the panes as drawn');
+        const paint = await ev(() => T.rtPanePaint());
+        const lag = d.x - mid.dividers[0].x;
+        assert.ok(near(parseFloat(paint.shift), lag) && near(parseFloat(paint.right), -lag),
+          'the grip and focus edge stay on the last native opening while measurement follows the pointer ' + JSON.stringify({ paint, lag }));
+        await ev(boxes => T.rtGroundHoles(boxes), holes(p.layout).slice(1));
+        assert.ok((await ev(() => T.rtPanePaint())).hidden, 'no invented divider across an unreadable window');
+        await ev(boxes => T.rtGroundHoles(boxes), holes(mid.layout));
+        const landed = await ev(() => T.rtPanePaint());
+        assert.ok(!landed.hidden && near(parseFloat(landed.shift), 0), 'the grip catches up without another pointer event');
+        assert.deepEqual((await ev(() => T.rtPanes())).layout, mid.layout, 'the painted position never feeds back into sizing');
         await page.mouse.up();
+        assert.equal((await ev(() => T.rtPanePaint())).shift, 'none', 'release restores the theme');
+        await ev(() => T.rtGroundHoles(null));
         await frames(page);
         const performed = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'split.resizing').map(([, arg]) => (arg as { on: boolean }).on);
         assert.deepEqual(performed, [true, false], 'the app told the drag began and ended');

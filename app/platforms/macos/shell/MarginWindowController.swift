@@ -596,6 +596,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // it isn't any more, ordered in again if it's out, and, on screen while this window is on the current Space but
     // not itself, taken out and made its child again so it joins this window's Space (said: none of these is expected).
     func attachPanel(_ why: String) {
+        restoreSplitInterface()
         defer { syncBackdrop(why) }
         // (Its page out while it was hidden, and it's visible now: back in, whatever told it. The occlusion change does too.)
         if pageOut, visible() { pageIn(why) }
@@ -659,6 +660,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // out of full screen (or closing): out. Asked with the panel (attachPanel) and when its display changes. Put in
     // see-through and shown only once the window server's read of its layer says below the apps (MarginBackdrop.verdict).
     func syncBackdrop(_ why: String, retryUnread: Bool = true) {
+        restoreSplitInterface()
         backdropCheck &+= 1
         guard backdropOff == nil else { return }
         guard !isClosed, isFullScreen, window.isVisible || options.harness else {
@@ -725,6 +727,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         graceTimer?.invalidate()
         retryTimer?.invalidate()
         isClosed = true
+        anchorRelease?.cancel()
+        splitAnchor = nil // teardown orders both out even when independent
         hoverLink?.invalidate()
         hoverLink = nil
         barWatch?.invalidate()
@@ -759,6 +763,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The system can resize the transparent base along with a second full-screen tile.
     // The panel and page layout stay in display coordinates throughout that transition.
     private var interfaceFrame: CGRect {
+        if let splitAnchor { return splitAnchor.frame }
         guard hosting || options.singleSpace, isFullScreen, usesDirectLayout, let screen = window.screen else { return window.frame }
         var frame = screen.frame
         frame.size.height -= screen.safeAreaInsets.top
@@ -799,6 +804,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // constraints never change for it (the hosted window is a member of its Space under it, not a tile).
     func setHosting(_ on: Bool) {
         guard let hadVisible = core.setHosting(on) else { return }
+        if !on { restoreSplitInterface() }
         if on {
             let display = window.screen.map { MarginWindowGeometry.fullScreenArea($0) }
             let actual = MarginWindowGeometry.content(of: window.frame)
@@ -959,10 +965,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var tapClaimedPresses = 0 // presses in a pane the pane click tap focused for (the monitor's path left them)
     var catchRegion: CatchRegion { catcher.region } // (what the catch fill fills now: the tests read it)
     func setVisibleHosts(_ list: [HostShownWindow]) {
-        // (Only their rects new, in a drag's frame: the holes follow, nothing read, said or reordered; docs/PEEK-SPLIT.md §4.)
+        // Read the actual windows for an accepted step. A pointer event alone
+        // must never sample the group midway through a transfer.
         let changed = core.setVisible(list)
         visibleHosts = list
-        if !followingPage { readVisible() }
+        if changed || !followingPage { restoreSplitInterface() }
+        readVisible()
         if changed { Diagnostics.note("Margin's window \(id): \(list.isEmpty ? "one hosted window again" : "\(list.count) hosted windows visible (\(list.map { "\($0.window) \($0.role.rawValue)\($0.focused ? " focused" : "")" }.joined(separator: ", ")))")") }
         if !followingPage { sayHostedFrames() }
         updateHole()
@@ -1192,12 +1200,63 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // every pane's (a tick's tiles landed, before its freeze lets go: the windows and their holes seen together).
     func followedFrame(_ number: Int) {
         guard followingPage, visibleHosts.isEmpty ? hosted == number : visibleHosts.contains(where: { $0.window == number }) else { return }
+        splitAnchor?.align()
+        if !visibleHosts.isEmpty { readVisible() }
         updateHole()
+    }
+
+    private var splitAnchor: LiveSplitAnchor?
+    private var anchorRelease: DispatchWorkItem?
+
+    private func anchorSplitInterface() {
+        anchorRelease?.cancel()
+        anchorRelease = nil
+        guard splitAnchor == nil else { return }
+        // Horizontal splits keep the base's origin fixed already. Only a change of
+        // row needs the additional protection against AppKit carrying children.
+        guard options.singleSpace, isFullScreen, usesDirectLayout, !isClosed, window.isOnActiveSpace,
+              let first = visibleHosts.first, !visibleHosts.contains(where: { $0.role == .card }),
+              visibleHosts.contains(where: { abs($0.rect.minY - first.rect.minY) > 1 }),
+              panel.isOnActiveSpace, panel.level == window.level else { return }
+        let backing = backdrop.flatMap { $0.parent === window ? $0 : nil }
+        guard backing == nil || backdropBelow,
+              let anchor = LiveSplitAnchor(base: window, panel: panel, backing: backing, frame: interfaceFrame) else { return }
+        splitAnchor = anchor
+        // Detachment must preserve visibility, stacking and Space membership.
+        let order = Self.serverOrder()
+        guard panel.isVisible, panel.isOnActiveSpace, let top = order.firstIndex(of: panel.windowNumber),
+              visibleHosts.allSatisfy({ (order.firstIndex(of: $0.window) ?? -1) > top }),
+              backing.map({ $0.isVisible && $0.isOnActiveSpace && ($0.serverLayer(read: serverLevel) ?? 0) < 0 }) ?? true else {
+            attachPanel("keeping the split on its display")
+            return
+        }
+    }
+
+    private func restoreSplitInterface() {
+        guard let anchor = splitAnchor else { return }
+        anchorRelease?.cancel()
+        anchorRelease = nil
+        splitAnchor = nil
+        anchor.restore()
+        // Rejoining a raised parent can change the backing's server level.
+        if let b = backdrop, b.parent === window, (b.serverLayer(read: serverLevel) ?? 0) >= 0 {
+            takeOutBackdrop(b)
+        }
     }
 
     func followsPage(_ on: Bool) {
         guard core.setFollowing(on) else { return }
-        if !on {
+        if on {
+            anchorSplitInterface()
+            if !visibleHosts.isEmpty { readVisible() }
+        } else {
+            // The final placement can still move the base. Rejoin when it
+            // reports the windows, or if no placement follows a cancellation.
+            if splitAnchor != nil {
+                let end = DispatchWorkItem { [weak self] in self?.restoreSplitInterface() }
+                anchorRelease = end
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: end)
+            }
             readHosted()
             // (A split's windows' bounds read again once the drag is over, and said to the page: none were meanwhile.)
             if !visibleHosts.isEmpty { readVisible(); sayHostedFrames() }
@@ -1257,7 +1316,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     private func panelOnTop() {
-        guard panel.parent === window, panel.isVisible || options.harness else { return }
+        guard panel.parent === window || splitAnchor != nil, panel.isVisible || options.harness else { return }
         panel.order(.above, relativeTo: window.windowNumber)
     }
 
@@ -1410,6 +1469,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             abs(frame.minY - display.minY) > 1
     }
     private func alignGroupPanel() {
+        if let splitAnchor { splitAnchor.align(); return }
         guard options.singleSpace, isFullScreen, usesDirectLayout, !isClosed,
               homePanel.parent === window, homePanel.isVisible else { return }
         let target = interfaceFrame
@@ -1551,10 +1611,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (A follow: the hosted window's bounds read again at each placing, the hole where it is, a frame or more behind
         // the page's card as it takes each rect; the ground in the gap, never the backdrop. The model's bounds: no wait
         // for this process's transaction, issue #14.)
-        if followingPage { core.setFollowFrame(hosted.flatMap { hostedBounds($0) }) }
-        // (A split's: each pane's window read again, its hole where it is, never ahead of it (core page `set_frames`; the
-        // real Mac, 2026-12-20: cuts between the panes as a divider moved). Not said to the page meanwhile.)
-        if followingPage, !visibleHosts.isEmpty { readVisible() }
+        // Splits read a batch at the beginning, on accepted placements,
+        // and on landings. Reuse it for layout, hit and button updates.
+        if followingPage, visibleHosts.isEmpty { core.setFollowFrame(hosted.flatMap { hostedBounds($0) }) }
         let out = core.placeHole(content: contentFrame)
         let fill = out.fill.map { NSColor($0) } ?? .windowBackgroundColor
         switch out.ground {
@@ -2085,6 +2144,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     func fullScreenChanged(_ on: Bool) {
         guard on != isFullScreen else { return }
+        if !on { restoreSplitInterface() }
         isFullScreen = on
         Diagnostics.note("Margin's window \(id): \(on ? "in full screen (its own Space)" : "windowed")")
         // (In full screen the base never takes the mouse: everything that does is the panel's. Windowed, its buttons.)
@@ -2251,6 +2311,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // Margin became active (MarginWindows), or the current Space changed: macOS may take it now.
     func appBecameActive() { tryFullScreen("Margin active") }
     func spaceChanged() {
+        restoreSplitInterface()
         // (Its page out and its Space the current one: back in at once, then out again later only if it stays hidden.)
         if pageOut, onCurrentSpace() { pageIn("its Space current"); visibilityChanged("its Space current") }
         core.spaceChanged(now: now())

@@ -140,6 +140,8 @@ protocol HostSystem: AnyObject {
     func frame(pid: pid_t, window: Int) async -> CGRect? // its position and size (top-left coordinates); nil: unread
     // Its position, and its size too when `size` (a resizable window). True: Accessibility took both.
     func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool) async -> Bool
+    // During a drag each window may have one setter in progress independently.
+    func setLiveFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, from: CGRect?) async -> Bool
     // Accessibility's error for that window's last frame set that it refused (nil: none, or not known).
     func frameError(window: Int) -> Int32?
     // The window's kept Accessibility element dropped and found again by its number (an element kept once found can go
@@ -311,6 +313,9 @@ protocol HostSystem: AnyObject {
 }
 
 extension HostSystem {
+    func setLiveFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, from: CGRect?) async -> Bool {
+        await setFrame(pid: pid, window: window, frame, size: size)
+    }
     func activate(pid: pid_t, window: Int) async -> Bool {
         await activate(pid: pid, window: window, focus: nil, stillWanted: { true })
     }
@@ -655,26 +660,39 @@ nonisolated final class HostAX: @unchecked Sendable {
         }
     }
 
-    // Position, then size, then position again (an app can move a window it's resizing to keep it on its display).
-    // Accessibility's error for the first set it refused (`.success`: all taken; `.cannotComplete`: not tried here).
-    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool) async -> AXError {
+    // The cache stays on its own queue. Only the resolved element goes to a worker.
+    // The engine serializes writes to that window and drains them before placement or return.
+    private struct FrameTarget: @unchecked Sendable {
+        let element: AXUIElement
+        func apply(_ frame: CGRect, size: Bool, from: CGRect?) -> AXError {
+            var origin = frame.origin, extent = frame.size
+            guard let p = AXValueCreate(.cgPoint, &origin), let s = AXValueCreate(.cgSize, &extent) else { return .failure }
+            var first = AXError.success
+            func set(_ name: String, _ v: AXValue) {
+                let r = AXUIElementSetAttributeValue(element, name as CFString, v)
+                if r != .success, first == .success { first = r }
+            }
+            // Keep the final position write after a resize. AppKit can shift the window to
+            // keep it on screen. Skip redundant initial moves and size writes while dragging.
+            if from?.origin != origin { set(kAXPositionAttribute, p) }
+            if size, from?.size != extent {
+                set(kAXSizeAttribute, s)
+                set(kAXPositionAttribute, p)
+            }
+            return first
+        }
+    }
+
+    func setFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, live: Bool = false, from: CGRect? = nil) async -> AXError {
         guard !refuses, AXIsProcessTrusted(), frame.width.isFinite, frame.height.isFinite, frame.minX.isFinite, frame.minY.isFinite else { return .cannotComplete }
         return await withCheckedContinuation { c in
             queue.async {
                 guard let e = self.element(pid, window) else { return c.resume(returning: .invalidUIElement) }
-                var origin = frame.origin, extent = frame.size
-                guard let p = AXValueCreate(.cgPoint, &origin), let s = AXValueCreate(.cgSize, &extent) else { return c.resume(returning: .failure) }
-                var first = AXError.success
-                func set(_ name: String, _ v: AXValue) {
-                    let r = AXUIElementSetAttributeValue(e, name as CFString, v)
-                    if r != .success, first == .success { first = r }
+                let target = FrameTarget(element: e)
+                guard live else { return c.resume(returning: target.apply(frame, size: size, from: nil)) }
+                DispatchQueue.global(qos: .userInitiated).async {
+                    c.resume(returning: target.apply(frame, size: size, from: from))
                 }
-                set(kAXPositionAttribute, p)
-                if size {
-                    set(kAXSizeAttribute, s)
-                    set(kAXPositionAttribute, p)
-                }
-                c.resume(returning: first)
             }
         }
     }
@@ -1275,6 +1293,11 @@ final class RealHostSystem: HostSystem {
         let r = await ax.setFrame(pid: pid, window: window, frame, size: size)
         if r == .success { frameErrors[window] = nil } else { frameErrors[window] = r.rawValue }
         return r == .success
+    }
+    func setLiveFrame(pid: pid_t, window: Int, _ frame: CGRect, size: Bool, from: CGRect?) async -> Bool {
+        let result = await ax.setFrame(pid: pid, window: window, frame, size: size, live: true, from: from)
+        frameErrors[window] = result == .success ? nil : result.rawValue
+        return result == .success
     }
     func frameError(window: Int) -> Int32? { frameErrors[window] }
     func refreshWindow(pid: pid_t, window: Int) async -> Bool { await ax.refresh(pid: pid, window: window) }

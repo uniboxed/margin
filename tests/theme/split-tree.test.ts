@@ -35,7 +35,7 @@ for (const [name, engine] of ENGINES) {
         await page.addScriptTag({ content: script });
         const ev = <R, const A>(fn: (arg: A) => R | Promise<R>, arg?: A) => page.evaluate(fn as (arg: unknown) => R | Promise<R>, arg);
         assert.equal((await ev(({ p, i }) => T.loadBuiltin(p, i), { p: themeForPage(dir), i: id })).ok, true);
-        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true }));
+        await ev(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true, platform: { browser: 'safari', os: 'mac' } }));
         const tabs = (await ev(() => T.rtTodayIds(3))) as number[];
         const [a, b, c] = tabs.map(String);
         const tree = { axis: 'horizontal', kids: [a, { axis: 'vertical', kids: [b, c], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] };
@@ -71,10 +71,15 @@ for (const [name, engine] of ENGINES) {
 
         // The column's divider dragged down: that node's ratios saved, by its path.
         await ev(() => T.rtSentClear());
+        await ev(panes => T.rtGroundHoles(panes.map(({ left, top, width, height }) =>
+          ({ left, top, width, height, radii: [0, 0, 0, 0] })).reverse()), s.panes);
         await page.mouse.move(colDivider.x, colDivider.y);
         await page.mouse.down();
         for (let i = 1; i <= 5; i++) { await page.mouse.move(colDivider.x, colDivider.y + 12 * i); await frames(page); }
+        const shift = await ev(() => T.rtStyle('m-split-group m-divider', '--m-live-grip'));
+        assert.ok(shift && near(parseFloat(shift.split(' ')[1]), -60), 'the nested grip stays over the actual gap ' + shift);
         await page.mouse.up();
+        await ev(() => T.rtGroundHoles(null));
         await eventually(async () => {
           const sent = (await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').map(([, p]) => p);
           assert.equal(sent.length, 1);

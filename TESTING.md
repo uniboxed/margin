@@ -2,6 +2,21 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+## Live split resizing across apps on macOS (2026-12-20)
+
+- [ ] In a disposable workspace place a browser tab beside a native document. Repeat with two native apps,
+  two tabs in separate hosted windows, and a fixed-size utility. Drag both ways, pause without releasing,
+  then reverse and release. Text should reflow while moving and drafts, focus and window identities should
+  survive. Check the 8 pt gap with a theme that uses it. Check clicks and scrolling on both sides.
+- [ ] Place one pane above three on the built-in display, then on a secondary display. With the toolbar
+  both on and off, drag each divider and the sidebar. Record the entire display with test content only.
+  Inspect the sidebar top, the opposite edge, backdrop, rings, toolbar cards, grips and page contents together.
+  Check for a translated panel, duplicate seams, other windows showing through and pauses in a moving clock.
+  Count visible movements and long pauses separately from successful placements in the log.
+- [ ] Release during a quick reversal and immediately start a second drag. Switch Spaces, change displays
+  and cancel an app sheet between drags. Check that Margin stays in its Space, the backing stays below the
+  apps, all controls work again and a closed or replaced window never receives a delayed resize.
+
 ## Resizing and restoring Safari splits on macOS (2026-12-20)
 
 - [ ] Restore one Safari pane above three, with the page toolbar off. Check the gap between rows stays at the theme's

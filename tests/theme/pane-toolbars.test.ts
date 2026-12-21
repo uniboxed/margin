@@ -64,6 +64,25 @@ for (const [name, engine] of ENGINES) {
           assert.ok(mine && mine.card!.shadow !== 'none', `${what}: the focused pane's card has its theme's ring or shadow: ${JSON.stringify(mine)}`);
         };
 
+        // During a drag the bar and its shadow move with the real opening.
+        const initial = await read();
+        const grip = (await ev(() => T.rtPanes())).dividers[0];
+        await ev(panes => T.rtGroundHoles(panes.map(({ left, top, width, height }) =>
+          ({ left, top, width, height, radii: [0, 0, 0, 0] }))), initial.panes);
+        await page.mouse.move(grip.x, grip.y);
+        await page.mouse.down();
+        await page.mouse.move(grip.x + 50, grip.y);
+        await frames(page);
+        const moving = await read();
+        assert.ok(moving.panes[0].width > initial.panes[0].width + 40);
+        assert.ok(moving.bars.every((bar, i) => near(bar.width, initial.bars[i].width) && near(bar.left, initial.bars[i].left)),
+          'all bars remain at the confirmed native edges while waiting');
+        await page.mouse.move(grip.x, grip.y);
+        await frames(page);
+        await page.mouse.up();
+        await ev(() => T.rtGroundHoles(null));
+        await frames(page);
+
         // The toolbar on, no strip: a bar over each pane's column, from the page area's top to the pane's.
         let s = await read();
         assert.equal(s.panes.length, 2);

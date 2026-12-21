@@ -45,6 +45,8 @@ struct Entry {
     h: Handle,
     /// Its id once the engine holds no host as it (matched again when one is held as it: `relisted`).
     unlisted: Option<String>,
+    /// The OS is still inside its setter. Only this host must wait for it.
+    writing: bool,
     flight: Option<Flight>,
     last_sent: Option<f64>,
     owed: bool,
@@ -329,14 +331,19 @@ impl HostModel {
             for &h in &f[..n] {
                 match self.entry(h) {
                     Some(i) => self.live.entries[i].owed = true,
-                    None => {
-                        self.live.entries.push(Entry { h, unlisted: None, flight: None, last_sent: None, owed: true })
-                    }
+                    None => self.live.entries.push(Entry {
+                        h,
+                        unlisted: None,
+                        writing: false,
+                        flight: None,
+                        last_sent: None,
+                        owed: true,
+                    }),
                 }
             }
         }
         let owed = |l: &Live| l.entries.iter().any(|e| e.owed);
-        let flying = |l: &Live| l.entries.iter().any(|e| e.flight.is_some());
+        let flying = |l: &Live| l.entries.iter().any(|e| e.writing || e.flight.is_some());
         // (An operation running, or the one shown left its tile in this drag: held a frame, the newest kept.)
         let shown = if busy || quitting || self.live.held { None } else { self.shown_shown() };
         let Some(shown) = shown else {
@@ -354,7 +361,11 @@ impl HostModel {
         let mut k = 0;
         for &h in &f[..n] {
             let Some(e) = self.entry(h).map(|i| &self.live.entries[i]) else { continue };
-            if e.owed && e.flight.is_none() && now - e.last_sent.unwrap_or(f64::NEG_INFINITY) >= t.frame - 1e-6 {
+            if e.owed
+                && !e.writing
+                && e.flight.is_none()
+                && now - e.last_sent.unwrap_or(f64::NEG_INFINITY) >= t.frame - 1e-6
+            {
                 sends[k] = h;
                 k += 1;
             }
@@ -408,6 +419,14 @@ impl HostModel {
         LiveSend::None
     }
 
+    /// Distinguish an outstanding system call from waiting for its geometry to land.
+    /// A slow call must neither time out into a second write nor block the other panes.
+    pub fn live_writing(&mut self, h: Handle, writing: bool) {
+        if let Some(i) = self.entry(h) {
+            self.live.entries[i].writing = writing;
+        }
+    }
+
     /// `h` was sent at `at` (when its send began), its window to land at `want`. Kept as its id's, as the Swift's
     /// dictionaries by id: the host the engine holds as that id now (another, if it was made again while this one's
     /// send was awaited), or that id's part kept for one held as it later.
@@ -416,14 +435,20 @@ impl HostModel {
         let exact = s.mode != Mode::Window || s.resizable;
         let flight = Some(Flight { want, at, exact });
         let i = match self.listed(&s.id) {
-            Some(now) => {
-                self.entry(now).ok_or(Entry { h: now, unlisted: None, flight: None, last_sent: None, owed: false })
-            }
+            Some(now) => self.entry(now).ok_or(Entry {
+                h: now,
+                unlisted: None,
+                writing: false,
+                flight: None,
+                last_sent: None,
+                owed: false,
+            }),
             None => {
                 let id = s.id.as_str();
                 self.live.entries.iter().position(|e| e.unlisted.as_deref() == Some(id)).ok_or_else(|| Entry {
                     h,
                     unlisted: Some(id.to_string()),
+                    writing: false,
                     flight: None,
                     last_sent: None,
                     owed: false,
@@ -441,7 +466,9 @@ impl HostModel {
 
     /// After a tick's sends: nothing pending, owed or in flight (the pump ends).
     pub fn live_done(&self) -> bool {
-        self.live.frame.is_none() && self.live.pending.is_none() && self.live.entries.iter().all(|e| e.flight.is_none())
+        self.live.frame.is_none()
+            && self.live.pending.is_none()
+            && self.live.entries.iter().all(|e| !e.writing && e.flight.is_none())
     }
 
     /// The engine now holds `now` as `id` (it held `was`): the pump's part of the host it held follows the id, as the
@@ -452,6 +479,7 @@ impl HostModel {
         }
         for e in self.live.entries.iter_mut() {
             if e.unlisted.is_none() && was == Some(e.h) {
+                e.writing = false;
                 match now {
                     Some(h) => e.h = h,
                     None => e.unlisted = Some(id.to_string()),
@@ -573,6 +601,29 @@ mod tests {
         assert!(m.live_done());
         // (The narrowest width a tile held, kept for its minimum.)
         assert_eq!(m.real(h, Field::NarrowestHeld), Some(1228.0));
+    }
+
+    #[test]
+    fn a_blocked_setter_keeps_only_its_latest_target_and_does_not_block_a_neighbour() {
+        let (mut m, hs) = world(&[("a", false, Mode::Window), ("b", false, Mode::Window)]);
+        m.live_start(0.0, false, &mut [0; ROOM]);
+        m.live_pump_begin();
+        m.live_follow(0.0, placed(PAGE));
+        assert_eq!(tick(&mut m, 0.0, &[], false).sends, hs);
+        m.live_writing(hs[0], true);
+        assert!(!m.live_done());
+        for i in 1..=3 {
+            let mut page = PAGE;
+            page.x += f64::from(i);
+            m.live_follow(0.1 * f64::from(i), placed(page));
+            assert_eq!(tick(&mut m, 0.1 * f64::from(i), &[], false).sends, vec![hs[1]]);
+        }
+        m.live_writing(hs[0], false);
+        let last = tick(&mut m, 0.4, &[], false);
+        assert_eq!(last.sends, vec![hs[0]]);
+        let LiveTick::Go { frame, .. } = last.tick else { panic!() };
+        assert_eq!(frame.page.x, PAGE.x + 3.0);
+        assert!(m.live_done());
     }
 
     #[test]

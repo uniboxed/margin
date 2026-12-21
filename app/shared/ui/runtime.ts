@@ -28,6 +28,7 @@ import { createBackground } from './background.ts';
 import { appearanceOf } from './background-look.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
+import { livePanes } from './live-panes.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
@@ -594,7 +595,21 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     lastConfirmed?: number, expanding?: boolean, paint?: number, untilPaint?: number,
     peak: number, turn?: ReturnType<typeof setTimeout>, timer?: ReturnType<typeof setTimeout>,
   } | null = null;
+  let panePaint: ReturnType<typeof livePanes> = null;
+  let paneEnd: ReturnType<typeof setTimeout> | undefined;
+  function releasePanes() {
+    rt.cancel(paneEnd);
+    paneEnd = undefined;
+    panePaint?.clear();
+    panePaint = null;
+  }
+  function presentPanes(g: Layout | null) {
+    if (!panePaint) return;
+    if (!g || !holesSaid || whole || slide || host.pageState !== 'shown' ||
+        (paneEnd !== undefined && fillsPage(g, holesSaid)) || !panePaint.paint(g, holesSaid)) releasePanes();
+  }
   function releaseResize() {
+    releasePanes();
     if (!resize) return;
     rt.cancel(resize.timer);
     rt.cancel(resize.turn);
@@ -667,11 +682,21 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function resizePage(on: boolean) {
     const g = view.layout;
     if (on) {
+      releasePanes();
+      if (g?.panes && host.appWindow && host.platform?.os === 'mac' && host.pageState === 'shown'
+          && view.pageEl && !whole && !slide && holesSaid?.length === g.panes.length) {
+        panePaint = livePanes(view.pageEl, g);
+        presentPanes(g);
+        return;
+      }
       if (resize) { rt.cancel(resize.timer); resize.timer = undefined; return; }
       if (!whole && !movingCard && !slide && g && !g.panes && host.appWindow
           && host.pageState === 'shown' && holesSaid?.length === 1 && fillsPage(g, holesSaid)) {
         resize = { first: g, peak: Math.max(g.insets.left, g.insets.right) };
       }
+    } else if (panePaint) {
+      if (!g || !holesSaid || fillsPage(g, holesSaid)) return releasePanes();
+      paneEnd = rt.later(releasePanes, 180);
     } else if (resize) {
       if (!g || !holesSaid || fillsPage(g, holesSaid)) return releaseResize();
       resize.timer = rt.later(releaseResize, 180);
@@ -750,6 +775,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     background.holes(boxes);
   }
   function placeBackground(g: Layout) {
+    presentPanes(g);
     if (presentResize(g)) return;
     if (slide) {
       const dx = pageTranslation(slide.layout, g);
@@ -776,6 +802,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
   function groundHoles(list: readonly PageBox[] | null) {
     holesSaid = list;
+    presentPanes(view.layout);
     if (presentResize(view.layout)) return;
     if (movingCard && !whole && !slide && host.pageState === 'shown' && list?.length === 1) return;
     movingCard = false;
@@ -1386,7 +1413,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       }
     }
     const state = host.pageState;
-    if (resize && state !== 'shown') releaseResize();
+    if ((resize || panePaint) && state !== 'shown') releaseResize();
     if (!state) return;
     if (root.getAttribute('m-page-state') !== state) root.setAttribute('m-page-state', state);
     followPicture(root, state);

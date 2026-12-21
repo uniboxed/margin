@@ -1128,12 +1128,17 @@ impl Page {
                 if Some(v.window) == self.closed {
                     continue;
                 }
-                // (In a follow: its window's bounds once read in it (`set_frames`), else its rect; never the bounds read
-                // before the follow began, the windows since moved.)
+                // A platform which reports live bounds must confirm the window
+                // before we let pixels or clicks through. A missing reading is
+                // not evidence that the requested pane is covered.
                 let bounds = if self.following && !self.frames_followed {
                     v.rect
+                } else if let Some((_, bounds)) = self.frames.iter().find(|(w, _)| *w == v.window) {
+                    *bounds
+                } else if self.following && v.role != role::CARD {
+                    continue;
                 } else {
-                    self.frames.iter().find(|(w, _)| *w == v.window).map_or(v.rect, |(_, r)| *r)
+                    v.rect
                 };
                 let r = Cg::intersection(&bounds, &v.rect).and_then(|r| Cg::intersection(&r, &page));
                 let Some(r) = r.filter(|r| r.width >= 1.0 && r.height >= 1.0) else { continue };

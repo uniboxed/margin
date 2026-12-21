@@ -907,7 +907,7 @@ export function installSplit(rt: Rt) {
     view.scheduleLayout();
   }
 
-  const tell = (on: boolean) => { if (!on) view.flushLayout?.(); rt.host.perform?.('split.resizing', { on }); };
+  const tell = (on: boolean) => { if (!on) view.flushLayout?.(); rt.resizePage(on); rt.host.perform?.('split.resizing', { on }); };
   const save = (split: Split, path: number[], ratios: number[]) => {
     const norm = ratios.map(round4);
     held = { split: split.id, key: keyOf(path), ratios: norm, until: Date.now() + 2000 };

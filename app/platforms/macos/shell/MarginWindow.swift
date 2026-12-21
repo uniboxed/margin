@@ -125,6 +125,44 @@ final class MarginWindow: NSWindow {
     }
 }
 
+// Changing rows can move the transparent base's top before AppKit resizes it.
+// AppKit translates *both* children in that interval, bypassing their frame
+// setters. Keep the two existing surfaces in this Space, without that link,
+// until the gesture ends. No replacement windows or order-out/order-in pair.
+@MainActor
+struct LiveSplitAnchor {
+    let frame: CGRect
+    private let base: MarginWindow
+    private let panel: MarginPanel
+    private let backing: MarginBackdrop?
+    private let backingFrame: CGRect?
+
+    init?(base: MarginWindow, panel: MarginPanel, backing: MarginBackdrop?, frame: CGRect) {
+        guard panel.parent === base, panel.isVisible, backing == nil || backing?.parent === base else { return nil }
+        self.base = base
+        self.panel = panel
+        self.frame = frame
+        self.backing = backing
+        backingFrame = backing?.frame
+        base.removeChildWindow(panel)
+        if let backing { base.removeChildWindow(backing) }
+        align()
+    }
+
+    func align() {
+        if panel.frame != frame { panel.setFrame(frame, display: false) }
+        if let backing, let backingFrame, backing.frame != backingFrame {
+            backing.setFrame(backingFrame, display: false)
+        }
+    }
+
+    func restore() {
+        if panel.parent == nil { base.addChildWindow(panel, ordered: .above) }
+        if let backing, backing.parent == nil { base.addChildWindow(backing, ordered: .below) }
+        align()
+    }
+}
+
 // Margin's UI over its full-screen window (DECISIONS.md "Margin's UI in a panel that never makes Margin active",
 // 2026-11-17): a borderless, non-activating, see-through panel exactly over MarginWindow, its child window (so it's in
 // Margin's Space and moves with it), at that window's level. A press in it doesn't make Margin the active app: the

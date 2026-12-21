@@ -242,15 +242,24 @@ final class FullScreenGroup {
     // Plan and verify the group before the first write. Reading other windows
     // in the middle can make WindowServer display a half-built row. Recheck
     // each move and the entire group before reporting success.
-    func fitPanes(_ panes: [(tile: UInt64, window: Int, placement: HostPlacement, split: CGRect)]) -> Bool {
-        guard !panes.isEmpty, ready() else { return false }
+    func fitPanes(_ panes: [(tile: UInt64, window: Int, placement: HostPlacement, split: CGRect)],
+                  beforeTransfer: () -> Void) -> [UInt64]? {
+        guard !panes.isEmpty, ready() else { return nil }
         var changes: [(UInt64, Plan)] = []
         for p in panes {
             guard let m = members[p.tile], m.window == p.window,
                   let plan = Plan(p.placement, guests: guests, titleInset: m.titleInset, split: p.split),
-                  let b = system.bounds(window: p.window) else { return false }
+                  let b = system.bounds(window: p.window) else { return nil }
             if b != p.placement.page { changes.append((p.tile, plan)) }
         }
+        guard let (first, plan) = changes.first else { return [] }
+        // No cover for a stationary group or a single edge of the adjacent
+        // pane. Hold only when an intermediate layout could be exposed.
+        let singleEdge = applied.map { previous in
+            [previous.spacing != plan.spacing, previous.edges != plan.edges,
+             previous.divider != plan.divider].filter { $0 }.count <= 1
+        } ?? false
+        if changes.count > 1 || first != adjacent || !singleEdge { beforeTransfer() }
         trackingTile = nil
         for (tile, plan) in changes {
             if adjacent != tile {
@@ -258,16 +267,16 @@ final class FullScreenGroup {
                 guard system.transferTile(tile, to: space, afterBase: true),
                       let tiles = system.tiles(of: space), tiles.count == guests + 1,
                       tiles.first == base, tiles[1] == tile,
-                      let m = members[tile], ops.identity(tile, m.window) == m.identity else { return false }
+                      let m = members[tile], ops.identity(tile, m.window) == m.identity else { return nil }
                 adjacent = tile
             }
-            guard write(plan, force: false, tracking: false) else { return false }
+            guard write(plan, force: false, tracking: false) else { return nil }
         }
         guard let tiles = system.tiles(of: space), verified(tiles), tiles[1] == adjacent else {
             adjacent = nil
-            return false
+            return nil
         }
-        return true
+        return changes.map { $0.0 }
     }
 
     // A selection with identical geometry needs no transaction. Only the

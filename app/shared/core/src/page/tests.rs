@@ -528,6 +528,12 @@ fn a_splits_followed_holes_are_where_its_windows_are_read_never_ahead_of_them() 
     p.set_frames([(1, left), (2, right)]);
     p.place_hole(C);
     assert_eq!(p.holes(), &[left, narrow], "each hole where its window is, never ahead of it");
+    p.set_frames([(2, narrow)]);
+    p.place_hole(C);
+    assert_eq!(p.holes(), &[narrow], "a missing live window never opens the ground");
+    p.set_frames([]);
+    p.place_hole(C);
+    assert!(p.holes().is_empty() && p.hole().is_none());
     // Landed: the rects.
     p.set_frames([(1, wide), (2, narrow)]);
     p.place_hole(C);

@@ -699,6 +699,7 @@ final class HostEngine {
     var liveOn: Bool { core.liveOn }
     private var livePump: Task<Void, Never>?
     private var liveGesture: UInt64 = 0
+    private var liveWrites: [UInt32: Task<Void, Never>] = [:]
     private var splitFollows = false
     private var splitRelease: (windows: Set<Int>, at: Double)?
     private var liveStats = LiveStats()
@@ -1415,13 +1416,23 @@ final class HostEngine {
             // Keep the last placement covered through the change of stacking order and holes too.
             let release = self.splitRelease
             self.splitRelease = nil
-            let frozen = split && self.holdFreeze()
+            var frozen = false, together = false
             defer { self.releaseFreeze(frozen) }
-            var together = false
             if split {
                 let panes = Self.tilesLargestFirst(([host] + others).map { ($0, $0.direct != nil, self.frame($0)) })
-                if frozen, let release, self.sys.now() - release.at < 0.35, release.windows == Set(panes.map(\.window)) {
-                    together = await self.placeLiveSplit(panes)
+                let recent = release.map { self.sys.now() - $0.at < 0.35 && $0.windows == Set(panes.map(\.window)) } == true
+                if recent, self.splitInPlace(panes) {
+                    // A landed row can still be laid out again by WindowServer.
+                    // Verify it twice with the display running.
+                    await self.sys.sleep(self.options.liveLandSettle)
+                    if self.splitInPlace(panes) {
+                        for h in panes { h.placedPage = self.pageOf(h) }
+                        together = true
+                    }
+                }
+                if !together {
+                    frozen = self.holdFreeze()
+                    if frozen && recent { together = await self.placeLiveSplit(panes) }
                 }
                 if together { placed = true }
                 else {
@@ -1449,13 +1460,37 @@ final class HostEngine {
         }
     }
 
+    // Skip a final display hold only with positive evidence for the group,
+    // the actual frames, and the order of every overlapping window.
+    private func splitInPlace(_ panes: [Host]) -> Bool {
+        guard !quitting, !liveOn, destination == .fullScreen(marginSpace), let group = groups[marginSpace],
+              group.shell == marginWindow, group.ready(), panes.allSatisfy({ h in
+                  guard h.phase == .shown, !h.gone, h.role != .card, !asking(h), hosts[h.id] === h else { return false }
+                  guard let d = h.direct else {
+                      // Leave constrained or centred windows to placeWindow,
+                      // which verifies their limits and restores their position.
+                      return h.mode == .window && h.resizable && h.guestFullScreen == nil &&
+                          assignments[h.pid]?.destination == marginSpace && ownsWindow(h) &&
+                          sys.spaces(window: h.window) == [marginSpace] && sys.bounds(window: h.window) == windowArea(h)
+                  }
+                  guard d.space == group.space, d.shell == group.shell, d.base == group.base,
+                        d.document == h.window, group.members[d.tile]?.window == h.window, d.split != nil,
+                        d.split == splitPage(h), let fit = d.layout, fit == fitted(h) else { return false }
+                  return sys.bounds(window: h.window) == fit.page
+              }) else { return false }
+        let wanted = versioned { core.frontWanted() }.compactMap { byHandle[$0] }
+        guard Set(wanted.map(\.window)) == Set(panes.map(\.window)), let order = serverOrder(of: wanted) else { return false }
+        let bounds = wanted.map { sys.bounds(window: $0.window) }
+        return versioned { core.frontPlan(bounds: bounds, order: order, fresh: []) }.raises.isEmpty
+    }
+
     // One final native tick at the exact released size. As in a live tick, issue the divider
     // writes without waiting a frame per window, then check the whole row twice. Keep
     // the ordinary placing and repair path for a missed write or a changed group.
     private func placeLiveSplit(_ panes: [Host]) async -> Bool {
         guard !quitting, !liveOn, panes.count > 1, destination == .fullScreen(marginSpace),
               panes.allSatisfy({ h in
-                  guard let d = h.direct, d.split != nil, h.role != .card, h.phase == .shown, isSafari(h),
+                  guard let d = h.direct, d.split != nil, h.role != .card, h.phase == .shown, !h.gone, !asking(h),
                         splitPage(h) != nil, d.space == marginSpace else { return false }
                   return verifiedPair(d, h)
               }) else { return false }
@@ -4182,6 +4217,9 @@ final class HostEngine {
             self.turns += 1
             let turn = self.turns
             self.underWay[turn] = (what, self.sys.now())
+            // Gate new writes first. A drag's last AX request must finish before
+            // a release, switch or return can give the same window another frame.
+            for write in self.liveWrites.values { await write.value }
             self.ranSinceLook = true
             // (A person's operation: what it changes is Margin's plan; the guard's counts start again.)
             if planned { self.core.person(now: self.sys.now()) }
@@ -8151,11 +8189,15 @@ final class HostEngine {
     // is at least that tall (`TOOLBAR_ROOM`, card.rs `default_card_rect`), drawn by Margin's panel over the window.
     private func windowArea(_ host: Host) -> CGRect {
         let area = isCut(host) ? frame(host) : pageOf(host)
+        return outerFrame(host, area, top: placementFor(host).area.minY)
+    }
+
+    private func outerFrame(_ host: Host, _ area: CGRect, top: CGFloat) -> CGRect {
         guard tucksToolbar(host) else { return area }
         // (Never above Margin's content area's top: macOS keeps a window's top at or below it (a pane's asked at 22 went
         // to 34, the real Mac 2026-12-19 03:10:57), and a frame it won't take is a failed place. Its toolbar's rest lies
         // under the page's strip.)
-        return HostLayout.underBar(area, chrome: tuckHeight(host), top: placementFor(host).area.minY)
+        return HostLayout.underBar(area, chrome: tuckHeight(host), top: top)
     }
     private func tucksToolbar(_ host: Host) -> Bool {
         guard groupOperations != nil, isSafari(host), host.direct == nil else { return false }
@@ -9171,8 +9213,8 @@ final class HostEngine {
         }
         guard core.liveEnd() else { return false }
         let panes = visibleHosts
-        if splitFollows {
-            splitFollows = false
+        splitFollows = false
+        if panes.count > 1, panes.contains(where: { $0.direct?.split != nil }), !panes.contains(where: { $0.role == .card }) {
             splitRelease = (Set(panes.map(\.window)), sys.now())
         }
         liveRects = [:]
@@ -9207,11 +9249,6 @@ final class HostEngine {
         liveStats.lastAsk = now
         if !rects.isEmpty, rects != liveRects {
             liveRects = rects
-            // (Several visible: Margin's window told every one's rect in this frame at once, its holes and the pointer's
-            // way through them following the page, as the one shown's hole follows the page area: docs/PEEK-SPLIT.md §4.)
-            // In a tiled split keep the openings on the last complete row until
-            // the windows of this tick land. A newer request can arrive meanwhile.
-            if !splitFollows { sayHostedWindows(live: p) }
         }
         if livePump == nil { livePump = Task { await self.pumpLive() } }
     }
@@ -9219,7 +9256,7 @@ final class HostEngine {
 
     // All tiled panes of one tick, at one set of measurements. Do not run an
     // accessibility request or let a second pointer event in between the writes.
-    private func sendPanes(_ panes: [Host], _ p: HostPlacement) -> [(Host, CGRect)]? {
+    private func sendPanes(_ panes: [Host], _ p: HostPlacement, beforeTransfer: () -> Void) -> [(Host, CGRect)]? {
         guard let group = groups[marginSpace], group.shell == marginWindow else { return nil }
         var targets: [(tile: UInt64, window: Int, placement: HostPlacement, split: CGRect)] = []
         for h in panes {
@@ -9229,38 +9266,83 @@ final class HostEngine {
             next.page = liveRects[h.id] ?? h.rect ?? p.page
             targets.append((d.tile, h.window, fitted(h, next), split))
         }
-        guard group.fitPanes(targets) else { return nil }
-        return zip(panes, targets).map { h, target in
+        guard let moved = group.fitPanes(targets, beforeTransfer: beforeTransfer) else { return nil }
+        return zip(panes, targets).compactMap { h, target in
             h.direct?.layout = target.placement
             h.direct?.split = target.split
-            return (h, target.placement.page)
+            return moved.contains(target.tile) ? (h, target.placement.page) : nil
         }
     }
 
-    // One visible host sent its rect for this frame of a drag (its tile's rect, or its window's frame by Accessibility),
-    // nothing read: the one shown at its own rect in the frame (a split's pane, a card: the page's measure) or the page
-    // area; another visible one at its own, never below its minimum (not sent this frame). What its window should be
-    // at after, nil: nothing sent.
-    private func sendLive(_ host: Host, _ p: HostPlacement) async -> CGRect? {
-        // (Which rect, and whether at all: the core's. Never narrower than its window's own minimum: a comparison,
-        // nothing read. The page's divider and the sidebar's edge stop there already; this holds for a minimum learnt
-        // mid-drag too.)
-        if host.direct != nil {
-            var next = p
-            next.page = liveRects[host.id] ?? host.rect ?? p.page
-            let fit = fitted(host, next)
-            // Fence an individual live divider write with the shell's drawing.
-            // A whole split is submitted together by sendPanes.
-            return layoutDirect(host, fit, tracking: true, split: splitPage(host, p.page, live: true)) ? fit.page : nil
+    // Resolve the entire batch before the first suspension. The next pointer event
+    // may change both the split rects and the core's page used for minimum-size cuts.
+    private struct LiveWindow {
+        let host: Host
+        let number: Int
+        let before: CGRect?
+        let want: CGRect
+        let size: Bool
+    }
+
+    private func liveWindow(_ h: Host, _ p: HostPlacement, rects: [HostID: CGRect]) -> LiveWindow? {
+        guard h.direct == nil, h.mode == .window, !h.gone,
+              case .frame(let page, let centred) = versioned({ core.liveSend(h.handle, p, given: rects[h.id], home: nil) }) else { return nil }
+        let number = h.window
+        let before = sys.bounds(window: number)
+        let area = outerFrame(h, page, top: p.area.minY)
+        let want = centred ? HostLayout.inside(area, before?.size ?? area.size) : area
+        guard before != want else { return nil }
+        return LiveWindow(host: h, number: number, before: before, want: want, size: h.resizable)
+    }
+
+    // Only the setter for this window is outstanding. The core can still schedule
+    // the others while this app is busy, keeping the newest request for this one.
+    private func writeLive(_ write: LiveWindow, gesture: UInt64) {
+        let h = write.host, key = h.handle
+        guard liveWrites[key] == nil else { return }
+        core.liveWriting(key, true)
+        liveWrites[key] = Task { [self] in
+            defer {
+                liveWrites[key] = nil
+                core.liveWriting(key, false)
+            }
+            @MainActor func current() -> Bool {
+                liveOn && gesture == liveGesture && !quitting && !busy && hosts[h.id] === h &&
+                    h.window == write.number && !h.gone && h.phase == .shown && h.mode == .window &&
+                    h.direct == nil && !asking(h)
+            }
+            guard current(), sys.windowOwner(write.number) == h.pid else { return }
+            // A window that originally fit exactly may never have needed an AX
+            // write. Preserve its original frame before the first live change.
+            if !h.frameChanged {
+                guard let original = h.original ?? write.before else { return }
+                h.original = original
+                h.frameChanged = true
+                saveMarker()
+            }
+            let at = sys.now()
+            let sent = await sys.setLiveFrame(pid: h.pid, window: write.number, write.want, size: write.size, from: write.before)
+            // Never apply a late completion to a replacement or a new gesture.
+            guard current() else { return }
+            if sent {
+                core.liveSent(key, at: at, want: write.want)
+                liveStats.sent(h.id)
+            } else {
+                liveStats.missed(h.id)
+                // AX may move the window and then refuse its size. No flight
+                // will report this partial change if the pointer stops here.
+                // A transfer already takes a joint reading before its reveal.
+                if freezeHolds == 0, let number = shownWindow { liveFrameLanded?(number) }
+            }
         }
-        switch versioned({ core.liveSend(host.handle, p, given: liveRects[host.id], home: nil) }) {
-        case .none, .tile: return nil // (a tile only in a member of the single Space's, above)
-        case .frame(let page, let centred):
-            let want = centred ? HostLayout.inside(page, sys.bounds(window: host.window)?.size ?? page.size) : page
-            guard await sys.setFrame(pid: host.pid, window: host.window, want, size: host.resizable) else { return nil }
-            host.frameChanged = true
-            return page
-        }
+    }
+
+    private func sendTile(_ h: Host, _ p: HostPlacement, rects: [HostID: CGRect]) -> CGRect? {
+        var next = p
+        next.page = rects[h.id] ?? h.rect ?? p.page
+        let fit = fitted(h, next)
+        let split = (rects[h.id] ?? h.rect) == nil ? nil : p.page
+        return layoutDirect(h, fit, tracking: true, split: split) ? fit.page : nil
     }
 
     // The drag's frames to every visible host that follows (a tile, a window-mode window): each its own rect, at most one
@@ -9272,17 +9354,28 @@ final class HostEngine {
     private func pumpLive() async {
         defer { livePump = nil }
         // (Each host's flight, when it was last sent, the frame and who's owed it: the core's, for this run.)
-        core.livePumpBegin()
+        var run: UInt64?
         while liveOn {
+            if run != liveGesture {
+                // A new press may arrive while the old pump is yielding to AppKit.
+                // Drain old setters before resetting its flight records. Keep pending input.
+                for write in liveWrites.values { await write.value }
+                guard liveOn else { break }
+                run = liveGesture
+                core.livePumpBegin()
+            }
             let now = sys.now()
             // (Landed (its window's bounds read, near its rect), or given up on after `liveWait`: free for the next frame;
             // the newest frame owed to every follower; held while an operation runs, Margin quits, or the one shown left
             // its tile in this drag or isn't shown; then the followers free for it, tiles first.)
             var missedGroup: UInt32?
             var settled: UInt32?
+            var windowSettled = false
             let t = core.liveTick(now: now, timing: MarginLiveTiming(frame: options.liveFrame, wait: options.liveWait, tolerance: options.tolerance),
                                   busy: busy, quitting: quitting, bounds: { sys.bounds(window: $0) }) { h, took in
-                guard let id = byHandle[h]?.id else { return }
+                guard let follower = byHandle[h] else { return }
+                let id = follower.id
+                if follower.direct == nil { windowSettled = true }
                 if let took {
                     liveStats.landed(id, took)
                     settled = h
@@ -9299,8 +9392,11 @@ final class HostEngine {
             }
             // Layout messages refresh the hole during motion. If the pointer
             // stops, the last window frame can arrive after the last message.
-            if !splitFollows, settled == t.shown, t.owedEmpty, t.sends.isEmpty, let host = byHandle[t.shown],
-               host.direct != nil {
+            if windowSettled, let host = byHandle[t.shown] {
+                if host.mode == .window, hostedWindowsSaid.isEmpty { tellHosted(host.window) }
+                liveFrameLanded?(host.window)
+            } else if settled != nil, t.owedEmpty, t.sends.isEmpty, let host = byHandle[t.shown],
+                      host.direct != nil {
                 liveFrameLanded?(host.window)
             }
             // A newer request gets full placement below. With a stationary
@@ -9313,8 +9409,9 @@ final class HostEngine {
                sys.currentSpace(onDisplayOf: d.space) == d.space {
                 group.repairEdge(d.tile, placement: p, split: d.split)
             }
+            var presentedTransfer = false
             if !t.sends.isEmpty, let host = byHandle[t.shown] {
-                let sends = t.sends.compactMap { byHandle[$0] }
+                let sends = t.sends.compactMap { byHandle[$0] }.filter { !$0.gone && !asking($0) }
                 var tiles = sends.filter { $0.direct != nil }
                 let split = tiles.contains { $0.direct?.split != nil }
                 if split, let adjacent = groups[marginSpace]?.adjacent {
@@ -9333,14 +9430,18 @@ final class HostEngine {
                         else { tiles.insert(tiles.remove(at: first), at: 0) }
                     }
                 }
-                let free = tiles + sends.filter { $0.direct == nil }
+                let rects = liveRects, gesture = liveGesture
+                let windows = sends.compactMap { liveWindow($0, t.frame, rects: rects) }
                 var sentNow: [Host] = []
                 // A transferred tile momentarily inherits its predecessor's size.
                 // Hold this step only, through the update of the matching openings.
-                let beforeFreeze = sys.now()
-                let rects = liveRects, gesture = liveGesture
-                var tickFrozen = split && holdFreeze()
-                let writeStart = sys.now()
+                var tickFrozen = false
+                var beforeFreeze = sys.now(), writeStart = beforeFreeze
+                func beforeTransfer() {
+                    beforeFreeze = sys.now()
+                    tickFrozen = holdFreeze()
+                    writeStart = sys.now()
+                }
                 defer { releaseFreeze(tickFrozen) }
                 var tilesSent: [(Host, CGRect)] = []
                 // (Revealed once every tile sent is at its rect, `liveLandWait` at most: the window server lays a tile out
@@ -9354,64 +9455,74 @@ final class HostEngine {
                     let waitStart = sys.now()
                     let until = waitStart + options.liveLandWait
                     func landed() -> Bool {
-                        tilesSent.allSatisfy { h, want in self.sys.bounds(window: h.window).map { HostLayout.near($0, want, within: self.options.tolerance) } ?? true }
+                        if !liveOn || gesture != liveGesture || quitting { return true }
+                        return tilesSent.allSatisfy { h, want in self.sys.bounds(window: h.window).map { HostLayout.near($0, want, within: self.options.tolerance) } == true }
                     }
                     var there = await wait(options.liveLandWait, every: options.liveLandEvery) { landed() }
-                    if there, !tilesSent.isEmpty, liveStats.reveals < 2, gesture == liveGesture {
+                    if there, !tilesSent.isEmpty, liveStats.reveals < 2, liveOn, gesture == liveGesture {
                         await sys.sleep(options.liveLandSettle)
                         if !landed() {
                             liveStats.strayed += 1
                             there = await wait(max(0, until - sys.now()), every: options.liveLandEvery) { landed() }
                         }
                     }
-                    guard gesture == liveGesture else { return }
+                    guard liveOn, gesture == liveGesture, !quitting else { return }
                     liveStats.reveals += 1
                     if !there { liveStats.revealedOff += 1 }
                     // (Margin's holes placed again where the tiles landed, still frozen: revealed with them, never a
                     // tick's holes ahead of their windows.)
-                    if splitFollows && liveOn { sayHostedWindows(live: t.frame, rects: rects) }
+                    sayHostedWindows(live: t.frame, rects: rects)
                     liveFrameLanded?(host.window)
                     let beforeReveal = sys.now()
                     releaseFreeze(tickFrozen)
                     tickFrozen = false
+                    presentedTransfer = true
                     liveStats.writes.append(waitStart - writeStart)
                     liveStats.waits.append(beforeReveal - waitStart)
                     liveStats.covers.append((writeStart - beforeFreeze) + (sys.now() - beforeReveal))
                 }
-                if splitFollows && split, let sent = sendPanes(tiles, t.frame) {
+                if split && tiles.allSatisfy({ $0.direct?.split != nil }) {
+                    // A failed group check is not permission to retry its members
+                    // separately. Reconcile on the next frame or final placement.
+                    guard let sent = sendPanes(tiles, t.frame, beforeTransfer: beforeTransfer) else {
+                        for h in tiles { liveStats.missed(h.id) }
+                        liveFrameLanded?(host.window)
+                        continue
+                    }
                     tilesSent = sent
                     for (h, want) in sent {
                         core.liveSent(h.handle, at: writeStart, want: want)
                         liveStats.sent(h.id)
                         sentNow.append(h)
                     }
+                } else {
+                    if split { beforeTransfer() }
+                    for h in tiles {
+                        let at = sys.now()
+                        guard let want = sendTile(h, t.frame, rects: rects) else { continue }
+                        core.liveSent(h.handle, at: at, want: want)
+                        liveStats.sent(h.id)
+                        sentNow.append(h)
+                        tilesSent.append((h, want))
+                    }
                 }
-                let issued = !tilesSent.isEmpty
-                for h in free where !issued || h.direct == nil {
-                    if h.direct == nil { await revealTiles() }
-                    let at = sys.now()
-                    guard let want = await sendLive(h, t.frame) else { continue }
-                    core.liveSent(h.handle, at: at, want: want)
-                    liveStats.sent(h.id)
-                    sentNow.append(h)
-                    if h.direct != nil { tilesSent.append((h, want)) }
-                }
-                if splitFollows, !tickFrozen { sayHostedWindows(live: t.frame, rects: rects) }
+                if !tickFrozen { sayHostedWindows(live: t.frame, rects: rects) }
                 await revealTiles()
-                guard gesture == liveGesture else { continue }
+                guard liveOn, gesture == liveGesture, !busy, !quitting else { continue }
+                for write in windows {
+                    writeLive(write, gesture: gesture)
+                    sentNow.append(write.host)
+                }
                 if !sentNow.isEmpty {
                     liveStats.ticks += 1
                     if sentNow.count > 1 { liveStats.together += 1 }
                     if t.owedEmpty { liveStats.frames += 1 }
-                    // (A window-mode window's hole is its bounds: Margin's window reads them again now it's moved.)
-                    if host.mode == .window, sentNow.contains(where: { $0 === host }) { tellHosted(host.window) }
-                    if sentNow.contains(where: { $0 !== host && $0.mode == .window }) { hostedWindowsSaid = []; sayHostedWindows(live: liveOn ? t.frame : nil) }
                 }
             }
             if core.liveDone() { break }
             // The next transition can otherwise hold the preceding frame
             // again before the display presents the one just released.
-            if splitFollows, !t.sends.isEmpty, let presentLiveFrame {
+            if presentedTransfer, let presentLiveFrame {
                 await presentLiveFrame()
             } else { await sys.sleep(options.tileEvery) }
         }

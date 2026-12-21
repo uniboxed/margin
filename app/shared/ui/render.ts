@@ -155,6 +155,17 @@ m-page[m-split]{isolation:isolate}
 m-pane{z-index:1}
 m-divider::before,m-divider::after,m-divider>m-band-title{z-index:2}
 m-pane::before{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;box-shadow:0 0 0 100vmax var(--m-pane-ground,transparent);clip-path:var(--m-pane-clip,inset(0));pointer-events:none}
+/* Live native openings supply the gap. Move only the paint, leaving the
+   divider target, flex sizes and toolbar bands in the measurement tree. */
+m-page[m-live-panes] m-divider{background:none!important}
+m-page[m-live-panes] m-divider>m-band-title,m-page[m-live-panes] m-divider::before,m-page[m-live-panes] m-divider::after{translate:var(--m-live-grip,0px 0px)!important}
+m-page[m-live-panes] m-pane:not([m-tools]){box-shadow:none!important}
+m-page[m-live-panes="ready"]>[m-tools-for]{translate:var(--m-live-move)!important;width:var(--m-live-width)!important}
+m-page[m-live-panes="ready"]>m-pane-card{height:var(--m-live-height)!important}
+m-page[m-live-panes] m-pane::before,m-page[m-live-panes] m-pane::after{inset:var(--m-live-edge,0)!important}
+m-page[m-live-panes] m-pane[m-tools]::before,m-page[m-live-panes] m-pane[m-tools]::after{margin-top:calc(-1 * var(--m-tools-above,0px))!important}
+m-page[m-live-panes] m-pane::after{content:""!important;position:absolute;z-index:1;border-radius:inherit;pointer-events:none;box-shadow:var(--m-live-ring,none)!important}
+m-page[m-live-panes="waiting"] :is(m-pane,m-divider)::before,m-page[m-live-panes="waiting"] :is(m-pane,m-divider)::after{visibility:hidden!important}
 /* While a space's background shows (its layer under everything, cut at Margin.app's holes), the gaps between panes and
    their inner corners are that background (its colour, grain and picture), never a flat colour over it: no divider
    colour, no ground in the masks, the layer rounding each pane's window's hole itself (ui/background.ts roundAtPanes).

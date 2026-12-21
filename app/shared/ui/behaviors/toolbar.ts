@@ -711,6 +711,7 @@ export function installToolbar(rt: Rt) {
     for (const d of page?.querySelectorAll('m-divider[m-tools-over]') ?? []) d.removeAttribute('m-tools-over');
     if (slot?.hasAttribute('m-in-pane') || slot?.hasAttribute('m-pane-unplaced')) {
       slot.removeAttribute('m-in-pane');
+      slot.removeAttribute('m-tools-for');
       slot.removeAttribute('m-pane-unplaced');
       for (const name of PLACED) slot.style.removeProperty(name);
     }
@@ -841,6 +842,7 @@ export function installToolbar(rt: Rt) {
       if (!c || c.parentElement !== page) {
         c?.remove();
         c = doc.createElement('m-pane-card');
+        c.setAttribute('m-tools-for', id);
         c.setAttribute('aria-hidden', 'true');
         cards.set(id, c);
         page.prepend(c);
@@ -856,6 +858,7 @@ export function installToolbar(rt: Rt) {
     };
     const put = (bar: HTMLElement, b: Box, band: boolean) => {
       bar.setAttribute('m-in-pane', band ? 'band' : 'top');
+      bar.setAttribute('m-tools-for', b.el.getAttribute('m-pane-id') ?? '');
       bar.style.left = px(b.left);
       bar.style.top = px(b.top);
       bar.style.width = px(b.width);
@@ -876,6 +879,7 @@ export function installToolbar(rt: Rt) {
     } else {
       // (Its pane not drawn yet: the bar kept out of sight till it is, never across the page area's top.)
       slot.removeAttribute('m-in-pane');
+      slot.removeAttribute('m-tools-for');
       slot.setAttribute('m-pane-unplaced', '');
     }
     const compact = root.getAttribute('m-page-toolbar') === 'compact';

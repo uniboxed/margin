@@ -521,6 +521,7 @@ nonisolated final class HostCore: @unchecked Sendable {
             }
         }
     }
+    func liveWriting(_ h: UInt32, _ writing: Bool) { locked { margin_live_writing(core, h, writing) } }
     // `h` was sent at `at` (when its send began), its window to land at `want`.
     func liveSent(_ h: UInt32, at: Double, want: CGRect) { locked { margin_live_sent(core, h, at, want.marginRect) } }
     // After a tick's sends: nothing pending, owed or in flight (the pump ends).

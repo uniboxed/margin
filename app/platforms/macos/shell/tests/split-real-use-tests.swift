@@ -342,6 +342,124 @@ private func splitRealUseDragTests() {
         w.onSetFrame = nil
         return (w, e, edit, nw, frames, sent)
     }
+    // Inject a new layout inside the first setter. Both calls must already
+    // have their targets, even if AppKit delivers more pointer events here.
+    for delta in [CGFloat(40), -40] {
+        let w = FakeHostWorld()
+        let e = HostEngine(system: w, marker: nil, pid: 1)
+        let (left, right) = rects(872)
+        _ = hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [HostExtra(target: notes, role: .pane, rect: right)],
+                                         focused: nil, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
+        guard let a = e.hosts[textEdit.id]?.window, let b = e.hosts[notes.id]?.window else {
+            check("split drag: both virtual apps opened", false)
+            continue
+        }
+        let (l1, r1) = rects(872 + delta), (l2, r2) = rects(872 + 2 * delta)
+        var edges: [(CGRect?, CGRect?)] = []
+        w.onSetFrame = {
+            edges.append((w.wins[a]?.frame, w.wins[b]?.frame))
+            if edges.count == 1 { e.follow(placement, rects: [textEdit.id: l2, notes.id: r2]) }
+        }
+        _ = e.dragging(true)
+        e.follow(placement, rects: [textEdit.id: l1, notes.id: r1])
+        hostRun { await w.sleep(0.1) }
+        let count = edges.count
+        e.follow(placement, rects: [textEdit.id: l2, notes.id: r2])
+        hostRun { await w.sleep(0.05) }
+        _ = e.dragging(false)
+        w.onSetFrame = nil
+        check("split drag: interrupted by a new pointer move (\(delta) pt), both calls still use one layout",
+              count == 4 && edges[1].0 == l1 && edges[1].1 == r1 && edges[3].0 == l2 && edges[3].1 == r2, "\(edges)")
+        check("split drag: repeating the same frame sends no AX requests", edges.count == count)
+    }
+
+    // No other window moves, so a refused setter has no successful neighbour
+    // or later pointer event to prompt another read of the actual openings.
+    do {
+        let w = FakeHostWorld()
+        let e = HostEngine(system: w, marker: nil, pid: 1)
+        let (left, right) = rects(872)
+        _ = hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [HostExtra(target: notes, role: .pane, rect: right)],
+                                         focused: nil, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
+        var reads: [Int] = []
+        e.liveFrameLanded = { reads.append($0) }
+        w.fail.insert("frame")
+        _ = e.dragging(true)
+        e.follow(placement, rects: [textEdit.id: left, notes.id: rects(912).1])
+        hostRun { await w.sleep(0.05) }
+        _ = e.dragging(false)
+        check("split drag: a refused frame still refreshes the openings without another pointer event",
+              reads.count == 1 && reads.first == e.shownWindow)
+    }
+
+    // An app blocked inside its setter (not just slow reported bounds).
+    do {
+        let w = FakeHostWorld()
+        let e = HostEngine(system: w, marker: nil, pid: 1)
+        let (left, right) = rects(872)
+        _ = hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [HostExtra(target: notes, role: .pane, rect: right)],
+                                         focused: nil, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
+        let a = e.hosts[textEdit.id]?.window ?? 0, b = e.hosts[notes.id]?.window ?? 0
+        var blocked = false, overlapped = false, slow = 0, fast = 0
+        w.onSetFrame = {
+            guard let call = w.calls.last else { return }
+            if call.hasPrefix("frame \(a) ") {
+                slow += 1
+                if blocked { overlapped = true }
+                if slow == 1 { blocked = true; await w.sleep(0.12); blocked = false }
+            } else if call.hasPrefix("frame \(b) "), blocked { fast += 1 }
+        }
+        _ = e.dragging(true)
+        hostRun {
+            for x in stride(from: 880, through: 920, by: 8) {
+                let (l, r) = rects(CGFloat(x))
+                e.follow(placement, rects: [textEdit.id: l, notes.id: r])
+                await w.sleep(0.015)
+            }
+            await w.sleep(0.1)
+        }
+        _ = e.dragging(false)
+        w.onSetFrame = nil
+        let (endLeft, endRight) = rects(920)
+        check("split drag: another app keeps up during a blocked setter, only the latest target follows it",
+              !overlapped && slow == 2 && fast >= 5 && w.bounds(window: a) == endLeft && w.bounds(window: b) == endRight,
+              "slow \(slow), fast \(fast), overlap \(overlapped)")
+    }
+
+    // Release while an app is inside its frame setter. A late completion must
+    // never race the final placement, even if another pointer sample was queued.
+    do {
+        let w = FakeHostWorld()
+        let e = HostEngine(system: w, marker: nil, pid: 1)
+        let (left, right) = rects(872)
+        _ = hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [HostExtra(target: notes, role: .pane, rect: right)],
+                                         focused: nil, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
+        let a = e.hosts[textEdit.id]?.window ?? 0, b = e.hosts[notes.id]?.window ?? 0
+        var busy = false, delayed = false, raced = false
+        w.onSetFrame = {
+            guard w.calls.last?.hasPrefix("frame \(a) ") == true else { return }
+            if busy { raced = true }
+            if !delayed {
+                busy = true
+                delayed = true
+                await w.sleep(0.08)
+                busy = false
+            }
+        }
+        let (l, r) = rects(920), (endLeft, endRight) = rects(832)
+        _ = e.dragging(true)
+        e.follow(placement, rects: [textEdit.id: l, notes.id: r])
+        let placed = hostRun {
+            await w.sleep(0.015)
+            e.follow(placement, rects: [textEdit.id: left, notes.id: right])
+            _ = e.dragging(false)
+            return await e.pageRectChanged(placement, rects: [textEdit.id: endLeft, notes.id: endRight])
+        }
+        w.onSetFrame = nil
+        check("split drag: release drains an outstanding setter, drops pending input and owns the last placement",
+              placed == true && delayed && !busy && !raced && w.bounds(window: a) == endLeft && w.bounds(window: b) == endRight)
+    }
+
     // One quick (4 ms), one slow (30 ms): the quick one never waits for the slow one.
     let (_, e, quick, slow, frames, sent) = drag(quick: 0.004, slow: 0.030)
     let quickSent = sent.filter { $0.window == quick }.count, slowSent = sent.filter { $0.window == slow }.count

@@ -94,6 +94,46 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         withExtendedLifetime(copy) {}
     }
 
+    // A browser tile beside a regular app. Changing the tile's trailing
+    // reservation needs neither a transfer nor a display hold, in either direction.
+    do {
+        let (w, e, _) = grouped()
+        w.launchWindows = 0
+        let copy = FakeSafariCopy(w) { pid(w, "com.apple.Safari") }
+        copy.wire(e)
+        _ = hostRun { await e.open(app: main, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: space) }
+        let edit = HostTarget.app("com.apple.TextEdit")
+        w.launchWindows = 1
+        w.notFullScreen.insert("com.apple.TextEdit")
+        func pair(_ delta: CGFloat) -> [HostID: CGRect] {
+            let left = CGRect(x: page.minX, y: page.minY, width: 610 + delta, height: page.height)
+            return [main.id: left, edit.id: CGRect(x: left.maxX + 8, y: page.minY, width: 610 - delta, height: page.height)]
+        }
+        let open = hostRun { await e.setLayout(main: main, mainRect: pair(0)[main.id],
+            extras: [HostExtra(target: edit, role: .pane, rect: pair(0)[edit.id]!)], focused: main.id, in: placement,
+            marginWindow: FakeHostWorld.marginWindow, marginSpace: space) } ?? [:]
+        let holds = w.freezes, moves = w.directMoves
+        var tracked = e.dragging(true)
+        for delta: CGFloat in [28, -32, 12] {
+            let rects = pair(delta)
+            e.follow(placement, rects: rects)
+            hostRun { await w.sleep(0.055) }
+            tracked = tracked && near(w, e, main.id, rects[main.id]!) && near(w, e, edit.id, rects[edit.id]!)
+        }
+        _ = e.dragging(false)
+        check("mixed split: browser tile and regular app resize live both ways without transfers or display holds",
+              tracked && e.hosts[main.id]?.direct != nil && e.hosts[edit.id]?.mode == .window && holds == w.freezes && moves == w.directMoves,
+              "\(open), main \(at(w, e, main.id)), app \(at(w, e, edit.id)), holds \(w.freezes - holds), moves \(w.directMoves - moves)")
+        w.autoOnScreen = true
+        w.byRaise = true
+        w.raised = [main, edit].compactMap { e.hosts[$0.id]?.window }
+        let released = hostRun { await e.pageRectChanged(placement, rects: pair(12)) }
+        check("mixed split: release at the verified positions needs no display hold",
+              released == true && w.freezes == holds && !w.frozen && w.directMoves == moves)
+        hostRun { await e.quitAll() }
+        withExtendedLifetime(copy) {}
+    }
+
     // ---- three panes side by side, opened together with main ----
     let (lines, done) = listen()
     let three = layout(r0, [HostExtra(target: pane1, role: .pane, rect: r1), HostExtra(target: pane2, role: .pane, rect: r2)], focused: pane1.id)
@@ -115,6 +155,10 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
     var landedFrozen: [Bool] = []
     e.liveFrameLanded = { [unowned w] _ in landedFrozen.append(w.frozen) }
     let on = e.dragging(true)
+    e.follow(placement, rects: [main.id: r0, pane1.id: r1, pane2.id: r2])
+    _ = hostRun { await w.sleep(0.05); return true }
+    check("pane tiles: repeating the current geometry never holds the display or writes a divider",
+          w.freezes == freezes0 && w.directMoves == moves0 && w.groupSync.count == sync0)
     var frames: [(CGRect, CGRect)] = []
     for step in 1...6 {
         let d = CGFloat(step) * 20
@@ -283,8 +327,8 @@ func paneTileTests(grouped: () -> (FakeHostWorld, HostEngine, URL)) {
         w.raised = (Array(all.dropFirst()) + [main]).compactMap { e.hosts[$0.id]?.window }
         e.safariFocus = { _, _ in refocused += 1; return true }
         let placed = hostRun { await e.pageRectChanged(placement, rects: Dictionary(uniqueKeysWithValues: zip(all.map(\.id), end))) }
-        check("pane tiles: one final placement at the last live row on release",
-              placed == true && atRelease + 1 == w.freezes && !w.frozen && zip(all, end).allSatisfy { near(w, e, $0.id, $1) })
+        check("pane tiles: a verified, ordered final row needs no second display hold on release",
+              placed == true && atRelease == w.freezes && !w.frozen && zip(all, end).allSatisfy { near(w, e, $0.id, $1) })
         check("pane tiles: an already focused Safari pane needs no second focus request on release", refocused == 0)
         // If Safari has put the top row in front instead, focus alone isn't sufficient.
         w.raised.reverse()

@@ -397,6 +397,7 @@ void margin_live_send(MarginHostCore *core, uint32_t handle, const MarginPlaceme
 // Whether that tile rect resizes its window from its size as the drag began (`began` null: unread): Margin's Space
 // told a live resize only then (host/model/live.rs `live_resizes`).
 bool margin_live_resizes(const MarginRect *began, MarginRect rect);
+void margin_live_writing(MarginHostCore *core, uint32_t handle, bool writing);
 void margin_live_sent(MarginHostCore *core, uint32_t handle, double at, MarginRect want);
 bool margin_live_done(MarginHostCore *core);
 
