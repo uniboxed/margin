@@ -7,7 +7,7 @@
 // selection, WebKit's focus) while another app stays the window server's front process, which has the keyboard and
 // the menu bar (the research of 2026-11-21, in the scratchpad's allfocus/: e2-e6).
 //
-// The layout, as macOS 27.2.1 (26B131) has it: 0xf8 bytes (the length at 0x04), the type at 0x08, the window's number
+// The layout, as macOS 27.2.1 (26B131) has it: 0xf8 bytes (the length at 0x04; `lengths`), the type at 0x08, the window's number
 // at 0x3c, the AppKit-defined subtype at 0x8a, its data1 and data2 at 0x8c and 0x90. A record is 0x100 bytes, zeroed
 // (AltTab: the window server reads past 0xf8 since macOS 14.7.4). Checked at every launch (`problem`): an AppKit-defined
 // event and a mouse press and release made with public calls (NSEvent) and read back as records
@@ -18,8 +18,15 @@
 import AppKit
 
 nonisolated enum PaneRecords {
-    static let size = 0x100 // allocated, zeroed
-    static let length: UInt8 = 0xf8 // what a record says it is
+    // What a record says it is (4 bytes at 0x04): 0xf8 to macOS 27.2, 0x120 on 27.3 (26C62, read on the real Mac
+    // 2026-12-22), every field this file uses where it was. This Mac's, set once by the launch check, before any is made.
+    static let lengths = [0xf8, 0x120]
+    nonisolated(unsafe) static var length = 0xf8
+    static var size: Int { length + 8 } // allocated, zeroed
+    // Whether a split's other panes are kept active. Not with 27.3's records yet: a press routed into a pane kept active
+    // lost its release there (a button took two clicks, the real Mac 2026-12-22). The front app changed with no window
+    // raised, its window made key, and a press handed to a window as a record work with both.
+    static var keepsPanes: Bool { length == lengths[0] }
     static let lengthAt = 0x04, typeAt = 0x08, locationAt = 0x20, flagsAt = 0x3a, windowAt = 0x3c, subtypeAt = 0x8a, data1At = 0x8c, data2At = 0x90
     static let appKitDefined: UInt8 = 13, activated: UInt8 = 1, deactivated: UInt8 = 2
     static let mouseDown: UInt8 = 1, mouseUp: UInt8 = 2, makeKeyFlag: UInt8 = 0x10
@@ -30,7 +37,7 @@ nonisolated enum PaneRecords {
     // clicked window: the real screen, 2026-11-22, a press, drags and a release to a window behind another, each at its
     // point, the order kept). A split's cut pane, docs/PEEK-SPLIT.md §4b.
     static func delivered(_ own: [UInt8], window: Int, local: CGPoint) -> [UInt8]? {
-        guard own.count >= Int(length), let w = Int32(exactly: window) else { return nil }
+        guard own.count >= length, let w = Int32(exactly: window) else { return nil }
         var b = Array(own.prefix(size)) + [UInt8](repeating: 0, count: max(0, size - own.count))
         withUnsafeBytes(of: w.littleEndian) { for i in 0..<4 { b[windowAt + i] = $0[i] } }
         withUnsafeBytes(of: Double(local.x).bitPattern.littleEndian) { for i in 0..<8 { b[locationAt + i] = $0[i] } }
@@ -40,7 +47,7 @@ nonisolated enum PaneRecords {
 
     private static func blank(type: UInt8, window: Int) -> [UInt8] {
         var b = [UInt8](repeating: 0, count: size)
-        b[lengthAt] = length
+        withUnsafeBytes(of: UInt32(length).littleEndian) { for i in 0..<4 { b[lengthAt + i] = $0[i] } }
         b[typeAt] = type
         let n = UInt32(truncatingIfNeeded: window)
         for i in 0..<4 { b[windowAt + i] = UInt8(truncatingIfNeeded: n >> (8 * UInt32(i))) }
@@ -77,11 +84,12 @@ nonisolated enum PaneRecords {
     // nil: as expected, else what differs (the part off). A record that didn't read: off too.
     static func problem(appKit: [UInt8]?, down: [UInt8]?, up: [UInt8]?) -> String? {
         guard let appKit, let down, let up else { return "a public event's record didn't read" }
-        guard appKit.count >= Int(length), down.count >= Int(length), up.count >= Int(length) else { return "a record shorter than 0xf8 bytes" }
+        guard min(appKit.count, down.count, up.count) >= lengths[0] else { return "a record shorter than 0xf8 bytes" }
+        let length = int32(appKit, at: lengthAt).flatMap { lengths.contains($0) ? $0 : nil } ?? lengths[0]
         var out: [String] = []
         func expect(_ what: String, _ got: Int?, _ want: Int) { if got != want { out.append("\(what) \(got.map { String(format: "0x%x", $0) } ?? "unread"), expected \(String(format: "0x%x", want))") } }
         for (name, r, type) in [("an AppKit-defined event's", appKit, appKitDefined), ("a press's", down, mouseDown), ("a release's", up, mouseUp)] {
-            expect("\(name) length at 0x04", Int(r[lengthAt]), Int(length))
+            expect("\(name) length at 0x04", int32(r, at: lengthAt), length)
             expect("\(name) type at 0x08", Int(r[typeAt]), Int(type))
             expect("\(name) window at 0x3c", int32(r, at: windowAt), probeWindow)
         }
@@ -89,6 +97,13 @@ nonisolated enum PaneRecords {
         expect("its data1 at 0x8c", int32(appKit, at: data1At), probeData1)
         expect("its data2 at 0x90", int32(appKit, at: data2At), probeData2)
         return out.isEmpty ? nil : out.prefix(2).joined(separator: ", ") + (out.count > 2 ? " and \(out.count - 2) more" : "")
+    }
+
+    // A record's bytes at `p`: as many as it says when that's a length known here, never more than the least otherwise.
+    static func copy(_ p: UnsafeRawPointer) -> [UInt8] {
+        let head = Array(UnsafeRawBufferPointer(start: p, count: lengths[0]))
+        guard let said = int32(head, at: lengthAt), said > lengths[0], lengths.contains(said) else { return head }
+        return Array(UnsafeRawBufferPointer(start: p, count: said))
     }
 
     // The three public events, each read back by `read` (the window server's record behind a CGEvent): the check's input.

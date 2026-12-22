@@ -65,6 +65,8 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
     // event delivered as a record (`delivers` false: no records, routed as before), the window's top left.
     var delivers = true
     var origins: [Int: CGPoint] = [:]
+    var hit: Bool? // what the pointer really goes to at a press, under a window listed over the whole pane (nil: no answer)
+    func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? { hit }
     func focusWithoutRaise(pid: pid_t, window: Int) -> Bool {
         log.append("focusWithoutRaise \(window)")
         asked = (clock, pid, window)
@@ -499,4 +501,76 @@ private func paneClickTuckTests() {
     core2.update(tucked())
     let routed = core2.event(.leftMouseDown, ev(.leftMouseDown, inRight))
     check("pane click tuck: no records: the press goes on as before (not taken)", !routed && g.log.first == "focusWithoutRaise 20", "\(routed) \(g.log)")
+
+    // A windowed app's window, on the Desktop drawn beneath Margin's Space (2026-12-22): a press routed to it took the
+    // display to that Desktop, so none ever is; and a drag never moves it.
+    func beneath(focused: Int? = 10, field: Bool = false) -> PaneClickScene {
+        var sc = scene(rightPid: 502, focused: focused)
+        sc.panes[1].beneath = true
+        sc.panes[1].frame = sc.panes[1].rect
+        sc.fieldHasKeys = field
+        return sc
+    }
+    let taken = [(CGEventFlags(), false, false), (.maskCommand, false, false), (.maskControl, false, false), ([], true, false), ([], false, true)].map { flags, other, field in
+        PaneClick.decide(inRight, flags: flags, otherButtons: other, scene: beneath(focused: 20, field: field), focused: 20) { _ in nil } == .tuck(beneath(field: field).panes[1])
+    }
+    check("windowed app: every press on it goes to its window as records: with the keys, ⌘, ⌃, another button held, a field of Margin's with the keys", !taken.contains(false), "\(taken)")
+    let whole = PaneClickCover(window: 90, pid: 9, layer: 23, bounds: CGRect(x: 0, y: 0, width: 1512, height: 982))
+    func under(_ sc: PaneClickScene, _ cover: PaneClickCover, hit: Bool?) -> Bool {
+        let f = FakePaneFocus()
+        f.cover = cover
+        f.hit = hit
+        f.origins[20] = CGPoint(x: 894, y: 41)
+        let c = PaneClickCore(focuser: f, report: { _ in })
+        c.update(sc)
+        return c.event(.leftMouseDown, ev(.leftMouseDown, inRight)) || f.log.contains { $0.hasPrefix("focus") }
+    }
+    check("pane click: a window listed over the whole display that lets the pointer through (Notification Center's) covers nothing; one that takes it does",
+          under(beneath(), whole, hit: true) && under(scene(rightPid: 502), whole, hit: true) && !under(beneath(), whole, hit: false) && !under(scene(rightPid: 502), whole, hit: false))
+    check("pane click: not answered in time: covered as listed, but never for a windowed app", !under(scene(rightPid: 502), whole, hit: nil) && under(beneath(), whole, hit: nil))
+    check("windowed app: a menu over it still takes its own press", !under(beneath(), PaneClickCover(window: 99, pid: 9, layer: 101, bounds: CGRect(x: 1150, y: 450, width: 200, height: 200)), hit: true))
+    let k = FakePaneFocus()
+    k.origins[20] = CGPoint(x: 894, y: 41)
+    let moves = PaneBox<[Int]>([])
+    let core3 = PaneClickCore(focuser: k, report: { _ in })
+    core3.moved = { _, n in moves.value.append(n) }
+    core3.update(beneath(focused: 20))
+    _ = core3.event(.leftMouseDown, ev(.leftMouseDown, inRight))
+    _ = core3.event(.leftMouseDragged, ev(.leftMouseDragged, CGPoint(x: 1210, y: 500)))
+    let selecting = k.log.last == "deliver 6 to 20 at 316,459" && moves.value.isEmpty
+    k.origins[20] = CGPoint(x: 902, y: 41)
+    let held = [CGFloat(1220), 1230, 1240].map { core3.event(.leftMouseDragged, ev(.leftMouseDragged, CGPoint(x: $0, y: 500))) }
+    let release = core3.event(.leftMouseUp, ev(.leftMouseUp, CGPoint(x: 1240, y: 500)))
+    check("windowed app: a drag inside it goes on; one that moves its window ends at its first step with a release, the rest dropped, said once to be put back",
+          selecting && !held.contains(false) && release && moves.value == [20] && k.log.filter { $0.hasPrefix("deliver 2") }.count == 1 && k.log.last?.hasPrefix("deliver 2") == true, "\(k.log) \(moves.value)")
+    // The colour round it: the page's four parts and its rim, nothing over its middle, all from three of its corners.
+    let win = CGRect(x: 100, y: 50, width: 230, height: 408), size = CGSize(width: 800, height: 600), page = CGRect(origin: .zero, size: size)
+    let plan = AppColorFill.around(win, in: size) ?? .init(spots: [], parts: [])
+    func isDrawn(_ p: CGPoint) -> Bool { plan.parts.contains { $0.contains(p) } }
+    let around = stride(from: 1.0, to: 800, by: 13).flatMap { x in stride(from: 1.0, to: 600, by: 13).map { CGPoint(x: x, y: $0) } }.filter { !win.insetBy(dx: 4, dy: 4).contains($0) }
+    check("windowed app: its colour covers the page round it and its rim; never its middle",
+          plan.parts.count == 4 && around.allSatisfy(isDrawn) && !isDrawn(CGPoint(x: win.midX, y: win.midY)) && !isDrawn(CGPoint(x: win.minX + 20, y: win.midY)) && plan.parts.allSatisfy { page.contains($0) }, "\(plan)")
+    check("windowed app: read by three corners, two of them on the right, past its rim, its corners' curve and a scroll bar",
+          plan.spots.count == 3 && plan.spots.filter { $0.minX > win.midX }.count == 2 && plan.spots.allSatisfy { win.insetBy(dx: 18, dy: 5).contains($0) && $0.width == 0.5 && $0.height == 0.5 }, "\(plan.spots)")
+    // (Calculator closing its history, read two steps of 49 pt late: at most one of the three is off it.)
+    let late = CGRect(x: 100, y: 50, width: 352, height: 408)
+    check("windowed app: read a little late as it shrinks: two of the three still on it",
+          AppColorFill.around(CGRect(x: 100, y: 50, width: 450, height: 408), in: size).map { $0.spots.filter { !late.contains($0) }.count } == 1)
+    check("windowed app: while its app sizes it, neither of the two on the right at its edge: both still on it two steps late",
+          AppColorFill.around(CGRect(x: 100, y: 50, width: 450, height: 408), in: size, sizing: true).map { p in p.spots.allSatisfy { late.contains($0) } && p.spots.count == 3 } == true)
+    check("windowed app: one that fills its page but for a strip below: only that strip and its rim drawn",
+          AppColorFill.around(CGRect(x: 0, y: 83, width: 1392, height: 942), in: CGSize(width: 1392, height: 1025)).map { $0.parts.reduce(0) { $0 + $1.width * $1.height } < 0.15 * 1392 * 1025 } == true)
+    check("windowed app: too small a window: none", AppColorFill.around(CGRect(x: 0, y: 0, width: 30, height: 30), in: size) == nil)
+    // Its buttons: each filled from the lines right round it, never from a button.
+    let lights = [19.0, 42, 65].map { CGRect(x: $0, y: 19, width: 14, height: 14) }
+    if let part = AppColorPatch.part(lights) {
+        let own = lights.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }, box = CGRect(origin: .zero, size: part.size).insetBy(dx: AppColorSheet.margin, dy: AppColorSheet.margin)
+        let sides = AppColorPatch.Side.allCases.map { AppColorPatch.cells(own, $0) }
+        check("windowed app: its buttons painted out from what lies right round each, read clear of every button and of the layer's edge",
+              sides.allSatisfy { cells in cells.count == 6 && cells.allSatisfy { c in box.contains(c.from) && !own.contains { $0.insetBy(dx: -1, dy: -1).intersects(c.from) } } } &&
+              sides.allSatisfy { cells in own.allSatisfy { b in cells.contains { $0.to == b.insetBy(dx: -1.5, dy: -1.5) } } }, "\(sides)")
+    }
+    check("windowed app: its title controls: the zoom and full-screen button one, others left out",
+          MarginWindowController.titleButtons(lights + [lights[2], CGRect(x: 90, y: 12, width: 60, height: 28), CGRect(x: 400, y: 19, width: 14, height: 14)]) == lights)
+    check("windowed app: no colour layer in the tests: the plain fill", AppColorFill() == nil && AppColorPatch.make() == nil)
 }

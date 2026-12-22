@@ -248,25 +248,23 @@ extension Shell {
         host.refreshWindowControls = { [weak self] in
             for c in self?.marginWindows?.controllers ?? [] { c.refreshWindowControls() }
         }
-        let resume: (UUID) async -> Bool = { [weak host] token in await host?.resumeDesktopPage(token) == true }
-        host.returnDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.returnDesktopPage() == true
-        }
+        // A windowed app's page: its backings on its Desktop, under Margin's window's own panel (WindowAppSurface.swift).
         host.presentDesktopPage = { [weak self, weak host] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p, location: { [weak host] in
-                host?.desktopLocation(p.token) ?? .away
-            }, resume: resume) == true
-        }
-        host.remountDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.remountDesktopPage() == true
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p, here: { [weak host] in
+                host?.desktopPageHere(p.token) == true
+            }, spaces: { [weak host] number in host?.windowSpaces(number) }, front: { [weak host] in host?.frontPid },
+               keys: { [weak host] pid, window in host?.keysInPlace(pid, window) == true }) == true
         }
         host.updateDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.updateDesktopPage(p, resume: resume) == true
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.updateDesktopPage(p) == true
         }
         host.desktopPageReady = { [weak self, weak host] p in
             guard let c = self?.marginWindows?.controllers.first(where: { $0.number == p.shell }),
-                  !c.desktopReturned, let surface = c.desktopSurface, surface.documents == p.windows else { return false }
-            return host?.desktopPanelsHere(p, panel: surface.panel.windowNumber, backing: surface.backing.windowNumber) == true && surface.ready
+                  let backings = c.desktopBackings, backings.documents == p.windows else { return false }
+            return host?.desktopBackingsHere(p, backings: Array(backings.numbers.values)) == true && c.desktopBackingsReady
+        }
+        host.desktopShownAgain = { [weak self] p in
+            self?.marginWindows?.controllers.first { $0.number == p.shell }?.desktopShownAgain()
         }
         host.dismissDesktopPage = { [weak self] p in
             self?.marginWindows?.controllers.first { $0.number == p.shell }?.dismissDesktopPage()
@@ -453,10 +451,12 @@ extension Shell {
         }
         windows.onPagePress = { [weak session] controller, at in session?.pagePressed(controller, at: at) }
         windows.onPaneClick = { [weak session] controller, result in session?.paneClicked(controller, result) }
+        windows.onWindowPressed = { [weak self] window in self?.host?.windowPressed(window) }
         // All panes active (PanesActive.swift): the split and the front app to the engine, its front process to the tap.
         windows.onPanesActive = { [weak self] scene in self?.host?.panesShown(scene) }
         windows.onFrontApp = { [weak self] pid in self?.host?.frontChanged(pid) }
         windows.showSpace = { [weak self] window in self?.host?.showSpace(of: window) ?? false }
+        windows.onWindowMoved = { [weak self] pid, window in self?.host?.windowDragged(pid: pid, window: window, ended: true) }
         windows.paneFronting = { [weak self] in self?.host?.paneFronting }
         windows.paneDelivery = { [weak self] in self?.host?.paneDelivery }
         windows.onCaughtPress = { [weak session] controller, at in session?.caughtPress(controller, at: at) }
@@ -465,8 +465,14 @@ extension Shell {
         windows.onFieldClosed = { [weak session] controller in session?.fieldClosed(controller) }
         windows.onOpen = { [weak session] controller in session?.resumeLast(controller) }
         windows.hostedCorners = { [weak self] window in self?.skyLight?.cornerRadii(of: window) }
-        windows.windowedAppBundle = { [weak self] number in self?.host?.windowedAppBundle(number) }
+        // (Colours once picked by hand for windowed apps, before they were the apps' own, live (2026-12-22): nothing reads them.)
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("MarginWindowColors.") { UserDefaults.standard.removeObject(forKey: key) }
         windows.windowedApp = { [weak self] number in self?.host?.windowedAppPID(number) }
+        windows.windowSizesItself = { [weak self] number in self?.host?.sizesItself(number) == true }
+        windows.onSpaceShown = { [weak self] shell in
+            guard let host = self?.host, host.marginWindow == shell else { return }
+            host.marginSpaceShown()
+        }
         windows.hostedBounds = { [weak self] window in self?.skyLight?.modelBounds(of: window) ?? MarginWindowController.serverBounds(window) }
         windows.onSidebarResizing = { [weak session] controller, on, divider, keep in session?.sidebarResizing(controller, on, divider: divider, keep: keep) }
         windows.onCounts = { [weak self] _ in self?.updateHostedKeys() }

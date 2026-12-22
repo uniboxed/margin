@@ -78,6 +78,10 @@ nonisolated struct PaneClickScene: Equatable, Sendable {
         // Cut and lying under another pane (docs/PEEK-SPLIT.md §4b): a press on it goes to its window as the window
         // server's records, never routed (routed, its window would be raised over the pane beside it). Its window's frame.
         var tucked = false
+        // A windowed app's window, on its Desktop drawn beneath Margin's Space (WindowAppSurface.swift): a press routed to it
+        // has the window server activate its app, and the Dock then changes to that Desktop. So every press of it, the
+        // keys its or not, goes to its window as records too; and its window never moves (`fixed` below).
+        var beneath = false
         var frame: CGRect = .zero
     }
     var panes: [Pane] = [] // back to front
@@ -151,6 +155,11 @@ nonisolated enum PaneClick {
     static func decide(_ point: CGPoint, flags: CGEventFlags, otherButtons: Bool, scene: PaneClickScene?, focused: Int?,
                        cover: (PaneClickScene.Pane) -> PaneClickCover?) -> Decision {
         guard let scene, !scene.panes.isEmpty else { return .pass(.noPanes) }
+        // (On a Desktop beneath: never routed, whatever else holds: a field's keys, another button, ⌘ or ⌃.)
+        if point.x.isFinite, point.y.isFinite, PassThrough.pageGets(point, scene.slot),
+           let pane = scene.panes.last(where: { $0.rect.contains(point) }), pane.beneath, pane.pid > 0, pane.window > 0 {
+            return cover(pane).map { .covered(pane, $0) } ?? .tuck(pane)
+        }
         if scene.fieldHasKeys { return .pass(.field) }
         guard point.x.isFinite, point.y.isFinite else { return .pass(.margin) } // (no press of a person's)
         if otherButtons { return .pass(.button) }
@@ -197,6 +206,9 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
     // Another window over `window` at `point` (top left), none of `except`; nil: none.
     func cover(at point: CGPoint, above window: Int, except: [Int]) -> PaneClickCover?
     func panelHit(at point: CGPoint, panel: PaneClickScene.Panel) -> Bool
+    // Whether the pointer goes to `window` at `point` (or to one of `own`, Margin's, which let it through there), whatever
+    // the window server's list has over it; nil: not answered in time.
+    func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool?
     // The panes' windows' elements looked up ahead (off the tap's thread), the others' dropped.
     func warm(_ panes: [PaneClickScene.Pane])
     // The window server's front process (nil: unread, or no such read: Accessibility's word alone, as before).
@@ -217,6 +229,7 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
 
 extension PaneFocusing {
     nonisolated func panelHit(at point: CGPoint, panel: PaneClickScene.Panel) -> Bool { false }
+    nonisolated func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? { nil }
     nonisolated func frontProcess() -> pid_t? { nil }
     nonisolated func makeFront(pid: pid_t, window: Int) -> Bool { false }
     nonisolated func focusWithoutRaise(pid: pid_t, window: Int) -> Bool { false }
@@ -295,7 +308,14 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         var buttons: Set<Int64>
         var panel: Bool
         var content: CGRect = .zero // (a panel's: its content, top left)
+        // A window that stays where Margin put it (a windowed app's): the drag that moves it (by its title bar, or its
+        // background) is over at its first step, its app told so with a release, the rest of it dropped, and Margin puts
+        // the window back (`moved`). Any other drag in it (a selection, a slider) never moves it, and goes on.
+        var fixed = false
+        var over = false
     }
+    // A window moved by a drag of its own (its app, its number), its place to be put right.
+    var moved: (@Sendable (pid_t, Int) -> Void)?
     // (Where a press under way's events go: a cut pane's window as records, a panel as events made afresh.)
     private func send(_ e: CGEvent, _ r: Redirect) -> Bool {
         r.panel ? focuser.deliverToPanel(e, pid: r.pid, window: r.window, content: r.content) : focuser.deliver(e, pid: r.pid, window: r.window, origin: r.origin)
@@ -355,7 +375,18 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         // (One under way: its own buttons' drags and releases, then over at the last.)
         if let r, !down {
             guard r.buttons.contains(button) else { return false }
-            let taken = send(e, r)
+            var taken = true
+            if !r.over {
+                let gone = r.fixed ? focuser.windowOrigin(r.window).map { abs($0.x - r.origin.x) >= 1 || abs($0.y - r.origin.y) >= 1 } ?? false : false
+                if gone, !up, let end = e.copy() {
+                    end.type = type == .rightMouseDragged ? .rightMouseUp : type == .otherMouseDragged ? .otherMouseUp : .leftMouseUp
+                    _ = send(end, r)
+                    lock.lock(); redirect?.over = true; lock.unlock()
+                } else {
+                    taken = send(e, r)
+                }
+                if gone { moved?(r.pid, r.window) }
+            }
             if up {
                 lock.lock()
                 redirect?.buttons.remove(button)
@@ -412,7 +443,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         // (Only a cut pane's presses are taken here; any other press as before: a left one held by `pressed`.)
         let except = scene?.marginWindows ?? []
         let decision = PaneClick.decide(p.point, flags: p.flags, otherButtons: type == .leftMouseDown ? p.otherButtons : false, scene: scene, focused: focused) { pane in
-            self.focuser.cover(at: p.point, above: pane.window, except: except)
+            self.cover(p.point, pane, except)
         }
         guard case .tuck(let pane) = decision else {
             if type == .leftMouseDown { pressed(p) }
@@ -437,11 +468,22 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
             return false
         }
         lock.lock()
-        redirect = Redirect(pid: pane.pid, window: pane.window, origin: origin, buttons: [button], panel: false)
+        redirect = Redirect(pid: pane.pid, window: pane.window, origin: origin, buttons: [button], panel: false, fixed: pane.beneath)
         given = (pane.window, focuser.now())
         lock.unlock()
         _ = said(PaneClickResult(window: pane.window, pid: pane.pid, outcome: .delivered(already: !crossApp), ms: ms(since: t0), crossApp: crossApp, number: p.number, tucked: true))
         return true
+    }
+
+    // Another window over `pane` at a press. One listed over the whole pane can let the pointer through all of it but a
+    // small part (Notification Center's, over the display on macOS 27.3, layer 23: every press in a split was let go for
+    // it, the real Mac 2026-12-22): the window the pointer really goes to there is asked for, never a layer or an app
+    // exempted. Not answered in time: covered, as listed; but for a window on a Desktop beneath, where going on as it came
+    // takes the person there.
+    private func cover(_ point: CGPoint, _ pane: PaneClickScene.Pane, _ except: [Int]) -> PaneClickCover? {
+        guard let c = focuser.cover(at: point, above: pane.window, except: except) else { return nil }
+        guard c.bounds?.contains(pane.rect) == true else { return c }
+        return (focuser.paneHit(at: point, window: pane.window, own: except) ?? pane.beneath) ? nil : c
     }
 
     // A left press, on the tap's thread. Held (this returns once its pane's window is key, or after `cap`) when it lands
@@ -455,7 +497,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         lock.unlock()
         let except = scene?.marginWindows ?? []
         let decision = PaneClick.decide(p.point, flags: p.flags, otherButtons: p.otherButtons, scene: scene, focused: focused) { pane in
-            self.focuser.cover(at: p.point, above: pane.window, except: except)
+            self.cover(p.point, pane, except)
         }
         switch decision {
         case .pass:

@@ -28,6 +28,9 @@ extension Shell {
         // (`defaults write com.unibox.margin MarginPanesActive -bool NO`: a split's other panes never kept active, only the
         // focused one draws active, as before; a crashed run's kept apps are still let go.)
         let keepsActive = UserDefaults.standard.object(forKey: "MarginPanesActive") as? Bool != false
+        if calls.panesActive, !PaneRecords.keepsPanes {
+            Diagnostics.note("panes active: off with this macOS's event records (0x\(String(PaneRecords.length, radix: 16)) bytes): only a split's focused pane draws active; the front app still changed with no window raised")
+        }
         if calls.panesActive, !keepsActive { Diagnostics.note("panes active: off (MarginPanesActive is NO): only a split's focused pane draws active") }
         let privateHost = HostPrivate(resolver: resolver, availability: calls)
         let system = RealHostSystem(calls: privateHost, sky: sky, spaces: spaces, slots: SkyLightSlots(sky: sky),

@@ -201,164 +201,84 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     let webView: OverlayWebView
     // Margin's UI (MarginPanel): the web view, the ground and the catch fill, over `window`, its child at its level.
     private let homePanel: MarginPanel
-    private(set) var desktopSurface: WindowAppSurface?
-    private(set) var desktopReturned = false
-    private var returnView: WindowAppReturnView?
-    private var desktopLocation: (() -> HostEngine.DesktopLocation)?
-    var panel: MarginPanel { desktopReturned ? homePanel : desktopSurface?.panel ?? homePanel }
+    // A windowed app's page (HostEngine `DesktopPage`): its window stays on its Desktop, drawn beneath this window's
+    // Space, an opaque backing of Margin's under it there (WindowAppSurface.swift). The interface is this panel's own,
+    // as for every other page: the document shows through its hole.
+    private(set) var desktopBackings: WindowAppBackings?
+    private var desktopHere: (() -> Bool)?
+    private var desktopKeys: ((pid_t, Int) -> Bool)? // the keys to its app with no window ordered (HostEngine `keysInPlace`)
+    var panel: MarginPanel { homePanel }
 
-    // Transfer the live WebKit view, including its first responder and hit regions.
-    private func transferContent(from source: MarginPanel, to target: MarginPanel) {
-        target.pressEnded = source.pressEnded
-        target.allowKey = source.allowKey
-        target.ignoresMouseEvents = source.ignoresMouseEvents
-        target.backgroundColor = source.backgroundColor
-        let content = source.contentView
-        source.contentView = nil
-        source.backgroundColor = .windowBackgroundColor
-        target.contentView = content
-        observePanel()
+    func presentDesktopPage(_ p: HostEngine.DesktopPage, here: @escaping () -> Bool, spaces: @escaping (Int) -> [UInt64]?, front: @escaping () -> pid_t?,
+                            keys: @escaping (pid_t, Int) -> Bool = { _, _ in false }) -> Bool {
+        guard !isClosed, desktopBackings == nil, window.windowNumber == p.shell, isFullScreen else { return false }
+        let backings = WindowAppBackings(documents: p.windows, desktop: p.desktop, placer: owner?.desktopPlacer, spaces: spaces, front: front, harness: options.harness)
+        desktopHere = here
+        desktopKeys = keys
+        desktopBackings = backings
+        syncBackings()
+        return options.harness || backings.show()
     }
 
-    // The full-screen panel must never be an empty black window during a
-    // swipe. Once the swipe lands, the same sidebar is interactive there.
-    private func layOutReturn() {
-        guard let view = returnView, let content = homePanel.contentView else { return }
-        var rect = content.bounds
-        if let page = window.pageRect, !page.isEmpty {
-            let local = page.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
-            rect = ScreenGeometry.appKitRect(local, mainHeight: contentFrame.height)
-        }
-        if view.frame != rect { view.frame = rect }
-        view.layer?.cornerRadius = window.pageRadius
-        view.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+    // The page's documents changed, or its Desktop was shown beneath again: each backing under its document.
+    func updateDesktopPage(_ p: HostEngine.DesktopPage) -> Bool {
+        guard let backings = desktopBackings else { return false }
+        backings.update(p.windows)
+        syncBackings()
+        if options.harness { return true }
+        guard desktopHere?() == true else { backings.suspend(); return true }
+        return backings.show()
     }
 
-    // Both Spaces can remain composited after selecting the Desktop. The
-    // original full-screen pair normally sits one level above apps. Keep the
-    // standby view painted, below the guest and out of the mouse path until
-    // the full-screen Space is actually selected again.
-    private var returnLevel: NSWindow.Level?
-    private func restoreReturnLevel() {
-        guard let level = returnLevel else { return }
-        returnLevel = nil
-        window.level = level
-        homePanel.level = level
-    }
-
-    private func prepareReturn() {
-        guard let view = returnView else { return }
-        let standby = NSView(frame: CGRect(origin: .zero, size: homePanel.frame.size))
-        homePanel.contentView = standby
-        homePanel.ignoresMouseEvents = true
-        returnLevel = window.level
-        let below = NSWindow.Level(rawValue: NSWindow.Level.normal.rawValue - 1)
-        window.level = below
-        homePanel.level = below
-        standby.addSubview(view)
-        layOutReturn()
-    }
-
-    func presentDesktopPage(_ p: HostEngine.DesktopPage, location: @escaping () -> HostEngine.DesktopLocation,
-                            resume: @escaping (UUID) async -> Bool) -> Bool {
-        guard !isClosed, desktopSurface == nil, homePanel.contentView != nil,
-              window.windowNumber == p.shell, isFullScreen else { return false }
-        let surface = WindowAppSurface(documents: p.windows, frame: interfaceFrame, harness: options.harness)
-        let view = WindowAppReturnView()
-        view.configure(p, resume: resume)
-        returnView = view
-        desktopLocation = location
-        desktopSurface = surface
-        transferContent(from: homePanel, to: surface.panel)
-        prepareReturn()
-        return options.harness || surface.show()
-    }
-
-    @discardableResult func returnDesktopPage() -> Bool {
-        guard !isClosed, let surface = desktopSurface, let view = returnView else { return false }
-        guard !desktopReturned else { return true }
-        guard !pageLent else { return true }
-        surface.suspend()
-        view.removeFromSuperview()
-        desktopReturned = true
-        restoreReturnLevel()
-        transferContent(from: surface.panel, to: homePanel)
-        // The sidebar can have been detached while both Spaces were hidden.
-        // Restore it before using it as the sibling for the opaque fill.
-        if pageOut { pageIn("returning to a windowed page") }
-        homePanel.ignoresMouseEvents = false
-        homePanel.contentView?.addSubview(view, positioned: .below, relativeTo: webView)
-        updateHole()
-        return true
-    }
-
-    // AppKit can carry a floating panel back to the full-screen Space on
-    // a swipe, leaving its backing on the Desktop. A hidden panel's Space
-    // cannot be an admission condition for returning to the actual app.
-    @discardableResult func remountDesktopPage() -> Bool {
-        guard !isClosed, let old = desktopSurface, desktopLocation?() == .guest else { return false }
-        let source = panel
-        let next = WindowAppSurface(documents: old.documents, frame: interfaceFrame, harness: options.harness)
-        next.panel.backgroundColor = .clear
-        guard options.harness || next.show() else { next.close(); return false }
-        let fromHome = desktopReturned
-        if fromHome { returnView?.removeFromSuperview() }
-        desktopReturned = false
-        desktopSurface = next
-        transferContent(from: source, to: next.panel)
-        if pageOut { pageIn("resuming a windowed page") }
-        if fromHome { prepareReturn() }
-        old.close()
-        updateHole()
-        pointerAgain()
-        Diagnostics.note("Margin's window \(id): restored Desktop panels \(next.panel.windowNumber), \(next.backing.windowNumber)")
-        return true
-    }
-
+    // An app came to the front, or the current Space changed. Here: each backing under its document again (a
+    // document raised goes over its backing, never under another window of its Desktop), and the engine told this
+    // Space may have just been shown (macOS stops drawing the Desktop beneath at the end of a change of its own).
+    // Elsewhere: nothing of Margin's left on the person's Desktop.
     func followDesktop(_ pid: pid_t?) {
-        guard let surface = desktopSurface else { return }
-        switch desktopLocation?() {
-        case .home:
-            returnDesktopPage()
-        case .guest:
-            if !desktopReturned { surface.frontChanged(pid) }
-            else if let pid, surface.documents.values.contains(pid) { remountDesktopPage() }
-        case .away, .none:
-            surface.frontChanged(nil)
+        guard let backings = desktopBackings, !options.harness else { return }
+        if desktopHere?() == true {
+            backings.show()
+            owner?.onSpaceShown?(window.windowNumber)
+        } else {
+            backings.suspend()
         }
     }
 
-    func updateDesktopPage(_ p: HostEngine.DesktopPage, resume: @escaping (UUID) async -> Bool) -> Bool {
-        guard let surface = desktopSurface, surface.update(p.windows, deferred: desktopReturned) else { return false }
-        returnView?.configure(p, resume: resume)
-        if desktopReturned, desktopLocation?() == .guest { return remountDesktopPage() }
-        return true
+    // Its Desktop drawn beneath again after a Space change, or Margin the active app over it: the keys back to the app
+    // shown, as for any page.
+    func desktopShownAgain() {
+        guard desktopBackings != nil, !isClosed else { return }
+        lookBack(windowed: true)
     }
 
-    // WebKit is above the native fill. Preserve the theme's menus and the
-    // sidebar, and take the press in the returned page before WebKit does.
-    func resumeIfNeeded(_ event: NSEvent) -> Bool {
-        guard desktopReturned, !captureAll, let view = returnView,
-              let content = homePanel.contentView, !pageLent else { return false }
-        let point = content.convert(event.locationInWindow, from: nil)
-        guard view.frame.contains(point),
-              !hits.contains(where: { $0.contains(ScreenGeometry.topLeftPoint(point, mainHeight: content.bounds.height)) }) else { return false }
-        view.performResume()
-        return true
+    var desktopBackingsReady: Bool {
+        guard let backings = desktopBackings else { return false }
+        return options.harness || backings.ready(under: panel.windowNumber)
     }
+
+    private func syncBackings() {
+        guard let backings = desktopBackings else { return }
+        var frames: [Int: CGRect] = [:]
+        for n in backings.documents.keys {
+            if let frame = n == hosted ? hostedFrame ?? hostedBounds(n) : hostedBounds(n) { frames[n] = frame }
+        }
+        // (While its app sizes it, all it has been: nothing of the Desktop at an edge it has just left.)
+        if let hosted, let frame = frames[hosted] {
+            backed = owner?.windowSizesItself?(hosted) == true ? frame.union(backed ?? frame) : frame
+            frames[hosted] = backed
+        } else { backed = nil }
+        backings.sync(frames: frames)
+    }
+
+    private var backed: CGRect?
 
     func dismissDesktopPage() {
-        guard let surface = desktopSurface else { return }
-        returnView?.removeFromSuperview()
-        returnView = nil
-        desktopLocation = nil
-        restoreReturnLevel()
-        desktopSurface = nil
-        if !desktopReturned { transferContent(from: surface.panel, to: homePanel) }
-        desktopReturned = false
-        surface.close()
+        guard let backings = desktopBackings else { return }
+        desktopHere = nil
+        desktopKeys = nil
+        desktopBackings = nil
+        backings.close()
         if !isClosed {
-            attachPanel("leaving a windowed app")
             updateHole()
             pointerAgain()
         }
@@ -532,7 +452,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     var serverLevel: (Int) -> Int? = { MarginWindowController.serverLayer($0) }
     lazy var onCurrentSpace: () -> Bool = { [weak self] in
         guard let self else { return false }
-        if !self.desktopReturned, let surface = self.desktopSurface { return surface.panel.isOnActiveSpace && surface.panel.alphaValue > 0 }
         return self.options.harness || self.window.isOnActiveSpace
     }
     var now: () -> Double = { Diagnostics.now() }
@@ -687,6 +606,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         shownKeys()
         keepFront()
         placeButtons()
+        // (Opened again over the app it shows: Margin is the active app now, and nothing else gives that app its keys back.
+        // The real Mac, 2026-12-22: typing went nowhere until a click in it.)
+        if desktopBackings != nil { activeOverDesktop() } else { lookBack(looks: Self.openedLooks) }
+    }
+
+    // Margin made the active app over a windowed app (its Dock icon): AppKit puts all of Margin's windows in front as it
+    // does so, each backing over the window it belongs under, that app gone behind plain colour for as long as it stays
+    // there. So they're out of sight from just before (`hideForActivation`), looked at again as AppKit says it's done,
+    // before the workspace does (the real Mac, 2026-12-22: up to 1.3 s later), and the app shown gets its keys back,
+    // which its backing waits for.
+    func activeOverDesktop() {
+        guard desktopBackings != nil, !options.harness, !isClosed else { return }
+        followDesktop(ProcessInfo.processInfo.processIdentifier)
     }
 
     // Its first entry into full screen, see-through, once: asked as its page's script starts (its first hello), so
@@ -820,7 +752,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // it isn't any more, ordered in again if it's out, and, on screen while this window is on the current Space but
     // not itself, taken out and made its child again so it joins this window's Space (said: none of these is expected).
     func attachPanel(_ why: String) {
-        guard desktopSurface == nil else { return }
         restoreSplitInterface()
         defer { syncBackdrop(why) }
         // (Its page out while it was hidden, and it's visible now: back in, whatever told it. The occlusion change does too.)
@@ -1130,6 +1061,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         case .moved: return hostedMoved()
         case .changed: break
         }
+        backed = nil
         toolHandoff = nil
         Diagnostics.note("Margin's window \(id): \(number.map { "in front of the hosted window \($0)" } ?? "no hosted window under it")")
         saySlides()
@@ -1177,6 +1109,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         readHosted()
         if !visibleHosts.isEmpty { readVisible() }
         updateHole()
+        // (One its app is sizing: on the screen with that step, never at the end of the turn, a frame after it.)
+        if let hosted, owner?.windowSizesItself?(hosted) == true { CATransaction.flush() }
     }
 
     // ---- several visible hosts (docs/PEEK-SPLIT.md §1: the preview card, a split's panes) ----
@@ -1376,26 +1310,35 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // hosting several). Published as the holes change (`updateHole`), a field of Margin's takes or lets go of the keys,
     // or the Space changes.
     var paneScene: PaneClickScene? {
-        guard !desktopReturned, hosting, visibleHosts.count > 1, !paneHoles.isEmpty, let slot, pageState == .shown, !isClosed,
+        guard hosting, visibleHosts.count > 1, !paneHoles.isEmpty, let slot, pageState == .shown, !isClosed,
               options.harness || window.isVisible, onCurrentSpace() else { return nil }
         var panes: [PaneClickScene.Pane] = []
         for h in paneHoles {
             guard let pid = paneOwners[h.window] ?? hostedPid(h.window) else { continue }
             paneOwners[h.window] = pid
             let shown = visibleHosts.first { $0.window == h.window }
-            panes.append(PaneClickScene.Pane(rect: h.rect, pid: pid, window: h.window, card: h.card, tucked: shown?.tucked == true, frame: shown?.frame ?? h.rect))
+            panes.append(PaneClickScene.Pane(rect: h.rect, pid: pid, window: h.window, card: h.card, tucked: shown?.tucked == true,
+                                             beneath: desktopBackings?.documents[h.window] != nil, frame: shown?.frame ?? h.rect))
         }
         if paneOwners.count > 8 { paneOwners = paneOwners.filter { k, _ in paneHoles.contains { $0.window == k } } }
         guard !panes.isEmpty else { return nil }
         let own = [window.windowNumber, panel.windowNumber, backdrop?.windowNumber ?? 0].filter { $0 > 0 }
         return PaneClickScene(panes: panes, focused: visibleHosts.first { $0.focused }?.window, slot: slot, marginWindows: own, fieldHasKeys: pageWantsKeyboard)
     }
+    // A windowed app shown alone, as the press tap reads it: its presses never routed to it (`PaneClickScene.Pane.beneath`).
+    var desktopScene: PaneClickScene? {
+        guard hosting, let backings = desktopBackings, visibleHosts.count <= 1, let hosted, let pid = backings.documents[hosted], let hole, let slot,
+              pageState == .shown, !isClosed, options.harness || window.isVisible, onCurrentSpace() else { return nil }
+        let own = [window.windowNumber, panel.windowNumber, backdrop?.windowNumber ?? 0].filter { $0 > 0 }
+        return PaneClickScene(panes: [.init(rect: hole, pid: pid, window: hosted, beneath: true, frame: hostedFrame ?? hole)], focused: hosted, slot: slot,
+                              marginWindows: own, fieldHasKeys: pageWantsKeyboard)
+    }
     // Its panel as the press tap reads it (docs/SIDEBAR-PRESS.md; PaneClickTap.swift `PanelPress`): while it hosts, on
     // screen in the current Space, with what the core decides a press's way with (its content, slot, window controls,
     // full screen, and whether a press on Margin's UI leaves the keyboard where it is now: an app shown, no field of
     // Margin's). Nil otherwise. Published as `paneScene` is (each change of the holes, a field's keys, the Space).
     var panelScene: PaneClickScene.Panel? {
-        guard !desktopReturned, hosting, !isClosed, options.harness || window.isVisible, onCurrentSpace(), panel.windowNumber > 0 else { return nil }
+        guard hosting, !isClosed, options.harness || window.isVisible, onCurrentSpace(), panel.windowNumber > 0 else { return nil }
         return PaneClickScene.Panel(window: panel.windowNumber, pid: ProcessInfo.processInfo.processIdentifier, content: MarginWindowGeometry.content(of: panel.frame),
                                     slot: slot, controls: controls, fullScreen: isFullScreen, keysStay: core.keysStay)
     }
@@ -1519,7 +1462,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // change made then is one the window server may not show, and a read then says nothing). What the window server
     // holds is never read here, right after a change: the poll's read at rest says (`frontRead`).
     func keepFront() {
-        guard desktopSurface == nil, !isClosed, onCurrentSpace() else { return }
+        guard !isClosed, onCurrentSpace() else { return }
         let k = core.keepFront(level: window.level.rawValue, now: now)
         if k.level != 0 { setLevel(k.level == 2 ? FrontMechanism.raised : .normal) }
         if k.has_above { orderAbove(Int(k.above)) }
@@ -1711,7 +1654,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let priorTop = hostedFrame?.minY
         core.setHostedFrame(hosted.flatMap { hostedBounds($0) })
         if priorTop != hostedFrame?.minY { alignGroupPanel() }
-        core.setHostedCorners(hosted.flatMap { hostedCorners($0) })
+        let corners = hosted.flatMap { hostedCorners($0) }
+        core.setHostedCorners(corners)
+        if let hosted { windowAppCorners[hosted] = corners }
         sayHostedFrame()
     }
     // ...and said to the page as they change, in its coordinates (top left in the content; null: none hosted): a theme
@@ -1744,8 +1689,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard asked else { return }
         let dark = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         guard dark != systemAppearanceSent else { return }
-        if !buttonCovers.isEmpty || !windowAppGrounds.isEmpty { refreshColors() }
-        else { matches.removeAll() }
+        // (The system's window colour is the appearance's: drawn again.)
+        if !windowAppGrounds.isEmpty {
+            for view in windowAppGrounds.values { view.clear() }
+            updateHole()
+        }
         systemAppearanceSent = dark
         push(#"{"type":"systemAppearance","dark":"# + (dark ? "true" : "false") + "}")
     }
@@ -1754,74 +1702,38 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private(set) var windowAppGrounds: [Int: WindowGroundView] = [:]
     var windowAppGround: WindowGroundView? { hosted.flatMap { windowAppGrounds[$0] } }
     private var windowAppGroundMessage: String?
-    var windowColors = WindowAppColors()
-    private var matches: [String: WindowAppColors.Match] = [:]
-    private var sampler: NSColorSampler?
-    private var darkWindowColors: Bool {
-        NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-    }
-    private func colors(for number: Int) -> WindowAppColors.Match {
-        guard let bundle = owner?.windowedAppBundle?(number) else { return .init() }
-        if let match = matches[bundle] { return match }
-        let match = windowColors.match(bundle, dark: darkWindowColors)
-        matches[bundle] = match
-        return match
-    }
 
-    func refreshColors() {
-        matches.removeAll()
-        for view in windowAppGrounds.values { view.clear() }
-        updateHole()
-    }
-
-    // Only a right-click on Margin's surround or a covered control belongs to
-    // this menu. The app keeps all context clicks in the rest of its window.
-    func colorTarget(at point: CGPoint) -> Int? {
-        guard !captureAll, !followingPage, !pageLent, !isClosed, cardHole == nil,
-              !hits.contains(where: { $0.contains(point) }) else { return nil }
-        let height = contentFrame.height
-        for (number, cover) in buttonCovers {
-            if cover.view.superview != nil,
-               ScreenGeometry.appKitRect(cover.view.frame, mainHeight: height).contains(point) { return number }
-            if let view = windowAppGrounds[number] {
-                let rect = ScreenGeometry.appKitRect(view.frame, mainHeight: height)
-                if view.fills(CGPoint(x: point.x - rect.minX, y: point.y - rect.minY)) { return number }
-            }
+    // A window's own edge, a light line the window server draws round it, just inside its bounds (macOS 27): the surround is
+    // drawn this far over it, so the app sits in the page with no border. Drawn only: the pointer's hole stays the window's.
+    nonisolated static let windowRim: CGFloat = 3
+    // `opening` less the rim along each edge that's the window's own (short of its card, or at the window's bounds): an
+    // edge the page cuts the window at has none. A corner between two such edges follows the window's own (`corners`).
+    nonisolated static func rimless(_ opening: CGRect, radii: [CGFloat], card: CGRect, window: CGRect?, corners: [CGFloat]?) -> WindowGroundView.Hole {
+        let kept = WindowGroundView.Hole(rect: opening, radii: radii)
+        // (Corners read as square: a full-screen window's, which has no rim.)
+        guard min(opening.width, opening.height) > 8 * windowRim, corners?.allSatisfy({ $0 == 0 }) != true else { return kept }
+        func own(_ edge: (CGRect) -> CGFloat) -> Bool {
+            abs(edge(opening) - edge(card)) > 0.5 || window.map { abs(edge(opening) - edge($0)) <= 0.5 } == true
         }
-        return nil
+        let left = own(\.minX), top = own(\.minY), right = own(\.maxX), bottom = own(\.maxY)
+        func inset(_ its: Bool) -> CGFloat { its ? windowRim : 0 }
+        let rect = CGRect(x: opening.minX + inset(left), y: opening.minY + inset(top),
+                          width: opening.width - inset(left) - inset(right), height: opening.height - inset(top) - inset(bottom))
+        let both = [top && left, top && right, bottom && right, bottom && left]
+        return .init(rect: rect, radii: (0..<4).map { i in
+            let hole = i < radii.count ? radii[i] : 0
+            guard both[i] else { return hole }
+            return max(0, max(hole, corners.flatMap { i < $0.count ? $0[i] : nil } ?? 0) - windowRim)
+        })
     }
-
-    func showColorMenu(_ event: NSEvent) -> Bool {
-        guard sampler == nil, let content = panel.contentView, onCurrentSpace(),
-              let n = colorTarget(at: ScreenGeometry.topLeftPoint(event.locationInWindow, mainHeight: content.bounds.height)),
-              let pid = owner?.windowedApp?(n), let bundle = owner?.windowedAppBundle?(n) else { return false }
-        let dark = darkWindowColors
-        let menu = WindowAppColors.Menu()
-        guard let part = menu.popUp(at: content.convert(event.locationInWindow, from: nil), in: content,
-                                    custom: colors(for: n) != .init()) else { return true }
-        func apply(_ c: MarginWindowController, _ color: NSColor?) {
-            guard !c.isClosed, c.owner?.windowedApp?(n) == pid, c.owner?.windowedAppBundle?(n) == bundle,
-                  c.buttonCovers[n]?.pid == pid, c.darkWindowColors == dark,
-                  c.windowColors.set(part, color: color, bundle: bundle, dark: dark) else { return }
-            for window in c.owner?.controllers ?? [c] { window.refreshColors() }
-        }
-        if part == .reset { apply(self, nil); return true }
-        guard !isClosed, content === panel.contentView, buttonCovers[n]?.pid == pid else { return true }
-        let picker = NSColorSampler()
-        sampler = picker
-        picker.show { [weak self] color in
-            guard let self else { return }
-            self.sampler = nil
-            apply(self, color)
-        }
-        return true
-    }
+    private var windowAppCorners: [Int: [CGFloat]] = [:] // (each shown window's own corners: the hosted one's as its bounds are read, a pane's once)
 
     private func updateWindowAppGround() {
         guard owner?.windowedApp != nil, let content = panel.contentView, let page = window.pageRect, !page.isEmpty,
               let hole = ground.hole, cardHole == nil, !visibleHosts.contains(where: { $0.role == .card }) else {
             for view in windowAppGrounds.values { view.removeFromSuperview() }
             windowAppGrounds.removeAll()
+            windowAppCorners.removeAll()
             windowAppGroundMessage = nil
             return
         }
@@ -1831,9 +1743,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         var keep = Set<Int>()
         func surround(_ number: Int, _ area: CGRect, _ opening: CGRect) {
             let card = local(area.intersection(page))
-            guard !card.isEmpty, card != opening, card.contains(opening),
+            guard !card.isEmpty, card.contains(opening),
                   let index = cuts.firstIndex(where: { $0.rect == opening }),
                   owner?.windowedApp?(number) != nil else { return }
+            if windowAppCorners[number] == nil { windowAppCorners[number] = hostedCorners(number) }
+            // (Nothing to draw round one that fills its card, unless its corners say it's a window with a rim.)
+            guard card != opening || windowAppCorners[number]?.contains(where: { $0 > 0 }) == true else { return }
             keep.insert(number)
             let view = windowAppGrounds[number] ?? WindowGroundView(frame: .zero)
             if view.superview == nil {
@@ -1843,17 +1758,28 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             }
             let rect = ScreenGeometry.appKitRect(card, mainHeight: contentFrame.height)
             if view.frame != rect { view.frame = rect }
-            let radius = window.pageRadius
+            // (A window that fills its card: the ground's own hole there, its corners kept; only the rim is drawn over.)
+            let fills = card == opening, radius = window.pageRadius, radii = cuts[index].radii
             if view.layer?.cornerRadius != radius { view.layer?.cornerRadius = radius }
-            view.show(color: colors(for: number).background ?? .windowBackgroundColor,
-                      hole: opening.offsetBy(dx: -card.minX, dy: -card.minY), radii: cuts[index].radii)
-            cuts[index] = .init(rect: card, radii: Array(repeating: radius, count: 4))
+            let round: [CACornerMask] = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner, .layerMaxXMinYCorner, .layerMinXMinYCorner]
+            let mask = CACornerMask(round.enumerated().filter { !fills || $0.offset < radii.count && radii[$0.offset] > 0 }.map(\.element))
+            if view.layer?.maskedCorners != mask { view.layer?.maskedCorners = mask }
+            let frame = (number == hosted ? hostedFrame : fills ? hostedBounds(number) : nil).map(local)
+            let hole = Self.rimless(opening, radii: radii, card: card, window: frame, corners: windowAppCorners[number])
+            view.show(color: .windowBackgroundColor,
+                      hole: hole.rect.offsetBy(dx: -card.minX, dy: -card.minY), radii: hole.radii)
+            // (The app's own colours, live.)
+            view.tone(opening.offsetBy(dx: -card.minX, dy: -card.minY), sizing: owner?.windowSizesItself?(number) == true)
+            if !fills { cuts[index] = .init(rect: card, radii: Array(repeating: radius, count: 4)) }
         }
         if visibleHosts.count > 1 {
             for h in paneHoles {
                 if let v = visibleHosts.first(where: { $0.window == h.window }) { surround(h.window, v.rect, local(h.rect)) }
             }
-        } else if let hosted, core.backdropGround { surround(hosted, page, hole) }
+        } else if let hosted {
+            surround(hosted, core.backdropGround ? page : hole.offsetBy(dx: origin.x, dy: origin.y), hole)
+        }
+        windowAppCorners = windowAppCorners.filter { n, _ in n == hosted || visibleHosts.contains { $0.window == n } }
         for n in windowAppGrounds.keys where !keep.contains(n) {
             windowAppGrounds.removeValue(forKey: n)?.removeFromSuperview()
         }
@@ -1879,21 +1805,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private final class ButtonCover {
         let pid: pid_t
         let view = NSVisualEffectView()
-        let tint = NSView()
-        var local: CGRect?
+        // Each button painted out with what lies right round it (AppColorFill.swift), so what the app shows through its
+        // toolbar goes on across it. In place of the material where the window server can draw it.
+        private(set) lazy var patch = AppColorPatch.make()
+        func remove() { view.removeFromSuperview(); patch?.removeFromSuperview() }
+        var buttons: [CGRect]? // in the window, from its top left
         var measuring = false
+        var unanswered = 0 // reads in a row the app didn't answer
         var measuredSize: CGSize?
         var nextRead = 0.0
         var misses = 0
+        var same = 0 // reads in a row that said the same: looked at less and less often (an app's controls rarely move)
         init(_ pid: pid_t) {
             self.pid = pid
             // AppKit composites the live toolbar under the material. No screen pixels
             // enter Margin. Its opaque accessibility fallback follows the system.
             view.blendingMode = .behindWindow
-            tint.wantsLayer = true
-            tint.autoresizingMask = [.width, .height]
-            tint.isHidden = true
-            view.addSubview(tint)
             view.material = .underWindowBackground
             view.state = .active
             view.wantsLayer = true
@@ -1901,17 +1828,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             view.layer?.masksToBounds = true
         }
     }
-    var titleButtons: (pid_t, Int) async -> [CGRect] = { pid, number in
+    var titleButtons: (pid_t, Int) async -> [CGRect]? = { pid, number in
         await HostAX().titleButtons(pid: pid, window: number)
     }
     private var buttonCovers: [Int: ButtonCover] = [:]
     private var buttonHits: [CGRect] = []
 
+    // Its title controls among what Accessibility lists (its zoom and its full-screen button are one), and what they take.
+    static func titleButtons(_ listed: [CGRect]) -> [CGRect] {
+        listed.reduce(into: []) { out, b in
+            guard (5...28).contains(b.width), (5...28).contains(b.height), (0...130).contains(b.minX), (0...60).contains(b.minY),
+                  !out.contains(b) else { return }
+            out.append(b)
+        }
+    }
     static func titleButtonArea(_ buttons: [CGRect]) -> CGRect? {
-        let area = buttons.filter {
-            (5...28).contains($0.width) && (5...28).contains($0.height) &&
-            (0...130).contains($0.minX) && (0...60).contains($0.minY)
-        }.reduce(CGRect.null) { $0.union($1) }
+        let area = buttons.reduce(CGRect.null) { $0.union($1) }
         guard !area.isNull, area.height <= 30 else { return nil }
         return area.insetBy(dx: -4, dy: -3)
     }
@@ -1932,17 +1864,26 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         cover.measuring = true
         let pid = cover.pid
         Task { [weak self, weak cover, titleButtons] in
-            let buttons = await titleButtons(pid, number)
+            let listed = await titleButtons(pid, number)
             guard let self, let cover, !self.isClosed, self.buttonCovers[number] === cover else { return }
             cover.measuring = false
             cover.measuredSize = size
             guard self.owner?.windowedApp?(number) == pid else { return }
-            let area = Self.titleButtonArea(buttons)
-            cover.misses = area == nil ? cover.misses + 1 : 0
-            cover.nextRead = self.now() + ((1...2).contains(cover.misses) ? 0.15 : 1.5)
+            // (An app too busy to answer, scrolling or loading, still has its buttons: the cover stays as it is, asked again.
+            // Two such reads in a row took it away, 2026-12-22.)
+            guard let listed else {
+                cover.unanswered = min(cover.unanswered + 1, 5)
+                cover.nextRead = self.now() + 0.15 * pow(2, Double(cover.unanswered - 1)) // 0.15 s … 2.4 s
+                return
+            }
+            cover.unanswered = 0
+            let own = Self.titleButtons(listed), buttons = Self.titleButtonArea(own) == nil ? nil : own
+            cover.misses = buttons == nil ? cover.misses + 1 : 0
+            cover.same = cover.buttons == buttons ? cover.same + 1 : 0
+            cover.nextRead = self.now() + ((1...2).contains(cover.misses) ? 0.15 : cover.same < 4 ? 1.5 : 6)
             // One dropped AX reply should not blink a known good cover off.
-            guard cover.misses != 1, cover.local != area else { return }
-            cover.local = area
+            guard cover.misses != 1, cover.buttons != buttons else { return }
+            cover.buttons = buttons
             self.updateHole()
         }
     }
@@ -1950,12 +1891,10 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private func updateButtonCovers() -> Bool {
         guard let content = panel.contentView, owner?.windowedApp != nil || !buttonCovers.isEmpty else { return false }
         var panes: [(Int, CGRect)] = []
-        if !desktopReturned {
-            if visibleHosts.count > 1 {
-                panes = paneHoles.map { ($0.window, $0.rect) }
-            } else if let hosted, let hole {
-                panes = [(hosted, hole)]
-            }
+        if visibleHosts.count > 1 {
+            panes = paneHoles.map { ($0.window, $0.rect) }
+        } else if let hosted, let hole {
+            panes = [(hosted, hole)]
         }
         var shown = Set<Int>()
         var next: [CGRect] = []
@@ -1963,30 +1902,40 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             guard let pid = owner?.windowedApp?(number), let frame = number == hosted ? hostedFrame : hostedBounds(number) else { continue }
             shown.insert(number)
             if buttonCovers[number]?.pid != pid {
-                buttonCovers[number]?.view.removeFromSuperview()
+                buttonCovers[number]?.remove()
                 buttonCovers[number] = ButtonCover(pid)
             }
             guard let cover = buttonCovers[number] else { continue }
             if cover.measuredSize != frame.size && !followingPage {
                 measureControls(cover, number, size: frame.size)
             }
-            guard let area = cover.local else { cover.view.removeFromSuperview(); continue }
+            guard let buttons = cover.buttons, let area = Self.titleButtonArea(buttons) else { cover.remove(); continue }
             let rect = area.offsetBy(dx: frame.minX, dy: frame.minY).intersection(clip)
             let view = cover.view
-            guard !rect.isEmpty else { view.removeFromSuperview(); continue }
+            guard !rect.isEmpty else { cover.remove(); continue }
             if view.superview == nil {
                 content.addSubview(view, positioned: .below, relativeTo: webView)
             }
             let hit = rect.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
             view.frame = CGRect(x: hit.minX, y: contentFrame.height - hit.maxY, width: hit.width, height: hit.height)
-            let color = colors(for: number).toolbar
-            cover.tint.frame = view.bounds
-            cover.tint.isHidden = color == nil
-            cover.tint.layer?.backgroundColor = color?.cgColor
+            // (Where the pane shows them whole, with what they're filled from.)
+            let own = buttons.map { b -> CGRect in
+                let r = b.offsetBy(dx: frame.minX, dy: frame.minY)
+                return CGRect(x: r.minX - contentFrame.minX, y: contentFrame.height - (r.maxY - contentFrame.minY), width: r.width, height: r.height)
+            }
+            let past = AppColorPatch.grow + AppColorPatch.gap
+            if clip.contains(area.insetBy(dx: 4 - past, dy: 3 - past).offsetBy(dx: frame.minX, dy: frame.minY)), let patch = cover.patch {
+                if patch.superview == nil { content.addSubview(patch, positioned: .above, relativeTo: view) }
+                patch.cover(own)
+                view.isHidden = true
+            } else {
+                cover.patch?.removeFromSuperview()
+                view.isHidden = false
+            }
             next.append(hit)
         }
         for number in buttonCovers.keys where !shown.contains(number) {
-            buttonCovers.removeValue(forKey: number)?.view.removeFromSuperview()
+            buttonCovers.removeValue(forKey: number)?.remove()
         }
         guard next != buttonHits else { return false }
         buttonHits = next
@@ -2030,8 +1979,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // see-through in its own bounds, its rounded corners or a margin it draws nothing in, isn't a grey box around it.
         // Else the system's window colour, behind a full-screen app's glass.)
         updateWindowAppGround()
-        desktopSurface?.fillBehind(windowAppGrounds)
-        if desktopReturned { layOutReturn() }
+        syncBackings()
         let behind = core.backdropGround && windowAppGround == nil ? fill : (hosted.flatMap { windowAppGrounds[$0]?.color } ?? NSColor.windowBackgroundColor)
         if let backdrop, backdrop.backgroundColor != behind { backdrop.backgroundColor = behind }
         // The pointer's slot: the hole, less what the theme draws over it that takes the pointer (`hits`: the palette, a
@@ -2280,8 +2228,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // (What the core decided, carried out: `ignoring` is the core's.)
     private func setIgnoring(_ on: Bool) {
-        let pass = on && !desktopReturned
-        if panel.ignoresMouseEvents != pass { panel.ignoresMouseEvents = pass }
+        if panel.ignoresMouseEvents != on { panel.ignoresMouseEvents = on }
     }
 
     // ---- the keys (Margin's UI never makes the hosted app inactive) ----
@@ -2342,14 +2289,16 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     private(set) var handBacks: [pid_t] = []
     func keysBack(_ why: String) {
-        guard !desktopReturned, let hosted, pageState == .shown else { return }
+        guard let hosted, pageState == .shown else { return }
+        // (A windowed app whose Desktop isn't drawn just now: made the active app, macOS would change Space for it.)
+        if let backings = desktopBackings, !options.harness, !backings.documentsOnScreen { return }
         if !pageWantsKeyboard { letGoKeys() }
         keysGivenBack += 1
         if keysGivenBack == 1 || keysGivenBack % 200 == 0 { Diagnostics.note("Margin's window \(id): the keys back to the app shown: \(why) (\(keysGivenBack) so far)") }
         if let pid = hostedPid(hosted) {
             handBacks.append(pid)
             if handBacks.count > 50 { handBacks.removeFirst(handBacks.count - 50) }
-            if !options.harness { handBack(pid) }
+            if !options.harness, desktopKeys?(pid, hosted) != true { handBack(pid) }
         }
         owner?.onFieldClosed?(self)
     }
@@ -2730,24 +2679,28 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // never while a field or menu of Margin's wants them, another window of Margin's has them (the quit prompt, a file
     // picker, a sheet), or the menu bar's own watch runs.
     nonisolated static let backLooks: [TimeInterval] = [0.15, 0.5]
+    nonisolated static let openedLooks: [TimeInterval] = [0.15, 0.5, 1.5] // (opened again: the workspace can say so that late)
     nonisolated static func handsBackOnReturn(onActiveSpace: Bool, fullScreen: Bool, appShown: Bool, marginFront: Bool, fieldWantsKeys: Bool,
                                               otherWindowKey: Bool, modal: Bool, barWatched: Bool) -> Bool {
         onActiveSpace && fullScreen && appShown && marginFront && !fieldWantsKeys && !otherWindowKey && !modal && !barWatched
     }
     private var backLook = 0 // the Space change being looked at (a newer one replaces it)
     private(set) var returnHandBacks = 0 // the keys given back as its Space was shown again (the tests read it)
-    private func lookBack() {
+    private func lookBack(windowed: Bool = false, looks: [TimeInterval] = MarginWindowController.backLooks) {
+        // (A windowed app: looked at once its Desktop is drawn beneath again, `desktopShownAgain`; the Space changes said
+        // for that drawing never take that look's place.)
+        guard desktopBackings == nil || windowed else { return }
         backLook += 1
-        guard desktopSurface == nil else { return }
         let look = backLook
-        for delay in Self.backLooks {
+        for delay in looks {
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
-                guard let self, self.backLook == look, self.desktopSurface == nil, !self.isClosed else { return }
+                guard let self, self.backLook == look, self.desktopBackings == nil || windowed, !self.isClosed else { return }
                 let key = NSApp.keyWindow
                 guard Self.handsBackOnReturn(onActiveSpace: self.options.harness || self.window.isOnActiveSpace, fullScreen: self.isFullScreen,
-                                             appShown: self.hosted != nil && self.pageState == .shown, marginFront: self.appActive(),
+                                             appShown: self.hosted != nil && self.pageState == .shown,
+                                             marginFront: self.appActive() || self.desktopBackings?.marginInFront == true,
                                              fieldWantsKeys: self.pageWantsKeyboard, otherWindowKey: key != nil && key !== self.window && key !== self.panel,
-                                             modal: NSApp.modalWindow != nil, barWatched: self.barWatch != nil) else { return }
+                                             modal: NSApp.modalWindow != nil || (self.owner?.menusTracking ?? 0) > 0, barWatched: self.barWatch != nil) else { return }
                 self.backLook += 1 // (once per change)
                 self.returnHandBacks += 1
                 Diagnostics.note("Margin's window \(self.id): its Space shown again with Margin the active app: the keys back to the app shown (\(Int(delay * 1000)) ms after)")
@@ -2923,7 +2876,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard !isClosed, let content = panel.contentView else { webView.removeFromSuperview(); return nil }
         webView.frame = content.bounds
         content.addSubview(webView)
-        if desktopSurface != nil { updateHole() }
+        if desktopBackings != nil { updateHole() }
         Diagnostics.note("Margin's window \(id): its page back in its window from the screen's cover (\(why))")
         let before = core.drawnMark
         pushLayout(pageStateJSON)
@@ -3617,7 +3570,11 @@ final class MarginWindows {
     // A hosted window's bounds (the shell's private call: PrivateCalls.swift `modelBounds`, the window server's own read
     // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
     var windowedApp: ((Int) -> pid_t?)?
-    var windowedAppBundle: ((Int) -> String?)?
+    var windowSizesItself: ((Int) -> Bool)? // its app is sizing it right now (HostEngine `sizesItself`)
+    // A windowed app's page (WindowAppSurface.swift): the window server's call that puts a backing on its Desktop
+    // (nil: no windowed app is shown), and a Margin window's Space shown again (its window number).
+    var desktopPlacer: DesktopPlacer?
+    var onSpaceShown: ((Int) -> Void)?
     var hostedBounds: ((Int) -> CGRect?)?
     struct Options {
         var singleSpace = false
@@ -3723,7 +3680,10 @@ final class MarginWindows {
         // Margin activated (its Dock icon, ⌘-Tab): each window in front of what it hosts (the `order` mechanism orders
         // it there again), and one still not in full screen, its toggle ignored while Margin wasn't active, asked again.
         activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.keepFront(); c.appBecameActive(); c.becameActive() } }
+            MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.keepFront(); c.appBecameActive(); c.becameActive(); c.activeOverDesktop() } }
+        }
+        activatingObserver = NotificationCenter.default.addObserver(forName: NSApplication.willBecomeActiveNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.desktopBackings?.hideForActivation() } }
         }
         // The displays changed (a monitor connected or gone, the lid closed, another resolution): each window laid out for
         // its display again (`displayChanged`).
@@ -3764,6 +3724,7 @@ final class MarginWindows {
     }
 
     private var activeObserver: NSObjectProtocol?
+    private var activatingObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
     private var appearanceWatch: NSKeyValueObservation?
     private var menuObservers: [NSObjectProtocol] = []
@@ -3775,6 +3736,7 @@ final class MarginWindows {
         if let wheelPhases { NSEvent.removeMonitor(wheelPhases) }
         if let pointers { NSEvent.removeMonitor(pointers) }
         if let activeObserver { NotificationCenter.default.removeObserver(activeObserver) }
+        if let activatingObserver { NotificationCenter.default.removeObserver(activatingObserver) }
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         if let quitObserver { NotificationCenter.default.removeObserver(quitObserver) }
         paneTap?.stop()
@@ -3822,8 +3784,6 @@ final class MarginWindows {
         guard pointers == nil else { return }
         pointers = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .pressure, .scrollWheel]) { [weak self] event in
             guard let self, let c = self.controllers.first(where: { $0.panel === event.window }) else { return event }
-            if event.type == .leftMouseDown, c.resumeIfNeeded(event) { return nil }
-            if !c.desktopReturned, event.type == .rightMouseDown, c.showColorMenu(event) { return nil }
             self.pointerSaw(event: event, in: c)
             return event
         }
@@ -3841,7 +3801,7 @@ final class MarginWindows {
         guard keyRelay == nil else { return }
         keyRelay = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { [weak self] event in
             guard let self else { return event }
-            let shownWindow = self.controllers.first { !$0.desktopReturned && $0.hosted != nil && $0.pageState == .shown && $0.onCurrentSpace() }
+            let shownWindow = self.controllers.first { $0.hosted != nil && $0.pageState == .shown && $0.onCurrentSpace() }
             let key = NSApp.keyWindow
             let kind: KeyWindow = key == nil ? .none : self.controllers.contains { $0.panel === key } ? .panel : self.controllers.contains { $0.window === key } ? .base : .other
             let wants = self.controllers.contains { $0.pageWantsKeyboard }
@@ -4017,6 +3977,7 @@ final class MarginWindows {
         guard !PrivateCalls.inTests else { return nil }
         let core = PaneClickCore(focuser: AXPaneFocus(fronting: self?.paneFronting(), delivery: self?.paneDelivery()), report: report)
         core.said = said
+        core.moved = { pid, window in DispatchQueue.main.async { MainActor.assumeIsolated { self?.onWindowMoved?(pid, window) } } }
         return PaneClickTap(core: core, said: said)
     }
     // A press on Margin's own panel through the same tap (docs/SIDEBAR-PRESS.md): wanted while a Margin window on the
@@ -4027,6 +3988,7 @@ final class MarginWindows {
     // All panes active (PanesActive.swift): the window server's front process for the tap (the engine's; nil: none), the
     // split as the engine is told it (each change of the scene), each change of the front app (NSWorkspace's, the tap's
     // focus), and the apps kept active as the engine says them (the tap's scene carries them).
+    var onWindowMoved: ((pid_t, Int) -> Void)? // a windowed app's window moved by a drag the tap ended: put back
     var paneFronting: () -> PaneFronting? = { nil }
     var paneDelivery: () -> PaneFronting? = { nil }
     var onPanesActive: ((PaneClickScene?) -> Void)?
@@ -4153,8 +4115,7 @@ final class MarginWindows {
         // With a picture of that hosted page just taken (`coverPage`, by its browser's copy), drawn under Margin's: covered.
         var under: [(CGImage, CGRect)] = []
         var hosted: Int?
-        // A returned page is entirely ours. Its opaque resume view fills the guest openings.
-        if !c.desktopReturned && (c.hole != nil || !c.holes.isEmpty) {
+        if c.hole != nil || !c.holes.isEmpty {
             let page = coverPage
             coverPage = nil
             guard let page, page.shell == c.number, Date().timeIntervalSince(page.at) < MarginWindows.coverPageFresh, page.covers(c.hole, c.holes) else {
@@ -4211,6 +4172,7 @@ final class MarginWindows {
     var paneTapTrusted: () -> Bool = { AXIsProcessTrusted() }
     var paneTapGrace: TimeInterval = 1
     var onPaneClick: ((MarginWindowController, PaneClickResult) -> Void)?
+    var onWindowPressed: ((Int) -> Void)? // ...whichever window it was, one shown alone too
     private(set) var paneTap: PaneClickTapping?
     private(set) var paneTapsMade = 0 // (the tests read them)
     private(set) var paneTapsEnded = 0
@@ -4226,7 +4188,7 @@ final class MarginWindows {
         let split = closingAll ? nil : controllers.lazy.compactMap { $0.paneScene }.first
         onPanesActive?(split)
         let panels = closingAll || !sidebarTap() ? [] : controllers.compactMap { $0.panelScene }
-        var scene = split
+        var scene = split ?? (closingAll ? nil : controllers.lazy.compactMap { $0.desktopScene }.first)
         if !panels.isEmpty {
             if scene == nil { scene = PaneClickScene(marginWindows: controllers.flatMap { [$0.window.windowNumber, $0.panel.windowNumber] }.filter { $0 > 0 }) }
             scene?.panels = panels
@@ -4285,6 +4247,7 @@ final class MarginWindows {
 
     private func paneClicked(_ r: PaneClickResult) {
         if case .delivered = r.outcome, r.crossApp { onFrontApp?(r.pid) } // (its app the front one: the one before kept active)
+        onWindowPressed?(r.window)
         guard let c = controllers.first(where: { $0.visibleHosts.contains { $0.window == r.window } }) else { return }
         onPaneClick?(c, r)
     }

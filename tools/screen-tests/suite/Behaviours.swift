@@ -80,6 +80,10 @@ extension Runner {
     case .panesActiveQuit(let a, let b): panesActiveQuit(a, b)
     case .panesActiveCrash(let a, let b): panesActiveCrash(a, b)
     case .idleCost(let label, let s): idleCostStep(label, seconds: s)
+    case .marginAgain(let n): marginAgain(n)
+    case .desktopApp(let n, let back): desktopApp(n, back: back)
+    case .windowedPresses(let n): windowedPresses(n)
+    case .windowedSplit(let n, let w): windowedSplit(n, windowed: w)
     case .asksSwitches(let n, let mode):
       if copyApp(n) != nil { log("  Chameleon \(n) is running: quit first (switches are read at launch)"); quitCopy(n) }
       setSwitches(n, ["asks": mode])
@@ -152,7 +156,7 @@ extension Runner {
       recordLaunch()
       seen = mark.lines()
       let said = mine(seen, ids)
-      shown = said.first { $0.contains(" shown in") }
+      shown = said.first { $0.contains(" shown in") } ?? laidOut(seen, ids)
       if before.part == "real-native", let prompt = said.first(where: { $0.contains("startup question") }) {
         blockedByPrompt = true
         failed = prompt
@@ -167,7 +171,7 @@ extension Runner {
       step("verify \(t.text) launch", false, "no new launch identity recorded")
     }
     seen = mark.lines()
-    shown = shown ?? mine(seen, ids).first { $0.contains(" shown in") }
+    shown = shown ?? mine(seen, ids).first { $0.contains(" shown in") } ?? laidOut(seen, ids)
     // (Margin's other words about it too: a Safari's are its link's and the session's, `hosted:`, not only `host:`.)
     let about = seen.filter { l in mine([l], ids).count == 1 || (safari && (l.contains("hosted: ") || l.contains("] hello: safari:") || l.contains("link down (safari:"))) }
     let story = safari ? safariStory(seen, from: mark.at) : nil
@@ -191,14 +195,15 @@ extension Runner {
     var line: String?, opening = false
     let bound = safari ? within(t) : 10
     spin(bound) {
-      let said = mine(mark.lines(), ids)
-      line = said.first { $0.contains(" switched in") } ?? said.first { $0.contains(" shown in") }
+      let all = mark.lines()
+      let said = mine(all, ids)
+      line = said.first { $0.contains(" switched in") } ?? said.first { $0.contains(" shown in") } ?? laidOut(all, ids)
       if !opening, said.contains(where: { $0.contains(" opened (pid") }) { opening = true }
       return line != nil || (said.contains { $0.contains("failed") } && line == nil && !opening)
     }
     spin(0.5)
-    let ms = match(line, #"(?:switched|shown) in (\d+) ms"#).flatMap { Int($0[0]) }
-    let switched = line?.contains("switched in") == true
+    let ms = match(line, #"(?:switched|shown|focused \S+) in (\d+) ms"#).flatMap { Int($0[0]) }
+    let switched = line?.contains("switched in") == true || line?.contains("host: layout: ") == true
     let what = line.map { String($0.suffix(160)) + (switched ? "" : opening ? " (a first open: its first one had failed)" : "") } ?? "no switch line in \(Int(bound)) s"
     if let maxMs { step("show \(t.text) again: a switch in \(maxMs) ms or less", switched && (ms ?? 9999) <= maxMs, what) }
     else { log("  \(what)") }
@@ -542,6 +547,130 @@ extension Runner {
          "\(good) of \(reads) reads in it, \(changes) change(s) of state; the page card \(pageState) → \(pageAfter)\(pageAfter != pageState && pageOk ? " (settled: a correction under way as the hold began)" : "")\(firstMiss.map { "; first miss \($0)" } ?? "")")
     if good != reads, let a = app(d.target.id) { log("   DIAG \(diag(a.processIdentifier, marginWindow?.n))") }
     if good != reads, case .copy(let n) = d.target { copyTail(n) }
+  }
+  // The Dock's changes of Space while `body` runs, looked for every few milliseconds.
+  func staying(_ body: () -> Void) -> Bool {
+    var left = false
+    let watch = Timer(timeInterval: 0.01, repeats: true) { _ in if active(cid) != self.marginSpace { left = true } }
+    RunLoop.current.add(watch, forMode: .common)
+    body(); spin(0.8)
+    watch.invalidate()
+    return !left && active(cid) == marginSpace
+  }
+  func dragged(from p: CGPoint, by d: CGFloat) {
+    post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left) }; spin(0.05)
+    post { CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: p, mouseButton: .left) }
+    for i in 1...10 { spin(0.02); let to = CGPoint(x: p.x + d * CGFloat(i) / 10, y: p.y + d / 2 * CGFloat(i) / 10); post { CGEvent(mouseEventSource: nil, mouseType: .leftMouseDragged, mouseCursorPosition: to, mouseButton: .left) } }
+    spin(0.02); post { CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp, mouseCursorPosition: CGPoint(x: p.x + d, y: p.y + d / 2), mouseButton: .left) }
+  }
+  func windowedPresses(_ n: Int) {
+    gate("pressing in Chameleon \(n)")
+    guard let a = copyApp(n), let w = windowsOf(a.processIdentifier, minSide: 150).first(where: { $0.on && $0.layer == 0 }) else { return skip("presses in Chameleon \(n)", "no window of it on screen") }
+    let grid = CGPoint(x: w.r.midX + w.r.width / 4, y: w.r.maxY - 40), title = CGPoint(x: w.r.midX, y: w.r.minY + 12)
+    guard marginThenApp(under(grid), m.processIdentifier, a.processIdentifier) else { return skip("presses in Chameleon \(n)", "another window is there") }
+    _ = setAXFrontmost(m.processIdentifier); spin(0.6)
+    func now() -> CGRect? { windowsOf(a.processIdentifier, minSide: 150).first { $0.n == w.n }?.r }
+    let clicks = copySaid(n, "click at"), releases = copySaid(n, "release at"), drags = copySaid(n, "drag at")
+    let stayed = staying { click(grid); spin(0.5); click(grid); spin(0.3); dragged(from: grid, by: -40) }
+    step("a click with Margin active, another, a drag in Chameleon \(n): each reached it, Margin's Space the current one throughout, its window where it was",
+         stayed && copySaid(n, "click at") - clicks == 3 && copySaid(n, "release at") - releases == 3 && copySaid(n, "drag at") > drags && now() == w.r,
+         "stayed \(stayed); clicks \(clicks) → \(copySaid(n, "click at")), releases \(releases) → \(copySaid(n, "release at")), drags \(drags) → \(copySaid(n, "drag at")); its window \(rect(w.r)) → \(now().map(rect) ?? "gone")")
+    let kept = staying { dragged(from: title, by: 120) }
+    step("Chameleon \(n)'s title bar dragged 120 pt: its window doesn't move, Margin's Space the current one", kept && now() == w.r, "stayed \(kept); its window \(rect(w.r)) → \(now().map(rect) ?? "gone")")
+  }
+  // (The person's own apps, `clicks` false: pressed only in the middle of their title bars, which does nothing.)
+  func windowedSplit(_ n: Target, windowed k: Target) {
+    gate("a split with a windowed app")
+    var items: [String: String] = [:]
+    for t in [k, n] { show(t, maxMs: nil); if let id = shownItem(layoutLine()) { items[t.id] = id } }
+    guard let add = items[k.id], let own = items[n.id], add != own else { return step("a windowed split: each one's item known", false, "\(items)") }
+    _ = ask(["ui": "split.add", "arg": add], answer: "dev hook: ui split.add:")
+    _ = spin(15) { layoutLine().map { $0.contains(", split ") && $0.contains("pane ") } ?? false }
+    spin(1.5)
+    guard let a = app(n.id), let b = app(k.id) else { return skip("a windowed split", "one of the two isn't running") }
+    func main(_ x: NSRunningApplication) -> AnyWin? { windowsOf(x.processIdentifier, minSide: 150).filter { $0.on && $0.layer == 0 && $0.r.height > 150 }.max { $0.r.width * $0.r.height < $1.r.width * $1.r.height } }
+    let over = main(a).flatMap { a in main(b).map { a.r.intersection($0.r) } } ?? .null
+    step("\(n.text) beside windowed \(k.text): still a tile of Margin's Space, \(k.text) on its Desktop, both on screen, neither over the other",
+         main(a)?.spaces == [marginSpace] && main(b).map { !$0.spaces.contains(marginSpace) } == true && active(cid) == marginSpace && (over.isNull || over.width < 1),
+         "\(n.text): \(main(a).map { "\(rect($0.r)) in \($0.spaces)" } ?? "none"); \(k.text): \(main(b).map { "\(rect($0.r)) in \($0.spaces)" } ?? "none")")
+    if let wa = main(a), let wb = main(b) {
+      var copies = false
+      if case .copy = n, case .copy = k { copies = true }
+      let pa = copies ? CGPoint(x: wa.r.midX, y: wa.r.maxY - 60) : CGPoint(x: wa.r.midX, y: wa.r.minY + 12)
+      let pb = copies ? CGPoint(x: wb.r.midX + wb.r.width / 4, y: wb.r.maxY - 40) : CGPoint(x: wb.r.midX, y: wb.r.minY + 80)
+      func said(_ t: Target) -> Int { if case .copy(let c) = t { return copySaid(c, "click at") }; return 0 }
+      let ca = said(n), cb = said(k)
+      var fronts: [String] = [], worst: CGFloat = 0
+      // (Calculator's own display, where a click does nothing: its title bar has its history's button, which makes it wider.)
+      let stayed = staying { for _ in 0..<3 { for (p, x) in [(pa, a), (pb, b)] { click(p); spin(copies ? 0.4 : 1)
+        if let l = main(a)?.r, let r = main(b)?.r { let o = l.intersection(r); if !o.isNull { worst = max(worst, o.width) } }
+        fronts.append(NSWorkspace.shared.frontmostApplication?.processIdentifier == x.processIdentifier ? "its own" : NSWorkspace.shared.frontmostApplication?.localizedName ?? "none") } } }
+      step("six clicks back and forth between them: each app in front as it's clicked, Margin's Space the current one throughout, neither over the other, \(k.text)'s window where it was",
+           stayed && !fronts.contains { $0 != "its own" } && main(b)?.r == wb.r && worst < 2 && (!copies || (said(n) - ca >= 2 && said(k) - cb == 3)),
+           "stayed \(stayed); in front \(fronts); at most \(Int(worst)) pt of one over the other; clicks \(ca) → \(said(n)), \(cb) → \(said(k)); \(k.text)'s window \(rect(wb.r)) → \(main(b).map { rect($0.r) } ?? "none")")
+    }
+    _ = ask(["ui": "split.breakOut", "arg": own], answer: "dev hook: ui split.breakOut:")
+    _ = spin(6) { layoutLine().map { !$0.contains(", split ") } ?? false }
+    spin(1)
+  }
+  // Margin opened again while it's in front (its Dock icon; `open`): Margin is the active app then, the copy shown without
+  // its keys, and a windowed one's backing, which waits for them, not under it: the Desktop seen wherever its window isn't.
+  func marginAgain(_ n: Int) {
+    gate("Margin opened again over Chameleon \(n)")
+    guard let a = copyApp(n), let w = windowsOf(a.processIdentifier, minSide: 150).filter({ $0.on && $0.layer == 0 }).max(by: { $0.r.width * $0.r.height < $1.r.width * $1.r.height }) else {
+      return step("Margin opened again over Chameleon \(n)", false, "its window isn't on screen")
+    }
+    let framed = !w.spaces.contains(marginSpace)
+    let idle = userIdle(), begun = Date()
+    func front() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+    func backed() -> Bool {
+      let list = onScreen()
+      guard let at = list.firstIndex(where: { $0.n == w.n }), at + 1 < list.count else { return false }
+      let b = list[at + 1]
+      return b.pid == m.processIdentifier && b.alpha == 1 && b.r == list[at].r
+    }
+    sh("/usr/bin/open", [built])
+    var took = false
+    let back = spin(6) { if front() == m.processIdentifier { took = true }; return took && front() == a.processIdentifier && (!framed || backed()) }
+    let ms = Int(Date().timeIntervalSince(begun) * 1000)
+    spin(1)
+    marginPosted(since: begun, idle: idle)
+    step("Margin opened again over Chameleon \(n): it has the keys again\(framed ? ", its backing right under it" : ""), Margin's Space still the current one",
+         (back || !took) && front() == a.processIdentifier && (!framed || backed()) && active(cid) == marginSpace,
+         "Margin the active app \(took), given back \(back) after \(ms) ms; in front now \(front() == a.processIdentifier ? "the copy" : front() == m.processIdentifier ? "Margin" : "another app"); windowed \(framed), backed \(backed()); the Space \(active(cid)) (Margin's \(marginSpace))")
+  }
+  // An app of the Desktop, not Margin's, brought to the front with Margin's Space current: the person sees it (never
+  // left with the keys behind Margin), then Margin again with what it showed.
+  func desktopApp(_ n: Int, back: Int) {
+    gate("Chameleon \(n) on the Desktop")
+    // (Its own launch can take the front already: Margin's change of Space then counts as Margin's too.)
+    let idle = userIdle(), begun = Date()
+    if copyApp(n) == nil { sh("/usr/bin/open", ["-g", copy(n).installed]) }
+    guard spin(10, { copyApp(n).flatMap { placedWindow($0.processIdentifier) } != nil }), let own = copyApp(n) else {
+      return step("Chameleon \(n) opened on the Desktop", false, "it didn't start or show a window")
+    }
+    spin(1)
+    if active(cid) != marginSpace { m.activate(); spin(3) { active(cid) == marginSpace }; spin(1) }
+    let drawn = placedWindow(own.processIdentifier)?.on == true
+    let t0 = Date(), asked = setAXFrontmost(own.processIdentifier)
+    let left = spin(3) { active(cid) != marginSpace }
+    let ms = Int(Date().timeIntervalSince(t0) * 1000)
+    spin(0.6)
+    marginPosted(since: begun, idle: idle) // (its last event can come after the change)
+    let w = placedWindow(own.processIdentifier)
+    let stack = w.map { under(CGPoint(x: $0.r.midX, y: $0.r.midY)) } ?? []
+    let seen = w != nil && stack.first?.n == w?.n
+    let ours = onScreen().filter { $0.pid == m.processIdentifier && $0.alpha > 0 && $0.r.width > 200 }
+    step("Chameleon \(n), on the Desktop, brought to the front from Margin: its Desktop shown, its window in front, no window of Margin's there",
+         asked && left && seen && ours.isEmpty && w?.spaces.contains(active(cid)) == true,
+         "its Desktop \(drawn ? "drawn beneath Margin's Space" : "not drawn") before; Space \(marginSpace) → \(active(cid)) in \(ms) ms; its window \(w.map { "#\($0.n) on screen \($0.on) in \($0.spaces)" } ?? "none") seen \(seen) (there: \(stack.prefix(4).map { "#\($0.n) \($0.owner) layer \($0.layer)" })); Margin's windows \(ours.map(\.n)); front app its own \(NSWorkspace.shared.frontmostApplication?.processIdentifier == own.processIdentifier)")
+    gate("back to Margin")
+    // (NSRunningApplication's activation is refused to this suite, which isn't the active app.)
+    let t1 = Date(), back1 = setAXFrontmost(m.processIdentifier), here = spin(4) { active(cid) == marginSpace }
+    let shown = spin(3) { copyApp(back).map { windowsOf($0.processIdentifier, minSide: 150).contains { $0.on && $0.layer == 0 } } ?? false }
+    step("back to Margin: its Space, Chameleon \(back) in the page", here && shown, "asked \(back1), its Space \(here), the window on screen \(shown) after \(Int(Date().timeIntervalSince(t1) * 1000)) ms")
+    quitCopy(n)
+    spin(1.5)
   }
   // A copy's own log's last lines, after a miss: what it did (its windows' events), for the triage.
   func copyTail(_ n: Int) {

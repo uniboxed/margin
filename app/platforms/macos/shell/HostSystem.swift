@@ -50,6 +50,8 @@ nonisolated struct DesktopFocus: Sendable {
     let desktop: UInt64
     let shell: UInt64
     let started: Double
+    // The shell's Space the current one, the Desktop drawn beneath it (`showBeneath`). Else the Desktop is current.
+    var beneath = false
 
     static func uninterrupted(since started: Double) -> Bool {
         let span = ProcessInfo.processInfo.systemUptime - started
@@ -223,6 +225,8 @@ protocol HostSystem: AnyObject {
     // Each display's current Space as the window server lists it (for the log), nil: unread.
     func currentSpaces() -> [String]?
     func bounds(window: Int) -> CGRect? // model bounds, top-left coordinates; nil: gone or unknown
+    // Waits until its bounds are others than `seen`, `seconds` at most: they are, nil: they never were (or it's gone).
+    func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect?
     func spaces(window: Int) -> [UInt64]? // its user Spaces (a private Space isn't one); nil: unknown
     // Whether a window is ordered in (drawn on some Space) or ordered out (drawn nowhere, whatever Spaces it's listed
     // in: a window its app closed but keeps listed, FaceTime's; a spare never shown). Nil: unread, or gone.
@@ -234,6 +238,12 @@ protocol HostSystem: AnyObject {
     func currentSpace(onDisplayOf space: UInt64) -> UInt64?
     func setCurrentSpace(_ space: UInt64) -> Bool
     func setCurrentSpace(_ space: UInt64, from origin: UInt64, launchDesktop: UInt64?) -> Bool
+    // `desktop` drawn beneath `space`, a full-screen Space on the same display that is and stays its current one.
+    // False: not sent (another Space current, or the two on different displays, in the same read).
+    func showBeneath(_ desktop: UInt64, under space: UInt64) -> Bool
+    // The Dock's own change from `space`, its display's current one, one Space towards `desktop`: what a swipe does.
+    // False: not sent.
+    func swipe(to desktop: UInt64, from space: UInt64) -> Bool
     func desktop(onDisplayOf space: UInt64) -> UInt64?
     func ownerlessFullScreenSpaces() -> [UInt64]?
     // Every full-screen Space with no owner (no pid), its tiles or not: an emptied one, or one whose tiles hold only
@@ -376,6 +386,8 @@ extension HostSystem {
     func sweepSpaces(_ spaces: [UInt64]) async -> Bool { false }
     var exitsLeftovers: Bool { false }
     func makeCurrent(_ space: UInt64, hiding previous: UInt64) -> Bool { false }
+    func showBeneath(_ desktop: UInt64, under space: UInt64) -> Bool { false }
+    func swipe(to desktop: UInt64, from space: UInt64) -> Bool { false }
     func exitLeftover(_ space: UInt64, tile: UInt64, window: Int, goto: UInt64) -> Bool? { nil }
     func windowOwner(_ window: Int) -> pid_t? { nil }
     func windowOwners(_ windows: [Int]) -> [Int: pid_t] {
@@ -399,6 +411,15 @@ extension HostSystem {
     func nativeSpaces(source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? { nil }
     // (A stand-in that doesn't play it: no list, so no other window is ever let in front.)
     func onScreenWindows() -> [ServerWindow]? { nil }
+    func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect? {
+        let until = now() + seconds
+        while let b = bounds(window: window) {
+            if b != seen { return b }
+            guard now() < until else { break }
+            await sleep(1.0 / 120)
+        }
+        return nil
+    }
     // (A stand-in that doesn't play them: the app's word is the process's; no window's own read.)
     func processRuns(pid: pid_t) -> Bool { app(pid: pid) != nil }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? { nil }
@@ -521,6 +542,8 @@ nonisolated final class HostAX: @unchecked Sendable {
     private func element(_ pid: pid_t, _ number: Int) -> AXUIElement? {
         if let kept = elements[number], kept.pid == pid { return kept.element }
         _ = read(pid)
+        // (On a Desktop that isn't the current Space its app lists no windows; its main one is still told.)
+        if elements[number]?.pid != pid { _ = find(pid, number) }
         return elements[number].flatMap { $0.pid == pid ? $0.element : nil }
     }
 
@@ -625,26 +648,35 @@ nonisolated final class HostAX: @unchecked Sendable {
 
     // Ask only for standard title controls on a visible window. Relative coordinates follow the
     // hosted window while it moves. No edits to another process's controls or style mask.
-    func titleButtons(pid: pid_t, window: Int) async -> [CGRect] {
-        guard !refuses, AXIsProcessTrusted() else { return [] }
+    // Nil: the app didn't answer (busy), which says nothing of its buttons; empty: it answered and has none.
+    func titleButtons(pid: pid_t, window: Int) async -> [CGRect]? {
+        guard !refuses, AXIsProcessTrusted() else { return nil }
         return await withCheckedContinuation { c in
             queue.async {
+                var silent = false
+                func value(_ element: AXUIElement, _ name: String) -> AnyObject? {
+                    var v: AnyObject?
+                    let e = silent ? .cannotComplete : AXUIElementCopyAttributeValue(element, name as CFString, &v)
+                    if e != .success, e != .noValue, e != .attributeUnsupported { silent = true }
+                    return e == .success ? v : nil
+                }
                 func position(_ element: AXUIElement) -> CGPoint? {
                     var point = CGPoint.zero
-                    guard let value = self.attr(element, kAXPositionAttribute), CFGetTypeID(value) == AXValueGetTypeID(),
-                          AXValueGetValue(value as! AXValue, .cgPoint, &point) else { return nil }
+                    guard let v = value(element, kAXPositionAttribute), CFGetTypeID(v) == AXValueGetTypeID(),
+                          AXValueGetValue(v as! AXValue, .cgPoint, &point) else { return nil }
                     return point
                 }
-                guard let element = self.element(pid, window), let origin = position(element) else { return c.resume(returning: []) }
+                guard let element = self.element(pid, window), let origin = position(element) else { return c.resume(returning: nil) }
                 let keys = [kAXCloseButtonAttribute, kAXMinimizeButtonAttribute, kAXZoomButtonAttribute, kAXFullScreenButtonAttribute]
-                c.resume(returning: keys.compactMap { key -> CGRect? in
-                    guard let button = self.attr(element, key), CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
+                let listed = keys.compactMap { key -> CGRect? in
+                    guard let button = value(element, key), CFGetTypeID(button) == AXUIElementGetTypeID() else { return nil }
                     let control = button as! AXUIElement
                     var size = CGSize.zero
-                    guard let point = position(control), let value = self.attr(control, kAXSizeAttribute),
-                          CFGetTypeID(value) == AXValueGetTypeID(), AXValueGetValue(value as! AXValue, .cgSize, &size) else { return nil }
+                    guard let point = position(control), let v = value(control, kAXSizeAttribute),
+                          CFGetTypeID(v) == AXValueGetTypeID(), AXValueGetValue(v as! AXValue, .cgSize, &size) else { return nil }
                     return CGRect(x: point.x - origin.x, y: point.y - origin.y, width: size.width, height: size.height)
-                })
+                }
+                c.resume(returning: silent ? nil : listed)
             }
         }
     }
@@ -899,7 +931,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         return CGPoint(x: x, y: y)
     }
 
-    func frontProcess() -> pid_t? { refuses ? nil : fronting?.frontProcess() }
+    func frontProcess() -> pid_t? { refuses ? nil : (fronting ?? delivery)?.frontProcess() }
     func makeFront(pid: pid_t, window: Int) -> Bool { !refuses && fronting?.makeFront(pid: pid, window: window) == true }
 
     func now() -> Double { Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW)) / 1e9 }
@@ -1012,6 +1044,25 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
         }
         CFRunLoopWakeUp(main)
         return done.wait(timeout: until) == .success && hit.withLock { $0 }
+    }
+
+    // (AppKit's hit test, on the main thread, waited for as `panelHit` is.)
+    func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? {
+        guard !refuses, window > 0, !Thread.isMainThread else { return nil }
+        let done = DispatchSemaphore(value: 0)
+        let hit = OSAllocatedUnfairLock<Int?>(initialState: nil)
+        let until = DispatchTime.now() + .milliseconds(12)
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue) {
+            defer { done.signal() }
+            MainActor.assumeIsolated {
+                guard DispatchTime.now() < until else { return }
+                let number = NSWindow.windowNumber(at: ScreenGeometry.topLeftPoint(point), belowWindowWithWindowNumber: 0)
+                hit.withLock { $0 = number }
+            }
+        }
+        CFRunLoopWakeUp(CFRunLoopGetMain())
+        guard done.wait(timeout: until) == .success, let number = hit.withLock({ $0 }) else { return nil }
+        return number == window || own.contains(number)
     }
 
     func warm(_ panes: [PaneClickScene.Pane]) {
@@ -1344,8 +1395,9 @@ final class RealHostSystem: HostSystem {
                   (info[0][kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == pid,
                   sky.spaces(forWindows: [id]) == [focus.desktop],
                   let rows = sky.managedDisplaySpaces(),
-                  DisplaySpaces.selectionDisplay(rows, from: focus.desktop, to: focus.shell,
-                                                 launchDesktop: focus.desktop) != nil else { return false }
+                  (focus.beneath ? DisplaySpaces.beneathDisplay(rows, desktop: focus.desktop, shell: focus.shell)
+                                 : DisplaySpaces.selectionDisplay(rows, from: focus.desktop, to: focus.shell,
+                                                                  launchDesktop: focus.desktop)) != nil else { return false }
             return DesktopFocus.uninterrupted(since: focus.started)
         }
     }
@@ -1375,7 +1427,7 @@ final class RealHostSystem: HostSystem {
     func frontApp() -> pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
 
     // ---- all panes active ----
-    var keepsPanesActive: Bool { keepsActive && activator.map { !$0.refused } == true }
+    var keepsPanesActive: Bool { keepsActive && PaneRecords.keepsPanes && activator.map { !$0.refused } == true }
     var paneFronting: PaneFronting? { keepsPanesActive ? activator : nil }
     var paneDelivery: PaneFronting? { activator.flatMap { $0.refused ? nil : $0 } }
     func frontProcess() -> pid_t? { activator?.frontProcess() }
@@ -1528,6 +1580,22 @@ final class RealHostSystem: HostSystem {
         readDisplays()?.map { d in "\(d.current.map { "\($0)" } ?? "none")\(d.current.map { c in d.spaces.contains { $0.id == c } } == false ? " (not listed)" : "")" }
     }
     func bounds(window: Int) -> CGRect? { sky.modelBounds(of: window) }
+    // Read each millisecond, off the main thread: what follows it is on the screen in the same frame as the window. (Read
+    // each 8 ms on the main thread it was a frame behind at every step, the real Mac 2026-12-22. A read is some 10 µs.)
+    nonisolated private static let watching = DispatchQueue(label: "margin.window-sizes", qos: .userInteractive)
+    func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect? {
+        let sky = self.sky, until = DispatchTime.now().uptimeNanoseconds + UInt64(max(0, seconds) * 1e9)
+        return await withCheckedContinuation { done in
+            Self.watching.async {
+                while let now = sky.modelBounds(of: window) {
+                    if now != seen { return done.resume(returning: now) }
+                    guard DispatchTime.now().uptimeNanoseconds < until else { break }
+                    usleep(1000)
+                }
+                done.resume(returning: nil)
+            }
+        }
+    }
     func spaces(window: Int) -> [UInt64]? {
         if batching, let read = pollReads?.spaces[window] ?? nil { return read }
         return spacesRW.spaces(of: window)
@@ -1558,6 +1626,31 @@ final class RealHostSystem: HostSystem {
         guard let rows = sky.managedDisplaySpaces(),
               let display = DisplaySpaces.selectionDisplay(rows, from: origin, to: space, launchDesktop: launchDesktop) else { return false }
         return calls.setCurrent(space, display: display)
+    }
+
+    // The Desktop made current and `space` again at once, back to back: the window server goes on drawing the Space
+    // it left under the one made current, until macOS changes Space itself (27.3, the real Mac 2026-12-21: `space`
+    // current throughout, no Dock, no menu bar; decisions/2026-12-21-windowed-apps-beneath.md). The pair checked in
+    // the very read that names the display, as a selection is.
+    func showBeneath(_ desktop: UInt64, under space: UInt64) -> Bool {
+        guard let rows = sky.managedDisplaySpaces(),
+              let display = DisplaySpaces.beneathDisplay(rows, desktop: desktop, shell: space) else { return false }
+        return calls.setCurrent(desktop, then: space, display: display)
+    }
+
+    func swipe(to desktop: UInt64, from space: UInt64) -> Bool {
+        guard let rows = sky.managedDisplaySpaces(), let steps = DisplaySpaces.steps(rows, from: space, to: desktop),
+              let id = display(of: space)?.display else { return false }
+        // (The display's middle, by its UUID; "Main", or one not found, is the main display.)
+        let frame = displayFrame(id) ?? CGDisplayBounds(CGMainDisplayID())
+        return DockSwipe.post(right: steps > 0, at: CGPoint(x: frame.midX, y: frame.midY))
+    }
+    private func displayFrame(_ uuid: String) -> CGRect? {
+        var count: UInt32 = 0, ids = [CGDirectDisplayID](repeating: 0, count: 16)
+        guard CGGetActiveDisplayList(16, &ids, &count) == .success else { return nil }
+        return ids.prefix(Int(count)).first {
+            CGDisplayCreateUUIDFromDisplayID($0).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String } == uuid
+        }.map(CGDisplayBounds)
     }
 
     func desktop(onDisplayOf space: UInt64) -> UInt64? { display(of: space)?.desktops.first }

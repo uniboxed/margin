@@ -12,7 +12,7 @@
 //   couldn't be put back said; apps that weren't running quit politely (never forced); apps that were left running.
 import AppKit
 
-struct RealApp { let name: String; let bundle: String; let framedOnly: Bool } // framedOnly: can't fill the page (a fixed size)
+struct RealApp: Equatable { let name: String; let bundle: String; let framedOnly: Bool } // framedOnly: can't fill the page (a fixed size)
 // The list, in the order they're hosted (easy to change: one line each).
 let realApps: [RealApp] = [
   RealApp(name: "Maps", bundle: "com.apple.Maps", framedOnly: false),
@@ -27,6 +27,9 @@ let realApps: [RealApp] = [
   // windows it closed listed: 2026-12-07. Framed: its ratio never fills the page area.)
   RealApp(name: "FaceTime", bundle: "com.apple.FaceTime", framedOnly: true),
 ]
+let calculatorApp = RealApp(name: "Calculator", bundle: "com.apple.calculator", framedOnly: true)
+let phoneApp = RealApp(name: "Phone", bundle: "com.apple.mobilephone", framedOnly: true)
+let hostsMachine = RealApp(name: "HostsMachine", bundle: "local.hostsmachine.app", framedOnly: true)
 func isInstalled(_ bundle: String) -> Bool { NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle) != nil }
 // Safari only while it already runs (the person's session, its own windows left as they are: Margin asks its own
 // extension for a new window there). Not running, a launch of it restores the person's windows (and a full-screen one

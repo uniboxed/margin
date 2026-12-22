@@ -38,6 +38,12 @@ func gate(_ next: String) {
 // ---- posting: only on its own Chameleon copies or on Margin ----
 let canPost = AXIsProcessTrusted()
 func post(_ make: () -> CGEvent?) { idleAtPost = userIdle(); make()?.post(tap: .cghidEventTap); lastPost = Date() }
+// Margin's own events (its Dock swipe) count as the Mac's use too: the last one since `t` was Margin's, the person as
+// idle as they were then (`idle`, read at `t`).
+func marginPosted(since t: Date, idle: Double) {
+  let last = hidIdle()
+  if last < Date().timeIntervalSince(t) { idleAtPost = idle; lastPost = Date().addingTimeInterval(-last) }
+}
 func click(_ p: CGPoint) {
   post { CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left) }
   spin(0.25) // (Margin decides who has the pointer as it moves: PassThrough)

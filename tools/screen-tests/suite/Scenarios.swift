@@ -6,7 +6,7 @@ import Foundation
 enum Target: Equatable {
   case copy(Int), app(String)
   var id: String { switch self { case .copy(let n): return copies[n - 1].id; case .app(let b): return b } }
-  var text: String { switch self { case .copy(let n): return "Chameleon \(n)"; case .app(let b): return (realApps + nativeApps).first { $0.bundle == b }?.name ?? b } }
+  var text: String { switch self { case .copy(let n): return "Chameleon \(n)"; case .app(let b): return (realApps + nativeApps + [hostsMachine]).first { $0.bundle == b }?.name ?? b } }
 }
 // The design's desired state for a shown app (docs/HOSTING-CORE.md, principle 3), read from the window server:
 // exactly one main window at the page area (full screen as a member of Margin's Space, or a window placed there), on
@@ -92,6 +92,10 @@ enum Step: Equatable {
   case settled(Target, seconds: Double)           // settled: no re-layout loop
   // the budgets (docs/ARCHITECTURE-PLAN.md "Scheduler and budgets")
   case idleCost(String, seconds: Double)          // idle-cost: Margin's CPU, wakeups and footprint with nothing happening
+  case windowedPresses(Int)                       // clicks and drags in a windowed copy: they reach it, it never moves, no Space change
+  case windowedSplit(Target, windowed: Target)    // one that goes full screen beside a windowed one: it stays a tile; clicks in both
+  case marginAgain(Int)                           // Margin opened again (its Dock icon) with this copy shown: the copy has the keys again, a windowed one its backing
+  case desktopApp(Int, back: Int)                 // an app of the Desktop brought to the front from Margin: seen, not behind it; back
   case animations(String)                         // what Margin's page keeps redrawing for (dev hook `say animations`), said
   // the first click in another pane (PaneClicks.swift; Margin's PaneClickTap.swift)
   case splitWith(Int, adding: Int)                // a split of two hosted copies (dev hook `ui split.add`)
@@ -163,6 +167,10 @@ enum Step: Equatable {
     case .sidebarWidth(let w): return "the sidebar \(w) wide first (dev hook `sidebar`, as a drag that ends there): the page area \(1504 - w) wide"
     case .overflow(let t, let s): return "overflow: \(t.text), wider by its own minimum than the page area, held \(Int(s)) s in Margin's Space at its minimum width, its right edge the page area's"
     case .animations(let label): return "animations (\(label)): Margin's page's running animations and its own frame requests in a second (dev hook), said"
+    case .windowedPresses(let n): return "in Chameleon \(n) (windowed), with Margin the active app before: a click, a double-click, a drag in its grid, a drag of its title bar: each reaches it, its window never moves, Margin's Space stays the current one"
+    case .windowedSplit(let n, let w): return "\(n.text) and \(w.text) (windowed) side by side: the first still a tile of Margin's Space, the second on its Desktop, neither over the other, six clicks back and forth, Margin's Space the current one throughout; then the split over"
+    case .marginAgain(let n): return "Margin opened again (its Dock icon) with Chameleon \(n) shown: Chameleon \(n) has the keys again"
+    case .desktopApp(let n, let back): return "Chameleon \(n) opened on the Desktop outside Margin and brought to the front (as ⌘Tab does): the Desktop shown within 1 s, no window of Margin's on screen; Margin again: Chameleon \(back) in the page"
     case .idleCost(let label, let s): return "idle-cost (\(label)): nothing done for \(Int(s)) s: Margin's CPU time, its idle wakeups a second and its memory footprint (the kernel's own counts), said; the budget: under 0.5% CPU"
     case .splitWith(let main, let adding): return "split: Chameleon \(adding) added beside Chameleon \(main) (each shown once for its item id, dev hook `ui split.add`, as the row's menu): side by side in Margin's Space, Margin says `pane clicks: on` (the press tap, running since the first app was hosted, in its split mode)"
     case .paneClick(let n, let kind):
@@ -371,6 +379,20 @@ func realAppsScenario(_ apps: [RealApp]) -> Scenario {
                   estimate: 40 + Double(apps.count) * (12 + hold) + Double(apps.count) * 4 + 30)
 }
 
+// The person's windowed apps beside one that goes full screen: opened, held, each switched to, HostsMachine and Calculator split
+// (pressed in the middle of their title bars only), at rest (the Phone never dials: it's only shown).
+func realWindowedScenario(_ full: RealApp, _ apps: [RealApp]) -> Scenario {
+  func want(_ a: RealApp) -> Expect { .desired(Desired(target: .app(a.bundle), framed: a.framedOnly)) }
+  var steps: [Step] = [.openMargin, .host(.app(full.bundle)), .expect(want(full))]
+  for a in apps { steps += [.host(.app(a.bundle)), .hold(want(a), seconds: 6)] }
+  for _ in 0..<1 { for a in [full] + apps { steps += [.show(.app(a.bundle), maxMs: nil), .expect(want(a))] } }
+  if apps.contains(calculatorApp), apps.contains(hostsMachine) { steps.append(.windowedSplit(.app(hostsMachine.bundle), windowed: .app(calculatorApp.bundle))) }
+  if let last = apps.last { steps += [.show(.app(last.bundle), maxMs: nil), .wait(5, "the show's extra polls over"), .idleCost("\(last.name) shown", seconds: 30)] }
+  steps += [.quitMargin, .expect(.givenBack(([full] + apps).map(\.bundle)))]
+  return Scenario(name: "real-apps-windowed", title: "the person's own windowed apps, shown and switched through Margin's dev hook only", copies: [], steps: steps,
+                  estimate: 90 + Double(apps.count) * 25)
+}
+
 // ---- live resize (docs/HOSTING-CORE.md "Live resize: tiles in Margin's Space"): three copies hosted, drags followed
 // live, the parked ones sized after, switches after, a hosted app killed, Margin's quit; then, from a launch of its own,
 // Margin killed with tiles in its Space and opened again ----
@@ -484,6 +506,26 @@ let idleCost = Scenario(name: "idle-cost", title: "Margin left alone, with nothi
   .idleCost("three hosted, one shown", seconds: 60),
   .marginQuitTiles([1, 2, 3]),
 ], estimate: 150)
+
+// Windows macOS keeps out of every full-screen Space (Calculator, the Phone): shown from their Desktop, drawn beneath
+// Margin's Space (decisions/2026-12-21-windowed-apps-beneath.md).
+let windowedApps = Scenario(name: "windowed-apps", title: "windows that can't go full screen beside one that can: opened, switched, an app of the Desktop in front and back, at rest", copies: [1, 2, 3, 4], steps: [
+  .setSwitches(1, [:]), .setSwitches(2, ["fixedSize": "400x300", "noFullScreen": "YES"]), .setSwitches(3, ["noFullScreen": "YES"]), .setSwitches(4, [:]),
+  .openMargin, .host(.copy(1)), .expect(.desired(Desired(target: .copy(1)))),
+  .host(.copy(2)), .expect(.desired(Desired(target: .copy(2), framed: true))), .hold(.desired(Desired(target: .copy(2), framed: true)), seconds: 8),
+  .marginAgain(2), .windowedPresses(2), .show(.copy(1), maxMs: nil), .marginAgain(1), .windowedSplit(.copy(1), windowed: .copy(2)),
+  .show(.copy(1), maxMs: nil), .expect(.desired(Desired(target: .copy(1)))),
+  .host(.copy(3)), .expect(.desired(Desired(target: .copy(3), framed: true))),
+  .show(.copy(2), maxMs: nil), .expect(.desired(Desired(target: .copy(2), framed: true))),
+  .show(.copy(3), maxMs: nil), .expect(.desired(Desired(target: .copy(3), framed: true))),
+  .show(.copy(1), maxMs: nil), .expect(.desired(Desired(target: .copy(1)))),
+  .desktopApp(4, back: 1), .expect(.desired(Desired(target: .copy(1)))),
+  .show(.copy(2), maxMs: nil), .expect(.desired(Desired(target: .copy(2), framed: true))),
+  .desktopApp(4, back: 2), .expect(.desired(Desired(target: .copy(2), framed: true))),
+  .wait(5, "the show's extra polls over"), .idleCost("a windowed app shown", seconds: 30),
+  .show(.copy(1), maxMs: nil), .expect(.desired(Desired(target: .copy(1)))),
+  .marginQuitTiles([1, 2, 3]),
+], estimate: 230)
 
 // What Margin's page keeps redrawing for at rest (the idle cost's web-view part), with nothing hosted and one hosted.
 let pageFrames = Scenario(name: "page-frames", title: "Margin's page at rest: its running animations and frame requests", copies: [1], steps: [
@@ -636,6 +678,7 @@ func parts(realApps withReal: Bool, twoDisplays: Bool = false) -> [Part] {
   out.append(Part(name: "live-resize", scenarios: [liveResize], realApps: false))
   out.append(Part(name: "live-resize-crash", scenarios: [liveResizeCrash], realApps: false))
   out.append(Part(name: "live-resize-min", scenarios: [liveResizeMin], realApps: false))
+  out.append(Part(name: "windowed-apps", scenarios: [windowedApps], realApps: false))
   out.append(Part(name: "idle-cost", scenarios: [idleCost], realApps: false))
   out.append(Part(name: "idle-profile", scenarios: [idleProfile], realApps: false))
   out.append(Part(name: "page-frames", scenarios: [pageFrames], realApps: false))
@@ -647,6 +690,10 @@ func parts(realApps withReal: Bool, twoDisplays: Bool = false) -> [Part] {
   out.append(Part(name: "close-asks", scenarios: [asksSetup, asksDiscard, asksCancel, asksAlready], realApps: false))
   out.append(Part(name: "close-asks-quit", scenarios: [asksSetup, asksAppModal, asksMarginQuitScenario], realApps: false))
   if withReal { out.append(Part(name: "real-apps", scenarios: [realAppsScenario(installedRealApps())], realApps: true)) }
+  if withReal {
+    let windowed = ([calculatorApp, hostsMachine, phoneApp]).filter { isInstalled($0.bundle) }
+    out.append(Part(name: "real-apps-windowed", scenarios: [realWindowedScenario(maps, windowed)], realApps: true, apps: [maps] + windowed))
+  }
   if withReal, isInstalled(weather.bundle) { out.append(Part(name: "real-apps-min", scenarios: [realMinScenario(weather)], realApps: true, apps: [weather])) }
   if withReal, isInstalled(weather.bundle), isInstalled(maps.bundle) { out.append(Part(name: "real-apps-loop", scenarios: [realLoopScenario(weather, maps)], realApps: true, apps: [weather, maps])) }
   if withReal, isInstalled(faceTime.bundle) { out.append(Part(name: "real-apps-facetime", scenarios: [realFaceTimeScenario(faceTime)], realApps: true, apps: [faceTime])) }

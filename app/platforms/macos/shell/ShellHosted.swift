@@ -275,7 +275,11 @@ extension Shell {
         StartTrace.mark("the library's session made")
         let windows = MarginWindows(pages: pages, source: source, options: o)
         // (The screen cover's own Space over macOS's transitions, CoverSpace.swift: only with single-Space hosting.)
-        if o.singleSpace, !o.harness, let resolver = options.privateResolver { windows.coverSpace = CoverSpace(resolver) }
+        if o.singleSpace, !o.harness, let resolver = options.privateResolver {
+            windows.coverSpace = CoverSpace(resolver)
+            // (A windowed app's backing on its Desktop, DesktopPlacer.swift: none, no windowed app is shown.)
+            windows.desktopPlacer = DesktopPlacer(resolver)
+        }
         windows.theme = { [weak self] _, own in self?.hostedTheme(spaceTheme: own) }
         windows.themes = { [weak self] in self?.themesListJSON ?? "[]" }
         windows.shareCSS = { [weak self] id in

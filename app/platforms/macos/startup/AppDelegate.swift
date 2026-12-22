@@ -324,8 +324,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var optionHeld: Bool { NSEvent.modifierFlags.contains(.option) }
     private func showMarginWindow() {
         shown = true
-        NSApp.setActivationPolicy(.regular)
-        NSApp.unhide(nil)
+        // (Each only where it changes something: `unhide` puts every window of Margin's in front whether it was hidden or
+        // not, a windowed app's backing over the app it belongs under, which was gone behind plain colour for up to 3 s
+        // each time Margin's icon was clicked. The real Mac, 2026-12-22.)
+        if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
+        if NSApp.isHidden { NSApp.unhide(nil) }
         shell.showMarginWindow()
         NSApp.activate()
     }

@@ -62,7 +62,11 @@ final class FakeHostWorld: HostSystem {
     var tiles: [UInt64: [UInt64]] = [FakeHostWorld.marginSpace: [FakeHostWorld.marginTile]] // full-screen Spaces (what Mission Control lists) and their tiles
     var owner: [UInt64: pid_t] = [:] // a full-screen Space's app (none: Margin's, or emptied)
     var tileWindow: [UInt64: Int] = [FakeHostWorld.marginTile: FakeHostWorld.marginWindow]
-    var current = FakeHostWorld.marginSpace
+    var current = FakeHostWorld.marginSpace { didSet { if current != oldValue { beneath = nil } } }
+    // A Desktop drawn beneath the current full-screen Space (`showBeneath`, or that Space made current over it with
+    // no Space change of macOS's own): its windows on screen under that Space's. Over at any change of Space
+    // (the probes, 2026-12-21: not drawn any more after a swipe away and back).
+    var beneath: UInt64?
     var reservation: [UInt64: SlotEdges] = [:]
     var reserves: [(space: UInt64, edges: SlotEdges)] = []
     var nextId: UInt64 = 1000, nextPid: pid_t = 500, nextWindow = 50
@@ -136,14 +140,17 @@ final class FakeHostWorld: HostSystem {
     var inputInterrupted = false
     func uninterrupted(since started: Double) -> Bool { !inputInterrupted }
     var desktopRaises: [Int] = []
+    private func selected(_ focus: DesktopFocus) -> Bool {
+        focus.beneath ? current == focus.shell && beneath == focus.desktop : current == focus.desktop
+    }
     func raiseDesktopWindow(_ focus: DesktopFocus) async -> Bool {
-        guard current == focus.desktop, focus.launch.identifies(app(pid: focus.launch.pid)),
+        guard selected(focus), focus.launch.identifies(app(pid: focus.launch.pid)),
               windowOwner(focus.window) == focus.launch.pid, !inputInterrupted else { return false }
         desktopRaises.append(focus.window)
         return true
     }
     func focusLaunch(_ focus: DesktopFocus) async -> Bool {
-        guard current == focus.desktop, focus.launch.identifies(app(pid: focus.launch.pid)),
+        guard selected(focus), focus.launch.identifies(app(pid: focus.launch.pid)),
               windowOwner(focus.window) == focus.launch.pid, !inputInterrupted else { return false }
         return await frontmost(pid: focus.launch.pid, focus: nil)
     }
@@ -158,7 +165,8 @@ final class FakeHostWorld: HostSystem {
             }
         }
         frontedApps.insert(pid)
-        if frontShowsDesktop, front != pid, current != Self.desktop, wins.values.contains(where: { $0.pid == pid && $0.priv == nil && $0.spaces == [Self.desktop] }) {
+        if apps[pid]?.policy == .regular, front != pid { front = pid; dockFollows(pid) }
+        if frontShowsDesktop, front != pid, current != Self.desktop, beneath != Self.desktop, wins.values.contains(where: { $0.pid == pid && $0.priv == nil && $0.spaces == [Self.desktop] }) {
             current = Self.desktop
             currentSince = clock
         }
@@ -360,10 +368,27 @@ final class FakeHostWorld: HostSystem {
         }
         return true
     }
+    // The Dock changes Space for a window the active app orders in on a Desktop that isn't the current Space, drawn beneath
+    // it or not (the real Mac, 2026-12-22): an app with a Dock icon activated by Accessibility, Phone out of hiding.
+    var dockFollowsOrder = false, activatesOnUnhide = false
+    // Asks out of hiding taken and come to nothing (Calculator, once in 50 as its Desktop became the current Space).
+    // `hiddenUnlisted`: a hidden app's windows not listed by the window server, as on the real Mac.
+    var lostUnhides = 0, unhideAsks = 0, hiddenUnlisted = false
+    func dockFollows(_ pid: pid_t) {
+        guard dockFollowsOrder, current != Self.desktop, wins.values.contains(where: { $0.pid == pid && $0.priv == nil && $0.spaces == [Self.desktop] }) else { return }
+        current = Self.desktop
+        currentSince = clock
+    }
     func setHidden(_ value: Bool, for app: HostApp) async -> Bool {
         guard app.identifies(self.app(pid: app.pid)), !fail.contains("AXHidden") else { return false }
+        if !value { unhideAsks += 1 }
         if value { hidden.insert(app.pid) }
-        else if hidden.remove(app.pid) != nil { unhiddenAt[app.pid] = clock }
+        else if lostUnhides > 0, hidden.contains(app.pid) { lostUnhides -= 1 }
+        else if hidden.remove(app.pid) != nil {
+            unhiddenAt[app.pid] = clock
+            // (Phone: the active app as it comes out of hiding, its window ordered in then.)
+            if activatesOnUnhide { front = app.pid; dockFollows(app.pid) }
+        }
         return true
     }
     // Windows with no window-server window while their app is hidden (a hidden Safari's unfocused new window, the
@@ -395,8 +420,11 @@ final class FakeHostWorld: HostSystem {
     }
     var enhanced: [pid_t: Bool] = [:]
     var unhideRefused = false
+    // An app on a Desktop that isn't the current Space tells Accessibility of no window until it has been the active app
+    // (the real Mac, 2026-12-22).
+    var axWhenActive = false
     func axHides(_ pid: pid_t) -> Bool {
-        hidden.contains(pid) || (apps[pid].map { needsEnhanced.contains($0.bundle) } == true && enhanced[pid] != true)
+        hidden.contains(pid) || (axWhenActive && !frontedApps.contains(pid)) || (apps[pid].map { needsEnhanced.contains($0.bundle) } == true && enhanced[pid] != true)
     }
     func isHidden(pid: pid_t) -> Bool? { apps[pid] == nil ? nil : !hiddenFlagStale && hidden.contains(pid) }
     func unhide(pid: pid_t) -> Bool {
@@ -1388,7 +1416,7 @@ final class FakeHostWorld: HostSystem {
     // so: `windowOnScreen`). `ownReads`: how many times a window's own read was asked.
     var listDrops: [Int: Int] = [:]
     var ownReads = 0
-    func shows(_ n: Int) -> Bool { if let h = toolbarHost(n) ?? stripHost(n) { return shows(h) }; return !blank && !orderedOut.contains(n) && !hiddenInFullScreen(n) && (wins[n].map { $0.priv == nil && $0.spaces.contains(current) && !hidden.contains($0.pid) && !minimized.contains(n) } ?? false) }
+    func shows(_ n: Int) -> Bool { if let h = toolbarHost(n) ?? stripHost(n) { return shows(h) }; return !blank && !orderedOut.contains(n) && !hiddenInFullScreen(n) && (wins[n].map { $0.priv == nil && ($0.spaces.contains(current) || beneath.map($0.spaces.contains) == true) && !hidden.contains($0.pid) && !minimized.contains(n) } ?? false) }
     func onScreenWindows() -> [ServerWindow]? {
         onScreenRead?()
         if let onScreen { return onScreen }
@@ -1444,7 +1472,25 @@ final class FakeHostWorld: HostSystem {
         guard currentSpace(onDisplayOf: space) == origin, otherDisplay.contains(space) == otherDisplay.contains(origin),
               spaceType(origin) == (origin == launchDesktop ? 0 : 4),
               spaceType(space) == (space == launchDesktop ? 0 : 4) else { return false }
-        return setCurrentSpace(space)
+        guard setCurrentSpace(space) else { return false }
+        // (A full-screen Space made current over a Desktop this way: the Desktop still drawn under it.)
+        if origin == launchDesktop, current == space, !fail.contains("beneathLost") { beneath = origin }
+        return true
+    }
+    func showBeneath(_ desktop: UInt64, under space: UInt64) -> Bool {
+        calls.append("beneath \(desktop)")
+        guard !fail.contains("showBeneath"), current == space, tiles[space] != nil, spaceType(desktop) == 0,
+              otherDisplay.contains(space) == otherDisplay.contains(desktop) else { return false }
+        beneath = desktop
+        return true
+    }
+    // The Dock's own change (a swipe): the Desktop current, nothing drawn beneath it; the Spaces between them first.
+    var swipesThrough: [UInt64] = []
+    func swipe(to desktop: UInt64, from space: UInt64) -> Bool {
+        calls.append("swipe \(desktop)")
+        guard !fail.contains("swipe"), current == space else { return false }
+        if !fail.contains("swipeIgnored") { current = swipesThrough.isEmpty ? desktop : swipesThrough.removeFirst() }
+        return true
     }
     func setCurrentSpace(_ space: UInt64) -> Bool {
         calls.append("current \(space)")
@@ -1480,6 +1526,7 @@ final class FakeHostWorld: HostSystem {
     func windowOwner(_ window: Int) -> pid_t? {
         guard !fail.contains("windowOwner") else { return nil }
         let pid = wins[window]?.pid
+        if hiddenUnlisted, let pid, hidden.contains(pid) { return nil }
         if let ownerRead { return ownerRead(window, pid) }
         return pid
     }
@@ -3733,53 +3780,184 @@ func hostTests() {
         check("single Space: … its next open a fresh launch, placed", again == .shown(calc.id, placed: true), "\(String(describing: again)) \(w.calls.dropFirst(before))")
         hostRun { await e.quitAll() }
     }
+    // A window macOS keeps out of every full-screen Space (Calculator, the Phone), shown all the same: Margin's Space
+    // stays the current one, the window's Desktop drawn beneath it (decisions/2026-12-21-windowed-apps-beneath.md).
     do {
         let (w, e, _) = groupedTriple()
         w.autoOnScreen = true
         w.fail.insert("assignNoOp")
         let app = HostTarget.app("com.apple.calculator")
-        var mounts = 0, dismissed = 0, returned = false, blocked = false
+        let home = FakeHostWorld.marginSpace, desk = FakeHostWorld.desktop
+        var mounts = 0, dismissed = 0, updates = 0, again = 0, blocked = false
         e.presentDesktopPage = { _ in mounts += 1; return true }
-        e.updateDesktopPage = { _ in returned = false; return true }
+        e.updateDesktopPage = { _ in updates += 1; return true }
         e.desktopPageReady = { p in !blocked && w.shows(p.document) && w.desktopRaises.contains(p.document) }
-        e.returnDesktopPage = { _ in returned = true; return true }
+        e.desktopShownAgain = { _ in again += 1 }
         e.dismissDesktopPage = { _ in dismissed += 1 }
-        _ = open(e, app)
+        let start = w.calls.count
+        let result = open(e, app)
+        func spaceCalls(_ from: Int) -> [String] { w.calls.dropFirst(from).filter { $0.hasPrefix("current ") || $0.hasPrefix("beneath ") } }
         let token = e.desktopPage?.token ?? UUID(), assignments = w.assignments.count
         let number = window(w, "com.apple.calculator")
+        check("window mode: shown from its Desktop, drawn beneath Margin's Space: that Space the current one throughout, no Space ever selected",
+              result == .shown(app.id, placed: true) && w.current == home && w.beneath == desk && w.shows(number) &&
+              w.spaces(window: number) == [desk] && spaceCalls(start) == ["beneath \(desk)"] && mounts == 1 && !w.frozen,
+              "\(String(describing: result)) \(w.calls.dropFirst(start))")
         check("window mode: a covered utility already in front is raised once by window number",
               w.desktopRaises == [number] && e.shown == app.id)
-        w.current = FakeHostWorld.marginSpace
+        // A swipe to another Space: nothing of Margin's asked there, the page kept.
+        w.tiles[999] = [9991]
+        w.theirSpaces.insert(999)
+        w.current = 999
+        var from = w.calls.count
         for _ in 0..<4 { w.clock += 0.25; e.poll() }
         hostRun { _ = await e.pageRectChanged(placed(page)) }
-        check("window mode: a swipe to Margin keeps the selected app, without another Space change",
-              returned && e.desktopPage?.token == token && e.shown == app.id && w.current == FakeHostWorld.marginSpace &&
-              w.assignments.count == assignments && dismissed == 0, "\(w.calls.suffix(12))")
-        let stale = hostRun { await e.resumeDesktopPage(UUID()) }
-        w.inputInterrupted = true
-        let interrupted = hostRun { await e.resumeDesktopPage(token) }
-        w.inputInterrupted = false
-        check("window mode: an obsolete or interrupted resume cannot change Space",
-              stale == false && interrupted == false && returned && w.current == FakeHostWorld.marginSpace)
-        blocked = true
-        let refused = hostRun { await e.resumeDesktopPage(token) }
-        check("window mode: a document still covered on return leaves the resume page usable",
-              refused == false && returned && w.current == FakeHostWorld.marginSpace && !w.frozen &&
-              w.desktopRaises == [number, number])
-        blocked = false
-        w.delayNextSelection = true
-        let resumed = hostRun { await e.resumeDesktopPage(token) }
-        check("window mode: resume waits for the Desktop before focusing the same document",
-              resumed == true && !returned && w.current == FakeHostWorld.desktop && e.desktopPage?.document == number &&
-              w.shows(number) && w.assignments.count == assignments && mounts == 1 && dismissed == 0 && !w.frozen,
-              "\(w.calls.suffix(15))")
-        w.current = FakeHostWorld.marginSpace
+        check("window mode: another Space current: nothing asked of the Spaces, the selected app and its page kept",
+              spaceCalls(from).isEmpty && e.desktopPage?.token == token && e.shown == app.id && w.current == 999 &&
+              dismissed == 0 && again == 0, "\(w.calls.dropFirst(from))")
+        // ...and back: macOS doesn't draw the Desktop any more. Drawn again once two polls in a row say so.
+        w.current = home
+        from = w.calls.count
+        let hiddenBack = !w.shows(number)
         e.poll()
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        let afterOne = spaceCalls(from)
+        for _ in 0..<2 { w.clock += 0.25; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: back on Margin's Space, its Desktop is drawn beneath again after two reads: the same page, nothing assigned, the keys given back once",
+              hiddenBack && afterOne.isEmpty && spaceCalls(from) == ["beneath \(desk)"] && w.beneath == desk && w.shows(number) &&
+              e.desktopPage?.token == token && e.shown == app.id && w.current == home && w.assignments.count == assignments &&
+              dismissed == 0 && again == 1 && mounts == 1, "\(afterOne) \(w.calls.dropFirst(from)) again \(again)")
+        // The same, said by Margin's window as its Space is shown: at once.
+        w.current = 999
+        w.current = home
+        from = w.calls.count
+        e.marginSpaceShown()
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: Margin's window saying its Space is shown: its Desktop drawn beneath at once",
+              spaceCalls(from) == ["beneath \(desk)"] && w.shows(number) && again == 2 && e.desktopPage?.token == token,
+              "\(w.calls.dropFirst(from))")
+        // Its document on screen with a backing out of place: the backings put right, no Space call.
+        blocked = true
+        from = w.calls.count
+        let before = updates
+        for _ in 0..<2 { w.clock += 0.25; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: a backing out of place under a document on screen: put right, nothing asked of the Spaces",
+              updates > before && spaceCalls(from).isEmpty && again == 2 && w.shows(number), "\(updates - before) \(w.calls.dropFirst(from))")
+        // (Margin itself the active app then, opened again over it: the keys given back, which its backing waits for.)
+        w.front = ProcessInfo.processInfo.processIdentifier
+        from = w.calls.count
+        for _ in 0..<4 { w.clock += 2; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: … Margin the active app over it: the keys given back to it, no Space changed", again > 2 && spaceCalls(from).isEmpty && w.current == home, "again \(again) \(w.calls.dropFirst(from))")
+        // (Its backing in place, opened again: the same, asked by Margin's window; never while the app itself has them.)
+        blocked = false
+        let waited = again
+        e.marginSpaceShown()
+        hostRun { for _ in 0..<40 { await Task.yield() }; _ = await e.pageRectChanged(placed(page)) }
+        let given = again
+        w.front = w.wins[number]?.pid
+        e.marginSpaceShown()
+        hostRun { for _ in 0..<40 { await Task.yield() }; _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: … its backing in place too: the keys given back as Margin is opened again, never while the app has them", given == waited + 1 && again == given, "\(waited) \(given) \(again)")
+        // Another app of that Desktop brought to the front (⌘Tab): its window is on screen, so macOS changes no Space
+        // and it would stay behind Margin. The Dock's own change is asked for, once.
+        func brought(_ pid: pid_t) -> [String] {
+            let from = w.calls.count
+            w.front = pid
+            e.frontChanged(pid)
+            hostRun {
+                for _ in 0..<40 { await Task.yield() }
+                _ = await e.pageRectChanged(placed(page))
+            }
+            return w.calls.dropFirst(from).filter { $0.hasPrefix("swipe") }
+        }
+        let notes = w.start("test.notes", policy: .regular, windows: 1)
+        check("behind Margin: an app of the Desktop drawn beneath, brought to the front: the Dock asked to change to it, the page kept",
+              brought(notes) == ["swipe \(desk)"] && w.current == desk && e.desktopPage?.token == token && e.shown == app.id && dismissed == 0,
+              "\(w.calls.suffix(8))")
+        check("behind Margin: on its Desktop already: nothing asked", brought(notes).isEmpty && w.current == desk)
+        w.current = home
+        check("behind Margin: its Desktop not drawn: left to macOS, which changes to it itself", brought(notes).isEmpty && w.current == home)
+        e.marginSpaceShown()
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("behind Margin: back on Margin's Space, the windowed app drawn again", w.shows(number) && e.desktopPage?.token == token)
+        check("behind Margin: the shown app itself, or one with no Dock icon, never leaves",
+              brought(w.wins[number]?.pid ?? -1).isEmpty && brought(w.start("test.agent", policy: .accessory, windows: 1)).isEmpty && w.current == home)
+        w.swipesThrough = [999]
+        check("behind Margin: a Space between them: one change at a time, never one too many",
+              brought(notes) == ["swipe \(desk)", "swipe \(desk)"] && w.current == desk)
+        w.current = home
+        e.marginSpaceShown()
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        w.fail.insert("swipeIgnored")
+        check("behind Margin: a change that doesn't come is asked once, never in a loop", brought(notes) == ["swipe \(desk)"] && w.current == home)
+        for _ in 0..<4 { w.clock += 0.25; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("behind Margin: … nor by the polls after it", w.calls.filter { $0.hasPrefix("swipe") }.count == 4 && e.shown == app.id)
+        w.fail.remove("swipeIgnored")
+        w.front = w.wins[number]?.pid
+        from = w.calls.count
         hostRun { await e.parkShown(why: "another item") }
-        let expired = hostRun { await e.resumeDesktopPage(token) }
-        check("window mode: switching items from the returned page removes it exactly once",
-              expired == false && e.desktopPage == nil && dismissed == 1 && w.current == FakeHostWorld.marginSpace)
+        check("window mode: another item shown: the app hidden, its page dismissed once, no Space selected",
+              e.desktopPage == nil && dismissed == 1 && w.current == home && !w.shows(number) && spaceCalls(from).isEmpty,
+              "\(w.calls.dropFirst(from))")
+        e.marginSpaceShown()
+        for _ in 0..<3 { w.clock += 0.25; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: parked, nothing draws its Desktop again", spaceCalls(from).isEmpty && e.desktopPage == nil)
+        let back = hostRun { await e.show(app.id) }
+        check("window mode: the same live window when it's shown again", back == .shown(app.id, placed: true) && mounts == 2 &&
+              w.shows(number) && window(w, "com.apple.calculator") == number && w.current == home && w.beneath == desk,
+              "\(String(describing: back)) \(w.calls.dropFirst(from))")
         hostRun { await e.quitAll() }
+        check("window mode: quit removes the page", e.desktopPage == nil && dismissed == 2 && w.running(bundleId: "com.apple.calculator").isEmpty)
+    }
+    // Members parked in Margin's Space are drawn over a Desktop beneath it: laid out past the display's edge while a
+    // windowed app is shown, their size and Margin's own tile kept, each back at the page area as its row is shown.
+    do {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        _ = open(e, notes)
+        _ = open(e, textEdit)
+        let a = window(w, "com.apple.Notes"), b = window(w, "com.apple.TextEdit")
+        let divider = w.groupDivider[FakeHostWorld.marginSpace], tiles = w.tiles[FakeHostWorld.marginSpace]?.count
+        w.fail.insert("assignNoOp")
+        let calc = HostTarget.app("com.apple.calculator")
+        var clearAtFirst = false
+        func clear() -> Bool { [a, b].allSatisfy { n in w.bounds(window: n).map { $0.minX >= page.maxX && $0.size == page.size } == true } }
+        e.presentDesktopPage = { _ in clearAtFirst = clear(); return true }
+        e.updateDesktopPage = { _ in true }
+        e.desktopPageReady = { p in w.shows(p.document) && clear() }
+        e.dismissDesktopPage = { _ in }
+        let shown = open(e, calc)
+        check("window mode: the members parked in Margin's Space are past the display's edge before its page opens, their size and Margin's tile kept",
+              shown == .shown(calc.id, placed: true) && clearAtFirst && clear() && w.groupDivider[FakeHostWorld.marginSpace] == divider &&
+              w.tiles[FakeHostWorld.marginSpace]?.count == tiles && e.hosts[notes.id]?.direct != nil && e.hosts[textEdit.id]?.direct != nil && !w.frozen,
+              "\(String(describing: shown)) \(String(describing: w.bounds(window: a))) \(String(describing: w.bounds(window: b))) divider \(String(describing: divider)) → \(String(describing: w.groupDivider[FakeHostWorld.marginSpace]))")
+        let moves = w.directMoves
+        for _ in 0..<4 { w.clock += 0.25; e.poll() }
+        hostRun { _ = await e.pageRectChanged(placed(page)) }
+        check("window mode: … left there, nothing moved again by the polls", clear() && w.directMoves == moves)
+        for (target, n) in [(notes, a), (textEdit, b), (notes, a)] {
+            let r = open(e, target)
+            check("window mode: … \(target.id) back at the page area as its row is shown", r == .shown(target.id, placed: true) &&
+                  w.bounds(window: n) == page && e.desktopPage == nil && e.hosts[target.id]?.direct != nil && !w.frozen,
+                  "\(String(describing: r)) \(String(describing: w.bounds(window: n)))")
+        }
+        // (Out of hiding, its Desktop is the current Space for a moment: laid out then, a tile's app out of sight could hold
+        // the whole screen up for 0.5 s, the real Mac 2026-12-22.)
+        var asideFirst: Bool?
+        let from = w.calls.count
+        w.beforeSelection = { if asideFirst == nil { asideFirst = clear() } }
+        let again = hostRun { await e.show(calc.id) }
+        w.beforeSelection = nil
+        check("window mode: … and aside again as it is", again == .shown(calc.id, placed: true) && clear() && w.current == FakeHostWorld.marginSpace)
+        check("window mode: … aside before its Desktop is the current Space, not while it is",
+              asideFirst == true && w.calls.dropFirst(from).contains("current \(FakeHostWorld.desktop)"), "\(String(describing: asideFirst)) \(w.calls.dropFirst(from))")
+        hostRun { await e.quitAll() }
+        check("window mode: … Margin's quit gives every window back", w.apps.isEmpty && clean(w), "\(w.calls.suffix(20))")
     }
     for survives in [true, false] {
         let (w, e, _) = groupedTriple()
@@ -3789,120 +3967,192 @@ func hostTests() {
         let home = FakeHostWorld.marginSpace, desk = FakeHostWorld.desktop
         var mounts = 0, repairs = 0, firstAt = Double.infinity
         e.presentDesktopPage = { _ in mounts += 1; firstAt = w.clock; return true }
-        e.updateDesktopPage = { _ in true }
-        e.returnDesktopPage = { _ in true }
-        e.dismissDesktopPage = { _ in }
-        e.remountDesktopPage = { p in
-            guard w.current == p.desktop, w.shows(p.document) else { return false }
+        e.updateDesktopPage = { p in
+            guard w.current == p.space, w.shows(p.document) else { return false }
             repairs += 1
             return true
         }
+        e.dismissDesktopPage = { _ in }
         e.desktopPageReady = { p in survives && repairs > 0 && w.shows(p.document) }
         let result = open(e, app)
         check("window mode: the verified utility bypasses the launcher and full-screen assignment waits",
               firstAt < 1 && !w.assignments.contains { $0.1 == home } && mounts == 1 && repairs == 1,
               "first \(firstAt), \(w.assignments), \(w.calls.suffix(18))")
         if survives, let p = e.desktopPage {
-            let panel = w.nextWindow, backing = panel + 1
-            w.nextWindow += 2
-            w.wins[panel] = FakeHostWorld.Win(pid: 42, spaces: [home])
-            w.wins[backing] = FakeHostWorld.Win(pid: 42, spaces: [desk])
-            check("window mode: reject panels split between the shell and Calculator's Desktop",
-                  e.desktopLocation(p.token) == .guest && !e.desktopPanelsHere(p, panel: panel, backing: backing))
-            w.wins[panel]?.spaces = [desk]
-            check("window mode: a new pair on the selected Desktop can reveal the original launch",
-                  result == .shown(app.id, placed: true) && e.desktopPanelsHere(p, panel: panel, backing: backing) &&
-                  w.shows(p.document) && !w.frozen)
+            let backing = w.nextWindow
+            w.nextWindow += 1
+            w.wins[backing] = FakeHostWorld.Win(pid: 42, spaces: [home])
+            check("window mode: a backing left in Margin's own Space (it would cover its document) isn't in place",
+                  result == .shown(app.id, placed: true) && e.desktopPageHere(p.token) && !e.desktopBackingsHere(p, backings: [backing]))
+            w.wins[backing]?.spaces = [desk]
+            check("window mode: one backing per document, on the page's Desktop alone: in place",
+                  e.desktopBackingsHere(p, backings: [backing]) && !e.desktopBackingsHere(p, backings: []) &&
+                  !e.desktopBackingsHere(p, backings: [backing, backing]) && w.shows(p.document) && !w.frozen)
+            w.current = 999
+            check("window mode: another Space current, or an expired page: never the page here",
+                  !e.desktopPageHere(p.token) && !e.desktopBackingsHere(p, backings: [backing]) && !e.desktopPageHere(UUID()))
             w.current = home
-            e.poll()
-            check("window mode: an inactive pair or expired token cannot pass as the live destination",
-                  e.desktopLocation(p.token) == .home && e.desktopLocation(UUID()) == .away &&
-                  !e.desktopPanelsHere(p, panel: panel, backing: backing))
-            repairs = 0
-            let resumed = hostRun { await e.resumeDesktopPage(p.token) }
-            check("window mode: a displaced panel during resume is replaced once without reopening the app",
-                  resumed == true && w.current == desk && e.desktopPage?.token == p.token && mounts == 1 && repairs == 1)
         } else {
-            check("window mode: permanent panel failure bypasses the five-second chooser wait",
-                  !survives && e.desktopPage == nil && w.current == home && w.clock < 3 && !w.frozen,
+            check("window mode: a backing that never gets in place bypasses the five-second chooser wait, Margin's Space current all along",
+                  !survives && e.desktopPage == nil && w.current == home && w.clock < 3 && !w.frozen &&
+                  !w.calls.contains { $0.hasPrefix("current ") },
                   "\(String(describing: result)), clock \(w.clock), \(w.calls.suffix(12))")
         }
         hostRun { await e.quitAll() }
     }
-    for bundle in ["com.apple.calculator", "com.apple.mobilephone"] {
+    // Its launch can take the display to its Desktop before anything is asked (the Phone): Margin's Space made the
+    // current one over it, which leaves that Desktop drawn; drawn again by the two calls if it isn't.
+    for mode in ["calculator", "calculator, told once active", "phone", "phone, not drawn"] {
+        let bundle = mode.hasPrefix("calculator") ? "com.apple.calculator" : "com.apple.mobilephone"
         let (w, e, _) = groupedTriple()
         w.autoOnScreen = true
         w.fail.insert("assignNoOp")
+        if mode == "phone, not drawn" { w.fail.insert("beneathLost") }
+        w.axWhenActive = mode == "calculator, told once active"
         let target = HostTarget.app(bundle)
+        let home = FakeHostWorld.marginSpace, desk = FakeHostWorld.desktop
         var mounts = 0, returns = 0
         // The Dock can select the app's Desktop during launch, before Workspace
         // reports the front process that the window server already sees.
-        let automatic = bundle == "com.apple.mobilephone"
+        let automatic = !mode.hasPrefix("calculator")
         if automatic {
             w.onClock = { [unowned w] in
-                guard let (pid, space) = w.assignments.first, space == FakeHostWorld.marginSpace else { return }
+                guard let (pid, space) = w.assignments.first, space == home else { return }
                 w.onClock = nil
-                w.current = FakeHostWorld.desktop
+                w.current = desk
                 w.serverFront = pid
             }
         }
         e.presentDesktopPage = { page in
             mounts += 1
-            return w.current == page.desktop && w.shows(page.document) && w.frontProcess() == page.pid
+            return w.current == page.space && w.beneath == page.desktop && w.shows(page.document) && w.frontProcess() == page.pid
         }
         e.desktopPageReady = { _ in true }
         e.dismissDesktopPage = { _ in returns += 1 }
         let result = open(e, target)
         let number = window(w, bundle)
+        let spaceCalls = w.calls.filter { $0.hasPrefix("current ") || $0.hasPrefix("beneath ") }
         if automatic {
-            check("window mode: a launch already in front needs no extra Space or focus request",
-                  w.serverFront != nil && w.frontedApps.isEmpty && !w.calls.contains("current \(FakeHostWorld.desktop)"))
+            check("window mode (\(mode)): a launch that took the display to its Desktop: Margin's Space made current over it once, no focus asked",
+                  w.serverFront != nil && w.frontedApps.isEmpty &&
+                  spaceCalls == (mode == "phone" ? ["current \(home)"] : ["current \(home)", "beneath \(desk)"]), "\(spaceCalls)")
             w.front = w.serverFront
             w.serverFront = nil
             w.onClock = nil
         }
-        check("window mode: \(bundle) stays on its Desktop, the panel follows only that launch",
+        check("window mode (\(mode)): its window stays on its Desktop, drawn beneath Margin's Space, its page for that launch only",
               result == .shown(target.id, placed: true) && e.desktopPage?.document == number &&
-              w.spaces(window: number) == [FakeHostWorld.desktop] && w.shows(number) &&
+              w.spaces(window: number) == [desk] && w.shows(number) && w.current == home && w.beneath == desk &&
               e.windowedAppPID(number) != nil && mounts == 1 && !w.frozen,
               "\(String(describing: result)) \(w.calls) \(w.assignments)")
         let before = w.assignments.count
         for _ in 0..<4 { w.clock += 0.25; e.poll() }
         hostRun { _ = await e.pageRectChanged(placed(page)) }
-        check("window mode: no repeated move when the page changes", w.assignments.count == before)
-        if bundle == "com.apple.calculator" {
-            w.current = FakeHostWorld.marginSpace
-            e.poll()
-            hostRun { _ = await e.pageRectChanged(placed(page)) }
-        } else {
-            hostRun { await e.parkShown(why: "another item") }
-        }
-        check("window mode: back in the shell with the guest parked", e.desktopPage == nil && returns == 1 &&
-              w.current == FakeHostWorld.marginSpace && !w.shows(number))
+        check("window mode (\(mode)): no repeated move when the page changes", w.assignments.count == before && e.desktopPage != nil)
+        hostRun { await e.parkShown(why: "another item") }
+        check("window mode (\(mode)): another item: the guest parked, Margin's Space still the current one", e.desktopPage == nil && returns == 1 &&
+              w.current == home && !w.shows(number))
         let again = hostRun { await e.show(target.id) }
-        check("window mode: same live window on return", again == .shown(target.id, placed: true) &&
+        check("window mode (\(mode)): same live window on return", again == .shown(target.id, placed: true) &&
               mounts == 2 && w.shows(number), "\(String(describing: again)) \(w.calls)")
         hostRun { await e.quitAll() }
-        check("window mode: quit removes the desktop presentation", e.desktopPage == nil && returns == 2 && w.apps.isEmpty)
+        check("window mode (\(mode)): its window closed where it is before its quit, never asked into another Space",
+              (w.calls.firstIndex(of: "close \(number)") ?? Int.max) < (w.calls.lastIndex { $0.hasPrefix("terminate ") } ?? -1), "\(w.calls.suffix(12))")
+        check("window mode (\(mode)): quit removes the page", e.desktopPage == nil && returns == 2 && w.apps.isEmpty, "returns \(returns) apps \(w.apps.keys) \(w.calls.suffix(14))")
     }
-    for interrupted in [false, true] {
+    // The Dock's own change of Space for a window the active app orders in on a Desktop drawn beneath: never brought about.
+    for how in ["with a Dock icon", "active out of hiding"] {
         let (w, e, _) = groupedTriple()
         w.autoOnScreen = true
         w.fail.insert("assignNoOp")
-        var cleaned = false
-        e.presentDesktopPage = { _ in true }
+        w.dockFollowsOrder = true
+        w.activatesOnUnhide = how == "active out of hiding"
+        if how == "with a Dock icon" { w.dockFullScreen.insert("com.apple.calculator"); w.notFullScreen.insert("com.apple.calculator") }
+        e.hidesFromDock = { how != "with a Dock icon" }
+        e.presentDesktopPage = { p in w.current == p.space && w.shows(p.document) && w.frontProcess() == p.pid }
+        e.desktopPageReady = { _ in true }
+        e.dismissDesktopPage = { _ in }
+        let target = HostTarget.app("com.apple.calculator"), home = FakeHostWorld.marginSpace, desk = FakeHostWorld.desktop
+        let first = open(e, target)
+        let number = window(w, "com.apple.calculator"), pid = w.wins[number]?.pid ?? -1
+        check("window mode (\(how)): shown with Margin's Space the current one, never taken to its Desktop",
+              first == .shown(target.id, placed: true) && w.current == home && w.beneath == desk && w.shows(number),
+              "\(String(describing: first)) current \(w.current) \(w.calls.suffix(8)) \(w.activeCalls.suffix(3))")
+        if how == "with a Dock icon" {
+            check("window mode (\(how)): made the front app with no window ordered", w.apps[pid]?.policy == .regular && w.activeCalls.contains("focusWithoutRaise \(pid) \(number)"))
+        }
+        for round in 1...2 {
+            hostRun { await e.parkShown(why: "another item") }
+            let from = w.calls.count
+            let back = hostRun { await e.show(target.id) }
+            check("window mode (\(how)): shown again (\(round)): Margin's Space the current one, its Desktop drawn beneath",
+                  back == .shown(target.id, placed: true) && w.current == home && w.beneath == desk && w.shows(number) && !w.frozen,
+                  "\(String(describing: back)) current \(w.current) \(w.calls.dropFirst(from))")
+        }
+        hostRun { await e.quitAll() }
+    }
+    // An ask out of hiding taken and come to nothing: asked again, its return as any other; never back, the one before it
+    // shown again.
+    for (how, lost) in [("the first ask taken", 0), ("the first ask lost", 1), ("every ask lost but the last", 99), ("never back", 99)] {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        w.dockFollowsOrder = true
+        w.activatesOnUnhide = true
+        w.hiddenUnlisted = true
+        e.presentDesktopPage = { p in w.current == p.space && w.shows(p.document) && w.frontProcess() == p.pid }
+        e.desktopPageReady = { _ in true }
+        e.dismissDesktopPage = { _ in }
+        let calc = HostTarget.app("com.apple.calculator"), home = FakeHostWorld.marginSpace, desk = FakeHostWorld.desktop
+        _ = open(e, notes)
+        w.fail.insert("assignNoOp")
+        _ = open(e, calc)
+        let number = window(w, "com.apple.calculator")
+        _ = hostRun { await e.show(notes.id) }
+        w.lostUnhides = lost
+        w.unhideRefused = how == "never back"
+        w.unhideAsks = 0
+        let from = w.calls.count, at = w.clock
+        let back = hostRun { await e.show(calc.id) }
+        let took = w.clock - at, asks = w.unhideAsks
+        w.lostUnhides = 0
+        w.unhideRefused = false
+        if how == "never back" {
+            check("window mode (\(how)): its show failed within the wait one ask had, the app before it shown again, nothing held",
+                  { if case .failed? = back { return true }; return false }() && asks > 1 && took < 1.5 && e.shown == notes.id && w.current == home && !w.frozen,
+                  "\(String(describing: back)) asks \(asks) took \(took) shown \(String(describing: e.shown)) \(w.calls.dropFirst(from))")
+        } else {
+            check("window mode (\(how)): shown again, Margin's Space the current one, its Desktop drawn beneath",
+                  back == .shown(calc.id, placed: true) && (lost == 0 ? asks == 1 : asks > 1) && took < 1.5 && w.current == home && w.beneath == desk && w.shows(number) && !w.frozen,
+                  "\(String(describing: back)) asks \(asks) took \(took) current \(w.current) \(w.calls.dropFirst(from))")
+        }
+        // (A late ask says nothing of how it comes back by itself: its Desktop still made the current one at the next.)
+        _ = hostRun { await e.show(notes.id) }
+        let next = w.calls.count
+        let again = hostRun { await e.show(calc.id) }
+        check("window mode (\(how)): … and at its next return, out of hiding on its Desktop again",
+              again == .shown(calc.id, placed: true) && w.calls.dropFirst(next).contains("current \(desk)") && w.current == home && w.beneath == desk && !w.frozen,
+              "\(String(describing: again)) \(w.calls.dropFirst(next))")
+        hostRun { await e.quitAll() }
+        check("window mode (\(how)): … Margin's quit gives every window back", w.apps.isEmpty && !w.frozen, "\(w.calls.suffix(14))")
+    }
+    for mode in ["not ready", "interrupted", "not drawn"] {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        w.fail.insert("assignNoOp")
+        if mode == "not drawn" { w.fail.insert("showBeneath") }
+        var cleaned = false, mounts = 0
+        e.presentDesktopPage = { _ in mounts += 1; return true }
         e.desktopPageReady = { _ in
-            w.inputInterrupted = interrupted
-            return interrupted
+            w.inputInterrupted = mode == "interrupted"
+            return mode == "interrupted"
         }
         e.dismissDesktopPage = { _ in cleaned = true }
         let result = open(e, .app("com.apple.calculator"))
         hostRun { await e.closesOver() }
-        let expected = interrupted ? FakeHostWorld.desktop : FakeHostWorld.marginSpace
-        check(interrupted ? "window mode: new input cancels presentation without switching back over the user"
-                          : "window mode: failed panel restores the shell without leaving an app or a cover",
+        check("window mode: a page that can't be shown (\(mode)): its open failed, nothing left of it, Margin's Space the current one, no Space selected",
               { if case .failed? = result { return true }; return false }() && cleaned && e.desktopPage == nil &&
-              w.current == expected && w.apps.isEmpty && !w.frozen, "\(w.calls)")
+              w.current == FakeHostWorld.marginSpace && w.apps.isEmpty && !w.frozen && (mode != "not drawn" || mounts == 0) &&
+              !w.calls.contains { $0.hasPrefix("current ") }, "\(String(describing: result)) \(w.calls)")
     }
     // A real split must keep the same windows alive even when the utility is
     // added to an already admitted native member. Exercise both launch orders.
@@ -3942,46 +4192,88 @@ func hostTests() {
         if mode == "declined" || mode == "late failure" {
             check("Desktop split: \(mode) keeps the original document and releases the cover",
                   e.shown == main.id && e.hosts[main.id]?.phase == .shown && !w.frozen &&
-                  active.count == (main == calc ? 1 : 0) && w.shows(e.hosts[main.id]?.window ?? 0), debug)
+                  active.count == (main == calc ? 1 : 0) && w.shows(e.hosts[main.id]?.window ?? 0) &&
+                  (main == calc || e.hosts[main.id]?.direct != nil), debug)
         } else {
             let a = e.hosts[main.id]?.window ?? 0, b = e.hosts[second.id]?.window ?? 0
             let leftFrame = w.bounds(window: a) ?? .zero, rightFrame = w.bounds(window: b) ?? .zero
-            check("Desktop split: \(mode) shares one surface and fits both live panes",
+            // An app that can be a tile stays one beside a windowed app; two windowed apps share the Desktop beneath.
+            let tiled = [main, second].filter { $0 != calc && $0 != .app("com.apple.mobilephone") }
+            let beneath = Set([main, second].filter { !tiled.contains($0) }.compactMap { e.hosts[$0.id]?.window })
+            check("Desktop split: \(mode) fits both live panes, a tile kept a tile, only the windowed apps on the Desktop",
                   answer[main.id] == .shown(main.id, placed: true) && answer[second.id] == .shown(second.id, placed: true) &&
-                  e.shown == second.id && w.current == FakeHostWorld.desktop && w.shows(a) && w.shows(b) &&
-                  Set(active.keys) == Set([a,b]) && leftFrame.midX < right.minX && rightFrame.midX > left.maxX &&
-                  e.hosts[main.id]?.direct == nil && !w.frozen && mounts == 1, "\(debug) \(leftFrame) \(rightFrame)")
+                  e.shown == second.id && w.current == FakeHostWorld.marginSpace && w.beneath == FakeHostWorld.desktop && w.shows(a) && w.shows(b) &&
+                  Set(active.keys) == beneath && leftFrame.midX < right.minX && rightFrame.midX > left.maxX &&
+                  tiled.allSatisfy { e.hosts[$0.id]?.direct != nil && w.spaces(window: e.hosts[$0.id]?.window ?? 0) == [FakeHostWorld.marginSpace] } &&
+                  !w.frozen && mounts == 1, "\(debug) \(leftFrame) \(rightFrame) direct \(tiled.map { e.hosts[$0.id]?.direct != nil })")
+            // A tile's pane is never less than its window beside a windowed app (what's past it would lie over that app).
+            if let tile = tiled.first, let host = e.hosts[tile.id] {
+                host.minSize = CGSize(width: 900, height: 300)
+                let other = main == tile ? second : main, own = w.bounds(window: e.hosts[other.id]?.window ?? 0)?.size ?? .zero
+                let before = e.floor(of: other.id)
+                host.minSize = CGSize(width: 1020, height: 300)
+                w.wins[e.hosts[other.id]?.window ?? 0]?.frame?.size.width = 450
+                check("Desktop split: \(mode) the tile's own minimum is its pane's floor; a windowed app too wide for the rest has what's left",
+                      e.floor(of: tile.id) == CGSize(width: 1020, height: 300) && before == own && e.floor(of: other.id)?.width == 200, "\(String(describing: e.floor(of: tile.id))) \(String(describing: before)) \(own) \(String(describing: e.floor(of: other.id)))")
+                host.minSize = nil
+                w.wins[e.hosts[other.id]?.window ?? 0]?.frame?.size.width = own.width
+            }
             let assignments = w.assignments.count
             for _ in 0..<4 { w.clock += 0.25; e.poll() }
             _ = split(main)
             check("Desktop split: \(mode) focus neither remounts nor reassigns the windows",
-                  e.shown == main.id && w.assignments.count == assignments && mounts == 1 && active.count == 2 &&
-                  returns == 0 && w.shows(a) && w.shows(b), "\(w.calls.suffix(12))")
+                  e.shown == main.id && w.assignments.count == assignments && mounts == 1 && Set(active.keys) == beneath &&
+                  returns == 0 && w.shows(a) && w.shows(b), "shown \(String(describing: e.shown)) \(w.assignments.count) of \(assignments) mounts \(mounts) active \(active) returns \(returns) shows \(w.shows(a)) \(w.shows(b)) current \(w.current) beneath \(w.beneath ?? 0) \(w.calls.suffix(12))")
             if mode == "browser second" || mode == "tile first" {
-                var returned: [Int: pid_t] = [:]
-                e.returnDesktopPage = { p in returned = p.windows; return true }
-                let token = e.desktopPage?.token ?? UUID()
+                // A Space change of macOS's own and back: the Desktop drawn beneath again, both documents with it.
+                w.current = 999
                 w.current = FakeHostWorld.marginSpace
-                e.poll()
-                let resumed = hostRun { await e.resumeDesktopPage(token) }
-                check("Desktop split: \(mode) preserves and resumes the selected pane and its partner",
-                      resumed == true && active.count == 2 && returned == active && w.current == FakeHostWorld.desktop &&
+                let hiddenBack = beneath.allSatisfy { !w.shows($0) }
+                e.marginSpaceShown()
+                _ = split(main)
+                check("Desktop split: \(mode) drawn beneath again after a Space change, the selected pane and its partner kept",
+                      hiddenBack && Set(active.keys) == beneath && w.current == FakeHostWorld.marginSpace && w.beneath == FakeHostWorld.desktop &&
                       w.shows(a) && w.shows(b) && e.shown == main.id && mounts == 1 && returns == 0 &&
                       w.assignments.count == assignments, "\(w.calls.suffix(15))")
             }
-            if mode == "utilities" {
-                w.current = FakeHostWorld.marginSpace
-                e.poll()
-                hostRun { _ = await e.pageRectChanged(placed(page)) }
-            } else {
-                hostRun { await e.parkShown(why: "another layout") }
-            }
+            hostRun { await e.parkShown(why: "another layout") }
             check("Desktop split: \(mode) both parked, the panel dismissed once",
-                  e.desktopPage == nil && returns == 1 && active.isEmpty && !w.shows(a) && !w.shows(b) &&
+                  e.desktopPage == nil && returns == 1 && active.isEmpty && beneath.allSatisfy { !w.shows($0) } &&
                   w.current == FakeHostWorld.marginSpace && !w.frozen, "\(w.calls.suffix(12))")
         }
         hostRun { await e.quitAll() }
         withExtendedLifetime(copy) {}
+    }
+    // The split's first app quit while the split is up, and opened again in it, beside the pane still shown (HostsMachine beside
+    // Calculator, the real Mac 2026-12-22 10:19:42: it came back in window mode): a tile again, at its pane.
+    for second in [HostTarget.app("com.apple.calculator"), notes] {
+        let (w, e, _) = groupedTriple()
+        w.autoOnScreen = true
+        let windowed = second != notes
+        e.presentDesktopPage = { _ in true }
+        e.updateDesktopPage = { _ in true }
+        e.desktopPageReady = { p in p.members.allSatisfy { w.shows($0.document) } }
+        e.dismissDesktopPage = { _ in }
+        if windowed { w.fail.insert("assignNoOp") }
+        let left = CGRect(x: 276, y: 41, width: 610, height: 933)
+        let right = CGRect(x: 894, y: 41, width: 610, height: 933)
+        func split() -> [HostID: HostResult] {
+            hostRun { await e.setLayout(main: textEdit, mainRect: left, extras: [.init(target: second, role: .pane, rect: right)],
+                                        focused: textEdit.id, in: placed(page), marginWindow: 1, marginSpace: 100) } ?? [:]
+        }
+        _ = split()
+        let tiledFirst = e.hosts[textEdit.id]?.direct != nil
+        w.killApp(pid(w, "com.apple.TextEdit"))
+        for _ in 0..<4 { hostRun { await w.sleep(0.3) }; e.poll() }
+        let gone = e.hosts[textEdit.id]?.phase != .shown && e.hosts[second.id]?.phase == .shown
+        let again = split()
+        let a = e.hosts[textEdit.id]?.window ?? 0, b = e.hosts[second.id]?.window ?? 0
+        check("a split's first app quit and opened again in it, beside \(windowed ? "a windowed app" : "a tile"): a tile again at its pane, the other left as it was",
+              tiledFirst && gone && again[textEdit.id] == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil &&
+              w.spaces(window: a) == [FakeHostWorld.marginSpace] && w.shows(a) && w.shows(b) && (e.hosts[second.id]?.direct != nil) != windowed &&
+              (w.bounds(window: a) ?? .zero).midX < right.minX && w.current == FakeHostWorld.marginSpace && !w.frozen,
+              "\(tiledFirst) \(gone) \(again) mode \(String(describing: e.hosts[textEdit.id]?.mode)) at \(String(describing: w.bounds(window: a))) in \(w.spaces(window: a) ?? []) \(w.calls.suffix(18))")
+        hostRun { await e.quitAll() }
     }
     do {
         let (w, e, _) = groupedTriple()
@@ -4012,15 +4304,15 @@ func hostTests() {
             phone.id: CGRect(x: 848, y: 41, width: 656, height: 462)
         ]) }
         check("Desktop split: growing from one to four and resizing keeps the same live documents",
-              first.count == 4 && numbers.count == 4 && documents == numbers && numbers.keys.allSatisfy(w.shows) &&
+              first.count == 4 && numbers.count == 2 && documents == numbers && e.hosts[textEdit.id]?.direct != nil && e.hosts[notes.id]?.direct != nil && numbers.keys.allSatisfy(w.shows) &&
               changed == true && w.bounds(window: a)?.midX == 558 && w.bounds(window: b)?.minX == 848 &&
               mounts == 1 && w.assignments.count == before, "\(first) \(w.calls.suffix(15))")
         let old = window(w, "com.apple.Notes")
         let replacement = HostTarget.app("com.apple.FaceTime")
         let replaced = grid(replacement)
         check("Desktop split: replacing a fourth pane parks just its old window",
-              replaced[replacement.id] == .shown(replacement.id, placed: true) && !w.shows(old) &&
-              documents.count == 4 && documents[old] == nil && documents.keys.allSatisfy(w.shows) && mounts == 1,
+              replaced[replacement.id] == .shown(replacement.id, placed: true) && e.hosts[notes.id]?.phase != .shown &&
+              documents.count == 3 && documents[old] == nil && documents.keys.allSatisfy(w.shows) && mounts == 1,
               "\(replaced) \(w.calls.suffix(15))")
         let solo = hostRun { await e.show(phone.id) }
         check("Desktop split: collapse to the secondary app keeps its document and backing",
@@ -4605,6 +4897,38 @@ func hostTests() {
               !w.calls.contains("fullScreen true \(n)") && w.calls.filter { $0.hasPrefix("dockTile ") }.count == 2 &&
               w.current == FakeHostWorld.marginSpace && w.tiles[FakeHostWorld.marginSpace]?.count == 2 && !w.frozen,
               "\(String(describing: first)) \(w.calls.suffix(16))")
+        hostRun { await e.quitAll() }
+        check("… and given back at the quit", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
+    }
+    // The Dock's slide to the app's Desktop, begun as the app activated itself, ending over its tile's move: its window put in
+    // a full-screen Space of its own, which it never leaves by itself (HostsMachine, the real Mac 2026-12-22 10:07:39, its open
+    // failed 12 s later): asked out, then asked of the Dock again in the same open, that Space gone.
+    do {
+        let (w, e) = groupedWorld(dock: true)
+        var own: UInt64 = 0
+        w.onClock = { [unowned w] in
+            guard own == 0, let tiles = w.tiles[FakeHostWorld.marginSpace], tiles.count >= 2, let t = tiles.last,
+                  let n = w.tileWindow[t], let pid = w.wins[n]?.pid, pid != 1 else { return }
+            own = w.nextId
+            w.nextId += 1
+            w.tiles[FakeHostWorld.marginSpace]?.removeLast()
+            w.tiles[own] = [t]
+            w.owner[own] = pid
+            w.wins[n]?.tiled = false
+            w.wins[n]?.spaces = [own]
+            w.current = FakeHostWorld.desktop
+        }
+        let began = w.clock
+        let first = open(e, textEdit)
+        let took = w.clock - began
+        w.onClock = nil
+        let n = window(w, "com.apple.TextEdit")
+        check("the Dock put its window in a full-screen Space of its own as it was placed: asked out of it, asked of the Dock again, placed, no Space left behind",
+              own != 0 && first == .shown(textEdit.id, placed: true) && e.hosts[textEdit.id]?.direct != nil && w.tiles[own] == nil &&
+              w.calls.filter { $0 == "fullScreen false \(n)" }.count == 1 && !w.calls.contains("fullScreen true \(n)") &&
+              w.calls.filter { $0.hasPrefix("dockTile ") }.count == 2 && took < 6 &&
+              w.current == FakeHostWorld.marginSpace && w.tiles[FakeHostWorld.marginSpace]?.count == 2 && !w.frozen,
+              "\(String(describing: first)) \(took) s \(w.calls.suffix(16))")
         hostRun { await e.quitAll() }
         check("… and given back at the quit", clean(w) && w.apps.isEmpty, "\(w.calls.suffix(12))")
     }
@@ -5231,6 +5555,16 @@ func hostTests() {
               DisplaySpaces.selectionDisplay([here], from: 100, to: 9, launchDesktop: 7) == nil &&
               DisplaySpaces.selectionDisplay([away], from: 100, to: 9, launchDesktop: 9) == nil &&
               DisplaySpaces.selectionDisplay([here, away], from: 100, to: 9, launchDesktop: 9) == nil)
+        let apart = row("two", 300, [["id64": 7, "type": 0], ["id64": 300, "type": 4]])
+        check("a Desktop is drawn beneath only a current full-screen Space of its own display",
+              DisplaySpaces.beneathDisplay([apart, here], desktop: 9, shell: 100) == "one" &&
+              DisplaySpaces.beneathDisplay([away], desktop: 9, shell: 100) == nil &&
+              DisplaySpaces.beneathDisplay([apart, here], desktop: 7, shell: 100) == nil &&
+              DisplaySpaces.beneathDisplay([valid], desktop: 200, shell: 100) == nil)
+        let three = row("one", 100, [desk, second, first])
+        check("a swipe's steps: counted from the display's current Space, left below 0, never across displays",
+              DisplaySpaces.steps([apart, three], from: 100, to: 9) == -2 && DisplaySpaces.steps([here], from: 100, to: 9) == 1 &&
+              DisplaySpaces.steps([away], from: 100, to: 9) == nil && DisplaySpaces.steps([apart, here], from: 100, to: 7) == nil)
 
         let expected = HostApp(pid: 42, bundleId: "test.margin.guest", launchedAt: 42)
         func launchCheck(_ first: HostApp?, _ second: HostApp?, reads: Int, matches: Bool) -> Bool {
@@ -8040,13 +8374,17 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: () 
               && w.calls.contains(frameCall(n, want, moved: true)), "\(String(describing: w.bounds(window: n))) \(w.calls)")
         check("window mode: only a visible hosted app owns title controls", e.windowedAppPID(n) == p && e.windowedAppPID(n + 1) == nil)
         let buttons = [8, 28, 48].map { CGRect(x: $0, y: 8, width: 14, height: 14) }
-        check("window mode: cover the standard controls only", MarginWindowController.titleButtonArea(buttons + [want]) == CGRect(x: 4, y: 5, width: 62, height: 20)
+        check("window mode: cover the standard controls only", MarginWindowController.titleButtonArea(MarginWindowController.titleButtons(buttons + [want])) == CGRect(x: 4, y: 5, width: 62, height: 20)
               && MarginWindowController.titleButtonArea([want]) == nil && MarginWindowController.titleButtonArea([]) == nil)
         let moved = want.offsetBy(dx: -150, dy: 90)
         w.wins[n]?.frame = moved
         e.windowDragged(pid: p, window: n)
         for _ in 0..<3 { e.poll(); hostRun { await w.sleep(0.3) } }
-        check("window mode: leave Calculator where the user dragged it within the page", w.bounds(window: n) == moved)
+        check("window mode: a window dragged out of its place goes back there as the drag ends", w.bounds(window: n) == want, "\(String(describing: w.bounds(window: n)))")
+        w.wins[n]?.frame = moved
+        e.windowDragged(pid: p, window: n, ended: true)
+        hostRun { await w.sleep(0.1) }
+        check("window mode: one whose drag the press tap ended is back at once", w.bounds(window: n) == want, "\(String(describing: w.bounds(window: n)))")
         w.axCurrentOnly = true
         hostRun { await e.close(calculator.id) }
         check("window mode: Calculator closed: back at its own place, then quit; its saved frame as it was", w.frameAtQuit["com.apple.calculator"] == CGRect(x: 400, y: 300, width: 230, height: 408)
@@ -8093,27 +8431,53 @@ func windowModeTests(world: () -> (FakeHostWorld, HostEngine, URL), grouped: () 
         let want = CGRect(x: 775, y: 304, width: 230, height: 408)
         // Its app makes it bigger after it's shown, its top left kept (VoiceOver Utility, the real Mac 2026-12-06: 819×540
         // → 857×553 a moment after its show, cut by Margin's window until the next switch to it): Margin's window told
-        // again at the poll's look (its hole read again), centred again by the reconciler and told again then.
-        let grown = CGRect(x: want.minX, y: want.minY, width: 260, height: 420)
-        w.wins[n]?.frame = grown
+        // again at the poll's look, then at each of its steps (its hole with it); left where it is, as it still fits.
         let toldBefore = h.above.count
+        w.calls = []
+        w.wins[n]?.frame = CGRect(x: want.minX, y: want.minY, width: 236, height: 408)
         e.poll()
         check("window mode: its app sized its window after its show: Margin's window told again at the next poll (its hole read again)",
               h.above.count == toldBefore + 1 && h.above.last == .some(n), "\(h.above)")
-        hostRun { await w.sleep(0.3) }
-        e.poll()
-        hostRun { await w.sleep(0.3) }
-        let centred = HostLayout.inside(page, grown.size)
-        check("window mode: its app sized its window after its show: centred again at its new size, Margin's window told again after (its hole where it is now)",
-              w.bounds(window: n) == centred && w.calls.contains(frameCall(n, centred, moved: true)) && h.above.count >= toldBefore + 2 && h.above.last == .some(n),
-              "\(String(describing: w.bounds(window: n))) \(h.above) \(w.calls)")
-        let told = h.above.count
-        e.poll()
-        hostRun { await w.sleep(0.3) }
-        e.poll()
-        check("window mode: where it is now and told so: nothing told again, nothing placed again", h.above.count == told && w.bounds(window: n) == centred, "\(h.above)")
-        // Its floor in a split's pane (docs/PEEK-SPLIT.md §4c): a fixed size's own, as it is now (it grew: the new size).
-        check("window mode: a fixed-size window's floor in a pane: its size now", e.floor(of: calculator.id) == CGSize(width: 260, height: 420), "\(String(describing: e.floor(of: calculator.id)))")
+        for step in 1...4 {
+            w.wins[n]?.frame = CGRect(x: want.minX, y: want.minY, width: 236 + CGFloat(step) * 40, height: 408)
+            hostRun { await w.sleep(0.02) }
+        }
+        check("window mode: its app still at it: told at each step, between the polls", h.above.count == toldBefore + 5 && e.sizesItself(n) && !e.sizesItself(n + 1), "\(h.above.count - toldBefore)")
+        for _ in 0..<3 {
+            hostRun { await w.sleep(0.4) }
+            e.poll()
+        }
+        let grown = CGRect(x: want.minX, y: want.minY, width: 396, height: 408)
+        check("window mode: its app sized its window after its show: left where it is, nothing asked of it, told once more as it comes to rest and never again",
+              w.bounds(window: n) == grown && !w.calls.contains { $0.hasPrefix("frame \(n) ") } && h.above.count == toldBefore + 6 && !e.sizesItself(n), "\(String(describing: w.bounds(window: n))) \(h.above.count - toldBefore) \(w.calls)")
+        check("window mode: a fixed-size window's floor in a pane: its size now", e.floor(of: calculator.id) == grown.size, "\(String(describing: e.floor(of: calculator.id)))")
+        // Pressed: followed from the first step it takes, before any look or word of its app's; one that does nothing, nothing.
+        let quiet = h.above.count
+        e.windowPressed(n)
+        hostRun { await w.sleep(1) }
+        let still = h.above.count
+        e.windowPressed(n)
+        hostRun { await w.sleep(0.05) }
+        w.wins[n]?.frame?.size.width = 356
+        hostRun { await w.sleep(0.02) }
+        let first = h.above.count, at = e.sizesItself(n)
+        w.wins[n]?.frame?.size.width = 396
+        hostRun { await w.sleep(0.02) }
+        let second = h.above.count
+        hostRun { await w.sleep(1) }
+        check("window mode: pressed, its app sizing its window: Margin's window told at its first step and each after; nothing for a press that sizes nothing",
+              still == quiet && first == quiet + 1 && at && second == quiet + 2 && h.above.count == quiet + 3 && !e.sizesItself(n), "\(still - quiet) \(first - quiet) \(at) \(second - quiet) \(h.above.count - quiet)")
+        // Another page area: centred in it, at the size it is.
+        let page2 = CGRect(x: 320, y: 41, width: 1184, height: 933)
+        _ = hostRun { await e.pageRectChanged(windowed(page2)) }
+        check("window mode: its page area changed: centred in it at its new size", w.bounds(window: n) == HostLayout.inside(page2, grown.size), "\(String(describing: w.bounds(window: n)))")
+        // Grown past its page area: put back in it.
+        w.wins[n]?.frame = CGRect(x: page2.maxX - 500, y: page2.minY + 200, width: 700, height: 420)
+        for _ in 0..<3 {
+            e.poll()
+            hostRun { await w.sleep(0.4) }
+        }
+        check("window mode: its app sized its window past the page area: centred again", w.bounds(window: n) == HostLayout.inside(page2, CGSize(width: 700, height: 420)), "\(String(describing: w.bounds(window: n)))")
         hostRun { await e.quitAll() }
     }
     // A window that keeps its own aspect ratio (FaceTime, the real Mac 2026-12-07 01:14:43): asked for its page area it

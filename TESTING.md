@@ -4,37 +4,46 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 
 ## Windowed apps on macOS (2026-12-21)
 
-- [ ] With Screen Recording off, right-click the space around Calculator or the cover over its title buttons.
-  Choose **Match Background and Toolbar…**, then click a flat part of the toolbar in the system colour picker.
-  Confirm the surround, transparent corners and button cover take that colour. Set a separate background,
-  then cancel a toolbar pick with Escape. Both saved colours should survive reopening. Switch appearance,
-  pick a different colour, then switch back. **Reset Window Colors** should affect only this app and appearance.
-  Right-click inside the app to check its own menu still works.
+- [ ] Open Calculator, then Phone, in Light and Dark, with Screen Recording off: the page around the app and the place of
+  its three buttons have the app's own colours, with no border and no click asked. Scroll Phone's list for a while, then
+  leave the pointer still over it: the colours and the button cover never go away, nothing smears into the strip below,
+  and what slides under the buttons is seen around them. A right-click round the app opens no menu. Switch the system's
+  appearance with each shown.
+- [ ] Open and close Calculator's history (its sidebar button) several times, quickly too, in Light and Dark: the page stays
+  one colour, no key is cut off as it opens, nothing of the Desktop shows past its edge. Then click Margin's Dock icon
+  and do it again: the same, and Calculator takes digits with no click first.
+- [ ] Drag Calculator by its title bar and by an empty spot: it stays put. Its buttons and keys work as you do.
+- [ ] Split HostsMachine with Calculator, both ways round. HostsMachine fills its half. Click, type and scroll in each,
+  back and forth: the screen never slides to the Desktop. Drag the divider, then collapse to each.
 - [ ] Split Calculator with Phone, then with a web item opened by Margin. Try both orders, including adding
   Calculator to a live browser pane. Click and type in each pane, resize, replace a pane, collapse to the
-  secondary item and restore the split. Check the chosen colours stay with each app, the divider is clear
+  secondary item and restore the split. Check each app's colours stay in its own pane, the divider is clear
   and there is no second instance of the app. Try a four-pane layout and repeat after switching away.
 - [ ] With a sheet open on a test document, try adding a utility. Confirm the sheet is preserved. If the new
   pane cannot be presented, the original document should stay usable. Check that leaving the split and
-  quitting release the extra panel and restore the original Space.
+  quitting take Margin's backing off the Desktop and restore the original Space.
 - [ ] Leave Screen Recording off and use Margin's usual Accessibility access. With Calculator quit, open it
   from Margin in a single page. Check the sidebar stays usable, the live window is centred and typing digits
   works. Switch to a web item and back twice. The result should persist. Repeat with Phone when it is safe
   to quit it, without placing a call.
 - [ ] In Light and Dark appearance, look at the page around the app, the corners and the area over the window
-  buttons. Verify the covered buttons don't accept clicks and the rest of the title bar still drags. Move
-  the app and change its size or mode. Check for stale masks, unintended click targets and other windows
+  buttons. Verify the covered buttons don't accept clicks. Change the app's size or mode. Check for stale masks, unintended click targets and other windows
   showing through. A custom toolbar may have a different tint.
-- [ ] Enter digits in Calculator, then swipe to Margin's full-screen Space. Confirm the selected row stays
-  selected, the page is painted during the swipe and the sidebar works on arrival. Pause there and check
-  for a second Space switch, stray title controls or an unexpected New Tab. Click **Resume Calculator**.
-  The same digits should be visible and the keypad should work. Repeat three times and after 30 seconds on
-  a third Space. Check the first open from a hosted full-screen app as well as a second open. A successful
-  resume must stay on the guest Desktop. Check both panels there, the same Calculator window number,
-  the keypad receiving clicks and the sidebar still responding. Watch for a return to **Try Again**.
-- [ ] Repeat with a web item and Calculator in a split. **Resume Split View** should bring back both original
-  windows, their sizes and the focused pane. Swipe back again, choose a different row instead of resuming,
-  then close the split and quit. Check for a leftover panel, stranded window or unexpected Space switch.
+- [ ] `npm run test:screen -- --part windowed-apps` and `-- --real-apps --part real-apps-windowed` (nobody at the Mac).
+- [ ] Open Calculator from a hosted full-screen app and from an empty page. No slide between Spaces, no Dock or
+  menu bar over Margin, no black or blank page. No border or shadow round the app, in Light and Dark. Its own window
+  edges still resize it where it can be resized. Close its row, then open it again.
+- [ ] Enter digits in Calculator, then swipe to the Desktop and back, and once through Mission Control. On return
+  Calculator is in the page again with the same digits, its keypad works and its row is still selected. Repeat
+  three times, and after 30 seconds on a third Space.
+- [ ] With two full-screen apps parked, switch between them and Calculator in every order. Neither may show over
+  Calculator, and each comes back at the page's size with no jump. Quit Margin from Calculator: both return.
+- [ ] With Calculator shown, press ⌘Tab to an app on the Desktop, then come back. Repeat after switching from
+  Calculator to a full-screen app. The app is in front on its Desktop at once, nothing of Margin's over it, and Margin
+  comes back with Calculator in its page. `npm run test:screen -- --part windowed-apps` runs this with test apps.
+- [ ] Repeat the swipe with a web item and Calculator in a split. Both original windows, their sizes and the focused
+  pane come back. Then choose a different row, close the split and quit. Check for a leftover backing on the Desktop,
+  a stranded window or an unexpected Space switch.
 - [ ] With HostsMachine running and its last window closed, open it from Margin. If the Dock switches to its
   Desktop, confirm Margin keeps the transition covered and the document opens in the selected row. Check
   that the app remains running when the row closes. Repeat with an existing full-screen document and with

@@ -37,6 +37,7 @@ final class Runner {
     if let wantFront { sh("/usr/bin/defaults", ["write", marginId, "MarginFront", wantFront]) } else { sh("/usr/bin/defaults", ["delete", marginId, "MarginFront"]) }
     if members { sh("/usr/bin/defaults", ["write", marginId, "MarginTiles", "-bool", "NO"]) } else { sh("/usr/bin/defaults", ["delete", marginId, "MarginTiles"]) }
     gate("opening Margin")
+    let idle = userIdle(), opening = Date()
     sh("/usr/bin/open", [built])
     // (The one just opened: the build's, not one that ran before.)
     func opened() -> NSRunningApplication? { allMargins().filter { !runningBefore.contains($0.processIdentifier) && $0.bundleURL?.standardizedFileURL.path == URL(fileURLWithPath: built).standardizedFileURL.path }.max { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) } }
@@ -44,7 +45,8 @@ final class Runner {
     self.m = m
     let cameFront = bringMarginFront(m, built)
     log("Margin in front: \(cameFront); it said it brought itself forward \(said("brought forward").count) time(s)")
-    guard NSWorkspace.shared.frontmostApplication?.processIdentifier == m.processIdentifier else { restore("Margin couldn't be brought to the front (the suite, not Margin)"); exit(8) }
+    // (Read for up to 3 s: a leftover full-screen Space Margin leaves by the Dock's own change at launch takes the front for a moment.)
+    guard spin(3, { NSWorkspace.shared.frontmostApplication?.processIdentifier == m.processIdentifier }) else { restore("Margin couldn't be brought to the front (the suite, not Margin)"); exit(8) }
     var f = front()
     let from = Date()
     spin(40) { f = front(); return word(f, "full screen") == "true" }
@@ -52,6 +54,8 @@ final class Runner {
          "full screen \(word(f, "full screen") ?? "?") after \(String(format: "%.1f", Date().timeIntervalSince(from))) s; Margin waited \(said("full screen not asked yet").count) time(s) before asking, was refused \(said("macOS didn't take it to full screen").count) time(s), asked again \(said("asked again (").count) time(s); in front \(cameFront)")
     // The launch and several log reads above take seconds. If the person
     // switched away meanwhile, stop before touching their newly active Space.
+    // (Margin leaves a leftover Space with a swipe of its own as it opens.)
+    marginPosted(since: opening, idle: idle)
     gate("checking Margin's full-screen window")
     f = front()
     gate("reading Margin's window on screen")

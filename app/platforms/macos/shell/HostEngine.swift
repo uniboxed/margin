@@ -103,6 +103,7 @@ final class HostEngine {
         // the ask, and after a show, the poll undoes a switch to a Space that wasn't listed before the ask, and acts
         // on a shown window that isn't on screen at its first read.
         var lateWatch = HostCore.wait("lateWatch", 3.0)
+        var spaceStillWait = 1.5 // Margin's Space sliding in: over by then
         var memberWait = 0.6 // a window's change macOS makes (laid out, moved, gone): there by then
         var memberEvery = 0.005 // ...read this often (a switch is a move each way: well under 100 ms in all)
         // The visible hosts' order looked at after they're fronted, until the focused one is in front, for this long
@@ -208,6 +209,10 @@ final class HostEngine {
         var personWindowWait = HostCore.wait("personWindowWait", 2.0) // an app the person opened: its window (it has one already, or none)
         var lookWait = 2.0 // a window brought into Margin's Space to be read: Accessibility lists it (by its number)
         var lookEvery = 0.05
+        // (A window its app is sizing: followed until its bounds have held still so long, at most so long.)
+        var sizeStill = 0.3
+        var sizePressed = 0.8 // (a click and the moment its app takes)
+        var sizeFollow = 5.0
         var serverAfter = HostCore.wait("serverAfter", 3.0) // an app Margin started whose window Accessibility doesn't list by then: the window server's
         var unhideWait = HostCore.wait("unhideWait", 0.5) // a hidden app unhidden: no longer hidden by then
         // Accessibility refusing a full-screen ask or a frame while its app is still launching (kAXErrorCannotComplete:
@@ -315,7 +320,8 @@ final class HostEngine {
         var away = false // Margin took it out of its Space: put back when it's given back
         var frameChanged = false // Margin set its frame (window mode) and hasn't put it back yet
         var windowMin: CGSize? // window mode, resizable: its own minimum as learnt from a placing (margin-core's `learn_window_min`)
-        var draggedIn: CGRect? // A placement the user chose, valid for this pane only.
+        var draggedIn: CGRect? // the page or pane its window is being dragged in (put back as the drag ends)
+        var restsAt: (origin: CGPoint, area: CGRect)? // where its window was last seen in its place, and the page area then (`inPlace`)
         var direct: DirectTile? {
             didSet {
                 if (direct != nil) != (oldValue != nil) { model.setFlag(handle, .tiled, direct != nil) }
@@ -481,7 +487,9 @@ final class HostEngine {
     private(set) var shown: HostID? {
         get { shownID }
         set {
-            if let page = desktopPage, let id = newValue, !page.members.contains(where: { $0.id == id }), !applyingLayout {
+            // (A tile beside a windowed app focused: the split's windowed panes are still shown.)
+            if let page = desktopPage, let id = newValue, !page.members.contains(where: { $0.id == id }), !applyingLayout,
+               !(isVisible(id) && page.members.contains { isVisible($0.id) }) {
                 endDesktopPage()
             }
             shownID = newValue
@@ -2149,7 +2157,7 @@ final class HostEngine {
                 }
             }
             if let p = desktopPage, desktopOfPage(host) == p.desktop, spaces == [p.desktop], marginHere {
-                if sys.currentSpace(onDisplayOf: p.space) == p.space { returnedToShell(p) }
+                keepDesktopBeneath(p, host)
                 continue
             }
             if core.pollPlace(host.handle, place(spaces), marginHere: marginHere) {
@@ -3063,13 +3071,15 @@ final class HostEngine {
         s.marginCurrent = marginWindow == 0 || (sys.spaces(window: marginWindow)?.contains(marginSpace) != false && sys.currentSpace(onDisplayOf: marginSpace) == marginSpace)
         s.offScreenReads = host.offScreenReads
         s.strayReads = host.strays
-        if host.mode == .window, host.phase == .shown { s.atPage = atPageArea(host) }
+        if host.mode == .window, host.phase == .shown { s.atPage = inPlace(host) }
         s.dragging = liveOn
         guard let app = observer.model.apps[host.pid] else { return s }
         let mine = app.windows[host.window]
         s.place = mine?.place ?? .unread
         if let desktop = desktopOfPage(host), sys.spaces(window: host.window) == [desktop] {
-            s.marginCurrent = sys.currentSpace(onDisplayOf: desktop) == desktop
+            // (Its Desktop not drawn beneath Margin's Space just now, after a Space change of macOS's own: as with
+            // Margin's Space not the current one, nothing to put right from here. `keepDesktopBeneath` shows it again.)
+            s.marginCurrent = sys.currentSpace(onDisplayOf: desktop) == marginSpace && sys.windowOnScreen(host.window)?.onScreen == true
             s.place = .margin
         }
         s.onScreen = mine?.onScreen
@@ -3674,6 +3684,8 @@ final class HostEngine {
               sys.spaces(window: marginWindow)?.contains(marginSpace) != false,
               let current = sys.currentSpace(onDisplayOf: marginSpace), current == marginSpace || sys.spaceExists(current) == false,
               !sys.screenAway(), sys.isHidden(pid: ownPid) != true, sys.isHidden(pid: host.pid) != true, let list else { return nil }
+        // (A windowed app's document missing with Margin's window there: its Desktop isn't drawn, `keepDesktopBeneath`'s.)
+        if current == marginSpace, desktopOfPage(host) != nil, list.contains(where: { $0.number == marginWindow }) { return nil }
         return (list.contains { $0.number == marginWindow }, list.contains { $0.number == host.window })
     }
 
@@ -3853,8 +3865,20 @@ final class HostEngine {
     // over it, or past the display's edge), so its pane is never laid out below it. A fixed size: its size now; a
     // resizable one: its own minimum as learnt. Nil: none (another mode's window is cut at its pane, §4b).
     func floor(of id: HostID) -> CGSize? {
-        guard let h = hosts[id], h.mode == .window, let b = sys.bounds(window: h.window) else { return nil }
-        return HostLayout.windowFloor(resizable: h.resizable, size: b.size, learnt: h.windowMin)
+        guard let h = hosts[id] else { return nil }
+        // (A tile beside a windowed app: what its window has past its pane would lie over that app, on the Desktop beneath,
+        // never under it: HostsMachine's 1020 pt beside Calculator, 2026-12-22. So its pane is never less than it.)
+        if h.direct != nil { return desktopPage != nil && isVisible(id) && visibleHosts.count > 1 ? minimum(h) : nil }
+        guard h.mode == .window, let b = sys.bounds(window: h.window) else { return nil }
+        guard var size = HostLayout.windowFloor(resizable: h.resizable, size: b.size, learnt: h.windowMin) else { return nil }
+        // (The two don't both fit side by side (Calculator's history opened beside HostsMachine): the tile keeps its own, as
+        // it would lie over the other; the windowed app has what's left, cut past the display's edge.)
+        if desktopOfPage(h) != nil, visibleHosts.count == 2, let tile = visibleHosts.first(where: { $0 !== h && $0.direct != nil }),
+           let mine = h.rect, let its = tile.rect, abs(mine.minY - its.minY) < 1, let least = minimum(tile) {
+            let room = mine.width + its.width - least.width
+            if size.width > room, room >= 160 { size.width = room.rounded(.down) }
+        }
+        return size
     }
 
     // The visible host whose window (else whose rect) is under a point (top left), the frontmost first: a press's.
@@ -3918,7 +3942,10 @@ final class HostEngine {
     // window-mode host's window had noted (`lookAtShownBounds`).
     private func tellHosted(_ number: Int?) {
         var seen: [Int: CGRect] = [:]
-        for h in watchedForBounds { if let b = sys.bounds(window: h.window) { seen[h.window] = b } }
+        for h in watchedForBounds {
+            if let b = sys.bounds(window: h.window) { seen[h.window] = b }
+            noteRest(h)
+        }
         boundsSaid = seen
         hostedWindow?(number)
     }
@@ -3927,32 +3954,46 @@ final class HostEngine {
     // Utility, the real Mac 2026-12-06: placed at 819×540, it made itself 857×553 a moment after, its top left kept; the
     // reconciler centred it again, but its hole stayed the old one, the window cut by Margin's window until the next
     // switch to it) or by anything else: Margin's window told again, its holes read again; in a split its pane's floor
-    // asked again with it (`announceHosted`'s `sayMinimum`: its page lays its pane out at the window's new size). The
-    // reconciler centres it (`frameWindow`). Not in a drag's frames, nor mid-way through a layout.
+    // asked again with it (`announceHosted`'s `sayMinimum`: its page lays its pane out at the window's new size). One
+    // alone that still fits the page area is left where it sized itself (`inPlace`), else the reconciler centres it
+    // (`frameWindow`). Not in a drag's frames, nor mid-way through a layout.
     private var boundsSaid: [Int: CGRect] = [:]
     private var watchedForBounds: [Host] {
         let visible = visibleHosts
         return (visible.isEmpty ? shown.flatMap { hosts[$0] }.map { [$0] } ?? [] : visible).filter { $0.mode == .window && $0.phase == .shown }
-    }
-    func windowedAppBundle(_ number: Int) -> String? {
-        guard let host = watchedForBounds.first(where: { $0.window == number }), case .app(let bundle) = host.target else { return nil }
-        return bundle
     }
     func windowedAppPID(_ number: Int) -> pid_t? {
         guard let host = watchedForBounds.first(where: { $0.window == number }), case .app = host.target else { return nil }
         return host.pid
     }
 
-    func windowDragged(pid: pid_t, window: Int) {
-        guard !liveOn, !applyingLayout, !busy, let host = watchedForBounds.first(where: { $0.window == window && $0.pid == pid }),
-              case .app = host.target else { return }
+    // The window shown is being sized by its own app (`followSize`).
+    func sizesItself(_ number: Int) -> Bool { sizingItself.flatMap { hosts[$0]?.window } == number }
+
+    func windowDragged(pid: pid_t, window: Int, ended: Bool = false) {
+        guard !liveOn, !applyingLayout, let host = watchedForBounds.first(where: { $0.window == window && $0.pid == pid }),
+              case .app = host.target, host.draggedIn == nil else { return }
         host.draggedIn = windowArea(host)
-        lookAtShownBounds()
+        // (A window shown in Margin stays where Margin put it (Tirth, 2026-12-22): back there as soon as the drag is over,
+        // at once when the press tap ended it at its first step.)
+        let id = host.id
+        Task {
+            let until = sys.now() + 30
+            while !ended, PointerWatch.buttonsDown, sys.now() < until { await sys.sleep(options.lookEvery) }
+            await serial {
+                guard let host = self.hosts[id], host.window == window else { return }
+                host.draggedIn = nil
+                guard host.phase == .shown, host.mode == .window, !self.quitting, !self.atPageArea(host) else { return }
+                host.placedPage = nil
+                _ = await self.placeWindow(host)
+                self.lookAtShownBounds()
+            }
+        }
     }
 
     private func keepPlacement(_ host: Host, frame: CGRect, page: CGRect) -> Bool {
         guard let area = host.draggedIn, HostLayout.near(area, page, within: options.tolerance) else { return false }
-        return PointerWatch.buttonsDown || page.insetBy(dx: -options.tolerance, dy: -options.tolerance).contains(frame)
+        return PointerWatch.buttonsDown // (under way: never pulled at while it's held)
     }
 
     private func lookAtShownBounds() {
@@ -3964,11 +4005,60 @@ final class HostEngine {
             let said = boundsSaid[h.window]
             if let said, HostLayout.near(now, said, within: options.tolerance) { continue }
             changed.append("\(h.id): its window \(said.map(r) ?? "unread") → \(r(now))")
+            if let said, said.size != now.size { followSize(h) }
         }
         guard !changed.isEmpty else { return }
         Diagnostics.note("host: \(changed.joined(separator: "; ")) since Margin's window read it: told again")
         hostedSaid = nil
         announceHosted()
+    }
+
+    // An app sizing its own window does it at the screen's rate (Calculator's history: 230 pt wide to 450 in 0.25 s): its
+    // hole with it, in the same frame, until it's been still for a moment. By the looks alone, 0.1 s and more apart, its
+    // keys were cut off as it grew (Tirth, 2026-12-22). One shown alone only: in a split its pane is laid out again for
+    // its new size.
+    private var sizingItself: HostID?
+    private var sizedAt = 0.0
+    private func followSize(_ host: Host) {
+        guard visibleHosts.count < 2 else { return }
+        let id = host.id, window = host.window, began = sys.now()
+        sizedAt = began
+        guard sizingItself == nil else { return }
+        sizingItself = id
+        Task {
+            var steps = 0, seen = boundsSaid[window]
+            while true {
+                let left = min(options.sizeStill - (sys.now() - sizedAt), options.sizeFollow - (sys.now() - began))
+                guard left > 0, let now = await sys.changed(window: window, from: seen, within: left) else { break }
+                guard !quitting, let h = hosts[id], h.window == window, h.phase == .shown, shownWindow == window, visibleHosts.count < 2 else { break }
+                seen = now
+                guard !liveOn, !applyingLayout, hostedSaid == window else { continue }
+                sizedAt = sys.now()
+                steps += 1
+                tellHosted(window)
+            }
+            sizingItself = nil
+            if !quitting, hostedSaid == window { tellHosted(window) } // (at rest: `sizesItself` no more)
+            if steps > 0, let b = sys.bounds(window: window) {
+                Diagnostics.note("host: \(id): its window sized itself, its hole with it in \(steps) more steps over \(Int((sizedAt - began) * 1000)) ms: \(Int(b.width))×\(Int(b.height))")
+            }
+        }
+    }
+
+    // A windowed app pressed (the press tap): what it presses can size its window, and its app's own word of that comes up
+    // to 0.1 s after its first step. Watched for a moment, so its hole is with it from the first.
+    private var pressedWatch = false
+    func windowPressed(_ window: Int) {
+        guard !pressedWatch, sizingItself == nil, visibleHosts.count < 2, !liveOn, !applyingLayout, hostedSaid == window,
+              watchedForBounds.contains(where: { $0.window == window }), let said = boundsSaid[window] else { return }
+        pressedWatch = true
+        Task {
+            defer { pressedWatch = false }
+            guard let now = await sys.changed(window: window, from: said, within: options.sizePressed), now.size != said.size, !quitting, sizingItself == nil,
+                  !liveOn, !applyingLayout, hostedSaid == window, let host = watchedForBounds.first(where: { $0.window == window }) else { return }
+            followSize(host)
+            if sizingItself == host.id { tellHosted(window) }
+        }
     }
 
     // Every visible host's window, back to front, while more than one is visible (Margin's window's holes), and once
@@ -5466,20 +5556,44 @@ final class HostEngine {
     }
 
     private func showProcess(_ pid: pid_t, restoring window: Int? = nil) async -> Bool {
-        guard let entry = assignments[pid], entry.hidden else { return true }
-        guard entry.launch.identifies(sys.app(pid: pid)) else { return false }
-        if await !sys.setHidden(false, for: entry.launch), entry.launch.identifies(sys.app(pid: pid)) {
-            _ = sys.unhide(pid: pid)
-        }
+        await bringBack(pid, restoring: window).shown
+    }
+
+    // `showProcess`, with how many times it was asked. An ask can come to nothing though it was taken: Calculator, asked
+    // half a millisecond after its Desktop became the current Space, stayed hidden and its show failed (once in 50 on the
+    // real Mac, 2026-12-22: decisions/2026-12-22-parked-tiles-aside-first.md). So it's asked again every `parkWait / 4`
+    // while its window isn't listed, all in the `parkWait` one ask had (an app already back does nothing with it);
+    // the last also through its running application, which doesn't activate it.
+    private func bringBack(_ pid: pid_t, restoring window: Int? = nil) async -> (shown: Bool, asks: Int) {
+        guard let entry = assignments[pid], entry.hidden else { return (true, 0) }
         // Accessory apps can report isHidden == false throughout a successful
         // AX hide. Wait for the window server to list a guest again instead.
         let numbers = window.map { [$0] } ?? hosts.values.filter { $0.pid == pid }.map(\.window)
-        guard await wait(options.parkWait, every: options.memberEvery, {
-            if numbers.isEmpty { return self.sys.isHidden(pid: pid) == false }
-            return numbers.contains { self.sys.windowOwner($0) == pid && self.sys.bounds(window: $0) != nil }
-        }), entry.launch.identifies(sys.app(pid: pid)) else { return false }
-        assignments[pid]?.hidden = false
-        return true
+        func same() -> Bool { entry.launch.identifies(sys.app(pid: pid)) }
+        func listed() -> Bool {
+            if numbers.isEmpty { return sys.isHidden(pid: pid) == false }
+            return numbers.contains { sys.windowOwner($0) == pid && sys.bounds(window: $0) != nil }
+        }
+        let step = options.parkWait / 4
+        var asks = 0, until: Double?
+        repeat {
+            guard same() else { return (false, asks) }
+            asks += 1
+            let taken = await sys.setHidden(false, for: entry.launch)
+            guard same() else { return (false, asks) }
+            let end = until ?? sys.now() + options.parkWait
+            until = end
+            let left = max(0, end - sys.now())
+            if !taken || left <= step { _ = sys.unhide(pid: pid) }
+            if await wait(min(step, left), every: options.memberEvery, listed) {
+                guard same() else { return (false, asks) }
+                if asks > 1 { Diagnostics.note("host: pid \(pid) out of hiding at ask \(asks)") }
+                assignments[pid]?.hidden = false
+                return (true, asks)
+            }
+            Diagnostics.note("host: pid \(pid) still hidden after ask \(asks) (\(taken ? "taken" : "refused"), says hidden \(sys.isHidden(pid: pid).map { "\($0)" } ?? "unread"))")
+        } while until.map { sys.now() < $0 } ?? true
+        return (false, asks)
     }
 
     // A window-mode window in a full-screen Space of its own, out of it (to its Desktop, or Margin's Space): nil when it's
@@ -5660,6 +5774,14 @@ final class HostEngine {
 
     // A split's pane taken into the group as a tile (`options.paneTiles`): only with the group, only in a pane's role.
     private func paneTile(_ host: Host) -> Bool { options.paneTiles && groupOperations != nil && host.role == .pane }
+    // A split's first app opened within it, another pane still shown (it quit, its row picked again: HostsMachine beside
+    // Calculator came back in window mode, the real Mac 2026-12-22): taken in at its pane, as the others are. (With none shown
+    // it's opened alone first, `applyLayout`; Safari's always.)
+    private func freshMain(_ host: Host) -> Bool {
+        guard case .app = host.target else { return false }
+        return options.paneTiles && groupOperations != nil && applyingLayout && host.role == .main && host.rect != nil &&
+            host.launchedByMargin && !host.taken && !host.everShown
+    }
 
     // The split's own page while `host` is laid out at its pane (a pane's rect, main's in a split: `rect`), for its tile's
     // layout (`FullScreenGroup.Plan`'s `split`): `page` the page area this layout is for (a drag's frame, else Margin's).
@@ -6731,19 +6853,28 @@ final class HostEngine {
     // Space destroyed under the Dock sends it to the Desktop while the window server makes Margin's current: the Dock then
     // believes its Desktop current and shows itself over Margin's Space until the person's next switch (Cursor, the real
     // Mac 2026-12-18 10:29:42: the Dock up over the page for every app after it).
+    // (Or in a full-screen Space of its own by then: a launch that activates itself has the Dock slide to its Desktop, and a
+    // tile moved during that slide is put in one as it ends (HostsMachine, the real Mac 2026-12-22 10:07:39). It never left
+    // that by itself: its open failed 12 s later, the window left there.)
     private func leaveDocked(_ host: Host, from source: UInt64, margin s: UInt64) async {
         _ = await wait(options.tileMoveWait, every: options.memberEvery) { self.sys.tiles(of: source)?.count ?? 0 <= 1 }
-        guard ownsWindow(host), sys.spaces(window: host.window) == [source], sys.tiles(of: source)?.count == 1,
-              let tile = sys.tiles(of: source)?.first, sys.tileWindow(tile) == host.window else { return }
-        if sys.currentSpace(onDisplayOf: s) == source {
-            let sent = sys.makeCurrent(s, hiding: source) || sys.setCurrentSpace(s, from: source, launchDesktop: nil)
+        func inFullScreen() -> UInt64? {
+            guard ownsWindow(host), let places = sys.spaces(window: host.window), places.count == 1, let own = places.first, own != s,
+                  own == source || sys.spaceType(own) == ManagedSpace.fullScreenType else { return nil }
+            return own
+        }
+        func alone(_ own: UInt64) -> Bool { sys.tiles(of: own).map { $0.count == 1 && self.sys.tileWindow($0[0]) == host.window } ?? false }
+        if let own = inFullScreen(), own != source { _ = await wait(options.memberWait, every: options.memberEvery) { inFullScreen() != own || alone(own) } }
+        guard let own = inFullScreen(), alone(own) else { return }
+        if sys.currentSpace(onDisplayOf: s) == own {
+            let sent = sys.makeCurrent(s, hiding: own) || sys.setCurrentSpace(s, from: own, launchDesktop: nil)
             let back = sent ? await wait(options.tileMoveWait, every: options.memberEvery) { self.sys.currentSpace(onDisplayOf: s) == s } : false
-            Diagnostics.note("host: \(host.id): the Dock's Space \(source) current as its admission failed: Margin's Space made current first\(back ? "" : " (not seen)")")
+            Diagnostics.note("host: \(host.id): the Dock's Space \(own) current as its admission failed: Margin's Space made current first\(back ? "" : " (not seen)")")
         }
         let out = await setFullScreen(host, false)
-        let left = await wait(options.fullScreenWait, every: options.memberEvery) { self.sys.spaceExists(source) == false }
+        let left = await wait(options.fullScreenWait, every: options.memberEvery) { self.sys.spaceExists(own) == false }
         host.directHome = nil
-        Diagnostics.note("host: \(host.id): its window asked out of the Dock's Space \(source) after the failed admission\(out ? "" : " (Accessibility didn't take it)")\(left ? ", the Space gone" : ", the Space still there")")
+        Diagnostics.note("host: \(host.id): its window asked out of the Dock's Space \(own)\(own == source ? "" : " (one of its own)") after the failed admission\(out ? "" : " (Accessibility didn't take it)")\(left ? ", the Space gone" : ", the Space still there")")
     }
 
     private func tryDirect(_ host: Host, in target: HostDestination, launch: HostApp, retry: Bool, restoringPane: Bool = false) async -> DirectResult {
@@ -6753,7 +6884,7 @@ final class HostEngine {
         // (A split's pane is taken in within its layout, at its pane (`paneTile`); anything else only as a lone show.)
         // Re-admitting a tile we just detached must also work for the main
         // pane, which already has its split rect during rollback.
-        let pane = paneTile(host) || restoringPane
+        let pane = paneTile(host) || restoringPane || freshMain(host)
         if applyingLayout, !pane, host.rect != nil || core.layoutCount > 1 { return .ordinary }
         guard options.directTiles, case .fullScreen(let space) = target, pane || (host.id.safariRole == .main && host.role == .main),
               host.directAttempt == .ready || retry, !quitting, !host.fixedLauncher,
@@ -7651,9 +7782,12 @@ final class HostEngine {
         } while current()
     }
 
-    // Some windows explicitly opt out of joining another app's full-screen Space. On 27.3 an
-    // assignment can succeed and still leave that window on its original Desktop. Put our
-    // interface and the other verified panes there together. Keep both real Space IDs. In
+    // Some windows explicitly opt out of joining another app's full-screen Space: the window server
+    // keeps them out of one whatever is asked (27.3: their tags lack the bit such a Space asks for, and
+    // an assignment can succeed and still leave the window on its original Desktop). Margin's Space
+    // stays the current one and that Desktop is drawn beneath it (`showBeneath`): the window shows
+    // through the page's hole as any hosted one does, an opaque backing of Margin's right under it on
+    // its Desktop (decisions/2026-12-21-windowed-apps-beneath.md). Keep both real Space IDs. In
     // particular never feed the Desktop to the group, or record an assignment that didn't land.
     struct DesktopMember: Equatable {
         let id: HostID
@@ -7673,48 +7807,264 @@ final class HostEngine {
             Dictionary(members.map { ($0.document, $0.pid) }, uniquingKeysWith: { first, _ in first })
         }
     }
-    // During a Space transition both sets of windows can report on-screen
-    // together. Only the selection on the shell's own display determines
-    // which one should host the sidebar.
-    enum DesktopLocation { case home, guest, away }
-    func desktopLocation(_ token: UUID) -> DesktopLocation {
-        guard let p = desktopPage, p.token == token, p.shell == marginWindow, p.space == marginSpace,
-              let current = sys.currentSpace(onDisplayOf: p.space) else { return .away }
-        if current == p.space { return .home }
-        return current == p.desktop ? .guest : .away
+    // Whether the page can be seen: its shell's Space the current one of its display. During a
+    // Space change both sets of windows can report on-screen together: only the selection says.
+    func desktopPageHere(_ token: UUID) -> Bool {
+        guard let p = desktopPage, p.token == token, p.shell == marginWindow, p.space == marginSpace else { return false }
+        return sys.currentSpace(onDisplayOf: p.space) == p.space
     }
 
-    func desktopPanelsHere(_ p: DesktopPage, panel: Int, backing: Int) -> Bool {
-        desktopLocation(p.token) == .guest && sys.spaces(window: panel) == [p.desktop] &&
-            sys.spaces(window: backing) == [p.desktop]
+    // Each backing in the page's Desktop alone: one AppKit left in Margin's own Space covers its document.
+    func desktopBackingsHere(_ p: DesktopPage, backings: [Int]) -> Bool {
+        desktopPageHere(p.token) && backings.count == p.members.count &&
+            backings.allSatisfy { sys.spaces(window: $0) == [p.desktop] }
     }
 
-    var remountDesktopPage: ((DesktopPage) -> Bool)?
+    func windowSpaces(_ number: Int) -> [UInt64]? { sys.spaces(window: number) }
+    var frontPid: pid_t? { sys.frontProcess() ?? sys.frontApp() }
+
     var updateDesktopPage: ((DesktopPage) -> Bool)?
+    // Its Desktop drawn beneath again after a Space change of macOS's own, or Margin the active app over it: the keys back
+    // to the app shown.
+    var desktopShownAgain: ((DesktopPage) -> Void)?
     var presentDesktopPage: ((DesktopPage) -> Bool)?
     var dismissDesktopPage: ((DesktopPage) -> Void)?
     var desktopPageReady: ((DesktopPage) -> Bool)?
     private(set) var desktopPage: DesktopPage?
+    // Apps macOS kept out of Margin's Space, shown from their Desktop, this session: never tried as a tile again beside others.
+    private var desktopOnly: Set<String> = []
     private var desktopTargets: Set<HostID> = []
-    // Landing on the shell is navigation, not a request to close the selected row.
-    // Keep the documents and the split alive. Never change Space in response to a swipe.
-    var returnDesktopPage: ((DesktopPage) -> Bool)?
-    private var returningFromDesktop = false
 
-    private func returnedToShell(_ p: DesktopPage) {
-        guard !returningFromDesktop else { return }
-        if returnDesktopPage?(p) == true { return }
-        returningFromDesktop = true
+    // Margin's Space current with the page's Desktop drawn beneath it and `document` on screen there.
+    // Its Desktop current instead (its launch took the display there): Margin's Space made current
+    // over it, which leaves the Desktop drawn. Never from a third Space: the person's choice.
+    private func showDesktopBeneath(_ p: DesktopPage, document: Int) async -> Bool {
+        func seen() -> Bool {
+            sys.currentSpace(onDisplayOf: p.space) == p.space && sys.windowOnScreen(document)?.onScreen == true
+        }
+        guard let now = sys.currentSpace(onDisplayOf: p.space) else { return false }
+        if now == p.desktop {
+            guard sys.setCurrentSpace(p.space, from: p.desktop, launchDesktop: p.desktop) else { return false }
+            if await wait(options.memberWait, every: options.lookEvery, seen) { return true }
+            guard sys.currentSpace(onDisplayOf: p.space) == p.space else { return false }
+        } else if now != p.space {
+            return false
+        } else if seen() {
+            return true
+        }
+        guard sys.showBeneath(p.desktop, under: p.space) else { return false }
+        return await wait(options.memberWait, every: options.lookEvery, seen)
+    }
+
+    // A window of Margin's Space is drawn over every ordinary window of a Desktop beneath it, whatever
+    // their order (the probes, 2026-12-21; neither a tile's level nor a Space's weight changes it). A
+    // parked member stays in its tile at the page area, so it would cover the document: each is laid out
+    // past the display's right edge, its size kept, Margin's own tile unmoved (the group's pane layout,
+    // host/layout.rs `group_pane`). Under Margin's page, before its hole opens. Its next show lays it out
+    // at the page again, as any parked member whose frame is out of date.
+    private func setMembersAside(_ p: DesktopPage) async -> Bool {
+        await setMembersAside(space: p.space, shell: p.shell, desktop: p.desktop)
+    }
+    private func setMembersAside(space: UInt64, shell: Int, desktop: UInt64) async -> Bool {
+        guard let group = groups[space] else { return true }
+        let page = placement.page, area = placement.area
+        func covers(_ window: Int) -> Bool {
+            guard let b = sys.bounds(window: window) else { return false }
+            let over = b.intersection(page)
+            return !over.isNull && over.width > 1 && over.height > 1
+        }
+        let covering = hosts.values.filter { h in
+            guard let d = h.direct, d.space == space, d.shell == shell, d.document == h.window,
+                  h.phase == .parked, group.members[d.tile]?.window == h.window else { return false }
+            return covers(h.window)
+        }.sorted { $0.window < $1.window }
+        guard !covering.isEmpty else { return true }
+        var targets: [(tile: UInt64, window: Int, placement: HostPlacement, split: CGRect)] = []
+        for h in covering {
+            guard let d = h.direct, let b = sys.bounds(window: h.window) else { return false }
+            var to = placement
+            to.page = b.minY >= area.minY && b.maxY <= area.maxY ? b : page
+            to.page.origin.x = area.maxX - 1
+            targets.append((d.tile, h.window, to, page))
+        }
+        guard group.fitPanes(targets, beforeTransfer: {}) != nil else {
+            Diagnostics.warn("host: \(covering.count) parked window(s) not moved aside for Desktop \(desktop)")
+            return false
+        }
+        for (h, target) in zip(covering, targets) {
+            h.direct?.layout = target.placement
+            h.direct?.split = target.split
+            h.placedPage = nil
+        }
+        let clear = await wait(options.memberWait, every: options.memberEvery) { !covering.contains { covers($0.window) } }
+        Diagnostics.note("host: \(covering.count) parked window(s) moved aside for Desktop \(desktop)\(clear ? "" : " (not seen)")")
+        return clear
+    }
+
+    // macOS stops drawing the Desktop at the end of a Space change of its own (a swipe away and
+    // back, Mission Control): shown again once Margin's Space is the current one. From the poll only
+    // after two reads in a row, never in the middle of a change; at once when Margin's window says
+    // its Space was shown (`marginSpaceShown`). A backing AppKit took out of the Desktop is put back.
+    private var desktopOffReads = 0
+    private var desktopRepairs = 0, desktopRepairAt = 0.0
+    private var desktopRepairing = false
+    private func keepDesktopBeneath(_ p: DesktopPage, _ host: Host, now: Bool = false) {
+        guard !desktopRepairing, host.phase == .shown, desktopOfPage(host) == p.desktop, !quitting, !sys.screenAway(),
+              sys.currentSpace(onDisplayOf: p.space) == p.space, sys.isHidden(pid: host.pid) != true,
+              sys.orderedIn(window: host.window) == true, let state = sys.windowOnScreen(host.window) else { return }
+        func ready() -> Bool { state.onScreen && desktopPageReady?(p) != false }
+        if ready() {
+            desktopOffReads = 0
+            desktopRepairs = 0
+            if now { keysBackBeneath(p) }
+            return
+        }
+        desktopOffReads += 1
+        guard now || desktopOffReads >= 2 else { return }
+        // (Drawn, its backing alone out of place: put right in place, no change of any Space. What that doesn't settle is
+        // looked at in full, less and less often: a backing waits for its app to be the active one, and a repair that
+        // can't take is never tried four times a second.)
+        if state.onScreen {
+            _ = updateDesktopPage?(p)
+            if ready() { desktopOffReads = 0; desktopRepairs = 0; return }
+            guard now || sys.now() >= desktopRepairAt else { return }
+        }
+        desktopRepairs = min(desktopRepairs + 1, 6)
+        desktopRepairAt = sys.now() + 0.25 * pow(2, Double(desktopRepairs)) // 0.5 s, 1, 2, … 16
+        desktopOffReads = 0
+        desktopRepairing = true
         Task {
             await serial {
-                defer { self.returningFromDesktop = false }
-                guard self.desktopPage?.token == p.token, self.marginWindow == p.shell,
-                      self.sys.currentSpace(onDisplayOf: p.space) == p.space, !self.quitting,
-                      self.returnDesktopPage?(p) != true else { return }
-                await self.parkShownNow(why: "returned to Margin’s Space without a panel")
-                if self.desktopPage?.token == p.token { self.endDesktopPage() }
+                defer { self.desktopRepairing = false }
+                guard self.desktopPage?.token == p.token, let page = self.desktopPage, self.desktopOfPage(host) == page.desktop,
+                      host.phase == .shown, !self.quitting, !self.sys.screenAway(),
+                      self.sys.spaces(window: host.window) == [page.desktop], self.ownsWindow(host),
+                      self.sys.isHidden(pid: host.pid) != true,
+                      self.sys.currentSpace(onDisplayOf: page.space) == page.space else { return }
+                guard await self.spaceStill(page) else { return }
+                let shown = self.sys.windowOnScreen(host.window)?.onScreen == true
+                guard await self.setMembersAside(page), self.desktopPage?.token == page.token,
+                      await self.showDesktopBeneath(page, document: host.window),
+                      self.desktopPage?.token == page.token else { return }
+                _ = self.updateDesktopPage?(page)
+                if !shown { Diagnostics.note("host: \(host.id): Desktop \(page.desktop) shown beneath Margin's Space again") }
+                if !shown || self.marginActive { self.desktopShownAgain?(page) }
             }
         }
+    }
+
+    // Margin opened again with a windowed app shown (its Dock icon, after an update) is the active app itself, and nothing
+    // gave that app its keys back; a backing not under it yet waited for that, see-through, whatever lay on that Desktop
+    // seen wherever the app's window wasn't (the real Mac, 2026-12-22). Given back once Margin's Space is still.
+    private var marginActive: Bool { (sys.frontProcess() ?? sys.frontApp()) == ProcessInfo.processInfo.processIdentifier }
+    private var keysGoingBack = false
+    private func keysBackBeneath(_ p: DesktopPage) {
+        guard marginActive, !keysGoingBack else { return }
+        keysGoingBack = true
+        Task {
+            defer { self.keysGoingBack = false }
+            guard await self.spaceStill(p), !self.quitting, self.desktopPage?.token == p.token, self.marginActive else { return }
+            self.desktopShownAgain?(p)
+        }
+    }
+
+    // Another app brought to the front (⌘Tab, the Dock) whose window is on a Desktop drawn beneath Margin's Space: to
+    // macOS that Desktop is shown already, so it changes no Space and the app would have the keys behind Margin. The
+    // Dock is asked for the change it would have made. After any selection that leaves a Desktop drawn, a windowed
+    // app's page or not: what says so is the app's own window, on screen while it's on another Space than the current one.
+    // The Dock's own changes from `space`, its display's current one, to `target`. One Space at a time, each seen before
+    // the next: one too many at the end of the row bounces every Space across the screen, and the Dock can pass a Space
+    // the window server lists (the real Mac, 2026-12-22). Where it ended, how many were asked, the Spaces on the way.
+    private func swipeAcross(to target: UInt64, from space: UInt64) async -> (at: UInt64, asked: Int, way: [UInt64]) {
+        var at = space, asked = 0, way: [UInt64] = []
+        while at != target, asked < 16, sys.swipe(to: target, from: at) {
+            asked += 1
+            let was = at
+            guard await wait(options.memberWait, every: 0.01, { self.sys.currentSpace(onDisplayOf: space) != was }),
+                  let now = sys.currentSpace(onDisplayOf: space) else { break }
+            at = now
+            way.append(now)
+        }
+        return (at, asked, way)
+    }
+
+    private var uncovering: pid_t?
+    private func uncoverDesktop(for pid: pid_t) {
+        guard marginSpace > 0, pid != ProcessInfo.processInfo.processIdentifier, uncovering != pid, !quitting,
+              sys.policy(pid: pid) == .regular else { return }
+        uncovering = pid
+        let begun = sys.now()
+        Task {
+            // (Its window ordered in. macOS's own change, when one is coming, is to a Desktop that isn't drawn: no window of
+            // the app's on screen here then.)
+            await self.sys.sleep(self.options.lookEvery)
+            await self.serial {
+                defer { if self.uncovering == pid { self.uncovering = nil } }
+                let space = self.marginSpace
+                guard !self.quitting, !self.liveOn, !self.sys.screenAway(), (self.sys.frontProcess() ?? self.sys.frontApp()) == pid,
+                      !self.hosts.values.contains(where: { $0.pid == pid && $0.phase == .shown }),
+                      self.sys.currentSpace(onDisplayOf: space) == space, let list = self.sys.onScreenWindows() else { return }
+                let desktop = list.lazy.filter { $0.pid == pid && $0.layer == 0 && $0.alpha > 0 && $0.bounds.width > 40 && $0.bounds.height > 40 && !self.isHosted(window: $0.number) }
+                    .compactMap { w -> UInt64? in
+                        guard let s = self.sys.spaces(window: w.number), s.count == 1, let at = s.first, at != space,
+                              self.sys.spaceType(at) == ManagedSpace.desktopType else { return nil }
+                        return at
+                    }.first
+                guard let desktop else { return }
+                let (at, asked, way) = await self.swipeAcross(to: desktop, from: space)
+                // (The Dock puts the app it last had there in front as it arrives, Stage Manager's stage with it, when the
+                // person's app was still coming forward: theirs again, once.)
+                var again = false
+                if at == desktop, self.sys.uninterrupted(since: begun) {
+                    again = await self.wait(self.options.memberWait / 2, every: self.options.lookEvery) { (self.sys.frontProcess() ?? self.sys.frontApp()) != pid }
+                    if again, self.sys.uninterrupted(since: begun), self.sys.currentSpace(onDisplayOf: space) == desktop, !self.quitting {
+                        _ = await self.sys.frontmost(pid: pid, focus: nil)
+                    }
+                }
+                Diagnostics.note("host: an app of Desktop \(desktop) made the front one with that Desktop drawn beneath Margin's Space: \(at == desktop ? "changed to it" : at != space ? "left for Space \(at)" : asked > 0 ? "the change asked, not seen" : "no change could be asked") (\(asked) asked: \(way.map(String.init).joined(separator: ", "))\(again ? "; put in front again" : ""))")
+            }
+        }
+    }
+
+    // Margin's Space done sliding in: its window drawn where it is, three reads in a row. The Desktop asked for in the
+    // middle of a change of the Dock's is taken away again at its end, and the app given the keys then had the Dock
+    // change to that Desktop (the real Mac, 2026-12-22). False: another Space current.
+    private func spaceStill(_ p: DesktopPage) async -> Bool {
+        var still = 0
+        let until = sys.now() + options.spaceStillWait
+        while sys.currentSpace(onDisplayOf: p.space) == p.space {
+            guard let list = sys.onScreenWindows(), let model = sys.bounds(window: p.shell) else { return true }
+            let drawn = list.first { $0.number == p.shell }?.bounds
+            still = drawn.map { abs($0.minX - model.minX) < 1 && abs($0.minY - model.minY) < 1 } == true ? still + 1 : 0
+            if still >= 3 || sys.now() >= until { return true }
+            await sys.sleep(options.lookEvery)
+        }
+        return false
+    }
+
+    // An app with a Dock icon that activates itself orders its window in, and the Dock then changes to that window's
+    // Desktop, which it doesn't count as shown (Phone and a test app, the real Mac 2026-12-22; one Margin started with no
+    // Dock icon never has it do so). Made the front one by the window server instead, its window the key one and no
+    // window ordered; raised over the other windows of its Desktop after, which changes nothing once it's the front app.
+    // False: not such an app, or not taken: activated as any other.
+    func keysInPlace(_ pid: pid_t, _ window: Int) -> Bool {
+        sys.policy(pid: pid) == .regular && sys.focusWithoutRaise(pid: pid, window: window)
+    }
+    private func frontInPlace(_ pid: pid_t, _ window: Int, page p: DesktopPage) async -> Bool {
+        guard keysInPlace(pid, window),
+              await wait(options.memberWait / 2, every: options.lookEvery, { (self.sys.frontProcess() ?? self.sys.frontApp()) == pid }) else { return false }
+        if let launch = launched[pid] {
+            _ = await sys.raiseDesktopWindow(DesktopFocus(launch: launch, window: window, desktop: p.desktop, shell: p.shell == marginWindow ? p.space : 0,
+                                                          started: sys.now(), beneath: true))
+        }
+        return sys.currentSpace(onDisplayOf: p.space) == p.space
+    }
+
+    // Margin's window says its Space is the current one again (the end of a Space change).
+    func marginSpaceShown() {
+        guard let p = desktopPage, p.shell == marginWindow, p.space == marginSpace,
+              let host = p.members.lazy.compactMap({ self.hosts[$0.id] }).first(where: { $0.phase == .shown }) else { return }
+        keepDesktopBeneath(p, host, now: true)
     }
 
     // Activation can leave the document under another window. Give normal
@@ -7723,7 +8073,7 @@ final class HostEngine {
     private func confirmDesktopPage(_ p: DesktopPage, host: Host, focus: DesktopFocus,
                                     ready: (DesktopPage) -> Bool, valid: () -> Bool) async -> Bool {
         func current() -> Bool {
-            valid() && sys.currentSpace(onDisplayOf: p.space) == p.desktop &&
+            valid() && sys.currentSpace(onDisplayOf: p.space) == p.space &&
             (sys.frontProcess() ?? sys.frontApp()) == host.pid
         }
         if p.members.count == 1, !ready(p) {
@@ -7738,60 +8088,12 @@ final class HostEngine {
             }
         }
         if await visible() { return current() }
-        // A panel ordered while the Desktop was changing can land on the
-        // outgoing Space. Replace only our panels once, under the same cover.
-        guard current(), let remountDesktopPage, await controlledLaunch(host) != nil, current(),
-              remountDesktopPage(p) else { return false }
-        Diagnostics.note("host: \(host.id): rechecking the interface on Desktop \(p.desktop)")
+        // A backing ordered while its document was still coming forward can sit over it, or in
+        // Margin's own Space. Put the backings right once more.
+        guard current(), let updateDesktopPage, await controlledLaunch(host) != nil, current(),
+              updateDesktopPage(p) else { return false }
+        Diagnostics.note("host: \(host.id): rechecking its backing on Desktop \(p.desktop)")
         return await visible() && current()
-    }
-
-    private func canResume(_ p: DesktopPage, selected: HostID, on current: UInt64, since started: Double) -> Bool {
-        guard desktopPage?.token == p.token, desktopPage?.members == p.members,
-              !quitting, !sys.screenAway(), sys.uninterrupted(since: started),
-              marginWindow == p.shell, marginSpace == p.space, shown == selected,
-              sys.spaces(window: p.shell) == [p.space], sys.currentSpace(onDisplayOf: p.space) == current else { return false }
-        for m in p.members {
-            guard let h = hosts[m.id], DesktopMember(h) == m, h.phase == .shown, !h.gone,
-                  ownsWindow(h), sys.spaces(window: m.document) == [p.desktop],
-                  launched[m.pid]?.identifies(sys.app(pid: m.pid)) == true else { return false }
-        }
-        return true
-    }
-
-    // Only a deliberate click in the returned page can select its Desktop. Recheck
-    // the whole row and the original launch after waiting in the engine's queue.
-    func resumeDesktopPage(_ token: UUID) async -> Bool {
-        let started = sys.now()
-        return await serial {
-            guard let p = self.desktopPage, p.token == token, let ready = self.desktopPageReady,
-                  let update = self.updateDesktopPage, let member = p.members.first(where: { $0.id == self.shown }),
-                  let host = self.hosts[member.id] else { return false }
-            func valid(_ current: UInt64) -> Bool {
-                self.canResume(p, selected: member.id, on: current, since: started)
-            }
-            guard valid(p.space), let app = await self.controlledLaunch(host), valid(p.space) else { return false }
-            let held = self.holdCover()
-            defer { if held { self.releaseCover() } }
-            if self.coverAbove {
-                guard await self.wait(self.options.memberWait, every: self.options.lookEvery, {
-                    self.screenCoverDrawn?() != false
-                }) else { return false }
-            }
-            guard valid(p.space), await self.selectForWindow(p.desktop, from: p.space, desktop: p.desktop, since: started) else { return false }
-            let focus = DesktopFocus(launch: app, window: member.document, desktop: p.desktop, shell: p.space, started: started)
-            if valid(p.desktop), await self.sys.focusLaunch(focus), valid(p.desktop), update(p),
-               await self.confirmDesktopPage(p, host: host, focus: focus, ready: ready, valid: { valid(p.desktop) }) {
-                self.announceHosted()
-                Diagnostics.note("host: resumed \(p.members.count) window(s) on Desktop \(p.desktop)")
-                return true
-            }
-            Diagnostics.note("host: resume not confirmed on Desktop \(p.desktop), front \(self.sys.frontProcess() ?? 0)")
-            if valid(p.desktop), await self.selectForWindow(p.space, from: p.desktop, desktop: p.desktop, since: started) {
-                _ = self.returnDesktopPage?(p)
-            }
-            return false
-        }
     }
 
     private func desktopOfPage(_ host: Host) -> UInt64? {
@@ -7808,10 +8110,12 @@ final class HostEngine {
         _ = updateDesktopPage?(p)
     }
 
-    private func endDesktopPage(returnToShell: Bool = true) {
+    // `returnToShell`: a show that failed with the display left on the launch's Desktop (its
+    // launch took it there). A Space the person chose is never changed: every other end leaves it.
+    private func endDesktopPage(returnToShell: Bool = false) {
         guard let p = desktopPage else { return }
         desktopPage = nil
-        // A user-initiated Space change always wins. Never follow the user to another display.
+        desktopOffReads = 0
         if returnToShell, !quitting, !sys.screenAway(), sys.spaces(window: p.shell) == [p.space],
            sys.currentSpace(onDisplayOf: p.space) == p.desktop {
             _ = sys.setCurrentSpace(p.space, from: p.desktop, launchDesktop: p.desktop)
@@ -7885,15 +8189,16 @@ final class HostEngine {
 
     private func fitDesktopWindow(_ h: Host, page p: DesktopPage, started: Double) async -> Bool {
         guard await desktopLaunch(h, page: p) != nil, sys.uninterrupted(since: started),
-              sys.currentSpace(onDisplayOf: p.space) == p.desktop, sys.spaces(window: h.window) == [p.desktop],
-              await front(h), sys.uninterrupted(since: started) else { return false }
+              sys.spaces(window: h.window) == [p.desktop], await showDesktopBeneath(p, document: h.window),
+              await front(h), sys.uninterrupted(since: started),
+              sys.currentSpace(onDisplayOf: p.space) == p.space else { return false }
         return await placeWindow(h)
     }
 
     private func joinDesktopPage(_ h: Host, page old: DesktopPage) async -> Bool {
         guard let updateDesktopPage, let desktopPageReady, !liveOn,
               old.members.filter({ desktopTargets.contains($0.id) }).count < 4, !old.members.contains(where: { $0.id == h.id || $0.document == h.window }),
-              sys.currentSpace(onDisplayOf: old.space) == old.desktop else { return false }
+              sys.currentSpace(onDisplayOf: old.space) == old.space else { return false }
         let started = sys.now()
         h.desktopAttempt = (started, old.desktop)
         let held = holdCover()
@@ -7903,7 +8208,7 @@ final class HostEngine {
         }
         guard coverAbove || screenHeld, await prepareDesktopWindow(h, page: old, started: started),
               desktopPage?.token == old.token, !desktopInterrupted(h),
-              sys.currentSpace(onDisplayOf: old.space) == old.desktop else { return false }
+              await showDesktopBeneath(old, document: h.window), desktopPage?.token == old.token else { return false }
         var page = old
         page.members.append(DesktopMember(h))
         desktopPage = page
@@ -7912,7 +8217,7 @@ final class HostEngine {
         guard updateDesktopPage(page), await front(h),
               await wait(options.memberWait, every: options.lookEvery, { desktopPageReady(page) }),
               !desktopInterrupted(h), desktopPage?.token == page.token,
-              sys.currentSpace(onDisplayOf: page.space) == page.desktop, openWanted?() != false,
+              sys.currentSpace(onDisplayOf: page.space) == page.space, openWanted?() != false,
               page.members.allSatisfy({ member in
                   sys.windowOwner(member.document) == member.pid && sys.spaces(window: member.document) == [page.desktop]
               }) else { return false }
@@ -7933,34 +8238,55 @@ final class HostEngine {
               desktopPage == nil else { return false }
         let started = sys.now()
         host.desktopAttempt = (started, source)
-        let partners = visibleHosts.filter { $0 !== host && desktopTargets.contains($0.id) && $0.phase == .shown }
+        // (A pane that's a tile stays one (`placeProcess`): only a window with no tile comes along to the Desktop.)
+        let partners = visibleHosts.filter { $0 !== host && desktopTargets.contains($0.id) && $0.phase == .shown && $0.direct == nil }
         let p = DesktopPage(shell: marginWindow, space: space, desktop: source,
                             members: [DesktopMember(host)] + partners.map(DesktopMember.init))
-        func valid() -> Bool {
-            !quitting && openWanted?() != false && !sys.screenAway() && !asking(host) && sys.uninterrupted(since: started) &&
-            host.outsideOpens == 0 && hosts[host.id] === host && host.window == p.document &&
-            !hosts.values.contains { $0 !== host && $0.pid == host.pid } &&
-            !quickWindows.contains(p.document) && revealedWindows[p.document] == nil &&
-            launch.identifies(sys.app(pid: p.pid)) && sys.windowOwner(p.document) == p.pid &&
-            destination == target && sys.spaces(window: p.document) == [source] &&
-            sys.orderedIn(window: p.document) == true
+        func invalid() -> String? {
+            if quitting || openWanted?() == false || hosts[host.id] !== host || host.window != p.document || destination != target { return "no longer wanted" }
+            if sys.screenAway() { return "the screen is away" }
+            if asking(host) { return "its app asks something" }
+            if !sys.uninterrupted(since: started) { return "the person pressed something" }
+            if host.outsideOpens != 0 || hosts.values.contains(where: { $0 !== host && $0.pid == host.pid }) ||
+                quickWindows.contains(p.document) || revealedWindows[p.document] != nil { return "its app is used elsewhere" }
+            if !launch.identifies(sys.app(pid: p.pid)) { return "its launch changed" }
+            if sys.windowOwner(p.document) != p.pid { return "its window went" }
+            if sys.spaces(window: p.document) != [source] { return "its window left Desktop \(source)" }
+            return sys.orderedIn(window: p.document) == true ? nil : "its window is ordered out"
         }
-        guard valid(), await controlledLaunch(host) != nil, valid() else { return false }
-        // Some apps publish their AX document only after their Desktop becomes current.
-        // Decline known unsuitable windows before any Space switch and verify again there.
+        func valid() -> Bool { invalid() == nil }
+        func declined(_ why: String) -> Bool {
+            Diagnostics.note("host: \(host.id): not shown from Desktop \(source): \(invalid() ?? why)")
+            return false
+        }
+        // (An app still starting can leave Accessibility's question unanswered, or list a window it's about to drop: asked
+        // again for a moment. Phone, one open in six, the real Mac 2026-12-22.)
+        guard valid() else { return declined("no longer valid") }
+        var alone = await controlledLaunch(host) != nil
+        let aloneUntil = sys.now() + options.memberWait * 2
+        while !alone, valid(), sys.now() < aloneUntil {
+            await sys.sleep(options.lookEvery * 2)
+            alone = await controlledLaunch(host) != nil
+        }
+        guard alone, valid() else { return declined("its launch isn't Margin's alone") }
+        // Some apps publish their AX document only once its Desktop is drawn.
+        // Decline known unsuitable windows before it's shown and verify again there.
         if let info = await sys.window(pid: p.pid, number: p.document),
-           info.modal || info.minimized || info.fullScreen || info.canFullScreen { return false }
+           info.modal || info.minimized || info.fullScreen || info.canFullScreen {
+            return declined("its window (modal \(info.modal), minimized \(info.minimized), full screen \(info.fullScreen), can be \(info.canFullScreen))")
+        }
         guard valid(),
               let current = sys.currentSpace(onDisplayOf: space),
-              current == space || (current == source && (sys.frontProcess() ?? sys.frontApp()) == p.pid) else { return false }
-        // Cover the transition before selecting the exact Desktop of this launch. Recheck after
-        // every wait and undo the switch even when the panel cannot be mounted.
-        let held = holdCover()
+              current == space || (current == source && (sys.frontProcess() ?? sys.frontApp()) == p.pid) else { return declined("another Space is current") }
+        // Margin's Space stays the current one, so nothing of this is seen: the Desktop is drawn
+        // under Margin's page, which has no hole for this window yet. Only a pane taken out of
+        // the single Space to sit beside it has a transition of macOS's own: covered as before.
+        let held = !partners.isEmpty && holdCover()
         defer { if held { releaseCover() } }
-        if coverAbove {
+        if held, coverAbove {
             guard await wait(options.memberWait, every: options.lookEvery, { self.screenCoverDrawn?() != false }) else { return false }
         }
-        guard (coverAbove || screenHeld), valid(), sys.currentSpace(onDisplayOf: space) == current,
+        guard partners.isEmpty || coverAbove || screenHeld, valid(), sys.currentSpace(onDisplayOf: space) == current,
               await controlledLaunch(host) != nil, valid() else { return false }
         // A utility added beside an existing tile needs the tile's actual
         // document on this Desktop. Check every launch before detaching any.
@@ -7975,9 +8301,6 @@ final class HostEngine {
                 guard await prepareDesktopWindow(h, page: p, started: started) else { return false }
             }
             guard valid(), let now = sys.currentSpace(onDisplayOf: space), now == source || now == space else { return false }
-            if now != source {
-                guard sys.setCurrentSpace(source, from: space, launchDesktop: source) else { return false }
-            }
             return await mount()
         }
         func mount() async -> Bool {
@@ -7986,32 +8309,55 @@ final class HostEngine {
             defer {
                 if !mounted { endDesktopPage(returnToShell: !desktopInterrupted(host)) }
             }
-            guard await wait(options.memberWait, every: options.lookEvery, {
-                self.sys.currentSpace(onDisplayOf: space) == source && self.sys.windowOnScreen(p.document)?.onScreen == true
-            }), valid(), let info = await sys.window(pid: p.pid, number: p.document),
-                  !info.modal, !info.minimized, !info.fullScreen, !info.canFullScreen,
-                  await controlledLaunch(host) != nil, valid(), sys.currentSpace(onDisplayOf: space) == source,
-                  sys.assign(launch, to: source) else { return false }
-            for h in partners {
-                guard valid(), await fitDesktopWindow(h, page: p, started: started) else { return false }
+            guard await setMembersAside(p) else { return declined("a parked window over the page") }
+            guard await showDesktopBeneath(p, document: p.document), valid() else { return declined("its Desktop not drawn") }
+            // The backing must sit immediately behind this document on its Desktop, above anything else there.
+            let focus = DesktopFocus(launch: launch, window: p.document, desktop: source, shell: space, started: started, beneath: true)
+            func inFront() async -> Bool {
+                if (sys.frontProcess() ?? sys.frontApp()) == p.pid { return true }
+                if valid(), await frontInPlace(p.pid, p.document, page: p) { return true }
+                guard await sys.focusLaunch(focus) else { return false }
+                return await wait(options.memberWait, every: options.lookEvery) { (self.sys.frontProcess() ?? self.sys.frontApp()) == p.pid }
             }
-            // The normal-level backing must sit immediately behind this document, above anything else.
-            let focus = DesktopFocus(launch: launch, window: p.document, desktop: source, shell: space, started: started)
-            let focused = (sys.frontProcess() ?? sys.frontApp()) == p.pid ? true : await sys.focusLaunch(focus)
-            guard focused,
-                  await wait(options.memberWait, every: options.lookEvery, {
-                      (self.sys.frontProcess() ?? self.sys.frontApp()) == p.pid
-                  }), valid(), sys.currentSpace(onDisplayOf: space) == source,
-                  sys.windowOnScreen(p.document)?.onScreen == true, presentDesktopPage(p) else { return false }
-            guard await confirmDesktopPage(p, host: host, focus: focus, ready: desktopPageReady, valid: valid) else { return false }
+            // (An app lists no window to Accessibility while its Desktop isn't the current Space, only its main one, and it
+            // has none until it has been the active app: the real Mac, 2026-12-22. In front first then, and read again.)
+            var read = await sys.window(pid: p.pid, number: p.document)
+            if read == nil, valid(), await inFront() {
+                let until = sys.now() + options.memberWait
+                while read == nil, valid(), sys.now() < until {
+                    read = await sys.window(pid: p.pid, number: p.document)
+                    if read == nil { await sys.sleep(options.lookEvery) }
+                }
+            }
+            guard let info = read else { return declined("its window unread") }
+            guard !info.modal, !info.minimized, !info.fullScreen, !info.canFullScreen else {
+                return declined("its window (modal \(info.modal), minimized \(info.minimized), full screen \(info.fullScreen), can be \(info.canFullScreen))")
+            }
+            guard await controlledLaunch(host) != nil, valid(), sys.currentSpace(onDisplayOf: space) == space,
+                  sys.assign(launch, to: source) else { return declined("its process not kept on its Desktop") }
+            for h in partners {
+                guard valid(), await fitDesktopWindow(h, page: p, started: started) else { return declined("\(h.id) beside it") }
+            }
+            guard await inFront() else { return declined("its app didn't come in front") }
+            guard valid(), sys.currentSpace(onDisplayOf: space) == space,
+                  sys.windowOnScreen(p.document)?.onScreen == true else { return declined("its Desktop gone as its app came in front") }
+            guard presentDesktopPage(p) else { return declined("its backing not placed") }
+            guard await confirmDesktopPage(p, host: host, focus: focus, ready: desktopPageReady, valid: valid) else {
+                return declined("its window not seen in the page with its backing under it")
+            }
             host.resizable = info.resizable
             host.unseen = false
             host.guestFullScreen = nil
+            // (Its Dock icon got it no full screen: started with none from its next launch.)
+            if host.startedDocked, hidesFromDock(), let bundle = host.bundleId, let version = version(of: host.pid) {
+                rememberDock(bundle, version: version, needs: false, testedAtLaunch: true)
+            }
             assignments[p.pid]?.destination = source
+            if let bundle = host.bundleId { desktopOnly.insert(bundle) }
             mounted = true
             host.desktopAttempt = nil
             saveMarker()
-            Diagnostics.note("host: \(host.id): Margin joined \(p.members.count) window(s) on Desktop \(source)")
+            Diagnostics.note("host: \(host.id): \(p.members.count) window(s) shown from Desktop \(source), beneath Margin's Space")
             return true
         }
         if await prepareAndMount() { return true }
@@ -8032,6 +8378,8 @@ final class HostEngine {
         return false
     }
 
+    // Windowed apps seen out of hiding without making themselves the active app (`placeProcess`), by process.
+    private var quietReturns: Set<pid_t> = []
     private func placeProcess(_ host: Host, retryDirect: Bool = false) async -> Bool {
         host.desktopAttempt = nil
         let pid = host.pid
@@ -8060,8 +8408,45 @@ final class HostEngine {
             Diagnostics.note("host: \(host.id): launch \(current?.launchedAt == nil ? "unavailable" : "changed") at placement")
             return false
         }
+        // (A windowed app out of hiding orders its window in as the active app, a moment after it is one: with Margin's
+        // Space the current one the Dock changes to that window's Desktop for it (Phone, the real Mac 2026-12-22). Its
+        // Desktop the current Space for that moment then, the screen held; Margin's Space made current over it after,
+        // which leaves the Desktop drawn beneath (`showDesktopBeneath`).)
+        var over: (desktop: UInt64, space: UInt64)?
+        defer {
+            if let o = over, !quitting, !sys.screenAway(), sys.currentSpace(onDisplayOf: o.space) == o.desktop {
+                _ = sys.setCurrentSpace(o.space, from: o.desktop, launchDesktop: o.desktop)
+            }
+        }
         if assignments[pid]?.hidden == true {
-            guard await showProcess(pid) else { return false }
+            // The Desktop `host`'s window comes back to, when all of the above holds now.
+            func returnsOver() -> (desktop: UInt64, space: UInt64)? {
+                guard case .fullScreen(let space) = target, case .app = host.target, host.mode == .window, host.direct == nil, host.everShown,
+                      host.launchedByMargin, host.borrowed == nil, !quietReturns.contains(pid), presentDesktopPage != nil, desktopPage == nil, screenHeld || coverAbove,
+                      assignments[pid]?.hidden == true, let desktop = assignments[pid]?.destination, sys.spaceType(desktop) == ManagedSpace.desktopType,
+                      sys.desktop(onDisplayOf: space) == desktop, sys.currentSpace(onDisplayOf: space) == space else { return nil }
+                return (desktop, space)
+            }
+            // (A parked tile over the page moved aside before the Desktop is current, never while it is: laid out as Margin's
+            // Space was away, then that Space current again at once, macOS now and then waited out its 0.5 s for a tile's app
+            // that had been out of sight to draw, every app on the screen with it. The real Mac, 2026-12-22:
+            // decisions/2026-12-22-parked-tiles-aside-first.md.)
+            if let o = returnsOver() { _ = await setMembersAside(space: o.space, shell: marginWindow, desktop: o.desktop) }
+            if !quitting, openWanted?() != false, hosts[host.id] === host, destination == target, let o = returnsOver(),
+               sys.setCurrentSpace(o.desktop, from: o.space, launchDesktop: o.desktop) {
+                over = o
+            }
+            let back = await bringBack(pid, restoring: over == nil ? nil : host.window)
+            guard back.shown else { return false }
+            if over != nil {
+                func active() -> Bool { (sys.frontProcess() ?? sys.frontApp()) == pid }
+                _ = await wait(options.memberWait / 4, every: 0.01) { active() || self.sys.windowOnScreen(host.window)?.onScreen == true }
+                // (One that doesn't make itself the active app needs none of this: not done for it again. Only when its
+                // first ask brought it back: a later one says nothing of how it comes back by itself.)
+                if !active(), back.asks == 1 { quietReturns.insert(pid) }
+                if !active(), await sys.frontmost(pid: pid) { _ = await wait(options.memberWait / 2, every: 0.01, active) }
+                await sys.sleep(options.lookEvery)
+            }
         }
         await restoreParked(host)
         // A fixed utility already identified through AX on the right Desktop
@@ -8102,6 +8487,20 @@ final class HostEngine {
         guard ownsWindow(host), destination == target else { return false }
         if let page = desktopPage, desktopTargets.contains(host.id) {
             if desktopOfPage(host) == page.desktop { return sys.spaces(window: host.window) == [page.desktop] }
+            // (An app that can be a tile of Margin's Space stays one, or is taken in as one, beside a windowed app: a tile
+            // is drawn over the Desktop beneath, at its own pane. Put on that Desktop too, it lost its full screen, and every
+            // click on it took the display there: HostsMachine beside Calculator, the real Mac 2026-12-22.)
+            // (A window taken in can change the Space on its way: the windowed apps' Desktop drawn beneath again after it.)
+            func keepBeneath() async -> Bool {
+                guard let p = desktopPage, let m = p.members.first(where: { hosts[$0.id]?.phase == .shown }) else { return true }
+                return await showDesktopBeneath(p, document: m.document)
+            }
+            if let d = host.direct {
+                if target == .fullScreen(d.space), sys.spaces(window: host.window) == [d.space], await fitDirect(host), await keepBeneath() { return true }
+            } else if host.launchedByMargin || host.borrowed != nil, !(host.bundleId.map(desktopOnly.contains) ?? false) {
+                if case .placed = await tryDirect(host, in: target, launch: app, retry: retryDirect) { return await keepBeneath() }
+                guard !quitting, openWanted?() != false, hosts[host.id] === host, ownsWindow(host) else { return false }
+            }
             if await joinDesktopPage(host, page: page) { return true }
             if case .app = host.target, host.freshLaunch, !host.everShown, host.launchedByMargin,
                host.borrowed == nil, sys.spaces(window: host.window) == [page.desktop] {
@@ -8537,7 +8936,7 @@ final class HostEngine {
                 let ok = await placeProcess(host, retryDirect: retryDirect && frozen)
                 answers["movedIn"] = ok
                 guard ok else { continue showing }
-                step(desktopOfPage(host) == nil ? "into Margin's Space" : "interface on Desktop", t0)
+                step(desktopOfPage(host) == nil ? "into Margin's Space" : "its Desktop beneath", t0)
             case "place":
                 // (A new tile in Margin's Space, behind Margin's page, its hole not open yet: the rest of the show under a
                 // whole freeze of its own, `renewFreeze`.)
@@ -8781,6 +9180,23 @@ final class HostEngine {
         return HostLayout.atPageArea(b, area, ownFor: host.resizable ? host.ownFrameFor : nil, within: options.tolerance)
     }
 
+    // The same, or it sized itself where Margin put it (a fixed size's: Calculator's history opened) and still fits: left
+    // there, centred at its next show. Moved after each it slid aside once it was open and back once it was closed, or
+    // while it was still at it, until the reconciler's tries ran out (Tirth, 2026-12-22).
+    private func inPlace(_ host: Host) -> Bool {
+        if noteRest(host) { return true }
+        let area = windowArea(host)
+        guard !host.resizable, visibleHosts.count < 2, let b = sys.bounds(window: host.window) else { return false }
+        if sizingItself == host.id { return true }
+        guard let rests = host.restsAt, HostLayout.near(rests.area, area, within: options.tolerance) else { return false }
+        return HostLayout.near(CGRect(origin: rests.origin, size: b.size), b, within: options.tolerance) &&
+            area.insetBy(dx: -options.tolerance, dy: -options.tolerance).contains(b)
+    }
+    @discardableResult private func noteRest(_ host: Host) -> Bool {
+        guard atPageArea(host), let b = sys.bounds(window: host.window) else { return false }
+        host.restsAt = (b.origin, windowArea(host))
+        return true
+    }
 
     // A window-mode host's window in the page area, through Accessibility (it's on the current Space, Margin's):
     // resizable, the page area (an app's own minimum or maximum size kept: the size it took, centred in what's left,
@@ -8789,6 +9205,7 @@ final class HostEngine {
     @discardableResult private func placeWindow(_ host: Host) async -> Bool {
         if host.direct != nil { return await fitDirect(host) }
         guard host.phase == .shown, host.mode == .window, host.guestFullScreen == nil else { return false }
+        defer { noteRest(host) }
         var page = windowArea(host)
         guard page.width >= 1, page.height >= 1 else {
             emit(.failed(host.id, .place, "no page area"))
@@ -9407,7 +9824,7 @@ final class HostEngine {
             return host.direct != nil ? true : await placeWindow(host)
         }
         if let desktop = desktopOfPage(host) {
-            guard sys.spaces(window: host.window) == [desktop], sys.currentSpace(onDisplayOf: desktop) == desktop,
+            guard sys.spaces(window: host.window) == [desktop], sys.currentSpace(onDisplayOf: desktop) == marginSpace,
                   ownsWindow(host) else { return false }
             return await placeWindow(host)
         }
@@ -9429,6 +9846,12 @@ final class HostEngine {
 
     private func front(_ host: Host) async -> Bool {
         guard !quitting else { return false }
+        // (A windowed app made the active one with its Desktop not drawn: macOS changes Space for it. Drawn beneath
+        // Margin's Space first, or not activated at all from another Space.)
+        if let p = desktopPage, desktopOfPage(host) == p.desktop {
+            guard await showDesktopBeneath(p, document: host.window) else { return false }
+            if await frontInPlace(host.pid, host.window, page: p) { return true }
+        }
         // (An app kept active takes AppKit's own activation for done: the window server makes it the front one first.)
         if actives.kept[host.pid] != nil { _ = sys.makeFront(pid: host.pid, window: host.window) }
         let asked = await sys.frontmost(pid: host.pid, focus: nil)
@@ -10302,7 +10725,7 @@ final class HostEngine {
         guard away, marginWindow != 0, marginSpace != 0, !quitting, openWanted?() != false, !desktopInterrupted(host) else { return }
         if let page = desktopPage, page.shell == marginWindow, page.space == marginSpace {
             // A rejected newcomer cannot select the empty base behind the surviving panes.
-            guard sys.currentSpace(onDisplayOf: page.space) == page.desktop,
+            guard sys.currentSpace(onDisplayOf: page.space) == page.space,
                   let member = page.members.first(where: { $0.id == shown }) ?? page.members.first,
                   let survivor = hosts[member.id], desktopOfPage(survivor) == page.desktop,
                   sys.spaces(window: member.document) == [page.desktop], ownsWindow(survivor) else { return }
@@ -10528,7 +10951,14 @@ final class HostEngine {
                 // macOS takes the display to wherever its app's window goes next, the Desktop as it's taken home or
                 // revealed (Music, 2026-12-11: every ⌘W of its tab slid to the Desktop). The next item's show brings its
                 // own app in front, as any switch does.)
-                if !quiet, !quitting, marginWindow != 0, (sys.frontProcess() ?? sys.frontApp()) == host.pid {
+                // (One that isn't shown, in front only from its way out of its tile: the app shown gets the keys back, with no
+                // window raised. Left to macOS, the next app in line was one of the person's on a Desktop, and closing a
+                // tab in the background took the display there: the real Mac, 2026-12-22.)
+                if !quiet, !quitting, (sys.frontProcess() ?? sys.frontApp()) == host.pid, shown != id,
+                   let kept = shown.flatMap({ hosts[$0] }), kept !== host, kept.pid != host.pid, kept.phase == .shown,
+                   sys.currentSpace(onDisplayOf: marginSpace) == marginSpace, sys.focusWithoutRaise(pid: kept.pid, window: kept.window) {
+                    Diagnostics.note("host: \(id): its app in front as its row closes, \(kept.id) shown: the keys back to it")
+                } else if !quiet, !quitting, marginWindow != 0, (sys.frontProcess() ?? sys.frontApp()) == host.pid {
                     let taken = makeMarginFront(window: marginWindow)
                     Diagnostics.note("host: \(id): its app in front as its row closes: Margin made the front app\(taken ? "" : " (not taken)")")
                 }
@@ -10571,7 +11001,9 @@ final class HostEngine {
                 case "pressable":
                     // (Accessibility presses its close button on the current Space, where it reads windows.)
                     current = sys.currentSpace(onDisplayOf: host.originalSpace ?? marginSpace)
+                    // (Or on screen from its Desktop drawn beneath it, a windowed app's: macOS never brings that one in.)
                     answer = current.map { sys.spaces(window: host.window)?.contains($0) == true } ?? false
+                        || sys.windowOnScreen(host.window)?.onScreen == true
                 case "open":
                     // (Still listed but off screen after a press it was on screen for: its app hid it, keeping it for its next
                     // show (Music's main window, 2026-12-06), closed by its own word as `closedByItsApp` reads a window-mode
@@ -11805,6 +12237,12 @@ final class HostEngine {
                 Diagnostics.note("host: leftover full-screen Space \(leftover): the Dock's exit \(answer == nil ? "not sent or unanswered" : answer == true ? "accepted, but the Space still listed or Margin's Space not current after \(options.leftoverGoneWait) s" : "refused")\(out.isEmpty ? "" : " (placeholder tile\(out.count == 1 ? "" : "s") \(tiles) taken out of it)")")
             }
             // (Back on Margin's Space whatever happened: the Dock's `gotospace` does it, or this.)
+            // By the Dock's own change while the leftover is still the current one: left by the window server's selection it
+            // stays drawn, its placeholders over every Desktop until the Dock next leaves it (the real Mac, 2026-12-22).
+            if sys.currentSpace(onDisplayOf: space) == leftover, coverAbove, sys.spaceExists(leftover) != false {
+                let way = await swipeAcross(to: space, from: leftover)
+                if way.at == space { Diagnostics.note("host: leftover full-screen Space \(leftover): left by the Dock's own change, no longer drawn (\(way.asked) asked)") }
+            }
             if let now = sys.currentSpace(onDisplayOf: space), now != space {
                 let back = sys.makeCurrent(space, hiding: now)
                 let there = back ? await wait(options.leftoverGoneWait, { self.sys.currentSpace(onDisplayOf: space) == space }) : false
@@ -11831,7 +12269,10 @@ final class HostEngine {
     // An app made the front one (NSWorkspace's activation, the tap's focus): counted only if it is the window server's
     // front process now (a record's activation is never the window server's).
     func frontChanged(_ pid: pid_t?) {
-        if let pid { lookBroughtForward(pid, "its app made the front one", activation: true) }
+        if let pid {
+            lookBroughtForward(pid, "its app made the front one", activation: true)
+            uncoverDesktop(for: pid)
+        }
         // (A cut pane's app made the front one some other way (⌘-Tab, the app itself): macOS raised its window over a pane
         // it lies under: the order put right again, its keys kept without a raise. Only then: one read of the window list,
         // nothing for any other app or a cut pane still behind (Margin's own focus without a raise).)

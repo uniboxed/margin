@@ -19,6 +19,8 @@ process move. A Desktop presentation can expose the system menu bar or Dock.
 
 ## Colour
 
+(Superseded 2026-12-22: the colours are the apps' own, live, and the menu is gone. `2026-12-22-windowed-apps-stay-put.md`.)
+
 The automatic mode still uses the system window background and a live AppKit material over accessible
 title controls. Custom themes do not publish a reliable toolbar colour. Right-clicking the surround or
 covered buttons offers a deliberate pick through Apple's

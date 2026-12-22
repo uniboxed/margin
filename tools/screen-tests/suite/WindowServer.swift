@@ -30,7 +30,7 @@ func mc() -> [String] {
   return out
 }
 
-struct Win { let n: Int; let pid: pid_t; let layer: Int; let r: CGRect; let alpha: Double }
+struct Win { let n: Int; let pid: pid_t; let layer: Int; let r: CGRect; let alpha: Double; var owner: String { NSRunningApplication(processIdentifier: pid)?.localizedName ?? "pid \(pid)" } }
 // Every window on screen now, front to back.
 func onScreen() -> [Win] {
   ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).compactMap { d in

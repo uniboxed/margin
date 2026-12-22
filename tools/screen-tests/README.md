@@ -93,6 +93,10 @@ The stand-in world plays the same switches off screen: `app/platforms/macos/shel
 
 - `core`: check10's steps L, 0, d1-d4, a1-a4, m1-m2, b1-b2, k1-k3, c1-c2, e1-e6, f, s0-s5, w, x1-x2, R, with Chameleon 1
   and 2 as its two test panes.
+- `windowed-apps`: windows macOS keeps on their Desktop (a fixed-size one, one that can't go full screen) beside one that
+  can: opened, held, switched, an app of the Desktop brought to the front from Margin and back (what ⌘Tab does), Margin's
+  cost at rest. `real-apps-windowed` (opt-in, `--real-apps`): the same with Maps, Calculator, HostsMachine and Phone, shown
+  and switched, then HostsMachine and Calculator in a split, clicked back and forth (a title bar, Calculator's display).
 - `app-question` leaves a disposable app's first alert unanswered for 15 seconds. It checks that the
   alert is visible in the page with keyboard focus, presses Cancel in that copy only and verifies that its
   document fills the page without a second selection. Then the app exits first. Quitting Margin must

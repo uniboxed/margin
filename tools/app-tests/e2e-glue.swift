@@ -837,6 +837,12 @@ func glueScenario() async {
         c.windowAppGround?.fills(CGPoint(x: calcPage.width / 2, y: calcPage.height / 2)) == false &&
         c.panel.contentView?.subviews.contains { ($0 as? NSVisualEffectView)?.blendingMode == .behindWindow } == true && titleReads >= 2,
         "title reads \(titleReads), page \(calcPage), surround \(String(describing: c.windowAppGround?.hole))")
+  let rim = CGPoint(x: centred.minX + 1, y: centred.midY)
+  check("Calculator: its own border covered by the surround, the page's hole and its clicks still its whole window",
+        c.windowAppGround?.hole == centred.offsetBy(dx: -calcPage.minX, dy: -calcPage.minY).insetBy(dx: 3, dy: 3) &&
+        c.windowAppGround?.fills(CGPoint(x: rim.x - calcPage.minX, y: rim.y - calcPage.minY)) == true &&
+        c.hole == centred && PassThrough.pageGets(rim, c.slot),
+        "surround \(String(describing: c.windowAppGround?.hole)) hole \(String(describing: c.hole))")
   let blocked = lights.allSatisfy { at in
     c.pointerMoved(at, buttonsDown: false)
     return !c.panel.ignoresMouseEvents
@@ -844,6 +850,16 @@ func glueScenario() async {
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.minY + 15), buttonsDown: false)
   check("Calculator: only the three title controls covered, the remaining title bar draggable",
         covered && blocked && c.panel.ignoresMouseEvents, "slot \(String(describing: c.slot))")
+  // (An app too busy to answer, scrolling: its cover stays, asked again. 2026-12-22, Phone's went at the second such read.)
+  var unanswered = 0
+  c.titleButtons = { _, _ in unanswered += 1; return nil }
+  var stayedCovered = true
+  _ = await until(4) {
+    c.refreshWindowControls()
+    stayedCovered = stayedCovered && lights.allSatisfy { at in c.slot?.hits.contains { $0.contains(at) } == true }
+    return unanswered >= 3
+  }
+  check("Calculator: its title controls stay covered while it doesn't answer", unanswered >= 3 && stayedCovered, "\(unanswered) reads")
   c.titleButtons = { _, _ in [CGRect(x: 74, y: 26, width: 14, height: 14)] }
   let movedLight = CGPoint(x: centred.minX + 81, y: centred.minY + 33)
   let lightsMoved = await until(3) {
@@ -852,96 +868,29 @@ func glueScenario() async {
         lights.allSatisfy { point in c.slot?.hits.contains { $0.contains(point) } != true }
   }
   check("Calculator: changed title controls move the mask and release the old hit regions", lightsMoved)
-  do {
-    let suite = "WindowAppColors-" + UUID().uuidString
-    let defaults = UserDefaults(suiteName: suite)!
-    let store = WindowAppColors(defaults)
-    let bundle = GlueHostWorld.calculator
-    let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-    let prior = c.windowColors
-    let accent = NSColor(srgbRed: 0.164, green: 0.323, blue: 0.703, alpha: 1)
-    let match = store.set(.both, color: accent, bundle: bundle, dark: dark)
-    let saved = WindowAppColors(defaults).match(bundle, dark: dark)
-    let cancelled = !store.set(.toolbar, color: nil, bundle: bundle, dark: dark)
-    check("Window colors: per-app and per-appearance, cancelling retains the last selection",
-          match && cancelled && saved.background != nil && saved.toolbar == saved.background &&
-          store.match(bundle, dark: dark) == saved && store.match(bundle, dark: !dark) == .init() &&
-          store.match("com.apple.mobilephone", dark: dark) == .init())
-    store.set(.toolbar, color: .white, bundle: bundle, dark: dark)
-    c.windowColors = store
-    c.refreshColors()
-    let tinted = c.panel.contentView?.subviews.compactMap { $0 as? NSVisualEffectView }.contains { v in
-        v.subviews.contains { !$0.isHidden && $0.frame == v.bounds && $0.layer?.backgroundColor == store.match(bundle, dark: dark).toolbar?.cgColor }
-    }
-    func localColorPoint(_ point: CGPoint) -> CGPoint {
-        CGPoint(x: point.x - display.minX, y: point.y - display.minY)
-    }
-    check("Calculator: its selected surround and toolbar tint, menu only on surround and hidden controls",
-          c.windowAppGround?.color == saved.background && tinted == true &&
-          c.colorTarget(at: localColorPoint(movedLight)) == calcWindow &&
-          c.colorTarget(at: localColorPoint(CGPoint(x: calcPage.minX + 32, y: calcPage.midY))) == calcWindow &&
-          c.colorTarget(at: localColorPoint(CGPoint(x: centred.midX, y: centred.midY))) == nil,
-          "tint \(String(describing: tinted)) color \(String(describing: c.windowAppGround?.color))")
-    store.set(.reset, color: nil, bundle: bundle, dark: dark)
-    c.refreshColors()
-    check("Calculator: reset restores automatic colors", store.match(bundle, dark: dark) == .init() && c.windowAppGround?.color == .windowBackgroundColor)
-    c.windowColors = prior
-    defaults.removePersistentDomain(forName: suite)
-  }
+  check("Calculator: the page round it is told to carry on its window's own colours, none picked", c.windowAppGround?.toned == centred.offsetBy(dx: -calcPage.minX, dy: -calcPage.minY) && c.windowAppGround?.color == .windowBackgroundColor)
   if let calc = engine.hosts.values.first(where: { $0.window == calcWindow }) {
-    let home = c.panel
-    let oldLevel = home.level
+    // Its page on a Desktop drawn beneath Margin's Space (WindowAppSurface.swift): the interface never leaves its panel.
+    let home = c.panel, level = home.level, hole = c.hole
     let page = HostEngine.DesktopPage(shell: c.window.windowNumber, space: 100, desktop: 1, members: [.init(calc)])
-    var resumed: UUID?
-    var location = HostEngine.DesktopLocation.guest
-    let mounted = c.presentDesktopPage(page, location: { location }) { token in resumed = token; return true }
-    let initialPanel = c.panel
-    check("Calculator: the outgoing full-screen pair stays below the app and lets clicks pass",
-          home.level.rawValue < NSWindow.Level.normal.rawValue && c.window.level == home.level &&
-          home.ignoresMouseEvents && c.window.ignoresMouseEvents)
-    let standby = home.contentView?.subviews.compactMap { $0 as? WindowAppReturnView }.first
-    check("Calculator: the full-screen destination already contains a painted return view during a swipe",
-          mounted && c.webView.window === c.panel && c.panel !== home && standby?.window === home &&
-          standby?.layer?.backgroundColor?.alpha == 1 && standby?.frame.isEmpty == false)
+    let mounted = c.presentDesktopPage(page, here: { true }, spaces: { _ in [1] }, front: { nil })
+    let again = c.presentDesktopPage(page, here: { true }, spaces: { _ in [1] }, front: { nil })
+    check("Calculator: from its Desktop, the same panel at its level, its page and hole as they were; one page at a time",
+          mounted && !again && c.panel === home && home.level == level && c.window.level == level && c.webView.window === home &&
+          c.hosted == calcWindow && c.hole == hole && c.desktopBackings?.documents == page.windows && c.desktopBackingsReady)
     c.visible = { false }
-    c.visibilityChanged("both Spaces hidden")
+    c.visibilityChanged("another Space")
     let detached = await until(2) { c.pageOut && c.webView.window == nil }
     c.visible = { true }
-    location = .home
-    let arrived = c.returnDesktopPage()
-    check("Calculator: returning after the hidden timeout reattaches the same page at its original level",
-          detached && !c.pageOut && c.webView.window === home && home.level == oldLevel && c.window.level == oldLevel)
-    let painted = await until(2) { windowAlpha(home, at: holePoints)?.allSatisfy { $0 == 255 } == true }
-    check("Calculator: Margin paints over the former opening, including the centre and edges", painted)
-    c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
-    check("Calculator: the sidebar is home, the app stays selected and the return page accepts the pointer",
-          arrived && c.desktopReturned && c.panel === home && c.webView.window === home && standby?.window === home &&
-          c.hosted == calcWindow && c.panelScene == nil && c.paneScene == nil && !c.panel.ignoresMouseEvents &&
-          c.panel.contentView?.subviews.contains { $0 is NSVisualEffectView && !$0.isHidden } == false)
-    standby?.performResume()
-    let requested = await until(2) { resumed == page.token }
-    location = .away
-    c.followDesktop(calc.pid)
-    check("Calculator: a late activation on another Space cannot move the sidebar", c.panel === home && c.desktopReturned)
-    location = .guest
-    c.followDesktop(calc.pid)
-    check("Calculator: the sidebar and app resume on a fresh panel even if the original panel stayed behind",
-          !c.desktopReturned && c.panel !== initialPanel && c.panel !== home && c.webView.window === c.panel &&
-          c.hosted == calcWindow && c.desktopSurface?.documents == page.windows && initialPanel.contentView == nil)
-    let newPanel = c.panel
-    c.followDesktop(calc.pid)
-    check("Calculator: another activation reuses the new panel and leaves the original behind",
-          c.panel === newPanel && home.ignoresMouseEvents && home.level.rawValue < NSWindow.Level.normal.rawValue)
-    location = .home
-    c.followDesktop(nil)
-    check("Calculator: a second swipe restores the same sidebar and button", c.desktopReturned && c.panel === home &&
-          c.webView.window === home && standby?.window === home)
+    c.visibilityChanged("back")
+    let back = await until(3) { !c.pageOut && c.webView.window === home }
+    check("Calculator: another Space for longer than the hidden timeout and back: the same page on the same panel, the app still selected",
+          detached && back && c.panel === home && home.level == level && c.hosted == calcWindow && c.updateDesktopPage(page))
     c.dismissDesktopPage()
     let restored = await until(3) { c.refreshWindowControls(); return c.slot?.hits.contains { $0.contains(movedLight) } == true }
-    check("Calculator: resume targets this page, dismiss restores the normal keyboard and title controls",
-          requested && restored && !c.desktopReturned && c.panel === home && c.webView.window === home &&
-          standby?.superview == nil && c.desktopSurface == nil)
-  } else { check("Calculator: a live host for the return-page test", false) }
+    check("Calculator: its page dismissed: the panel, the title controls and the keyboard as before",
+          restored && c.desktopBackings == nil && !c.desktopBackingsReady && c.panel === home && c.webView.window === home)
+  } else { check("Calculator: a live host for the Desktop-page test", false) }
   c.pointerMoved(CGPoint(x: centred.midX, y: centred.midY), buttonsDown: false)
   let overCalc = c.panel.ignoresMouseEvents
   c.pointerMoved(CGPoint(x: calcPage.minX + 20, y: calcPage.minY + 20), buttonsDown: false)
@@ -1042,13 +991,22 @@ func glueScenario() async {
     // ---- the press tap (docs/SIDEBAR-PRESS.md): a press on Margin's panel delivered to it, the keyboard never moved ----
     // (A stand-in tap: the real one never runs in a test. The records the real one delivers with: the stand-in's word.)
     var taps: [FakePaneTap] = []
-    made.makePaneTap = { _, _ in let t = FakePaneTap(); taps.append(t); return t }
+    var pressReport: (@Sendable (PaneClickResult) -> Void)?
+    made.makePaneTap = { report, _ in pressReport = report; let t = FakePaneTap(); taps.append(t); return t }
     made.paneTapTrusted = { true }
     made.paneTapGrace = 0
     made.sidebarTap = { true }
     made.paneSceneChanged()
     let told = taps.last?.scenes.last ?? nil
     let panelTold = told?.panels.first
+    // (A press in the one app shown, no split: said to the engine too, which follows its window should the press size it.)
+    let toEngine = made.onWindowPressed
+    var pressedWindows: [Int] = []
+    made.onWindowPressed = { pressedWindows.append($0); toEngine?($0) }
+    pressReport?(PaneClickResult(window: calcWindow, pid: shownCalcPid, outcome: .delivered(already: true), ms: 0))
+    _ = await until(2) { !pressedWindows.isEmpty }
+    made.onWindowPressed = toEngine
+    check("a press in an app shown alone, as the tap reports it: the engine told which window", toEngine != nil && c.visibleHosts.isEmpty && pressedWindows == [calcWindow], "\(pressedWindows) panes \(c.visibleHosts.count) wired \(toEngine != nil)")
     check("the press tap: made with Calculator shown alone (no split), started, told this window's panel: its number, Margin's pid, its content, its slot, the keys staying with Calculator",
           taps.count == 1 && taps.last?.started == 1 && told?.panes.isEmpty == true && told?.panels.count == 1 && panelTold?.window == c.panel.windowNumber
             && panelTold?.pid == ProcessInfo.processInfo.processIdentifier && panelTold?.content == MarginWindowGeometry.content(of: c.panel.frame) && panelTold?.slot == c.slot
@@ -1932,33 +1890,38 @@ func multiHoleChecks(_ c: MarginWindowController, page: CGRect, main: Int, bound
 
   // Smaller live windows each get a separate surround without filling the divider.
   if let owner = c.owner {
-    let prior = owner.windowedApp, priorBundle = owner.windowedAppBundle, original = c.hostedBounds
+    let prior = owner.windowedApp, original = c.hostedBounds
     let a = left.insetBy(dx: 60, dy: 60), b = right.insetBy(dx: 80, dy: 40)
     owner.windowedApp = { n in n == main ? 211 : n == pane ? 212 : nil }
-    owner.windowedAppBundle = { n in n == main ? "app.a" : "app.b" }
     c.hostedBounds = { $0 == main ? a : $0 == pane ? b : nil }
-    let suite = "SplitColors-" + UUID().uuidString
-    let defaults = UserDefaults(suiteName: suite)!
-    let originalStore = c.windowColors
-    c.windowColors = WindowAppColors(defaults)
-    let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-    c.windowColors.set(.background, color: .red, bundle: "app.a", dark: dark)
-    c.windowColors.set(.background, color: .blue, bundle: "app.b", dark: dark)
     c.setVisibleHosts(c.visibleHosts)
-    c.refreshColors()
-    check("Windowed split: independent colors stay inside their panes, divider and clicks stay intact",
-          c.windowAppGrounds.count == 2 && c.windowAppGrounds[main]?.color == c.windowColors.match("app.a", dark: dark).background &&
-          c.windowAppGrounds[pane]?.color == c.windowColors.match("app.b", dark: dark).background &&
-          c.holes == [a, b] && c.ground.fills(local(gap)) && c.colorTarget(at: local(gap)) == nil &&
+    check("Windowed split: each app's own colours stay inside its pane, divider and clicks stay intact",
+          c.windowAppGrounds.count == 2 && c.windowAppGrounds[main]?.toned?.size == a.size && c.windowAppGrounds[pane]?.toned?.size == b.size &&
+          c.holes == [a, b] && c.ground.fills(local(gap)) &&
           PassThrough.pageGets(mid(a), c.slot) && PassThrough.pageGets(mid(b), c.slot),
           "surrounds \(c.windowAppGrounds.keys) holes \(c.holes)")
+    // One alone that its own app sizes: its surround, the pointer's hole and the colours with it at each step.
+    let sizes = owner.windowSizesItself
+    var alone = CGRect(x: page.minX + 200, y: page.minY + 100, width: 230, height: 408)
+    c.hostedBounds = { $0 == main ? alone : bounds($0) }
+    c.setVisibleHosts([])
+    c.hostedMoved()
+    func hole() -> CGRect? { c.windowAppGrounds[main]?.hole }
+    let rest = hole()
+    owner.windowSizesItself = { $0 == main }
+    var off: [CGFloat] = []
+    for width in [CGFloat(259), 298, 347, 395, 450, 402, 333, 285, 230] {
+      alone.size.width = width
+      c.hostedMoved()
+      let around = c.windowAppGrounds[main]
+      if around?.hole?.width != (rest?.width ?? 0) + width - 230 || around?.hole?.minX != rest?.minX || c.hole != alone || around?.toned?.size != alone.size { off.append(width) }
+    }
+    check("Windowed app sizing itself: its surround, the pointer's hole and its colours with it at each step, out and back",
+          rest != nil && off.isEmpty && hole() == rest, "off at \(off); rest \(String(describing: rest)) now \(String(describing: hole()))")
+    owner.windowSizesItself = sizes
     owner.windowedApp = prior
-    owner.windowedAppBundle = priorBundle
     c.hostedBounds = original
-    c.windowColors = originalStore
-    defaults.removePersistentDomain(forName: suite)
-    c.setVisibleHosts(c.visibleHosts)
-    c.refreshColors()
+    c.hostedMoved()
     check("Windowed split: no orphaned surround after leaving", c.windowAppGrounds.isEmpty, "")
   }
   // ---- a card over main ----

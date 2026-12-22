@@ -511,6 +511,30 @@ func marginWindowTests() {
         check("built-in themes: none without the folder (a test's, the harness's)", BuiltinThemes(root: nil).message("pixel") == nil)
     }
 
+    // ---- a windowed app's own edge covered by its surround (rimless) ----
+    do {
+        let card = CGRect(x: 200, y: 10, width: 1000, height: 800)
+        func rimless(_ hole: CGRect, _ radii: [CGFloat], _ window: CGRect?, _ corners: [CGFloat]?) -> WindowGroundView.Hole {
+            MarginWindowController.rimless(hole, radii: radii, card: card, window: window, corners: corners)
+        }
+        let small = CGRect(x: 585, y: 206, width: 230, height: 408), own: [CGFloat] = [16, 16, 16, 16]
+        check("windowed app: its edge covered all round, its corners following it",
+              rimless(small, own, small, own) == .init(rect: small.insetBy(dx: 3, dy: 3), radii: [13, 13, 13, 13]))
+        check("windowed app: the same through a drag, its bounds not read yet",
+              rimless(small, own, nil, own) == .init(rect: small.insetBy(dx: 3, dy: 3), radii: [13, 13, 13, 13]))
+        check("windowed app: square corners stay square, never below nothing",
+              rimless(small, [], small, nil) == .init(rect: small.insetBy(dx: 3, dy: 3), radii: [0, 0, 0, 0]))
+        check("windowed app: filling its card, its own edge covered there too, the rounder corner kept",
+              rimless(card, [10, 10, 10, 10], card, own) == .init(rect: card.insetBy(dx: 3, dy: 3), radii: [13, 13, 13, 13]))
+        let cut = CGRect(x: 200, y: 100, width: 1000, height: 300), wide = CGRect(x: 100, y: 100, width: 1200, height: 300)
+        check("windowed app: an edge the page cuts it at shows its content, no strip over it",
+              rimless(cut, [], wide, own) == .init(rect: CGRect(x: 200, y: 103, width: 1000, height: 294), radii: [0, 0, 0, 0]))
+        check("windowed app: a window with no rounded corners (full screen) has no edge to cover",
+              rimless(small, [], small, [0, 0, 0, 0]) == .init(rect: small, radii: []))
+        let tiny = CGRect(x: 300, y: 300, width: 20, height: 200)
+        check("windowed app: a sliver is left as it is", rimless(tiny, [], tiny, own) == .init(rect: tiny, radii: []))
+    }
+
     // ---- the window's ground with the page area cut out of it (WindowGroundView): Margin's window in front of what it hosts ----
     do {
         let ground = WindowGroundView(frame: NSRect(x: 0, y: 0, width: 1512, height: 949))

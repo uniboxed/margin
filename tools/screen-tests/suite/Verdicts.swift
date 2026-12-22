@@ -50,6 +50,24 @@ func minimizedWindows(_ copyLog: [String]) -> Set<Int> {
 // the same rule ("loading → shown" settles).
 func correcting(_ pageWord: String?) -> Bool { pageWord == "loading" }
 
+// Margin's word for an item it shows within a split of the person's library, open already: the split's line, none of the
+// item's own (real-apps-windowed, 2026-12-22 10:47: HostsMachine had come in with Calculator, a step before it was asked,
+// and its "shown in" was waited for in vain). Both are asked of that line: the item shown in its place, and the item the
+// focused one. `ids`: `app:<bundle>` whole, or a browser's own prefix (`safari:`).
+func laidOut(_ lines: [String], _ ids: [String]) -> String? {
+  func names(_ said: String, _ after: String) -> Bool {
+    guard said.hasPrefix(after) else { return false }
+    let name = said.dropFirst(after.count).prefix { $0 != " " }
+    return ids.contains { $0.hasSuffix(":") ? name.hasPrefix($0) : name == $0 }
+  }
+  return lines.first { l in
+    guard let at = l.range(of: "host: layout: ") else { return false }
+    let said = l[at.upperBound...].components(separatedBy: ", ")
+    return said.contains { names($0, "") && ($0.hasSuffix(" main shown") || $0.hasSuffix(" pane shown")) }
+      && said.contains { names($0, "focused ") }
+  }
+}
+
 // The other Margin builds whose extension is registered beside the one under test (`pluginkit -mDAvvv -i
 // com.unibox.margin.Extension`): Safari runs one build's extension handler at a time and refuses the other's native
 // messages meanwhile ("Other version in use"), so a profile's copy can't ask for its link for seconds at a time.
@@ -162,6 +180,19 @@ func selfCheck() -> Bool {
   ]
   expect("minimized windows: the ones still in the Dock, not one brought back", minimizedWindows(miniaturized) == [76031], "\(minimizedWindows(miniaturized))")
   expect("a read while Margin's page card is loading isn't a verdict", correcting("loading") && !correcting("shown") && !correcting(nil))
+  // HostsMachine asked while its split with Calculator was the one shown (real-apps-windowed, 2026-12-22 10:47).
+  let split = [
+    "2026-12-22 10:47:09.103 Df Margin[71627:2f7c3e] [com.unibox.margin:shell] host: app:local.hostsmachine.app shown in full screen 483 ms (into Margin's Space 481, place 0; under the freeze); its app in front 31 ms after",
+    "2026-12-22 10:47:23.040 Df Margin[71627:2f7c3e] [com.unibox.margin:shell] dev hook: host app local.hostsmachine.app (asked by pid 71587)",
+    "2026-12-22 10:47:23.086 Df Margin[71627:2f7c3e] [com.unibox.margin:shell] host: layout: app:local.hostsmachine.app main shown, app:com.apple.calculator pane shown, focused app:local.hostsmachine.app in 46 ms",
+  ]
+  expect("an item of a split already open: shown by the split's line, the focused one only",
+         laidOut(split, ["app:local.hostsmachine.app"]) == split[2] && laidOut(split, ["app:com.apple.calculator"]) == nil)
+  expect("an item of a split: not one whose name starts the same, nor one that failed",
+         laidOut(split, ["app:local.hostsmachine"]) == nil
+         && laidOut([split[2].replacingOccurrences(of: "main shown", with: "main failed")], ["app:local.hostsmachine.app"]) == nil)
+  expect("an item of a split: a browser's by its profile's prefix",
+         laidOut([split[2].replacingOccurrences(of: "app:local.hostsmachine.app", with: "safari:p646")], ["app:com.apple.Safari", "safari:"]) != nil)
   // pluginkit with the build under test and the installed Margin (20:44, both registered).
   let pk = """
        com.unibox.margin.Extension(0.1.1)

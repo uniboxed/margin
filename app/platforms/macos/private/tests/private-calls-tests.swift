@@ -407,6 +407,19 @@ func privateCallsTests() {
         }
     }
 
+    // ---- the Dock's swipe (DockSwipe.swift): never sent here; its bytes ----
+    do {
+        func u32(_ d: Data, _ at: Int) -> UInt32 { d.dropFirst(at).prefix(4).reversed().reduce(0) { $0 << 8 | UInt32($1) } }
+        let began = DockSwipe.records(.began, progress: -0.000016, speed: 0, time: 7), ended = DockSwipe.records(.ended, progress: 0.000016, speed: 9999, time: 7)
+        check("dock swipe: one record as it begins, its speed with the last", began.count == 68 && ended.count == 96 && u32(began, 24) == 1 && u32(ended, 24) == 2)
+        check("dock swipe: the phase, the least travel either way, and the speed in 16.16",
+              u32(began, 36) == 1 << 24 && u32(ended, 36) == 4 << 24 && u32(began, 64) == UInt32(bitPattern: -1) && u32(ended, 64) == 1 && u32(ended, 84) == 9999 << 16)
+        let whole = DockSwipe.joined(Data([0, 0, 0, 2, 9]), began)
+        check("dock swipe: joined after the event's own bytes with their length and field, only to the form it knows",
+              whole.map { Array($0.prefix(9)) } == [0, 0, 0, 2, 9, 0, 68, 0x10, 0x6D] && whole?.count == 77 && DockSwipe.joined(Data([0, 0, 0, 3, 9]), began) == nil)
+        check("dock swipe: refused in the tests", !DockSwipe.post(right: true, at: .zero))
+    }
+
     // ---- the real resolver, made here only to see it refuse ----
     do {
         let real = RealPrivateResolver()

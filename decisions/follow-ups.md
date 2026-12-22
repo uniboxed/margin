@@ -70,3 +70,13 @@ Things to revisit. Remove an item once it's done.
   sight with its tabs. The engine could close it by its window-server number instead. A split's show (`layouts.rs`
   `show_tab`) doesn't make a lost main window again yet. Check on the real screen: a moved main page found again by
   elimination after the copy restarts.
+- **A windowed app that keeps its Dock icon** (decisions/2026-12-21-windowed-apps-beneath.md): with "Hide apps from the
+  Dock" off, one that activates itself (Phone) can take the person to its Desktop. Not checked on the real screen.
+- **A split's other panes on 27.3** (`PaneRecords.keepsPanes`): not kept drawn active there. The press tap works there
+  again since 2026-12-22, so it can be tried again: `npm run test:screen -- --part panes-active` and `-- --part pane-clicks`.
+- **HostsMachine doesn't quit when asked** (it answers "User canceled"): after Margin quits it stays open on the Desktop,
+  and its next open in Margin says it's open outside Margin.
+- **An open given up for another pick can leave its app outside** (once, the real Mac, 2026-12-22 11:23): Maps, which macOS
+  restored straight into full screen, was still being placed 3.8 s after its pick when Calculator was picked. Margin dropped
+  it ("Could not safely place this app") with its window left on the Desktop, and its next pick said it's open outside
+  Margin. An app Margin started itself for that open should be placed again, or quit.

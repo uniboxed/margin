@@ -162,9 +162,11 @@ enum HostCalls {
         guard !PrivateCalls.inTests, let p = resolver.function("SLEventRecordPointer", in: .skyLight) else { return "SLEventRecordPointer missing" }
         let pointer = unsafeBitCast(p, to: RecordPointer.self)
         let r = PaneRecords.publicRecords { event in
-            pointer(event).map { Array(UnsafeBufferPointer(start: $0.assumingMemoryBound(to: UInt8.self), count: Int(PaneRecords.length))) }
+            pointer(event).map(PaneRecords.copy)
         }
-        return PaneRecords.problem(appKit: r.appKit, down: r.down, up: r.up)
+        let problem = PaneRecords.problem(appKit: r.appKit, down: r.down, up: r.up)
+        if problem == nil, let said = r.appKit.flatMap({ PaneRecords.int32($0, at: PaneRecords.lengthAt) }) { PaneRecords.length = said }
+        return problem
     }
 
     // At launch (ShellHost.swift startHost), after PrivateCalls.check: one line.
@@ -306,6 +308,15 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         return true
     }
 
+    // `first` made `display`'s current Space and `second` at once after it, back to back: the window server goes on
+    // drawing the Space it left, under the one made current (decisions/2026-12-21-windowed-apps-beneath.md).
+    func setCurrent(_ first: UInt64, then second: UInt64, display: String) -> Bool {
+        guard first > 0, second > 0, first != second, !display.isEmpty, let cid = connection(), let setCurrentSpace else { return false }
+        setCurrentSpace(cid, display as CFString, first)
+        setCurrentSpace(cid, display as CFString, second)
+        return true
+    }
+
     // The window manager's own destroy, for a leftover full-screen Space (a crashed Margin's own, the recovery's). Sent;
     // whether it went is the caller's to read (the Space gone from the managed list). Never for the Space showing: that
     // drops to the Desktop.
@@ -376,7 +387,7 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     // An event's own record as the window server keeps it (PaneRecords.length bytes); nil: unread.
     func record(of event: CGEvent) -> [UInt8]? {
         guard !refuses, let recordPointer, let p = recordPointer(event) else { return nil }
-        return Array(UnsafeBufferPointer(start: p.assumingMemoryBound(to: UInt8.self), count: Int(PaneRecords.length)))
+        return PaneRecords.copy(p)
     }
 
     // The window server's front process (the keyboard's, the menu bar's): its pid; nil: unread.

@@ -205,7 +205,9 @@ enum BehaviourRule {
     let kept = o.auxiliary ? f.windows.filter(\.kept) : []
     let keptN = Set(kept.map(\.n))
     let kind = mainKind(f)
-    let mains = kind.filter { w in !keptN.contains(w.n) && w.onScreen && w.spaces == [f.marginSpace] && atPage(w.frame, f.page, framed: o.framed) }
+    // (A window macOS keeps on its Desktop, that Desktop drawn beneath Margin's Space: on screen there, inside the page
+    // (decisions/2026-12-21-windowed-apps-beneath.md).)
+    let mains = kind.filter { w in !keptN.contains(w.n) && w.onScreen && (w.spaces == [f.marginSpace] || (o.framed && w.inUserSpace && w.spaces.count == 1)) && atPage(w.frame, f.page, framed: o.framed) }
     let main = mains.first
     let leftovers = kind.filter { w in w.n != main?.n && !w.preexisting && !keptN.contains(w.n) && w.inUserSpace && !w.minimized }
     let strips = f.windows.filter { w in w.onScreen && w.visible && isStrip(w.frame, width: f.stripWidth) && !(w.ownToolbar ?? toolbarOf(w, main)) }

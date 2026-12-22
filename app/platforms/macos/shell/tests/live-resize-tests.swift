@@ -173,7 +173,7 @@ func liveResizeTests() {
     }
     func covered(_ w: FakeHostWorld, _ c: Cover) -> (() -> Void, () -> [String]) {
         var seen: [String] = []
-        return ({ w.onCall = { call in if call.hasPrefix("show ") || call.hasPrefix("exit ") || call.hasPrefix("current ") { seen.append("\(call)\(c.up ? " covered" : "")") } } }, { seen })
+        return ({ w.onCall = { call in if call.hasPrefix("show ") || call.hasPrefix("exit ") || call.hasPrefix("current ") || call.hasPrefix("swipe ") { seen.append("\(call)\(c.up ? " covered" : "")") } } }, { seen })
     }
     let margin = FakeHostWorld.marginSpace
     do {
@@ -376,8 +376,9 @@ func liveResizeTests() {
         exit(e)
         restore()
         let gathered = w.gatheredSpaces.first
-        let backs = seen().filter { $0 == "show \(margin) hiding 8006 covered" || $0 == "show \(margin) hiding 8007 covered" }
-        check("leftover exit (\(how == "exit" ? "refused" : "accepted, nothing changed")): each made current and exited under the cover (a refusal tried leftoverTries times), Margin's Space made current again after each",
+        // (Left by the Dock's own change, so a leftover that stays is no longer drawn.)
+        let backs = seen().filter { $0 == "swipe \(margin) covered" }
+        check("leftover exit (\(how == "exit" ? "refused" : "accepted, nothing changed")): each made current and exited under the cover (a refusal tried leftoverTries times), Margin's Space shown again after each by the Dock's own change",
               seen().filter { $0.hasPrefix("exit") }.count == (how == "exit" ? 6 : 2) && backs.count == 2 && seen().allSatisfy { $0.hasSuffix("covered") } && w.current == margin, "\(seen())")
         check("leftover exit (\(how == "exit" ? "refused" : "accepted, nothing changed")): the fallback: both handed to the sweep after the cover went, gathered into one, said",
               w.calls.contains("sweep 8006,8007") && c.ups == [true, false] && gathered.map { w.tiles[$0] == [8101, 8102, 8103] } == true &&

@@ -498,6 +498,9 @@ final class WindowGroundView: NSView {
     private(set) var radii: [CGFloat] = []
     private(set) var draws = 0 // how many times it was drawn (the tests read it)
     private let shape = CAShapeLayer()
+    // The app's own colours over the fill (AppColorFill.swift), where the fill is: nil until asked for, or not to be had.
+    private var tones: (fill: AppColorFill, holder: CALayer, mask: CAShapeLayer, under: CAShapeLayer)?
+    private(set) var toned: CGRect? // the window it carries on, from the top left; nil: the fill's plain colour
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -543,9 +546,48 @@ final class WindowGroundView: NSView {
         draw()
     }
 
+    // The page around `window` in its own background colour (nil: the plain fill). `sizing`: its app is sizing it now.
+    private var sizing = false
+    func tone(_ window: CGRect?, sizing: Bool = false) {
+        guard window != toned || sizing != self.sizing || (window != nil && tones == nil) else { return }
+        toned = window
+        self.sizing = sizing
+        defer { if !isHidden { draw() } }
+        guard window != nil, AppColorFill.available else { tones?.holder.isHidden = true; return }
+        if tones == nil, let fill = AppColorFill() {
+            let holder = CALayer(), mask = CAShapeLayer(), under = CAShapeLayer()
+            holder.masksToBounds = true
+            for l in [mask, under] { l.fillRule = .evenOdd }
+            for l in [holder, mask, under] { l.actions = ["path": NSNull(), "fillColor": NSNull(), "bounds": NSNull(), "position": NSNull(), "hidden": NSNull()] }
+            holder.mask = mask
+            holder.addSublayer(under)
+            holder.addSublayer(fill.layer)
+            layer?.addSublayer(holder)
+            tones = (fill, holder, mask, under)
+        }
+    }
+    private func drawTones(_ plain: CGColor?) {
+        guard let tones else { return }
+        guard let window = toned, !isHidden else { tones.holder.isHidden = true; return }
+        tones.holder.isHidden = false
+        tones.holder.frame = bounds
+        tones.mask.frame = bounds
+        tones.mask.path = shape.path
+        // (The plain colour under them, within the same mask: were they ever not drawn, the page is that, never see-through.
+        // Not where the window is: the colours are read there.)
+        tones.under.frame = bounds
+        tones.under.path = shape.path
+        tones.under.fillColor = plain
+        // (The layer's y from the bottom.)
+        let up = CGRect(x: window.minX, y: bounds.height - window.maxY, width: window.width, height: window.height)
+        tones.fill.show(frame: bounds, window: up, sizing: sizing)
+    }
+
     func clear() {
         guard !isHidden else { return }
         isHidden = true
+        toned = nil
+        tones?.holder.isHidden = true
         color = nil
         hole = nil
         radii = []
@@ -595,8 +637,11 @@ final class WindowGroundView: NSView {
         // (Resolved for the window's appearance: a dynamic colour's cgColor is the current appearance's.)
         var resolved = color?.cgColor
         (window?.effectiveAppearance ?? effectiveAppearance).performAsCurrentDrawingAppearance { resolved = color?.cgColor }
-        shape.fillColor = resolved
+        // (With the app's own colours it's drawn under them, in their mask: two masks would show as a line round the hole's
+        // softened corners.)
+        shape.fillColor = toned != nil && AppColorFill.available ? .clear : resolved
         draws += 1
+        drawTones(resolved)
     }
 
     // Whether a point of the content (top left) is the ground's (the tests read it).

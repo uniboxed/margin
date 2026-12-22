@@ -31,10 +31,22 @@ func installCopies() {
 func removeCopies() {
   for c in copies where FileManager.default.fileExists(atPath: c.installed) { sh(lsregister, ["-u", c.installed]); try? FileManager.default.removeItem(atPath: c.installed) }
   for c in copies { try? FileManager.default.removeItem(atPath: c.savedState) }
+  forgetMinimum(copies.map(\.id))
 }
 // A copy's switches: every Chameleon key of its own defaults cleared, then these written (strings, as the app parses them).
+// The minimum Margin keeps for a copy (its app's, for any window of it) gone, Margin not running: one from a scenario
+// whose copy had a `minSize` laid out the next scenario's panes at it (2026-12-22, 700 and 800 pt in 692 pt panes).
+func forgetMinimum(_ ids: [String]) {
+  let path = home("Library/Application Support/Margin/minimums.json")
+  guard allMargins().isEmpty, let d = FileManager.default.contents(atPath: path),
+        var kept = try? JSONSerialization.jsonObject(with: d) as? [String: Any], ids.contains(where: { kept[$0] != nil }) else { return }
+  for id in ids { kept[id] = nil }
+  guard let out = try? JSONSerialization.data(withJSONObject: kept, options: [.sortedKeys]) else { return }
+  try? out.write(to: URL(fileURLWithPath: path), options: .atomic)
+}
 func setSwitches(_ n: Int, _ switches: [String: String]) {
   let c = copy(n)
+  forgetMinimum([c.id])
   for name in ChameleonSwitches.names { sh("/usr/bin/defaults", ["delete", c.id, ChameleonSwitches.key(name)]) }
   // (A priming run's keys gone too: with NSQuitAlwaysKeepsWindows left on, every later quit would save windows to restore.)
   for key in [ChameleonSwitches.primeKey, "NSQuitAlwaysKeepsWindows"] { sh("/usr/bin/defaults", ["delete", c.id, key]) }

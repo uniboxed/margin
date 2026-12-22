@@ -77,6 +77,18 @@ private func panesActiveRecordTests() {
     var long = press
     long[4] = 0xf0
     check("panes active: launch check: another length: off", PaneRecords.problem(appKit: real, down: long, up: release)?.contains("length") == true)
+    // (27.3's records, 26C62: 0x120 bytes, every field where it was.)
+    func longer(_ r: [UInt8]) -> [UInt8] { var b = r + [UInt8](repeating: 0, count: 0x120 - r.count); b[4] = 0x20; b[5] = 0x01; return b }
+    check("panes active: launch check: 27.3's longer records: pass, never with one of the other length",
+          PaneRecords.problem(appKit: longer(real), down: longer(press), up: longer(release)) == nil &&
+          PaneRecords.problem(appKit: longer(real), down: press, up: longer(release))?.contains("length") == true)
+    PaneRecords.length = 0x120
+    let made = PaneRecords.makeKey(window: 77, down: true)
+    check("panes active: records made as long as this Mac's say", made.count == 0x128 && made[4] == 0x20 && made[5] == 0x01 && made[8] == 1 && made[0x3a] == 0x10
+          && PaneRecords.delivered(press, window: 7, local: .zero) == nil && PaneRecords.delivered(longer(press), window: 7, local: .zero)?.count == 0x128)
+    PaneRecords.length = 0xf8
+    let kept = longer(press).withUnsafeBytes { PaneRecords.copy($0.baseAddress!) }
+    check("panes active: a record is read as long as it says, never past a length known", kept.count == 0x120 && press.withUnsafeBytes { PaneRecords.copy($0.baseAddress!) }.count == 0xf8)
     var type = release
     type[8] = 1
     check("panes active: launch check: a release whose type isn't 2: off", PaneRecords.problem(appKit: real, down: press, up: type)?.contains("type") == true)

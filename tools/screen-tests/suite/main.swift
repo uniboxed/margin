@@ -65,7 +65,7 @@ func plan(_ p: Part) {
     } else {
       print("    recorded first: running or not, pid, windows (numbers, bounds, Spaces), saved-state defaults keys (window frames, full screen, restoration: read with `defaults export`), Margin's library items for each")
     }
-    print("    touched ONLY through Margin's dev hook (host, show); no click or key is posted in this part at all; none of their windows or tabs closed by the suite")
+    print("    touched through Margin's dev hook (host, show); `real-apps-windowed` alone also clicks: HostsMachine's title bar and Calculator's display, three times each; no key is posted; none of their windows or tabs closed by the suite")
     print("    after: apps that weren't running quit politely (never forced); apps that were left running; Margin's items removed only for apps that had none before")
     if p.name != "real-native" { print("    changed saved-state keys written back, read again, differences reported") }
   } else {

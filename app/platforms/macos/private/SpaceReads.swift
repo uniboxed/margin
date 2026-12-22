@@ -53,6 +53,31 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
         return result
     }
 
+    // A Desktop drawn beneath a full-screen Space (HostSystem `showBeneath`): the one display that holds both, the
+    // full-screen Space its current one. Never across displays, from an overview or from a stale read of the shell.
+    static func beneathDisplay(_ raw: [[String: Any]], desktop: UInt64, shell: UInt64) -> String? {
+        guard desktop != shell, desktop > 0, shell > 0, let displays = parse(raw) else { return nil }
+        var result: String?
+        for display in displays {
+            let matches = display.spaces.filter { $0.id == desktop || $0.id == shell }
+            if matches.isEmpty { continue }
+            guard result == nil, display.current == shell, !display.display.isEmpty,
+                  matches.count == 2, matches[0].id != matches[1].id,
+                  matches.allSatisfy({ $0.type == ($0.id == desktop ? ManagedSpace.desktopType : ManagedSpace.fullScreenType) })
+            else { return nil }
+            result = display.display
+        }
+        return result
+    }
+
+    // How many Spaces `to` is from `from`, its display's current one: left below 0. Nil: not on one display, or unread.
+    static func steps(_ raw: [[String: Any]], from: UInt64, to: UInt64) -> Int? {
+        guard let display = parse(raw)?.first(where: { $0.current == from }),
+              let a = display.spaces.firstIndex(where: { $0.id == from }),
+              let b = display.spaces.firstIndex(where: { $0.id == to }), a != b else { return nil }
+        return b - a
+    }
+
     // A transfer may only use a pair on one display. A current Space read
     // from a different snapshot could match after a display change.
     static func nativePair(_ raw: [[String: Any]], source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {
