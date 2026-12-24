@@ -292,15 +292,21 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     // Where Mission Control has a Space's name: its middle (points from the main display's top left), how wide its picture
     // is, and whether the row is opened (pictures, the names under them) or closed (names alone).
     struct Plate: Equatable {
-        let name: String, middle: CGPoint, room: CGFloat, opened: Bool
+        let name: String, middle: CGPoint, room: CGFloat, opened: Bool, top: CGFloat, row: CGFloat
+        let lit: Bool // it's the Desktop shown's: on a light pill in a closed row
+        let aside: CGFloat // an opened row has the button for another Desktop at its end, and its pictures are that much further to the left: they go back to the middle as it closes
         // From the frames Accessibility gives for the row and the button in it. (On 27.3 a button's place is its middle's,
         // not its top left corner's: its frame then goes past the row's foot, which it never does.)
-        init?(name: String, row: CGRect, button: CGRect) {
+        init?(name: String, row: CGRect, button: CGRect, lit: Bool = false, ends: (first: CGRect, last: CGRect)? = nil) {
             guard !name.isEmpty, row.height > 20, button.width > 40, button.height > 40 else { return nil }
             let middles = button.maxY > row.maxY + 1
             let foot = middles ? button.midY : button.maxY, x = middles ? button.minX : button.midX
             guard foot <= row.maxY + 1, foot > row.minY + 20, x > row.minX, x < row.maxX else { return nil }
             (self.name, middle, room, opened) = (name, CGPoint(x: x, y: foot - 11.7), button.width, row.height > button.height)
+            (top, self.row, self.lit) = (row.minY, row.height, lit)
+            // (More of them than there's room for: they fill it, whatever happens.)
+            let off = ends.map { row.midX - (middles ? $0.first.minX + $0.last.minX : $0.first.midX + $0.last.midX) / 2 } ?? 0
+            aside = opened && off > 0 && ends.map { $0.last.midX - $0.first.midX < row.width - 3 * button.width } == true ? off : 0
         }
         // How the row draws its names, measured on 27.3: at 14 points in a closed one and 12 in an opened one, on this line.
         var size: CGFloat { opened ? 12 : 14 }
@@ -310,6 +316,13 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             let w = min((max(own, number) + 6).rounded(.up), room), top = (baseline - 0.85 * size).rounded(.down), foot = (baseline + 0.3 * size).rounded(.up)
             return CGRect(x: (middle.x - w / 2).rounded(), y: top, width: w, height: foot - top)
         }
+        // macOS's pill round the shown one's number in a closed row (27.3: ten points past it on either side, 24 high).
+        func pill(number: CGFloat) -> CGRect {
+            let w = ((number + 20) * 2).rounded() / 2
+            return CGRect(x: ((middle.x - w / 2) * 2).rounded() / 2, y: middle.y - 11.8, width: w, height: 24)
+        }
+        // The row comes down from over the display's top edge, and goes back up there: how far up it's then.
+        var rise: CGFloat { row + 4 }
     }
     final class PlateReader: @unchecked Sendable { // (one queue's)
         private let calls: DesktopCalls, space: UInt64, display: CGDirectDisplayID
@@ -320,7 +333,11 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             let now = DesktopCalls.now
             if at == nil || now - found > 0.25 { (at, found) = (calls.button(space, on: display), now) }
             guard let at, let row = DesktopCalls.frame(at.list), let button = DesktopCalls.frame(at.item) else { self.at = nil; return nil }
-            return Plate(name: DesktopCalls.attribute(at.item, kAXTitleAttribute) as? String ?? "", row: row, button: button)
+            let shown = (DesktopCalls.attribute(at.list, kAXSelectedChildrenAttribute) as? [AXUIElement])?.contains { CFEqual($0, at.item) } == true
+            var ends: (first: CGRect, last: CGRect)?
+            if row.height > button.height, let all = DesktopCalls.attribute(at.list, kAXChildrenAttribute) as? [AXUIElement],
+               let first = all.first.flatMap(DesktopCalls.frame), let last = all.last.flatMap(DesktopCalls.frame) { ends = (first, last) }
+            return Plate(name: DesktopCalls.attribute(at.item, kAXTitleAttribute) as? String ?? "", row: row, button: button, lit: shown, ends: ends)
         }
     }
     private static func frame(_ e: AXUIElement) -> CGRect? {

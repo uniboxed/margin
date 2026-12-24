@@ -4115,9 +4115,17 @@ final class MarginWindows {
         ownName = own.map { DesktopName($0) }
         ownName?.overview = { [weak self] in self?.overview = $0 }
         ownName?.closed = { [weak self] in self?.placed() }
+        hearsRow()
         own?.near = { [weak self] in self?.desktop?.enter() }
     } }
     private var ownName: DesktopName? // and that one's name in Mission Control
+    // The fingers' swipe into Mission Control, whichever of the two is there first.
+    func hearsRow() {
+        guard let tap = desktop?.swipe else { return }
+        guard let name = ownName else { return tap.hears(upright: nil) }
+        name.fingers = tap.fingers
+        tap.hears(upright: { [weak name] what in DispatchQueue.main.async { MainActor.assumeIsolated { name?.swiped(what) } } })
+    }
     // Mission Control is open. (Closed by going to Margin's Desktop, macOS takes its picture of that right away: filled no more.)
     private(set) var overview = false { didSet { for c in controllers { c.fillPanes(fade: overview || desktop?.here != false ? 0.15 : 0) } } }
     var heldWindows: () -> [Int] = { [] }

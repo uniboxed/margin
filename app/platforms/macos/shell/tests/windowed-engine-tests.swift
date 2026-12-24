@@ -622,7 +622,7 @@ func windowedEngineTests() {
         r.shows("windowed: a page is shown, its title bar above it", "page")
         let n = r.window("page"), pid = r.pid("page")
         check("windowed: ...told", got == .shown(r.id("page"), placed: true) && r.told == ["opened page", "revealed page", "shown page"], "\(got) \(r.told)")
-        check("windowed: ...no toolbar in it", !r.world.toolbars.contains(n) && r.frame("page") == CGRect(x: 288, y: 41, width: 1416, height: 1066), "\(r.world.toolbars) \(r.at("page"))")
+        check("windowed: ...no toolbar in it", !r.world.toolbars.contains(n) && r.frame("page") == CGRect(x: 289, y: 41, width: 1414, height: 1059), "\(r.world.toolbars) \(r.at("page"))")
         check("windowed: ...Safari started hidden, with no Dock icon", r.world.calls.first == "launch com.apple.Safari" && r.world.policy(pid: pid) == .accessory, "\(r.world.calls.prefix(3))")
         r.pass(0.5)
         check("windowed: ...its page has its window's keys", r.world.pageFocused == [n], "\(r.world.pageFocused)")

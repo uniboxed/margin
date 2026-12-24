@@ -1,5 +1,5 @@
-// Margin's full-screen look on an ordinary Desktop: its window over the display's full-screen area, a band of its ground
-// beside the camera above it, the Dock out of the way while that window is on the Desktop shown (up at the screen's
+// Margin's full-screen look on an ordinary Desktop: its window over the display's full-screen area, a black band beside the
+// camera above it, the Dock out of the way while that window is on the Desktop shown (up at the screen's
 // edge as any hidden Dock), the menu bar while Margin or an app it holds is in front. No full-screen Space.
 
 import AppKit
@@ -255,9 +255,10 @@ final class DesktopLook {
 
     // It keeps its place: macOS moves a window as what it keeps clear for the Dock and the menu bar changes (this one down
     // across the page as the Dock went, 2026-12-23); put back in the same moment.
-    // Black as beside the camera, until Margin's page says what its ground looks like there (`show`, ui/top-ground.ts): then the
-    // ground goes on up to the display's top. The menu bar throws its shadow past it (6 points, seen on 27.3), so the
-    // ground is drawn that much over the window too, fading out.
+    // Black, as beside the camera in any app's own full screen, till the menu bar comes down (Tirth, 2026-12-24; Margin's ground
+    // went on up to the display's top before). The menu bar, out of sight under it, throws its shadow past it (6 points, seen on
+    // 27.3): over the window's first points the window's own ground lies, as the page says it is there (`show`,
+    // ui/top-ground.ts), fading out.
     final class Band: NSPanel {
         let place: NSRect, camera: CGFloat // (what the camera takes: its own height)
         let height: CGFloat, below: CGFloat // what's above Margin's window, and what it reaches over it
@@ -287,7 +288,7 @@ final class DesktopLook {
             edge.frame = whole
             edge.colors = [CGColor(gray: 0, alpha: 0), CGColor(gray: 0, alpha: 1)]
             (edge.startPoint, edge.endPoint) = (CGPoint(x: 0.5, y: 0), CGPoint(x: 0.5, y: 0.5 * below / place.height))
-            for l in [black, ground] { contentView?.layer?.addSublayer(l) }
+            for l in [ground, black] { contentView?.layer?.addSublayer(l) }
             moves = NotificationCenter.default.addObserver(forName: NSWindow.didMoveNotification, object: self, queue: nil) { [weak self] _ in MainActor.assumeIsolated { self?.stay() } }
         }
         deinit { if let moves { NotificationCenter.default.removeObserver(moves) } }
@@ -295,7 +296,7 @@ final class DesktopLook {
         func stay() { if frame != place { setFrame(place, display: true) } }
 
         // What the page says is in it: `cols` × `rows` colours from its top left, `textures` over them, over `below`
-        // points of the window (or none: its page card starts there). Nil: black.
+        // points of the window (or none: its page card starts there). Nil: none, the black alone.
         struct Look {
             var cols: Int, rows: Int, colors: [UInt8], below: CGFloat, fade: Double
             var textures: [(key: String, url: String, side: CGFloat, opacity: Float)]

@@ -233,12 +233,12 @@ nonisolated struct SkyLight: @unchecked Sendable {
     typealias GetCatenatedWindowTransform = @convention(c) (UInt32, UInt32, UnsafeMutablePointer<CGAffineTransform>) -> Int32
     typealias SetWindowTransform = @convention(c) (UInt32, UInt32, CGAffineTransform) -> Int32
     // A window query (connection, the windows as numbers, how many), its result's iterator, a step of it (false: no more),
-    // and the window it's at's corner radii: its top corners', then its bottom ones' (macOS 27.2: 16 a titled window's,
-    // 0 a borderless or full-screen one's).
+    // and the window it's at's four corner radii, clockwise from its top left, in a new array (macOS 27.3: 16 a titled
+    // window's, 0 a borderless or full-screen one's).
     typealias WindowQueryWindows = @convention(c) (UInt32, CFArray, UInt32) -> Unmanaged<CFTypeRef>?
     typealias WindowQueryResultCopyWindows = @convention(c) (CFTypeRef) -> Unmanaged<CFTypeRef>?
     typealias WindowIteratorAdvance = @convention(c) (CFTypeRef) -> Bool
-    typealias WindowIteratorGetCornerRadii = @convention(c) (CFTypeRef) -> CGSize
+    typealias WindowIteratorGetCornerRadii = @convention(c) (CFTypeRef) -> Unmanaged<CFArray>?
     // (connection, window, out: whether it's ordered in) -> its error (0: read).
     typealias WindowIsOrderedIn = @convention(c) (UInt32, UInt32, UnsafeMutablePointer<Bool>) -> Int32
     typealias CopyAssociatedWindows = @convention(c) (UInt32, UInt32) -> Unmanaged<CFArray>?
@@ -338,10 +338,12 @@ nonisolated struct SkyLight: @unchecked Sendable {
         guard let id = UInt32(exactly: window), id > 0, let cid = connection(), cid != 0, let windowQueryWindows, let windowQueryResultCopyWindows,
               let windowIteratorAdvance, let windowIteratorGetCornerRadii,
               let query = windowQueryWindows(cid, [NSNumber(value: id)] as CFArray, 1)?.takeRetainedValue(),
-              let windows = windowQueryResultCopyWindows(query)?.takeRetainedValue(), windowIteratorAdvance(windows) else { return nil }
-        let r = windowIteratorGetCornerRadii(windows)
-        guard [r.width, r.height].allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 200 }) else { return nil }
-        return [r.width, r.width, r.height, r.height]
+              let windows = windowQueryResultCopyWindows(query)?.takeRetainedValue(), windowIteratorAdvance(windows),
+              let radii = windowIteratorGetCornerRadii(windows)?.takeRetainedValue() as? [NSNumber], radii.count == 4 else { return nil }
+        // (An app told to draw its corners square has them at a hundredth of a point: HostEngine `squareCorners`.)
+        let r = radii.map { CGFloat($0.doubleValue) }
+        guard r.allSatisfy({ $0.isFinite && $0 >= 0 && $0 <= 200 }) else { return nil }
+        return r.map { $0 < 0.1 ? 0 : $0 }
     }
 
     // ---- a quick window's bar (QuickBar.swift) ----

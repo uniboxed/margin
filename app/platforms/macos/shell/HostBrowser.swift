@@ -39,7 +39,8 @@ extension HostEngine {
         }
         guard !quitting else { return .failed(given.step, given.why) }
         let t1 = sys.now()
-        let asked = hidesFromDock() ? sys.launchDockless(bundleId: bundle, arguments: options.chromiumArguments, hidden: false) : sys.launchDocked(bundleId: bundle, arguments: options.chromiumArguments, hidden: false)
+        let arguments = options.chromiumArguments + options.squareArguments
+        let asked = hidesFromDock() ? sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: false) : sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: false)
         guard asked else { return .failed(.launch, "couldn't be started") }
         var found: HostApp?
         while found == nil, sys.now() - t1 < options.launchWait { // (Margin quitting too: it's quit with the rest)

@@ -37,6 +37,11 @@ final class HostEngine {
         // half see-through in the page, 2026-12-23. AppKit's own setting, for this run of the app alone.)
         var appArguments = ["-NSDisableAutomaticTermination", "YES", "-NSAutomaticWindowAnimationsEnabled", "NO"]
         var chromiumArguments = ["--no-startup-window"]
+        // (A browser's windows drawn with square corners, for this run of it alone, so that nothing of a page has to lie out of
+        // sight under Margin's panel: AppKit's own radius of a titled window, an undocumented default. 0 is taken as none
+        // given. Chromium reads a word without a dash as an address, and with no window at its start opens none. Where macOS
+        // doesn't take it the windows are round, seen by `rounded`, and covered as before.)
+        var squareArguments = PublicOnly.on ? [] : ["-NSConvolutionOverride1", "0.01"]
     }
     struct QuitApp: Equatable { let app: HostApp; let byMargin: Bool }
     enum KeyWindow: Equatable { case hosted(HostID), other(Int), unread }
@@ -74,6 +79,8 @@ final class HostEngine {
         var copy: Int?
         var top: CGFloat = 0
         var bare = true
+        var rounded = true // its window has macOS's round corners and the light line round it (read as it's first placed)
+        var cornersRead = false
         var keyed = false // its page given its window's keys once (a new window has them elsewhere)
         var listed: String? // the link its copy's list of windows had it in (a copy started again numbers them anew)
         var buttonsKnown = false
@@ -115,6 +122,7 @@ final class HostEngine {
     // (`corner`: what's see-through from its window's left edge, in points, each half point up from its lower edge: read
     // from a picture of the window alone, macOS 27.3, 2026-12-23.)
     static let side: CGFloat = 2
+    static let line: CGFloat = 1 // a square window: the light line alone, along its every edge
     private static let corner: [CGFloat] = [17.5, 12.5, 10.5, 9, 8, 7.5, 6.5, 6, 5.5, 5, 4.5, 4, 3.5, 3, 3, 2.5, 2, 2, 1.5, 1.5, 1.5, 1, 1, 1, 1] + Array(repeating: 0.5, count: 10)
     static func low(radius r: CGFloat) -> CGFloat {
         for low in 2..<17 where (0..<(17 - low) * 2).allSatisfy({ i in
@@ -526,7 +534,7 @@ final class HostEngine {
         var f = page.insetBy(dx: -Self.crop, dy: -Self.crop)
         if h.isPage {
             // (A preview's card has the page behind it round it, not Margin's ground: what reached past it was seen there.)
-            let (side, low) = h.card ? (0, 0) : (Self.side, Self.low(radius: pageRadius()))
+            let (side, low) = h.card ? (0, 0) : h.rounded ? (Self.side, Self.low(radius: pageRadius())) : (Self.line, Self.line)
             f = CGRect(x: page.minX - side, y: page.minY - title(h), width: page.width + 2 * side, height: title(h) + page.height + low)
         }
         let top = screenTop() + 1
@@ -580,6 +588,7 @@ final class HostEngine {
         // (While the Dock still keeps its strip, macOS cuts every window to the height above it.)
         let t0 = sys.now()
         while clear?() == false, sys.now() - t0 < 0.7 { await sys.sleep(0.008) }
+        if h.isPage, !h.cornersRead, let r = sys.corners(window: h.window) { (h.cornersRead, h.rounded) = (true, r.contains { $0 > 0 }) }
         let want = aim(h), last = h.kept
         guard want.width > 40, want.height > 40 else { return false }
         defer { if h.isPage, h.asked == want { short(h, want) } }

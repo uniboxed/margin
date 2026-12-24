@@ -140,15 +140,15 @@ final class HostedMargin {
   // The windows of apps in view over Margin's base, the front one first.
   var seen: [Int] { Array(world.order().prefix { $0 != base }.filter { world.wins[$0]?.pid != FakeHostWorld.own }) }
   // Whether its window lies where it should over its part of the page (docs/WINDOWED-HOSTING.md): an app's 4 pt past it on
-  // every side, one of a size of its own in the middle; a page's 2 pt past its sides, its title bar above it and its lower
-  // edge under Margin's; none above the menu bar.
+  // every side, one of a size of its own in the middle; a page's one point past its sides and below, its title bar above it;
+  // none above the menu bar.
   func rests(_ id: HostID, over pane: CGRect) -> Bool { engine.near(bounds(id), place(id, over: pane)) }
   func place(_ id: HostID, over pane: CGRect) -> CGRect {
     let its = bounds(id)
     var f = pane.insetBy(dx: -HostEngine.crop, dy: -HostEngine.crop)
     if engine.hosts[id]?.target.copyWindow != nil {
       let top = world.pageTop(window(id)) + 1
-      f = CGRect(x: pane.minX - HostEngine.side, y: pane.minY - top, width: pane.width + 2 * HostEngine.side, height: pane.height + top + HostEngine.low(radius: engine.pageRadius()))
+      f = CGRect(x: pane.minX - HostEngine.line, y: pane.minY - top, width: pane.width + 2 * HostEngine.line, height: pane.height + top + HostEngine.line) // (started with square corners)
     } else if world.wins[window(id)]?.resizable == false {
       f = CGRect(x: (f.midX - its.width / 2).rounded(), y: (f.midY - its.height / 2).rounded(), width: its.width, height: its.height)
     }

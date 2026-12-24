@@ -6,25 +6,46 @@
 // Margin's Desktop in between: by a tap on the session's events that holds this one record until it's done, well under a
 // millisecond. One that only listens is too late every time, the Dock hears of the swipe at the same moment.
 //
-// Records of the Dock's swipe only (CGEventType 30, the window server's; its fields as in PipGestureTap.swift), and only
-// while two such are shown: nothing at all is heard otherwise. Every one of them goes on untouched. Its own thread and run
-// loop, never the main thread's: a main thread at work held the swipe.
+// And the swipe up into Mission Control and down out of it, how far along it is: macOS has no other word of it until it has
+// settled, half a second later, and until then its own number for Margin's Desktop could be read (DesktopName.swift).
+//
+// Records of the Dock's swipe only (CGEventType 30, the window server's; its fields as in PipGestureTap.swift): while two
+// such apps are shown or Margin has a Desktop of its own, nothing at all otherwise. Every one of them goes on untouched. Its own thread and run loop, never the main thread's: a main thread at work
+// held the swipe.
 import AppKit
 
 nonisolated enum DockSwipe {
     static let eventType: UInt32 = 30
-    static let kindField = CGEventField(rawValue: 110)!, motionField = CGEventField(rawValue: 123)!, phaseField = CGEventField(rawValue: 132)!
-    static let kind: Int64 = 23, sideways: Int64 = 1 // (2: up and down, Mission Control's)
+    static let kindField = CGEventField(rawValue: 110)!, motionField = CGEventField(rawValue: 123)!, phaseField = CGEventField(rawValue: 132)!, progressField = CGEventField(rawValue: 124)!
+    static let kind: Int64 = 23, sideways: Int64 = 1, upright: Int64 = 2 // (Mission Control's)
+    enum Heard: Sendable { case up, across, landed } // for Margin's name in Mission Control: up or down, from one Desktop to another, and that one over
     enum Step: Equatable, Sendable { case moves, ends(givenUp: Bool) }
-    static func step(kind: Int64, motion: Int64, phase: Int64) -> Step? {
-        guard kind == Self.kind, motion == sideways else { return nil }
+    static func step(kind: Int64, motion: Int64, phase: Int64, along: Int64 = sideways) -> Step? {
+        guard kind == Self.kind, motion == along else { return nil }
         return phase & 8 != 0 ? .ends(givenUp: true) : phase & 4 != 0 ? .ends(givenUp: false) : phase & 3 != 0 ? .moves : nil
+    }
+}
+
+// How far a swipe up or down is just now, 1 all the way (below 0 down). Nil: no fingers.
+nonisolated final class Fingers: @unchecked Sendable {
+    private let lock = NSLock()
+    private var far: Double?
+    var now: Double? { lock.lock(); defer { lock.unlock() }; return far }
+    // True: they've just come down.
+    func at(_ step: DockSwipe.Step, _ progress: Double) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let first = far == nil && step == .moves
+        far = step == .moves && progress.isFinite ? progress : nil
+        return first
     }
 }
 
 nonisolated final class SwipeTap: @unchecked Sendable {
     private let lock = NSLock()
-    private var on = false, display = CGRect.null, going = false, made = false
+    private var on = false, upright = false, display = CGRect.null, going = false, crossing = false, made = false
+    private var rises: (@Sendable (DockSwipe.Heard) -> Void)?
+    let fingers = Fingers()
     private var port: CFMachPort?
     private let begins: @Sendable () -> Void // on its thread, before the swipe goes on
     private let heard: @Sendable (_ begun: Bool, _ givenUp: Bool) -> Void
@@ -42,6 +63,17 @@ nonisolated final class SwipeTap: @unchecked Sendable {
         guard on != self.on else { return }
         self.on = on
         if !on { going = false }
+        turn()
+    }
+    // Swipes up and down too: told on its thread. Nil: no more.
+    func hears(upright begins: (@Sendable (DockSwipe.Heard) -> Void)?) {
+        lock.lock()
+        defer { lock.unlock() }
+        (rises, upright) = (begins, begins != nil)
+        turn()
+    }
+    private func turn() { // (locked)
+        let on = self.on || upright
         if let port { return CGEvent.tapEnable(tap: port, enable: on) }
         guard on, !made else { return }
         made = true
@@ -65,9 +97,9 @@ nonisolated final class SwipeTap: @unchecked Sendable {
         CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, new, 0), .commonModes)
         lock.lock()
         port = new
-        CGEvent.tapEnable(tap: new, enable: on)
+        CGEvent.tapEnable(tap: new, enable: on || upright)
         lock.unlock()
-        said("swipes between Desktops: heard as they begin while two apps with a Dock icon are side by side")
+        said("the trackpad's swipes: heard as they begin (into Mission Control; between Desktops while two apps with a Dock icon are side by side)")
         withExtendedLifetime(self) { CFRunLoopRun() }
     }
 
@@ -75,15 +107,27 @@ nonisolated final class SwipeTap: @unchecked Sendable {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             lock.lock()
             defer { lock.unlock() }
-            if on, let port { CGEvent.tapEnable(tap: port, enable: true) }
+            if on || upright, let port { CGEvent.tapEnable(tap: port, enable: true) }
             return
         }
-        guard type.rawValue == DockSwipe.eventType, let step = DockSwipe.step(kind: event.getIntegerValueField(DockSwipe.kindField), motion: event.getIntegerValueField(DockSwipe.motionField), phase: event.getIntegerValueField(DockSwipe.phaseField)) else { return }
+        guard type.rawValue == DockSwipe.eventType else { return }
+        let kind = event.getIntegerValueField(DockSwipe.kindField), motion = event.getIntegerValueField(DockSwipe.motionField), phase = event.getIntegerValueField(DockSwipe.phaseField)
+        if let step = DockSwipe.step(kind: kind, motion: motion, phase: phase, along: DockSwipe.upright) {
+            lock.lock()
+            let begins = rises
+            lock.unlock()
+            if fingers.at(step, event.getDoubleValueField(DockSwipe.progressField)) { begins?(.up) }
+            return
+        }
+        guard let step = DockSwipe.step(kind: kind, motion: motion, phase: phase) else { return }
         lock.lock()
         // (Its first record, whichever that is: one can begin before it's known which way it goes.)
         let was = going, begun = on && !was && step == .moves && CGEvent(source: nil).map { display.contains($0.location) } != false
         going = begun || was && step == .moves
+        let turns = crossing != (step == .moves), tells = rises
+        crossing = step == .moves
         lock.unlock()
+        if turns { tells?(step == .moves ? .across : .landed) }
         if begun { begins(); heard(true, false) } else if was, case .ends(let givenUp) = step { heard(false, givenUp) }
     }
 }

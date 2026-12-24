@@ -61,7 +61,7 @@ extension HostEngine {
         guard !quitting else { return .failed(given.step, given.why) }
         // (Safari opens a window as it starts whatever it's told, with the person's home page: an empty one here, for this run
         // of it alone. 125 MB and a page over the network less, 2026-12-23.)
-        let t1 = sys.now(), bare = options.safariBareArguments(), arguments = options.appArguments + (bare.arguments ?? []) + ["-NewWindowBehavior", "1"]
+        let t1 = sys.now(), bare = options.safariBareArguments(), arguments = options.appArguments + (bare.arguments ?? []) + options.squareArguments + ["-NewWindowBehavior", "1"]
         let asked = hidesFromDock() ? sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: true) : sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: true)
         guard asked else { return .failed(.launch, "couldn't be started") }
         var found: HostApp?

@@ -48,7 +48,7 @@ let fakeCatenated: SkyLight.GetCatenatedWindowTransform = { cid, window, out in 
 let fakeSetTransform: SkyLight.SetWindowTransform = { cid, window, t in fakeSkyCalls.append("transform \(cid) \(window) \(t.a) \(t.d) \(t.tx) \(t.ty)"); return 0 }
 // A window query's: the iterator steps once onto the window (`fakeWindowsLeft`), whose radii are `fakeCorners`.
 nonisolated(unsafe) var fakeWindowsLeft = 1
-nonisolated(unsafe) var fakeCorners = CGSize(width: 16, height: 11)
+nonisolated(unsafe) var fakeCorners: [Any]? = [16, 16, 11, 11]
 nonisolated(unsafe) var fakeQueryNil = false
 let fakeQueryWindows: SkyLight.WindowQueryWindows = { cid, windows, count in
     fakeSkyCalls.append("query \(cid) \((windows as NSArray).map { "\($0)" }.joined(separator: ",")) \(count)")
@@ -61,7 +61,7 @@ let fakeIteratorAdvance: SkyLight.WindowIteratorAdvance = { _ in
     fakeWindowsLeft -= 1
     return true
 }
-let fakeCornerRadii: SkyLight.WindowIteratorGetCornerRadii = { _ in fakeSkyCalls.append("corners"); return fakeCorners }
+let fakeCornerRadii: SkyLight.WindowIteratorGetCornerRadii = { _ in fakeSkyCalls.append("corners"); return fakeCorners.map { Unmanaged.passRetained($0 as CFArray) } }
 // Whether a window is ordered in: `fakeOrderedIn` (nil: the call's error).
 nonisolated(unsafe) var fakeOrderedIn: Bool? = true
 let fakeIsOrderedIn: SkyLight.WindowIsOrderedIn = { cid, window, out in
@@ -379,8 +379,8 @@ func privateCallsTests() {
         let sky = SkyLight(resolver: FakePrivateResolver(), availability: all, refusing: false)
         fakeSkyCalls = []
         fakeWindowsLeft = 1
-        fakeCorners = CGSize(width: 16, height: 11)
-        check("corners: the window's top corners, then its bottom ones, from one query of it",
+        fakeCorners = [16, 16, 11, 11]
+        check("corners: the window's four, clockwise from its top left, from one query of it",
               sky.cornerRadii(of: 7) == [16, 16, 11, 11] && fakeSkyCalls == ["cid", "query 42 7 1", "windows", "advance", "corners"], "\(fakeSkyCalls)")
         fakeWindowsLeft = 0
         check("corners: the query found no window: unknown", sky.cornerRadii(of: 7) == nil)
@@ -388,17 +388,20 @@ func privateCallsTests() {
         fakeQueryNil = true
         check("corners: no query: unknown", sky.cornerRadii(of: 7) == nil)
         fakeQueryNil = false
-        for bad in [CGSize(width: CGFloat.nan, height: 0), CGSize(width: -1, height: 0), CGSize(width: 16, height: CGFloat.infinity), CGSize(width: 500, height: 0)] {
+        fakeWindowsLeft = 1
+        fakeCorners = [0.01, 0.01, 0.01, 0.01]
+        check("corners: an app told to draw them square: none", sky.cornerRadii(of: 7) == [0, 0, 0, 0])
+        for bad: [Any]? in [[Double.nan, 0, 0, 0], [-1, 0, 0, 0], [16, Double.infinity, 16, 16], [500, 0, 0, 0], [16, 16], [], ["a", "b", "c", "d"], nil] {
             fakeWindowsLeft = 1
             fakeCorners = bad
-            check("corners: \(bad) isn't a radius: unknown", sky.cornerRadii(of: 7) == nil)
+            check("corners: \(String(describing: bad)) isn't four radii: unknown", sky.cornerRadii(of: 7) == nil)
         }
         fakeSkyCalls = []
         check("corners: invalid IDs are never queried", sky.cornerRadii(of: 0) == nil && sky.cornerRadii(of: -3) == nil && fakeSkyCalls.isEmpty, "\(fakeSkyCalls)")
         let refusing = SkyLight(resolver: FakePrivateResolver(), availability: all)
         fakeSkyCalls = []
         check("corners: under the tests the wrapper refuses", refusing.cornerRadii(of: 7) == nil && fakeSkyCalls.isEmpty)
-        fakeCorners = CGSize(width: 16, height: 11)
+        fakeCorners = [16, 16, 11, 11]
         fakeWindowsLeft = 1
     }
     // ---- the wrappers ----

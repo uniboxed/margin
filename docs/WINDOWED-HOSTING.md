@@ -12,10 +12,10 @@ full screen of its own.
 
 | Window | Level | What it is |
 |---|---|---|
-| `DesktopLook.Band` | 25 | Margin's ground carried on over the menu bar's strip and beside the camera; it fades as the menu bar comes down |
+| `DesktopLook.Band` | 25 | black over the menu bar's strip and beside the camera, as in any app's own full screen; it fades as the menu bar comes down. Margin's ground over the first points of its window, where the hidden menu bar throws its shadow |
 | `Band.under` | 23 | the lifted menu bar's plain ground |
 | `MarginPanel` | 1 | Margin's UI, see-through where the page is. Level 0 while another app is in front, or another window of an app shown is let in over the page (its settings, a dialog) |
-| the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 2 pt at its sides (`side`), below as far as the page area's own corner asks (`low`), and its title bar above. A preview card's window isn't larger |
+| the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 1 pt at its sides and below (`line`: the browser is started with square corners, `squareArguments`), and its title bar above. Where macOS doesn't take that, 2 pt at the sides (`side`) and below as far as the page area's own corner asks (`low`). A preview card's window isn't larger |
 | two `TurnStop`s | 0 | empty windows that ⌘\` stops at, in place of what lies behind Margin |
 | `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys. Mission Control leaves it out (`.transient`), and the panel's panes are filled meanwhile (`PaneFill`) |
 | the apps and pages not shown | 0 | where they were, under the base. With Stage Manager on, those with a Dock icon are hidden instead |

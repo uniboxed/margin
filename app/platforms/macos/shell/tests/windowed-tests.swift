@@ -94,11 +94,61 @@ func windowedTests() {
         check("own Desktop: ...in an opened row too, clear of the picture above it", o.width == 64 && abs(o.midX - 920) <= 0.5 && o.minY > 171 && o.minY < 173 && o.maxY > 186, "\(o)")
     }
 
-    if let m = DesktopName.softEdges(CGSize(width: 92, height: 26), .init(side: 14, top: 3, foot: 5), scale: 2) {
-        let r = NSBitmapImageRep(cgImage: m)
-        func at(_ x: Int, _ y: Int) -> CGFloat { r.colorAt(x: x, y: y)?.alphaComponent ?? -1 } // (from the top)
-        check("own Desktop: the name's ground: whole over the number, nothing at its edges", at(30, 20) > 0.99 && at(92, 8) > 0.99 && at(0, 26) < 0.02 && at(183, 26) < 0.02 && at(92, 0) < 0.03 && at(92, 51) < 0.02, "\(at(30, 20)) \(at(92, 8)) \(at(0, 26)) \(at(183, 26)) \(at(92, 0)) \(at(92, 51))")
-    } else { check("own Desktop: the name's ground made", false) }
+    // Its place in the row: lit on the Desktop shown's pill; an opened row's pictures back to its middle as it closes.
+    let first = CGRect(x: 508, y: 97, width: 169, height: 129), last = CGRect(x: 1021, y: 97, width: 169, height: 129)
+    let open = DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 0, width: 1710, height: 165.5), button: CGRect(x: 679, y: 97, width: 169, height: 129), ends: (first, last))
+    check("own Desktop: an opened row goes back to its middle, one that fills it stays", open?.aside == 90.5 && open?.rise == 169.5
+          && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 0, width: 1710, height: 165.5), button: CGRect(x: 279, y: 97, width: 169, height: 129), ends: (CGRect(x: 108, y: 97, width: 169, height: 129), CGRect(x: 1521, y: 97, width: 169, height: 129)))?.aside == 0
+          && closed?.aside == 0, "\(String(describing: open))")
+    if let lit = DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 0, width: 1710, height: 73.5), button: CGRect(x: 803, y: 9, width: 87, height: 127), lit: true) {
+        check("own Desktop: the shown one's number has its pill", lit.lit && lit.pill(number: 67) == CGRect(x: 759.5, y: 49, width: 87, height: 24) && lit.rise == 77.5, "\(lit.pill(number: 67))")
+        let on = CoverShape(lit, own: 46, number: 67, pill: true, still: true, turns: false)
+        check("own Desktop: the name's ground: all of the pill, nothing past it, its corners as round", on.part(760.2, 62) == 1 && on.part(803, 49.5) == 1 && on.part(803, 72.5) == 1 && on.part(758.5, 62) == 0 && on.part(803, 74) == 0 && on.part(760, 49.5) < 0.1, "\(on)")
+        let off = CoverShape(lit, own: 46, number: 67, pill: false, still: true, turns: false)
+        check("own Desktop: ...or whole over the number, less and less past it", off.part(803, 62) == 1 && off.part(803 - 33, 62) == 1 && off.part(off.whole.minX - 2, 62) > 0 && off.part(off.whole.minX - 2, 62) < 1 && off.part(off.area.minX, 62) == 0, "\(off)")
+        if let m = on.mask(scale: 2) {
+            let r = NSBitmapImageRep(cgImage: m)
+            func at(_ x: Int, _ y: Int) -> CGFloat { r.colorAt(x: x, y: y)?.alphaComponent ?? -1 } // (from the top)
+            check("own Desktop: ...its picture", m.width == Int(on.area.width * 2) && m.height == Int(on.area.height * 2) && at(m.width / 2, m.height / 2) == 1 && at(0, 0) == 0)
+        } else { check("own Desktop: the name's ground made", false) }
+    } else { check("own Desktop: the shown one's place read", false) }
+    if let open {
+        let its = CoverShape(open, own: 40, number: 58, pill: false, still: true, turns: false), way = CoverShape(open, own: 40, number: 58, pill: false, still: false, turns: true)
+        check("own Desktop: ...clear of the pictures in an opened row, further on the way", its.area.minY > open.middle.y - 14 && way.whole.width > its.whole.width && way.whole.height > its.whole.height, "\(its) \(way)")
+    }
+
+    // The row and the name on it, step by step: with the fingers, on by itself, given up.
+    func slides(_ s: inout Slide, _ seconds: Double, _ fingers: Double?, open: Bool, by dt: Double = 1 / 120) { for _ in 0..<Int((seconds / dt).rounded()) { s.step(dt, fingers: fingers, open: open) } }
+    var row1 = Slide(up: 1)
+    slides(&row1, 0.3, 0.4, open: false)
+    check("Mission Control's row: it follows the fingers", abs(row1.up - 0.6) < 0.01, "\(row1.up)")
+    slides(&row1, 0.1, nil, open: true)
+    check("Mission Control's row: ...on by itself, without a jump", row1.up > 0.05 && row1.up < 0.5 && !row1.isStill(open: true), "\(row1.up)")
+    slides(&row1, 0.6, nil, open: true)
+    check("Mission Control's row: ...at rest", row1.up == 0 && row1.isStill(open: true))
+    slides(&row1, 0.3, 0.7, open: true)
+    check("Mission Control's row: closed, the fingers down again", abs(row1.up - 0.7) < 0.01)
+    slides(&row1, 0.7, nil, open: false)
+    check("Mission Control's row: ...gone", row1.up == 1 && row1.isStill(open: false))
+    var slow = Slide(up: 1), fast = Slide(up: 1)
+    slides(&slow, 0.1, nil, open: true, by: 1 / 60)
+    slides(&fast, 0.1, nil, open: true, by: 1 / 120)
+    check("Mission Control's row: the same at any display's pace", abs(slow.up - fast.up) < 0.001, "\(slow.up) \(fast.up)")
+
+    // The strip at the menu bar: black, whatever Margin's ground is; the ground over the window's first points.
+    do {
+        let band = DesktopLook.Band(NSRect(x: 0, y: 1000, width: 200, height: 34))
+        band.show(DesktopLook.Band.Look(["cols": 1, "rows": 1, "colors": [250, 240, 230], "below": 8.0, "fade": 0.0]))
+        func at(_ y: Int) -> [CGFloat] { // (from its top, points)
+            guard let root = band.contentView?.layer, let c = CGContext(data: nil, width: 200, height: 42, bitsPerComponent: 8, bytesPerRow: 800, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return [] }
+            root.layoutIfNeeded()
+            root.render(in: c)
+            guard let p = c.data?.bindMemory(to: UInt8.self, capacity: 800 * 42) else { return [] }
+            return (0..<4).map { CGFloat(p[y * 800 + 400 + $0]) }
+        }
+        check("full screen look: the menu bar's strip is black", at(1) == [0, 0, 0, 255] && at(33) == [0, 0, 0, 255], "\(at(1)) \(at(33))")
+        check("full screen look: ...Margin's ground under it, no further", (at(35).first ?? 0) > 100, "\(at(35))")
+    }
 
     // A page's card 800 × 600 and its window: reaching it all round, nothing to fill; short of it on a side, that side.
     let card = CGSize(width: 800, height: 600)

@@ -97,6 +97,7 @@ extension Shell {
             desktop.swipe = SwipeTap(begins: { ties.tie() }, heard: { [weak engine] begun, givenUp in
                 DispatchQueue.main.async { MainActor.assumeIsolated { begun ? engine?.swipeBegan() : engine?.swipeEnded(givenUp: givenUp) } }
             }, said: { line in DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note(line) } } })
+            windows.hearsRow()
         }
         engine.fills = { [weak windows] in for c in windows?.controllers ?? [] { c.empty($0) } }
         engine.pageRadius = { [weak windows] in // (its lower corners; the upper ones are square under Margin's toolbar)

@@ -603,7 +603,7 @@ func preparedBrowserTests(_ library: Library) {
         let now = r.w.running(bundleId: "com.apple.Safari").first?.pid ?? 0
         if answer == "restart" {
             check("restart: Restart Safari: the person's quit, Margin's started with no Dock icon and the hosting arguments, then the item shown in it",
-                  r.w.apps[pid] == nil && now != 0 && now != pid && r.w.apps[now]?.policy == .accessory && r.w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + ["-NewWindowBehavior", "1"]
+                  r.w.apps[pid] == nil && now != 0 && now != pid && r.w.apps[now]?.policy == .accessory && r.w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + r.engine.options.squareArguments + ["-NewWindowBehavior", "1"]
                   && r.engine.shown == safari && r.engine.hosts[safari]?.pid == now && r.engine.launchedPid(bundleId: safariIdentifier) == now && r.links.types().contains("hostShow"),
                   "\(r.w.calls) \(r.links.types())")
         } else {

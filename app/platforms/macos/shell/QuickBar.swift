@@ -30,7 +30,8 @@ import WebKit
 nonisolated enum QuickBarMath {
     // Safari's title bar and toolbar in a normal window (measured: QuickBarAX), until its own is read.
     static let defaultChrome: CGFloat = 52
-    // A window's corner radius under its toolbar (macOS 27's windows with a toolbar), until read otherwise.
+    // A window's corner radius under its toolbar (macOS 27's windows with a toolbar), where its own can't be read. (Safari as
+    // Margin starts it has square ones: HostEngine `squareArguments`.)
     static let defaultRadius: CGFloat = 16
 
     // The bar over a window (top left, points): its top `chrome` points, the panel `room` tall (its menu's).
@@ -303,7 +304,7 @@ final class QuickBarController: NSObject, OverlayPageOwner {
     }
 
     private func tellRoom() {
-        tell(#"{"type":"quickBarRoom","height":\#(Double(chrome)),"radius":\#(Double(QuickBarMath.defaultRadius))}"#)
+        tell(#"{"type":"quickBarRoom","height":\#(Double(chrome)),"radius":\#(Double(sky?.cornerRadii(of: window)?.first ?? QuickBarMath.defaultRadius))}"#)
     }
 
     // ---- its buttons ----

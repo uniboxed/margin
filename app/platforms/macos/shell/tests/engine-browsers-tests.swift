@@ -100,7 +100,7 @@ private func safariStarts() {
         check("safari: ...they stay under Margin's base", r.inView.dropFirst(2).filter { $0.hasPrefix("Safari") }.count == 3, r.order)
         guard late == 0.25 else { continue }
         check("safari: ...started hidden, its toolbars out and an empty first window, for this run alone", hiddenThen == true
-              && w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + ["-NewWindowBehavior", "1"], "hidden \(String(describing: hiddenThen)), \(w.lastArguments)")
+              && w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + ["-NSConvolutionOverride1", "0.01", "-NewWindowBehavior", "1"], "hidden \(String(describing: hiddenThen)), \(w.lastArguments)")
     }
     // A key held as it starts is read by Safari as its own (⌥ opens its last session): waited for, and said.
     do {
@@ -899,7 +899,7 @@ private final class Chromium {
     // Over the page area, its title bar above it under Margin's cover, in front with the keys, Margin's base right under it.
     func shows(_ label: String, _ item: String) {
         let w = r.world, n = window(item), page = HostRig.page
-        check(label, r.engine.shown == target(item).id && w.bounds(window: n) == CGRect(x: page.minX - 2, y: page.minY - 33, width: page.width + 4, height: page.height + 41)
+        check(label, r.engine.shown == target(item).id && w.bounds(window: n) == CGRect(x: page.minX - 1, y: page.minY - 33, width: page.width + 2, height: page.height + 34)
               && w.order().dropFirst().prefix(2) == [n, FakeHostWorld.marginWindow] && w.front == pid && w.keys == n && r.engine.titleInView(n) == 33,
               "\(r.engine.r(w.bounds(window: n))) \(r.order), \(r.front) in front, keys \(r.keys), title \(r.engine.titleInView(n) ?? -1)")
     }
@@ -911,8 +911,16 @@ private func chromiumPages() {
         let got = c.open("mail")
         c.shows("\(name): a page opened: over the page area, its title bar above it", "mail")
         check("\(name): ...told as shown", got == .shown(c.target("mail").id, placed: true) && r.loading.last == "", "\(got) \(r.loading)")
-        check("\(name): ...started with no window and no Dock icon", w.lastArguments == ["--no-startup-window"] && w.policy(pid: c.pid) == .accessory && w.windows(of: c.pid).count == 1,
+        check("\(name): ...started with no window and no Dock icon", w.lastArguments == ["--no-startup-window", "-NSConvolutionOverride1", "0.01"] && w.policy(pid: c.pid) == .accessory && w.windows(of: c.pid).count == 1,
               "\(w.lastArguments)")
+        // A macOS that doesn't take the square corners: as an app's of its own, its round ones under Margin's panel.
+        do {
+            let r = HostRig(), c = Chromium(r, browser), page = HostRig.page
+            r.world.takesSquare = false
+            c.open("mail")
+            let f = r.world.bounds(window: c.window("mail"))
+            check("\(name): ...its corners round for all that: they're out of sight", f == CGRect(x: page.minX - 2, y: page.minY - 33, width: page.width + 4, height: page.height + 41), "\(r.engine.r(f))")
+        }
         guard browser == "chrome" else { continue }
         c.open("news")
         c.shows("Chrome: another item: a window of its own", "news")
@@ -941,7 +949,7 @@ private func chromiumPages() {
         c.beside("Notes", "mail")
         let n = c.window("mail")
         check("Chrome: a page beside an app: each in its half, the page with the keys", Array(w.order().dropFirst()) == [n, r.window("Notes"), FakeHostWorld.marginWindow] && w.keys == n
-              && r.fits("Notes", r.panes(2)[0]) && w.bounds(window: n) == CGRect(x: half.minX - 2, y: half.minY - 33, width: half.width + 4, height: half.height + 41),
+              && r.fits("Notes", r.panes(2)[0]) && w.bounds(window: n) == CGRect(x: half.minX - 1, y: half.minY - 33, width: half.width + 2, height: half.height + 34),
               "\(r.order), keys \(r.keys), \(r.at("Notes")) \(r.engine.r(w.bounds(window: n)))")
     }
     // What can go wrong, said by its name.

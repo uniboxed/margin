@@ -287,7 +287,7 @@ private func sideBySideTests() {
         let got = r.split(["page", "page#pane1"])
         r.shows("split: a second page that can't be made: the first in its half", "page")
         check("split: ...the other's box says so",
-              got["page"] == .shown(r.id("page"), placed: true) && got["page#pane1"]?.isFailed == true && r.frame("page")?.width == 706, "\(got) \(r.at("page"))")
+              got["page"] == .shown(r.id("page"), placed: true) && got["page#pane1"]?.isFailed == true && r.frame("page")?.width == 704, "\(got) \(r.at("page"))")
     }
     // One of them alone again: over the whole page before the page's hole is (the hole first showed bare ground there for
     // 70 ms, 2026-12-23).

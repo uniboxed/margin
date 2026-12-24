@@ -88,6 +88,7 @@ protocol HostSystem: AnyObject {
     func orderedIn(window: Int) -> Bool?
     // The window server's group, including this window. Nil when unknown.
     func associatedWindows(_ window: Int) -> [Int]?
+    func corners(window: Int) -> [CGFloat]? // its four corners' radii; nil: unknown
     // What that app has at a point, a window attached to one of its, by its own word (nil: it didn't answer).
     func attached(pid: pid_t, at point: CGPoint) async -> AttachedWindow?
 
@@ -164,6 +165,7 @@ extension HostSystem {
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? { nil }
     func orderedIn(window: Int) -> Bool? { nil }
     func associatedWindows(_ window: Int) -> [Int]? { nil }
+    func corners(window: Int) -> [CGFloat]? { nil }
     func attached(pid: pid_t, at point: CGPoint) async -> AttachedWindow? { .other }
     func accessibility() -> HostAX { HostAX() }
     func hide(pid: pid_t) {}
@@ -1191,6 +1193,7 @@ final class RealHostSystem: HostSystem {
     func spaces(window: Int) -> [UInt64]? { spacesRW.spaces(of: window) }
     func orderedIn(window: Int) -> Bool? { sky.orderedIn(window) }
     func associatedWindows(_ window: Int) -> [Int]? { sky.associatedWindows(window) }
+    func corners(window: Int) -> [CGFloat]? { sky.cornerRadii(of: window) }
     func attached(pid: pid_t, at point: CGPoint) async -> AttachedWindow? {
         await withCheckedContinuation { done in
             DispatchQueue.global(qos: .userInteractive).async {

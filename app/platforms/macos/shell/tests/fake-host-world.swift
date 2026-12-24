@@ -370,6 +370,13 @@ final class FakeHostWorld: HostSystem, HostObservation {
         return a
     }
     private func group(_ n: Int) -> [Int] { let top = attachments[n]?.to ?? n; return stack.filter { $0 == top || attachments[$0]?.to == top } }
+    // An app's windows have macOS's round corners, unless it was started with square ones on a macOS that takes that.
+    var takesSquare = true
+    func corners(window: Int) -> [CGFloat]? {
+        guard let its = wins[window] else { return nil }
+        let square = takesSquare && its.pid != Self.own && apps[its.pid]?.arguments.contains("-NSConvolutionOverride1") == true
+        return Array(repeating: square ? 0 : 16, count: 4)
+    }
     func associatedWindows(_ window: Int) -> [Int]? { wins[window] == nil ? nil : group(window) }
     func attached(pid: pid_t, at point: CGPoint) async -> AttachedWindow? {
         await shared.line.ask(pid, limit: 0.3, fails: nil) { w in w.windows(of: pid).first { w.inView($0) && w.wins[$0]!.frame.contains(point) }.map { w.attachments[$0]?.kind ?? .other } }
@@ -1147,13 +1154,14 @@ final class FakeMargin {
         return under(list[last])
     }
     // Where a held window rests over a part of the page: an app's 4 pt past it on each side; one that can't be that large in the
-    // middle of it, one that can't be that small from its corner. A page's 2 pt past its sides, its title bar and the line under
-    // that above it, 8 pt below it (less with round corners; a card's right over its place). Never above the menu bar.
+    // middle of it, one that can't be that small from its corner. A page's a point past its sides and below it (its corners round:
+    // 2 pt, and 8 below, less in a round page area; a card's right over its place), its title bar and the line under that above
+    // it. Never above the menu bar.
     func rest(_ h: HostEngine.Host, in pane: CGRect) -> CGRect {
         var f = pane.insetBy(dx: -4, dy: -4)
         let page = h.target.copyWindow != nil
         if page {
-            let side: CGFloat = h.card ? 0 : 2, low = h.card ? 0 : HostEngine.low(radius: radius), top = world.pageTop(h.window) + 1
+            let square = world.corners(window: h.window) == [0, 0, 0, 0], side: CGFloat = h.card ? 0 : square ? 1 : 2, low = h.card ? 0 : square ? 1 : HostEngine.low(radius: radius), top = world.pageTop(h.window) + 1
             f = CGRect(x: pane.minX - side, y: pane.minY - top, width: pane.width + 2 * side, height: pane.height + top + low)
         }
         if f.minY < FakeHostWorld.bar + 1 { f = CGRect(x: f.minX, y: FakeHostWorld.bar + 1, width: f.width, height: f.maxY - FakeHostWorld.bar - 1) }

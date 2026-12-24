@@ -350,6 +350,12 @@ final class OwnDesktop {
             view.wantsLayer = true
             view.layer?.backgroundColor = CGColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
             if let picture, picture.1 == s { view.layer?.contents = picture.0; view.layer?.contentsGravity = .resize }
+            else { // (black over Margin's window, as there: DesktopLook `Band`)
+                let strip = CALayer(), top = DesktopLook.top(of: s)
+                strip.frame = CGRect(x: 0, y: s.frame.height - top, width: s.frame.width, height: top)
+                strip.backgroundColor = .black
+                view.layer?.addSublayer(strip)
+            }
             p.contentView = view
             p.setFrame(s.frame, display: true)
             if !once { fade(view, to: 1) }
