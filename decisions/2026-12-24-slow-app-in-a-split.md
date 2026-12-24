@@ -1,0 +1,10 @@
+# A split waits for its slow app, and keeps its panes as one is opened (`feat/windowed-trial`, 2026-12-24)
+
+Two ways a pane was lost, both found while testing dividers:
+
+- **"Couldn't open", with its window there.** An app still busy with its start came in front later than a split waits (0.15 s an
+  app). Now the ones missing are asked once more, each by itself (up to 0.8 s), then all are put in their order with longer waits
+  (`HostEngine.pile`, `again`). What's there already is seen meanwhile.
+- **A pane thrown out as another was opened by its arrow.** With one pane opened the least sizes of all the others were let go, also
+  in rows and columns the opened one isn't in. There one fell under 220 pt and left the split. Only the opened one's own row or
+  column lets go now (`split.ts` `sync`).

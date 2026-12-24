@@ -323,7 +323,6 @@ protocol HostedWindow: AnyObject {
     func closeHole(of number: Int)
     func coverOnScreen() async // its page area's cover (`setLoading`) on the screen, not only committed: returns once it is
     func hostedMoved() // that window was placed again, or kept where it was: its bounds read again
-    var dividerPreview: SplitResizePreview? { get }
     func followsPage(_ on: Bool) // the hosted window follows a drag live: the hole is the page area as it is meanwhile
     // Not hosting, its item hosted in another Margin window or parked: the card ("… is in another window. Click to show it here.", faded), nil: none.
     // `picture`: a web item's page as Safari last showed it (a data URL, the copy's `hostPicture`), drawn faded under
@@ -404,7 +403,6 @@ extension HostedWindow {
     func setShowing(_ label: String?, app: String?) { setShowing(label, app: app, pace: .usual) }
     func setShowing(_ label: String?, app: String?, slow: Bool) { setShowing(label, app: app, pace: slow ? .slow : .usual) }
     func setLoading(_ label: String?) { setLoading(label, app: nil) }
-    var dividerPreview: SplitResizePreview? { nil }
     func followsPage(_ on: Bool) {}
     func setElsewhere(_ label: String?, app: String?, picture: String?) {}
     func setElsewhere(_ label: String?, app: String?) { setElsewhere(label, app: app, picture: nil) }
@@ -853,12 +851,9 @@ final class HostedSession {
             case "pageRectChanged":
                 guard let placement = placement(args["placement"]) else { drive(core.answer(id, ["placed": false])); return }
                 let rects = (args["rects"] as? [[Any]]).map { Self.hostRects($0) }
-                // Capture only this release. Another gesture may begin while the engine awaits a host.
-                let preview = held(hostingWindow)?.dividerPreview.flatMap { $0.dragging ? nil : $0 }
                 startNow {
                     let placed = if let rects { await self.engine.pageRectChanged(placement, rects: rects) } else { await self.engine.pageRectChanged(placement) }
                     self.drive(self.core.answer(id, ["placed": placed]))
-                    preview?.remove(animated: true)
                 }
             case "restartSafari":
                 // (The person chose Restart Safari: margin-core session/restart.rs.)
@@ -1715,7 +1710,6 @@ final class HostedSession {
     // the frame told to the engine through the typed follow, no JSON (`margin_session_page_rect`); a window with no page
     // in the core (a test's) through the ports.
     func pageRectChanged(_ window: HostedWindow) {
-        guard window.dividerPreview?.dragging != true else { return }
         hold(window)
         if let f = window.pageFrame {
             // (Where its page draws the preview card's page, as the window measures it: the core decides if a card is there.)

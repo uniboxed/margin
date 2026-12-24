@@ -34,7 +34,7 @@ final class SplitRig {
             return (s.id, s.panes, s.vertical, ratios)
         }
     }
-    func ends() { FakeHostedWindow.guide = nil; try? FileManager.default.removeItem(at: folder) }
+    func ends() { try? FileManager.default.removeItem(at: folder) }
 
     // ---- names ----
     func bundle(_ name: String) -> String {
@@ -143,12 +143,6 @@ final class SplitRig {
     }
 }
 
-// The shade over the panes while a divider is dragged (`SplitResizePreview`), as Margin's window has one: a test's.
-extension FakeHostedWindow {
-    static var guide: SplitResizePreview?
-    var dividerPreview: SplitResizePreview? { Self.guide }
-}
-
 func splitTests() {
     let echo = Diagnostics.echo
     Diagnostics.echo = { _ in }
@@ -253,42 +247,26 @@ private func splitKeys(_ s: SplitRig) {
     s.clicks("TextEdit")
 }
 
-// Its divider dragged: by the pointer the windows stay where they are till it's let go (decisions/2026-12-21-split-resize-preview.md);
-// by a key's step or the sidebar's edge they follow.
+// Its divider dragged: the windows follow it, all of a step told before the first is asked for.
 private func splitDivider(_ s: SplitRig) {
-    let names = ["a", "TextEdit", "b"], were = names.map { s.w.bounds(window: s.number($0)) }
-    func frames(_ calls: [String]) -> [String] { calls.filter { $0.hasPrefix("frame") } }
-    // (A shade over each pane as the drag begins, as MarginWindowController `splitPreview` has it.)
-    let panel = NSView(frame: s.window.hostedPlacement?.page ?? .zero), ground = NSView()
-    panel.addSubview(ground)
-    let guide = SplitResizePreview(ground: ground, content: panel.frame, panes: s.window.paneLayout?.panes ?? [], items: Set(names.map { s.item($0) }))
-    func shades() -> Int { (Mirror(reflecting: guide).descendant("shades") as? [NSView])?.count ?? -1 }
-    FakeHostedWindow.guide = guide
-    let shaded = shades()
-    var did = s.during {
-        for left in [1.2, 1.5, 2] { s.ratios = [left, 1, 1]; s.r.session.pageRectChanged(s.window); s.r.pass(1.0 / 60) }
-    }
-    check("split: its divider dragged: shaded, no window moved before it's let go",
-          shaded == 3 && shades() == 3 && did.calls.isEmpty && names.map { s.w.bounds(window: s.number($0)) } == were, "\(shaded) \(shades()) \(did.calls)")
-    var under: [Int] = []
-    s.w.onCall = { if $0.hasPrefix("frame") { under.append(shades()) } }
-    did = s.during {
+    let names = ["a", "TextEdit", "b"]
+    var steps: [(told: [Int], at: Int)] = []
+    s.r.engine.going = { steps.append(($0.map(\.window), s.w.calls.count)) }
+    _ = s.during {
         s.r.session.sidebarResizing(s.window, true, divider: true)
-        s.r.session.pageRectChanged(s.window)
-        guide.released()
+        for left in [1.2, 1.5, 2] { s.ratios = [left, 1, 1]; s.r.session.pageRectChanged(s.window); s.r.pass(1.0 / 60) }
         s.r.session.sidebarResizing(s.window, false, divider: true)
         s.r.run()
     }
-    s.w.onCall = nil
-    FakeHostedWindow.guide = nil
-    s.shows("split: ...let go: each over its new part, the keys where they were", "TextEdit", "a", "b")
-    check("split: ...placed once, under the shade, which goes then", frames(did.calls).count == 3 && under == [3, 3, 3] && shades() == 0, "\(did.calls) \(under) \(shades())")
+    s.r.engine.going = nil
+    s.shows("split: its divider dragged: each over its new part at the end, the keys where they were", "TextEdit", "a", "b")
+    check("split: ...every step told once, for all its windows", steps.count >= 3 && steps.allSatisfy { Set($0.told) == Set(names.map { s.number($0) }) }, "\(steps)")
     // Live: one app that lays itself out slowly holds none of the others (Notes beside Safari, 2026-11-21), and each is over
     // its part at the end, wherever its last frame came from.
     let slow = s.bundle("TextEdit")
     s.w.sizeTakes[slow] = 0.3
     var followed: [CGFloat] = []
-    did = s.during {
+    _ = s.during {
         s.r.session.sidebarResizing(s.window, true, divider: true)
         for left in stride(from: 1.9, through: 1, by: -0.1) {
             s.ratios = [CGFloat(left), 1, 1]

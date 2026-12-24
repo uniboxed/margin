@@ -1,5 +1,7 @@
 # Preview split sizes and place the windows on release (`feat/arcadia-library`, 2026-12-21)
 
+Superseded by [2026-12-24-split-divider-live.md](2026-12-24-split-divider-live.md).
+
 Supersedes `2026-12-20-live-split-windows.md` for Mac pointer drags on split dividers only.
 The earlier trials showed visible gaps when independent windows presented different steps of
 the same drag. A pause in the gesture is still part of the drag.

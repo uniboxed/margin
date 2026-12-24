@@ -55,7 +55,7 @@ const bridge = pickBridge(globalThis);
 // answered), the appearance's, a layout report's (its own text already: `layoutText`) and what the window reads
 // itself, before the core (a split's preview, a cover, the tabs selected, the ground above the window).
 let saidText = false;
-const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'splitPreview', 'cover', 'tabSelection', 'topGround']);
+const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'cover', 'tabSelection', 'topGround']);
 const post = (op: string, body: Record<string, any> = {}): Promise<any> => {
   if (!bridge) return Promise.reject(new Error('no app'));
   return bridge(saidText && !OWN_BODY.has(op) ? { op, json: JSON.stringify(body) } : { op, ...body });

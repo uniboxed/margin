@@ -123,6 +123,7 @@ extension Shell {
         engine.restack = { [weak windows] in for c in windows?.controllers ?? [] { c.settle() } }
         engine.clear = { [weak desktop] in desktop?.clear ?? true }
         engine.moving = { [weak windows] n, frame in for c in windows?.controllers ?? [] { c.windowGoes(n, to: frame) } }
+        engine.going = { [weak windows] list in for c in windows?.controllers ?? [] { c.windowsGo(list) } }
         engine.moved = { [weak windows] n in for c in windows?.controllers ?? [] { c.windowWent(n) } }
         engine.boundsChanged = { [weak windows] n in for c in windows?.controllers ?? [] { c.windowMoved(n) } }
         engine.readsButtons = { [weak windows] n in for c in windows?.controllers ?? [] { c.refreshWindowControls(anew: n) } }

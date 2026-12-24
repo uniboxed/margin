@@ -111,15 +111,14 @@ for (const [name, engine] of ENGINES) {
         for (let i = 1; i <= 6; i++) {
           await page.mouse.move(d.x - 30 * i, d.y);
           await frames(page);
-          const guide = (await ev(() => T.rtPanePaint())).guide;
-          assert.ok(guide && near(guide.x, d.x - 30 * i, 1), 'the guide follows the pointer while the windows stand still ' + JSON.stringify(guide));
+          const at = (await ev(() => T.rtPanes())).dividers[0].x;
+          assert.ok(near(at, d.x - 30 * i, 1), 'the divider at the pointer ' + at);
         }
         const mid = await ev(() => T.rtPanes());
         assert.ok(mid.panes[0].width < a.width - 150, `the left pane narrower as it's dragged: ${mid.panes[0].width}`);
         assert.ok(near(mid.layout![0].rect[2], mid.panes[0].width, 1), 'each frame\'s layout sent with the panes as drawn');
         const paint = await ev(() => T.rtPanePaint());
-        assert.equal(paint.tip, 'Release to resize');
-        assert.deepEqual(paint.outlines, tabs.slice(0, 2).map(String));
+        assert.ok(paint.drawn, 'its grip drawn');
         assert.equal((await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').length, 0);
         const lag = d.x - mid.dividers[0].x;
         // (The left pane's window is covered past it at once, the right one's hasn't come: the grip between the two.)
@@ -133,8 +132,6 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual((await ev(() => T.rtPanes())).layout, mid.layout, 'the painted position never feeds back into sizing');
         await page.mouse.up();
         assert.equal((await ev(() => T.rtPanePaint())).shift, 'none', 'release restores the theme');
-        const cleared = await ev(() => T.rtPanePaint());
-        assert.deepEqual([cleared.guide, cleared.tip, cleared.outlines], [null, null, []], 'release clears the preview');
         await ev(() => T.rtGroundHoles(null));
         await frames(page);
         const performed = (await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'split.resizing').map(([, arg]) => (arg as { on: boolean }).on);
@@ -149,16 +146,15 @@ for (const [name, engine] of ENGINES) {
         const start = (await ev(() => T.rtPanes())).dividers[0];
         await page.mouse.move(start.x, start.y);
         await page.mouse.down();
-        assert.equal((await ev(() => T.rtPanePaint())).tip, null, 'clicks alone show no preview');
+        assert.equal((await ev(() => T.rtPerformedFull())).filter(([n]) => n === 'split.resizing').length, performed.length, 'a press alone starts nothing');
         await page.mouse.move(start.x + 87, start.y);
         await frames(page);
-        assert.ok((await ev(() => T.rtPanePaint())).guide);
+        assert.ok(near((await ev(() => T.rtPanes())).dividers[0].x, start.x + 87, 1));
         await page.keyboard.press('Escape');
         await page.mouse.up();
         await frames(page);
         const restored = await ev(() => T.rtPanes());
         assert.ok(near(restored.dividers[0].x, start.x, 1), 'Escape restores the last release');
-        assert.equal((await ev(() => T.rtPanePaint())).tip, null);
         assert.ok(!(await ev(() => T.rtSent())).some(([type]) => type === 'resizeSplit'), 'cancelling saves nothing');
 
         // Arc's least (220, docs/PEEK-SPLIT.md §4): the divider stops there whatever a pane's window needs (its own 500,
@@ -276,6 +272,8 @@ for (const [name, engine] of ENGINES) {
           const a = await ev(() => T.rtPaneArrows());
           assert.ok(near(a[1].width, need, 2) && near(a[0].width, room - need, 2), `opened to its app's minimum, the other narrower: ${a.map((x) => x.width)} of ${need}`);
           assert.ok(a[1].arrow?.opened && a[1].arrow.edge === 'right' && /^Back /.test(a[1].arrow.label ?? ''), `its arrow pointing back: ${JSON.stringify(a[1].arrow)}`);
+          // The other one, too narrow for its app now, has its own at once (2026-12-24: only after a divider was dragged).
+          assert.ok(a[0].arrow && !a[0].arrow.opened && a[0].arrow.edge === 'left', `the other pane's own arrow: ${JSON.stringify(a[0])}`);
         });
         assert.equal(await page.evaluate(() => document.querySelectorAll('m-pane-card, m-pane[m-folded]').length), 0, 'no card, nothing folded');
         await eventually(async () => {
@@ -296,6 +294,25 @@ for (const [name, engine] of ENGINES) {
           await frames(page);
           const a = await ev(() => T.rtPaneArrows());
           assert.ok(near(a[0].width, a[1].width, 3) && a[1].arrow && !a[1].arrow.opened, `back at its sizes, its arrow pointing out again: ${JSON.stringify(a.map((x) => [x.width, x.arrow?.opened]))}`);
+        });
+        // Opened again, then the other one's arrow: it fits at the split's own sizes, so the split is back at those.
+        const press = async (i: number) => {
+          const at = (await ev(() => T.rtPaneArrows()))[i].arrow!;
+          await page.mouse.move(at.x, at.y);
+          await page.mouse.down();
+          await page.mouse.up();
+        };
+        await press(1);
+        await eventually(async () => {
+          await frames(page);
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(near(a[1].width, need, 2) && a[0].arrow && !a[0].arrow.opened, `opened again, the other's arrow there: ${JSON.stringify(a.map((x) => [x.width, x.arrow?.opened]))}`);
+        });
+        await press(0);
+        await eventually(async () => {
+          await frames(page);
+          const a = await ev(() => T.rtPaneArrows());
+          assert.ok(near(a[0].width, a[1].width, 3) && !a[0].arrow && a[1].arrow && !a[1].arrow.opened, `both at the split's own sizes: ${JSON.stringify(a.map((x) => [x.width, x.arrow?.opened]))}`);
         });
         assert.deepEqual((await ev(() => T.rtSent())).filter(([t]) => t === 'resizeSplit').length, 0, 'opening never saves the ratios');
         // The left pane cut (not at the page's end): its arrow on its left edge; pressed, it opens. Its need past the room

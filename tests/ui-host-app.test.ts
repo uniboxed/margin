@@ -179,7 +179,7 @@ test('the app host: layout reports go to the app once per change; what only the 
   assert.equal(host.perform('notice', { id: 'n', action: 'ok' }), true);
 });
 
-test('Mac divider previews keep both measurement paths local and hand off one final layout', () => {
+test("a split's divider dragged, or the sidebar's edge: the app told it began, each frame's layout posted, then that it's over", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', layoutText: true, pageHosted: true }), post: b.post });
   const at = (w: number) => ({
@@ -187,31 +187,16 @@ test('Mac divider previews keep both measurement paths local and hand off one fi
     outer: { left: 260, top: 8, right: 8, bottom: 8, radius: 6 }, container: { width: 1280, height: 800 },
     split: 's', panes: [{ id: 'a', rect: [260, 8, w, 784] }, { id: 'b', rect: [268 + w, 8, 1004 - w, 784] }],
   });
-  const begin = { on: true, split: 's', items: ['a', 'b'] };
-  host.reportLayout(at(500));
-  b.posts.length = 0;
-  host.perform('split.resizing', begin);
-  for (let i = 0; i < 140; i++) {
-    host.reportLayout(at(500 - i));
-    host.reportLayout(at(500 - i), { motion: true });
-  }
-  assert.deepEqual([...b.posts], [{ op: 'splitPreview', ...begin }]);
-  host.perform('split.resizing', { on: false });
-  host.reportLayout(at(361));
-  assert.equal(b.posts.length, 2);
-  assert.equal(b.posts[1].op, 'splitPreview');
-  assert.equal(b.posts[1].on, false);
-  assert.deepEqual(JSON.parse(b.posts[1].json).panes, at(361).panes);
-  host.perform('split.resizing', begin);
-  host.reportLayout(at(410));
-  host.reportLayout(at(361));
-  host.perform('split.resizing', { on: false });
-  assert.deepEqual(b.posts.at(-1), { op: 'splitPreview', on: false }, 'a reversal posts no placement');
-  for (const name of ['sidebar.resizing', 'split.resizing']) {
+  for (const name of ['split.resizing', 'sidebar.resizing']) {
+    host.reportLayout(at(500));
+    b.posts.length = 0;
     host.perform(name, { on: true });
-    host.reportLayout(at(410 + b.posts.length));
-    assert.equal(b.posts.at(-1)?.op, 'layout', 'other resizes still follow every change');
+    for (let i = 1; i <= 20; i++) host.reportLayout(at(500 - i));
+    host.reportLayout(at(480));
     host.perform(name, { on: false });
+    assert.deepEqual(b.posts.map((p) => p.op), ['perform', ...Array(20).fill('layout'), 'perform'], name);
+    assert.deepEqual([b.posts[0], b.posts.at(-1)], [{ op: 'perform', name, arg: { on: true } }, { op: 'perform', name, arg: { on: false } }]);
+    assert.deepEqual(JSON.parse(b.posts[20].json).panes, at(480).panes);
   }
 });
 

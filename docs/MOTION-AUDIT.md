@@ -1,5 +1,8 @@
 # Margin motion audit, 2026-12-21
 
+The divider's part is history: since 2026-12-24 its windows follow it live
+([decision](../decisions/2026-12-24-split-divider-live.md)).
+
 On this Mac, keeping the guest windows still during a split drag removed the repeated
 window movements seen in the earlier trials. The screen checks below cover the divider
 and the selected reference points. They cannot rule out every visual artifact in other

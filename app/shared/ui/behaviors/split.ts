@@ -16,7 +16,7 @@
 // - A divider dragged: the two kids of its node beside it change size with the pointer, at most once a frame, each
 //   stopping at its least; within SNAP (14 pt) of an even split of the two, they're even (Arc's), with Margin's
 //   alignment haptic as it snaps when the drag is slow (Arc's: 120 pt/s at most); the runtime measures every frame.
-//   On Mac a pointer drag previews locally and sends the final layout on release. Then `split.resize`
+//   The panes' windows follow it live (docs/WINDOWED-HOSTING.md); let go, `split.resize`
 //   saves that node's ratios (its `path`). Double-click: equal sizes. Focused (Tab), ←/→ (↑/↓ in a column) move it 2%
 //   (⇧: 10%), Home/End to its ends, Enter makes them equal; each saved.
 // - Nothing per frame but a drag's own frames; nothing at all while no split is shown (no listener does any work).
@@ -638,8 +638,8 @@ export function installSplit(rt: Rt) {
   };
   // The sizes with `item` opened, by node (those that change), and the axis it's opened along first (its first node
   // that changes, from the root); null: it can't be opened (not a pane, its need not known, it fits already, or the
-  // others are at their floors).
-  function openedSizes(split: Split, item: string): { sizes: Map<string, number[]>, axis: Axis } | null {
+  // others are at their floors). `drawn`: from the sizes on the screen, not the split's own (another pane is open).
+  function openedSizes(split: Split, item: string, drawn = false): { sizes: Map<string, number[]>, axis: Axis } | null {
     const tree = treeOfSplit(split);
     const chain = chainTo(tree, item);
     const el = page();
@@ -648,7 +648,7 @@ export function installSplit(rt: Rt) {
     const sizes = new Map<string, number[]>();
     let axis: Axis | null = null;
     for (const { key, node, index } of chain) {
-      const rest = restOf(split, key, node);
+      const rest = drawn ? sizesOf(key, node.axis) : restOf(split, key, node);
       const floors = node.kids.map((k) => floorOf(split, k, node.axis, gap));
       const to = expandSizes(rest, node.kids.map((_, i) => (i === index ? needOf(item, node.axis) : null)), index, floors);
       if (to.every((v, i) => Math.abs(v - rest[i]) < 0.5)) continue;
@@ -672,13 +672,14 @@ export function installSplit(rt: Rt) {
     return o;
   }
   // Opens `item` (null: the split back at its ratios), moving there over EXPAND_TIME, the windows following each frame (or at once).
-  function openPane(item: string | null, edge: SplitSide = 'right') {
+  function openPane(item: string | null, edge: SplitSide = 'right'): void {
     const split = shown();
     if (!split || !page() || drag) return;
     const was = opened && opened.split === split.id ? opened.item : null;
     if (item === was) return;
     const target = item ? openedSizes(split, item) : null;
-    if (item && !target) return;
+    // (It fits at the split's own sizes, cut only by the one that's open: back to those.)
+    if (item && !target) { if (was && openedSizes(split, item, true)) openPane(null); return; }
     const tree = treeOfSplit(split);
     // (Every node that moves: those the target changes, and those the one open now had changed.)
     const nodes = nodesOf(tree);
@@ -750,8 +751,10 @@ export function installSplit(rt: Rt) {
       const pane = split ? paneById(split, id) : null;
       let at: { edge: SplitSide, back: boolean } | null = null;
       if (split && pane) {
-        if (opened && !drag && opened.split === split.id && opened.item === id) at = { edge: opened.edge, back: true };
-        else if (!motion) { const o = openedSizes(split, id); if (o) at = { edge: edgeOf(id, o.axis), back: false }; }
+        const other = !!opened && !drag && opened.split === split.id;
+        if (other && opened!.item === id) at = { edge: opened!.edge, back: true };
+        // (One cut because another is open has its arrow too, at once: Tirth, 2026-12-24.)
+        else if (!motion) { const o = openedSizes(split, id, other); if (o) at = { edge: edgeOf(id, o.axis), back: false }; }
       }
       return [p, pane, at] as const;
     });
@@ -892,10 +895,11 @@ export function installSplit(rt: Rt) {
         const e = kids[i];
         if (!e) return;
         const s = e.style;
-        // (Opened, or moving: each kid's size as a weight of the room, none held at its floor; else the ratios.)
+        // (Opened, or moving: each kid's size as a weight of the room, none held at its floor; else, and in a node the opened
+        // one isn't in, the ratios. A pane of one beside it fell below its least size there and left the split, 2026-12-24.)
         const grow = String(sizes ? Math.round(Math.max(0, sizes[i] ?? 0) * 100) / 100 : round4(r[i] ?? 1 / node.kids.length));
         if (s.flexGrow !== grow) s.flexGrow = grow;
-        const min = open ? '0px' : `${floorOf(split, kid, node.axis, gap)}px`;
+        const min = sizes ? '0px' : `${floorOf(split, kid, node.axis, gap)}px`;
         if (s.getPropertyValue(on) !== min) s.setProperty(on, min);
         if (s.getPropertyValue(off)) s.removeProperty(off);
         if (i < node.kids.length - 1) {
@@ -930,29 +934,10 @@ export function installSplit(rt: Rt) {
     view.scheduleLayout();
   }
 
-  // Only a pointer resize previews. The app can keep the native windows at
-  // their starting frames while the existing flex tree measures the new ones.
-  let preview: { panes: HTMLElement[], tip: HTMLElement } | null = null;
-  function beginPreview() {
-    if (!drag || !rt.host.appWindow || host().platform?.os !== 'mac') return;
-    const group = drag.el.parentElement;
-    if (!group) return;
-    const panes = kidsOf(group).slice(drag.index, drag.index + 2).flatMap(k =>
-      k.localName === 'm-pane' ? [k] : [...k.querySelectorAll<HTMLElement>('m-pane[m-pane-id]')]);
-    if (panes.length < 2) return;
-    for (const p of panes) p.setAttribute('m-resize-outline', '');
-    const tip = doc.createElement('m-resize-tip');
-    tip.textContent = 'Release to resize';
-    tip.setAttribute('aria-hidden', 'true');
-    drag.el.appendChild(tip);
-    drag.el.setAttribute('m-preview', '');
-    preview = { panes, tip };
-  }
   const tell = (on: boolean) => {
     if (!on) view.flushLayout?.();
     rt.resizePage(on);
-    const items = on && preview ? preview.panes.map(p => p.getAttribute('m-pane-id')) : null;
-    rt.host.perform?.('split.resizing', items ? { on, items, split: drag?.split } : { on });
+    rt.host.perform?.('split.resizing', { on });
   };
   const save = (split: Split, path: number[], ratios: number[]) => {
     const norm = ratios.map(round4);
@@ -1048,7 +1033,7 @@ export function installSplit(rt: Rt) {
     drag.snapped = snapped;
     if (sameRatios(next, drag.ratios) && next.every((v, i) => v === drag!.ratios[i])) return;
     drag.ratios = next;
-    if (!drag.told) { drag.told = true; beginPreview(); tell(true); }
+    if (!drag.told) { drag.told = true; tell(true); }
     // (At most once a frame: the newest wins, drawn and measured in that frame; a timer too, for a window that gets no
     // frames now, whichever comes first.)
     if (frame) return;
@@ -1087,12 +1072,6 @@ export function installSplit(rt: Rt) {
     pair = null;
     try { el.releasePointerCapture(pointerId); } catch {}
     el.removeAttribute('m-dragging');
-    el.removeAttribute('m-preview');
-    if (preview) {
-      preview.tip.remove();
-      for (const p of preview.panes) p.removeAttribute('m-resize-outline');
-      preview = null;
-    }
     view.rootElement()?.classList.remove('m-split-resizing');
     if (frame) { rt.win.cancelAnimationFrame(frame); rt.cancel(timer); frame = 0; }
     if (!told || !commit) opened = previous;

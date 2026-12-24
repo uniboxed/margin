@@ -629,7 +629,6 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   let layoutHeld = false;
   // Both the theme and the outer overlay report measurements. Keep the
   // latest locally and publish at most one native layout on pointer release.
-  let dividerPreview: { initial: Geometry | null } | null = null;
   const layoutKey = (g: Geometry & { pageOutside?: boolean, pageHosted?: boolean }) => JSON.stringify([g.insets, g.radius, g.radii ?? null, g.container, g.mode ?? null, !!g.pageOutside, !!g.pageHosted, g.fills ?? null, g.under ?? null, g.split ?? null, g.panes ?? null]);
   // A display callback can run before WebKit presents its pixels. Let the Mac
   // present the covering sidebar or Library edge before moving the tile away.
@@ -1037,7 +1036,6 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         covering = (left > 0 && next.insets.right === before.insets.right)
           || (next.insets.right > before.insets.right && left === 0);
       }
-      if (dividerPreview) return;
       const body = layoutText ? { json: JSON.stringify(next) } : { geometry: next };
       void post('layout', covering ? { ...body, afterPaint: true } : body).catch(() => {});
     },
@@ -1167,7 +1165,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         // The sidebar's width being dragged, or let go (behaviors/resize.ts): Margin's own window holds a hosted
         // window's placing until it's over (app/platforms/macos/shell/HostedSession.swift sidebarResizing).
         case 'sidebar.resizing':
-        // A Mac pointer drag is local until release. Other resizes still follow each measurement.
+        // A split's divider dragged: its panes' windows follow it the same way.
         case 'split.resizing': {
           if (!appWindow || typeof arg?.on !== 'boolean') return false;
           covering = false;
@@ -1177,19 +1175,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           // (The largest page area of a theme switch's moving card, overlay.ts movingSwap.)
           const keep = arg.on && arg.keep && Number.isFinite(arg.keep.width) && Number.isFinite(arg.keep.height) && arg.keep.width > 0 && arg.keep.height > 0
             ? { width: arg.keep.width, height: arg.keep.height } : null;
-          if (name === 'split.resizing' && arg.on && platform.os === 'mac' &&
-              typeof arg.split === 'string' && Array.isArray(arg.items) && arg.items.length >= 2 &&
-              arg.items.every((v: unknown) => typeof v === 'string')) {
-            dividerPreview = { initial: layout };
-            void post('splitPreview', { on: true, split: arg.split, items: arg.items }).catch(() => {});
-          } else if (dividerPreview && name === 'split.resizing' && !arg.on) {
-            const initial = dividerPreview.initial;
-            dividerPreview = null;
-            const changed = layout && (!initial || layoutKey(layout) !== layoutKey(initial));
-            void post('splitPreview', changed ? { on: false, json: JSON.stringify(layout) } : { on: false }).catch(() => {});
-          } else {
-            void post('perform', { name, arg: keep ? { on: arg.on, keep } : { on: arg.on } }).catch(() => {});
-          }
+          void post('perform', { name, arg: keep ? { on: arg.on, keep } : { on: arg.on } }).catch(() => {});
           return true;
         }
         // A space swipe's detent (behaviors/swipe.ts, Arc's feel): the trackpad's alignment tick, as Arc gives it; Edit

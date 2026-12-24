@@ -35,7 +35,9 @@ final class HostEngine {
         var safariBareRepair: @Sendable ([String], Bool) -> [String] = { _, _ in [] }
         // (Its windows appear in place in one go: macOS grows and fades each in for ~0.25 s, and an app's first open showed it
         // half see-through in the page, 2026-12-23. AppKit's own setting, for this run of the app alone.)
-        var appArguments = ["-NSDisableAutomaticTermination", "YES", "-NSAutomaticWindowAnimationsEnabled", "NO"]
+        // (The last: System Settings' "Tint window background with wallpaper color" off, for that app alone. On Margin's Desktop the
+        // wallpaper is behind nothing, and every sidebar was in its orange, 2026-12-24.)
+        var appArguments = ["-NSDisableAutomaticTermination", "YES", "-NSAutomaticWindowAnimationsEnabled", "NO", "-AppleReduceDesktopTinting", "YES"]
         var chromiumArguments = ["--no-startup-window"]
         // (A browser's windows drawn with square corners, for this run of it alone, so that nothing of a page has to lie out of
         // sight under Margin's panel: AppKit's own radius of a titled window, an undocumented default. 0 is taken as none
@@ -553,7 +555,9 @@ final class HostEngine {
     // Beside another pane it's where its pane was then, both of them at the same moment: Margin's page lies between them,
     // and covers a pane made smaller at once.
     private var lately: [HostID: [(until: Double, pane: CGRect)]] = [:]
-    static let onScreen = 0.1
+    // How long that is (s): less than a frame. (0.1 while a step took Margin itself 20 ms, one window's told to the next: the
+    // windows were up to 52 pt behind a divider, with 0.012 at most 10 and 2 frames of 108; filmed, 2026-12-24.)
+    static let onScreen = 0.012
     private func reached(_ h: Host) -> CGRect {
         let page = placement.page, t = sys.now()
         return Self.reached(h.rect ?? page, of: page, lately: (lately[h.id] ?? []).filter { t - $0.until < Self.onScreen }.map(\.pane))
@@ -728,7 +732,7 @@ final class HostEngine {
     // Its app asked to put its window there. One that's in view: its buttons covered at both places before (MarginWindowController `windowGoes`).
     private func put(_ h: Host, _ frame: CGRect, size: Bool, live: Bool = false) async -> AXError {
         let seen = visible[h.id] != nil, number = h.window
-        if seen { moving?(number, frame); minds(h, for: 1) }
+        if seen { if !live || !following { moving?(number, frame) }; minds(h, for: 1) }
         defer { if seen { h.mindedUntil = sys.now() + 0.3 } }
         // (There as soon as its place is asked for: its app's new layout can take a few frames more.)
         let there: @Sendable () -> Void = { [weak self] in Task { @MainActor [weak self] in if seen { self?.moved?(number) } } }
@@ -1052,7 +1056,7 @@ final class HostEngine {
         return out
     }
     // All of them in front of everything else, each under the one it lies under, and `last` with the keys.
-    private func pile(_ its: [Host], _ pairs: [Pair], focused last: Host, wanted: (@MainActor () -> Bool)?) async -> Bool {
+    private func pile(_ its: [Host], _ pairs: [Pair], focused last: Host, wanted: (@MainActor () -> Bool)?, again: Bool = false) async -> Bool {
         guard !hidden else { return true }
         let all = Set(its.map(\.window)), t0 = sys.now(), full = stacked(its, pairs, focused: last.id), off = LastAsk()
         func lie() -> Bool { let o = order(); return Set(o.prefix(all.count)) == all && Self.lie(pairs, o) && !covered(all) }
@@ -1061,11 +1065,11 @@ final class HostEngine {
             while !so() { if sys.now() - from > seconds || quitting || hidden || desktopAway { return false }; await sys.sleep(0.004) }
             return true
         }
-        // (No longer than one that answers takes.)
+        // (No longer than one that answers takes; the second time as long as a busy one does.)
         func lifts(_ h: Host) async {
             var done = false
             Task { _ = await h.ax.raise(pid: h.pid, window: h.window) { !off.off }; done = true }
-            _ = await until(0.15) { done }
+            _ = await until(again ? 0.6 : 0.15) { done }
         }
         if !lie() {
             // (All in front, one of them over what it has to be under: only what goes over that one is raised. All four raised for
@@ -1096,7 +1100,7 @@ final class HostEngine {
                 for h in full.reversed() where !quitting && !hidden && !desktopAway && wanted?() != false {
                     _ = sys.becomesFront(pid: h.pid, window: h.window)
                     await lifts(h)
-                    _ = await until(0.15) { order().first == h.window }
+                    _ = await until(again ? 0.6 : 0.15) { order().first == h.window }
                 }
                 _ = await until(0.06, lie)
             }
@@ -1110,7 +1114,22 @@ final class HostEngine {
             _ = keysOnly(last.pid, last.window)
             _ = await until(0.1) { isFront(last.pid) }
         }
-        absent = Set(its.filter { !order().prefix(all.count).contains($0.window) }.map(\.id))
+        func missing() -> [Host] { let o = order().prefix(all.count); return its.filter { !o.contains($0.window) } }
+        // (An app that has only just started can be slower than all that: a split's pane said its app couldn't be opened, with
+        // its window there, 2026-12-24. As long as each is given by itself, `bring`; then all in their order again.)
+        if !again, case let late = missing(), !late.isEmpty, wanted?() != false {
+            letGo()
+            count("a pile waited for its last")
+            note("\(late.map { "\($0.id)" }.joined(separator: ", ")): not in front yet, asked again (in front: \(order().prefix(all.count + 2)), \(sys.frontApp() ?? 0))")
+            for h in late {
+                fronted[h.pid] = sys.now()
+                _ = sys.becomesFront(pid: h.pid, window: h.window)
+                h.ax.raiseNow(pid: h.pid, window: h.window) { true }
+                _ = await until(0.8) { order().prefix(all.count).contains(h.window) || !sys.processRuns(pid: h.pid) }
+            }
+            return await pile(its, pairs, focused: last, wanted: wanted, again: true)
+        }
+        absent = Set(missing().map(\.id))
         return absent.isEmpty
     }
     // What's shown in that order, by whoever is in front now: one of them, or Margin (raised only then).
@@ -2129,6 +2148,7 @@ final class HostEngine {
         let t = sys.now(), were = visible.keys.compactMap { id in hosts[id].map { (id, $0.rect ?? placement.page) } }
         take(p, rects)
         if following {
+            if visible.count > 1 { hostedWindows?(shownList()) } // (each pane's hole where the pane is now)
             for (id, was) in were where was != hosts[id]?.rect ?? placement.page { lately[id] = (lately[id] ?? []).filter { t - $0.until < Self.onScreen } + [(t, was)] }
         }
         writeAll()
@@ -2141,7 +2161,12 @@ final class HostEngine {
         }
     }
     private var settling: Task<Void, Never>?
-    private func writeAll() { for id in visible.keys { if let h = hosts[id], !h.small, h.resizable || !fits(size(h, aim(h)), aim(h)) { write(h) } } }
+    private func writeAll() {
+        let its = visible.keys.compactMap { hosts[$0] }.filter { !$0.small && ($0.resizable || !fits(size($0, aim($0)), aim($0))) }
+        if following { going?(its.map { ($0.window, aim($0)) }) }
+        for h in its { write(h) }
+    }
+    func liveFollowers() -> (follow: Int, visible: Int) { (visible.keys.count { hosts[$0]?.small == false }, visible.count) }
     private func write(_ h: Host) {
         guard !h.writing else { h.again = true; return }
         h.writing = true
@@ -2157,7 +2182,7 @@ final class HostEngine {
                     let least = CGSize(width: got.width > want.width + 1 ? got.width : 0, height: got.height > want.height + 1 ? got.height : 0)
                     if least != h.least { h.least = least; look() }
                 }
-                if visible.count > 1 { hostedWindows?(shownList()) } // (each pane's hole where the pane is now)
+                if visible.count > 1, !following { hostedWindows?(shownList()) } // (each pane's hole where the pane is now)
                 liveFrameLanded?(h.window)
             } while h.again
             h.writing = false
@@ -3142,6 +3167,7 @@ final class HostEngine {
     var opened: (() -> Void)? // an app's first window here is in
     var clear: (() -> Bool)? // the Dock out of the way (DesktopLook)
     var buttonsRead: ((Int, pid_t, [CGRect], CGSize) -> Void)?
+    var going: (([(window: Int, frame: CGRect)]) -> Void)? // a drag's step: every window about to be asked for
     var moving: ((Int, CGRect) -> Void)?, moved: ((Int) -> Void)? // a window in view is about to be put somewhere; it was
     var boundsChanged: ((Int) -> Void)? // ...isn't where it was
     var readsButtons: ((Int) -> Void)? // ...may have its buttons elsewhere

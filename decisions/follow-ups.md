@@ -77,9 +77,6 @@ Things to revisit. Remove an item once it's done.
   decisions/2026-12-24-a-splits-apps-hide-in-turn.md): they're away for about 50 ms, 0.45 s after the switch.
 - **Not tried yet, of 2026-12-24's changes:** a click on a real notification from Margin's Desktop.
 - **With public calls only** (`MarginPublicOnly`) a preview card over a page beside an app is behind that page for about 0.13 s.
-- **Split dividers could be resized live now.** They show a preview and place the windows on release by decision
-  (decisions/2026-12-21-split-resize-preview.md), made because windows that followed the drag each showed another step of
-  it, with gaps between them. In the sidebar's drag the windows follow now and the panel draws the ground between them.
 - **The real-screen suite still expects full-screen tiles** (`npm run test:screen`, tools/screen-tests/): its scenarios judge
   Spaces, tiles and parked Spaces that aren't there any more, so a red run says nothing of the windowed design (`ordersOut-after`
   even expects the opposite of what's decided now). Until it's brought over, TESTING.md "Windows on Margin's own Desktop" is

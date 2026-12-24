@@ -654,6 +654,16 @@ private func underTests() {
         r.pass(1)
         check("under: ...whole again on Margin's", r.world.wins[n]!.frame == whole, "\(r.world.wins[n]!.frame)")
     }
+    // Apps that come in front slower than one that answers does: waited for, each by itself (a pane said its app couldn't be
+    // opened, 2026-12-24).
+    do {
+        let r = big(CGSize(width: 900, height: 600))
+        r.world.raiseTakes = 0.35
+        r.split(["Notes", "Big", "TextEdit"])
+        r.pass(3)
+        lies("under: slow to come in front: all there, in their order", r, "TextEdit", over: "Big", keys: "Notes")
+        check("under: ...none given up", r.engine.counts["a pile waited for its last"] ?? 0 > 0 && ["Notes", "Big", "TextEdit"].allSatisfy { r.order.contains($0) }, "\(r.engine.counts) \(r.order)")
+    }
     // Its keys come and go: nothing is raised for them. Put on top by its app, or by macOS: under again.
     do {
         let r = big(CGSize(width: 900, height: 600))

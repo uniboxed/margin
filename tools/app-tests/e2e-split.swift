@@ -221,7 +221,6 @@ func glueSplitScenario() async {
       return true
     """)
   }
-  let siblingCount = c.ground.superview?.subviews.count ?? 0
   let startFrame = c.panel.frame
   let startFocus = engine.shown
   let startWindows = [notesWindow, editWindow].map { world.bounds(window: $0) }
@@ -231,28 +230,28 @@ func glueSplitScenario() async {
   }
   await divider("pointerdown")
   await divider("pointermove", dx: -65)
-  let previewed = await until(3) { c.dividerPreview?.dragging == true }
-  check("preview adds two noninteractive pane effects in the same panel, leaving focus and frames alone",
-        previewed && c.ground.superview?.subviews.count == siblingCount + 2 && stayed())
+  let went = await until(3) { abs((world.bounds(window: notesWindow)?.maxX ?? 0) - ((startWindows[0]?.maxX ?? 0) - 65)) <= 2 }
+  check("a divider dragged: the windows go with it, nothing let go yet, focus and Margin's own window alone",
+        went && session.resizing != nil && engine.shown == startFocus && c.panel.frame == startFrame,
+        "\(String(describing: world.bounds(window: notesWindow))) \(String(describing: startWindows[0]))")
   await divider("pointercancel", dx: -65)
-  let cancelled = await until(3) { c.dividerPreview == nil && c.ground.superview?.subviews.count == siblingCount }
-  check("cancelling restores the original panes and removes the effects", cancelled && stayed())
+  let cancelled = await until(3) { stayed() }
+  check("cancelling puts the panes and their windows back", cancelled)
 
   await divider("pointerdown")
   await divider("pointermove", dx: -60)
-  let reached = await until(3) { c.dividerPreview?.dragging == true }
   await divider("pointermove", dx: -120)
+  let reached = await until(3) { abs((world.bounds(window: notesWindow)?.maxX ?? 0) - ((startWindows[0]?.maxX ?? 0) - 120)) <= 2 }
   try? await Task.sleep(nanoseconds: 320_000_000)
-  let tip = await js(c.webView, "return document.querySelector('m-divider[m-preview] m-resize-tip')?.textContent") as? String
-  check("even during a pause only the guide moves", tip == "Release to resize" && stayed())
+  check("a pause in the drag is part of it", session.resizing != nil)
   await divider("pointerup", dx: -120)
-  let over = await until(3) { session.resizing == nil && c.dividerPreview?.dragging != true && c.ground.superview?.subviews.count == siblingCount }
+  let over = await until(3) { session.resizing == nil }
   _ = await until(5) { (c.paneLayout?.panes.first?.rect.width ?? 0) < (panes.first?.rect.width ?? 0) - 100 }
   await session.idle()
   let after = c.paneLayout?.panes ?? []
   let ratios = { ((library.values["splits"] as? JSONObject)?[sp] as? JSONObject)?["ratios"] as? [Double] ?? [] }
   _ = await until(3) { (ratios().first ?? 1) < 0.45 }
-  check("the divider dragged: preview gone on release, Notes' pane 120 pt narrower, the ratios saved",
+  check("the divider dragged: Notes' pane 120 pt narrower, the ratios saved",
         reached && over && after.count == 2 && abs((after.first?.rect.width ?? 0) - ((panes.first?.rect.width ?? 0) - 120)) <= 2 && ratios().count == 2 && (ratios().first ?? 1) < 0.45,
         "\(reached) \(over) \(after) \(ratios())")
   _ = await until(5) { after.count == 2 && h.rests(notes, over: after[0].rect) && h.rests(edit, over: after[1].rect) }

@@ -44,6 +44,14 @@ func windowedTests() {
     func at(_ t: Double) -> [Double] { MarginWindowController.since(t, places).map(\.at) }
     check("windowed app: the places since a moment, the one it was in then with them", at(0.5) == [1, 2, 3] && at(1.9) == [1, 2, 3] && at(2) == [2, 3] && at(9) == [3], "\(at(0.5)) \(at(1.9)) \(at(2)) \(at(9))")
     check("windowed app: no places yet: none", MarginWindowController.since(1, []).isEmpty)
+    // The page's ground behind a pane's window that lies over the rest of another's.
+    func pane(_ n: Int, _ x: CGFloat, _ y: CGFloat, under: Bool = false, _ role: HostRole = .pane) -> HostShownWindow { .init(window: n, rect: CGRect(x: x, y: y, width: 392, height: 392), role: role, z: 0, focused: n == 1, under: under) }
+    let plates = MarginWindowController.platesUnder
+    check("plates: none where nothing lies under another", plates([pane(1, 0, 0), pane(2, 400, 0)]).isEmpty && plates([]).isEmpty)
+    check("plates: behind the one beside it, not behind the one before it", plates([pane(1, 0, 0), pane(2, 400, 0, under: true), pane(3, 800, 0)]) == [3])
+    check("plates: in a grid, behind what's right of it and below", plates([pane(1, 0, 0), pane(2, 400, 0, under: true), pane(3, 0, 400), pane(4, 400, 400)]) == [4] && plates([pane(1, 0, 0, under: true), pane(2, 400, 0), pane(3, 0, 400), pane(4, 400, 400)]) == [2, 3, 4])
+    check("plates: two under others: behind each that lies over one", plates([pane(1, 0, 0, under: true), pane(2, 400, 0, under: true), pane(3, 800, 0)]) == [2, 3])
+    check("plates: never behind a preview's card, a page", plates([pane(1, 0, 0, under: true), pane(2, 400, 0), pane(9, 100, 100, .card)]) == [2])
 
     let area = CGRect(x: 290, y: 74, width: 1412, height: 1025)
     check("windowed app: one alone has all of the page area", MarginWindowController.shares(area, [CGRect(x: 881, y: 383, width: 230, height: 408)]) == [area])

@@ -80,12 +80,11 @@ async function measure() {
   const box = divider.getBoundingClientRect(), y = box.top + box.height / 2;
   send(divider, 'pointerdown', 700, y);
   let last = y;
-  await sample('preview', i => {
+  await sample('divider', i => {
     // Verify the previous frame, including the existing 14 pt centre snap.
     if (i) {
-      const p = T.rtPanePaint();
-      const target = Math.abs(last - y) <= 14 ? y : last;
-      if (!p.guide || !p.tip || p.outlines.length !== 4 || Math.abs(p.guide.y - target) > 2) throw Error('Preview diverged at ' + i);
+      const at = divider.getBoundingClientRect(), target = Math.abs(last - y) <= 14 ? y : last;
+      if (Math.abs(at.top + at.height / 2 - target) > 2) throw Error('The divider left the pointer at ' + i);
     }
     last = y + Math.round(Math.sin(i / 13) * 90) + 20;
     send(divider, 'pointermove', 700, last);
@@ -93,7 +92,7 @@ async function measure() {
   if (T.rtSent().some(([k]) => k === 'resizeSplit')) throw Error('Saved while dragging');
   send(divider, 'pointerup', 700, last);
   await settle();
-  if (T.rtPanePaint().tip || T.rtSent().filter(([k]) => k === 'resizeSplit').length !== 1) throw Error('Release did not settle once');
+  if (T.rtSent().filter(([k]) => k === 'resizeSplit').length !== 1) throw Error('Release did not settle once');
   T.unmountRuntime();
   return out;
 }
