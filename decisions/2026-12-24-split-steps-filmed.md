@@ -19,5 +19,15 @@ their arrows pressed. Five things weren't smooth.
 - **A pane dark for a frame or two**, beside two panes one above the other: where two holes overlapped, one was cut in pieces,
   and a piece was taken for the whole window. Each ends at its share of the page (`apart`).
 
-What's left is the apps' own: one that's sized draws its new part a frame or two later, in the colour of its title bar or
-background.
+Later the same day, more films, and four smaller things:
+
+- **Two pages of one browser** are sized one after the other: a strip of one stood in the other's pane for a frame. The window
+  that lies over the other is written first, and a pane's hole ends where the window over it was last seen (`short`).
+- **The gap widened by up to 24 px as a drag began**, until the app had said it draws round the windows itself. The app's
+  window on the Mac says it can from the start (`fillsPanes`), and the page counts on it from the first move (`ahead`).
+- **Dark strips beside a window that came late.** They were Margin's own fill, not the app's: of the three spots its colour is
+  voted from, one lay on the title bar and one on a line of text. While a window is sized they're further in and lower.
+- **A line under a pane's title bar, and three dots in the app's own** through a sideways drag: the gap is wide there, so the
+  upper edge was taken for the window's own (`rimless`). It's told by the pane's edge as well now.
+
+What's left: about one frame in twenty of a fast drag, a strip a few points wide where an app hasn't drawn its new part yet.

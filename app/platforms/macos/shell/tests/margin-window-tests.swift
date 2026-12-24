@@ -442,6 +442,8 @@ func marginWindowTests() {
         let pane = CGRect(x: 204, y: 104, width: 992, height: 292), late = CGRect(x: 204, y: 96, width: 1000, height: 308)
         check("windowed app: while a divider is dragged only at an edge its window ends at, not along the gap",
               MarginWindowController.rimless(pane, radii: [], card: pane.insetBy(dx: -4, dy: -4), window: late, corners: own, drag: true).rect == CGRect(x: 207, y: 104, width: 989, height: 292))
+        check("windowed app: ...nor under its pane's title bar, where the gap is wide",
+              MarginWindowController.rimless(pane, radii: [], card: CGRect(x: 200, y: 84, width: 1000, height: 316), window: late, corners: own, drag: true, pane: pane).rect == CGRect(x: 207, y: 104, width: 989, height: 292))
         // Two panes one above the other and one beside them, their divider on its way right: the upper two reach over the third's.
         do {
             let panes = [CGRect(x: 0, y: 0, width: 400, height: 700), CGRect(x: 0, y: 740, width: 400, height: 260), CGRect(x: 408, y: 0, width: 592, height: 1000)]
@@ -449,6 +451,8 @@ func marginWindowTests() {
             let shares = MarginWindowController.shares(CGRect(x: 0, y: 0, width: 1000, height: 1000), panes)
             let apart = MarginWindowController.apart(wide.map { .init(rect: $0, radii: [8, 8, 8, 8]) }, shares)
             check("divider dragged: holes that overlap are each one still, up to their share", apart.map(\.rect) == [CGRect(x: 0, y: 0, width: 404, height: 700), CGRect(x: 0, y: 740, width: 404, height: 260), panes[2]] && apart.allSatisfy { $0.radii.count == 4 }, "\(apart)")
+            check("divider dragged: a hole ends where the window over its own still was", MarginWindowController.short(panes[0], pane: panes[0], of: [(panes[2], CGRect(x: 370, y: -4, width: 700, height: 1008)), (panes[1], CGRect(x: 0, y: 690, width: 400, height: 314))]) == CGRect(x: 0, y: 0, width: 370, height: 690) &&
+                  MarginWindowController.short(panes[2], pane: panes[2], of: [(panes[0], CGRect(x: -4, y: -4, width: 600, height: 708))]) == panes[2] && MarginWindowController.short(panes[0], pane: panes[0], of: [(panes[2], CGRect(x: 407, y: -1, width: 594, height: 1002))]) == panes[0])
             check("divider dragged: ...in pieces where no share is known", MarginWindowController.apart(wide.map { .init(rect: $0, radii: []) }, [nil, nil, nil]).count > 3)
         }
         check("windowed app: a sliver is left as it is", rimless(tiny, [], tiny, own) == .init(rect: tiny, radii: []))

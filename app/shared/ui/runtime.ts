@@ -591,6 +591,10 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // While its windows follow a drag, Margin.app draws what they leave of their places itself, each in its app's own colour
   // (`filled`): the background is open at the card, or its panes, as they're laid out in the very frame, nothing waited for.
   let filled = false;
+  // A split's divider: taken to be so from the first move, before Margin.app has said it (four frames later: the gap at the
+  // divider was up to 24 px wide until then, 2026-12-24), where it's one that does (`features.fillsPanes`) and
+  // didn't say otherwise in the drag before. `ahead`: not said yet.
+  let ahead = false, fillsPanes = host.platform?.features?.fillsPanes === true;
   function laidOut(g: Layout): PageBox[] {
     return g.panes ? g.panes.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) : [holeOf(g)];
   }
@@ -715,10 +719,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return true;
   }
   function resizePage(on: boolean) {
+    if (ahead && !on) { ahead = filled = false; if (!whole && !slide) background.holes(holesSaid); return; } // (over before it was said)
     if (filled) return;
     const g = view.layout;
     if (on) {
       releasePanes();
+      if (fillsPanes && g?.panes && host.appWindow && host.platform?.os === 'mac' && holesSaid?.length === g.panes.length) {
+        releaseResize();
+        filled = true;
+        if (openAsLaidOut(g)) { ahead = true; return; }
+        filled = false;
+      }
       if (g?.panes && host.appWindow && host.platform?.os === 'mac' && host.pageState === 'shown'
           && view.pageEl && !whole && !slide && holesSaid?.length === g.panes.length) {
         panePaint = livePanes(view.pageEl, g);
@@ -839,6 +850,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   }
   function groundHoles(list: readonly PageBox[] | null, byApps = false) {
     holesSaid = list;
+    if (byApps) fillsPanes = true; else if (ahead) fillsPanes = false;
+    ahead = false;
     if (byApps && !filled) releaseResize();
     filled = byApps;
     if (openAsLaidOut(view.layout)) return;

@@ -185,10 +185,12 @@ final class AppColorFill {
         let page = CGRect(origin: .zero, size: size), w = window.intersection(page)
         guard w.width > 3 * spot.width, w.height > 4 * corner else { return nil }
         func at(_ x: CGFloat, _ y: CGFloat) -> CGRect { CGRect(x: x - 0.25, y: y - 0.25, width: 0.5, height: 0.5) }
-        let inner = w.insetBy(dx: corner, dy: corner), left = w.minX + spot.width
+        let inner = w.insetBy(dx: corner, dy: corner), left = w.minX + (sizing ? max(spot.width, (w.width * 0.15).rounded()) : spot.width)
         let within = w.maxX - max(spot.width, (w.width * 0.3).rounded()), right = sizing ? within : w.maxX - spot.width
         // (Each a point over the next: an edge is drawn softened, and two that only meet let what's under them through.)
-        return Plan(spots: [at(right, w.minY + spot.height), at(within, w.maxY - spot.height), at(left, w.minY + spot.height)],
+        // (Sized, the upper one in the middle: with its title bar's and one over a line of text, two of three were dark, and so was
+        // the strip beside a window that came late, 2026-12-24.)
+        return Plan(spots: [at(right, w.minY + spot.height), at(within, sizing ? w.midY : w.maxY - spot.height), at(left, w.minY + spot.height)],
                     parts: [CGRect(x: 0, y: 0, width: size.width, height: inner.minY + 1),
                             CGRect(x: 0, y: inner.maxY - 1, width: size.width, height: size.height - inner.maxY + 1),
                             CGRect(x: 0, y: inner.minY, width: inner.minX, height: inner.height),

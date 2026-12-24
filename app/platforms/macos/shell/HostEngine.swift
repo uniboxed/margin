@@ -2231,7 +2231,9 @@ final class HostEngine {
     private func writeAll() {
         let its = visible.keys.compactMap { hosts[$0] }.filter { !$0.small && ($0.resizable || !fits(size($0, aim($0)), aim($0))) }
         if following { going?(its.map { ($0.window, aim($0)) }) }
-        for h in its { write(h) }
+        // (Two windows of one app move one after the other: the one that lies over the other first (`pileAhead`), or a strip of it
+        // was seen beside the divider, where the other one was open already, 2026-12-24.)
+        for h in its.sorted(by: { aim($0).minX + aim($0).minY > aim($1).minX + aim($1).minY }) { write(h) }
     }
     func liveFollowers() -> (follow: Int, visible: Int) { (visible.keys.count { hosts[$0]?.small == false }, visible.count) }
     private func write(_ h: Host) {

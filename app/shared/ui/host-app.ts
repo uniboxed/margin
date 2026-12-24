@@ -665,6 +665,8 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The space transitions besides the circle (Settings › Appearance; ui/space-transitions.ts): Margin.app's own window on
   // the Mac takes the old theme's picture apart (its cover's effects, CoverEffects.swift). Windows: the circle.
   (platform.features as any).spaceTransitions = appWindow && platform.os === 'mac';
+  // A split's windows followed live, what they leave of their panes in their own colours: ui/runtime.ts `ahead`.
+  (platform.features as any).fillsPanes = appWindow && platform.os === 'mac';
   // A new Split View from a menu (Arc's "+" New Split, M2.10): the overlay makes it as ⌃⇧= does (`split.new`).
   (platform.features as any).newSplit = true;
   // The palette's search in Margin.app's own window (core/session/suggest.rs): the engine macOS names, its suggestions.

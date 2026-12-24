@@ -60,7 +60,7 @@ for (const [name, engine] of ENGINES) {
       await page.addScriptTag({ content: script });
       assert.equal((await page.evaluate((p) => T.loadBuiltin(p, 'arcadia'), themeForPage(ARCADIA))).ok, true);
       const mount = () => page.evaluate(() => T.mountRuntime({ width: 1280, height: 800, mode: 'fullscreen', closed: false, appWindow: true, hosted: true,
-        platform: { os: 'mac', browser: 'safari', app: true }, settings: { pageToolbar: false, sidebarPinnedOpen: true, sharedSidebarWidth: 260 } }));
+        platform: { os: 'mac', browser: 'safari', app: true, features: { fillsPanes: true } }, settings: { pageToolbar: false, sidebarPinnedOpen: true, sharedSidebarWidth: 260 } }));
 
       for (const split of [false, true]) {
         await t.test(`the sidebar's edge dragged, ${split ? 'a split' : 'one app'} shown: open at ${split ? 'its panes' : 'the card'} as laid out, not where the windows were`, async () => {
@@ -84,6 +84,41 @@ for (const [name, engine] of ENGINES) {
           assert.deepEqual(await wrong(page, before), [], 'over: open where the windows are said to be');
         });
       }
+
+      // The app says so four frames after the first move: the gap at the divider was up to 24 px wide till then (2026-12-24).
+      await t.test('a split\'s divider dragged: open at its panes as laid out from the first move, till the app says otherwise', async () => {
+        await mount();
+        await page.evaluate((b) => T.rtChange('setBackground', 'personal', b), LIGHT);
+        assert.ok(await page.evaluate(() => T.rtSplit(T.rtTodayIds(2) as number[])), 'a split of two');
+        await frames(page);
+        const before = await laidOut(page);
+        await page.evaluate((l) => T.rtGroundHoles(l), before);
+        const x = (before[0].left + before[0].width + before[1].left) / 2;
+        const drag = async (dx: number) => {
+          await page.mouse.move(x, 400);
+          await page.mouse.down();
+          await page.mouse.move(x + dx / 2, 400);
+          await page.mouse.move(x + dx, 400);
+          await until(async () => Math.abs((await laidOut(page))[1].left - before[1].left) > 30, { what: 'the divider moved' });
+          await frames(page);
+        };
+        await drag(80);
+        assert.deepEqual(await wrong(page, await laidOut(page)), [], 'before the app said a word');
+        await page.evaluate((l) => T.rtGroundHoles(l), before);
+        assert.deepEqual(await wrong(page, before), [], 'the app says its windows don\'t fill them: open where they are');
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        await until(async () => Math.abs((await laidOut(page))[1].left - before[1].left) < 1, { what: 'the divider back' });
+
+        await page.evaluate((l) => { T.rtGroundHoles(l, true); T.rtGroundHoles(l); }, before);
+        await drag(-80);
+        assert.deepEqual(await wrong(page, await laidOut(page)), [], 'filled in the last one: from the first move again');
+        await page.keyboard.press('Escape');
+        await page.mouse.up();
+        await until(async () => Math.abs((await laidOut(page))[1].left - before[1].left) < 1, { what: 'the divider back' });
+        await frames(page);
+        assert.deepEqual(await wrong(page, before), [], 'over before the app said a word: open at the windows as they are');
+      });
 
       await t.test('the strip above the window: a space with no colours of its own made dark: its colours said again', async () => {
         await mount();

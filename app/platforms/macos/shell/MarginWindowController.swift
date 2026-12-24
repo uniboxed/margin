@@ -1271,7 +1271,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // `r`: a hole, or a part of one, on the screen; `window`: whose.
     private func reached(_ r: CGRect, _ number: Int) -> CGRect {
         let its = followingPage ? Self.since(now() - HostEngine.onScreen, lately[number] ?? []) : []
-        guard its.count > 1, let all = boundsNow(number) else { return r }
+        // (Never past where it goes in this step: it can be there before the next one is drawn.)
+        guard its.count > 1, let now = boundsNow(number), case let on = goingTo[number].map(now.intersection) ?? now, case let all = on.isEmpty ? now : on else { return r }
         let left = min(r.minX, max(all.minX + 1, its.map(\.pane.minX).min() ?? r.minX)), right = max(r.maxX, min(all.maxX - 1, its.map(\.pane.maxX).max() ?? r.maxX))
         return CGRect(x: left, y: r.minY, width: right - left, height: r.height)
     }
@@ -1959,13 +1960,14 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // edge the page cuts the window at has none. A corner between two such edges follows the window's own (`corners`).
     // `drag`: the card is the window's share of the page then, up to the middle of the gap beside it: an edge is its own where
     // its bounds say so, or that far from the card's that it's surely late (3 pt of the app's colour stood along the divider as a drag began, the title bar's buttons
-    // filled from it: dots, 2026-12-24).
-    nonisolated static func rimless(_ opening: CGRect, radii: [CGFloat], card: CGRect, window: CGRect?, corners: [CGFloat]?, drag: Bool = false) -> WindowGroundView.Hole {
+    // filled from it: dots, 2026-12-24). And from its `pane`'s, where that's given: under a pane's title bar the gap is wide.
+    nonisolated static func rimless(_ opening: CGRect, radii: [CGFloat], card: CGRect, window: CGRect?, corners: [CGFloat]?, drag: Bool = false, pane: CGRect? = nil) -> WindowGroundView.Hole {
         let kept = WindowGroundView.Hole(rect: opening, radii: radii)
         // (Corners read as square: a full-screen window's, which has no rim.)
         guard min(opening.width, opening.height) > 8 * windowRim, corners?.allSatisfy({ $0 == 0 }) != true else { return kept }
         func own(_ edge: (CGRect) -> CGFloat) -> Bool {
-            abs(edge(opening) - edge(card)) > (drag && window != nil ? 8.5 : 0.5) || window.map { abs(edge(opening) - edge($0)) <= 0.5 } == true
+            let far: CGFloat = drag && window != nil ? 8.5 : 0.5
+            return abs(edge(opening) - edge(card)) > far && pane.map { abs(edge(opening) - edge($0)) > far } != false || window.map { abs(edge(opening) - edge($0)) <= 0.5 } == true
         }
         let left = own(\.minX), top = own(\.minY), right = own(\.maxX), bottom = own(\.maxY)
         func inset(_ its: Bool) -> CGFloat { its ? windowRim : 0 }
@@ -2077,7 +2079,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let mask = CACornerMask(round.enumerated().filter { $0.offset < own.count && own[$0.offset] > 0 }.map(\.element))
             if view.layer?.maskedCorners != mask { view.layer?.maskedCorners = mask }
             let frame = (number == hosted && !follows ? hostedFrame : fills ? boundsNow(number) : nil).map(local)
-            let hole = Self.rimless(opening, radii: radii, card: card, window: frame, corners: windowAppCorners[number], drag: follows)
+            let hole = Self.rimless(opening, radii: radii, card: card, window: frame, corners: windowAppCorners[number], drag: follows, pane: follows ? local(area) : nil)
             view.show(color: .windowBackgroundColor,
                       hole: hole.rect.offsetBy(dx: -card.minX, dy: -card.minY), radii: hole.radii)
             // (The app's own colours, live. None where the window leaves nothing of its card: they were drawn all the same,
@@ -2499,6 +2501,34 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         window.effectiveAppearance.performAsCurrentDrawingAppearance { color = window.backgroundColor.cgColor }
         paneFill.show(its, color: color, fade: fade)
     }
+    // Where each window shown was in the last two frames: the window server says where one goes before that's on the screen, and
+    // two windows of one app (two pages of Safari) don't come there in the same frame.
+    private var seenIn: [Int: [(at: Double, frame: CGRect)]] = [:]
+    private func lastSeen() -> [Int: [CGRect]] {
+        let t = now()
+        var its: [Int: [(at: Double, frame: CGRect)]] = [:]
+        for h in visibleHosts {
+            guard let b = boundsNow(h.window) else { continue }
+            var list = seenIn[h.window] ?? []
+            if list.last?.frame != b { list.append((t, b)) }
+            // (The one it had then among them.)
+            its[h.window] = Array(list[(list.lastIndex { $0.at <= t - 0.034 } ?? 0)...])
+        }
+        seenIn = its
+        if its.values.contains(where: { $0.count > 1 }) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.036) { [weak self] in if let self, followingPage { holeSoon() } } }
+        // (And where it goes in this step.)
+        return Dictionary(uniqueKeysWithValues: its.map { n, list in (n, list.map(\.frame) + (goingTo[n].map { [$0] } ?? [])) })
+    }
+    // A pane's hole as far as the windows that lie over its window, right of it or below it, had left it: a strip of the page
+    // beside it was seen at the divider, 30 pt wide, in 3 of 48 frames (2026-12-24). The app's own colour is there till then.
+    nonisolated static func short(_ hole: CGRect, pane: CGRect, of others: [(pane: CGRect, at: CGRect)]) -> CGRect {
+        others.reduce(hole) { r, o in
+            guard r.intersects(o.at) else { return r }
+            var its = r
+            if o.pane.minX >= pane.maxX - 1 { its.size.width = o.at.minX - r.minX } else if o.pane.minY >= pane.maxY - 1 { its.size.height = o.at.minY - r.minY }
+            return its.width > r.width / 2 && its.height > r.height / 2 ? its : r
+        }
+    }
     // Holes of a drag, one window later than the other: each up to its own share of the page, whole. (In pieces, one of them was
     // taken for the app's whole window and the rest drawn over: its pane dark for a frame or two, beside two panes one above the
     // other, 2026-12-24.) Overlapping still: where both are, there's one.
@@ -2538,6 +2568,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 if Self.overlap(holes) {
                     let shares = window.pageRect.map(followShares) ?? [:]
                     holes = Self.apart(holes, whose.map { $0.flatMap { shares[$0] }.map(local) })
+                }
+                let seen = lastSeen()
+                for (i, number) in whose.enumerated() where holes.count == whose.count {
+                    if let own = visibleHosts.first(where: { $0.window == number }) {
+                        holes[i].rect = Self.short(holes[i].rect, pane: own.rect, of: visibleHosts.flatMap { h in h.window == number ? [] : (seen[h.window] ?? []).map { (h.rect, local($0)) } })
+                    }
                 }
             }
             ground.show(color: fill, holes: holes)
