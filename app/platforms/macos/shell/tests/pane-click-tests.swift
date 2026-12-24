@@ -498,6 +498,14 @@ private func paneClickColourTests() {
               sides.allSatisfy { cells in cells.count == 6 && cells.allSatisfy { c in box.contains(c.from) && !own.contains { $0.insetBy(dx: -1, dy: -1).intersects(c.from) } } } &&
               sides.allSatisfy { cells in own.allSatisfy { b in cells.contains { $0.to == b.insetBy(dx: -1.5, dy: -1.5) } } }, "\(sides)")
     }
+    // On the move up or down, three heights: each row from its own, right of them all, or left where that's another's.
+    let heights = [0.0, 40, 90].flatMap { y in lights.map { $0.offsetBy(dx: 0, dy: y) } }
+    let rows = AppColorPatch.rows(heights), narrow = AppColorPatch.rows(heights, within: CGRect(x: 0, y: 0, width: 80, height: 300))
+    check("windowed app: going up or down, its buttons are filled row by row, from beside them",
+          rows.count == 2 && rows[0].from.minY == rows[0].to.minY && rows[0].from.height == rows[0].to.height && heights.allSatisfy { rows[0].to.contains($0) && $0.maxX + 1 < rows[0].from.minX } &&
+          rows[1].from == rows[1].to && rows[1].to.contains(rows[0].from), "\(rows)")
+    check("windowed app: ...from their left where what's right of them isn't its own; else none",
+          narrow.count == 2 && heights.allSatisfy { narrow[0].from.maxX < $0.minX - 1 } && AppColorPatch.rows(heights, within: CGRect(x: 18, y: 0, width: 62, height: 300)).isEmpty, "\(narrow)")
     check("windowed app: its title controls: the zoom and full-screen button one, others left out",
           MarginWindowController.titleButtons(lights + [lights[2], CGRect(x: 90, y: 12, width: 60, height: 28), CGRect(x: 400, y: 19, width: 14, height: 14)]) == lights)
     check("windowed app: no colour layer in the tests: the plain fill", AppColorFill() == nil && AppColorPatch.make() == nil)

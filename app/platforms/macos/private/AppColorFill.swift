@@ -215,10 +215,10 @@ final class AppColorPatch: NSView {
             layer.addSublayer(sheet.layer)
             if side != .below { layer.mask = mask }
         }
-        func show(_ buttons: [CGRect], in bounds: CGRect, within: CGRect?) {
+        func show(_ buttons: [CGRect], in bounds: CGRect, within: CGRect?, rows: [AppColorSheet.Cell] = []) {
             layer.frame = bounds
             mask.frame = bounds
-            sheet.show(frame: bounds, cells: AppColorPatch.cells(buttons, side, within: within))
+            sheet.show(frame: bounds, cells: rows.isEmpty ? AppColorPatch.cells(buttons, side, within: within) : rows)
             guard side != .below else { return }
             while fades.count < buttons.count {
                 let fade = CAGradientLayer()
@@ -236,7 +236,7 @@ final class AppColorPatch: NSView {
         }
     }
     private let shape = CAShapeLayer(), fills: [Fill], reach: CALayer
-    private var shown: ([CGRect], CGRect?, CGRect?) = ([], nil, nil)
+    private var shown: ([CGRect], CGRect?, CGRect?, Moving) = ([], nil, nil, .no)
 
     static func make() -> AppColorPatch? {
         let group = "margin.buttons." + UUID().uuidString
@@ -256,14 +256,16 @@ final class AppColorPatch: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
+    // Whether `buttons` are the places of a window on the move, and which way it goes.
+    nonisolated enum Moving { case no, across, upOrDown }
     // `buttons` in its superview's points (y from the bottom), painted out only `within` the part of it that shows the window.
     // `moving`: they're the places of a window on the move, where it was and where it goes, and it's at one of them. From
     // below alone then: at the other place their left side can lie outside the window and their upper one on its round
-    // corner, and what's behind the window was drawn across the title bar.
+    // corner, and what's behind the window was drawn across the title bar. Up or down, each row from its own (`rows`).
     // `from`: the part they may be filled from (nil: that one).
-    func cover(_ buttons: [CGRect], within: CGRect? = nil, from: CGRect? = nil, moving: Bool = false) {
+    func cover(_ buttons: [CGRect], within: CGRect? = nil, from: CGRect? = nil, moving: Moving = .no) {
         guard let part = Self.part(buttons) else { isHidden = true; return }
-        for f in fills where f.side != .below && f.layer.isHidden != moving { f.layer.isHidden = moving }
+        for f in fills where f.side != .below && f.layer.isHidden != (moving != .no) { f.layer.isHidden = moving != .no }
         isHidden = false
         if frame != part { frame = part }
         let local = buttons.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }, bounds = CGRect(origin: .zero, size: part.size)
@@ -271,14 +273,27 @@ final class AppColorPatch: NSView {
         let far = Self.grow + Self.gap
         func cut(_ r: CGRect?) -> CGRect? { r.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }.flatMap { w in local.allSatisfy { w.contains($0.insetBy(dx: -far, dy: -far)) } ? nil : w } }
         let clip = cut(within), read = cut(from ?? within)
-        guard local != shown.0 || clip != shown.1 || read != shown.2 else { return }
-        shown = (local, clip, read)
+        guard local != shown.0 || clip != shown.1 || read != shown.2 || moving != shown.3 else { return }
+        shown = (local, clip, read, moving)
         let path = CGMutablePath()
         for b in local { path.addEllipse(in: b.insetBy(dx: -Self.grow, dy: -Self.grow)) }
         shape.frame = bounds
         shape.path = clip.map { path.intersection(CGPath(rect: $0, transform: nil)) } ?? path
         reach.frame = bounds
-        for f in fills { f.show(local, in: bounds, within: read) }
+        let rows = moving == .upOrDown ? Self.rows(local, within: read) : []
+        for f in fills { f.show(local, in: bounds, within: read, rows: f.side == .below ? rows : []) }
+    }
+    // The places of a window that goes up or down: each row drawn from its own colour, just right of the last button (or left
+    // of the first), at whatever height the window is by then. (From the line below each place they were filled with the
+    // app's own body on its title bar, and with the title bar on its body: dots all through a drag of a stacked split's
+    // divider, 2026-12-24.) None where neither line is the window's.
+    nonisolated static func rows(_ buttons: [CGRect], within: CGRect? = nil) -> [AppColorSheet.Cell] {
+        let all = buttons.reduce(CGRect.null) { $0.union($1) }
+        guard !all.isNull else { return [] }
+        let to = all.insetBy(dx: -grow, dy: -grow)
+        let lines = [CGRect(x: to.maxX, y: to.minY, width: gap, height: to.height), CGRect(x: to.minX - gap, y: to.minY, width: gap, height: to.height)]
+        guard let line = lines.first(where: { l in within.map { l.minX >= $0.minX && l.maxX <= $0.maxX } != false }) else { return [] }
+        return [.init(from: line.insetBy(dx: gap / 4, dy: 0), to: to), .init(from: line, to: line)]
     }
     // What they and the lines they're read from take.
     nonisolated static func part(_ buttons: [CGRect]) -> CGRect? {

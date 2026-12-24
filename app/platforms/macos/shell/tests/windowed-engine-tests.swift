@@ -195,13 +195,13 @@ final class HostRig {
     // Shown, and as it should lie: the engine says these, the first one the focused; in view that one in front of all, the
     // others next, then Margin's base, and what else is held behind that; its app the front one and its window the one with the
     // keys; each over its part of the page; the screen not held still. With none: Margin's own page in front, its keys Margin's.
-    // What isn't so is said.
-    func shows(_ label: String, _ names: String...) {
+    // What isn't so is said. (`top`: after a drag a split's last part lies over the others, HostEngine `pileAhead`.)
+    func shows(_ label: String, _ names: String..., top: String? = nil) {
         var wrong: [String] = []
         let shown = engine.visible.keys.map(name).sorted()
         let list = world.order().filter { $0 != FakeHostWorld.marginPanel && world.attachments[$0] == nil }.map(name(ofWindow:)) // (a sheet is one with its window)
         if shown != names.sorted() || engine.shown.map(name) != names.first { wrong.append("the engine shows \(shown), \(engine.shown.map(name) ?? "none") the focused one") }
-        if list.first != names.first ?? "Margin" || Set(list.prefix(names.count)) != Set(names) || list.dropFirst(names.count).first != "Margin" { wrong.append("in view: \(order)") }
+        if list.first != top ?? names.first ?? "Margin" || Set(list.prefix(names.count)) != Set(names) || list.dropFirst(names.count).first != "Margin" { wrong.append("in view: \(order)") }
         if world.front != names.first.map(pid) ?? FakeHostWorld.own { wrong.append("the front app: \(front)") }
         if let first = names.first, world.keys != window(first), world.keys.flatMap({ world.attachments[$0]?.to }) != window(first) { wrong.append("the keys: \(keys)") }
         for n in names {

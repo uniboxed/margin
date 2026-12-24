@@ -438,6 +438,19 @@ func marginWindowTests() {
         check("windowed app: a window with no rounded corners (full screen) has no edge to cover",
               rimless(small, [], small, [0, 0, 0, 0]) == .init(rect: small, radii: []))
         let tiny = CGRect(x: 300, y: 300, width: 20, height: 200)
+        // (Its share of the page reaches into the gap beside it; its window past its pane, but at the left, where it's late.)
+        let pane = CGRect(x: 204, y: 104, width: 992, height: 292), late = CGRect(x: 204, y: 96, width: 1000, height: 308)
+        check("windowed app: while a divider is dragged only at an edge its window ends at, not along the gap",
+              MarginWindowController.rimless(pane, radii: [], card: pane.insetBy(dx: -4, dy: -4), window: late, corners: own, drag: true).rect == CGRect(x: 207, y: 104, width: 989, height: 292))
+        // Two panes one above the other and one beside them, their divider on its way right: the upper two reach over the third's.
+        do {
+            let panes = [CGRect(x: 0, y: 0, width: 400, height: 700), CGRect(x: 0, y: 740, width: 400, height: 260), CGRect(x: 408, y: 0, width: 592, height: 1000)]
+            let wide = [420, 420, 592].enumerated().map { CGRect(x: panes[$0].minX, y: panes[$0].minY, width: $1, height: panes[$0].height) }
+            let shares = MarginWindowController.shares(CGRect(x: 0, y: 0, width: 1000, height: 1000), panes)
+            let apart = MarginWindowController.apart(wide.map { .init(rect: $0, radii: [8, 8, 8, 8]) }, shares)
+            check("divider dragged: holes that overlap are each one still, up to their share", apart.map(\.rect) == [CGRect(x: 0, y: 0, width: 404, height: 700), CGRect(x: 0, y: 740, width: 404, height: 260), panes[2]] && apart.allSatisfy { $0.radii.count == 4 }, "\(apart)")
+            check("divider dragged: ...in pieces where no share is known", MarginWindowController.apart(wide.map { .init(rect: $0, radii: []) }, [nil, nil, nil]).count > 3)
+        }
         check("windowed app: a sliver is left as it is", rimless(tiny, [], tiny, own) == .init(rect: tiny, radii: []))
     }
 

@@ -22,12 +22,12 @@ func engineViewsTests() {
 // ---- what these add to the kit ----
 
 private extension HostRig {
-    func shows(_ label: String, all n: [String]) {
+    func shows(_ label: String, all n: [String], top: String? = nil) {
         switch n.count {
-        case 1: shows(label, n[0])
-        case 2: shows(label, n[0], n[1])
-        case 3: shows(label, n[0], n[1], n[2])
-        default: shows(label, n[0], n[1], n[2], n[3])
+        case 1: shows(label, n[0], top: top)
+        case 2: shows(label, n[0], n[1], top: top)
+        case 3: shows(label, n[0], n[1], n[2], top: top)
+        default: shows(label, n[0], n[1], n[2], n[3], top: top)
         }
     }
     // Whose window is seen in the middle of each of these places while `body` runs, at each change of it ("Margin": the page's
@@ -492,7 +492,7 @@ private func dragTests() {
             return Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1, CGRect(x: page.minX + CGFloat($0) * (w + 8), y: page.minY, width: w, height: page.height).integral) })
         }) }
         r.world.onClock = before
-        r.shows("sidebar dragged beside \(what): over its part at the end", all: names)
+        r.shows("sidebar dragged beside \(what): over its part at the end", all: names, top: names.last)
         check("sidebar dragged: ...no bare ground beside it for as long as a frame", bare < 1.0 / 60, "\(bare) s")
         check("sidebar dragged: ...each follows at every other frame at least",
               names.allSatisfy { r.frames(did.calls, of: $0) > pages.count / 2 }, "\(names.map { r.frames(did.calls, of: $0) }) of \(pages.count)")
@@ -514,7 +514,7 @@ private func dragTests() {
         r.drags(steps.map { _ in HostRig.page }, panes: steps)
         r.world.onCall = nil
         func of(_ n: String) -> [Double] { calls.filter { $0.what.hasPrefix("frame \(r.window(n)) ") }.map(\.at) }
-        r.shows("divider dragged: each over its part at the end", "Notes", "Calculator", "page")
+        r.shows("divider dragged: each over its part at the end", "Notes", "Calculator", "page", top: "page")
         check("divider dragged: ...one follows, the small app only once it's over, the third untouched",
               of("Notes").count > 20 && of("Calculator").allSatisfy { $0 > Double(steps.count) / 60 - 0.001 } && !of("Calculator").isEmpty && of("page").isEmpty,
               "\(of("Notes").count) \(of("Calculator")) \(of("page"))")
@@ -676,6 +676,29 @@ private func underTests() {
         lies("under: slow to come in front: all there, in their order", r, "TextEdit", over: "Big", keys: "Notes")
         check("under: ...none given up", r.engine.counts["a pile waited for its last"] ?? 0 > 0 && ["Notes", "Big", "TextEdit"].allSatisfy { r.order.contains($0) }, "\(r.engine.counts) \(r.order)")
     }
+    // An arrow pressed in a pane without the keys: its page has the new panes first, the engine hears 0.09 s later, with the keys
+    // for it. As it was until all of it is there (its hold went as the rest began: each app on its way was seen, 2026-12-24).
+    for stage in [false, true] {
+        let r = HostRig(stageManager: stage), holds = Holds(r.world)
+        r.world.minSize["test.Big"] = CGSize(width: 900, height: 600)
+        if stage { r.engine.hidesFromDock = { false } }
+        r.has(["Big", "Notes", "TextEdit"])
+        r.split(["Notes", "Big", "TextEdit"])
+        r.later(1)
+        let had = holds.each.count
+        r.world.raiseTakes = 0.05
+        let seen = r.parts([350, 700, 1100].map { CGRect(x: p.minX + $0, y: p.midY, width: 2, height: 2) }) {
+            let rects = [CGRect(x: p.minX, y: p.minY, width: 250, height: p.height), CGRect(x: p.minX + 258, y: p.minY, width: 892, height: p.height), CGRect(x: p.minX + 1158, y: p.minY, width: p.width - 1158, height: p.height)]
+            r.engine.panesMove()
+            r.later(0.03)
+            r.engine.askedFor = { ["big"] }
+            r.run { _ = await r.engine.pageRectChanged(r.placement, rects: [r.id("Notes"): rects[0], r.id("Big"): rects[1], r.id("TextEdit"): rects[2]]) }
+            r.lays([("Notes", .main, rects[0]), ("Big", .pane, rects[1]), ("TextEdit", .pane, rects[2])], focused: "Big")
+            r.engine.askedFor = { [] }
+            r.later(0.3)
+        }
+        check("under: opened by its arrow\(stage ? ", with Stage Manager" : ""): as before, then all of it", seen.count == 2 && holds.each.count == had + 1 && (holds.each.last ?? 9) < 0.5 && !r.world.frozen && r.keys == "Big", "\(seen) \(holds.each) \(r.order)")
+    }
     // Its keys come and go: nothing is raised for them. Put on top by its app, or by macOS: under again.
     do {
         let r = big(CGSize(width: 900, height: 600))
@@ -826,6 +849,26 @@ private func underTests() {
         r.pass(1)
         check("under: a divider past what it takes and back: never over the pane beside it, whole again at the end",
               over < 0.06 && r.at("Big") == "\(Int(p.minX - 4)),\(Int(p.minY - 4)) 1008×\(Int(p.height + 8))", "\(over) \(r.at("Big"))")
+    }
+    // The first time past it, its least not known yet, over another one (nothing is raised while the mouse button is down: the
+    // rest of its window lay over the pane below till the divider was let go, 2026-12-24). The keys stay.
+    for keys in ["Big", "Notes"] {
+        let r = big(CGSize(width: 600, height: 600))
+        func halves(_ h: CGFloat) -> [String: CGRect] { ["Big": CGRect(x: p.minX, y: p.minY, width: p.width, height: h), "Notes": CGRect(x: p.minX, y: p.minY + h + 8, width: p.width, height: p.height - h - 8)] }
+        r.lays([("Big", .main, halves(700)["Big"]), ("Notes", .pane, halves(700)["Notes"])], focused: keys)
+        r.later(1)
+        var over = 0.0, last = r.world.clock
+        r.world.onClock = {
+            defer { last = r.world.clock }
+            guard let f = r.frame("Big"), let pane = r.engine.visible[r.id("Notes")]?.rect, f.maxY > pane.minY + 30, r.inView.first == "Big" else { return }
+            over += r.world.clock - last
+        }
+        let heights = Array(stride(from: 700, through: 300, by: -10)) + Array(repeating: 300, count: 20)
+        r.world.buttonsDown = true
+        r.drags(heights.map { _ in p }, panes: heights.map { halves(CGFloat($0)) })
+        r.world.buttonsDown = false
+        r.world.onClock = nil
+        check("under: a divider past what it takes for the first time, \(keys) with the keys: never over the pane below", over == 0 && r.keys == keys && r.front == keys, "\(over) \(r.keys) \(r.front) \(r.order)")
     }
     // One of a fixed size in a smaller pane; its least known.
     do {

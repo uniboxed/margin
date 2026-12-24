@@ -1230,6 +1230,13 @@ final class HostEngine {
         Task { await sys.sleep(max(0, since + 0.5 - sys.now())); if heldAt == since, holds.contains(token) { letGo() } }
         return token
     }
+    // One already on goes on for what comes next, as long as any.
+    private func joinHold() -> Int? {
+        guard !holds.isEmpty, sys.freezeLive, let token = hold() else { return nil }
+        let since = heldAt
+        Task { await sys.sleep(max(0, since + 0.5 - sys.now())); if heldAt == since, holds.contains(token) { letGo() } }
+        return token
+    }
     func releasePick(_ token: Int) async { if holds.contains(token) { await letGo(drawn: token) } }
     // A split's panes about to be drawn at other places (a divider let go, an arrow, another order): as they were until each
     // window is there. (Two black frames, then the rest of the one with the keys over the pane beside it, 2026-12-24.)
@@ -1237,7 +1244,7 @@ final class HostEngine {
     func panesMove() {
         guard visible.count > 1, !following, relaying == nil, holds.isEmpty, let token = holdPick() else { return }
         relaying = token
-        Task { await sys.sleep(0.1); if relaying == token { relaying = nil; await releasePick(token) } } // (nothing to place)
+        Task { await sys.sleep(0.3); if relaying == token { relaying = nil; await releasePick(token) } } // (nothing to place)
     }
 
     // What's behind an app coming in front, from the page's new hole to its window there (MarginWindowController `stand`).
@@ -1292,7 +1299,8 @@ final class HostEngine {
         // one app at a time, and the page before stood in the second one's place for a frame, 4 of 4 (2026-12-23). Not with an
         // app of Stage Manager's among them: it takes up to 0.35 s to come in, `inPlace`.
         // Nor with the person in another app by now. A pick's hold is let go for those two.)
-        let never = hides && items.contains { staged($0.host.pid) } || left(since: from)
+        // (All of them in view already, on the stage or beside it: none has to come in.)
+        let never = hides && items.contains { visible[$0.host.id] == nil } && items.contains { staged($0.host.pid) } || left(since: from)
         if never { letGo() }
         let mine = how != .no && (items.count > 1 || room) && sys.frontsAtOnce && !never ? hold() : nil, still = mine != nil
         defer { if let mine { letGo(mine) } }
@@ -1826,6 +1834,11 @@ final class HostEngine {
                    wanted: (@MainActor () -> Bool)? = nil) async -> [HostID: HostResult] {
         let t0 = sys.now(), from = inFront, held = holds
         let asked = [(main, mainRect, HostRole.main)] + extras.map { ($0.target, Optional($0.rect), $0.role) }
+        // (An arrow's press in a pane without the keys: laid out with those, its order and all, behind the same hold. Let go as
+        // that began, each app was seen on its way to its place, 0.2 s, 2026-12-24. One to be opened has its loader seen.)
+        let moved = relaying ?? (asked.allSatisfy { visible[$0.0.id] != nil } ? joinHold() : nil)
+        relaying = nil
+        defer { if let moved { Task { await releasePick(moved) } } }
         guard !quitting else { return Dictionary(asked.map { ($0.0.id, HostResult.failed(.superseded, "Margin is quitting")) }, uniquingKeysWith: { a, _ in a }) }
         (placement, marginWindow) = (p, w)
         let missing = asked.filter { live($0.0.id)?.bare != true }.map(\.0), first = missing.first?.id
@@ -2140,9 +2153,13 @@ final class HostEngine {
         guard shown != nil else { return true }
         return await serial {
             await arrive()
-            await piled() // (before it's that small, and after, for one that wasn't known to go no smaller)
+            // (An arrow pressed in a pane without the keys: that pane is asked for a moment later, and gets them and its order in
+            // one. Each by itself was twice the time, longer than the screen is held still, 2026-12-24.)
+            let more = held != nil && visible.count > 1
+            if !more { await piled() } // (before it's that small, and after, for one that wasn't known to go no smaller)
             let all = await placeAll(visible.keys.compactMap { hosts[$0] })
-            await piled(asPlaced: true)
+            if more { for _ in 0..<10 where askedFor().isEmpty { await sys.sleep(0.004) } }
+            if !more || askedFor().isEmpty { await piled(asPlaced: true) }
             if visible.count > 1 { hostedWindows?(shownList()) }
             return all
         }
@@ -2166,7 +2183,21 @@ final class HostEngine {
     @discardableResult func dragging(_ on: Bool) -> Bool {
         following = on && shown != nil
         if on { lately = [:] }
+        if following, visible.count > 1 { Task { await pileAhead() } }
         return following
+    }
+    // As a drag begins: each under what's right of it and below it, whether it reaches there yet or not. An app's least size
+    // isn't known before it's met, and then the mouse button is down: nothing is raised (`mendsLater`), so the rest of the
+    // window lay over the pane below it till the divider was let go (2026-12-24).
+    private func pileAhead() async {
+        await serial {
+            let its = visible.keys.compactMap { hosts[$0] }.filter { !$0.card }, all = its.map { ($0, $0.rect ?? placement.page) }
+            guard following, its.count > 1, its.count == visible.count, sys.frontsAtOnce, let f = sys.frontApp(),
+                  let last = its.first(where: { $0.id == shown && $0.pid == f }) ?? its.first(where: { $0.pid == f }) else { return }
+            let pairs = all.flatMap { a, at in all.filter { b, to in b !== a && to.maxX > at.minX + Self.crop + 2 && to.maxY > at.minY + Self.crop + 2 }.map { (low: a.window, high: $0.0.window) } }
+            guard !Self.lie(pairs, order()) else { return }
+            _ = await pile(its, pairs, focused: last, wanted: nil)
+        }
     }
     // A drag just over: the last steps come as late as all the others did, then each window is where it belongs. (The rest of
     // the way in one step, an app's buttons were bare for two frames, 2026-12-23.)
