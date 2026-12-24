@@ -783,6 +783,27 @@ private func attachedTests() {
 // ---- Stage Manager on, the apps with their Dock icons ----
 
 private func stageTests() {
+    // A browser with a Dock icon too ("Hide apps from the Dock" off, or macOS has no way to start one without): a new window
+    // of an app that isn't the active one goes to the strip, drawn small and listed so: it wasn't found for 12 s, and the page
+    // never came (2026-12-24).
+    for publicOnly in [false, true] {
+        let r = HostRig(publicOnly: publicOnly, stageManager: true), what = "Stage Manager\(publicOnly ? ", public calls only" : "")"
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes"])
+        let t0 = r.world.clock
+        r.open("page")
+        r.shows("\(what): a page of a Safari with a Dock icon", "page")
+        check("\(what): ...as soon as anywhere", r.world.clock - t0 < 4, "\(r.world.clock - t0) s")
+        r.open("page Work")
+        r.shows("\(what): ...a page of another profile of its", "page Work")
+        r.open("Notes")
+        r.open("page Home")
+        r.shows("\(what): ...a third, asked for with an app shown", "page Home")
+        r.pass(2)
+        check("\(what): ...none left in the strip or on every Desktop", r.world.strip.isEmpty && r.world.everywhere.isEmpty, "\(r.world.strip) \(r.world.everywhere)")
+        r.open("Notes")
+        r.shows("\(what): ...and an app again", "Notes")
+    }
     // Two side by side: both on its stage for as long as they're seen, none in its strip or on another Desktop; then hidden.
     do {
         let r = HostRig(stageManager: true)

@@ -434,7 +434,7 @@ final class HostEngine {
         watch(pid)
         let placed = await place(h)
         await readButtons(h)
-        await offStages(h)
+        await offStages(pid)
         guard hosts[id] === h else { return .failed(.launch, "quit while it was starting") }
         count("opened")
         emit(.opened(id, ms: ms(t0)))
@@ -1068,8 +1068,8 @@ final class HostEngine {
     // Stage Manager on: an app with a Dock icon flies in from its strip and the one before flies out (0.7 s) unless that
     // one is hidden as the other comes in front. So one that isn't shown is hidden as another such comes. One with no Dock
     // icon has no stage, and is left be. (With public calls only macOS isn't asked which is which: every one of them.)
-    private var hides: Bool { sys.stageManager }
-    private func staged(_ pid: pid_t) -> Bool { !sys.marksStages || sys.policy(pid: pid) == .regular }
+    var hides: Bool { sys.stageManager }
+    func staged(_ pid: pid_t) -> Bool { !sys.marksStages || sys.policy(pid: pid) == .regular }
     // Two such side by side: Stage Manager takes one off for the other, unless they're on every Desktop (StageStay). Taken off
     // it again, one of the two goes to the strip, the front one too: so it stays there until it's out of sight.
     private(set) var beside: Set<pid_t> = []
@@ -1081,14 +1081,14 @@ final class HostEngine {
         stays?()
     }
     // Just started: hidden first (Margin's loader is over it still), as it comes in like any other then.
-    func offStages(_ h: Host) async {
-        guard beside.contains(h.pid), !visible.keys.contains(where: { hosts[$0]?.pid == h.pid }) else { return }
-        if hides, sys.policy(pid: h.pid) == .regular {
+    func offStages(_ pid: pid_t) async {
+        guard beside.contains(pid), !visible.keys.contains(where: { hosts[$0]?.pid == pid }) else { return }
+        if hides, sys.policy(pid: pid) == .regular {
             // (Hidden as the active one, Stage Manager's empty stage makes the Finder active.)
-            if isFront(h.pid) { await keysHome() }
-            await hide(true, [h.pid])
+            if isFront(pid) { await keysHome() }
+            await hide(true, [pid])
         }
-        beside.remove(h.pid)
+        beside.remove(pid)
         stays?()
     }
     // Another Space shown, or Margin's again. What's on every Desktop would be seen on another one too: hidden there. (Never

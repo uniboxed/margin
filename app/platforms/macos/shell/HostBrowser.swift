@@ -112,7 +112,7 @@ extension HostEngine {
             restack?()
             if !visible.isEmpty { raiseShown(anyway: true) }
             let placed = await place(h)
-            await offStages(h)
+            await offStages(pid)
             count("opened")
             emit(.opened(id, ms: ms(t0)))
             note("\(id): open: \(name) \(onIn) ms, its window \(number) \(foundIn) ms after the ask, in place \(ms(t0)) ms (\(r(sys.bounds(window: number)))\(placed ? "" : ", its own size"))")

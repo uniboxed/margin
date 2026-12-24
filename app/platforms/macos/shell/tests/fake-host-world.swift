@@ -376,16 +376,14 @@ final class FakeHostWorld: HostSystem, HostObservation {
 
     // On the screen: its app not hidden, its Space shown.
     func inView(_ n: Int) -> Bool { wins[n].map { !$0.out && !$0.minimized && !hidden.contains($0.pid) && $0.spaces.contains { $0 == current || elsewhere.contains($0) } } ?? false }
-    private func listed(_ at: Int, _ n: Int) -> ServerWindow { ServerWindow(number: n, pid: wins[n]!.pid, layer: wins[n]!.layer, bounds: wins[n]!.frame, onScreen: inView(n), alpha: wins[n]!.alpha, order: at) }
+    // (One in Stage Manager's strip: drawn small there, and listed so.)
+    private func listed(_ at: Int, _ n: Int) -> ServerWindow {
+        let w = wins[n]!, small = strip.contains(w.pid) && w.layer == 0
+        return ServerWindow(number: n, pid: w.pid, layer: w.layer, bounds: small ? CGRect(x: 8, y: 300, width: w.frame.width / 6, height: w.frame.height / 6) : w.frame, onScreen: inView(n), alpha: w.alpha, order: at)
+    }
     func order() -> [Int] { stack.filter(inView) }
     func serverWindows(pid: pid_t) -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { wins[$1]!.pid == pid }.map { listed($0, $1) } }
-    func onScreenWindows() -> [ServerWindow]? {
-        fail.contains("server") ? nil : stack.enumerated().filter { inView($1) }.map { at, n in
-            let w = listed(at, n)
-            guard strip.contains(w.pid) else { return w }
-            return ServerWindow(number: n, pid: w.pid, layer: w.layer, bounds: CGRect(x: 8, y: 300, width: w.bounds.width / 6, height: w.bounds.height / 6), alpha: w.alpha, order: at)
-        }
-    }
+    func onScreenWindows() -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { inView($1) }.map { listed($0, $1) } }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? { wins[number].map { (inView(number), $0.alpha) } }
     func orderedIn(window: Int) -> Bool? { wins[window].map { !$0.out && !$0.minimized && !hidden.contains($0.pid) } }
     func bounds(window: Int) -> CGRect? { wins[window]?.frame }

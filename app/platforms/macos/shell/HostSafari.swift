@@ -136,7 +136,7 @@ extension HostEngine {
                 if o.ahead, o.picks == 0 { return .failed(given.step, given.why) }
                 if await !answered(run, givenUp) { return givenUp() ? .failed(given.step, given.why) : .failed(.safariQuestion, "Safari needs an answer. Open Safari to respond, then try again.") }
             }
-            return await newPage(id, profile, role, rect: rect, run, givenUp, "Safari \(onIn) ms, linked \(linkedIn) ms", since: t0)
+            return await newPage(id, profile, role, rect: rect, run, ahead: { o.ahead && o.picks == 0 }, givenUp, "Safari \(onIn) ms, linked \(linkedIn) ms", since: t0)
         }
     }
 
@@ -157,7 +157,7 @@ extension HostEngine {
         return false
     }
 
-    private func newPage(_ id: HostID, _ profile: String?, _ role: SafariRole, rect: CGRect?, _ run: SafariRun, _ givenUp: () -> Bool, _ before: String, since t0: Double) async -> Outcome {
+    private func newPage(_ id: HostID, _ profile: String?, _ role: SafariRole, rect: CGRect?, _ run: SafariRun, ahead: () -> Bool, _ givenUp: () -> Bool, _ before: String, since t0: Double) async -> Outcome {
         let pid = run.app.pid
         await untilShown { !givenUp() && sys.processRuns(pid: pid) } // (Margin hidden, Safari with it)
         while roams, desktopAway, !givenUp(), sys.processRuns(pid: pid) { await sys.sleep(0.05) } // (it would come up where the person is)
@@ -167,6 +167,21 @@ extension HostEngine {
             _ = sys.unhide(pid: pid)
             let t = sys.now()
             while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
+        }
+        // (With a Dock icon, Stage Manager puts a new window of its in the strip unless it's the active app, drawn small: it
+        // wasn't found there, 2026-12-24. On every stage while it's made; with public calls only in front for it, picked.)
+        let flies = hides && staged(pid)
+        if flies, sys.marksStages {
+            starting[pid] = id
+            onEveryStage(pid)
+        } else if flies {
+            guard !ahead() else { return .failed(given.step, given.why) }
+            run.asksNow = true
+            _ = await run.ax.frontmost(pid: pid) { true }
+        }
+        defer {
+            if starting[pid] == id { starting[pid] = nil }
+            if flies { run.asksNow = false }
         }
         let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number)).union((await run.ax.windows(pid: pid) ?? []).map(\.number))
         let t1 = sys.now()
@@ -183,6 +198,9 @@ extension HostEngine {
             emit(.releasedSafariWindow(profile, role, made.id))
             leaving.append(Leaving(profile: profile, copy: made.id, pid: pid, window: nil))
             closeLeaving()
+            if flies, !quitting, !visible.keys.contains(where: { hosts[$0]?.pid == pid }) {
+                if beside.contains(pid) { await offStages(pid) } else if isFront(pid) { await afterLoss() }
+            }
             return quitting ? .failed(given.step, given.why) : .failed(.window, "no new Safari window within \(Int(options.windowWait)) s")
         }
         let foundIn = ms(t1)
@@ -196,6 +214,7 @@ extension HostEngine {
         if !visible.isEmpty { raiseShown(anyway: true) }
         // (At its page's size from the start: the page is laid out once.)
         let placed = await place(h)
+        if flies, sys.marksStages { await offStages(pid) }
         if run.pinned { run.repairAt = min(run.repairAt, sys.now() + 3) }
         count("opened")
         emit(.opened(id, ms: ms(t0)))
@@ -204,9 +223,10 @@ extension HostEngine {
     }
     // The browser's window that wasn't there before: where its copy says it is, else the only one.
     func newWindow(_ pid: pid_t, besides there: Set<Int>, near bounds: CGRect?) -> Int? {
+        // (Its own bounds: the list's are as it's drawn, small in Stage Manager's strip.)
         let new = (sys.serverWindows(pid: pid) ?? []).filter { w in
-            w.layer == 0 && w.bounds.width >= 200 && w.bounds.height >= 200 && !there.contains(w.number) && !quickWindows.contains(w.number) && !hosts.values.contains { $0.window == w.number }
-        }
+            w.layer == 0 && !there.contains(w.number) && !quickWindows.contains(w.number) && !hosts.values.contains { $0.window == w.number }
+        }.map { (number: $0.number, bounds: sys.bounds(window: $0.number) ?? $0.bounds) }.filter { $0.bounds.width >= 200 && $0.bounds.height >= 200 }
         if let bounds, let w = new.first(where: { near($0.bounds, bounds, 4) }) { return w.number }
         return new.count == 1 && !quickComes ? new[0].number : nil
     }
