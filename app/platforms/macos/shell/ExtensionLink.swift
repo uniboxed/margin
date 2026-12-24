@@ -80,7 +80,7 @@ struct SafariDispatch: ExtensionDispatch {
     // 15:29:44.5, its appUp went to the Safari the last one had asked to quit, a new Safari started at 15:29:45).
     // A Margin that didn't quit cleanly leaves its Safari in the marker unasked (an install's quit, 2026-12-18 22:22:
     // its window a group member whose return was refused, so its app wasn't asked), and this launch's recovery quits it
-    // (`recoverNow`, every app of the marker still that launch). The recovery ran 0.1 s after the first message went,
+    // (HostEngine `recover`, every app of the marker still that launch). The recovery ran 0.1 s after the first message went,
     // the Safari exited 0.4 s later, and the message started a new one: the person's to Margin, never quit with it.
     // So a Safari of a gone Margin's marker counts as quitting, asked or not; this Margin's own marker only once asked.
     // (Its launch read as `launchDate` reads it: the dockless Safari Margin starts had none from LaunchServices, so the
@@ -105,8 +105,8 @@ struct SafariDispatch: ExtensionDispatch {
         }?.pid
     }
     static let quittingWait = 10.0
-    // Whether the launch's recovery runs (HostEngine `recovery`, the shell's; nil in a harness): it may be quitting a
-    // Safari the last Margin started, the marker's rule its own (the core's host/recovery.rs), so a message waits for
+    // Whether the launch's recovery runs (HostEngine `recover`, the shell's; nil in a harness): it may be quitting a
+    // Safari the last Margin started, the marker's rule its own, so a message waits for
     // it first, `quittingWait` at most, then for that Safari's exit as above.
     nonisolated(unsafe) static var recovering: (() -> Bool)?
 
@@ -261,6 +261,9 @@ struct LinkNote {
     func write(_ info: JSONObject?) {
         guard let url else { return }
         guard let info, let data = try? JSONSerialization.data(withJSONObject: info) else {
+            // (Another Margin's by now, one started as this one quits: its own to remove.)
+            if let old = (try? Data(contentsOf: url)).flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? JSONObject,
+               let pid = int(old["pid"]), pid != Int(ProcessInfo.processInfo.processIdentifier) { return }
             try? FileManager.default.removeItem(at: url)
             return
         }

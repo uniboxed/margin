@@ -87,9 +87,10 @@ else that of the item it shows), and with it the profile (that space's).
 
 | Where the person was | Margin's window shows | The link opens |
 |---|---|---|
-| In Margin (its window in front, the app or page it shows active) | an item | **the preview card** over it (PEEK-SPLIT.md §2), its Expand into the chosen space; Esc, ⌘W, a press around it close it |
+| In Margin (its window in front, the app or page it shows active; on macOS 27, where Margin has a Desktop of its own: that Desktop shown, whichever app is in front there) | an item | **the preview card** over it (PEEK-SPLIT.md §2), its Expand into the chosen space; Esc, ⌘W, a press around it close it |
 | In Margin | its launcher (nothing hosted) | a new item there, as before |
-| Elsewhere (another app; Margin running with no window on screen) | anything | **a quick window** where they are, when the chosen space's browser can make one and its copy is linked |
+| Elsewhere (another app, on another Desktop) | anything | **a quick window** where they are, when the chosen space's browser can make one and its copy is linked |
+| Elsewhere, Margin hidden or with no window open, on its own Desktop otherwise | | Margin's window, with a new item (2026-12-23: macOS shows a hidden browser again itself as it hands it a link) |
 | Elsewhere, no quick window possible (the copy refused or isn't linked; Windows) | anything | a new item in Margin's window, shown, as before |
 | Margin not running (the link starts it) | | as before: Margin's window opens with the link (decided: "A link that starts Margin" below) |
 | Quick windows turned off (Settings › Browsing) | anything | a new item in Margin's window, shown, as before |
@@ -117,6 +118,20 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   true, type: 'normal', left, top, width, height })`, so Safari makes a normal window on the current Space. Margin's
   window isn't shown, nor Margin's Space. (With Stage Manager on, macOS puts it right of its strip: asked at x 103, it
   was at 221 on the real Mac.)
+- **With a Desktop of Margin's own (2026-12-23; decisions/2026-12-23-own-desktop.md):**
+  - LaunchServices makes Margin the active app 30 to 53 ms before it hands the link over, and macOS stays on the person's
+    Desktop. Margin goes to its own as it becomes the active app, so it waits a tenth of a second for a link first
+    (`MarginWindows.unlessLink`).
+  - What Margin holds is kept on its Desktop, Safari too: a quick window would come up there. As long as one is on its way
+    or open, Safari is on none in particular (`HostEngine.roam`); a page opened in Margin meanwhile waits until its Desktop
+    is shown.
+  - The bar is a window of Margin's on the person's Desktop. Gone to that one by a swipe, macOS took Margin's panel and the
+    strips at the display's top along, over the windows there: they're above the ordinary level, and those float over the
+    Spaces. They belong to Margin's Desktop as ordinary windows do while a quick window is open
+    (`MarginWindowController.floats`); Mission Control on Margin's Desktop then shows them as windows of their own.
+  - Margin hidden, or its last window closed, while a quick window is open: the quick window stays. An app hides as a whole, so
+    Safari isn't hidden with what Margin holds until the last quick window is closed (`HostEngine.goAway`), and Margin's
+    Desktop stays, empty, with Safari's other windows on it (`MarginWindows.holdAway`).
 - **In front:** a Safari Margin started has no Dock icon, and its new window, focused or not, stays behind the app
   that was in front (with Stage Manager, in its strip); Safari activated then would take the person to its main window,
   in Margin's Space (both seen on the real Mac, 2026-12-05). So the core says back where Safari put it, and the shell
@@ -136,7 +151,8 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   it (the copy's `hostedWindow` is false), and the restored-window sweep (session/restored.rs) only runs at a profile's
   first link of a Safari run, before any quick window. A copy started again forgets it: from then it's the person's.
 - **Its chrome: Margin's own bar (Tirth, 2026-12-05), Little Arc's**, laid over Safari's title bar and toolbar (their
-  height read by Accessibility: 52 pt on Safari 27.2) in a panel of Margin's (QuickBar.swift), drawn by the theme's
+  height read by Accessibility: 52 pt on Safari 27.2; 32 once Margin has taken the toolbars out of Safari's windows, all at
+  once: read again then) in a panel of Margin's (QuickBar.swift), drawn by the theme's
   `quick-bar` part (themes/README.md; Margin's own when a theme has none): its window's three buttons, a field with
   the profile and the page's host (a press copies the link: "Copied" for a moment), **Open in ⟨space⟩ ⌘O** and a menu
   of the other spaces. What it shows and does is the core's (session/quick.rs `quick_bar`, `quickBar` pushes; its
@@ -151,8 +167,9 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
   (`SLSSetWindowTransform` on Margin's panel, row 47). Moved by a drag of the bar (Accessibility moves the window: 1.6 ms
   a step on Safari 27.2, the bar following it), resized by Safari's own edges (the bar laid out again), sprung into
   Stage Manager's strip and out (the bar on its thumbnail, taking no press there), covered by other apps (an ordinary
-  window, ordered just above Safari's), hidden with it (minimized, its app hidden, another Space, full screen, closed)
-  and back with it. Out of Mission Control and the window cycle (`transient`): Mission Control shows the Safari window
+  window, ordered just above Safari's, and again for about a second after a press or another app in front: Safari raises
+  its window a moment later), hidden with it (minimized, its app hidden, another Space, full screen, closed) and back
+  with it. Out of Mission Control and the window cycle (`transient`): Mission Control shows the Safari window
   with its own toolbar. Without the two calls: the bar hides while the window's box isn't its size (Safari's toolbar
   shows through a spring) and comes back once it is.
 - **Never the host's:** its window's number is told to the host engine as it's found (Stage Manager may have moved it:
@@ -167,9 +184,12 @@ extension and copy-link buttons, and **Open in ⟨space⟩ ⌘O** with a menu of
 - **One page:** a link its page opens in a new tab becomes its page, the one before closed (as the card's).
 - **Open in Margin** (core `quick_expand`): a new item of its space at its page now, its tab moved into the profile's
   main window as that item's (`hostPromoteQuick`: `tabs.move`, no reload; the quick window closes with its last tab),
-  shown in Margin's front window, Margin made the active app. No main window of that profile yet: the item opens at its
-  address there (a load) and the quick window is closed (`hostQuickClose`).
-- **Closed:** Safari's close button or ⌘W; its copy says so (`quickClosed`) and the core forgets it.
+  shown in Margin's front window, Margin made the active app. With Margin hidden, or its last window closed, that window comes
+  first (`Shell.windowForQuick`). No main window of that profile yet: the item opens at its address there (a load) and the
+  quick window is closed (`hostQuickClose`).
+- **Closed:** Safari's close button or ⌘W; its copy says so (`quickClosed`) and the core forgets it. The app the link came
+  from is in front again, or the one whose window lay behind it (2026-12-23): Safari stayed the front app with no window
+  there, its others Margin's pages on another Desktop.
 - **Never broken:** a copy that can't make it (refused, not linked) leaves the link to Margin's window, as before; the
   core says the way back to the platform (`openLink`'s reply `way`), which shows Margin's window for anything but
   `quick`.

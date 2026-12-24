@@ -10,7 +10,8 @@
 
 use serde_json::json;
 
-use super::{Core, object};
+use super::restart::Asked;
+use super::{Core, Target, object};
 use crate::json;
 
 impl Core {
@@ -95,6 +96,13 @@ impl Core {
         let Some(item) = self.outside.borrow().get(&window).cloned() else { return };
         if self.item_value(&item).is_none() {
             return self.clear_outside(window);
+        }
+        // (A web page's is the person's own Safari, which is never taken in as it is: its question asked anew. After "Not
+        // now" to it this button only brought the same card back.)
+        if matches!(self.target_of(&item), Some(Target::Web { .. }))
+            && let Some((_, Asked::Settled)) = self.restart_ask.get()
+        {
+            self.restart_ask.set(None);
         }
         self.note(format!("Margin's window {window}: {item}'s app taken in from outside Margin (Open in Margin)"));
         self.outside_taken.borrow_mut().insert((window, item.clone()));

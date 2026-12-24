@@ -102,14 +102,11 @@ final class NoHostEngine: HostedEngine {
     var shown: HostID? { nil }
     var hasHosts: Bool { false }
     func isHosted(_ id: HostID) -> Bool { false }
-    func mode(of id: HostID) -> HostMode? { nil }
     var shownWindow: Int? { nil }
     func activateShown(at point: CGPoint?) async {}
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? { nil }
     func target(ofWindow number: Int) -> HostTarget? { nil }
     func launchedPid(bundleId: String) -> pid_t? { nil }
-    func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { nil }
-    func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>? { nil }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool { false }
 }
 
@@ -131,7 +128,6 @@ final class LateHostEngine: HostedEngine {
     var shown: HostID? { engine.shown }
     var hasHosts: Bool { engine.hasHosts }
     func isHosted(_ id: HostID) -> Bool { engine.isHosted(id) }
-    func mode(of id: HostID) -> HostMode? { engine.mode(of: id) }
     var shownWindow: Int? { engine.shownWindow }
     func activateShown(at point: CGPoint?) async { await engine.activateShown(at: point) }
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? {
@@ -140,17 +136,17 @@ final class LateHostEngine: HostedEngine {
     func target(ofWindow number: Int) -> HostTarget? { engine.target(ofWindow: number) }
     func launchedPid(bundleId: String) -> pid_t? { resolve()?.launchedPid(bundleId: bundleId) }
     func start(bundleId: String) async -> HostApp? { await resolve()?.start(bundleId: bundleId) }
-    func hideWoken(bundleId: String) { resolve()?.hideWoken(bundleId: bundleId) }
+    func hideWoken(bundleId: String, profile: String) { resolve()?.hideWoken(bundleId: bundleId, profile: profile) }
     func stopHidingWoken(bundleId: String) { resolve()?.stopHidingWoken(bundleId: bundleId) }
     func releaseWoken(bundleId: String) { resolve()?.releaseWoken(bundleId: bundleId) }
-    func wokenWindows(bundleId: String) -> Int { resolve()?.wokenWindows(bundleId: bundleId) ?? 0 }
+    func wokenWindows(bundleId: String, profile: String) -> Int { resolve()?.wokenWindows(bundleId: bundleId, profile: profile) ?? 0 }
+    func wokenCopies(profile: String) -> [Int] { resolve()?.wokenCopies(profile: profile) ?? [] }
+    func closeWoken(bundleId: String, profile: String) async -> (closed: Int, left: Int) { await resolve()?.closeWoken(bundleId: bundleId, profile: profile) ?? (0, 0) }
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool {
         guard let engine = resolve() else { return press() }
         return await engine.pressAway(bundleId: bundleId, press)
     }
     func appRuns(bundleId: String) -> Bool? { resolve()?.appRuns(bundleId: bundleId) }
-    func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>? { resolve()?.ownFullScreenSpaces(bundleId: bundleId) }
-    func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>? { resolve()?.fullScreenSpacesListed(spaces) }
     func canCloseRestoredSafari(pid: pid_t) async -> Bool { await resolve()?.canCloseRestoredSafari(pid: pid) ?? false }
     var quitting: Bool { resolve()?.quitting ?? false }
     func dragging(_ on: Bool) -> Bool { resolve()?.dragging(on) ?? false }
@@ -180,34 +176,20 @@ final class LateHostEngine: HostedEngine {
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
     func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { await resolve()?.chromeAct(id, action) ?? false }
     func chromeDrawn(_ id: HostID) { resolve()?.chromeDrawn(id) }
+    func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { resolve()?.copyWindowByPlace(id, profile: profile) }
     func holdPick() -> Int? { resolve()?.holdPick() }
     func releasePick(_ token: Int) async { await resolve()?.releasePick(token) }
 }
 
 extension Shell {
-    // Margin's window going into full screen (its first entry, from macOS's slide; a later one, once in; or in already
-    // as the engine starts): leftover full-screen Spaces holding only placeholder tiles taken away by the Dock's exit
-    // under the screen's cover, once the window is shown in its Space (HostEngine `exitLeftovers`,
-    // decisions/2026-12-18-leftover-space-exit.md).
-    func exitLeftovers(_ controller: MarginWindowController) {
-        guard !options.harness, let host, host.exitsLeftovers, !controller.isClosed else { return }
-        let number = controller.number
-        Task { [weak controller] in
-            await host.exitLeftovers(marginWindow: number, marginSpace: { [weak controller] in
-                guard let controller, controller.isFullScreen, !controller.isClosed else { return nil }
-                return host.hostingSpace(ofWindow: number, allowDesktop: false)
-            }, shown: { [weak controller] in
-                guard let controller else { return false }
-                return !controller.isClosed && controller.isShown && controller.isFullScreen && controller.window.isVisible && controller.onCurrentSpace()
-            })
-        }
-    }
-
     // The engine's hooks to the session (the Safari windows it asks for, its loading steps, its events): when the
     // session is made with an engine already there, or when the engine starts after the session.
     func wire(_ host: HostEngine, to session: HostedSession) {
         // (At quit the session waits for a copy's answer no longer than the engine's own quit does: its quitWait.)
         session.options.quitWait = host.options.quitWait
+        // (Another tab in front in a page's window: its item's own windows with it.)
+        let changed = session.onChange
+        session.onChange = { [weak host] in changed?(); host?.itemsChanged() }
         host.requestSafariWindow = { [weak session] profile in await session?.requestSafariWindow(profile) }
         host.requestRoleWindow = { [weak session] profile, role in await session?.requestSafariWindow(profile, role: role) }
         host.requestBrowserWindow = { [weak session] profile, item in await session?.requestBrowserWindow(profile, item: item) }
@@ -215,69 +197,25 @@ extension Shell {
         host.closeSafariWindow = { [weak session] profile, id in await session?.closeSafariWindow(profile, id) ?? false }
         let links = ShellHostedLinks(shell: self)
         host.safariCopyWindows = { profile in links.copyWindows(of: profile) }
-        host.safariFullScreen = { [weak session] profile, id, on in await session?.safariFullScreen(profile, id, on) ?? false }
-        host.safariFocus = { [weak session] profile, id in await session?.safariFocus(profile, id) ?? false }
-        host.safariLinked = { [weak session] profile in await session?.safariLinked(profile) ?? false }
+        host.safariCopyLink = { profile in links.linkEpoch(of: profile) }
+        host.safariLinked = { [weak session] profile, wanted in await session?.safariLinked(profile, wakeIf: wanted) ?? false }
+        host.pagesAhead = { [weak session] in await session?.pagesAhead() }
         host.loading = { [weak session] id in session?.loading(id) }
         host.coverDrawn = { [weak session] in await session?.coverDrawn() }
-        host.hostedTile = { [weak session] on in session?.hostedTile(on) }
         host.hostedWindow = { [weak session] number in session?.hosted(number) }
         host.liveFrameLanded = { [weak session] number in
             guard let session, let id = session.resizing else { return }
             (session.window(id) as? MarginWindowController)?.followedFrame(number)
         }
-        host.presentLiveFrame = { [weak session] in
-            guard let session, let id = session.resizing else { return }
-            await (session.window(id) as? MarginWindowController)?.presentLiveFrame()
-        }
         host.hostedClosed = { [weak session] number in session?.hostedClosed(number) }
         host.layoutDrawn = { [weak session] in session?.layoutDrawn() }
-        host.onMinimum = { [weak session] width in session?.minimum(width) }
         host.onAppMinimums = { [weak session] in session?.appMinimumsChanged() }
-        host.cover = { [weak session] number in session?.cover(number) }
         host.others = { [weak session] number in session?.others(number) }
-        host.front = { [weak session] read in session?.front(read) }
-        host.onRoute = { [weak session] id, route in session?.routeChanged(id, route) }
-        host.onChrome = { [weak session] id, json in session?.chromeChanged(id, json) }
         host.onKeysHeld = { [weak session] id, bundle, keys in session?.keysHeld(id, bundle: bundle, keys) }
-        // (All panes active: the apps kept active, for the pane click tap.)
-        host.onKeptActive = { [weak self] pids in self?.marginWindows?.keptActiveChanged(pids) }
-        host.screenCover = { [weak self, weak host] on in
-            self?.marginWindows?.screenCover(on, shell: host?.marginWindow) ?? false
-        }
         host.refreshWindowControls = { [weak self] in
             for c in self?.marginWindows?.controllers ?? [] { c.refreshWindowControls() }
         }
-        // A windowed app's page: its backings on its Desktop, under Margin's window's own panel (WindowAppSurface.swift).
-        host.presentDesktopPage = { [weak self, weak host] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.presentDesktopPage(p, here: { [weak host] in
-                host?.desktopPageHere(p.token) == true
-            }, spaces: { [weak host] number in host?.windowSpaces(number) }, front: { [weak host] in host?.frontPid },
-               keys: { [weak host] pid, window in host?.keysInPlace(pid, window) == true }) == true
-        }
-        host.updateDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.updateDesktopPage(p) == true
-        }
-        host.desktopPageReady = { [weak self, weak host] p in
-            guard let c = self?.marginWindows?.controllers.first(where: { $0.number == p.shell }),
-                  let backings = c.desktopBackings, backings.documents == p.windows else { return false }
-            return host?.desktopBackingsHere(p, backings: Array(backings.numbers.values)) == true && c.desktopBackingsReady
-        }
-        host.desktopShownAgain = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.desktopShownAgain()
-        }
-        host.dismissDesktopPage = { [weak self] p in
-            self?.marginWindows?.controllers.first { $0.number == p.shell }?.dismissDesktopPage()
-        }
-        host.screenCoverAbove = { [weak self] in self?.marginWindows?.screenCoverAbove ?? false }
-        host.screenCoverDrawn = { [weak self] in self?.marginWindows?.screenCoverDrawn ?? true }
-        host.onBand = { [weak self] shell, band in self?.marginWindows?.setBand(band, shell: shell) ?? 0 }
-        host.measuredSplit = { [weak self] shell in self?.marginWindows?.controllers.first { $0.number == shell }?.paneLayout }
         host.onBare = { [weak self] on in self?.marginWindows?.setSafariBare(on) }
-        host.prepareScreenCover = { [weak self, weak session, weak host] in
-            guard let self, let session, let host else { return }
-            await self.takeCoverPage(session, shell: host.marginWindow, engine: { host.seenWindows() }) { host.host(ofWindow: $0) }
-        }
         let before = host.onEvent
         // (A notification of a hosted app's: the shell's read now, then fast for a while: the hosting core's schedule.)
         host.onWake = { [weak self] in self?.soon() }
@@ -399,33 +337,21 @@ extension Shell {
         session.options.hostsWindowed = windows.options.hostsWindowed
         // (A Margin window brought in front takes back its item from another one; one closed forgets its card.)
         windows.onKey = { [weak session] id in session?.focused(id) }
-        windows.onClosing = { [weak self, weak session] controller, done in
+        windows.onClosing = { [weak session] controller, done in
             guard let session else { return done() }
-            // (What it shows parked first, then the apps parked in its Space given back out of it: HostEngine
-            // `releaseGroup`.)
-            let number = controller.window.windowNumber
-            session.windowClosing(controller) { [weak self] in
-                guard let host = self?.host, host.groupMembers(ofMarginWindow: number) > 0 else { return done() }
-                Task { @MainActor in
-                    await host.releaseGroup(ofMarginWindow: number)
-                    done()
-                }
-            }
+            session.windowClosing(controller, then: done) // (what it shows parked first)
         }
-        // (Up to 2 s each: a member's return through its spare, or the last one's exit from full screen; and 2 s for an
-        // app still settling from its exit before it's hidden: HostEngine `releaseSettleWait`.)
         windows.newWindowHeld = { [weak self, weak session] in
-            (self?.host?.busy ?? false, session?.resuming != nil)
+            (self?.host?.switching ?? false, session?.resuming != nil)
         }
-        windows.closeHold = { [weak self] controller in
-            let members = self?.host?.groupMembers(ofMarginWindow: controller.window.windowNumber) ?? 0
-            return members > 0 ? 3 + 2 * Double(members) : nil
-        }
+        windows.switching = { [weak self] in self?.host?.switching ?? false }
         windows.onClosed = { [weak session] id, quitting in session?.windowClosed(id, quitting: quitting) }
         session.window = { [weak windows] id in
             guard let windows else { return nil }
             if let id { return windows.controllers.first { $0.id == id } }
-            return windows.front
+            // (Not one on its way out: a link that comes meanwhile waits for the next.)
+            guard let front = windows.front, front.closeHeld else { return windows.front }
+            return windows.controllers.last { !$0.closeHeld }
         }
         session.windowIds = { [weak windows] in windows?.controllers.map(\.id) ?? [] }
         windows.onPageRect = { [weak session] controller, _ in session?.pageRectChanged(controller) }
@@ -435,48 +361,29 @@ extension Shell {
             session?.leftFullScreen(controller)
             if session?.options.hostsWindowed == true { session?.pageAreaBack(controller) }
         }
-        windows.onFirstEntry = { [weak self, weak session] controller in
-            // (Queued as macOS's slide begins, before the item the window shows again: `exitLeftovers`.)
-            self?.exitLeftovers(controller)
-            guard let self, !self.options.harness, let host = self.host,
-                  UserDefaults.standard.object(forKey: "MarginPrepareBrowser") as? Bool != false else { return }
-            Task { [weak controller, weak session] in
-                guard let controller, !controller.isClosed else { return }
-                await session?.startSafariDuringEntry(controller, host: host)
-            }
-        }
-        windows.onEnteredFullScreen = { [weak self, weak session] controller in
-            self?.exitLeftovers(controller)
-            session?.enteredFullScreen(controller)
-        }
+        windows.onEnteredFullScreen = { [weak session] controller in session?.enteredFullScreen(controller) }
         windows.onPagePress = { [weak session] controller, at in session?.pagePressed(controller, at: at) }
         windows.onPaneClick = { [weak session] controller, result in session?.paneClicked(controller, result) }
         windows.onWindowPressed = { [weak self] window in self?.host?.windowPressed(window) }
-        // All panes active (PanesActive.swift): the split and the front app to the engine, its front process to the tap.
-        windows.onPanesActive = { [weak self] scene in self?.host?.panesShown(scene) }
+        windows.onWindowZoomed = { [weak self] window in self?.host?.windowZoomed(window) }
         windows.onFrontApp = { [weak self] pid in self?.host?.frontChanged(pid) }
-        windows.showSpace = { [weak self] window in self?.host?.showSpace(of: window) ?? false }
         windows.onWindowMoved = { [weak self] pid, window in self?.host?.windowDragged(pid: pid, window: window, ended: true) }
-        windows.paneFronting = { [weak self] in self?.host?.paneFronting }
-        windows.paneDelivery = { [weak self] in self?.host?.paneDelivery }
         windows.onCaughtPress = { [weak session] controller, at in session?.caughtPress(controller, at: at) }
         windows.onCardRect = { [weak session] controller in session?.cardRectChanged(controller) }
         windows.onPanes = { [weak session] controller in session?.pageRectChanged(controller) }
         windows.onFieldClosed = { [weak session] controller in session?.fieldClosed(controller) }
         windows.onOpen = { [weak session] controller in session?.resumeLast(controller) }
-        windows.hostedCorners = { [weak self] window in self?.skyLight?.cornerRadii(of: window) }
+        windows.hostedCorners = { [weak self] window in PublicOnly.on ? [16, 16, 16, 16] : self?.skyLight?.cornerRadii(of: window) }
         // (Colours once picked by hand for windowed apps, before they were the apps' own, live (2026-12-22): nothing reads them.)
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("MarginWindowColors.") { UserDefaults.standard.removeObject(forKey: key) }
         windows.windowedApp = { [weak self] number in self?.host?.windowedAppPID(number) }
+        windows.buttonsOf = { [weak self] number in self?.host?.buttonsPid(number) }
+        windows.titleInView = { [weak self] number in self?.host?.titleInView(number) }
+        windows.staysPut = { [weak self] number in self?.host?.staysPut(number) }
         windows.windowSizesItself = { [weak self] number in self?.host?.sizesItself(number) == true }
-        windows.onSpaceShown = { [weak self] shell in
-            guard let host = self?.host, host.marginWindow == shell else { return }
-            host.marginSpaceShown()
-        }
         windows.hostedBounds = { [weak self] window in self?.skyLight?.modelBounds(of: window) ?? MarginWindowController.serverBounds(window) }
         windows.onSidebarResizing = { [weak session] controller, on, divider, keep in session?.sidebarResizing(controller, on, divider: divider, keep: keep) }
         windows.onCounts = { [weak self] _ in self?.updateHostedKeys() }
-        windows.onDisplay = { [weak self] controller, display in self?.host?.displayChanged(display, marginWindow: controller.window.windowNumber) }
         windows.apps = { [weak self] in self?.appsJSON ?? "null" }
         windows.holdsMenu = { [weak session] in session?.startupShown == true }
         windows.takeFront = { [weak self] window in self?.host?.makeMarginFront(window: window) ?? false }
@@ -496,7 +403,7 @@ extension Shell {
     func updateHostedKeys() {
         let own = ProcessInfo.processInfo.processIdentifier
         let windows = marginWindows?.controllers ?? []
-        let hostedPids = Set(host?.hosts.values.map(\.pid) ?? [])
+        let hostedPids = host?.pids ?? [] // (its Safari's too, with no page of its own shown yet)
         let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.onCurrentSpace() }
         let active = ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if active { rebindHostedKeys() }
@@ -515,16 +422,6 @@ extension Shell {
                                                 marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if appKeys != shortcuts.guardsAppKeys { Diagnostics.note("a hosted app's ⌘W, ⌘M, ⌘H, ⌃⌘F \(appKeys ? "are Margin's while it's in front" : "let go")") }
         shortcuts.setAppKeyGuard(active: appKeys)
-        // (⌘P and ⌘S only while the host in front is a Safari window: passed on to it under Margin's backdrop. Chrome's
-        // and Edge's print preview is in their page: their keys are theirs.)
-        let frontSafari = host?.hosts.values.contains { host in
-            guard host.pid == apps.frontPid, host.safariWindow != nil, case .safariWindow = host.target else { return false }
-            return true
-        } ?? false
-        let safariKeys = ShortcutSet.guardsSafariKeys(quitting: hostQuitting || quitsAsked > 0, frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids,
-                                                      marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here, frontSafari: frontSafari)
-        if safariKeys != shortcuts.guardsSafariKeys { Diagnostics.note("a hosted Safari window's ⌘P, ⌘S \(safariKeys ? "are Margin's while it's in front (passed on to it)" : "let go")") }
-        shortcuts.setSafariKeyGuard(active: safariKeys)
         // (⌘O while a quick window has the keys: Open in ⟨space⟩, its bar's; Safari's own everywhere else.)
         let quickKeys = ShortcutSet.guardsQuickKeys(frontQuick: marginWindows?.quickBars.front(appPid: apps.frontPid) != nil, quitting: hostQuitting || quitsAsked > 0)
         if quickKeys != shortcuts.guardsQuickKeys { Diagnostics.note("⌘O \(quickKeys ? "is a quick window's Open in while it has the keys" : "let go: the front window's own")") }
@@ -539,9 +436,8 @@ extension Shell {
     // The facts only, said to the core on each change (the rule, a window seen or not, is the core's `Presence::seen`):
     // the app in front (Margin; an app Margin hosts, by its process or, while it's being opened, its bundle; another
     // app with a Dock icon; or one with none, a launcher's or a menu bar app's panel over the screen), and the Margin
-    // windows on a Space shown now (visible, not minimized, Margin not hidden), and whether Margin is placing a window
-    // of an app it hosts (a host preparing). Not in a test harness, whose windows aren't on a real Space: the core takes
-    // every window as seen then.
+    // windows on a Space shown now (visible, not minimized, Margin not hidden). Not in a test harness, whose windows
+    // aren't on a real Space: the core takes every window as seen then.
     nonisolated static func presenceFront(frontPid: pid_t, ownPid: pid_t, hostedPids: Set<pid_t>, hostedBundles: Set<String>, bundle: String?, regular: Bool) -> String {
         if frontPid == ownPid { return "margin" }
         if hostedPids.contains(frontPid) || bundle.map(hostedBundles.contains) == true { return "hosted" }
@@ -562,9 +458,7 @@ extension Shell {
         let front = Self.presenceFront(frontPid: pid, ownPid: ProcessInfo.processInfo.processIdentifier, hostedPids: hostedPids, hostedBundles: bundles,
                                        bundle: app?.bundleIdentifier, regular: app?.activationPolicy == .regular)
         let shown = NSApp.isHidden ? [] : windows.filter { $0.window.isVisible && !$0.window.isMiniaturized && $0.onCurrentSpace() }.map(\.id)
-        // (Margin placing a hosted window: its own Space can leave the screen for a moment then, its doing.)
-        let preparing = host?.hosts.values.contains { $0.phase == .preparing } ?? false
-        hosted.presence(front: front, shown: shown, app: app?.bundleIdentifier, preparing: preparing)
+        hosted.presence(front: front, shown: shown, app: app?.bundleIdentifier)
     }
 
     // The keys Margin holds, from its own settings (DataSetWindowSource `keyBindings`, the core's `settings_bindings`; no
@@ -613,11 +507,9 @@ extension Shell {
         if hostedKeysRun.count > 50 { hostedKeysRun.removeFirst(hostedKeysRun.count - 50) }
     }
     func runAppKey(_ key: AppKey) {
-        guard let host, let pid = apps.frontPid, host.hosts.values.contains(where: { $0.pid == pid }) else {
-            // (⌘P and ⌘S are never swallowed: whatever's in front now has them as pressed.)
-            if key.safariOnly, let host, let pid = apps.frontPid { _ = host.passKey(pid: pid, key) }
-            return
-        }
+        guard let host, let pid = apps.frontPid, host.hosts.values.contains(where: { $0.pid == pid }) else { return }
+        // (On the Desktop it's Margin that goes, all of it.)
+        if let windows = marginWindows, windows.desktop != nil, key == .hide || key == .hideOthers { return key == .hide ? windows.hide() : windows.hideOthers() }
         let started = Diagnostics.now()
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -639,16 +531,8 @@ extension Shell {
                 done = await host.closeOther(pid: pid, window: n) ? "its window \(n) closed (its close button)" : "its window \(n) has no close button Accessibility can press: nothing"
             case "minimizeOther":
                 let n = int(r["number"]) ?? 0
-                done = await host.minimizeOther(pid: pid, window: n) ? "its window \(n) minimized" : "its window \(n) didn't minimize: nothing"
-            case "sheetKey":
-                // (A hosted Safari window's ⌘P or ⌘S: passed on under Margin's backdrop, its window centred on its pane;
-                // the run is the core's, host/sheet.rs.)
-                done = await host.sheetKey(HostID(raw: r["host"] as? String ?? ""), pid: pid, key)
-            case "passKey":
-                done = host.passKey(pid: pid, key) ? "passed on to its app as pressed" : "not passed on (refused)"
-            default:
-                // (⌘P and ⌘S never swallowed, even with no session's word.)
-                if key.safariOnly { done = host.passKey(pid: pid, key) ? "passed on to its app as pressed (\(done))" : "not passed on (refused)" }
+                done = await host.minimizeOther(pid: pid, window: n) ? "its window \(n) put behind what's shown" : "its window \(n) left as it is: nothing shown of its app's"
+            default: break
             }
             Diagnostics.note("\(key.name) in a hosted app: \(done), \(Diagnostics.ms(since: started))")
             self.hostedKeysRun.append("\(key.name) → \(done)")
@@ -672,119 +556,5 @@ extension Shell {
             }
             if let next = out["fetch"] as? JSONObject { self.fetchSuggestions(next) }
         }
-    }
-}
-
-// (Whether `Shell.answer` has answered.)
-private final class AnswerOnce { var done = false }
-
-extension Shell {
-    // How long a cover's page picture is waited for (HostEngine `prepareScreenCover`): Safari's capture of a full-screen
-    // page and its answer, ~100–250 ms on the real Mac, the first after Safari started past 0.5 s (a split's first pane
-    // as it was restored, 2026-12-20); past it, no cover, as before. Waited with Margin's page live, its loaders moving.
-    static let coverPageWait: TimeInterval = 0.8
-
-    // A picture of the Safari page that shows through Margin's window `shell`'s page area, taken by its copy
-    // (`hostPicture`, `whole`) for the screen's cover about to go up over a new Safari window's ask (MarginWindows
-    // `coverPage`): its first preview card's window, which Safari opens in a full-screen Space of its own while its main
-    // window is in Margin's, showed that Space and the Desktop for ~2 s with no cover (Tirth, 2026-12-19;
-    // decisions/2026-12-19-first-card-under-cover.md). A split's panes each have theirs (`hostOf`: the engine's host of a
-    // window), one after another, `coverPageWait` for one, twice that at most for several: a pane opened beside them ran
-    // with no cover, its show under a bare freeze past its 1.7 s (decisions/2026-12-20-split-pane-under-cover.md).
-    // Nothing taken when nothing shows through, a window that does isn't a Safari page's, or a picture is late; those
-    // taken are dropped if what's shown changed meanwhile.
-    func takeCoverPage(_ session: HostedSession, shell: Int, engine: () -> [Int] = { [] }, hostOf: (Int) -> (id: HostID, profile: String?, copy: Int?)?) async {
-        guard let windows = marginWindows else { return }
-        guard let seen = windows.seenThrough(shell: shell, engine: engine()) else {
-            Diagnostics.note("Margin's window \(shell): its page's picture for the screen's cover: none (\(windows.seenThroughWhyNot(shell: shell)))")
-            return
-        }
-        let id = seen.id
-        let open = session.open
-        let shownItem = session.shown[id]
-        let items = session.layout[id]?.items ?? shownItem.map { [$0] } ?? []
-        // (Each window's own picture, asked of its copy by the window alone: whatever it shows in front, what's on the
-        // screen, one of the copy's own windows. Asked by its item, a split's main read "not the tab in front" while the
-        // split was restored, and before the session said its items there were none to ask by.)
-        var asks: [(number: Int, frame: CGRect, item: String?, profile: String, copy: Int)] = []
-        for w in seen.windows {
-            var why: String?
-            if let host = hostOf(w.number) {
-                let item = items.first { open[$0]?.host == host.id }
-                if !host.id.raw.hasPrefix("safari:") { why = "not a Safari page's: \(host.id.raw)" }
-                else if let profile = item.flatMap({ open[$0]?.profile }) ?? host.profile {
-                    if let copy = session.safariWindows[SafariKey(profile, host.id.safariRole)] ?? host.copy {
-                        asks.append((w.number, w.frame, item, profile, copy))
-                    } else { why = "no copy's window for \(host.id)" }
-                } else { why = "no profile for \(host.id)" }
-            } else { why = "no host of it" }
-            if let why {
-                Diagnostics.note("Margin's window \(id): \(seen.windows.count > 1 ? "its panes' pictures" : "its page's picture") for the screen's cover: none (window \(w.number): \(why))")
-                return
-            }
-        }
-        let t0 = CACurrentMediaTime()
-        let budget = Shell.coverPageWait * Double(min(asks.count, 2))
-        var parts: [MarginWindows.CoverPage.Part] = []
-        for a in asks {
-            let left = budget - (CACurrentMediaTime() - t0)
-            let answer = left > 0.02 ? await Shell.answer(within: left) {
-                await session.links.request(profile: a.profile, "hostPicture", ["windowId": a.copy, "whole": true])
-            } : nil
-            let ms = Int((CACurrentMediaTime() - t0) * 1000)
-            guard let answer else {
-                Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover not taken within \(ms) ms\(asks.count > 1 ? " (window \(a.number), \(parts.count) of \(asks.count) taken)" : "")")
-                return
-            }
-            guard answer.error == nil, let data = answer.result?["data"] as? String, let image = Shell.pageImage(data) else {
-                let why = answer.error ?? (answer.result?["why"] as? String) ?? "none given"
-                Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover: none (\(why); window \(a.number), the copy's \(a.copy), \(ms) ms)")
-                return
-            }
-            parts.append(MarginWindows.CoverPage.Part(window: a.number, image: image, frame: a.frame))
-        }
-        let ms = Int((CACurrentMediaTime() - t0) * 1000)
-        guard session.shown[id] == shownItem, let now = windows.seenThrough(shell: shell, engine: engine()), now.id == id,
-              now.windows.count == seen.windows.count,
-              zip(now.windows, seen.windows).allSatisfy({ $0.number == $1.number && $0.frame == $1.frame }),
-              asks.allSatisfy({ a in hostOf(a.number).map { h in a.item.map { session.open[$0]?.host == h.id } ?? true } == true }) else {
-            Diagnostics.note("Margin's window \(id): its page's picture for the screen's cover dropped: what it shows changed meanwhile")
-            return
-        }
-        // (Drawn back to front as the window server has them, the screen as it is: a cut pane's window, wider than its
-        // pane and tucked under the pane beside it (docs/PEEK-SPLIT.md §4b), drawn in the layout's order lay over that
-        // pane in the cover's picture, then jumped back under it as the cover let go (a split grown, 2026-12-20).)
-        parts = MarginWindows.CoverPage.backToFront(parts, front: MarginWindowController.serverOrder())
-        windows.coverPage = MarginWindows.CoverPage(shell: shell, parts: parts, at: Date())
-        let sizes = parts.map { "\($0.image.width)×\($0.image.height)" }.joined(separator: ", ")
-        Diagnostics.note("Margin's window \(id): \(parts.count > 1 ? "its \(parts.count) panes' pictures" : "its page's picture") for the screen's cover taken in \(ms) ms (\(sizes))")
-    }
-
-    // `work`'s answer, or nil once `seconds` have passed first (the work goes on, its answer then dropped).
-    static func answer<T>(within seconds: TimeInterval, _ work: @escaping @MainActor () async -> T) async -> T? {
-        let once = AnswerOnce()
-        return await withCheckedContinuation { (go: CheckedContinuation<T?, Never>) in
-            Task { @MainActor in
-                let value = await work()
-                guard !once.done else { return }
-                once.done = true
-                go.resume(returning: value)
-            }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
-                guard !once.done else { return }
-                once.done = true
-                go.resume(returning: nil)
-            }
-        }
-    }
-
-    // A JPEG or PNG data URL's picture (16 MiB at most), nil: not one.
-    static func pageImage(_ text: String) -> CGImage? {
-        guard text.utf8.count <= 16 * 1024 * 1024,
-              let prefix = ["data:image/jpeg;base64,", "data:image/png;base64,"].first(where: { text.hasPrefix($0) }),
-              let bytes = Data(base64Encoded: String(text.dropFirst(prefix.count))),
-              let source = CGImageSourceCreateWithData(bytes as CFData, nil), CGImageSourceGetCount(source) == 1 else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 }

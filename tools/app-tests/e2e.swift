@@ -1,8 +1,9 @@
 // Margin.app's shell end to end, with no browser and nothing on screen: the harness the scenarios share (a stand-in
 // for the extension's copies, fake-extension.mts in Node; scripted apps and hot keys), then the link's requests ending on
 // evidence against a stalled copy (e2e-link.swift), Margin's own window
-// (e2e-hosted.swift) and the hosted parts joined (e2e-glue.swift). The app never activates, nothing is made key, no
-// real hot key is taken (FakeKeys).
+// (e2e-hosted.swift) and the hosted parts joined (e2e-glue.swift), the engine on the unit checks' stand-in window manager
+// (app/platforms/macos/shell/tests/fake-host-world.swift). The app never activates, nothing is made key, no real hot key
+// is taken (FakeKeys).
 import AppKit
 import WebKit
 
@@ -48,6 +49,7 @@ final class Fake {
   let input = Pipe()
   let output = Pipe()
   var events: [JSONObject] = []
+  var heard: ((JSONObject) -> Void)? // (each as it comes)
   private var buffer = Data()
 
   init() {
@@ -75,6 +77,7 @@ final class Fake {
         if env["MARGIN_APP_VERBOSE"] != nil { print("  fake:", String(decoding: line, as: UTF8.self).prefix(200)) }
         o["_at"] = Date().timeIntervalSince1970 // when it was heard here
         events.append(o)
+        heard?(o)
       }
     }
   }

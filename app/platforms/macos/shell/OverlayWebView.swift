@@ -463,7 +463,7 @@ enum OverlayJIT {
     @MainActor static func off(_ configuration: WKWebViewConfiguration) -> String {
         let initSel = NSSelectorFromString("_initWithConfiguration:"), allocSel = NSSelectorFromString("alloc")
         // (The pool's class by name: its own name is deprecated, a warning the app's build refuses.)
-        guard let poolClass = NSClassFromString("WKProcessPool"), let cfgClass = NSClassFromString("_WKProcessPoolConfiguration") as? NSObject.Type,
+        guard !PublicOnly.on, let poolClass = NSClassFromString("WKProcessPool"), let cfgClass = NSClassFromString("_WKProcessPoolConfiguration") as? NSObject.Type,
               cfgClass.instancesRespond(to: NSSelectorFromString("setJITEnabled:")), cfgClass.instancesRespond(to: NSSelectorFromString("isJITEnabled")),
               let initMethod = class_getInstanceMethod(poolClass, initSel),
               method_getTypeEncoding(initMethod).map({ String(cString: $0) }) == "@24@0:8@16",
@@ -488,6 +488,7 @@ enum OverlaySharedProcess {
 
     /// A copy of `base` whose web view goes in `related`'s process, or nil and why not (said: "own process: …").
     @MainActor static func configuration(_ base: WKWebViewConfiguration, relatedTo related: WKWebView?) -> (WKWebViewConfiguration?, String) {
+        guard !PublicOnly.on else { return (nil, "own process: public calls only") }
         guard let related else { return (nil, "the first page: a process of its own") }
         let sel = NSSelectorFromString(setter)
         // (An object argument: `v24@0:8@16`.)
@@ -533,7 +534,7 @@ enum OverlayFrameRate {
         let list = NSSelectorFromString("_features")
         let set = NSSelectorFromString("_setEnabled:forFeature:")
         let get = NSSelectorFromString("_isEnabledForFeature:")
-        guard (cls as AnyObject).responds(to: list), preferences.responds(to: set), preferences.responds(to: get),
+        guard !PublicOnly.on, (cls as AnyObject).responds(to: list), preferences.responds(to: set), preferences.responds(to: get),
               let setter = class_getInstanceMethod(cls, set), let getter = class_getInstanceMethod(cls, get),
               let features = (cls as AnyObject).perform(list)?.takeUnretainedValue() as? [NSObject] else {
             return "kept near 60 fps: WebKit's feature list isn't there"
@@ -613,7 +614,7 @@ enum OverlaySystemAppearance {
         let set = NSSelectorFromString(setter)
         let get = NSSelectorFromString(getter)
         // (A BOOL is `B` on Apple silicon, `c` on Intel.)
-        guard webView.responds(to: set), webView.responds(to: get),
+        guard !PublicOnly.on, webView.responds(to: set), webView.responds(to: get),
               let setMethod = class_getInstanceMethod(cls, set), let getMethod = class_getInstanceMethod(cls, get),
               let setTypes = method_getTypeEncoding(setMethod).map({ String(cString: $0) }),
               let getTypes = method_getTypeEncoding(getMethod).map({ String(cString: $0) }),

@@ -1,4 +1,5 @@
-//! Every window of an app Margin hosts gets one kind (WindowKinds.swift; docs/HOSTING-CORE.md, principle 2), from
+//! Every window of an app Margin hosts gets one kind (docs/HOSTING-CORE.md, principle 2; the Mac's engine tells them
+//! apart by itself since 2026-12-23), from
 //! generic rules on its layer, size, position, Accessibility's role and subrole, and its history. Never a bundle id.
 //!
 //! The kinds:

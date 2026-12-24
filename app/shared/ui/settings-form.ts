@@ -398,7 +398,7 @@ export type BrowserFacts = {
   id: string, name: string, short?: string, installed: boolean,
   running?: boolean, outside?: boolean, linked?: boolean,
   extension?: 'on' | 'off' | 'missing' | 'unknown', profiles?: number,
-  hostFile?: 'ok' | 'missing' | 'other', toolbar?: 'hidden' | 'shown' | 'unknown',
+  hostFile?: 'ok' | 'missing' | 'other',
 };
 export const BROWSER_CHOICE = 'webBrowser';
 export const BROWSER_GROUP = 'browserGroup:';
@@ -438,12 +438,6 @@ export const BROWSER_NEEDS: readonly Need[] = Object.freeze([
     fix: { action: 'extensions', label: 'Open {short}’s Extensions page' },
   },
   {
-    id: 'toolbar', applies: (b) => b.toolbar != null, ok: (b) => b.toolbar === 'hidden',
-    okText: '{short} hides its toolbar in full screen, so only the page shows in Margin.',
-    notText: (b) => b.toolbar === 'unknown' ? 'In {short}, turn off View › Always Show Toolbar in Full Screen, so its toolbar doesn’t show above pages in Margin.'
-      : '{short} shows its toolbar in full screen. Turn off View › Always Show Toolbar in Full Screen in {short}, so only the page shows in Margin.',
-  },
-  {
     id: 'outside', applies: (b) => b.outside != null, ok: (b) => b.outside !== true,
     okText: '{short} isn’t open outside Margin.',
     notText: () => '{short} is open outside Margin. Quit it so Margin can open it: Margin opens it when it shows a page.',
@@ -477,8 +471,6 @@ export function browserList(setup: unknown): BrowserFacts[] {
     if (Number.isInteger(b.profiles) && b.profiles >= 0) facts.profiles = b.profiles;
     const host = one(b.hostFile, ['ok', 'missing', 'other'] as const);
     if (host) facts.hostFile = host;
-    const toolbar = one(b.toolbar, ['hidden', 'shown', 'unknown'] as const);
-    if (toolbar) facts.toolbar = toolbar;
     out.push(facts);
   }
   return out;

@@ -172,6 +172,15 @@ pub trait Ports {
     /// A Margin window's card for its item whose app is open outside Margin (`HostedWindow.setOutside`; None: no card),
     /// with Open in Margin. (An OS whose engine never asks first draws none.)
     fn set_outside(&self, _window: i64, _label: Option<&str>, _app: Option<&str>) {}
+    /// A Margin window left for another one, that one's item in its place by now (elsewhere.rs `arrived`): it hosts
+    /// nothing and has its card (None: its launcher). (The Mac's, whole under the other one, doesn't tell its page: none
+    /// of it is seen, and in use again it's there as it was.)
+    fn leave_window(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+        self.set_elsewhere(window, label, app, None);
+        self.set_hosted(window, None);
+        self.set_showing(window, None, None, Pace::Usual);
+        self.window_set_hosting(window, false);
+    }
     /// What the start screen says is wrong now (`HostedWindow.setStartupStuck`; None: nothing).
     fn set_startup_stuck(&self, window: i64, why: Option<&str>);
     /// None of the engine's windows under a Margin window (`cover(nil)`); its page area measured while hosting and at
@@ -264,6 +273,11 @@ pub trait Ports {
     /// A split's panes kept in it whose window didn't open (`HostedWindow.setPanesUnopened`): their boxes say so, with a
     /// way to try again; none: `[]`.
     fn set_panes_unopened(&self, window: i64, items: &[String]);
+    /// Whether they do say so here (Windows' don't yet): a split with such panes counts as laid out then (screen.rs
+    /// `same_panes`), else it's laid out again as it's picked, each of its panes under its loader.
+    fn draws_unopened(&self) -> bool {
+        true
+    }
     /// A split's panes covered by their own loaders while its windows come (`HostedWindow.setPanesCover`, its page core's
     /// page/cover.rs: each pane's item, loader's words, icon's app, and whether it's held until the cover ends); none:
     /// over.
@@ -275,8 +289,8 @@ pub trait Ports {
         true
     }
     /// The band its page draws above a Chrome or Edge pane stacked below another (page points: their windows' top band,
-    /// lying under Margin's window in the gap, the page's `hostBand`); None: none drawn (the Mac's), so a stacked split
-    /// of them is never laid out (layout.rs `band_short`).
+    /// lying under Margin's window in the gap, the page's `hostBand`); None: none measured (the Mac's:
+    /// `Options::item_band`).
     fn pane_band(&self, _window: i64) -> Option<f64> {
         None
     }
@@ -510,9 +524,16 @@ pub struct Options {
     /// its profile) opens in its browser's first copy linked, else in the copy its start links (the waker's
     /// `ensureLinked { profile: "", browser }` answering its `profile`). Off (Windows): said, as before ("no … profile").
     pub any_browser_profile: bool,
+    /// The top band of a Chrome or Edge item's own window, where it's the same for all and nothing measures it (the
+    /// Mac: its popup's title bar): `Session::item_band`.
+    pub item_band: Option<f64>,
     /// The platform can open another Margin window (the Mac's ⌘N): the command bar's New Window (library/commands.rs)
     /// runs; Windows has one Margin window yet, so it's greyed there.
     pub new_windows: bool,
+    /// Safari's windows made before their pages are asked for (the Mac's Desktop windows, HostSafari.swift): one with no
+    /// page yet is a blank one, one asked for is never given up for another pick (it's the next one's), a profile's first
+    /// pane window with nothing open in it is kept, and Safari starts behind an app already shown too.
+    pub ready_ahead: bool,
 }
 
 impl Default for Options {
@@ -540,7 +561,9 @@ impl Default for Options {
             item_windows: Vec::new(),
             item_popups: false,
             any_browser_profile: false,
+            item_band: None,
             new_windows: true,
+            ready_ahead: false,
         }
     }
 }
@@ -580,7 +603,9 @@ impl Options {
                 .unwrap_or_else(|| was.item_windows.clone()),
             item_popups: v.get("itemWindowType").and_then(Value::as_str).map_or(was.item_popups, |t| t == "popup"),
             any_browser_profile: b("anyBrowserProfile", was.any_browser_profile),
+            item_band: json::num(v.get("itemBand")).filter(|b| b.is_finite() && *b >= 0.0).or(was.item_band),
             new_windows: b("newWindows", was.new_windows),
+            ready_ahead: b("readyAhead", was.ready_ahead),
         }
     }
 }
@@ -1052,6 +1077,8 @@ pub(crate) struct Core {
     quiet_space: Cell<Option<i64>>,
     /// The last Margin window the person closed this run, none other open then: the next window shows its space.
     last_closed: Cell<Option<i64>>,
+    /// The Margin window left for the one being shown its item, as it was until that's in its place (elsewhere.rs).
+    left: Cell<Option<i64>>,
     /// Whether Margin asked this start to be the default browser (links.rs).
     browser_asked: Cell<bool>,
     /// Links from other apps kept while there's no Margin window, opened once one opens (links.rs).
@@ -1141,6 +1168,7 @@ impl Session {
             link_routed: RefCell::new(None),
             quiet_space: Cell::new(None),
             last_closed: Cell::new(None),
+            left: Cell::new(None),
             browser_asked: Cell::new(false),
             links_waiting: RefCell::new(Vec::new()),
             quick_windows: RefCell::new(Vec::new()),
@@ -1507,7 +1535,7 @@ impl Core {
             Input::SweepPaneWindows => self.sweep_pane_windows(),
             Input::ProfileNamesKnown => self.profile_names_known(),
             Input::ForgetInLayouts { host } => {
-                self.forget_in_layouts(&host);
+                self.forget_in_layouts(&host, false);
                 // (A host gone: a show waiting for its window's copy looks again.)
                 self.exec.notify();
             }

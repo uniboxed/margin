@@ -1,5 +1,10 @@
 # Margin windows: a window per profile for each window (design)
 
+**Since 2026-12-23 every Margin window lies on Margin's one Desktop, its apps and pages ordinary windows over it
+(`docs/WINDOWED-HOSTING.md`); none has a full-screen Space of its own.** Still holds: each window with its own space and
+sidebar, and an item live in one window at a time, the one in front (§9). History, gone with the overlay on 2026-11-16: a
+window per profile for each, their switches and parking (§1 to §8).
+
 Decided 2026-11-09, to work as Arc's windows do:
 
 1. ⌘N opens a new window of the current window's profile, full screen in its own Space like the first, on the

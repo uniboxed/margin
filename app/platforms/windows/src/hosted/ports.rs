@@ -328,6 +328,9 @@ impl<S: Surface> Ports for WinPorts<S> {
     fn set_app_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_pane_minimums(&self, _window: i64, _minimums: &[(String, Size)]) {}
     fn set_panes_unopened(&self, _window: i64, _items: &[String]) {}
+    fn draws_unopened(&self) -> bool {
+        false
+    }
     // (A split's panes covered pane by pane while they open: Margin's window's page told, its holes cut again.)
     fn set_panes_cover(&self, window: i64, panes: &[margin_core::page::cover::CoverPane]) {
         self.0.with(window, |w| w.set_panes_cover(panes.to_vec()));

@@ -229,6 +229,8 @@ struct World {
     safari_run: Cell<Option<restart::SafariRun>>,
     // (The engine's freeze for a pick's hold, screen.rs: off unless a test turns it on; the tokens given.)
     holds_screen: Cell<bool>,
+    /// Margin's windows draw no box for a pane that didn't open (Windows).
+    no_boxes: Cell<bool>,
     hold_tokens: Cell<i64>,
     // (The copy's window at each hosted window's place, by host id (HostEngine `copyWindowByPlace`).)
     pub(super) places: RefCell<BTreeMap<String, i64>>,
@@ -542,6 +544,9 @@ impl Ports for Reentrant {
     fn set_panes_unopened(&self, window: i64, items: &[String]) {
         self.reenter("setPanesUnopened");
         self.0.act(json!(["setPanesUnopened", window, items]));
+    }
+    fn draws_unopened(&self) -> bool {
+        !self.0.no_boxes.get()
     }
     fn set_panes_cover(&self, window: i64, panes: &[crate::page::cover::CoverPane]) {
         self.reenter("setPanesCover");

@@ -1,7 +1,7 @@
-// Several visible hosts, the session's side (HostedSession `setLayout`, docs/PEEK-SPLIT.md §1), part of tests.swift's
-// run (called from multi-host-tests.swift): a Margin window's layout of library items on the real engine and the
-// stand-in world, each web item's window its profile's in its role (main's for the first, a card's for the preview's), its tab
-// shown there by the copy; the restored-window sweep sparing every role's window; a plain show after it: one item again.
+// More than one item, and more than one Margin window, the session's side (HostedSession `setLayout`, docs/PEEK-SPLIT.md §1,
+// SPEC-HOST §16), part of tests.swift's run: a Margin window's layout of library items on the real engine and the stand-in
+// world (each page's window its profile's in its role: main's, or a card's), what its sidebar draws of it, the restored-window
+// sweep sparing every role's window; then two Margin windows over one library, an item shown in one and picked in the other.
 import AppKit
 import Foundation
 
@@ -9,119 +9,106 @@ func multiHostSessionTests() {
     let echo = Diagnostics.echo
     Diagnostics.echo = { _ in }
     defer { Diagnostics.echo = echo }
-    let dataRoot = tempFolder("multi-host")
-    defer { try? FileManager.default.removeItem(at: dataRoot) }
-    let library = Library.open(dataRoot: dataRoot, background: false)
-    var n = 0
-    library.randomIds = { (0..<4).map { _ in n += 1; return "m\(n)x" } }
-    let w = FakeHostWorld()
-    // (Safari restores no window of its own as it starts: only Margin's are placed. The other apps start with theirs.)
-    w.onStartedWindow = { [unowned w] n in if w.wins[n].flatMap({ w.apps[$0.pid]?.bundle }) == "com.apple.Safari" { w.closeWindow(n) } }
-    let engine = HostEngine(system: w, marker: nil, pid: 1)
-    let links = FakeHostedLinks()
-    let session = HostedSession(library: library, engine: engine, links: links)
-    session.sleep = { _ in await Task.yield() }
-    let window = FakeHostedWindow(id: 1, number: FakeHostWorld.marginWindow)
-    session.window = { id in id == nil || id == 1 ? window : nil }
-    session.appName = { $0 == "com.apple.TextEdit" ? "TextEdit" : nil }
-    engine.requestSafariWindow = { await session.requestSafariWindow($0) }
-    engine.requestRoleWindow = { await session.requestSafariWindow($0, role: $1) }
-    engine.closeSafariWindow = { await session.closeSafariWindow($0, $1) }
-    engine.safariFullScreen = { await session.safariFullScreen($0, $1, $2) }
-    engine.safariLinked = { await session.safariLinked($0) }
-    engine.onEvent = { session.hostEvent($0) }
-    engine.hostedWindow = { session.hosted($0) }
-    var told: [[HostShownWindow]] = []
-    engine.hostedWindows = { told.append($0); session.hostedWindows($0) }
-    var copyWindows: [Int: Int] = [:]
-    links.onNewWindow = { id, _ in
-        guard let pid = w.running(bundleId: "com.apple.Safari").first?.pid else { return }
-        let n = w.nextWindow
-        w.nextWindow += 1
-        w.wins[n] = FakeHostWorld.Win(pid: pid, spaces: [FakeHostWorld.desktop])
-        w.apps[pid]?.windows.append(n)
-        copyWindows[id] = n
-    }
-    links.onSetWindowState = { id, on in
-        guard let n = copyWindows[id], let pid = w.wins[n]?.pid else { return }
-        w.applyFullScreen(pid: pid, window: n, on)
-    }
-    links.onCloseWindow = { id in if let n = copyWindows.removeValue(forKey: id) { w.closeWindow(n) } }
-    func run(_ body: @escaping () async -> Void) { hostRun { await body(); await session.idle() } }
-    let made = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
-    let home = (made.result as? JSONObject)?["spaceId"] as? String ?? ""
-    run { session.openApp("com.apple.TextEdit", windowId: 1) }
-    let editItem = library.items(space: home).first { $0.value["url"] as? String == "app://com.apple.TextEdit" }?.id ?? ""
-    links.profiles = ["s-default"]
-    run { _ = library.perform("newTab", ["windowId": 1, "url": "https://a.example/"]) }
-    run { _ = library.perform("newTab", ["windowId": 1, "url": "https://b.example/"]) }
-    let aItem = library.items(space: home).first { $0.value["url"] as? String == "https://a.example/" }?.id ?? ""
-    let bItem = library.items(space: home).first { $0.value["url"] as? String == "https://b.example/" }?.id ?? ""
-    let safari = HostTarget.safariWindow("s-default").id, peek = HostTarget.safariWindow("s-default", .card).id
-    let page = CGRect(x: 260, y: 41, width: 1244, height: 933)
+    layoutSessionTests()
+    twoWindowsTests()
+}
+
+// ---- one Margin window's layout ----
+
+private func layoutSessionTests() {
+    let s = Sidebar("multi-host"), r = s.rig, session = r.session, engine = r.engine, links = r.links
+    defer { s.ends(); try? FileManager.default.removeItem(at: s.root) }
+    s.add("TextEdit", "a.example", "b.example")
+    for name in ["TextEdit", "a.example", "b.example"] { r.run { s.pick(name) } }
+    let a = s["a.example"], b = s["b.example"], edit = s["TextEdit"], app = s.id("TextEdit")
+    let main = HostTarget.safariWindow("s-default").id, card = HostTarget.safariWindow("s-default", .card).id
     let left = CGRect(x: 260, y: 41, width: 618, height: 933), right = CGRect(x: 886, y: 41, width: 618, height: 933)
-    let card = CGRect(x: 360, y: 106, width: 1044, height: 803)
-    let editWindow = w.running(bundleId: "com.apple.TextEdit").first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0
-    let mainWindow = engine.hosts[safari]?.window ?? 0
-    check("multi-host session: set up: a web item shown in the profile's main window (the copy's 90), TextEdit parked",
-          session.shown[1] == bItem && session.safariWindows == [SafariKey("s-default"): 90] && engine.shown == safari && session.layout.isEmpty,
-          "\(session.safariWindows) \(String(describing: session.shown[1]))")
+    let over = CGRect(x: 360, y: 106, width: 1044, height: 803)
 
-    // A split: the web item in the main window as the left pane, TextEdit the right one.
+    // Side by side: the page in the profile's window (its tab changed there, no second window made), the app beside it.
     var mark = links.asked.count
-    run { await session.setLayout(window: 1, main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)]) }
-    // (Main's window placed again at its pane's rect as it is: no full screen asked of its copy.)
-    check("multi-host session: a split laid out: the web item's tab in the main window first (out of sight), then both shown at their rects",
-          links.types(since: mark) == ["hostShow"] && links.asked.dropFirst(mark).first?.type == "hostShow"
-          && int(links.asked.dropFirst(mark).first?.payload["windowId"]) == 90 && links.asked.dropFirst(mark).first?.payload["itemId"] as? String == aItem
-          && w.bounds(window: mainWindow) == left && w.bounds(window: editWindow) == right && engine.visible.count == 2,
-          "\(links.types(since: mark)) \(String(describing: w.bounds(window: mainWindow))) \(String(describing: w.bounds(window: editWindow)))")
-    check("multi-host session: …the window's layout kept (main, the pane, the focused one), its item shown main",
-          session.layout[1] == HostedLayout(main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)], focused: aItem) && session.shown[1] == aItem
-          && session.open[editItem]?.host == HostTarget.app("com.apple.TextEdit").id, "\(String(describing: session.layout[1]))")
-    check("multi-host session: …Margin's window told both hosted windows (its holes)", window.hosted == mainWindow && told.last?.map(\.window) == [mainWindow, editWindow], "\(told)")
-    // (A pane narrower than its window's minimum: laid out as any; the page is told only the panes' minimums, its arrow
-    // its own, docs/FLEX-SPLIT.md step 1.)
-    let editHost = HostTarget.app("com.apple.TextEdit").id
-    engine.hosts[editHost]?.minSize = CGSize(width: 700, height: 300)
-    run { await session.setLayout(window: 1, main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)]) }
-    check("multi-host session: a pane narrower than its window's minimum: still shown in its layout", engine.visible.count == 2, "\(engine.visible)")
-    engine.hosts[editHost]?.minSize = nil
-    run { await session.setLayout(window: 1, main: aItem, mainRect: left, extras: [HostedLayout.Extra(item: editItem, role: .pane, rect: right)]) }
-    let live = drawnState(session)
-    let tabs = ((live["openTabs"] as? JSONObject)?["tabs"] as? JSONObject) ?? [:]
-    func tab(_ item: String) -> JSONObject? { tabs[String(session.number(ofItem: item))] as? JSONObject }
-    check("multi-host session: what the UI draws: the focused item active, the other visible one marked visible",
-          tab(aItem)?["active"] as? Bool == true && tab(editItem)?["visible"] as? Bool == true && tab(editItem)?["active"] as? Bool == false && tab(bItem)?["visible"] == nil, "\(tabs)")
+    let halves = HostedLayout(main: a, mainRect: left, extras: [HostedLayout.Extra(item: edit, role: .pane, rect: right)], focused: a)
+    r.run { await session.setLayout(window: 1, main: a, mainRect: left, extras: halves.extras) }
+    let shows = links.asked.dropFirst(mark).filter { $0.type == "hostShow" }.map(\.payload)
+    check("a page and an app side by side: the page's tab shown in the window there is, no second one opened",
+          links.types(since: mark) == ["hostShow"] && int(shows.first?["windowId"]) == 90 && shows.first?["itemId"] as? String == a, "\(links.types(since: mark)) \(shows)")
+    check("a page and an app side by side: each at rest over its half, both told to Margin's window, kept as one layout", r.rests(main, in: left) && r.rests(app, in: right) && r.seen.count == 2
+          && r.window.hosted == engine.hosts[main]?.window && session.layout[1] == halves && session.shown[1] == a, "\(s.said) \(String(describing: session.layout[1]))")
+    let tabs = (drawnState(session)["openTabs"] as? JSONObject)?["tabs"] as? JSONObject ?? [:]
+    let row = { (item: String) in tabs[String(session.number(ofItem: item))] as? JSONObject }
+    check("a page and an app side by side: in the sidebar the focused row is the chosen one, the other marked as in view, a third not",
+          row(a)?["active"] as? Bool == true && row(edit)?["visible"] as? Bool == true && row(edit)?["active"] as? Bool == false && row(b)?["visible"] == nil, "\(tabs)")
 
-    // The preview card: the other web item in the profile's card window (asked in the card's role), focused, over main.
+    // The preview card: the other page over it, in a window of its own of the same profile.
     mark = links.asked.count
-    run { await session.setLayout(window: 1, main: aItem, extras: [HostedLayout.Extra(item: bItem, role: .card, rect: card)], focused: bItem) }
-    let cardWindow = engine.hosts[peek]?.window ?? 0
-    // (Parked: its window left where it is, its app hidden once none of its windows is shown.)
-    func parked(_ id: HostID) -> Bool { engine.hosts[id].map { $0.phase == .parked && w.isHidden(pid: $0.pid) == true } ?? false }
-    check("multi-host session: a card: its window asked of the copy in the card's role (a new window), then its tab in it",
-          links.types(since: mark) == ["hostShow", "newWindow", "hostShow"] && session.safariWindows[SafariKey("s-default", .card)] == 91
-          && int(links.asked.last?.payload["windowId"]) == 91 && links.asked.last?.payload["itemId"] as? String == bItem, "\(links.types(since: mark)) \(session.safariWindows)")
-    check("multi-host session: …the card at its rect, focused, main at the page area again, the pane parked",
-          w.bounds(window: cardWindow) == card && w.bounds(window: mainWindow) == page && parked(editHost) && session.shown[1] == bItem && engine.shown == peek
-          && session.open[bItem]?.host == peek && session.layout[1]?.extras.map(\.item) == [bItem], "\(String(describing: w.bounds(window: cardWindow))) \(String(describing: session.layout[1]))")
+    r.run { await session.setLayout(window: 1, main: a, extras: [HostedLayout.Extra(item: b, role: .card, rect: over)], focused: b) }
+    let its = engine.hosts[card]?.window ?? 0
+    check("a card over a page: the page's window asked first, the card's made for it and its tab shown there", links.types(since: mark) == ["hostShow", "newWindow", "hostShow"]
+          && session.safariWindows == [SafariKey("s-default"): 90, SafariKey("s-default", .card): 91] && int(links.asked.last?.payload["windowId"]) == 91,
+          "\(links.types(since: mark)) \(session.safariWindows)")
+    check("a card over a page: in front with the keys, the page over the whole page area under it, the app out of sight", r.seen == [its, engine.hosts[main]?.window ?? 0] && r.rests(card, in: over)
+          && r.rests(main, in: HostedRig.page) && s.keys == "Safari" && session.shown[1] == b && engine.shown == card && engine.hosts[app]?.phase == .parked, "\(s.said) \(r.seen)")
 
-    // The restored-window sweep after the profile's first link: never main's or the card's window. Its restored windows
-    // were closed at that link, before Margin's own window was asked (SafariWaker `closeRestored`); a later link of the
-    // same run of Safari lists Margin's windows and the person's, never swept (core session/restored.rs).
-    links.epochs["s-default"] = "e2"
-    links.restored["s-default"] = [90, 91, 7]
+    // A later link of the same run of Safari lists Margin's own windows as restored too (core session/restored.rs).
+    (links.epochs["s-default"], links.restored["s-default"]) = ("e2", [90, 91, 7])
     mark = links.asked.count
-    session.sweepRestoredSafariWindows()
-    run { await Task.yield() }
-    let closed = links.asked.dropFirst(mark).filter { $0.type == "closeWindow" }.compactMap { int($0.payload["windowId"]) }
-    check("multi-host session: the restored-window sweep after the profile's first link closes nothing, never main's or the card's window", closed.isEmpty, "\(closed)")
+    r.run { session.sweepRestoredSafariWindows() }
+    check("a card over a page, Safari's copy linked again: no window of Margin's closed as one Safari restored", !links.types(since: mark).contains("closeWindow") && r.seen.count == 2,
+          "\(links.types(since: mark))")
 
-    // A pick in the sidebar after it: one item shown again, the layout gone.
-    told = []
-    run { _ = library.perform("activateTab", ["windowId": 1, "tabId": editItem]) }
-    check("multi-host session: a plain show after a layout: one item shown, the layout gone, the card parked, Margin's window told one hole again",
-          session.shown[1] == editItem && session.layout.isEmpty && engine.visible.count == 1 && parked(peek) && parked(safari) && w.bounds(window: editWindow) == page && told.last == [],
-          "\(session.layout) \(engine.visible) \(told)")
+    r.run { s.pick("TextEdit") }
+    check("a card over a page, a row picked: that one alone over the page, the layout gone", s.shows("TextEdit") && session.layout.isEmpty, "\(s.said) \(session.layout)")
+}
+
+// ---- two Margin windows over one library ----
+
+// (An app has one window, and Safari one for a profile: an item is over one of Margin's windows at a time. The other one shows a
+// card with its name in its place, and the item comes over there as it's picked or that window is clicked.)
+private func twoWindowsTests() {
+    let s = Sidebar("two-windows"), r = s.rig, w = r.w, session = r.session
+    defer { s.ends(); try? FileManager.default.removeItem(at: s.root) }
+    let one = r.window, two = FakeHostedWindow(id: 2, number: 77)
+    w.wins[two.number] = FakeHostWorld.Win(pid: FakeHostWorld.own, spaces: [FakeHostWorld.marginSpace])
+    session.window = { id in id == nil || id == 1 ? one : id == 2 ? two : nil }
+    session.windowIds = { [1, 2] }
+    s.add("Notes", "TextEdit", "a.example")
+    for name in ["TextEdit", "a.example", "Notes"] { r.run { s.pick(name) } }
+
+    // `its`: the item over that Margin window; `card`: the one named on the other's card.
+    func over(_ here: FakeHostedWindow, _ name: String, card: String?) -> Bool {
+        let there = here === one ? two : one, host = session.open[s[name]]?.host
+        return session.shown[here.id] == s[name] && r.engine.marginWindow == here.number && here.hosting && here.elsewhere == nil && here.showing == nil
+            && r.seen.filter { $0 != two.number } == [host.flatMap { r.engine.hosts[$0]?.window }].compactMap { $0 } && s.keys == (Sidebar.apps[name] == nil ? "Safari" : name)
+            && !there.hosting && there.elsewhere == card && session.shown[there.id] == nil
+    }
+    var said: String { "\(s.said) window \(r.engine.marginWindow), cards \(one.elsewhere ?? "none") and \(two.elsewhere ?? "none"), seen \(r.seen)" }
+    check("two Margin windows: set up: Notes over the first, the second with nothing", over(one, "Notes", card: nil), said)
+    let launches = w.calls.filter { $0.hasPrefix("launch") }.count
+    let cases: [(what: String, does: () -> Void, here: FakeHostedWindow, name: String, card: String)] = [
+        ("Notes picked in the second", { s.pick("Notes", in: 2) }, two, "Notes", "Notes"),
+        ("the first one clicked", { session.focused(1) }, one, "Notes", "Notes"),
+        ("another app picked in the second", { s.pick("TextEdit", in: 2) }, two, "TextEdit", "Notes"),
+        ("the first one clicked again", { session.focused(1) }, one, "Notes", "TextEdit"),
+        ("a page picked in the second", { s.pick("a.example", in: 2) }, two, "a.example", "Notes"),
+        ("that page picked in the first", { s.pick("a.example") }, one, "a.example", "a.example"),
+    ]
+    for c in cases {
+        r.run { c.does() }
+        check("two Margin windows, \(c.what): it's over that window with the keys, a card with \(c.card) in the other", over(c.here, c.name, card: c.card), said)
+    }
+    check("two Margin windows: nothing started again, no second window of Safari's", w.calls.filter { $0.hasPrefix("launch") }.count == launches
+          && session.safariWindows == [SafariKey("s-default"): 90], "\(session.safariWindows)")
+    let mark = w.acts.count
+    r.run { s.close("a.example") }
+    check("two Margin windows, a row closed that both had: the one before it in the first, no card for it left in the second", over(one, "TextEdit", card: nil), "\(said) \(w.acts.dropFirst(mark))")
+
+    // Its window closed (the red button): what it showed goes out of sight, still open, and shows in the other at a pick.
+    r.run { s.pick("Notes", in: 2) }
+    r.run { await withCheckedContinuation { k in session.windowClosing(two) { k.resume() } }; session.windowClosed(2) }
+    session.window = { id in id == nil || id == 1 ? one : nil }
+    session.windowIds = { [1] }
+    check("two Margin windows, the one with the item closed: nothing over the other but its own page, the item still open", s.isOpen("Notes") && w.processRuns(pid: s.pid("Notes"))
+          && r.engine.shown == nil, said)
+    r.run { s.pick("Notes") }
+    check("two Margin windows, the one with the item closed: it's over the other at a pick, not started again", s.shows("Notes") && s.launches("Notes") == 1, said)
 }

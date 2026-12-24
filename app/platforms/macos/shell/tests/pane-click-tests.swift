@@ -95,11 +95,11 @@ nonisolated final class PaneBox<T>: @unchecked Sendable {
 }
 
 func paneClickTests() {
-    paneClickTuckTests()
+    paneClickColourTests()
     panelPressTests() // panel-press-tests.swift: a press on Margin's own panel never takes the keyboard (docs/SIDEBAR-PRESS.md)
     paneClickDecisionTests()
     paneClickHoldTests()
-    paneClickKeptTests()
+    paneClickFrontTests()
     paneClickEngineTests()
 }
 
@@ -351,13 +351,10 @@ private func paneClickHoldTests() {
 }
 
 // The engine's side of a press the tap focused: Margin's word follows (the one shown, the holes' focus), nothing fronted.
-// All panes active (PanesActive.swift): a press on a pane whose app is kept active by records (AppKit in it says it's
-// active, its pane's window focused: Accessibility reads "key already") while the window server's front process is
-// another app: never "key already"; the window server makes it the front one (AppKit's own activation may be taken for
-// done), Accessibility its window main and raised, and the press goes on once the window server says so.
-private func paneClickKeptTests() {
+// What the window server says of the front app counts, beside Accessibility's word: a press on that app's own pane has its
+// keys already, one on another app's makes it the front one.
+private func paneClickFrontTests() {
     func press(_ p: CGPoint, number: Int = 0) -> PaneClickCore.Press { .init(point: p, flags: [], number: number, otherButtons: false) }
-    func kept(_ pids: Set<pid_t>, focused: Int? = 10) -> PaneClickScene { var s = scene(rightPid: 502, focused: focused); s.kept = pids; return s }
     func focuser(server: pid_t?, front: pid_t, active: Set<pid_t>) -> FakePaneFocus {
         let f = FakePaneFocus()
         f.front = front
@@ -366,54 +363,26 @@ private func paneClickKeptTests() {
         f.focusedOf = [501: 10, 502: 20]
         return f
     }
-    // ---- the window server reads: Notes (502) kept active, TextEdit (501) the front one ----
-    do {
-        let f = focuser(server: 501, front: 501, active: [502]), said = PaneBox<[PaneClickResult]>([])
-        let c = PaneClickCore(focuser: f, report: { said.value.append($0) })
-        c.update(kept([502]))
-        let r = c.pressed(press(inRight, number: 5))
-        check("pane click kept: a press on a kept app's pane (Accessibility: active, its window focused): not 'key already'; the window server makes it the front one, then its window main and raised (no AXFrontmost), let go once the window server says so",
-              f.log == ["makeFront 20", "focus 20"] && r?.outcome == .delivered(already: false) && r?.crossApp == true && r?.server == true && f.serverFront == 502 && c.claimed(number: 5, at: .zero),
-              "\(f.log) \(String(describing: r))")
-    }
-    // ---- the kept set not told to the tap yet: Accessibility and the window server disagree ----
-    do {
-        let f = focuser(server: 501, front: 501, active: [502]), said = PaneBox<[PaneClickResult]>([])
-        let c = PaneClickCore(focuser: f, report: { said.value.append($0) })
-        c.update(kept([]))
-        let r = c.pressed(press(inRight))
-        check("pane click kept: an app that says it's active while the window server's front one is another (the tap not told yet): the window server's way too",
-              f.log == ["makeFront 20", "focus 20"] && r?.server == true && r?.outcome == .delivered(already: false), "\(f.log) \(String(describing: r))")
-    }
-    // ---- the window server unread: the kept set alone says it isn't the front one ----
-    do {
-        let f = focuser(server: nil, front: 501, active: [502]), said = PaneBox<[PaneClickResult]>([])
-        let c = PaneClickCore(focuser: f, report: { said.value.append($0) })
-        c.update(kept([502]))
-        let r = c.pressed(press(inRight))
-        check("pane click kept: the window server unread, the app kept: never 'key already' (made the front one; unconfirmed: the cap, then let go as before)",
-              f.log.first == "makeFront 20" && r?.outcome == .notKey && r?.server == true, "\(f.log) \(String(describing: r))")
-    }
     // ---- the front app's own pane: still the fast path ----
     do {
         let f = focuser(server: 502, front: 502, active: [501]), said = PaneBox<[PaneClickResult]>([])
         let c = PaneClickCore(focuser: f, report: { said.value.append($0) })
-        c.update(kept([501], focused: 10))
+        c.update(scene(rightPid: 502, focused: 10))
         let r = c.pressed(press(inRight))
-        check("pane click kept: a press on the front app's own pane (Margin's word behind): key already for both Accessibility and the window server, nothing asked",
+        check("pane click: a press on the front app's own pane (Margin's word behind): key already for both Accessibility and the window server, nothing asked",
               f.log.isEmpty && r?.outcome == .delivered(already: true), "\(f.log) \(String(describing: r))")
     }
-    // ---- an app not kept, across apps: AXFrontmost as before ----
+    // ---- across apps: AXFrontmost ----
     do {
         let f = focuser(server: 501, front: 501, active: []), said = PaneBox<[PaneClickResult]>([])
         let c = PaneClickCore(focuser: f, report: { said.value.append($0) })
-        c.update(kept([]))
+        c.update(scene(rightPid: 502, focused: 10))
         let r = c.pressed(press(inRight))
-        check("pane click kept: an app not kept, across apps: made the front one by Accessibility, as before (the window server's way never asked)",
-              f.log == ["focus 20 frontmost"] && r?.server == false && r?.outcome == .delivered(already: false) && f.serverFront == 502, "\(f.log) \(String(describing: r))")
+        check("pane click: across apps: the other one made the front one by Accessibility",
+              f.log == ["focus 20 frontmost"] && r?.outcome == .delivered(already: false) && f.serverFront == 502, "\(f.log) \(String(describing: r))")
     }
     // ---- a press at no finite point (a make-key record's) ----
-    check("pane click kept: a press at no finite point (a make-key record's, never a person's) passes",
+    check("pane click: a press at no finite point (a make-key record's, never a person's) passes",
           PaneClick.decide(CGPoint(x: CGFloat.nan, y: CGFloat.nan), flags: [], otherButtons: false, scene: scene(rightPid: 502), focused: 10) { _ in nil } == .pass(.margin))
 }
 
@@ -437,112 +406,16 @@ private func paneClickEngineTests() {
     check("pane click engine: a press the tap focused: Notes the one shown from now, nothing fronted (no app made the front one, no window raised)",
           done && e.shown == notes.id && !calls.contains { $0.hasPrefix("activate") || $0.hasPrefix("frontmost") }, "\(calls)")
     check("pane click engine: …Margin's window told Notes' window has the focus (its holes, its order above it)", told.last?.first { $0.window == n }?.focused == true, "\(String(describing: told.last))")
+    w.personClicks(n) // (that press, as the tap let it through: Notes in front, with the keys)
     mark = w.calls.count
     _ = hostRun { await e.focus(textEdit.id) }
-    check("pane click engine: a press the usual way (the tap off, or its focus not in time): the visible ones fronted as before", w.calls.dropFirst(mark).contains { $0.hasPrefix("activate") } && e.shown == textEdit.id,
+    let first = e.hosts[textEdit.id]?.window ?? 0
+    check("pane click engine: a press the usual way (the tap off, or its focus not in time): that one's app made the front one, its window raised, by the engine",
+          w.calls.dropFirst(mark).contains { $0.hasPrefix("front ") } && w.calls.dropFirst(mark).contains("raise \(first)") && w.order().first { $0 == first || $0 == n } == first && e.shown == textEdit.id,
           "\(w.calls.dropFirst(mark))")
 }
 
-
-// A cut pane under another (docs/PEEK-SPLIT.md §4b): the right pane's window (20, Notes' 700 at 804…1504) lies under the
-// left pane: every press on it, its drags and its release are delivered to its window as records (never routed: routed,
-// its window would be raised over the left pane), after its window is made key without a raise when it isn't.
-private func paneClickTuckTests() {
-    func tucked(focused: Int? = 10) -> PaneClickScene {
-        var sc = scene(rightPid: 502, focused: focused)
-        sc.panes[1].tucked = true
-        sc.panes[1].frame = CGRect(x: 804, y: 41, width: 700, height: 933)
-        return sc
-    }
-    func ev(_ t: CGEventType, _ p: CGPoint, _ b: CGMouseButton = .left) -> CGEvent { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: b)! }
-    let inRight = CGPoint(x: 1200, y: 500), inLeft = CGPoint(x: 500, y: 500)
-    // The decision: tucked even with the keys or ⌘ held; covered by another window there: let go as before.
-    let d = PaneClick.decide(inRight, flags: .maskCommand, otherButtons: false, scene: tucked(focused: 20), focused: 20) { _ in nil }
-    check("pane click tuck: a press on a cut pane under another is taken (its window's as records), with the keys and ⌘ held too", d == .tuck(tucked().panes[1]), "\(d)")
-    let covered = PaneClickCover(window: 99, pid: 9, layer: 101)
-    let dc = PaneClick.decide(inRight, flags: [], otherButtons: false, scene: tucked(), focused: 10) { _ in covered }
-    check("pane click tuck: …a window over it there (a menu): let go as before", dc == .covered(tucked().panes[1], covered), "\(dc)")
-    check("pane click tuck: a press on the other pane: as before", PaneClick.decide(inLeft, flags: [], otherButtons: false, scene: tucked(), focused: 20) { _ in nil } == .hold(tucked().panes[0]))
-    // A click: its window key without a raise, then the press, its drags and the release delivered (at its window's
-    // own point), each taken; then a drag that isn't its own goes on.
-    let f = FakePaneFocus()
-    f.origins[20] = CGPoint(x: 804, y: 41)
-    let results = PaneBox<[PaneClickResult]>([])
-    let core = PaneClickCore(focuser: f, report: { results.value.append($0) })
-    core.update(tucked())
-    let tookDown = core.event(.leftMouseDown, ev(.leftMouseDown, inRight))
-    let tookDrag = core.event(.leftMouseDragged, ev(.leftMouseDragged, CGPoint(x: 1210, y: 500)))
-    let tookUp = core.event(.leftMouseUp, ev(.leftMouseUp, CGPoint(x: 1210, y: 500)))
-    let tookAfter = core.event(.leftMouseDragged, ev(.leftMouseDragged, inLeft))
-    check("pane click tuck: its window made key without a raise (never Accessibility's raising focus), then the press, a drag and the release delivered at its window's point, each taken",
-          tookDown && tookDrag && tookUp && f.log == ["focusWithoutRaise 20", "deliver 1 to 20 at 396,459", "deliver 6 to 20 at 406,459", "deliver 2 to 20 at 406,459"], "\(f.log)")
-    check("pane click tuck: …once released, the next drag goes on as it came", !tookAfter, "\(tookAfter)")
-    check("pane click tuck: …said once, delivered, its app made the front one (Margin's bookkeeping follows, nothing fronted)",
-          results.value.count == 1 && results.value[0].tucked && results.value[0].outcome == .delivered(already: false) && results.value[0].crossApp, "\(results.value)")
-    // Its window key already: nothing asked, delivered at once.
-    f.log = []
-    _ = core.event(.leftMouseDown, ev(.leftMouseDown, inRight))
-    _ = core.event(.leftMouseUp, ev(.leftMouseUp, inRight))
-    check("pane click tuck: its window key already: no focus asked, the click delivered", f.log == ["deliver 1 to 20 at 396,459", "deliver 2 to 20 at 396,459"], "\(f.log)")
-    // A right click on it too (a context menu), its own button's release only.
-    f.log = []
-    let rd = core.event(.rightMouseDown, ev(.rightMouseDown, inRight, .right))
-    let leftUpMeanwhile = core.event(.leftMouseUp, ev(.leftMouseUp, inRight))
-    let ru = core.event(.rightMouseUp, ev(.rightMouseUp, inRight, .right))
-    check("pane click tuck: a right click on it delivered too; another button's release meanwhile goes on", rd && ru && !leftUpMeanwhile && f.log == ["deliver 3 to 20 at 396,459", "deliver 4 to 20 at 396,459"], "\(f.log)")
-    // Not a tucked pane: a right press goes on, untouched.
-    f.log = []
-    core.update(scene(rightPid: 502))
-    check("pane click tuck: a right press on a pane that isn't cut goes on untouched", !core.event(.rightMouseDown, ev(.rightMouseDown, inRight, .right)) && f.log.isEmpty, "\(f.log)")
-    // No records (delivery refused): the press routed as before (held, focused the usual way).
-    let g = FakePaneFocus()
-    g.delivers = false
-    let core2 = PaneClickCore(focuser: g, report: { _ in })
-    core2.update(tucked())
-    let routed = core2.event(.leftMouseDown, ev(.leftMouseDown, inRight))
-    check("pane click tuck: no records: the press goes on as before (not taken)", !routed && g.log.first == "focusWithoutRaise 20", "\(routed) \(g.log)")
-
-    // A windowed app's window, on the Desktop drawn beneath Margin's Space (2026-12-22): a press routed to it took the
-    // display to that Desktop, so none ever is; and a drag never moves it.
-    func beneath(focused: Int? = 10, field: Bool = false) -> PaneClickScene {
-        var sc = scene(rightPid: 502, focused: focused)
-        sc.panes[1].beneath = true
-        sc.panes[1].frame = sc.panes[1].rect
-        sc.fieldHasKeys = field
-        return sc
-    }
-    let taken = [(CGEventFlags(), false, false), (.maskCommand, false, false), (.maskControl, false, false), ([], true, false), ([], false, true)].map { flags, other, field in
-        PaneClick.decide(inRight, flags: flags, otherButtons: other, scene: beneath(focused: 20, field: field), focused: 20) { _ in nil } == .tuck(beneath(field: field).panes[1])
-    }
-    check("windowed app: every press on it goes to its window as records: with the keys, ⌘, ⌃, another button held, a field of Margin's with the keys", !taken.contains(false), "\(taken)")
-    let whole = PaneClickCover(window: 90, pid: 9, layer: 23, bounds: CGRect(x: 0, y: 0, width: 1512, height: 982))
-    func under(_ sc: PaneClickScene, _ cover: PaneClickCover, hit: Bool?) -> Bool {
-        let f = FakePaneFocus()
-        f.cover = cover
-        f.hit = hit
-        f.origins[20] = CGPoint(x: 894, y: 41)
-        let c = PaneClickCore(focuser: f, report: { _ in })
-        c.update(sc)
-        return c.event(.leftMouseDown, ev(.leftMouseDown, inRight)) || f.log.contains { $0.hasPrefix("focus") }
-    }
-    check("pane click: a window listed over the whole display that lets the pointer through (Notification Center's) covers nothing; one that takes it does",
-          under(beneath(), whole, hit: true) && under(scene(rightPid: 502), whole, hit: true) && !under(beneath(), whole, hit: false) && !under(scene(rightPid: 502), whole, hit: false))
-    check("pane click: not answered in time: covered as listed, but never for a windowed app", !under(scene(rightPid: 502), whole, hit: nil) && under(beneath(), whole, hit: nil))
-    check("windowed app: a menu over it still takes its own press", !under(beneath(), PaneClickCover(window: 99, pid: 9, layer: 101, bounds: CGRect(x: 1150, y: 450, width: 200, height: 200)), hit: true))
-    let k = FakePaneFocus()
-    k.origins[20] = CGPoint(x: 894, y: 41)
-    let moves = PaneBox<[Int]>([])
-    let core3 = PaneClickCore(focuser: k, report: { _ in })
-    core3.moved = { _, n in moves.value.append(n) }
-    core3.update(beneath(focused: 20))
-    _ = core3.event(.leftMouseDown, ev(.leftMouseDown, inRight))
-    _ = core3.event(.leftMouseDragged, ev(.leftMouseDragged, CGPoint(x: 1210, y: 500)))
-    let selecting = k.log.last == "deliver 6 to 20 at 316,459" && moves.value.isEmpty
-    k.origins[20] = CGPoint(x: 902, y: 41)
-    let held = [CGFloat(1220), 1230, 1240].map { core3.event(.leftMouseDragged, ev(.leftMouseDragged, CGPoint(x: $0, y: 500))) }
-    let release = core3.event(.leftMouseUp, ev(.leftMouseUp, CGPoint(x: 1240, y: 500)))
-    check("windowed app: a drag inside it goes on; one that moves its window ends at its first step with a release, the rest dropped, said once to be put back",
-          selecting && !held.contains(false) && release && moves.value == [20] && k.log.filter { $0.hasPrefix("deliver 2") }.count == 1 && k.log.last?.hasPrefix("deliver 2") == true, "\(k.log) \(moves.value)")
+private func paneClickColourTests() {
     // The colour round it: the page's four parts and its rim, nothing over its middle, all from three of its corners.
     let win = CGRect(x: 100, y: 50, width: 230, height: 408), size = CGSize(width: 800, height: 600), page = CGRect(origin: .zero, size: size)
     let plan = AppColorFill.around(win, in: size) ?? .init(spots: [], parts: [])

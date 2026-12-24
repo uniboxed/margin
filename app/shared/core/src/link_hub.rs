@@ -424,7 +424,8 @@ impl LinkHub {
                 Out::End { conn } => out.push(HubOut::End { which: Which::Tcp, conn }),
                 Out::Dispatch { to, name, info, n } if to.is_safari() => out.push(HubOut::Safari { name, info, n }),
                 Out::Dispatch { to, name, info, n } => {
-                    let (relays, sent) = self.relays.dispatch(&name, &info, to.pid);
+                    // (Its clock is `relay_bytes`'s, the wall's: a link kept for a hello to come is timed by both.)
+                    let (relays, sent) = self.relays.dispatch(&name, &info, to.pid, now + self.wall);
                     self.relay_outs(relays, now, out);
                     let why = (!sent).then(|| format!("no relay of {} (pid {})", to.browser, to.pid));
                     let said = self.link.dispatched(&name, n, why.as_deref());
@@ -750,6 +751,15 @@ mod tests {
         assert!(logged(&out, "wantLink: link handed to Edge (port 5555, #1)"));
         assert!(logged(&out, "link #1 reached the extension"));
         assert!(!out.iter().any(|o| matches!(o, HubOut::Safari { .. })), "never into Safari");
+        // Another of its browser's just after (its lasting port's, as Chrome starts): told the link too, by the wall's clock
+        // as this one was; one 4 s after isn't.
+        let hello = json!({"k":"relay","v":1,"version":"7","pid":42,"browser":"edge","waited":false});
+        for (conn, now, told) in [(8, 2.3, 2), (9, 6.0, 1)] {
+            h.relay_open(conn);
+            let said = texts(&h.relay_bytes(conn, &line(hello.clone()), now), Which::Relay, conn);
+            assert_eq!(said.len(), told, "{now}: {said:?}");
+            h.relay_ended(conn);
+        }
         // The relay gone: the next one has nowhere to go.
         h.relay_ended(7);
         assert!(h.relay_bytes(7, &line(json!({"msg":{"type":"ping"}})), 3.0).is_empty());

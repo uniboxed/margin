@@ -28,11 +28,11 @@ function bundle(path: string, mark: string) {
   return exe;
 }
 
-// The stand-in running from `exe` (`ignoreTerm`: as an app that doesn't quit on a SIGTERM).
-async function run(exe: string, { ignoreTerm = false } = {}) {
+// The stand-in running from `exe` (`ignoreTerm`: as an app that doesn't quit on a SIGTERM; `argv0`: how ps lists it).
+async function run(exe: string, { ignoreTerm = false, argv0 = exe } = {}) {
   const child = ignoreTerm
     ? spawn('/bin/sh', ['-c', `trap '' TERM; exec "${exe}" 60`], { stdio: 'ignore' })
-    : spawn(exe, ['60'], { stdio: 'ignore' });
+    : spawn(exe, ['60'], { stdio: 'ignore', argv0 });
   const ended = new Promise<string | number | null>((resolve) => child.on('exit', (code, signal) => resolve(signal ?? code)));
   // Running as Margin (after the exec), from that executable.
   for (let i = 0; i < 100; i++) {
@@ -88,6 +88,21 @@ test('app swap: the running Margin.app is quit only after the new one is in plac
     assert.ok(alive(other.pid), 'a Margin from elsewhere (a build folder) left alone');
   } finally {
     for (const p of [running.pid, other.pid]) try { process.kill(p, 'SIGKILL'); } catch {}
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('app swap: the small second process that gives the Dock back after its Margin (DesktopLook.swift DockKeeper) is no running Margin: not told to quit, not waited for', { skip: !mac }, async () => {
+  const { dir, old, dest } = folder();
+  const keeper = await run(old, { argv0: 'Margin --gives-the-dock-back 1' });
+  try {
+    const { code, out } = await swap(dir).done;
+    assert.equal(code, 0, out);
+    assert.doesNotMatch(out, /running Margin\.app|open_app/, 'no Margin was running: nothing quit, nothing started');
+    assert.ok(alive(keeper.pid), 'left to end by itself');
+    assert.equal(readFileSync(join(dest, 'build'), 'utf8'), 'new');
+  } finally {
+    try { process.kill(keeper.pid, 'SIGKILL'); } catch {}
     rmSync(dir, { recursive: true, force: true });
   }
 });

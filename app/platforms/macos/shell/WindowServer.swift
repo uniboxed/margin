@@ -25,6 +25,8 @@ struct ServerWindow: Equatable {
     init(number: Int, pid: pid_t, layer: Int = 0, bounds: CGRect, onScreen: Bool = true, alpha: Double = 1, order: Int = 0) {
         (self.number, self.pid, self.layer, self.bounds, self.onScreen, self.alpha, self.order) = (number, pid, layer, bounds, onScreen, alpha, order)
     }
+    // An ordinary one, large enough to be a window at all (a page's link bubble, a tooltip aren't), and not see-through.
+    var isWindow: Bool { layer == 0 && alpha > 0 && bounds.width >= 100 && bounds.height >= 60 }
 }
 
 // The window server's list, read whole (HostSystem.swift serverWindows).
@@ -41,9 +43,8 @@ struct CGWindowSource {
         return parse(list, of: pids)
     }
 
-    // A list read already (a poll's, read off the main thread: HostSystem.swift `PollReads`): these processes' windows
-    // and any on screen, as `read` and `onScreen` give them; `pids` nil: every window in it.
-    func parse(_ list: [[String: Any]], of pids: Set<pid_t>?) -> [ServerWindow] {
+    // These processes' windows in it, and any on screen.
+    private func parse(_ list: [[String: Any]], of pids: Set<pid_t>) -> [ServerWindow] {
         var out: [ServerWindow] = []
         out.reserveCapacity(64)
         for (i, w) in list.enumerated() {
@@ -51,7 +52,7 @@ struct CGWindowSource {
                   let number = (w[kCGWindowNumber as String] as? NSNumber)?.intValue,
                   let raw = w[kCGWindowBounds as String], let bounds = CGRect(dictionaryRepresentation: raw as! CFDictionary) else { continue }
             let onScreen = (w[kCGWindowIsOnscreen as String] as? NSNumber)?.boolValue ?? false
-            guard pids?.contains(pid) ?? true || onScreen else { continue }
+            guard pids.contains(pid) || onScreen else { continue }
             out.append(ServerWindow(number: number, pid: pid, layer: (w[kCGWindowLayer as String] as? NSNumber)?.intValue ?? 0, bounds: bounds,
                                     onScreen: onScreen, alpha: (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1, order: i))
         }

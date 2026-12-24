@@ -59,7 +59,7 @@ Margin replaces the browser's tab interface with its own: a sidebar of spaces, p
 
 ## Notes for the reviewer
 
-Margin's interface is drawn by its companion app, Margin.app (macOS 14 or later, signed and notarized): https://github.com/uniboxed/margin/releases/latest. To try it: install Margin.app, open it once, install this extension, and put a Chrome window in full screen. The sidebar appears around the page; ⌘T opens the palette. Without Margin.app, the new tab page says Margin.app isn't running and keeps an address field, so a new tab still works.
+Margin's interface is drawn by its companion app, Margin.app (macOS 14 or later, signed and notarized): https://github.com/uniboxed/margin/releases/latest. To try it: install Margin.app, open it, install this extension, and pick Google Chrome in Margin's Settings › Browser. Margin opens on a Desktop of its own: press ⌘T, type an address, and the page opens beside the sidebar. Without Margin.app, the new tab page says Margin.app isn't running and keeps an address field, so a new tab still works.
 
 ## Distribution
 

@@ -17,6 +17,7 @@
 import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
+import { groundAround, topColors, topTextures, type Ground, type TopGround } from './top-ground.ts';
 import { pageTranslation, type Host } from './host.ts';
 import type { LoadedTheme } from './theme-loader.ts';
 import type { UiState, ViewModel } from './view-model.ts';
@@ -28,7 +29,7 @@ import { createBackground } from './background.ts';
 import { appearanceOf } from './background-look.ts';
 import { drawsBackground } from '../../../extension/shared/space-background.ts';
 import type { PageBox } from './background.ts';
-import { livePanes } from './live-panes.ts';
+import { livePanes, openingsIn } from './live-panes.ts';
 import { checkCssValue, checkIconUrl } from './sanitize.ts';
 import { chosenSide, sidebarSide } from './sidebar-side.ts';
 import { buildViewModel, updatePalette, selectPaletteRow, letGoWords, paletteItems, LIBRARY_SECTIONS } from './view-model.ts';
@@ -170,7 +171,7 @@ export type Rt = {
  * pill and notice); `onSwitchRun`: each chain of switches as it ends, with a
  * host whose UI stays on screen (shared/switching.ts SwitchRun: Margin.app's log)
  */
-export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onPanel, materials, themeComing, settingsView }: {
+export function createRuntime({ host, theme, container, ui: start = {}, onWarn, log, onSwitchSlow, onSwitchFailed, onPalette, onSwitching, onSwitchRun, openPalette, addSplit, onGround, onTopGround, onPanel, materials, themeComing, settingsView }: {
   host: Host,
   settingsView?: SettingsView | null,
   /**
@@ -195,6 +196,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   addSplit?: () => void,
   /** The ground Margin draws under the theme changed (a space's background shown, changed or gone): what's around the page's corners may have (`backgroundAt`). */
   onGround?: () => void,
+  /** What the ground looks like may have changed, a frame of a space sliding in too (what Margin.app draws above its window: `topGround`). */
+  onTopGround?: () => void,
   /** Margin's own panel (colour picker or Easels) opened or closed: while it's open it takes the keys and the pointer where it is (`panelOpen`, `panelRect`). */
   onPanel?: () => void,
   /**
@@ -389,6 +392,15 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // every layout, its variables on the container.
   // (A space's picture loaded, or failed: drawn again.)
   const background = createBackground({ doc, container, onChange: () => { if (!destroyed) followBackground(); }, panes: () => view.measurePaneCorners() });
+  let sides = { left: 0, right: 0 }; // what's beside the page area, as last laid out
+  let around: string | null = null; // the colour an imported theme draws round its page card, the last one read
+  const lit = !!themeGround(themeInfo.id, null, 'light')?.lights; // this theme's ground has lights, as wide as what's beside the page
+  // (An imported theme may fade its ground, as Neubrutalism does: read as the fade begins it's the old colour, so again as it ends.)
+  if (!knowsGround(themeInfo.id)) {
+    const faded = (e: Event) => { if (view.pageEl && (e.target as Node).contains(view.pageEl)) onTopGround?.(); };
+    container.addEventListener('transitionend', faded);
+    offs.push(() => container.removeEventListener('transitionend', faded));
+  }
   const viewOptions: ViewOptions = {
     controlHints: !!host.appWindow,
     sheets: [theme.sheet, theme.settingsSheet].filter(Boolean),
@@ -399,6 +411,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       placeLoader();
       behaviors.card?.layout?.();
       placeBackground(geometry);
+      sides = { left: geometry.insets.left, right: geometry.insets.right };
+      onTopGround?.(); // (a theme's lights, as wide as the sidebar's side; the page card's top)
       followCards();
       host.reportLayout({ ...geometry, windowId: windowId(), mode: host.mode ?? 'inpage' });
     },
@@ -500,6 +514,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     followFloat();
     followCards();
     if (background.revision() !== before) onGround?.();
+    onTopGround?.();
   }
   for (const query of ['(prefers-color-scheme: dark)', '(prefers-contrast: more)']) {
     const mq = win.matchMedia?.(query);
@@ -540,6 +555,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   })();
   // (The space sliding in, its model built once for the whole slide.)
   let blending: { id: string, space: GroundSpace | null, ground?: { dark: boolean, value: ThemeGround | null } } | null = null;
+  let blendedTo = 0; // (how far it's come)
   // A space of another theme (Margin.app's own window, where each space has its own: ui/space-theme.ts), with none of a
   // background of its own: that theme's own ground (its colour and texture, ui/theme-grounds.ts) is drawn by Margin
   // under this one's, which gives way to it as for a space with a background (Tirth, 2026-12-09: the slide went toward
@@ -572,6 +588,17 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // (`holesSaid`) are kept, and cut again as it ends.
   let whole: { spaceId: string, why: 'wait' | 'own', appearance?: 'light' | 'dark', palette?: Record<string, string> | null } | null = null;
   let holesSaid: readonly PageBox[] | null = null;
+  // While its windows follow a drag, Margin.app draws what they leave of their places itself, each in its app's own colour
+  // (`filled`): the background is open at the card, or its panes, as they're laid out in the very frame, nothing waited for.
+  let filled = false;
+  function laidOut(g: Layout): PageBox[] {
+    return g.panes ? g.panes.map(({ rect: [left, top, width, height] }) => ({ left, top, width, height, radii: [0, 0, 0, 0] })) : [holeOf(g)];
+  }
+  function openAsLaidOut(g: Layout | null) {
+    if (!filled || !g || whole || slide || movingCard || destroyed || host.pageState !== 'shown') return false;
+    background.holes(laidOut(g));
+    return true;
+  }
   let movingCard = false;
   // During a Library translation, a round trip through the window server puts the background
   // one or two frames behind the toolbar. Move the cut with the card when the host confirmed
@@ -600,13 +627,21 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   function releasePanes() {
     rt.cancel(paneEnd);
     paneEnd = undefined;
-    panePaint?.clear();
+    if (!panePaint) return;
+    panePaint.clear();
     panePaint = null;
+    if (!whole && !slide && !destroyed) background.holes(holesSaid);
   }
   function presentPanes(g: Layout | null) {
     if (!panePaint) return;
-    if (!g || !holesSaid || whole || slide || host.pageState !== 'shown' ||
-        (paneEnd !== undefined && fillsPage(g, holesSaid)) || !panePaint.paint(g, holesSaid)) releasePanes();
+    const shown = paneOpenings(g);
+    if (!g || !holesSaid || !shown || whole || slide || host.pageState !== 'shown' ||
+        (paneEnd !== undefined && fillsPage(g, holesSaid)) || !panePaint.paint(g, shown)) releasePanes();
+    else background.holes(shown);
+  }
+  // (A split's, while its page is resized: each kept within its pane.)
+  function paneOpenings(g: Layout | null): readonly PageBox[] | null {
+    return panePaint && g?.panes && holesSaid ? openingsIn(g.panes, holesSaid) : holesSaid;
   }
   function releaseResize() {
     releasePanes();
@@ -680,6 +715,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     return true;
   }
   function resizePage(on: boolean) {
+    if (filled) return;
     const g = view.layout;
     if (on) {
       releasePanes();
@@ -707,7 +743,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     view.presentLibraryOffset(0);
     if (slide && !holesSaid && !destroyed) background.place(view.measurePageOuter());
     slide = null;
-    if (!whole && !destroyed) background.holes(holesSaid);
+    if (!whole && !destroyed) background.holes(paneOpenings(view.layout));
   }
   function slidePage(on: boolean) {
     if (on) releaseResize();
@@ -775,6 +811,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     background.holes(boxes);
   }
   function placeBackground(g: Layout) {
+    if (openAsLaidOut(g)) return;
     presentPanes(g);
     if (presentResize(g)) return;
     if (slide) {
@@ -800,8 +837,11 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       if (!whole && !slide) background.holes(holesSaid);
     }
   }
-  function groundHoles(list: readonly PageBox[] | null) {
+  function groundHoles(list: readonly PageBox[] | null, byApps = false) {
     holesSaid = list;
+    if (byApps && !filled) releaseResize();
+    filled = byApps;
+    if (openAsLaidOut(view.layout)) return;
     presentPanes(view.layout);
     if (presentResize(view.layout)) return;
     if (movingCard && !whole && !slide && host.pageState === 'shown' && list?.length === 1) return;
@@ -887,6 +927,7 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
       background.blend(null, 0);
       if (was) followFloat();
       if (root) blendOnRoot(root, null);
+      onTopGround?.();
       return false;
     }
     held = null;
@@ -906,6 +947,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     }, p);
     // (Drawn with none shown: in the panel out over the page too, as the shown one's would be.)
     if (palette && !background.active()) followFloat();
+    blendedTo = p;
+    onTopGround?.();
     if (!root || !themeBlends) return !!palette;
     const color = typeof space.color === 'string' && space.color && checkCssValue(space.color) ? space.color : null;
     blendOnRoot(root, { p, color, appearance: appearanceOf(shown, dark), palette });
@@ -2317,6 +2360,39 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
      * is told is around the page's corners (host-app.ts cornerFill's `ground`). Null while the theme's own ground shows.
      */
     backgroundAt: (x: number, y: number) => background.colorAt(x, y),
+    /**
+     * The ground above the window (`above` points of it, and the window's first `below`, none where the page card starts
+     * sooner): ui/top-ground.ts. The ground of the space shown, the one's sliding in over it as far as it's come.
+     * An imported theme's: the one colour it draws round its page card. Null: none known. `last`: the key said before, for
+     * the same nothing's done. `of`: whose it is (another space, or theme: faded to).
+     */
+    topGround(above: number, below: number, last: string | null): (TopGround & { key: string, of: string, below: number }) | null | 'same' {
+      if (destroyed) return 'same'; // (another theme's runtime, being made, asks this one: gone, it has no ground)
+      const { now, nowPicture, next, nextPicture, top } = background.looks(above, below);
+      const space = (vm?.space ?? null) as GroundSpace | null;
+      const under = top === null ? below : Math.max(0, Math.min(below, Math.floor(top)));
+      const right = sides.right > sides.left, docked = vm?.window?.sidebar !== 'hidden' && vm?.window?.sidebar !== 'peek';
+      const lights = docked ? { width: Math.max(sides.left, sides.right), right } : null;
+      if (!knowsGround(themeInfo.id)) around = groundAround(view.pageEl) ?? around;
+      // (Landed on a space of another theme: that theme's ground, held till it's drawn, as the window shows it.)
+      const coming = blending && (blending.id !== space?.id || background.groundSliding()) ? blending : null;
+      const dark = systemDark(), size = { w: win.innerWidth, h: win.innerHeight, above, below: under };
+      const key = JSON.stringify([background.revision(), space?.id, space?.color, appearanceOf(backgroundShown(space ?? undefined), dark), themeInfo.id, dark, size, coming?.id, coming ? blendedTo : 0, !!next, knowsGround(themeInfo.id) ? lit && lights : around]);
+      if (key === last) return 'same';
+      const own = (s: GroundSpace | null): Ground | null => {
+        const ground = s ? themeGround(themeInfo.id, typeof s.color === 'string' ? s.color : null, appearanceOf(backgroundShown(s), dark)) : null;
+        return ground ? { ground } : around ? { ground: { color: around, texture: null, lights: null, vars: {} } } : null;
+      };
+      const from = now ? { look: now, picture: nowPicture } : own(space);
+      if (!from) return null;
+      const shown = backgroundShown(coming?.space ?? undefined);
+      const other = coming && !drawsBackground(shown) ? groundFor(coming, appearanceOf(shown, dark) === 'dark') : null;
+      const to = !coming ? null : next ? { look: next, picture: nextPicture } : drawsBackground(shown) ? null : other ? { ground: other, under: true } : own(coming.space);
+      return {
+        ...topColors(from, to, blendedTo, { ...size, lights }), textures: topTextures(doc, from, to, blendedTo),
+        key, of: `${space?.id ?? ''} ${themeInfo.id}`, below: under,
+      };
+    },
     /**
      * The colour the theme's loader draws in the page area while an item opens (`loaderColor`), as Margin.app takes it:
      * the ground it puts under the page area while it's `loading` (the frames before this page draws its loader). Null

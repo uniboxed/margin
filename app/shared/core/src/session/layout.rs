@@ -140,7 +140,7 @@ mod tests {
         assert_eq!(band_short(&[(low_left, false), (short_right, true), under], Some(70.0)), Some((8.0, Some(70.0))));
     }
 
-    // ---- T/split-real-use-tests.swift splitRoomTests, and T/session-rules-tests.swift's edges ----
+    // ---- the room a split needs, and T/session-rules-tests.swift's edges ----
 
     #[test]
     fn a_split_with_room_keeps_every_pane() {
@@ -295,7 +295,7 @@ mod tests {
         assert!(is_no_room("no room for it\u{301} or no room for it"));
     }
 
-    // ---- T/screen-engine-tests.swift, T/split-real-use-tests.swift: the drag's line ----
+    // ---- the drag's line ----
 
     #[test]
     fn a_drags_line() {

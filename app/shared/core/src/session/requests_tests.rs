@@ -442,10 +442,38 @@ fn a_whole_split_closed_with_nothing_next_leaves_the_empty_page_and_shows_nothin
         let out = s.input(&json!({ "type": "library", "request": request }));
         seen.extend(pump(&s, &world, out, &mut usual));
     }
-    assert_eq!(kinds(&seen), ["ask hostClose"], "nothing shown again, w1's tab closed by its copy");
+    assert_eq!(
+        kinds(&seen),
+        ["ask hostClose", "engine close"],
+        "nothing shown again, w1's tab closed by its copy, a2's app by the engine"
+    );
     assert_eq!(s.core().layout_of(1), None, "the split's layout gone: the page draws the empty page");
     assert_eq!(s.core().shown_in(1), None);
     assert!(s.done().iter().any(|d| d == "w1: closed") && s.done().iter().any(|d| d == "a2: closed"), "{:?}", s.done());
+}
+
+#[test]
+fn the_last_page_closed_is_put_away_before_its_copy_closes_its_tab() {
+    // (Its copy leaves the window a blank tab, and that one stayed over Margin's own page, with the keys.)
+    let closed = |shown: &str, front: &str, next: Value| {
+        let (s, world, lib) = session();
+        world.profiles.borrow_mut().push("s-default".into());
+        item(&lib, "w1", json!({ "target": { "kind": "web", "browser": "safari", "profile": "s-default" } }));
+        item(&lib, "a2", json!({ "target": { "kind": "app", "bundleId": "com.b", "name": "B" } }));
+        s.core().edit(Field::Open, |st| {
+            st.open.insert("w1".into(), OpenItem { host: "safari:s-default".into(), profile: Some("s-default".into()) })
+        });
+        s.core().edit(Field::Shown, |st| st.shown.insert(1, front.into()));
+        *world.shown.borrow_mut() = Some(shown.into());
+        let request = json!({ "type": "closeTab", "item": "w1", "next": next, "windowId": 1 });
+        let out = s.input(&json!({ "type": "library", "request": request }));
+        kinds(&pump(&s, &world, out, &mut usual))
+    };
+    let own = "safari:s-default";
+    assert_eq!(closed(own, "w1", Value::Null), ["engine parkShown", "ask hostClose"]);
+    assert_eq!(closed("app:com.b", "w1", Value::Null), ["ask hostClose"], "another one's shown: that stays");
+    assert_eq!(closed(own, "w9", Value::Null), ["ask hostClose"], "its window shows another item's tab: that stays");
+    assert!(!closed(own, "w1", json!("a2")).contains(&"engine parkShown".to_string()), "what's next takes over");
 }
 
 #[test]
@@ -754,6 +782,41 @@ fn an_app_picked_in_the_palette() {
     }
 }
 
+/// An app's window come long after its row was left to rest: shown only where the page is still the empty one it left.
+#[test]
+fn an_apps_late_window_is_shown_only_where_its_row_left_the_page_empty() {
+    let late = json!({ "type": "call", "id": 7, "flow": "openApp", "args": { "bundle": "com.b", "window": null, "late": true } });
+    let shows = |sets: &dyn Fn(&Session, &TestLibrary)| {
+        let (s, world, lib) = session();
+        space(&lib, "sp", 1);
+        space(&lib, "other", 2);
+        item(&lib, "b", json!({ "url": "app://com.b", "spaceId": "sp" }));
+        item(&lib, "c", json!({ "url": "app://com.c", "spaceId": "sp" }));
+        sets(&s, &lib);
+        let rows = lib.lib.live("tabs").len();
+        let out = s.input(&late);
+        let seen = pump(&s, &world, out, &mut usual);
+        assert_eq!(lib.lib.live("tabs").len(), rows, "never a second row");
+        (
+            seen.iter().find_map(|c| if let Command::Reply { to: 7, value } = c { Some(value.clone()) } else { None }),
+            performed(&world).iter().any(|e| e[1] == json!("activateTab")),
+        )
+    };
+    assert_eq!(shows(&|_, _| {}), (Some(json!(true)), true), "the page still empty");
+    let shown = |s: &Session, _: &TestLibrary| {
+        s.core().edit(Field::Shown, |st| st.shown.insert(1, "c".into()));
+    };
+    assert_eq!(shows(&shown), (Some(json!(false)), false), "another item shown since");
+    let asked = |s: &Session, _: &TestLibrary| s.core().set_requested(1, Some("c"));
+    assert_eq!(shows(&asked), (Some(json!(false)), false), "another one on its way");
+    let settings = |s: &Session, _: &TestLibrary| {
+        s.core().edit(Field::MarginPages, |st| st.margin_pages.insert(1, "settings".into()));
+    };
+    assert_eq!(shows(&settings), (Some(json!(false)), false), "Settings open there");
+    let away = |_: &Session, lib: &TestLibrary| lib.put("windows", "1", json!({ "spaceId": "other" }));
+    assert_eq!(shows(&away), (Some(json!(false)), false), "a space without that row in front");
+}
+
 #[test]
 fn link_wanted_and_open_wanted() {
     let (s, _, _) = session();
@@ -926,7 +989,8 @@ fn closing_a_loading_app_cancels_its_open_and_never_closes_the_previous_page() {
             pick(&s, "later", 1);
         }
         let seen = pump(&s, &world, s.answer(held[0].0, json!({ "failed": "superseded" })), &mut usual);
-        assert_eq!(kinds(&seen), ["engine open"]);
+        // (The engine told to close the app once it's there: it starts to its end.)
+        assert_eq!(kinds(&seen), ["engine close", "engine open"]);
         assert_eq!(s.core().shown_in(1).as_deref(), Some(if later { "later" } else { "next" }));
         assert!(s.core().open_item("a1").is_none() && s.core().open_item("old").is_some());
         assert!(s.core().closing_apps.borrow().is_empty());
@@ -1759,7 +1823,11 @@ fn an_edge_item_where_edge_is_hosted_its_profiles_window_then_its_tab_shown() {
     assert_eq!(done[1], "w1: shown in Edge window 90");
     assert_eq!(s.core().open_item("w1"), Some(OpenItem { host: "edge:p-e1".into(), profile: Some("p-e1".into()) }));
     let a = acts(&world);
-    assert_eq!(named(&a, "setShowing")[0], json!(["setShowing", 1, "Edge", null, "usual"]), "no title: Edge's name");
+    assert_eq!(
+        named(&a, "setShowing")[0],
+        json!(["setShowing", 1, "Edge", "com.microsoft.edgemac", "usual"]),
+        "no title: Edge's name"
+    );
 }
 
 #[test]

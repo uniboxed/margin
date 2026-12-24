@@ -362,7 +362,7 @@ export const handlers = {
     const shrunk = typeof scale === 'number' && scale < 1;
     appLink.note(`page scale #${n(count)}: tab ${sender.tab.id} (window ${n(sender.tab.windowId)}, ${shown === true ? 'shown' : 'not shown'}): ${shrunk ? 'SHRUNK to fit' : 'whole again'}: scale ${n(scale)}, laid out ${n(inner)} wide (outer ${n(outer)}), pixel ratio ${n(dpr)}`);
   },
-  // Margin.app laying a narrowed Safari tile out again after a drag (HostEngine `relayNarrowed`, core
+  // Margin.app laying a narrowed Safari tile out again after a drag (one that hosts in full screen; core
   // `safari_page_layout`): the shown tab of window `windowId` says how Safari lays it out (content/page-scale.ts
   // `layout`), now or once it's `whole` / laid out `below` a width, by `notAfter` at the latest. Null: no shown tab, or
   // its page didn't answer.

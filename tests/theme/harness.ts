@@ -571,7 +571,10 @@ const withRuntime = Object.assign(T, {
   // its ground), the variables as the theme's root computes them.
   rtBackground() { return rt.runtime!.backgroundDrawn(); },
   // Margin.app's holes (its `groundHoles` push): the layer cut there in place of the page card; null: the page card again.
-  rtGroundHoles(list: { left: number, top: number, width: number, height: number, radii: number[] }[] | null) { rt.runtime!.groundHoles(list); },
+  // `filled`: its windows follow a drag, what they leave of their places drawn by the app itself.
+  rtGroundHoles(list: { left: number, top: number, width: number, height: number, radii: number[] }[] | null, filled = false) { rt.runtime!.groundHoles(list, filled); },
+  // The ground above the window as Margin.app is told it (ui/top-ground.ts), `last` the key of what it was told before.
+  rtTopGround(above: number, below: number, last: string | null) { return rt.runtime!.topGround(above, below, last); },
   rtCornerFillGround() { return cornerFill(rt.target.querySelector('m-page'), { ground: rt.runtime!.backgroundAt }); },
   rtBackgroundAt(x: number, y: number) { return rt.runtime!.backgroundAt(x, y); },
   // The colour its loader draws in the page area, as Margin.app is told it (the layout's `under`; null: none opaque).

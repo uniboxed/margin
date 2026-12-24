@@ -1,5 +1,10 @@
 # Independent window hosting on macOS 27 and later
 
+**Since 2026-12-23 Margin hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`): what this plan calls
+the fallback, for every app.** Still holds: hosting from macOS 27 on, a process assigned its Space, the rules for permission,
+prompts and recovery, and the release matrix as a list of what to try. History: "Full screen comes first", the single
+full-screen Space and its group.
+
 **Design proposal, 2026-12-14 · M2.10**
 
 Build for macOS 27.0 and later on Apple silicon. Keep the current host available until the replacement

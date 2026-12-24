@@ -122,8 +122,9 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(paint.outlines, tabs.slice(0, 2).map(String));
         assert.equal((await ev(() => T.rtSent())).filter(([type]) => type === 'resizeSplit').length, 0);
         const lag = d.x - mid.dividers[0].x;
-        assert.ok(near(parseFloat(paint.shift), lag) && near(parseFloat(paint.right), -lag),
-          'the grip and focus edge stay on the last native opening while measurement follows the pointer ' + JSON.stringify({ paint, lag }));
+        // (The left pane's window is covered past it at once, the right one's hasn't come: the grip between the two.)
+        assert.ok(near(parseFloat(paint.right), 0) && near(parseFloat(paint.shift), lag / 2),
+          'the focus edge round the smaller pane at once, the grip in the middle of what is between the windows shown ' + JSON.stringify({ paint, lag }));
         await ev(boxes => T.rtGroundHoles(boxes), holes(p.layout).slice(1));
         assert.ok((await ev(() => T.rtPanePaint())).hidden, 'no invented divider across an unreadable window');
         await ev(boxes => T.rtGroundHoles(boxes), holes(mid.layout));

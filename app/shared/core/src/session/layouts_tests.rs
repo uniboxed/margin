@@ -753,6 +753,39 @@ fn a_splits_main_whose_window_didnt_open_kept_in_its_box_the_next_pane_main_neve
 }
 
 #[test]
+fn a_splits_app_that_quits_leaves_its_pane_unopened_and_the_other_in_front() {
+    // (The whole layout went with its main one, or with the last other: the pane left stayed at its old place when the
+    // sidebar was dragged then, no row was lit, and the page drew no split round it.)
+    let gone = |host: &str, left: &str, item: &str, stays: &str| {
+        let (s, world, lib) = session();
+        two_pane_split(&s, &world, &lib);
+        pump(&s, &world, show_a2(&s), &mut laid_out(&[]));
+        assert_eq!(s.core().shown_in(1).as_deref(), Some("a2"));
+        *world.shown.borrow_mut() = Some(left.into());
+        let out = s.input(&json!({ "type": "hostEvent", "kind": "quitByUser", "host": host }));
+        pump(&s, &world, out, &mut laid_out(&[]));
+        let l = s.core().layout_of(1).expect("the split still this window's layout");
+        assert_eq!((l.split.as_deref(), l.main.as_str(), l.focused.as_str()), (Some("sp"), stays, stays));
+        assert!(l.extras.is_empty() && l.main_rect.is_some(), "the pane left at its own rect: {l:?}");
+        assert_eq!(s.core().shown_in(1).as_deref(), Some(stays), "the one left in front");
+        let a = acts(&world);
+        assert_eq!(
+            named(&a, "setPanesUnopened").last(),
+            Some(&json!(["setPanesUnopened", 1, [item]])),
+            "its box says so"
+        );
+        (s, world)
+    };
+    let (s, world) = gone("app:com.b", "safari:s-default", "a2", "w1");
+    // (Try Again in its box, or its row picked: both shown.)
+    pump(&s, &world, show_a2(&s), &mut laid_out(&[]));
+    let l = s.core().layout_of(1).expect("a layout");
+    assert_eq!((l.split.as_deref(), l.extras.len()), (Some("sp"), 1), "both shown again");
+    assert_eq!(named(&acts(&world), "setPanesUnopened").last(), Some(&json!(["setPanesUnopened", 1, []])));
+    gone("safari:s-default", "app:com.b", "w1", "a2");
+}
+
+#[test]
 fn a_split_none_of_whose_panes_opened_ends_never_a_pane_alone() {
     let (s, world, lib) = session();
     two_pane_split(&s, &world, &lib);
@@ -937,6 +970,145 @@ fn a_stacked_edge_split_whose_page_never_draws_the_band_is_refused() {
     );
 }
 
+// The Mac's: nothing measures the band (`Options::item_band` says it: its popups' title bar).
+#[test]
+fn a_stacked_split_is_laid_out_in_a_gap_that_holds_the_platforms_own_band() {
+    let (s, world, _lib) = edge_split_world(true);
+    s.input(&json!({ "type": "options", "options": { "itemBand": 33 } }));
+    *world.panes.borrow_mut() = Some(stacked_rects(33.0));
+    let mut engine = item_layout(&s);
+    let seen = show_split(&s, &world, "w1", &mut engine);
+    assert!(kinds(&seen).contains(&"engine setLayout".to_string()), "{:?} {:?}", kinds(&seen), s.done());
+    // Short of it: refused, as with a band the page draws.
+    let (s, world, _lib) = edge_split_world(true);
+    s.input(&json!({ "type": "options", "options": { "itemBand": 33 } }));
+    let mut engine = item_layout(&s);
+    let seen = show_split(&s, &world, "w1", &mut engine);
+    assert!(!kinds(&seen).contains(&"engine setLayout".to_string()), "{:?}", kinds(&seen));
+    assert!(s.done().iter().any(|l| l.contains("gap 8") && l.contains("band 33")), "{:?}", s.done());
+}
+
+/// `edge_split_world`, its items naming no profile, where any does (the Mac: Settings picks the browser, not its profile).
+fn any_profile_world(linked: &[&str]) -> (Session, Rc<World>, Rc<TestLibrary>) {
+    let (s, world, lib) = edge_split_world(false);
+    s.input(&json!({ "type": "options", "options": { "anyBrowserProfile": true } }));
+    for (i, url) in [("w1", "https://a/"), ("w2", "https://b/")] {
+        item(
+            &lib,
+            i,
+            json!({ "target": { "kind": "web", "browser": "edge", "profile": null }, "url": url, "title": i }),
+        );
+    }
+    *world.profiles.borrow_mut() = linked.iter().map(|p| p.to_string()).collect();
+    (s, world, lib)
+}
+
+/// `show_split` with the waker's `ensureLinked` answered (`links`: the profile its browser's start links, if any): what
+/// was asked of the waker, and everything seen.
+fn show_split_linking(s: &Session, world: &Rc<World>, item: &str, links: Option<&str>) -> (Vec<Value>, Vec<Command>) {
+    let mut asked = Vec::new();
+    let mut engine = item_layout(s);
+    let seen = show_split(s, world, item, &mut |c| match c {
+        Command::Waker { op, args, .. } if op == "ensureLinked" => {
+            asked.push(Value::Object(args.clone()));
+            let Some(p) = links else { return json!({ "linked": false, "why": "start" }) };
+            world.profiles.borrow_mut().push(p.into());
+            json!({ "linked": true, "profile": p })
+        }
+        c => engine(c),
+    });
+    (asked, seen)
+}
+
+fn layout_args(seen: &[Command]) -> Option<&json::Object> {
+    seen.iter().find_map(|c| match c {
+        Command::Engine { op, args, .. } if op == "setLayout" => Some(args),
+        _ => None,
+    })
+}
+
+#[test]
+fn a_split_whose_pages_name_no_profile_is_laid_out_in_its_browsers_first_copy() {
+    let (s, world, _lib) = any_profile_world(&["p-e2", "p-e1"]);
+    let list = s.core().cover_list(1, "w1").expect("a split's panes");
+    assert_eq!(list.iter().map(|p| (p.item.as_str(), p.hold)).collect::<Vec<_>>(), [("w1", true), ("w2", true)]);
+    let (asked, seen) = show_split_linking(&s, &world, "w2", None);
+    assert!(asked.is_empty(), "linked already: nothing asked: {asked:?}");
+    let args = layout_args(&seen).unwrap_or_else(|| panic!("{:?} {:?}", kinds(&seen), s.done()));
+    assert_eq!(args["main"], json!({ "kind": "edge", "profile": "p-e1", "role": "main", "item": "w1" }));
+    assert_eq!(args["extras"][0]["target"], json!({ "kind": "edge", "profile": "p-e1", "role": "main", "item": "w2" }));
+    assert_eq!(args["focused"], json!("edge:p-e1@w2"));
+    assert_eq!(s.core().layout_of(1).and_then(|l| l.split).as_deref(), Some("sp"));
+}
+
+#[test]
+fn a_pages_own_windows_profile_is_kept_while_its_copy_is_linked() {
+    let (s, world, _lib) = any_profile_world(&["p-e1", "p-e2"]);
+    s.core().edit(Field::SafariWindows, |st| {
+        st.item_windows.insert("w1".into(), ("p-e2".into(), 91));
+    });
+    let now = |i: &str| s.core().browser_profile_now(i, "edge", None);
+    assert_eq!(now("w1").as_deref(), Some("p-e2"), "its window's");
+    assert_eq!(now("w2").as_deref(), Some("p-e1"), "none yet: the first copy linked");
+    world.profiles.borrow_mut().retain(|p| p != "p-e2");
+    assert_eq!(now("w1").as_deref(), Some("p-e1"), "its copy gone");
+    s.input(&json!({ "type": "options", "options": { "anyBrowserProfile": false } }));
+    assert_eq!(now("w2"), None, "Windows: a page names its profile");
+}
+
+#[test]
+fn a_splits_browser_is_started_once_before_its_panes_are_laid_out() {
+    let (s, world, _lib) = any_profile_world(&[]);
+    // (Its loaders at once, while its browser starts: each pane a window to open, its browser's icon.)
+    let list = s.core().cover_list(1, "w1").expect("a split's panes");
+    let edge = Some("com.microsoft.edgemac".to_string());
+    assert_eq!(
+        list.iter().map(|p| (p.item.as_str(), p.app.clone(), p.hold)).collect::<Vec<_>>(),
+        [("w1", edge.clone(), true), ("w2", edge, true)]
+    );
+    let (asked, seen) = show_split_linking(&s, &world, "w1", Some("p-e9"));
+    assert_eq!(asked, [json!({ "profile": "", "browser": "edge" })], "once for both panes");
+    let args = layout_args(&seen).unwrap_or_else(|| panic!("{:?} {:?}", kinds(&seen), s.done()));
+    assert_eq!(args["main"]["profile"], "p-e9");
+    assert_eq!(args["extras"][0]["target"]["profile"], "p-e9");
+}
+
+#[test]
+fn a_split_whose_browser_cant_be_linked_says_so_once_and_keeps_what_else_it_has() {
+    // Nothing else in it: not shown, the person told once.
+    let (s, world, _lib) = any_profile_world(&[]);
+    let (asked, seen) = show_split_linking(&s, &world, "w1", None);
+    assert_eq!(asked.len(), 1);
+    assert!(layout_args(&seen).is_none(), "{:?}", kinds(&seen));
+    let said = |s: &Session, what: &str| s.done().iter().filter(|l| l.contains(what)).count();
+    assert_eq!(said(&s, "not linked nor started"), 1, "{:?}", s.done());
+    // An app beside them: laid out alone, the page's pane kept in the split unopened.
+    let (s, world, lib) = any_profile_world(&[]);
+    item(&lib, "w3", json!({ "target": { "kind": "app", "bundleId": "com.x", "name": "X" }, "title": "X" }));
+    lib.put("splits", "sp", json!({ "panes": ["w2", "w3"] }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("w2".into(), Rect::new(260.0, 8.0, 618.0, 933.0)), ("w3".into(), Rect::new(886.0, 8.0, 618.0, 933.0))],
+    ));
+    let mut asked = 0;
+    let seen = show_split(&s, &world, "w3", &mut |c| match c {
+        Command::Waker { op, .. } if op == "ensureLinked" => {
+            asked += 1;
+            json!({ "linked": false, "why": "start" })
+        }
+        Command::Engine { op, .. } if op == "setLayout" => {
+            json!({ "results": [["app:com.x", { "shown": "app:com.x", "placed": true }, "shown"]] })
+        }
+        c => usual(c),
+    });
+    assert_eq!(asked, 1);
+    let args = layout_args(&seen).unwrap_or_else(|| panic!("{:?} {:?}", kinds(&seen), s.done()));
+    assert_eq!(args["main"]["kind"], "app");
+    assert_eq!(args["extras"], json!([]));
+    let boxes = named(&acts(&world), "setPanesUnopened");
+    assert_eq!(boxes.last(), Some(&json!(["setPanesUnopened", 1, ["w2"]])), "{boxes:?}");
+}
+
 // A split of Chrome's or Edge's items covered pane by pane (`PickHold::Panes`, where Margin's window draws panes): each
 // pane its item's own window, held until it's there; the picks' hosts named as the layout names them.
 #[test]
@@ -1117,6 +1289,31 @@ fn a_placing_queued_behind_a_splits_layout_that_sends_the_same_is_skipped_once()
     assert_eq!(placings(&s), 1, "other rects: placed");
 }
 
+#[test]
+fn releasing_back_at_the_original_split_after_a_live_move_still_places() {
+    let (s, world, lib) = session();
+    dropped_left_world(&s, &world, &lib);
+    show_split(&s, &world, "d", &mut laid_out(&[]));
+    s.core().set_hosting(Some(1));
+    *world.shown.borrow_mut() = Some("safari:s-default".into());
+    world.follows.set(true);
+    let initial = world.panes.borrow().clone();
+    s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": true, "divider": true }));
+    *world.panes.borrow_mut() = Some((
+        "sp".into(),
+        vec![("d".into(), Rect::new(260.0, 8.0, 500.0, 933.0)), ("v".into(), Rect::new(768.0, 8.0, 736.0, 933.0))],
+    ));
+    assert_eq!(s.page_rect(1, &Frame::Ports), PageRect::Followed);
+    *world.panes.borrow_mut() = initial;
+    assert_eq!(s.page_rect(1, &Frame::Ports), PageRect::Followed);
+    let out = s.input(&json!({ "type": "sidebarResizing", "window": 1, "on": false }));
+    let seen = pump(&s, &world, out, &mut |c| match c {
+        Command::Engine { op, .. } if op == "pageRectChanged" => json!({ "placed": true }),
+        c => usual(c),
+    });
+    assert_eq!(kinds(&seen), ["engine pageRectChanged"]);
+}
+
 // The page removes Safari's 52 pt band while setLayout is still opening windows. A first
 // show can get that measurement before the engine has any shown window to notify.
 #[test]
@@ -1170,5 +1367,34 @@ fn a_split_remeasured_while_its_windows_open_uses_the_new_rects_once() {
             kinds(&seen),
             s.done()
         );
+    }
+}
+
+// (It stayed at the place it was asked for: under a sidebar shown again meanwhile, or beside bare ground.)
+#[test]
+fn a_page_area_changed_as_an_app_comes_in_is_placed_after_it() {
+    for comes in [true, false] {
+        let (s, world, lib) = session();
+        lib.put("spaces", "sp", json!({ "name": "Home", "profile": "" }));
+        let out = s.input(&json!({ "type": "call", "flow": "openApp", "args": { "bundle": "com.c", "window": 1 } }));
+        let seen = pump(&s, &world, out, &mut |c| match c {
+            Command::Engine { op, .. } if op == "open" => {
+                assert!(world.shown.borrow().is_none(), "nothing shown yet");
+                world.placement.borrow_mut().as_mut().expect("a placement").page = Rect::new(8.0, 8.0, 1496.0, 933.0);
+                s.core().page_rect_changed(1, &super::page_area::Frame::Ports);
+                if !comes {
+                    return json!({ "failed": "launch", "why": "couldn't be started" });
+                }
+                *world.shown.borrow_mut() = Some("app:com.c".into());
+                usual(c)
+            }
+            Command::Engine { op, args } if op == "pageRectChanged" => {
+                assert_eq!(args["placement"]["page"], json!([8.0, 8.0, 1496.0, 933.0]));
+                json!({ "placed": true })
+            }
+            c => usual(c),
+        });
+        let placed = kinds(&seen).iter().filter(|k| *k == "engine pageRectChanged").count();
+        assert_eq!(placed, usize::from(comes), "comes {comes}: {:?} {:?}", kinds(&seen), s.done());
     }
 }

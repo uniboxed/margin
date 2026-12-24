@@ -1,11 +1,7 @@
-// The window server's event records that keep a split's other panes active (all panes active, DECISIONS.md "Every
-// pane of a split draws active"; docs/PRIVATE-APIS.md rows 40-45). AppKit decides inside each app whether it's active
-// and which of its windows is key, from records the window server hands it. Margin sends two kinds to a pane's app with
-// SkyLight's `SLPSPostEventRecordTo`, as yabai and AltTab do: an application-activated record (an AppKit-defined
-// event, type 13, subtype 1; subtype 2 deactivated) and the make-key pair (a left mouse down and up whose byte 0x3a is
-// 0x10: the window made key, no click). The app then draws as the active app with that window key (its caret, its
-// selection, WebKit's focus) while another app stays the window server's front process, which has the keyboard and
-// the menu bar (the research of 2026-11-21, in the scratchpad's allfocus/: e2-e6).
+// The window server's event records that make a window its app's key one (PanesActive.swift; docs/PRIVATE-APIS.md rows
+// 40-45). AppKit decides inside each app which of its windows is key, from records the window server hands it. Margin
+// sends the make-key pair to the window's app with SkyLight's `SLPSPostEventRecordTo`, as yabai and AltTab do: a left
+// mouse down and up whose byte 0x3a is 0x10, the window made key, no click.
 //
 // The layout, as macOS 27.2.1 (26B131) has it: 0xf8 bytes (the length at 0x04; `lengths`), the type at 0x08, the window's number
 // at 0x3c, the AppKit-defined subtype at 0x8a, its data1 and data2 at 0x8c and 0x90. A record is 0x100 bytes, zeroed
@@ -23,27 +19,9 @@ nonisolated enum PaneRecords {
     static let lengths = [0xf8, 0x120]
     nonisolated(unsafe) static var length = 0xf8
     static var size: Int { length + 8 } // allocated, zeroed
-    // Whether a split's other panes are kept active. Not with 27.3's records yet: a press routed into a pane kept active
-    // lost its release there (a button took two clicks, the real Mac 2026-12-22). The front app changed with no window
-    // raised, its window made key, and a press handed to a window as a record work with both.
-    static var keepsPanes: Bool { length == lengths[0] }
     static let lengthAt = 0x04, typeAt = 0x08, locationAt = 0x20, flagsAt = 0x3a, windowAt = 0x3c, subtypeAt = 0x8a, data1At = 0x8c, data2At = 0x90
-    static let appKitDefined: UInt8 = 13, activated: UInt8 = 1, deactivated: UInt8 = 2
+    static let appKitDefined: UInt8 = 13, activated: UInt8 = 1
     static let mouseDown: UInt8 = 1, mouseUp: UInt8 = 2, makeKeyFlag: UInt8 = 0x10
-
-    // A mouse event's own record (`own`: what SLEventRecordPointer reads of it) made `window`'s, the point in it (from its
-    // top left) at the window-local location: everything else as it came (its type, button, click count, modifiers, time).
-    // Posted to its app, it reaches that window and nothing raises it (the window server's routing is what raises a
-    // clicked window: the real screen, 2026-11-22, a press, drags and a release to a window behind another, each at its
-    // point, the order kept). A split's cut pane, docs/PEEK-SPLIT.md §4b.
-    static func delivered(_ own: [UInt8], window: Int, local: CGPoint) -> [UInt8]? {
-        guard own.count >= length, let w = Int32(exactly: window) else { return nil }
-        var b = Array(own.prefix(size)) + [UInt8](repeating: 0, count: max(0, size - own.count))
-        withUnsafeBytes(of: w.littleEndian) { for i in 0..<4 { b[windowAt + i] = $0[i] } }
-        withUnsafeBytes(of: Double(local.x).bitPattern.littleEndian) { for i in 0..<8 { b[locationAt + i] = $0[i] } }
-        withUnsafeBytes(of: Double(local.y).bitPattern.littleEndian) { for i in 0..<8 { b[locationAt + 8 + i] = $0[i] } }
-        return b
-    }
 
     private static func blank(type: UInt8, window: Int) -> [UInt8] {
         var b = [UInt8](repeating: 0, count: size)
@@ -51,13 +29,6 @@ nonisolated enum PaneRecords {
         b[typeAt] = type
         let n = UInt32(truncatingIfNeeded: window)
         for i in 0..<4 { b[windowAt + i] = UInt8(truncatingIfNeeded: n >> (8 * UInt32(i))) }
-        return b
-    }
-
-    // Its app activated (true) or deactivated (false), as the window server says it, for `window`.
-    static func activation(window: Int, activated on: Bool) -> [UInt8] {
-        var b = blank(type: appKitDefined, window: window)
-        b[subtypeAt] = on ? activated : deactivated
         return b
     }
 

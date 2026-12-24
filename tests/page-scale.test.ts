@@ -59,7 +59,7 @@ test('page scale: nothing while Margin.app doesn\'t draw around the window; a pa
   assert.equal((said[0] as [string, Record<string, unknown>])[1].shown, false, 'with whether it\'s shown');
 });
 
-// Margin.app's relay after a drag (HostEngine relayNarrowed) asking the page how Safari lays it out: now; once whole;
+// Margin.app's relay after a drag (one that hosts in full screen) asking the page how Safari lays it out: now; once whole;
 // once whole and laid out narrower than a width; answered only after the frame that draws it; by its deadline at the
 // latest, `met: false`.
 function framed(scale = 1) {

@@ -1,5 +1,9 @@
 # Margin's next architecture (plan, awaiting approval)
 
+**Since 2026-12-23 the Mac hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`), with an engine of its
+own in Swift (`HostEngine.swift`): no reconciler, window classes, routes or budgets there.** Still holds: the core decides
+and each system carries out, for the session, the library, the links and the page; and all of it for Windows.
+
 Status: approved 2026-11-18, in progress on `refactor/host-core` (progress at the end). New features are paused until this is done.
 
 For the proposed changes to Mac window ownership and placement, see

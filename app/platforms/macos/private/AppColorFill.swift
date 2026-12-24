@@ -53,7 +53,7 @@ final class AppColorSheet {
 
     // Whether this macOS has what it takes (looked up once): never in the tests.
     static let available: Bool = {
-        guard !PrivateCalls.inTests, UserDefaults.standard.object(forKey: "MarginAppColors") as? Bool != false,
+        guard !PrivateCalls.inTests, !PublicOnly.on, UserDefaults.standard.object(forKey: "MarginAppColors") as? Bool != false,
               let backdrop = NSClassFromString("CABackdropLayer") as? CALayer.Type, let mesh = NSClassFromString("CAMeshTransform"),
               backdrop.instancesRespond(to: NSSelectorFromString("setWindowServerAware:")),
               backdrop.instancesRespond(to: NSSelectorFromString("setGroupName:")),
@@ -137,9 +137,10 @@ final class AppColorFill {
     }
 
     // `frame` in its superlayer; the window within it, y from the bottom.
-    func show(frame: CGRect, window: CGRect, sizing: Bool = false) {
+    // (`above`: a page whose window's title bar lies over it: that strip alone. `beside`: such a one's sides and what's under it.)
+    func show(frame: CGRect, window: CGRect, sizing: Bool = false, above: Bool = false, beside: Bool = false) {
         if layer.frame != frame { layer.frame = frame }
-        let next = Self.around(window, in: frame.size, sizing: sizing)
+        let next = above ? Self.above(window, in: frame.size) : beside ? Self.beside(window, in: frame.size) : Self.around(window, in: frame.size, sizing: sizing)
         guard next != shown else { return }
         shown = next
         for l in [first, second, third, lowFirst, lowSecond].map(\.layer) + [low] + reaches { l.isHidden = next == nil }
@@ -151,7 +152,7 @@ final class AppColorFill {
             let cells = next.parts.map { AppColorSheet.Cell(from: spot.offsetBy(dx: -own.minX, dy: -own.minY), to: $0.offsetBy(dx: -own.minX, dy: -own.minY)) }
             for s in sheets { s.show(frame: own, cells: cells) }
         }
-        for (reach, part) in zip(reaches, next.parts) { reach.frame = part }
+        for (i, reach) in reaches.enumerated() { reach.isHidden = i >= next.parts.count; if i < next.parts.count { reach.frame = next.parts[i] } }
     }
 
     // What's drawn round a window, `window` its bounds within `size`: the three spots read (two on the right, by the bottom
@@ -161,6 +162,24 @@ final class AppColorFill {
     // own window has left that edge a frame or two before this is told, and the page took the colour behind it by turns.
     // While it does, `sizing`, neither is.)
     struct Plan: Equatable { var spots: [CGRect]; var parts: [CGRect] }
+    // A page's top edge carried on up to its card's: three spots of its first line, by both ends and between them (a line of
+    // text or a picture that passes under one is outvoted).
+    nonisolated static func above(_ page: CGRect, in size: CGSize) -> Plan? {
+        let p = page.intersection(CGRect(origin: .zero, size: size))
+        guard p.width > 120, p.height > 40, size.height - p.maxY > 0.5 else { return nil }
+        func at(_ x: CGFloat) -> CGRect { CGRect(x: x - 0.25, y: p.maxY - 1.25, width: 0.5, height: 0.5) }
+        return Plan(spots: [at(p.maxX - 24), at(p.minX + (p.width * 0.3).rounded()), at(p.minX + 3)],
+                    parts: [CGRect(x: 0, y: p.maxY - 0.5, width: size.width, height: size.height - p.maxY + 0.5)])
+    }
+    // Its sides, where its window doesn't reach its card's (it comes late as the page area changes), and under it: in its own
+    // background, as round an app, up to its first line.
+    nonisolated static func beside(_ page: CGRect, in size: CGSize) -> Plan? {
+        guard var plan = around(page, in: size, sizing: true) else { return nil }
+        let p = page.intersection(CGRect(origin: .zero, size: size))
+        plan.parts = [CGRect(x: 0, y: 0, width: p.minX + 1, height: p.maxY), CGRect(x: p.maxX - 1, y: 0, width: size.width - p.maxX + 1, height: p.maxY),
+                      CGRect(x: 0, y: 0, width: size.width, height: p.minY + 1)].filter { $0.width > 1.25 && $0.height > 1.25 }
+        return plan.parts.isEmpty ? nil : plan
+    }
     nonisolated static func around(_ window: CGRect, in size: CGSize, sizing: Bool = false) -> Plan? {
         let corner: CGFloat = 10, spot = CGSize(width: 20, height: 6)
         let page = CGRect(origin: .zero, size: size), w = window.intersection(page)
@@ -183,7 +202,7 @@ final class AppColorFill {
 final class AppColorPatch: NSView {
     nonisolated static let grow: CGFloat = 1.5 // past a button's bounds: its softened edge
     nonisolated static let gap: CGFloat = 1 // the line past that it's read from
-    enum Side: CaseIterable { case below, above, left, right }
+    nonisolated enum Side: CaseIterable { case below, above, left, right }
 
     // What lies on one side of each button drawn across it, less and less of it further away: from above it to its foot,
     // over what comes from below; from its left and its right to its middle, over both.
@@ -196,10 +215,10 @@ final class AppColorPatch: NSView {
             layer.addSublayer(sheet.layer)
             if side != .below { layer.mask = mask }
         }
-        func show(_ buttons: [CGRect], in bounds: CGRect) {
+        func show(_ buttons: [CGRect], in bounds: CGRect, within: CGRect?) {
             layer.frame = bounds
             mask.frame = bounds
-            sheet.show(frame: bounds, cells: AppColorPatch.cells(buttons, side))
+            sheet.show(frame: bounds, cells: AppColorPatch.cells(buttons, side, within: within))
             guard side != .below else { return }
             while fades.count < buttons.count {
                 let fade = CAGradientLayer()
@@ -217,7 +236,7 @@ final class AppColorPatch: NSView {
         }
     }
     private let shape = CAShapeLayer(), fills: [Fill], reach: CALayer
-    private var shown: [CGRect] = []
+    private var shown: ([CGRect], CGRect?, CGRect?) = ([], nil, nil)
 
     static func make() -> AppColorPatch? {
         let group = "margin.buttons." + UUID().uuidString
@@ -237,20 +256,29 @@ final class AppColorPatch: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    // `buttons` in its superview's points (y from the bottom).
-    func cover(_ buttons: [CGRect]) {
+    // `buttons` in its superview's points (y from the bottom), painted out only `within` the part of it that shows the window.
+    // `moving`: they're the places of a window on the move, where it was and where it goes, and it's at one of them. From
+    // below alone then: at the other place their left side can lie outside the window and their upper one on its round
+    // corner, and what's behind the window was drawn across the title bar.
+    // `from`: the part they may be filled from (nil: that one).
+    func cover(_ buttons: [CGRect], within: CGRect? = nil, from: CGRect? = nil, moving: Bool = false) {
         guard let part = Self.part(buttons) else { isHidden = true; return }
+        for f in fills where f.side != .below && f.layer.isHidden != moving { f.layer.isHidden = moving }
         isHidden = false
         if frame != part { frame = part }
-        let local = buttons.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }
-        guard local != shown else { return }
-        shown = local
-        let path = CGMutablePath(), bounds = CGRect(origin: .zero, size: part.size)
+        let local = buttons.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }, bounds = CGRect(origin: .zero, size: part.size)
+        // (Nil: neither they nor the lines they're read from reach past it.)
+        let far = Self.grow + Self.gap
+        func cut(_ r: CGRect?) -> CGRect? { r.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }.flatMap { w in local.allSatisfy { w.contains($0.insetBy(dx: -far, dy: -far)) } ? nil : w } }
+        let clip = cut(within), read = cut(from ?? within)
+        guard local != shown.0 || clip != shown.1 || read != shown.2 else { return }
+        shown = (local, clip, read)
+        let path = CGMutablePath()
         for b in local { path.addEllipse(in: b.insetBy(dx: -Self.grow, dy: -Self.grow)) }
         shape.frame = bounds
-        shape.path = path
+        shape.path = clip.map { path.intersection(CGPath(rect: $0, transform: nil)) } ?? path
         reach.frame = bounds
-        for f in fills { f.show(local, in: bounds) }
+        for f in fills { f.show(local, in: bounds, within: read) }
     }
     // What they and the lines they're read from take.
     nonisolated static func part(_ buttons: [CGRect]) -> CGRect? {
@@ -261,17 +289,42 @@ final class AppColorPatch: NSView {
     }
     // Every button drawn from the half point line on one side of it (y from the bottom), and that line where it is.
     // (A layer reads only within what it draws: the line is drawn as it is, outside the shape.)
-    nonisolated static func cells(_ buttons: [CGRect], _ side: Side) -> [AppColorSheet.Cell] {
+    // While one app takes another's place both apps' buttons are painted out, and one's lie over the lines round the
+    // other's: such a line isn't read (the new app's red, yellow and green were smeared where the last one's had been,
+    // for up to six frames, 2026-12-22). What's under the other sides is always drawn: from the first side that's clear.
+    // `within`: past it is Margin's own ground, which a layer reads as well: no line from there.
+    nonisolated static func cells(_ buttons: [CGRect], _ side: Side, within: CGRect? = nil) -> [AppColorSheet.Cell] {
         buttons.flatMap { b -> [AppColorSheet.Cell] in
-            let to = b.insetBy(dx: -grow, dy: -grow)
-            let line: CGRect, from: CGRect
-            switch side {
-            case .above: line = CGRect(x: to.minX, y: to.maxY, width: to.width, height: gap)
-            case .below: line = CGRect(x: to.minX, y: to.minY - gap, width: to.width, height: gap)
-            case .left: line = CGRect(x: to.minX - gap, y: to.minY, width: gap, height: to.height)
-            case .right: line = CGRect(x: to.maxX, y: to.minY, width: gap, height: to.height)
+            let to = b.insetBy(dx: -grow, dy: -grow), others = buttons.filter { $0 != b }.map { $0.insetBy(dx: -grow, dy: -grow) }
+            // (Two that lie over each other so that none of its own is clear: past them both.)
+            var clump = to
+            func line(_ side: Side) -> CGRect {
+                switch side {
+                case .above: CGRect(x: to.minX, y: clump.maxY, width: to.width, height: gap)
+                case .below: CGRect(x: to.minX, y: clump.minY - gap, width: to.width, height: gap)
+                case .left: CGRect(x: to.minX - gap, y: to.minY, width: gap, height: to.height)
+                case .right: CGRect(x: to.maxX, y: to.minY, width: gap, height: to.height)
+                }
             }
-            switch side {
+            func clear(_ side: Side) -> Bool {
+                let line = line(side)
+                return !others.contains { $0.intersects(line) } && within.map { w in
+                    // (Above and below it's as wide as the button: enough that some of it shows.)
+                    switch side {
+                    case .above, .below: line.minY >= w.minY && line.maxY <= w.maxY
+                    case .left, .right: line.minX >= w.minX && line.maxX <= w.maxX
+                    }
+                } != false
+            }
+            let read: Side
+            if side == .below {
+                if let own = [Side.below, .above, .left, .right].first(where: clear) { read = own } else {
+                    clump = others.filter { $0.intersects(to) }.reduce(to) { $0.union($1) }
+                    read = [.below, .above].first(where: clear) ?? .below
+                }
+            } else if clear(side) { read = side } else { return [] }
+            let line = line(read), from: CGRect
+            switch read {
             case .above, .below: from = line.insetBy(dx: 0, dy: gap / 4)
             case .left, .right: from = line.insetBy(dx: gap / 4, dy: 0)
             }

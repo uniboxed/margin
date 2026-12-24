@@ -69,6 +69,29 @@ fn a_safari_the_person_opened_asked_once_before_its_first_show_not_now_hosts_it_
 }
 
 #[test]
+fn not_now_and_the_engine_leaves_that_safari_alone_open_in_margin_asks_anew() {
+    let (s, world, lib) = session();
+    world.profiles.borrow_mut().push("s-default".into());
+    world.names.borrow_mut().insert("com.apple.Safari".into(), "Safari".into());
+    world.safari_run.set(Some(PERSONS));
+    web(&lib, "w1");
+    let mut left = |c: &Command| match c {
+        Command::Engine { op, .. } if op == "open" => {
+            json!({ "failed": "outside", "why": "Safari is open outside Margin" })
+        }
+        c => usual(c),
+    };
+    pump(&s, &world, pick(&s, "w1"), &mut left);
+    pump(&s, &world, answer(&s, "later"), &mut left);
+    assert_eq!(asks(&world).len(), 1);
+    assert!(s.core().outside.borrow().contains_key(&1), "its card, with Open in Margin");
+    acts(&world);
+    let take = s.input(&json!({ "type": "ui", "kind": "outside.take", "payload": { "windowId": 1 } }));
+    pump(&s, &world, take, &mut left);
+    assert_eq!(asks(&world).len(), 1, "asked again, not the same card back");
+}
+
+#[test]
 fn restart_safari_it_is_started_again_with_margins_arguments_then_hosted() {
     let (s, world, lib) = session();
     world.profiles.borrow_mut().push("s-default".into());

@@ -75,8 +75,12 @@ for (const [name, engine] of ENGINES) {
         await frames(page);
         const moving = await read();
         assert.ok(moving.panes[0].width > initial.panes[0].width + 40);
-        assert.ok(moving.bars.every((bar, i) => near(bar.width, initial.bars[i].width) && near(bar.left, initial.bars[i].left)),
-          'all bars remain at the confirmed native edges while waiting');
+        // (The larger pane's bar as wide as its window still is, the smaller one's as its pane is now: its window's covered.)
+        for (const [i, bar] of moving.bars.entries()) {
+          const was = initial.bars[i], pane = moving.panes[initial.panes.findIndex((p) => near(p.left, was.left))];
+          assert.ok(near(bar.left, Math.max(was.left, pane.left)) && near(bar.right, Math.min(was.right, pane.right)),
+            'each bar over what is shown of its window, never past its pane ' + JSON.stringify({ bar, was, pane }));
+        }
         await page.mouse.move(grip.x, grip.y);
         await frames(page);
         await page.mouse.up();

@@ -109,7 +109,7 @@ impl super::Core {
                     };
                     self.restart_ask.set(Some((run.pid, Asked::Pending)));
                     self.note(format!(
-                        "Safari was opened outside Margin (pid {}): its own menu bar shows in Margin's Space; asked whether to restart it",
+                        "Safari was opened outside Margin (pid {}): its windows aren't Margin's; asked whether to restart it",
                         run.pid
                     ));
                     self.ports.push(at, &serde_json::json!({ "type": "hostNote", "kind": NOTICE }).to_string());

@@ -79,7 +79,8 @@ func hostedScenario() async {
   // Every warning said meanwhile (the page's own come as "Margin's window N: …"), passed on as before.
   var warned: [String] = []
   let echo = Diagnostics.echo
-  Diagnostics.echo = { line in if line.hasPrefix("warning: ") { warned.append(line) }; echo?(line) }
+  // (Nothing orders Margin's base in a run off every display, so it's never seen to settle in its place: said, and right.)
+  Diagnostics.echo = { line in if line.hasPrefix("warning: "), !line.contains(": not settled: ") { warned.append(line) }; echo?(line) }
   defer { Diagnostics.echo = echo }
   // (Windowed Margin is kept for later: this run checks its window both ways, so not always full screen.)
   let windows = MarginWindows(pages: pages, source: source, options: .init(harness: true, alwaysFullScreen: false))
@@ -454,27 +455,6 @@ func hostedScenario() async {
   }
   second.window.performClose(nil)
   check("closed: one window left", await until(3, { windows.controllers.count == 1 }), "\(windows.controllers.count)")
-
-  // ---- its page lent to the screen's cover (MarginWindowController `lendPage`): the same web view moved, never loaded
-  // again, at the same place on the screen; back in its panel, on top, at its size, as the cover goes ----
-  do {
-    let loads = await js(c.webView, "return performance.getEntriesByType('navigation').length") as? Int
-    let marker = "lent-\(Int.random(in: 1000...9999))"
-    _ = await js(c.webView, "window.__lentMarker = '\(marker)'; return true")
-    let coverFrame = CGRect(x: c.panel.frame.minX, y: c.panel.frame.minY, width: c.panel.frame.width, height: c.panel.frame.height + 34)
-    let host = NSView(frame: CGRect(origin: .zero, size: coverFrame.size))
-    let lent = c.lendPage(to: host, frame: coverFrame)
-    check("lent: its web view on the cover, at the panel's place, its size kept", lent && c.pageLent && c.webView.superview === host
-          && c.webView.frame == CGRect(origin: .zero, size: c.panel.frame.size), "\(c.webView.frame)")
-    check("lent: once only", !c.lendPage(to: host, frame: coverFrame))
-    c.pageBack("a test")
-    let back = c.panel.contentView
-    check("back: in its panel, on top, at its size", !c.pageLent && c.webView.superview === back && back?.subviews.last === c.webView
-          && c.webView.frame == back?.bounds, "\(c.webView.frame)")
-    let same = await js(c.webView, "return window.__lentMarker") as? String
-    let after = await js(c.webView, "return performance.getEntriesByType('navigation').length") as? Int
-    check("back: the same page, never loaded again", same == marker && after == loads, "\(String(describing: same)) \(String(describing: after))")
-  }
 
   // ---- hidden a while: its page out of its window, its drawing let go; back as soon as it's visible, or a field of
   // Margin's wants the keys (MarginWindowController `pageOut`, DECISIONS.md "Hidden Margin windows let go of their drawing") ----

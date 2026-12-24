@@ -546,7 +546,6 @@ struct StepCard: View {
             Instructions(lines: [
                 "Hide Safari's sidebar: View › Hide Sidebar (⇧⌘L).",
                 "Use the compact tab bar: Safari Settings › Tabs › Tab layout: Compact.",
-                "In Safari's View menu, leave “Always Show Toolbar in Full Screen” off: Margin shows Safari's windows in full screen inside its own window.",
             ])
             Toggle("Done", isOn: Binding(get: { model.manual.contains(step.rawValue) }, set: { _ in model.toggleManual(step) }))
                 .toggleStyle(.checkbox)

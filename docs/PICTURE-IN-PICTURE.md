@@ -52,8 +52,8 @@ Two ways were weighed (the brief's candidate first):
   preview card): no frame copying, protected video works. **Ruled out:** a Safari window is never narrower than 574 pt
   nor shorter than 220 (Margin's `minimums.json`, Safari 27.2), and Arc's is 442×249 by default, down to about 200
   wide. A window wider than its box would show over the page area beside it (Margin's window shows hosted windows
-  through holes; the page area is one), and every frame of a drag or a pinch would be a full-screen tile moved and
-  Safari laid out again.
+  through holes; the page area is one), and every frame of a drag or a pinch would be a Safari window moved and
+  laid out again.
 - **The video's frames drawn in Margin's window** (chosen). The page's own `VideoFrame` → a canvas at the size shown
   → its hardware H.264 encoder (WebCodecs) → the copy's link → margin-core → Margin's window's page → its hardware
   decoder → a canvas in `<m-pip>`. Any size, any place, moved and resized by Margin's own page at the display's rate,
@@ -115,8 +115,8 @@ height }`, `pip.keyframe`, `pip.back`, `pip.close` and `pip.open`.
   **A video that ends** stays, at its last frame, paused: Play starts it again.
 - **A space switch** leaves it where it is (it's the window's, not the space's); the item leaving the screen by the
   switch is what starts one.
-- **Its panel**: a floating panel of its own over every app, in every Space and over other apps' full-screen windows
-  (a three-finger swipe to another desktop or app takes it along), never activating Margin, never taking the keys
+- **Its panel**: a floating panel of its own over every app, on every Desktop (Margin's own and the person's) and over other
+  apps' full-screen windows (a three-finger swipe to another desktop or app takes it along), never activating Margin, never taking the keys
   (decisions/2026-12-05-picture-in-picture-panel.md).
 - **Its place**: the first one opens in the bottom right corner of the visible frame (below the menu bar, clear of the
   Dock) of the display Margin's window is on, 10 pt in (Arc's), 30% of the display's width (320–640), the video's

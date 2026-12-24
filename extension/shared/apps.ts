@@ -1,4 +1,4 @@
-// Installed apps (Margin.app with `MarginHosted` on: docs/MARGIN-APP.md, phase 4): the Mac's apps Margin can
+// Installed apps (Margin.app's: docs/MARGIN-APP.md, phase 4): the Mac's apps Margin can
 // host in its page area, as the app read them (app/platforms/macos/shell/AppCatalog.swift) and gives every
 // overlay (`apps` in its hello, then `{ type: 'apps', apps }`: docs/PROTOCOL.md "Installed apps"). The palette
 // finds them (shared/search.ts), and picking one asks the app to open it (`app.open`). This file checks what

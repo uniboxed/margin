@@ -760,12 +760,25 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // The system's light or dark, as Margin.app says it (`systemAppearance`): none until it's said.
   let systemDark: boolean | null = null;
 
+  // This window's own open row in front, as last told.
+  let inFront: number | null = null;
   const rebuild = () => {
     const next = raw ? fromStorage(raw) : null;
     let built = next?.spaces?.length ? next : null;
     if (built && apps) built = { ...built, apps };
     if (built && search) built = { ...built, search } as typeof built;
     if (built && history) built = { ...built, history } as typeof built;
+    // (Another Margin window has the item shown: the open rows are told as that one's, none of them in front here. This
+    // window's own stays in front, with its split: turned back to, none of it has to be drawn again. Not over its launcher
+    // or the Archive: with nothing shown in any window the rows are told as the first one's, and none is in front here.
+    // Settings is a page of Margin's own, nothing hosted either: its own row alone.)
+    if (built?.tabs && appWindow && windowId != null) {
+      const open = Object.values(built.tabs) as { id: number, windowId: number, active?: boolean }[];
+      if (open.some((t) => t.windowId === windowId)) inFront = open.find((t) => t.windowId === windowId && t.active)?.id ?? null;
+      else if (inFront != null && built.tabs[inFront] && (pageHosted || pageState !== 'empty' || marginPage && /^margin:/i.test(built.tabs[inFront].url ?? ''))) {
+        built = { ...built, tabs: Object.fromEntries(open.map((t) => [t.id, { ...t, windowId, active: t.id === inFront }])) } as typeof built;
+      }
+    }
     if (built && loading.size && built.tabs) {
       const tabs = { ...built.tabs };
       for (const id of loading) if (tabs[id]) tabs[id] = { ...tabs[id], loading: true };
@@ -776,7 +789,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   const emit = (only?: 'palette') => { if (state && !destroyed) for (const cb of [...listeners]) cb(state, only); };
   // Margin.app's pushes that change what the page area shows carry a number (`seq`, margin-core page/drawn.rs): once
   // the frame with the highest one taken is on its way (the frame after the one it was drawn in: two animation frames),
-  // it's said back (`drawn`), and a switch's freeze of the screen ends (HostEngine `untilDrawn`). Once a frame at most,
+  // it's said back (`drawn`), and the windows for its new holes come up (HostEngine `drawn`). Once a frame at most,
   // the highest number then; nothing without such a push. A number taken after the first frame waits for the next round.
   let seqTaken = 0;
   let seqSaid = 0;
@@ -981,7 +994,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     get hostChrome() { return withStrip(); },
     // One of those covers acted on (its item; "press" a dialog's button by its title, "focusField", "findPrevious",
     // "findNext", "findDone", "focusFind"): Safari's own control under it, through Margin.app.
-    // (Its backdrop over a sheet drawn: Margin.app's print or save key may release the screen, HostEngine `sheetKey`.)
+    // (Its backdrop over a sheet drawn: until 2026-12-23 Margin.app's print or save key waited for it.)
     chromeDrawn(item: string) {
       if (!appWindow || !(hostChrome[item]?.backdrop || hostChrome[item]?.sheet || backdropGone.delete(item))) return;
       void send('chromeDrawn', { item });

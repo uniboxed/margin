@@ -1,4 +1,4 @@
-//! Where a hosted window goes (Host.swift `HostPlacement`, `HostLayout`; SlotEdges.swift): the page area of Margin's
+//! Where a hosted window goes (Host.swift `HostPlacement`): the page area of Margin's
 //! window, the display's full-screen area it sits in, and the shapes a hosted window takes there: a full-screen
 //! Space's edge reservation, a tile's rect in Margin's Space, a window held at its own minimum size. Top-left
 //! coordinates in points, as the window server's bounds. Pure: the same placement always gives the same answer,
@@ -46,7 +46,7 @@ fn whole(r: &Rect) -> String {
     format!("{},{} {}×{}", r.x as i64, r.y as i64, r.width as i64, r.height as i64)
 }
 
-/// The edges a full-screen Space reserves (SlotEdges.swift): left, right, top, bottom, in points.
+/// The edges a full-screen Space reserves (the Mac's hosting until 2026-12-23): left, right, top, bottom, in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Edges {
     pub left: f64,

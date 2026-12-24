@@ -36,6 +36,12 @@ final class QuitBeat {
         return beat
     }
 
+    // Whether some Margin's quit is under way: its last beat not older than the installer lets it be (MARGIN_QUIT_FRESH).
+    nonisolated static func isFresh(url: URL = defaultURL, now: Date = Date(), within: TimeInterval = 2) -> Bool {
+        guard let at = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date else { return false }
+        return now.timeIntervalSince(at) <= within
+    }
+
     func beat() {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? Data("\(ProcessInfo.processInfo.processIdentifier) \(Date().timeIntervalSince1970)\n".utf8).write(to: url, options: .atomic)

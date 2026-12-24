@@ -432,7 +432,7 @@ const SETUP = {
   chosen: 'chrome',
   browsers: [
     { id: 'safari', name: 'Safari', short: 'Safari', installed: true },
-    { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, running: true, outside: true, linked: false, extension: 'off', profiles: 0, hostFile: 'missing', toolbar: 'shown' },
+    { id: 'chrome', name: 'Google Chrome', short: 'Chrome', installed: true, running: true, outside: true, linked: false, extension: 'off', profiles: 0, hostFile: 'missing' },
     { id: 'edge', name: 'Microsoft Edge', short: 'Edge', installed: false },
   ],
 };
@@ -451,7 +451,6 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
     'browserNeed:chrome:installed',
     'browserNeed:chrome:hostFile', 'browserFix:chrome:register',
     'browserNeed:chrome:extension', 'browserFix:chrome:extensions',
-    'browserNeed:chrome:toolbar',
     'browserNeed:chrome:outside', 'browserFix:chrome:quit',
     'browserNeed:chrome:linked',
   ], 'Safari needs nothing more than being there; Edge isn\'t installed and isn\'t chosen');
@@ -460,13 +459,12 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.deepEqual(f.webBrowser.options.map((o) => [o.id, o.label, o.selected]), [['safari', 'Safari', false], ['chrome', 'Google Chrome', true], ['edge', 'Microsoft Edge (not installed)', false]]);
   assert.match(f['browserNeed:chrome:installed'].label, /^✓ Google Chrome is installed\.$/);
   assert.match(f['browserNeed:chrome:extension'].label, /^✗ Margin is added to Chrome but turned off/);
-  assert.match(f['browserNeed:chrome:toolbar'].label, /Always Show Toolbar in Full Screen/);
   assert.match(f['browserNeed:chrome:outside'].label, /^✗ Chrome is open outside Margin\./);
   assert.match(f['browserNeed:chrome:linked'].label, /isn’t linked/);
   assert.equal(f['browserFix:chrome:quit'].label, 'Quit Chrome');
   assert.equal(f['browserFix:chrome:register'].label, 'Register Margin.app with Chrome');
   // Everything met: no buttons, every row a check.
-  const ready = { chosen: 'chrome', browsers: [{ ...SETUP.browsers[1], outside: false, linked: true, extension: 'on', profiles: 1, hostFile: 'ok', toolbar: 'hidden' }] };
+  const ready = { chosen: 'chrome', browsers: [{ ...SETUP.browsers[1], outside: false, linked: true, extension: 'on', profiles: 1, hostFile: 'ok' }] };
   const done = fieldsIn(settingsFields({ browserSetup: ready }, mac), 'browser');
   assert.ok(done.every((x) => !x.isButton), done.map((x) => x.id).join());
   assert.ok(done.filter((x) => x.id.startsWith('browserNeed:')).every((x) => x.label.startsWith('✓ ')));
@@ -474,7 +472,7 @@ test('Settings › Browser: offered in Margin.app\'s window on the Mac only, its
   assert.deepEqual(browserFixOf('browserFix:chrome:extensions'), { browser: 'chrome', action: 'extensions' });
   for (const bad of ['browserFix:chrome:rm', 'browserFix::quit', 'browserFix:Chrome:quit', 'wakeAll']) assert.equal(browserFixOf(bad), null, bad);
   // A table: each need says whether it applies, from what the browser said.
-  assert.deepEqual(BROWSER_NEEDS.map((n) => n.id), ['installed', 'hostFile', 'extension', 'toolbar', 'outside', 'linked']);
+  assert.deepEqual(BROWSER_NEEDS.map((n) => n.id), ['installed', 'hostFile', 'extension', 'outside', 'linked']);
 });
 
 test('Settings › Browser: only an installed browser is chosen; what Margin.app says is checked, never trusted as it came', () => {
@@ -487,7 +485,7 @@ test('Settings › Browser: only an installed browser is chosen; what Margin.app
   assert.equal(categoryOf('webBrowser'), 'browser');
   // Its facts: only the kinds they should have; ids Margin's own, each once.
   const list = browserList({ browsers: [
-    { id: 'chrome', name: 'Google Chrome', installed: true, extension: 'maybe', hostFile: 'ok', toolbar: 1, outside: 'yes', profiles: -1 },
+    { id: 'chrome', name: 'Google Chrome', installed: true, extension: 'maybe', hostFile: 'ok', outside: 'yes', profiles: -1 },
     { id: 'chrome', name: 'again', installed: true },
     { id: '<b>', name: 'x', installed: true },
     null, 'edge',

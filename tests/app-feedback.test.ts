@@ -557,7 +557,9 @@ test('the overlay\'s own notice: a theme it couldn\'t draw; the copy can\'t push
 
 test('Margin.app\'s own question: restart a Safari the person opened; its buttons the app\'s, and an unanswered one says Not now (its time out, closed, another in its place)', () => {
   assert.deepEqual(words.NOTICES['safari-restart'].actions.map((a) => [a.id, a.label]), [['restart', 'Restart Safari'], ['later', 'Not now']]);
-  assert.match(words.NOTICES['safari-restart'].text, /Safari’s own windows close/, 'says what\'s lost, never that they reopen');
+  // (Since 2026-12-23 there's no showing pages in a Safari the person opened: why it has to go is said first.)
+  assert.match(words.NOTICES['safari-restart'].text, /^Safari is already open outside Margin\. To show web pages here, Margin has to restart it\./, 'says why it asks');
+  assert.match(words.NOTICES['safari-restart'].text, /Safari’s own windows close: .*typed text and downloads are lost/, 'says what\'s lost, never that they reopen');
   assert.match(words.NOTICES['safari-restart'].text, /Your tabs in Margin stay/);
   assert.doesNotMatch(words.NOTICES['safari-restart'].text, /reopen/);
   assert.equal(words.NOTICES['safari-restart'].expires, 'later');

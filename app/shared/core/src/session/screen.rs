@@ -54,6 +54,7 @@ use std::task::Poll;
 use serde_json::json;
 
 use super::hosting::HostTarget;
+use super::loading::web_icon;
 use super::target::Target;
 use super::{Core, SAFARI_BUNDLE};
 use crate::hosted_browser::Role;
@@ -144,6 +145,8 @@ pub(crate) struct Holds {
     covered: BTreeSet<i64>,
     /// The Margin windows whose split's panes are covered by their own loaders (`PickHold::Panes`).
     panes: BTreeSet<i64>,
+    /// The Margin windows told they host from the pick on, before anything is (`screen_at_pick`).
+    told: BTreeSet<i64>,
 }
 
 impl Core {
@@ -178,13 +181,16 @@ impl Core {
     }
 
     /// A Chrome or Edge item's own window's host (`<browser>:<profile>@<item>`), where its browser is hosted with a window
-    /// per item (`Options::item_windows`): how it's laid out beside others. None: not one, or not hosted so.
+    /// per item (`Options::item_windows`): how it's laid out beside others. Its profile not known until its browser is
+    /// linked (`Options::any_browser_profile`): one with none, which nothing is hosted by: a window to open, its loader
+    /// at once. None: not one, or not hosted so.
     pub(crate) fn own_window_host(&self, item: &str) -> Option<String> {
         let Some(Target::Web { browser, profile }) = self.target_of(item) else { return None };
         let own = browser != "safari"
             && self.hosts_browser(&browser)
             && self.options.borrow().item_windows.contains(&browser);
-        let p = profile.filter(|p| own && !p.is_empty())?;
+        let any = self.options.borrow().any_browser_profile;
+        let p = self.browser_profile_now(item, &browser, profile).or(any.then(String::new)).filter(|_| own)?;
         Some(HostTarget::BrowserItem(browser, p, item.to_string()).id())
     }
 
@@ -285,9 +291,9 @@ impl Core {
     }
 
     /// The split laid out in `w` (`l`) has the panes `s` has: those that can be hosted (an app, a Safari page), its
-    /// panes kept unopened counted as laid out, a preview card over it not one of them.
+    /// panes kept unopened counted as laid out where their boxes say so, a preview card over it not one of them.
     fn same_panes(&self, w: i64, l: &super::Layout, s: &super::Split) -> bool {
-        let unopened = self.unopened_in(w, &s.id);
+        let unopened = if self.ports.draws_unopened() { self.unopened_in(w, &s.id) } else { Vec::new() };
         let laid: BTreeSet<&str> = std::iter::once(l.main.as_str())
             .chain(l.extras.iter().filter(|e| e.role != "card").map(|e| e.item.as_str()))
             .chain(unopened.iter().map(String::as_str))
@@ -334,6 +340,10 @@ impl Core {
                 self.ports.app_name(&bundle).or((!name.is_empty()).then_some(name)).unwrap_or(bundle.clone()),
                 Some(bundle),
             ),
+            Some(Target::Web { browser, .. }) => (
+                self.title_of(item).unwrap_or_else(|| super::hosting::browser_name(&browser).into()),
+                Some(web_icon(&browser).into()),
+            ),
             _ => (self.title_of(item).unwrap_or_else(|| "Safari".into()), Some(SAFARI_BUNDLE.into())),
         }
     }
@@ -342,7 +352,29 @@ impl Core {
     /// nothing (`pick_hold`). True: a hold was taken, let go by `after_pick`.
     pub(crate) fn screen_at_pick(&self, w: i64, item: &str, edit: bool) -> bool {
         let facts = self.pick_facts(w, item, edit);
-        let done = self.screen_as(w, item, pick_hold(&facts));
+        let mut hold = pick_hold(&facts);
+        // (Nothing hosted there, an engine that never freezes the screen: Margin's own page goes with the pick, so the
+        // page area is covered at once, in the page's colour when its window is there already, else by its loader: the
+        // bare frame was seen for 40 to 100 ms before either, on the real Mac, 2026-12-23.)
+        if hold == PickHold::None
+            && self.options.borrow().ready_ahead
+            && !facts.hosting
+            && !facts.same
+            && self.pick_hosts(w, item, self.split_of_item(item).as_ref()).is_some()
+        {
+            hold = if facts.all_hosted { PickHold::Quiet } else { PickHold::Cover };
+        }
+        let done = self.screen_as(w, item, hold);
+        // (A page draws a loader only while it hosts: told so now, as a prepared item's show does; taken back by
+        // `after_pick` if nothing came.)
+        if !facts.hosting
+            && self.options.borrow().ready_ahead
+            && matches!(done, Some(PickHold::Quiet | PickHold::Cover | PickHold::Panes))
+            && self.hosting() != Some(w)
+        {
+            self.holds.borrow_mut().told.insert(w);
+            self.ports.window_set_hosting(w, true);
+        }
         match done {
             Some(PickHold::Cover) => {
                 self.note(format!("{item}: picked in Margin's window {w}: a window to open first: its loader at once"))
@@ -351,7 +383,7 @@ impl Core {
                 "{item}: picked in Margin's window {w}: its split drawn at once, each pane its own loader until its window is in"
             )),
             Some(PickHold::Quiet) => self.note(format!(
-                "{item}: picked in Margin's window {w}: its split's windows all open: each pane in its page's colour until every one is in"
+                "{item}: picked in Margin's window {w}: its windows all open: the page's own colour until every one is in"
             )),
             _ => {}
         }
@@ -425,7 +457,14 @@ impl Core {
         match decision {
             PickHold::None => None,
             PickHold::Hold => {
-                let token = self.ports.hold_screen(w)?;
+                let Some(token) = self.ports.hold_screen(w) else {
+                    // (No hold to take (an engine that never freezes the screen) and nothing hosted there: the page
+                    // before is gone with the pick, so its split's panes in their pages' colours until they're in, never
+                    // the bare frame between: 100 ms of it on the real Mac, 2026-12-23.)
+                    let bare = !(self.hosting() == Some(w) && self.ports.engine_shows());
+                    let quiet = bare && self.options.borrow().ready_ahead;
+                    return if quiet { self.screen_as(w, item, PickHold::Quiet) } else { None };
+                };
                 let now = self.ports.now();
                 let mut h = self.holds.borrow_mut();
                 h.held.push((w, item.to_string(), token));
@@ -442,7 +481,7 @@ impl Core {
                 // page's own, its last said); the loader's words only past `QUIET_FOR`. Kept until the pick's show is
                 // over (`after_pick`): its panes' holes open together, never one window and then the rest.)
                 let (label, app) = self.pick_label(item);
-                let panes = self.split_of_item(item).map(|s| s.panes).unwrap_or_default();
+                let panes = self.split_of_item(item).map_or_else(|| vec![item.to_string()], |s| s.panes);
                 self.cover(w, &label, app.as_deref(), &panes);
                 Some(PickHold::Quiet)
             }
@@ -527,6 +566,12 @@ impl Core {
         }
         if !self.superseded(w, item) {
             self.uncover_panes(w);
+            if self.holds.borrow_mut().told.remove(&w)
+                && self.hosting() != Some(w)
+                && self.ports.window(Some(w)).is_some()
+            {
+                self.ports.window_set_hosting(w, false);
+            }
         }
     }
 
@@ -578,7 +623,8 @@ impl Core {
             if quiet.is_empty() { " by its loader" } else { " by its pages' colours (quiet)" }
         ));
         // (Its loader quiet: the wait is only its copy bringing an open tab in front, quiet_loader.rs.)
-        self.cover(w, label, Some(SAFARI_BUNDLE), quiet);
+        let app = quiet.first().map_or(SAFARI_BUNDLE, |item| self.web_icon_of(item));
+        self.cover(w, label, Some(app), quiet);
         for t in self.take_holds(|hw, _| hw == w) {
             self.engine("releaseScreen", json!({ "token": t })).await;
         }

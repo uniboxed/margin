@@ -1,5 +1,9 @@
 # Chrome, Edge and Windows on the hosted design (plan, 2026-11-22)
 
+**On the Mac since 2026-12-23** (`docs/WINDOWED-HOSTING.md`, `decisions/2026-12-23-mac-chromium-popups.md`): apps and pages are
+ordinary windows on a Desktop of Margin's own, and a page of Chrome's or Edge's is a popup window, as on Windows. §3.3's full
+screen, tiles and "Margin full screen" are history there. The rest holds, Part B (Windows) in full.
+
 Asked by Tirth on 2026-11-22: Chrome and Edge hosted exactly as Safari is on the Mac, on the Mac and on Windows, and the
 Windows shell on the hosted design, "properly, without mistakes", with no rise in CPU or memory and no loss of speed.
 The Mac's hosted design is docs/MARGIN-APP.md, its core docs/HOSTING-CORE.md and docs/ARCHITECTURE-PLAN.md (the core

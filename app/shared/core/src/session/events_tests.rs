@@ -302,8 +302,7 @@ fn a_hosting_window_that_loses_its_page_area_parks_and_hosts_its_item_again_once
     assert!(pump(&s, &world, again, &mut usual).is_empty());
 }
 
-/// A shown host taken apart from Margin's Space by macOS (the Mac's HostEngine `dissolvedTo`, a divider's drag, the real
-/// Mac 2026-12-20): the item its hosting window shows, shown again at once, so its windows are taken back in. Nothing
+/// A shown host taken apart from Margin's Space by macOS (a divider's drag, the real Mac 2026-12-20): the item its hosting window shows, shown again at once, so its windows are taken back in. Nothing
 /// for a host of no open item, or with nothing shown.
 #[test]
 fn a_host_taken_apart_from_margins_space_has_its_item_shown_again() {

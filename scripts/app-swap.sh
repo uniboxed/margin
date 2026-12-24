@@ -37,6 +37,8 @@
 margin_running() {
   exe="$1/Contents/MacOS/Margin"
   for pid in $(pgrep -x Margin 2>/dev/null); do
+    # (Margin's own small second process, which gives the Dock back after it: it ends by itself, DesktopLook.swift DockKeeper.)
+    case "$(ps -o args= -p "$pid" 2>/dev/null)" in *--gives-the-dock-back*) continue ;; esac
     [ "$(ps -o comm= -p "$pid" 2>/dev/null)" = "$exe" ] && echo "$pid"
   done
   return 0

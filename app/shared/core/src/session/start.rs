@@ -70,14 +70,12 @@ pub struct StartScreen {
     pub later: Option<(i64, String, f64)>,
 }
 
-/// Safari's bundle id (ExtensionLink.swift `safariIdentifier`).
-pub const SAFARI: &str = "com.apple.Safari";
-
-/// The app whose icon the loader shows for an item: an app's own, Safari for a web item, none for Margin's own page.
+/// The app whose icon the loader shows for an item: an app's own, a web item's browser's, none for Margin's own
+/// page.
 pub fn loader_app(target: &Target) -> Option<&str> {
     match target {
         Target::App { bundle, .. } => Some(bundle),
-        Target::Web { .. } => Some(SAFARI),
+        Target::Web { browser, .. } => Some(super::loading::web_icon(browser)),
         Target::Margin { .. } => None,
     }
 }
@@ -329,7 +327,8 @@ impl Core {
         // Only what the first item shown needs is waited for (docs/LINK-RESILIENCE.md §2 rule 1): a web item, the
         // preparation of its profile (`prepare_browser`); an app, Margin's own page or no item (the launcher): nothing,
         // the window shows it at once while the browser's preparation runs out of sight.
-        let needs_browser = matches!(&last, Some((_, Target::Web { .. }, _)));
+        // (A Chrome or Edge page: its browser is started by its own show, nothing of Safari's waited for.)
+        let needs_browser = matches!(&last, Some((_, Target::Web { browser, .. }, _)) if browser == "safari");
         let gate =
             needs_browser && self.options.borrow().prepares_browser && self.start(|st| st.startup != Startup::Done);
         if !gate && let Some((item, _, _)) = &last {
@@ -684,7 +683,9 @@ impl Core {
         if matches!(&last, Some((_, Target::Web { .. }, _))) {
             return skip("its item shown again is a web item: Safari started by its show".into());
         }
-        let settled = || self.read(|s| s.resuming.is_none()) && self.hosting().is_none();
+        // (An app shown on the Desktop is never in the way of Safari's start, hidden and with no Dock icon.)
+        let ahead = self.options.borrow().ready_ahead;
+        let settled = || self.read(|s| s.resuming.is_none()) && (ahead || self.hosting().is_none());
         if !self.wait(wait, settled).await {
             return skip(format!("its item shown again still opening after {} s", whole(wait)));
         }
@@ -784,7 +785,9 @@ mod tests {
             loader_app(&Target::App { bundle: "com.apple.Notes".into(), name: "Notes".into() }),
             Some("com.apple.Notes")
         );
-        assert_eq!(loader_app(&Target::Web { browser: "chrome".into(), profile: Some("p".into()) }), Some(SAFARI));
+        let web = |browser: &str| Target::Web { browser: browser.into(), profile: Some("p".into()) };
+        assert_eq!(loader_app(&web("chrome")), Some("com.google.Chrome"));
+        assert_eq!(loader_app(&web("firefox")), Some("com.apple.Safari"), "one Margin doesn't host");
         assert_eq!(loader_app(&Target::Margin { page: "settings".into() }), None);
     }
 

@@ -1,0 +1,910 @@
+// What a person sees of the apps and pages Margin shows (HostEngine.swift) once there's more to it than one app after the
+// other, part of tests.swift's run, on the kit of windowed-engine-tests.swift: splits, the keys going between their parts, a
+// preview's card, the page area dragged, what comes in front of it all and goes again, Margin hidden or another Desktop
+// shown, what's attached to a window shown, Stage Manager. What was seen on the way counts as much as how it ends: `parts`.
+import AppKit
+import Foundation
+import MarginCore
+
+func engineViewsTests() {
+    sideBySideTests()
+    paneTests()
+    cardTests()
+    dragTests()
+    frontTests()
+    awayTests()
+    attachedTests()
+    stageTests()
+    foundHere()
+}
+
+// ---- what these add to the kit ----
+
+private extension HostRig {
+    func shows(_ label: String, all n: [String]) {
+        switch n.count {
+        case 1: shows(label, n[0])
+        case 2: shows(label, n[0], n[1])
+        case 3: shows(label, n[0], n[1], n[2])
+        default: shows(label, n[0], n[1], n[2], n[3])
+        }
+    }
+    // Whose window is seen in the middle of each of these places while `body` runs, at each change of it ("Margin": the page's
+    // bare ground there). Not while the screen is held still: what's under that nobody sees.
+    func parts(_ places: [CGRect], _ body: () -> Void) -> [[String]] {
+        var seen: [[String]] = []
+        func look() {
+            guard !world.frozen else { return }
+            let order = world.order().filter { $0 != FakeHostWorld.marginPanel }
+            let now = places.map { p in order.first { world.bounds(window: $0)?.contains(CGPoint(x: p.midX, y: p.midY)) == true }.map(name(ofWindow:)) ?? "nothing" }
+            if now != seen.last { seen.append(now) }
+        }
+        let before = world.onClock
+        world.onClock = { before?(); look() }
+        look()
+        body()
+        look()
+        world.onClock = before
+        return seen
+    }
+    // Time goes by with nobody looking (`pass`: at every frame of it).
+    func later(_ seconds: Double) { let world = world; run { await world.sleep(seconds) } }
+    // Several opened one after the other, the last one shown, and a second later.
+    func has(_ names: [String]) { for n in names { open(n) }; later(1) }
+    func frames(_ calls: [String], of name: String) -> Int { calls.filter { $0.hasPrefix("frame \(window(name)) ") }.count }
+}
+
+// The screen held still: how long, each time.
+private final class Holds {
+    private(set) var each: [Double] = []
+    private(set) var since: Double?
+    init(_ w: FakeHostWorld) {
+        w.onFreeze = { [weak self, unowned w] in self?.since = w.clock }
+        w.onReveal = { [weak self, unowned w] in if let self, let s = since { each.append(w.clock - s); since = nil } }
+    }
+    func once(under most: Double) -> Bool { each.count == 1 && since == nil && each[0] < most }
+}
+
+private func publicly(_ on: Bool) -> String { on ? ", public calls only" : "" }
+
+// The screen held still from a pick that changes how the page is laid out (margin-core session/screen.rs asks for it before the
+// row is drawn): the split's line lay over the page before, and that page's tab changed under it, for 130 ms (2026-12-23).
+private func heldFromThePick() {
+    func rig(stageManager: Bool = false) -> HostRig { let r = HostRig(stageManager: stageManager); r.has(["Notes", "TextEdit", "Mail"]); return r }
+    do {
+        let r = rig(), holds = Holds(r.world), token = r.engine.holdPick()
+        r.later(0.07)
+        r.split(["Notes", "TextEdit"])
+        check("a pick's hold: the screen still from the pick on, its split's own step under the same hold", token != nil && r.world.frozen && holds.each.isEmpty && r.world.freezes == 1, "\(holds.each) \(r.world.freezes)")
+        r.run { await r.engine.releasePick(token ?? 0) }
+        r.shows("a pick's hold: ...the split there as it's let go", "Notes", "TextEdit")
+        check("a pick's hold: ...let go once, within 0.5 s", holds.once(under: 0.5), "\(holds.each)")
+        r.run { await r.engine.releasePick(token ?? 0) }
+        check("a pick's hold: ...let go again: nothing", r.world.reveals == 1, "\(r.world.reveals)")
+    }
+    // Two picks one after the other: still until the second one's show is over. And none more once it has been held for long.
+    do {
+        let r = rig(), holds = Holds(r.world), first = r.engine.holdPick()
+        r.later(0.05)
+        let second = r.engine.holdPick()
+        r.run { await r.engine.releasePick(first ?? 0) }
+        check("a pick's hold: a second pick under it: held for that one too", first != nil && second != nil && first != second && r.world.frozen && r.world.freezes == 1)
+        r.run { await r.engine.releasePick(second ?? 0) }
+        check("a pick's hold: ...let go with the last", holds.once(under: 0.5) && !r.world.frozen, "\(holds.each)")
+        let long = r.engine.holdPick()
+        r.later(0.35)
+        check("a pick's hold: another pick once it's been held for long: none for that one", long != nil && r.engine.holdPick() == nil && r.world.frozen)
+        r.later(0.3)
+        check("a pick's hold: never let go by its show: after half a second all the same", !r.world.frozen && holds.each.last.map { $0 < 0.55 } == true, "\(holds.each)")
+        let next = r.engine.holdPick()
+        r.run { await r.engine.releasePick(long ?? 0) }
+        check("a pick's hold: ...the next pick's isn't let go by that one's end", next != nil && r.world.frozen)
+        r.run { await r.engine.releasePick(next ?? 0) }
+        check("a pick's hold: ...but by its own", !r.world.frozen)
+    }
+    // Something's to be seen before its show is over: let go at once.
+    for (what, happens) in [
+        ("a window to open first, its loader over the page", { (r: HostRig) in r.pass(0); _ = r.pick("Slow"); r.pass(0.2) }),
+        ("Margin hidden", { (r: HostRig) in r.margin.hide(); r.pass(0.1) }),
+        ("its app doesn't answer", { (r: HostRig) in r.world.hangs(r.pid("TextEdit"), for: 3); _ = r.pick("TextEdit"); r.pass(0.45) }),
+    ] {
+        let r = rig(), holds = Holds(r.world)
+        r.world.windowTakes["test.Slow"] = 2
+        let token = r.engine.holdPick()
+        happens(r)
+        check("a pick's hold: \(what): let go", token != nil && !r.world.frozen && holds.once(under: 0.5), "\(holds.each) \(r.world.frozen)")
+    }
+    // ...but not before that loader's on the screen, and never another pick's, made meanwhile.
+    do {
+        let r = rig(), holds = Holds(r.world)
+        r.pick("Mail")
+        r.margin.draws = 0.04
+        r.world.windowTakes["test.Slow"] = 2
+        let token = r.engine.holdPick()
+        r.pass(0)
+        _ = r.pick("Slow")
+        r.pass(0.06)
+        check("a pick's hold: a window to open first: the page before it still there until its loader's drawn", token != nil && r.world.frozen && holds.each.isEmpty, "\(holds.each)")
+        let next = r.engine.holdPick()
+        r.pass(0.1)
+        check("a pick's hold: ...another pick's meanwhile: held on for that one", next != nil && r.world.frozen && r.world.freezes == 1, "\(holds.each) \(r.world.freezes)")
+        r.run { await r.engine.releasePick(next ?? 0) }
+        check("a pick's hold: ...until its own show is over", holds.once(under: 0.5) && !r.world.frozen, "\(holds.each)")
+    }
+    // A page slow to draw: waited for, nobody sees it. One that never says so: let go all the same.
+    for (takes, least, most) in [(0.25, 0.25, 0.3), (9.0, 0.4, 0.5)] {
+        let r = rig(), holds = Holds(r.world), token = r.engine.holdPick()
+        r.margin.draws = takes
+        r.run { await r.engine.releasePick(token ?? 0) }
+        check("a pick's hold: a page that draws within \(takes) s: let go once it has, or after 0.4 s", holds.once(under: most) && holds.each[0] >= least, "\(holds.each)")
+    }
+    // Never taken where the person isn't looking at Margin, nor where the window server gives none.
+    for (what, before) in [
+        ("with public calls only", { (r: HostRig) in r.world.frontsAtOnce = false }),
+        ("the window server refuses", { (r: HostRig) in r.world.fail = ["freeze"] }),
+        ("Margin hidden", { (r: HostRig) in r.margin.hide(); r.pass(0.5) }),
+        ("another app in front", { (r: HostRig) in r.world.start("test.Files"); r.world.comesFront(r.world.pid("test.Files")); r.pass(0.5) }),
+        ("on another Desktop", { (r: HostRig) in r.world.start("test.Files"); r.world.personSwipes(to: FakeHostWorld.desktop); r.pass(1) }),
+    ] {
+        let r = rig()
+        before(r)
+        let were = r.world.freezes
+        check("a pick's hold: \(what): none", r.engine.holdPick() == nil && r.world.freezes == were && !r.world.frozen, "\(r.world.freezes) \(were)")
+    }
+}
+
+// ---- side by side ----
+
+private func sideBySideTests() {
+    // Two to four, apps and pages, each there already, after another app: every part of the page changes in the same moment,
+    // the screen held still for that alone. Asked for again, and at rest, nothing is asked of any app (two pages side by side
+    // took the keys from each other 30 times a second, 2026-12-19).
+    for publicOnly in [false, true] {
+        let r = HostRig(publicOnly: publicOnly), sets = [["Notes", "TextEdit"], ["page", "Notes"], ["page", "page#pane1"], ["Notes", "page", "TextEdit"], ["page", "Notes", "page#pane1", "TextEdit"]]
+        r.has(["page", "page#pane1", "Notes", "TextEdit"])
+        for names in publicOnly ? sets.dropLast() : sets[...] {
+            let what = "split of \(names.joined(separator: ", "))\(publicly(publicOnly))"
+            r.open("Mail")
+            r.later(0.5)
+            let holds = Holds(r.world), seen = r.parts(r.panes(names.count)) { r.split(names) }
+            r.shows("\(what): each in its part, the first with the keys", all: names)
+            if !publicOnly {
+                check("\(what): ...every part changes at once", seen == [names.map { _ in "Mail" }, names], "\(seen)")
+                check("\(what): ...the screen held once, for less than 0.2 s", holds.once(under: 0.2), "\(holds.each)")
+            } else { check("\(what): ...the screen never held", holds.each.isEmpty && !r.world.calls.contains("freeze")) }
+            // (What's out of sight may be set to the page's size meanwhile.)
+            let did = r.during { r.split(names); r.later(10) }.calls.filter { c in !c.hasPrefix("frame") || names.contains { c.hasPrefix("frame \(r.window($0)) ") } }
+            check("\(what): ...asked for again, and ten seconds on: nothing asked of its apps", did.isEmpty, "\(did)")
+        }
+    }
+    // An app that isn't there yet beside the one shown: that one goes to its part at once and stays, a loader over the rest.
+    do {
+        let r = HostRig(), halves = r.panes(2)
+        r.open("Notes")
+        var at = ""
+        r.world.onStartedWindow = { _ in at = r.at("Notes") }
+        let seen = r.parts([halves[0]]) { r.split(["Notes", "TextEdit"]) }
+        r.shows("split: an app started beside the one shown", "Notes", "TextEdit")
+        check("split: ...that one in its half meanwhile, never away, the loader the other's",
+              seen == [["Notes"]] && at == "286,70 710×1033" && r.loading.suffix(2) == ["TextEdit", ""], "\(seen) \(at) \(r.loading)")
+    }
+    // One whose app doesn't answer: the other in its part all the same, the screen not held for it, and its box says so. Once
+    // the app goes on it does what it was asked for then: it stays out of sight.
+    for publicOnly in [false, true] {
+        let r = HostRig(publicOnly: publicOnly)
+        r.has(["Notes", "TextEdit", "Mail"])
+        let holds = Holds(r.world), t0 = r.world.clock
+        r.world.hangs(r.pid("TextEdit"), for: 8)
+        let got = r.split(["Notes", "TextEdit"])
+        r.shows("split: one app hangs\(publicly(publicOnly)): the other in its part", "Notes")
+        check("split: ...that one said to have failed, within 4 s",
+              got["Notes"] == .shown(r.id("Notes"), placed: true) && got["TextEdit"] == .failed(.place, "its window didn't come in front")
+              && r.at("Notes") == "286,70 710×1033" && r.world.clock - t0 < 4,
+              "\(got) \(r.at("Notes")) \(r.world.clock - t0) s")
+        check("split: ...the screen not held longer than 0.5 s for it",
+              holds.each.isEmpty == publicOnly && holds.since == nil && holds.each.allSatisfy { $0 < 0.5 }, "\(holds.each) \(holds.since ?? 0)")
+        r.later(9)
+        r.shows("split: ...the same once it answers again", "Notes")
+        r.split(["Notes", "TextEdit"])
+        r.shows("split: ...and both at the next pick", "Notes", "TextEdit")
+    }
+    // Something else happens while the screen is held for it: let go all the same, and what can be shown is.
+    let meanwhile: [(String, (HostRig) -> Void, String)] = [("one of its apps quits", { $0.world.personQuits($0.pid("TextEdit")) }, "Notes"), ("another row is picked", { $0.pick("Mail") }, "Mail")]
+    for (what, happens, left) in meanwhile {
+        let r = HostRig()
+        r.has(["Notes", "TextEdit", "Mail"])
+        let holds = Holds(r.world)
+        r.world.onCall = { [unowned w = r.world] in if $0 == "freeze" { w.after(0.005) { happens(r) } } }
+        r.split(["Notes", "TextEdit"])
+        r.later(1)
+        r.world.onCall = nil
+        r.shows("split: \(what) as it comes in: \(left) shown", left)
+        check("split: ...the screen let go within 0.5 s", !holds.each.isEmpty && holds.since == nil && holds.each.allSatisfy { $0 < 0.5 }, "\(holds.each) \(holds.since ?? 0)")
+    }
+    // The hold refused by the window server: a split comes in all the same.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "page", "Mail"])
+        r.world.fail = ["freeze"]
+        r.split(["Notes", "page"])
+        r.shows("split: the screen can't be held: there all the same", "Notes", "page")
+    }
+    // Split, and then one of the two alone: the other app is as large as the page again, ready for its pick. A page's window
+    // that's only ever a part of a split keeps its half: made as large, its page laid itself out again in view the next time.
+    do {
+        let r = HostRig(), half = r.panes(2)[1]
+        r.has(["Mail", "page", "page#pane1", "Notes"])
+        r.split(["page", "page#pane1"])
+        r.later(1)
+        let was = r.at("page#pane1")
+        r.open("page")
+        r.later(3)
+        check("split: one page of the two shown alone: the other's window keeps its half", r.at("page#pane1") == was && r.frame("page#pane1")?.width ?? 0 < half.width + 12, "\(was) \(r.at("page#pane1"))")
+        let did = r.during { r.split(["page", "page#pane1"]) }
+        r.shows("split: ...and both again", "page", "page#pane1")
+        check("split: ...that one not placed again for it", r.frames(did.calls, of: "page#pane1") == 0, "\(did.calls)")
+        r.split(["Mail", "Notes"])
+        r.later(1)
+        r.open("Mail")
+        r.later(3)
+        check("split: one app of the two shown alone: the other is as large as the page", r.fits("Notes"), r.at("Notes"))
+    }
+    // A small app in the middle of the page: the one before is never seen round it, nor through the page's hole for it (a piece
+    // of a map stood in the Calculator's place for 50 ms, 2026-12-23): the screen held still for that alone. One that hangs
+    // doesn't hold it for long, and with the hold refused it comes in all the same.
+    let its = CGRect(x: 881, y: 383, width: 230, height: 408), beside = CGRect(x: 300, y: 90, width: 100, height: 100)
+    for before in [["Notes"], ["Notes", "TextEdit"]] {
+        let what = "a small app after \(before.joined(separator: " and "))"
+        func rig() -> HostRig { let r = HostRig(); r.has(["Calculator", "TextEdit", "Notes"]); if before.count > 1 { r.split(before) }; r.later(1); return r }
+        do {
+            let r = rig(), holds = Holds(r.world), seen = r.parts([its, beside]) { r.open("Calculator") }
+            r.shows("\(what): shown", "Calculator")
+            check("\(what): ...it and the page round it at once", seen.count == 2 && seen.last == ["Calculator", "Margin"], "\(seen)")
+            check("\(what): ...the screen held once, for less than 0.2 s", holds.once(under: 0.2), "\(holds.each)")
+            let back = r.parts([its, beside]) { r.open("Notes") }
+            check("\(what): ...and a larger one after it: at once too", back == [["Calculator", "Margin"], ["Notes", "Notes"]] && holds.each.count == 2 && holds.each[1] < 0.2, "\(back) \(holds.each)")
+        }
+        do {
+            let r = rig(), holds = Holds(r.world)
+            r.world.hangs(r.pid("Calculator"), for: 1.2)
+            r.open("Calculator")
+            r.shows("\(what): its app hangs for a second: there all the same", "Calculator")
+            check("\(what): ...the screen not held longer than 0.5 s for it", holds.since == nil && holds.each.allSatisfy { $0 < 0.5 }, "\(holds.each) \(holds.since ?? 0)")
+        }
+        do {
+            let r = rig()
+            r.world.fail = ["freeze"]
+            r.open("Calculator")
+            r.shows("\(what): the screen can't be held: there all the same", "Calculator")
+        }
+    }
+    heldFromThePick()
+    // A second page whose window never comes: the first in its half, not away for good.
+    do {
+        let r = HostRig()
+        r.has(["page"])
+        r.copy.makesWindow = false
+        let got = r.split(["page", "page#pane1"])
+        r.shows("split: a second page that can't be made: the first in its half", "page")
+        check("split: ...the other's box says so",
+              got["page"] == .shown(r.id("page"), placed: true) && got["page#pane1"]?.isFailed == true && r.frame("page")?.width == 706, "\(got) \(r.at("page"))")
+    }
+    // One of them alone again: over the whole page before the page's hole is (the hole first showed bare ground there for
+    // 70 ms, 2026-12-23).
+    for (name, other) in [("Notes", "TextEdit"), ("page", "Notes")] {
+        let r = HostRig()
+        r.has([name, other])
+        r.split([name, other])
+        var told: [String] = []
+        let tells = r.engine.hostedWindows
+        r.engine.hostedWindows = { told.append($0.isEmpty ? r.at(name) : "\($0.count)"); tells?($0) }
+        let seen = r.parts(r.panes(2)) { r.open(name) }
+        r.shows("split: \(name) alone again: the whole page", name)
+        check("split: ...there before the page's hole grows, no bare ground", told == [r.at(name)] && seen == [[name, other], [name, name]], "\(told) \(seen)")
+    }
+}
+
+private extension HostResult {
+    var isFailed: Bool { if case .failed = self { true } else { false } }
+}
+
+// ---- its parts ----
+
+private func paneTests() {
+    // The keys to each part in turn: nothing moves, none is out of sight for a moment.
+    for publicOnly in [false, true] {
+        let r = HostRig(publicOnly: publicOnly)
+        r.has(["page", "page#pane1", "Notes", "TextEdit"])
+        for names in [["Notes", "TextEdit"], ["page", "Notes"], ["page", "page#pane1"], ["Notes", "page", "TextEdit"]] {
+            r.split(names)
+            for n in names.dropFirst() + [names[0]] {
+                var ok = false, did: (calls: [String], told: [String]) = ([], [])
+                let seen = r.parts(r.panes(names.count)) { did = r.during { ok = r.focus(n) } }
+                r.shows("parts of \(names.joined(separator: ", "))\(publicly(publicOnly)): \(n) focused", all: [n] + names.filter { $0 != n })
+                // (With public calls only an app comes in front with every window it has, over the others for a moment.)
+                check("parts: ...none of them moved\(publicOnly ? "" : ", the others in view all the while")",
+                      ok && (publicOnly || seen == [names]) && names.allSatisfy { r.frames(did.calls, of: $0) == 0 }, "\(ok) \(seen) \(did.calls)")
+            }
+        }
+    }
+    // ⌘` is Safari's own: from one page of a split to the other. That one's part is told to be the focused one.
+    do {
+        let r = HostRig()
+        r.has(["page", "page#pane1"])
+        r.split(["page", "page#pane1"])
+        r.later(1)
+        var turned: [String] = []
+        r.engine.onTurn = { id in turned.append(r.name(id)); Task { await r.engine.focus(id, fronted: true) } }
+        r.keysTurn(to: "page#pane1")
+        r.shows("parts: ⌘` from one page to the other: it's the focused one", "page#pane1", "page")
+        check("parts: ...told once", turned == ["page#pane1"], "\(turned)")
+    }
+    // A window of an app's own lying over the other half: a press in it is its app's, whose page isn't put over it.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"], focused: "TextEdit")
+        let own = r.world.newWindow(of: r.pid("Notes"), CGRect(x: 1050, y: 300, width: 500, height: 400)), at = CGPoint(x: 1300, y: 500)
+        r.pass(1)
+        r.world.personClicks(own, at: at)
+        let under = r.engine.visibleHost(at: at)
+        r.run { if let under { await r.engine.focus(under) } }
+        r.pass(0.5)
+        check("parts: a press in an app's own window over the other half: its part has the keys, that window in front",
+              under == r.id("Notes") && r.engine.shown == under && r.keys == "Notes 2" && r.inView.first == "Notes 2" && Set(r.inView.prefix(3)) == ["Notes 2", "Notes", "TextEdit"],
+              "\(r.order) | \(r.keys) | \(under?.raw ?? "none")")
+    }
+    // One part given to another app, there already or not: the other part stays as it is.
+    for ready in [true, false] {
+        let r = HostRig(), what = ready ? "an app that's there" : "an app that has to start"
+        r.has((ready ? ["Mail"] : []) + ["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.later(1)
+        var did: (calls: [String], told: [String]) = ([], [])
+        let seen = r.parts([r.panes(2)[0]]) { did = r.during { r.split(["Notes", "Mail"]) } }
+        r.shows("parts: the second half given to \(what)", "Notes", "Mail")
+        check("parts: ...the first never away, not moved, the one before under Margin's base",
+              seen == [["Notes"]] && r.frames(did.calls, of: "Notes") == 0 && r.inView.last == "TextEdit" && did.told.contains("parked TextEdit"), "\(seen) \(did.calls) \(r.order)")
+    }
+    // The one with the keys goes: its row closed, or its app quits by itself. The others stay in their parts, one with the keys.
+    for quits in [false, true] {
+        let r = HostRig()
+        r.has(["Notes", "page", "TextEdit"])
+        r.split(["Notes", "page", "TextEdit"], focused: "TextEdit")
+        r.later(1)
+        var did: (calls: [String], told: [String]) = ([], [])
+        let pid = r.pid("TextEdit"), seen = r.parts(Array(r.panes(3).prefix(2))) {
+            did = r.during { if quits { r.world.personQuits(pid) } else { r.close("TextEdit") }; r.pass(1) }
+        }
+        r.shows("parts: \(quits ? "an app that quits" : "a row closed"): the other two in their parts", "page", "Notes")
+        check("parts: ...neither away for a moment, nor moved",
+              seen == [["Notes", "page"]] && !did.calls.contains { $0.hasPrefix("frame") } && did.told.contains(quits ? "quit TextEdit" : "closed TextEdit")
+                  && !r.world.processRuns(pid: pid), "\(seen) \(did)")
+    }
+    // An app of one size: in the middle of its part, there as much with the keys as without.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "Calculator"])
+        r.split(["Notes", "Calculator"])
+        r.shows("parts: an app of one size: in the middle of its half", "Notes", "Calculator")
+        check("parts: ...at its own size", r.at("Calculator") == "1236,383 230×408", r.at("Calculator"))
+        r.focus("Calculator")
+        r.shows("parts: ...with the keys", "Calculator", "Notes")
+    }
+    // A window its app moves or sizes, or the person pulls away: back over its own part, once no button is held.
+    for (names, role, mover) in [(["Notes", "TextEdit"], HostRole.pane, "TextEdit"), (["page", "Notes"], .pane, "page"), (["Notes", "page#card"], .card, "Notes")] {
+        let r = HostRig(), rects = role == .card ? [HostRig.page, CGRect(x: 600, y: 200, width: 700, height: 600)] : r.panes(2)
+        r.has(names)
+        r.lays([(names[0], .main, rects[0]), (names[1], role, rects[1])], focused: names[1])
+        r.later(1)
+        r.world.buttonsDown = true
+        r.world.moves(r.window(mover), to: CGRect(x: 500, y: 300, width: 640, height: 480))
+        r.pass(1)
+        check("parts: \(mover) pulled at: left alone while the button is held", r.at(mover) == "500,300 640×480", r.at(mover))
+        r.world.buttonsDown = false
+        r.pass(1)
+        r.shows("parts: ...then back over its part\(role == .card ? ", under the card" : "")", names[1], names[0])
+    }
+}
+
+private extension HostRig {
+    // ⌘` pressed in an app with two windows shown: macOS puts the other one in front, with the keys.
+    func keysTurn(to name: String) {
+        let n = window(name), pid = pid(name)
+        world.puts(n, over: window(self.name(engine.shown!)))
+        (world.main[pid], world.focused[pid]) = (n, n)
+        world.note(.focused, pid, n)
+        pass(1)
+    }
+}
+
+// ---- a preview's card ----
+
+private func cardTests() {
+    // Over an app, a page, a split: what's under it stays as it is, and has its keys back once the card is closed.
+    for (under, publicOnly) in [(["Notes"], false), (["Notes"], true), (["page"], false), (["Notes", "TextEdit"], false), (["page", "Notes"], false)] {
+        let r = HostRig(publicOnly: publicOnly), card = CGRect(x: 600, y: 200, width: 700, height: 600)
+        let what = "card over \(under.joined(separator: " and "))\(publicly(publicOnly))", panes = under.count > 1 ? r.panes(2) : [HostRig.page]
+        r.has(under)
+        if under.count > 1 { r.split(under); r.later(1) }
+        // (Each one's part beside the card: at the page's left and right.)
+        let beside = [CGRect(x: 300, y: 100, width: 200, height: 900), CGRect(x: 1400, y: 100, width: 200, height: 900)].prefix(under.count)
+        let all = zip(under, panes).enumerated().map { ($1.0, $0 == 0 ? HostRole.main : .pane, Optional($1.1)) } + [("page#card", .card, card)]
+        let first = r.parts(Array(beside)) { r.lays(all, focused: "page#card") }
+        r.shows("\(what): in front, with the keys", all: ["page#card"] + under.reversed())
+        // (A page of Safari's is out of sight while Safari opens another window: that one's toolbar pushes it down first.)
+        if under[0] != "page", !publicOnly { check("\(what): ...what's under it never away", first == [under], "\(first)") }
+        check("\(what): ...right over its place, the pointer there the card's",
+              r.at("page#card") == "600,167 700×633" && r.engine.visibleHost(at: CGPoint(x: 900, y: 500)) == r.id("page#card"), r.at("page#card"))
+        r.later(1)
+        var did: (calls: [String], told: [String]) = ([], [])
+        let seen = r.parts(Array(beside)) { did = r.during { r.close("page#card"); r.focus(under[0]); r.later(1) } }
+        r.shows("\(what): closed: as before, with the keys", all: under)
+        check("\(what): ...nothing moved, nothing away", seen == [under] && !did.calls.contains { $0.hasPrefix("frame") }, "\(seen) \(did.calls)")
+    }
+}
+
+// ---- the page area moved ----
+
+private func dragTests() {
+    // The sidebar dragged wider and back, then narrower: what's shown reaches the sidebar's edge at every frame (a strip of bare
+    // ground stood there, 2026-12-23), never past the page's other side, and rests exactly over its part at the end.
+    let r = HostRig()
+    r.has(["page", "TextEdit", "Notes"])
+    for names in [["Notes"], ["page"], ["Notes", "page"], ["page", "TextEdit", "Notes"]] {
+        let what = names.joined(separator: ", ")
+        if names.count > 1 { r.split(names) } else { r.open(names[0]) }
+        r.later(1)
+        // How long a strip of the page's ground was bare, at the sidebar's edge or at the other side.
+        var edges: [CGFloat] = [290], since: Double?, bare = 0.0
+        let before = r.world.onClock
+        r.world.onClock = {
+            before?()
+            edges.append(r.placement.page.minX)
+            guard let left = r.frame(names[0]), let right = r.frame(names.last!) else { return }
+            let whole = left.minX <= edges.suffix(6).max()! + 1 && right.maxX >= HostRig.page.maxX - 1 && min(left.maxY, right.maxY) >= HostRig.page.maxY - 1
+            if let from = since { bare = max(bare, r.world.clock - from) }
+            since = whole ? nil : since ?? r.world.clock
+        }
+        let ways = [stride(from: 290, through: 420, by: 10), stride(from: 420, through: 80, by: -20)].flatMap { $0.map { CGFloat($0) } }
+        let pages = ways.map { CGRect(x: $0, y: 74, width: 1702 - $0, height: 1025) }
+        let did = r.during { r.drags(pages, panes: names.count == 1 ? [] : pages.map { page in
+            let w = (page.width - 8 * CGFloat(names.count - 1)) / CGFloat(names.count)
+            return Dictionary(uniqueKeysWithValues: names.enumerated().map { ($1, CGRect(x: page.minX + CGFloat($0) * (w + 8), y: page.minY, width: w, height: page.height).integral) })
+        }) }
+        r.world.onClock = before
+        r.shows("sidebar dragged beside \(what): over its part at the end", all: names)
+        check("sidebar dragged: ...no bare ground beside it for as long as a frame", bare < 1.0 / 60, "\(bare) s")
+        check("sidebar dragged: ...each follows at every other frame at least",
+              names.allSatisfy { r.frames(did.calls, of: $0) > pages.count / 2 }, "\(names.map { r.frames(did.calls, of: $0) }) of \(pages.count)")
+        r.pageGoes(HostRig.page, panes: names.count == 1 ? [:] : Dictionary(uniqueKeysWithValues: zip(names, r.panes(names.count))))
+    }
+    // A divider dragged with a third part beside it: that one isn't touched. Of the two, the app follows as the page does, and
+    // one that keeps a size of its own is set in the middle of its part once it's over.
+    do {
+        let r = HostRig(), p = r.panes(3)
+        r.has(["Notes", "Calculator", "page"])
+        r.split(["Notes", "Calculator", "page"])
+        r.pass(1)
+        let steps = stride(from: CGFloat(5), through: 200, by: 5).map { x in
+            ["Notes": CGRect(x: p[0].minX, y: 74, width: p[0].width + x, height: 1025), "Calculator": CGRect(x: p[1].minX + x, y: 74, width: p[1].width - x, height: 1025), "page": p[2]]
+        }
+        let t0 = r.world.clock
+        var calls: [(what: String, at: Double)] = []
+        r.world.onCall = { calls.append(($0, r.world.clock - t0)) }
+        r.drags(steps.map { _ in HostRig.page }, panes: steps)
+        r.world.onCall = nil
+        func of(_ n: String) -> [Double] { calls.filter { $0.what.hasPrefix("frame \(r.window(n)) ") }.map(\.at) }
+        r.shows("divider dragged: each over its part at the end", "Notes", "Calculator", "page")
+        check("divider dragged: ...one follows, the small app only once it's over, the third untouched",
+              of("Notes").count > 20 && of("Calculator").allSatisfy { $0 > Double(steps.count) / 60 - 0.001 } && !of("Calculator").isEmpty && of("page").isEmpty,
+              "\(of("Notes").count) \(of("Calculator")) \(of("page"))")
+    }
+    // What's out of sight is set to the page's new size too, once that has held for half a second: a switch moves nothing then.
+    // The other parts of a split it was in: their own.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.open("Mail")
+        r.pass(1)
+        let wide = CGRect(x: 90, y: 74, width: 1612, height: 1025)
+        r.drags([CGRect(x: 190, y: 74, width: 1512, height: 1025), wide])
+        check("page moved: those out of sight not touched as it goes", r.at("Notes") == "286,70 710×1033", r.at("Notes"))
+        r.pass(1)
+        let did = r.during { r.split(["Notes", "TextEdit"]) }
+        r.shows("page moved: a split that was out of sight: each in its part", "Notes", "TextEdit")
+        check("page moved: ...there before it was picked", !did.calls.contains { $0.hasPrefix("frame") }, "\(did.calls)")
+    }
+    // An app that takes no less than so much, in a smaller half: its least size told, for the page to lay its parts by.
+    do {
+        let r = HostRig()
+        r.world.minSize["test.Big"] = CGSize(width: 900, height: 600)
+        r.has(["Big", "Notes"])
+        r.split(["Big", "Notes"])
+        let least = r.engine.minimum(of: r.id("Big"))
+        check("page moved: an app wider than its half: its least size told once",
+              least == CGSize(width: 892, height: 0) && r.margin.minimums == 1 && r.engine.minimum(of: r.id("Notes")) == nil, "\(String(describing: least)) \(r.margin.minimums)")
+        r.pageGoes(HostRig.page, panes: ["Big": CGRect(x: 290, y: 74, width: 892, height: 1025), "Notes": CGRect(x: 1190, y: 74, width: 512, height: 1025)])
+        r.shows("page moved: ...the parts laid by that: both in theirs", "Big", "Notes")
+        check("page moved: ...neither over the other", r.at("Big") == "286,70 900×1033", r.at("Big"))
+    }
+}
+
+// ---- what comes in front, and goes again ----
+
+private func frontTests() {
+    let here = FakeHostWorld.marginSpace, over = CGRect(x: 600, y: 300, width: 500, height: 400)
+    // Another app's window over Margin, and gone by each way it can: as before, every part, the keys where they were.
+    let ways: [(String, (HostRig, pid_t) -> Void)] = [("is left by Margin's Dock icon", { r, _ in r.world.comesFront(FakeHostWorld.own) }),
+                                                      ("is hidden", { $0.world.personHides($1) }), ("quits", { $0.world.personQuits($1) })]
+    for names in [["Notes"], ["page", "Notes"]] {
+        let r = HostRig(), files = r.world.start("test.Files", in: here)
+        r.has(names)
+        if names.count > 1 { r.split(names) }
+        for (way, goes) in ways {
+            r.later(1)
+            r.world.personTabs(to: files)
+            r.pass(0.5)
+            check("another app over \(names.joined(separator: " and ")): with its keys, what's shown right behind it",
+                  r.keys == "Files" && Array(r.inView.prefix(names.count + 1)) == ["Files"] + names, "\(r.order) | \(r.keys)")
+            goes(r, files)
+            r.pass(1)
+            r.shows("another app over it \(way): as before", all: names)
+        }
+    }
+    // One of Margin's own that's out of sight: in front by itself, what's shown is in front again; its Dock icon clicked, its
+    // row is picked. Safari's icon says nothing of which page.
+    for names in [["Notes"], ["Notes", "TextEdit"]] {
+        let r = HostRig()
+        r.has(["page", "Mail"] + names)
+        if names.count > 1 { r.split(names) }
+        r.later(4)
+        r.world.comesFront(r.pid("Mail"))
+        r.later(2)
+        r.shows("an app out of sight makes itself the front one: what's shown again", all: names)
+        r.world.openFromOutside(r.pid("page"))
+        r.later(2)
+        r.shows("Safari's Dock icon with no page of its shown: what's shown again", all: names)
+        r.world.openFromOutside(r.pid("Mail"))
+        r.pass(1)
+        r.shows("an app out of sight, its Dock icon clicked: its row picked", "Mail")
+    }
+    // Gone to another app before a pick is there: that one keeps the front and the keys, the pick in its place behind it.
+    for names in [["Slow"], ["Slow", "Notes"]] {
+        let r = HostRig(), files = r.world.start("test.Files", in: here)
+        r.world.windowTakes["test.Slow"] = 1
+        r.has(["Notes", "TextEdit"])
+        r.world.after(0.4) { r.world.personTabs(to: files) }
+        if names.count > 1 { r.split(names) } else { r.open(names[0]) }
+        r.pass(0.5)
+        check("a pick there with another app in front: that one left in front with its keys",
+              r.front == "Files" && r.keys == "Files" && r.inView.first == "Files" && Set(r.inView.dropFirst().prefix(names.count)) == Set(names), "\(r.order) | \(r.keys)")
+        r.world.comesFront(FakeHostWorld.own)
+        r.pass(1)
+        r.shows("...there with the keys once Margin is in front again", all: names)
+    }
+    // A window of the app's own (its settings): goes with its app and comes back over it; closed, its app has the keys again
+    // (with no Dock icon macOS gives them to no window, 2026-12-23).
+    do {
+        let r = HostRig()
+        r.has(["TextEdit", "Notes"])
+        let own = r.world.newWindow(of: r.pid("Notes"), over)
+        r.pass(1)
+        r.open("TextEdit")
+        r.shows("an app left with its settings open: neither in sight", "TextEdit")
+        r.open("Notes")
+        check("...and back: its settings over it", r.order == "Notes 2, Notes, Margin, TextEdit", r.order)
+        r.world.personCloses(own)
+        r.pass(1)
+        r.shows("...closed: the app has the keys again", "Notes")
+    }
+    // That window minimized: macOS makes another app the front one for it.
+    do {
+        let r = HostRig(), files = r.world.start("test.Files", in: here)
+        r.has(["Notes"])
+        let own = r.world.newWindow(of: r.pid("Notes"), over)
+        r.pass(1)
+        r.world.personMinimizes(own)
+        r.world.comesFront(files)
+        r.pass(1)
+        r.shows("an app's settings minimized: the app in front again, not another", "Notes")
+    }
+    // A window from under the page over it (⌘` in Safari brings one up): what's shown again.
+    for (stray, shown) in [("TextEdit", ["Notes"]), ("page", ["page#pane1", "Notes"])] {
+        let r = HostRig()
+        r.has([stray] + shown)
+        if shown.count > 1 { r.split(shown); r.later(1) }
+        r.world.puts(r.window(stray), over: r.window(shown[0]))
+        r.world.note(.focused, r.pid(stray), r.window(stray))
+        r.pass(1)
+        r.shows("a window from under the page comes over it: what's shown again", all: shown)
+    }
+    // An app that's out of sight here, worked in with a window of its own on another display: left to it.
+    do {
+        let r = HostRig()
+        r.world.otherScreens = [HostScreen(all: CGRect(x: 1710, y: 0, width: 1920, height: 1080), free: CGRect(x: 1710, y: 25, width: 1920, height: 1055), bar: 25)]
+        r.has(["Mail", "Notes"])
+        let there = r.world.newWindow(of: r.pid("Mail"), CGRect(x: 2000, y: 200, width: 700, height: 500))
+        r.later(3)
+        r.world.personClicks(there)
+        r.pass(1)
+        check("a window of an app of Margin's on another display clicked: it keeps the keys, what's shown stays",
+              r.keys == "Mail 2" && r.engine.shown == r.id("Notes") && r.order == "Mail 2, Notes, Margin, Mail", "\(r.order) | \(r.keys)")
+    }
+}
+
+// ---- Margin hidden, or left ----
+
+private func awayTests() {
+    // Hidden with a split shown, and back.
+    for publicOnly in [false, true] {
+        let r = HostRig(publicOnly: publicOnly), names = ["page", "Notes"]
+        r.has(["TextEdit"] + names)
+        r.split(names)
+        r.later(1)
+        r.margin.hide()
+        r.pass(1)
+        check("Margin hidden with a split shown\(publicly(publicOnly)): nothing of it left in view", r.inView.isEmpty, r.order)
+        r.margin.back()
+        r.pass(1)
+        r.shows("Margin hidden\(publicly(publicOnly)): ...and back: the split as it was", all: names)
+    }
+    // Hidden while an app is on its way: never seen by itself, there once Margin is back.
+    do {
+        let r = HostRig()
+        r.has(["Notes"])
+        r.world.windowTakes["test.Slow"] = 1
+        let p = r.pick("Slow")
+        r.pass(0.2)
+        r.margin.hide()
+        r.pass(3)
+        check("Margin hidden as an app opens: not seen by itself", r.inView.isEmpty && p.result == nil, "\(r.order) \(String(describing: p.result))")
+        r.margin.back()
+        r.ends(p)
+        r.pass(1)
+        r.shows("Margin hidden as an app opens: ...there once Margin is back", "Slow")
+    }
+    // ⌘H in the app in front takes all of Margin. One hidden from outside that isn't the front one is back in its part.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.later(2)
+        r.world.personHides(r.pid("Notes"))
+        r.pass(1)
+        check("⌘H in the app shown: all of Margin with it", r.margin.hidden && r.inView.isEmpty, "\(r.margin.hidden) \(r.order)")
+        r.margin.back()
+        r.pass(1)
+        r.shows("⌘H in the app shown: ...back: as it was", "Notes", "TextEdit")
+        r.later(2)
+        r.world.personHides(r.pid("TextEdit"))
+        r.pass(1)
+        r.shows("the other half hidden from its Dock icon: back in its part", "Notes", "TextEdit")
+        check("the other half hidden: ...Margin not with it", !r.margin.hidden)
+    }
+    // An app of Margin's opened while Margin is hidden: Margin back with it, its row picked.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "TextEdit"])
+        r.margin.hide()
+        r.later(2)
+        r.world.openFromOutside(r.pid("Notes"))
+        r.pass(1)
+        r.shows("an app of Margin's opened while Margin is hidden: Margin back, that one shown", "Notes")
+    }
+    // To the person's Desktop by a swipe, and back: nothing is asked of any app but its place. An app of Margin's picked there
+    // by ⌘-Tab is shown as macOS goes to Margin's Desktop for it.
+    for names in [["Notes"], ["page", "Notes"]] {
+        let r = HostRig()
+        r.world.start("test.Files")
+        r.has(["TextEdit"] + names)
+        if names.count > 1 { r.split(names) }
+        r.later(2)
+        let did = r.during {
+            r.world.personSwipes(to: FakeHostWorld.desktop)
+            r.pass(1)
+            check("a swipe to another Desktop: nothing of Margin's there", r.order == "Files" && r.keys == "Files", "\(r.order) | \(r.keys)")
+            r.world.personSwipes(to: FakeHostWorld.marginSpace)
+            r.pass(1)
+        }
+        r.shows("a swipe to another Desktop: ...and back: as it was", all: names)
+        check("a swipe to another Desktop: ...no window moved", !did.calls.contains { $0.hasPrefix("frame") || $0.hasPrefix("hide") }, "\(did.calls)")
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.later(2)
+        r.world.personTabs(to: r.pid("TextEdit"))
+        r.pass(0.05)
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        r.pass(1)
+        r.shows("another Desktop: ⌘-Tab to an app of Margin's that's out of sight: shown", "TextEdit")
+    }
+}
+
+// ---- what hangs from a window shown ----
+
+private func attachedTests() {
+    // Past the page it's seen through Margin just where it's drawn, never the room its window has round that; within the page
+    // Margin has nothing to do. A save panel wider than its half of a split was cut off by the sidebar (2026-12-23).
+    let alert = CGRect(x: 180, y: 300, width: 560, height: 420), drawn = CGRect(x: 255, y: 345, width: 410, height: 270), save = CGRect(x: 191, y: 110, width: 900, height: 500)
+    let cases: [(what: String, split: Bool, kind: AttachedWindow, frame: CGRect, seen: [CGRect])] = [
+        ("a popover within the page", false, .popover, CGRect(x: 600, y: 300, width: 300, height: 200), []),
+        ("a popover up over Margin's toolbar", false, .popover, CGRect(x: 700, y: 40, width: 300, height: 200), [CGRect(x: 712.5, y: 52.5, width: 275, height: 175)]),
+        ("an alert over the sidebar, its shadow's room round it", false, .sheet(drawn), alert, [drawn]),
+        ("a save panel that says nothing of its room", false, .sheet(nil), save, [save]),
+        ("a save panel wider than its half", true, .sheet(nil), save, [save]),
+        ("a popover from one half over the other", true, .popover, CGRect(x: 900, y: 300, width: 300, height: 200), [CGRect(x: 912.5, y: 312.5, width: 275, height: 175)]),
+        ("the button beside a selection", false, .other, CGRect(x: 230, y: 500, width: 160, height: 80), []),
+    ]
+    for split in [false, true] {
+        let r = HostRig(), shown = split ? ["Notes", "TextEdit"] : ["Notes"]
+        r.has(shown.reversed())
+        if split { r.split(shown) }
+        for c in cases where c.split == split {
+            let a = r.world.attach(c.kind, to: r.window("Notes"), c.frame)
+            r.later(2)
+            check("attached: \(c.what): \(c.seen.isEmpty ? "nothing seen through Margin" : "seen through Margin just where it's drawn")",
+                  r.margin.through == c.seen && r.margin.letIn == nil, "\(r.margin.through)")
+            r.shows("attached: \(c.what): its app as before", all: shown)
+            // On its way out, Margin is whole again at once: its bare ground was seen where the popover had been.
+            r.world.wins[a]?.alpha = 0.7
+            r.pass(0.04)
+            check("attached: \(c.what): fading: Margin whole at once", r.margin.through.isEmpty, "\(r.margin.through)")
+            r.world.closeWindow(a)
+            r.later(1)
+            check("attached: \(c.what): ...and so it stays", r.margin.through.isEmpty)
+        }
+    }
+    // A second window of the app's own past the page (its settings): in front of Margin for as long as it reaches out, unless
+    // it proves to be one with its app's window (macOS lets nothing between the two).
+    do {
+        let r = HostRig(), past = CGRect(x: 150, y: 300, width: 500, height: 400)
+        r.has(["Notes"])
+        let own = r.world.newWindow(of: r.pid("Notes"), past)
+        r.pass(0.5)
+        check("an app's settings over the sidebar: in front of Margin", r.margin.letIn == own && r.margin.through.isEmpty, "\(r.margin.letIn ?? 0)")
+        r.world.moves(own, to: past.offsetBy(dx: 450, dy: 0))
+        r.pass(0.5)
+        check("...pulled into the page: Margin in front again", r.margin.letIn == nil)
+        r.world.moves(own, to: past)
+        r.pass(0.5)
+        r.engine.standsWith(own)
+        r.pass(0.5)
+        check("...one with its app's window after all: seen through Margin or not at all, never in front of it",
+              r.margin.letIn == nil && r.order == "Notes 2, Notes, Margin", "\(r.margin.letIn ?? 0) \(r.order)")
+        let other = r.world.newWindow(of: r.pid("Notes"), past)
+        r.pass(0.5)
+        let there = r.margin.letIn
+        r.world.personCloses(other)
+        r.pass(0.5)
+        check("...another one, closed: Margin in front again", there == other && r.margin.letIn == nil, "\(there ?? 0) \(r.margin.letIn ?? 0)")
+    }
+}
+
+// ---- Stage Manager on, the apps with their Dock icons ----
+
+private func stageTests() {
+    // Two side by side: both on its stage for as long as they're seen, none in its strip or on another Desktop; then hidden.
+    do {
+        let r = HostRig(stageManager: true)
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit", "Mail"])
+        let two: Set<pid_t> = [r.pid("Notes"), r.pid("TextEdit")]
+        r.split(["Notes", "TextEdit"])
+        r.shows("Stage Manager: two apps side by side", "Notes", "TextEdit")
+        r.pass(1)
+        check("Stage Manager: ...both kept on its stage, the one before hidden", r.world.everywhere == two && r.world.hidden == [r.pid("Mail")], "\(r.world.everywhere) \(r.world.hidden)")
+        r.focus("TextEdit")
+        r.shows("Stage Manager: ...the other half focused", "TextEdit", "Notes")
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.pass(1)
+        check("Stage Manager: ...neither on another Desktop", r.inView.isEmpty, r.order)
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        r.pass(1)
+        r.shows("Stage Manager: ...both there again back on Margin's", "TextEdit", "Notes")
+        r.open("Mail")
+        r.pass(1)
+        r.shows("Stage Manager: ...another app picked", "Mail")
+        check("Stage Manager: ...both hidden, on Margin's Desktop alone, none in the strip",
+              r.world.hidden == two && r.world.everywhere.isEmpty && r.world.strip.isEmpty, "\(r.world.hidden) \(r.world.everywhere) \(r.world.strip)")
+    }
+    // Another app's window in front of Margin (a file opened from it): the app shown stays in its place behind that, not in the
+    // strip (it flew in again as Margin came back, 0.4 s, 2026-12-23). In front again, and alone, it's on Margin's Desktop only:
+    // on every one, it slid along to the next at a swipe.
+    for back in ["⌘-Tab to it", "Margin's Dock icon"] {
+        let r = HostRig(stageManager: true)
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes"])
+        let files = r.world.start("test.Files", in: FakeHostWorld.marginSpace)
+        r.world.comesFront(files)
+        r.pass(1)
+        check("Stage Manager: another app over it: the app in its place behind that one",
+              r.order == "Files, Notes, Margin" && r.world.strip.isEmpty && r.fits("Notes") && r.keys == "Files", "\(r.order) \(r.world.strip) \(r.at("Notes"))")
+        if back == "Margin's Dock icon" { r.world.comesFront(FakeHostWorld.own) } else { r.world.personTabs(to: r.pid("Notes")) }
+        r.pass(1)
+        r.shows("Stage Manager: ...back by \(back)", "Notes")
+        check("Stage Manager: ...on Margin's Desktop alone again", r.world.everywhere.isEmpty && r.engine.marked.isEmpty, "\(r.world.everywhere)")
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.pass(1)
+        check("Stage Manager: ...so not on another one", !r.inView.contains("Notes"), r.order)
+    }
+}
+
+// ---- what these found wrong as they were written, each put right since (2026-12-23) ----
+
+private func foundHere() {
+    let here = FakeHostWorld.marginSpace
+    // Two pages of Safari's among four, public calls only: called off between the two raises of its last round, the engine was
+    // left with the wrong one in front, and asked again for all of it at the same pick.
+    do {
+        let r = HostRig(publicOnly: true), names = ["page", "Notes", "page#pane1", "TextEdit"]
+        r.has(names + ["Mail"])
+        r.split(names)
+        r.shows("found: four side by side, two of them pages, public calls only: the focused page in front", all: names)
+        let did = r.during { r.split(names) }
+        check("found: ...the same again: nothing asked", did.calls.isEmpty, "\(did.calls.count) asks")
+    }
+    // An app of Margin's with a Dock icon that's out of sight, picked by ⌘-Tab: its row, as from its Dock icon (decided
+    // 2026-12-07). It was taken for one that came by itself: what was shown was back, whatever was picked.
+    do {
+        let r = HostRig()
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit"])
+        r.later(4)
+        r.world.held = ["command"]
+        r.world.personTabs(to: r.pid("Notes"))
+        r.later(2)
+        r.shows("found: ⌘-Tab to an app of Margin's that's out of sight: its row picked", "Notes")
+    }
+    // The other half's app picked by its Dock icon or ⌘-Tab: it had the keys, and Margin still said the first one was in use.
+    do {
+        let r = HostRig()
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.engine.onTurn = { id in Task { await r.engine.focus(id, fronted: true) } }
+        r.later(4)
+        r.world.openFromOutside(r.pid("TextEdit"))
+        r.later(2)
+        r.shows("found: a split's other app opened by its Dock icon: its part the focused one", "TextEdit", "Notes")
+    }
+    // A small app shown, and one out of sight in front by itself for a moment: Margin's base went back under the small one at
+    // the next regular look only, and the other's window stood in the page round it until then.
+    do {
+        let r = HostRig()
+        r.has(["Mail", "Calculator"])
+        r.later(4)
+        let t0 = r.world.clock
+        var since = 0.0
+        let before = r.world.onClock
+        r.world.onClock = { before?(); if r.inView.prefix(2) == ["Calculator", "Mail"] { since = r.world.clock - t0 } }
+        r.world.comesFront(r.pid("Mail"))
+        r.pass(2)
+        r.world.onClock = before
+        check("found: an app out of sight in front by itself: not seen round a small one shown once that's back", since < 0.1, "until \(since) s after")
+    }
+    // A split picked as Margin quits: an app of it was started, for nobody (`open` guarded against that, `setLayout` didn't).
+    do {
+        let r = HostRig()
+        r.has(["Notes"])
+        r.world.quitTakes["com.apple.Notes"] = 0.5
+        r.run {
+            let quits = Task { await r.engine.quitAll() }
+            await r.world.sleep(0.1)
+            _ = await r.engine.setLayout(main: r.target("TextEdit"), extras: [HostExtra(target: r.target("Mail"), role: .pane, rect: r.panes(2)[1])], in: r.placement,
+                                         marginWindow: FakeHostWorld.marginWindow, marginSpace: here)
+            await quits.value
+        }
+        check("found: a split picked as Margin quits: no app started for it",
+              !r.world.calls.contains { $0.hasPrefix("launch") && !$0.contains("Notes") }, "\(r.world.calls.filter { $0.hasPrefix("launch") })")
+    }
+    // ⌘` with a preview's card over its page: macOS puts the page over the card, and it stayed so.
+    do {
+        let r = HostRig(), card = CGRect(x: 600, y: 200, width: 700, height: 600)
+        r.engine.onTurn = { id in Task { await r.engine.focus(id, fronted: true) } }
+        r.has(["page"])
+        r.lays([("page", .main, nil), ("page#card", .card, card)], focused: "page#card")
+        r.later(1)
+        r.keysTurn(to: "page")
+        r.later(2)
+        check("found: ⌘` with a card over its page: the card still seen in its place", r.inView.first == "page#card", r.order)
+    }
+}

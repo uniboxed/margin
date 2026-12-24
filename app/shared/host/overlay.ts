@@ -52,9 +52,10 @@ import { edgeOn } from '../ui/sidebar-side.ts';
 const bridge = pickBridge(globalThis);
 // Margin.app's window reads what its page says as the JSON it is (its hello's `saidText`: margin-core reads each op
 // as it comes, no object made of it first): each op's body as its text then, but the hello's, a request's (`send`,
-// answered), the appearance's and a layout report's (its own text already: `layoutText`).
+// answered), the appearance's, a layout report's (its own text already: `layoutText`) and what the window reads
+// itself, before the core (a split's preview, a cover, the tabs selected, the ground above the window).
 let saidText = false;
-const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'splitPreview', 'cover', 'tabSelection']);
+const OWN_BODY = new Set(['hello', 'send', 'appearance', 'layout', 'splitPreview', 'cover', 'tabSelection', 'topGround']);
 const post = (op: string, body: Record<string, any> = {}): Promise<any> => {
   if (!bridge) return Promise.reject(new Error('no app'));
   return bridge(saidText && !OWN_BODY.has(op) ? { op, json: JSON.stringify(body) } : { op, ...body });
@@ -712,13 +713,15 @@ async function mount(pkg: any, { fallback = false, preview: previewing = false, 
     addSplit: () => addSplitPane(),
     // (A space's background drawn, changed or gone: the colours around the page's corners told again.)
     onGround: () => measureNow(),
+    onTopGround: () => sayTopGround(),
     // (Edit Theme Color opened or closed: the keys taken or given back with it, and what takes the pointer told again.)
     onPanel: () => { hitsSoon(); queueMicrotask(followPopup); },
     // (Edit Theme Color's glass: the system's materials while its panel is open.)
     materials: (on) => materials.panel(on),
   });
   // (Margin.app's holes as last said: the new runtime's background cut there too.)
-  if (groundHoles) runtime.groundHoles(groundHoles);
+  if (groundHoles) runtime.groundHoles(groundHoles, groundFilled);
+  sayTopGround();
   if (host.windowHover || runtime.view.options.controlHints) {
     for (const sheet of runtime.view.sheets ?? []) {
       try { prepareControlRules(sheet.cssRules, !!host.windowHover, runtime.view.options.controlHints); } catch { /* An unreadable sheet keeps its native selectors. */ }
@@ -876,18 +879,40 @@ function hostedFrameSaid(rect: unknown) {
     ? { left: rect[0], top: rect[1], right: rect[0] + rect[2], bottom: rect[1] + rect[3] } : null;
   wakeHostedWaiters();
 }
+/** The ground above this window, which the app draws beside the display's camera (`topGround`: MarginWindowController
+ *  .sayTopGround): how high it is, and how far down the window it reaches; null: none. Said as it changes (ui/top-ground.ts). */
+let top: { above: number, below: number } | null = null;
+let topKey: string | null = null;
+let topOf = '';
+let topDrawn = new Set<string>(); // the textures in what was said last: the app has them drawn, their pictures not sent again
+function sayTopGround() {
+  if (!top || !runtime) return;
+  const now = runtime.topGround(top.above, top.below, topKey);
+  if (now === 'same') return;
+  if (!now) { topKey = null; topOf = ''; void post('topGround', {}).catch(() => {}); return; }
+  const { key, of, ...body } = now;
+  // (Another space or theme all at once: faded to, as the ground's own.)
+  const fade = topOf && of !== topOf && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.3 : 0;
+  topKey = key;
+  topOf = of;
+  const textures = body.textures.map((t) => (topDrawn.has(t.key) ? { ...t, url: '' } : t));
+  topDrawn = new Set(body.textures.map((t) => t.key));
+  void post('topGround', { ...body, textures, fade }).catch(() => {});
+}
 /** The holes Margin.app cuts in its ground as it last said them (`groundHoles`: MarginWindowController.sayGroundHoles,
  *  the core's page `ground_holes_message`), each a box with its corners; null: none said yet. A space's background is
  *  cut there (ui/background.ts `holes`), kept here for the runtime a theme swap makes next. */
 let groundHoles: { left: number, top: number, width: number, height: number, radii: number[] }[] | null = null;
-function groundHolesSaid(list: unknown) {
+let groundFilled = false; // what its windows leave of them it draws itself, a drag followed (ui/runtime.ts `filled`)
+function groundHolesSaid(list: unknown, filled = false) {
+  groundFilled = filled;
   groundHoles = (Array.isArray(list) ? list : []).flatMap((h) => {
     const r = h?.rect, c = h?.radii;
     if (!Array.isArray(r) || r.length !== 4 || !r.every((v) => Number.isFinite(v)) || r[2] <= 0 || r[3] <= 0) return [];
     const radii = Array.isArray(c) && c.length === 4 && c.every((v) => Number.isFinite(v) && v >= 0) ? c.map(Number) : [0, 0, 0, 0];
     return [{ left: r[0], top: r[1], width: r[2], height: r[3], radii }];
   });
-  runtime?.groundHoles(groundHoles);
+  runtime?.groundHoles(groundHoles, groundFilled);
 }
 /** Every visible host's window in this page while more than one is (docs/PEEK-SPLIT.md §1: a card, a split's panes),
  *  as the app last said them (`hostedFrames`), back to front; empty: one host (its frame is `hostedBox`). */
@@ -1621,7 +1646,7 @@ function onMessage(msg: any) {
       if (msg.palette === true) openPaletteTimed({ newTab: !!host?.appWindow || !host?.launcher }, 'a new window');
       else if (msg.focus === true) runtime?.focusLauncher();
       return;
-    // Margin.app's own word about a hosted app (HostEngine stepDown): its notice, its name filled in.
+    // The app's own word about what it hosts: its notice, its names filled in.
     case 'hostNote':
       if (msg.kind === 'route-simpler') notices.say(msg.kind, { app: msg.app });
       if (msg.kind === 'safari-profile') notices.say(msg.kind, { space: msg.space });
@@ -1720,7 +1745,14 @@ document.addEventListener('focusout', (e) => {
     if (msg?.type === 'hostedFrames') { host.drawnAfter(msg.seq); hostedFramesSaid(msg.frames); tellHostedFrames(); return; }
     // The holes it cuts in its ground (MarginWindowController.sayGroundHoles): a space's background drawn everywhere but
     // there, its number said back once drawn.
-    if (msg?.type === 'groundHoles') { host.drawnAfter(msg.seq); groundHolesSaid(msg.holes); return; }
+    if (msg?.type === 'groundHoles') { host.drawnAfter(msg.seq); groundHolesSaid(msg.holes, msg.filled === true); return; }
+    if (msg?.type === 'topGround') {
+      top = msg.above > 0 && msg.above < 200 ? { above: Number(msg.above), below: Math.min(20, Math.max(0, Number(msg.below) || 0)) } : null;
+      topKey = null;
+      topDrawn = new Set();
+      sayTopGround();
+      return;
+    }
     // The trackpad's phases over Margin's UI (MarginWindowController.wheelPhase): for the space swipe (ui/behaviors/
     // swipe.ts), which web pages' wheel events don't tell.
     if (msg?.type === 'wheelPhase') {

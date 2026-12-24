@@ -20,6 +20,7 @@ use serde_json::{Value, json};
 use super::hosting::{HostTarget, browser_name};
 use super::target::Target;
 use super::{Core, Field, OpenItem, Until, object, swift_int};
+use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::json::{self, Object};
 use crate::page::Pace;
@@ -221,6 +222,9 @@ impl Core {
         {
             picked.extend(self.screen_at_close(item, r.string("next")));
         }
+        // (An edit of a split's arrangement picks nothing: a card open over one of its pages is back once it's laid out.)
+        let edits = if r.kind == "showSplit" && r.item().is_none() { self.ports.window(r.window()) } else { None };
+        let mut aside = edits.and_then(|w| self.card_aside(w));
         if r.shows()
             && let Some(w) = self.ports.window(r.window())
         {
@@ -240,7 +244,12 @@ impl Core {
         let switch = r.shows().then(|| (self.ports.window(r.window()), r.item().map(str::to_string), self.ports.now()));
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
+            // (Back over an edit asked for before this one: aside again.)
+            aside = aside.or_else(|| edits.and_then(|w| c.card_aside(w)));
             c.handle(r).await;
+            if let (Some(w), Some(opener)) = (edits, aside) {
+                c.card_back(w, &opener);
+            }
             if let Some((Some(w), Some(item), asked)) = switch
                 && c.shown_in(w).as_deref() == Some(item.as_str())
             {
@@ -251,6 +260,23 @@ impl Core {
                 c.after_pick(w, &item).await;
             }
         });
+    }
+
+    /// What's in `w` is laid out again with nothing picked there (its split arranged anew, a pane of it closed): a card
+    /// open over one of its pages goes as they do, and is back once they're there (`card_back`). Its opener; None: no card.
+    fn card_aside(&self, w: i64) -> Option<String> {
+        let opener = self.open_card_in(w)?.opener;
+        self.card_leaving(w, None);
+        Some(opener)
+    }
+
+    fn card_back(&self, w: i64, opener: &str) {
+        if self.requested_in(w).is_none()
+            && let Some(split) = self.split_of_item(opener)
+            && self.shown_in(w).is_some_and(|s| split.panes.contains(&s))
+        {
+            self.card_returning(w, opener);
+        }
     }
 
     /// The pane a `showSplit` focuses in `w` (its `item` when it's a pane, else the pane the window has focused, else
@@ -339,8 +365,7 @@ impl Core {
                     self.read(|s| s.shown.iter().filter(|(_, i)| *i == item).map(|(w, _)| *w).collect());
                 // (A window whose card is its (its app open outside Margin, or only minimized: outside.rs): nothing
                 // shown there, but the item's in front, so what comes next is shown there; nothing next: the card goes.)
-                let pending = self.closing_apps.borrow_mut().remove(item).unwrap_or_default();
-                for w in pending {
+                for w in self.closing_apps.borrow_mut().remove(item).unwrap_or_default() {
                     if !windows.contains(&w) && self.ports.window(Some(w)).is_some() && self.requested_in(w).is_none() {
                         windows.push(w);
                     }
@@ -375,7 +400,21 @@ impl Core {
                 self.forget_audio(item);
                 // (A web item's tab closed by its copy only once what comes next is shown: closed first, Safari made
                 // its neighbour the window's tab for a moment, and the copy's close went ahead of the next tab's show.)
+                let host = self.host_of(item);
                 let tab = self.close_but_its_tab(item, r.target()).await;
+                // (Nothing next, and its page is what's shown: put away first. Its copy leaves the window a blank tab, and
+                // that one stayed over Margin's own page, with the keys.)
+                // (Only where it was the one in front and nothing's been picked there since: a tab closed out of sight can
+                // be in the very window that shows another.)
+                if next.is_none()
+                    && tab.is_some()
+                    && host.is_some()
+                    && self.ports.engine_shown() == host
+                    && !windows.is_empty()
+                    && windows.iter().all(|w| self.requested_in(*w).is_none())
+                {
+                    self.engine("parkShown", json!({ "why": "the last page closed" })).await;
+                }
                 if let (Some(next), Some(&window)) = (next, windows.first())
                     && !self.superseded(window, next)
                 {
@@ -390,7 +429,11 @@ impl Core {
                 }
                 for window in around {
                     let Some(focus) = self.shown_in(window) else { continue };
+                    let aside = self.card_aside(window);
                     self.show(&focus, None, self.target_of(&focus), Some(window)).await;
+                    if let Some(opener) = aside {
+                        self.card_back(window, &opener);
+                    }
                 }
                 if let Some(p) = tab {
                     self.tell(&p, "hostClose", object(json!({ "itemId": item }))).await;
@@ -510,6 +553,7 @@ impl Core {
         // (Shown or not, it's no longer one asked for: a failure draws the item shown before in front again.)
         let drawn = Cell::new(false);
         self.show_in(w, item, url, target, &drawn).await;
+        self.arrived(w, item).await;
         if self.requested_in(w).as_deref() == Some(item) {
             self.set_requested(w, None);
             // (Not shown: the window settled now it's no longer asked for (`settle_hosting` waits while an item asked
@@ -534,9 +578,16 @@ impl Core {
         // for any of its panes in front, so one window would lie across them, and the session would say one item where
         // the page says a split. One taken out of it meanwhile (no room for it) is an item of its own: shown alone.)
         if let Some(split) = self.split_of_item(item) {
+            let there = self.shown_in(w).is_some_and(|s| split.panes.contains(&s));
             match self.show_split(&split, item, w).await {
                 super::layouts::SplitShown::Shown => {
                     drawn.set(true);
+                    // (A preview left open over one of its pages: over it again, as the split comes in front or that page is
+                    // picked. Another pane picked in the split in front puts it away, as any other item does.)
+                    let its = |o: &String| split.panes.contains(o) && (!there || o == item);
+                    if let Some(opener) = self.card_in(w).map(|c| c.opener).filter(its) {
+                        self.card_returning(w, &opener);
+                    }
                     return;
                 }
                 super::layouts::SplitShown::Ended if self.split_of_item(item).is_some() => {
@@ -567,8 +618,8 @@ impl Core {
                 }
                 // (Safari's profile chosen, or woken; Chrome's and Edge's is its space's, the profile its copy linked as,
                 // its browser kept for its windows.)
-                let p = if browser == "safari" {
-                    self.profile_fallback(&self.resolve(profile.as_deref()), self.space_of_item(item).as_deref()).await
+                let mut p = if browser == "safari" {
+                    self.profile_opened(&self.resolve(profile.as_deref()), self.space_of_item(item).as_deref()).await
                 } else {
                     // (None named, where any profile does: the copy linked or started, linked already.)
                     let (p, linked) = match profile.filter(|p| !p.is_empty()) {
@@ -589,14 +640,14 @@ impl Core {
                 };
                 // (A browser whose items each have a window of their own: this item's.)
                 let own = self.item_windowed(&p);
-                let id = if own {
+                let mut id = if own {
                     HostTarget::BrowserItem(browser.clone(), p.clone(), item.to_string()).id()
                 } else {
                     self.web_target(&p, Role::Main).id()
                 };
                 self.set_label(&id, browser_name(&browser));
                 self.set_showing_item(&id, Some(item));
-                let go = if own {
+                let mut go = if own {
                     // (Its own popup is made at this address when the library has none for it yet: `request_window`.)
                     if !address.is_empty() {
                         self.showing_at.borrow_mut().insert(item.to_string(), address.clone());
@@ -605,6 +656,24 @@ impl Core {
                 } else {
                     self.show_web(w, item, &p, &id, &address).await
                 };
+                // (Its profile not waited for before its loader, and found out only now to be one Margin can't open: the
+                // default one instead, `profile_fallback`.)
+                if go == Go::Stop
+                    && browser == "safari"
+                    && self.options.borrow().ready_ahead
+                    && !self.superseded(w, item)
+                    && p != DEFAULT_PROFILE
+                    && self.ports.unopenable(&p)
+                {
+                    p = self.profile_fallback(&p, self.space_of_item(item).as_deref()).await;
+                    if self.read(|s| s.showing.get(&id).map(String::as_str) == Some(item)) {
+                        self.set_showing_item(&id, None);
+                    }
+                    id = self.web_target(&p, Role::Main).id();
+                    self.set_label(&id, browser_name(&browser));
+                    self.set_showing_item(&id, Some(item));
+                    go = self.show_web(w, item, &p, &id, &address).await;
+                }
                 // (Its window not the one shown: Margin's window told the item is being shown until it is. Another item
                 // asked for meanwhile, whose show may be under way while this one waited outside the queue: its loader
                 // and its host's marker are that show's, left as they are.)
@@ -797,7 +866,7 @@ impl Core {
     /// Profile `p`'s main window made again for `item`'s show in `w`: its old one's id (`old`) gone with its copy's
     /// background and not found again among its copy's windows (relearn.rs `window_lost`), so no show there can ever be
     /// answered. The old one given up as a closed one is: the engine's close (out of sight, its copy asked to close it,
-    /// which can't by that id: kept to be closed later, HostEngine `leftSafariWindows`), its items with no page, its
+    /// which can't by that id: asked a few times, then left, HostEngine `closeLeaving`), its items with no page, its
     /// split's panes let go (events.rs `host_gone`). Then hosted again, which asks its copy for a new window (`newWindow`,
     /// at the item's address: `request_window`). True: a main window of `p`'s is hosted again, by another id.
     async fn main_window_again(&self, p: &str, old: i64, target: &HostTarget, w: i64, item: &str) -> bool {
@@ -823,7 +892,7 @@ impl Core {
     /// `ITEM_WINDOWS`.
     async fn show_item_window(&self, w: i64, item: &str, browser: &str, p: &str, id: &str, address: &str) -> Go {
         let target = HostTarget::BrowserItem(browser.to_string(), p.to_string(), item.to_string());
-        let name = browser_name(browser);
+        let (name, app) = (browser_name(browser), self.browser_app_of(p));
         let label = self.title_of(item).unwrap_or_else(|| name.into());
         let there = self.read(|s| s.item_windows.contains_key(item)) && self.ports.is_hosted(id);
         let comes = self.ports.engine_shown().as_deref() != Some(id) || self.hosting() != Some(w) || self.has_layout(w);
@@ -831,9 +900,9 @@ impl Core {
         if comes {
             // (Its own window there already: moved in alone, a quiet loader meanwhile: quiet_loader.rs.)
             if there {
-                self.showing_quiet(w, Some(&label), None, pace, &[item.to_string()]);
+                self.showing_quiet(w, Some(&label), app, pace, &[item.to_string()]);
             } else {
-                self.showing(w, Some(&label), None, pace);
+                self.showing(w, Some(&label), app, pace);
             }
             if !self.host(&target, w, item).await {
                 return Go::Stop;
@@ -1147,7 +1216,9 @@ impl Core {
         }
         match self.target_of(&next) {
             Some(Target::Web { browser, profile }) if browser == "safari" => self.resolve(profile.as_deref()) == p,
-            Some(Target::Web { browser, profile }) => self.hosts_browser(&browser) && profile.as_deref() == Some(p),
+            Some(Target::Web { browser, profile }) => {
+                self.hosts_browser(&browser) && self.browser_profile_now(&next, &browser, profile).as_deref() == Some(p)
+            }
             _ => false,
         }
     }
@@ -1195,7 +1266,9 @@ impl Core {
         match target {
             Some(Target::App { bundle, .. }) => {
                 let id = HostTarget::App(bundle).id();
-                if self.ports.is_hosted(&id) && !self.read(|s| s.open.values().any(|o| o.host == id)) {
+                // (Hosted or not, the engine knows: one still starting, or one whose window had closed, ran on with no
+                // row and no Dock icon until Margin quit.)
+                if !self.read(|s| s.open.values().any(|o| o.host == id)) {
                     self.engine("close", json!({ "host": id })).await;
                 }
             }
@@ -1231,6 +1304,25 @@ impl Core {
     }
 
     // ---- the palette ----
+
+    /// Whether the page in `window` (None: the front one) is still the empty one `bundle`'s row left as its window went:
+    /// nothing shown there since, Margin's own page neither, no other item asked for, and the space the one with that row.
+    pub(crate) fn page_left_by(&self, bundle: &str, window: Option<i64>) -> bool {
+        let Some(w) = self.ports.window(window) else { return false };
+        let app = format!("app://{bundle}");
+        let row = self
+            .items_of_space(self.space_of_window(w).as_deref())
+            .into_iter()
+            .find(|(_, v)| v.get("url").and_then(Value::as_str) == Some(app.as_str()))
+            .map(|(id, _)| id);
+        row.is_some_and(|row| {
+            self.read(|s| {
+                !s.shown.contains_key(&w)
+                    && !s.margin_pages.contains_key(&w)
+                    && s.requested.get(&w).is_none_or(|asked| *asked == row)
+            })
+        })
+    }
 
     /// An installed app picked (`app.open`) in a Margin window (None: the front one): an item of the window's space
     /// (the one it has for that app, else a new one), then shown. Safari: a new web item; Chrome and Edge: nothing.

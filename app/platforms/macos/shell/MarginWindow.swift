@@ -1,22 +1,17 @@
-// Margin's own window (docs/MARGIN-APP.md, phase 2): a regular app window,
-// windowed or full screen (its own Space). It's always full screen
-// (`locksFullScreen`: AppKit's toggle refused once it's in). Since 2026-11-17
-// ("Margin's UI never makes the hosted app inactive") it's only the base: it
-// owns Margin's full-screen Space (Spaces, Mission Control and the hosting rest
-// on it), is kept in front of what it hosts (its level, or its order), draws
-// nothing (its background clear) and, in full screen, ignores the mouse. Margin's
-// UI is drawn in its child, MarginPanel below: a non-activating panel laid
-// exactly over it, so a press in Margin's UI never makes Margin the active app
-// and the hosted app keeps its active look (as Spotlight's panel does).
+// Margin's own window: two windows, one exactly over the other (docs/WINDOWED-HOSTING.md "The windows, from the front").
+// Where Margin hosts (macOS 27 and later, `onDesktop`) neither is ever in full screen: they lie over the display's whole
+// full-screen area, on a Desktop of Margin's own. Before 27 nothing is hosted, and the base has a full-screen Space of its
+// own (`locksFullScreen`: AppKit's toggle refused once it's in).
 //
-// - MarginWindow: the NSWindow. `pageRect` is the page area in the window
-//   server's coordinates (top left, points), published with `onPageRectChange`
-//   by its controller (MarginWindowController.swift) from the UI's own layout
-//   report (`<m-page>`, ui/render.ts measure()) and the window's frame.
+// - MarginWindow: the base, at the ordinary level, opaque: the page's ground, under the apps shown. On the Desktop it never has
+//   the keys. `pageRect` is the page area in the window server's coordinates (top left, points), published with
+//   `onPageRectChange` by its controller (MarginWindowController.swift) from the UI's own layout report (`<m-page>`,
+//   ui/render.ts measure()) and the window's frame.
 // - MarginPanel: what's drawn and what takes the mouse and, when a field of Margin's wants them, the keys: the web
-//   view, the ground with the hole (WindowGroundView), the catch fill (PassThrough.swift). A press in a theme's
-//   drag region (`<m-drag-region>`) moves the window, a double press zooms it; the window's buttons go where the
-//   theme draws `<m-window-controls>` (the panel lets the pointer through to them while windowed).
+//   view, the ground with the hole (WindowGroundView), the catch fill (PassThrough.swift). A non-activating panel, so a press
+//   in Margin's UI never makes Margin the active app and the hosted app keeps its active look (as Spotlight's panel does).
+//   A press in a theme's drag region (`<m-drag-region>`) moves the window, a double press zooms it; the window's buttons go
+//   where the theme draws `<m-window-controls>` (the panel lets the pointer through to them while windowed).
 // - MarginWindowGeometry: the arithmetic, on its own (tests/margin-window-tests.swift).
 // - MarginMenu: Margin's menu bar in this mode (its menu items, no global hot keys).
 //
@@ -44,9 +39,25 @@ final class MarginWindow: NSWindow {
     var locksFullScreen = false
     private(set) var refusedToggles = 0
 
-    init(frame topLeft: CGRect, harness: Bool, singleSpace: Bool = false) {
+    // An ordinary window on a Desktop, the page's ground under the apps shown (never full screen).
+    private(set) var onDesktop = false
+    // (Neither: AppKit raises the main window over the app shown each time Margin is made active.)
+    override var canBecomeKey: Bool { !onDesktop && super.canBecomeKey }
+    override var canBecomeMain: Bool { !onDesktop && super.canBecomeMain }
+    // (Picked in the Window menu: the one in use, not this window alone over the apps shown.)
+    var picked: () -> Void = {}
+    override func makeKeyAndOrderFront(_ sender: Any?) { onDesktop ? picked() : super.makeKeyAndOrderFront(sender) }
+    // (A press on it, beside a small app, with another app in front: macOS raises it, over Margin's panel too, which is at its
+    // level then. The sidebar was gone for up to eight frames, 2026-12-23.)
+    var pressed: () -> Void = {}
+    override func sendEvent(_ event: NSEvent) {
+        super.sendEvent(event)
+        if onDesktop, event.type == .leftMouseDown || event.type == .rightMouseDown { pressed() }
+    }
+
+    init(frame topLeft: CGRect, harness: Bool, singleSpace: Bool = false, onDesktop: Bool = false) {
         self.harness = harness
-        super.init(contentRect: ScreenGeometry.appKitRect(topLeft), styleMask: Self.style, backing: .buffered, defer: false)
+        super.init(contentRect: ScreenGeometry.appKitRect(topLeft), styleMask: onDesktop ? [.borderless] : Self.style, backing: .buffered, defer: false)
         titlebarAppearsTransparent = true
         titleVisibility = .hidden
         title = "Margin"
@@ -64,9 +75,18 @@ final class MarginWindow: NSWindow {
         minSize = Self.minimum
         if !harness, singleSpace {
             collectionBehavior.insert(.fullScreenAllowsTiling)
-            minFullScreenContentSize = NSSize(width: FullScreenGroup.baseWidth, height: 32)
+            minFullScreenContentSize = NSSize(width: 1, height: 32)
         }
         animationBehavior = harness ? .none : .documentWindow
+        if onDesktop {
+            self.onDesktop = true
+            // (Stage Manager leaves it where it is; macOS's own ⌘` never turns to it, over the app shown.)
+            collectionBehavior = [.canJoinAllApplications, .fullScreenNone, .ignoresCycle]
+            isOpaque = true
+            backgroundColor = .windowBackgroundColor
+            isMovable = false
+            animationBehavior = .none
+        }
         // (Made, AppKit put it on the main display: back off every display before anything orders it in.)
         if harness { setFrame(ScreenGeometry.appKitRect(topLeft), display: false) }
     }
@@ -114,7 +134,7 @@ final class MarginWindow: NSWindow {
 
     // A test's window stays where it was put (AppKit keeps a titled window's title bar on a display).
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        harness ? frameRect : super.constrainFrameRect(frameRect, to: screen)
+        harness || onDesktop ? frameRect : super.constrainFrameRect(frameRect, to: screen)
     }
 
     override func setFrame(_ frameRect: NSRect, display flag: Bool) {
@@ -122,44 +142,6 @@ final class MarginWindow: NSWindow {
             return Diagnostics.warn("harness: not putting Margin's window on a display (\(frameRect))")
         }
         super.setFrame(frameRect, display: flag)
-    }
-}
-
-// Changing rows can move the transparent base's top before AppKit resizes it.
-// AppKit translates *both* children in that interval, bypassing their frame
-// setters. Keep the two existing surfaces in this Space, without that link,
-// until the gesture ends. No replacement windows or order-out/order-in pair.
-@MainActor
-struct LiveSplitAnchor {
-    let frame: CGRect
-    private let base: MarginWindow
-    private let panel: MarginPanel
-    private let backing: MarginBackdrop?
-    private let backingFrame: CGRect?
-
-    init?(base: MarginWindow, panel: MarginPanel, backing: MarginBackdrop?, frame: CGRect) {
-        guard panel.parent === base, panel.isVisible, backing == nil || backing?.parent === base else { return nil }
-        self.base = base
-        self.panel = panel
-        self.frame = frame
-        self.backing = backing
-        backingFrame = backing?.frame
-        base.removeChildWindow(panel)
-        if let backing { base.removeChildWindow(backing) }
-        align()
-    }
-
-    func align() {
-        if panel.frame != frame { panel.setFrame(frame, display: false) }
-        if let backing, let backingFrame, backing.frame != backingFrame {
-            backing.setFrame(backingFrame, display: false)
-        }
-    }
-
-    func restore() {
-        if panel.parent == nil { base.addChildWindow(panel, ordered: .above) }
-        if let backing, backing.parent == nil { base.addChildWindow(backing, ordered: .below) }
-        align()
     }
 }
 
@@ -204,6 +186,8 @@ final class MarginPanel: NSPanel {
 
     override var canBecomeKey: Bool { allowKey }
     override var canBecomeMain: Bool { false }
+    var lostKey: (() -> Void)?
+    override func resignKey() { super.resignKey(); lostKey?() }
 
     var onADisplay: Bool { NSScreen.screens.contains { $0.frame.intersects(frame) } }
 
@@ -232,7 +216,8 @@ final class MarginPanel: NSPanel {
             if MarginWindowGeometry.inDragRegion(topLeft, dragRegions) {
                 drags += 1
                 // (The window moved is the base; the panel, its child, moves with it. A test's window never moves.)
-                if !harness, let base { if event.clickCount == 2 { base.zoom(nil) } else { base.performDrag(with: event) } }
+                // (Not on the Desktop, where it stays over its display: AppKit's drag doesn't ask whether the window can be moved.)
+                if !harness, let base, !base.onDesktop { if event.clickCount == 2 { base.zoom(nil) } else { base.performDrag(with: event) } }
                 return
             }
         }
@@ -272,26 +257,6 @@ enum MarginWindowGeometry {
     }
 
     static func inDragRegion(_ p: CGPoint, _ regions: [CGRect]) -> Bool { regions.contains { $0.contains(p) } }
-
-    // The interface's height on a notched display, where the safe inset can drift a point from the window (top left
-    // frames): the window's own when the display's area under the inset is a point off it, else the area hosting
-    // pinned when a point off that, else the area as it is. Whole points, its top rounded down the screen: the inset is
-    // 33.5 on the 14" built-in display, and a hosted window (a tile of Margin's Space) only goes at whole points, under
-    // the black band macOS keeps to 34. At 33.5 the page's toolbar ended at 73.5 and the window began at 74: half a
-    // point of the backdrop showed between them, a light line over every app (the real screen, 2026-12-17 18:18).
-    static func interfaceHeight(area: CGRect, own: CGRect, pinned: CGRect?) -> CGFloat {
-        func pointOff(_ a: CGRect, _ b: CGRect) -> Bool {
-            a.minX == b.minX && a.maxY == b.maxY && a.width == b.width && abs(a.height - b.height) <= 1
-        }
-        let height = pointOff(area, own) ? own.height : pinned.flatMap { pointOff(area, $0) ? $0.height : nil } ?? area.height
-        return height.rounded(.down)
-    }
-
-    // Where a panel at `panel` on the screen (AppKit's) is in a view filling a panel at `cover`: its page lent to the
-    // screen's cover (MarginWindowController `lendPage`) at the same place on the screen.
-    static func lentFrame(panel: CGRect, in cover: CGRect) -> CGRect {
-        CGRect(x: panel.minX - cover.minX, y: panel.minY - cover.minY, width: panel.width, height: panel.height)
-    }
 
     // A display's full-screen layout area (top left): its frame below the camera housing, where a full-screen
     // window (Margin's, and a hosted window's in its own Space) is laid out.
@@ -337,6 +302,18 @@ final class MarginMenuTarget: NSObject, NSMenuItemValidation {
         guard let action = (sender.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return }
         handle(action)
     }
+
+    // Hide Margin and Hide Others by Margin's own way (on the Desktop: MarginWindows `hide`).
+    private var hide: () -> Void = {}, hideOthers: () -> Void = {}
+    func hides(_ menu: NSMenu, _ hide: @escaping () -> Void, others: @escaping () -> Void) {
+        (self.hide, hideOthers) = (hide, others)
+        for item in menu.items.first?.submenu?.items ?? [] {
+            if item.action == #selector(NSApplication.hide(_:)) { (item.target, item.action) = (self, #selector(hideMargin)) }
+            if item.action == #selector(NSApplication.hideOtherApplications(_:)) { (item.target, item.action) = (self, #selector(hideTheOthers)) }
+        }
+    }
+    @objc private func hideMargin() { hide() }
+    @objc private func hideTheOthers() { hideOthers() }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard let action = (item.representedObject as? String).flatMap(MarginMenuAction.init(rawValue:)) else { return true }
@@ -500,6 +477,7 @@ final class WindowGroundView: NSView {
     private let shape = CAShapeLayer()
     // The app's own colours over the fill (AppColorFill.swift), where the fill is: nil until asked for, or not to be had.
     private var tones: (fill: AppColorFill, holder: CALayer, mask: CAShapeLayer, under: CAShapeLayer)?
+    private var sides: AppColorFill?
     private(set) var toned: CGRect? // the window it carries on, from the top left; nil: the fill's plain colour
 
     override init(frame: NSRect) {
@@ -547,11 +525,14 @@ final class WindowGroundView: NSView {
     }
 
     // The page around `window` in its own background colour (nil: the plain fill). `sizing`: its app is sizing it now.
-    private var sizing = false
-    func tone(_ window: CGRect?, sizing: Bool = false) {
-        guard window != toned || sizing != self.sizing || (window != nil && tones == nil) else { return }
+    // `above`: only the strip above it, a page's title bar, in the colour of the page's top edge (and beside it, where it
+    // doesn't reach the sides, in the page's own).
+    private var sizing = false, above = false
+    func tone(_ window: CGRect?, sizing: Bool = false, above: Bool = false) {
+        guard window != toned || sizing != self.sizing || above != self.above || (window != nil && tones == nil) else { return }
         toned = window
         self.sizing = sizing
+        self.above = above
         defer { if !isHidden { draw() } }
         guard window != nil, AppColorFill.available else { tones?.holder.isHidden = true; return }
         if tones == nil, let fill = AppColorFill() {
@@ -580,7 +561,11 @@ final class WindowGroundView: NSView {
         tones.under.fillColor = plain
         // (The layer's y from the bottom.)
         let up = CGRect(x: window.minX, y: bounds.height - window.maxY, width: window.width, height: window.height)
-        tones.fill.show(frame: bounds, window: up, sizing: sizing)
+        tones.fill.show(frame: bounds, window: up, sizing: sizing, above: above)
+        let short = above && (up.minX > 0.25 || up.maxX < bounds.width - 0.25 || up.minY > 0.25)
+        if short, sides == nil, let more = AppColorFill() { sides = more; tones.holder.addSublayer(more.layer) }
+        sides?.layer.isHidden = !short
+        if short { sides?.show(frame: bounds, window: up, beside: true) }
     }
 
     func clear() {

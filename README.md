@@ -57,7 +57,8 @@ every change. [Writing a theme](app/shared/ui/themes/README.md) explains the fil
 
 Safari only runs on Apple's systems, so there's no Safari to work with on Windows or Linux (— in the table).
 
-On the Mac, Margin needs macOS 14 or later, on Apple silicon or Intel, and today it draws around full-screen browser windows.
+On the Mac, Margin needs macOS 14 or later, on Apple silicon or Intel. It shows pages and apps inside its own window from
+macOS 27 on; before that there's only the window itself.
 
 ## Install
 
@@ -66,7 +67,9 @@ On the Mac, Margin needs macOS 14 or later, on Apple silicon or Intel, and today
 1. Download **Margin-x.y.z-macOS.zip** from the [latest release](https://github.com/uniboxed/margin/releases/latest), open it,
    and move **Margin.app** to your Applications folder. It's signed and notarized by Apple.
 2. Open Margin.app once, then turn Margin on in **Safari → Settings → Extensions** (and allow it on every website).
-3. Put a Safari window in full screen: Margin draws around it.
+3. Open Margin.app again and pick a page or an app in it: it opens inside Margin's window, on a Desktop Margin makes for
+   itself (macOS 27 or later; allow Margin under **System Settings → Privacy & Security → Accessibility**, from macOS 27.3
+   on **System & App Protection Override**).
 
 **Chrome or Edge on the Mac:** with Margin.app installed, unzip the release's **chromium-extension** zip, open
 `chrome://extensions` (or `edge://extensions`), turn on Developer mode, and choose **Load unpacked** with the unzipped

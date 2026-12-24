@@ -1,0 +1,146 @@
+# How Margin shows apps and pages on the Mac (since 2026-12-23)
+
+Every app and every web page in Margin is an ordinary window, placed over the page area of Margin's own window, on a
+Desktop Margin makes for itself. There are no full-screen Spaces and no tiles. Why, what was measured and what's left:
+`decisions/2026-12-23-own-desktop.md` and the five files of that day beside it. This document is for finding one's way in
+the code. `docs/MARGIN-APP.md` and `docs/HOSTING-CORE.md` hold the plan and the history before it.
+
+It needs macOS 27 or later (`HostDestination.hostsAppsHere`). Before that nothing is hosted, and Margin's window is in a
+full screen of its own.
+
+## The windows, from the front
+
+| Window | Level | What it is |
+|---|---|---|
+| `DesktopLook.Band` | 25 | Margin's ground carried on over the menu bar's strip and beside the camera; it fades as the menu bar comes down |
+| `Band.under` | 23 | the lifted menu bar's plain ground |
+| `MarginPanel` | 1 | Margin's UI, see-through where the page is. Level 0 while another app is in front, or another window of an app shown is let in over the page (its settings, a dialog) |
+| the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 2 pt at its sides (`side`), below as far as the page area's own corner asks (`low`), and its title bar above. A preview card's window isn't larger |
+| two `TurnStop`s | 0 | empty windows that ⌘\` stops at, in place of what lies behind Margin |
+| `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys |
+| the apps and pages not shown | 0 | where they were, under the base. With Stage Manager on, those with a Dock icon are hidden instead |
+| the third `TurnStop` | 0 | behind everything, for ⇧⌘\` |
+
+`MarginWindowController.stand()` puts them in this order and `settle()` looks again until it holds. `HostEngine` raises
+what's shown; nothing is moved or resized for a switch.
+
+No ordinary window can have its top above the menu bar's height (34 pt on a Mac with a camera): macOS puts it back. With
+Margin's toolbar off, a page's own title bar is therefore in view over the page, and is painted over.
+
+## The parts
+
+| Part | File (`app/platforms/macos/`) |
+|---|---|
+| Opening, switching, splits, cards, closing, giving back, quitting | `shell/HostEngine.swift` |
+| Web pages: a Safari of Margin's own, its windows with no toolbar | `shell/HostSafari.swift`, `shell/SafariWaker.swift`, `engines/webkit/safari/SafariBare.swift` (under `app/`) |
+| Web pages of Chrome and Edge: a popup window per page | `shell/HostBrowser.swift` |
+| What the engine asks of macOS, and a test's stand-in for it | `shell/HostSystem.swift` |
+| What a hosted app does by itself: a window moved, closed, opened, resized | `shell/HostObserver.swift` |
+| One window in front with the keys, no other of its app's raised | `shell/PanesActive.swift`, `private/PaneRecords.swift` |
+| The screen held still while a split or a small app comes in | `shell/HostEngine.swift` (`hold`), `private/Freezer.swift` |
+| Margin's own windows: their order, the page's holes, the ⌘\` stops | `shell/MarginWindowController.swift`, `shell/MarginWindow.swift` |
+| Margin's Desktop: made, shown, left, removed | `shell/OwnDesktop.swift`, `private/DesktopCalls.swift` |
+| Its name in Mission Control | `shell/DesktopName.swift` |
+| The Dock, the menu bar, the strip at the top | `shell/DesktopLook.swift` |
+| Stage Manager | `shell/StageStay.swift`, and in the engine `beside`, `inPlaceOf`, `holdsItsStage` |
+| Presses: a first click in the other pane, windows that can't be dragged | `shell/PaneClickTap.swift`, `shell/StayPut.swift` |
+| When a click ended and ⌘ was let go, to tell a person's step from an app's own | `shell/InputTimes.swift` |
+| The three buttons and the corners painted over in the app's own colours | `private/AppColorFill.swift`, `private/AppColorCorners.swift` |
+| A link's small window on the person's Desktop, and its bar | `shell/LinkFront.swift`, `shell/QuickBar.swift` |
+| No private function at all | `shell/PublicOnly.swift` |
+
+Every private call, with what happens without it: `docs/PRIVATE-APIS.md`.
+
+## Its Desktop
+
+macOS has no call that makes one, so `DesktopCalls` presses Mission Control's own + through Accessibility, under a cover of
+Margin's (`OwnDesktop.cover`). It's one job at a time (`work`; what's asked meanwhile waits in `next`), with a limit of 3 s: if
+anything fails, Margin opens on the Desktop shown.
+
+- **Made** as the first window opens (`enter`), or, with the permission given only after that, as Margin's Dock icon is clicked
+  (`entersAfterAll`), right after the Desktop the person is on. Its uuid is kept (`MarginOwnDesktop`), so that one a crash left
+  is used again.
+- **Not made** (`whyNot`, said in the log): two displays that share their Desktops, 16 Desktops already, another person's
+  screen, Mission Control not among the apps Margin may use (a per-app choice from macOS 27.3), or two starts in a row
+  without one (not tried again for a day). While the screen is locked it waits.
+- **Kept to it:** Margin's own process and every app it holds are assigned to that Space (`keep(on:)`, `HostSystem.assign`).
+  If a window of Margin's is found on another one, the assignment is lifted and set again, which brings all of them back.
+- **Hidden** (⌘H, another app's Hide Others): what Margin holds is hidden with it and the person's Desktop is shown.
+- **Removed** as the last window closes (not while a link's small window is open: Safari's pages would be on the person's) and
+  as Margin quits, through Mission Control. macOS then shows the one beside it, and
+  Margin goes on to the one the person was on, if that's another.
+- **Its display** is the one that Desktop is on (`OwnDisplay`). Unplugged, macOS moves the Desktop to another one, and back once
+  it's plugged in again: Margin's windows go with it, looked at again 1 and 3 s after such a change. Without a Desktop of its
+  own, Margin goes back to its display by itself.
+- **Taken away by the person** in Mission Control: Margin goes on where macOS put its windows, and makes a new one the next
+  time its first window opens.
+
+If Margin ends without its quit, a second process of the same program gives the Dock back (`DockKeeper`, no window: it's
+given `--gives-the-dock-back` and Margin's pid). The next start goes by the record Margin keeps of what it holds (`hosted.json`,
+`HostEngine.recover`): it quits the apps Margin had started, and gives the person's own their frame and Desktop back. Margin's
+Desktop stays until then.
+
+## Opening an app
+
+1. The app is started with no Dock icon ("Hide apps from the Dock" off: with one), or taken from the person's Desktop if they
+   said so ("Open in Margin"). One that comes up in a full screen of its own is taken out of it.
+2. It's told to keep to Margin's Desktop, several times over its first seconds, since an app that has just started doesn't
+   always hear it.
+3. Its window is found through Accessibility and placed. An app that can't be resized to the page stays its own size in the
+   middle (`isSmall`, `keepsSize`).
+4. It's raised, and the loader goes once it's in front (`present`, `bring`). Margin's page draws the holes for a split first
+   (`Coming` says what lies behind them meanwhile).
+5. The screen is held still, so that nobody sees half of a change: while a split comes in or goes, from the pick on when every
+   window it needs is there already (`holdPick`; margin-core session/screen.rs decides), and while a small app comes or goes,
+   since the page round it is open. Let go once all of it is in front and Margin's page has drawn its part, usually after 0.1
+   to 0.2 s, and at half a second whatever has come. With a window of a split still to be opened, only until the panes' loaders
+   are drawn. Never over another app, or for an app that Stage Manager brings in (that takes up to 0.35 s).
+
+A pick given up leaves its app to finish in the background, for its next pick. Each app is asked through its own queue, so a
+busy one never holds up the others.
+
+## What an app does by itself
+
+- **Its window goes off the screen without being closed** (many apps' ⌘W, a chooser that makes way for its project): its next
+  window takes the place if it comes within 3 s (an app Margin started, open for less than 20 s) or half a second (any other), or
+  the row rests and the page is the space's empty one (`missing`, `lost`). It isn't asked for again until its row is picked: asking an app for a window, as a
+  click on its icon in the Dock does, would bring back the chooser that has just gone. A window that comes later still (2 minutes
+  at most, of an app Margin started; one of the person's own is theirs again by then, `letGo`) is taken in, and shown if the page
+  has been empty and Margin in front since (`comesLate`).
+- **It restarts itself** (an update) on Margin's Desktop: for 60 s the new process is taken for Margin's own again (`anew`).
+- **It quits while it's a pane of a split:** the split keeps its place in the sidebar and its layout, that pane rests, and the other
+  one is in front.
+- **It comes in front by its Dock icon or ⌘-Tab:** shown in another pane, that pane is the one in use; not shown, its row is picked.
+- **It hides itself, or the person hides it (⌘H):** all of Margin goes with it. If its window is gone meanwhile, only its row rests.
+
+## Closing and quitting
+
+- A row closed: an app Margin started is asked to quit; one that asks something (unsaved work) gets its row back. One of the
+  person's own gets its frame and its Desktop back and runs on.
+- Margin quits: the Dock and the person's Desktop are back first (4 s at most). Then the person's apps are given back, the pages
+  closed by their copies, Safari quit with the toolbars it had saved put back, and the other apps given 3 s. What still runs
+  stays Margin's (`quitAsked` in the marker file), so its next open works.
+
+## Web pages
+
+Margin starts a Safari of its own, hidden and with no Dock icon, with its toolbars switched off at the start. A new window
+still draws one until View › Tab Layout has been switched away and back, which the engine does while none of its pages is
+seen. Windows are made ahead so that a new page doesn't wait for one. Safari restores its last session's windows by itself:
+those are closed again (`SafariWaker`).
+
+A link from another app opens in a small window where the person is, unless Margin's Desktop is the one shown:
+`docs/LINK-ROUTING.md`, "With a Desktop of Margin's own".
+
+## Trying it another way
+
+`defaults write com.unibox.margin <key> -bool …`, then start Margin again: `MarginNoOwnDesktop` YES (on the Desktop shown),
+`MarginPublicOnly` YES (no private function; `MarginStageStay` YES with it lets in the one Stage Manager needs),
+`MarginAppColors` NO (the system's colours over an app's buttons), `MarginSafariBare` NO (Safari's toolbars left alone),
+`MarginNoCamera` YES (as on a display without one).
+
+## Tests
+
+Nothing in the unit tests touches the real screen: the engine runs on a stand-in for macOS
+(`shell/tests/fake-host-world.swift`). `tools/app-tests/run.sh unit` runs them.
+
+What only the real screen can show is checked by hand: `TESTING.md` at the root, "Windows on Margin's own Desktop".

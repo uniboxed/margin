@@ -316,6 +316,10 @@ impl Core {
             && hosting == Some(w)
             && let Some(p) = frame.placement(self, w)
         {
+            // A live placement can move windows away from the last committed
+            // layout. A reversal back to that exact layout still needs the
+            // release call, even inside the duplicate-placement interval.
+            self.placed.borrow_mut().remove(&w);
             let p = kept(p, self.keeping.get(), frame.strip());
             let mut rects = HostRects::default();
             self.pane_host_rects(w, frame, &mut rects);
@@ -323,13 +327,12 @@ impl Core {
             rects.with(|l| self.ports.follow(&p, l));
             return PageRect::Followed;
         }
-        // (The engine's one shown read after the drag's hold: a read, the same answer either way.)
         if hosting != Some(w) || self.resizing.get() == Some(w) || self.placing.get() {
             return PageRect::Nothing;
         }
-        if self.ports.engine_shown().is_none() {
-            return PageRect::Nothing;
-        }
+        // (Nothing shown yet: an app or a page on its way in, which was asked for with the page area as it was then. Its turn
+        // comes after that show's, and finds nothing to do if nothing came: `place_again`. Dropped here until 2026-12-23, it
+        // stayed at the old place, under a sidebar shown meanwhile or beside bare ground.)
         self.placing.set(true);
         let Some(c) = self.rc() else { return PageRect::Nothing };
         self.exec.enqueue(async move {
@@ -509,7 +512,8 @@ impl Core {
             self.ports.dragging(false);
             self.ports.follows_page(w, false);
         }
-        if self.hosting() != Some(w) || self.ports.engine_shown().is_none() {
+        // (One still on its way in: placed once it's there, as `page_rect_changed` does.)
+        if self.hosting() != Some(w) {
             return;
         }
         let Some(c) = self.rc() else { return };

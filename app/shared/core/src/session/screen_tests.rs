@@ -393,6 +393,8 @@ fn a_pane_kept_unopened_counts_as_laid_out_its_split_focused_again_is_the_same_l
     assert_eq!(at(&acts(&world), "holdScreen"), None, "the same panes laid out");
     assert!(!s.core().pick_facts(1, "m1", false).relaid);
     assert!(s.core().pick_facts(1, "m1", true).relaid, "an edit of its arrangement still is");
+    world.no_boxes.set(true);
+    assert!(s.core().pick_facts(1, "m1", false).relaid, "no box to say so (Windows): laid out again, loaders in it");
 }
 
 #[test]

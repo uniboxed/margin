@@ -39,22 +39,6 @@ let fakeCopyDisplays: SkyLight.CopyManagedDisplaySpaces = { cid in
     fakeSkyCalls.append("displays \(cid)")
     return fakeCopyAnswer == 1 ? nil : Unmanaged.passRetained([["Display Identifier": "Main", "Spaces": [["id64": 7, "type": 0]]]] as CFArray)
 }
-// The slot's: the last reservation set is what the values read back (0 the set one, 1 nil, 2 no layout manager, 3 an edge not a number).
-nonisolated(unsafe) var fakeReserved: [String: Any] = ["Left": 0, "Right": 0, "Top": 0, "Bottom": 0]
-nonisolated(unsafe) var fakeValuesAnswer: Int = 0
-let fakeReserveEdges: SkyLight.SpaceSetEdgeReservation = { cid, space, mask, left, right, top, bottom in
-    fakeSkyCalls.append("reserve \(cid) \(space) m\(mask) \(left) \(right) \(top) \(bottom)")
-    fakeReserved = ["Left": left, "Right": right, "Top": top, "Bottom": bottom]
-}
-let fakeSpaceValues: SkyLight.SpaceCopyValues = { cid, space in
-    fakeSkyCalls.append("values \(cid) \(space)")
-    switch fakeValuesAnswer {
-    case 1: return nil
-    case 2: return Unmanaged.passRetained(["type": 0] as CFDictionary)
-    case 3: return Unmanaged.passRetained(["TileLayoutManager": ["ReservedArea": ["Left": "x", "Right": 0, "Top": 0, "Bottom": 0]]] as CFDictionary)
-    default: return Unmanaged.passRetained(["type": 4, "TileLayoutManager": ["ReservedArea": fakeReserved, "Layout Rect": ["X": 0, "Y": 0, "Width": 1512, "Height": 982]]] as CFDictionary)
-    }
-}
 // The quick window's bar's: a window's composed transform read, a transform set on Margin's own window.
 nonisolated(unsafe) var fakeComposed = CGAffineTransform(a: 1.2, b: 0, c: 0, d: 1.25, tx: -40, ty: -80)
 let fakeCatenated: SkyLight.GetCatenatedWindowTransform = { cid, window, out in fakeSkyCalls.append("composed \(cid) \(window)"); out.pointee = fakeComposed; return 0 }
@@ -110,8 +94,6 @@ final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
         case "SLSGetWindowBounds": return p(fakeGetModelBounds)
         case "SLSCopySpacesForWindows": return p(fakeCopySpaces)
         case "SLSCopyManagedDisplaySpaces": return p(fakeCopyDisplays)
-        case "SLSSpaceSetEdgeReservation": return p(fakeReserveEdges)
-        case "SLSSpaceCopyValues": return p(fakeSpaceValues)
         case "SLSGetCatenatedWindowTransform": return p(fakeCatenated)
         case "SLSSetWindowTransform": return p(fakeSetTransform)
         case "SLSWindowQueryWindows": return p(fakeQueryWindows)
@@ -123,11 +105,6 @@ final class FakePrivateResolver: PrivateResolver, @unchecked Sendable {
         default: return nil
         }
     }
-    // (PrivateCalls checks no class or selector: the host's are HostCalls', its own fake resolver's.)
-    func objcClass(_ name: String) -> AnyClass? { nil }
-    func responds(_ className: String, _ selector: String) -> Bool { false }
-    func typeEncoding(_ className: String, _ selector: String) -> String? { nil }
-    func implementation(_ className: String, _ selector: String) -> UnsafeRawPointer? { nil }
 }
 
 // A shell's other parts, for the check only: no windows, no apps.
@@ -146,7 +123,7 @@ func privateCallsTests() {
     let all = PrivateCalls.evaluate(FakePrivateResolver())
     check("private calls: all there: freeze and spaces on, nothing missing",
           all.freeze && all.spaces && all.missing.isEmpty && all.reasons.isEmpty, "\(all)")
-    check("private calls: the counts (17 functions)", all.functionsFound == 17 && all.functionsTotal == 17, "\(all)")
+    check("private calls: the counts (15 functions)", all.functionsFound == 15 && all.functionsTotal == 15, "\(all)")
     check("private calls: nothing checked that nothing calls (the live cover's, the active Space, the bridge's remove, the enumerator's candidate, the route before macOS 27's private Spaces)",
           Set(PrivateCalls.functions).isDisjoint(with: ["SLSGetActiveSpace", "SLSSpaceSetAbsoluteLevel", "SLSSpaceGetAbsoluteLevel", "SLSShowSpaces", "SLSHideSpaces",
                                                          "SLSSpaceAddWindowsAndRemoveFromSpaces", "SLSSetWindowAlpha", "SLSCopyWindowsWithOptionsAndTags",
@@ -172,10 +149,6 @@ func privateCallsTests() {
         r.frameworks.remove(.skyLight)
         let a = PrivateCalls.evaluate(r)
         check("private calls: SkyLight doesn't open: everything off, only the framework named", !a.freeze && !a.spaces && a.missing == ["SkyLight.framework"] && a.functionsFound == 0, "\(a)")
-        let w = FakePrivateResolver()
-        w.frameworks.remove(.windowManagement)
-        let b = PrivateCalls.evaluate(w)
-        check("private calls: WindowManagement not needed here (the host's check opens it): everything on", b.freeze && b.spaces && b.slot && b.missing.isEmpty, "\(b)")
     }
     do {
         let r = FakePrivateResolver()
@@ -207,12 +180,12 @@ func privateCallsTests() {
         check("private calls: check: the build's line, then the launch line", said.count == 2 && said[0].contains("changed from 26C45 to 26B123"), "\(said)")
         let line = said.last ?? ""
         check("private calls: the launch line",
-              line.hasPrefix("private calls on macOS 27.2 (26B123): freeze off: SLSNewTransition missing, spaces ok, geometry ok (16/17 functions); slot ok, follow ok, corners ok, order ok, associations ok in "), line)
+              line.hasPrefix("private calls on macOS 27.2 (26B123): freeze off: SLSNewTransition missing, spaces ok, geometry ok (14/15 functions); follow ok, corners ok, order ok, associations ok in "), line)
         said = []
         Diagnostics.echo = { said.append($0) }
         _ = PrivateCalls.check(resolver: FakePrivateResolver(), defaults: nil)
         Diagnostics.echo = echo
-        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, geometry ok (17/17 functions); slot ok, follow ok, corners ok, order ok, associations ok in "), "\(said)")
+        check("private calls: check with no defaults: the launch line only, all ok", said.count == 1 && said[0].contains("freeze ok, spaces ok, geometry ok (15/15 functions); follow ok, corners ok, order ok, associations ok in "), "\(said)")
     } else { check("private calls: a test's defaults", false) }
 
     do {
@@ -224,7 +197,7 @@ func privateCallsTests() {
     for name in ["SLSGetCatenatedWindowTransform", "SLSSetWindowTransform"] {
         let a = without(function: name)
         check("follow: no \(name): the bar's following off (it hides through a spring), everything else on",
-              !a.follow && a.freeze && a.spaces && a.geometry && a.slot && a.missing == [name] && a.reasons["follow"] == "\(name) missing", "\(a)")
+              !a.follow && a.freeze && a.spaces && a.geometry && a.missing == [name] && a.reasons["follow"] == "\(name) missing", "\(a)")
         let sky = SkyLight(resolver: FakePrivateResolver(), availability: a, refusing: false)
         check("follow: no \(name): the wrappers say nothing and set nothing", !sky.canFollow && sky.composedTransform(of: 7) == nil && !sky.setTransform(.identity, ofOwn: 8))
     }
@@ -269,7 +242,7 @@ func privateCallsTests() {
     do {
         let a = without(function: "SLSWindowIsOrderedIn")
         check("order: no SLSWindowIsOrderedIn: the order's part off, everything else on",
-              !a.order && a.freeze && a.spaces && a.geometry && a.slot && a.follow && a.corners && a.missing == ["SLSWindowIsOrderedIn"] && a.reasons["order"] == "SLSWindowIsOrderedIn missing", "\(a)")
+              !a.order && a.freeze && a.spaces && a.geometry && a.follow && a.corners && a.missing == ["SLSWindowIsOrderedIn"] && a.reasons["order"] == "SLSWindowIsOrderedIn missing", "\(a)")
         let sky = SkyLight(resolver: FakePrivateResolver(), availability: a, refusing: false)
         fakeSkyCalls = []
         check("order: no SLSWindowIsOrderedIn: unknown, nothing called", sky.orderedIn(7) == nil && !fakeSkyCalls.contains { $0.hasPrefix("ordered") }, "\(fakeSkyCalls)")
@@ -291,7 +264,7 @@ func privateCallsTests() {
     for name in ["SLSWindowQueryWindows", "SLSWindowQueryResultCopyWindows", "SLSWindowIteratorAdvance", "SLSWindowIteratorGetCornerRadii"] {
         let a = without(function: name)
         check("corners: no \(name): the corners' part off (square holes), everything else on",
-              !a.corners && a.freeze && a.spaces && a.geometry && a.slot && a.follow && a.missing == [name] && a.reasons["corners"] == "\(name) missing", "\(a)")
+              !a.corners && a.freeze && a.spaces && a.geometry && a.follow && a.missing == [name] && a.reasons["corners"] == "\(name) missing", "\(a)")
         let sky = SkyLight(resolver: FakePrivateResolver(), availability: a, refusing: false)
         fakeSkyCalls = []
         check("corners: no \(name): nothing read, nothing called", sky.cornerRadii(of: 7) == nil && !fakeSkyCalls.contains { $0.hasPrefix("query") }, "\(fakeSkyCalls)")
@@ -322,18 +295,6 @@ func privateCallsTests() {
         fakeCorners = CGSize(width: 16, height: 11)
         fakeWindowsLeft = 1
     }
-    // ---- the slot's part ----
-    check("slot: all there: on, with no reason", all.slot && all.reasons["slot"] == nil, "\(all)")
-    for name in ["SLSSpaceSetEdgeReservation", "SLSSpaceCopyValues"] {
-        let a = without(function: name)
-        check("slot: no \(name): the slot off, everything else on", !a.slot && a.freeze && a.spaces && a.geometry && a.missing == [name] && a.reasons["slot"] == "\(name) missing", "\(a)")
-    }
-    do {
-        let a = without(function: "SLSCopySpacesForWindows")
-        check("slot: no Space reads: the slot off (a window's Space is unknown)", !a.slot && a.reasons["slot"] == "the Space reads are off", "\(a)")
-        let b = without(function: "SLSGetWindowBounds")
-        check("slot: no model geometry: the slot off (nothing to verify with)", !b.slot && b.reasons["slot"] == "model geometry is off", "\(b)")
-    }
     // ---- the wrappers ----
     do {
         fakeSkyCalls = []
@@ -341,7 +302,6 @@ func privateCallsTests() {
         check("private calls: the wrappers refuse under MARGIN_APP_TESTS", sky.refuses)
         let refused = sky.freeze() == nil && sky.reveal(9) == nil && sky.release(9) == nil
             && sky.modelBounds(of: 3) == nil && sky.spaces(forWindows: [3]) == nil && sky.managedDisplaySpaces() == nil
-            && !sky.reserveEdges(of: 7, left: 248, right: 8, top: 8, bottom: 8) && sky.reservedEdges(of: 7) == nil
         check("private calls: refused: every wrapper answers nothing, and no function is called", refused && fakeSkyCalls.isEmpty, "\(fakeSkyCalls)")
     }
     do {
@@ -370,54 +330,12 @@ func privateCallsTests() {
         fakeCopyAnswer = 2
         check("private calls: a Copy result that isn't numbers reads as unknown", sky.spaces(forWindows: [3]) == nil)
         fakeCopyAnswer = 0
-        fakeSkyCalls = []
-        fakeValuesAnswer = 0
-        check("slot: all four edges sent as whole points, mask 15", sky.reserveEdges(of: 7, left: 248.4, right: 8, top: 7.6, bottom: 8) && fakeSkyCalls == ["cid", "reserve 42 7 m15 248.0 8.0 8.0 8.0"], "\(fakeSkyCalls)")
-        let read = sky.reservedEdges(of: 7)
-        check("slot: the reservation read back from the Space's values", read?.left == 248 && read?.right == 8 && read?.top == 8 && read?.bottom == 8 && fakeSkyCalls.last == "values 42 7", "\(fakeSkyCalls)")
-        fakeSkyCalls = []
-        check("slot: a negative, infinite or missing edge, or no Space, is never sent",
-              !sky.reserveEdges(of: 7, left: -1, right: 0, top: 0, bottom: 0) && !sky.reserveEdges(of: 7, left: .infinity, right: 0, top: 0, bottom: 0)
-              && !sky.reserveEdges(of: 7, left: .nan, right: 0, top: 0, bottom: 0) && !sky.reserveEdges(of: 0, left: 8, right: 8, top: 8, bottom: 8) && sky.reservedEdges(of: 0) == nil && fakeSkyCalls.isEmpty, "\(fakeSkyCalls)")
-        fakeValuesAnswer = 1
-        check("slot: nil values read as unknown", sky.reservedEdges(of: 7) == nil)
-        fakeValuesAnswer = 2
-        check("slot: a Space with no layout manager (a Desktop) reads as unknown", sky.reservedEdges(of: 7) == nil)
-        fakeValuesAnswer = 3
-        check("slot: an edge that isn't a number reads as unknown", sky.reservedEdges(of: 7) == nil)
-        fakeValuesAnswer = 0
-        fakeSkyCalls = []
-        check("slot: a negative right edge sent (the tiles past the display's right edge, a Library's slide); never a negative other edge",
-              sky.reserveEdges(of: 7, left: 0, right: -147, top: 8, bottom: 10) && fakeSkyCalls == ["cid", "reserve 42 7 m15 0.0 -147.0 8.0 10.0"]
-              && !sky.reserveEdges(of: 7, left: 0, right: 8, top: -1, bottom: 0) && !sky.reserveEdges(of: 7, left: 0, right: 8, top: 0, bottom: -1)
-              && !sky.reserveEdges(of: 7, left: 0, right: -.infinity, top: 0, bottom: 0), "\(fakeSkyCalls)")
-        check("slot: zeros give the whole Space back", sky.reserveEdges(of: 7, left: 0, right: 0, top: 0, bottom: 0) && sky.reservedEdges(of: 7)?.left == 0)
     }
     do {
         // Only what the check passed is filled in.
         let none = SkyLight(resolver: FakePrivateResolver(), availability: .off, refusing: false)
         fakeSkyCalls = []
         check("private calls: nothing passed: nothing called", none.freeze() == nil && none.spaces(forWindows: [3]) == nil && fakeSkyCalls.isEmpty, "\(fakeSkyCalls)")
-        do {
-            let r = FakePrivateResolver()
-            r.functions.remove("SLSSpaceCopyValues")
-            let noSlot = SkyLight(resolver: r, availability: PrivateCalls.evaluate(r), refusing: false)
-            fakeSkyCalls = []
-            check("slot: off: no reservation is set or read, the freeze still there", !noSlot.reserveEdges(of: 7, left: 8, right: 8, top: 8, bottom: 8) && noSlot.reservedEdges(of: 7) == nil && !fakeSkyCalls.contains { $0.hasPrefix("reserve") || $0.hasPrefix("values") } && noSlot.freeze() != nil, "\(fakeSkyCalls)")
-        }
-    }
-
-    // ---- the Dock's swipe (DockSwipe.swift): never sent here; its bytes ----
-    do {
-        func u32(_ d: Data, _ at: Int) -> UInt32 { d.dropFirst(at).prefix(4).reversed().reduce(0) { $0 << 8 | UInt32($1) } }
-        let began = DockSwipe.records(.began, progress: -0.000016, speed: 0, time: 7), ended = DockSwipe.records(.ended, progress: 0.000016, speed: 9999, time: 7)
-        check("dock swipe: one record as it begins, its speed with the last", began.count == 68 && ended.count == 96 && u32(began, 24) == 1 && u32(ended, 24) == 2)
-        check("dock swipe: the phase, the least travel either way, and the speed in 16.16",
-              u32(began, 36) == 1 << 24 && u32(ended, 36) == 4 << 24 && u32(began, 64) == UInt32(bitPattern: -1) && u32(ended, 64) == 1 && u32(ended, 84) == 9999 << 16)
-        let whole = DockSwipe.joined(Data([0, 0, 0, 2, 9]), began)
-        check("dock swipe: joined after the event's own bytes with their length and field, only to the form it knows",
-              whole.map { Array($0.prefix(9)) } == [0, 0, 0, 2, 9, 0, 68, 0x10, 0x6D] && whole?.count == 77 && DockSwipe.joined(Data([0, 0, 0, 3, 9]), began) == nil)
-        check("dock swipe: refused in the tests", !DockSwipe.post(right: true, at: .zero))
     }
 
     // ---- the real resolver, made here only to see it refuse ----

@@ -1,4 +1,4 @@
-//! After a crash (HostEngine `recoverNow`, `giveBack`): what the marker a Margin left behind says, decided the same on
+//! After a crash (the Mac's is HostEngine `recover`): what the marker a Margin left behind says, decided the same on
 //! every OS. Which of its records are still ours (an app Margin started still that launch: `same_marked_launch`; a
 //! person's app or a Safari still that launch: `same_launch`; a pid used again is never taken for it), each one's action
 //! (out of full screen, given back where it was, on the Desktop, closed later by its copy), the apps Margin started quit

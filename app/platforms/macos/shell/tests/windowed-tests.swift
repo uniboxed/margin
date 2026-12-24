@@ -1,0 +1,100 @@
+// What the windowed design works out without a screen, part of tests.swift's run: how much of a window attached to an app's
+// own is drawn (HostEngine `room`), how far a pane reaches while the page area is dragged and where a window was then
+// (`reached`, `since`), each window's share of the page area (`shares`), the Desktop to go back to and where Margin's name
+// lies over Mission Control's (DesktopCalls), the display its window belongs on (OwnDisplay), the colour beside a page that
+// hasn't reached its card (AppColorFill), and when a click and the ⌘ key ended (InputTimes).
+import AppKit
+
+func windowedTests() {
+    // As measured on 27.3 (2026-12-23): a popover's window, an alert's (75 pt larger on each side), a save panel's (as drawn).
+    func same(_ a: NSEdgeInsets?, _ b: NSEdgeInsets?) -> Bool { a.map { a in b.map { a.top == $0.top && a.left == $0.left && a.bottom == $0.bottom && a.right == $0.right } ?? false } ?? (b == nil) }
+    let alert = CGRect(x: 436, y: 463, width: 410, height: 246), save = CGRect(x: 221, y: 431, width: 840, height: 311)
+    check("windowed app: a window of its own beside its page isn't let through", HostEngine.room(.other, alert) == nil)
+    check("windowed app: a popover is let through without its arrow's room", same(HostEngine.room(.popover, CGRect(x: 173, y: 186, width: 346, height: 266)), NSEdgeInsets(top: 12.5, left: 12.5, bottom: 12.5, right: 12.5)))
+    check("windowed app: an alert is let through without its shadow's room", same(HostEngine.room(.sheet(CGRect(x: 511, y: 538, width: 260, height: 96)), alert), NSEdgeInsets(top: 75, left: 75, bottom: 75, right: 75)))
+    check("windowed app: a save panel is let through whole", same(HostEngine.room(.sheet(save), save), NSEdgeInsets()))
+    check("windowed app: a sheet whose place isn't told, or lies past its window, is let through whole",
+          same(HostEngine.room(.sheet(nil), save), NSEdgeInsets()) && same(HostEngine.room(.sheet(CGRect(x: 100, y: 463, width: 410, height: 246)), save), NSEdgeInsets()) && same(HostEngine.room(.sheet(.zero), save), NSEdgeInsets()))
+
+    // When the mouse button and ⌘ were let go (InputTimes: macOS's own word of it is up to a second late).
+    let times = InputTimes()
+    check("windowed app: no click and no ⌘ yet", times.clicked(within: 60, now: 1) == nil && !times.command(within: 60, now: 1))
+    times.took(.leftMouseUp, command: false, at: 10, point: CGPoint(x: 294, y: 80))
+    check("windowed app: a click is told with its place, for as long as asked", times.clicked(within: 1, now: 10.5) == CGPoint(x: 294, y: 80) && times.clicked(within: 1, now: 11.1) == nil)
+    times.took(.flagsChanged, command: false, at: 20, point: .zero)
+    check("windowed app: ⇧ let go isn't ⌘ let go", !times.command(within: 1, now: 20.1))
+    times.took(.flagsChanged, command: true, at: 21, point: .zero)
+    check("windowed app: ⌘ held counts until its end is heard, for 20 s at most", times.command(within: 0.5, now: 21.1) && times.command(within: 0.5, now: 30) && !times.command(within: 0.5, now: 42))
+    times.took(.flagsChanged, command: false, at: 31, point: .zero)
+    check("windowed app: ⌘ let go is told for as long as asked", times.command(within: 0.5, now: 31.4) && !times.command(within: 0.5, now: 31.6) && times.clicked(within: 22, now: 31) == CGPoint(x: 294, y: 80))
+
+    // The page area 1000 wide from 290, dragged by the sidebar's edge to 390 and back.
+    func pane(_ x: CGFloat, _ to: CGFloat) -> CGRect { CGRect(x: x, y: 74, width: to - x, height: 1000) }
+    let wide = pane(290, 1290), narrow = pane(390, 1290)
+    check("windowed app: at rest a pane is where it is", HostEngine.reached(wide, of: wide, lately: []) == wide)
+    check("windowed app: the sidebar made wider, its window reaches under it as far as it did", HostEngine.reached(narrow, of: narrow, lately: [wide, pane(340, 1290)]) == wide)
+    check("windowed app: made narrower, it's at its new place at once", HostEngine.reached(wide, of: wide, lately: [narrow]) == wide)
+    // A split's halves, the divider 8 pt wide: beside the other pane each is where it was, on the page's own side as far as ever.
+    let left = pane(390, 836), right = pane(844, 1290)
+    check("windowed app: beside another pane it's where its pane was",
+          HostEngine.reached(left, of: narrow, lately: [pane(290, 786), pane(340, 811)]) == pane(290, 786) && HostEngine.reached(right, of: narrow, lately: [pane(794, 1290)]) == pane(794, 1290))
+    check("windowed app: a pane too narrow to have been one stays as it is", HostEngine.reached(right, of: narrow, lately: [pane(1260, 1290)]) == right)
+
+    let places: [(at: Double, pane: CGRect)] = [(1, wide), (2, pane(320, 1290)), (3, narrow)]
+    func at(_ t: Double) -> [Double] { MarginWindowController.since(t, places).map(\.at) }
+    check("windowed app: the places since a moment, the one it was in then with them", at(0.5) == [1, 2, 3] && at(1.9) == [1, 2, 3] && at(2) == [2, 3] && at(9) == [3], "\(at(0.5)) \(at(1.9)) \(at(2)) \(at(9))")
+    check("windowed app: no places yet: none", MarginWindowController.since(1, []).isEmpty)
+
+    let area = CGRect(x: 290, y: 74, width: 1412, height: 1025)
+    check("windowed app: one alone has all of the page area", MarginWindowController.shares(area, [CGRect(x: 881, y: 383, width: 230, height: 408)]) == [area])
+    let two = MarginWindowController.shares(area, [CGRect(x: 286, y: 70, width: 850, height: 1033), CGRect(x: 1136, y: 70, width: 570, height: 1033)])
+    check("windowed app: side by side each up to the middle between them", two == [CGRect(x: 290, y: 74, width: 846, height: 1025), CGRect(x: 1136, y: 74, width: 566, height: 1025)], "\(two)")
+    let over = MarginWindowController.shares(area, [CGRect(x: 286, y: 70, width: 1420, height: 500), CGRect(x: 286, y: 580, width: 1420, height: 523)])
+    check("windowed app: one over the other the same", over == [CGRect(x: 290, y: 74, width: 1412, height: 501), CGRect(x: 290, y: 575, width: 1412, height: 524)], "\(over)")
+
+    // Two displays, the laptop's and another, that one's cable pulled and plugged in again.
+    typealias One = OwnDisplay.One
+    let own = One(id: "laptop", frame: CGRect(x: 0, y: 0, width: 1710, height: 1107)), other = One(id: "other", frame: CGRect(x: 1710, y: 0, width: 2560, height: 1440))
+    var its = OwnDisplay()
+    func goes(_ all: [One], desktop: String? = nil, lies: Int?) -> String? {
+        guard let i = its.pick(all, desktop: desktop, lies: lies) else { return nil }
+        its.takes(all[i], of: all)
+        return all[i].id
+    }
+    check("Margin's display: the one its window lies on", goes([own, other], lies: 1) == "other")
+    let alone = goes([own], lies: 0), back = goes([own, other], lies: 0)
+    check("Margin's display: that one gone: another, and back on it as it's there again", alone == "laptop" && back == "other", "\(alone ?? "") \(back ?? "")")
+    let moved = One(id: "other", frame: CGRect(x: -2560, y: 0, width: 2560, height: 1440))
+    check("Margin's display: the arrangement changed: still that one, whatever lies there by now", goes([own, moved], lies: 0) == "other")
+    check("Margin's display: nothing changed: where it lies, dragged there in Mission Control", goes([own, moved], lies: 0) == "laptop" && goes([own, moved], lies: 0) == "laptop")
+    check("Margin's display: its Desktop's before any of these", goes([own, moved], desktop: "other", lies: 0) == "other" && goes([own], desktop: "other", lies: 0) == "laptop"
+          && goes([own, moved], desktop: "laptop", lies: 0) == "laptop" && goes([own, moved], desktop: "other", lies: 0) == "other")
+    check("Margin's display: none to be had", OwnDisplay().pick([], desktop: nil, lies: nil) == nil)
+
+    typealias Space = DesktopCalls.Space
+    func space(_ id: UInt64, _ isDesktop: Bool = true) -> Space { Space(id: id, isDesktop: isDesktop, uuid: "\(id)") }
+    let row = DesktopCalls.Display(name: "main", current: 9, spaces: [space(1), space(4), space(9), space(18, false), space(7)])
+    check("own Desktop: back to the one the person was on last", row.home(last: 7, beside: 9, own: 9) == 7 && row.home(last: 1, beside: 9, own: 9) == 1)
+    check("own Desktop: that one gone, or never one: the one beside it", row.home(last: 55, beside: 9, own: 9) == 4 && row.home(last: 18, beside: 9, own: 9) == 4 && row.home(last: 9, beside: 9, own: 9) == 4)
+    check("own Desktop: none before it: the next one", DesktopCalls.Display(name: "main", current: 9, spaces: [space(9), space(18, false), space(7)]).home(last: 0, beside: 9, own: 9) == 7)
+    check("own Desktop: no other: none", DesktopCalls.Display(name: "main", current: 9, spaces: [space(9)]).home(last: 0, beside: 9, own: 9) == nil)
+
+    // Mission Control's row on 27.3, closed and opened: a button's place is its middle's there, before that its corner's.
+    let closed = DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 44, width: 166, height: 127))
+    check("own Desktop: its name's place in a closed row", closed.map { !$0.opened && $0.middle.x == 900 && abs($0.middle.y - (107.5 - 11.7)) < 0.01 && $0.room == 166 } ?? false, "\(String(describing: closed))")
+    let corner = DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 165.5), button: CGRect(x: 840, y: 60, width: 160, height: 130))
+    check("own Desktop: and in an opened one, by its corner", corner.map { $0.opened && $0.middle.x == 920 && abs($0.middle.y - (190 - 11.7)) < 0.01 } ?? false, "\(String(describing: corner))")
+    check("own Desktop: no name, a button not drawn yet or outside the row: none", DesktopCalls.Plate(name: "", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 44, width: 166, height: 127)) == nil
+          && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 70, width: 10, height: 10)) == nil
+          && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 2400, y: 40, width: 120, height: 60)) == nil)
+    if let closed {
+        let c = closed.cover(40, number: 58)
+        check("own Desktop: the name covers the number and its light, never more than the button", c.width == 84 && abs(c.midX - 900) <= 0.5 && c.height == 24 && closed.cover(400, number: 58).width == 166, "\(c)")
+    }
+
+    // A page's card 800 × 600 and its window: reaching it all round, nothing to fill; short of it on a side, that side.
+    let card = CGSize(width: 800, height: 600)
+    check("windowed app: a page that fills its card has nothing beside it", AppColorFill.beside(CGRect(x: -4, y: -4, width: 808, height: 608), in: card) == nil)
+    let short = AppColorFill.beside(CGRect(x: -4, y: 40, width: 744, height: 600), in: card)
+    check("windowed app: a page short of its card is filled on that side", short.map { p in p.parts.contains { $0.minX <= 740 && $0.maxX >= 800 && $0.minY <= 0.5 && $0.maxY >= 599.5 } && !p.parts.contains { $0.minX < 700 && $0.maxX > 100 && $0.minY < 500 && $0.maxY > 100 } } ?? false, "\(String(describing: short))")
+}

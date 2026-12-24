@@ -12,6 +12,25 @@ function bounds(boxes: Box[]): Box {
 }
 const px = (v: number) => Math.round(v * 100) / 100 + 'px';
 
+/**
+ * A split's openings while its page is resized: each as far as the app says its window reaches, never past its pane as
+ * it's laid out now. A pane made smaller is covered at once, its window comes after, unseen; one made larger opens as its
+ * window gets there. (A window's pane is the one it fills most of, not the one it lies in most: a pane made less than half
+ * as wide has most of its window over the pane beside it.)
+ */
+export function openingsIn(panes: NonNullable<Layout['panes']>, holes: readonly PageBox[]): PageBox[] {
+  return holes.map((b) => {
+    let most = 0, own: Box | null = null;
+    for (const { rect: [x, y, w, h] } of panes) {
+      const left = Math.max(b.left, x), top = Math.max(b.top, y);
+      const width = Math.min(right(b), x + w) - left, height = Math.min(bottom(b), y + h) - top;
+      const share = width > 0 && height > 0 ? (width * height) / (w * h) : 0;
+      if (share > most) { most = share; own = { left, top, width, height }; }
+    }
+    return own ? { ...b, ...own } : b;
+  });
+}
+
 export function livePanes(page: Element, layout: Layout) {
   const panes = [...page.querySelectorAll<HTMLElement>('m-pane[m-pane-id]')];
   const dividers = [...page.querySelectorAll<HTMLElement>('m-divider')];

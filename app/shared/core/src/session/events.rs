@@ -33,7 +33,7 @@ impl Core {
                 let items: Vec<String> =
                     self.read(|s| s.open.iter().filter(|(_, o)| o.host == host).map(|(i, _)| i.clone()).collect());
                 self.edit(Field::Shown, |s| s.shown.retain(|_, i| !items.contains(i)));
-                self.forget_in_layouts(host);
+                self.forget_in_layouts(host, false);
                 self.exec.notify();
             }
             // Its window in place mid-way through its show: the item's name off the page card now, not when the show
@@ -50,8 +50,8 @@ impl Core {
             // The person's own open of an app it hosts, its window parked (host/gone.rs `to_margin`): Margin in front,
             // showing its item (outside.rs).
             "broughtForward" => return self.bring_forward(host),
-            // Shown, taken apart from the single Space by macOS into a full-screen Space of its own (the Mac's
-            // HostEngine `dissolvedTo`): the item its hosting window shows, shown again, so its windows are taken back in
+            // Shown, taken apart from the single Space by macOS into a full-screen Space of its own (the Mac's, until its
+            // windows were ordinary ones, 2026-12-23): the item its hosting window shows, shown again, so its windows are taken back in
             // at once rather than at the next switch back.
             "dissolved" => return self.shown_again(host),
             _ => return,
@@ -78,14 +78,27 @@ impl Core {
         for (p, role) in panes {
             self.give_back_pane_window(&p, role, true);
         }
-        self.forget_in_layouts(host);
+        self.forget_in_layouts(host, true);
         self.exec.notify();
         let items: Vec<String> =
             self.read(|s| s.open.iter().filter(|(_, o)| o.host == host).map(|(i, _)| i.clone()).collect());
         self.edit(Field::Open, |s| s.open.retain(|i, _| !items.contains(i)));
         self.edit(Field::SafariTabs, |s| s.safari_tabs.retain(|i, _| !items.contains(i)));
         self.edit(Field::SafariAudio, |s| s.safari_audio.retain(|i, _| !items.contains(i)));
+        let lost: Vec<i64> =
+            self.read(|s| s.shown.iter().filter(|(_, i)| items.contains(i)).map(|(w, _)| *w).collect());
         self.edit(Field::Shown, |s| s.shown.retain(|_, i| !items.contains(i)));
+        // (The pane in front of a split gone, the others stay, and the engine gave one of them the keys: that one's in front.
+        // With none, no row was lit, and the page drew no split round the panes still there.)
+        let now = self.ports.engine_shown();
+        for w in lost {
+            let Some(mut l) = self.layout_of(w).filter(|l| l.split.is_some()) else { continue };
+            let next = l.items().find(|i| now.is_some() && self.host_of(i) == now).map(str::to_string);
+            l.focused = next.unwrap_or_else(|| l.main.clone());
+            let item = l.focused.clone();
+            self.set_layout_of(w, Some(l));
+            self.edit(Field::Shown, |s| s.shown.insert(w, item));
+        }
         let windows: Vec<(String, Role)> = self.read(|s| {
             s.safari_windows.keys().filter(|(p, r)| HostTarget::Safari(p.clone(), *r).id() == host).cloned().collect()
         });
@@ -107,7 +120,7 @@ impl Core {
         let hosting = self.hosting();
         let preparing = self.read(|s| s.preparing_window);
         match kind {
-            // (`drawn`: whose page a switch's freeze waits for, HostEngine `untilDrawn`: the window told the holes;
+            // (`drawn`: whose page a switch's freeze waits for, HostEngine `layoutDrawn`: the window told the holes;
             // `coverDrawn`: whose cover a first open waits to be on the screen, HostEngine `coverDrawn`.)
             "hosted" | "hostedTile" | "hostedWindows" | "minimum" | "front" | "drawn" | "coverDrawn" => hosting,
             // (Margin's keys while hosting, and the rows its numbered keys count: app_keys.rs `key_window`.)
@@ -373,7 +386,10 @@ impl Core {
     /// over; one gone is forgotten. Margin's own windows are never counted.
     pub(crate) fn sweep_pane_windows(&self) {
         let now = self.ports.now();
-        let idle = self.options.borrow().pane_idle;
+        let (idle, ahead) = {
+            let o = self.options.borrow();
+            (o.pane_idle, o.ready_ahead)
+        };
         let needed = self.panes_needed();
         let (panes, used) = self.read(|s| {
             let used: std::collections::BTreeSet<String> = s
@@ -390,11 +406,16 @@ impl Core {
         {
             let mut since = self.pane_idle_since.borrow_mut();
             for k in &panes {
-                if used.contains(&HostTarget::Safari(k.0.clone(), k.1).id()) {
+                let id = HostTarget::Safari(k.0.clone(), k.1).id();
+                // (The one kept ready for the next page put beside another: with nothing open in it, always; with a page a
+                // split broken up left in it, as long as one a split needs, that page as it was meanwhile.)
+                let spare = ahead && k.1 == Role::Pane(1);
+                let ready = spare && !self.read(|s| s.open.values().any(|o| o.host == id));
+                if ready || used.contains(&id) {
                     since.remove(k);
                     continue;
                 }
-                if !needed.contains(k) {
+                if !needed.contains(k) && !spare {
                     since.remove(k);
                     unneeded.push(k.clone());
                     continue;

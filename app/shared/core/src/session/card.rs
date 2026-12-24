@@ -320,7 +320,7 @@ impl Core {
 
     /// The card a Margin window shows or keeps (open or hidden with its opener); its open one. (Of several, the
     /// lowest profile: Swift's dictionary had no order, and one window has one in practice.)
-    fn card_in(&self, w: i64) -> Option<Card> {
+    pub(crate) fn card_in(&self, w: i64) -> Option<Card> {
         self.read(|s| s.cards.values().find(|c| c.window == w).cloned())
     }
 
@@ -822,14 +822,19 @@ impl Core {
             return true;
         }
         let Some(c) = self.open_card_in(w) else { return false };
-        let p = c.profile.clone();
+        self.end_card(w, &c.profile, why, tell_page);
+        true
+    }
+
+    fn end_card(&self, w: i64, profile: &str, why: &str, tell_page: bool) {
+        let p = profile.to_string();
         self.set_card(&p, None);
         self.card_used(&p, Some(self.ports.now()));
         if tell_page {
             self.push_peek_closed(w);
         }
         self.note(format!("Preview: the card closed ({why})"));
-        let Some(core) = self.rc() else { return true };
+        let Some(core) = self.rc() else { return };
         self.exec.enqueue(async move {
             core.sleep(CARD_COVER_WAIT).await;
             let item = card_item(&p);
@@ -849,7 +854,6 @@ impl Core {
             core.ports.push(w, r#"{"type":"peek","gone":true}"#);
             core.tell(&p, "hostCardClose", Object::new()).await;
         });
-        true
     }
 
     /// ⌘W in window `window` (Margin's own Close Tab, a hosted app's ⌘W): the card there, or Quick Tab's field,
@@ -878,7 +882,8 @@ impl Core {
             self.note(format!("Preview: split refused ({})", outcome.error.as_deref().unwrap_or("unknown")));
             return false;
         }
-        self.close_card(Some(w), "Open in Split View", false);
+        // (Even hidden already, by the pick just made, to come back with its opener: this one's page is a pane now.)
+        self.end_card(w, &c.profile, "Open in Split View", false);
         self.push_peek(w, None);
         true
     }

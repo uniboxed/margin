@@ -1,7 +1,7 @@
 // Split View (docs/PEEK-SPLIT.md §4) in Margin's own window with its real page (part of the e2e run, beside
 // e2e-glue.swift): two app items made a split, the page lays out Margin's <m-pane>s and an <m-divider> in <m-page> for
 // the item in front, the window takes each pane's box from the page's layout (`paneLayout`), the session places each
-// app's window there (the engine on the stand-in world), the holes are the panes' and the divider takes the pointer
+// app's window there (the engine on the stand-in window manager), the holes are the panes' and the divider takes the pointer
 // (Margin's, never a pane's); the divider dragged in the page (pointer events as WebKit hands a person's): the drag
 // previews without moving the apps, the ratios are saved and each window placed at its pane's new box; a
 // double-click: equal sizes.
@@ -11,30 +11,12 @@ import WebKit
 
 func glueSplitScenario() async {
   func check(_ label: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") { e2eCheck("glue: split view: \(label)", ok, detail()) }
-  let root = FileManager.default.temporaryDirectory.appendingPathComponent("margin-e2e-split-\(UUID().uuidString)")
-  defer { try? FileManager.default.removeItem(at: root) }
-  let world = GlueHostWorld()
-  var options = Shell.Options()
-  options.harness = true
-  options.root = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!)
-  options.dataRoot = root
-  options.bundleIds = ["safari": fakeBundle]
-  options.hostSystem = world
-  options.appCatalog.folders = []
-  options.appCatalog.spotlight = false
-  options.appCatalog.icons = AppIconCache(folder: root.appendingPathComponent("icons"))
-  var host = HostEngine.Options()
-  host.every = 0.01
-  options.hostOptions = host
-  var hosted = HostedSession.Options()
-  hosted.resumesLast = false
-  hosted.preparesBrowser = false
-  options.hostedOptions = hosted
-  let link = SocketLink(dispatch: FakeDispatch(), safariSince: { nil }, wake: Notification.Name("com.unibox.margin.test.split.\(ProcessInfo.processInfo.processIdentifier)"))
-  let shell = Shell(link: link, apps: ScriptedApps(), hotKeys: FakeKeys(), options: options)
-  shell.start()
-  defer { shell.stop {} }
-  let made = shell.makeMarginWindows()
+  var its = HostedSession.Options()
+  its.resumesLast = false
+  its.preparesBrowser = false
+  let h = HostedMargin("split", session: its)
+  defer { h.ends() }
+  let world = h.world, made = h.made, library = h.library, session = h.session, engine = h.engine
   // (The pane click tap: a stand-in for each one made, the tap's word on a press handed back through `reports`.)
   var taps: [FakePaneTap] = []
   var reports: [@Sendable (PaneClickResult) -> Void] = []
@@ -46,21 +28,13 @@ func glueSplitScenario() async {
   }
   made.paneTapTrusted = { true }
   made.paneTapGrace = 0
-  let library = shell.library
-  guard let session = shell.hosted, let engine = shell.host else { return check("the library, the session and the engine", false) }
-  // (All panes active: on in the stand-in world, a pane gone let go after its grace, as in the app.)
-  world.panesActive = true
   let space = library.spaces().first?.id ?? ""
   func app(_ bundle: String, _ name: String) -> String {
     (library.perform("addItem", ["spaceId": space, "target": ItemTarget.app(bundleId: bundle, name: name).json, "title": name]).result as? JSONObject)?["tabId"] as? String ?? ""
   }
   let notesItem = app("com.apple.Notes", "Notes"), editItem = app("com.apple.TextEdit", "TextEdit")
-  let c = made.open()
-  defer { made.closeAll() }
-  world.marginWindow = c.window.windowNumber
-  c.hostedBounds = { world.bounds(window: $0) }
+  let c = h.open()
   c.hostedPid = { world.wins[$0]?.pid ?? ($0 == 99950 ? 4242 : nil) } // (99950: the preview card's stand-in window below)
-  world.display = c.contentFrame
   guard await until(15, { c.isReady }) else { return check("Margin's window's page drawn", false) }
   _ = library.perform("createSplit", ["windowId": c.id, "panes": [notesItem, editItem]])
   let notes = HostTarget.app("com.apple.Notes").id, edit = HostTarget.app("com.apple.TextEdit").id
@@ -72,18 +46,17 @@ func glueSplitScenario() async {
   let drawn = await js(c.webView, "const p = document.querySelector('m-page'); return [p.getAttribute('m-split'), p.getAttribute('m-split-id'), p.querySelectorAll(':scope > m-pane').length, p.querySelectorAll(':scope > m-divider').length, [...p.querySelectorAll(':scope > m-pane')].map(x => x.getAttribute('m-pane-id')).join(',')].join('|')") as? String ?? ""
   check("the page lays the split out in <m-page>: a pane per item, in order, a divider between them", drawn == "row|\(sp)|2|1|\(notesItem),\(editItem)", drawn)
   let panes = c.paneLayout?.panes ?? []
-  let notesWindow = world.apps.values.first { $0.bundle == "com.apple.Notes" }?.windows.first ?? 0
-  let editWindow = world.apps.values.first { $0.bundle == "com.apple.TextEdit" }?.windows.first ?? 0
+  let notesWindow = h.window(notes), editWindow = h.window(edit)
   let page = c.window.pageRect ?? .zero
   check("Margin's window takes each pane's box from its page's layout, side by side inside the page area with a gap",
         c.paneLayout?.split == sp && panes.map(\.item) == [notesItem, editItem] && panes.count == 2 && panes[0].rect.maxX < panes[1].rect.minX
         && abs(panes[0].rect.minX - page.minX) <= 1 && abs(panes[1].rect.maxX - page.maxX) <= 1, "\(panes) page \(page)")
-  check("each app's window at its pane's box, both in Margin's Space; the pane added focused",
-        panes.count == 2 && world.bounds(window: notesWindow) == panes[0].rect && world.bounds(window: editWindow) == panes[1].rect && Set(world.inMargin) == [notesWindow, editWindow]
-        && engine.shown == edit && session.shown[c.id] == editItem && engine.visible[notes] != nil,
-        "\(String(describing: world.bounds(window: notesWindow))) \(String(describing: world.bounds(window: editWindow))) \(world.inMargin)")
+  check("each app's window over its pane's box, a little larger on every side, both in view over Margin's base; the pane added focused, with the keys",
+        panes.count == 2 && h.rests(notes, over: panes[0].rect) && h.rests(edit, over: panes[1].rect) && Set(h.seen) == [notesWindow, editWindow]
+        && engine.shown == edit && session.shown[c.id] == editItem && world.keys == editWindow,
+        "\(h.bounds(notes)) \(h.bounds(edit)) seen \(h.seen) keys \(String(describing: world.keys))")
   _ = await until(3) { c.holes.count == 2 }
-  check("the holes are the panes' boxes (each window's frame inside its pane)", c.holes == panes.map(\.rect), "\(c.holes)")
+  check("the holes are the panes' boxes (each window past its own)", c.holes == panes.map(\.rect), "\(c.holes)")
   let gap = CGPoint(x: (panes.first?.rect.maxX ?? 0) + 2, y: page.midY)
   _ = await until(3) { c.slot?.hits.contains { $0.contains(gap) } == true }
   check("the divider takes the pointer (Margin's, in the gap: never a pane's)", c.slot?.hits.contains { $0.contains(gap) } == true && !PassThrough.pageGets(gap, c.slot),
@@ -107,35 +80,30 @@ func glueSplitScenario() async {
         && scene?.panes.map(\.rect) == c.holes && scene?.panes.map { Optional($0.pid) } == [world.wins[notesWindow]?.pid, world.wins[editWindow]?.pid]
         && scene?.focused == editWindow && scene?.marginWindows.contains(c.window.windowNumber) == true && scene?.marginWindows.contains(c.panel.windowNumber) == true
         && scene?.slot == c.slot && scene?.fieldHasKeys == false, "\(taps.count) \(String(describing: scene))")
-  // All panes active (PanesActive.swift): the split as Margin's window publishes it reaches the engine, which keeps
-  // Notes (not the focused app) active; the tap's scene says Notes is kept.
-  let notesPid = world.wins[notesWindow]?.pid ?? 0
-  _ = await until(3) { made.keptActive == [notesPid] && (taps.last?.scenes.last ?? nil)?.kept == [notesPid] }
-  check("all panes active: the split shown: Notes' window kept active (TextEdit focused), the tap's scene carries it",
-        world.activeCalls.first == "keep \(notesPid) \(notesWindow)" && made.keptActive == [notesPid] && (taps.last?.scenes.last ?? nil)?.kept == [notesPid],
-        "\(world.activeCalls) \(made.keptActive) \(String(describing: (taps.last?.scenes.last ?? nil)?.kept))")
   if let tap = taps.last, panes.count == 2 {
     tap.claims = [77]
+    func fronted(_ since: Int) -> Bool { world.calls.dropFirst(since).contains { $0.hasPrefix("front") || $0.hasPrefix("raise") || $0.hasPrefix("keys") } }
     let notesMid = CGPoint(x: panes[0].rect.midX, y: panes[0].rect.midY), editMid = CGPoint(x: panes[1].rect.midX, y: panes[1].rect.midY)
     var mark = world.calls.count
     c.pressed(notesMid, number: 77)
     await session.idle()
     try? await Task.sleep(nanoseconds: 50_000_000)
     check("the pane click tap: a press it claimed (its pane's window made key by it): the monitor's path leaves it, nothing fronted",
-          c.tapClaimedPresses == 1 && engine.shown == edit && !world.calls.dropFirst(mark).contains { $0.hasPrefix("activate") }, "\(world.calls.dropFirst(mark))")
-    reports.last?(PaneClickResult(window: notesWindow, pid: world.wins[notesWindow]?.pid ?? 0, outcome: .delivered(already: false), ms: 6, number: 77))
+          c.tapClaimedPresses == 1 && engine.shown == edit && !fronted(mark), "\(world.calls.dropFirst(mark))")
+    world.personClicks(notesWindow, at: notesMid) // (as the window server has it once the tap has handed the press on)
+    reports.last?(PaneClickResult(window: notesWindow, pid: h.pid(notes), outcome: .delivered(already: false), ms: 6, number: 77))
     let focusedByTap = await until(3) { engine.shown == notes && session.shown[c.id] == notesItem }
     await session.idle()
     _ = await until(3) { (tap.scenes.last ?? nil)?.focused == notesWindow }
     check("the pane click tap: …its word: Notes focused (the keys, the sidebar's highlight), nothing fronted, the tap told Notes has the keys now",
-          focusedByTap && !world.calls.dropFirst(mark).contains { $0.hasPrefix("activate") } && (tap.scenes.last ?? nil)?.focused == notesWindow,
+          focusedByTap && !fronted(mark) && world.keys == notesWindow && (tap.scenes.last ?? nil)?.focused == notesWindow,
           "\(String(describing: engine.shown)) \(world.calls.dropFirst(mark))")
     mark = world.calls.count
     c.pressed(editMid, number: 78)
-    let usual = await until(3) { engine.shown == edit }
+    let usual = await until(3) { engine.shown == edit && world.keys == editWindow }
     await session.idle()
-    check("the pane click tap: a press it didn't claim (passed, not key in time): focused the usual way, the visible ones fronted",
-          usual && c.tapClaimedPresses == 1 && world.calls.dropFirst(mark).contains("activate com.apple.TextEdit"), "\(world.calls.dropFirst(mark))")
+    check("the pane click tap: a press it didn't claim (passed, not key in time): focused the usual way, its window with the keys",
+          usual && c.tapClaimedPresses == 1, "\(world.calls.dropFirst(mark))")
     // A press on Margin's own over the page area (the divider; a cut pane's arrow the same): never a pane's press.
     mark = world.calls.count
     let shownBefore = engine.shown
@@ -144,7 +112,7 @@ func glueSplitScenario() async {
     try? await Task.sleep(nanoseconds: 50_000_000)
     await session.idle()
     check("a press on the divider (Margin's own over the page area): never taken for a press on a pane, nothing focused or fronted",
-          engine.shown == shownBefore && !world.calls.dropFirst(mark).contains { $0.hasPrefix("activate") }, "\(String(describing: engine.shown)) \(world.calls.dropFirst(mark))")
+          engine.shown == shownBefore && !fronted(mark), "\(String(describing: engine.shown)) \(world.calls.dropFirst(mark))")
     // Another Space current: every press passes at once, the tap gone after its grace unless the split's back by then.
     made.paneTapGrace = 0.3
     c.onCurrentSpace = { false }
@@ -287,10 +255,10 @@ func glueSplitScenario() async {
   check("the divider dragged: preview gone on release, Notes' pane 120 pt narrower, the ratios saved",
         reached && over && after.count == 2 && abs((after.first?.rect.width ?? 0) - ((panes.first?.rect.width ?? 0) - 120)) <= 2 && ratios().count == 2 && (ratios().first ?? 1) < 0.45,
         "\(reached) \(over) \(after) \(ratios())")
-  _ = await until(5) { world.bounds(window: notesWindow) == after.first?.rect }
+  _ = await until(5) { after.count == 2 && h.rests(notes, over: after[0].rect) && h.rests(edit, over: after[1].rect) }
   await session.idle()
   check("…each window placed at its pane's new box once it's let go, both still shown, the layout kept",
-        after.count == 2 && world.bounds(window: notesWindow) == after[0].rect && world.bounds(window: editWindow) == after[1].rect && engine.visible.count == 2 && session.layout[c.id]?.split == sp,
+        after.count == 2 && h.rests(notes, over: after[0].rect) && h.rests(edit, over: after[1].rect) && engine.visible.count == 2 && session.layout[c.id]?.split == sp,
         "\(String(describing: world.bounds(window: notesWindow))) \(String(describing: world.bounds(window: editWindow))) \(after)")
   await divider("dblclick")
   _ = await until(5) { ratios() == [0.5, 0.5] }
@@ -307,11 +275,11 @@ func glueSplitScenario() async {
   let byRow = await js(c.webView, "return String(window.marginApp.devDispatch('split.remove', \(row)))") as? String ?? ""
   let ended = await until(10) { library.split(sp) == nil && engine.visible.count == 1 && session.layout[c.id] == nil && session.shown[c.id] == notesItem }
   await session.idle()
-  _ = await until(5) { world.bounds(window: notesWindow) == c.window.pageRect }
-  check("Remove from Split View on an app's pane of two, by its row's number (the pane menu's way): the split ends, the other shown alone at the page area, the removed one's window parked",
-        byId == "false" && byRow == "true" && ended && world.bounds(window: notesWindow) == c.window.pageRect && !world.inMargin.contains(editWindow) && engine.shown == notes
+  _ = await until(5) { h.rests(notes, over: page) && h.seen == [notesWindow] }
+  check("Remove from Split View on an app's pane of two, by its row's number (the pane menu's way): the split ends, the other shown alone over the page area, the removed one's window under Margin's base",
+        byId == "false" && byRow == "true" && ended && h.rests(notes, over: page) && h.seen == [notesWindow] && engine.shown == notes
         && library.items(space: space).contains { $0.id == editItem },
-        "byId \(byId) byRow \(byRow) \(ended) \(String(describing: library.split(sp))) \(engine.visible) \(String(describing: world.bounds(window: notesWindow))) \(world.inMargin) \(menu) \(session.done.suffix(4))")
+        "byId \(byId) byRow \(byRow) \(ended) \(String(describing: library.split(sp))) \(engine.visible) \(h.bounds(notes)) \(h.seen) \(menu) \(session.done.suffix(4))")
   check("…the page's state names each pane by its row's number too (what an on-screen check dispatches with)", menu.contains("\"tabId\":\(row)"), menu)
   // (One tap for both, docs/SIDEBAR-PRESS.md: it stays for Margin's panel while the window hosts; the split's part of it,
   // the first click in another pane, is over: its scene has no panes.)
@@ -319,22 +287,13 @@ func glueSplitScenario() async {
   check("the pane click tap: the split ended, one window shown: the tap stays (Margin's panel's presses), told no panes (the split's pane clicks over) and this window's panel",
         made.paneTap != nil && taps.last?.stopped == 0 && toldAlone?.panes.isEmpty == true && toldAlone?.panels.map(\.window) == [c.panel.windowNumber],
         "\(taps.map(\.stopped)) \(String(describing: toldAlone))")
-  _ = await until(3) { made.keptActive.isEmpty }
-  check("all panes active: the split ended: every app kept let go (deactivated), none kept", made.keptActive.isEmpty && engine.keptActive.isEmpty
-        && world.activeCalls.contains { $0.hasPrefix("release ") }, "\(world.activeCalls) \(made.keptActive)")
-
   // A split again, then Margin quits: the tap goes at once.
   _ = library.perform("createSplit", ["windowId": c.id, "panes": [notesItem, editItem]])
   let again = await until(15) { engine.visible.count == 2 && made.paneTap != nil && (taps.last?.scenes.last ?? nil)?.panes.count == 2 }
   let last = taps.last
-  _ = await until(3) { !engine.keptActive.isEmpty }
-  let keptAgain = !engine.keptActive.isEmpty
   made.closeAll()
   check("the pane click tap: a split again: the tap told its panes again; Margin quits (its windows closed): stopped at once", again && last?.stopped == 1 && made.paneTap == nil,
         "\(again) \(String(describing: last?.stopped))")
-  _ = await until(3) { engine.keptActive.isEmpty }
-  check("all panes active: a split again: kept again; Margin's windows closed: let go", keptAgain && engine.keptActive.isEmpty, "\(world.activeCalls)")
-  print("  (all panes active, the glue's split: \(world.activeCalls.count) records asked over its two splits, its presses and its ends: \(world.activeCalls.joined(separator: ", ")))")
 }
 
 // The pane click tap's stand-in: what it was told, the presses it claims.

@@ -99,11 +99,20 @@ nonisolated enum SafariBare {
     // when, and each one's `TB Is Shown` as the person had it before the pin. Only while it's there is anything put back
     // (`repair`), and only to the value it holds: a toolbar the person hid themselves stays hidden. Cleared by a repair
     // that read and settled every identifier it holds with no pinned Safari running (after it quit, before a launch).
+    // Two more of Safari's settings that a run of Margin's can change, with them: the frame Safari gives its first window
+    // (`frameKey`: with the Dock and the menu bar away that window is another size, and Safari saves it; "": none was), and
+    // the Tab Layout, only while it's switched away for a rebuild (`noteLayout`): Margin or Safari ending right then would
+    // leave the person's Safari with the other one.
     struct Marker: Equatable {
         var at: Date
         var shown: [String: Bool]
+        var frame: String?
+        var seen: [String]? // the ones Safari had saved at the last looks while it ran (`repair`)
+        var layout: [String: NSNumber]?
 
-        init(at: Date, shown: [String: Bool]) { self.at = at; self.shown = shown }
+        init(at: Date, shown: [String: Bool], frame: String? = nil, layout: [String: NSNumber]? = nil) {
+            (self.at, self.shown, self.frame, self.layout) = (at, shown, frame, layout)
+        }
         init?(_ plist: Any?) {
             guard let d = plist as? [String: Any], let at = d["at"] as? Double, let ids = d["shown"] as? [String: Any] else { return nil }
             var shown: [String: Bool] = [:]
@@ -111,10 +120,35 @@ nonisolated enum SafariBare {
             guard !shown.isEmpty else { return nil }
             self.at = Date(timeIntervalSince1970: at)
             self.shown = shown
+            frame = d["frame"] as? String
+            seen = d["seen"] as? [String]
+            layout = d["layout"] as? [String: NSNumber]
         }
-        var plist: [String: Any] { ["at": at.timeIntervalSince1970, "shown": shown] }
+        var plist: [String: Any] {
+            var out: [String: Any] = ["at": at.timeIntervalSince1970, "shown": shown]
+            if let frame { out["frame"] = frame }
+            if let seen { out["seen"] = seen }
+            if let layout { out["layout"] = layout }
+            return out
+        }
+    }
+    static let frameKey = "NSWindow Frame BrowserWindowFrame"
+    static let layoutKeys = ["TabBarStyle", "ShowStandaloneTabBar"]
+    // Around the two presses of a rebuild (SafariAX `rebuildToolbars`), off the main thread: the person's Tab Layout noted
+    // in the marker, and out of it again once it's back.
+    static func noteLayout() {
+        guard !PrivateCalls.inTests, var m = marker(in: record), m.layout == nil else { return }
+        let read = daemon().read
+        m.layout = layoutKeys.reduce(into: [:]) { $0[$1] = read($1) as? NSNumber }
+        setMarker(m, in: record)
+    }
+    static func layoutIsBack() {
+        guard !PrivateCalls.inTests, var m = marker(in: record), m.layout != nil else { return }
+        m.layout = nil
+        setMarker(m, in: record)
     }
     static let markerKey = "MarginSafariBarePin"
+    nonisolated(unsafe) static let record = UserDefaults.standard
     static func marker(in defaults: UserDefaults) -> Marker? { Marker(defaults.object(forKey: markerKey)) }
     static func setMarker(_ m: Marker?, in defaults: UserDefaults) {
         if let m { defaults.set(m.plist, forKey: markerKey) } else { defaults.removeObject(forKey: markerKey) }
@@ -130,7 +164,7 @@ nonisolated enum SafariBare {
             let config = saved[configurationPrefix + id] as? [String: Any]
             shown[id] = config?["TB Is Shown"] is String ? true : shownValue(config) ?? true
         }
-        return Marker(at: at, shown: shown)
+        return Marker(at: at, shown: shown, frame: earlier?.frame ?? saved[frameKey] as? String ?? "", layout: earlier?.layout)
     }
 
     // A saved configuration as it should be again (`repair`): nil when nothing's to change. Only one saved hidden is
@@ -150,6 +184,7 @@ nonisolated enum SafariBare {
     struct Preferences {
         var read: (String) -> Any?
         var write: ([String: [String: Any]]) -> Bool // set each and synchronize: whether it was
+        var put: ([String: Any?]) -> Bool = { _ in true } // the same for settings of any kind (nil: taken away)
     }
     // Safari's preferences domain as the preferences daemon knows it (its container's; the old one with no container).
     private static func domain() -> CFString {
@@ -166,6 +201,10 @@ nonisolated enum SafariBare {
             write: { values in
                 for (k, v) in values { CFPreferencesSetAppValue(k as CFString, v as CFDictionary, domain) }
                 return CFPreferencesAppSynchronize(domain)
+            },
+            put: { values in
+                for (k, v) in values { CFPreferencesSetAppValue(k as CFString, v as CFPropertyList?, domain) }
+                return CFPreferencesAppSynchronize(domain)
             })
     }
 
@@ -173,13 +212,17 @@ nonisolated enum SafariBare {
     // marker's value (`repaired`): the ones put back. `final` (no pinned Safari runs: it quit, or one's about to be
     // started): the marker cleared once every identifier it holds was read and settled. Nothing without a marker. Never
     // under tests; off the main thread but at a launch (calls to the preferences daemon).
-    static func repair(ids: [String]?, final: Bool) -> [String] {
+    // `left`: a record found at a start, of a run that ended without its last repair. The person may have used their own
+    // Safari since: the frame goes back only over one that run was seen with.
+    static func repair(ids: [String]?, final: Bool, left: Bool = false) -> [String] {
         guard !PrivateCalls.inTests else { return [] }
-        guard marker(in: .standard) != nil else { return [] }
-        return repair(ids: ids, final: final, defaults: .standard, preferences: daemon())
+        guard marker(in: record) != nil else { return [] }
+        return repair(ids: ids, final: final, left: left, defaults: record, preferences: daemon())
     }
-    static func repair(ids: [String]?, final: Bool, defaults: UserDefaults, preferences: Preferences) -> [String] {
-        guard let m = marker(in: defaults) else { return [] }
+    static func repair(ids: [String]?, final: Bool, left: Bool = false, defaults: UserDefaults, preferences: Preferences) -> [String] {
+        guard var m = marker(in: defaults) else { return [] }
+        let frame = preferences.read(frameKey) as? String ?? ""
+        if !final, m.frame != nil, m.seen?.contains(frame) != true { m.seen = (m.seen ?? []).suffix(15) + [frame]; setMarker(m, in: defaults) }
         let wanted = ids.map(Set.init)
         var fixed: [String: [String: Any]] = [:]
         var settled = true
@@ -190,6 +233,13 @@ nonisolated enum SafariBare {
             fixed[key] = put
         }
         if !fixed.isEmpty, !preferences.write(fixed) { return [] }
+        // (The window's frame and the Tab Layout only with no Safari running: it writes its own as it quits.)
+        if final {
+            var others: [String: Any?] = [:]
+            if let was = m.frame, was != frame, !left || m.seen?.contains(frame) ?? true { others[frameKey] = .some(was.isEmpty ? nil : was) }
+            for k in layoutKeys { if let was = m.layout, preferences.read(k) as? NSNumber != was[k] { others[k] = .some(was[k]) } }
+            if !others.isEmpty, !preferences.put(others) { return [] }
+        }
         if final, settled { setMarker(nil, in: defaults) }
         return fixed.keys.map { String($0.dropFirst(configurationPrefix.count)) }.sorted()
     }
@@ -197,7 +247,7 @@ nonisolated enum SafariBare {
     // Before every start of Safari Margin makes, pinned or not (`MarginSafariBare` off too): what a pinned Safari saved
     // hidden before (the marker's) put back, the marker cleared. On the main thread at Safari's launch; nothing to do
     // (one read of Margin's own settings) with no marker.
-    static func repairBeforeLaunch() -> [String] { repair(ids: nil, final: true) }
+    static func repairBeforeLaunch() -> [String] { repair(ids: nil, final: true, left: true) }
 
     // What `arguments` reads, read now: nil and why when it can't be (no Full Disk Access, Safari's files not as
     // expected). Read on the main thread at Safari's launch, after `repairBeforeLaunch`: a property list (whether Safari's
@@ -216,7 +266,7 @@ nonisolated enum SafariBare {
         let ids = pinnedIdentifiers(profiles: profiles)
         let saved = current(file: file, ids: ids, preferences: daemon())
         let list = arguments(saved: saved, profiles: profiles)
-        if !list.isEmpty { setMarker(marker(saved: saved, ids: ids, earlier: marker(in: .standard), at: Date()), in: .standard) }
+        if !list.isEmpty { setMarker(marker(saved: saved, ids: ids, earlier: marker(in: record), at: Date()), in: record) }
         return (list, "\(list.count / 2) toolbar configurations, \(profiles.filter { $0 != SafariProfiles.defaultServerId }.count) other profiles")
     }
     // Safari's saved preferences with each pinned configuration as the preferences daemon has it (what a repair just
@@ -227,6 +277,7 @@ nonisolated enum SafariBare {
             let key = configurationPrefix + id
             if let v = preferences.read(key) as? [String: Any] { out[key] = v }
         }
+        if let frame = preferences.read(frameKey) as? String { out[frameKey] = frame }
         return out
     }
 

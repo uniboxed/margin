@@ -81,7 +81,7 @@ for (const [name, engine] of ENGINES) {
         assert.deepEqual(outlines, [b, c], 'only leaves of the affected branches are outlined');
         assert.equal(tip, 'Release to resize');
         assert.ok(guide && near(guide.y, colDivider.y + 60), 'a nested row guide tracks the new position ' + JSON.stringify(guide));
-        assert.ok(shift && near(parseFloat(shift.split(' ')[1]), -60), 'the nested grip stays over the actual gap ' + shift);
+        assert.ok(shift && near(parseFloat(shift.split(' ')[1]), -30), 'the nested grip in the middle of the actual gap, half as far as the pointer ' + shift);
         await page.mouse.up();
         await ev(() => T.rtGroundHoles(null));
         await eventually(async () => {

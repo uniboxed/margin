@@ -1,6 +1,6 @@
-//! Each budget's behaviour, in the Swift's order of filter, check and append (the engine's tests pin it with the
-//! stand-in world: T/host-tests.swift's stray and off-screen cases, T/screen-engine-tests.swift's re-entry, the cut
-//! order's repair in T/multi-host-tests.swift).
+//! Each budget's behaviour, in the order of filter, check and append of the Swift it comes from (the Mac's engine until
+//! 2026-12-23, whose tests pinned it with a stand-in world: strays, windows off the screen, a re-entry, the cut order's
+//! repair).
 
 use super::*;
 use crate::host::model::{Field, Phase};

@@ -7,11 +7,9 @@
 //   Space (parked, or gone).
 // - A window's Spaces are read one window at a time: SLSCopySpacesForWindows
 //   answers the union of the windows it's given.
-// - Mask 7 (every kind, as every lab read them) doesn't list a private Space
-//   (the screen cover's own, CoverSpace.swift).
+// - Mask 7 (every kind, as every lab read them) doesn't list a private Space.
 // - Space types: 0 a Desktop (a user Space), 4 a full-screen Space.
-// - SkyLightSpaces refuses under MARGIN_APP_TESTS (every read nil, every
-//   bridge call false), as SkyLight's own wrappers do.
+// - SkyLightSpaces refuses under MARGIN_APP_TESTS (every read nil), as SkyLight's own wrappers do.
 // - Nothing here logs a title or an address: there are only numbers.
 
 import Foundation
@@ -29,74 +27,7 @@ nonisolated struct DisplaySpaces: Equatable, Sendable {
     let current: UInt64? // "Current Space"
     let spaces: [ManagedSpace]
 
-    var desktops: [UInt64] { spaces.filter { $0.type == ManagedSpace.desktopType }.map(\.id) }
     var fullScreen: [UInt64] { spaces.filter { $0.type == ManagedSpace.fullScreenType }.map(\.id) }
-
-    // Never cross displays or act on an overview, duplicate membership
-    // or a stale description of the origin.
-    static func selectionDisplay(_ raw: [[String: Any]], from origin: UInt64, to destination: UInt64,
-                                 launchDesktop: UInt64? = nil) -> String? {
-        // A covered launch can temporarily use the document's desktop.
-        // Warm selections can still only cross between two full-screen Spaces.
-        if let launchDesktop, launchDesktop != origin && launchDesktop != destination { return nil }
-        guard origin != destination, origin > 0, destination > 0, let displays = parse(raw) else { return nil }
-        var result: String?
-        for display in displays {
-            let matches = display.spaces.filter { $0.id == origin || $0.id == destination }
-            if matches.isEmpty { continue }
-            guard result == nil, display.current == origin, !display.display.isEmpty,
-                  matches.count == 2, matches[0].id != matches[1].id,
-                  matches.allSatisfy({ $0.type == ($0.id == launchDesktop ? ManagedSpace.desktopType : ManagedSpace.fullScreenType) })
-            else { return nil }
-            result = display.display
-        }
-        return result
-    }
-
-    // A Desktop drawn beneath a full-screen Space (HostSystem `showBeneath`): the one display that holds both, the
-    // full-screen Space its current one. Never across displays, from an overview or from a stale read of the shell.
-    static func beneathDisplay(_ raw: [[String: Any]], desktop: UInt64, shell: UInt64) -> String? {
-        guard desktop != shell, desktop > 0, shell > 0, let displays = parse(raw) else { return nil }
-        var result: String?
-        for display in displays {
-            let matches = display.spaces.filter { $0.id == desktop || $0.id == shell }
-            if matches.isEmpty { continue }
-            guard result == nil, display.current == shell, !display.display.isEmpty,
-                  matches.count == 2, matches[0].id != matches[1].id,
-                  matches.allSatisfy({ $0.type == ($0.id == desktop ? ManagedSpace.desktopType : ManagedSpace.fullScreenType) })
-            else { return nil }
-            result = display.display
-        }
-        return result
-    }
-
-    // How many Spaces `to` is from `from`, its display's current one: left below 0. Nil: not on one display, or unread.
-    static func steps(_ raw: [[String: Any]], from: UInt64, to: UInt64) -> Int? {
-        guard let display = parse(raw)?.first(where: { $0.current == from }),
-              let a = display.spaces.firstIndex(where: { $0.id == from }),
-              let b = display.spaces.firstIndex(where: { $0.id == to }), a != b else { return nil }
-        return b - a
-    }
-
-    // A transfer may only use a pair on one display. A current Space read
-    // from a different snapshot could match after a display change.
-    static func nativePair(_ raw: [[String: Any]], source: UInt64, shell: UInt64) -> (current: UInt64, owner: pid_t)? {
-        guard source != shell, source > 0, shell > 0, let displays = parse(raw) else { return nil }
-        var result: (UInt64, pid_t)?
-        for (index, display) in displays.enumerated() {
-            let matches = display.spaces.filter { $0.id == source || $0.id == shell }
-            if matches.isEmpty { continue }
-            guard result == nil, matches.count == 2, matches[0].id != matches[1].id,
-                  matches.allSatisfy({ $0.type == ManagedSpace.fullScreenType }),
-                  let current = display.current, current > 0, display.spaces.contains(where: { $0.id == current }),
-                  let entries = raw[index]["Spaces"] as? [[String: Any]],
-                  let i = display.spaces.firstIndex(where: { $0.id == source }) else { return nil }
-            let pid = entries[i]["pid"]
-            guard pid == nil || pid is NSNumber else { return nil }
-            result = (current, (pid as? NSNumber)?.int32Value ?? 0)
-        }
-        return result
-    }
 
     // SLSCopyManagedDisplaySpaces' answer, as macOS 27.2 gives it. Any entry that isn't a display
     // with an identifier and a list of Spaces makes the whole read unknown: a half-read list isn't trusted.
@@ -142,5 +73,4 @@ final class SkyLightSpaces {
         guard !refuses, let raw = sky.managedDisplaySpaces() else { return nil }
         return DisplaySpaces.parse(raw)
     }
-
 }

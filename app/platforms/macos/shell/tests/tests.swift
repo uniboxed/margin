@@ -103,14 +103,19 @@ final class FakeRegistrar: HotKeyRegistrar {
     idleQuit()
     privateCallsTests() // private-calls-tests.swift
     quickBarTests() // quick-bar-tests.swift: the quick window's bar: its follower's math, one look's step, its pushes
-    hostTests() // host-tests.swift: the host engine against a stand-in window manager, and its calls' check
-    hostModelTests() // host-model-tests.swift: the hosting core's window kinds, its observed model and its observer
+    hostTests() // host-tests.swift: the host's private calls' check, its marker, ids and window choice, Safari's runs
+    windowedEngineTests() // windowed-engine-tests.swift: the windowed engine on a stand-in window manager (fake-host-world.swift)
+    engineAppsTests() // engine-apps-tests.swift: the engine with other apps as they are: slow, stuck, asking, quitting, the person's own, other Desktops; Margin's quit and a crash
+    engineBrowsersTests() // engine-browsers-tests.swift: the engine with Safari's, Chrome's and Edge's windows: made ahead, popups, questions, links' small windows, a browser gone
+    engineViewsTests() // engine-views-tests.swift: what a person sees of splits, a card, drags, other apps in front, hiding, attached windows, Stage Manager
     hostedTests() // hosted-tests.swift: the library, the host engine and the Safari copies joined 
     marginWindowTests() // margin-window-tests.swift: Margin's own window
-    pageStripTests() // margin-window-tests.swift: the covered route's strip over a Safari pane's toolbar
+    appCornerTests() // app-corner-tests.swift: a windowed app's round corners filled in its page's (every radius from 0 to 28)
     themeCoverTests() // theme-cover-tests.swift: the old theme's picture over the page while a switch draws another
-    screenCoverCompositeTests() // theme-cover-tests.swift: a hosted page's picture under the screen's cover
     sessionRulesTests() // session-rules-tests.swift: the session's rules step 3 moves into the core, pinned against the Swift
+    launchTests() // launch-tests.swift: Margin's start with what it showed last
+    rowsTests() // rows-tests.swift: rows picked fast, closed and what's shown next, an app that quits by itself, the launcher
+    linkAnswersTests() // link-answers-tests.swift: a link from another app and Margin's answers
     devHooksTests() // devhooks-tests.swift (DEV-HOOK: removed with the hook)
     themeTests() // theme-tests.swift
     storeClientTests() // store-client-tests.swift: the theme store's client, a stand-in transport
@@ -119,27 +124,19 @@ final class FakeRegistrar: HotKeyRegistrar {
     safariDispatchTests() // safari-dispatch-tests.swift: the Safari a first message waits for, as the last Margin's marker says
     relayTests() // relay-tests.swift: Chrome's and Edge's relay, the real helper
     behaviourWorldTests() // behaviour-world.swift: Chameleon's switches and their stand-ins (tools/screen-tests)
-    hostReconcilerTests() // host-reconciler-tests.swift: the hosting core's reconciler, a table row per case
-    hostBehaviourTests() // host-behaviour-tests.swift: every behaviour class hosted by the engine, the desired state reached
-    liveResizeTests() // live-resize-tests.swift: the hosted windows' tiles in Margin's Space, sized live (docs/HOSTING-CORE.md)
-    multiHostTests() // multi-host-tests.swift: several visible hosts per Margin window, each at its rect (docs/PEEK-SPLIT.md §1)
+    hostBehaviourTests() // host-behaviour-tests.swift: every behaviour class (the real-screen suite's own scenarios) hosted by the engine
+    multiHostTests() // multi-host-tests.swift: several items in view: a card's and a pane's ids, who has the pointer, the ground's cut-outs
     multiHostSessionTests() // multi-host-session-tests.swift: a Margin window's layout of library items, each web item's window in its role
     peekSessionTests() // peek-session-tests.swift: the preview card and Quick Tab, the session's side (docs/PEEK-SPLIT.md §2, §3)
     peekSplitTests() // peek-split-tests.swift: the preview card over a split, both kept (docs/PEEK-SPLIT.md §2, §4)
-    splitTests() // split-tests.swift: a split shown whole by the session, its panes at the page's rects, ⌘W, a drag, idle pane windows (docs/PEEK-SPLIT.md §4)
-    screenCardTests() // screen-card-tests.swift: the real screen's finds of 2026-11-21 with the preview card over a split (the window server's order)
-    splitRealUseTests() // split-real-use-tests.swift: split view as Tirth used it on the real screen, 2026-11-21 (a pane born in full screen, its room, its failure, its raise, a drag of two)
-    launchSplitTests() // launch-split-tests.swift: a split restored at Margin's launch, Safari started by Margin, its copy relinking mid-way (2026-12-01)
-    closedWhilePlacedTests() // closed-while-placed-tests.swift: a window the person closes while Margin places it again closes its item, never unshown (fix/mac-was-shown)
-    closeNextTests() // close-next-tests.swift: a row's close and the next item, a split of hosted windows: held as one change, the closed window's hole never kept (2026-12-01)
-    splitFirstOpenTests() // split-first-open-tests.swift: a split's first open, neither app running: drawn at once with a loader per pane, never the page area's, each pane's hole once its window is in (2026-12-01)
-    chromeTests() // chrome-tests.swift: Safari's own chrome over a hosted window (its address field's keys, Margin's covers)
-    paneFrontingTests() // pane-fronting-tests.swift: a split pane's first open as the real screen had it, 2026-11-21 14:30 (fronted once, revealed once its toolbar rests)
-    screenEngineTests() // screen-engine-tests.swift: the real screen's finds of 2026-11-21 (a layout held through a lone placing, a window out of full screen by itself, Remove from Split View)
-    loopGuardTests() // loop-guard-tests.swift: the hosting core's loop guard against Weather's loop (docs/ARCHITECTURE-PLAN.md)
+    splitTests() // split-tests.swift: Split View as a person has it: made, left and picked again, its keys, divider, a pane that fails or ends (docs/PEEK-SPLIT.md §4)
+    splitFirstOpenTests() // split-first-open-tests.swift: a split's first open, neither app running: drawn at once with a loader in each half, each let through once its own window is there (2026-12-01)
+    paneFrontingTests() // pane-fronting-tests.swift: a page put beside the one that's shown, its window made ahead or not there yet (2026-11-21)
+    loopGuardTests() // loop-guard-tests.swift: the engine never fights an app without end; nothing left to do with nothing hosted
+    stayPutTests() // stay-put-tests.swift: a windowed app stays where Margin put it, whatever is pulled at in it
+    windowedTests() // windowed-tests.swift: what the windowed design works out without a screen
     paneClickTests() // pane-click-tests.swift: the first click in another pane goes through (the tap's decision, its hold, the engine's bookkeeping)
-    panesActiveTests() // panes-active-tests.swift: every pane of a split draws active (the records, their launch check, the keeper, the engine's exits)
-    safariMembersTests() // safari-members-tests.swift: a Safari profile held at members (its window opened in Margin's Space, its toolbar in window mode, a failed open's quit)
+    panesActiveTests() // panes-active-tests.swift: the record that gives a window the keys, its launch check, the front app's calls
     print(failures == 0 ? "all \(passed) checks passed" : "\(failures) of \(passed + failures) checks failed", String(format: "(%.2f s)", Date().timeIntervalSince(started)))
     exit(failures == 0 ? 0 : 1)
   }
@@ -796,8 +793,10 @@ final class FakeRegistrar: HotKeyRegistrar {
     RunLoop.main.run(until: Date().addingTimeInterval(QuitBeat.every * 2.5))
     let later = (try? FileManager.default.attributesOfItem(atPath: url.path)[.modificationDate]) as? Date
     check("quit beat: written again while the quit goes on", later != nil && first != nil && later! > first!, "\(String(describing: first)) \(String(describing: later))")
+    // (A Margin opened meanwhile waits for that one's end while it's fresh, AppDelegate `waitForOthers`.)
+    check("quit beat: fresh while it goes on, stale 2 s after its last", later.map { QuitBeat.isFresh(url: url, now: $0.addingTimeInterval(1.5)) && !QuitBeat.isFresh(url: url, now: $0.addingTimeInterval(2.5)) } == true)
     beat.stop()
-    check("quit beat: removed once the quit is done", !FileManager.default.fileExists(atPath: url.path))
+    check("quit beat: removed once the quit is done", !FileManager.default.fileExists(atPath: url.path) && !QuitBeat.isFresh(url: url))
     check("quit beat: Application Support/Margin/quitting, as the installer reads it",
           QuitBeat.defaultURL.path.hasSuffix("Library/Application Support/Margin/quitting"), QuitBeat.defaultURL.path)
 }

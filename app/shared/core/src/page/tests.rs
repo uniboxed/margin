@@ -666,6 +666,32 @@ fn split_hosting() -> (Page, Rect, Rect) {
     (p, Rect::new(248.0, 8.0, 624.0, 966.0), Rect::new(880.0, 8.0, 624.0, 966.0))
 }
 
+#[test]
+fn a_window_alone_in_a_split_is_seen_in_its_own_pane_only() {
+    // The other pane's app didn't open. A window reaches a few points past its pane (an app's 4, a page's title bar up to
+    // 33 above a lower one): it stood in the gap between the two (2026-12-23).
+    let (mut p, a, b) = split_hosting();
+    p.set_hosted(Some(5));
+    p.settle(1.0);
+    for (frame, hole, radii) in [
+        (Rect::new(244.0, 4.0, 632.0, 974.0), a, [10.0, 0.0, 0.0, 10.0]),
+        (Rect::new(876.0, 4.0, 632.0, 974.0), b, [0.0, 10.0, 10.0, 0.0]),
+        // One smaller than its pane: where it is.
+        (Rect::new(1000.0, 200.0, 300.0, 400.0), Rect::new(1000.0, 200.0, 300.0, 400.0), [0.0; 4]),
+        // One that still fills the page area, the split just laid out: not cut in two.
+        (PAGE, PAGE, [10.0; 4]),
+    ] {
+        p.set_hosted_frame(Some(frame));
+        assert_eq!(p.place_hole(C).ground, Ground::One);
+        assert_eq!((p.hole(), p.ground_hole().radii), (Some(hole), radii), "{frame:?}");
+    }
+    // Followed live: the page area, as before.
+    p.set_hosted_frame(Some(Rect::new(876.0, 4.0, 632.0, 974.0)));
+    p.set_following(true);
+    p.place_hole(C);
+    assert_eq!(p.hole(), Some(PAGE));
+}
+
 fn covered(items: &[(&str, bool)]) -> Vec<cover::CoverPane> {
     items
         .iter()

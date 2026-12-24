@@ -33,6 +33,8 @@ nonisolated struct Slot: Equatable, Sendable {
     // Several visible hosts (docs/PEEK-SPLIT.md §1): the pointer goes through only inside these (each one's hole; a
     // card's content alone while a card is open), the rest of the slot Margin's. Nil: the whole slot, as before.
     var holes: [CGRect]? = nil
+    // Past the slot, where a popover of the app shown lies over Margin's own (HostEngine `letsThrough`).
+    var beyond: [CGRect] = []
 }
 
 // (Its rects to and from the core's: PageCore.swift's `raw`, `withRects`, `rects`.)
@@ -64,6 +66,7 @@ enum PassThrough {
     // Whether the page gets the pointer at `point` (the overlay ignores the mouse there).
     nonisolated static func pageGets(_ point: CGPoint, _ slot: Slot?) -> Bool {
         guard let slot else { return margin_pass_page_gets(point.margin, nil) }
+        if slot.beyond.contains(where: { $0.contains(point) }) { return true }
         return slot.withView { margin_pass_page_gets(point.margin, $0) }
     }
 
@@ -81,6 +84,7 @@ enum PassThrough {
         let code: UInt8 = withUnsafePointer(to: controls?.raw ?? MarginRect()) { c in
             let cp = controls == nil ? nil : c
             guard let slot else { return margin_press_way(point.margin, content.raw, nil, cp, fullScreen, keysStay) }
+            if slot.beyond.contains(where: { $0.contains(point) }) { return PanelPress.Way.through.rawValue }
             return slot.withView { margin_press_way(point.margin, content.raw, $0, cp, fullScreen, keysStay) }
         }
         return PanelPress.Way(rawValue: code) ?? .routed

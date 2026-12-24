@@ -1,5 +1,10 @@
 # The hosting core (design, 2026-11-17)
 
+**Since 2026-12-23 the Mac hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`), and none of the
+engine below runs there any more:** no full-screen Space, tile, slot or parked Space, no model, reconciler or window kinds.
+Still holds: the principles (look, don't assume; no app by its bundle id), the behaviour test app, and margin-core's `host`
+module, which drives Windows' engine; the Mac asks it only which of an app's windows to host, and for its waits.
+
 **2026-12-18: one route.** The engine hosts by one route only, from macOS 27: a launch assigned its Space (process
 placement: window mode, parking by hiding, `.ordinary`) and the single full-screen Space's group (`FullScreenGroup`,
 the Dock's add-tile, placeholder tiles, the leftover Spaces' sweep, the Accessibility full-screen ask as its fallback).

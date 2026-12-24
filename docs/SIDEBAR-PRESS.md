@@ -6,10 +6,11 @@ off `refactor/hosted-only` (e5650a99). File and line references are to that comm
 
 ## What happens today
 
-- **The panel.** Margin's UI is drawn in `MarginPanel`, a borderless non-activating panel over Margin's full-screen
-  window (app/platforms/macos/shell/MarginWindow.swift:110-180). It can be key only while `allowKey` (:143), which a
-  field of Margin's sets. Its `sendEvent` (:165-179) moves the window for a drag region and calls `pressEnded` on
-  every left release (:178).
+- **The panel.** Margin's UI is drawn in `MarginPanel`, a borderless non-activating panel over Margin's
+  window (in full screen then; over the whole of Margin's own Desktop since 2026-12-23;
+  app/platforms/macos/shell/MarginWindow.swift:110-180). It can be key only while `allowKey` (:143), which a field of
+  Margin's sets. Its `sendEvent` (:165-179) moves the window for a drag region and calls `pressEnded` on every left
+  release (:178).
 - **The press.** The window server routes the press to Margin's panel and, doing so, moves the keyboard to Margin's
   process before AppKit asks the panel anything. The hosted app stays the front app, but its window resigns key: its
   unfocused look for about 0.2 s (#29: 185-193 ms on the real screen).
@@ -60,7 +61,7 @@ off `refactor/hosted-only` (e5650a99). File and line references are to that comm
 
 1. The scene (main thread, at each change of the holes, the page's state, a field's keys, the Space): every Margin
    window on the current Space that's on screen, with its panel's number, its content's frame (top left), its slot, its
-   window controls and full screen, and the core's `presses_keep_keys`. No panel in it while the part is off or
+   window controls and whether it fills the display, and the core's `presses_keep_keys`. No panel in it while the part is off or
    Accessibility isn't granted.
 2. A press (any button) on the tap's thread, no press of the tap's under way:
    - with another button held: as before;

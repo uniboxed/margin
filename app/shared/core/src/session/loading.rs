@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use super::target::Target;
 use super::unicode::{GRAPHEME_EXTEND, has};
 use super::{Core, Field, SAFARI_BUNDLE, host_id};
 
@@ -13,12 +14,29 @@ pub(crate) fn has_prefix_characters(text: &str, prefix: &str) -> bool {
     text.starts_with(prefix) && !text[prefix.len()..].chars().next().is_some_and(|c| has(GRAPHEME_EXTEND, c))
 }
 
-/// The app a host's icon is (HostedSession.swift `HostID.iconApp`): an app's bundle id, else Safari's.
+/// The app a host's icon is: an app's bundle id, a page's its browser's.
 pub(crate) fn icon_app(host: &str) -> &str {
-    if has_prefix_characters(host, "app:") { &host["app:".len()..] } else { SAFARI_BUNDLE }
+    if has_prefix_characters(host, "app:") {
+        return &host["app:".len()..];
+    }
+    web_icon(host.split_once(':').map_or("", |(browser, _)| browser))
+}
+
+/// The app whose icon a web item's loader shows: its browser's (`chrome`), Safari's for one Margin doesn't host. (Its
+/// bundle id on the Mac: a platform whose apps have no such id draws none.)
+pub(crate) fn web_icon(browser: &str) -> &'static str {
+    super::choice::browser_bundle(browser).unwrap_or(SAFARI_BUNDLE)
 }
 
 impl Core {
+    /// `web_icon` of a web item; Safari's for one that isn't (or isn't known).
+    pub(crate) fn web_icon_of(&self, item: &str) -> &'static str {
+        match self.target_of(item) {
+            Some(Target::Web { browser, .. }) => web_icon(&browser),
+            _ => SAFARI_BUNDLE,
+        }
+    }
+
     // ---- the UI's numbers ----
 
     /// The UI's number for an item with a page: its own once it has one, else the next.

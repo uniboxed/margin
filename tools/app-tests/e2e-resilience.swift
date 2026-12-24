@@ -14,62 +14,19 @@ func resilienceScenario() async {
   do { try fake.start() } catch { return check("the fake extension starts", false, "\(error)") }
   defer { fake.stop() }
   guard await until(5, { fake.first("ready") != nil }) else { return check("the fake extension starts", false) }
-  let root = FileManager.default.temporaryDirectory.appendingPathComponent("margin-e2e-resilience-\(UUID().uuidString)")
-  defer { try? FileManager.default.removeItem(at: root) }
-  let world = GlueHostWorld()
-  var options = Shell.Options()
-  options.harness = true
-  options.root = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!)
-  options.dataRoot = root
-  options.bundleIds = ["safari": fakeBundle]
-  options.hostSystem = world
-  options.appCatalog.folders = []
-  options.appCatalog.spotlight = false
-  options.appCatalog.icons = AppIconCache(folder: root.appendingPathComponent("icons"))
-  var host = HostEngine.Options()
-  host.every = 0.01
-  options.hostOptions = host
-  let link = SocketLink(dispatch: FakeDispatch(), safariSince: { nil }, wake: Notification.Name("com.unibox.margin.test.resilience.\(ProcessInfo.processInfo.processIdentifier)"))
-  let shell = Shell(link: link, apps: ScriptedApps(), hotKeys: FakeKeys(), options: options)
-  shell.start()
-  var stopped = false
-  defer { if !stopped { shell.stop {} } }
-  guard await until(3, { link.port != nil }) else { return check("the link listens", false) }
-  fake.tell(["do": "wantLink"])
-  guard await until(3, { fake.first("wantLink") != nil }), let nonce = fake.first("wantLink")?["nonce"] as? String else { return check("the link asked for", false) }
-  link.wantLink(nonce: nonce)
-  guard await until(3, { fake.first("link") != nil }) else { return check("linked", false) }
-  let newWindow: JSONObject = ["left": -20000, "top": -20000, "width": 1200, "height": 800]
-  func connect() { fake.tell(["do": "connect", "id": "S", "profile": "s-default", "windows": [], "newWindow": newWindow]) }
-  connect()
-  guard await until(5, { shell.isLinked("safari:s-default") }) else { return check("the copy linked", false) }
-
-  let made = shell.makeMarginWindows()
-  let library = shell.library
-  guard let session = shell.hosted, let engine = shell.host else { return check("the library, the session and the engine", false) }
-  _ = made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true]])
-  let c = made.open()
-  defer { made.closeAll() }
-  world.marginWindow = c.window.windowNumber
-  c.hostedBounds = { world.bounds(window: $0) }
-  world.display = c.contentFrame
-  // (Safari's window its copy makes, and its full screen, in the stand-in window manager too: as e2e-glue.swift.)
-  let ask = engine.requestSafariWindow
-  engine.requestSafariWindow = { profile in
-    let made = await ask?(profile)
-    if made != nil, let pid = world.running(bundleId: safariIdentifier).first?.pid { world.addWindow(pid) }
-    return made
-  }
-  let fullScreen = engine.safariFullScreen
-  engine.safariFullScreen = { profile, id, on in
-    let ok = await fullScreen?(profile, id, on) ?? false
-    if ok, let host = engine.hosts.values.first(where: { $0.safariWindow == id }) { _ = await world.setFullScreen(pid: host.pid, window: host.window, on) }
-    return ok
-  }
+  var its = HostedSession.Options()
+  its.preparesBrowser = false
+  let h = HostedMargin("resilience", session: its)
+  defer { h.ends() }
+  let shell = h.shell, session = h.session, engine = h.engine
+  guard await h.links(fake) else { return check("the copy linked", false) }
+  let library = h.library
+  _ = h.made.source.perform("updateSettings", ["patch": ["sidebarPinnedOpen": true]])
+  let c = h.open()
   guard await until(15, { c.isReady }) else { return check("Margin's window's page drawn", false) }
   let space = library.spaces().first?.id ?? ""
   func add(_ value: JSONObject) -> String { ((library.perform("addItem", value.merging(["spaceId": space]) { a, _ in a }).result as? JSONObject)?["tabId"] as? String) ?? "" }
-  let safari = HostTarget.safariWindow("s-default").id, notes = HostTarget.app("com.apple.Notes").id
+  let safari = HostedMargin.safari, notes = HostTarget.app("com.apple.Notes").id
   // The copy's window reports while it's stalled: alive (any bytes), never reading.
   func reporting(while going: @escaping () -> Bool) {
     Task { @MainActor in
@@ -138,7 +95,7 @@ func resilienceScenario() async {
   _ = await until(2, { session.done.dropFirst(doneMark).isEmpty == false || c.showingLabel == "One" })
   fake.tell(["do": "close", "id": "S"])
   let went = await until(5, { !shell.isLinked("safari:s-default") && session.done.dropFirst(doneMark).contains { $0.contains("its copy's link went down") } })
-  connect()
+  guard await h.links(fake, first: false) else { return check("the copy linked again", false) }
   let landed = await until(10, { engine.shown == safari && session.shown[c.id] == w1 })
   await session.idle()
   let lines = Array(session.done.dropFirst(doneMark))
@@ -146,13 +103,8 @@ func resilienceScenario() async {
   check("… with its window still there: no wake of the profile, Safari's menu never pressed", !lines.contains { $0.contains("a Safari profile") }, "\(lines)")
 
   // ---- a second Margin window: a pick there while the first's tab switch waits for the stalled copy, shown at once ----
-  let other = made.open()
-  _ = await until(5) { other.isFullScreen }
+  let other = h.open()
   guard await until(15, { other.isReady }) else { return check("a second Margin window's page drawn", false) }
-  // (The stand-in window manager knows one Margin window in Margin's Space: the second one from now on.)
-  other.hostedBounds = { world.bounds(window: $0) }
-  world.marginWindow = other.window.windowNumber
-  world.display = other.contentFrame
   await stall(4000)
   stalled = true
   reporting(while: { stalled })
@@ -177,31 +129,25 @@ func resilienceScenario() async {
   await stall(60_000)
   stalled = true
   reporting(while: { stalled })
-  let quitMark = session.done.count
+  let quitMark = session.done.count, safariPid = h.pid(safari), safariWindow = h.window(safari)
   let quitAt = Date()
   var quitDone = false
-  stopped = true
-  var engineLines: [String] = []
-  let echo = Diagnostics.echo
-  Diagnostics.echo = { line in engineLines.append(line); echo?(line) }
+  h.quit()
   shell.stop { quitDone = true }
   let ended = await until(20, { quitDone })
-  Diagnostics.echo = echo
   let quitTook = Date().timeIntervalSince(quitAt)
   stalled = false
   let wait = engine.options.quitWait
   let quitLines = Array(session.done.dropFirst(quitMark))
   check("Margin's quit with its copy stalled: over within the engine's quitWait (\(String(format: "%.1f", quitTook)) s of \(wait) s, not the link's 40 s)",
         ended && quitTook <= wait + 2, "\(quitLines)")
-  // (Its first request at the quit left unread `quitUnreadWait`: the copy taken for stalled, said, and nothing more
-  // asked of it. Here that first request is the window close (decisions/2026-12-10-quit-out-of-sight.md). The engine keeps the window
-  // in its marker, closed by its poll or the next launch; here the Safari Margin started quits with Margin, its windows
-  // with it, so the marker's entry goes after.)
-  check("… its copy taken for stalled once its request went unread, said; its unanswered close left in the engine's marker to retry later",
-        quitLines.filter { $0.hasPrefix("at quit: ") }.count == 1
-          && quitLines.contains { $0.hasPrefix("at quit: closeWindow for s-default unread by its copy for ") && $0.hasSuffix("(stalled): left in the marker, nothing more asked of it at this quit") }
-          && !quitLines.contains { $0.contains("unanswered after quitWait") }
-          && engineLines.contains { $0.contains("Margin asked for wasn't closed") && $0.contains("kept in the marker, closed later") },
-        "\(quitLines) \(engineLines.filter { $0.contains("marker") })")
+  // (Its windows' closes, asked together at the quit, left unread `quitUnreadWait`: the copy taken for stalled, said for
+  // each, and nothing more asked of it. The Safari Margin started quits all the same, its windows with it.)
+  let unread = quitLines.filter { $0.hasPrefix("at quit: closeWindow for s-default unread by its copy for ") && $0.hasSuffix("nothing more asked of it at this quit") }
+  let windows = quitLines.filter { $0.hasPrefix("Safari window ") && $0.contains("not closed by its copy") }
+  check("… its copy taken for stalled once the closes of its windows went unread, each asked once; the Safari Margin started quits all the same, no window of it left",
+        !unread.isEmpty && unread.count == windows.count && Set(windows).count == windows.count && quitLines.filter { $0.hasPrefix("at quit: ") }.count == unread.count
+          && safariPid != 0 && !h.world.processRuns(pid: safariPid) && h.world.wins[safariWindow] == nil,
+        "\(quitLines) Safari \(safariPid) runs \(h.world.processRuns(pid: safariPid))")
   print(String(format: "  timings: the resilience scenario %.1f s", Date().timeIntervalSince(started)))
 }

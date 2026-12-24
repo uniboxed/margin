@@ -10,7 +10,7 @@ import Foundation
 // `DebugDisableTiledFullScreenScalingMode`, true, keeps it from setting any mode: the web view keeps mode 0, laid out at
 // its size. Read with NSUserDefaults each time, so the global domain reaches Safari, sandboxed (its own container's
 // would need the person's permission). A web view already put in mode 4 keeps it: a Safari started before it was set
-// still scales (HostEngine `relayNarrowed` lays its tiles out again after a drag).
+// still scales until it's started again.
 enum SafariScaling {
     static let key = "DebugDisableTiledFullScreenScalingMode"
     // Margin's own default: when it set Safari's (seconds since 1970).

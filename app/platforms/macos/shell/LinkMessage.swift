@@ -221,8 +221,8 @@ enum AppMessage {
 
 // ---- Requests to a copy about its windows, and their answers (docs/PROTOCOL.md): the core's (protocol.rs) ----
 
-// A window request to a copy with a deadline (the hosted Safari window into full screen or out of it:
-// HostedSession.safariFullScreen), as a `req`'s type and payload. `notAfter` is milliseconds since 1970 (the app and
+// A window request to a copy with a deadline (the hosted Safari window into full screen or out of it), as a `req`'s
+// type and payload. `notAfter` is milliseconds since 1970 (the app and
 // its copies read the same clock): a copy that gets the request after it makes no windows call and answers
 // { refused: 'late' }.
 enum HandoffRequest {

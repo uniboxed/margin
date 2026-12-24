@@ -8,7 +8,7 @@ extension Tests {
       HostMarker.App(pid: pid, bundleId: bundle, launchedAt: at, quitAsked: asked)
     }
     func marker(_ writer: Int32, _ apps: [HostMarker.App]) -> HostMarker {
-      var m = HostMarker(pid: writer, marginSpace: nil)
+      var m = HostMarker(pid: writer)
       m.apps = apps
       return m
     }

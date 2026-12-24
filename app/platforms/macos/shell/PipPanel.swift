@@ -5,8 +5,10 @@
 //
 // - **The panel**: borderless, non-activating (a press on it never activates Margin nor takes the keys from the app in
 //   front), never key, above normal windows (`.floating`), in every Space and over other apps' full-screen windows
-//   (`canJoinAllSpaces`, `canJoinAllApplications`, `fullScreenAuxiliary`), out of the window cycle. Its shadow the
-//   window server's, from its page's rounded shape.
+//   (`canJoinAllSpaces`, `canJoinAllApplications`, `fullScreenAuxiliary`), out of the window cycle, and `stationary`:
+//   a window of Margin's on every Space, it made Margin the app in front on a Desktop with no other window, and macOS
+//   went back to Margin's own from there (27.3, 2026-12-23); a stationary one doesn't count so, and stays where it is in
+//   Mission Control. Its shadow the window server's, from its page's rounded shape.
 // - **Its page**: a transparent web view of Margin's (the windows' configuration and process: OverlayPages), its system
 //   appearance on (its glass). Made at the first `pip` push, let go of when its page says it's gone (`shown` false):
 //   nothing of it is kept while there's no picture in picture.
@@ -29,7 +31,7 @@ import WebKit
 
 final class PipPanel: NSPanel {
     static let level = NSWindow.Level.floating
-    static let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .ignoresCycle]
+    static let behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .canJoinAllApplications, .stationary, .fullScreenAuxiliary, .ignoresCycle]
 
     init() {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 320, height: 180), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)

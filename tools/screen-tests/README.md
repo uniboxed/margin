@@ -5,6 +5,9 @@ framework", stage 1): Margin hosting test apps on the real window server, while 
 `/tmp/margin-toolbar-test/hosted/check10.swift` (its steps are the `core` part) and adds one scenario per behaviour class.
 Never in CI: it needs the real screen.
 
+Its parts still expect the full-screen tiles that went on 2026-12-23 (`decisions/2026-12-23-own-desktop.md`): a red run says
+nothing of how Margin works now, until they're brought over (`decisions/follow-ups.md`).
+
 ```sh
 npm run test:screen -- --dry-run              # the plan: every part, scenario and step, what it touches. Touches nothing.
 npm run test:screen                           # every Chameleon part (about 30 min), each part its own process

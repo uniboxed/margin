@@ -1,5 +1,10 @@
 # One shared core: Margin's logic moved into Rust (plan)
 
+**Since 2026-12-23 the Mac hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`).** Steps 1, 3 and 4 hold
+as built: the shared services, the session, the library. Of step 2 (hosting decisions) the Mac's `HostEngine.swift`, written
+anew, asks the core only which window to host and for its waits; the rest (order, cut panes, the live-resize pump, strays,
+panes active) is there for Windows.
+
 Tirth, 2026-11-22: "we have to move a lot of the code into rust … to make it a core shared logic", done properly, no
 mistakes, no higher CPU or memory, no lower performance. This plan covers steps 1-3; the Windows and Chrome/Edge
 hosted design runs beside it (docs/HOSTED-WINDOWS-CHROMIUM.md, its own branch) and consumes what these steps put in the

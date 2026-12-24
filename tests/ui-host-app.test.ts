@@ -693,6 +693,37 @@ test("the app host in Margin's own window: a web item's picture for its card (`p
   assert.equal(over.pagePicture ?? null, null, 'over a browser: none');
 });
 
+test("the app host in Margin's own window: an app picked in another Margin window: this one keeps its own row in front, till that row is closed or its launcher is up", () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window' }), post: bridge().post });
+  const front = () => buildViewModel({ state: host.getState() as any, ui: { windowId: W, mode: host.mode }, platform: host.platform }).tab?.title ?? null;
+  const told = (open: any) => { host.receive({ type: 'changes', changes: { openTabs: { newValue: open } } }); return front(); };
+  assert.equal(front(), 'Docs');
+  // (The open rows are told as that window's then, every one, the one it picked in front.)
+  const open: any = structuredClone(stored().openTabs), theirs = structuredClone(open);
+  for (const t of Object.values(theirs.tabs) as any[]) Object.assign(t, { windowId: 99, active: t.id === 12 });
+  host.receive({ type: 'pageState', state: 'elsewhere', label: 'Docs' });
+  assert.equal(told(theirs), 'Docs', 'the other window has Mail in front, this one Docs as before');
+  // (The Archive here, nothing shown in any window: the rows are told as the first window's.)
+  host.receive({ type: 'pageState', state: 'empty' });
+  const none = structuredClone(theirs);
+  for (const t of Object.values(none.tabs) as any[]) t.active = false;
+  assert.equal(told(none), null, 'its launcher or the Archive: no row in front');
+  // (Settings is Margin's own page: nothing hosted either, but its row is this window's. Only that one: not the page's that
+  // was in front before the Archive.)
+  host.receive({ type: 'marginPage', page: 'settings' });
+  assert.equal(told(structuredClone(theirs)), null, 'Settings shown here: not the row before the Archive');
+  const settings = structuredClone(theirs);
+  settings.tabs[13].url = 'margin://settings';
+  assert.equal(told(settings), 'Docs', 'Settings shown here: its row stays in front');
+  host.receive({ type: 'marginPage', page: null });
+  host.receive({ type: 'pageState', state: 'elsewhere', label: 'Docs' });
+  assert.equal(told(structuredClone(theirs)), 'Docs', '... as before after it');
+  delete theirs.tabs[13];
+  assert.equal(told(structuredClone(theirs)), null, 'Docs closed: nothing in front here, never the other window\'s');
+  for (const t of Object.values(open.tabs) as any[]) t.active = t.id === 11;
+  assert.equal(told(open), 'News A', 'this window picked again: as it\'s told');
+});
+
 test("the app host in Margin's own window: the app's `loading` for its items draws each one's row and the bar of the one in front", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });

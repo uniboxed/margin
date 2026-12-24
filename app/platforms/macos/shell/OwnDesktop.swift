@@ -1,0 +1,415 @@
+// Margin on a Desktop of its own, the person's own left as it is: made as Margin opens, right after the one it was opened on,
+// and gone as it quits. All of what macOS does for it (DesktopCalls.swift) goes on under a cover of Margin's, so that none of it
+// is seen. Whatever doesn't go as it should: Margin opens on the Desktop shown, as without one.
+//
+// One thing at a time: what's asked meanwhile comes after it. And never longer than `atMost`: then the cover goes, whatever
+// macOS is still at, and what comes of it later is only cleared away.
+
+import AppKit
+
+final class OwnDesktop {
+    static let key = "MarginOwnDesktop" // its uuid: one a crash left is used again
+    static let off = "MarginNoOwnDesktop" // YES: none, for measuring without
+    private static let failed = "MarginOwnDesktopFailed"
+    private static let atMost = 3.0, quitAtMost = 4.0
+    private let calls: DesktopCalls? = UserDefaults.standard.bool(forKey: OwnDesktop.off) ? nil : DesktopCalls()
+    private let queue = DispatchQueue(label: "margin.own-desktop", qos: .userInteractive)
+    private(set) var id: UInt64 = 0 // 0: none
+    private(set) var home: UInt64 = 0 // the one the person was on last
+    var homeNow: UInt64 { its.flatMap { $0.display.home(last: home, beside: id, own: id) } ?? home } // (gone by now, the one beside Margin's)
+    // What Margin holds: its windows there are no sign that the person has that Desktop for their own by now.
+    var held: () -> Set<pid_t>
+    var near: () -> Void = {} // shown, Mission Control still on its way out: the Dock goes meanwhile, seen by nobody
+    var came: () -> Void = {} // there: what Margin holds goes on it too
+    var lost: () -> Void = {} // it's gone, by the person or with the last window: what Margin holds is on no Desktop in particular any more
+    init(held: @escaping () -> Set<pid_t> = { [] }) { self.held = held }
+
+    private var work: DesktopCalls.Work? // under way
+    private var asked = false // the last one came as far as asking for Mission Control (else the person was in it)
+    private var refused = false // none, for want of the permission
+    private var entering = false
+    private var next: [() -> Void] = [] // asked meanwhile, in that order
+    private var quitting = false
+    var isAtWork: Bool { work != nil || arriving }
+    private func asks(_ body: @escaping () -> Void) { if work == nil, !entering { body() } else { next.append(body) } }
+    private func goesOn() {
+        while work == nil, !entering, !next.isEmpty { next.removeFirst()() }
+    }
+
+    // (Looked for on every display: a monitor that's gone leaves its Desktops to another.)
+    private var its: (display: DesktopCalls.Display, on: CGDirectDisplayID)? { id == 0 ? nil : calls?.find { $0.id == id } }
+    var there: Bool { its != nil }
+    // (Nil too where all displays share their Desktops: it's on none in particular.)
+    var display: CGDirectDisplayID? { NSScreen.screens.count > 1 && calls?.displays().count == 1 ? nil : its?.on }
+    var isShown: Bool { its.map { $0.display.current == id } ?? false }
+    var isGone: Bool { id != 0 && work == nil && !quitting && !there } // taken away, and not looked at yet (`spaceChanged`)
+    // Where Mission Control has its number (DesktopName). Nil: it has none.
+    func plate() -> DesktopCalls.PlateReader? { calls.flatMap { calls in its.map { DesktopCalls.PlateReader(calls, id, $0.on) } } }
+
+    // ---- Margin opens ----
+
+    // On its way to its own Desktop: what Margin orders in waits for it (`whenThere`), its page loads meanwhile. Until Mission
+    // Control is gone too: ordered in under that, the page counted as covered and wasn't drawn for a second and more.
+    private(set) var arriving = false
+    private var waiting: [() -> Void] = []
+    func whenThere(_ body: @escaping () -> Void) {
+        guard !quitting else { return }
+        if arriving { waiting.append(body) } else { body() }
+    }
+    private func arrived() {
+        (arriving, entering) = (false, false)
+        let all = waiting
+        waiting = []
+        for f in all { f() }
+        goesOn()
+    }
+    // Margin's window opened without one, the permission not given yet, and it is by now. True: on its way.
+    func entersAfterAll() -> Bool {
+        guard id == 0, refused, DesktopCalls.allowed, !isAtWork, !quitting else { return false }
+        enter()
+        return true
+    }
+    // Under the cover, which stays (`uncover`). None to be had: the one shown.
+    func enter() {
+        guard !quitting else { return }
+        arriving = true
+        asks { [self] in entering = true; enters() }
+    }
+    private func enters(waited: Double = 0) {
+        guard !quitting else { return arrived() }
+        // (The screen locked: nobody sees anything of it. Once they're back.)
+        if Self.locked, waited < 600 { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in enters(waited: waited + 0.5) } }
+        // (Kept while no window was open, `holdAway`: that one, wherever the person is.)
+        let screen = display ?? (NSScreen.main?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? CGMainDisplayID()
+        guard let calls, let d = calls.display(screen) else { return arrived() }
+        if let why = whyNot(calls, d) { Diagnostics.note("own Desktop: none: \(why)"); return arrived() }
+        let uuid = UserDefaults.standard.string(forKey: Self.key) ?? ""
+        var left = uuid.isEmpty ? nil : calls.find { $0.isDesktop && $0.uuid == uuid }
+        let old = left?.display.spaces.first { $0.uuid == uuid }?.id ?? 0
+        if left != nil, calls.isUsed(old, but: held()) {
+            Diagnostics.note("own Desktop: the one left is the person's by now")
+            UserDefaults.standard.removeObject(forKey: Self.key)
+            left = nil
+        }
+        let own = left == nil ? 0 : old, here = left?.on == screen, t0 = DesktopCalls.now
+        home = d.home(last: d.current, beside: d.current, own: own) ?? 0
+        if here, own == d.current { id = own; came(); calls.keep(on: id); return arrived() }
+        func goes() {
+            guard let left, !here else { return arrive(own == 0 ? .make : .show(own), on: screen, since: t0, again: true) }
+            // (On another display: away with it first, under the same cover.)
+            go(.remove(own, home: left.display.home(last: 0, beside: own, own: own) ?? 0), on: left.on, over: { [self] in
+                quitting || work != nil ? arrived() : arrive(.make, on: screen, since: t0, again: true)
+            })
+        }
+        guard !d.desktops.contains(where: { $0.id == d.current }) else { return goes() }
+        // (Opened over an app's full screen. From there macOS goes to a Desktop by itself as Margin becomes the active app, and
+        // takes no ask for Mission Control meanwhile. Under the cover, and only then.)
+        cover()
+        func look() {
+            let now = calls.display(screen), there = now?.desktops.contains { $0.id == now?.current } == true, been = DesktopCalls.now - t0
+            guard there || been > 0.8 || quitting else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { look() } }
+            Diagnostics.note("own Desktop: opened over an app's full screen: \(there ? "a Desktop shown" : "still there") after \(Int(been * 1000)) ms")
+            quitting ? arrived() : goes()
+        }
+        look()
+    }
+    // (Not done as macOS was going to another Space itself just then, an app's full screen left: once more.)
+    private func arrive(_ goal: DesktopCalls.Goal, on screen: CGDirectDisplayID, since t0: Double, again: Bool) {
+        go(goal, on: screen, within: Self.atMost - (DesktopCalls.now - t0), reached: { [self] got in
+            id = got ?? 0
+            if id != 0, !quitting { near() }
+        }, over: { [self] in
+            if id == 0, again, !quitting, work == nil, DesktopCalls.now - t0 < Self.atMost - 1 { return arrive(goal, on: screen, since: t0, again: false) }
+            if !quitting, asked { Self.tried(id != 0) }
+            if id != 0, !quitting {
+                calls?.put(id, after: home, on: screen)
+                came()
+                calls?.keep(on: id) // (hidden and shown again, its windows came up on the Desktop shown then, and what it holds on this one)
+            }
+            arrived()
+        })
+    }
+    private static var locked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+    }
+    private func whyNot(_ calls: DesktopCalls, _ d: DesktopCalls.Display) -> String? {
+        if (CGSessionCopyCurrentDictionary() as? [String: Any])?[kCGSessionOnConsoleKey as String] as? Bool == false { return "another person's screen" }
+        // (All displays would go to it, with nothing on the others.)
+        if NSScreen.screens.count > 1, calls.displays().count == 1 { return "the displays share their Desktops" }
+        if d.desktops.count >= 16 { return "\(d.desktops.count) Desktops already" } // (as many as macOS has room for)
+        refused = !DesktopCalls.allowed
+        if refused { return "Mission Control isn't among the apps Margin may use" }
+        return Self.givenUp ? "not to be had twice in a row: not tried again today" : nil
+    }
+    // Two openings in a row without one, a second or two of plain colour each time: not tried again for a day, unless macOS or
+    // Margin is another by then.
+    private static var here: String { ProcessInfo.processInfo.operatingSystemVersionString + ", " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") }
+    private static var givenUp: Bool {
+        guard let was = UserDefaults.standard.dictionary(forKey: failed), was["here"] as? String == here, let times = was["times"] as? Int, let at = was["at"] as? Double else { return false }
+        return times >= 2 && (0...86_400).contains(Date().timeIntervalSince1970 - at)
+    }
+    private static func tried(_ had: Bool) {
+        guard !had else { return UserDefaults.standard.removeObject(forKey: failed) }
+        let was = UserDefaults.standard.dictionary(forKey: failed), times = was?["here"] as? String == here ? was?["times"] as? Int ?? 0 : 0
+        UserDefaults.standard.set(["here": here, "times": times + 1, "at": Date().timeIntervalSince1970] as [String: Any], forKey: failed)
+    }
+
+    // ---- Margin goes ----
+
+    // Its own gone, the one before it shown. (`covered`: nothing under the cover is seen now. What's left of Margin there
+    // would go along to the one before.)
+    func leave(covered: @escaping () -> Void = {}, then: @escaping () -> Void = {}) {
+        guard !quitting else { return covered() }
+        asks { [self] in leaves(within: Self.atMost, covered: covered, then: then) }
+    }
+    // Margin quits: that before anything else, and what's under way called off. Without it, if it takes too long: the next start
+    // uses that Desktop again.
+    func quits(covered: @escaping () -> Void = {}, then: @escaping () -> Void) {
+        guard !quitting else { return }
+        quitting = true
+        (next, waiting) = ([], [])
+        var over = false
+        let ends = { guard !over else { return }; over = true; then() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.quitAtMost) { ends() }
+        let t0 = DesktopCalls.now
+        work?.callOff()
+        asks { [self] in leaves(within: Self.quitAtMost - 0.5 - (DesktopCalls.now - t0), covered: covered, then: ends) }
+    }
+    private func leaves(within seconds: Double, covered: @escaping () -> Void, then: @escaping () -> Void) {
+        calls?.keep(on: 0)
+        // (The display's only one by now: macOS keeps that.)
+        guard let its, its.display.desktops.count > 1 else {
+            if self.its == nil { id = 0 }
+            covered()
+            uncover()
+            return then()
+        }
+        let own = id, back = its.display.home(last: home, beside: own, own: own) ?? 0, seen = its.display.current == own, t0 = DesktopCalls.now
+        func ends() { uncover(); DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade) { then() } }
+        go(.remove(own, home: back), on: its.on, within: seconds, covered: covered, reached: { [self] gone in
+            guard gone != nil else { return }
+            UserDefaults.standard.removeObject(forKey: Self.key)
+            id = 0
+            if !quitting { lost() }
+        }, over: { [self] in
+            // (Which Desktop is shown then macOS picks itself: the one beside it, not always the one the person was on.)
+            let left = seconds - (DesktopCalls.now - t0)
+            guard seen, back != 0, work == nil, left > 1, calls?.display(its.on)?.current != back else { return ends() }
+            go(.show(back), on: its.on, within: left, over: ends)
+        })
+    }
+
+    // ---- shown, hidden, another Space ----
+
+    // Margin shown again: macOS goes to its Desktop by itself, as for any app whose windows are on another one, however long that
+    // takes a busy Mac. Where the person has that off, or it didn't come to it: asked for. `over`: whether it's there or not.
+    func comesUp(_ still: @escaping () -> Bool, over: @escaping () -> Void = {}) {
+        guard id != 0, !quitting else { return over() }
+        // (Hidden just before, and on its way to the person's Desktop: not there any more, and looked at again after.)
+        if let homeward, homeward === work { homeward.callOff(); return asks { [self] in comesUp(still, over: over) } }
+        guard !isShown else { return over() }
+        let goes = CFPreferencesCopyValue("AppleSpacesSwitchOnActivate" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? Bool ?? true
+        DispatchQueue.main.asyncAfter(deadline: .now() + (goes ? 1.5 : 0.05)) { [self] in
+            if !still() || isShown || !show(own: true, over: over) { over() }
+        }
+    }
+    // Margin hidden: the person's Desktop. Or its own.
+    // (True: on its way, `covered` as nothing under the cover is seen any more.)
+    // `ready`: neither Margin nor what it holds is the front app any more. (Mission Control gives the front app back as it goes:
+    // one just being hidden came back with it, and the display along to an empty Desktop of Margin's, 2026-12-23.)
+    // `wanted`: still, once it's its turn.
+    @discardableResult
+    func show(own: Bool, wanted: @escaping () -> Bool = { true }, ready: @escaping () -> Bool = { true }, covered: @escaping () -> Void = {}, over: @escaping () -> Void = {}) -> Bool {
+        guard !quitting, there else { return false }
+        guard isAtWork else { return shows(own, again: true, wanted, ready, covered, over) }
+        asks { [self] in if !wanted() || !shows(own, again: true, wanted, ready, covered, over) { covered(); over() } }
+        return true
+    }
+    private var homeward: DesktopCalls.Work? // the last trip to the person's Desktop
+    private func shows(_ own: Bool, again: Bool, _ wanted: @escaping () -> Bool, _ ready: @escaping () -> Bool, _ covered: @escaping () -> Void, _ over: @escaping () -> Void) -> Bool {
+        guard let its, (its.display.current == id) != own, let to = own ? id : its.display.home(last: home, beside: id, own: id) else { return false }
+        go(.show(to), on: its.on, wanted: wanted, ready: ready, covered: covered, over: { [self] in
+            uncover()
+            over()
+            if !own, again, wanted(), isShown { goesHome(wanted, ready, till: DesktopCalls.now + 5) }
+        })
+        if !own { homeward = work }
+        return true
+    }
+    // (An app that hung as it was hidden stayed the front one, and took the display back with it: once more when it isn't.)
+    private func goesHome(_ wanted: @escaping () -> Bool, _ ready: @escaping () -> Bool, till: Double) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [self] in
+            guard !quitting, wanted(), isShown, DesktopCalls.now < till else { return }
+            if ready(), !isAtWork { _ = shows(false, again: false, wanted, ready, {}, {}) } else { goesHome(wanted, ready, till: till) }
+        }
+    }
+    // Windows of Margin's that are on another one: all back on it. (Said once more alone, macOS changes nothing.)
+    func takesBack() -> Bool {
+        guard id != 0, work == nil, !quitting, let calls else { return false }
+        calls.keep(on: 0)
+        calls.keep(on: id)
+        return true
+    }
+    // Another Space is shown. One of the person's: the one to go back to. And taken away in Mission Control, Margin's windows are
+    // where macOS put them, and it goes on there as without one of its own, till it's opened again.
+    func spaceChanged() {
+        guard id != 0, work == nil, !quitting, let calls, !calls.displays().isEmpty else { return }
+        if let its {
+            let now = its.display.current
+            if now != id, its.display.desktops.contains(where: { $0.id == now }) { home = now }
+            return
+        }
+        // (A monitor that goes takes a moment to leave its Desktops to another.)
+        let own = id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+            guard id == own, work == nil, !quitting, its == nil, !calls.displays().isEmpty else { return }
+            Diagnostics.note("own Desktop: taken away: on without")
+            id = 0
+            UserDefaults.standard.removeObject(forKey: Self.key)
+            calls.keep(on: 0)
+            lost()
+        }
+    }
+
+    private func go(_ goal: DesktopCalls.Goal, on display: CGDirectDisplayID, within seconds: Double = atMost, wanted: @escaping () -> Bool = { true }, ready: @escaping () -> Bool = { true },
+                    covered: @escaping () -> Void = {}, reached: @escaping (UInt64?) -> Void = { _ in }, over: @escaping () -> Void) {
+        guard let calls else { covered(); return over() }
+        let its = DesktopCalls.Work(seconds), t0 = DesktopCalls.now, key = Self.key
+        (work, holds) = (its, true)
+        cover()
+        var ended = false
+        func ends() {
+            guard !ended else { return }
+            (ended, holds) = (true, false)
+            over()
+        }
+        func tells(_ got: UInt64?) {
+            Diagnostics.note("own Desktop: \(goal): \(got.map { "Space \($0)" } ?? "not done") after \(Int((DesktopCalls.now - t0) * 1000)) ms")
+            if !ended { reached(got) }
+        }
+        func finished() {
+            let took = DesktopCalls.now - t0
+            if its.said.count > 1 || took > 1.5 { Diagnostics.note("own Desktop: \(its.said.joined(separator: ", ")), over \(Int(took * 1000)) ms") }
+            if work === its { work = nil }
+            asked = its.wasAsked
+            ends()
+            goesOn()
+        }
+        // (Two frames more: it's on the screen whole then. As long with nothing in front that shouldn't be, for half a second at most.)
+        func ask(_ seen: Int) {
+            guard seen >= 3 || its.isOver || DesktopCalls.now - t0 > Self.fade + 0.5 else {
+                return DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { ask(ready() ? seen + 1 : 0) }
+            }
+            if !wanted() { its.callOff() }
+            queue.async {
+                calls.ask(goal, on: display, its, made: { if !$0.isEmpty { UserDefaults.standard.set($0, forKey: key) } }) { got in
+                    DispatchQueue.main.async { MainActor.assumeIsolated { tells(got) } }
+                }
+                DispatchQueue.main.async { MainActor.assumeIsolated { finished() } }
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0, whole - t0)) { covered(); ask(0) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds + 0.3) {
+            guard !ended else { return }
+            its.callOff()
+            self.asked = its.wasAsked
+            Diagnostics.warn("own Desktop: \(goal): not over within \(Int(seconds * 1000)) ms: on without")
+            ends()
+        }
+    }
+
+    // ---- the cover ----
+
+    static let ground = "MarginGround" // the colour Margin's window had last (`DesktopLook.Band`)
+    private static let fade = 0.1
+    private static var level: NSWindow.Level { NSWindow.Level(rawValue: Int(CGShieldingWindowLevel())) }
+    private var covers: [NSPanel] = []
+    private var whole = 0.0 // it lets nothing through from then on
+    private var holds = false // Mission Control would be seen without it
+    // Something of Margin's goes on its own Desktop: covered first. True: as soon as `fade` is over.
+    func covers(_ then: @escaping () -> Void) -> Bool {
+        guard !quitting, isShown else { return false }
+        cover()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade) { then() }
+        return true
+    }
+    // `picture`: of Margin's own windows, on their display.
+    func cover(at once: Bool = false, _ picture: (CGImage, NSScreen)? = nil) {
+        guard covers.isEmpty else { return }
+        whole = DesktopCalls.now + (once ? 0 : Self.fade)
+        let c = (UserDefaults.standard.array(forKey: Self.ground) as? [Double]).flatMap { $0.count == 3 ? $0 : nil } ?? [0.12, 0.12, 0.13]
+        for s in NSScreen.screens {
+            let p = NSPanel(contentRect: s.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            p.level = Self.level
+            p.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+            (p.isOpaque, p.hasShadow, p.backgroundColor, p.animationBehavior) = (false, false, .clear, .none)
+            (p.isReleasedWhenClosed, p.hidesOnDeactivate, p.canHide) = (false, false, false) // (there while Margin hides under it)
+            // (A hair see-through, seen by nobody: what lies under an opaque one counts as covered, and WebKit draws no page there.)
+            p.alphaValue = 0.99
+            let view = ScreenCoverView(frame: NSRect(origin: .zero, size: s.frame.size)) // (takes the presses: none for Mission Control)
+            view.wantsLayer = true
+            view.layer?.backgroundColor = CGColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
+            if let picture, picture.1 == s { view.layer?.contents = picture.0; view.layer?.contentsGravity = .resize }
+            p.contentView = view
+            p.setFrame(s.frame, display: true)
+            if !once { fade(view, to: 1) }
+            p.orderFrontRegardless()
+            covers.append(p)
+        }
+        CATransaction.flush()
+        // (Whatever becomes of it: nobody is left with it.)
+        let first = covers.first
+        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
+            guard let self, let first, covers.first === first else { return }
+            Diagnostics.warn("own Desktop: its cover still up after 10 s: away")
+            holds = false
+            uncover()
+        }
+    }
+    // (Not as the window's own alpha: at a quit AppKit runs its loop in a mode where no animation of its own ends.)
+    private func fade(_ view: NSView, to: Float) {
+        let a = CABasicAnimation(keyPath: "opacity")
+        (a.fromValue, a.toValue, a.duration, a.timingFunction) = (1 - to, to, Self.fade, CAMediaTimingFunction(name: .easeInEaseOut))
+        view.layer?.opacity = to
+        view.layer?.add(a, forKey: "fade")
+    }
+    // Away once Mission Control is.
+    func uncover() {
+        guard !covers.isEmpty else { return }
+        guard !holds else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.01) { [weak self] in self?.uncover() } }
+        let gone = covers
+        covers = []
+        for p in gone { p.ignoresMouseEvents = true; if let v = p.contentView { fade(v, to: 0) } }
+        CATransaction.flush()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade + 0.02) { for p in gone { p.orderOut(nil) } }
+    }
+}
+
+// The display Margin's window belongs on: the one its own Desktop is on. With none, its own by that one's uuid just after the
+// displays changed, else the one it lies on. (AppKit says which one that is by where the window lies, and macOS doesn't move one
+// that can't be moved then: with another made the main one, or the arrangement changed, another display could lie there, and Margin
+// went over to it. Else by where it lies, so that it can be dragged to another one in Mission Control.) One that's gone for now, its
+// cable pulled or the lid closed, stays its own: back there once that one is. It stayed where it had gone meanwhile.
+nonisolated struct OwnDisplay: Equatable {
+    struct One: Equatable { let id: String, frame: CGRect }
+    private(set) var id: String?
+    private var arranged: [CGRect] = [] // the displays as it was last put there
+    init() {}
+    func pick(_ all: [One], desktop: String?, lies: Int?) -> Int? {
+        func at(_ id: String?) -> Int? { id.flatMap { i in all.firstIndex { $0.id == i } } }
+        return at(desktop) ?? (all.map(\.frame) != arranged ? at(id) : nil) ?? lies
+    }
+    mutating func takes(_ one: One, of all: [One]) {
+        if id == nil || all.contains(where: { $0.id == id }) { id = one.id }
+        arranged = all.map(\.frame)
+    }
+    static func uuid(_ n: CGDirectDisplayID) -> String? {
+        CGDisplayCreateUUIDFromDisplayID(n).flatMap { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String? }
+    }
+}
+extension OwnDisplay.One {
+    @MainActor init(of s: NSScreen) {
+        let n = (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value
+        self.init(id: n.flatMap(OwnDisplay.uuid) ?? "\(n ?? 0)", frame: s.frame)
+    }
+}

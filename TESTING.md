@@ -2,6 +2,55 @@
 
 Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay over Safari removed"): Margin.app's own window, Safari and other apps hosted in its page area. The app-side checks of the overlay drawn over the person's Safari windows (opening Margin into its browser, the slot, the profile handoff and its live cover, prepared layouts across full-screen Spaces, the startup splash and covers) went with it; older sections below that describe them are history.
 
+Since 2026-12-23 Margin's window and those it hosts are ordinary ones on a Desktop of their own (docs/WINDOWED-HOSTING.md). The checks that only made sense with full-screen tiles went; where an older section still says "full screen" of Margin's window, it means that window on its Desktop.
+
+## Windows on Margin's own Desktop (2026-12-23)
+
+docs/WINDOWED-HOSTING.md. macOS 27 or later. Needs the person's OK: `npm run safari` installs Margin and quits the one
+running with every app it opened. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`. In
+Light and in Dark, with Stage Manager off first. Known costs are in `decisions/follow-ups.md`.
+
+- [ ] **Opening Margin.** From a Desktop with windows, then from another app's full screen: Margin comes up on a Desktop of
+  its own in about a second (from a full screen up to a second later), the Dock and the menu bar out of the way. The
+  Desktop you left is as it was.
+- [ ] **Opening an app, a page.** The loader, then the window fills the page area: no Dock icon, none of its three buttons
+  seen, no window flying in. Calculator (a fixed size) stands in the middle. An app that's open already, by "Open in
+  Margin": closing its row puts it back at its place on its Desktop, still running.
+- [ ] **Switching.** Three apps and two pages in every order, quickly too: nothing moves, nothing behind Margin shows, and
+  what you type goes to the last one picked. ⌘\` with two Margin windows goes from one to the other and stops nowhere else.
+- [ ] **A split.** An app with a page, two apps, two pages; side by side and stacked: both halves come in together. One
+  click in the other half works there and gives it the keys. ⌘W closes the focused one only.
+- [ ] **The divider.** Dragged: a preview and "Release to resize", the windows still; let go: each placed once. Escape
+  while dragging leaves all as it was, a double-click makes equal sizes.
+- [ ] **The sidebar's edge.** Dragged slowly, quickly, back and forth: the windows follow; beside them only Margin's own
+  ground, never another window, never their buttons.
+- [ ] **Pulling a window.** By its title bar, an empty place in its toolbar, its background: it stays put. Sliders, tabs,
+  selected text and a map take their pull as ever. A double-click on the title bar doesn't zoom it.
+- [ ] **Swiping away and back.** Slowly, fast, and turned back half-way: the sidebar and the app go and come whole, and
+  the app has the keys again. On the other Desktop the Dock is there and nothing of Margin's.
+- [ ] **Mission Control.** Margin's Desktop is called "Margin" a moment after it opens, and shows one window with its
+  sidebar. Its × pressed: Margin goes on where macOS put it, and makes a new Desktop the next time its first window opens.
+- [ ] **The menu bar.** The pointer held at the top edge: the menu bar comes down over a plain strip, its menus work, and
+  it goes as the pointer leaves. Passing the edge quickly changes nothing.
+- [ ] **Stage Manager on, then off again.** The app shown never goes to the strip. With Settings › "Hide apps from the
+  Dock" off, both halves of a split stay side by side. Open a file from the app shown into another app and come back: the
+  page isn't left empty.
+- [ ] **A link from another app.** On your own Desktop: a small window there; ⌘O opens it in Margin, ⌘W closes it, and the
+  app it came from is in front again. On Margin's Desktop: the card or a new item. With Margin hidden, without a window
+  or not running: its own window, with a new item.
+- [ ] **Hiding.** ⌘H, then another app's Hide Others: what Margin holds goes with it and your Desktop is shown. The Dock's
+  icon brings all of it back. A link's small window on your Desktop stays through ⌘H and through closing Margin's window.
+- [ ] **Quitting.** ⌘Q with several apps open, one with unsaved text: your Desktop and the Dock are back in about a second,
+  the app's question is shown, and Mission Control has no Desktop of Margin's. Closing the last window takes it away too.
+- [ ] **A crash.** Margin ended by Force Quit: the Dock comes back by itself. Margin opened again uses the same Desktop and
+  quits the apps the last one left. An app of yours it had taken in is back where it was, at its own size.
+- [ ] **A second display** (only simulated so far). Margin on each; "Displays have separate Spaces" on, then off (off: no
+  Desktop of its own, `own Desktop: none: …` says why); a link clicked on the other display; the display unplugged with
+  Margin on it, then plugged in again (Margin goes back to it).
+- [ ] **The other ways.** `defaults write com.unibox.margin MarginNoOwnDesktop -bool YES`, Margin opened again: it works on
+  the Desktop shown. The same with `MarginPublicOnly` (what's lost: docs/PRIVATE-APIS.md "Public calls only"). Then
+  `defaults delete com.unibox.margin` each.
+
 ## Windowed apps on macOS (2026-12-21)
 
 - [ ] Open Calculator, then Phone, in Light and Dark, with Screen Recording off: the page around the app and the place of
@@ -14,14 +63,14 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
   and do it again: the same, and Calculator takes digits with no click first.
 - [ ] Drag Calculator by its title bar and by an empty spot: it stays put. Its buttons and keys work as you do.
 - [ ] Split HostsMachine with Calculator, both ways round. HostsMachine fills its half. Click, type and scroll in each,
-  back and forth: the screen never slides to the Desktop. Drag the divider, then collapse to each.
+  back and forth: the screen never slides to another Desktop. Drag the divider, then collapse to each.
 - [ ] Split Calculator with Phone, then with a web item opened by Margin. Try both orders, including adding
   Calculator to a live browser pane. Click and type in each pane, resize, replace a pane, collapse to the
   secondary item and restore the split. Check each app's colours stay in its own pane, the divider is clear
   and there is no second instance of the app. Try a four-pane layout and repeat after switching away.
 - [ ] With a sheet open on a test document, try adding a utility. Confirm the sheet is preserved. If the new
-  pane cannot be presented, the original document should stay usable. Check that leaving the split and
-  quitting take Margin's backing off the Desktop and restore the original Space.
+  pane cannot be presented, the original document should stay usable. Check that after leaving the split
+  and quitting nothing of Margin's is left on the person's Desktop.
 - [ ] Leave Screen Recording off and use Margin's usual Accessibility access. With Calculator quit, open it
   from Margin in a single page. Check the sidebar stays usable, the live window is centred and typing digits
   works. Switch to a web item and back twice. The result should persist. Repeat with Phone when it is safe
@@ -29,80 +78,72 @@ Margin is hosted only since 2026-11-16 (DECISIONS.md, "Hosted only: the overlay 
 - [ ] In Light and Dark appearance, look at the page around the app, the corners and the area over the window
   buttons. Verify the covered buttons don't accept clicks. Change the app's size or mode. Check for stale masks, unintended click targets and other windows
   showing through. A custom toolbar may have a different tint.
-- [ ] `npm run test:screen -- --part windowed-apps` and `-- --real-apps --part real-apps-windowed` (nobody at the Mac).
-- [ ] Open Calculator from a hosted full-screen app and from an empty page. No slide between Spaces, no Dock or
+- [ ] Open Calculator with another app shown and from an empty page. No slide between Desktops, no Dock or
   menu bar over Margin, no black or blank page. No border or shadow round the app, in Light and Dark. Its own window
   edges still resize it where it can be resized. Close its row, then open it again.
 - [ ] Enter digits in Calculator, then swipe to the Desktop and back, and once through Mission Control. On return
   Calculator is in the page again with the same digits, its keypad works and its row is still selected. Repeat
-  three times, and after 30 seconds on a third Space.
-- [ ] With two full-screen apps parked, switch between them and Calculator in every order. Neither may show over
-  Calculator, and each comes back at the page's size with no jump. Quit Margin from Calculator: both return.
-- [ ] With Calculator shown, press ⌘Tab to an app on the Desktop, then come back. Repeat after switching from
-  Calculator to a full-screen app. The app is in front on its Desktop at once, nothing of Margin's over it, and Margin
-  comes back with Calculator in its page. `npm run test:screen -- --part windowed-apps` runs this with test apps.
+  three times, and after 30 seconds on a third Desktop.
+- [ ] With two apps that fill the page open, switch between them and Calculator in every order. Neither may show around
+  Calculator, and each comes back at the page's size with no jump.
+- [ ] With Calculator shown, press ⌘Tab to an app on another Desktop, then come back. Repeat after switching from
+  Calculator to an app that fills the page. The app is in front on its Desktop at once, nothing of Margin's over it, and
+  Margin comes back with what it showed.
 - [ ] Repeat the swipe with a web item and Calculator in a split. Both original windows, their sizes and the focused
-  pane come back. Then choose a different row, close the split and quit. Check for a leftover backing on the Desktop,
-  a stranded window or an unexpected Space switch.
-- [ ] With HostsMachine running and its last window closed, open it from Margin. If the Dock switches to its
-  Desktop, confirm Margin keeps the transition covered and the document opens in the selected row. Check
-  that the app remains running when the row closes. Repeat with an existing full-screen document and with
-  a sheet open. Margin must leave them alone. During a fresh reopen, switch to another app and stay there.
-  Margin must respect the switch.
+  pane come back. Then choose a different row, close the split and quit. Check for a window left behind on the Desktop
+  or an unexpected switch of Desktop.
+- [ ] With HostsMachine running and its last window closed, open it from Margin: its document opens in the selected row,
+  with no slide to another Desktop, and the app runs on when the row closes. Repeat with a sheet open: it stays
+  unanswered. During a fresh reopen, switch to another app and stay there: Margin must respect the switch.
 
-## Live split resizing across apps on macOS (2026-12-20)
+## Split resizing across apps on macOS (2026-12-20)
+
+A divider shows a preview and the windows are placed on release (decisions/2026-12-21-split-resize-preview.md); in the
+sidebar's drag they follow live.
 
 - [ ] In a disposable workspace place a browser tab beside a native document. Repeat with two native apps,
   two tabs in separate hosted windows, and a fixed-size utility. Drag both ways, pause without releasing,
-  then reverse and release. Text should reflow while moving and drafts, focus and window identities should
-  survive. Check the 8 pt gap with a theme that uses it. Check clicks and scrolling on both sides.
+  then reverse and release. Drafts, focus and window identities should survive. Check the 8 pt gap with a theme that
+  uses it. Check clicks and scrolling on both sides.
 - [ ] Place one pane above three on the built-in display, then on a secondary display. With the toolbar
   both on and off, drag each divider and the sidebar. Record the entire display with test content only.
   Inspect the sidebar top, the opposite edge, backdrop, rings, toolbar cards, grips and page contents together.
-  Check for a translated panel, duplicate seams, other windows showing through and pauses in a moving clock.
-  Count visible movements and long pauses separately from successful placements in the log.
-- [ ] Release during a quick reversal and immediately start a second drag. Switch Spaces, change displays
-  and cancel an app sheet between drags. Check that Margin stays in its Space, the backing stays below the
-  apps, all controls work again and a closed or replaced window never receives a delayed resize.
+  Check for duplicate seams, other windows showing through and pauses in a moving clock.
+- [ ] Release during a quick reversal and immediately start a second drag. Switch Desktops, change displays
+  and cancel an app sheet between drags. Check that all controls work again and a closed or replaced window never
+  receives a delayed resize.
 
 ## Resizing and restoring Safari splits on macOS (2026-12-20)
 
 - [ ] Restore one Safari pane above three, with the page toolbar off. Check the gap between rows stays at the theme's
   divider width as each pane appears. Only the new panes should show loaders. Watch for any glimpse of the Desktop.
 - [ ] Drag the horizontal divider slowly, reverse quickly, then release at a different height. Repeat with a column
-  divider and the sidebar. Check the gap, corners, and a narrow pane beside a wider one. Use a responsive page
-  and a playing video or a clock in different panes. Before releasing the pointer, check that the text rewraps,
-  the video or clock keeps moving, and the panes reach the pointer when it pauses. Check for a flash of another
-  pane or a gap when reversing. On release, click and scroll in every pane, including the focused one.
-- [ ] Try a very short drag, immediate second drag, and a drag back to the starting size. Switch tabs and full-screen
-  Spaces. Check for any lagging pane or clicks going to the previous layout. Confirm that resize diagnostics
-  report live window placements and no page pictures requested by the gesture.
-- [ ] Repeat with a native app beside Safari and with the page toolbar on. Check live resizing and release. Open
-  Print and Save, then cancel each. Check the sheet and the rest of the split stay usable.
-- [ ] If Mission Control already shows an empty Space after a window closed, reopen Margin. Once a page appears,
-  background cleanup must never switch away from it. An empty Space may remain if Margin cannot cover the transition.
+  divider. Use a responsive page and a playing video or a clock in different panes. The preview follows the pointer and
+  the pages stay still under it; on release each pane is placed once. Check the gap, the corners and a narrow pane
+  beside a wider one, then click and scroll in every pane, including the focused one.
+- [ ] Try a very short drag, immediate second drag, and a drag back to the starting size. Switch tabs and Desktops.
+  Check for any lagging pane or clicks going to the previous layout.
+- [ ] Repeat with a native app beside Safari and with the page toolbar on. Open Print and Save, then cancel each. Check
+  the sheet and the rest of the split stay usable.
 
 ## Chrome and Edge hosted on the Mac (2026-12-18)
 
-decisions/2026-12-18-mac-chromium-hosting.md, decisions/2026-12-18-browser-settings.md. Needs the person's OK: it
+decisions/2026-12-23-mac-chromium-popups.md, decisions/2026-12-18-browser-settings.md. Needs the person's OK: it
 installs Margin (`npm run safari` quits Margin and every app it opened) and starts and quits Chrome and Edge. Margin's
 log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
 
 **Set up:** quit Chrome and Edge. `npm run safari`. Load `dist/chromium` unpacked in each (`chrome://extensions`,
-Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again. In each, View › Always Show Toolbar
-in Full Screen: try once on, then off.
+Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again.
 
 - [ ] Settings › Browser: Safari, Google Chrome and Microsoft Edge listed (one not installed says so and can't be
-  chosen). Each installed Chromium browser's rows: registered ✓, Margin added and on ✓, the toolbar row as its menu
-  item is, open outside Margin ✓ (quit), linked "links when Margin opens it". Turn Margin off in Chrome: the row says
-  so (after Margin comes back in front) and Open Chrome's Extensions page opens it. Delete
+  chosen). Each installed Chromium browser's rows: registered ✓, Margin added and on ✓, open outside Margin ✓
+  (quit), linked "links when Margin opens it". Turn Margin off in Chrome: the row says so (after Margin comes back in
+  front) and Open Chrome's Extensions page opens it. Delete
   `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.unibox.margin.json`: the row says not
   registered; Register puts it back (the row turns ✓ within 3 s).
 - [ ] Choose Chrome. Open a new tab (⌘T, an address): the log says `chrome's copy linked … after it was asked`, then
-  `chrome:p…@<item>: shown`. Chrome started with no window of its own and no Dock icon; **no Chrome toolbar, tab strip
-  or address field is ever seen** over the page: at the open, on switching to another Chrome item and back, with the
-  pointer at the top edge of the screen over the page, after a reload. With Always Show Toolbar on, Settings says ✗ and
-  the toolbar shows (the known cost).
+  `chrome:p…@<item>: shown`. Chrome started with no window of its own and no Dock icon; each page is a popup window with
+  **no toolbar, tab strip or address field**: at the open, on switching to another Chrome item and back, after a reload.
 - [ ] Navigation from Margin: back, forward (the toolbar's buttons, ⌘[ ⌘], the swipe), reload (⌘R), an address and a
   search typed in Margin's bar, ⌘L, a link clicked, a link that opens a new tab (its own item and window), a page's
   `window.open` popup (where it lands, and whether a toolbar shows on it: note it).
@@ -114,9 +155,9 @@ in Full Screen: try once on, then off.
 
 ## Safari launch and theme switching (2026-12-15)
 
-- [ ] With Safari closed, resume a web item. Compare the start of the full-screen slide, Safari launch,
-  extension connection, first window and first usable tab in the log. Check the window stays inside
-  Margin and there is only one launch. Repeat with a restored full-screen Safari window.
+- [ ] With Safari closed, resume a web item. Compare Margin's opening, Safari launch, extension connection, first
+  window and first usable tab in the log. Check the window stays inside Margin and there is only one launch. Repeat
+  with a Safari that restores a window in full screen.
 - [ ] In a disposable Safari profile with an ordinary restored page, leave any site access question
   unanswered. Check that Margin never clicks it, quits that Safari process, or closes the window
   carrying the question. If no panel appears, look for a short message in the requesting Margin
@@ -133,25 +174,8 @@ in Full Screen: try once on, then off.
 
 ## Independent window hosting prototype (2026-12-14)
 
-Run the [display 1 lab](tools/hosting-lab/README.md) separately on a test desktop. Its automatic
-checks use window metadata and directed keys. The following need a live review before rollout.
-
-- [ ] Run `tools/hosting-lab/run.sh --joined-return` on an idle primary display. Confirm the
-  shell stays frontmost, the child regains its original desktop frame, the temporary Space
-  disappears and both displays return to their starting selections after cleanup.
-- [ ] Run `tools/hosting-lab/run.sh --exchange` separately. Verify 20 handoffs with the
-  page and title strip receiving input and both test apps released. This control needs one
-  occupied background Space. Count it when comparing against the single-Space goal.
-- [ ] Compare the same native switches with and without `MARGIN_OBSERVE_PRESENTATIONS=1` on
-  launch. Check for a presentation disagreement in diagnostics. Confirm identical writes,
-  stable input through rapid reversals, and safe handling of a save prompt and a display change.
-- [ ] Watch the first visible frame, switch to a smaller document, drag and resize. Check for
-  an exposed old edge, blank frame or detached toolbar. Click all four page corners.
-- [ ] With a second independent window open, overlap, minimize, restore and quit the first.
-  Verify the other document stays usable. Repeat with a sheet, an external app and a browser profile.
-- [ ] On a dedicated setup, check Mission Control previews and selection during hosting and after
-  release, including a host crash. Look for empty Spaces or focus bouncing back to Margin.
-  Repeat across the [OS, display and performance matrix](docs/MACOS-HOSTING-PLAN.md#release-matrix).
+The [display 1 lab](tools/hosting-lab/README.md) tried apps' own full-screen windows as one group with Margin's. Margin
+hosts ordinary windows since 2026-12-23 and uses none of it, so nothing here is left to check before a release.
 
 ## Arcadia pointer movement and command bar (2026-12-13)
 
@@ -337,38 +361,16 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
 
 ## The real-screen suite (2026-11-17)
 
-`npm run test:screen` (tools/screen-tests/README.md): Margin hosting the behaviour test app, Chameleon, on the real window server, one scenario per behaviour class of docs/HOSTING-CORE.md plus check10's steps; opt-in, the person's own apps (`-- --real-apps`). Required before every install; never in CI. It refuses to start unless the Mac has been idle 180 s and isn't locked, prints its whole plan first, stops at the first sign of the person and puts everything back (Margin's defaults, the test apps removed, the starting Space). `-- --dry-run` prints the plan and touches nothing. Each part runs under a hard 10-minute limit; all the Chameleon parts take about half an hour. Many behaviour scenarios fail against today's engine: that's the baseline the reconciler turns green. Rule: a real-screen bug isn't fixed until its behaviour class exists in Chameleon, the stand-in world (`app/platforms/macos/shell/tests/behaviour-world.swift`) and the suite, and the suite fails without the fix. The behaviour scenarios are defined once for both worlds, in `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift`: one added there is played by the real-screen suite and by the off-screen stand-in tests (`host-behaviour-tests.swift`, `tools/app-tests/run.sh unit`) alike.
+Its parts still expect the full-screen tiles that went on 2026-12-23 (`decisions/follow-ups.md`): until they're brought over, "Windows on Margin's own Desktop" above is the check, by hand.
 
-### Following native full-screen apps on Mac
-
-- [ ] On macOS 27.3 or later run `npm run test:screen -- --part app-relaunch` on an idle Mac.
-  The first quit should release the shell and test document. On relaunch check that
-  the test app and controls come back together. After the second quit compare the
-  starting Space lists and selections on both displays and check for placeholders.
-- [ ] On macOS 27.3 or later run `npm run test:screen -- --part app-switching` on an idle Mac.
-  Check that three Chameleon documents occupy separate Spaces and selecting each one
-  brings its exact tab and the controls together, with the app still receiving keys.
-  Close the middle app while it is parked. Check the selection and input again, then
-  switch both ways between the remaining apps.
-- [ ] With a disposable app that restores a full-screen document, repeat the launch with
-  and without a sheet attached to that document. Check that Margin reuses the original
-  Space only after the sheet is gone. Leave the sheet pending and select another tab.
-  Verify the prompt stays unanswered, the app stays open, and Margin leaves focus alone.
-- [ ] Launch two full-screen-capable apps from different Margin Spaces in one Margin window.
-  Switch between their actual thumbnails in Mission Control, swipe between them, then select
-  the Margin thumbnail. Check the sidebar selection, toolbar and keyboard focus. The last
-  selection should stay on Margin until you choose a tab or press the return card.
-- [ ] Repeat with the toolbar off and the sidebar on the right. Resize it, open a split,
-  return to a desktop window and quit. Check for gaps, stranded panels or changed insets.
-  Leave a second display and an unrelated document open and verify both keep their placement.
+`npm run test:screen` (tools/screen-tests/README.md): Margin hosting the behaviour test app, Chameleon, on the real window server, one scenario per behaviour class of docs/HOSTING-CORE.md plus check10's steps; opt-in, the person's own apps (`-- --real-apps`). Never in CI. It refuses to start unless the Mac has been idle 180 s and isn't locked, prints its whole plan first, stops at the first sign of the person and puts everything back (Margin's defaults, the test apps removed, the starting Space). `-- --dry-run` prints the plan and touches nothing. Each part runs under a hard 10-minute limit; all the Chameleon parts take about half an hour. Many behaviour scenarios fail against today's engine: that's the baseline the reconciler turns green. Rule: a real-screen bug isn't fixed until its behaviour class exists in Chameleon, the stand-in world (`app/platforms/macos/shell/tests/behaviour-world.swift`) and the suite, and the suite fails without the fix. The behaviour scenarios are defined once for both worlds, in `tools/screen-tests/apps/Chameleon/BehaviourScenarios.swift`: one added there is played by the real-screen suite and by the off-screen stand-in tests (`host-behaviour-tests.swift`, `tools/app-tests/run.sh unit`) alike.
 
 ### Starting hosted apps on Mac
 
-- [ ] With two displays using separate Spaces, put an unrelated app full screen on display 2
-  and start on display 1. Run `npm run test:screen -- --part app-displays` on an idle Mac.
-  The test document should open on display 2, appear in Margin on display 1 on the first
-  selection and leave the other full-screen window and its Space unchanged. Confirm the
-  launch position is restored on close. Repeat with a desktop on display 2.
+- [ ] With two displays using separate Spaces, put an unrelated app full screen on display 2 and start on display 1.
+  Open a test document from Margin: it appears in Margin on display 1 on the first selection, and the other display's
+  app and its full screen are unchanged. Close its row: a person's own app is back where it was. Repeat with a Desktop
+  on display 2.
 - [ ] Block placement briefly with a startup prompt. Retry the same document after dismissing
   it. A second document, an unrelated launch or a different window must stay outside.
 - [ ] With a hosted app or Safari focused, press × on a tab, move slightly within the button and release.
@@ -382,7 +384,7 @@ What the suite can't see (covered by `npm run test:app` and `npm run test:webkit
   The question must remain unanswered and its app must stay open.
 - [ ] Check an app started separately goes back to its desktop when its Margin row closes. Keep any second document
   and background service running. Check a fixed-size app stays inside the page at its supported size.
-- [ ] Quit the last hosted app from its own menu, then quit Margin. Check Mission Control for an empty full-screen Space.
+- [ ] Quit the last hosted app from its own menu, then quit Margin. Check Mission Control for a Desktop of Margin's left behind.
 
 ### Page toolbar in Safari on Mac
 
@@ -430,38 +432,35 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
   - [ ] **A new tab inside the card** (a `target=_blank` link in the card's page) → the card shows that page (no extra Safari tab shows up anywhere).
   - [ ] **Quick Tab (⌥⌘N):** the card's field appears over the item, focused; type an address → Return → the card loads it; type words → a search with Safari's engine; Esc or a click outside closes the field. With nothing hosted (the launcher), ⌥⌘N then an address → it opens as the space's new tab (decided: there's no page under a card there).
   - [ ] **Look:** all five themes (Settings → Appearance), light and dark: the bar drawn in the theme, the dim over the page area only (not over the sidebar), the card's corners; Reduce Motion (System Settings → Accessibility → Display) → a fade only.
-  - [ ] **Its window:** never Safari's empty new-tab page with its toolbar down in the card; Safari's own full-screen toolbar of the card window never shows over the page or moves (log: no `park strip` for it; `host: … its full-screen toolbar` lines only). Leave the card closed 15 minutes → its Safari window is closed (log `the card window unused for 15 minutes: closed`); quitting the item's Safari window (closing its last tab from Safari) closes the card window too.
+  - [ ] **Its window:** never Safari's empty new-tab page in the card, and no toolbar of Safari's over its page. Leave the card closed 15 minutes → its Safari window is closed (log `the card window unused for 15 minutes: closed`); quitting the item's Safari window (closing its last tab from Safari) closes the card window too.
   - [ ] **Resize:** with the card open, drag the sidebar's edge or change theme → the card's window follows its new place (or is placed once the drag ends).
   - [ ] **Over a split (M2.7):** in a split of a web page and an app, Shift+click a link in the web pane → the card over both panes, both still visible (dimmed) at their places; ⌘W → only the card closes, the split stays with the pane that had the keys focused; open it again and drag the sidebar's edge → the panes and the card all land at their new places; click the dim → the card goes, the split stays. Log: `layout: 3 item(s) shown`, then `layout: 2 item(s) shown`.
-  - [ ] **Card over a split, the card window's FIRST open (fix/screen-card):** quit Safari's card window first (or start fresh); a STACKED split [web page (main), Notes below], main focused; Shift+click a link in main → the card's page shows the linked page only (never main's page in its top half), no dark stripe across it where the panes meet, and with the pointer left still where it was (just above the card's page, under its bar) no Safari tooltip ("Tab Group picker") appears. Window server order (front to back) must have the card's window and its toolbar above main's. A line `focused, not in front of the other visible hosts once fronted … raised again` in the log means a raise didn't take (say so). Then add a third pane (Add to Split View): its window in front, its own band above it, the keys in it.
+  - [ ] **Card over a split, the card window's first open:** quit Safari's card window first (or start fresh); a stacked split [web page (main), Notes below], main focused; Shift+click a link in main → the card's page shows the linked page only (never main's page in its top half), no dark stripe across it where the panes meet. Then add a third pane (Add to Split View): its window in front, the keys in it.
 - [ ] **M2.6 Link Rules:** Right-click a tab → `Always Open <host> in This Space` adds a link rule. Open a link matching that host from another Space → tab auto-routes and switches to the target Space. Edit/disable/remove rules in library/settings.
-- [ ] **Live page resize in a hosted Safari tile.** Use a Google results tab and a page with wrapping text.
-  Drag the sidebar slowly and quickly on both sides, reverse direction, then release. Check the divider between
-  two tabs side by side and stacked. The page should change size during the drag, keep its text scale and end
-  aligned with the frame. Try a link at each edge. Switch between two spaces with different page widths in both
-  directions, including a second switch before the first finishes. Watch for a dark strip, repeated flicker or a
-  final jump. Try Reduce Motion too. Check that CPU settles after release and memory stays stable over repeated runs.
-  Compare the page's own changes with the window bounds in Margin's `host: live resize` log.
+- [ ] **Live page resize in a hosted Safari window.** Use a Google results tab and a page with wrapping text.
+  Drag the sidebar slowly and quickly on both sides, reverse direction, then release. The page should change size
+  during the drag, keep its text scale and end aligned with the frame. Try a link at each edge. Switch between two
+  spaces with different page widths in both directions, including a second switch before the first finishes. Watch
+  for a dark strip, repeated flicker or a final jump. Try Reduce Motion too. Check that CPU settles after release
+  and memory stays stable over repeated runs.
 - [ ] **M2.7 Split View in Margin.app (docs/PEEK-SPLIT.md §4, feat/split).** Read Margin's log alongside:
   `/usr/bin/log show --last 10m --style compact --predicate 'subsystem == "com.unibox.margin"'` (or `scripts/margin-log.sh 10`).
   Each step says what the log should have; "nothing" lines must not appear.
   1. **Two Safari tabs.** In a space with two web items A and B (same profile), right-click B → **Add to Split View**.
      A and B side by side, an 8–12 pt gap between them with the theme's grip, B focused (ring). Log: `hosted: layout: 2
      item(s) shown in Margin's window <n>, <B> focused`, `Safari window <id> made for hosting (its pane1)` the first time,
-     `host: layout: safari:p… main shown, safari:p…#pane1 pane shown`, `Margin's window <n>: 2 hosted windows visible`.
-     The pane window shows B's page from its first frame; **Safari's toolbar never comes down over either pane** (no
-     address field focused). Never: `didn't lay its panes out`, `not laid out`, `below its window's minimum`.
+     `host: 2 laid out: … ms`, `Margin's window <n>: 2 hosted windows visible`. The pane window shows B's page from its
+     first frame, with no toolbar of Safari's over either pane.
   2. **An app pane.** Right-click a Mac app item (TextEdit, Notes) → **Add to Split View**: three panes, the app at the
-     right (`host: layout: … app:com.apple.TextEdit pane shown`). Typing goes to the app.
+     right (`host: 3 laid out: … ms`). Typing goes to the app.
   3. **Keys and focus.** Click in A: the ring moves to A, the sidebar's capsule lights A, typing goes to A. Click in the
      app: the same for it. ⌘L, ⌘T, the palette closed with Escape: the keys go back to the pane that had them, never
      another.
-  4. **Divider.** Drag the divider between A and B: with tiles on, both windows follow live (`host: live resize: …
-     followed …`), the holes follow without a black gap; with tiles off (a plain member), the windows stay put, then
-     jump to the new sizes under the loader at release (`hosted: page area changed`). A divider stops where a pane would
-     go below its window's minimum (Weather, Maps have one). Double-click: equal sizes. Quit and relaunch: the ratios kept.
-  5. **Sidebar drag.** Drag the sidebar's edge: every pane follows (live with tiles), the sidebar stops where the panes
-     wouldn't fit.
+  4. **Divider.** Drag the divider between A and B: a preview with "Release to resize", the windows still under it; let
+     go: both placed once at the new sizes (`hosted: page area changed`). Escape while dragging: all as it was. A divider
+     stops where a pane would go below its window's minimum (Weather, Maps have one). Double-click: equal sizes. Quit and
+     relaunch: the ratios kept.
+  5. **Sidebar drag.** Drag the sidebar's edge: every pane follows, the sidebar stops where the panes wouldn't fit.
   6. **Stacked.** Right-click a pane's row in the capsule → **Stacked**: the panes one above the other; **Side by Side**
      back. **Swap Panes**: the first two change places (in a split of two, each window keeps its tab: no page reloads).
   7. **Leaving and coming back.** Pick an item outside the split in the sidebar: it alone, the panes' windows gone from
@@ -479,61 +478,21 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
   12. **All 5 themes**, light and dark: the gap, the grip (hover, drag), the focused ring, the capsule row.
   13. **Real use (fix/split-real-use, 2026-11-21).** Display 1512×982, page area 1264×933 (sidebar 240).
      a. **Split from a Safari page, its first pane window.** A shown alone; right-click B → **Add to Split View**. Seen:
-        no slide to another Space and back; A stays full width while B's box shows "Opening …" over A's right part, then A
-        and B appear side by side together. Log: `hosted: Safari window <id> made for hosting (its pane1)`;
-        `host: safari:p…#pane1 opened (…): window … (by the window server, under the freeze from its ask)` (maybe
-        `1 Space change undone under the freeze`); `host: safari:p…#pane1: full screen by the early path in … ms (born in
-        full screen, listed …, reserved …, …, the freeze let go …, in place, its Space gone …), under the freeze`;
-        `host: layout: safari:p… laid out again with safari:p…#pane1 in … ms, once it was in place`. Side by side, never
-        `out to a private Space and back` for pane1 (fix/pane-fronting: panes that don't overlap aren't ordered; step g).
-        Never: `place safari:p…#pane1 attempt`,
-        `its tile sized to the page area 240,41 628×933` before pane1's lines, `pane1, focused, not in front`, `its copy
-        asked to bring it in front`. The Dock's log (`/usr/bin/log show --last 2m --predicate 'process == "Dock"' | grep
-        becameCurrent`): a `becameCurrent` of the new Space, if any, is never seen on screen (it falls between pane1's
-        ask and its `the freeze let go` mark), and Margin's Space is current after. The freeze (the loader's spinner still)
-        lasts about the time the window took to open plus ~0.1–0.3 s.
+        no slide to another Desktop; A stays as it is until B's window is in, then both stand side by side together. Log:
+        `hosted: Safari window <id> made for hosting (its pane1)`, then `host: 2 laid out: … ms`.
      b. **A third Safari pane.** With A and B side by side, right-click C → Add to Split View: the toast "Not enough room
-        for another pane", nothing opened (no `made for hosting (its pane2)`, no `#pane2` line at all). Once per Safari
-        version: `host: com.apple.Safari …: its windows' minimum 574×220 kept for it`. Quit Margin, relaunch, split A and B
-        again, add C: refused at once (the minimum from minimums.json beside routes.json, before any pane window exists).
+        for another pane", nothing opened (no `made for hosting (its pane2)`, no `#pane2` line at all).
      c. **Stacked that can't fit.** In a small page area (a wide sidebar) with two panes whose minimums don't fit stacked,
         **Stacked** from the pane menu: the toast "Not enough room to stack these panes", nothing changes.
      d. **A pane that fails** (hard to cause by hand; if it happens): `hosted: split …: <item>: out of the split (…)`, a
-        toast "… couldn't open in Split View" (or "Not enough room for …"), the rest re-laid with no empty box; one left:
-        `host: layout: safari:p… left alone of the layout asked: at the page area 240,41 1264×933`.
-     e. **Divider drag between two Safari panes**, ~10 s back and forth. Log: `hosted: a split's divider dragged in
-        Margin's window <n>: 2 hosted windows follow it live` (never "the hosted window follows it live"), then `host: live
-        resize: in … ms: <n> page area changes (every … ms, p95 …), <m> sent to every window that follows (… coalesced),
-        followed … (median … ms, p95 … ms) …; <x> of <y> sends with more than one window at once; each: safari:p… <k> sent,
-        landed median … ms, p95 … ms; safari:p…#pane1 …`. Compare with 13:26:47's `median 26.0 ms, p95 48.8 ms` (each
-        window's own median now; a sidebar drag with one window was 4–5 ms) and send the line to Claude. Never a pane
-        below 574 wide (the divider stops).
-     f. **Nothing else changed**: the preview card over the split (Shift+click), stacked bands (Stacked: the 52 pt band
-        with the pane's name above the lower Safari pane), ⌘W in each pane, an item outside the split then a pane again
-        (the whole split back, no `made for hosting`), a sidebar drag with the split up (both follow), a single item
-        shown alone (as before).
-     g. **A new pane fronted once, its toolbar never over it (fix/pane-fronting).** As a: A shown alone (B's tab open in
-        A's window, as at 14:29:59), Add to Split View for B, side by side. Seen: B's box keeps "Opening …" a little longer
-        (until its page is in), then B appears with **no Safari toolbar over its top** at any moment; A untouched. Log
-        (one first open): `host: safari:p…#pane1: full screen by the early path … born in full screen …`, `host: layout:
-        safari:p… laid out again with safari:p…#pane1 …`, `host: layout: safari:p… main shown, safari:p…#pane1 pane shown,
-        focused safari:p…#pane1 in … ms`, `hosted: layout: 2 item(s) shown …`, then `hosted: page area changed: 1264×933`
-        with nothing between them about pane1's order. If its toolbar was still out when its tab came in: `host:
-        safari:p…#pane1: its full-screen toolbar out over its page by 52 pt at its reveal: resting after … ms` (under
-        ~150 ms; `still out (revealed anyway)` after 500 ms means it didn't go back up: send the log). The toolbar trace
-        (`its full-screen toolbar 2xxxx (first seen)`) should say `resting above its window` at its first read, never `OUT
-        over its window` after the reveal. Never, for pane1: `out to a private Space and back`, `focused, not in front of
-        the other visible hosts`, `its copy asked to bring it in front`, `brought in front by its copy`. Typing goes to B
-        right away (its keys). Then Stacked from the pane menu, and a card over the split (Shift+click a link in A): the
-        card in front of both panes on its first open (its out and back may still show for the card: that's expected).
+        toast "… couldn't open in Split View" (or "Not enough room for …"), the rest re-laid with no empty box; one left: it
+        fills the page area.
+     f. **Nothing else changed**: the preview card over the split (Shift+click), the panes stacked, ⌘W in each pane, an
+        item outside the split then a pane again (the whole split back, no `made for hosting`), a sidebar drag with the
+        split up (both follow), a single item shown alone (as before).
      h. **The first click in another pane goes through (feat/pane-click-tap, DECISIONS.md 2026-11-21).** One click, never
-        two, in the pane WITHOUT the keys. Read the log alongside; each held click says one line: `host: <id>: a click in
-        its pane while <other id> had the keys: its window <n> key in <ms> ms (in its own app | its app made the front
-        app): the click delivered`. Expect about 5–15 ms within Safari, 25–80 ms across apps, up to ~65 ms the first click
-        after the split appears. When the split appears: `pane clicks: on (an event tap on left presses, its own
-        thread): …`; when it goes (one pane, another item, another Space for a second): `pane clicks: off (no split shown
-        on the current Space)`; at quit `pane clicks: off (Margin quits)`. Never: `not key within`, `macOS turned the
-        event tap off`, `the event tap wasn't made`, `Accessibility isn't granted`.
+        two, in the pane WITHOUT the keys. The log says `pane clicks: on (a split shown, …)` as the split appears and
+        `pane clicks: off (…)` as it goes.
         - **Safari + Safari** (two web items side by side, A focused): click a **link** in B: it opens in B at once;
           **Shift+click** a link in B: the preview card at once (one click); click B's page's **text field** and type:
           the letters in B's field; **double-click** a word in B: selected (and a page's dblclick fires); **drag-select**
@@ -546,42 +505,14 @@ Manual verification checklist in real Safari + Margin.app (automated unit, Rust,
           click in the pane that has the keys (no log line); the divider's drag, a double-click on the divider; the
           stacked band; the sidebar and its edge's drag; the card's bar and the dim around a card (closes it); the
           palette over a split (a click in a pane closes it as before); a menu or popup of the focused pane over the other
-          one (a `<select>`'s list, a context menu: the item picked, never the pane under it focused; its line says `a
-          click in its pane over another window there (window …, layer 101): let go as before`); a hosted app's own
+          one (a `<select>`'s list, a context menu: the item picked, never the pane under it focused); a hosted app's own
           menus and sheets; a single item shown (no `pane clicks: on` at all); scrolling the other pane (never held).
         - **Costs:** with the split up and nothing touched, Activity Monitor's Margin CPU at 0 as before (the tap waits
-          for presses only); `npm run test:screen -- --part pane-clicks` says Margin's idle cost with the tap on.
-     i. **Every pane draws active (feat/panes-active, DECISIONS.md 2026-11-21 "Every pane of a split draws active").**
-        At launch the host's line ends `…; panes active ok` (else `panes active off: <why>`: then only the focused pane
-        draws active, as before; send the line). Read the log alongside: each change says one line, `panes active: <id>
-        kept active (its window <n> (pid <p>)) … (the keys: <id>; <n> kept)`, or `<id> let go (<why>; …)`.
-        - **Safari + Notes** side by side, Safari focused: Notes draws active too (its toolbar not greyed, its text
-          caret blinking where it was, its selection highlighted in colour, not grey), and Safari's page is active (its
-          field's caret, a blue selection). `panes active: app:com.apple.Notes kept active …` when the split appears.
-        - **Typing goes to the last pane clicked, only there:** type: the letters go to Safari; click once into a note
-          in Notes and type: the letters go to Notes only, Safari's caret still showing (it stays active, the line says
-          `safari:… kept active`); back and forth a few times. The menu bar always shows the last clicked app's menus
-          (Safari's, then Notes'); ⌘C/⌘V act in the last clicked pane.
-        - **The ring:** the focused pane's ring is the only one, in every theme, light and dark (Arcadia's has a thin
-          edge in the frame's text colour).
-        - **The moment between:** with each click across apps, watch the pane that had the keys: at most one frame of an
-          inactive look (the research measured ~30 ms between macOS deactivating it and Margin activating it again).
-          Report any visible flicker.
-        - **⌘-Tab away and back:** ⌘-Tab to an app outside Margin (Finder): both panes inactive at once (`… let go
-          (another app in front …`); ⌘-Tab back to Margin: both active again.
-        - **Two panes of one app** (Safari + Safari): only the focused one active (as before: AppKit has one key window per
-          app); nothing in the log for them.
-        - **The split hidden:** pick another item: about a second later `… let go (its pane gone …`; the split again:
-          kept again. A preview card over the split (Shift+click): nothing in the log for the panes under the dim.
-        - **Quit Margin** with the split up: `… let go (Margin quits …` before the quit's lines; afterwards no app draws
-          active but the front one (Notes and Safari as usual).
-        - **Crash recovery:** with the split up, `kill -9` Margin's process (Activity Monitor › Force Quit): Notes (the
-          kept one) still draws active although another app is in front: that's the crash. Open Margin again: its log
-          says `panes active: a crashed Margin kept 1 app active: 1 let go (deactivated) …` and Notes draws inactive.
-        - **Costs:** with the split up and nothing touched, Margin's CPU at 0 in Activity Monitor; `npm run test:screen
-          -- --part panes-active` says the idle cost with both panes active. `defaults write com.unibox.margin
-          MarginPanesActive -bool NO` and a relaunch: only the focused pane draws active again (`panes active: off
-          (MarginPanesActive is NO)…`).
+          for presses only).
+     i. **The pane with the keys.** Safari + Notes side by side. Click once into a note and type: the letters go to Notes
+        only; click in Safari's page: the same there; back and forth a few times. The menu bar always shows the last
+        clicked app's menus, ⌘C/⌘V act there, and its pane's ring is the only one, in every theme, light and dark. ⌘-Tab
+        to Finder and back to Margin: the pane that had the keys has them again.
 - [ ] **M2.8 All 5 Built-in Themes:** Switch Spaces through **Arcadia**, **Liquid Glass**, **Material**, **Neubrutalism**, and **Pixel** and inspect Favorites grid, nested folders, drifted pin reset, combined Split View row, background Mini Player, Peek modal, and Toast pill in light and dark appearance (and macOS 26 system glass for Liquid Glass).
 
 ## Safari startup (2026-11-10)
@@ -2600,79 +2531,38 @@ Release build pass. Installed via the standard same-team updater and verified
 with deep/strict codesign checks. No browser was running at the final check,
 so this update does not claim a new real switch or physical power-toggle run.
 
-## Margin as the app, joined (2026-11-15)
-
-`defaults write com.unibox.margin MarginHosted -bool YES` (off again: `-bool NO`). Smallest first; stop at the first thing that's wrong. After each: Mission Control lists one Space (Margin's), nothing new on the Dock, `defaults read` of the hosted app unchanged.
-
-1. **An app (TestPane, the kit's).** Open Margin: its window, the library's spaces (or Personal in the space editor the first time). ⌘T, type TestPane, Enter: Margin's window goes full screen, narrows to the sidebar, TestPane fills the rest (no title strip, no Dock icon). The sidebar's TestPane row is lit. The sidebar's resize handle is gone while hosting (its width doesn't change while Margin's window is a tile). Close its row (×): TestPane quits, Margin's window its whole width again.
-2. **Safari Technology Preview** (`defaults write com.unibox.margin MarginHostedSafari com.apple.SafariTechnologyPreview`, STP not running, Margin's extension on in it). ⌘T, type an address: STP starts with no Dock icon, its copy links (up to 20 s), a window of its own comes in beside the sidebar, the page loads in it, no toolbar band. A second address: a tab switch (no Space animation). The TestPane row: TestPane back, STP parked; the STP row: STP back. Quit Margin: STP quits.
-3. **The fixes of 2026-11-15 (after Tirth's first try).** (a) Open Margin with nothing hosted: its page area is the theme's launcher, opaque, the window's edges opaque and its corners rounded, in Arcadia, Neubrutalism and Pixel. (b) Host an app, then a web item, switch back and forth five times: the log's `reserving` is the same every time (never growing), `tile` is about 0 ms after the first (`narrowed … in N ms` only the first time, under 600), each switch's total about 2 s less than before, no `no full-screen layout from its page`, no `switch chain … back on a tab it had passed`. (c) With an app shown, ⌃⌘F (or the green button): the app is gone at once (`parked, nothing shown`), no Space of its own in Mission Control, no Dock icon; click its row: Margin full screen again, the app back beside it. (d) Click the hosted app, then ⌘T or File › New Tab: the palette's field has the keys. (e) Quit with a Safari window shown, and again with it parked: the log says `closed by its copy (Margin quits)`, no `wasn't closed`; Safari has no window of Margin's left.
-4. **Real Safari** (only with Tirth's OK while he's away, as before): the same with Safari not running, then with Safari open the normal way (a new window of Margin's own in it, his windows untouched, Safari not restarted, its Dock icon stays).
-
-## Window mode and apps already open (2026-11-15)
-
-`MarginHosted` on. Before: `defaults read com.apple.FaceTime | grep "NSWindow Frame"` and the same for `com.apple.calculator` and `com.apple.mobilephone`, kept to compare. Stop at the first thing that's wrong. After each: those lines unchanged, Mission Control one Space (Margin's), no new Dock icon.
-
-1. **FaceTime, not running.** ⌘T, FaceTime: no Dock icon, the log says `shown in window mode` (not `full screen failed` after 6 s unless its AXFullScreen read settable); its window fills Margin's page area (its own title bar on top), Margin's window its whole width (no narrowing), the sidebar beside it. Click the sidebar: FaceTime stays in front of Margin's page area. Click Margin's page area outside FaceTime (if any shows): FaceTime has the keys. Toggle the sidebar: FaceTime follows the page area. Close its row: FaceTime quits; its `NSWindow Frame` line is the one from before.
-2. **Calculator, not running.** Centred in the page area at its own size, no launcher around it, its keys its own (type digits). Switch to a full-screen app's item (TestPane) and back twice: Calculator comes back centred, TestPane beside the sidebar's tile each time, Margin's window narrows only for TestPane. Quit Margin: Calculator quits, its saved frame unchanged.
-3. **Phone, already running** (only with Tirth's OK: it's his running app). Its window on his Desktop; note where it is. Its row: Phone in the page area (window mode), its Dock icon still there. Close its row: Phone's window back on his Desktop exactly where it was, Phone still running. Again, then quit Margin: the same. Its saved frame unchanged.
-4. **An app the person has in full screen** (any, in its own Space): picking it says why it isn't hosted; its window and Space untouched.
-5. **Tile → window, quit with an iPad app parked** (after the 20:37 fixes). TestPane's row, then Calculator's: shown in well under a second, the log's `Margin's window` step small and either `its page measured there after N asks` or `worked out from its docked layout` (then the sizes it read). FaceTime's row, then Calculator's (FaceTime parked), then quit Margin: the log says `its window closed before its quit` for FaceTime and its quit takes well under a second, no `now a normal app with a Dock icon`, no Dock icon seen, FaceTime's `NSWindow Frame` unchanged. FaceTime's own log (`/usr/bin/log show --last 2m --predicate 'process == "FaceTime" && category == "Lifecycle"'`) has no `Watchdog: App took too long`.
-
-
-## Hosted apps as members (2026-11-15)
-
-`MarginHosted` on. Only the kit's own test apps: TestPane (`/tmp/margin-toolbar-test/kit/TestPane.app`) and its second copy, bundle id `test.margin.pane2` (`/tmp/margin-toolbar-test/kit/TestPane2.app`), both registered (`lsregister -f`) and not running. Stop at the first thing that's wrong. After each step: Mission Control (`SLSCopyManagedDisplaySpaces`, or the kit's `mc()`) lists Margin's Space only, no new Dock icon, and the log has no `Mission Control still lists`.
-
-1. **Always full screen.** Open Margin: no windowed frame is seen, it comes up in full screen (`into full screen before it's seen`, then `shown, in full screen`). View has no Enter/Exit Full Screen; ⌃⌘F does nothing (`leaving full screen refused`). ⌘N: the new window comes up in full screen the same way.
-2. **First open.** ⌘T, TestPane: its row lit at once and the theme's loading bar on the page card's top edge (no spinner), then TestPane fills exactly the page area with the theme's frame (borders, spacing) around it, Margin's sidebar its whole width. The log's `shown in N ms (...)` has every step; `full screen` small, one freeze.
-3. **Instant switch.** ⌘T, TestPane 2 (its first open, same as 2). Then click the two rows back and forth ten times: each `switched in N ms` well under 100, no spinner, no frozen screen, no Space animation; the one clicked has the keys (type in it).
-4. **The theme's frame.** Switch themes (Arcadia, Neubrutalism, Pixel) with TestPane shown: the loading bar shows, TestPane is placed again at the new page area (`placed again`); click TestPane 2: placed again then (lazily), then switches instant again.
-5. **macOS takes Margin out of full screen.** Green button (if offered) or Mission Control's drag out: Margin goes straight back into full screen and TestPane comes back (`back in full screen: … hosted again`); Mission Control Margin's Space only.
-6. **Quit.** With TestPane shown and TestPane 2 parked: both leave full screen and quit (`defaults read test.margin.pane` / `test.margin.pane2` `NSWindow Frame` not the page area's), nothing left in Mission Control. Then kill Margin (`kill -9`) with both hosted and open it again: the log's `a marker from a Margin that didn't quit cleanly`, both apps out of full screen and quit, nothing left.
-7. **Resizing a member (one try, to settle the open question).** With TestPane shown, the kit's AXSize on its window (a size 100 pt narrower): note whether its bounds change and whether it stays full screen; then quit as in 6.
-
 ## Hosting: Dictionary, the loading bar, Margin's keys, the corners (2026-11-15)
 
-`MarginHosted` on. TestPane and TestPane2 only, except step 1 (Dictionary, run by the main session while Tirth is away: `defaults read com.apple.Dictionary` before and after, its `NSWindow Frame` lines unchanged). Stop at the first thing that's wrong; after each step Mission Control lists Margin's Space only and no new Dock icon.
+Stop at the first thing that's wrong.
 
-1. **Dictionary, not running.** ⌘T, Dictionary: its window never seen on its own over Margin (Margin's page with the loading bar until it's in place); the log has `its app was hidden: unhidden` and `Accessibility found its window in Margin's Space` (or `… after AXEnhancedUserInterface was on`), then `shown`. Its row closed: Dictionary quits. If it isn't hosted, the log says why and its window never shows over Margin while it quits (`its window out of sight before its quit`).
-2. **The loading bar.** ⌘T, TestPane (first open): the theme's bar on the page card's top edge while it opens, gone once it's shown; TestPane's row lit at once. ⌘T, type a slow address (a web item): the bar while Safari's tab loads, gone when it's loaded. Switch back and forth between TestPane and TestPane2: no bar (instant).
-3. **Margin's keys.** With TestPane in front (type in it first): ⌥⌘↓ and ⌥⌘↑ go to the next and previous item of the space (TestPane2, a web item…), each shown as a sidebar click would; held, they repeat. ⌘T opens Margin's palette, Escape closes it. With Margin itself in front, the same. Switch to Finder (⌘-Tab): ⌥⌘↓ and ⌘T are Finder's again (no Margin log line `Margin's keys held`). TestPane never also gets the press (type ⌘T in a TestPane field: no new TestPane window or tab).
-4. **The page card's corners.** TestPane shown, Arcadia: the card's four corners rounded over TestPane's window (zoom in with the screenshot tool), the frame's grey around them, nothing else of TestPane's covered; click right at a corner: TestPane gets the click. Neubrutalism: its ink border and the bottom right's ink shadow round the corners; Pixel: square corners, nothing drawn. Open TestPane's own menu and a sheet: both above the corners. Switch Spaces (another Desktop): no corner squares there or over any other app; back: they're there. Close TestPane's row (nothing hosted): no corner squares left.
-
-## Hosting: the window chosen, the corners again (2026-11-16)
-
-`MarginHosted` on, dark mode. Stop at the first thing that's wrong.
-
-1. **Dictionary, not running** (as step 1 above): hosted full screen at the page area. The log says `its window N chosen as …` (Accessibility's main window, or the one in a Space) and, if it was started hidden, maybe `chosen again before it's moved`; never a 3 s wait then `didn't list its window`.
-2. **The corners, Arcadia, TestPane shown.** Zoomed screenshot of each of the four corners: rounded at the card's own radius (compare with the launcher's corners with nothing hosted), the frame's grey outside, no dark arc or line anywhere along the page area's edges; TestPane's window flush with the page area (the log's `place` line and the window's bounds the same rect). Switch to another Desktop and back, then ⌘-Tab away and back: the corners still there. Neubrutalism: the ink border and bottom-right shadow round the corners; Pixel: square, nothing drawn. Calculator (window mode): the page area around it the window's own colour, not the frame's grey.
+1. **Dictionary, not running.** ⌘T, Dictionary: Margin's page with the loading bar until it's in place, its window never seen on its own over Margin. Its row closed: Dictionary quits.
+2. **The loading bar.** ⌘T, TextEdit (first open): the theme's bar on the page card's top edge while it opens, gone once it's shown; its row lit at once. ⌘T, type a slow address (a web item): the bar while Safari's tab loads, gone when it's loaded. Switch back and forth between TextEdit and Notes: no bar (instant).
+3. **Margin's keys.** With TextEdit in front (type in it first): ⌥⌘↓ and ⌥⌘↑ go to the next and previous item of the space (Notes, a web item…), each shown as a sidebar click would; held, they repeat. ⌘T opens Margin's palette, Escape closes it. With Margin itself in front, the same. Switch to Finder (⌘-Tab): ⌥⌘↓ and ⌘T are Finder's again. TextEdit never also gets the press (⌘T in it: no Fonts panel).
+4. **The page card's corners.** TextEdit shown, Arcadia: the card's four corners rounded over its window at the card's own radius, the frame's colour around them, no dark arc or line along the page area's edges; click right at a corner: TextEdit gets the click. Neubrutalism: its ink border and the bottom right's ink shadow round the corners; Pixel: square corners, nothing drawn. TextEdit's own menu and a sheet: both above the corners. Close its row (nothing hosted): no corner squares left.
 
 ## Hosted: the quit prompt and the sidebar's edge (2026-11-17)
 
-On the real screen, with the kit's TestPane (a full-screen member), Calculator (window mode) and one web item open in Margin. None of this could be seen off screen: what the eye sees, and the window server's timing. Stop at the first thing that's wrong; after each step Mission Control lists Margin's Space only and Margin is still full screen.
+On the real screen, with TextEdit, Calculator and one web item open in Margin. Stop at the first thing that's wrong.
 
 **The quit prompt.** Before: `defaults read com.unibox.margin MarginAskBeforeQuit` (not set, or 1).
 
-1. **⌘Q with a hosted app in front** (click in TestPane first, then in a Safari page): Margin's prompt in the middle of Margin's window, above the app (and above the page card's corners), the app still the active one (its menu bar title unchanged). It reads "Are you sure you want to quit Margin?" and a line with numbers only (`Margin will close N open tabs and quit N apps it opened…`), no title, address or app's name. The log: `⌘Q with Margin or an app it hosts in front: Margin's quit prompt (…)`.
+1. **⌘Q with a hosted app in front** (click in TextEdit first, then in a Safari page): Margin's prompt in the middle of Margin's window, above the app (and above the page card's corners), the app still the active one (its menu bar title unchanged). It reads "Are you sure you want to quit Margin?" and a line with numbers only (`Margin will close N open tabs and quit N apps it opened…`), no title, address or app's name. The log: `⌘Q with Margin or an app it hosts in front: Margin's quit prompt (…)`.
 2. **Cancel.** Escape: the prompt goes, nothing closed, typing goes to the app again at once. Again, then click in the app, in Margin's sidebar, and on another display or Desktop: gone each time, never left up. Again, then ⌘-Tab to Finder: gone.
 3. **Light and dark.** System Settings › Appearance, each way: a light card with dark text, a dark card with light text; the red Quit button in both. Switch while it's up: it follows.
 4. **⌘Q with Margin itself in front** (click the sidebar first): the same prompt. Margin's menu › Quit Margin (clicked) and the Dock's Quit: no prompt, Margin quits (as before).
-5. **Quit.** ⌘Q, then Return (and once more with ⌘Q twice): Margin quits as before (`Margin's quit … gave every host back`), TestPane and Calculator quit, their saved frames unchanged (`defaults read test.margin.pane | grep "NSWindow Frame"`), nothing left in Mission Control or the Dock.
-6. **An app Margin doesn't host** (Finder, TextEdit opened from the Dock): ⌘Q quits that app as ever, no prompt. The person's own Safari window on a Desktop (Safari opened the normal way, with a hosted window of Margin's in it too): ⌘Q there is Safari's.
+5. **Quit.** ⌘Q, then Return (and once more with ⌘Q twice): Margin quits, TextEdit and Calculator with it, nothing left in Mission Control or the Dock.
+6. **An app Margin doesn't host** (Finder, Preview opened from the Dock): ⌘Q quits that app as ever, no prompt. The person's own Safari on another Desktop: ⌘Q there is Safari's.
 7. **Always quit.** ⌘Q, click Always quit: Margin quits; `defaults read com.unibox.margin MarginAskBeforeQuit` is 0. Open Margin, host a web item, ⌘Q in it: no prompt, and Margin quits as a whole (everything given back; never Safari alone: DECISIONS.md "The quit key after Always quit"). With Margin's sidebar clicked first: Margin's own Quit, the same. Back on: `defaults delete com.unibox.margin MarginAskBeforeQuit`, then ⌘Q asks again within a second (no relaunch).
 
 **The sidebar's edge.** In Arcadia, then Neubrutalism and Pixel. The handle is the last few points of the sidebar's right edge (the part over the page area is the hosted app's).
 
-1. **A full-screen member shown (TestPane), wider.** Drag the edge right, slowly: the sidebar follows the pointer, TestPane stays in sight and is covered by the sidebar as it grows (clipped by the page card, its corners round), never drawn over the sidebar. No flash as the drag begins (the moment Margin's window comes in front). Let go: the page area in the frame's colour with the theme's loading bar, then TestPane at the new page area in about 1–1.5 s, once (`the sidebar's edge dragged…`, one `placed again`, one `page area changed`), the corners at the new page area.
-2. **Narrower.** Drag left: the gap between the sidebar and TestPane is the frame's colour (never black, never the Desktop); let go: one placing, as above.
-3. **Safari's window shown.** The same two drags over a web page. Let go: Safari's window leaves and comes back once at the new size, its page not reloaded.
-4. **Window mode (Calculator, FaceTime).** The same: in sight while dragged, moved (FaceTime: resized) once when let go, with no blank page area in between; its saved frame unchanged after Margin quits.
-5. **A parked one.** After a drag with TestPane shown, click the web item's row: it's placed for the new page area as it comes in (the loading bar, once, about as long as step 1), never seen at its old size; back to TestPane: an instant switch.
-6. **Double-click on the handle:** the theme's default width, one placing. A press on the handle with no move: nothing happens.
-7. **Still full screen.** Through all of it Margin never leaves full screen (no `out of full screen by macOS`), its window its whole width, `host: place … reserving` the new page area's edges alone each time (never growing), nothing reserved on Margin's own Space.
-8. **Kept.** Quit Margin and open it again: the sidebar as wide as it was left (`defaults read com.unibox.margin MarginWindowThemeSettings`).
-9. **Fast and odd drags.** A fast flick; a drag past the theme's minimum and maximum; ⌘-Tab away mid-drag; a drag while an app is still opening (its loading bar): the sidebar never sticks, Margin's window always ends right below the hosted one (the app takes clicks again), one placing at most per drag.
+1. **Wider, then narrower, over TextEdit.** Drag the edge right, then left, slowly: the sidebar follows the pointer and TextEdit follows the sidebar, its corners round, never drawn over the sidebar. Between them only the frame's colour is seen, never black, never another window, never TextEdit's three buttons. Let go: TextEdit ends flush with the page area.
+2. **Safari's window shown.** The same two drags over a web page: its page isn't reloaded.
+3. **An app of a fixed size (Calculator).** It stays in the middle of the page area, its size unchanged.
+4. **One not shown.** After a drag with TextEdit shown, click the web item's row: it comes in at the new size, never seen at its old one; back to TextEdit: the same.
+5. **Double-click on the handle:** the theme's default width. A press on the handle with no move: nothing happens.
+6. **Kept.** Quit Margin and open it again: the sidebar as wide as it was left (`defaults read com.unibox.margin MarginWindowThemeSettings`).
+7. **Fast and odd drags.** A fast flick; a drag past the theme's minimum and maximum; ⌘-Tab away mid-drag; a drag while an app is still opening (its loading bar): the sidebar never sticks and the app takes clicks again.
 
 ## Edit Theme Color's ticks (M2.9 step 6, 2026-11-25)
 
@@ -2704,15 +2594,15 @@ launcher. Off screen: the store, the scheme and the page's requests (`tools/app-
 the drawing in WebKit and Chromium (`tests/theme/picker-picture.test.ts`, `background-picture.test.ts`); none of this
 was seen on the real screen. Stop at the first thing that's wrong and note which step.
 
-1. **Choose one.** Edit Theme Color… › Add Picture…: the file picker comes over Margin's full-screen window (not on
-   another Space), titled Choose a Picture; only pictures can be picked. Pick a large photo from Photos or an iPhone
+1. **Choose one.** Edit Theme Color… › Add Picture…: the file picker comes over Margin's window (not on
+   another Desktop), titled Choose a Picture; only pictures can be picked. Pick a large photo from Photos or an iPhone
    HEIC: within a second or two the space's background is the photo, filling the window; the panel shows its
    thumbnail, Fill chosen. The log says `backgrounds: a picture kept (chosen)`, no name or path.
 2. **The keys after.** With the file picker closed, the panel still open: Escape puts back what the space had (and
    closes it); open it again, ⌘Z steps back. If a hosted app was shown, it has the keys again once the panel closes.
 3. **Text reads.** Sidebar text over a dark photo and a light one, in light and dark appearance: always readable (the
-   photo washed only as much as it needs); a busy photo still recognisable. The window resized (leave full screen if
-   needed): still right.
+   photo washed only as much as it needs); a busy photo still recognisable. The sidebar made wider and
+   narrower: still right.
 4. **Fit, Tile, Fill.** Each drawn so (Fit: the whole photo, the underlay round it; Tile: at its own size from the
    top left). Cancel the file picker: nothing changes. A GIF or a PDF: not pickable, or refused with words under the
    row.
@@ -2765,60 +2655,28 @@ Margin.app on macOS 26 or later, Settings › Theme › Liquid Glass. Nothing of
 
 ## Margin's window in front of what it hosts (2026-11-17)
 
-Nothing of this was seen on the real screen. `/tmp/margin-toolbar-test/hosted/check10.swift` checks the numbers there (the window order, where clicks land, the page card's alpha, two drags in a row) with the kit's test panes; these steps are what only eyes can judge. Arcadia first, then Neubrutalism, Pixel and Liquid Glass. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
+What only eyes can judge. Arcadia first, then Neubrutalism, Pixel and Liquid Glass. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
 
-1. **Open Margin and that's it.** Quit Safari and Margin. Open Margin: its window in full screen with the theme's sidebar and launcher at once, never a see-through or black page area, and nothing of Safari seen at any moment (no window of Safari's flashing over Margin while `host: com.apple.Safari started with no Dock icon, to be prepared` and `browser prepared` go by in the log). The log says `in front by its level (1, held by the window server)`; if it says `its raised level isn't held … kept in front by its order instead`, note it (everything below should still hold).
-2. **The first web item.** Click a tab's row: the app's page in the page area within a blink, no loader (`switched in N ms`, then `page shown`). It stays: no `parked, nothing shown` a second later, no launcher coming back, no second click needed. If the log says `shown, found out of Margin's Space (…): brought back`, copy that whole line (it says what moved the window); the page should not have flickered to the launcher.
+1. **Open Margin and that's it.** Quit Safari and Margin. Open Margin: its window with the theme's sidebar and launcher at once, never a see-through or black page area, and nothing of Safari seen at any moment (no window of Safari's flashing over Margin while it starts).
+2. **The first web item.** Click a tab's row: the page in the page area. It stays: no launcher coming back, no second click needed.
 3. **The frame over the app.** With a page shown: the theme's frame all round it and the page card's rounded corners are drawn over the page, all four, always (scroll, switch tabs, switch to another app and back, ⌘-Tab away and back, click in the page): the border never disappears. No dark sliver at any edge; no pixel of the app outside the card's curve.
 4. **The pointer.** Click, scroll, select text, drag an image, hover links (the pointing hand, tooltips) right up to each edge of the page area and in its corners: all the app's. On the sidebar, the frame's strip and the resize handle: Margin's (a scroll over the sidebar never scrolls the page). Start a text selection in the page and drag out over the sidebar: it stays the page's. Move from the page onto a sidebar row and click at once: the click lands on the row (if the first click after crossing is ever lost, note it: the pointer's hand-over is decided as it moves).
 5. **⌘T over a hosted app.** With Safari's page in front and its field focused, ⌘T: the palette appears over the page at once, typing goes to it. Escape: it's gone and typing goes to the page again without a click. ⌘T, pick another item: it opens. A right-click menu on a tab row, the space editor, a notice: each drawn over the page where it reaches there, clickable.
 6. **A first open** (an app not opened yet, from the palette): the page card turns opaque with a spinner and "Opening <name>…" at once, the app appears only when it's in place (no window of it seen flying in, no Desktop, no black), the card fades out over it in about a tenth of a second. With Reduce Motion on: no fade, no spin.
 7. **Switches.** Between two items already open (two apps, an app and a tab): instant, no loader flash, nothing of Margin's page area seen between them.
-8. **The sidebar's edge.** Drag it wider over a hosted page: the sidebar slides over the page live, smoothly, the page still (it doesn't follow until you let go); narrower: the gap is the frame's colour. Let go: the card turns opaque with the loader, the page comes back at the new size (about a second), once. Drag again right away, three times in a row, also within a second of the last one: the page always comes back; the window is never lost; no `full screen failed` in the log. If it ever says `kept as it was` (the page still at its old size, a gap or the sidebar over its edge) or `not shown again after its placing failed` (the launcher, the tab's row still there: click it), note the lines before it.
-9. **A hosted app's other windows.** In a hosted Safari: ⌘, (Settings), a download's "Show in Finder" sheet, File › New Window. A window that reaches over Margin's sidebar comes in front of Margin within a quarter of a second (`another window (N) in its Space: let in front of it`) and Margin's window is in front again once it's closed; one wholly inside the page area just works. A pop-up menu, a tooltip, the colour panel: above Margin's window always.
-10. **Mission Control, ⌘-Tab, Spaces.** Mission Control still lists one Space for Margin and shows its window; swiping to a Desktop and back, ⌘-Tab to another app and back, the Dock's icon: Margin's window comes back whole, the hosted page under it. Nothing of Margin's floats over another app's windows on a Desktop.
+8. **The sidebar's edge.** Three drags in a row, also within a second of the last one: the page is always there, at the size of the last drag.
+9. **A hosted app's other windows.** In a hosted Safari: ⌘, (Settings), a download's "Show in Finder" sheet, File › New Window. A window that reaches over Margin's sidebar comes in front of Margin, and Margin's window is in front again once it's closed; one wholly inside the page area just works. A pop-up menu, a tooltip, the colour panel: above Margin's window always.
+10. **Mission Control, ⌘-Tab, Desktops.** Swiping to another Desktop and back, ⌘-Tab to another app and back, the Dock's icon: Margin's window comes back whole, the hosted page under it. Nothing of Margin's floats over another app's windows on another Desktop, and Margin never switches the Desktop back by itself.
 11. **Idle cost.** With a page shown and nothing moving for a minute: Margin's CPU in Activity Monitor at rest (0.0-0.3%), as before; moving the pointer over the page: no more than before (the pointer's hand-over is one comparison per move).
-12. **The other way.** `defaults write com.unibox.margin MarginFront order`, restart Margin: steps 3-5 again (the frame may blink for a frame after a click in the app: that's why the level is the default). `defaults delete com.unibox.margin MarginFront`.
-
-## Margin in front, after the real screen (2026-11-17)
-
-Three fixes after check10's four runs (DECISIONS.md, the entry of the same name). None has run on the real screen. `/tmp/margin-toolbar-test/hosted/check10.swift` asserts the numbers with the kit's test panes: Margin in full screen whatever Space it was opened from (it says which), the hosted window on screen and in Margin's Space only a second after the first show, after a prepared switch and after each of five placings in a row, and Margin opened again showing the test pane by itself. Run it once from another app's full-screen Space and once from a Desktop. By hand:
-
-1. **Opened from another app's full-screen Space.** With another app in full screen and in front (as his Mac usually is), open Margin from Spotlight or the Dock. Nothing of Margin is seen windowed at any moment: macOS slides to a Desktop, then to Margin's own Space, and the first thing seen of Margin is its themed full-screen window. The log: `full screen not asked yet (… on the current Space false …): waiting`, then one ask, no `macOS didn't take it to full screen`. If it's refused, it says `asked again` 0.3 s later, then less often; note how many times. If Margin is ever seen windowed (`shown as it is`, after 10 s), note the lines before it.
-2. **Left behind.** Open Margin from that Space and go straight back to the other app (⌘-Tab) before Margin shows. Margin doesn't pull you back more than three times in the first seconds, and not at all after. Go to Margin later: it goes full screen then.
-3. **The last item.** With a tab shown, quit Margin and open it: the page card is opaque with the loader and that tab's name from the first frame, its row lit in the sidebar, never the launcher; then the page (a cold Safari takes 4-5 s behind the loader). The same with an app as the last item. With nothing ever shown in the space: the launcher. Click another row while the loader is still up: that one opens, the first is dropped.
-4. **It stays.** After every open, and after every drag of the sidebar's edge (five in a row), the page is there a second later and stays: never an empty page area with the frame around nothing. The log has no `in no Space`; if it says `its window was in no Space after its move into Margin's (N times): put back` or `shown, found out of Margin's Space (its window in no user Space …): brought back`, copy the line and say whether the page blinked.
-5. **The pace.** A first open's full-screen step and a placing after a drag take about 0.85 s, every time (never the quick 0.25 s ones: those lost the window), with the screen held still on the loader meanwhile; a switch between open items is as instant as before.
-6. `defaults write com.unibox.margin MarginResumeLast -bool NO`, open Margin: the launcher, as before. `defaults delete com.unibox.margin MarginResumeLast`.
-
-
-### After check10's fifth and sixth runs (2026-11-17)
-
-The check now also says how Margin came to the front at each launch (by itself, after `open` named it again, or after System Events), and where a hosted window isn't where it should be, what the window server has: both windows in its on-screen list or not, each display's current Space and whether it's listed. Its step R makes sure Margin is in front before it asserts. By hand, besides the steps above:
-
-7. **No other Space flashes.** Open an app not open yet, then drag the sidebar's edge a few times: at no moment is another Space, the Desktop or the app's own full-screen Space seen; the loader stands still for under a second, then the page. The log's line has `in its Space N, …, macOS's switch undone N, moved in N` in that order and `under the freeze`, never `moved in` before `in its Space`.
-8. **Nothing lost.** After ten placings in a row the page is there each time. If the log ever says `shown, not on screen (…)`, copy the whole line (it has both windows, their Spaces and each display's current Space) and the one after it (`on screen again in N ms`, or `out of full screen and placed again`), and say what the screen showed. The same for `host: poll: …` (a read that isn't what it should be) and `macOS made Space N current … once the engine was done`.
-9. **It doesn't pull you back.** With a page shown, swipe to another Space or a Desktop, and open Mission Control and leave it: Margin never switches the Space back by itself. Minimize or hide (⌘H) the hosted app: nothing is placed again; the log says once that its window is off screen.
-10. **Opened by a script.** From Terminal in another app's full-screen Space: `open -a Margin`. Margin comes to the front by itself within about two seconds (`brought forward by its own activation`, then `through LaunchServices` in the log if the first didn't do it) and goes full screen with the last item behind the loader.
-
-## Swiping Spaces with Margin hosting (2026-11-17)
-
-His session of 06:24-06:36 (DECISIONS.md, "Margin in front: the person's own Spaces, and a fallback that stayed"): Margin let his own full-screen apps' windows of other Spaces in front as he swiped, then went on by its order for good, so Safari came over Margin's window at every activation. `/tmp/margin-toolbar-test/hosted/check10.swift` step s swipes with the kit's test panes (Mission Control's ⌃← / ⌃→, read from his settings); these steps are the person's own. Have Safari hosted with a page shown, and at least two other apps in full screen in their own Spaces (his Claude app, Arc). The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
-
-1. **Swipe away and back.** Three-finger swipe (or ⌃→ / ⌃←) from Margin's Space to the next full-screen app and back, ten times, fast and slow, and once stopping half-way and going back. Each time back: the theme's frame and the page card's four rounded corners over the page, the page under it. The log has no `another window (N) in its Space: let in front of it` at all (no window of another app is ever let in front), and no `isn't held by the window server`.
-2. **Mission Control.** Open it from Margin's Space (F3, the swipe up), hover the other Spaces, pick Margin's again; then pick another app's Space and come back with ⌘-Tab. Same as step 1.
-3. **⌘-Tab to his own apps.** From a page in Margin, ⌘-Tab to his Claude app (its own full-screen Space) and back to Safari (Margin's Space), five times. Back in Margin: Margin's frame over the page, ⌘T draws the palette over the page at once, Escape gives the page the keys.
-4. **Then Safari again and again.** After the steps above, click in the page, ⌘-Tab away and back, click a link: the corners never go and ⌘T is always over the page. If the log ever says `kept in front by its order instead`, copy the line and the ten before it; within about 5 s it should say `its raised level held by the window server again` (Margin tries the level again), and until then the corners may blink after a click.
-5. **A hosted app's own window still comes in front.** In the hosted Safari, ⌘, (Settings) or File › New Window over the sidebar: it comes in front within about half a second (two polls; `let in front of it` names it) and Margin's frame is over the page again once it's closed.
-6. **While on another Space.** Stay on his Claude app's Space for a minute, activate apps there: nothing of Margin's changes there (no line `let in front`, `in front again` or `in front of it again` while away). Back in Margin's Space: as step 1.
+12. **The last item.** With a tab shown, quit Margin and open it: the page card is opaque with the loader and that tab's name from the first frame, its row lit in the sidebar, never the launcher; then the page. The same with an app as the last item. With nothing ever shown in the space: the launcher. Click another row while the loader is still up: that one opens, the first is dropped. `defaults write com.unibox.margin MarginResumeLast -bool NO`, open Margin: the launcher. `defaults delete com.unibox.margin MarginResumeLast`.
 
 ## An app that restores its window in full screen (2026-11-17)
 
-DECISIONS.md, "Hosting: an app that restored its window in full screen, a refused ask, a fallback tried again". With Maps not running and last quit in full screen (open it from the Dock, make it full screen, quit it), pick Maps in Margin: the loader, then Maps full screen in the page area within about a second; the log says `its window came up in full screen in a Space of its own (…): placed from there`, never `shown in window mode`. Mission Control afterwards lists Margin's Space only. If the log ever says `backed out, shown in window mode (it can go full screen: tried again the next time it's shown)`, pick another item and Maps again: the loader, then full screen. A window-mode app whose frame Accessibility refuses (the Phone after a park): copy the line `Accessibility refused its frame (error N)`.
+With Maps not running and last quit in full screen (open it from the Dock, make it full screen, quit it), pick Maps in Margin: the loader, then Maps in the page area as any other app. The log says `host: window N of pid N: was in a full screen of its own: out of it in … ms`. Mission Control afterwards has no full screen of Maps's left.
 
 ## Margin's UI never makes the hosted app inactive (2026-11-17)
 
-His recording: every use of Margin's sidebar put the hosted Messages in its inactive look (grey selection, a dim band in its top bar) and a click in it brought it back. Margin's UI is now a non-activating panel over its full-screen window (DECISIONS.md, the entry of the same name). Nothing of this has run on the real screen. `/tmp/margin-toolbar-test/hosted/check10.swift` asserts the numbers with the kit's test panes (k1, c1, c1b, c2: the frontmost app, the panel key or not, the palette's field length, a plain key reaching the pane); these steps are what only eyes and hands can judge. Host Messages (or any app with a selection and a toolbar: Mail, Notes, Finder-like lists) and Safari with a page. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
+His recording: every use of Margin's sidebar put the hosted Messages in its inactive look (grey selection, a dim band in its top bar) and a click in it brought it back. Margin's UI is a non-activating panel over its base window (DECISIONS.md, the entry of the same name). These steps are what only eyes and hands can judge. Host Messages (or any app with a selection and a toolbar: Mail, Notes, Finder-like lists) and Safari with a page. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`.
 
 1. **The sidebar.** With Messages shown and a conversation selected, click around Margin's sidebar: an empty spot, a space's name, a folder's arrow, the scroll of the list, the resize handle (drag it). Messages keeps its active look the whole time: its selection blue (not grey), its top bar never dimmed or blurred, its window's traffic lights in colour. No flicker at any click. The menu bar stays Messages'. Then type at once (no click in Messages): the letters go to Messages' message field.
 2. **Hover and the pointer.** Without clicking, move over the sidebar's rows: their hover look follows the pointer, the pointing hand over buttons, tooltips if the theme has them, while Messages is the active app. Scroll the sidebar's list with the trackpad: it scrolls (Messages doesn't). A right-click on a row: the theme's menu, its items clickable, Messages still active.
@@ -2827,7 +2685,7 @@ His recording: every use of Margin's sidebar put the hosted Messages in its inac
 5. **Other fields of Margin's.** Double-click a row to rename it, open the space editor, Settings' fields: each takes the typing while the app shown keeps its active look; Return or Escape, then type: the app has the keys again. Click the hosted page while a rename is open: the rename ends and the page has the keys.
 6. **What still makes Margin active, on purpose.** Margin's Dock icon or ⌘-Tab to Margin: Margin's menu bar, the hosted app inactive (as any app switch). Use one of Margin's menu items (File › New Tab, View › Toggle Sidebar): it runs and the app shown is the active one again right after. Settings › Import Theme…: the file picker in front (Margin active), and after it closes the app shown is active again. ⌘Q's prompt over a hosted app: the app stays active behind it; Cancel, then type: the app has the keys.
 7. **Nothing hosted.** With the launcher (no item shown), a click in it makes Margin the active app (its menu bar), typing in its field works as before.
-8. **Still in front, still whole.** Every step of "Margin's window in front of what it hosts" above (the frame and rounded corners over the page, the pointer through the page area, the loader, the sidebar's drag, a hosted app's own Settings window in front, Mission Control showing Margin's Space with its UI, swiping Spaces) holds as before. In Mission Control, Margin's Space's thumbnail shows its UI, and the sidebar is never left on another Space or a Desktop after a swipe. If the log ever says `its panel wasn't its child any more`, `wasn't on screen` or `wasn't in Margin's Space`, copy the line and the five before it. If it says `didn't become key for a field of Margin's … as a last resort`, note what you'd just done (the hosted app then goes inactive, as before this change).
+8. **Still in front, still whole.** Every step of "Margin's window in front of what it hosts" above holds as before. In Mission Control, Margin's Desktop shows its UI, and the sidebar is never left on another Desktop after a swipe. If the log ever says `its panel wasn't its child any more`, copy the line and the five before it. If it says `didn't become key for a field of Margin's … as a last resort`, note what you'd just done (the hosted app then goes inactive, as before this change).
 9. **Cost.** With a page shown and nothing moving, Margin's CPU in Activity Monitor as before (0.0-0.3 %); its memory within a few MB of before.
 
 ### After check10's run with the panel (2026-11-17)
@@ -2837,13 +2695,9 @@ The panel kept the keys from Margin's launch on, so a key after a click in the s
 10. **Right after launch.** Open Margin with an item shown by itself (the last item), click nothing, type: the letters go to the app shown. The same after Margin's Dock icon, then a click in the page.
 11. **A key right after a click.** Click an empty spot of the sidebar and type at once, fast (within a tenth of a second): every letter reaches the app shown, none is lost or beeps. If the log says `a key reached Margin while the keyboard is the app shown's … sent on to it`, note how fast you typed: those letters went on to the app (none should be missing in it).
 
-## His session of 14:05: Maps, the Phone, Mail, a woken Safari window (2026-11-17)
+## Maps, Mail and a Safari profile with no window (2026-11-17)
 
-DECISIONS.md, "Hosting: his session of 14:05". Nothing of this has run on the real screen. The log: `/usr/bin/log stream --predicate 'subsystem == "com.unibox.margin"'`. `/tmp/margin-toolbar-test/hosted/check10.swift` step x covers step 4's refusal and step 5 with the kit's test panes (written, not run; it needs the panes rebuilt from `kit/testpane.swift`); the rest only his real apps can show.
-
-1. **A Safari profile with no window, at launch.** With a space whose Safari profile has no window open (or Safari not running) and an app as the last item (Maps): open Margin. Maps shows behind the loader; no Safari window is ever seen, in the page area or anywhere. The log says either `not woken (what it was for isn't wanted any more)` with `browser not prepared`, or, if it was woken first, `the window … it opened only to wake a profile parked out of sight` and, within about 5 s, `the window opened to wake the profile closed (…): ok`. Afterwards Safari has no empty "Margin.app hasn't placed this window yet" window (its Window menu, or Mission Control's Desktop if Safari is his own).
-2. **Maps parked for a while.** Show Maps, switch to another item, leave it two minutes or more, then click Maps: it switches in at once. The log never says `app:com.apple.Maps quit, not by Margin` while Maps still runs (Activity Monitor), and never `an app the person opened` for it; it may say `its app was said to have quit, its process N still runs: kept, still Margin's` (copy it: that was the termination attempt, now harmless). Margin's ⌘Q quits Maps.
-3. **The Phone (window mode).** Show the Phone. Nothing jumps and the sidebar stays. If the log says `shown in window mode, not on screen though it's in Margin's Space, the current one (…)`, copy the whole line (it names any other window of the Phone's that is on screen): that is the window Margin should have chosen. It never says `Margin's Space made current again` for it.
-4. **Mail, not running.** Quit Mail, then pick it in Margin: the loader, then Mail full screen in the page area. The log may say `Accessibility didn't take its full screen at first (…): taken at try N` or `went into full screen all the same`; never `shown in window mode` with Mail at the display's size, never a strip across the top over Margin's frame, the sidebar never covered. If it does fall back: Mail either fits the page area or isn't shown at all (the launcher, Mail's row kept, the log `kept out of sight, tried again at its next show`); click it again.
-5. **A hosted app's window over the sidebar.** In Mail, open a new message and drag its window over most of Margin's sidebar: it stays under the sidebar (no `let in front of it`). Drag it so it only reaches a little past the sidebar's edge: it comes in front within half a second, as before (step 5 of "Swiping Spaces with Margin hosting" now holds only for a window like that).
-6. **If the sidebar ever disappears.** The line `Margin's keys let go: another app is in front (<bundle id>)` now names the app that took the front: copy it with the five lines before it.
+1. **A Safari profile with no window, at launch.** With a space whose Safari profile has no window open and an app as the last item (Maps): open Margin. Maps shows behind the loader; no Safari window is ever seen, in the page area or anywhere. Afterwards Safari has no empty window left that Margin opened to wake it (its Window menu, or Mission Control).
+2. **Maps left for a while.** Show Maps, switch to another item, leave it two minutes or more, then click Maps: it switches in at once. Margin's ⌘Q quits Maps.
+3. **Mail, not running.** Quit Mail, then pick it in Margin: the loader, then Mail in the page area; never a strip across the top over Margin's frame, the sidebar never covered.
+4. **If the sidebar ever disappears.** The line `Margin's keys let go: another app is in front (<bundle id>)` names the app that took the front: copy it with the five lines before it.

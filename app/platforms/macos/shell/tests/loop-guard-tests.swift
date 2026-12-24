@@ -1,78 +1,103 @@
-// The loop guard (the hosting core's guard.rs and causes.rs; docs/ARCHITECTURE-PLAN.md "Reconciler"), part of
-// tests.swift's run: the host engine against the stand-in world on the route from macOS 27 (an ordinary window, its
-// app placed in Margin's Space). The person's own changes are never a loop; nothing to clean up at quit before the
-// first app, nor once the last one quit on its own. (Weather's loop, an app answering each sizing of its tile, and
-// the anchors were the old tiles route's: gone with it.)
+// The engine never fights an app, nor the person, without end (HostEngine.swift `putBack`, `strayed`), part of
+// tests.swift's run: a window that moves or sizes itself is put back, one that keeps at it is let be, a page area changed
+// again and again is followed to its last place; and nothing goes on, nor is left to do at quit, with nothing hosted.
 import AppKit
 import Foundation
 
+private extension HostRig {
+    // Its app moves or sizes its window by itself.
+    func sizes(_ name: String, to f: CGRect) {
+        let n = window(name)
+        world.wins[n]?.frame = f
+        for note in [HostAXNote.moved, .resized] { world.note(note, pid(name), n) }
+    }
+    func frames(_ calls: [String]) -> Int { calls.filter { $0.hasPrefix("frame") }.count }
+}
+
 func loopGuardTests() {
+    // One that moves its window once: back, its keys kept; in a split in its own part, the other left alone. (On real Safari,
+    // 2026-11-21: main went to the whole page area with the pane still beside it.)
+    do {
+        let r = HostRig()
+        r.split(["Notes", "Mail"])
+        r.pass(1)
+        for name in ["Notes", "Mail"] {
+            let other = r.window(name == "Notes" ? "Mail" : "Notes")
+            let did = r.during { r.sizes(name, to: CGRect(x: 300, y: 200, width: 700, height: 500)); r.pass(1) }
+            r.shows("loop guard: \(name == "Notes" ? "the focused" : "the other") half of a split moves itself: back in its part, the focus kept", "Notes", "Mail")
+            check("loop guard: ...the other one not touched, no change told", !did.calls.contains { $0.contains(" \(other) ") } && did.told.isEmpty, "\(did)")
+        }
+        r.open("Notes")
+        r.pageGoes(CGRect(x: 330, y: 74, width: 1372, height: 1025))
+        r.shows("loop guard: ...then alone, the sidebar made wider: over all of the page area, not its part", "Notes")
+    }
+    // One that wants another size each time it's placed (Weather, 2026-11-18: 54 rounds in 18 s): the third time in ten seconds it
+    // has it, in the middle of the page, and nothing goes on.
+    do {
+        let r = HostRig(), its = CGSize(width: 900, height: 700)
+        r.open("Mail")
+        r.pass(1)
+        var asked: [Int] = []
+        for _ in 0..<8 { asked.append(r.frames(r.during { if r.frame("Mail")?.size != its { r.sizes("Mail", to: CGRect(x: 300, y: 200, width: 900, height: 700)) }; r.pass(1) }.calls)) }
+        check("loop guard: an app that sizes itself again each time it's placed: left at its size after three times",
+              r.at("Mail") == "546,237 900×700" && asked.suffix(4).allSatisfy { $0 == 0 }, "\(r.at("Mail")), \(asked)")
+        r.open("Notes")
+        r.open("Mail")
+        r.shows("loop guard: ...and shown at a switch back", "Mail")
+    }
+    // One out of sight whose window comes over what's shown, again and again: under it again each time, but no more than six
+    // times in five seconds.
+    do {
+        let r = HostRig()
+        r.open("Mail")
+        r.open("Notes")
+        r.pass(1)
+        let did = r.during { for _ in 0..<40 { r.world.puts(r.window("Mail"), over: r.window("Notes")); r.pass(0.1) } }
+        check("loop guard: a window that comes over the page without end: put back a few times, then let be",
+              (1...6).contains(did.calls.filter { $0.hasPrefix("raise") }.count) && did.told.isEmpty, "\(did)")
+        r.open("Notes")
+        r.pass(6)
+        r.world.puts(r.window("Mail"), over: r.window("Notes"))
+        r.pass(2)
+        r.shows("loop guard: ...once more much later: put back", "Notes")
+    }
+    // The person's own changes are never one: a page area changed eight times in a second is followed to its last place.
+    do {
+        let r = HostRig()
+        r.open("Mail")
+        r.pass(1)
+        for left in [300, 320, 340, 360, 340, 320, 300, 280] as [CGFloat] { r.pageGoes(CGRect(x: left, y: 74, width: 1702 - left, height: 1025)) }
+        r.shows("loop guard: the page area changed eight times in a second: there at the last", "Mail")
+        let did = r.during { r.pass(5) }
+        check("loop guard: ...and nothing goes on after", did.calls.isEmpty && did.told.isEmpty, "\(did)")
+    }
+    nothingHosted()
+}
+
+// Quitting with nothing hosted: nothing to do for the engine, before the first app and once the last one is gone.
+private func nothingHosted() {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("margin-loop-guard-tests-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: folder) }
-    func world(_ name: String) -> (FakeHostWorld, HostEngine) {
-        let w = FakeHostWorld()
-        let e = HostEngine(system: w, marker: folder.appendingPathComponent("\(name)/\(HostMarker.fileName)"), pid: 1)
-        // (As the observer hears it on the real Mac.)
-        w.onDestroyed = { pid, n in e.observer.heard(pid: pid, .destroyed, n) }
-        return (w, e)
-    }
-    func page(_ left: CGFloat) -> CGRect { CGRect(x: left, y: 41, width: 1512 - 8 - left, height: 933) }
-    func placed(_ left: CGFloat) -> HostPlacement { HostPlacement(page: page(left), area: FakeHostWorld.display) }
-    let notes = HostTarget.app("com.apple.Notes")
-    func open(_ e: HostEngine, _ t: HostTarget) -> HostResult? {
-        hostRun { await e.open(app: t, in: placed(276), marginWindow: FakeHostWorld.marginWindow, marginSpace: FakeHostWorld.marginSpace) }
-    }
-    func window(_ w: FakeHostWorld, _ bundle: String) -> Int { w.running(bundleId: bundle).first.flatMap { w.apps[$0.pid]?.windows.first } ?? 0 }
-    // `seconds` of the world's time at the poll's pace (every 0.25 s), the engine's queue run between.
-    func run(_ w: FakeHostWorld, _ e: HostEngine, _ seconds: Double) {
-        let end = w.clock + seconds
-        var next = w.clock
-        while w.clock + 1e-9 < end {
-            w.clock += 0.05
-            w.advance()
-            if w.clock + 1e-9 >= next { e.poll(); next += 0.25 }
-            _ = hostRun { await w.sleep(0.001); return true }
-        }
-    }
-
-    // ---- the person's own changes: never a loop ----
-    do {
-        let (w, e) = world("person")
-        var moved: [String] = []
-        e.onRoute = { id, why in moved.append("\(id): \(why)") }
-        _ = open(e, notes)
-        for left in [300, 320, 340, 360, 300, 280] as [CGFloat] { _ = hostRun { await e.pageRectChanged(placed(left)) } }
-        run(w, e, 1)
-        let host = e.hosts[notes.id]
-        check("loop guard: six page area changes in a second (the person's drags): every one sized, nothing stopped, still shown on its route",
-              host?.phase == .shown && host?.mode == .window && e.shown == notes.id && moved.isEmpty && w.bounds(window: window(w, "com.apple.Notes")) == page(280),
-              "\(String(describing: host?.phase)) \(String(describing: host?.mode)) \(moved) \(String(describing: w.bounds(window: window(w, "com.apple.Notes"))))")
-    }
-
-    // ---- quit: no shutdown work with nothing hosted ----
-    do {
-        let (w, e) = world("quit-empty")
-        let marker = folder.appendingPathComponent("quit-empty/\(HostMarker.fileName)")
-        check("quit: no shutdown work before the first app", !e.needsQuitCleanup)
-        _ = open(e, notes)
-        let wasMarked = FileManager.default.fileExists(atPath: marker.path)
-        if let pid = e.hosts[notes.id]?.pid { w.quitNow(pid) }
-        run(w, e, 1)
-        check("quit: the last app quit on its own: no host to poll, nothing left to clean up, the recovery marker cleared",
-              wasMarked && !e.hasHosts && e.nextPoll(links: false) == nil && !e.needsQuitCleanup && !FileManager.default.fileExists(atPath: marker.path),
-              "marked \(wasMarked) hosts \(e.hasHosts) cleanup \(e.needsQuitCleanup) marker \(FileManager.default.fileExists(atPath: marker.path))")
-        // The shell's actual quit decision: it stops without the host's quit.
-        var options = Shell.Options()
-        options.harness = true
-        options.root = testAppRoot
-        options.dataRoot = folder
-        let shell = Shell(link: SocketLink(), apps: StubApps(), hotKeys: FakeRegistrar(), options: options)
-        shell.host = e
-        var stopped = false
-        shell.stop { stopped = true }
-        let until = Date().addingTimeInterval(3)
-        while !stopped, Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
-        check("quit: …quitting the empty shell stops it, no host quit needed, no marker left",
-              stopped && !e.needsQuitCleanup && !FileManager.default.fileExists(atPath: marker.path), "stopped \(stopped) quitting \(e.quitting)")
-    }
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let marker = folder.appendingPathComponent(HostMarker.fileName), marked = { FileManager.default.fileExists(atPath: marker.path) }
+    let r = HostRig(marker: marker), e = r.engine
+    check("quit: nothing to do before the first app", !e.needsQuitCleanup && !marked())
+    r.open("Mail")
+    let before = e.needsQuitCleanup && marked()
+    r.world.personQuits(r.pid("Mail"))
+    r.pass(1)
+    check("quit: the last app quit by itself: nothing to look at, nothing left to do, nothing on record",
+          before && !e.hasHosts && e.nextPoll(links: false) == nil && !e.needsQuitCleanup && !marked(), "before \(before), hosts \(e.hasHosts), record \(marked())")
+    // What the shell makes of it: it stops without the engine's own quit.
+    var options = Shell.Options()
+    options.harness = true
+    options.root = testAppRoot
+    options.dataRoot = folder
+    let shell = Shell(link: SocketLink(), apps: StubApps(), hotKeys: FakeRegistrar(), options: options)
+    shell.host = e
+    var stopped = false
+    shell.stop { stopped = true }
+    let until = Date().addingTimeInterval(3)
+    while !stopped, Date() < until { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+    check("quit: ...Margin stops at once, no app asked for anything", stopped && !e.quitting && !marked(), "stopped \(stopped), quitting \(e.quitting)")
 }

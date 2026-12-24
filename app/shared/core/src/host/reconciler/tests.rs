@@ -1,4 +1,4 @@
-//! The rows of shell/tests/host-reconciler-tests.swift: one per case of the baseline real-screen run and of his
+//! The rows the Mac's own tests had until 2026-12-23: one per case of the baseline real-screen run and of his
 //! sessions, each with the corrections it must give, most urgent first.
 
 use super::*;

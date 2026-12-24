@@ -1,4 +1,4 @@
-//! The rows of shell/tests/host-model-tests.swift `windowKindsTests` (each a case a real session showed), and the
+//! The rows the Mac's own tests had until 2026-12-23 (`windowKindsTests`, each a case a real session showed), and the
 //! helper kind's own (Weather, 2026-11-18 13:30).
 
 use super::*;

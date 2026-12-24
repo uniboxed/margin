@@ -123,8 +123,7 @@ nonisolated struct Combo: Hashable, CustomStringConvertible {
         KeysCore.answer { margin_keys_describe(UInt16(truncatingIfNeeded: keyCode), modifiers, $0) } as? String ?? "#\(keyCode)"
     }
 
-    // Its modifiers as an event's flags (Carbon's bits: ⌘ 0x100, ⇧ 0x200, ⌥ 0x800, ⌃ 0x1000): a key Margin's guard took
-    // passed on as it was pressed (HostSystem `passKey`).
+    // Its modifiers as an event's flags (Carbon's bits: ⌘ 0x100, ⇧ 0x200, ⌥ 0x800, ⌃ 0x1000).
     var eventFlags: CGEventFlags {
         var f: CGEventFlags = []
         for (bit, flag) in [(UInt32(0x100), CGEventFlags.maskCommand), (0x200, .maskShift), (0x800, .maskAlternate), (0x1000, .maskControl)] where modifiers & bit != 0 { f.insert(flag) }
@@ -200,7 +199,7 @@ extension ShortcutSet {
     }
 
     /// Whether a hosted Safari window's ⌘P and ⌘S are Margin's (the core's rule: the hosted app's keys are, and the host
-    /// in front is a Safari window, `frontSafari`); each passed on to Safari as pressed (HostEngine `sheetKey`).
+    /// in front is a Safari window, `frontSafari`). On the Desktop they're Safari's own (`setSafariKeyGuard`).
     /// Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys (the core's rule).
     static func guardsQuickKeys(frontQuick: Bool, quitting: Bool) -> Bool { margin_keys_quick_gate(frontQuick, quitting) }
 
@@ -213,7 +212,7 @@ extension ShortcutSet {
 // A hosted app's own key Margin takes while that app is in front (AppShortcuts.setAppKeyGuard), in the core's order,
 // and what it does there (Shell.runAppKey): in the window Margin hosts, what Margin's own menu would (⌘W its Close Tab)
 // or nothing; in another window of the app's (a meeting, a draft, Safari's Settings), ⌘W closes it and ⌘M minimizes it.
-// ⌘P and ⌘S only while a hosted Safari window is in front (`safariOnly`), passed on to Safari as pressed.
+// ⌘P and ⌘S (`safariOnly`): `setSafariKeyGuard`.
 enum AppKey: Int, CaseIterable {
     case closeTab, closeWindow, closeOthers, minimize, hide, hideOthers, fullScreen, print, save
 
@@ -380,10 +379,8 @@ final class AppShortcuts {
     }
 
     // ---- a hosted Safari window's print and save keys (Tirth, 2026-11-30) ----
-    // ⌘P and ⌘S, taken only while a hosted Safari window is in front (ShortcutSet.guardsSafariKeys): Safari's own sheet
-    // forces its full-screen toolbar down, so Margin freezes the screen, centres the window on its pane, passes the key
-    // on to Safari exactly as pressed and covers it with its backdrop (HostEngine `sheetKey`, margin-core host/sheet.rs).
-    // A page that handles the key itself still gets it. Run by Shell.runAppKey like the others.
+    // ⌘P and ⌘S of a full-screen Safari window in front (ShortcutSet.guardsSafariKeys), whose sheet forced its toolbar
+    // down. On the Desktop its sheets come where macOS puts them and the keys are Safari's own: only the tests set it.
     static var safariKeyCombos: [(combo: Combo, key: AppKey)] { AppKey.allCases.filter(\.safariOnly).map { ($0.combo, $0) } }
 
     func setSafariKeyGuard(active: Bool) {

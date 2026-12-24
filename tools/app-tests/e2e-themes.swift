@@ -20,7 +20,7 @@ func themesScenario() async {
   options.root = URL(fileURLWithPath: env["MARGIN_APP_ROOT"]!)
   options.dataRoot = root.appendingPathComponent("data")
   options.bundleIds = ["safari": fakeBundle]
-  options.hostSystem = GlueHostWorld()
+  options.hostSystem = FakeHostWorld(real: true)
   options.appCatalog.folders = []
   options.appCatalog.spotlight = false
   options.appCatalog.icons = AppIconCache(folder: root.appendingPathComponent("icons"))

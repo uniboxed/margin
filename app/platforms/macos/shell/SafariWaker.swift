@@ -18,7 +18,7 @@ final class SafariWaker {
     private func secs(since t: Double) -> String { session.secs(since: t) }
 
     private var invitedRun: pid_t?
-    private(set) var wokenByMenu: [String: [Int]] = [:] // a profile woken through Safari's menu: the windows it had then
+    private(set) var wokenByMenu: [String: [Int]] = [:] // a profile woken through Safari's menu: the press's window there, once its copy lists it
     // A missing menu item is evidence about this run only. The core consults this set
     // before calling linked(), including while Safari is between processes.
     private var menuRun: pid_t?
@@ -39,7 +39,6 @@ final class SafariWaker {
             if menuRun != nil {
                 wokenByMenu.removeAll()
                 wokenLinkedAt.removeAll()
-                wokenAtLink.removeAll()
             }
             menuRun = pid
         }
@@ -69,10 +68,6 @@ final class SafariWaker {
         return sent
     }
     private var wokenLinkedAt: [String: Double] = [:] // ...and when its copy linked
-    // ...and the windows its copy had then. A copy can link through a window Safari restored before the press's window is
-    // reported (2026-11-20 11:17:35: linked through restored 96 at .340, the press's 152 reported at .642): the press's
-    // window then isn't among them, and is found at the close as one that came since (`wokenLate`).
-    private var wokenAtLink: [String: Set<Int>] = [:]
     // The run of Safari Margin started (its pid) the sweep's notes are of: each profile's first link in it (its epoch:
     // the only link whose windows are Safari's restored ones) and the profiles swept in it. Forgotten with the run.
     private var run: pid_t?
@@ -99,6 +94,8 @@ final class SafariWaker {
         }
         // (A window opened to wake a profile, still open `wokenGrace` after its copy linked with nothing asked of it: what
         // it was for went another way. Closed, whoever started Safari.)
+        // (Its copy linked once nobody waited for it any more: from now.)
+        for p in wokenByMenu.keys where wokenLinkedAt[p] == nil && links.safariProfiles().contains(p) { wokenLinkedAt[p] = now() }
         for (p, at) in wokenLinkedAt.sorted(by: { $0.key < $1.key }) where now() - at >= options.wokenGrace && !session.requesting.contains(p) {
             wokenLinkedAt[p] = nil
             Task { [weak self] in await self?.closeWoken(p, why: " (left open: closed later)") }
@@ -161,17 +158,14 @@ final class SafariWaker {
         return close.isEmpty ? nil : close
     }
     // A profile just linked (`linked`), in a Safari Margin started: its restored windows closed before it's said linked,
-    // and waited for, gone from its copy's windows (and, when Safari had full-screen Spaces of its own at the link, those
-    // Spaces gone from the window server's list), `restoredWait` at most; the ones the poll's sweep is closing already
+    // and waited for, gone from its copy's windows, `restoredWait` at most; the ones the poll's sweep is closing already
     // waited for the same way. Margin's own window is asked of the profile only then. Left to close meanwhile, they raced
     // its window: Safari opened Margin's window in their full-screen Space, which never got one of its own (2026-11-25
     // 12:50:14-22: the open failed, Safari was quit and started again); and a window Safari was still restoring in full
     // screen, closed by the sweep just after the ask, was taken for Margin's (2026-12-05 17:17:49: "its window 149429
     // not listed by the window server (gone?)" at its place, the open failed, Safari quit). Each wait ends on its evidence.
     private func closeRestored(_ p: String) async {
-        guard options.closesRestoredSafariWindows, let bundle = startedSafari() else { return }
-        guard let pid = startedRun() else { return }
-        var spaces = engine.ownFullScreenSpaces(bundleId: bundle) ?? []
+        guard options.closesRestoredSafariWindows, startedSafari() != nil, let pid = startedRun() else { return }
         let started = now()
         // (Its copy's first look since the link, which says the restored windows, comes a moment after the link.)
         _ = await session.wait(options.restoredWait) { self.links.restoredWindowIds(of: p) != nil }
@@ -186,13 +180,8 @@ final class SafariWaker {
             self.closingRestored[p] == nil || Set(self.links.windowIds(of: p)).isDisjoint(with: closing)
         }
         guard startedRun() == pid, closingRestored[p] != nil else { return }
-        // macOS can finish creating a restored Space *during* the close.
-        // A new window opened there would lose its Space a moment later.
-        spaces.formUnion(engine.ownFullScreenSpaces(bundleId: bundle) ?? [])
         closingRestored[p] = nil // (waited for once: a later link of the profile isn't held up by one that stayed)
-        let spacesGone = spaces.isEmpty ? true : await session.wait(left()) { (self.engine.fullScreenSpacesListed(spaces) ?? []).isEmpty }
         note("Safari started by Margin: \(closing.count) window(s) it restored from its last session closed\(gone ? "" : " (not all gone)"), "
-             + (spaces.isEmpty ? "" : "\(spaces.count) full-screen Space\(spaces.count == 1 ? "" : "s") of Safari's \(spacesGone ? "gone" : "still listed"), ")
              + "in \(secs(since: started)) s, before Margin's own window is asked")
     }
 
@@ -234,7 +223,8 @@ final class SafariWaker {
             ranAtStart = true
         }
         var coldPid = engine.launchedPid(bundleId: safariIdentifier)
-        let seenBefore = engine.wokenWindows(bundleId: safariIdentifier)
+        // (Pressed for before, given up, and not linked since: its window is there, waited for, never one more.)
+        let seenBefore = wokenByMenu[p] != nil && wokenLinkedAt[p] == nil ? 0 : engine.wokenWindows(bundleId: safariIdentifier, profile: p)
         var presses = 0, pressedAt = started, saidAt = started
         var relinkSaid = false
         // (Its own copies first: a Safari just started has no menus and no copies for a while, ~4–12 s to the first link,
@@ -271,7 +261,7 @@ final class SafariWaker {
                 return false
             }
             let t = now()
-            let opened = engine.wokenWindows(bundleId: safariIdentifier) - seenBefore // (also parks them out of sight now)
+            let opened = engine.wokenWindows(bundleId: safariIdentifier, profile: p) - seenBefore // (also parks them out of sight now)
             // (A copy that linked before and lost its link, a window Margin made of its profile still hosted: it links again
             // through that window by itself. Its link waited for, `firstCopiesPace` at most, never a press meanwhile: the
             // press's window and the link it brought cost Margin's own hosted window, 2026-12-01 00:12:06. The rule is
@@ -295,7 +285,7 @@ final class SafariWaker {
                 note("a Safari profile's copy relinking (a window Margin made of it still hosted): its own link waited for, Safari's menu not pressed (\(Int(options.firstCopiesPace)) s at most)")
             }
             let press: Bool
-            if presses == 0 { press = !relinking && (!links.safariProfiles().isEmpty || t - started >= options.firstCopiesPace) }
+            if presses == 0 { press = opened == 0 && !relinking && (!links.safariProfiles().isEmpty || t - started >= options.firstCopiesPace) }
             else { press = opened == 0 && t - pressedAt >= options.pressPace * Double(presses) }
             if press && !starting {
                 guard presses < options.wakePresses else {
@@ -317,7 +307,7 @@ final class SafariWaker {
                 // and would show through the page area over what's shown. With one of Safari's windows hosted in full
                 // screen, pressed on the Desktop under the freeze instead: in Margin's Space Safari took it into full screen
                 // in a Space of its own, and macOS slid there (HostEngine `pressAway`).)
-                engine.hideWoken(bundleId: safariIdentifier)
+                engine.hideWoken(bundleId: safariIdentifier, profile: p)
                 let pressedNow = await engine.pressAway(bundleId: safariIdentifier) {
                     self.pressMenu(p)
                 }
@@ -338,14 +328,12 @@ final class SafariWaker {
         linkedProfile(p)
         note("a Safari profile linked in \(secs(since: started)) s\(presses == 0 ? "" : " (\(presses) press\(presses == 1 ? "" : "es") of Safari's menu)")")
         if wokenByMenu[p] != nil {
-            // (Its windows listed by its copy, or the window it listed at its link already being closed by the poll's
-            // sweep (a Safari Margin started: the press's window taken for one it restored, closed all the same). That
-            // wait ran its whole 1.5 s on every profile woken in a Safari Margin started: its list empty by then, the
-            // window closed (2026-12-10, the real screen: linked at 21.52, its window asked at 23.10).)
-            _ = await session.wait(1.5) { !self.links.windowIds(of: p).isEmpty || self.closingRestored[p]?.isEmpty == false }
-            await closeRestored(p) // (before the windows at the link are taken for the press's)
-            wokenByMenu[p] = links.windowIds(of: p)
-            wokenAtLink[p] = Set(links.windowIds(of: p))
+            // (Which of its windows is the press's, for the sweep to leave alone: a restored one can be listed first.)
+            if options.closesRestoredSafariWindows {
+                _ = await session.wait(1.5) { !self.engine.wokenCopies(profile: p).isEmpty || self.closingRestored[p]?.isEmpty == false }
+            }
+            await closeRestored(p)
+            wokenByMenu[p] = engine.wokenCopies(profile: p)
             wokenLinkedAt[p] = now()
         } else {
             await closeRestored(p)
@@ -353,33 +341,27 @@ final class SafariWaker {
         return true
     }
 
-    // The windows opened only to wake a profile, closed by its copy (Margin opened them; they hold no page of the
-    // person's), whatever happened to what they were for: Margin's window made for it (`except`), the preparation given
-    // up, or left open past `wokenGrace` (the poll). One not closed is tried again by the poll. All closed: the private
-    // Space they were parked in released.
-    // Closed within `wokenLate` of the link, a window of the profile that came since and isn't Margin's is the press's
-    // too (the copy linked through a restored one first): closed with them. Later, only those known at the link: a
-    // window that comes later (a link opened from another app) is the person's. They're let go only once every one is
-    // closed (`releaseWokenWindows`).
-    func closeWoken(_ p: String, except made: Int? = nil, why: String = "") async {
-        guard var ids = wokenByMenu.removeValue(forKey: p) else { return }
-        let linkedAt = wokenLinkedAt.removeValue(forKey: p)
-        let atLink = wokenAtLink.removeValue(forKey: p) ?? Set(ids)
-        if let linkedAt, now() - linkedAt <= options.wokenLate {
-            let ours = Set(session.safariWindows.values).union(session.made_).union(made.map { [$0] } ?? [])
-            let late = links.windowIds(of: p).filter { !atLink.contains($0) && !ours.contains($0) && !ids.contains($0) }
-            if !late.isEmpty { note("the window opened to wake the profile: \(late.count) more that came after its copy linked (it linked through another)"); ids += late }
-        }
-        var left: [Int] = []
-        for id in ids where id != made && !session.made_.contains(id) {
-            let (_, error) = await links.request(profile: p, "closeWindow", ["windowId": id])
-            if error != nil, links.windowIds(of: p).contains(id) { left.append(id) }
-            note("the window opened to wake the profile closed\(why): \(error ?? "ok")")
-        }
-        if !left.isEmpty, wokenByMenu[p] == nil {
-            wokenByMenu[p] = left
-            wokenAtLink[p] = Set(left)
+    // The windows opened only to wake a profile closed again (Margin opened them; they hold no page of the person's),
+    // whatever happened to what they were for: Margin's window made for it (`except`), the preparation given up, or left
+    // open past `wokenGrace` (the poll). By the engine, each by its own number: known from its press on, whichever window
+    // the copy linked through. Every window the profile had at its link was taken for the press's before, the person's
+    // own that Safari had brought back with them (2026-12-23). One not closed is tried again soon, then by the poll: a Safari
+    // still hidden tells Accessibility of none of its windows, and it's out of hiding once the page it's opened for is shown.
+    func closeWoken(_ p: String, except made: Int? = nil, why: String = "", again: Int = 2) async {
+        guard wokenByMenu.removeValue(forKey: p) != nil else { return }
+        wokenLinkedAt[p] = nil
+        let (closed, left) = await engine.closeWoken(bundleId: safariIdentifier, profile: p)
+        note("the window opened to wake the profile closed\(why): \(closed)\(left > 0 ? ", \(left) not closed yet" : "")")
+        if left > 0, wokenByMenu[p] == nil {
+            wokenByMenu[p] = engine.wokenCopies(profile: p)
             wokenLinkedAt[p] = now()
+            if again > 0 {
+                Task { [weak self] in
+                    await self?.session.sleep(again > 1 ? 0.5 : 1.5)
+                    guard let self, wokenByMenu[p] != nil, !session.requesting.contains(p) else { return }
+                    await closeWoken(p, why: " (tried again)", again: again - 1)
+                }
+            }
         }
         releaseWokenWindows()
     }

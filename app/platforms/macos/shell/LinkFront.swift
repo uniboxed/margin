@@ -103,7 +103,7 @@ final class LinkFront {
             var v: AnyObject?
             guard AXUIElementCopyAttributeValue(w, name as CFString, &v) == .success, let v, CFGetTypeID(v) == AXValueGetTypeID() else { return nil }
             var out = empty
-            return AXValueGetValue(v as! AXValue, type, &out) ? out : nil
+            return withUnsafeMutablePointer(to: &out) { AXValueGetValue(v as! AXValue, type, $0) } ? out : nil
         }
         for w in windows {
             guard let at = value(w, kAXPositionAttribute, .cgPoint, CGPoint.zero), let size = value(w, kAXSizeAttribute, .cgSize, CGSize.zero) else { continue }

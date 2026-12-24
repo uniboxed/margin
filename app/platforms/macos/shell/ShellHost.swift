@@ -1,10 +1,8 @@
-// The host in the shell (HostEngine.swift): made at launch, from what the private calls' checks passed. A crashed
-// run's marker (hosted.json) is cleaned up at launch: its apps out of full screen and quit.
+// The host in the shell (HostEngine.swift): made at launch, from what the private calls' checks passed. A crashed run's
+// marker (hosted.json) is seen to at launch: its apps quit, or taken for Margin's again (`recover`).
 //
-// What the shell still wires once Margin's own window drives it (docs/MARGIN-APP.md phase 2): `open` with the
-// window's page area, Margin's window number and its full-screen Space; `requestSafariWindow` to the extension's
-// `newWindow` request for a profile; `safariFullScreen` to its `setWindowState`; `closeSafariWindow` to its
-// `closeWindow`; `poll` on the shell's poll.
+// `join`: what the engine and Margin's windows tell each other (what's shown and where, what's on its way in, the Desktop,
+// Stage Manager, presses, the covers over an app's buttons). ShellHosted.swift makes the windows and the session.
 
 import AppKit
 
@@ -25,44 +23,16 @@ extension Shell {
         guard calls.host else {
             return Diagnostics.note("host: its calls didn't pass their check (\(calls.reasons["host"] ?? "not checked")): nothing is hosted")
         }
-        // (`defaults write com.unibox.margin MarginPanesActive -bool NO`: a split's other panes never kept active, only the
-        // focused one draws active, as before; a crashed run's kept apps are still let go.)
-        let keepsActive = UserDefaults.standard.object(forKey: "MarginPanesActive") as? Bool != false
-        if calls.panesActive, !PaneRecords.keepsPanes {
-            Diagnostics.note("panes active: off with this macOS's event records (0x\(String(PaneRecords.length, radix: 16)) bytes): only a split's focused pane draws active; the front app still changed with no window raised")
-        }
-        if calls.panesActive, !keepsActive { Diagnostics.note("panes active: off (MarginPanesActive is NO): only a split's focused pane draws active") }
         let privateHost = HostPrivate(resolver: resolver, availability: calls)
-        let system = RealHostSystem(calls: privateHost, sky: sky, spaces: spaces, slots: SkyLightSlots(sky: sky),
-                                    freezer: freezer, sidebarMenu: { [weak self] in self?.sidebarMenu }, keepsActive: keepsActive)
-        if let enabled = options.devHooksOn { // DEV-HOOK
-            system.fixtureKeepsWindows = { enabled() ? DevHooks.fixtureKeepsWindows($0) : nil }
-        }
+        let system = RealHostSystem(calls: privateHost, sky: sky, spaces: spaces, freezer: freezer, sidebarMenu: { [weak self] in self?.sidebarMenu })
         system.embeddedApp = { [weak self] in self?.appCatalog?.embeddedURL($0) }
-        // (The Dock's exit of a leftover holding only placeholder tiles, under the screen's cover: DockTiles.swift `DockExit`.)
-        system.leftoverExit = DockExit(resolver)
-        system.screenHeld = { [weak self] on in self?.marginWindows?.screenHeld(on) }
+        system.screenHeld = { [weak self] in self?.marginWindows?.screenHeld($0) }
         let engine = HostEngine(system: system, marker: hostMarkerURL, observation: RealHostObservation())
-        engine.options.directTiles = system.directTilesAvailable
-        if engine.options.directTiles, let calls = singleSpaceCalls {
-            engine.groupOperations = FullScreenGroup.operations(calls, host: privateHost) { [weak self] shell in
-                self?.marginWindows?.controllers.first { $0.window.windowNumber == shell }?.panelScene
-            }
-            Diagnostics.note("host: single-Space placement selected\(engine.groupOperations?.dockTile != nil ? ", every full-screen document admitted by the Dock's add-tile" : ", the full-screen ask (no Dock add-tile on this build)")")
-        }
-        if engine.options.directTiles && ProcessInfo.processInfo.environment["MARGIN_OBSERVE_PRESENTATIONS"] == "1" {
-            engine.presentations = HostPresentations.Window()
-        }
-        Diagnostics.note("host: owned launches, direct full-screen tiles \(engine.options.directTiles ? "available" : "unavailable"), process placement for ordinary windows")
+        Diagnostics.note("host: every app an ordinary window on Margin's Desktop")
         engine.options.safariBundle = UserDefaults.standard.string(forKey: "MarginHostedSafari") ?? safariIdentifier
-        // Safari with no toolbar at all in its windows (SafariBare.swift): its toolbar configurations pinned hidden at each
-        // start of Safari, read from its own files (Full Disk Access), its windows' toolbars made again by Accessibility.
-        // Without either, as before (`defaults write com.unibox.margin MarginSafariBare -bool NO`: as before too).
-        // (Its saved toolbars put back only while the pin's marker is there, only to the person's own values; its ids
-        // the marker's, `final` once the pinned Safari is gone. SafariBare `repair`.)
+        // (Safari with no toolbar of its own: SafariBare.swift. Without Full Disk Access or Accessibility it keeps it.)
         engine.options.safariBareRepair = { _, after in SafariBare.repair(ids: nil, final: after) }
         engine.options.safariBareArguments = {
-            // (What a pinned Safari saved hidden before put back first, whatever the flag: a pin of an earlier run's.)
             let put = SafariBare.repairBeforeLaunch()
             let before = put.isEmpty ? "" : "; \(put.count) saved hidden by a pinned Safari before, put back as they were"
             guard UserDefaults.standard.object(forKey: "MarginSafariBare") as? Bool != false else { return (nil, "off: MarginSafariBare is NO" + before) }
@@ -79,20 +49,10 @@ extension Shell {
         }
         // Settings › Apps, "Hide apps from the Dock when Margin opens them" (on unless turned off in Margin's window:
         // its settings, kept in the library's set), asked at each start of an app.
-        engine.pageToolbarEnabled = { [weak self] in
-            let own = self?.hostedSettings?.drawnSettings ?? SettingsKeeper.appDefaults.read()
-            return own["pageToolbar"] as? Bool == true
-        }
         engine.hidesFromDock = { [weak self] in
             let own = self?.hostedSettings?.drawnSettings ?? SettingsKeeper.appDefaults.read()
             return own[HostEngine.hideFromDockKey] as? Bool != false
         }
-        // (`defaults write com.unibox.margin MarginTiles -bool NO`: no single-Space group, the screen suite's `--members`.)
-        if UserDefaults.standard.object(forKey: "MarginTiles") as? Bool == false {
-            engine.options.directTiles = false
-            Diagnostics.note("host: tiles off (MarginTiles is NO): direct full-screen tiles off")
-        }
-        // (No marker: a clean quit before. The leftover full-screen Spaces macOS kept are still swept.)
         // (The recovery's run kept while it runs: the browser made ready at launch and the link's messages to Safari wait
         // for it, HostEngine `recovery`, SafariDispatch `recovering`.)
         if hasMarker {
@@ -101,13 +61,94 @@ extension Shell {
                 engine?.recovery = nil
             }
             if !options.harness { SafariDispatch.recovering = { [weak engine] in engine?.recovery != nil } }
-        } else { Task { await engine.sweepAtLaunch() } }
+        }
         engine.onEvent = { event in Diagnostics.note("host: event \(event)") }
         host = engine
+        if let windows = marginWindows { join(engine, windows) }
         if let session = hosted { wire(engine, to: session); prepareBrowserOnce() } // (Margin's window was opened first)
-        // (Margin's window in full screen before the engine started: its leftovers looked at now, after the launch's sweep.)
-        for c in marginWindows?.controllers ?? [] where c.isFullScreen { exitLeftovers(c) }
         Diagnostics.note("host: on: apps are hosted in Margin's page area")
+    }
+
+    // The engine and Margin's windows, whichever is there first: opened by hand its window is, started in the background (a
+    // browser opened) the engine. Whose app is in front, and what the base stays over.
+    func join(_ engine: HostEngine, _ windows: MarginWindows) {
+        guard windows.options.onDesktop else { return }
+        let desktop = windows.desktop // (none in a harness: the Dock, the menu bar and the Desktops there are the person's)
+        desktop?.ours = { [weak engine] pid in pid == ProcessInfo.processInfo.processIdentifier || engine?.pids.contains(pid) == true }
+        windows.heldWindows = { [weak engine] in engine?.heldWindows ?? [] }
+        desktop?.home = { [weak windows] in windows?.front?.window.screen.map { ScreenGeometry.appKitRect($0.frame) } }
+        windows.secondWindows = { [weak engine] in engine?.seconds ?? [] }
+        windows.smallWindows = { [weak engine] in engine?.small ?? [] }
+        windows.standsWith = { [weak engine] n in engine?.standsWith(n) }
+        windows.isDragged = { [weak engine] in engine?.following == true }
+        windows.windowKeepsSize = { [weak engine] n in engine?.keepsSize(n) == true }
+        engine.letsThrough = { [weak windows] rects in for c in windows?.controllers ?? [] { c.letThrough(rects) } }
+        desktop?.changed = { [weak self, weak windows] in
+            for c in windows?.controllers ?? [] { c.settle() }
+            self?.updateHostedKeys()
+        }
+        engine.stays = { [weak engine, weak desktop, weak windows] in
+            guard let engine, let desktop else { return }
+            desktop.stage.update(engine.marked, base: windows?.front?.window.windowNumber)
+        }
+        engine.pageRadius = { [weak windows] in // (its lower corners; the upper ones are square under Margin's toolbar)
+            guard let r = windows?.front?.layout?.radii, r.count == 4 else { return 0 }
+            return CGFloat(min(r[2], r[3]))
+        }
+        engine.comesBack = { [weak self] bundle, late in await self?.hosted?.appComesBack(bundle, late: late) ?? false }
+        engine.itemIn = { [weak self] host in
+            guard let session = self?.hosted else { return nil }
+            let open = session.open, layout = session.layout
+            // (The one picked, before it's there: the one before has its own windows away by then.)
+            if let its = session.requested.values.first(where: { open[$0]?.host == host }) { return its }
+            for (window, item) in session.shown { if let its = (layout[window]?.items ?? [item]).first(where: { open[$0]?.host == host }) { return its } }
+            return nil
+        }
+        engine.itemOpen = { [weak self] item in self?.hosted.map { $0.open[item] != nil } ?? true }
+        engine.onTurn = { [weak self] id in if let w = self?.marginWindows?.front { self?.hosted?.pressedHost(id, in: w, fronted: true) } }
+        engine.askedFor = { [weak self] in Set(self?.hosted?.requested.values.map { $0 } ?? []) }
+        engine.expects = { [weak windows] in windows?.front?.expect($0); windows?.leaving?.expect($0) } // (the one still in view too: its hole is the one the new app comes under)
+        engine.coming = { [weak windows] c in for w in windows?.controllers ?? [] where c == .no || w === windows?.front { w.coming(c) } } // (over: told whichever it began in, another one in use by now)
+        engine.opened = { [weak windows] in windows?.front?.appOpened() }
+        engine.restack = { [weak windows] in for c in windows?.controllers ?? [] { c.settle() } }
+        engine.clear = { [weak desktop] in desktop?.clear ?? true }
+        engine.moving = { [weak windows] n, frame in for c in windows?.controllers ?? [] { c.windowGoes(n, to: frame) } }
+        engine.moved = { [weak windows] n in for c in windows?.controllers ?? [] { c.windowWent(n) } }
+        engine.boundsChanged = { [weak windows] n in for c in windows?.controllers ?? [] { c.windowMoved(n) } }
+        engine.readsButtons = { [weak windows] n in for c in windows?.controllers ?? [] { c.refreshWindowControls(anew: n) } }
+        engine.buttonsRead = { [weak windows] n, pid, listed, size in for c in windows?.controllers ?? [] { c.knowButtons(n, pid: pid, listed, size: size) } }
+        engine.hasWindow = { [weak desktop] in desktop?.stage.again($0) }
+        engine.ownDesktop = { [weak windows] in windows?.own?.id ?? 0 }
+        windows.own?.came = { [weak engine] in engine?.stayHere() }
+        windows.own?.lost = { [weak engine] in engine?.letGoOfDesktop() }
+        // (With what the last run left, whichever read it: this one's own recovery may be through with its record by now.)
+        let left = windows.own?.held() ?? []
+        windows.own?.held = { [weak engine] in left.union(engine?.itsApps ?? []) }
+        engine.stayHere() // (there before the engine)
+        engine.homeDesktop = { [weak windows] in windows?.own?.homeNow ?? 0 }
+        desktop?.stays = { [weak engine] in engine?.onSpace(here: $0) }
+        desktop?.floats = { [weak windows] shown, small in for c in windows?.controllers ?? [] { c.floats(shown: shown, small: small) } }
+        engine.smallChanged = { [weak desktop] in desktop?.smallChanged() }
+        engine.toolbarsMade = { [weak windows] in windows?.quickBars.readsAgain() }
+        desktop?.small = { [weak engine] in engine.map { $0.quickComes || !$0.quickWindows.isEmpty } ?? false }
+        desktop?.barChanged = { [weak windows] in for c in windows?.controllers ?? [] { c.coverBar(slowly: true) } }
+        desktop?.tracking = { [weak windows] in (windows?.menusTracking ?? 0) > 0 }
+        desktop?.takeFront = { [weak windows] in
+            if windows?.controllers.first.map({ windows?.takeFront($0.panel.windowNumber) == true }) != true { NSApp.activate() }
+        }
+        desktop?.keysBack = { [weak windows] in windows?.front?.returnKeys() }
+        desktop?.raiseShown = { [weak engine] in engine?.raiseShown() }
+        desktop?.comeBack = { [weak engine] in engine?.comeBack() }
+        windows.hideHeld = { [weak engine] in await engine?.hideAll() }
+        windows.showHeld = { [weak engine] in await engine?.showAll() }
+        engine.goesToo = { [weak windows] in windows?.hide() }
+        engine.unhides = { NSApp.unhideWithoutActivation() }
+        desktop?.heldFront = { [weak engine] in
+            guard let engine else { return false }
+            return (engine.hidden ? engine.goAway : engine.pids).contains { engine.isFront($0) }
+        }
+        desktop?.marginFront = { [weak engine] in engine?.isFront(ProcessInfo.processInfo.processIdentifier) == true }
+        desktop?.turnOn = { [weak engine] in engine?.turnOn(from: $0) }
     }
 
     // Quitting: every hosted app out of full screen and quit, then the rest of the stop. Never longer than
@@ -128,7 +169,6 @@ extension Shell {
         let plan = quitPlanNow()
         Task {
             await host.quitAll(keeping: plan.keeping, alsoQuitting: plan.alsoQuitting)
-            await host.retireGroupWindow()
             finish()
         }
         // (Not a Timer: quitting, AppKit runs the run loop in its modal panel mode, where one never fires.)

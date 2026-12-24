@@ -11,8 +11,9 @@ use serde_json::{Value, json};
 use super::exec::{Either, first_of};
 use super::hosting::HostTarget;
 use super::target::Target;
-use super::{Command, Core, Field, SAFARI_BUNDLE, object};
+use super::{Command, Core, Field, object};
 use crate::hosted_browser::Role;
+use crate::page::Pace;
 
 /// A picture a card takes (the Swift's rule: a JPEG or PNG data address, no cap on its size: Tirth, 2026-11-23).
 pub fn picture(data: Option<&str>) -> Option<&str> {
@@ -53,7 +54,7 @@ impl Core {
             _ => {
                 let title = value.get("title").and_then(Value::as_str).filter(|t| !t.is_empty());
                 let name = title.or_else(|| value.get("url").and_then(Value::as_str)).unwrap_or("the page");
-                (name.to_string(), SAFARI_BUNDLE.to_string())
+                (name.to_string(), self.web_icon_of(item).to_string())
             }
         };
         Some((name.chars().take(120).collect(), app))
@@ -126,17 +127,78 @@ impl Core {
         }
         self.set_requested(window, Some(&item));
         self.ports.changed();
+        // (Its app or page there already, and an engine that puts one window in another's place in one step: what this
+        // window draws stays from now on until that's in its place, as at a switch (page/mod.rs `SWITCH_GRACE`). Said at
+        // once, not at the show's turn: the window left stays in view as long, MarginWindows `uses`.)
+        let quick = self.options.borrow().ready_ahead && self.pick_facts(window, &item, false).all_hosted;
+        if quick && let Some((name, app)) = self.card_name(&item) {
+            self.showing(w, Some(&name), Some(&app), Pace::Quick);
+            self.ports.window_set_hosting(w, true);
+        }
         let target = self.target_of(&item);
         let Some(c) = self.rc() else { return };
         self.exec.enqueue(async move {
-            if c.requested_in(window).as_deref() != Some(item.as_str()) || c.hosting() == Some(window) {
-                return;
+            if c.requested_in(window).as_deref() == Some(item.as_str()) && c.hosting() != Some(window) {
+                c.show(&item, None, target, Some(window)).await;
+                if c.requested_in(window).as_deref() == Some(item.as_str()) {
+                    c.set_requested(window, None);
+                }
             }
-            c.show(&item, None, target, Some(window)).await;
-            if c.requested_in(window).as_deref() == Some(item.as_str()) {
-                c.set_requested(window, None);
+            // (Nothing came of it: its card again.)
+            if quick && !c.superseded(window, &item) && c.ports.window(Some(window)).is_some() {
+                if c.hosting() != Some(window) {
+                    c.ports.window_set_hosting(window, false);
+                }
+                c.showing(window, None, None, Pace::Usual);
             }
         });
+    }
+
+    /// An engine that puts one window in another's place in one step (`ready_ahead`): Margin's window `other` left for the
+    /// one about to host. Nothing parked, no picture asked. Its item is its card's from here on (taken back when it's in use
+    /// again: `focused`); its page stays as it is, its app in view, until the show is over (`arrived`).
+    pub(crate) fn leaves(&self, other: i64) {
+        if let Some(item) = self.shown_in(other) {
+            self.edit(Field::Shown, |s| s.shown.remove(&other));
+            self.set_elsewhere_item(other, Some(&item));
+        }
+        if let Some(before) = self.left.replace(Some(other)).filter(|b| *b != other) {
+            self.card_left(before);
+        }
+    }
+
+    /// A show in `w` over (`ready_ahead`): its own card gone, and the window left for it has its card. Not shown after
+    /// all: nothing is, as where the one before is parked first.
+    pub(crate) async fn arrived(&self, w: i64, item: &str) {
+        if !self.options.borrow().ready_ahead || self.superseded(w, item) {
+            return; // (the newer pick's show sees to it)
+        }
+        let none = self.shown_in(w).is_none() || self.margin_page(w).is_some();
+        if self.hosting() == Some(w) && self.elsewhere_in(w).is_some() {
+            // (The words first: a split's show has none of its own to take off, and its card gone with them still said
+            // would be its loader.)
+            self.showing(w, None, None, Pace::Usual);
+            if !none {
+                self.clear_elsewhere(w);
+            }
+        }
+        let Some(other) = self.left.take() else { return };
+        if none && self.hosting() == Some(w) {
+            self.engine("parkShown", json!({ "why": "not shown in the Margin window in use" })).await;
+        }
+        self.card_left(other);
+    }
+
+    fn card_left(&self, other: i64) {
+        // (In use again meanwhile: its own show is next.)
+        if self.hosting() == Some(other) || self.requested_in(other).is_some() {
+            return;
+        }
+        let Some(was) = self.ports.window(Some(other)) else { return };
+        let card = self.elsewhere_in(other).and_then(|i| self.card_name(&i));
+        let (name, app) = card.map_or((None, None), |(n, a)| (Some(n), Some(a)));
+        self.ports.leave_window(was, name.as_deref(), app.as_deref());
+        self.note(format!("Margin's window {other}: left, its item shown there again once it's in front"));
     }
 
     /// A Margin window closing while it hosts (its close button): what it shows parked first, while its Space is still

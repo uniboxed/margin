@@ -76,35 +76,6 @@ func marginWindowTests() {
         PageLayout(left: l, top: t, right: r, bottom: b, radius: radius, radii: [radius, radius, radius, radius], width: w, height: h, mode: "windowed")
     }
 
-    // ---- macOS's menu bar (2026-11-19): made active by it, the keys back to the app shown once it's up again ----
-    do {
-        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
-        func by(_ full: Bool = true, _ shown: Bool = true, _ field: Bool = false, x: CGFloat = 400, y: CGFloat = 980) -> Bool {
-            MarginWindowController.madeActiveByBar(fullScreen: full, appShown: shown, fieldWantsKeys: field, pointer: CGPoint(x: x, y: y), screen: screen)
-        }
-        check("menu bar: made active with the pointer at the top and an app shown: the bar did it", by())
-        check("menu bar: the pointer lower down (⌘-Tab, the Dock, a click in Margin's UI): not the bar", !by(y: 900) && !by(y: 941))
-        check("menu bar: the pointer at the top of another display: not this one's bar", !by(x: 1600) && !by(x: -10))
-        check("menu bar: nothing shown, out of full screen, or a field of Margin's wanting the keys: not watched",
-              !by(true, false) && !by(false) && !by(true, true, true))
-        func down(y: CGFloat = 500, buttons: Int = 0, menus: Int = 0, panels: Bool = false) -> Bool {
-            MarginWindowController.barDown(pointer: CGPoint(x: 400, y: y), screen: screen, buttons: buttons, menus: menus, panels: panels)
-        }
-        check("menu bar: up once the pointer's lower, no button held, no menu and no panel open", !down())
-        check("menu bar: still down with the pointer at the top, a button held, a menu open, or a panel open (Wi-Fi, Notification Center, a status item's menu)",
-              down(y: 960) && down(buttons: 1) && down(menus: 1) && down(panels: true))
-        func takes(full: Bool = true, shown: Bool = true, dock: Bool = true, field: Bool = false, front: Bool = false, down: Bool = false, x: CGFloat = 400, y: CGFloat = 0) -> Bool {
-            MarginWindowController.takesBarAtEdge(fullScreen: full, appShown: shown, barElsewhere: dock, fieldWantsKeys: field, marginFront: front, buttonsDown: down,
-                                                  pointer: CGPoint(x: x, y: y), screen: screen)
-        }
-        check("menu bar another app's: the pointer at the top edge (top left, within 2 pt) takes the bar for Margin", takes() && takes(y: 2))
-        check("menu bar over an app with a Dock icon: not lower, not on another display", !takes(y: 3) && !takes(y: 500) && !takes(x: 1600) && !takes(x: -10))
-        check("menu bar at the edge: the bar Margin's already, nothing shown, out of full screen, a field of Margin's wanting the keys, Margin in front already, a button held: nothing",
-              !takes(dock: false) && !takes(shown: false) && !takes(full: false) && !takes(field: true) && !takes(front: true) && !takes(down: true))
-        check("menu bar: the keys go back once it's been up 0.4 s; the watch gives up after 2 minutes",
-              MarginWindowController.barUpFor == 0.4 && MarginWindowController.barWatchMost == 120 && MarginWindowController.barBand == 40)
-    }
-
     // ---- the trackpad's phases told to the page (the space swipe as Arc's, 2026-11-20) ----
     do {
         func name(_ p: NSEvent.Phase, _ m: NSEvent.Phase = []) -> String? { MarginWindowController.wheelPhaseName(phase: p, momentum: m) }
@@ -126,49 +97,6 @@ func marginWindowTests() {
         check("back to its Space: never while a field or menu of Margin's wants the keys, another window of Margin's has them (the quit prompt, a file picker), a sheet's up, or the menu bar's watch runs",
               !back(field: true) && !back(other: true) && !back(modal: true) && !back(bar: true))
         check("back to its Space: looked at 0.15 s and 0.5 s after the change", MarginWindowController.backLooks == [0.15, 0.5])
-    }
-
-    do {
-        let screen = CGRect(x: 265, y: 1440, width: 1920, height: 1080)
-        let slipped = MarginWindowController.panelSlipped
-        check("a full-screen child carried along with a vertical tile change is realigned on its own screen",
-              slipped(screen.offsetBy(dx: 0, dy: -32), screen) && slipped(screen.offsetBy(dx: 0, dy: 32), screen) &&
-              !slipped(screen, screen) && !slipped(screen.offsetBy(dx: 0, dy: 1080), screen) &&
-              !slipped(screen.insetBy(dx: 4, dy: 4), screen))
-    }
-
-    // Separate top and size changes reproduce the carry a combined setFrame can miss.
-    do {
-        let rect = CGRect(x: -20000, y: -20000, width: 1710, height: 1073)
-        let base = MarginWindow(frame: rect, harness: true)
-        let panel = MarginPanel(frame: rect, harness: true)
-        let fixed = panel.frame
-        let backing = MarginBackdrop(frame: fixed)
-        let windows: [NSWindow] = [base, panel, backing]
-        if NSScreen.screens.allSatisfy({ screen in windows.allSatisfy { !screen.frame.intersects($0.frame.insetBy(dx: -1100, dy: -1100)) } }) {
-            base.orderBack(nil)
-            base.addChildWindow(panel, ordered: .above)
-            base.addChildWindow(backing, ordered: .below)
-            let anchor = LiveSplitAnchor(base: base, panel: panel, backing: backing, frame: fixed)
-            func positions() -> [CGRect?] {
-                CATransaction.flush()
-                return [panel, backing].map { MarginWindowController.serverBounds($0.windowNumber) }
-            }
-            let start = positions()
-            var stayed = anchor != nil && panel.parent == nil && backing.parent == nil && start.allSatisfy { $0 != nil }
-            for jump: CGFloat in [579, 0, 413, 0] {
-                base.setFrameTopLeftPoint(CGPoint(x: fixed.minX, y: fixed.maxY - jump))
-                stayed = stayed && base.frame.maxY == fixed.maxY - jump && positions() == start && panel.frame == fixed && backing.frame == fixed
-                base.setFrame(CGRect(x: fixed.minX, y: fixed.minY, width: 640, height: fixed.height - jump), display: false)
-                stayed = stayed && positions() == start && panel.frame == fixed && backing.frame == fixed
-            }
-            check("split: actual panel and backdrop stay fixed across separate row moves and resizes, including server bounds", stayed)
-            anchor?.restore()
-            check("split: ending the gesture restores both child links at their original positions",
-                  panel.parent === base && backing.parent === base && positions() == start)
-            for child in base.childWindows ?? [] { base.removeChildWindow(child) }
-            for w in windows { w.orderOut(nil) }
-        }
     }
 
     // ---- Margin's UI in a non-activating panel (2026-11-17): key only when allowed, never main; the editing keys ----
@@ -221,28 +149,7 @@ func marginWindowTests() {
     // The window moved: the same layout, the area moves with it.
     let moved = MarginWindowGeometry.content(of: CGRect(x: 300, y: 17, width: 1200, height: 800), mainHeight: main)
     check("hosted: the window moved: the area follows it", MarginWindowGeometry.pageRect(layout: sidebar, content: moved) == CGRect(x: 560, y: 308, width: 932, height: 784))
-    // A notched display whose safe inset drifted a point from the window (the real Mac, 2026-12-17 18:05: the area
-    // under the inset 1074, the window 1073, hosting's pinned area 1073): the window's own height, so the panel, its
-    // web view and the page's measure agree with the content.
     let notch = { (h: CGFloat) in CGRect(x: 0, y: 1107 - h, width: 1710, height: h) } // (top left: its bottom at 1107)
-    check("hosted: a notched display's inset a point off the window: the window's own height, whatever was pinned",
-          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1073), pinned: notch(1073)) == 1073 &&
-          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1073), pinned: nil) == 1073 &&
-          MarginWindowGeometry.interfaceHeight(area: notch(1073), own: notch(1074), pinned: notch(1073)) == 1074)
-    check("hosted: the window not a point off it (a transition, a split half): the pinned area a point off, else the area",
-          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: notch(1073)) == 1073 &&
-          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: nil) == 1074 &&
-          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: CGRect(x: 0, y: 34, width: 855, height: 1073), pinned: nil) == 1074 &&
-          MarginWindowGeometry.interfaceHeight(area: notch(1074), own: notch(1107), pinned: notch(1040)) == 1074)
-    check("hosted: the 14\" display's 33.5 inset: the interface at whole points, its top at 34 as the windows' tiles",
-          MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: notch(1073.5), pinned: notch(1073.5)) == 1073 &&
-          MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: CGRect(x: 0, y: 74, width: 301, height: 1025), pinned: notch(1073.5)) == 1073 &&
-          MarginWindowGeometry.interfaceHeight(area: notch(1073.5), own: notch(1107), pinned: nil) == 1073)
-    check("lent to the screen's cover: its page at the same place on the screen, its size kept",
-          MarginWindowGeometry.lentFrame(panel: CGRect(x: 0, y: 0, width: 1710, height: 1073), in: CGRect(x: 0, y: 0, width: 1710, height: 1107))
-            == CGRect(x: 0, y: 0, width: 1710, height: 1073) &&
-          MarginWindowGeometry.lentFrame(panel: CGRect(x: -1920, y: 100, width: 1920, height: 1055), in: CGRect(x: -1920, y: 100, width: 1920, height: 1080))
-            == CGRect(x: 0, y: 0, width: 1920, height: 1055))
     let measured1074 = layout(300, 40, 8, 8, w: 1710, h: 1074)
     check("hosted: a page measured at 1074 has no area in 1073 of content (why the panel must follow the window)",
           MarginWindowGeometry.pageRect(layout: measured1074, content: notch(1073)) == nil &&
@@ -584,49 +491,4 @@ func marginWindowTests() {
         check("front: the raised level is one above normal and below floating (a hosted app's panels, menus and tooltips still come above Margin's window)",
               FrontMechanism.raised.rawValue == NSWindow.Level.normal.rawValue + 1 && FrontMechanism.raised.rawValue < NSWindow.Level.floating.rawValue)
     }
-}
-
-// The covered route on the Mac (decisions/2026-12-19-pane-toolbar-covered.md): Safari's toolbar over a split's
-// window-mode pane (52 pt) lies under Margin's window above the page area; what the room above it (the page area's top
-// inset) doesn't hold is a strip at the page area's top, the page area and its panes below it. The real core page.
-@MainActor
-func pageStripTests() {
-    let model = PageCore(pointerEvery: 0.05)
-    model.configure(grace: nil, switchGrace: nil, startupLabel: "", order: false, raised: 1000, normal: 0)
-    model.setFullScreen(true)
-    let content = FakeHostWorld.display
-    let geometry = #"{"insets":{"left":260,"top":40,"right":8,"bottom":8},"radius":6,"radii":[6,6,6,6],"container":{"width":1512,"height":949},"mode":"fullscreen","pageHosted":true,"split":"sp","panes":[{"id":"a","rect":[260,40,618,901]},{"id":"b","rect":[886,40,618,901]}]}"#
-    _ = Array(geometry.utf8).withUnsafeBufferPointer { model.setLayout($0) }
-    _ = model.setHosting(true)
-    let wholeBefore = model.update(content: content, display: content)?.rect
-    let before = model.hostedPlacement(content: content, display: content)?.page
-    let panesBefore = model.panes(content: content)?.panes.map(\.rect) ?? []
-    check("page strip: none until a band is said", model.strip == 0 && !model.setBand(nil))
-    check("page strip: Safari's toolbar (52) under a room of 40: a strip of 12", model.setBand(52) && model.strip == 12 && !model.setBand(52))
-    let wholeAfter = model.update(content: content, display: content)?.rect
-    let after = model.hostedPlacement(content: content, display: content)?.page
-    let panesAfter = model.panes(content: content)?.panes.map(\.rect) ?? []
-    check("page strip: the hosted window's place and each pane 12 pt lower and shorter, the page area itself whole",
-          wholeBefore != nil && wholeAfter == wholeBefore && before != nil && after.map { $0.minY == before!.minY + 12 && $0.height == before!.height - 12 && $0.minX == before!.minX } == true
-          && panesBefore.count == 2 && zip(panesBefore, panesAfter).allSatisfy { $1.minY == $0.minY + 12 && $1.height == $0.height - 12 && $1.minX == $0.minX },
-          "\(String(describing: wholeAfter)) \(String(describing: before)) \(String(describing: after)) \(panesBefore) \(panesAfter)")
-    // (The toolbar turned off: its room above the page area gone, the page's top inset 8: the strip the band past it.)
-    let off = #"{"insets":{"left":260,"top":8,"right":8,"bottom":8},"radius":6,"radii":[6,6,6,6],"container":{"width":1512,"height":949},"mode":"fullscreen","pageHosted":true,"split":"sp","panes":[{"id":"a","rect":[260,8,618,933]},{"id":"b","rect":[886,8,618,933]}]}"#
-    _ = Array(off.utf8).withUnsafeBufferPointer { model.setLayout($0) }
-    let offStrip = model.strip
-    _ = Array(geometry.utf8).withUnsafeBufferPointer { model.setLayout($0) }
-    check("page strip: it follows the page's own top: the toolbar's room gone (8), a strip of 44; back (40), 12 again", offStrip == 44 && model.strip == 12, "\(offStrip) \(model.strip)")
-    check("page strip: a band the room holds draws none; none said: none", model.setBand(30) && model.strip == 0 && !model.setBand(nil) && model.strip == 0)
-    // The engine's layout of the moment the strip moves: its top row as the page now lays it out.
-    let t = HostTarget.safariWindow("1")
-    let mainRect = CGRect(x: 280, y: 74, width: 700, height: 1000), top = CGRect(x: 990, y: 74, width: 700, height: 500)
-    let below = CGRect(x: 990, y: 582, width: 700, height: 492), card = CGRect(x: 400, y: 200, width: 900, height: 700)
-    let extras = [HostExtra(target: t, role: .pane, rect: top), HostExtra(target: t, role: .pane, rect: below), HostExtra(target: t, role: .card, rect: card)]
-    let moved = HostLayout.belowStrip(12, mainRect: mainRect, extras: extras)
-    check("page strip: the layout's top row 12 lower and shorter (main's and the top pane's), a stacked pane below it and a card as they were",
-          moved.mainRect == CGRect(x: 280, y: 86, width: 700, height: 988) && moved.extras.map(\.rect) == [CGRect(x: 990, y: 86, width: 700, height: 488), below, card],
-          "\(String(describing: moved.mainRect)) \(moved.extras.map(\.rect))")
-    let back = HostLayout.belowStrip(-12, mainRect: moved.mainRect, extras: moved.extras)
-    check("page strip: the strip gone, the top row back up; none moved: all as they were",
-          back.mainRect == mainRect && back.extras == extras && HostLayout.belowStrip(0, mainRect: mainRect, extras: extras).extras == extras)
 }

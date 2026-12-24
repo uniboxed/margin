@@ -7,8 +7,6 @@
 //   Margin's extension (margin-connector --install writes it: app/engines/chromium/src/lib.rs `host_files`).
 // - Margin added and on (`extension`): a profile in its `Local State` whose Preferences or Secure Preferences has
 //   Margin's extension id with no reason to be off. Any profile on: on.
-// - Its toolbar in full screen (`toolbar`): View › Always Show Toolbar in Full Screen (`browser.show_fullscreen_toolbar`,
-//   on unless turned off) in the profiles Margin is on in: shown over the page when any of them has it on.
 // - Open outside Margin, linked: the shell's (a running browser Margin didn't start; a copy's link up).
 
 import Foundation
@@ -38,13 +36,12 @@ nonisolated enum ChromiumSetup {
         var hostFile: String // ok, missing, other
         var extensionState: String // on, off, missing, unknown
         var profilesOn: Int
-        var toolbar: String // hidden, shown, unknown
     }
 
     static func read(_ b: ChromiumBrowser, root: URL, connector: URL?) -> Files {
         let data = root.appendingPathComponent(b.folder)
-        let (state, on, toolbar) = extensionState(data: data)
-        return Files(hostFile: hostFile(data: data, connector: connector), extensionState: state, profilesOn: on, toolbar: toolbar)
+        let (state, on) = extensionState(data: data)
+        return Files(hostFile: hostFile(data: data, connector: connector), extensionState: state, profilesOn: on)
     }
 
     // Its host file: ok (names a connector that exists, this build's when it has one, and allows Margin's extension),
@@ -59,13 +56,12 @@ nonisolated enum ChromiumSetup {
         return "ok"
     }
 
-    // Margin's extension in the browser's profiles: on in how many, and their toolbar setting.
-    static func extensionState(data: URL) -> (state: String, profilesOn: Int, toolbar: String) {
-        guard FileManager.default.fileExists(atPath: data.path) else { return ("missing", 0, "unknown") }
+    // Margin's extension in the browser's profiles: on in how many.
+    static func extensionState(data: URL) -> (state: String, profilesOn: Int) {
+        guard FileManager.default.fileExists(atPath: data.path) else { return ("missing", 0) }
         guard let local = json(data.appendingPathComponent("Local State")),
-              let cache = (local["profile"] as? [String: Any])?["info_cache"] as? [String: Any] else { return ("unknown", 0, "unknown") }
+              let cache = (local["profile"] as? [String: Any])?["info_cache"] as? [String: Any] else { return ("unknown", 0) }
         var on = 0, added = 0
-        var shown = false, read = false
         for folder in cache.keys.sorted() where !folder.isEmpty && !folder.contains("/") && folder != ".." {
             let dir = data.appendingPathComponent(folder)
             let prefs = json(dir.appendingPathComponent("Preferences"))
@@ -73,16 +69,9 @@ nonisolated enum ChromiumSetup {
             let entry = [secure, prefs].compactMap { settings(of: $0) }.first
             guard let entry else { continue }
             added += 1
-            guard enabled(entry) else { continue }
-            on += 1
-            if let prefs {
-                read = true
-                let always = ((prefs["browser"] as? [String: Any])?["show_fullscreen_toolbar"] as? Bool) ?? true
-                if always { shown = true }
-            }
+            if enabled(entry) { on += 1 }
         }
-        let state = on > 0 ? "on" : added > 0 ? "off" : "missing"
-        return (state, on, on == 0 || !read ? "unknown" : shown ? "shown" : "hidden")
+        return (on > 0 ? "on" : added > 0 ? "off" : "missing", on)
     }
 
     // Margin's entry in a preferences file's `extensions.settings`.
@@ -117,7 +106,6 @@ nonisolated enum ChromiumSetup {
             out["hostFile"] = files.hostFile
             out["extension"] = files.extensionState
             out["profiles"] = files.profilesOn
-            out["toolbar"] = files.toolbar
         }
         return out
     }

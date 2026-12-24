@@ -117,12 +117,13 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     local: true,
     expires: 'later',
   },
-  // Margin.app's question (margin-core session/restart.rs, Tirth 2026-11-26): a Safari the person opened has its own
-  // menu bar in Margin's Space; restarted by Margin it's Margin's Safari (no Dock icon, the windows it restores closed,
-  // quit with Margin), so its own windows close, said plainly. Unanswered (its time out, closed, another notice in its
-  // place): Not now (`expires`). The show waits behind its loader meanwhile.
+  // Margin.app's question (margin-core session/restart.rs, Tirth 2026-11-26): web pages are shown in a Safari Margin
+  // starts itself (no Dock icon, the windows it restores closed, quit with Margin), and there's only ever one Safari: the
+  // one the person opened has to go first, so its own windows close, said plainly. Unanswered (its time out, closed,
+  // another notice in its place): Not now (`expires`): that Safari's left alone, and the page card says it's open outside
+  // Margin. The show waits behind its loader meanwhile.
   'safari-restart': {
-    text: 'Safari was opened outside Margin, so Safari’s own menu bar shows here. Restart it to use Margin’s? Safari’s own windows close: what’s open only there, typed text and downloads are lost. Your tabs in Margin stay.',
+    text: 'Safari is already open outside Margin. To show web pages here, Margin has to restart it. Safari’s own windows close: what’s open only there, typed text and downloads are lost. Your tabs in Margin stay.',
     actions: [{ id: 'restart', label: 'Restart Safari', primary: true }, { id: 'later', label: 'Not now' }],
     ms: 30000,
     tab: false,

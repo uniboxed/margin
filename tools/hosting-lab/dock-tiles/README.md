@@ -13,5 +13,5 @@ display's Space, so run them on an idle Mac.
 
 `add-tile-second.swift` and `backing-order.swift` call AppKit's own senders by their unslid 26C62 addresses
 (`_NSFullScreenDockConnectionSendCanAddTileForParentSpace` 0x18a75bc14, `…SendAddTileForParentSpace` 0x18a75bd10). They
-are for this build only. `add-tile-host.swift` builds the same requests itself, as Margin does (`DockTiles.swift`),
-and runs on any build where the methods' signatures match.
+are for this build only. `add-tile-host.swift` builds the same requests itself, as Margin did until 2026-12-23 (`DockTiles.swift`,
+removed), and runs on any build where the methods' signatures match.

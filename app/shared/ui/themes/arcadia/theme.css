@@ -535,6 +535,9 @@ m-page-toolbar[m-developer] :is([data-tool="inspector"], [data-tool="console"], 
 /* A space's background: the sidebar on it, clear: docked, the window's background under it; out over the page, the
    same background Margin draws in the panel (m-ground="float": its colours, picture and grain, lined up with the
    window's): --ground, clear. */
+/* While one slides in or out the ground is see-through, and the page card's spread is under the docked sidebar already: painted here again, the
+   sidebar's ground lagged behind the frame's (42 levels half way, 2026-12-23). */
+.arcadia[m-space-blend-appearance]:not([data-sidebar="hidden"]):not([data-sidebar="peek"]) .margin-sidebar { background: transparent; }
 /* Out over the page while a space slides in to or from one with a background: Margin's copy of the background lies over
    the panel's own fill (under its content), so the ground that changes with the slide is painted over that copy. */
 .arcadia:is([data-sidebar="hidden"], [data-sidebar="peek"]):is(:not([m-background])[m-space-blend-background], [m-background][m-space-blend-appearance]:not([m-space-blend-background])) .margin-sidebar::after {

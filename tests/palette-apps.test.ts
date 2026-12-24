@@ -1,4 +1,4 @@
-// Installed apps in the palette (Margin.app with `MarginHosted` on: docs/MARGIN-APP.md, phase 4): what the app
+// Installed apps in the palette (Margin.app's: docs/MARGIN-APP.md, phase 4): what the app
 // sends checked (shared/apps.ts), their rows ranked among Margin's own (shared/search.ts), drawn (ui/view-model.ts),
 // what picking one asks for (ui/actions.ts: `app.open`, the app's), and the app host taking the list and passing
 // the ask on. The app's catalog is tested in Swift against fake bundles (app/platforms/macos/shell/tests/apps-tests.swift).

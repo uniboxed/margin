@@ -189,7 +189,9 @@ final class PageCore {
         return String(decoding: UnsafeBufferPointer(start: p, count: len), as: UTF8.self)
     }
 
-    func hello(windowId: Int, pageMinimum: CGFloat?, singleSpace: Bool, texts: [String?]) -> String {
+    // (`takesIn`: an app the person has open is taken in where Margin's window is, its card's words Open in Margin; else it's
+    // shown on its own Desktop.)
+    func hello(windowId: Int, singleSpace: Bool, takesIn: Bool = false, texts: [String?]) -> String {
         var all: [UInt8] = [0]
         var spans: [(Int, Int)?] = []
         for t in texts {
@@ -202,11 +204,11 @@ final class PageCore {
                 guard i < spans.count, let (at, n) = spans[i], let p = base.baseAddress else { return MarginBytes(ptr: nil, len: 0) }
                 return MarginBytes(ptr: p + at, len: n)
             }
-            var f = MarginHelloFacts(window_id: Int64(windowId), page_minimum: pageMinimum.map(Double.init) ?? .nan,
+            var f = MarginHelloFacts(window_id: Int64(windowId), page_minimum: .nan,
                                      browser: b(0), mode: b(1), state: b(2), windows: b(3), themes: b(4), apps: b(5), margin_page: b(6),
                                      pane_min: b(7), app_min: b(8), pane_loading: b(9), picture: b(10),
                                      hosted_frame: b(11), hosted_frames: b(12), theme: b(13), pane_unopened: b(14),
-                                     outside_activates: !singleSpace && HostDestination.hostsAppsHere,
+                                     outside_activates: !singleSpace && !takesIn && HostDestination.hostsAppsHere,
                                      pane_tiles: singleSpace)
             var len = 0
             guard let p = margin_page_hello(page, &f, &len) else { return "null" }
@@ -288,8 +290,6 @@ final class PageCore {
         let bits = margin_page_set_hosting(page, on)
         return bits & 1 == 0 ? nil : bits & 2 != 0
     }
-    // The hosted window in a tile of Margin's Space (it can be placed past the window's edge), the engine's word.
-    func setHostedTile(_ on: Bool) { margin_page_set_hosted_tile(page, on) }
     // Whether the page area may pass the window's edge, when it changed since the page was told: nil, no change.
     func slidesChange() -> Bool? {
         switch margin_page_slides_change(page) { case 1: return false; case 2: return true; default: return nil }
@@ -311,9 +311,6 @@ final class PageCore {
     }
     func setStuck(_ why: String?) -> Bool { withText(why) { margin_page_set_stuck(page, $0, $1, $2) } }
     func setCopySlow(_ on: Bool) -> Bool { margin_page_set_copy_slow(page, on) }
-    // The covered route's band (nil: none): true when its strip changed.
-    func setBand(_ band: CGFloat?) -> Bool { margin_page_set_band(page, Double(band ?? 0), band != nil) }
-    var strip: CGFloat { CGFloat(margin_page_strip(page)) }
     var copySlow: Bool { margin_page_copy_slow(page) }
     // A field of Margin's wants the keys (its page's `focus`, kept as it's read), and whether a press on Margin's UI
     // leaves the keyboard where it is now (an app shown, no field of Margin's: core/page/press.rs).
@@ -474,16 +471,6 @@ final class PageCore {
             withUnsafeMutablePointer(to: &clock) { margin_page_keep_front(page, Int64(level), $0, Self.tick, &out) }
         }
         return out
-    }
-    func frontReads(_ hosted: Int) -> Bool { margin_page_front_reads(page, Int64(hosted)) }
-    func frontRead(hosted: Int, layer: Int, above: Bool, level: Int, now: () -> Double) -> [MarginFrontOp] {
-        var out = MarginFrontOps()
-        withoutActuallyEscaping(now) { now in
-            var clock = Clock(now: now)
-            withUnsafeMutablePointer(to: &clock) { margin_page_front_read(page, Int64(hosted), Int64(layer), above, Int64(level), $0, Self.tick, &out) }
-        }
-        let all = [out.ops.0, out.ops.1, out.ops.2, out.ops.3, out.ops.4, out.ops.5, out.ops.6, out.ops.7]
-        return Array(all.prefix(Int(out.len)))
     }
 
     // ---- its pointer ----

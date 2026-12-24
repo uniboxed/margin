@@ -24,6 +24,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     static func main() {
         // (Started by Margin to take leftover full-screen Spaces over: that alone, then it exits. SpaceSweep.swift.)
         SpaceSweep.runIfAsked()
+        // (Started by Margin to give the Dock back should it end without its quit: that alone too. DesktopLook.swift.)
+        DockKeeper.runs()
         StartTrace.mark("Margin's own code runs")
         // LaunchServices can inherit the environment of the tool that opened
         // Margin. In an Electron GUI this flag runs the command-line runtime
@@ -100,6 +102,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         StartTrace.mark("AppKit's launch: did finish")
         shell.linkFront.start() // (where the person is as a link from another app comes)
+        findOthers()
         bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
         registration.heal("launch", force: false)
         // How it started goes in the log, and is kept: only a start in the background may end in a quit by itself
@@ -148,23 +151,30 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Another Margin.app of this bundle still running (one an update left, or
     // opened twice): told to quit (a SIGTERM, as safari.sh sends: no Apple
-    // Event, so nothing to allow), waited for up to 2 s, and only then this
-    // one's shell starts, so only one answers the copies and draws.
+    // Event, so nothing to allow), waited for up to 2 s, or for as long as its
+    // quit is under way (QuitBeat.swift; `othersMost` in all), and only then this
+    // one's shell starts, so only one answers the copies and draws. A window
+    // asked for meanwhile waits too: the other one's Desktop and the Dock are
+    // still its own (OwnDesktop.swift, DesktopLook.swift).
     static let othersWait: TimeInterval = 2
+    static let othersMost: TimeInterval = 30
     private var others: [pid_t] = []
-    private var othersUntil = Date()
+    private var othersSince = Date()
     private var othersTimer: Timer?
-    private func endOthers() {
+    private var windowWaits = false
+    private func findOthers() {
         let me = ProcessInfo.processInfo.processIdentifier
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "com.unibox.margin")
             .map { BundleWatch.Running(pid: $0.processIdentifier, bundlePath: $0.bundleURL?.path) }
         others = BundleWatch.othersToEnd(running, me: me, bundlePath: Bundle.main.bundleURL.path)
+    }
+    private func endOthers() {
         guard !others.isEmpty else { return startShell() }
         for pid in others {
             Diagnostics.note("another Margin.app of this install is running (pid \(pid)): asked to quit")
             kill(pid, SIGTERM)
         }
-        othersUntil = Date().addingTimeInterval(Self.othersWait)
+        othersSince = Date()
         othersTimer = Timer.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.waitForOthers() }
         }
@@ -173,12 +183,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let alive = others.filter { kill($0, 0) == 0 }
         let ended = others.filter { !alive.contains($0) }
         others = alive
-        let took = Int((Self.othersWait - othersUntil.timeIntervalSinceNow) * 1000)
-        for pid in ended { Diagnostics.note("ended an older Margin.app (pid \(pid)) in \(took) ms") }
-        guard others.isEmpty || Date() >= othersUntil else { return }
-        if !others.isEmpty { Diagnostics.warn("another Margin.app (pid \(others.map(String.init).joined(separator: ", "))) is still running after \(Int(Self.othersWait)) s: starting anyway") }
+        let took = Date().timeIntervalSince(othersSince)
+        for pid in ended { Diagnostics.note("ended an older Margin.app (pid \(pid)) in \(Int(took * 1000)) ms") }
+        guard others.isEmpty || took >= (QuitBeat.isFresh() ? Self.othersMost : Self.othersWait) else { return }
+        if !others.isEmpty { Diagnostics.warn("another Margin.app (pid \(others.map(String.init).joined(separator: ", "))) is still running after \(Int(took)) s: starting anyway") }
+        others = []
         othersTimer?.invalidate()
         othersTimer = nil
+        if windowWaits { windowWaits = false; showMarginWindow() }
         startShell()
     }
 
@@ -193,6 +205,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func startShell() {
         guard idleCheck == nil else { return }
+        if watching, !early.isEmpty { watching = false; showMarginWindow() } // (a link is reason enough to start)
         // Waiting is margin-helper's (it starts this app as a browser opens): with it on and no browser open, quit.
         if watching, !Self.browserRunning(), helperOn, shell.marginWindows == nil, !shown {
             Diagnostics.note("no browser open: Margin.app quits (margin-helper starts it when one opens)")
@@ -230,6 +243,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         idleCheck = Timer.scheduledTimer(withTimeInterval: Self.idleCheckEvery, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.checkIdle() }
         }
+        let web = early
+        early = []
+        if !web.isEmpty { opens(web) }
     }
 
     // Margin never quits by itself once the person has opened it, or while anything is hosted. Started in the
@@ -280,9 +296,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return Date().timeIntervalSince(at) < 15
     }
 
-    // Links another app opened, with Margin macOS's default browser (docs/LINK-ROUTING.md): Margin's window in front, each
-    // http(s) address opened by the session (margin-core session/links.rs: a link rule's space, else the one in front).
-    // Anything else handed to Margin (an HTML file from the Finder) is Safari's, as before. Addresses never logged.
+    // Links another app opened, with Margin macOS's default browser (docs/LINK-ROUTING.md): each http(s) address opened by
+    // the session, in Margin's window or a small one where the person is (Shell `opens`). Anything else handed to Margin (an
+    // HTML file from the Finder) is Safari's, as before. Addresses never logged.
+    private var early: [URL] = [] // the links it's started with: AppKit hands them over before anything of its shell is there
     func application(_ application: NSApplication, open urls: [URL]) {
         let web = urls.filter { ["http", "https"].contains($0.scheme?.lowercased() ?? "") }
         let others = urls.filter { !["http", "https"].contains($0.scheme?.lowercased() ?? "") }
@@ -291,23 +308,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             Diagnostics.note("\(others.count) file(s) handed to Margin: opened in Safari")
         }
         guard !web.isEmpty else { return }
-        // Where the person was (docs/LINK-ROUTING.md "Where an outside link opens"): in Margin, the core shows the card
-        // or a new item there; elsewhere, it may open a quick window where they are, and Margin's window is shown only
-        // when it didn't.
-        let facts = shell.linkFacts()
-        Diagnostics.note("\(web.count) link(s) from another app (the person \(facts.front == "margin" ? "in Margin" : "elsewhere")): opened by Margin")
-        guard facts.front == "elsewhere", shell.linksDecided, setup?.window?.isVisible != true else {
-            if setup?.window?.isVisible != true { showMarginWindow() }
-            // (Margin's window shown for it: never a quick window then; in Margin, the card.)
-            shell.openLinks(web.map(\.absoluteString), facts: facts.front == "margin" ? facts : Shell.LinkFacts())
-            return
-        }
-        // (A quick window on its way: no new Safari window taken for a waking profile's meanwhile: HostEngine.quickPending.)
-        shell.quickLinks(+web.count)
-        shell.openLinks(web.map(\.absoluteString), facts: facts) { [weak self] way, frame, quickId in
-            guard way == "quick", let frame else { self?.shell.quickLinks(-1); if way != "quick" { self?.showMarginWindow() }; return }
-            self?.shell.frontQuickWindow(frame, quickId: quickId) { self?.shell.quickLinks(-1) }
-        }
+        guard idleCheck == nil else { return opens(web) }
+        early += web
+        if browserLaunch != nil { startShell() }
+    }
+    private func opens(_ web: [URL]) {
+        let setupOpen = { [weak self] in self?.setup?.window?.isVisible == true }
+        shell.opens(web.map(\.absoluteString), small: !setupOpen()) { [weak self] in if !setupOpen() { self?.showMarginWindow() } }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -324,30 +331,38 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var optionHeld: Bool { NSEvent.modifierFlags.contains(.option) }
     private func showMarginWindow() {
         shown = true
-        // (Each only where it changes something: `unhide` puts every window of Margin's in front whether it was hidden or
-        // not, a windowed app's backing over the app it belongs under, which was gone behind plain colour for up to 3 s
-        // each time Margin's icon was clicked. The real Mac, 2026-12-22.)
+        guard others.isEmpty else { windowWaits = true; return }
+        // (Each only where it changes something: `unhide` puts every window of Margin's in front whether it was hidden or not.)
         if NSApp.activationPolicy() != .regular { NSApp.setActivationPolicy(.regular) }
         if NSApp.isHidden { NSApp.unhide(nil) }
+        // (No activation of its own after it: Margin is the active app by then, or its page's app is again. One more took the
+        // keys from that app, and the page came back a tenth of a second late.)
         shell.showMarginWindow()
-        NSApp.activate()
+        if !HostDestination.hostsAppsHere { NSApp.activate() }
     }
 
     private var signalled = false // a SIGTERM's quit: an installer's (scripts/app-swap.sh), or a newer Margin's endOthers
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        // (Quitting for another build: the engine keeps a Safari it can't verify Margin's for that build, which asks it to
-        // quit: decisions/2026-12-20-stale-safari-ids-after-an-update.md.)
-        if signalled || bundle?.quitting == true { shell.host?.quitForAnotherBuild = true }
+        let windows = shell.marginWindows
+        guard windows?.quitting != true else { return .terminateLater } // (asked again meanwhile: a logout, the Dock's Quit)
         // (Quitting for another build with Margin's window open: that build opens its window: ReopenNote.swift.)
-        if signalled || bundle?.quitting == true, shell.marginWindows?.controllers.isEmpty == false {
+        if signalled || bundle?.quitting == true, windows?.controllers.isEmpty == false {
             ReopenNote.leave()
             Diagnostics.note("Margin.app quits for another build with its window open: the next start opens its window")
         }
         let beat = QuitBeat.start()
-        shell.stop {
+        // (Its windows and its Desktop, and what it hosts, side by side: the person's Desktop is there at once, whatever an
+        // app that asks something first takes.)
+        var left = 2
+        let done = {
+            left -= 1
+            guard left == 0 else { return }
+            windows?.desktop?.giveBackNow()
             beat.stop()
             NSApp.reply(toApplicationShouldTerminate: true)
         }
+        if let windows { windows.quits(then: done) } else { done() }
+        shell.stop(then: done)
         return .terminateLater
     }
 
@@ -360,6 +375,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         shown = true
         NSApp.setActivationPolicy(.regular)
         NSApp.unhide(nil) // opened with `open -j`
+        // (Over Margin's own window and its panel, on Margin's Desktop as all of its windows are.)
+        setup?.window?.level = shell.marginWindows == nil ? .normal : .floating
         setup?.showWindow(nil)
         NSApp.activate()
     }

@@ -1,56 +1,42 @@
-// Margin as the app, joined up (docs/MARGIN-APP.md; DECISIONS.md "Margin as the app: the parts joined"): the
-// library's items shown in Margin's window by the host engine.
+// Margin as the app, joined up (docs/WINDOWED-HOSTING.md, docs/MARGIN-APP.md; DECISIONS.md "Margin as the app: the parts
+// joined"): the library's items shown in Margin's window by the host engine.
 //
 // - The library (Library.swift) says what needs a browser or an app (its requests: activateTab, newTab, closeTab,
 //   setSpace, openPin, clearToday, restoreArchive); the core's session made here is its sink (inside each perform),
 //   and does each one, one at a time, in order.
-// - An app item: its app opened by the engine the first time (`.app(bundleId)`: started with no Dock icon, its
-//   window full screen and sized to the page area in a Space of its own, then a member of Margin's full-screen Space;
-//   Margin's page area shows a loading animation meanwhile), shown again by the engine after (an instant switch);
-//   closed, the engine closes it.
-// - A web item (Safari): one hosted Safari window per Safari profile in use (`.safariWindow(profile)`), made by that
+// - An app item: its app opened by the engine the first time (`.app(bundleId)`: started with no Dock icon, its window placed
+//   over the page area; Margin's page area shows a loading animation meanwhile), raised again by the engine after (an
+//   instant switch); closed, the engine closes it.
+// - A web item in Safari: one hosted Safari window per Safari profile in use (`.safariWindow(profile)`), made by that
 //   profile's copy (`newWindow`, asked by the engine once the copy has linked) and shown by the engine; the item is a
 //   tab of it (the copy's `hostShow { windowId, itemId, url }`: its tab used again, or made, and brought to the
 //   front). Two web items of one profile: a tab switch only, the engine isn't asked. Closed: `hostClose { itemId }`.
-//   Chrome and Edge items: not hosted yet (said in the log).
-// - Margin's window while hosting: always full screen (Tirth, 2026-11-15: MarginWindowController's
-//   `alwaysFullScreen`; a window found windowed is asked once more, as a safety check), its whole width, its page
-//   drawing its own layout with the sidebar docked (`setHosting`), the engine given the page area from that layout
-//   (its placement). Margin's window is in front of what it hosts (decided 2026-11-17: MarginWindowController
-//   `keepFront`); the hosted window shows through its page area, a hole while the page card is `shown` (`setHosted`,
-//   from the engine's `hostedWindow`). While the engine opens an app for the first time or places it again
-//   (`setLoading`, from the engine's `loading`), and while an item's show isn't ready yet (`setShowing`: only after a
-//   grace, a switch between prepared windows shows no loader), the page card is opaque with the theme's loader. A press
-//   in the page area around a smaller window gives the app the keyboard (`pagePressed`); a field of Margin's letting go
-//   of the keys gives them back to the app shown (`fieldClosed`); another window opened in Margin's Space is let in
-//   front (`others`). Nothing shown any more (closed, quit, parked): the theme's launcher in its page area again. Taken
-//   out of full screen anyway (the green button, Mission Control): the one shown is parked at once
-//   (`leavingFullScreen`), the window goes back into full screen by itself, and the item shown is hosted again then
-//   (`enteredFullScreen`).
+//   In Chrome or Edge: a popup window per item, made by its browser's copy (`itemWindowType`).
+// - Margin's window while hosting: over the whole display (MarginWindowController `onDesktop`), its page drawing its own
+//   layout with the sidebar docked (`setHosting`), the engine given the page area from that layout (its placement). The
+//   hosted window shows through its page area, a hole while the page card is `shown` (`setHosted`, from the engine's
+//   `hostedWindow`). While the engine opens an app for the first time or places it again (`setLoading`, from the engine's
+//   `loading`), and while an item's show isn't ready yet (`setShowing`: only after a grace, a switch between prepared
+//   windows shows no loader), the page card is opaque with the theme's loader. A press in the page area around a smaller
+//   window gives the app the keyboard (`pagePressed`); a field of Margin's letting go of the keys gives them back to the
+//   app shown (`fieldClosed`); another window of the app's own is let in front (`others`). Nothing shown any more (closed,
+//   quit, put away): the theme's launcher in its page area again.
 // - A show asked for is the window's item in front at once (`requested`: the sidebar's switch lands as it's asked,
 //   while an app can take seconds to come in), and a show overtaken by a newer one for the same window before it
 //   started is skipped (fast clicks don't queue a full switch each).
 // - An app picked in the palette (`app.open`): an item of the window's space (the one it has for that app, else a new
 //   one, `addItem`), then shown. Safari picked: a new web item instead (a blank page, the space's profile). Chrome
-//   and Edge picked: not supported yet, nothing done.
+//   and Edge picked: nothing done yet.
 // - What the UI draws (`live`): the library's snapshot with the items that have a page (hosted, or a tab of a hosted
 //   window) as open tabs of the Margin window they're in (numbered for the UI, which takes only numbers for open
 //   tabs: `item(ofTab:)` gives the item back), the one shown in front, so the sidebar highlights it.
 //
 // - The sidebar's edge dragged while a host is shown (`sidebarResizing`, from the page's word that a change of the
-//   width began and that it's over): with live resize (the engine's tiles, docs/HOSTING-CORE.md "Live resize: tiles in
-//   Margin's Space"; or a window-mode window, by Accessibility) the hosted window follows each page area of the drag
-//   (`follow`: at most one change a display frame, one in flight), the hole the page area as it is meanwhile
-//   (`followsPage`), and once it's over the page area it ended on is Margin's (`placeAgain`: the one shown checked at
-//   it, the parked ones' tiles sized one at a time after, by the engine's reconciler). Without (no tiles: a plain
-//   member): the sidebar slides over the hosted window (Margin's window is in front), the page area's changes are held
-//   for the whole drag (such a member can only be placed again out of full screen and in, 1–1.5 s: never one per
-//   pointer move), and the hosted window is placed once when it's over, behind the loader. Parked members are placed
-//   for the new page area when they're next shown (the engine's own rule).
-// - A placing again that fails never drops the item (`placeAgain`): a window that didn't leave full screen stays shown
-//   at the frame it had (the engine's), the theme's frame colour in any gap; one that left and didn't come back in is
-//   shown again once after a pause, behind the loader, and failing that stays hosted out of sight, its item kept (a
-//   click shows it).
+//   width began and that it's over): the hosted window follows each page area of the drag (`follow`: at most one change a
+//   display frame, one in flight), the hole the page area as it is meanwhile (`followsPage`), and once it's over the page
+//   area it ended on is Margin's (`placeAgain`). What isn't shown is placed for the new page area when it's next shown.
+// - A placing again that fails never drops the item (`placeAgain`): its window stays as it is, the theme's frame colour in any
+//   gap.
 //
 // One Margin window hosts at a time (the engine has one page area); the others draw the library as kept items.
 
@@ -59,7 +45,6 @@ import MarginCore
 
 // What the session asks of the host engine (HostEngine.swift; a test's stand-in).
 protocol HostedEngine: AnyObject {
-    func groupAlreadyFront(_ id: HostID, shell: Int) -> Bool
     // Opens it, or shows it again if it's hosted (always with Margin's window's placement and Space as they are now).
     // `wanted`: still the item asked for (asked while a new app's window is awaited; false: the open is given up,
     // `.failed(.superseded, …)`, for the item picked since). `asksFirst`: a window of the person's own isn't taken, the
@@ -77,7 +62,6 @@ protocol HostedEngine: AnyObject {
     var shown: HostID? { get }
     var hasHosts: Bool { get }
     func isHosted(_ id: HostID) -> Bool
-    func mode(of id: HostID) -> HostMode? // how a host is shown (nil: not hosted)
     var shownWindow: Int? { get } // the window of the host shown in Margin's Space (Margin's window in front of it)
     func activateShown(at point: CGPoint?) async // that app in front (a press in Margin's page area around its window; top-left)
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64?
@@ -88,20 +72,20 @@ protocol HostedEngine: AnyObject {
     // A window an app opens only to wake a Safari profile's copy, parked out of sight as it appears (HostEngine
     // `hideWoken`): from the menu's press, no more new ones once Margin asks that profile for its own window, released
     // once it's closed.
-    func hideWoken(bundleId: String)
+    func hideWoken(bundleId: String, profile: String)
     func stopHidingWoken(bundleId: String)
     func releaseWoken(bundleId: String)
     // The windows the presses have opened so far (each parked out of sight as it's listed, looked for now): the press's
     // evidence that it took. And whether the app runs at all (nil: not known, a stand-in).
-    func wokenWindows(bundleId: String) -> Int
+    func wokenWindows(bundleId: String, profile: String) -> Int
+    // Those windows as the profile's copy numbers them (each found by its place, alone there); and closed, each by its own
+    // number, never another window of the profile's: how many were, how many weren't yet.
+    func wokenCopies(profile: String) -> [Int]
+    func closeWoken(bundleId: String, profile: String) async -> (closed: Int, left: Int)
     // The menu's press for such a window (`press`, after `hideWoken`): made on the Desktop of Margin's display, under the
     // freeze, when the window would come into full screen in Margin's Space (HostEngine `pressAway`). Returns the press's.
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool
     func appRuns(bundleId: String) -> Bool?
-    // The full-screen Spaces a running app of this bundle owns (not Margin's), and which of some Spaces the window server
-    // still lists (HostEngine): a profile's restored windows' Spaces waited for as they're closed (SafariWaker). Nil: unread.
-    func ownFullScreenSpaces(bundleId: String) -> Set<UInt64>?
-    func fullScreenSpacesListed(_ spaces: Set<UInt64>) -> Set<UInt64>?
     // Recheck the actual launch and its dialogs before each destructive restore cleanup.
     func canCloseRestoredSafari(pid: pid_t) async -> Bool
     // Margin quits (HostEngine `quitAll`): nothing is woken, started or pressed any more.
@@ -168,7 +152,6 @@ protocol HostedEngine: AnyObject {
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String)
 }
 extension HostedEngine {
-    func groupAlreadyFront(_ id: HostID, shell: Int) -> Bool { false }
     // (A stand-in that doesn't play it: never brought back.)
     func restoreMinimized(_ target: HostTarget) async -> (Bool, String) { (false, "not played here") }
 }
@@ -264,10 +247,12 @@ struct HostedLayout: Equatable {
 extension HostedEngine {
     func closeOutOfSight(_ id: HostID) async { await close(id) }
     // (A stand-in that doesn't play them: nothing started, nothing hidden.)
-    func hideWoken(bundleId: String) {}
+    func hideWoken(bundleId: String, profile: String) {}
     func stopHidingWoken(bundleId: String) {}
     func releaseWoken(bundleId: String) {}
-    func wokenWindows(bundleId: String) -> Int { 0 }
+    func wokenWindows(bundleId: String, profile: String) -> Int { 0 }
+    func wokenCopies(profile: String) -> [Int] { [] }
+    func closeWoken(bundleId: String, profile: String) async -> (closed: Int, left: Int) { (0, 0) }
     func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool { press() }
     func appRuns(bundleId: String) -> Bool? { nil }
     var quitting: Bool { false }
@@ -352,14 +337,10 @@ protocol HostedWindow: AnyObject {
     // A hosted window its row's close took out of sight (HostEngine's `Hide`): its hole closed at once, never kept (the
     // core's page `hosted_closed`). Said before the window stops being the one hosted.
     func closeHole(of number: Int)
-    func setHostedTile(_ on: Bool) // that window in a tile of Margin's Space (its page area may pass the window's edge)
     func coverOnScreen() async // its page area's cover (`setLoading`) on the screen, not only committed: returns once it is
     func hostedMoved() // that window was placed again, or kept where it was: its bounds read again
     var dividerPreview: SplitResizePreview? { get }
     func followsPage(_ on: Bool) // the hosted window follows a drag live: the hole is the page area as it is meanwhile
-    // The one shown's own minimum width (nil: none): the sidebar's edge stops where the page area would be narrower
-    // (its page's resize behaviour, ui/behaviors/resize.ts), as Split View's divider stops at a window's minimum.
-    func setPageMinimum(_ width: CGFloat?)
     // Not hosting, its item hosted in another Margin window or parked: the card ("… is in another window. Click to show it here.", faded), nil: none.
     // `picture`: a web item's page as Safari last showed it (a data URL, the copy's `hostPicture`), drawn faded under
     // the card's words; nil: the card alone. In memory only, never logged.
@@ -370,6 +351,8 @@ protocol HostedWindow: AnyObject {
     // Its item's app is open outside Margin, a window of the person's own that its open would have taken (Tirth,
     // 2026-12-07): the page card says so, with Open in Margin; nil: no card.
     func setOutside(_ label: String?, app: String?)
+    // Left for another Margin window, that one's item in its place by now: nothing hosted here, its card (nil: its launcher).
+    func leave(_ label: String?, app: String?)
     // Brought in front, Margin the front app (the person's own open of an app it hosts: margin-core session/outside.rs
     // `bring_forward`). Mechanism.
     func bringToFront()
@@ -380,7 +363,6 @@ protocol HostedWindow: AnyObject {
     func setCopySlow(_ on: Bool)
     func cover(_ number: Int?) // a window of the engine's in its Space not shown yet (a new app's, read), nil: no more
     func yield(to number: Int?) // another app's window opened in its Space: let in front until it's gone (nil)
-    func frontRead(_ read: HostEngine.FrontRead) // the poll's read at rest of it and the hosted window: in front, kept so
     // One of Margin's own pages (ItemTarget.margin: "settings") in its page area while nothing's hosted there, nil: the
     // launcher. Its page draws it (ui/host-app.ts `marginPage`); hosting covers it, as it covers the launcher.
     func setMarginPage(_ page: String?)
@@ -409,9 +391,6 @@ protocol HostedWindow: AnyObject {
     // `PickHold::Panes`): the session's list as JSON (`[{ item, label, app, hold }]`; `[]`: over). Its page core draws
     // the split shown with no hole but each pane's window said since, and its page each pane's loader until then.
     func setPanesCover(_ json: String)
-    // Margin's covers over what Safari draws over an item's window (margin-core host/chrome.rs: its toolbar's bar, a
-    // page dialog's card, the find bar), their JSON; nil: none. Its page draws them over that item's box.
-    func setChrome(item: String, _ json: String?)
     // The keys an app reads as it starts held as Margin is to start it (their symbols, margin-core host/keys.rs; nil:
     // none): its page's loader says to let go of them to open `app` (its name), the start waits for them.
     func setKeysHeld(_ keys: [String]?, app: String?)
@@ -421,7 +400,7 @@ protocol HostedWindow: AnyObject {
     var pageFrame: (page: OpaquePointer?, content: CGRect, display: CGRect?)? { get }
     // The last push it was given that changes what its page area shows and that its page hasn't said it drew yet (a
     // number, core page/drawn.rs); nil: nothing to wait for (every one drawn, or a page whose frames won't come). A
-    // switch's freeze waits until `drawnThrough` it (HostEngine `untilDrawn`).
+    // switch's freeze waits until `drawnThrough` it (HostEngine `layoutDrawn`).
     func layoutMark() -> Int?
     func drawnThrough(_ mark: Int) -> Bool
 }
@@ -443,11 +422,11 @@ extension HostedWindow {
     func setLoading(_ label: String?) { setLoading(label, app: nil) }
     var dividerPreview: SplitResizePreview? { nil }
     func followsPage(_ on: Bool) {}
-    func setPageMinimum(_ width: CGFloat?) {}
     func setElsewhere(_ label: String?, app: String?, picture: String?) {}
     func setElsewhere(_ label: String?, app: String?) { setElsewhere(label, app: app, picture: nil) }
     func setMinimized(_ label: String?, app: String?, restorable: Bool) {}
     func setOutside(_ label: String?, app: String?) {}
+    func leave(_ label: String?, app: String?) { setElsewhere(label, app: app); setHosted(nil); setShowing(nil); setHosting(false) }
     func bringToFront() {}
     func setStartupStuck(_ why: String?) {}
     func setMarginPage(_ page: String?) {}
@@ -460,7 +439,6 @@ extension HostedWindow {
     func setPaneLoading(_ item: String?, label: String?, app: String?) {}
     func setPanesUnopened(_ items: [String]) {}
     func setPanesCover(_ json: String) {}
-    func setChrome(item: String, _ json: String?) {}
     func setKeysHeld(_ keys: [String]?, app: String?) {}
 }
 
@@ -545,7 +523,9 @@ final class HostedSession {
         // names no profile (`any_browser_profile`); a browser Margin starts for them: its copy waited for this long.
         var browsers = ["safari", "chrome", "edge"]
         var itemWindows = ["chrome", "edge"]
+        var itemWindowType = "popup" // (no tabs and no address field: over the page area as a page of Safari's, HostBrowser.swift)
         var browserLinkWait = 30.0
+        var readyAhead = false // Safari's windows made before their pages are asked for (HostSafari.swift `makeAhead`)
     }
 
     // Where an item's page is: its host, and for a web item its profile.
@@ -755,12 +735,7 @@ final class HostedSession {
         }
         // (Nothing under way any more: the windows closed meanwhile are let go, as the Swift flows let go of theirs.)
         if core.idle, calls.isEmpty, !seen.isEmpty { seen = seen.filter { window($0.key) != nil } }
-        if let o = opened, resuming != o.id, !startupShown {
-            opened = nil
-            let release = afterResume
-            afterResume = nil
-            release?()
-        }
+        if let o = opened, resuming != o.id, !startupShown { opened = nil }
         if core.idle, !idleWaiters.isEmpty {
             let waiting = idleWaiters
             idleWaiters = []
@@ -817,7 +792,7 @@ final class HostedSession {
                         self.core.openWanted(window: wid, item: item)
                     })
                     if case .failed(let step, let message) = result,
-                       step == .safariQuestion || (step == .windowMode && args["takeOutside"] as? Bool == true),
+                       step == .safariQuestion,
                        let window = self.window(wid), window.number == number, self.core.openWanted(window: wid, item: item),
                        let json = jsonString(["type": "toast", "text": message]) {
                         window.push(json)
@@ -1107,11 +1082,8 @@ final class HostedSession {
         case .setElsewhere?: held(w)?.setElsewhere(text(), app: SessionCore.text(a.b), picture: SessionCore.text(a.c))
         case .setMinimized?: held(w)?.setMinimized(text(), app: SessionCore.text(a.b), restorable: a.flag)
         case .setOutside?: held(w)?.setOutside(text(), app: SessionCore.text(a.b))
-        case .frontWindow?:
-            if let window = held(w) {
-                if let id = forwardingHost, engine.groupAlreadyFront(id, shell: window.number) { break }
-                window.bringToFront()
-            }
+        case .leaveWindow?: held(w)?.leave(text(), app: SessionCore.text(a.b))
+        case .frontWindow?: held(w)?.bringToFront()
         case .setStartupStuck?: held(w)?.setStartupStuck(text())
         case .clearCover?: held(w)?.cover(nil)
         case .hasHostedPlacement?: return held(w)?.hostedPlacement != nil ? 1 : 0
@@ -1331,11 +1303,6 @@ final class HostedSession {
     // An app's known minimum changed (HostEngine `onAppMinimums`): every app's told to the Margin window hosting (the
     // core's).
     func appMinimumsChanged() { drive(core.input(["type": "appMinimumsChanged"])) }
-    // Each pane's window's minimum told to `w`'s page (its divider stops there): the core's.
-    private func refreshPaneMinimums(_ w: HostedWindow) {
-        hold(w)
-        drive(core.input(["type": "refreshPaneMinimums", "window": w.id]))
-    }
 
     // A pane's least size, Arc's 220×220 (the core's session/layout.rs `PANE_LEAST`). A pane's window may be wider:
     // it's shown cut (docs/PEEK-SPLIT.md §4b).
@@ -1420,20 +1387,11 @@ final class HostedSession {
     // The items loading now, by the UI's numbers, told to the hosting Margin window when they change (the core's).
     private func refreshLoading() { drive(core.refreshLoading()) }
 
-    // A window of the engine's in Margin's Space that isn't shown yet (HostEngine `cover`: a new app's, read; a
-    // browser's made ready out of sight): told to the Margin window it's under.
-    func cover(_ number: Int?) {
-        guard let w = noticeWindow("cover") else { return }
-        w.cover(number)
-    }
-
-    // The Margin window an engine notice of `kind` goes to (none: dropped), and whether its split's panes' minimums are
-    // told again after it: the core's (core/session/events.rs `notice`).
-    private func notice(_ kind: String) -> (window: HostedWindow?, refreshPanes: Bool) {
+    // The Margin window an engine notice of `kind` goes to (none: dropped): the core's (core/session/events.rs `notice`).
+    private func noticeWindow(_ kind: String) -> HostedWindow? {
         let r = drive(core.input(["type": "notice", "kind": kind]))["reply"] as? JSONObject
-        return (int(r?["window"]).flatMap { window($0) }, r?["refreshPanes"] as? Bool == true)
+        return int(r?["window"]).flatMap { window($0) }
     }
-    private func noticeWindow(_ kind: String) -> HostedWindow? { notice(kind).window }
 
     // A first open's cover on the screen before the window shown before leaves (HostEngine `coverDrawn`).
     func coverDrawn() async {
@@ -1453,12 +1411,6 @@ final class HostedSession {
         w.closeHole(of: number)
     }
 
-    // Whether the window shown lies in a tile of Margin's Space (HostEngine `hostedTile`): told to the Margin window hosting.
-    func hostedTile(_ on: Bool) {
-        guard let w = noticeWindow("hostedTile") else { return }
-        w.setHostedTile(on)
-    }
-
     // What a switch's freeze waits for before it's let go (HostEngine `layoutDrawn`): the Margin window hosting's last push
     // that changes its page area, until its page says it drew it; nil: nothing to wait for there.
     func layoutDrawn() -> (mark: Int, drawn: () -> Bool)? {
@@ -1472,32 +1424,11 @@ final class HostedSession {
         w.setVisibleHosts(list)
     }
 
-    // The one shown's own minimum width (HostEngine `onMinimum`; nil: none): told to the Margin window hosting it.
-    func minimum(_ width: CGFloat?) {
-        let n = notice("minimum")
-        guard let w = n.window else { return }
-        w.setPageMinimum(width)
-        if n.refreshPanes { refreshPaneMinimums(w) }
-    }
-
-    // A hosted app moved to a safer way of hosting (HostEngine `onRoute`: the loop guard stopped it, its full screen failed):
-    // the Margin window hosting it says so in its notice (shared/notices.ts `route-simpler`), the app's name filled in.
-    func routeChanged(_ id: HostID, _ route: String) {
-        drive(core.input(["type": "hostNote", "kind": "route-simpler", "host": id.raw, "route": route]))
-    }
-
     // Another app's normal window on screen in Margin's Space that came while nothing was being opened (HostEngine
     // `others`: a hosted app's Settings, a second document), or none any more: the Margin window there lets it in front.
     func others(_ number: Int?) {
         guard let w = noticeWindow("others") else { return }
         w.yield(to: number)
-    }
-
-    // The engine's poll at rest: what the window server's on-screen list has of the hosting Margin window and the one
-    // shown (HostEngine `front`): that window checks it's in front of it.
-    func front(_ read: HostEngine.FrontRead) {
-        guard let w = noticeWindow("front") else { return }
-        w.frontRead(read)
     }
 
     // A field of Margin's (the palette) let go of the keys with a host shown: that app has them again.
@@ -1539,7 +1470,7 @@ final class HostedSession {
         switch r.outcome {
         case .delivered(let already):
             Diagnostics.note(already ? "\(who): a click in its pane\(had): its window \(r.window) key already (\(r.ms) ms; Margin's word behind): the click delivered"
-                                     : "\(who): a click in its pane\(had): its window \(r.window) key in \(r.ms) ms (\(r.crossApp ? (r.server ? "its app, kept active, made the front app by the window server" : "its app made the front app") : "in its own app")): the click delivered")
+                                     : "\(who): a click in its pane\(had): its window \(r.window) key in \(r.ms) ms (\(r.crossApp ? "its app made the front app" : "in its own app")): the click delivered")
             if let id, w.id == hostingWindow { pressedHost(id, in: w, fronted: true) }
         case .notKey:
             Diagnostics.note("\(who): a click in its pane\(had): its window \(r.window) not key within \(r.ms) ms: the click let go as before (it only focuses; the pane focused the usual way)")
@@ -1561,26 +1492,6 @@ final class HostedSession {
         var input: JSONObject = ["type": "windowOpened", "window": w.id]
         if let from = w.openedFrom { input["from"] = from }
         drive(core.input(input))
-    }
-    // A web item already requested by resumeLast can start its process
-    // during the slide. The regular show still owns the link and the window.
-    private var afterResume: (() -> Void)?
-    func startSafariDuringEntry(_ w: HostedWindow, host: HostEngine) async {
-        guard options.preparesBrowser, options.resumesLast, !options.hostsWindowed,
-              resuming == w.id, opened === w, let item = requested[w.id],
-              case .web("safari", _)? = library.target(ofItem: item) else { return }
-        let started = await host.startSafariDuringEntry { [weak self, weak w] in
-            guard let self, let w, !w.isFullScreen, self.window(w.id) === w else { return false }
-            return self.resuming == w.id && self.requested[w.id] == item && self.links.safariProfiles().isEmpty
-        }
-        guard let app = started else { return }
-        // The session queue can be idle while the resume gate is still up.
-        // Release only when that resume ends, including a cancellation during launch.
-        if resuming == w.id, opened === w {
-            afterResume = { Task { await host.releaseUnusedStart(app) } }
-        } else {
-            await host.releaseUnusedStart(app)
-        }
     }
 
     // The Margin window whose last item is being shown at launch (it keeps hosting meanwhile): the core's.
@@ -1696,10 +1607,8 @@ final class HostedSession {
     func prepareBrowser(setting: String?) async {
         _ = await call("prepareBrowser", ["setting": setting ?? NSNull()])
     }
-    // The Margin window a browser's window is made ready over (covered by it): the core's.
-    private var preparingWindow: Int? { field(.preparingWindow) { $0.first?.i0 } }
 
-    // ---- the engine's Safari windows (HostEngine's requestSafariWindow, closeSafariWindow, safariFullScreen, safariLinked) ----
+    // ---- the engine's Safari windows (HostEngine's requestSafariWindow, closeSafariWindow, safariLinked) ----
 
     // The shell's poll: the idle cards and pane windows closed, then Safari's own windows' sweep (SafariWaker.sweep: the
     // windows opened to wake a profile left open, the windows a Safari Margin started restored from its last session).
@@ -1806,16 +1715,15 @@ final class HostedSession {
         return ["linked": false, "why": "start"]
     }
 
+    // Where the front window's space would open its next page: its Safari profile (core/session/hosting.rs `profileAhead`),
+    // that window, and its page area as its launcher has it.
+    func pagesAhead() async -> (profile: String, window: Int, placement: HostPlacement?)? {
+        guard let w = window(nil), let profile = await call("profileAhead", ["window": w.id]) as? String else { return nil }
+        return (profile, w.number, w.idlePlacement ?? w.hostedPlacement)
+    }
+
     func closeSafariWindow(_ profile: String?, _ windowId: Int) async -> Bool {
         await call("closeWindow", ["profile": profile ?? NSNull(), "windowId": windowId]) as? Bool == true
-    }
-
-    func safariFullScreen(_ profile: String?, _ windowId: Int, _ on: Bool) async -> Bool {
-        await call("safariFullScreen", ["profile": profile ?? NSNull(), "windowId": windowId, "on": on]) as? Bool == true
-    }
-
-    func safariFocus(_ profile: String?, _ windowId: Int) async -> Bool {
-        await call("safariFocus", ["profile": profile ?? NSNull(), "windowId": windowId]) as? Bool == true
     }
 
     // The keys an app reads as it starts still held as the engine is to start it (HostEngine `onKeysHeld`, margin-core
@@ -1827,20 +1735,6 @@ final class HostedSession {
         let r = drive(core.input(["type": "keysHeld", "host": id?.raw ?? NSNull(), "bundle": bundle, "keys": keys ?? NSNull()]))["reply"] as? JSONObject
         if let was = int(r?["clear"]) { held(was)?.setKeysHeld(nil, app: nil) }
         if let keys, let w = int(r?["window"]).flatMap({ held($0) }) { w.setKeysHeld(keys, app: r?["app"] as? String) }
-    }
-
-    // The engine's covers over what Safari draws over a host's window (HostEngine `onChrome`), nil: none: told to the
-    // hosting window for the item that host shows there (its layout's main or pane, else the one shown), the item it
-    // was told for before cleared when that changed.
-    private var chromeOf: [HostID: (item: String, json: String)] = [:]
-    func chromeChanged(_ id: HostID, _ json: String?) {
-        guard let wid = hostingWindow, let w = window(wid) else { chromeOf[id] = nil; return }
-        let candidates = layout[wid]?.items ?? shown[wid].map { [$0] } ?? []
-        let item = candidates.first { open[$0]?.host == id }
-        if let was = chromeOf[id], was.item != item || json == nil { w.setChrome(item: was.item, nil) }
-        guard let item, let json else { chromeOf[id] = nil; return }
-        chromeOf[id] = (item, json)
-        w.setChrome(item: item, json)
     }
 
     // A cover acted on in Margin's page (its item, its action): Safari's own control under it, through the engine.
@@ -1855,13 +1749,10 @@ final class HostedSession {
     }
 
     // What the engine says happened outside Margin: an app or its window gone, its items have no page any more.
-    private var forwardingHost: HostID?
     func hostEvent(_ event: HostEvent) {
         // (What each means for the session is the core's: core/session/events.rs.)
         let (kind, id): (String, HostID)
         switch event {
-        case .unshown(let h): (kind, id) = ("unshown", h)
-        case .dissolved(let h): (kind, id) = ("dissolved", h)
         case .revealed(let h): (kind, id) = ("revealed", h)
         case .quitByUser(let h): (kind, id) = ("quitByUser", h)
         case .windowClosed(let h): (kind, id) = ("windowClosed", h)
@@ -1875,9 +1766,6 @@ final class HostedSession {
         case .broughtForward(let h): (kind, id) = ("broughtForward", h)
         default: return
         }
-        let previous = forwardingHost
-        forwardingHost = kind == "broughtForward" ? id : nil
-        defer { forwardingHost = previous }
         drive(core.input(["type": "hostEvent", "kind": kind, "host": id.raw]))
     }
 
@@ -1949,6 +1837,11 @@ final class HostedSession {
     func openApp(_ bundleId: String, windowId: Int?) {
         let args: JSONObject = ["bundle": bundleId, "window": windowId ?? NSNull()]
         drive(core.input(["type": "call", "flow": "openApp", "args": args]))
+    }
+    // One that comes up by itself (HostEngine `comesBack`), in the front window. `late`: only while its page is still the empty
+    // one that app's row left. Whether it's shown.
+    func appComesBack(_ bundleId: String, late: Bool) async -> Bool {
+        await call("openApp", ["bundle": bundleId, "window": NSNull(), "late": late]) as? Bool == true
     }
 
     // A link another app opened, in a Margin window (nil: the front one): the core's (links.rs: its rule's space, else
@@ -2144,7 +2037,8 @@ extension HostedSession.Options {
          "prepareWindowWait": prepareWindowWait, "refitRetryAfter": refitRetryAfter, "resumesLast": resumesLast,
          "startupWait": startupWait, "pictureWait": pictureWait, "wokenLate": wokenLate, "wokenGrace": wokenGrace,
          "cycleWindow": cycleWindow, "cycleHold": cycleHold, "paneIdle": paneIdle, "quitWait": quitWait ?? NSNull(),
-         "browsers": browsers, "itemWindows": itemWindows, "anyBrowserProfile": true]
+         "browsers": browsers, "itemWindows": itemWindows, "itemWindowType": itemWindowType, "anyBrowserProfile": true,
+         "itemBand": Double(HostEngine.titleBand), "readyAhead": readyAhead]
     }
 }
 

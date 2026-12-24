@@ -39,9 +39,9 @@ final class Shell: ExtensionLinkDelegate {
         // DEV-HOOK: the dev-only test hook (DevHooks.swift, removed before production): whether
         // MarginDevHooks is YES, read at each notification. Nil (every test, the harness): not listened for.
         var devHooksOn: (() -> Bool)?
-        // Safari's menus through Accessibility (SafariAX.swift: a profile's new window, its View › Show Sidebar): only the app (forApp).
+        // Safari's menus through Accessibility (SafariAX.swift: a profile's new window, its View › Tab Layout): only the app (forApp).
         var safariAX = false
-        // Safari's View › Show Sidebar item (ShellSafariSidebar.swift; the tests: a stand-in; nil: SafariAX's when on).
+        // Safari's View › Tab Layout (ShellSafariSidebar.swift; the tests: a stand-in; nil: SafariAX's when on).
         var sidebarMenu: SidebarMenu?
         var appCatalog = AppCatalogWatcher.Options() // where apps are read from, the icons' cache (a test: its own folders)
         // A harness's stand-in for the system the host engine runs on (never the real one: ShellHost.swift makes that
@@ -96,7 +96,6 @@ final class Shell: ExtensionLinkDelegate {
     // Safari's menus through Accessibility (a profile's new window, the sidebar item).
     let safariAX = SafariAX()
     var pollTimer: Timer?
-    var showPolls = 0 // each host shown: its own run of quick polls (ShellHostedGlue.swift pollAfterShow)
     private var trackSoon = false
     private(set) var stopped = false
 
@@ -132,24 +131,13 @@ final class Shell: ExtensionLinkDelegate {
     var linksDecided: Bool { openLink != nil }
     /// Where the person was as a link came (LinkFront.swift), watched from the start.
     let linkFront = LinkFront()
+    var quickFrom: [String: pid_t] = [:] // the app each small window's link came from
 
     // ---- private calls (PrivateCalls.swift) ----
     var privateCalls = PrivateCalls.Availability.off // what the launch check found
     var skyLight: SkyLight? // the functions it passed, behind their wrappers; nil until checked
     var freezer: Freezer? // the freeze (RealFreezer, from what the launch check passed): the host's first full screen
     // The host (HostEngine.swift, ShellHost.swift): made at launch once its calls passed.
-    // The first window can be created before startHost. Resolve the
-    // capability once so both sides choose the same full-screen geometry.
-    lazy var singleSpaceCalls: GroupCalls? = {
-        guard GroupCalls.requested, !options.harness, let resolver = options.privateResolver,
-              UserDefaults.standard.object(forKey: "MarginTiles") as? Bool != false,
-              let calls = GroupCalls(resolver) else { return nil }
-        let base = PrivateCalls.check(resolver: resolver, defaults: nil)
-        guard base.spaces else { return nil }
-        let availability = HostCalls.check(resolver: resolver, base: base)
-        guard availability.host, HostPrivate(resolver: resolver, availability: availability).hasDirectTiles else { return nil }
-        return calls
-    }()
     var host: HostEngine?
     var hostQuitting = false
     // The library's items shown by the host in Margin's window (HostedSession.swift, ShellHostedGlue.swift).
@@ -193,7 +181,7 @@ final class Shell: ExtensionLinkDelegate {
         StartTrace.mark("its shell's options")
         var options = Options()
         options.safariData = SafariProfiles.safariFolder
-        options.privateResolver = RealPrivateResolver()
+        options.privateResolver = PublicOnly.on ? PublicResolver() : RealPrivateResolver()
         options.privateCallsDefaults = .standard
         StartTrace.mark("its shell being made")
         Diagnostics.note("Margin's own window, the library, installed apps in the palette, the host engine")
@@ -206,6 +194,9 @@ final class Shell: ExtensionLinkDelegate {
         options.setAskBeforeQuit = { UserDefaults.standard.set($0, forKey: Shell.askBeforeQuitKey) }
         options.quit = { Shell.requestTermination() }
         options.safariAX = true
+        var hosted = HostedSession.Options()
+        hosted.readyAhead = true
+        options.hostedOptions = hosted
         // (Margin's first Accessibility call, before anything reads whether it's trusted: SafariAX.askOnce.)
         SafariAX.askOnce()
         StartTrace.mark("Accessibility asked")
@@ -252,7 +243,6 @@ final class Shell: ExtensionLinkDelegate {
         shortcuts.set(active: false)
         shortcuts.setQuitGuard(active: false)
         shortcuts.setAppKeyGuard(active: false)
-        shortcuts.setSafariKeyGuard(active: false)
         dismissQuitPrompt()
         apps.stop()
         safariNames?.stop()
@@ -358,6 +348,7 @@ final class Shell: ExtensionLinkDelegate {
             // answered at once, the copy giving up on one, the card's page, Esc and ⌘↩ in it: the session's own, never
             // passed to a page as they come); what its UI shows for that window (UIPush's types, checked and cut there)
             // to the Margin window it belongs in; any other: not the page's.
+            if push.type == "quickKey", push["key"] as? String == "expand" { windowForQuick() }
             hosted?.copyMessage(browser: connection.hello.browser, profile: connection.hello.profile, windowId: windowId, text: push.text)
         case .keys:
             // (A copy's own shortcuts: not what Margin holds. Margin's keys are its own settings', the ones its Settings
@@ -405,29 +396,6 @@ final class Shell: ExtensionLinkDelegate {
     // One read: Margin's keys, the host's poll, Safari's restored windows; the next one while the host has something
     // or a copy is linked.
     func track() {
-        pollTimer?.invalidate()
-        pollTimer = nil
-        guard !stopped else { return }
-        // (The host's window-server reads taken off the main thread first, where its system can (HostSystem `prefetch`):
-        // read on it, they held Margin's page's frames back, issue #14. One at a time; a read asked meanwhile comes
-        // right after it.)
-        if let host, host.prefetches {
-            guard !prefetching else { trackAgain = true; return }
-            prefetching = true
-            Task {
-                await host.prefetchPoll()
-                prefetching = false
-                trackNow()
-                if trackAgain { trackAgain = false; soon() }
-            }
-            return
-        }
-        trackNow()
-    }
-    private var prefetching = false
-    private var trackAgain = false
-
-    private func trackNow() {
         pollTimer?.invalidate()
         pollTimer = nil
         guard !stopped else { return }

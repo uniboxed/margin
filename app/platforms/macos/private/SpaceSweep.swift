@@ -27,7 +27,6 @@ enum SpaceSweep {
     static let settle: TimeInterval = 1 // between the first read and the move
     static let stepWait: TimeInterval = 4 // each window or tile change
     static let watchdog: TimeInterval = 25 // the helper's own limit
-    static let runWait: TimeInterval = 30 // Margin's wait for the helper (then a SIGTERM)
 
     // One full-screen Space as the managed displays list it.
     struct Row: Equatable {
@@ -61,12 +60,6 @@ enum SpaceSweep {
         guard let row, !row.display.isEmpty, !row.owned, row.current != row.id else { return false }
         return !row.windows.contains { $0 > 0 && live($0) }
     }
-
-    // ---- Margin's side ----
-
-    static func arguments(_ spaces: [UInt64]) -> [String] { [flag] + spaces.prefix(limit).map(String.init) }
-
-    // ---- the helper ----
 
     // AppDelegate.main: the helper's run, then its exit; nothing else of Margin starts.
     static func runIfAsked() {

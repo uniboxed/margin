@@ -148,6 +148,32 @@ export function pictureSamples(doc: Document, img: HTMLImageElement, image: { fi
   return out;
 }
 
+/**
+ * The picture `above` points over a w × h window and `below` into it, as it lies there, for the ground above Margin.app's
+ * window (ui/top-ground.ts): a tiled one goes on, one that ends at the window's top is turned over there. Twice as fine.
+ */
+export function pictureTop(doc: Document, img: HTMLImageElement, image: { fit: 'cover' | 'contain' | 'tile', focus: [number, number] }, { w, h, above, below }: { w: number, h: number, above: number, below: number }, underlay: string): string | null {
+  const iw = img.naturalWidth, ih = img.naturalHeight, canvas = doc.createElement('canvas');
+  canvas.width = Math.round(w * 2);
+  canvas.height = Math.round((above + below) * 2);
+  const g = canvas.getContext('2d');
+  if (!g || !iw || !ih) return null;
+  g.scale(2, 2);
+  g.translate(0, above);
+  g.fillStyle = underlay;
+  g.fillRect(0, -above, w, above + below);
+  if (image.fit === 'tile') {
+    g.fillStyle = g.createPattern(img, 'repeat') ?? underlay;
+    g.fillRect(0, -above, w, above + below);
+  } else {
+    const scale = image.fit === 'cover' ? Math.max(w / iw, h / ih) : Math.min(w / iw, h / ih);
+    const dw = iw * scale, dh = ih * scale, x = (w - dw) * image.focus[0], y = (h - dh) * image.focus[1];
+    g.drawImage(img, x, y, dw, dh);
+    if (y < 1) { g.translate(0, 2 * y); g.scale(1, -1); g.drawImage(img, x, y, dw, dh); }
+  }
+  try { return canvas.toDataURL('image/jpeg', 0.92); } catch { return null; }
+}
+
 /** The picture's CSS `background` as it's drawn (its fit and focus). */
 export function pictureCss(url: string, image: { fit: 'cover' | 'contain' | 'tile', focus: [number, number] }): string {
   const at = `${Math.round(image.focus[0] * 1000) / 10}% ${Math.round(image.focus[1] * 1000) / 10}%`;
@@ -262,6 +288,22 @@ export function createBackground({ doc, container, onChange, panes }: {
   };
 
   let look: Look | null = null;
+  // A look's picture, as it's drawn over the window's top (`pictureTop`), made once and a few kept; null: none, or not loaded.
+  type Pictured = { url: string, image: NonNullable<SpaceBackground['image']> } | null;
+  let lookPicture: Pictured = null;
+  const tops = new Map<string, string | null>();
+  function topOf(l: Look | null, from: Pictured, above: number, below: number): { key: string, url: string } | null {
+    const pic = l?.samples && from ? pictures.get(from.url) : null;
+    if (!pic || pic.state !== 'ready') return null;
+    const at = { w: win.innerWidth, h: win.innerHeight, above, below }, underlay = rgbToHex(l!.underlay);
+    const key = JSON.stringify(['picture', from!.url, from!.image.fit, from!.image.focus, at, underlay]);
+    if (!tops.has(key)) {
+      tops.set(key, pictureTop(doc, pic.img, from!.image, at, underlay));
+      if (tops.size > 4) tops.delete(tops.keys().next().value!);
+    }
+    const url = tops.get(key);
+    return url ? { key, url } : null;
+  }
   let lastKey = '';
   let revision = 0; // what's drawn: one more at each change (shown, changed, gone)
   let shownId: string | null = null;
@@ -343,7 +385,8 @@ export function createBackground({ doc, container, onChange, panes }: {
   // (One set on each surface: the window's, and the panel's copy while the sidebar floats.)
   // (`vars`: its palette, `--m-bg` and the rest, for the theme to draw its copy in.)
   // (`ground`: another theme's ground, not a background: ui/theme-grounds.ts.)
-  let preview: { spaceId: string, sets: Map<object, HTMLElement>, key: string, vars: Record<string, string>, ground: boolean } | null = null;
+  // (`look`: what it's drawn from, for the ground above Margin.app's window: ui/top-ground.ts.)
+  let preview: { spaceId: string, sets: Map<object, HTMLElement>, key: string, vars: Record<string, string>, ground: boolean, look: Look | null, picture: Pictured } | null = null;
   function dropPreview() {
     if (!preview) return;
     for (const set of preview.sets.values()) set.remove();
@@ -526,6 +569,7 @@ export function createBackground({ doc, container, onChange, panes }: {
       }
       pictureBgNow = pictureBg;
       look = next;
+      lookPicture = url && bg.image ? { url, image: bg.image } : null;
       revision++;
       shownId = input.spaceId;
       writeVars(backgroundVars(next.vars));
@@ -551,7 +595,7 @@ export function createBackground({ doc, container, onChange, panes }: {
       };
       if (!preview || preview.spaceId !== input.spaceId || preview.ground !== !!ground) {
         dropPreview();
-        preview = { spaceId: input.spaceId, sets: new Map(), key: '', vars: {}, ground: !!ground };
+        preview = { spaceId: input.spaceId, sets: new Map(), key: '', vars: {}, ground: !!ground, look: null, picture: null };
       }
       const under = !look;
       const on = surfaces();
@@ -578,7 +622,7 @@ export function createBackground({ doc, container, onChange, panes }: {
         }
       }
       if (ground) preview.vars = { ...ground.vars };
-      else if (drawn) preview.vars = { ...drawn.look.vars };
+      else if (drawn) { preview.vars = { ...drawn.look.vars }; preview.look = drawn.look; preview.picture = bg?.image && 'url' in at && at.url ? { url: at.url, image: bg.image } : null; }
       preview.key = at.key;
       const p = under ? 1 : Math.round(Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0)) * 1000) / 1000;
       const will = under ? '' : 'opacity';
@@ -701,6 +745,14 @@ export function createBackground({ doc, container, onChange, panes }: {
     },
     /** Whether a background shows. */
     active: () => !!look,
+    /**
+     * What's drawn: the space's shown, and the one's sliding in (null: none, or no background of its own); the page card's
+     * top. (Their pictures reach all of `below`, wherever the card starts: the app lays each over its whole strip.)
+     */
+    looks: (above: number, below: number) => {
+      const next = preview && !preview.ground ? preview.look : null;
+      return { now: look, nowPicture: topOf(look, lookPicture, above, below), next, nextPicture: topOf(next, preview?.picture ?? null, above, below), top: box?.top ?? null };
+    },
     /** One more each time what's drawn changes (shown, changed, gone). */
     revision: () => revision,
     /** What's drawn, read back from the layer itself (for the tests): shown, its cut, each set's parts, the variables. */

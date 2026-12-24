@@ -14,9 +14,11 @@
 #         e2e-link.swift, requests to a stalled copy (the fake's stall and lose
 #         modes) ending on evidence only; e2e-hosted.swift, Margin's own window off every display with the real
 #         page: its page area published, the pointer through it, the menu's New Tab opening the palette, its sidebar,
-#         full screen, resize; and e2e-glue.swift, the hosted parts joined: the library's first run, an app and a web
-#         item picked, the host engine on a stand-in window manager given the page area from the tiles, the copy's
-#         newWindow and hostShow
+#         full screen, resize; e2e-glue.swift, the hosted parts joined: the library's first run, an app and a web
+#         item picked, the host engine on the unit checks' stand-in window manager (fake-host-world.swift) laying each
+#         window over the page area Margin's page drew, the copy's newWindow and hostShow, the sidebar dragged, the quit,
+#         an item shown again at launch; e2e-split.swift, two apps side by side; e2e-resilience.swift, a Safari copy
+#         that stalls; e2e-themes.swift and e2e-store.swift, a person's themes and the theme store
 # Built with swiftc as the app target builds it (Swift 5, main actor by default), no XCTest. Exits 1 if a check
 # failed. Nothing shows on screen and nothing reaches Safari. ./run.sh [unit|e2e|all] (default all).
 # MARGIN_APP_TESTS is set for every binary here: macOS's private calls refuse to
@@ -38,6 +40,8 @@ while read -r folder; do
 done < ../../app/platforms/macos/swift-sources.txt
 # The stand-in for Safari's folder, for the unit checks and the end-to-end ones.
 FAKE_SAFARI=../../app/engines/webkit/safari/tests/fake-safari.swift
+# The stand-in window manager, for both too.
+FAKE_WORLD=../../app/platforms/macos/shell/tests/fake-host-world.swift
 # Chameleon's switches (tools/screen-tests/apps/Chameleon): the unit checks' stand-in world plays them (behaviour-world.swift);
 # the behaviour scenarios, defined once beside them (BehaviourScenarios.swift): the stand-in tests play the same list
 # the real-screen suite does (host-behaviour-tests.swift).
@@ -114,7 +118,7 @@ if [ "$WHAT" = unit ] || [ "$WHAT" = all ]; then
 fi
 if [ "$WHAT" = e2e ] || [ "$WHAT" = all ]; then
   app_page
-  build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift "$FAKE_SAFARI" "${SHELL_SOURCES[@]}"
+  build e2e e2e.swift e2e-link.swift e2e-hosted.swift e2e-glue.swift e2e-split.swift e2e-resilience.swift e2e-themes.swift e2e-store.swift "$FAKE_SAFARI" "$FAKE_WORLD" "${SHELL_SOURCES[@]}"
   MARGIN_FAKE_EXTENSION="$PWD/fake-extension.mts" MARGIN_THEMES_DEV="$PWD/../../cloud/themes/scripts/dev.ts" MARGIN_NODE="$NODE" "$BUILD/e2e" || status=1
 fi
 exit $status

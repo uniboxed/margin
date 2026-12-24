@@ -1,4 +1,5 @@
-//! The reconciler (HostReconciler.swift; docs/HOSTING-CORE.md, principle 4): what each hosted app should be
+//! The reconciler of Margin for Windows (docs/HOSTING-CORE.md, principle 4; from the Mac's HostReconciler.swift, gone
+//! since 2026-12-23: decisions/2026-12-23-own-desktop.md): what each hosted app should be
 //! (`Desired`), what Margin sees of it now (`Situation`), and the corrections from a fixed menu that bring the one to
 //! the other, most urgent first. Pure: `step` is a function of the two. The caller applies the first, one at a time,
 //! with a budget per app per show, and asks again. No bundle id anywhere.
@@ -6,7 +7,7 @@
 //! The menu (each idempotent: asked again, it does nothing more than once):
 //!   launch, reopen, unhide, wait, placeFromOwnSpace, outThenAsk, askFullScreen, frameWindow, putBack,
 //!   bringForward (activate, then reopen), closeItem, placeAgain, sizeTile, adopt, closeLeftover, parkLeftover,
-//!   parkStrip, putAway, parkAgain, fallback. See HostReconciler.swift's header for each one's meaning.
+//!   parkStrip, putAway, parkAgain, fallback. Each one's meaning at length: that file's header, in git before then.
 
 use std::collections::BTreeMap;
 

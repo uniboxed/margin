@@ -178,6 +178,7 @@ enum PortKind {
     SetMinimized = 69,
     SetOutside = 70,
     FrontWindow = 71,
+    LeaveWindow = 72,
 }
 
 const NONE: i64 = i64::MIN;
@@ -484,6 +485,13 @@ impl Ports for SwiftPorts {
             return;
         }
         self.ask(json!({ "port": "setOutside", "window": window, "label": label, "app": app }));
+    }
+    fn leave_window(&self, window: i64, label: Option<&str>, app: Option<&str>) {
+        if let Some(c) = self.call {
+            self.number(c, PortKind::LeaveWindow, Some(window), false, [label, app, None]);
+            return;
+        }
+        self.ask(json!({ "port": "leaveWindow", "window": window, "label": label, "app": app }));
     }
     fn set_startup_stuck(&self, window: i64, why: Option<&str>) {
         if let Some(c) = self.call {

@@ -266,20 +266,17 @@ extension Shell {
         if let marginWindows { return marginWindows }
         StartTrace.mark("Margin's windows being made")
         var o = windowOptions ?? MarginWindows.Options()
-        o.singleSpace = singleSpaceCalls != nil
+        o.singleSpace = GroupCalls.requested && !options.harness && options.privateResolver != nil || PublicOnly.on
         o.harness = o.harness || options.harness
+        // (Every app and page an ordinary window on a Desktop of Margin's own: decisions/2026-12-23-own-desktop.md. Where
+        // nothing is hosted, macOS before 27, its window is in a full screen of its own.)
+        if windowOptions == nil { o.onDesktop = !o.harness && HostDestination.hostsAppsHere }
         // (How Margin's window is kept in front of what it hosts: `defaults write com.unibox.margin MarginFront order`
         // for the ordering way; unset or anything else: its level, the ordering way if the window server doesn't hold it.)
         if !o.harness, windowOptions == nil, UserDefaults.standard.string(forKey: FrontMechanism.key) == FrontMechanism.order.rawValue { o.front = .order }
         let source = makeHostedSource()
         StartTrace.mark("the library's session made")
         let windows = MarginWindows(pages: pages, source: source, options: o)
-        // (The screen cover's own Space over macOS's transitions, CoverSpace.swift: only with single-Space hosting.)
-        if o.singleSpace, !o.harness, let resolver = options.privateResolver {
-            windows.coverSpace = CoverSpace(resolver)
-            // (A windowed app's backing on its Desktop, DesktopPlacer.swift: none, no windowed app is shown.)
-            windows.desktopPlacer = DesktopPlacer(resolver)
-        }
         windows.theme = { [weak self] _, own in self?.hostedTheme(spaceTheme: own) }
         windows.themes = { [weak self] in self?.themesListJSON ?? "[]" }
         windows.shareCSS = { [weak self] id in
@@ -309,20 +306,54 @@ extension Shell {
             self?.host?.quickWindows = numbers
             self?.updateHostedKeys()
         }
+        bars.onGone = { [weak self] id, window, pid in self?.quickWindowClosed(id, window, of: pid) }
+        if o.onDesktop, !o.harness {
+            // (What the last run left there is no sign that its Desktop is the person's by now, one of their own apps it had
+            // taken in neither: read before its recovery is through with them.)
+            let left = HostMarker.read(hostMarkerURL)?.pids ?? []
+            windows.own = OwnDesktop { left }
+        }
         marginWindows = windows
         joinHosted(windows)
+        if let host { join(host, windows) }
         followLinkedFolders() // (the themes loaded unpacked: their folders followed again)
         Diagnostics.note("Margin's window: its settings read from \(hostedProfile().map(\.key) ?? "no data set yet")")
         return windows
     }
 
-    // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
-    // Where the person is as a link from another app comes (LinkFront.swift): in Margin when one of its windows is on
-    // the active Space and they were in Margin or an app it shows there; and the display area they're on.
+    // Links another app opened, Margin the default browser (docs/LINK-ROUTING.md): each opened by the session (margin-core
+    // session/links.rs: a link rule's space, else the one in front). In Margin, the core shows the card or a new item there;
+    // elsewhere it may open a small window where the person is, and Margin's own is shown (`show`) only when it didn't.
+    // `small`: not while Margin's set-up window is open. Addresses never logged.
+    func opens(_ links: [String], small: Bool = true, show: @escaping @MainActor () -> Void) {
+        guard !links.isEmpty, marginWindows?.quitting != true else { return }
+        let facts = linkFacts()
+        Diagnostics.note("\(links.count) link(s) from another app (the person \(facts.front == "margin" ? "in Margin" : facts.front.isEmpty ? "where Margin's window has to come" : "elsewhere")): opened by Margin")
+        guard small, facts.front == "elsewhere", linksDecided else {
+            show()
+            // (Margin's window shown for it: never a small one then; in Margin, the card.)
+            return openLinks(links, facts: facts.front == "margin" ? facts : LinkFacts())
+        }
+        quickLinks(+links.count)
+        openLinks(links, facts: facts) { [weak self] way, frame, quickId in
+            guard way == "quick", let frame else { self?.quickLinks(-1); if way != "quick" { show() }; return }
+            self?.frontQuickWindow(frame, quickId: quickId) { self?.quickLinks(-1) }
+        }
+    }
+
+    // Where the person is as a link from another app comes: in Margin when one of its windows is on the active Space and they
+    // were in Margin or an app it shows there (LinkFront.swift), or on its display at all with Margin on the Desktop
+    // (`MarginWindows.linkCame`); and the display area they're on.
     func linkFacts() -> LinkFacts {
         let onScreen = marginWindows?.controllers.contains { $0.window.isVisible && $0.onCurrentSpace() } ?? false
         let shown = Set((host?.visible.keys).map { keys in keys.compactMap { host?.hosts[$0]?.pid } } ?? [])
-        return LinkFacts(front: linkFront.front(marginOnScreen: onScreen, shownApps: shown), area: LinkFront.area())
+        let front = linkFront.front(marginOnScreen: onScreen, shownApps: shown), area = LinkFront.area()
+        guard let windows = marginWindows, windows.desktop != nil else { return LinkFacts(front: front, area: area) }
+        switch windows.linkCame() {
+        case .own: return LinkFacts()
+        case .margin: return LinkFacts(front: "margin", area: area)
+        case .elsewhere: return LinkFacts(front: front, area: area)
+        }
     }
 
     // A quick window its browser made (docs/LINK-ROUTING.md): its bar made over it (QuickBar.swift; its window never the
@@ -336,6 +367,7 @@ extension Shell {
     func frontQuickWindow(_ frame: CGRect, quickId: String?, known: @escaping @MainActor () -> Void = {}) {
         let bundle = host?.options.safariBundle ?? LinkBrowser.safari
         let before = linkFront.frontApp()
+        if let quickId { quickFrom[quickId] = before }
         // (Its bar made as its window is found by its number, the host told it's never its own: until then the host
         // adopts no window (HostEngine.quickPending). A new window of an app that isn't active is ordered in only as it's
         // brought in front, so it's brought in front at once and looked for meanwhile.)
@@ -349,6 +381,24 @@ extension Shell {
         }
     }
 
+    // A small window closed (⌘W, its button): the app the link came from is in front again, as what's behind any window that
+    // closes. Left to macOS its browser stayed the front app with no window there, all its others Margin's pages on another
+    // Desktop (2026-12-23). (One opened in Margin goes only once Margin is in front.)
+    private func quickWindowClosed(_ quickId: String, _ window: Int, of browser: pid_t, looks: Int = 60) {
+        let list = CGWindowSource().onScreen() ?? []
+        if looks > 0, list.contains(where: { $0.number == window }) {
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.quickWindowClosed(quickId, window, of: browser, looks: looks - 1) }
+        }
+        let from = quickFrom.removeValue(forKey: quickId)
+        guard let host, let desktop = marginWindows?.desktop, !desktop.here, host.isFront(browser), !list.contains(where: { $0.pid == browser && $0.isWindow }) else { return }
+        let others = list.filter { w in
+            w.isWindow && w.pid != getpid() && !host.pids.contains(w.pid) && NSRunningApplication(processIdentifier: w.pid)?.activationPolicy == .regular
+        }
+        guard let next = others.first(where: { $0.pid == from }) ?? others.first else { return }
+        host.givesFront(to: next.pid)
+        Diagnostics.note("link: the quick window closed: \(next.pid == from ? "the app it came from" : "the app behind it") in front again")
+    }
+
     // A press on a quick window's bar (QuickBar.swift): the core's (session/quick.rs `quick_press`: Open in, close, the
     // link copied: the pasteboard written as the UI's requests' are).
     func quickBarPressed(_ quickId: String, _ name: String, _ arg: JSONObject) {
@@ -356,7 +406,7 @@ extension Shell {
         switch name {
         case "quickBar.close": kind = "quick.close"
         case "quickBar.copy": kind = "quick.copy"
-        case "quickBar.open": kind = "quick.open"
+        case "quickBar.open": kind = "quick.open"; windowForQuick()
         default: return
         }
         var payload: JSONObject = ["quickId": quickId]
@@ -369,12 +419,23 @@ extension Shell {
         Diagnostics.note("quick bar \(quickId): \(name) (\((reply["value"] as? JSONObject)?["ok"] as? Bool == false ? "refused" : "done"))")
     }
 
+    // Open in ⟨space⟩ (its bar's button, ⌘O, ⌘↩ in its page) puts the page in Margin's window. With Margin hidden, or its last
+    // window closed, that comes first, as for a link (`opens`).
+    func windowForQuick() {
+        guard let windows = marginWindows, windows.hidden || NSApp.isHidden || windows.controllers.allSatisfy(\.closeHeld) else { return }
+        let hidden = NSApp.isHidden
+        if hidden { NSApp.unhide(nil) }
+        showMarginWindow()
+        if hidden { host?.givesFront(to: getpid()) } // (macOS refuses Margin's own asking while Safari is the active app)
+    }
+
     // ⌘O in a quick window (its key held only while one has the keys): Open in ⟨space⟩, as its bar's button.
     func quickOpenKey() {
         guard let id = marginWindows?.quickBars.front(appPid: apps.frontPid) else { return Diagnostics.note("⌘O: no quick window in front: nothing") }
         quickBarPressed(id, "quickBar.open", [:])
     }
 
+    // Opened by hand, or again: Margin's menu bar, and its window in front (a new one if none is open).
     func showMarginWindow() {
         let windows = makeMarginWindows()
         windows.installMenu()

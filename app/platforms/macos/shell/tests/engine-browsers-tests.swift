@@ -1,0 +1,1037 @@
+// The engine with the browsers' windows (HostSafari.swift, HostBrowser.swift) on the stand-in's world (fake-host-world.swift),
+// part of tests.swift's run: Safari started out of sight and without its toolbars, a page's window asked of its profile's
+// copy, pages made ahead, a page's own popups, Safari's questions, the person's own Safari, its windows that are no page's,
+// Safari gone, a small window for a link from another app, and Chrome's and Edge's pages.
+import AppKit
+import Foundation
+import MarginCore
+
+private let safari = FakeHostWorld.safari, here = FakeHostWorld.marginSpace, theirs = FakeHostWorld.desktop
+
+private extension HostRig {
+    var its: pid_t { world.pid(safari) } // the Safari that runs
+    func times(_ call: String) -> Int { world.calls.filter { $0.hasPrefix(call) }.count }
+    func waits(_ seconds: Double) { let world = world; run { await world.sleep(seconds) } } // (`pass` with no step at each frame: a long one)
+    // Safari on with nothing picked, as Margin's launch starts it, and Margin's regular look going.
+    func safariOn(_ seconds: Double = 1) {
+        run { await self.engine.startBehind(bundleId: safari) }
+        margin.soon()
+        waits(seconds)
+    }
+    func shows(_ label: String, all names: [String]) { names.isEmpty ? shows(label) : names.count == 1 ? shows(label, names[0]) : shows(label, names[0], names[1]) }
+    // A pick that's wanted for as long as this says.
+    func picks(_ name: String, while wanted: @escaping () -> Bool) {
+        let target = target(name)
+        Task { _ = await engine.open(app: target, in: placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: wanted) }
+    }
+    // The space in front has this profile: its next pages may be made before they're picked.
+    func nextPages(_ profile: String?) {
+        engine.pagesAhead = { [weak self] in self.flatMap { r in profile.map { ($0, FakeHostWorld.marginWindow, r.placement) } } }
+    }
+}
+
+func engineBrowsersTests() {
+    safariStarts()
+    pageWindows()
+    safariToolbars()
+    pagesMadeAhead()
+    pagesPopups()
+    safariQuestions()
+    ownSafari()
+    nobodysWindows()
+    safariEnds()
+    smallWindows()
+    chromiumPages()
+    marginQuits()
+    foundHere()
+}
+
+// ---- what these found wrong as they were written, each put right since (2026-12-23) ----
+
+private func foundHere() {
+    // `outOfView` looks for Margin's window among what's on the screen, and until something had been picked the engine didn't
+    // know which one that is: nothing was made ahead after Margin's start, though `pagesReady` meant to (its `aimed`).
+    do {
+        let r = HostRig(), w = r.world
+        r.nextPages("Work")
+        r.safariOn(5)
+        check("found: Margin just started, Safari on, nothing picked yet: the space's next page is made", r.copy.asked == ["Work", "Work"] && w.hidden.isEmpty,
+              "\(r.copy.asked), hidden \(w.hidden)")
+    }
+    // `isGone` took a page's window that isn't on the screen and isn't in its copy's list for a closed one. The copy answers
+    // first and says its list a call of Safari's later (handlers.ts `newWindow`), and a Safari just started is hidden still
+    // (macOS says it isn't, of one with no Dock icon): a list 20 ms after the answer lost its first page.
+    do {
+        let r = HostRig(), w = r.world, copy = r.copy
+        var answered: [Int: Double] = [:]
+        r.engine.requestSafariWindow = { p in let made = await copy.request(p); if let made { answered[made.id] = w.clock }; return made }
+        r.engine.safariCopyWindows = { _ in copy.windowOf.compactMap { id, n in w.clock < answered[id, default: .infinity] + 0.05 ? nil : w.bounds(window: n).map { (id, $0) } } }
+        r.open("page Work")
+        r.shows("found: Safari's first page, its copy's list of windows 50 ms after its answer: shown", "page Work")
+    }
+    // `answered` brings Safari in front with its question, and `frontChanged` took that for Safari in front by itself (a page of
+    // its is held, none is shown): Margin's again 5 ms later, and the keys that would answer it were Margin's.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("page")
+        r.open("Notes")
+        r.waits(1)
+        w.asks(r.its)
+        r.pick("page Work")
+        r.waits(2)
+        check("found: Safari asks something, a new page of its picked while an app is shown: its question has the keys", w.front == r.its && w.keys == w.questions[r.its]?.window,
+              "\(r.order), \(r.front) in front, keys \(r.keys)")
+        w.answers(r.its)
+    }
+}
+
+// ---- Safari started ----
+
+private func safariStarts() {
+    // The windows it brings by itself (its first one, its last session's back) come before or while the page's does.
+    for late in [0.25, 0.5, 0.6] {
+        let r = HostRig(), w = r.world
+        var hiddenThen: Bool?
+        w.onLaunch = { hiddenThen = w.hidden.contains($0) }
+        (w.launchWindows, w.windowTakes[safari]) = (3, late)
+        r.open("page")
+        r.waits(2)
+        r.shows("safari: its last windows back \(late) s after its start: the page picked is what's seen", "page")
+        check("safari: ...they stay under Margin's base", r.inView.dropFirst(2).filter { $0.hasPrefix("Safari") }.count == 3, r.order)
+        guard late == 0.25 else { continue }
+        check("safari: ...started hidden, its toolbars out and an empty first window, for this run alone", hiddenThen == true
+              && w.lastArguments == r.engine.options.appArguments + FakeHostWorld.bareSafari + ["-NewWindowBehavior", "1"], "hidden \(String(describing: hiddenThen)), \(w.lastArguments)")
+    }
+    // A key held as it starts is read by Safari as its own (⌥ opens its last session): waited for, and said.
+    do {
+        let r = HostRig(), w = r.world
+        var said: [String] = []
+        r.engine.onKeysHeld = { id, _, keys in said.append("\(id.map(r.name) ?? "none") \(keys?.joined() ?? "let go")") }
+        w.held = ["⌥"]
+        let p = r.pick("page")
+        r.waits(2)
+        check("safari: a key held as it's to start: waited for, and said", r.times("launch") == 0 && said == ["page ⌥"], "\(w.calls) \(said)")
+        w.held = []
+        r.ends(p)
+        r.shows("safari: ...let go: the page", "page")
+        check("safari: ...said once each", said == ["page ⌥", "page let go"], "\(said)")
+    }
+}
+
+// ---- a page's window ----
+
+private func pageWindows() {
+    // What can go wrong between a pick and its window: said on its row, its loader gone and the keys Margin's; and the next pick
+    // of it, all well again, shows the page.
+    let cases: [(what: String, breaks: (HostRig) -> Void, mends: (HostRig) -> Void, why: String, within: Double)] = [
+        ("its copy never links", { r in r.engine.safariLinked = { _, _ in false } }, { $0.copy.wire($0.engine) }, "Safari's extension didn't link", 1),
+        ("its copy's link goes as it's asked", { r in r.engine.requestSafariWindow = { _ in nil } }, { $0.copy.wire($0.engine) }, "Safari's extension wasn't asked for a window (no link)", 1),
+        ("Safari makes no window", { $0.copy.makesWindow = false; $0.engine.options.windowWait = 2 }, { $0.copy.makesWindow = true }, "no new Safari window within 2 s", 3),
+        ("Safari can't be started", { $0.world.fail = ["launch"] }, { $0.world.fail = [] }, "couldn't be started", 1),
+    ]
+    for c in cases {
+        let r = HostRig()
+        c.breaks(r)
+        let step: HostStep = c.why == "couldn't be started" ? .launch : .window, got = r.open("page")
+        check("page: \(c.what): said, in good time", got == .failed(step, c.why) && r.world.clock < c.within, "\(got) after \(r.world.clock) s")
+        r.shows("page: ...nothing shown, the keys Margin's")
+        check("page: ...its loader gone", r.loading.last == "" && r.loading.first == "page", "\(r.loading)")
+        r.waits(1)
+        c.mends(r)
+        r.open("page")
+        r.shows("page: ...all well again: shown at its next pick", "page")
+    }
+    // A copy that links late (its first link in a new Safari took 5 s): the loader until then, then the page.
+    do {
+        let r = HostRig()
+        r.copy.linksAfter = 5
+        let p = r.pick("page")
+        r.waits(4)
+        check("page: its copy slow to link: its loader up, no window asked for yet", p.result == nil && r.loading == ["page"] && r.copy.asked.isEmpty, "\(r.loading) \(r.copy.asked)")
+        r.ends(p)
+        r.shows("page: ...linked: shown", "page")
+    }
+    // A window that came although it was given up: its copy is asked to close it, so none is left behind.
+    do {
+        let r = HostRig()
+        r.copy.makesWindow = false
+        r.engine.options.windowWait = 1
+        r.open("page")
+        check("page: a window that never came is closed by its copy should it come yet",
+              r.copy.closed == [7914] && r.margin.events.contains { if case .releasedSafariWindow(nil, .main, 7914) = $0 { true } else { false } }, "\(r.copy.closed) \(r.told)")
+    }
+    // Two new windows for one ask (one of Safari's own came as well): the page's is where its copy says.
+    do {
+        let r = HostRig(), w = r.world
+        r.safariOn()
+        let p = r.pick("page")
+        var other = 0
+        w.after(0.2) { other = w.newWindow(of: r.its, CGRect(x: 400, y: 200, width: 900, height: 700)) }
+        r.ends(p)
+        r.shows("page: another window of Safari's came with it: the page's own is shown", "page")
+        check("page: ...the other left as it is, under Margin's base",
+              w.bounds(window: other) == CGRect(x: 400, y: 200, width: 900, height: 700) && r.window("page") == r.copy.windowOf[7914], "\(r.engine.r(w.bounds(window: other))) \(r.order)")
+    }
+    // Picked twice while it opens: one window.
+    do {
+        let r = HostRig(), first = r.pick("page")
+        r.pass(0.5)
+        r.open("page")
+        r.shows("page: picked again while it opens: shown", "page")
+        check("page: ...one window asked for", r.copy.asked.count == 1 && first.result == .failed(.superseded, "another item was picked"), "\(r.copy.asked) \(first.result as Any)")
+    }
+    // Another item picked before it's asked for: nothing is made for nobody. After: kept, there at its next pick.
+    for (when, asked) in [(0.2, 0), (0.5, 1)] {
+        let r = HostRig()
+        let p = r.pick("page")
+        r.pass(when)
+        r.open("Notes")
+        r.waits(2)
+        r.shows("page: an app picked \(asked == 0 ? "before" : "after") its window was asked for: the app is shown", "Notes")
+        check("page: ...\(asked == 0 ? "no window made" : "its window kept, under Margin's base")",
+              r.copy.asked.count == asked && p.result == .failed(.superseded, "another item was picked"), "\(r.copy.asked) \(p.result as Any)")
+        r.open("page")
+        r.shows("page: ...and the page at its next pick", "page")
+        check("page: ...one window in all", r.copy.asked.count == 1, "\(r.copy.asked)")
+    }
+    // Its row closed while it opens: its window goes as it comes.
+    do {
+        let r = HostRig()
+        var wanted = true
+        r.picks("page") { wanted }
+        r.pass(0.5)
+        wanted = false
+        r.close("page")
+        r.waits(3)
+        r.shows("page: its row closed while it opens: nothing shown")
+        check("page: ...the window that came is closed by its copy", r.copy.asked.count == 1 && !r.copy.isOpen(7914) && r.engine.hosts.isEmpty, "\(r.copy.closed) \(r.engine.hosts.keys)")
+    }
+    // All of Margin hidden while it opens: nothing of Safari's comes up alone, and the page is there as Margin is back.
+    do {
+        let r = HostRig(), p = r.pick("page")
+        r.pass(0.2)
+        r.margin.hide()
+        r.waits(3)
+        check("page: Margin hidden while it opens: nothing of it on the screen, no window asked for yet", r.inView.isEmpty && r.copy.asked.isEmpty && p.result == nil, "\(r.order) \(r.copy.asked)")
+        r.margin.back()
+        r.ends(p)
+        r.waits(1)
+        r.shows("page: ...Margin back: the page", "page")
+    }
+    // Its row closed while its copy can't close it (its link down): never seen again, and closed once the copy can.
+    do {
+        let r = HostRig()
+        r.open("page")
+        r.waits(1)
+        let n = r.window("page")
+        r.copy.closes = false
+        r.close("page")
+        r.waits(3)
+        r.shows("page: its row closed, its copy not able to close it: not seen all the same")
+        r.copy.closes = true
+        r.waits(3)
+        check("page: ...closed once its copy can", r.world.wins[n] == nil && Set(r.copy.closed) == [7914], "\(r.copy.closed) \(r.order)")
+        let asked = r.copy.closed.count
+        r.waits(10)
+        check("page: ...and not asked for again", r.copy.closed.count == asked, "\(r.copy.closed)")
+    }
+    // Two profiles: one Safari, a window each; gone from and back to as apps are; one closed never brings the other in its place.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("page")
+        r.open("page Work")
+        r.shows("page: one of another profile", "page Work")
+        check("page: ...a window of its own, in the same Safari", r.copy.asked == [nil, "Work"] && r.times("launch") == 1 && r.order.hasPrefix("page Work, Margin, "), "\(r.copy.asked) \(r.order)")
+        r.waits(1)
+        let loads = r.loading.count, did = r.during { r.open("page") }
+        r.shows("page: ...back to the first profile's", "page")
+        check("page: ...a switch as an app's: no loader, no window moved", r.loading.count == loads && !did.calls.contains { $0.hasPrefix("frame") }, "\(did.calls) \(r.loading)")
+        r.waits(1)
+        w.closeWindow(r.window("page"))
+        r.waits(1)
+        r.shows("page: one that closes itself: nothing shown, not the other profile's page")
+        check("page: ...told", r.told.last == "window closed page" && r.engine.isHosted(r.id("page Work")), "\(r.told)")
+        r.close("page Work")
+        r.waits(2)
+        check("page: the last one closed: Safari runs on", w.processRuns(pid: r.its) && r.times("terminate") == 0, "\(w.calls.suffix(4))")
+        r.open("page")
+        r.shows("page: ...the next page opens in it", "page")
+        check("page: ...no Safari started anew", r.times("launch") == 1)
+    }
+}
+
+// ---- Safari's toolbars ----
+
+private func safariToolbars() {
+    // It can leave them at first (its menus not up yet), or for good: tried again, and the page shown in any case.
+    let cases: [(what: String, breaks: (FakeHostWorld) -> Void, stays: Bool)] = [
+        ("once", { $0.keepToolbars = 1 }, false),
+        ("whatever is tried", { $0.keepToolbars = 99 }, true),
+        ("its menu refused", { $0.fail = ["rebuild"] }, true),
+    ]
+    for (what, breaks, stays) in cases {
+        let r = HostRig()
+        breaks(r.world)
+        r.open("page")
+        r.shows("toolbar: kept by Safari \(what): the page is shown, in its place", "page")
+        check("toolbar: ...\(stays ? "with it, above its place" : "without it")", r.world.toolbars.contains(r.window("page")) == stays && r.world.clock < 5, "\(r.at("page")) after \(r.world.clock) s")
+    }
+    // Back in a page that's shown. Making them again moves every window of Safari's: not while a page is seen, nor under its
+    // sheet. As soon as it's out of sight, and then it's back without.
+    do {
+        let r = HostRig(), w = r.world
+        w.onCall = { if $0.hasPrefix("focus page"), let n = Int($0.dropFirst(11)) { w.toolbars.insert(n) } }
+        r.open("page")
+        r.waits(1)
+        let n = r.window("page"), made = r.times("rebuild")
+        check("toolbar: back in a page as it's first shown (the test's own)", w.toolbars.contains(n))
+        w.asks(r.its, over: n)
+        r.waits(20)
+        check("toolbar: ...left while the page is seen, a sheet over it", r.times("rebuild") == made && r.inView.count > 2 && r.inView[1] == "page" && r.inView[2] == "Margin",
+              "\(r.order) \(r.times("rebuild"))")
+        w.answers(r.its)
+        r.open("Notes")
+        r.waits(4)
+        r.shows("toolbar: ...an app picked", "Notes")
+        check("toolbar: ...out of the page meanwhile, in one go", !w.toolbars.contains(n) && r.times("rebuild") == made + 1, "\(r.times("rebuild") - made)")
+        r.open("page")
+        r.shows("toolbar: ...the page back without it", "page")
+    }
+}
+
+// ---- pages made before they're picked ----
+
+private func pagesMadeAhead() {
+    do {
+        let r = HostRig(), w = r.world
+        r.nextPages("Work")
+        r.open("Notes")
+        r.safariOn(5)
+        let made = r.copy.windowOf.values.sorted()
+        r.shows("ahead: an app shown, Safari on: nothing else seen", "Notes")
+        check("ahead: ...a window made for the space's next page, and one for a page beside it", r.copy.asked == ["Work", "Work"] && r.copy.roles == [.main, .pane(1)],
+              "\(r.copy.asked) \(r.copy.roles)")
+        check("ahead: ...without toolbars, in one go", made.count == 2 && w.toolbars.isDisjoint(with: made) && r.times("rebuild") == 1, "\(w.toolbars) \(r.times("rebuild"))")
+        let loads = r.loading.count, t0 = w.clock
+        r.open("page Work")
+        r.shows("ahead: the page picked", "page Work")
+        check("ahead: ...at once, as a switch: no loader, no window asked for", r.loading.count == loads && r.copy.asked.count == 2 && w.clock - t0 - HostRig.moment < 0.1,
+              "\(w.clock - t0) \(r.loading)")
+        r.waits(1)
+        r.split(["page Work", "page Work#pane1"], focused: "page Work#pane1")
+        r.shows("ahead: ...and one put beside it", "page Work#pane1", "page Work")
+        check("ahead: ...the same", r.copy.asked.count == 2 && r.loading.count == loads, "\(r.copy.asked) \(r.loading)")
+        let pid = r.its
+        r.quit()
+        check("ahead: Margin quits: both closed by their copy, then Safari quits", Set(r.copy.closed) == [7914, 7915] && !w.processRuns(pid: pid), "\(r.copy.closed) \(w.calls.suffix(4))")
+    }
+    // One gone before it's picked (the person closed it from Safari's Window menu, or its copy started anew): made anew then.
+    do {
+        let r = HostRig()
+        r.nextPages("Work")
+        r.open("Notes")
+        r.safariOn(5)
+        r.nextPages(nil)
+        r.world.closeWindow(r.window("page Work"))
+        r.open("page Work")
+        r.shows("ahead: one that went before it was picked: another in its place", "page Work")
+    }
+    // Never where it would be seen as it comes in, nor in the way.
+    let away: [(what: String, (HostRig) -> Void, (HostRig) -> Void)] = [
+        ("a small app is shown, the page round it", { $0.open("Calculator") }, { $0.open("Notes") }),
+        ("another app's window is in front", { r in r.world.comesFront(r.world.start("test.Mail", in: here)) }, { r in r.clicks("Notes") }),
+        ("the person is on another Desktop", { r in r.world.start("test.Mail"); r.world.personSwipes(to: theirs) }, { $0.world.personSwipes(to: here) }),
+    ]
+    for (what, goes, back) in away {
+        let r = HostRig()
+        r.open("Notes")
+        goes(r)
+        r.waits(1)
+        r.nextPages("Work")
+        r.safariOn(6)
+        check("ahead: \(what): nothing made", r.copy.asked.isEmpty, "\(r.copy.asked) \(r.order)")
+        back(r)
+        r.waits(6)
+        check("ahead: ...and then it is", r.copy.asked == ["Work", "Work"], "\(r.copy.asked) \(r.order)")
+    }
+}
+
+// ---- a page's own windows, and Safari's questions ----
+
+private func pagesPopups() {
+    // A sign-in window a page opened: over that page and gone with it, never over an app or another page.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("page")
+        r.waits(1)
+        let popup = w.newWindow(of: r.its, CGRect(x: 700, y: 300, width: 500, height: 600))
+        r.waits(1)
+        check("popup: a window a page opened: over it, with the keys", Array(r.inView.prefix(3)) == ["Safari 3", "page", "Margin"] && w.keys == popup, "\(r.order), keys \(r.keys)")
+        for other in ["Notes", "page Work"] {
+            r.open(other)
+            r.waits(1)
+            r.shows("popup: \(other == "Notes" ? "an app" : "another profile's page") picked: the popup is gone with its page", other)
+            r.open("page")
+            r.waits(1)
+            check("popup: ...back with it", Array(r.inView.prefix(3)) == ["Safari 3", "page", "Margin"], r.order)
+        }
+        w.personCloses(popup)
+        r.waits(1)
+        r.shows("popup: ...closed: its page has the keys again", "page")
+    }
+    // Two items share a profile's window, a tab each: the popup is the one's that opened it.
+    do {
+        let r = HostRig(), w = r.world
+        var item = "bank", asked: Set<String> = [], closed: Set<String> = []
+        r.engine.itemIn = { _ in item }
+        r.engine.askedFor = { asked }
+        r.engine.itemOpen = { !closed.contains($0) }
+        r.open("page")
+        r.waits(1)
+        w.newWindow(of: r.its, CGRect(x: 700, y: 300, width: 500, height: 600))
+        r.waits(1)
+        func picks(_ next: String) { asked = [next]; r.engine.itemsChanged(); r.open("page"); (item, asked) = (next, []); r.engine.itemsChanged(); r.waits(1) }
+        picks("news")
+        r.shows("popup: another item of the same window picked: the popup isn't over that one", "page")
+        picks("bank")
+        check("popup: ...back over its own item's page", Array(r.inView.prefix(3)) == ["Safari 3", "page", "Margin"], r.order)
+        closed = ["bank"]
+        picks("news")
+        check("popup: ...its item closed: over that window's next page, not lost where nobody sees it", Array(r.inView.prefix(3)) == ["Safari 3", "page", "Margin"], r.order)
+    }
+}
+
+private func safariQuestions() {
+    func asksAtStart() -> HostRig { let r = HostRig(), w = r.world; w.onLaunch = { if w.apps[$0]?.bundle == safari { w.asks($0) } }; return r }
+    // Safari asks something as it starts: in front with it until it's answered, then the page.
+    do {
+        let r = asksAtStart(), w = r.world, p = r.pick("page")
+        r.waits(5)
+        check("question: asked as Safari starts: Safari is in front with it", r.front == "Safari" && w.questions[r.its].map { w.order().first == $0.window } == true && p.result == nil
+              && r.loading == ["page"], "\(r.order), \(r.front) in front, \(p.result as Any)")
+        w.answers(r.its)
+        r.ends(p)
+        r.shows("question: ...answered: the page", "page")
+    }
+    // One nobody can answer (Accessibility knows it, no window of it is on the screen): said on the page's row, at once, and
+    // its next pick asks again.
+    do {
+        let r = asksAtStart(), w = r.world, before = w.onLaunch
+        w.onLaunch = { before?($0); if let q = w.questions[$0] { w.wins[q.window]?.alpha = 0 } }
+        let got = r.open("page")
+        check("question: one that isn't on the screen: said on the page's row, not waited for",
+              got == .failed(.safariQuestion, "Safari needs an answer. Open Safari to respond, then try again.") && w.clock < 3 && r.loading.last == "",
+              "\(got) after \(w.clock) s \(r.loading)")
+        w.answers(r.its)
+        r.open("page")
+        r.shows("question: ...over: its next pick shows it", "page")
+    }
+    // One that comes later (a page asks for the microphone, a download), as another profile's page is picked: answered first.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("page")
+        r.waits(1)
+        w.asks(r.its)
+        let p = r.pick("page Work")
+        r.waits(2)
+        check("question: up as another profile's page is picked: Safari in front with it",
+              w.front == r.its && w.questions[r.its].map { w.order().first == $0.window } == true && r.copy.asked.count == 1, "\(r.order), \(r.front) in front")
+        w.answers(r.its)
+        r.ends(p)
+        r.shows("question: ...answered: that page", "page Work")
+    }
+    // A question while nothing of Safari's was picked is the person's to find: a page made ahead never brings Safari in front.
+    do {
+        let r = asksAtStart()
+        r.nextPages("Work")
+        r.open("Notes")
+        r.safariOn(20)
+        check("question: asked while an app is shown: the app keeps the front and the keys, no page is made",
+              r.front == "Notes" && r.keys == "Notes" && r.engine.shown == r.id("Notes") && r.copy.asked.isEmpty, "\(r.order), keys \(r.keys), \(r.copy.asked)")
+    }
+}
+
+// ---- the person's own Safari, open already ----
+
+private func ownSafari() {
+    // Left as it is (the session asks whether to restart it), and "Not now" is that: also as Margin quits.
+    do {
+        let r = HostRig(), w = r.world, p = w.start(safari, windows: 2), before = w.windows(of: p).map { w.wins[$0]?.frame }
+        let got = r.open("page")
+        check("own Safari: open already: said on the page's row", got == .failed(.outside, "com.apple.Safari is already open outside Margin. Its windows were left in place."), "\(got)")
+        r.shows("own Safari: ...nothing shown, the keys Margin's")
+        r.waits(5)
+        r.quit()
+        check("own Safari: ...left alone, as Margin quits too", w.processRuns(pid: p) && w.windows(of: p).map { w.wins[$0]?.frame } == before
+              && w.windows(of: p).allSatisfy { w.wins[$0]?.spaces == [theirs] } && !w.calls.contains { $0.contains("\(p)") }, "\(w.calls)")
+    }
+    // Restarted as Margin's, as the person answered: the page then opens in it.
+    do {
+        let r = HostRig(), w = r.world, p = w.start(safari)
+        r.open("page")
+        let run = r.engine.safariRun(), got = r.run { await r.engine.restartSafari(pid: p) }
+        check("own Safari: restarted: asked to quit once, started anew as Margin's", run == HostSafariRun(pid: p, hosting: false, hosted: false) && got == .restarted(r.its) && r.its != p
+              && r.times("terminate \(p)") == 1 && r.engine.safariRun() == HostSafariRun(pid: r.its, hosting: true, hosted: false), "\(String(describing: got)) \(w.calls)")
+        r.open("page")
+        r.shows("own Safari: ...the page in it", "page")
+        check("own Safari: ...without its toolbar", !w.toolbars.contains(r.window("page")))
+    }
+    // Opened again by the person before Margin's is: theirs, left alone.
+    do {
+        let r = HostRig(), w = r.world, p = w.start(safari)
+        w.quitTakes[safari] = 1
+        w.after(1.01) { w.start(safari) }
+        let got = r.run { await r.engine.restartSafari(pid: p) }
+        check("own Safari: opened again by the person as it restarts: that one is left alone", got == .notRestarted("Safari was opened independently during the restart")
+              && w.processRuns(pid: r.its) && r.times("launch") == 0 && r.times("terminate") == 1, "\(String(describing: got)) \(w.calls)")
+    }
+    // It asks about a page as it quits: never quit by force, and still the person's.
+    do {
+        let r = HostRig(), w = r.world, p = w.start(safari)
+        w.asksAtQuit = [safari]
+        let got = r.run { await r.engine.restartSafari(pid: p) }
+        check("own Safari: it asks something as it's to quit: not restarted, its question left",
+              got == .notRestarted("it didn't quit within 6 s") && w.questions[p] != nil && r.times("launch") == 0, "\(String(describing: got)) \(w.calls)")
+        check("own Safari: ...still the person's", { if case .failed(.outside, _) = r.open("page") { true } else { false } }())
+        w.answers(p, quits: true)
+        r.waits(1)
+        r.open("page")
+        r.shows("own Safari: ...quit by them: the page in one of Margin's", "page")
+    }
+}
+
+// ---- its windows that are no page's ----
+
+private func nobodysWindows() {
+    // Whose restored windows Margin may close as Safari starts: only its own Safari's, and none while that asks something.
+    do {
+        let r = HostRig(), w = r.world
+        r.safariOn()
+        check("restored: Margin's Safari: its last windows may be closed", r.run { await r.engine.canCloseRestoredSafari(pid: r.its) } == true)
+        w.asks(r.its)
+        check("restored: ...not while it asks something", r.run { await r.engine.canCloseRestoredSafari(pid: r.its) } == false)
+        let other = HostRig(), p = other.world.start(safari)
+        check("restored: never the person's own", other.run { await other.engine.canCloseRestoredSafari(pid: p) } == false)
+    }
+    // ...closed as their profile links, by the session (SafariWaker.swift; joined: hosted-tests.swift `HostedRig`): Safari would
+    // bring them back each time. The page picked is Margin's own window, and stays.
+    do {
+        let root = tempFolder("restored-windows")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let library = Library.open(dataRoot: root, background: false), links = FakeHostedLinks(), r = HostedRig(library, links: links), w = r.w
+        var back: [Int: Int] = [:] // by their copy's ids
+        w.windowless.remove(safari)
+        w.launchWindows = 2
+        w.onStartedWindow = { n in
+            back[5 + back.count] = n
+            guard back.count == 2 else { return } // (their copy links once they're there)
+            (links.restored["s-default"], links.windowsOf["s-default"], links.profiles) = ([5, 6], [5, 6], ["s-default"])
+        }
+        let closes = links.onCloseWindow
+        links.onCloseWindow = { id in
+            guard let n = back.removeValue(forKey: id) else { closes?(id); return }
+            w.closeWindow(n)
+            links.windowsOf["s-default"]?.removeAll { $0 == id }
+        }
+        _ = library.perform("createSpace", ["windowId": 1, "name": "Home", "emoji": "🏠"])
+        r.run { _ = library.perform("newTab", ["windowId": 1, "url": "https://a.example/"]) }
+        r.pass(2)
+        let page = HostTarget.safariWindow("s-default").id, n = r.engine.window(of: page) ?? 0
+        check("restored: its last session's windows closed as their profile links, the page picked shown",
+              back.isEmpty && links.asked.filter { $0.type == "closeWindow" }.count == 2 && r.seen == [n] && r.rests(page) && w.keys == n, "\(back) \(links.asked.map(\.type)) \(w.seen)")
+    }
+    // The window Safari's menu opens so that a profile's copy links: never seen, never taken for a page or its popup, and
+    // closed once that copy has made Margin's own.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("Notes")
+        r.safariOn(3)
+        r.engine.hideWoken(bundleId: safari, profile: "Work")
+        let woken = w.newWindow(of: r.its)
+        r.waits(1)
+        r.shows("woken: a window opened only so its profile links: not seen", "Notes")
+        check("woken: ...known as that profile's", r.engine.wokenWindows(bundleId: safari, profile: "Work") == 1 && r.engine.wokenWindows(bundleId: safari, profile: "Home") == 0)
+        r.open("page Work")
+        r.shows("woken: ...the page picked is Margin's own window", "page Work")
+        check("woken: ...not that one", r.window("page Work") != woken && r.engine.safari?.popups.isEmpty == true, "\(r.window("page Work")) \(r.engine.safari?.popups ?? [:])")
+        let closed = r.run { await r.engine.closeWoken(bundleId: safari, profile: "Work") }
+        r.pass(0.5)
+        check("woken: ...closed, and nothing else of Safari's", closed?.closed == 1 && closed?.left == 0 && w.wins[woken] == nil && w.windows(of: r.its).count == 2,
+              "\(String(describing: closed)) \(r.order)")
+        r.shows("woken: ...the page still there with its keys", "page Work")
+    }
+    // The menu isn't pressed over a page that's seen: that window would come in front of it.
+    do {
+        let r = HostRig()
+        r.open("page")
+        var pressed = 0
+        let seen = r.run { await r.engine.pressAway(bundleId: safari) { pressed += 1; return true } }
+        r.open("Notes")
+        let away = r.run { await r.engine.pressAway(bundleId: safari) { pressed += 1; return true } }
+        check("woken: not opened over a page that's seen, but once an app is", seen == false && away == true && pressed == 1, "\(String(describing: seen)) \(String(describing: away)) \(pressed)")
+    }
+    // The copy started again (an update, its settings) and numbers its windows anew: a page's is found by its place, unless
+    // another lies there too, and is closed by its new number.
+    do {
+        let r = HostRig(), w = r.world
+        var anew = 0
+        r.engine.safariCopyWindows = { [copy = r.copy] _ in copy.windowOf.compactMap { id, n in w.bounds(window: n).map { (id + anew, $0) } } }
+        r.engine.closeSafariWindow = { [copy = r.copy] _, id in await copy.close(id - anew) }
+        r.open("page Work")
+        r.waits(1)
+        anew = 100
+        check("copy anew: its page's window found by its place", r.engine.copyWindowByPlace(r.id("page Work"), profile: "Work") == 8014)
+        r.open("page Work#card")
+        check("copy anew: ...not with another page of its right there", r.engine.copyWindowByPlace(r.id("page Work"), profile: "Work") == nil, "\(r.at("page Work")) \(r.at("page Work#card"))")
+        r.open("page Work")
+        r.close("page Work")
+        r.waits(1)
+        check("copy anew: ...and closed by its new number", r.copy.closed == [7914], "\(r.copy.closed)")
+    }
+    // Margin hidden and shown again since, over an app: Safari stays hidden a while then, though macOS says it isn't, and a page
+    // whose old number the new list lacks was taken for one the person closed.
+    for over in [["Notes"], ["Calculator"], ["Notes", "Mail"]] {
+        let r = HostRig(), what = over.joined(separator: " and ")
+        var anew = 0
+        r.engine.safariCopyWindows = { [copy = r.copy, w = r.world] _ in copy.windowOf.compactMap { id, n in w.bounds(window: n).map { (id + anew, $0) } } }
+        r.engine.safariCopyLink = { _ in "run \(anew)" }
+        r.open("page Work")
+        r.waits(3)
+        if over.count == 1 { r.open(over[0]) } else { r.split(over) }
+        r.waits(2)
+        anew = 100
+        let told = r.told.count
+        r.margin.hide()
+        r.waits(1)
+        r.margin.back()
+        r.waits(6)
+        check("copy anew: hidden and shown again over \(what): its page still held", r.host("page Work") != nil && !r.told.dropFirst(told).contains { $0.contains("closed") }, "\(r.told.dropFirst(told))")
+        r.open("page Work")
+        r.shows("copy anew: ...and seen as it's picked", "page Work")
+        // (Its new number found in the new list: from there it's told by that one again, closed and listed by macOS a while yet.)
+        _ = r.engine.copyWindowByPlace(r.id("page Work"), profile: "Work")
+        r.waits(3)
+        r.world.wins[r.window("page Work")]?.out = true
+        r.copy.windowOf[7914] = nil
+        r.waits(4)
+        check("copy anew: ...closed after that: its row rests", r.host("page Work") == nil && r.told.contains("window closed page Work"), "\(r.told.suffix(3))")
+    }
+}
+
+// ---- Safari gone: quit by its own menu, or crashed ----
+
+private func safariEnds() {
+    let cases: [(what: String, opens: (HostRig) -> Void, left: [String])] = [
+        ("its page shown", { $0.open("page") }, []),
+        ("its page out of sight", { $0.open("page"); $0.open("Notes") }, ["Notes"]),
+        ("its page beside an app", { $0.split(["page", "Notes"]) }, ["Notes"]),
+        ("a popup over its page", { r in r.open("page"); r.waits(1); r.world.newWindow(of: r.its, CGRect(x: 700, y: 300, width: 500, height: 600)); r.waits(1) }, []),
+        ("two profiles' pages side by side", { $0.split(["page", "page Work"], focused: "page Work") }, []),
+    ]
+    for c in cases {
+        let r = HostRig(), w = r.world
+        var bare: [Bool] = [], repaired: [Bool] = []
+        r.engine.onBare = { bare.append($0) }
+        r.engine.options.safariBareRepair = { _, final in MainActor.assumeIsolated { repaired.append(final) }; return [] }
+        c.opens(r)
+        r.waits(2)
+        let started = r.times("launch \(safari)")
+        w.personQuits(r.its)
+        r.waits(1)
+        r.shows("Safari gone, \(c.what): \(c.left.isEmpty ? "nothing shown, the keys Margin's" : "the app stays, with the keys")", all: c.left)
+        check("Safari gone: ...told of its pages alone", r.told.contains("quit page") && !r.told.contains("quit Notes") && !r.engine.hosts.values.contains { $0.isSafari }, "\(r.told)")
+        check("Safari gone: ...its toolbars given back to the person", bare == [true, false] && repaired.last == true, "\(bare) \(repaired)")
+        r.open("page")
+        r.shows("Safari gone: ...started anew at the next pick", "page")
+        check("Safari gone: ...one start each time", started == 1 && r.times("launch \(safari)") == 2, "\(started) \(r.times("launch \(safari)"))")
+    }
+    // Gone while a page's window is on its way: said at once, its next pick starts it anew.
+    do {
+        let r = HostRig(), p = r.pick("page")
+        r.pass(0.55)
+        r.world.personQuits(r.its)
+        let t0 = r.world.clock
+        r.ends(p)
+        check("Safari gone, its page on the way: said soon, not after the whole wait",
+              { if case .failed(.window, _)? = p.result { true } else { false } }() && r.world.clock - t0 < 1 && r.loading.last == "", "\(p.result as Any) after \(r.world.clock - t0) s")
+        r.open("page")
+        r.shows("Safari gone: ...there at its next pick", "page")
+    }
+}
+
+// ---- a small window for a link from another app ----
+
+private extension HostRig {
+    // A link clicked in another app: the session has Safari open a small window for it where the person is (`quickPending`),
+    // which is known as it's there (`quickWindows`), and brought in front.
+    func linkClicked(after seconds: Double = 0.4) -> Int {
+        engine.quickPending = 1
+        pass(seconds)
+        let small = world.newWindow(of: its, CGRect(x: 420, y: 160, width: 880, height: 700))
+        let pid = its, ax = world.accessibility()
+        _ = world.becomesFront(pid: pid, window: small)
+        run { _ = await ax.raise(pid: pid, window: small, allowed: { true }) }
+        pass(0.3)
+        engine.quickWindows = [small]
+        engine.quickPending = 0
+        pass(0.3)
+        return small
+    }
+    func smallCloses(_ small: Int, from: pid_t) {
+        world.closeWindow(small)
+        pass(0.2)
+        engine.quickWindows = []
+        engine.givesFront(to: from)
+        pass(0.5)
+    }
+}
+
+private func smallWindows() {
+    // The person is in Mail on their own Desktop, Margin on its own with a page, an app, or a split with a page shown.
+    let cases: [(what: String, opens: (HostRig) -> Void, shown: [String])] = [
+        ("a page shown", { $0.open("page") }, ["page"]),
+        ("an app shown, a page out of sight", { $0.open("page"); $0.open("Notes") }, ["Notes"]),
+        ("a page beside an app", { $0.split(["Notes", "page"]) }, ["Notes", "page"]),
+    ]
+    for c in cases {
+        let r = HostRig(), w = r.world, mail = w.start("test.Mail")
+        c.opens(r)
+        r.waits(8)
+        w.personSwipes(to: theirs)
+        r.waits(1)
+        let small = r.linkClicked(), at = w.bounds(window: small)
+        r.waits(8)
+        check("link: \(c.what) in Margin: its small window is where the person is, with the keys", w.current == theirs && w.wins[small]?.spaces == [theirs]
+              && r.order == "\(w.name(small)), Mail" && w.keys == small, "\(r.order), keys \(r.keys), on \(w.wins[small]?.spaces ?? [])")
+        check("link: ...it stays as it came, no page nor popup of Margin's", w.bounds(window: small) == at && !r.engine.hosts.values.contains { $0.window == small }
+              && r.engine.safari?.popups.isEmpty == true && !r.engine.heldWindows.contains(small), "\(r.engine.r(w.bounds(window: small)))")
+        check("link: ...Margin's page still on Margin's Desktop", w.wins[r.window("page")]?.spaces == [here])
+        r.smallCloses(small, from: mail)
+        check("link: ...closed: the app it was clicked in is in front again", r.front == "Mail" && r.order == "Mail" && w.current == theirs, "\(r.order), \(r.front) in front")
+        check("link: ...Safari's windows open in Margin again", w.assigned[r.its] == here, "\(w.assigned)")
+        w.personSwipes(to: here)
+        r.waits(1)
+        r.shows("link: ...and Margin as it was", all: c.shown)
+    }
+    // A page picked in Margin while the small window is still open there: in Margin, not beside it.
+    do {
+        let r = HostRig(), w = r.world, mail = w.start("test.Mail")
+        r.open("Notes")
+        r.safariOn(8)
+        w.personSwipes(to: theirs)
+        r.waits(1)
+        let small = r.linkClicked()
+        let p = r.pick("page")
+        r.waits(3)
+        check("link: a page picked with another Desktop shown: not opened there", p.result == nil && r.copy.asked.isEmpty && r.order == "\(w.name(small)), Mail", "\(r.order) \(r.copy.asked)")
+        w.personSwipes(to: here)
+        r.ends(p)
+        r.waits(1)
+        r.shows("link: ...shown once Margin's Desktop is", "page")
+        check("link: ...the small window left on the person's", w.wins[small]?.spaces == [theirs] && w.wins[r.window("page")]?.spaces == [here])
+        r.smallCloses(small, from: mail)
+    }
+    // Two links in a row: Safari is back on Margin's Desktop only once the last of their windows has closed.
+    do {
+        let r = HostRig(), w = r.world, mail = w.start("test.Mail")
+        r.open("page")
+        r.waits(8)
+        w.personSwipes(to: theirs)
+        r.pass(0.5)
+        let one = r.linkClicked(), two = w.newWindow(of: r.its, CGRect(x: 460, y: 200, width: 880, height: 700))
+        r.engine.quickWindows = [one, two]
+        w.closeWindow(one)
+        r.engine.quickWindows = [two]
+        r.waits(3)
+        check("link: two in a row, one closed: the other stays where the person is", w.wins[two]?.spaces == [theirs] && w.assigned[r.its] == nil && r.inView.first == w.name(two),
+              "\(r.order) \(w.assigned)")
+        r.smallCloses(two, from: mail)
+        r.waits(2)
+        check("link: ...the last one closed: Safari's windows open in Margin again", w.assigned[r.its] == here && r.front == "Mail", "\(w.assigned), \(r.front) in front")
+    }
+    // Margin hidden while it's open: an app hides as a whole, so Safari stays for it till it's closed.
+    do {
+        let r = HostRig(), w = r.world, mail = w.start("test.Mail")
+        r.open("Notes")
+        r.open("page")
+        r.waits(8)
+        w.personSwipes(to: theirs)
+        r.pass(0.5)
+        let small = r.linkClicked()
+        r.margin.hide()
+        r.waits(3)
+        check("link: Margin hidden with its small window open: that stays, the rest goes", r.order == "\(w.name(small)), Mail" && w.hidden.contains(r.pid("Notes")), "\(r.order), \(w.hidden) hidden")
+        // (Hidden for good: another app used, then the small window again.)
+        w.comesFront(mail)
+        r.waits(1)
+        _ = w.becomesFront(pid: r.its, window: small)
+        r.waits(3)
+        check("link: ...clicked again after another app: Margin stays hidden", r.margin.hidden && r.engine.hidden && r.front == "Safari" && w.hidden.contains(r.pid("Notes")) && w.current == theirs,
+              "\(r.order), \(r.front) in front, \(w.hidden) hidden, Margin \(r.margin.hidden ? "hidden" : "back")")
+        r.smallCloses(small, from: mail)
+        r.waits(1)
+        check("link: ...closed: Safari hides too, the app it was clicked in in front", w.hidden.contains(r.its) && r.front == "Mail" && r.order == "Mail", "\(r.order), \(w.hidden) hidden, \(r.front) in front")
+        w.personSwipes(to: here)
+        r.margin.back()
+        r.waits(2)
+        r.shows("link: ...Margin back: its page as it was", "page")
+    }
+    // (Safari stays the front app then: nothing waits for it to go.)
+    do {
+        let r = HostRig(), w = r.world
+        _ = w.start("test.Mail")
+        r.open("Notes")
+        r.open("page")
+        r.waits(8)
+        w.personSwipes(to: theirs)
+        r.pass(0.5)
+        _ = r.linkClicked()
+        check("link: with its small window open, Safari isn't among what goes with Margin", !r.engine.goAway.contains(r.its) && r.engine.goAway.contains(r.pid("Notes")) && r.engine.pids.contains(r.its))
+        let t0 = w.clock
+        r.run { await r.engine.hideAll() }
+        check("link: ...hidden: not waited for", w.clock - t0 < 0.15 && r.engine.isFront(r.its), "\(Int((w.clock - t0) * 1000)) ms")
+    }
+    // Margin quits hidden, its small window still open: what it gives back to the person stays in view as that one closes.
+    do {
+        let r = HostRig(), w = r.world, mail = w.start("test.Mail")
+        r.open("Mail", takeOutside: true)
+        r.open("page")
+        r.waits(8)
+        w.personSwipes(to: theirs)
+        r.pass(0.5)
+        _ = r.linkClicked()
+        r.margin.hide()
+        r.waits(3)
+        check("link: Margin hidden: the person's own app it had taken in too", w.hidden.contains(mail))
+        let its = r.its
+        Task { while w.processRuns(pid: its) { await w.sleep(0.01) }; r.engine.quickWindows = [] }
+        r.quit()
+        r.waits(2)
+        check("link: ...and Margin quits: that one there again", !w.processRuns(pid: its) && !w.hidden.contains(mail) && w.processRuns(pid: mail), "\(w.hidden) hidden")
+    }
+    // ⌘Q in the small window: that's all of Margin's Safari. The person stays where they are, and Margin rests its page.
+    do {
+        let r = HostRig(), w = r.world, mail = w.start("test.Mail", front: true)
+        w.comesFront(FakeHostWorld.own)
+        r.open("page")
+        r.waits(8)
+        w.personSwipes(to: theirs)
+        r.pass(0.5)
+        _ = r.linkClicked()
+        w.personQuits(r.its)
+        r.engine.quickWindows = []
+        r.waits(2)
+        check("link: Safari quit in its small window: the person stays where they are", w.current == theirs && w.front == mail && r.order == "Mail" && r.told.last == "quit page",
+              "\(r.order), \(r.front) in front, \(r.told)")
+        w.personSwipes(to: here)
+        r.waits(1)
+        r.shows("link: ...Margin with nothing shown, its keys its own")
+        r.open("page")
+        r.shows("link: ...and the page at its next pick", "page")
+    }
+    // Margin on the person's own Desktop, a page of its shown: the small window over Margin is no popup of that page's.
+    do {
+        let r = HostRig(desktop: false), w = r.world
+        r.open("page")
+        r.waits(2)
+        let small = r.linkClicked()
+        r.waits(2)
+        check("link: over Margin's own window, a page shown: in front with the keys, no popup of the page's",
+              Array(r.inView.prefix(3)) == [w.name(small), "page", "Margin"] && w.keys == small && r.engine.safari?.popups.isEmpty == true, "\(r.order), keys \(r.keys)")
+        w.closeWindow(small)
+        r.engine.quickWindows = []
+        r.waits(1)
+        r.shows("link: ...closed: the page has the keys", "page")
+    }
+    // One that opens while a page's window is on its way: neither is taken for the other.
+    do {
+        let r = HostRig(desktop: false), w = r.world
+        r.open("Notes")
+        r.safariOn(3)
+        let p = r.pick("page")
+        r.pass(0.1)
+        r.engine.quickPending = 1
+        let small = w.newWindow(of: r.its, CGRect(x: 420, y: 160, width: 880, height: 700))
+        r.pass(0.05)
+        r.engine.quickWindows = [small]
+        r.engine.quickPending = 0
+        r.ends(p)
+        check("link: a small window while a page opens: the page is Margin's own window",
+              r.window("page") == r.copy.windowOf[7914] && w.bounds(window: small) == CGRect(x: 420, y: 160, width: 880, height: 700), "\(r.window("page")) \(small)")
+    }
+}
+
+// ---- Chrome's and Edge's pages ----
+
+// A page of theirs for each web item: a popup window its browser's copy makes (mail, news, …).
+private final class Chromium {
+    let r: HostRig, copy: FakeSafariCopy, bundle: String, browser: String
+    var items: [String?] = []
+    init(_ r: HostRig, _ browser: String = "chrome") {
+        (self.r, self.browser, bundle) = (r, browser, browser == "edge" ? "com.microsoft.edgemac" : "com.google.Chrome")
+        let w = r.world, bundle = bundle
+        w.installed.insert(bundle)
+        w.windowless.insert(bundle)
+        copy = FakeSafariCopy(w, pid: { let p = w.pid(bundle); return p == 0 ? nil : p })
+        copy.nextId = 31
+        let safaris = r.engine.closeSafariWindow
+        r.engine.requestBrowserWindow = { [weak self] profile, item in self?.items.append(item); return await self?.copy.request(profile) }
+        r.engine.closeSafariWindow = { [weak self] profile, id in profile == self?.profile ? await self?.copy.close(id) == true : await safaris?(profile, id) == true }
+    }
+    var profile: String { "\(browser)-default" }
+    var pid: pid_t { r.world.pid(bundle) }
+    func target(_ item: String) -> HostTarget { .browserWindow(browser, profile, item) }
+    func window(_ item: String) -> Int { r.engine.hosts[target(item).id]?.window ?? 0 }
+    @discardableResult func open(_ item: String) -> HostResult {
+        let r = r, target = target(item)
+        let got = r.run { await r.engine.open(app: target, in: r.placement, marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: { true }) }
+        r.pass(HostRig.moment)
+        return got ?? .failed(.window, "never ended")
+    }
+    func close(_ item: String) { let r = r, id = target(item).id; r.run { await r.engine.close(id) }; r.waits(1) }
+    // Beside an app, that one on the left; the page has the keys.
+    func beside(_ app: String, _ item: String) {
+        let r = r, its = target(item), panes = r.panes(2)
+        r.run { _ = await r.engine.setLayout(main: r.target(app), mainRect: panes[0], extras: [HostExtra(target: its, role: .pane, rect: panes[1])], focused: its.id, in: r.placement,
+                                             marginWindow: FakeHostWorld.marginWindow, marginSpace: here, wanted: { true }) }
+        r.pass(HostRig.moment)
+    }
+    // Over the page area, its title bar above it under Margin's cover, in front with the keys, Margin's base right under it.
+    func shows(_ label: String, _ item: String) {
+        let w = r.world, n = window(item), page = HostRig.page
+        check(label, r.engine.shown == target(item).id && w.bounds(window: n) == CGRect(x: page.minX - 2, y: page.minY - 33, width: page.width + 4, height: page.height + 41)
+              && w.order().dropFirst().prefix(2) == [n, FakeHostWorld.marginWindow] && w.front == pid && w.keys == n && r.engine.titleInView(n) == 33,
+              "\(r.engine.r(w.bounds(window: n))) \(r.order), \(r.front) in front, keys \(r.keys), title \(r.engine.titleInView(n) ?? -1)")
+    }
+}
+
+private func chromiumPages() {
+    for browser in ["chrome", "edge"] {
+        let r = HostRig(), c = Chromium(r, browser), w = r.world, name = HostEngine.browserName(browser)
+        let got = c.open("mail")
+        c.shows("\(name): a page opened: over the page area, its title bar above it", "mail")
+        check("\(name): ...told as shown", got == .shown(c.target("mail").id, placed: true) && r.loading.last == "", "\(got) \(r.loading)")
+        check("\(name): ...started with no window and no Dock icon", w.lastArguments == ["--no-startup-window"] && w.policy(pid: c.pid) == .accessory && w.windows(of: c.pid).count == 1,
+              "\(w.lastArguments)")
+        guard browser == "chrome" else { continue }
+        c.open("news")
+        c.shows("Chrome: another item: a window of its own", "news")
+        check("Chrome: ...in the same browser, each asked for its item", c.items == ["mail", "news"] && r.times("launch") == 1 && c.window("mail") != c.window("news"), "\(c.items)")
+        r.waits(1)
+        let did = r.during { c.open("mail") }
+        c.shows("Chrome: ...back to the first", "mail")
+        check("Chrome: ...as any switch, no window asked for nor moved", c.items.count == 2 && !did.calls.contains { $0.hasPrefix("frame") }, "\(did.calls)")
+        c.close("mail")
+        r.shows("Chrome: a page closed: nothing shown")
+        check("Chrome: ...by its copy, the other's left", c.copy.closed == [31] && w.windows(of: c.pid) == [c.window("news")], "\(c.copy.closed) \(r.order)")
+        c.close("news")
+        check("Chrome: the last one closed: it runs on for the next", w.processRuns(pid: c.pid) && r.times("terminate") == 0)
+        c.open("mail")
+        c.shows("Chrome: ...which opens in it", "mail")
+        r.open("Notes")
+        r.waits(1)
+        let pid = c.pid
+        r.quit()
+        let close = w.calls.lastIndex(of: "copy close 33") ?? .max, quit = w.calls.firstIndex(of: "terminate \(pid)") ?? -1
+        check("Chrome: Margin quits: its page closed first (it would open it again), then it quits", close < quit && !w.processRuns(pid: pid), "\(w.calls.suffix(6))")
+    }
+    // Beside an app: each in its half, the page's title bar above it, both in front of Margin.
+    do {
+        let r = HostRig(), c = Chromium(r), w = r.world, half = r.panes(2)[1]
+        c.beside("Notes", "mail")
+        let n = c.window("mail")
+        check("Chrome: a page beside an app: each in its half, the page with the keys", Array(w.order().dropFirst()) == [n, r.window("Notes"), FakeHostWorld.marginWindow] && w.keys == n
+              && r.fits("Notes", r.panes(2)[0]) && w.bounds(window: n) == CGRect(x: half.minX - 2, y: half.minY - 33, width: half.width + 4, height: half.height + 41),
+              "\(r.order), keys \(r.keys), \(r.at("Notes")) \(r.engine.r(w.bounds(window: n)))")
+    }
+    // What can go wrong, said by its name.
+    let cases: [(what: String, breaks: (Chromium) -> Void, step: HostStep, why: String)] = [
+        ("its copy doesn't link", { $0.r.engine.requestBrowserWindow = { _, _ in nil } }, .window, "Chrome's extension wasn't asked for a window (no link)"),
+        ("it makes no window", { $0.copy.makesWindow = false; $0.r.engine.options.windowWait = 2 }, .window, "no new Chrome window within 2 s"),
+        ("the person's own is open", { $0.r.world.start($0.bundle) }, .outside, "com.google.Chrome is already open outside Margin. Its windows were left in place."),
+    ]
+    for c in cases {
+        let r = HostRig(), its = Chromium(r)
+        c.breaks(its)
+        let got = its.open("mail")
+        check("Chrome: \(c.what): said", got == .failed(c.step, c.why), "\(got)")
+        r.shows("Chrome: ...nothing shown, the keys Margin's")
+        guard c.step == .outside else { continue }
+        r.quit()
+        check("Chrome: ...left alone, as Margin quits too",
+              r.world.processRuns(pid: its.pid) && r.times("terminate") == 0 && r.world.wins[r.world.windows(of: its.pid)[0]]?.spaces == [theirs], "\(r.world.calls)")
+    }
+    // It quits by its own menu, or crashes, a page of its shown and one of Safari's out of sight.
+    do {
+        let r = HostRig(), c = Chromium(r)
+        r.open("page")
+        c.open("mail")
+        r.waits(1)
+        r.world.personQuits(c.pid)
+        r.waits(1)
+        r.shows("Chrome: quit by itself: nothing shown, the keys Margin's, not Safari's page in its place")
+        check("Chrome: ...told of its own page alone", r.told.last == "quit \(c.target("mail").id.raw)" && r.engine.isHosted(r.id("page")), "\(r.told)")
+        c.open("mail")
+        c.shows("Chrome: ...started anew at the next pick", "mail")
+    }
+}
+
+// ---- Margin quits with its Safari ----
+
+private func marginQuits() {
+    // Its pages closed by their copies first (it would open them again at its next start), then Safari, then its saved toolbars
+    // as the person has them.
+    do {
+        let r = HostRig(), w = r.world
+        var repaired: [Bool] = []
+        r.engine.options.safariBareRepair = { _, ended in MainActor.assumeIsolated { repaired.append(ended) }; return [] }
+        r.open("page")
+        r.open("page Work")
+        r.waits(1)
+        let pid = r.its
+        r.quit()
+        let closes = w.calls.indices.filter { w.calls[$0].hasPrefix("copy close") }, quit = w.calls.firstIndex(of: "terminate \(pid)") ?? -1
+        check("Margin quits: its pages closed first, then Safari quits", r.copy.closed.sorted() == [7914, 7915] && closes.allSatisfy { $0 < quit } && !w.processRuns(pid: pid), "\(w.calls.suffix(6))")
+        check("Margin quits: ...its toolbars given back to the person", repaired.last == true, "\(repaired)")
+    }
+    // A sign-in window a page opened is closed first too: Safari would bring it back at its next start.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("page")
+        r.waits(1)
+        let popup = w.newWindow(of: r.its, CGRect(x: 700, y: 300, width: 500, height: 600)), pid = r.its
+        r.waits(1)
+        r.quit()
+        let close = w.calls.firstIndex(of: "close \(popup)") ?? .max, quit = w.calls.firstIndex(of: "terminate \(pid)") ?? -1
+        check("Margin quits: a page's popup closed before Safari quits", close < quit && !w.processRuns(pid: pid), "\(w.calls.suffix(5))")
+    }
+    // A Safari that never quits doesn't keep Margin.
+    do {
+        let r = HostRig(), w = r.world
+        w.runsOn = [safari]
+        r.open("page")
+        let t0 = w.clock
+        r.quit()
+        check("Margin quits: a Safari that doesn't: given up in good time", w.clock - t0 < 15, "\(w.clock - t0) s")
+    }
+    // A copy that doesn't answer any more holds nothing up.
+    do {
+        let r = HostRig()
+        r.open("page")
+        r.copy.closes = false
+        let pid = r.its, t0 = r.world.clock
+        r.quit()
+        check("Margin quits: a page's copy that doesn't close it: Safari quits all the same", !r.world.processRuns(pid: pid) && r.world.clock - t0 < 2, "\(r.world.clock - t0) s")
+    }
+    // A download under way: Safari asks, and is left to the person with its question.
+    do {
+        let r = HostRig(), w = r.world
+        (w.asksAtQuit, w.asksByAlert) = ([safari], [safari])
+        r.open("page")
+        r.open("Notes")
+        let pid = r.its
+        r.quit()
+        check("Margin quits: Safari asks (a download): in front with it, left running", w.processRuns(pid: pid) && w.front == pid && w.questions[pid] != nil && !w.hidden.contains(pid),
+              "\(r.order), \(r.front) in front")
+    }
+}

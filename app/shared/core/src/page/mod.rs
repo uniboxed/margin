@@ -968,7 +968,8 @@ impl Page {
         let grace = if self.showing_pace == Pace::Quick { self.switch_grace } else { self.grace };
         if target == PageState::Loading
             && self.state != PageState::Loading
-            && self.state != PageState::Elsewhere
+            // (Its card stays as well until its item, there already, comes over it in one step: elsewhere.rs `focused`.)
+            && (self.state != PageState::Elsewhere || self.elsewhere.is_some() && self.showing_pace == Pace::Quick)
             && self.state != PageState::Minimized
             && self.state != PageState::Outside
             && self.loading.is_none()
@@ -1030,6 +1031,18 @@ impl Page {
         placed
     }
 
+    /// The pane of the split laid out that a window shown by itself is in. (Never one that still fills the page area, a
+    /// new split just laid out under it: it reaches further past its pane than a window's own title bar, 33 points.)
+    fn pane_of(&self, hole: &Rect, content: Rect) -> Option<Rect> {
+        const PAST: f64 = 40.0;
+        let (h, (_, mut panes)) = (cg::standard(hole), self.panes(content)?);
+        panes.find_map(|(_, r)| {
+            let p = cg::standard(&r);
+            let past = (p.x - h.x).max(p.y - h.y).max(h.max_x() - p.max_x()).max(h.max_y() - p.max_y());
+            (past <= PAST).then_some(r)
+        })
+    }
+
     fn place_hole_now(&mut self, content: Rect) -> HolePlaced {
         self.ground = if self.hosting { self.layout_ground } else { None };
         if self.cover.is_some() {
@@ -1069,6 +1082,11 @@ impl Page {
                     None
                 };
                 next = bounds.and_then(|b| Cg::intersection(&b, &page)).filter(|r| r.width >= 1.0 && r.height >= 1.0);
+                // (Alone in a split whose other pane didn't open: its window reaches a few points past its pane, and
+                // stood in the gap between the two.)
+                if self.hosted.is_some() && !self.following {
+                    next = next.map(|n| self.pane_of(&n, content).and_then(|p| Cg::intersection(&n, &p)).unwrap_or(n));
+                }
             }
         }
         // The window's own caption buttons taken out of its hole (never while a drag is followed: the page area then):

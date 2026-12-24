@@ -1,0 +1,610 @@
+// A web page: a Safari window of Margin's own, set over the page area as an app's is, its title bar under Margin's toolbar.
+//
+// - Safari is a run of Margin's own: hidden, no Dock icon, every toolbar it gives a window started hidden
+//   (SafariBare.swift). The person's own, open already, is left alone: the session asks whether to restart it.
+// - A window is asked of its profile's copy of the extension, one at a time: it's the one that wasn't there before.
+// - Safari still draws a new window with its toolbar, until View › Tab Layout is switched away and back once: every
+//   window's toolbar is made again then, hidden for good. Only while no page of its is seen: each would jump.
+// - One process holds every page: its windows are told apart by their numbers.
+
+import AppKit
+
+extension HostEngine {
+    final class SafariRun {
+        let app: HostApp
+        let ax: HostAX
+        let pinned: Bool // its toolbars started hidden
+        let asks = Turns() // one new window at a time
+        let presses = Turns() // its toolbars made again, and a page of its coming into view
+        var title: CGFloat = 32 // how much of a window is above its page, once its toolbar is gone
+        var others: Set<Int> = [] // its windows that aren't pages' (the one it starts with): under Margin's base
+        var popups: [Int: (host: HostID, item: String?)] = [:] // the ones a page opened: over that page, shown with it
+        var out = false // on screen, under Margin's base
+        var asksNow = false // it asks something as it starts, in front for that
+        var repairAt: Double
+        init(app: HostApp, ax: HostAX, pinned: Bool, repairAt: Double) { (self.app, self.ax, self.pinned, self.repairAt) = (app, ax, pinned, repairAt) }
+    }
+    enum SafariStart { case on(SafariRun), failed(HostStep, String) }
+    // A window no longer hosted, still to be closed by its copy (one not confirmed: asked again).
+    struct Leaving { let profile: String?; let copy: Int; let pid: pid_t; let window: Int?; var asked = -10.0, tries = 0 }
+    // The windows Safari's menu opened only to wake a profile: the first new one after a press, for a while, is that press's.
+    struct Woken { var pid: pid_t; var known: Set<Int>; var until = 0.0; var presses: [String] = []; var windows: [(number: Int, profile: String)] = [] }
+
+    var given: (step: HostStep, why: String) { (.superseded, quitting ? "Margin is quitting" : "another item was picked") }
+    private var pageSeen: Bool { visible.keys.contains { hosts[$0]?.isSafari == true } }
+
+    // ---- Safari itself ----
+
+    private var runningSafari: HostApp? { sys.running(bundleId: options.safariBundle).first { sys.processRuns(pid: $0.pid) } }
+
+    // Margin's Safari, started if it isn't running. One start, however many wait for it.
+    func safariOn(for id: HostID? = nil) async -> SafariStart {
+        if let run = safari, sys.processRuns(pid: run.app.pid) { return .on(run) }
+        if let under = safariStarting { return await under.value }
+        let start = Task { let end = await startSafari(for: id); safariStarting = nil; return end }
+        safariStarting = start
+        return await start.value
+    }
+
+    private func startSafari(for id: HostID?) async -> SafariStart {
+        let bundle = options.safariBundle, t0 = sys.now()
+        guard sys.trusted else { return .failed(.window, "Accessibility is off for Margin.") }
+        await recovered()
+        await closing[bundle]?.value
+        // (One that ended is still listed for a moment.)
+        while !sys.running(bundleId: bundle).isEmpty, runningSafari == nil, sys.now() - t0 < 3 { await sys.sleep(options.every) }
+        if let app = runningSafari {
+            guard launched[app.pid]?.identifies(app) == true else { return .failed(.outside, "\(bundle) is already open outside Margin. Its windows were left in place.") }
+            return .on(take(app, pinned: SafariBare.pinnedIdentifiers(arguments: sys.processArguments(pid: app.pid) ?? []).isEmpty == false))
+        }
+        await letsGo(id, bundle)
+        guard !quitting else { return .failed(given.step, given.why) }
+        // (Safari opens a window as it starts whatever it's told, with the person's home page: an empty one here, for this run
+        // of it alone. 125 MB and a page over the network less, 2026-12-23.)
+        let t1 = sys.now(), bare = options.safariBareArguments(), arguments = options.appArguments + (bare.arguments ?? []) + ["-NewWindowBehavior", "1"]
+        let asked = hidesFromDock() ? sys.launchDockless(bundleId: bundle, arguments: arguments, hidden: true) : sys.launchDocked(bundleId: bundle, arguments: arguments, hidden: true)
+        guard asked else { return .failed(.launch, "couldn't be started") }
+        var found: HostApp?
+        while found == nil, sys.now() - t1 < options.launchWait { // (Margin quitting too: it's quit with the rest)
+            found = runningSafari
+            if found == nil { await sys.sleep(0.005) }
+        }
+        guard let app = found else { return .failed(.launch, "didn't start within \(Int(options.launchWait)) s") }
+        launched[app.pid] = app
+        saveMarker()
+        staysHere(app)
+        note("Safari started in \(ms(t1)) ms, its toolbars \(bare.arguments == nil ? "as they are" : "hidden for this run") (\(bare.why))")
+        return .on(take(app, pinned: bare.arguments?.isEmpty == false))
+    }
+    // An app reads the keys held as it starts: waited for until they're let go, its loader saying which.
+    func letsGo(_ id: HostID?, _ bundle: String, _ counts: (String) -> Bool = { _ in true }) async {
+        let t0 = sys.now()
+        var said = false
+        while !quitting, sys.now() - t0 < 30, case let keys = sys.heldModifierKeys().filter(counts), !keys.isEmpty {
+            if !said { said = true; onKeysHeld?(id, bundle, keys) }
+            await sys.sleep(0.05)
+        }
+        if said { onKeysHeld?(id, bundle, nil) }
+    }
+    private func take(_ app: HostApp, pinned: Bool) -> SafariRun {
+        let run = SafariRun(app: app, ax: sys.accessibility(), pinned: pinned, repairAt: sys.now() + 60)
+        safari = run
+        watch(app.pid)
+        stays?()
+        onBare?(pinned)
+        return run
+    }
+    // It quit by itself.
+    func safariQuit() {
+        guard let run = safari else { return }
+        (safari, woken, roams) = (nil, nil, false)
+        leaving.removeAll { $0.pid == run.app.pid }
+        unwatch(run.app.pid)
+        onBare?(false)
+        if run.pinned { repair(final: true) }
+    }
+    // What a pinned Safari saved of its hidden toolbars, put back as the person has it (SafariBare `repair`).
+    private func repair(final: Bool) {
+        let put = options.safariBareRepair
+        Task.detached(priority: .utility) { _ = put([], final) }
+    }
+
+    // ---- a page's window ----
+
+    // Its window: Safari on, its profile's copy linked, a window asked of it and found. Given up for another pick before
+    // it's asked for, never after: it's kept for the next pick of it.
+    func openSafari(_ id: HostID, _ profile: String?, _ role: SafariRole, rect: CGRect?, for o: Opening) async -> Outcome {
+        let t0 = sys.now()
+        func givenUp() -> Bool { quitting || !o.ahead && (o.picks == 0 || o.wanted?() == false) }
+        let run: SafariRun
+        switch await safariOn(for: id) {
+        case .failed(let step, let why): return .failed(step, why)
+        case .on(let on): run = on
+        }
+        let onIn = ms(t0)
+        guard !givenUp() else { return .failed(given.step, given.why) }
+        // (Given up as soon as nobody waits for it: else it counted as opening for good, and coming back to Margin did nothing.)
+        var gave = false
+        let linked = await safariLinked?(profile) { if givenUp() { gave = true }; return !gave } == true
+        guard !gave, !givenUp() else { return .failed(given.step, given.why) }
+        guard linked else { return .failed(.window, "Safari's extension didn't link") }
+        let linkedIn = ms(t0)
+        return await run.asks.take {
+            guard !givenUp() else { return .failed(given.step, given.why) }
+            if await sys.asking(pid: run.app.pid, window: 0) == true {
+                // (Nobody's pick, a page made ahead: Safari never comes in front for that.)
+                if o.ahead, o.picks == 0 { return .failed(given.step, given.why) }
+                if await !answered(run, givenUp) { return givenUp() ? .failed(given.step, given.why) : .failed(.safariQuestion, "Safari needs an answer. Open Safari to respond, then try again.") }
+            }
+            return await newPage(id, profile, role, rect: rect, run, givenUp, "Safari \(onIn) ms, linked \(linkedIn) ms", since: t0)
+        }
+    }
+
+    // Safari asks the person something as it starts (its last windows, a page's permission): in front until it's answered.
+    // (Not for one that isn't on the screen: such a question was there by Accessibility alone, and nobody could answer it.)
+    private func answered(_ run: SafariRun, _ givenUp: () -> Bool) async -> Bool {
+        let pid = run.app.pid, t0 = sys.now()
+        note("Safari is asking something as it starts")
+        run.asksNow = true
+        defer { run.asksNow = false }
+        _ = sys.unhide(pid: pid)
+        _ = await run.ax.frontmost(pid: pid) { true }
+        while sys.now() - t0 < 60, !givenUp(), sys.processRuns(pid: pid) {
+            await sys.sleep(0.2)
+            if await sys.asking(pid: pid, window: 0) == false { return true }
+            if sys.now() - t0 > 0.5, sys.serverWindows(pid: pid)?.contains(where: { $0.onScreen && $0.alpha > 0 && $0.layer == Int(CGWindowLevelForKey(.modalPanelWindow)) }) != true { return false }
+        }
+        return false
+    }
+
+    private func newPage(_ id: HostID, _ profile: String?, _ role: SafariRole, rect: CGRect?, _ run: SafariRun, _ givenUp: () -> Bool, _ before: String, since t0: Double) async -> Outcome {
+        let pid = run.app.pid
+        await untilShown { !givenUp() && sys.processRuns(pid: pid) } // (Margin hidden, Safari with it)
+        while roams, desktopAway, !givenUp(), sys.processRuns(pid: pid) { await sys.sleep(0.05) } // (it would come up where the person is)
+        // (A hidden app's new window is never drawn.)
+        asleep.remove(pid)
+        if sys.isHidden(pid: pid) == true {
+            _ = sys.unhide(pid: pid)
+            let t = sys.now()
+            while sys.isHidden(pid: pid) == true, sys.now() - t < options.unhideWait { await sys.sleep(0.01) }
+        }
+        let there = Set((sys.serverWindows(pid: pid) ?? []).map(\.number)).union((await run.ax.windows(pid: pid) ?? []).map(\.number))
+        let t1 = sys.now()
+        guard let made = role == .main ? await requestSafariWindow?(profile) : await requestRoleWindow?(profile, role) else {
+            return givenUp() ? .failed(given.step, given.why) : .failed(.window, "Safari's extension wasn't asked for a window (no link)")
+        }
+        var number: Int?
+        let t2 = sys.now() // (the ask can wait for a link that went down)
+        while number == nil, sys.now() - t2 < options.windowWait, sys.processRuns(pid: pid), !quitting {
+            number = newWindow(pid, besides: there, near: made.bounds)
+            if number == nil { await sys.sleep(options.every) }
+        }
+        guard let number else {
+            emit(.releasedSafariWindow(profile, role, made.id))
+            leaving.append(Leaving(profile: profile, copy: made.id, pid: pid, window: nil))
+            closeLeaving()
+            return quitting ? .failed(given.step, given.why) : .failed(.window, "no new Safari window within \(Int(options.windowWait)) s")
+        }
+        let foundIn = ms(t1)
+        let window = await run.ax.window(pid: pid, number: number) ?? HostWindow(number: number, fullScreen: false)
+        let h = Host(id: id, target: .safariWindow(profile, role), app: run.app, byMargin: true, ax: run.ax, window: window, at: sys.now())
+        (h.copy, h.top, h.bare, h.rect) = (made.id, run.title, !run.pinned, rect)
+        if !run.pinned, let head = await run.ax.safariHead(pid: pid, window: number)?.page { h.top = head }
+        hosts[id] = h
+        // (Ordered in by Safari itself: under Margin's base again, and under what's shown.)
+        restack?()
+        if !visible.isEmpty { raiseShown(anyway: true) }
+        // (At its page's size from the start: the page is laid out once.)
+        let placed = await place(h)
+        if run.pinned { run.repairAt = min(run.repairAt, sys.now() + 3) }
+        count("opened")
+        emit(.opened(id, ms: ms(t0)))
+        note("\(id): open: \(before), its window \(number) \(foundIn) ms after the ask, in place \(ms(t0)) ms (\(r(sys.bounds(window: number)))\(placed ? "" : ", its own size"))")
+        return .ready(h)
+    }
+    // The browser's window that wasn't there before: where its copy says it is, else the only one.
+    func newWindow(_ pid: pid_t, besides there: Set<Int>, near bounds: CGRect?) -> Int? {
+        let new = (sys.serverWindows(pid: pid) ?? []).filter { w in
+            w.layer == 0 && w.bounds.width >= 200 && w.bounds.height >= 200 && !there.contains(w.number) && !quickWindows.contains(w.number) && !hosts.values.contains { $0.window == w.number }
+        }
+        if let bounds, let w = new.first(where: { near($0.bounds, bounds, 4) }) { return w.number }
+        return new.count == 1 && !quickComes ? new[0].number : nil
+    }
+
+    // Safari's toolbar out of these windows, for good (every window of its at once). Nothing while a page of its is seen.
+    func makeBare(_ list: [Host]) async {
+        guard let run = safari, list.contains(where: { $0.isSafari && !$0.bare }) else { return }
+        await run.presses.take {
+            let left = list.filter { $0.isSafari && !$0.bare && hosts[$0.id] === $0 }
+            guard !left.isEmpty, !pageSeen else { return }
+            let t0 = sys.now(), pid = run.app.pid
+            var said = "", pressed = 0, still = left, tries: [Int] = []
+            func look() async {
+                for h in still {
+                    guard let head = await run.ax.safariHead(pid: pid, window: h.window) else { continue }
+                    if !head.toolbar { still.removeAll { $0 === h } }
+                }
+            }
+            await look()
+            while !still.isEmpty, pressed < 3, sys.now() - t0 < 3, sys.processRuns(pid: pid), !quitting {
+                let t1 = sys.now(), (done, what) = await sys.rebuildSafariToolbars(pid: pid)
+                said = what
+                if done { pressed += 1 } // (else its menus aren't up yet)
+                // (A toolbar can take half a second to go: each press moves every window of Safari's.)
+                let t2 = sys.now()
+                repeat { await look(); if !still.isEmpty { await sys.sleep(0.01) } } while !still.isEmpty && sys.now() - t2 < (done ? 0.6 : 0.1)
+                tries.append(ms(t1))
+            }
+            for h in left where !still.contains(where: { $0 === h }) { h.bare = true }
+            // (A press is for every window there is: one more of its that has lost its toolbar with these.)
+            for h in hosts.values where h.isSafari && !h.bare && !still.contains(where: { $0 === h }) {
+                if await run.ax.safariHead(pid: pid, window: h.window)?.toolbar == false { h.bare = true }
+            }
+            for h in left {
+                // (Its page isn't there to be read for a moment after its window is: the last one's then.)
+                if let top = await run.ax.safariHead(pid: pid, window: h.window)?.page, top >= 0, top < 200 {
+                    h.top = top
+                    if h.bare { run.title = top }
+                }
+                if !h.bare { h.bare = true; count("a toolbar kept"); note("\(h.id): Safari's toolbar is still in its window (\(said)): \(Int(h.top)) pt above its page") }
+            }
+            if pressed > 0 { toolbarsMade() }
+            if pressed > 0 { note("Safari's toolbar out of \(left.count) window\(left.count == 1 ? "" : "s") in \(ms(t0)) ms (\(said); \(tries.map { "\($0)" }.joined(separator: " + ")) ms): \(Int(run.title)) pt above the page") }
+        }
+    }
+
+    // A page's window read once more after its first show: one with a toolbar all the same is made again as soon as no page
+    // is seen (`makeAhead`).
+    func checkBare(_ list: [Host]) async {
+        for h in list where hosts[h.id] === h && h.bare && safari?.pinned == true {
+            if await h.ax.safariHead(pid: h.pid, window: h.window)?.toolbar == true { h.bare = false; count("a toolbar came back"); note("\(h.id): has Safari's toolbar: out of it once it's out of sight") }
+        }
+        // (With toolbars that aren't Margin's to hide, how much is above its page is known only once the page is there.)
+        for h in list where hosts[h.id] === h && safari?.pinned == false {
+            guard let top = await h.ax.safariHead(pid: h.pid, window: h.window)?.page, top >= 0, top < 200, abs(top - h.top) > 0.5 else { continue }
+            h.top = top
+            if visible[h.id] != nil { _ = await serial { await place(h) } }
+        }
+    }
+
+    // New pages given their windows' keys (a new window has them in its address field), then the focused one in front again.
+    func focusPages(_ ids: [HostID]) async -> String? {
+        // (The focused one last: each has its app's keys as it's done.)
+        let list = ids.compactMap { hosts[$0] }.filter { $0.isSafari && visible[$0.id] != nil }.sorted { ($0.id == shown ? 1 : 0) < ($1.id == shown ? 1 : 0) }
+        guard !list.isEmpty else { return nil }
+        let t0 = sys.now()
+        var taken = 0
+        for h in list {
+            // (A page still on its way over a slow network: as long as Safari has the keys, so nobody took them elsewhere.)
+            while visible[h.id] != nil, sys.now() - t0 < 1.5 || sys.now() - t0 < 12 && sys.frontApp() == h.pid && shown == h.id {
+                if await h.ax.focusPage(pid: h.pid, window: h.window) { taken += 1; break }
+                await sys.sleep(sys.now() - t0 < 1.5 ? 0.05 : 0.25)
+            }
+        }
+        if visible.count > 1, let id = shown {
+            _ = await focus(id)
+            // (In front already, nothing was asked of it: the keys were the new page's beside it.)
+            if let h = hosts[id], h.isSafari, isFront(h.pid), let n = await h.ax.focusedWindow(pid: h.pid), n != h.window, visible.keys.contains(where: { hosts[$0]?.window == n }) {
+                await raise(h.pid, h.window, h.ax)
+            }
+        }
+        let line = "\(taken) of \(list.count) new pages given their keys in \(ms(t0)) ms"
+        note(line)
+        return line
+    }
+
+    // ---- a page's window closed ----
+
+    // By the person or its page: said at once, no other window of Safari's in its place.
+    func pageGone(_ h: Host) async {
+        guard hosts[h.id] === h else { return }
+        guard sys.processRuns(pid: h.pid) else { return appQuit(h.pid) }
+        let front = sys.frontApp() == h.pid, seen = visible[h.id] != nil
+        drop(h)
+        note("\(h.id): its window closed")
+        emit(.windowClosed(h.id))
+        if front, seen { await afterLoss() }
+    }
+    // Gone: the window server has no window of its number; a page's, which it lists a while after it's closed: drawn
+    // nowhere, and its copy doesn't know it either.
+    func isGone(_ h: Host) -> Bool {
+        guard sys.bounds(window: h.window) != nil else { return true }
+        guard h.isPage, let copy = h.copy, let profile = h.target.copyWindow?.profile, let listed = safariCopyWindows?(profile) else { return false }
+        // (Its copy says its list a little after its answer: one that has never been in it isn't closed, and a Safari just
+        // started is still hidden. Its first page was given up for that. Nor does the old number of a copy that has started
+        // again since say anything: its pages went, with Safari hidden still after Margin came back over an app.)
+        let link = safariCopyLink?(profile) ?? ""
+        if listed.contains(where: { $0.id == copy }) { h.listed = link; return false }
+        return h.listed == link && sys.isHidden(pid: h.pid) == false && sys.orderedIn(window: h.window) == false
+    }
+    // The windows let go, closed by their copies: their browser runs on for the next page.
+    func closeLeaving() {
+        for (i, l) in leaving.enumerated() where sys.now() - l.asked > 2 {
+            leaving[i].asked = sys.now()
+            leaving[i].tries += 1
+            let last = l.tries >= 5
+            Task {
+                let closed = await closeSafariWindow?(l.profile, l.copy) == true
+                if !closed, last { note("a page's window (its copy's \(l.copy)) wasn't closed after 6 asks: left") }
+                if closed || last { leaving.removeAll { $0.pid == l.pid && $0.copy == l.copy } }
+            }
+        }
+    }
+
+    // Margin quits: its pages' windows closed by their copies (Safari would open them again at its next start), then
+    // Safari itself, and its saved toolbars as the person has them. (Kept open, it would have none: it quits as well.)
+    func quitSafari(_ run: SafariRun, keeping: Bool) async {
+        let t0 = sys.now(), pid = run.app.pid
+        let its = hosts.values.filter { $0.pid == pid }
+        let pages = its.compactMap { h in h.copy.map { (h.target.copyWindow?.profile, $0) } } + leaving.filter { $0.pid == pid }.map { ($0.profile, $0.copy) }
+        for h in its { h.looking?.cancel(); hosts[h.id] = nil }
+        unwatch(pid)
+        let closes = pages.map { p in Task { await closeSafariWindow?(p.0, p.1) == true } }
+        for n in run.popups.keys where sys.bounds(window: n) != nil { _ = await run.ax.close(pid: pid, window: n) } // (no copy's: by their own close buttons)
+        var closed = 0
+        for c in closes where await c.value { closed += 1 }
+        var asks = false
+        let ended = await quits(pid, within: 12) { asks = await run.ax.asking(pid: pid, window: HostAX.anyWindow) == true; return asks }
+        // (It asks something, a download under way: left to the person, in front.)
+        if asks { _ = sys.unhide(pid: pid); _ = await run.ax.frontmost(pid: pid) { true } }
+        if run.pinned {
+            let put = options.safariBareRepair
+            _ = await Task.detached(priority: .userInitiated) { put([], ended) }.value
+        }
+        safari = nil
+        leaving.removeAll { $0.pid == pid }
+        note("quit: \(closed) of \(pages.count) of Margin's Safari windows closed, Safari \(ended ? "quit" : "didn't quit") in \(ms(t0)) ms")
+    }
+
+    // ---- windows made before they're asked for ----
+
+    // A new window has Safari's toolbar until the press, which moves every page seen, and takes half a second: so the
+    // window of the space's profile, and one for a page put beside another, are made while none of its pages is seen, out of
+    // sight with no toolbar and a blank page. A first page, or a split's second one, then comes as a switch does.
+    // (Nothing picked since Margin's start: its window and its page area aren't known here yet, and nothing was made ahead.)
+    private func aimAhead() async {
+        guard marginWindow == 0, let next = await pagesAhead?(), let p = next.placement, marginWindow == 0 else { return }
+        aimed(p, next.window)
+    }
+    private func makeAhead() {
+        guard let run = safari, run.pinned, ahead == nil, !busy, !quickComes, outOfView, clear?() != false, sys.now() - changedAt > 1, sys.now() > aheadAfter else { return }
+        ahead = Task {
+            defer { ahead = nil }
+            await pagesReady()
+            // (Once for both: each time moves every window of Safari's. And one left with its toolbar, a page seen meanwhile.)
+            let late = hosts.values.filter { $0.isSafari && !$0.bare && opening[$0.id] == nil }
+            if !late.isEmpty { await makeBare(late) }
+        }
+    }
+    private func pagesReady() async {
+        guard let next = await pagesAhead?(), safariCopyWindows?(next.profile) != nil else { return }
+        for role in [SafariRole.main, .pane(1)] {
+            let target = HostTarget.safariWindow(next.profile, role), page = placement.page
+            guard hosts[target.id] == nil, opening[target.id] == nil, page.width > 0 else { continue }
+            guard !quitting, !busy, outOfView else { return }
+            let half = CGRect(x: page.midX, y: page.minY, width: page.width / 2, height: page.height).integral
+            let o = ready(target, rect: role == .main ? nil : half, takeOutside: false, ahead: true)
+            while o.outcome == nil { await sys.sleep(0.05) }
+            guard case .ready(let h)? = o.outcome else { return aheadAfter = sys.now() + 30 } // (not now: again later)
+            note("\(h.id): made ahead")
+        }
+    }
+    // Nothing of Safari's can be seen as it comes in under the active app's window: nothing shown, or an app alone that fills
+    // the page and has the keys.
+    private var outOfView: Bool {
+        guard let list = sys.onScreenWindows(), list.contains(where: { $0.number == marginWindow }) else { return false } // (on another Desktop they'd be all there is)
+        guard let id = shown, !visible.isEmpty else { return visible.isEmpty && isFront(own) } // (another app in front: they'd be seen right behind it)
+        guard visible.count == 1, ownOver().isEmpty, let h = hosts[id], !h.isSafari, sys.frontApp() == h.pid else { return false }
+        return near(sys.bounds(window: h.window), visible[id]?.rect ?? placement.page, Self.crop + 40)
+    }
+
+    // Safari starts hidden, and none of its windows is on screen until it's told otherwise (macOS says it isn't hidden all
+    // the same): each page would come up with its first show. So it's out of hiding as soon as nothing of it can be seen:
+    // under Margin's page with nothing shown, or an app that fills it. Its windows come in under the active app's; Margin's
+    // base goes over them at once.
+    // (Not before its first window is there: that one then came over a split picked meanwhile, and stayed, 2026-12-23.)
+    private func outOfHiding(_ run: SafariRun) { if comesOut(run) { Task { await out(run) } } }
+    private func comesOut(_ run: SafariRun) -> Bool {
+        guard !run.out, !busy, outOfView, (sys.serverWindows(pid: run.app.pid) ?? []).contains(where: { $0.layer == 0 && $0.bounds.width >= 200 && $0.bounds.height >= 200 }) else { return false }
+        run.out = true
+        return true
+    }
+    private func out(_ run: SafariRun) async {
+        guard await sys.setHidden(false, for: run.app) else { run.out = false; return }
+        Task { for wait in [0, 0.05, 0.15, 0.4] { await sys.sleep(wait); look(); restack?() } }
+    }
+
+    // ---- its windows that aren't pages' ----
+
+    // One that comes while a page is shown with Safari in front is that page's: a sign-in window it opened, Safari's own
+    // Settings. It's over its page whenever that's shown, never over another. Any other stays under Margin's base.
+    func sortWindows(_ list: [ServerWindow]) {
+        guard let run = safari else { return }
+        countWoken() // (first: one opened only to wake a profile is no page's)
+        let pages = Set(hosts.values.map(\.window))
+        func there(_ n: Int) -> Bool { !pages.contains(n) && sys.bounds(window: n) != nil }
+        run.others = run.others.filter(there)
+        run.popups = run.popups.filter { there($0.key) }
+        // (Only on Margin's Desktop, over or under its base: one elsewhere is the person's, or a page's of theirs there.)
+        guard !quickComes, let base = list.first(where: { $0.number == marginWindow })?.bounds else { return }
+        let page = shown.flatMap { hosts[$0]?.isSafari == true && sys.frontApp() == run.app.pid ? $0 : nil }
+        for w in list where w.pid == run.app.pid && w.isWindow && w.bounds.intersects(base) && !pages.contains(w.number) && !quickWindows.contains(w.number) && !run.others.contains(w.number) && run.popups[w.number] == nil && !passing(w) {
+            guard let page else { run.others.insert(w.number); continue }
+            run.popups[w.number] = (page, itemIn?(page))
+            count("a page's own window")
+            note("\(page): a window of its own (\(w.number), \(r(w.bounds))): kept over its page")
+        }
+    }
+    // The ones over their page now, and the ones that wait under Margin's base with theirs. (Its page closed: over that
+    // window's next one until the person closes it, never closed for them nor left where nobody sees it.)
+    private func inPlace(_ p: (host: HostID, item: String?)) -> Bool { page(of: p) != nil }
+    private func page(of p: (host: HostID, item: String?)) -> HostID? {
+        let pages = visible.keys.filter { hosts[$0]?.isSafari == true }
+        guard let its = p.item, itemOpen(its) else { return pages.first { $0 == p.host } }
+        return pages.first { itemIn?($0) == its } ?? pages.first { $0 == p.host && itemIn?($0) == nil }
+    }
+    func popupPage(_ n: Int) -> HostID? { safari?.popups[n].flatMap(page(of:)) }
+    var popupsShown: Set<Int> { Set((safari?.popups ?? [:]).filter { inPlace($0.value) }.keys) }
+    var popupsAway: [Int] { (safari?.popups ?? [:]).filter { !inPlace($0.value) }.map(\.key) }
+    // Over their page again, in the order they have (its page raised went over them; one clicked behind it comes back too).
+    func raisePopups(_ list: [Int]) async {
+        guard let run = safari else { return }
+        for n in list { await raise(run.app.pid, n, run.ax) }
+    }
+
+    // ---- its regular look ----
+    func pollSafari() {
+        guard let run = safari else { return }
+        if roams { roam() }
+        if marginWindow == 0 { Task { await aimAhead() } }
+        outOfHiding(run)
+        countWoken()
+        makeAhead()
+        if run.pinned, sys.now() > run.repairAt { run.repairAt = sys.now() + 60; repair(final: false) }
+    }
+    // Safari kept on Margin's Desktop would take a small window for a link there, and the person along: on none in particular
+    // while one is on its way or open. (Nor while a window a page of its opened is left where it was.)
+    func roam() {
+        guard let app = safari?.app else { return }
+        if quickComes || !quickWindows.isEmpty {
+            guard !roams else { return }
+            roams = true
+            _ = sys.assign(app, to: 0)
+        } else if roams, !(sys.serverWindows(pid: app.pid) ?? []).contains(where: { w in
+            w.isWindow && sys.orderedIn(window: w.number) == true && sys.spaces(window: w.number).map { !$0.isEmpty && !$0.contains(ownDesktop?() ?? 0) } == true
+        }) {
+            roams = false
+            staysHere(app)
+        }
+    }
+    // A browser's window on its way: one being made, one opened only to wake a profile, one let go.
+    func passing(_ w: ServerWindow) -> Bool {
+        if browserAsks[w.pid]?.held == true || leaving.contains(where: { $0.window == w.number }) { return true }
+        guard let run = safari, w.pid == run.app.pid else { return false }
+        return run.asks.held || woken?.windows.contains { $0.number == w.number } == true
+    }
+
+    // ---- what the session's own Safari parts ask (SafariWaker, the core) ----
+
+    // Safari on, for a profile's link or the launch's preparation. The person's own, open already: that one.
+    func start(bundleId: String) async -> HostApp? {
+        guard !quitting else { return nil }
+        if HostTarget.isChromium(bundle: bundleId) { if case .on(let app) = await browserOn(bundleId) { return app }; return nil }
+        guard bundleId == options.safariBundle else { return nil }
+        if case .on(let run) = await safariOn() { return run.app }
+        return runningSafari
+    }
+    func startBehind(bundleId: String) async -> (app: HostApp?, why: String) {
+        guard bundleId == options.safariBundle else { return (nil, "not Safari") }
+        guard !quitting else { return (nil, "Margin quits") }
+        guard runningSafari == nil, safariStarting == nil else { return (nil, "Safari runs already") }
+        guard sys.heldModifierKeys().isEmpty else { return (nil, "keys are held") }
+        guard !sys.screenAway() else { return (nil, "the screen is away") }
+        switch await safariOn() {
+        case .on(let run): return (run.app, "")
+        case .failed(_, let why): return (nil, why)
+        }
+    }
+    // (None while one the last Margin left is on its way out, `recover`: a page picked then waits for that, `open`, and nobody
+    // is asked about a Safari "open outside Margin".)
+    func safariRun() -> HostSafariRun? {
+        guard closing[options.safariBundle] == nil, let app = runningSafari else { return nil }
+        return HostSafariRun(pid: app.pid, hosting: launched[app.pid]?.identifies(app) == true, hosted: hosts.values.contains { $0.pid == app.pid })
+    }
+    // The person's own Safari quit, as they answered, and started again as Margin's.
+    func restartSafari(pid: pid_t) async -> HostSafariRestart {
+        guard !quitting else { return .notRestarted("Margin quits") }
+        guard let app = runningSafari, app.pid == pid else { return .notRestarted("that Safari isn't running any more") }
+        guard launched[pid] == nil else { return .notRestarted("Margin hosts it already") }
+        let t0 = sys.now()
+        guard sys.terminate(pid: pid) else { return .notRestarted("it didn't take the quit ask") }
+        while sys.processRuns(pid: pid), sys.now() - t0 < options.quitWait { await sys.sleep(options.lookEvery) }
+        guard !sys.processRuns(pid: pid) else { return .notRestarted("it didn't quit within \(Int(options.quitWait)) s") }
+        switch await safariOn() {
+        case .on(let run): note("Safari restarted as Margin's in \(ms(t0)) ms"); return .restarted(run.app.pid)
+        case .failed(.outside, _): return .notRestarted("Safari was opened independently during the restart")
+        case .failed(_, let why): return .notRestarted("it quit, and " + why)
+        }
+    }
+    func canCloseRestoredSafari(pid: pid_t) async -> Bool {
+        guard !quitting, let app = launched[pid], app.bundleId == options.safariBundle, app.identifies(sys.app(pid: pid)),
+              await sys.asking(pid: pid, window: 0) == false else { return false }
+        return !quitting && app.identifies(sys.app(pid: pid))
+    }
+
+    // A window Safari's menu opens only so a profile's copy links: known as the one new since the press, kept under
+    // Margin's base until its copy closes it.
+    func hideWoken(bundleId: String, profile: String) {
+        guard let app = runningSafari else { return }
+        var w = woken.flatMap { $0.pid == app.pid ? $0 : nil } ?? Woken(pid: app.pid, known: [])
+        w.known.formUnion((sys.serverWindows(pid: app.pid) ?? []).map(\.number))
+        w.until = sys.now() + 10
+        w.presses.append(profile)
+        woken = w
+    }
+    func stopHidingWoken(bundleId: String) { countWoken(); woken?.presses = [] }
+    func releaseWoken(bundleId: String) { countWoken(); if woken?.windows.isEmpty != false { woken = nil } }
+    func wokenWindows(bundleId: String, profile: String) -> Int { countWoken(); return woken?.windows.filter { $0.profile == profile }.count ?? 0 }
+    // Its window would come in front of the page of Safari's that's shown: once that one is away (its loader comes first).
+    func pressAway(bundleId: String, _ press: () -> Bool) async -> Bool {
+        let t0 = sys.now()
+        while pageSeen, !quitting, sys.now() - t0 < 0.6 { await sys.sleep(0.008) }
+        guard !quitting, !pageSeen, press() else { _ = woken?.presses.popLast(); return false }
+        return true
+    }
+    private func countWoken() {
+        guard var w = woken, !w.presses.isEmpty else { return }
+        if sys.now() > w.until || !sys.processRuns(pid: w.pid) { w.presses = [] }
+        var came = false
+        for win in sys.serverWindows(pid: w.pid) ?? [] where !w.presses.isEmpty && win.layer == 0 && win.bounds.width >= 100 && win.bounds.height >= 100 && !w.known.contains(win.number)
+            && !quickWindows.contains(win.number) && !hosts.values.contains(where: { $0.window == win.number }) {
+            w.known.insert(win.number)
+            w.windows.append((win.number, w.presses.removeFirst()))
+            came = true
+        }
+        woken = w
+        if came { restack?(); raiseShown(anyway: true) }
+    }
+    // As the profile's copy numbers them, each by its place: only one that's alone there.
+    func wokenCopies(profile: String) -> [Int] {
+        countWoken()
+        guard let its = woken?.windows.filter({ $0.profile == profile }), !its.isEmpty, let listed = safariCopyWindows?(profile) else { return [] }
+        return its.compactMap { w in
+            guard let place = sys.bounds(window: w.number), case let there = listed.filter({ near($0.bounds, place) }), there.count == 1 else { return nil }
+            return there[0].id
+        }
+    }
+    // Closed by its own close button, found by its number: never another window of the profile's.
+    // (A Safari that's hidden still, as it starts, lists none of its windows but the front one, so there's no button to press:
+    // out of hiding first, where nothing of it can be seen. Else it's `left`, and tried again. It was counted as closed.)
+    func closeWoken(bundleId: String, profile: String) async -> (closed: Int, left: Int) {
+        countWoken()
+        guard let w = woken else { return (0, 0) }
+        let its = w.windows.filter { $0.profile == profile }.map(\.number)
+        await aimAhead()
+        if let run = safari, run.app.pid == w.pid, its.contains(where: { sys.orderedIn(window: $0) == false }), comesOut(run) { await out(run) }
+        var closed = 0, left = 0
+        for n in its {
+            if !hosts.values.contains(where: { $0.window == n }), sys.bounds(window: n) != nil {
+                let seen = sys.orderedIn(window: n) != false
+                let took = await (safari?.ax ?? sys.accessibility()).close(pid: w.pid, window: n) == .success
+                let t0 = sys.now()
+                while sys.orderedIn(window: n) == true, sys.now() - t0 < 1 { await sys.sleep(0.02) }
+                guard sys.bounds(window: n) == nil || sys.orderedIn(window: n) != true && (seen || took) else { left += 1; continue }
+            }
+            closed += 1
+            woken?.windows.removeAll { $0.number == n }
+        }
+        return (closed, left)
+    }
+
+    // A page's window found again among its copy's by its place, after the copy started again with new ids: the one there,
+    // with no other page of its profile's there too.
+    func copyWindowByPlace(_ id: HostID, profile: String) -> Int? {
+        guard let h = hosts[id], h.isSafari, let place = sys.bounds(window: h.window), let listed = safariCopyWindows?(profile) else { return nil }
+        let there = listed.filter { near($0.bounds, place) }
+        guard there.count == 1, !hosts.values.contains(where: { $0 !== h && $0.target.copyWindow?.profile == h.target.copyWindow?.profile && $0.isSafari && near(sys.bounds(window: $0.window), place) }) else { return nil }
+        h.copy = there[0].id
+        return there[0].id
+    }
+}

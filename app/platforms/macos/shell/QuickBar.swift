@@ -164,6 +164,7 @@ final class QuickBarPanel: NSPanel {
         collectionBehavior = Self.behavior
         animationBehavior = .none
         hidesOnDeactivate = false
+        canHide = false // (Margin hidden, its window stays where the person reads it: HostEngine `goAway`)
         isReleasedWhenClosed = false
         isExcludedFromWindowsMenu = true
         becomesKeyOnlyIfNeeded = true
@@ -339,14 +340,21 @@ final class QuickBarController: NSObject, OverlayPageOwner {
 
     // ---- Safari's window ----
 
+    // (Accessibility lists no window on another Desktop: read once its own is shown, `QuickBars.changed`.)
+    private(set) var stale = false
+    func readsAgain() {
+        stale = true
+        if !harness, hiddenWhy == nil { readAX(frame: follow.with { $0.base }) }
+    }
     private func readAX(frame: CGRect) {
         let pid = self.pid
         DispatchQueue.global(qos: .userInitiated).async {
             let w = QuickBarAX.window(pid: pid, frame: frame)
             let c = w.flatMap(QuickBarAX.chrome(of:))
+            if let w { AXUIElementSetMessagingTimeout(w, 0.1) } // (its drag and its buttons ask on the main thread: 6 s each else)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    self.ax = w
+                    if let w { self.ax = w; self.stale = false } else if self.stale { return }
                     if let c, abs(c - self.chrome) >= 0.5 { self.chrome = c; self.tellRoom(); self.layOut() }
                     Diagnostics.note("quick bar \(self.quickId): Safari's window \(w == nil ? "not found by Accessibility (no drag, no window buttons)" : "found"), its toolbar \(c.map { "\(Int($0)) pt" } ?? "not read (\(Int(self.chrome)) pt)")")
                 }
@@ -374,10 +382,20 @@ final class QuickBarController: NSObject, OverlayPageOwner {
             layOut()
             panel.orderFrontRegardless()
             orderAbove()
+            staysAbove()
             panel.ignoresMouseEvents = false
         }
         follow.with { $0.visible = true; $0.hiddenWhy = nil }
         startFollowing()
+    }
+    // (Its browser raises its window a moment after it's made the active app or clicked, over the bar by then: 2026-12-23.)
+    private var stays = 0
+    func staysAbove() {
+        stays += 1
+        let mine = stays
+        for wait in [0.03, 0.08, 0.16, 0.3, 0.6, 1.2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in if let self, stays == mine, hiddenWhy == nil { orderAbove() } }
+        }
     }
 
     // Its window gone (the follower read it so): the bar dropped by its owner.
@@ -471,10 +489,13 @@ final class QuickBarController: NSObject, OverlayPageOwner {
         timer = t
     }
 
+    private var foundAt = 0.0
     private func followed(visible: Bool, springing: Bool?, lost: Bool = false) {
-        if hiddenWhy != nil { show() } else if lost, let panel, !harness {
+        if hiddenWhy != nil { show() } else if lost, let panel, !harness, ProcessInfo.processInfo.systemUptime - foundAt > 0.1 {
+            foundAt = ProcessInfo.processInfo.systemUptime // (the follower says so every millisecond until it's there)
             panel.orderFrontRegardless()
             orderAbove()
+            staysAbove()
             Diagnostics.note("quick bar \(quickId): ordered in again where its window is (it was on another Space)")
         }
         if let springing {
@@ -525,6 +546,8 @@ final class QuickBars {
     var perform: ((String, String, JSONObject) -> Void)?
     // The quick windows' window numbers changed (the host never takes them as its own: margin-core kinds.rs).
     var onWindows: ((Set<Int>) -> Void)?
+    // One of them closed, or was let go: its window's number and its browser.
+    var onGone: ((_ quickId: String, _ window: Int, _ pid: pid_t) -> Void)?
     private(set) var bars: [String: QuickBarController] = [:]
     private var pending: [String: String] = [:] // the core's bar for a quick window whose window isn't found yet
     private var observers: [NSObjectProtocol] = []
@@ -548,6 +571,7 @@ final class QuickBars {
             onWindows?(windows)
             if bars.isEmpty { unwatch() }
             Diagnostics.note("quick bar \(id): gone")
+            onGone?(id, bar.window, bar.pid)
             return
         }
         if let bar = bars[id] { bar.push(json) } else { pending[id] = json }
@@ -614,7 +638,10 @@ final class QuickBars {
         onWindows?(windows)
         if bars.isEmpty { unwatch() }
         Diagnostics.note("quick bar \(bar.quickId): its window \(bar.window) closed: dropped")
+        onGone?(bar.quickId, bar.window, bar.pid)
     }
+    // Safari's toolbar gone from its windows, all at once, or back: how high it is in these now.
+    func readsAgain() { for bar in bars.values { bar.readsAgain() } }
 
     // A running app by its bundle id: LaunchServices' answer, else the workspace's list (the real Mac, 2026-12-05 16:01:
     // the first came back empty for a Safari running all along).
@@ -633,8 +660,9 @@ final class QuickBars {
     // places a new window as it likes).
     nonisolated static func pick(_ candidates: [(number: Int, rect: CGRect)], frame: CGRect) -> (Int, CGRect)? {
         let sized = candidates.filter { abs($0.rect.width - frame.width) <= 2 && abs($0.rect.height - frame.height) <= 2 }
-        if let exact = sized.first(where: { abs($0.rect.minX - frame.minX) <= 2 }) { return (exact.number, exact.rect) }
-        return sized.max { $0.number < $1.number }.map { ($0.number, $0.rect) }
+        // (The newest of those too: one Safari brought back from its last session lay at the very same place, and got the bar.)
+        let exact = sized.filter { abs($0.rect.minX - frame.minX) <= 2 }
+        return (exact.isEmpty ? sized : exact).max { $0.number < $1.number }.map { ($0.number, $0.rect) }
     }
 
     // The pid whose window is a quick window's in front with the keys: its id (⌘O's), nil: none.
@@ -676,7 +704,9 @@ final class QuickBars {
     private func changed() {
         for bar in bars.values {
             bar.orderAbove()
+            bar.staysAbove()
             refresh(bar)
+            if bar.stale { bar.readsAgain() }
         }
         // (Which window has the keys may have changed without an app's activation: ⌘O's hold looked at again.)
         onWindows?(windows)
