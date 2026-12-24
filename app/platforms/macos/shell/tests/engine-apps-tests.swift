@@ -747,6 +747,20 @@ private func personsOwn() {
         check("the person's own, in a split: Margin quits: it runs on at its place and size, the other one quits",
               r.world.processRuns(pid: pid) && r.world.bounds(window: n) == FakeHostWorld.defaultFrame && r.count("terminate \(pid)") == 0 && !r.runs("Notes"), "\(r.at("Mail"))")
     }
+    // It put its window away itself (off the screen, kept, and not hidden to macOS), and keeps one it never showed, in no Space:
+    // nothing to hold, so its window is asked for, as by its Dock icon (HostsMachine, 2026-12-24: "showed no window").
+    for spare in [false, true] {
+        let r = HostRig(marker: marker), pid = r.world.start(r.bundle("Mail")), n = r.world.windows(of: pid)[0], what = spare ? ", one never shown kept too" : ""
+        r.world.keepsClosed.insert(r.bundle("Mail"))
+        if spare { r.world.newWindow(of: pid, CGRect(x: 0, y: 607, width: 500, height: 500), quietly: true) { ($0.spaces, $0.out) = ([], true) } }
+        r.world.closeWindow(n)
+        r.waits(1)
+        let did = r.during { r.split(["Mail", "Notes"]) }
+        r.waits(1)
+        check("the person's own, its window put away\(what): asked for it once", did.calls.filter { $0 == "reopen \(pid)" }.count == 1, "\(did.calls)")
+        r.shows("the person's own, its window put away\(what): ...both there", "Mail", "Notes")
+        check("the person's own, its window put away\(what): ...that window", r.window("Mail") == n)
+    }
     // Its row closed: it's theirs again, as it was, and never asked to quit. Its later windows come up wherever they are.
     for seen in [true, false] {
         let r = HostRig(marker: marker)

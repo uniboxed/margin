@@ -17,12 +17,16 @@ came out 74 points too wide after a few).
 ## A split with an app that's open outside Margin
 
 HostsMachine was open before Margin and runs on after it. At Margin's next start its split came up with Warp alone, over a page
-that said nothing was shown. Two things:
+that said nothing was shown. Three things:
 
 - The windowed engine left such an app where it was in a split too, and Try Again in its box as well. A pane has no card to ask on,
   so it's taken in, as decided in `2026-12-07-outside-apps.md`; as Margin quits it's the person's again, at its place and size.
 - A split whose main doesn't open is laid out again with the next pane as main. With the first one still the one picked, that was
   given up as if another item had been picked since, half done (`apply_layout_in`: the panes kept in their boxes count too).
+- HostsMachine lives on in the menu bar with its window put away, and only a click on its Dock icon ("reopen") brings that back.
+  Margin asks an app with no window for one that way, but HostsMachine also keeps one it never showed (500 by 500, on no Desktop),
+  which was taken for a window on its way: "showed no window". Windows that are all off the screen, none of them listed by
+  Accessibility, count as none now (`findWindow`). An app just started gets 3 s to show what it's still making.
 
 ## A swipe to another Desktop
 

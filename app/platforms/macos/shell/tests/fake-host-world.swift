@@ -270,7 +270,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // With no window in view, its window back, or a new one.
     @discardableResult func reopens(_ pid: pid_t) -> Int? {
         guard let bundle = apps[pid]?.bundle, !windowless.contains(bundle), windows(of: pid).allSatisfy({ wins[$0]!.out || wins[$0]!.minimized }) else { return nil }
-        guard let kept = windows(of: pid).first(where: { wins[$0]!.minimized }) ?? windows(of: pid).first else { return newWindow(of: pid) }
+        // (One it never showed, in no Space, stays so.)
+        guard let kept = windows(of: pid).first(where: { wins[$0]!.minimized }) ?? windows(of: pid).first(where: { !wins[$0]!.spaces.isEmpty }) else { return newWindow(of: pid) }
         if wins[kept]!.minimized { restores(kept) } else { orderIn(kept) }
         return kept
     }

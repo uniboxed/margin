@@ -467,7 +467,8 @@ final class HostEngine {
             let been = sys.now() - t0
             let list = HostWindowChoice.candidates(sys.serverWindows(pid: pid) ?? [], pid: pid, excluded: { except.contains($0) || quickWindows.contains($0) },
                                                    orderedIn: { sys.orderedIn(window: $0) }, inSpace: { !(sys.spaces(window: $0) ?? []).isEmpty }, hidden: sys.isHidden(pid: pid))
-            if !list.isEmpty {
+            var none = list.isEmpty
+            if !none {
                 let listed = await ax.windows(pid: pid) ?? []
                 var main = await ax.mainWindow(pid: pid)
                 if main == nil { main = await ax.focusedWindow(pid: pid) }
@@ -477,8 +478,13 @@ final class HostEngine {
                     if w == nil { w = await ax.window(pid: pid, number: c.number) }
                     if let w { return await outOfFullScreen(pid, w.number, ax) ? await ax.window(pid: pid, number: w.number) ?? w : w }
                 }
-                // (On screen before Accessibility lists it, up to ~2 s: asked again.)
-            } else if reopens, been > reopenAfter ?? options.reopenAfter, sys.now() - reopened > options.reopenWait {
+                // (On screen before Accessibility lists it, up to ~2 s: asked again. All of them off it, and none listed: none
+                // yet, an app that put its window away and keeps one it never showed, HostsMachine 2026-12-24.)
+                none = standard.isEmpty && list.allSatisfy { !$0.onScreen && sys.orderedIn(window: $0.number) == false }
+            }
+            // (One just started may still be making what it hasn't shown: as long as the window server's word waits.)
+            let patience = reopenAfter ?? (list.isEmpty ? options.reopenAfter : options.serverAfter)
+            if none, reopens, been > patience, sys.now() - reopened > options.reopenWait {
                 // Nothing yet: hidden, only minimized, or running with no window. As a Dock-icon click.
                 if !fronted, front() { fronted = true; _ = await ax.frontmost(pid: pid) { true } }
                 if let w = (await ax.windows(pid: pid) ?? []).first(where: \.minimized) { _ = await ax.restore(pid: pid, window: w.number) }
