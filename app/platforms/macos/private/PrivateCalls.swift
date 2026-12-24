@@ -162,7 +162,12 @@ enum PrivateCalls {
     }
 }
 
-// The system's: dlopen and dlsym. Made only in Shell.forApp(). Under
+// A function as macOS has it. Nil too for one this run takes as gone (`PublicOnly.without`).
+nonisolated func privateSymbol(_ name: String, in handle: UnsafeMutableRawPointer?) -> UnsafeMutableRawPointer? {
+    PublicOnly.without.contains(name) ? nil : dlsym(handle, name)
+}
+
+// The system's: dlopen and dlsym. Made only for Shell.forApp() (PublicOnly.standIns). Under
 // MARGIN_APP_TESTS it opens nothing and finds nothing, so a test that made one by mistake still
 // can't reach a real function.
 nonisolated final class RealPrivateResolver: PrivateResolver {
@@ -171,7 +176,7 @@ nonisolated final class RealPrivateResolver: PrivateResolver {
     nonisolated(unsafe) private let handles: [PrivateFramework: UnsafeMutableRawPointer]
 
     init() {
-        refused = PrivateCalls.inTests
+        refused = PrivateCalls.inTests || PublicOnly.on
         var handles: [PrivateFramework: UnsafeMutableRawPointer] = [:]
         if !refused {
             for framework in PrivateFramework.allCases { handles[framework] = dlopen(framework.path, RTLD_LAZY) }
@@ -195,7 +200,7 @@ nonisolated final class RealPrivateResolver: PrivateResolver {
     func open(_ framework: PrivateFramework) -> Bool { !refused && handles[framework] != nil }
 
     func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer? {
-        guard !refused, let handle = handles[framework], let symbol = dlsym(handle, name) else { return nil }
+        guard !refused, let handle = handles[framework], let symbol = privateSymbol(name, in: handle) else { return nil }
         return UnsafeRawPointer(symbol)
     }
 
@@ -293,6 +298,8 @@ nonisolated struct SkyLight: @unchecked Sendable {
         guard !refuses, let mainConnectionID else { return nil }
         return mainConnectionID()
     }
+
+    var isConnected: Bool { (connection() ?? 0) != 0 }
 
     // WindowServer's model bounds, not CGWindowList's animated/presentation rectangle. Read only.
     func modelBounds(of window: Int) -> CGRect? {

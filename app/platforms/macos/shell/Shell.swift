@@ -181,7 +181,7 @@ final class Shell: ExtensionLinkDelegate {
         StartTrace.mark("its shell's options")
         var options = Options()
         options.safariData = SafariProfiles.safariFolder
-        options.privateResolver = PublicOnly.on ? PublicResolver() : RealPrivateResolver()
+        options.privateResolver = PublicOnly.standIns
         options.privateCallsDefaults = .standard
         StartTrace.mark("its shell being made")
         Diagnostics.note("Margin's own window, the library, installed apps in the palette, the host engine")
@@ -212,6 +212,7 @@ final class Shell: ExtensionLinkDelegate {
     // checked, and the freeze and the host stay off.
     func checkPrivateCalls() {
         guard let resolver = options.privateResolver else { return }
+        if let line = (resolver as? StandIns)?.line { Diagnostics.warn(line) }
         privateCalls = PrivateCalls.check(resolver: resolver, defaults: options.privateCallsDefaults)
         let sky = SkyLight(resolver: resolver, availability: privateCalls)
         skyLight = sky

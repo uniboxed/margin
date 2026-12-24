@@ -47,7 +47,7 @@ Margin's toolbar off, a page's own title bar is therefore in view over the page,
 | When a click ended and ⌘ was let go, to tell a person's step from an app's own | `shell/InputTimes.swift` |
 | The three buttons and the corners painted over in the app's own colours | `private/AppColorFill.swift`, `private/AppColorCorners.swift` |
 | A link's small window on the person's Desktop, and its bar | `shell/LinkFront.swift`, `shell/QuickBar.swift` |
-| No private function at all | `shell/PublicOnly.swift` |
+| Public calls in the place of a private one that's gone, or of all of them | `shell/PublicOnly.swift` |
 
 Every private call, with what happens without it: `docs/PRIVATE-APIS.md`.
 
@@ -135,6 +135,7 @@ A link from another app opens in a small window where the person is, unless Marg
 
 `defaults write com.unibox.margin <key> -bool …`, then start Margin again: `MarginNoOwnDesktop` YES (on the Desktop shown),
 `MarginPublicOnly` YES (no private function; `MarginStageStay` YES with it lets in the one Stage Manager needs),
+`MarginWithout` with `-array <names>` (those private functions taken as gone from macOS: docs/PRIVATE-APIS.md),
 `MarginAppColors` NO (the system's colours over an app's buttons), `MarginSafariBare` NO (Safari's toolbars left alone),
 `MarginNoCamera` YES (as on a display without one).
 

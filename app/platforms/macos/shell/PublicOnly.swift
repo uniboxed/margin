@@ -1,5 +1,6 @@
-// Margin with no private function at all (`MarginPublicOnly` YES, read once at the start): what macOS's public calls can do
-// in their place, or nothing. For measuring what each is for, and what's left if one goes; usually off.
+// What macOS's public calls can do in the place of the private ones hosting needs. Each part of it goes over to them by
+// itself in a macOS that no longer has its functions, or whose functions answer nothing (`StandIns`): hosting goes on. With
+// `MarginPublicOnly` YES (read once at the start) there's no private function at all: for measuring what each is for.
 //
 // - A window's bounds and whether it's drawn: `CGWindowListCopyWindowInfo` (as drawn, not the window server's model).
 // - An app started: `NSWorkspace.openApplication` (it has its Dock icon; no public start without one).
@@ -11,14 +12,44 @@ import ApplicationServices
 
 nonisolated enum PublicOnly {
     static let on = !PrivateCalls.inTests && UserDefaults.standard.bool(forKey: "MarginPublicOnly")
+    // Functions this run takes as gone, to try what's left without them: `MarginWithout`, a list of their names.
+    static let without: Set<String> = PrivateCalls.inTests ? [] : Set(UserDefaults.standard.stringArray(forKey: "MarginWithout") ?? [])
+    // The app's own resolver, and the parts a public call stands in for in this run. (None in a test: its own are its own.)
+    static let standIns = StandIns(RealPrivateResolver())
+    static let lost: Set<HostPart> = PrivateCalls.inTests ? [] : Set(standIns.lost.keys)
+}
+
+// What hosting needs of private functions, each part by itself.
+nonisolated enum HostPart: String, CaseIterable, Sendable {
+    case spaces // the Spaces: all of its reads or none, a made-up Space never beside a real one
+    case bounds // a window's place
+    case open // an app's start, its options' names with it
+    case number // Accessibility's window as the window list's
 }
 
 // `_AXUIElementGetWindow`'s place: the window of the app's list with the element's own place and size, the first of the
 // list's not another element's (both lists run from the front to the back). An element keeps the number it got.
 nonisolated final class WindowMatch: @unchecked Sendable {
     static let shared = WindowMatch()
+    static let name = "_AXUIElementGetWindow"
+    static let real: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError)? =
+        PublicOnly.on ? nil : privateSymbol(name, in: UnsafeMutableRawPointer(bitPattern: -2)).map { unsafeBitCast($0, to: (@convention(c) (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError).self) }
     private let lock = NSLock()
     private var known: [AXUIElement: CGWindowID] = [:]
+    private var told = false
+    var tells: Bool { lock.lock(); defer { lock.unlock() }; return told }
+    // One the real one told. (Its element is of use where a window's place is read by Accessibility: `place`.)
+    func told(_ e: AXUIElement, _ n: CGWindowID) {
+        lock.lock()
+        told = true
+        let new = PublicOnly.lost.contains(.bounds) && known[e] != n
+        if new { known[e] = n }
+        lock.unlock()
+        guard new else { return }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(e, &pid) == .success, let mine = own(e, pid) else { return }
+        lock.lock(); reads[n] = mine; lock.unlock()
+    }
     // (Its own of each window for `place`, asked on the main thread: an app that doesn't answer isn't waited for. A limit is
     // one object's, and the ones in `known` are the engine's too, which waits for a write.)
     private var reads: [CGWindowID: AXUIElement] = [:]
@@ -94,8 +125,14 @@ nonisolated final class WindowMatch: @unchecked Sendable {
     }
 }
 
-nonisolated func windowNumber(_ e: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>, _ real: (AXUIElement, UnsafeMutablePointer<CGWindowID>) -> AXError) -> AXError {
-    guard PublicOnly.on else { return real(e, id) }
+// The window list's number of an element's window. (Looked up, not linked: Margin wouldn't start in a macOS without it.)
+nonisolated func windowNumber(_ e: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError {
+    if let real = WindowMatch.real {
+        let said = real(e, id)
+        if said == .success { WindowMatch.shared.told(e, id.pointee); return said }
+        // (Some have none. One that never told any yet may not tell any more.)
+        if WindowMatch.shared.tells { return said }
+    }
     guard let n = WindowMatch.shared.number(e) else { return .failure }
     id.pointee = n
     return .success
@@ -130,17 +167,20 @@ nonisolated enum PublicCalls {
         let space: [String: Any] = ["id64": 1, "ManagedSpaceID": 1, "type": 0, "uuid": ""]
         return .passRetained([["Display Identifier": uuid, "Spaces": [space], "Current Space": space] as [String: Any]] as CFArray)
     }
-    static let spaceType: @convention(c) (UInt32, UInt64) -> Int32 = { _, _ in 0 }
 
-    static let open: HostPrivate.OpenURLs = { _, url, options, done in
-        let o = options as NSDictionary
+    static func start(_ url: URL, arguments: [String], hidden: Bool, done: @escaping @Sendable (Bool, Error?) -> Void) {
         let c = NSWorkspace.OpenConfiguration()
         c.activates = false
         c.addsToRecentItems = false
         c.promptsUserIfNeeded = true
-        c.hides = (o["_kLSOpenOptionHideKey"] as? Bool) == true
-        c.arguments = (o["_kLSOpenOptionArgumentsKey"] as? [String]) ?? []
-        NSWorkspace.shared.openApplication(at: url as URL, configuration: c) { app, error in done(nil, app != nil, error as CFError?) }
+        c.hides = hidden
+        c.arguments = arguments
+        NSWorkspace.shared.openApplication(at: url, configuration: c) { app, error in done(app != nil, error) }
+    }
+    static let open: HostPrivate.OpenURLs = { _, url, options, done in
+        let o = options as NSDictionary
+        nonisolated(unsafe) let done = done
+        start(url as URL, arguments: (o["_kLSOpenOptionArgumentsKey"] as? [String]) ?? [], hidden: (o["_kLSOpenOptionHideKey"] as? Bool) == true) { done(nil, $0, $1 as CFError?) }
     }
     // The start options' names (no private symbol read: names of this file's own).
     nonisolated(unsafe) static let keys: [String: UnsafeMutablePointer<CFString>] = HostCalls.launchKeys.reduce(into: [:]) {
@@ -150,34 +190,77 @@ nonisolated enum PublicCalls {
     }
 }
 
-nonisolated final class PublicResolver: PrivateResolver, @unchecked Sendable {
-    private let system = RealSystemVersion()
-    var version: String { system.version }
-    var build: String? { system.build.map { $0 + ", public calls only" } }
-    func open(_ framework: PrivateFramework) -> Bool { true }
-    func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer? {
-        func p<T>(_ f: T) -> UnsafeRawPointer { unsafeBitCast(f, to: UnsafeRawPointer.self) }
-        switch name {
-        case "SLSMainConnectionID": return p(PublicCalls.connection)
-        case "SLSGetWindowBounds": return p(PublicCalls.bounds)
-        case "SLSWindowIsOrderedIn": return p(PublicCalls.orderedIn)
-        case "SLSCopySpacesForWindows": return p(PublicCalls.spaces)
-        case "SLSCopyManagedDisplaySpaces": return p(PublicCalls.displays)
-        case "SLSSpaceGetType": return p(PublicCalls.spaceType)
-        case "_LSOpenURLsWithCompletionHandler": return p(PublicCalls.open)
-        default: return PublicCalls.keys[name].map { UnsafeRawPointer($0) }
+// The system's functions, and for each part that's lost its public stand-ins (`lost`, why with it). Looked at once, at the
+// start: gone is a part with a function missing, or with functions that answer nothing of what's on the screen.
+nonisolated final class StandIns: PrivateResolver, @unchecked Sendable {
+    private let real: PrivateResolver
+    let lost: [HostPart: String]
+    private let connected: Bool
+
+    // `shown`: windows on the screen now. (Three at least, or an answer of nothing for all of them says nothing.)
+    init(_ real: PrivateResolver, number: Bool = WindowMatch.real != nil, refusing: Bool = PrivateCalls.inTests, shown: () -> [Int] = StandIns.shown) {
+        self.real = real
+        var lost: [HostPart: String] = [:]
+        func missing(_ names: [String], _ framework: PrivateFramework) -> String? {
+            let gone = names.filter { real.function($0, in: framework) == nil }
+            return gone.isEmpty ? nil : gone.count == names.count && names.count > 1 ? "\(names[0]) and the rest missing" : gone.joined(separator: ", ") + " missing"
+        }
+        lost[.spaces] = missing(PrivateCalls.spaceFunctions, .skyLight)
+        lost[.bounds] = missing(PrivateCalls.geometryFunctions, .skyLight)
+        lost[.open] = missing(HostCalls.launchFunctions + HostCalls.launchKeys, .launchServices)
+        if !number { lost[.number] = "\(WindowMatch.name) missing" }
+        let sky = SkyLight(resolver: real, availability: PrivateCalls.evaluate(real), refusing: refusing)
+        connected = sky.isConnected
+        if !connected {
+            for part in [HostPart.spaces, .bounds] where lost[part] == nil { lost[part] = "SLSMainConnectionID answers nothing" }
+        } else if lost[.spaces] == nil || lost[.bounds] == nil {
+            let windows = shown()
+            if lost[.spaces] == nil {
+                if (sky.managedDisplaySpaces().flatMap(DisplaySpaces.parse) ?? []).allSatisfy(\.spaces.isEmpty) { lost[.spaces] = "SLSCopyManagedDisplaySpaces answers nothing" }
+                else if windows.count > 2, windows.allSatisfy({ sky.spaces(forWindows: [UInt32($0)])?.isEmpty != false }) { lost[.spaces] = "SLSCopySpacesForWindows answers nothing" }
+            }
+            if lost[.bounds] == nil, windows.count > 2, windows.allSatisfy({ sky.modelBounds(of: $0) == nil }) { lost[.bounds] = "SLSGetWindowBounds answers nothing" }
+        }
+        self.lost = lost
+    }
+    static func shown() -> [Int] {
+        ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).lazy
+            .filter { ($0[kCGWindowLayer as String] as? NSNumber)?.intValue == 0 && ($0[kCGWindowAlpha as String] as? NSNumber)?.doubleValue != 0 }
+            .compactMap { ($0[kCGWindowNumber as String] as? NSNumber)?.intValue }.prefix(8).map { $0 }
+    }
+
+    // For the log, where anything's lost.
+    var line: String? {
+        if PublicOnly.on { return "private calls: none in this run (MarginPublicOnly)" }
+        guard !lost.isEmpty else { return nil }
+        return "private calls: public ones in their place: " + HostPart.allCases.compactMap { p in lost[p].map { "\(p.rawValue) (\($0))" } }.joined(separator: ", ")
+    }
+
+    var version: String { real.version }
+    var build: String? { real.build }
+    func open(_ framework: PrivateFramework) -> Bool {
+        switch framework {
+        case .skyLight: return real.open(framework) || lost[.spaces] != nil || lost[.bounds] != nil
+        case .launchServices: return real.open(framework) || lost[.open] != nil
+        case .hiServices: return real.open(framework)
         }
     }
-}
-
-nonisolated struct RealSystemVersion {
-    var version: String { let v = ProcessInfo.processInfo.operatingSystemVersion; return "\(v.majorVersion).\(v.minorVersion)" }
-    var build: String? {
-        var size = 0
-        guard sysctlbyname("kern.osversion", nil, &size, nil, 0) == 0, size > 0 else { return nil }
-        var bytes = [CChar](repeating: 0, count: size)
-        guard sysctlbyname("kern.osversion", &bytes, &size, nil, 0) == 0 else { return nil }
-        return String(cString: bytes)
+    func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer? {
+        func p<T>(_ f: T) -> UnsafeRawPointer { unsafeBitCast(f, to: UnsafeRawPointer.self) }
+        let spaces = lost[.spaces] != nil
+        switch name {
+        case "SLSMainConnectionID" where !connected: return p(PublicCalls.connection)
+        case "SLSGetWindowBounds" where lost[.bounds] != nil: return p(PublicCalls.bounds)
+        case "SLSCopySpacesForWindows" where spaces: return p(PublicCalls.spaces)
+        case "SLSCopyManagedDisplaySpaces" where spaces: return p(PublicCalls.displays)
+        case "SLSWindowIsOrderedIn" where spaces: return p(PublicCalls.orderedIn)
+        // (Never one of the system's asked about the made-up Space, nor anything of it with the made-up connection.)
+        case "SLSProcessAssignToSpace" where spaces, "SLSSpaceGetType" where spaces: return nil
+        case _ where !connected && name.hasPrefix("SLS"): return nil
+        case _ where lost[.open] != nil && HostCalls.launchFunctions.contains(name): return p(PublicCalls.open)
+        case _ where lost[.open] != nil && HostCalls.launchKeys.contains(name): return PublicCalls.keys[name].map { UnsafeRawPointer($0) }
+        default: return real.function(name, in: framework)
+        }
     }
 }
 

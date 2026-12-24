@@ -187,8 +187,6 @@ extension HostSystem {
 
 // Accessibility, on a queue of its own (an app answers on its main thread, which may be busy): each window's
 // element kept once found, since an app lists only the active Space's windows.
-@_silgen_name("_AXUIElementGetWindow") nonisolated private func realHostWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
-nonisolated private func hostWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError { windowNumber(element, id, realHostWindowNumber) }
 
 nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own windows)
     private let queue = DispatchQueue(label: "margin.host.ax", qos: .userInitiated)
@@ -252,7 +250,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         for w in candidates {
             var n: CGWindowID = 0
             AXUIElementSetMessagingTimeout(w, Self.answers)
-            guard hostWindowNumber(w, &n) == .success, Int(n) == number else { continue }
+            guard windowNumber(w, &n) == .success, Int(n) == number else { continue }
             elements[number] = (pid, w)
             return loose(w)
         }
@@ -272,7 +270,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
         for w in list {
             var n: CGWindowID = 0
             AXUIElementSetMessagingTimeout(w, Self.answers) // (before its first read)
-            guard hostWindowNumber(w, &n) == .success, n > 0, let window = describe(w, Int(n)) else { continue }
+            guard windowNumber(w, &n) == .success, n > 0, let window = describe(w, Int(n)) else { continue }
             elements[Int(n)] = (pid, w)
             out.append(window)
         }
@@ -387,7 +385,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
                 AXUIElementSetMessagingTimeout(app, self.timeout(pid))
                 guard let v = self.attr(app, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { return c.resume(returning: nil) }
                 var n: CGWindowID = 0
-                guard hostWindowNumber(v as! AXUIElement, &n) == .success, n > 0 else { return c.resume(returning: nil) }
+                guard windowNumber(v as! AXUIElement, &n) == .success, n > 0 else { return c.resume(returning: nil) }
                 c.resume(returning: Int(n))
             }
         }
@@ -627,7 +625,7 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
                 for w in list {
                     var n: CGWindowID = 0
                     AXUIElementSetMessagingTimeout(w, 0.25) // (6 s else)
-                    if hostWindowNumber(w, &n) == .success { listed.insert(Int(n)) }
+                    if windowNumber(w, &n) == .success { listed.insert(Int(n)) }
                     if window == 0 || Int(n) != window, isSheet(w) || (self.attr(w, "AXModal") as? Bool) == true { return c.resume(returning: true) }
                     if window != 0, hasSheet(w) { return c.resume(returning: true) }
                 }
@@ -787,7 +785,7 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
     private func number(_ e: AnyObject?) -> Int? {
         guard let e, CFGetTypeID(e) == AXUIElementGetTypeID() else { return nil }
         var n: CGWindowID = 0
-        return hostWindowNumber(e as! AXUIElement, &n) == .success && n > 0 ? Int(n) : nil
+        return windowNumber(e as! AXUIElement, &n) == .success && n > 0 ? Int(n) : nil
     }
 
     func keyState(pid: pid_t, until: Double) -> (front: Bool, window: Int?)? {
@@ -1005,15 +1003,30 @@ final class RealHostSystem: HostSystem {
     func launchDockless(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
         guard !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }),
               let url = applicationURL(bundleId) else { return false }
-        return calls.launchDockless(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden) { ok in
-            if !ok { Task { @MainActor in Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon") } }
+        let arguments = launchArguments(arguments, for: bundleId, at: url)
+        return calls.launchDockless(url, arguments: arguments, hidden: hidden) { [weak self] ok in
+            if !ok { Task { @MainActor [weak self] in
+                Diagnostics.warn("host: LaunchServices didn't start \(bundleId) with no Dock icon")
+                self?.startsPublicly(bundleId, url, arguments, hidden)
+            } }
+        }
+    }
+    // Refused and not running: by the public call.
+    private func startsPublicly(_ bundleId: String, _ url: URL, _ arguments: [String], _ hidden: Bool) {
+        guard !PrivateCalls.inTests, !PublicOnly.lost.contains(.open), !Self.blocksLaunch(running(bundleId: bundleId), runs: { self.processRuns(pid: $0) }) else { return }
+        PublicCalls.start(url, arguments: arguments, hidden: hidden) { ok, error in
+            Task { @MainActor in Diagnostics.note("host: \(bundleId) by the public open: \(ok ? "started" : "not started (\((error as NSError?)?.code ?? 0))")") }
         }
     }
 
     func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool {
         guard let url = applicationURL(bundleId) else { return false }
-        return calls.launchDocked(url, arguments: launchArguments(arguments, for: bundleId, at: url), hidden: hidden) { ok in
-            if !ok { Task { @MainActor in Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)") } }
+        let arguments = launchArguments(arguments, for: bundleId, at: url)
+        return calls.launchDocked(url, arguments: arguments, hidden: hidden) { [weak self] ok in
+            if !ok { Task { @MainActor [weak self] in
+                Diagnostics.note("host: LaunchServices' open of \(bundleId) with its Dock icon answered no (a running instance it made a regular app may answer so)")
+                self?.startsPublicly(bundleId, url, arguments, hidden)
+            } }
         }
     }
 
@@ -1163,13 +1176,13 @@ final class RealHostSystem: HostSystem {
     // (Several windows at once, a split's: one after the other the second was up to 0.2 s behind.)
     nonisolated private static let watching = DispatchQueue(label: "margin.window-sizes", qos: .userInteractive, attributes: .concurrent)
     func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect? {
-        let sky = self.sky, until = DispatchTime.now().uptimeNanoseconds + UInt64(max(0, seconds) * 1e9)
+        let sky = self.sky, every = useconds_t(PublicOnly.lost.contains(.bounds) ? 8000 : 2000), until = DispatchTime.now().uptimeNanoseconds + UInt64(max(0, seconds) * 1e9)
         return await withCheckedContinuation { done in
             Self.watching.async {
                 while let now = sky.modelBounds(of: window) {
                     if now != seen { return done.resume(returning: now) }
                     guard DispatchTime.now().uptimeNanoseconds < until else { break }
-                    usleep(PublicOnly.on ? 8000 : 2000)
+                    usleep(every)
                 }
                 done.resume(returning: nil)
             }
@@ -1201,7 +1214,7 @@ final class RealHostSystem: HostSystem {
             }
         }
     }
-    func spaceType(_ space: UInt64) -> Int? { calls.spaceType(space) }
+    func spaceType(_ space: UInt64) -> Int? { calls.spaceType(space) ?? display(of: space)?.spaces.first { $0.id == space }?.type }
 
     private func display(of space: UInt64) -> DisplaySpaces? {
         readDisplays()?.first { $0.spaces.contains { $0.id == space } }

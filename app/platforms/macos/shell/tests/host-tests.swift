@@ -178,6 +178,12 @@ func hostCallsTests() {
         let a = HostCalls.evaluate(r, base: base)
         check("host calls: no \(name): the host off", !a.host && !a.opens && a.missing == [name] && a.reasons["host"] == "\(name) missing", "\(a)")
     }
+    for name in HostCalls.typeFunctions {
+        let r = HostFakeResolver()
+        r.functions.remove(name)
+        let a = HostCalls.evaluate(r, base: base)
+        check("host calls: no \(name): the host on (the type's in the list of Spaces), the call named", a.host && a.opens && a.panesActive && a.missing == [name] && a.functionsFound == 10, "\(a)")
+    }
     for name in HostCalls.noteFunctions {
         let r = HostFakeResolver()
         r.functions.remove(name)

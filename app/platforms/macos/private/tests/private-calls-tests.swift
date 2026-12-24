@@ -15,7 +15,8 @@ nonisolated(unsafe) var fakeModelAnswer = CGRect(x: 10, y: 20, width: 900, heigh
 nonisolated(unsafe) var fakeModelResult: Int32 = 0
 nonisolated(unsafe) var fakeCopyAnswer: Int = 0 // 0 a list, 1 nil, 2 not numbers
 
-let fakeMainConnection: SkyLight.MainConnectionID = { fakeSkyCalls.append("cid"); return 42 }
+nonisolated(unsafe) var fakeConnection: UInt32 = 42
+let fakeMainConnection: SkyLight.MainConnectionID = { fakeSkyCalls.append("cid"); return fakeConnection }
 let fakeNewTransition: SkyLight.NewTransition = { cid, spec, handle in
     let s = spec.load(as: TransitionSpec.self)
     fakeSkyCalls.append("new \(cid) v\(s.version) t\(s.type) o\(s.option) w\(s.window)")
@@ -27,8 +28,10 @@ let fakeReleaseTransition: SkyLight.ReleaseTransition = { cid, handle in fakeSky
 let fakeGetModelBounds: SkyLight.GetWindowBounds = { cid, window, out in
     fakeSkyCalls.append("model \(cid) \(window)"); out.pointee = fakeModelAnswer; return fakeModelResult
 }
+nonisolated(unsafe) var fakeNoSpaces = false
 let fakeCopySpaces: SkyLight.CopySpacesForWindows = { cid, mask, windows in
     fakeSkyCalls.append("spaces \(cid) \(mask) \(CFArrayGetCount(windows))")
+    if fakeNoSpaces { return Unmanaged.passRetained([] as CFArray) }
     switch fakeCopyAnswer {
     case 1: return nil
     case 2: return Unmanaged.passRetained(["x"] as CFArray)
@@ -116,7 +119,110 @@ final class StubApps: AppWatch {
     func stop() {}
 }
 
+// Everything hosting needs, LaunchServices' and the front app's by name only (never called).
+final class FakeWholeResolver: PrivateResolver, @unchecked Sendable {
+    let sky = FakePrivateResolver(), rest = HostFakeResolver()
+    var gone: Set<String> = []
+    var version: String { sky.version }
+    var build: String? { sky.build }
+    func open(_ framework: PrivateFramework) -> Bool { !gone.contains(framework.rawValue) }
+    func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer? {
+        guard open(framework), !gone.contains(name) else { return nil }
+        return sky.function(name, in: framework) ?? (name == "SLSProcessAssignToSpace" ? UnsafeRawPointer(bitPattern: 0x2000) : rest.function(name, in: framework))
+    }
+}
+
+// Each part of hosting without its private functions (PublicOnly.swift `StandIns`): the public ones, that part's alone.
+func standInsTests() {
+    func run(_ gone: Set<String> = [], number: Bool = true, shown: [Int] = [1, 2, 3]) -> (StandIns, FakeWholeResolver, PrivateCalls.Availability, HostCalls.Availability) {
+        let real = FakeWholeResolver()
+        real.gone = gone
+        let s = StandIns(real, number: number, refusing: false, shown: { shown }), a = PrivateCalls.evaluate(s)
+        return (s, real, a, HostCalls.evaluate(s, base: a))
+    }
+    // (Whose each function is: the system's own, a stand-in, nobody's.)
+    func whose(_ s: StandIns, _ real: FakeWholeResolver, _ name: String, _ f: PrivateFramework = .skyLight) -> String {
+        guard let p = s.function(name, in: f) else { return "none" }
+        return p == real.function(name, in: f) ? "real" : "public"
+    }
+    let polish = ["SLSNewTransition", "SLSGetCatenatedWindowTransform", "SLSWindowQueryWindows", "SLSCopyAssociatedWindows"]
+    fakeCopyAnswer = 0; fakeModelResult = 0; fakeModelAnswer = CGRect(x: 10, y: 20, width: 900, height: 700); fakeConnection = 42
+    do {
+        let (s, real, a, h) = run()
+        let all = PrivateCalls.functions + ["SLSProcessAssignToSpace", "SLSSpaceGetType"]
+        check("stand-ins: nothing gone: every function the system's own, no line", s.lost.isEmpty && s.line == nil && all.allSatisfy { whose(s, real, $0) == "real" }
+              && (HostCalls.launchFunctions + HostCalls.launchKeys + HostCalls.noteFunctions).allSatisfy { whose(s, real, $0, .launchServices) == "real" }
+              && a == PrivateCalls.evaluate(real) && h.host && h.functionsFound == 11 && s.version == "27.2" && s.build == "26B123", "\(s.lost) \(a) \(h)")
+    }
+    for name in ["SLSCopySpacesForWindows", "SLSCopyManagedDisplaySpaces"] {
+        let (s, real, a, h) = run([name])
+        check("stand-ins: no \(name): the Spaces' reads all public, hosting on, the rest the system's own",
+              s.lost == [.spaces: "\(name) missing"] && a.spaces && a.geometry && a.freeze && a.follow && a.corners && a.associations && a.order && h.host && h.opens && h.panesActive
+              && ["SLSCopySpacesForWindows", "SLSCopyManagedDisplaySpaces", "SLSWindowIsOrderedIn"].allSatisfy { whose(s, real, $0) == "public" }
+              && (polish + ["SLSMainConnectionID", "SLSGetWindowBounds"]).allSatisfy { whose(s, real, $0) == "real" }, "\(s.lost) \(a) \(h)")
+        check("stand-ins: no \(name): nothing of the system's asked about the made-up Space", ["SLSProcessAssignToSpace", "SLSSpaceGetType"].allSatisfy { whose(s, real, $0) == "none" })
+        check("stand-ins: no \(name): said in the log", s.line == "private calls: public ones in their place: spaces (\(name) missing)", s.line ?? "none")
+    }
+    do {
+        let (s, real, a, h) = run(["SLSGetWindowBounds"])
+        check("stand-ins: no SLSGetWindowBounds: a window's place public, everything else the system's own",
+              s.lost == [.bounds: "SLSGetWindowBounds missing"] && a.missing.isEmpty && a.geometry && a.spaces && h.host && whose(s, real, "SLSGetWindowBounds") == "public"
+              && (polish + ["SLSMainConnectionID", "SLSCopySpacesForWindows", "SLSCopyManagedDisplaySpaces", "SLSWindowIsOrderedIn", "SLSProcessAssignToSpace", "SLSSpaceGetType"]).allSatisfy { whose(s, real, $0) == "real" }, "\(s.lost) \(a)")
+    }
+    do {
+        let (s, real, a, h) = run(["SLSSpaceGetType"])
+        check("stand-ins: no SLSSpaceGetType: nothing to stand in for, hosting on", s.lost.isEmpty && a.spaces && h.host && h.missing == ["SLSSpaceGetType"] && whose(s, real, "SLSCopyManagedDisplaySpaces") == "real", "\(s.lost) \(h)")
+    }
+    // Without the connection nothing of SkyLight's that wants one is ever called with a made-up one.
+    for gone in [true, false] {
+        fakeConnection = gone ? 42 : 0
+        let (s, real, a, h) = run(gone ? ["SLSMainConnectionID"] : [])
+        check("stand-ins: the connection \(gone ? "missing" : "answers nothing"): Spaces and places public, the polish off, hosting on",
+              Set(s.lost.keys) == [.spaces, .bounds] && s.lost[.spaces] == "SLSMainConnectionID \(gone ? "missing" : "answers nothing")" && a.spaces && a.geometry && a.order && h.host && h.opens && h.panesActive
+              && !a.freeze && !a.follow && !a.corners && !a.associations && (polish + ["SLSProcessAssignToSpace", "SLSSpaceGetType"]).allSatisfy { whose(s, real, $0) == "none" }
+              && whose(s, real, "SLPSGetFrontProcess") == "real" && whose(s, real, "SLSMainConnectionID") == "public", "\(s.lost) \(a) \(h)")
+    }
+    fakeConnection = 42
+    for name in HostCalls.launchFunctions + HostCalls.launchKeys {
+        let (s, real, a, h) = run([name])
+        check("stand-ins: no \(name): the start and its options' names public together, everything else the system's own",
+              s.lost == [.open: "\(name) missing"] && a.missing.isEmpty && h.host && h.opens && h.missing.isEmpty
+              && (HostCalls.launchFunctions + HostCalls.launchKeys).allSatisfy { whose(s, real, $0, .launchServices) == "public" }
+              && HostCalls.noteFunctions.allSatisfy { whose(s, real, $0, .launchServices) == "real" }, "\(s.lost) \(h)")
+    }
+    do {
+        let (s, _, a, h) = run(number: false)
+        check("stand-ins: no _AXUIElementGetWindow: only that", s.lost == [.number: "_AXUIElementGetWindow missing"] && a.missing.isEmpty && h.missing.isEmpty && h.host, "\(s.lost)")
+    }
+    do {
+        let (s, _, a, h) = run(Set(PrivateFramework.allCases.map(\.rawValue)), number: false)
+        check("stand-ins: no private function at all: hosting on, the polish off", Set(s.lost.keys) == Set(HostPart.allCases) && a.spaces && a.geometry && a.order && h.host
+              && !a.freeze && !a.follow && !a.corners && !a.associations && !h.opens && !h.panesActive, "\(s.lost) \(a) \(h)")
+    }
+    // There, and answering nothing.
+    fakeCopyAnswer = 1
+    check("stand-ins: a list of Spaces that doesn't come: public", run().0.lost == [.spaces: "SLSCopyManagedDisplaySpaces answers nothing"], "\(run().0.lost)")
+    fakeCopyAnswer = 0
+    fakeNoSpaces = true
+    check("stand-ins: no window on the screen in any Space: public", run().0.lost == [.spaces: "SLSCopySpacesForWindows answers nothing"], "\(run().0.lost)")
+    check("stand-ins: ...too few on the screen to tell: the system's own", run(shown: [1, 2]).0.lost.isEmpty && run(shown: []).0.lost.isEmpty)
+    fakeNoSpaces = false
+    fakeModelResult = 1
+    check("stand-ins: no window's place told: public", run().0.lost == [.bounds: "SLSGetWindowBounds answers nothing"], "\(run().0.lost)")
+    check("stand-ins: ...too few on the screen to tell: the system's own", run(shown: [1, 2]).0.lost.isEmpty)
+    fakeModelResult = 0
+    // The made-up Space, read as the engine reads it.
+    do {
+        let (s, _, a, _) = run(["SLSCopyManagedDisplaySpaces"])
+        let read = SkyLightSpaces(sky: SkyLight(resolver: s, availability: a, refusing: false), availability: a, refusing: false)
+        check("stand-ins: one display with one Space, a Desktop, the one shown", read.displays().map { $0.count == 1 && $0[0].spaces == [ManagedSpace(id: 1, type: ManagedSpace.desktopType)] && $0[0].current == 1 } == true, "\(String(describing: read.displays()))")
+        check("stand-ins: a window that isn't is in no Space", read.spaces(of: Int(UInt32.max)) == [])
+    }
+    check("stand-ins: none in a test by themselves", PublicOnly.lost.isEmpty && PublicOnly.without.isEmpty && !PublicOnly.on && StandIns(RealPrivateResolver()).lost.count >= 3)
+}
+
 func privateCallsTests() {
+    standInsTests()
     check("private calls: run.sh sets MARGIN_APP_TESTS", PrivateCalls.inTests)
 
     // ---- the launch check ----

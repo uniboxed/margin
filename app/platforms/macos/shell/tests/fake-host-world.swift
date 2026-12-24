@@ -1165,7 +1165,7 @@ final class HostFakeResolver: PrivateResolver, @unchecked Sendable {
     var version = "27.2.1"
     var build: String? = "26B131"
     var frameworks = Set(PrivateFramework.allCases)
-    var functions = Set(HostCalls.skyFunctions + HostCalls.launchFunctions + HostCalls.launchKeys + HostCalls.noteFunctions
+    var functions = Set(HostCalls.skyFunctions + HostCalls.typeFunctions + HostCalls.launchFunctions + HostCalls.launchKeys + HostCalls.noteFunctions
                         + HostCalls.activeFunctions + HostCalls.processFunctions)
     func open(_ framework: PrivateFramework) -> Bool { frameworks.contains(framework) }
     func function(_ name: String, in framework: PrivateFramework) -> UnsafeRawPointer? {

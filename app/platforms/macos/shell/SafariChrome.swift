@@ -9,8 +9,6 @@
 import AppKit
 import ApplicationServices
 
-@_silgen_name("_AXUIElementGetWindow") nonisolated private func realChromeWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
-nonisolated private func chromeWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError { windowNumber(element, id, realChromeWindowNumber) }
 
 // One of Margin's covers acted on: Safari's own control under it pressed or given the keys.
 nonisolated enum HostChromeAction: Equatable, Sendable {
@@ -51,7 +49,7 @@ nonisolated final class SafariChromeAX: @unchecked Sendable {
     private func subrole(_ e: AXUIElement) -> String { str(e, kAXSubroleAttribute) }
     private func number(_ e: AXUIElement) -> Int? {
         var n: CGWindowID = 0
-        return chromeWindowNumber(e, &n) == .success && n > 0 ? Int(n) : nil
+        return windowNumber(e, &n) == .success && n > 0 ? Int(n) : nil
     }
 
     private func windowElement(_ app: AXUIElement, _ number: Int) -> AXUIElement? {

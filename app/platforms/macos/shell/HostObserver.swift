@@ -21,9 +21,6 @@ protocol HostObservation: AnyObject {
 
 // ---- the real one ----
 
-@_silgen_name("_AXUIElementGetWindow") nonisolated private func realObservedWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError
-nonisolated private func observedWindowNumber(_ element: AXUIElement, _ id: UnsafeMutablePointer<CGWindowID>) -> AXError { windowNumber(element, id, realObservedWindowNumber) }
-
 final class RealHostObservation: HostObservation {
     private let ax = HostAXWatch()
     func watch(pid: pid_t, _ heard: @escaping (HostAXNote, Int?) -> Void) -> Bool { ax.watch(pid: pid, heard) }
@@ -82,7 +79,7 @@ nonisolated final class HostAXWatch: @unchecked Sendable {
 
     private func number(_ e: AXUIElement) -> Int? {
         var n: CGWindowID = 0
-        return observedWindowNumber(e, &n) == .success && n > 0 ? Int(n) : nil
+        return windowNumber(e, &n) == .success && n > 0 ? Int(n) : nil
     }
 
     // (main thread)

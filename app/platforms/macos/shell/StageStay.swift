@@ -17,10 +17,10 @@ final class StageStay {
 
     init() {
         let sky = !Self.allowed ? nil : dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY)
-        connection = sky.flatMap { dlsym($0, "SLSMainConnectionID") }.map { unsafeBitCast($0, to: (@convention(c) () -> Int32).self)() } ?? 0
-        everywhere = sky.flatMap { dlsym($0, "SLSProcessAssignToAllSpaces") }.map { unsafeBitCast($0, to: (@convention(c) (Int32, pid_t) -> Int32).self) }
-        toSpace = sky.flatMap { dlsym($0, "SLSProcessAssignToSpace") }.map { unsafeBitCast($0, to: (@convention(c) (Int32, pid_t, UInt64) -> Int32).self) }
-        on = sky.flatMap { dlsym($0, "SLSCopySpacesForWindows") }.map { unsafeBitCast($0, to: (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?).self) }
+        connection = sky.flatMap { privateSymbol("SLSMainConnectionID", in: $0) }.map { unsafeBitCast($0, to: (@convention(c) () -> Int32).self)() } ?? 0
+        everywhere = sky.flatMap { privateSymbol("SLSProcessAssignToAllSpaces", in: $0) }.map { unsafeBitCast($0, to: (@convention(c) (Int32, pid_t) -> Int32).self) }
+        toSpace = sky.flatMap { privateSymbol("SLSProcessAssignToSpace", in: $0) }.map { unsafeBitCast($0, to: (@convention(c) (Int32, pid_t, UInt64) -> Int32).self) }
+        on = sky.flatMap { privateSymbol("SLSCopySpacesForWindows", in: $0) }.map { unsafeBitCast($0, to: (@convention(c) (Int32, Int32, CFArray) -> Unmanaged<CFArray>?).self) }
     }
 
     // Public calls only: not used, unless it's let in alone (`MarginStageStay` YES). It's the one thing no public call does:
@@ -36,7 +36,7 @@ final class StageStay {
     // The menu bar's text on the Desktop `window` is on: white (macOS darkens what's behind it), or black. Picked from that
     // Desktop's wallpaper, whatever lies under the bar; no public call tells it without an item of one's own in the bar.
     private let theme = (PublicOnly.on ? nil : dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY))
-        .flatMap { dlsym($0, "SLSGetMenuAppearanceThemeOnSpace") }.map { unsafeBitCast($0, to: (@convention(c) (UInt64) -> Int32).self) }
+        .flatMap { privateSymbol("SLSGetMenuAppearanceThemeOnSpace", in: $0) }.map { unsafeBitCast($0, to: (@convention(c) (UInt64) -> Int32).self) }
     func barTextIsWhite(over window: Int) -> Bool? {
         guard let on, let theme, let its = (on(connection, 7, [NSNumber(value: window)] as CFArray)?.takeRetainedValue() as? [NSNumber])?.first?.uint64Value else { return nil }
         return theme(its) == 1

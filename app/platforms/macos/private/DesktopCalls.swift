@@ -35,15 +35,15 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
 
     // (From macOS 27 on: before it Mission Control's row is the Dock's, and Margin hosts no app.)
     init?() {
-        guard HostDestination.hostsAppsHere, !PrivateCalls.inTests, !PublicOnly.on,
+        guard HostDestination.hostsAppsHere, !PrivateCalls.inTests, !PublicOnly.lost.contains(.spaces),
               let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_LAZY),
               let services = dlopen("/System/Library/Frameworks/ApplicationServices.framework/Frameworks/HIServices.framework/HIServices", RTLD_LAZY),
-              let main = dlsym(sky, "SLSMainConnectionID"), let displays = dlsym(sky, "SLSCopyManagedDisplaySpaces"), let send = dlsym(services, "CoreDockSendNotification") else { return nil }
+              let main = privateSymbol("SLSMainConnectionID", in: sky), let displays = privateSymbol("SLSCopyManagedDisplaySpaces", in: sky), let send = privateSymbol("CoreDockSendNotification", in: services) else { return nil }
         connection = unsafeBitCast(main, to: (@convention(c) () -> Int32).self)()
         copyDisplays = unsafeBitCast(displays, to: Displays.self)
-        spacesOf = dlsym(sky, "SLSCopySpacesForWindows").map { unsafeBitCast($0, to: SpacesOf.self) }
-        move = dlsym(sky, "SLSMoveManagedSpaceToDisplayIndex").map { unsafeBitCast($0, to: Move.self) }
-        assign = dlsym(sky, "SLSProcessAssignToSpace").map { unsafeBitCast($0, to: Assign.self) }
+        spacesOf = privateSymbol("SLSCopySpacesForWindows", in: sky).map { unsafeBitCast($0, to: SpacesOf.self) }
+        move = privateSymbol("SLSMoveManagedSpaceToDisplayIndex", in: sky).map { unsafeBitCast($0, to: Move.self) }
+        assign = privateSymbol("SLSProcessAssignToSpace", in: sky).map { unsafeBitCast($0, to: Assign.self) }
         notify = unsafeBitCast(send, to: Notify.self)
     }
     // Margin's own windows on that Space from now on, the ones ordered in later too (0: on the one shown, as usual).

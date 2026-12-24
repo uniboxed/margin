@@ -38,8 +38,8 @@ final class DesktopLook {
 
     fileprivate nonisolated static func calls() -> (get: (@convention(c) () -> DarwinBoolean)?, set: (@convention(c) (DarwinBoolean) -> Void)?) {
         let lib = PublicOnly.on ? nil : dlopen("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices", RTLD_LAZY)
-        return (lib.flatMap { dlsym($0, "CoreDockGetAutoHideEnabled") }.map { unsafeBitCast($0, to: (@convention(c) () -> DarwinBoolean).self) },
-                lib.flatMap { dlsym($0, "CoreDockSetAutoHideEnabled") }.map { unsafeBitCast($0, to: (@convention(c) (DarwinBoolean) -> Void).self) })
+        return (lib.flatMap { privateSymbol("CoreDockGetAutoHideEnabled", in: $0) }.map { unsafeBitCast($0, to: (@convention(c) () -> DarwinBoolean).self) },
+                lib.flatMap { privateSymbol("CoreDockSetAutoHideEnabled", in: $0) }.map { unsafeBitCast($0, to: (@convention(c) (DarwinBoolean) -> Void).self) })
     }
 
     func enter() { (on, here) = (true, true); apply() }

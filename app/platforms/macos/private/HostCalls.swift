@@ -21,7 +21,9 @@ import AppKit
 
 enum HostCalls {
     // SkyLight's (the Space reads and geometry are PrivateCalls' parts, which the host also needs).
-    nonisolated static let skyFunctions = ["SLSMainConnectionID", "SLSSpaceGetType"]
+    nonisolated static let skyFunctions = ["SLSMainConnectionID"]
+    // A Space's type. (Its own: without it, the type is read in the list of Spaces.)
+    nonisolated static let typeFunctions = ["SLSSpaceGetType"]
     // LaunchServices': the open and its option keys (data symbols: each a CFStringRef).
     nonisolated static let launchFunctions = ["_LSOpenURLsWithCompletionHandler"]
     nonisolated static let launchKeys = ["_kLSOpenOptionUIElementLaunchKey", "_kLSOpenOptionActivateKey", "_kLSOpenOptionHideKey",
@@ -62,9 +64,12 @@ enum HostCalls {
         }
         if !sky { problems.append("SkyLight.framework didn't open") }
         if !ls { problems.append("LaunchServices.framework didn't open"); noteProblems.append("LaunchServices.framework didn't open") }
-        a.functionsTotal = skyFunctions.count + launchFunctions.count + launchKeys.count + noteFunctions.count
+        a.functionsTotal = skyFunctions.count + typeFunctions.count + launchFunctions.count + launchKeys.count + noteFunctions.count
         for name in skyFunctions where sky {
             if resolver.function(name, in: .skyLight) != nil { a.functionsFound += 1 } else { lack(name, &problems) }
+        }
+        for name in typeFunctions where sky {
+            if resolver.function(name, in: .skyLight) != nil { a.functionsFound += 1 } else { a.missing.append(name) }
         }
         for name in launchFunctions + launchKeys where ls {
             if resolver.function(name, in: .launchServices) != nil { a.functionsFound += 1 } else { lack(name, &problems) }
