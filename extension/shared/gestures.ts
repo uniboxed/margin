@@ -26,7 +26,10 @@
 //    with `overscroll-behavior-y: none` on <html>, which WebKit reads for the
 //    page (LocalFrameView::verticalOverscrollBehavior). Added as a separate
 //    stylesheet, never the page's own markup. Margin's own pull-to-refresh
-//    (shared/pull.ts, content/core.ts) replaces Safari's.
+//    (shared/pull.ts, content/core.ts) replaces Safari's. With a mouse
+//    (`mouse()`, shared/mouse-wheel.ts) it's `auto` instead: a mouse makes no
+//    bounce, and its wheel wouldn't scroll the page with `none`, Margin's or
+//    the site's own.
 // Limits: frames other than the top page (e.g. an embedded video) get their
 // own events, which Margin doesn't see; a swipe that starts mostly vertical
 // and turns sideways can still go back.
@@ -118,6 +121,7 @@ function atPageTop(event: WheelEvent, doc: Document) {
 }
 
 const NO_BOUNCE_CSS = ':root { overscroll-behavior-y: none !important; }';
+const MOUSE_CSS = ':root { overscroll-behavior-y: auto !important; }';
 
 // `getSettings()` returns the current settings (or null while unknown).
 // `pinch()`, for a pinch starting in `win` with the page at its normal scale:
@@ -125,9 +129,12 @@ const NO_BOUNCE_CSS = ':root { overscroll-behavior-y: none !important; }';
 // new-tab page, full screen). (Margin's own pinch, a page with a box scaled at
 // <html>, was removed 2026-11-07: too slow next to Safari's own.)
 // `wanted()`: whether the guard is on by the settings alone (default:
-// getSettings says so). Returns { update() }: call it when settings change
-// (adds or removes the no-bounce rule, and the wheel listener).
-function installGestureGuard({ getSettings, wanted = undefined, pinch = () => 'block', win = globalThis.window }: { getSettings: () => any, wanted?: () => boolean, pinch?: () => 'native' | 'block', win?: Window & typeof globalThis }) {
+// getSettings says so). `mouse()`: whether a mouse's wheel turns the page
+// (shared/mouse-wheel.ts), which is told each up-and-down wheel event
+// (`turned`) while the guard is on. Returns { update() }: call it when
+// settings or `mouse()` change (adds, changes or removes the bounce rule, and
+// the wheel listener).
+function installGestureGuard({ getSettings, wanted = undefined, pinch = () => 'block', mouse = () => false, turned = undefined, win = globalThis.window }: { getSettings: () => any, wanted?: () => boolean, pinch?: () => 'native' | 'block', mouse?: () => boolean, turned?: (event: WheelEvent) => void, win?: Window & typeof globalThis }) {
   if (!win) return { update() {} };
   const doc = win.document;
   const enabled = () => getSettings()?.blockGestures !== false;
@@ -146,8 +153,9 @@ function installGestureGuard({ getSettings, wanted = undefined, pinch = () => 'b
   // may have taken over without a change of settings).
   const wheelOptions = { capture: true, passive: false };
   const onWheel = (event: WheelEvent) => {
-    if (!enabled() || !event.cancelable || event.ctrlKey) return;
-    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+    if (!enabled() || event.ctrlKey) return;
+    if (Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return void turned?.(event);
+    if (!event.cancelable) return;
     if (pageScrollsX(event, doc)) return;
     event.preventDefault();
   };
@@ -171,22 +179,30 @@ function installGestureGuard({ getSettings, wanted = undefined, pinch = () => 'b
   // No bounce at the top/bottom (and so no Safari pull-to-refresh).
   let sheet: CSSStyleSheet | null = null;
   let style: HTMLStyleElement | null = null;
+  let ruled = ''; // the rule they hold
   function update() {
     syncWheel();
     const on = enabled();
+    const css = mouse() ? MOUSE_CSS : NO_BOUNCE_CSS;
     if (doc?.adoptedStyleSheets && typeof win.CSSStyleSheet?.prototype.replaceSync === 'function') {
-      if (!sheet) {
-        sheet = new win.CSSStyleSheet();
-        sheet.replaceSync(NO_BOUNCE_CSS);
-      }
+      sheet ??= new win.CSSStyleSheet();
       const others = doc.adoptedStyleSheets.filter((s) => s !== sheet);
       const has = others.length !== doc.adoptedStyleSheets.length;
-      if (on !== has) doc.adoptedStyleSheets = on ? [...others, sheet] : others;
+      const other = on && css !== ruled;
+      if (other) {
+        ruled = css;
+        sheet.replaceSync(css);
+      }
+      if (on !== has || other) doc.adoptedStyleSheets = on ? [...others, sheet] : others;
     } else if (doc?.documentElement) {
-      if (on && !style?.isConnected) {
-        style ??= Object.assign(doc.createElement('style'), { textContent: NO_BOUNCE_CSS });
-        doc.documentElement.appendChild(style);
-      } else if (!on) {
+      if (on) {
+        style ??= doc.createElement('style');
+        if (css !== ruled) {
+          ruled = css;
+          style.textContent = css;
+        }
+        if (!style.isConnected) doc.documentElement.appendChild(style);
+      } else {
         style?.remove();
       }
     }

@@ -230,3 +230,52 @@ test('no bounce: the overscroll rule is there while blocking is on and gone when
   other.update();
   assert.deepEqual(children, [style], 'on again: the same one back');
 });
+
+test('with a mouse the bounce rule is `auto` instead, and back: the same sheet, taken up anew; up-and-down wheel events are told', () => {
+  class FakeSheet { css = ''; replaceSync(css: string) { this.css = css; } }
+  const pageSheet = new FakeSheet();
+  let sets = 0;
+  let sheets: FakeSheet[] = [pageSheet];
+  const doc = { get adoptedStyleSheets() { return sheets; }, set adoptedStyleSheets(next) { sets++; sheets = next; } };
+  const listeners: Record<string, (event: object) => void> = {};
+  const win = { document: doc, CSSStyleSheet: FakeSheet, visualViewport: { scale: 1 }, addEventListener: (type: string, fn: (event: object) => void) => { listeners[type] = fn; }, removeEventListener() {} } as unknown as Win;
+  let settings = { blockGestures: true };
+  let mouse = false;
+  const told: number[] = [];
+  const guard = installGestureGuard({ getSettings: () => settings, mouse: () => mouse, turned: (event) => told.push(event.deltaY), win });
+  const ours = () => sheets.filter((s) => s !== pageSheet).map((s) => s.css);
+  assert.deepEqual([ours(), sets], [[':root { overscroll-behavior-y: none !important; }'], 1]);
+  mouse = true;
+  guard.update();
+  guard.update();
+  assert.deepEqual([ours(), sets], [[':root { overscroll-behavior-y: auto !important; }'], 2]);
+  settings = { blockGestures: false };
+  guard.update();
+  assert.deepEqual(ours(), [], 'the setting off: neither, the site\'s own stands');
+  mouse = false;
+  guard.update();
+  settings = { blockGestures: true };
+  guard.update();
+  assert.deepEqual(ours(), [':root { overscroll-behavior-y: none !important; }']);
+  assert.equal(sheets[0], pageSheet);
+  const wheel = (deltaX: number, deltaY: number, more = {}) => listeners.wheel({ deltaX, deltaY, cancelable: true, preventDefault() {}, composedPath: () => [], ...more });
+  wheel(0, 12);
+  wheel(3, -7, { cancelable: false });
+  wheel(9, 5);
+  wheel(0, 30, { ctrlKey: true });
+  settings = { blockGestures: false };
+  wheel(0, 40);
+  assert.deepEqual(told, [12, -7], 'not sideways, a pinch, or with the guard off');
+
+  // No adopted stylesheets: the same <style>, its text changed.
+  const children: { textContent: string }[] = [];
+  const html = { appendChild(el: { isConnected: boolean, textContent: string }) { children.push(el); el.isConnected = true; } };
+  const plain = { document: { documentElement: html, createElement: () => ({ textContent: '', isConnected: false, remove() {} }) }, visualViewport: { scale: 1 }, addEventListener() {}, removeEventListener() {} } as unknown as Win;
+  mouse = true;
+  const other = installGestureGuard({ getSettings: () => ({ blockGestures: true }), mouse: () => mouse, win: plain });
+  assert.match(children[0].textContent, /overscroll-behavior-y: auto/);
+  mouse = false;
+  other.update();
+  assert.equal(children.length, 1);
+  assert.match(children[0].textContent, /overscroll-behavior-y: none/);
+});

@@ -8,6 +8,7 @@ import { capabilities } from '../shared/capabilities.ts';
 import * as V from '../shared/view.ts';
 import { api, isOwner, mutate, thisCopy } from './store.ts';
 import { importSetFrom } from '../shared/data-set.ts';
+import { MOUSE_WHEEL } from '../shared/stored.ts';
 
 // The settings a copy's pages read, which Margin.app tells it (margin-core session/page_settings.rs `PAGE_SETTINGS`).
 const PAGE_SETTINGS = ['blockGestures', 'pullToRefresh', 'swipeNavigation', 'autoPeekPins', 'neverSleepSites', 'siteBoosts'] as const;
@@ -379,6 +380,13 @@ export const handlers = {
   async gesture({ kind, state, progress = 0, direction = 0 }: { kind: 'pull' | 'swipe', state: string, progress?: number, direction?: number }, sender: BrowserMessageSender) {
     if (sender?.tab?.id == null || (kind !== 'pull' && kind !== 'swipe')) return;
     appLink.push(sender.tab.windowId ?? null, { type: 'gesture', tabId: sender.tab.id, kind, state: String(state), progress: Number(progress) || 0, direction: Number(direction) || 0 });
+  },
+  // A page found that a mouse's wheel turns it, or a trackpad again
+  // (content/trackpad.ts, shared/mouse-wheel.ts): remembered for every page,
+  // which hear it from storage. Safari builds.
+  async mouseWheel({ on }: { on: boolean }, sender: BrowserMessageSender) {
+    if (sender?.tab?.id == null || typeof on !== 'boolean' || !capabilities?.blockGestures || !isOwner()) return;
+    await api.storage.local.set({ [MOUSE_WHEEL]: on });
   },
   // âŒ˜T: Margin's new-tab page asks (newTabHandOff below), unless the
   // background already handed the tab off as it was created.

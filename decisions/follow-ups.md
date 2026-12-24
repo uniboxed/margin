@@ -40,12 +40,6 @@ Things to revisit. Remove an item once it's done.
   (`hasLeftSafariWindows`). The engine could close it by its window-server number instead. A split's show (`layouts.rs`
   `show_tab`) doesn't make a lost main window again yet. Check on the real screen: a moved main page found again by
   elimination after the copy restarts.
-- **A mouse's wheel doesn't scroll a web page in Margin** (macOS 27.3, found 2026-12-23, in earlier builds too; a trackpad does).
-  `extension/shared/gestures.ts` puts a wheel listener that can cancel and `overscroll-behavior-y: none` on every page, and this
-  WebKit then drops every wheel event without a phase, a mouse's; either of the two alone is fine. The way out: start Margin's
-  Safari with `-AppleEnableSwipeNavigateWithScrolls NO` (no swipe back or forward of Safari's own to cancel any more), tell the
-  extension so, and let it add passive listeners only there. Tried in a plain web view, not in Safari: it needs the changed
-  extension installed.
 - **HostsMachine doesn't quit when asked** (it answers "User canceled"): after Margin quits it stays open on the person's
   Desktop. It stays Margin's in the marker file (`quitAsked`), so its next open should work; not checked since 2026-12-23.
 - **A crash or a power cut leaves Margin's Desktop** (decisions/2026-12-23-own-desktop.md): nobody takes it away until

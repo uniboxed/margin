@@ -88,6 +88,7 @@ const store = await import('../extension/background/store.ts');
 const { appLink } = await import('../extension/background/app-link.ts');
 const { setSleepTiming } = await import('../extension/background/sleep.ts');
 const { handlers } = await import('../extension/background/handlers.ts');
+const { fromStorage, pageKeys, withChanges } = await import('../extension/shared/stored.ts');
 setSleepTiming({ askMs: 150 });
 await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
@@ -143,6 +144,22 @@ test('Margin\'s page-feature settings told by the app: kept where the pages read
   assert.deepEqual(settings.neverSleepSites, ['a.example']);
   assert.notEqual(settings.theme, 'noir', 'anything else left out');
   await assert.rejects(handlers.pageSettings({ blockGestures: false }, { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender), /the app's request only/);
+});
+
+test('a page\'s word of what turns it (a mouse\'s wheel or a trackpad) is kept for every page, apart from the state; a page\'s only, in the copy that owns the state', async () => {
+  await setUp();
+  const from = { tab: { id: 10, windowId: 1 } } as unknown as BrowserMessageSender;
+  const before = JSON.stringify(await store.load());
+  await handlers.mouseWheel({ on: true }, from);
+  assert.equal(fake.local.mouseWheel, true);
+  await handlers.mouseWheel({ on: false }, { app: true } as unknown as BrowserMessageSender);
+  await handlers.mouseWheel({ on: 'no' } as unknown as { on: boolean }, from);
+  assert.equal(fake.local.mouseWheel, true, 'not the app\'s, nor anything but a yes or a no');
+  await handlers.mouseWheel({ on: false }, from);
+  assert.equal(fake.local.mouseWheel, false);
+  assert.equal(JSON.stringify(await store.load()), before, 'the state as it was');
+  assert.ok(pageKeys().includes('mouseWheel'), 'read by pages with theirs');
+  assert.equal(withChanges(fromStorage({ openTabs: { tabs: {} } }), { mouseWheel: { newValue: true } }).mouseWheel, true, 'and taken as it changes');
 });
 
 test('a hosted request says the app hosts this copy\'s windows (background/link.ts hosting)', async () => {

@@ -7,6 +7,8 @@
 // GESTURE_TELL_MS but for a change of state; content/core.ts), never drawn here.
 import { mark } from '../shared/dom.ts';
 import { installGestureGuard, atPageTop, canSwipe } from '../shared/gestures.ts';
+import { watchMouseWheel } from '../shared/mouse-wheel.ts';
+import { MOUSE_WHEEL } from '../shared/stored.ts';
 import { createPullTracker, createSwipeTracker, DEFAULTS as PULL_DEFAULTS } from '../shared/pull.ts';
 import { capabilities } from '../shared/capabilities.ts';
 
@@ -55,13 +57,26 @@ export function startTrackpad(page: any) {
   // Its wheel listener there by the setting alone: a page that stood back is
   // asked per event (it may be shown again before its next render).
   const off = () => !!page.dormant?.() || !!page.outside?.();
+  // A mouse's wheel or a trackpad: the guard's bounce rule is for the second and stops the first
+  // (shared/mouse-wheel.ts). As every page last found it, and as this one finds it.
+  const wheelBy = watchMouseWheel({
+    win: window,
+    changed: () => {
+      mark(marks, 'wheel', wheelBy.mouse() ? 'mouse' : 'trackpad'); // test/debug hook
+      gestureGuard?.update();
+    },
+    tell: (mouse) => void page.send?.('mouseWheel', { on: mouse }, false),
+  });
   const gestureGuard = !capabilities?.blockGestures ? null : installGestureGuard({
     getSettings: () => (off() ? { blockGestures: false } : page.state()?.settings),
     wanted: () => !page.outside?.() && page.state()?.settings?.blockGestures !== false, // (no wheel listener outside)
     // Safari's own (but for what opens its tab overview); none in an element's full screen.
     pinch: () => (document.fullscreenElement ? 'block' : 'native'),
+    mouse: wheelBy.mouse,
+    turned: wheelBy.wheel,
   });
   const updateGestureGuards = () => {
+    if (gestureGuard && page.state()) wheelBy.remembered(page.state()[MOUSE_WHEEL] === true);
     gestureGuard?.update();
     syncWheelWatch();
   };

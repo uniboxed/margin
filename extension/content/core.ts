@@ -22,7 +22,7 @@ import { readPageColor } from './page-color.ts';
 import { watchToolbarTint } from './toolbar-tint.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek, startQuickKeys } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
-import { fromStorage, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
+import { fromStorage, MOUSE_WHEEL, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
 import { APP_LINK_KEY, appDraws, drawsWindow } from '../shared/app-link.ts';
 import type { MessageType, Request, Result } from '../../types/margin';
 
@@ -375,7 +375,8 @@ export function startCore() {
     if ('owner' in changes || 'openTabs' in changes) ownerSeen(next.owner, next.openTabsBy);
     // The trackpad's listeners follow the settings now: a swipe right after
     // this page is shown is already guarded.
-    if ('settings' in changes) { updateBoost(); trackpad.update(); }
+    if ('settings' in changes) updateBoost();
+    if ('settings' in changes || MOUSE_WHEEL in changes) trackpad.update();
   };
   api.storage.onChanged.addListener(onStorageChanged);
 
