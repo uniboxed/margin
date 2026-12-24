@@ -50,12 +50,21 @@ final class DesktopLook {
     var swipe: SwipeTap?
     var stays: (Bool) -> Void = { _ in }
     func onSpace(_ shown: Bool) {
+        if shown { coming = false } else { nearDock() }
         guard shown != here else { if !shown { stays(false) }; return dock() } // (in another app's full screen the Dock takes no such ask: asked again at the next Space)
         here = shown
         if !shown { drop() }
         apply()
         stays(shown)
         floats(shown, small())
+    }
+    // Its Desktop slides into view, a swipe there just begun: the Dock goes as the slide does, not 0.7 s later over Margin. Out of
+    // view again, the swipe given up: back.
+    private var coming = false
+    func comesInView(_ seen: Bool) {
+        guard on, !here, seen != coming else { return }
+        coming = seen
+        dock()
     }
     var floats: (_ shown: Bool, _ small: Bool) -> Void = { _, _ in } // (`MarginWindowController.floats`)
     // A small window for a link is open where the person is, or on its way there (QuickBar.swift).
@@ -71,6 +80,7 @@ final class DesktopLook {
     static let system: Set<String> = ["com.apple.dock", "com.apple.loginwindow", "com.apple.controlcenter", "com.apple.notificationcenterui", "com.apple.Spotlight", "com.apple.WindowManager", "com.apple.systemuiserver", "com.apple.UserNotificationCenter"]
     func front(_ app: NSRunningApplication?) {
         guard let app, !Self.system.contains(app.bundleIdentifier ?? "") else { return }
+        nearDock()
         let pid = app.processIdentifier, regular = app.activationPolicy == .regular
         let next = !ours(pid), menus = !next && pid != Self.own && regular
         // (Its windows on another Space: the display is on its way there, and all here stays as it is, the strip over the
@@ -226,7 +236,8 @@ final class DesktopLook {
     private func dock(tries: Int = 12) {
         guard let get, let set else { return }
         asking += 1
-        let mine = asking, wanted = on && here, held = UserDefaults.standard.bool(forKey: Self.held), hidden = get().boolValue
+        let mine = asking, wanted = on && (here || coming), held = UserDefaults.standard.bool(forKey: Self.held), hidden = get().boolValue
+        if tries == 12 { wanted ? looksForDock() : forgetsPointer(after: 0.1) }
         if wanted {
             guard !hidden || held else { return } // (the person's own)
             if !held { UserDefaults.standard.set(true, forKey: Self.held) }
@@ -240,6 +251,27 @@ final class DesktopLook {
         }
         guard tries > 0 else { return Diagnostics.warn("desktop: the Dock didn't \(wanted ? "hide" : "come back")") }
         DispatchQueue.main.asyncAfter(deadline: .now() + (tries > 6 ? 0.08 : 0.5)) { [weak self] in if self?.asking == mine { self?.dock(tries: tries - 1) } }
+    }
+    // The Dock up at the screen's edge with the pointer in it as another Desktop came (one of its icons clicked, or a swipe): macOS
+    // takes it away with this Desktop, never hears that the pointer left it, and keeps it up over Margin the next time, until the
+    // pointer has been there and gone again (2026-12-24). It forgets the pointer as its list loses the keyboard's focus: given
+    // that and gone again in one step, by Accessibility.
+    private var usedDock = -10.0
+    func nearDock() {
+        guard on, here else { return }
+        let at = PointerWatch.location
+        guard let s = NSScreen.screens.map({ ScreenGeometry.appKitRect($0.frame) }).first(where: { $0.insetBy(dx: -1, dy: -1).contains(at) }) else { return }
+        if min(s.maxY - at.y, at.x - s.minX, s.maxX - at.x) < 150 { usedDock = ProcessInfo.processInfo.systemUptime }
+    }
+    private func forgetsPointer(after wait: Double) {
+        guard ProcessInfo.processInfo.systemUptime - usedDock < 3 else { return }
+        usedDock = -10
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in if let self, !here { DockList.forgetsPointer(ifUp: false) } }
+    }
+    // Still up a while after it was to go, and nobody at it.
+    private func looksForDock() {
+        let mine = asking
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if let self, on, here, asking >= mine, get?().boolValue == true { DockList.forgetsPointer(ifUp: true) } }
     }
     // Quitting: back before the app goes, however long the rest took.
     func giveBackNow() {
@@ -467,6 +499,35 @@ final class DesktopLook {
         under.alphaValue = 0
         p.under = under
         return p
+    }
+}
+
+// The Dock's own list of icons, by Accessibility.
+nonisolated enum DockList {
+    private static let queue = DispatchQueue(label: "margin.dock-list", qos: .userInitiated)
+    // `ifUp`: only while it's on the screen and the pointer isn't in it.
+    @MainActor static func forgetsPointer(ifUp: Bool) {
+        guard !PrivateCalls.inTests, AXIsProcessTrusted() else { return }
+        let at = PointerWatch.location
+        queue.async {
+            guard let pid = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first?.processIdentifier else { return }
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            func read(_ e: AXUIElement, _ name: String) -> CFTypeRef? { var v: CFTypeRef?; return AXUIElementCopyAttributeValue(e, name as CFString, &v) == .success ? v : nil }
+            guard let list = (read(app, kAXChildrenAttribute) as? [AXUIElement])?.first(where: { read($0, kAXRoleAttribute) as? String == kAXListRole }) else { return }
+            if ifUp {
+                var origin = CGPoint.zero, size = CGSize.zero
+                guard let p = read(list, kAXPositionAttribute), let s = read(list, kAXSizeAttribute), CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID(),
+                      AXValueGetValue(p as! AXValue, .cgPoint, &origin), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return }
+                let place = CGRect(origin: origin, size: size)
+                var on = [CGDirectDisplayID](repeating: 0, count: 8), count: UInt32 = 0
+                CGGetDisplaysWithRect(place, 8, &on, &count)
+                let shown = (0..<Int(count)).map { CGDisplayBounds(on[$0]).intersection(place) }.map { $0.width * $0.height }.max() ?? 0
+                guard shown > place.width * place.height * 0.6, !place.insetBy(dx: -20, dy: -20).contains(at) else { return }
+                DispatchQueue.main.async { Diagnostics.note("desktop: the Dock still up with nobody at it: it forgets the pointer") }
+            }
+            for on in [kCFBooleanTrue, kCFBooleanFalse] { AXUIElementSetAttributeValue(list, kAXFocusedAttribute as CFString, on!) }
+        }
     }
 }
 

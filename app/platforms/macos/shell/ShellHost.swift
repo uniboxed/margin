@@ -95,8 +95,8 @@ extension Shell {
         }
         if let desktop {
             let ties = desktop.stage.ties
-            desktop.swipe = SwipeTap(begins: { ties.tie() }, heard: { [weak engine] begun, givenUp in
-                DispatchQueue.main.async { MainActor.assumeIsolated { begun ? engine?.swipeBegan() : engine?.swipeEnded(givenUp: givenUp) } }
+            desktop.swipe = SwipeTap(begins: { ties.tie() }, heard: { [weak engine, weak desktop] begun, givenUp in
+                DispatchQueue.main.async { MainActor.assumeIsolated { if begun { desktop?.nearDock() }; begun ? engine?.swipeBegan() : engine?.swipeEnded(givenUp: givenUp) } }
             }, said: { line in DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note(line) } } })
             windows.hearsRow()
         }
@@ -136,6 +136,8 @@ extension Shell {
         windows.own?.held = { [weak engine] in left.union(engine?.itsApps ?? []) }
         engine.stayHere() // (there before the engine)
         engine.homeDesktop = { [weak windows] in windows?.own?.homeNow ?? 0 }
+        engine.goesHomeWith = { [weak windows] in _ = windows?.own?.show(own: false) }
+        windows.onAppStarts = { [weak engine] in engine?.outsideStarts($0) }
         desktop?.stays = { [weak engine] in engine?.onSpace(here: $0) }
         desktop?.floats = { [weak windows] shown, small in for c in windows?.controllers ?? [] { c.floats(shown: shown, small: small) } }
         engine.smallChanged = { [weak desktop] in desktop?.smallChanged() }

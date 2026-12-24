@@ -3271,6 +3271,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     func windowDidChangeOcclusionState(_ notification: Notification) {
         visibilityChanged(visible() ? "its window on screen" : "its window hidden")
+        owner?.desktop?.comesInView(window.occlusionState.contains(.visible))
         if window.occlusionState.contains(.visible) { tryFullScreen("its window on screen") }
     }
 
@@ -4218,6 +4219,10 @@ final class MarginWindows {
                     self?.onFrontApp?(pid)
                 }
             },
+            workspace.addObserver(forName: NSWorkspace.willLaunchApplicationNotification, object: nil, queue: .main) { [weak self] note in
+                let pid = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+                MainActor.assumeIsolated { if let pid { self?.onAppStarts?(pid) } }
+            },
             // (Show All: an app's windows come back right under the front app's, over Margin's base, seen through its panel. The
             // base right under what's shown again, or in front of them with nothing shown. Some come after macOS says so.)
             workspace.addObserver(forName: NSWorkspace.didUnhideApplicationNotification, object: nil, queue: .main) { [weak self] _ in
@@ -4783,6 +4788,7 @@ final class MarginWindows {
     // needed. A test's stand-in answers its own.
     var sidebarTap: () -> Bool = { UserDefaults.standard.object(forKey: "MarginSidebarTap") as? Bool != false }
     var onWindowMoved: ((pid_t, Int) -> Void)? // a windowed app's window moved by a drag the tap ended: put back
+    var onAppStarts: ((pid_t) -> Void)? // an app is being opened, by anybody
     var onFrontApp: ((pid_t?) -> Void)? // each change of the front app (NSWorkspace's, the tap's focus)
     // Safari's windows have no toolbar (HostEngine `onBare`, SafariBare.swift): each window's page told (`hostBare`), so
     // its split draws no band above a stacked Safari pane; a window opened later told as its page draws.

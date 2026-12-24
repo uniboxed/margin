@@ -164,6 +164,9 @@ final class HostEngine {
     var opening: [HostID: Opening] = [:]
     var closing: [String: Task<Void, Never>] = [:]
     var openedOutside: [pid_t: Double] = [:]
+    var outsiders: [pid_t: Outside] = [:] // apps not Margin's, on their way to the person's Desktop (HostOutside.swift)
+    var outsideSeen: Set<Int> = [] // their windows over Margin that were looked at
+    var goesHomeWith: (() -> Void)? // the person's Desktop shown, where macOS didn't go to it by itself
     // Safari (HostSafari.swift): the one Margin started, its start under way, its windows still to be closed by their
     // copies, and the ones opened only to wake a profile.
     var safari: SafariRun?
@@ -970,7 +973,42 @@ final class HostEngine {
         return found.isEmpty ? [] : found + all.filter(\.card).flatMap { c in its.map { ($0.window, c.window) } }
     }
     private func keysOnly(_ pid: pid_t, _ window: Int) -> Bool {
-        sys.keysOnly(pid: pid, window: window, from: visible.keys.compactMap { hosts[$0] }.filter { $0.pid == pid && $0.window != window }.map(\.window))
+        let others = visible.keys.compactMap { hosts[$0] }.filter { $0.pid == pid && $0.window != window }.map(\.window)
+        keysTo = window
+        keysAsks += 1
+        guard sys.keysOnly(pid: pid, window: window, from: others) else { return false }
+        if !others.isEmpty { keysStay(pid, window, others) }
+        return true
+    }
+    // Between two windows of one app, looked at after: an app still at its own coming in front gives them to the one it had as
+    // its main one again.
+    private var keysAsks = 0
+    private func keysStay(_ pid: pid_t, _ window: Int, _ others: [Int]) {
+        let mine = keysAsks
+        Task {
+            for wait in [0.06, 0.12, 0.25] {
+                await sys.sleep(wait)
+                @MainActor func still() -> Bool { mine == keysAsks && keysTo == window && isFront(pid) && !quitting && !hidden && !desktopAway && shown.flatMap({ hosts[$0] })?.window == window }
+                guard still(), let ax = hosts.values.first(where: { $0.pid == pid })?.ax else { return }
+                if let has = await ax.focusedWindow(pid: pid), others.contains(has), still() { count("keys asked for again"); _ = sys.keysOnly(pid: pid, window: window, from: others) }
+            }
+        }
+    }
+    // The pane in use lies under the one beside it, and the front app is another's, or the keys with its other window: macOS
+    // brings the window on top of a Desktop it comes to. That pane's again.
+    private func keysToUnder() async {
+        guard let id = shown, let h = hosts[id], isUnder(h.window), let f = visible.keys.compactMap({ hosts[$0] }).first(where: { isFront($0.pid) }) else { return }
+        let has = await f.ax.focusedWindow(pid: f.pid)
+        guard has != h.window, shown == id, !held, !switching, !hidden, !quitting, !desktopAway, isFront(f.pid), visible.keys.contains(where: { hosts[$0]?.window == has }) else { return }
+        fronted[h.pid] = sys.now()
+        _ = keysOnly(h.pid, h.window)
+    }
+    // Away from Margin's Desktop: of two pages of one app the one on top is that app's main one. As the Desktop comes again macOS
+    // puts the main one over the other: the rest of a pane's window lay over the pane beside it for 50 ms, 2026-12-24.
+    private func topIsMain() {
+        let its = visible.keys.compactMap { hosts[$0] }, pairs = pairs(its)
+        guard !pairs.isEmpty else { return }
+        for (pid, all) in Dictionary(grouping: stacked(its, pairs, focused: shown), by: \.pid) where all.count > 1 { Task { await all[0].ax.makeMain(pid: pid, window: all[0].window) } }
     }
     private func isUnder(_ window: Int) -> Bool { visible.count > 1 && pairs(visible.keys.compactMap { hosts[$0] }).contains { $0.low == window } }
     private static func lie(_ pairs: [Pair], _ order: [Int]) -> Bool {
@@ -1478,7 +1516,8 @@ final class HostEngine {
         if here, let f = sys.frontApp(), f != own, !pids.contains(f) { holdsItsStage() }
         if here, let id = pickedAway, let h = hosts[id], visible[id] == nil, isFront(h.pid) { note("\(id): picked on another Desktop"); emit(.broughtForward(id)) }
         if here { pickedAway = nil }
-        if here, !hidden { Task { await straighten() } }
+        if here, !hidden { Task { await straighten() }; Task { for wait in [0.03, 0.1, 0.3] { await sys.sleep(wait); await keysToUnder() } } }
+        if !here, !hidden, !quitting { topIsMain() }
     }
     // Back on Margin's Desktop: an app with a Dock icon that came in front with the Dock still up was cut to the height above
     // it as Stage Manager had it on its stage (1420×983 at the very top, 2026-12-23). In its place again.
@@ -1851,7 +1890,7 @@ final class HostEngine {
         // (There already: a click on the Dock's icon says so twice, as Margin becomes active and up to 0.3 s after.)
         // (Not with one of them hidden or in the strip still: the other half of a split as a swipe began, `swipeBegan`.)
         let whole = !hides || !visible.keys.compactMap({ hosts[$0] }).contains { staged($0.pid) && (sys.isHidden(pid: $0.pid) == true || inStrip($0)) }
-        if whole, let f = visible.keys.compactMap({ hosts[$0]?.pid }).first(where: isFront), !covered() { Task { await sys.sleep(0.03); await rekey(f); look() }; return }
+        if whole, let f = visible.keys.compactMap({ hosts[$0]?.pid }).first(where: isFront), !covered() { Task { await sys.sleep(0.03); await rekey(f); await keysToUnder(); look() }; return }
         let items = visible.compactMap { k, v in hosts[k].map { Item(host: $0, rect: nil, role: .main, z: v.z) } }
         let one = Set(items.map(\.host.pid)).count == 1
         var own = ownOver()
@@ -2564,6 +2603,7 @@ final class HostEngine {
             return
         }
         look()
+        if pid != own, !itsApps.contains(pid) { outsideFront(pid) }
         if pids.contains(pid) { ownStage(pid) } else if pid != own { holdsItsStage() }
         // (Back by one app of a split: macOS brings that one's window alone.)
         let seen = visible.keys.contains { hosts[$0]?.pid == pid }
@@ -2762,6 +2802,7 @@ final class HostEngine {
         var left = now, extra: Int?, stray: ServerWindow?, loose = false, past: [ServerWindow] = []
         for w in list {
             if left.remove(w.number) != nil { continue }
+            if w.isWindow, !all.contains(w.pid), w.pid != own, w.bounds.intersects(base), !outsideSeen.contains(w.number) { outsideOver(w) }
             if w.number == marginWindow || loose { break } // (nothing under Margin's base is seen: a switch on its way, its page not up yet)
             // (One wholly on another display is over nothing of Margin's: the person works there. Taken for one over the page, a
             // window of Safari's own there lost the keys to the page at each click.)
@@ -2873,6 +2914,7 @@ final class HostEngine {
     }
     func quitAll(keeping: Set<pid_t> = [], alsoQuitting: [HostApp] = []) async {
         quitting = true
+        freesOutsiders()
         letGo()
         wakeSleepers()
         for l in late.values { l.task?.cancel() }

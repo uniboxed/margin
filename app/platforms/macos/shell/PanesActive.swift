@@ -46,6 +46,7 @@ nonisolated final class PaneActivator: @unchecked Sendable {
     func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool {
         if !refused, !from.isEmpty, frontProcess() == pid {
             for n in from { _ = send(PaneRecords.active(window: n, false), to: pid) }
+            usleep(2000) // (both at once, every third time the app kept the keys where they were)
             _ = send(PaneRecords.active(window: window, true), to: pid)
         }
         guard !refused, calls.setFront(pid: pid, window: window, options: HostPrivate.noWindows) else { return false }

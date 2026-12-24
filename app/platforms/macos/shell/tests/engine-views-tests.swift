@@ -688,6 +688,12 @@ private func underTests() {
         lies("under: ...Margin's Dock icon clicked", r, "TextEdit", over: "Big", keys: "Big")
         r.pass(3)
         check("under: ...and it rests then", r.during { r.pass(5) }.calls.isEmpty)
+        r.world.start("test.Else")
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.pass(2)
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        r.pass(1)
+        lies("under: ...a swipe away and back, macOS has the one on top in front: the keys back", r, "TextEdit", over: "Big", keys: "Big")
     }
     // Two pages of Safari's, one app: the one with the keys under the other.
     do {
@@ -708,6 +714,27 @@ private func underTests() {
         r.world.closeWindow(menu)
         r.pass(1)
         check("under: ...and after they went to and fro", r.inView.prefix(2) == ["page#pane1", "page"] && r.keys == "page", "\(r.order) | \(r.keys)")
+        // The app keeps its keys where they were, the first time it's asked.
+        r.focus("page#pane1")
+        r.pass(1)
+        r.world.keepsKeys = 1
+        r.focus("page")
+        r.pass(1)
+        check("under: ...the app slow to give them: asked again", r.world.keepsKeys == 0 && r.keys == "page", "\(r.world.keepsKeys) \(r.keys)")
+        // To the person's Desktop and back: macOS puts the app's main one on top as Margin's comes in.
+        r.world.start("test.Else")
+        for has in ["page", "page#pane1"] {
+            r.focus(has)
+            r.pass(1)
+            r.world.personSwipes(to: FakeHostWorld.desktop)
+            r.pass(2)
+            var over = 0.0, last = r.world.clock
+            r.world.onClock = { if r.inView.first == "page" { over += r.world.clock - last }; last = r.world.clock }
+            r.world.personSwipes(to: FakeHostWorld.marginSpace)
+            r.pass(1)
+            r.world.onClock = nil
+            check("under: ...a swipe away and back with the keys in \(has == "page" ? "the one under" : "the one over it"): never over the other, the keys back", over == 0 && r.inView.prefix(2) == ["page#pane1", "page"] && r.keys == has, "\(over) \(r.order) | \(r.keys)")
+        }
     }
     // One over the other: the upper one's rest goes under the lower one, its top in view.
     do {

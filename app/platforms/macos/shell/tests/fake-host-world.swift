@@ -279,6 +279,20 @@ final class FakeHostWorld: HostSystem, HostObservation {
 
     // It answers nothing for so long. What's asked of it meanwhile waits in its queue, and is done once it goes on.
     private var silent: [pid_t: Double] = [:]
+    // Opened by the person, a Dock icon of one that doesn't run: in front before it has a window.
+    @discardableResult func personOpens(_ bundle: String, takes: Double = 0.2, front brings: Bool = true, ago: Double = 0) -> pid_t {
+        let pid = nextPid
+        nextPid += 1
+        apps[pid] = App(pid: pid, bundle: bundle, launchedAt: Date().timeIntervalSince1970 - ago, policy: .regular)
+        onWillLaunch?(pid)
+        if brings { after(takes / 2) { [self] in comesFront(pid, windows: false) } }
+        after(takes) { [self] in newWindow(of: pid) }
+        return pid
+    }
+    // `sendsOutside`: other apps' windows go to the person's Desktop. Else they're where they are, over Margin too, as one the
+    // person gave this Desktop.
+    var onWillLaunch: ((pid_t) -> Void)?, sendsOutside = false, keepers: Set<String> = []
+    func keepsDesktop(bundle: String) -> Bool { !sendsOutside || keepers.contains(bundle) }
     func hangs(_ pid: pid_t, for seconds: Double) { silent[pid] = clock + seconds }
     fileprivate func silence(_ pid: pid_t) -> Double { (silent[pid] ?? 0) - clock }
 
@@ -477,8 +491,10 @@ final class FakeHostWorld: HostSystem, HostObservation {
         calls.append("front \(pid) \(window)")
         guard processRuns(pid: pid) else { return false }
         comesFront(pid, windows: false)
+        if goesAlong, !inView(window), let its = wins[window]?.spaces.first { after(0.25) { [self] in if front == pid { current = its } } }
         return true
     }
+    var goesAlong = false // macOS goes to the Desktop of a window whose app comes in front
     func allFront(pid: pid_t) -> Bool {
         guard frontsAtOnce else { return false }
         calls.append("all front \(pid)")
@@ -490,9 +506,10 @@ final class FakeHostWorld: HostSystem, HostObservation {
         calls.append("keys only \(pid) \(window)")
         guard processRuns(pid: pid), wins[window]?.pid == pid else { return false }
         comesFront(pid, windows: false)
-        becomesMain(window)
+        if keepsKeys > 0, !from.isEmpty { keepsKeys -= 1 } else { becomesMain(window) }
         return true
     }
+    var keepsKeys = 0 // so many times an app leaves its keys with the window that has them
     func takesKeys(pid: pid_t, window: Int) { calls.append("keys \(pid) \(window)"); if wins[window]?.pid == pid { becomesMain(window) } }
     fileprivate func becomesMain(_ n: Int) {
         guard let pid = wins[n]?.pid else { return }
@@ -693,6 +710,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
         current = space
         guard let n = order().first(where: { $0 != Self.marginPanel }), let pid = wins[n]?.pid else { return }
         front = pid
+        // (That app's main one on top of its others, measured 2026-12-24.)
+        if pid != Self.own, let m = main[pid], m != n, inView(m), level(m) == level(n) { lift(m) }
         if pid != Self.own, focused[pid].map(inView) != true { becomesMain(n) }
     }
     var pointerAt: CGPoint?, clickedAt: Double?, commandLetGo: Double?, buttonsDown = false, held: [String] = [], away = false, trusted = true
@@ -1060,6 +1079,7 @@ final class FakeMargin {
     private(set) var hidden = false, away = false // `away`: an app that's neither Margin nor held is in front
     var draws = 0.016 // the page's new layout is on the screen so long after it's asked for
     var radius: CGFloat = 0 // the page area's lower corners
+    var wentHome = 0 // Mission Control asked for the person's Desktop
     var wantsKeys = false // the keyboard is in a field of Margin's
     var links = true // a browser's copy is linked (the regular look goes on with nothing held then)
     // What the engine said: every event; the window shown and the split's, each time; how often the page's least size changed;
@@ -1099,6 +1119,8 @@ final class FakeMargin {
         engine.fills = { [weak self] in self?.filled = $0 }
         engine.ownDesktop = { desktop ? FakeHostWorld.marginSpace : 0 }
         engine.homeDesktop = { FakeHostWorld.desktop }
+        engine.goesHomeWith = { [weak self] in self?.wentHome += 1; self?.world.personSwipes(to: FakeHostWorld.desktop) }
+        world.onWillLaunch = { [weak engine] in engine?.outsideStarts($0) }
         world.onFrontApp = { [weak self] in self?.front($0) }
         world.onSpace = { [weak self] in
             guard let self else { return }

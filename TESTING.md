@@ -41,6 +41,11 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
 - [ ] **A link from another app.** On your own Desktop: a small window there; ⌘O opens it in Margin, ⌘W closes it, and the
   app it came from is in front again. On Margin's Desktop: the card or a new item. With Margin hidden, without a window
   or not running: its own window, with a new item.
+- [ ] **Another app from Margin's Desktop.** Click the Dock icon of an app that isn't Margin's, one that doesn't run, one that runs
+  with no window, one minimized, Finder; and a notification: its window comes up on your own Desktop and the display goes
+  there. Never a window of it over Margin's page. Swipe back: Margin as it was, the Dock away.
+- [ ] **The Dock.** On Margin's Desktop bring the Dock up, click an app in it, come back by a swipe; and swipe away with the
+  pointer in the Dock: back on Margin's Desktop the Dock is away each time. A swipe there given up: the Dock is still there.
 - [ ] **Hiding.** ⌘H, then another app's Hide Others: what Margin holds goes with it and your Desktop is shown. The Dock's
   icon brings all of it back. A link's small window on your Desktop stays through ⌘H and through closing Margin's window.
 - [ ] **Quitting.** ⌘Q with several apps open, one with unsaved text: your Desktop and the Dock are back in about a second,

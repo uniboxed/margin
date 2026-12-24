@@ -112,6 +112,7 @@ protocol HostSystem: AnyObject {
 
     // ---- process placement ----
     func assign(_ app: HostApp, to space: UInt64) -> Bool
+    func keepsDesktop(bundle: String) -> Bool // the person gave it a Desktop, or all of them (Dock icon › Options)
     func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool
 
     // ---- the freeze ----
@@ -136,6 +137,7 @@ protocol HostSystem: AnyObject {
 
 extension HostSystem {
     func assign(_ app: HostApp, to space: UInt64) -> Bool { false }
+    func keepsDesktop(bundle: String) -> Bool { false }
     func setHidden(_ hidden: Bool, for app: HostApp) async -> Bool { false }
     // (A stand-in that doesn't play it: never given.)
     func launchDocked(bundleId: String, arguments: [String], hidden: Bool) -> Bool { false }
@@ -1250,6 +1252,11 @@ final class RealHostSystem: HostSystem {
         // (0: none in particular any more.)
         if space != 0 { guard let kind = spaceType(space), kind == ManagedSpace.desktopType || kind == ManagedSpace.fullScreenType else { return false } }
         return sky.assignProcess(launch.pid, to: space)
+    }
+    func keepsDesktop(bundle: String) -> Bool {
+        guard !PrivateCalls.inTests else { return false }
+        let its = CFPreferencesCopyValue("app-bindings" as CFString, "com.apple.spaces" as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String: Any]
+        return its?.keys.contains { $0.caseInsensitiveCompare(bundle) == .orderedSame } == true
     }
 
     func freeze() -> Bool {

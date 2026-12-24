@@ -1,0 +1,129 @@
+// Apps that aren't Margin's, opened while its own Desktop is shown (HostOutside.swift), on the stand-in's world
+// (fake-host-world.swift): on the person's Desktop, and the display goes there with them.
+
+import CoreGraphics
+import Foundation
+
+private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, other = "test.Other"
+
+@MainActor func outsideAppsTests() {
+    func rig(_ set: (HostRig) -> Void = { _ in }) -> HostRig {
+        let r = HostRig()
+        (r.world.goesAlong, r.world.sendsOutside) = (true, true)
+        r.open("Notes")
+        r.pass(1)
+        set(r)
+        return r
+    }
+    func spaces(_ r: HostRig, _ pid: pid_t) -> [[UInt64]] { r.world.windows(of: pid).compactMap { r.world.wins[$0]?.spaces } }
+    // The Dock icon of one that doesn't run.
+    do {
+        let r = rig(), pid = r.world.personOpens(other)
+        r.pass(0.3)
+        check("outside: an app opened from Margin's Desktop has its window on the person's", spaces(r, pid) == [[theirs]], "\(spaces(r, pid)) \(r.world.calls.suffix(6))")
+        r.pass(1)
+        check("outside: ...and the display goes there with it", r.world.current == theirs && r.world.front == pid && r.margin.wentHome == 0, "\(r.world.current) \(r.world.front)")
+        r.pass(1)
+        check("outside: ...kept to no Desktop after", r.world.assigned[pid] == nil && r.engine.outsiders.isEmpty, "\(r.world.assigned)")
+        check("outside: ...what Margin holds stays where it is", spaces(r, r.pid("Notes")) == [[here]], "\(spaces(r, r.pid("Notes")))")
+    }
+    // One that's slow: told again and again until its window is there.
+    do {
+        let r = rig(), pid = r.world.personOpens(other, takes: 8)
+        r.pass(10)
+        check("outside: one that takes 8 s to open its window: on the person's Desktop too", spaces(r, pid) == [[theirs]] && r.world.current == theirs, "\(spaces(r, pid)) \(r.world.current)")
+    }
+    // Opened in the background (`open -g`, one that starts by itself).
+    do {
+        let r = rig(), pid = r.world.personOpens(other, front: false)
+        r.pass(2)
+        check("outside: one opened in the background: on the person's Desktop, Margin's still shown", spaces(r, pid) == [[theirs]] && r.world.current == here, "\(spaces(r, pid)) \(r.world.current)")
+        r.shows("outside: ...and what was shown", "Notes")
+    }
+    // Margin made the front one again by macOS a moment after: gone to all the same. Not once the person has clicked in Margin.
+    for clicks in [false, true] {
+        let r = rig(), pid = r.world.personOpens(other, takes: 0.4)
+        r.world.after(0.25) { if clicks { r.world.personClicks(r.window("Notes")) } else { r.world.comesFront(FakeHostWorld.own, windows: false) } }
+        r.pass(2)
+        check("outside: \(clicks ? "the person back in Margin meanwhile: left there" : "the front taken back by macOS as it starts: the display goes to it all the same")",
+              spaces(r, pid) == [[theirs]] && r.world.current == (clicks ? here : theirs), "\(spaces(r, pid)) \(r.world.current)")
+    }
+    // One that runs with no window: a new one as its icon is clicked.
+    do {
+        let r = rig(), pid = r.world.start(other, windows: 0)
+        r.world.comesFront(pid)
+        r.world.after(0.3) { r.world.newWindow(of: pid) }
+        r.pass(2)
+        check("outside: a running app's new window: on the person's Desktop, the display there", spaces(r, pid) == [[theirs]] && r.world.current == theirs, "\(spaces(r, pid)) \(r.world.current)")
+    }
+    // Its windows all on another Desktop of the person's: the new one with them.
+    do {
+        let r = rig { $0.world.spaceTypes[77] = 0 }, pid = r.world.start(other, in: 77)
+        r.world.comesFront(pid)
+        r.world.newWindow(of: pid, in: here)
+        r.pass(2)
+        check("outside: a new window of one with windows on another Desktop: there with them", spaces(r, pid) == [[77], [77]], "\(spaces(r, pid))")
+    }
+    // On two others: none of them is moved.
+    do {
+        let r = rig { $0.world.spaceTypes[77] = 0 }, pid = r.world.start(other, in: 77)
+        r.world.newWindow(of: pid, in: theirs)
+        r.world.comesFront(pid)
+        r.world.newWindow(of: pid, in: here)
+        r.pass(2)
+        check("outside: one with windows on two Desktops: none moved", Set(spaces(r, pid)) == [[77], [theirs], [here]], "\(spaces(r, pid))")
+    }
+    // Only in front as another app quit: the display stays. By a click on its Dock icon: there.
+    for clicks in [false, true] {
+        let r = rig(), pid = r.world.start(other)
+        if clicks { (r.world.pointerAt, r.world.clickedAt) = (CGPoint(x: 700, y: FakeHostWorld.screen.maxY - 40), r.world.clock) }
+        r.world.comesFront(pid, windows: false)
+        r.pass(1.5)
+        check("outside: one with its window on the person's Desktop in front \(clicks ? "by its Dock icon: the display goes there" : "by itself: the display stays")", (r.world.current == theirs) == clicks && !r.world.calls.contains("assign \(pid) \(theirs)"), "\(r.world.current) \(r.world.calls.suffix(5))")
+    }
+    // macOS doesn't go there: asked for.
+    do {
+        let r = rig { $0.world.goesAlong = false }, pid = r.world.personOpens(other)
+        r.pass(2)
+        check("outside: macOS doesn't go to it by itself: Mission Control does", r.margin.wentHome == 1 && r.world.current == theirs && spaces(r, pid) == [[theirs]], "\(r.margin.wentHome) \(r.world.current)")
+    }
+    // A window it opens while it's in front already.
+    do {
+        let r = rig(), pid = r.world.start(other, windows: 0, front: true)
+        r.pass(4)
+        r.world.newWindow(of: pid, in: here)
+        r.pass(2)
+        check("outside: the front app's next window over Margin: on the person's Desktop", spaces(r, pid) == [[theirs]] && r.world.current == theirs, "\(spaces(r, pid)) \(r.world.current)")
+    }
+    // Left to macOS: one the person gave a Desktop, the system's own, a helper with no Dock icon, and all while another Desktop
+    // is shown or Margin has none of its own.
+    do {
+        let r = rig { $0.world.keepers = [other] }, pid = r.world.personOpens(other)
+        r.pass(1)
+        check("outside: one the person gave a Desktop is left to macOS", !r.world.calls.contains { $0.hasPrefix("assign \(pid) ") }, "\(r.world.calls.suffix(4))")
+        let system = r.world.personOpens("com.apple.dock"), helper = r.world.start("test.Helper", policy: .accessory, in: here)
+        r.world.comesFront(helper)
+        r.pass(1)
+        check("outside: ...and the system's own and a helper", !r.world.calls.contains { $0.hasPrefix("assign \(system) ") || $0.hasPrefix("assign \(helper) ") }, "\(r.world.calls.suffix(4))")
+        r.world.personSwipes(to: theirs)
+        let away = r.world.personOpens("test.Away")
+        r.pass(1)
+        check("outside: ...and any while the person is on another Desktop", !r.world.calls.contains { $0.hasPrefix("assign \(away) ") }, "\(r.world.calls.suffix(4))")
+    }
+    // One Margin opens is Margin's.
+    do {
+        let r = rig()
+        r.open("TextEdit")
+        r.pass(1)
+        r.shows("outside: one opened in Margin stays in Margin", "TextEdit")
+        check("outside: ...on its Desktop", spaces(r, r.pid("TextEdit")) == [[here]] && r.engine.outsiders.isEmpty, "\(spaces(r, r.pid("TextEdit")))")
+    }
+    // Margin quits meanwhile: nothing kept to a Desktop.
+    do {
+        let r = rig(), pid = r.world.personOpens(other, takes: 5)
+        r.pass(0.5)
+        check("outside: an app on its way is told the person's Desktop", r.world.assigned[pid] == theirs, "\(r.world.assigned)")
+        r.quit()
+        check("outside: ...and freed as Margin quits", r.world.assigned[pid] == nil && r.world.processRuns(pid: pid), "\(r.world.assigned)")
+    }
+}

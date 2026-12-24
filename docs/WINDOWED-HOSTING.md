@@ -43,6 +43,7 @@ Margin's toolbar off, a page's own title bar is therefore in view over the page,
 | Its name in Mission Control | `shell/DesktopName.swift` |
 | The Dock, the menu bar, the strip at the top | `shell/DesktopLook.swift` |
 | Stage Manager | `shell/StageStay.swift`, and in the engine `beside`, `mark`, `inPlaceOf`, `holdsItsStage` |
+| Other apps opened from Margin's Desktop: on the person's | `shell/HostOutside.swift` |
 | Two apps side by side as the person swipes to another Desktop | `shell/SwipeTap.swift`, `StageStay.Ties`, and in the engine `swipeBegan`, `swipeEnded`, `untuck` |
 | A pane whose app's window can't be seen in it | `shell/PaneFill.swift` |
 | Presses: a first click in the other pane, windows that can't be dragged | `shell/PaneClickTap.swift`, `shell/StayPut.swift` |
@@ -67,6 +68,9 @@ anything fails, Margin opens on the Desktop shown.
   without one (not tried again for a day). While the screen is locked it waits.
 - **Kept to it:** Margin's own process and every app it holds are assigned to that Space (`keep(on:)`, `HostSystem.assign`).
   If a window of Margin's is found on another one, the assignment is lifted and set again, which brings all of them back.
+- **The Dock** hides as Margin's Desktop slides into view, and is back as another one is shown. It's made to forget a pointer that was in
+  it as the Desktops changed, or it would stay up over Margin (`DesktopLook` `forgetsPointer`,
+  `decisions/2026-12-24-dock-forgets-the-pointer.md`).
 - **Hidden** (⌘H, another app's Hide Others): what Margin holds is hidden with it and the person's Desktop is shown.
 - **Removed** as the last window closes (not while a link's small window is open: Safari's pages would be on the person's) and
   as Margin quits, through Mission Control. macOS then shows the one beside it, and
@@ -102,6 +106,13 @@ Desktop stays until then.
 A pick given up leaves its app to finish in the background, for its next pick. Each app is asked through its own queue, so a
 busy one never holds up the others.
 
+## Another app opened from Margin's Desktop
+
+An app that isn't Margin's (its Dock icon, a notification, a file opened from Finder) goes to the person's Desktop, and the display
+with it (`HostOutside.swift`, `decisions/2026-12-24-other-apps-open-on-the-persons-desktop.md`). It's assigned to that Desktop as macOS
+says it's about to start, or as a window of it is seen over Margin's (`look`), and freed half a second after its window is there. Where
+macOS doesn't go to it by itself, Mission Control does (`goesHomeWith`). One the person gave a Desktop of its own is left to macOS.
+
 ## A pane smaller than its app takes
 
 A pane goes down to Margin's own least size (220 pt), whatever its app takes, both ways (since 2026-12-24,
@@ -118,6 +129,8 @@ A pane goes down to Margin's own least size (220 pt), whatever its app takes, bo
 - **Out of hiding** macOS has a window whole on the display: put back past its edge before it's seen (`rights`).
 - **A swipe to another Desktop** with the keys in one that's under: the one on top has Stage Manager's stage, so that one is made
   the front app and stays, and the others are hidden (`swipeBegan`).
+- **Two pages of one browser:** the one on top is made that app's main window as Margin's Desktop is left (`topIsMain`), since macOS puts
+  the main one on top as it comes back; the pane in use has its keys again after (`keysToUnder`).
 - With public calls only (`MarginPublicOnly`), or with one of the calls gone, a pane stops at its app's least size as before.
 
 ## What an app does by itself
