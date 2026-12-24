@@ -197,7 +197,7 @@ overlay path stays until the hosted path is used daily, then goes (step 9).
   window (the sidebar, the frame) or under the pane beside it: the hole stays the pane. Windows has no tiles; a window
   past the monitor's edge is drawn clipped by the monitor, as on the Mac (to check on a PC: a window partly on a second
   monitor shows there; the hole's region still clips nothing of the other monitor, so a cut pane on a monitor's edge
-  next to another monitor is held within the monitor: `layout::within`).
+  next to another monitor is held within the monitor).
 
 ### 4.3 Hosting another app's window (the Windows adapter)
 

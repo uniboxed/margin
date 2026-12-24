@@ -1,9 +1,7 @@
 //! Where a hosted window goes (Host.swift `HostPlacement`): the page area of Margin's
-//! window, the display's full-screen area it sits in, and the shapes a hosted window takes there: a full-screen
-//! Space's edge reservation, a tile's rect in Margin's Space, a window held at its own minimum size. Top-left
+//! window, the display's area it sits in, and where a window goes that can't be its page's size. Top-left
 //! coordinates in points, as the window server's bounds. Pure: the same placement always gives the same answer,
-//! never read back from windows' bounds (2026-11-15: a plan read from bounds mid-transition counted a reservation
-//! twice and grew at every step).
+//! never read back from windows' bounds.
 
 use serde::{Deserialize, Serialize};
 
@@ -32,9 +30,8 @@ impl Size {
 }
 
 /// Where a hosted window goes: `page`, the page area of Margin's window (its whole width, the theme's frame drawn
-/// around it); `area`, the display's full-screen area (its frame below the camera housing), which a full-screen
-/// window's own Space lays its window out in; `display`, that display's whole frame (zero: not known), which a tile in
-/// Margin's Space is laid out in (from the display's top left, the menu bar's band included).
+/// around it); `area`, the display's full-screen area (its frame below the camera housing); `display`, that display's
+/// whole frame (zero: not known).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Placement {
     pub page: Rect,
@@ -45,17 +42,9 @@ pub struct Placement {
 
 impl Placement {
     pub const ZERO: Placement = Placement { page: Rect::ZERO, area: Rect::ZERO, display: Rect::ZERO };
-
-    pub fn text(&self) -> String {
-        format!("page {} in {}", whole(&self.page), whole(&self.area))
-    }
 }
 
-fn whole(r: &Rect) -> String {
-    format!("{},{} {}×{}", r.x as i64, r.y as i64, r.width as i64, r.height as i64)
-}
-
-/// The edges a full-screen Space reserves (the Mac's hosting until 2026-12-23): left, right, top, bottom, in points.
+/// Four edges, in points: a window's own borders, what of it lies past its page (Windows: hosting.rs).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Edges {
     pub left: f64,
@@ -67,14 +56,6 @@ pub struct Edges {
 impl Edges {
     pub const ZERO: Edges = Edges { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 };
 
-    /// Whole points: a fractional reservation makes AppKit leave full screen. (Swift's `rounded()`: half away from
-    /// zero, as Rust's `round`.)
-    pub fn whole(&self) -> Edges {
-        Edges { left: self.left.round(), right: self.right.round(), top: self.top.round(), bottom: self.bottom.round() }
-    }
-    pub fn usable(&self) -> bool {
-        [self.left, self.right, self.top, self.bottom].iter().all(|v| v.is_finite() && *v >= 0.0)
-    }
     /// The frame less these edges.
     pub fn inset(&self, frame: &Rect) -> Rect {
         Rect::new(
@@ -93,135 +74,12 @@ impl Edges {
             frame.height + self.top + self.bottom,
         )
     }
-    /// left/top/right/bottom, as the log has it.
-    pub fn text(&self) -> String {
-        format!("{}/{}/{}/{}", self.left as i64, self.top as i64, self.right as i64, self.bottom as i64)
-    }
-}
-
-/// The page's distances from the area's edges, whole points (negative past them).
-fn edges_of(p: &Placement) -> Edges {
-    Edges {
-        left: p.page.min_x() - p.area.min_x(),
-        right: p.area.max_x() - p.page.max_x(),
-        top: p.page.min_y() - p.area.min_y(),
-        bottom: p.area.max_y() - p.page.max_y(),
-    }
-    .whole()
-}
-
-/// The edges that make a full-screen window the page area (its own Space's reservation): the page's distances from the
-/// area's edges, whole points. None: the page can't be reached that way (it passes the area, or leaves less than a
-/// point): a reservation is never negative.
-pub fn plan(p: &Placement) -> Option<Edges> {
-    let edges = edges_of(p);
-    if !edges.usable() || p.page.width < 1.0 || p.page.height < 1.0 || p.area.width < 1.0 || p.area.height < 1.0 {
-        return None;
-    }
-    Some(edges)
-}
-
-/// `page` inside `area` along its top and bottom; its left and right may pass the area's, at least a point of it on it.
-fn across(page: &Rect, area: &Rect) -> bool {
-    [page.x, page.y, page.width, page.height].iter().all(|v| v.is_finite())
-        && page.min_y() >= area.min_y()
-        && page.max_y() <= area.max_y()
-        && page.min_x() + 1.0 <= area.max_x()
-        && page.max_x() - 1.0 >= area.min_x()
-}
-
-/// One fixed base and overlapping full-screen documents. Both divider
-/// positions are in global display coordinates. During a live return the
-/// protected document leads the pair instead of the base.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct GroupLayout {
-    pub reserved: Edges,
-    pub spacing: f64,
-    pub base_first_x: f64,
-    pub guest_first_x: f64,
-}
-
-/// Derive each fit from the requested page, never the preceding reservation.
-/// Every gap cancels one base width. One offsets the base itself, the
-/// remainder must be reserved at the trailing edge even with a right sidebar.
-/// The adapter supplies the observed base width and verified guest count.
-///
-/// A page may pass the area's left or right edge (a theme's Library sliding the page past the window's edge, its width
-/// kept, as Arc's), macOS drawing the members clipped there (the real Mac, 27.3, 2026-12-18, TextEdit's window, a 1710
-/// pt display):
-/// - past the right: a negative right reservation (-147 put the window at 280, 1577 wide; 10 again, 1420 back);
-/// - past the left: the base kept at the area's left, its minimum, and the gap after it as far back as the page starts
-///   (a gap of -438 after a 281 pt base put the window at -157, Margin's own window and panel still at 0; -1 again
-///   gave it back). Never a negative left reservation, which would move Margin's own tile and its panel with it.
-///
-/// Never past the top or bottom, and at least a point of the page on the area.
-pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
-    let behind = guests.checked_sub(1)?;
-    if !base.is_finite() || base < 1.0 || base.fract() != 0.0 || !across(&p.page, &p.area) {
-        return None;
-    }
-    let mut reserved = edges_of(p);
-    if p.page.width < 1.0 || p.page.height < 1.0 || p.area.width < 1.0 || p.area.height < 1.0 {
-        return None;
-    }
-    let page = reserved.inset(&p.area);
-    reserved.right += f64::from(behind) * base;
-    // (The base's first point after the area's left, or the page's: the gap after it starts the page.)
-    let base_first_x = page.min_x().max(p.area.min_x()) + base;
-    let spacing = page.min_x() - base_first_x;
-    reserved.left = reserved.left.max(0.0);
-    let guest_first_x = page.max_x();
-    // Never send an impossible reservation or a divider outside the page.
-    if ![reserved.left, reserved.top, reserved.bottom].iter().all(|v| v.is_finite() && *v >= 0.0)
-        || !reserved.right.is_finite()
-        || !base_first_x.is_finite()
-        || !guest_first_x.is_finite()
-        || !page.height.is_finite()
-        || page.height < 1.0
-        || page.width - f64::from(behind) * base < base
-    {
-        return None;
-    }
-    Some(GroupLayout { reserved, spacing, base_first_x, guest_first_x })
-}
-
-/// A hosted window's tile rect in Margin's Space that puts its full-screen window at the page area: `home` (Margin's
-/// own tile, the display's from its top left, the menu bar's band included) less the page's edges. Measured in the
-/// kit (2026-11-17): home 0,0 1512×982, page 248,41 1256×933 in 0,33 1512×949 → tile 248,8 1256×966. A page past the
-/// area's edge (a split's cut pane, docs/PEEK-SPLIT.md §4b) gives a tile past the display's, which macOS keeps
-/// (2026-11-22); at least a point of it on the display.
-pub fn tile(p: &Placement, home: &Rect) -> Option<Rect> {
-    let edges = edges_of(p);
-    let finite = [edges.left, edges.right, edges.top, edges.bottom].iter().all(|v| v.is_finite());
-    if !finite || p.page.width < 1.0 || p.page.height < 1.0 || p.area.width < 1.0 || p.area.height < 1.0 {
-        return None;
-    }
-    if home.width < p.area.width - 1.0 || home.height < p.area.height - 1.0 {
-        return None;
-    }
-    let r = edges.inset(home);
-    let on = r.intersection(home);
-    (r.width >= 1.0 && r.height >= 1.0 && on.width >= 1.0 && on.height >= 1.0).then_some(r)
-}
-
-/// A frame held within the area (moved, never resized, as far as it fits): where a cut pane's window goes while it
-/// isn't a tile in Margin's Space (its own Space's reservation can't pass the display: `plan`).
-pub fn within(frame: &Rect, area: &Rect) -> Rect {
-    let along = |start: f64, size: f64, lo: f64, hi: f64| start.min(hi - size).max(lo);
-    Rect::new(
-        along(frame.x, frame.width, area.min_x(), area.max_x()),
-        along(frame.y, frame.height, area.min_y(), area.max_y()),
-        frame.width,
-        frame.height,
-    )
 }
 
 /// Where a window that can't be smaller than `min` goes for a page area: the page area itself when it's at least
 /// that big; else that minimum (within the area), its top the page area's and its edge away from Margin's sidebar the
 /// page area's, what's wider lying under the sidebar (`sidebar_right`: the side with more of the area beside the page,
-/// the sidebar on the left or the right, Settings › Appearance). Never a size the window can't take: a tile narrower than its window's minimum makes the app
-/// leave it (2026-11-18: Weather, minimum 1048 wide, into a full-screen Space of its own 24 ms after its tile was sent
-/// 1046 wide).
+/// the sidebar on the left or the right, Settings › Appearance). Never a size the window can't take.
 pub fn fit(page: &Rect, min: Option<Size>, area: &Rect) -> Rect {
     let Some(min) = min else { return *page };
     if !(min.width > page.width + 0.5 || min.height > page.height + 0.5) {
@@ -243,39 +101,6 @@ pub fn sidebar_right(page: &Rect, area: &Rect) -> bool {
     area.max_x() - page.max_x() > page.min_x() - area.min_x() + 0.5
 }
 
-/// A split pane's window frame when the pane is narrower (or, stacked, lower) than its window can be
-/// (docs/PEEK-SPLIT.md §4b): the pane itself when the window can be that small; else the window at its own minimum, the
-/// rest of it past its pane: past the display's edge, under Margin's window (the sidebar, the frame) or under a
-/// neighbour pane (Margin's hole stays the pane). Along each axis its start (left, top) at the pane's start (`end`
-/// false), or its end (right, bottom) at the pane's end (true); `None`, away from the other panes, `page` (the split's
-/// whole page area) telling where they are: a pane at the page's end puts the rest past it (its start at the pane's),
-/// any other (at the page's start, or between two panes) puts it before the pane (its end at the pane's), so a pane at
-/// either edge lies under no other pane and a pane between two lies under the one before it only (a chain, never two
-/// panes over each other's). Never held within the display: macOS keeps a full-screen window's tile past the display's
-/// edge, drawn clipped there (2026-11-22, an 800 wide tile 388 past the right edge, 300 past the left, 400 past the
-/// bottom and 300 past the top, each held with no eject; AppKit takes a window out of its tile only when it can't take
-/// the tile's size). Its size never past the area's (a window wider than the display isn't laid out so).
-pub fn cut(pane: &Rect, min: Option<Size>, area: &Rect, page: &Rect, end_x: Option<bool>, end_y: Option<bool>) -> Rect {
-    let Some(min) = min else { return *pane };
-    let width = pane.width.max(min.width.ceil().min(area.width));
-    let height = pane.height.max(min.height.ceil().min(area.height));
-    if width <= pane.width + 0.5 && height <= pane.height + 0.5 {
-        return *pane;
-    }
-    // (Not asked: the end alignment unless the pane is at the page's end; within a point of it.)
-    let along = |start: f64, end: f64, size: f64, page_end: f64, at_end: Option<bool>| {
-        if at_end.unwrap_or(end < page_end - 1.0) { end - size } else { start }
-    };
-    let x = along(pane.min_x(), pane.max_x(), width, page.max_x(), end_x);
-    let y = along(pane.min_y(), pane.max_y(), height, page.max_y(), end_y);
-    Rect::new(x, y, width, height)
-}
-
-/// Margin's own tile: the display's whole frame from its top left (None: the display isn't known).
-pub fn home(p: &Placement) -> Option<Rect> {
-    (p.display.width >= 1.0 && p.display.height >= 1.0).then(|| Rect::new(0.0, 0.0, p.display.width, p.display.height))
-}
-
 /// A full-screen window's room above it for its own toolbar window (Safari's, resting just above its window: 52 pt,
 /// measured on the real screen), counted in two visible hosts' overlap. A stacked split's band above a Safari pane is
 /// as tall (app/shared/ui/behaviors/split.ts `SAFARI_TOOLBAR`, a copy until the build writes the core's constants).
@@ -287,11 +112,6 @@ pub fn near(a: &Rect, b: &Rect, within: f64) -> bool {
         && (a.y - b.y).abs() <= within
         && (a.width - b.width).abs() <= within
         && (a.height - b.height).abs() <= within
-}
-
-/// A rect narrower or lower than a window's minimum, past the tolerance (a card never laid out so).
-pub fn below(r: &Rect, min: Size, tolerance: f64) -> bool {
-    r.width < min.width - tolerance || r.height < min.height - tolerance
 }
 
 /// A window of `size` centred in `page`, its top left at whole points (Swift's `rounded()`: half away from zero, as
@@ -328,83 +148,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn group_reservations_follow_the_page_in_both_orders_and_on_either_side() {
-        for (x, y, width, left, right, top) in [
-            (0.0, 0.0, 1400.0, 260.0, 8.0, 40.0),
-            (-2560.0, -220.0, 2560.0, 8.0, 364.0, 8.0),
-            (1512.0, 33.0, 1728.0, 8.0, 8.0, 78.0),
-        ] {
-            let area = Rect::new(x, y, width, 900.0);
-            let page = Rect::new(x + left, y + top, width - left - right, 892.0 - top);
-            let p = Placement { page, area, display: area };
-            for guests in [1, 2, 3, 4, 5, 4, 3, 2, 1] {
-                let g = group(&p, guests, 48.0).unwrap();
-                let other = f64::from(guests - 1) * 48.0;
-                assert_eq!(g.reserved, Edges { left, right: right + other, top, bottom: 8.0 });
-                assert_eq!(g.base_first_x + g.spacing, page.min_x());
-                assert_eq!(g.guest_first_x, page.max_x());
-                assert_eq!(g.reserved.inset(&area).width + other, page.width);
-            }
-        }
-    }
-
-    #[test]
-    fn group_rejects_missing_base_impossible_count_and_invalid_coordinates() {
-        let area = Rect::new(0.0, 0.0, 1400.0, 900.0);
-        let p = Placement { area, display: area, page: Rect::new(260.0, 40.0, 1132.0, 852.0) };
-        assert_eq!(group(&p, 5, 48.0).unwrap().reserved.right, 200.0);
-        for w in [0.0, -1.0, 0.5, 48.5, 400.0, f64::NAN, f64::INFINITY] {
-            assert!(group(&p, 5, w).is_none());
-        }
-        for n in [0, u32::MAX] {
-            assert!(group(&p, n, 48.0).is_none());
-        }
-        for x in [-1132.0, 1400.0, f64::INFINITY, f64::NAN] {
-            assert!(group(&Placement { page: Rect { x, ..p.page }, ..p }, 1, 48.0).is_none());
-        }
-        for y in [-0.1, 60.0] {
-            assert!(group(&Placement { page: Rect { y, ..p.page }, ..p }, 1, 48.0).is_none(), "past the top or bottom");
-        }
-    }
-
-    // The lab's split (decisions/2026-12-19-split-panes-as-tiles.md): a 1400 × 900 display at -1400, the page 260 from
-    // its left, 42 from its top, 8 from its right and bottom, a 1 pt base, five guests. Tile 1's room, as WindowServer
-    // shares it out: the layout's width less the gap per tile after the base, less the base's own width.
-
-    #[test]
-    fn a_page_past_the_right_edge_keeps_its_width_by_a_negative_right_reservation() {
-        // (The real Mac, 2026-12-18: the Library opened, Arcadia's card 157 pt right, its width kept.)
-        let area = Rect::new(0.0, 34.0, 1710.0, 1073.0);
-        let p = Placement { area, display: area, page: Rect::new(437.0, 42.0, 1420.0, 1055.0) };
-        let g = group(&p, 1, 1.0).unwrap();
-        assert_eq!(g.reserved, Edges { left: 437.0, right: -147.0, top: 8.0, bottom: 10.0 });
-        assert_eq!(g.base_first_x + g.spacing, 437.0, "the divider at the page's left");
-        assert_eq!(g.guest_first_x, 1857.0, "its right past the display's");
-        assert_eq!(g.reserved.inset(&area).width, 1420.0, "its width kept");
-        let two = group(&p, 2, 48.0).unwrap();
-        assert_eq!(two.reserved.right, -147.0 + 48.0, "the other members' room still reserved after it");
-        let edge = Placement { page: Rect::new(1709.0, 42.0, 1420.0, 1055.0), ..p };
-        assert!(group(&edge, 1, 1.0).is_some(), "a point of it on the display");
-    }
-
-    #[test]
-    fn a_page_past_the_left_edge_keeps_its_width_by_the_gap_after_the_base_never_a_left_reservation() {
-        // (The sidebar on the right: the Library in from the right, the page 157 pt left past the window's edge.)
-        let area = Rect::new(0.0, 34.0, 1710.0, 1073.0);
-        let p = Placement { area, display: area, page: Rect::new(-147.0, 42.0, 1420.0, 1055.0) };
-        let g = group(&p, 1, 1.0).unwrap();
-        assert_eq!(g.reserved, Edges { left: 0.0, right: 437.0, top: 8.0, bottom: 10.0 }, "Margin's tile never moved");
-        assert_eq!(g.base_first_x, 1.0, "the base at the area's left, its minimum");
-        assert_eq!(g.base_first_x + g.spacing, -147.0, "the gap after it back to the page's left");
-        assert_eq!(g.guest_first_x, 1273.0);
-        // At rest (the page beside a right sidebar): the base's minimum past the page's left, as before.
-        let rest = group(&Placement { page: Rect::new(10.0, 42.0, 1420.0, 1055.0), ..p }, 1, 1.0).unwrap();
-        assert_eq!((rest.base_first_x, rest.spacing, rest.reserved.left), (11.0, -1.0, 10.0));
-        let edge = Placement { page: Rect::new(-1419.0, 42.0, 1420.0, 1055.0), ..p };
-        assert!(group(&edge, 1, 1.0).is_some(), "a point of it on the display");
-    }
-
-    #[test]
     fn a_covered_windows_band_past_the_room_above_its_page_is_a_strip_of_whole_points() {
         assert_eq!(covered_strip(80.0, 8.0), 72.0, "a normal window's band over a theme's small top inset");
         assert_eq!(covered_strip(29.0, 8.0), 21.0, "a popup's");
@@ -427,9 +170,6 @@ mod tests {
         assert_eq!(inside(&page, Size::new(601.0, 401.0)), Rect::new(572.0, 307.0, 601.0, 401.0), "571.5 → 572, 307.0");
         assert_eq!(inside(&page, Size::new(2000.0, 1000.0)), Rect::new(240.0, 41.0, 2000.0, 1000.0));
         assert_eq!(inside(&Rect::ZERO, Size::new(0.0, 0.0)), Rect::ZERO);
-        assert!(below(&Rect::new(0.0, 0.0, 698.9, 400.0), Size::new(700.0, 400.0), 1.0));
-        assert!(!below(&Rect::new(0.0, 0.0, 699.0, 399.0), Size::new(700.0, 400.0), 1.0), "within 1");
-        assert!(!below(&Rect::ZERO, Size::new(0.0, 0.0), 1.0));
     }
 
     fn kit() -> Placement {
@@ -438,104 +178,6 @@ mod tests {
             area: Rect::new(0.0, 33.0, 1512.0, 949.0),
             display: Rect::new(0.0, 0.0, 1512.0, 982.0),
         }
-    }
-
-    #[test]
-    fn the_kit_tile() {
-        let p = kit();
-        let home = home(&p).unwrap();
-        assert_eq!(home, Rect::new(0.0, 0.0, 1512.0, 982.0));
-        assert_eq!(plan(&p), Some(Edges { left: 248.0, right: 8.0, top: 8.0, bottom: 8.0 }));
-        assert_eq!(tile(&p, &home), Some(Rect::new(248.0, 8.0, 1256.0, 966.0)));
-    }
-
-    #[test]
-    fn plan_whole_points_and_refusals() {
-        let mut p = kit();
-        p.page.x = 248.4;
-        assert_eq!(plan(&p).unwrap().left, 248.0);
-        p.page.x = 248.5;
-        assert_eq!(plan(&p).unwrap().left, 249.0, "half away from zero, as Swift's rounded()");
-        let mut out = kit();
-        out.page.width = 2000.0; // passes the area
-        assert_eq!(plan(&out), None);
-        let mut thin = kit();
-        thin.page.height = 0.5;
-        assert_eq!(plan(&thin), None);
-        assert_eq!(home(&Placement { display: Rect::ZERO, ..kit() }), None);
-        // A home smaller than the area: no tile.
-        assert_eq!(tile(&kit(), &Rect::new(0.0, 0.0, 1000.0, 982.0)), None);
-        // A page past the area (a cut pane's window past the display's edge): no plan (a reservation), but a tile past
-        // the display's edge; none wholly off it.
-        let home = Rect::new(0.0, 0.0, 1512.0, 982.0);
-        let past = Placement { page: Rect::new(876.0, 41.0, 701.0, 933.0), ..kit() };
-        assert_eq!(plan(&past), None);
-        assert_eq!(tile(&past, &home), Some(Rect::new(876.0, 8.0, 701.0, 966.0)));
-        let left = Placement { page: Rect::new(-300.0, -159.0, 800.0, 600.0), ..kit() };
-        assert_eq!(tile(&left, &home), Some(Rect::new(-300.0, -192.0, 800.0, 633.0)));
-        assert_eq!(
-            tile(&Placement { page: Rect::new(1600.0, 41.0, 700.0, 933.0), ..kit() }, &home),
-            None,
-            "off the display"
-        );
-        assert_eq!(tile(&Placement { page: Rect::new(f64::NAN, 41.0, 700.0, 933.0), ..kit() }, &home), None);
-        // Held within the area: moved, never resized.
-        let area = kit().area;
-        assert_eq!(within(&past.page, &area), Rect::new(811.0, 41.0, 701.0, 933.0));
-        assert_eq!(within(&Rect::new(-73.0, -10.0, 701.0, 600.0), &area), Rect::new(0.0, 33.0, 701.0, 600.0));
-        assert_eq!(within(&Rect::new(240.0, 41.0, 701.0, 933.0), &area), Rect::new(240.0, 41.0, 701.0, 933.0));
-    }
-
-    #[test]
-    fn cut_keeps_a_pane_window_at_its_minimum_away_from_the_other_panes() {
-        let area = Rect::new(0.0, 33.0, 1512.0, 949.0);
-        let page = Rect::new(240.0, 41.0, 1264.0, 933.0);
-        // Two side by side in a 1264 page area at 240: 628 each.
-        let left = Rect::new(240.0, 41.0, 628.0, 933.0);
-        let right = Rect::new(876.0, 41.0, 628.0, 933.0);
-        let notes = Some(Size::new(701.0, 53.0));
-        assert_eq!(cut(&left, None, &area, &page, None, None), left, "no minimum: the pane");
-        assert_eq!(cut(&left, Some(Size::new(500.0, 300.0)), &area, &page, None, None), left, "fits: the pane");
-        // Not asked: the left pane's rest goes left (under the sidebar), the right pane's right (past the display's edge),
-        // each under no other pane.
-        assert_eq!(cut(&left, notes, &area, &page, None, None), Rect::new(167.0, 41.0, 701.0, 933.0));
-        assert_eq!(
-            cut(&right, notes, &area, &page, None, None),
-            Rect::new(876.0, 41.0, 701.0, 933.0),
-            "876…1577: past 1512"
-        );
-        // Asked: either alignment, never held within the display (a slide at the display's edge).
-        assert_eq!(cut(&left, notes, &area, &page, Some(false), None), Rect::new(240.0, 41.0, 701.0, 933.0));
-        assert_eq!(cut(&right, notes, &area, &page, Some(true), None), Rect::new(803.0, 41.0, 701.0, 933.0));
-        assert_eq!(cut(&right, notes, &area, &page, Some(false), None), Rect::new(876.0, 41.0, 701.0, 933.0));
-        // The sidebar hidden, the left pane at the display's edge: past it (-73).
-        let full = Rect::new(8.0, 41.0, 1496.0, 933.0);
-        let edge = Rect::new(8.0, 41.0, 620.0, 933.0);
-        assert_eq!(cut(&edge, notes, &area, &full, None, None), Rect::new(-73.0, 41.0, 701.0, 933.0));
-        // Three: the middle one's rest before it (under the left pane), the right one's past the display.
-        let a = Rect::new(240.0, 41.0, 416.0, 933.0);
-        let b = Rect::new(664.0, 41.0, 416.0, 933.0);
-        let c = Rect::new(1088.0, 41.0, 416.0, 933.0);
-        assert_eq!(cut(&a, notes, &area, &page, None, None).max_x(), a.max_x());
-        assert_eq!(cut(&b, notes, &area, &page, None, None), Rect::new(379.0, 41.0, 701.0, 933.0));
-        assert_eq!(cut(&c, notes, &area, &page, None, None), Rect::new(1088.0, 41.0, 701.0, 933.0));
-        // A pane as wide as the page (stacked): at its start along x.
-        let top = Rect::new(240.0, 41.0, 1264.0, 400.0);
-        assert_eq!(cut(&top, Some(Size::new(1300.0, 0.0)), &area, &page, None, None).x, 240.0);
-        // A fractional minimum: whole points up.
-        assert_eq!(cut(&left, Some(Size::new(700.2, 0.0)), &area, &page, Some(false), None).width, 701.0);
-        // Never wider than the area itself.
-        assert_eq!(cut(&left, Some(Size::new(4000.0, 0.0)), &area, &page, Some(false), None).width, 1512.0);
-        // Stacked (a pane 400 tall, the window's least 600): the top one's rest up (past the display's top), the bottom
-        // one's down (past its bottom); asked, either.
-        let bottom = Rect::new(240.0, 449.0, 1264.0, 525.0);
-        let tall = Some(Size::new(0.0, 600.0));
-        assert_eq!(cut(&top, tall, &area, &page, None, None), Rect::new(240.0, -159.0, 1264.0, 600.0));
-        assert_eq!(
-            cut(&bottom, Some(Size::new(0.0, 700.0)), &area, &page, None, None),
-            Rect::new(240.0, 449.0, 1264.0, 700.0)
-        );
-        assert_eq!(cut(&top, tall, &area, &page, None, Some(false)), Rect::new(240.0, 41.0, 1264.0, 600.0));
     }
 
     #[test]
@@ -605,8 +247,5 @@ mod tests {
         let e = Edges { left: 248.0, right: 8.0, top: 8.0, bottom: 8.0 };
         let frame = Rect::new(0.0, 33.0, 1512.0, 949.0);
         assert_eq!(e.outset(&e.inset(&frame)), frame);
-        assert_eq!(e.text(), "248/8/8/8");
-        assert!(!Edges { left: -1.0, ..Edges::ZERO }.usable());
-        assert!(!Edges { top: f64::NAN, ..Edges::ZERO }.usable());
     }
 }

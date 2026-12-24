@@ -14,20 +14,6 @@ typedef struct MarginRect {
     double height;
 } MarginRect;
 
-typedef struct MarginEdges {
-    double left;
-    double right;
-    double top;
-    double bottom;
-} MarginEdges;
-
-typedef struct MarginGroupLayout {
-    MarginEdges reserved;
-    double spacing;
-    double base_first_x;
-    double guest_first_x;
-} MarginGroupLayout;
-
 typedef struct MarginPlacement {
     MarginRect page;
     MarginRect area;
@@ -40,41 +26,11 @@ typedef struct MarginHostCore MarginHostCore;
 MarginHostCore *margin_host_new(void);
 void margin_host_free(MarginHostCore *core);
 
-// Optional cross-window observer (only tools/hosting-lab's). One coordinator per shell process.
-// All calls serialized. Zero lifetime or request means refused.
-typedef struct MarginPresentations MarginPresentations;
-typedef struct { uint64_t lifetime; uint32_t pane; } MarginDestination;
-typedef struct { uint64_t launch; uint32_t pid, window; } MarginGuest;
-typedef struct { uint64_t request, layout; } MarginTicket;
-MarginPresentations *margin_presentations_new(void);
-void margin_presentations_free(MarginPresentations *core);
-uint64_t margin_presentations_open(MarginPresentations *core);
-void margin_presentations_close(MarginPresentations *core, uint64_t lifetime);
-// Residency survives selection changes until explicit release or lifetime close.
-// Claim returns a generation (zero on refusal). Release requires the same coordinator, destination and guest.
-uint64_t margin_presentations_claim(MarginPresentations *core, MarginDestination at, MarginGuest guest);
-// Revalidate before each change to the group. Never carries authority over an asynchronous call.
-bool margin_presentations_can_detach(const MarginPresentations *core, MarginDestination at, MarginGuest guest,
-                                     uint64_t generation, MarginTicket protecting);
-bool margin_presentations_release(MarginPresentations *core, MarginDestination at, MarginGuest guest, uint64_t generation);
-MarginTicket margin_presentations_reserve(MarginPresentations *core, MarginDestination at, MarginGuest guest);
-MarginTicket margin_presentations_resize(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
-// Advance a confirmed resident's layout only while no selection is pending.
-MarginTicket margin_presentations_resize_shown(MarginPresentations *core, MarginDestination at, MarginTicket ticket,
-                                               MarginGuest guest, uint64_t generation);
-bool margin_presentations_confirm(MarginPresentations *core, MarginDestination at, MarginTicket ticket, MarginGuest guest);
-// Cancel only this pending selection. True allows an immediate repaint of the still-focused previous guest.
-bool margin_presentations_reject_and_restore(MarginPresentations *core, MarginDestination at, MarginTicket pending,
-                                             MarginTicket previous, MarginGuest observed, uint64_t generation);
-bool margin_presentations_retire(MarginPresentations *core, MarginDestination at, MarginTicket ticket);
-
 // One request (UTF-8 JSON, host/api.rs `Request`) → its answer (UTF-8 JSON, *out_len bytes, not NUL-terminated),
 // freed with margin_buffer_free. Null: a null core, request or out_len. One thread at a time per core.
 uint8_t *margin_host_call(MarginHostCore *core, const uint8_t *request, size_t len, size_t *out_len);
 void margin_buffer_free(uint8_t *ptr, size_t len);
 
-// A full-screen group's layout (host/layout.rs), typed: only tools/hosting-lab's. False: refused, nothing written.
-bool margin_layout_group(const MarginPlacement *placement, uint32_t guests, double base, MarginGroupLayout *out);
 // Whether a running app is the launch known (host/exits.rs): launch times in seconds, NaN not known.
 bool margin_exits_same_launch(double then, double now);
 

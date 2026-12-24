@@ -172,11 +172,6 @@ Developer mode; its ID `njeebbcmlenfopaecfbphgcfihbdmkec`), then quit them again
 - [ ] Lift after a fast swipe, then try consecutive swipes and reverse direction. Check the last selected
   theme appears promptly after landing without replacing the sidebar while fingers are still moving.
 
-## Independent window hosting prototype (2026-12-14)
-
-The [display 1 lab](tools/hosting-lab/README.md) tried apps' own full-screen windows as one group with Margin's. Margin
-hosts ordinary windows since 2026-12-23 and uses none of it, so nothing here is left to check before a release.
-
 ## Arcadia pointer movement and command bar (2026-12-13)
 
 Use a test Space and disposable tabs. The automated checks in `tests/theme/steady-controls.test.ts`

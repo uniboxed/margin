@@ -50,7 +50,7 @@
 //   again under its own loader. The other panes stay at their boxes, shown and usable.
 // - A pane narrower or lower than its app (its window at its own minimum, the rest past the display's edge, under the
 //   sidebar or under the pane before it, docs/PEEK-SPLIT.md §4b) has Margin's arrow on the edge it's cut at
-//   (`<m-pane-open m-edge>`: left, right, top or bottom, by `layout::cut`'s rule: a pane at the page's end is cut past
+//   (`<m-pane-open m-edge>`: left, right, top or bottom, by one rule: a pane at the page's end is cut past
 //   it, any other before it), pointing out; it takes the pointer (`hitRects`). Pressed, the pane opens to fit its app
 //   (docs/FLEX-SPLIT.md step 1, Tirth 2026-11-28: never by itself, no hover, no folding): in each node on its way from
 //   the root its kid gets its app's minimum along that node's axis (`expandSizes`), the others just narrower, none
@@ -694,7 +694,7 @@ export function installSplit(rt: Rt) {
     m.frame = rt.win.requestAnimationFrame(step);
     m.timer = rt.later(step, 50);
   }
-  // The edge a pane's arrow is on (`layout::cut`'s rule along the axis it opens on first: a pane at the page's end is
+  // The edge a pane's arrow is on (that rule along the axis it opens on first: a pane at the page's end is
   // cut past it, any other before it; a tile across, its rest always past its end, margin-core `pane_frame`).
   function edgeOf(item: string, axis: Axis): SplitSide {
     if (axis === 'horizontal' && host().paneTiles) return 'right';

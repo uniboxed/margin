@@ -3,7 +3,8 @@
 **Since 2026-12-23 Margin hosts ordinary windows on a Desktop of its own (`docs/WINDOWED-HOSTING.md`): what this plan calls
 the fallback, for every app.** Still holds: hosting from macOS 27 on, a process assigned its Space, the rules for permission,
 prompts and recovery, and the release matrix as a list of what to try. History: "Full screen comes first", the single
-full-screen Space and its group.
+full-screen Space and its group. The lab, prototypes and presentation model named here were removed on 2026-12-24 with what
+they tried (in git until `b6237127`: `tools/hosting-lab/README.md` has the measurements).
 
 **Design proposal, 2026-12-14 · M2.10**
 
@@ -15,14 +16,14 @@ the system supports it. A document must fill its page up to the toolbar and side
 desktop-sized rectangle is a fallback. Windowed Margin remains an independent destination.
 
 On display 1 with 27.3 (26C62), ordinary placement lost 103 points of height. The
-[single-Space prototype](../tools/hosting-lab/README.md#joining-a-native-full-screen-document)
+single-Space prototype
 kept full height through four layouts and three round trips to a local surface. Asking the guest
-to exit first made its desktop current. In a [follow-up experiment](../tools/hosting-lab/README.md#separating-and-exchanging-native-documents)
+to exit first made its desktop current. In a follow-up experiment
 the shell expanded first and the document returned to its desktop in the background.
 
-The [three-to-five-document experiments](../tools/hosting-lab/README.md#three-through-five-full-height-documents-2026-12-16)
+The three-to-five-document experiments
 preserved full height while switching. Independent closure left placeholders, and controlled
-release interrupted focus. A [five-document follow-up](../tools/hosting-lab/README.md#five-documents-with-verified-removal)
+release interrupted focus. A five-document follow-up
 removed a verified placeholder after each background process exited and rebuilt ownership after
 the base process died. A separate case returned four live documents to their
 original desktop frames while the fifth kept focus. With all five apps
@@ -31,7 +32,7 @@ the disposable display. These tests used controlled AppKit documents.
 The group depends on private behavior verified on 26C62. Its creation
 and cleanup use temporary Spaces and are slower than a change of focus.
 
-In the [bundled interface case](../tools/hosting-lab/README.md#timing-the-bundled-sidebar-and-toolbar)
+In the bundled interface case
 keep one panel and one web view in place, and change focus and publish the
 selected document in parallel. Check both the address and the active tab
 against the same selection. This worked for the controlled group. Before
@@ -47,7 +48,7 @@ and can recover sessions written by the old host. Do not maintain two competing
 implementations of full-screen switching or create a separate Space on a failed
 warm switch. Windowed mode and the browser connections have separate responsibilities.
 
-Use the [live drag case](../tools/hosting-lab/README.md#live-resize-in-one-space)
+Use the live drag case
 to test the shared group. In the signed app, compare the selected document's
 first correct frame and input against the same deadlines. A background document
 in this design stays in the group. Prove it is behind the foreground document,
@@ -138,7 +139,7 @@ full-screen support. Decide the unresolved configurations before changing defaul
 Keep policy and transactions in Rust. Swift observes macOS and executes validated actions. Extend
 the existing host incrementally so observers, browser links, scheduling and recovery stay shared.
 
-The first [presentation model](../app/shared/core/src/host/presentation.rs) runs only when
+The first presentation model runs only when
 `MARGIN_OBSERVE_PRESENTATIONS=1` is set at launch. The [Mac adapter](../app/platforms/macos/shell/HostPresentations.swift)
 shares a single coordinator across participating windows. It observes the main native app slot
 during placement and return. The existing host executes the writes. A discrepancy logs a diagnostic
