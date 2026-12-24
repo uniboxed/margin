@@ -248,7 +248,6 @@ export function backgroundVars(vars: Record<string, string> | null): [string, st
   return Object.entries(vars).filter(([k, v]) => /^--m-[a-z0-9-]+$/.test(k) && checkCssValue(v));
 }
 
-export type SpaceBackgroundLayer = ReturnType<typeof createBackground>;
 
 export function createBackground({ doc, container, onChange, panes }: {
   doc: Document, container: ShadowRoot | Document,

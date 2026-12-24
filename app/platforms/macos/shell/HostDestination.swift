@@ -9,4 +9,12 @@ nonisolated enum HostDestination {
     }
     // This Mac's (what Margin's window and page do that only hosting needs: on from 27 too, hosting or not).
     static let hostsAppsHere = hostsApps(ProcessInfo.processInfo.operatingSystemVersion)
+    // One Space for everything it hosts (`MarginWindows.Options.singleSpace`). Never in a test by itself.
+    static let singleSpace: Bool = {
+        #if arch(arm64)
+        return !PrivateCalls.inTests && hostsAppsHere
+        #else
+        return false
+        #endif
+    }()
 }

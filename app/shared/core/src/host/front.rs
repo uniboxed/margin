@@ -5,7 +5,7 @@
 //!
 //! Only when all of these hold (2026-11-17, the person's log: Margin let his own other apps' full-screen windows of other
 //! Spaces in front as he swiped, again and again):
-//! - the list is a picture of Margin's Space at rest (the caller's: it asks `unsteady` otherwise);
+//! - the list is a picture of Margin's Space at rest (the caller's word);
 //! - the window's Space, read in the same look, is Margin's and nothing else (`margin_only`, the caller's read);
 //! - it was seen so at two looks in a row at least `confirm` apart;
 //! - its app is the one shown. Never a window of an app Margin doesn't host (such an app can't put a normal window in
@@ -95,11 +95,6 @@ impl Others {
         self.seen.clear();
         self.since.clear();
         self.said = None;
-    }
-
-    /// Margin's Space not at rest: seen again from the start at the next look at rest (the one let in front kept).
-    pub fn unsteady(&mut self) {
-        self.since.clear();
     }
 
     /// The window let in front now (None: none).
@@ -310,12 +305,6 @@ mod tests {
         let mut away = look(0.6, vec![second()], false);
         away.shown_pid = Some(99);
         assert_eq!(o.look(&away), None, "another app shown: never its windows");
-        // A look not at rest: seen again from the start.
-        let mut o = Others::default();
-        o.look(&look(0.0, vec![second()], false));
-        o.unsteady();
-        assert_eq!(o.look(&look(0.3, vec![second()], false)), None);
-        assert_eq!(o.look(&look(0.6, vec![second()], false)), Some(30));
         o.reset();
         assert_eq!((o.said, o.seen.len(), o.since.len()), (None, 0, 0));
     }

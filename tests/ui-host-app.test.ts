@@ -523,90 +523,6 @@ test("the app host in Margin's own window: a split's panes kept whose window did
   over.receive({ type: 'paneUnopened', items: ['t-a'] });
   assert.deepEqual(over.panesUnopened, [], 'over a browser: none');
 });
-test("the app host in Margin's own window: Margin's covers over Safari's own chrome (`hostChrome`): checked by item; a cover's action sent only for an item covered", async () => {
-  const b = bridge();
-  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post });
-  let emits = 0;
-  host.onState(() => { emits++; });
-  assert.deepEqual(host.hostChrome, {});
-  const confirm = { kind: 'confirm', from: 'From “example.com”:', message: 'Delete?', value: 'ignored', buttons: ['Cancel', 'OK'], coverable: true };
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 }, 't-b': { dialog: confirm }, 't-c': { find: { value: 'x', matches: '1 match', height: 43 } } } });
-  assert.deepEqual(host.hostChrome, {
-    't-a': { bar: 52, dialog: null, find: null },
-    't-b': { bar: null, dialog: { kind: 'confirm', from: 'From “example.com”:', message: 'Delete?', value: null, buttons: ['Cancel', 'OK'], rect: null }, find: null },
-    't-c': { bar: null, dialog: null, find: { value: 'x', matches: '1 match', height: 43 } },
-  }, 'a value only for a prompt');
-  assert.equal(emits, 1);
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 }, 't-b': { dialog: confirm }, 't-c': { find: { value: 'x', matches: '1 match', height: 43 } } } });
-  assert.equal(emits, 1, 'said again as it is: nothing drawn again');
-  // (Checked: ids, kinds, a dialog with no button, sizes, every word bounded, at most 8 items.)
-  host.receive({ type: 'hostChrome', items: {
-    '<b>': { bar: 52 }, 't-x': { dialog: { kind: 'evil', buttons: ['OK'] } }, 't-y': { dialog: { kind: 'alert', buttons: [] } },
-    't-z': { bar: -3 }, 't-big': { bar: 9999, dialog: { kind: 'prompt', from: 'f'.repeat(900), message: 'm', value: 'v'.repeat(9000), buttons: ['A', 'B', 'C', 'D', 'E', 7] } },
-  } });
-  assert.deepEqual(Object.keys(host.hostChrome), ['t-big'], 'bad ids, kinds and empty covers dropped');
-  const big = host.hostChrome['t-big'];
-  assert.equal(big.bar, 120, 'a size bounded');
-  assert.equal(big.dialog?.from.length, 300);
-  assert.equal(big.dialog?.value?.length, 4000);
-  assert.deepEqual(big.dialog?.buttons, ['A', 'B', 'C', 'D'], 'at most 4 buttons, strings only');
-  host.receive({ type: 'hostChrome', items: { 't-r': { dialog: { kind: 'alert', buttons: ['Close'], rect: [397, 417, 440, 99] } }, 't-s': { dialog: { kind: 'alert', buttons: ['Close'], rect: [0, 0, -1, 9] } } } });
-  assert.deepEqual([host.hostChrome['t-r'].dialog?.rect, host.hostChrome['t-s'].dialog?.rect], [[397, 417, 440, 99], null], 'Safari\'s dialog\'s box, sane, or none');
-  host.receive({ type: 'hostChrome', items: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`t-${i}`, { bar: 52 }])) });
-  assert.equal(Object.keys(host.hostChrome).length, 8, 'at most 8 items');
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
-  b.posts.length = 0;
-  host.chromeAction('t-a', 'press', 'OK');
-  host.chromeAction('t-a', 'findNext');
-  host.chromeAction('t-a', 'click');
-  host.chromeAction('t-other', 'findNext');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeAction', { item: 't-a', action: 'press', title: 'OK' }], ['chromeAction', { item: 't-a', action: 'findNext' }]], 'only a known action, only for an item covered');
-  // A sheet's backdrop (2026-11-30): whole, or with its sheet's hole (which may start left of a narrow pane), alone or
-  // not; a bad hole is none (the backdrop whole); told drawn only for an item with a backdrop.
-  host.receive({ type: 'hostChrome', items: { 't-a': { backdrop: { hole: null } }, 't-b': { backdrop: { hole: [-60, 52, 520, 610] } }, 't-c': { backdrop: { hole: [0, 0, 0, 9] } }, 't-d': { backdrop: 'x' } } });
-  assert.deepEqual(host.hostChrome, {
-    't-a': { bar: null, dialog: null, find: null, backdrop: { hole: null } },
-    't-b': { bar: null, dialog: null, find: null, backdrop: { hole: [-60, 52, 520, 610] } },
-    't-c': { bar: null, dialog: null, find: null, backdrop: { hole: null } },
-  }, 'the backdrop and its hole, checked; not an object: none');
-  b.posts.length = 0;
-  host.chromeDrawn('t-b');
-  host.chromeDrawn('t-other');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'drawn: only for an item with a backdrop');
-  // (Its backdrop taken down: drawn without it still told, once, so Margin.app's freeze can end; never for one it never had.)
-  host.receive({ type: 'hostChrome', items: { 't-a': { backdrop: { hole: null } } } });
-  b.posts.length = 0;
-  host.chromeDrawn('t-b');
-  host.chromeDrawn('t-b');
-  host.chromeDrawn('t-z');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-b' }]], 'a backdrop taken down: told once');
-  // A sheet's box with no backdrop (2026-12-20: a window with no toolbar to hide): kept, alone or not; a bad box is none;
-  // told drawn as a backdrop is, and once more when it's gone.
-  host.receive({ type: 'hostChrome', items: { 't-s': { sheet: [-40, 0, 780, 900] }, 't-t': { bar: 52, sheet: [0, 0, 0, 5] }, 't-u': { sheet: 'x' } } });
-  assert.deepEqual(host.hostChrome, {
-    't-s': { bar: null, dialog: null, find: null, sheet: [-40, 0, 780, 900] },
-    't-t': { bar: 52, dialog: null, find: null },
-  }, 'the sheet\'s box, checked; a bad one: none');
-  b.posts.length = 0;
-  host.chromeDrawn('t-s');
-  host.chromeDrawn('t-t');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-s' }]], 'drawn: told for a sheet\'s box');
-  host.receive({ type: 'hostChrome', items: {} });
-  b.posts.length = 0;
-  host.chromeDrawn('t-s');
-  host.chromeDrawn('t-s');
-  await tick();
-  assert.deepEqual(b.posts.map((p) => [p.type, p.payload]), [['chromeDrawn', { item: 't-s' }]], 'a sheet\'s box gone: told once');
-  host.receive({ type: 'hostChrome', items: [] });
-  assert.deepEqual(host.hostChrome, {}, 'not an object: none');
-  const over = createAppHost({ hello: hello(), post: b.post });
-  over.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
-  assert.deepEqual(over.hostChrome, {}, 'over a browser: none');
-});
 test("the app host in Margin's own window: no word of cut panes or the pointer over one (the arrow opens a pane: docs/FLEX-SPLIT.md step 1); no slide", () => {
   const b = bridge();
   const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: b.post }) as any;
@@ -1435,7 +1351,7 @@ test('the app host: a layout push\'s number said back once its frame is on its w
   host.receive({ type: 'nonsense', seq: -1 });
   assert.equal(frames.length, 0, 'an old, a repeated or a bad number: nothing');
   host.drawnAfter(9); // (the overlay's own, for hostedFrame and hostedFrames)
-  host.receive({ type: 'hostChrome', items: {}, seq: 8 });
+  host.receive({ type: 'hostStrip', height: 0, seq: 8 });
   await tick();
   await tick();
   assert.deepEqual(drawn(), [4, 5, 9], 'the highest said');
@@ -1459,12 +1375,10 @@ test("the app host in Margin's own window: the covered route's strip (`hostStrip
   host.receive({ type: 'hostStrip', height: 32 });
   assert.deepEqual(host.hostChrome, {}, 'not hosting: none');
   host.receive({ type: 'pageHosted', on: true });
-  assert.deepEqual(host.hostChrome, { 'm-page': { bar: 32, dialog: null, find: null } }, 'the page area\'s bar (behaviors/chrome.ts: the item shown there\'s title and site)');
+  assert.deepEqual(host.hostChrome, { 'm-page': { bar: 32 } }, 'the page area\'s bar (behaviors/chrome.ts: the item shown there\'s title and site)');
   const before = emits;
   host.receive({ type: 'hostStrip', height: 32 });
   assert.equal(emits, before, 'the same: nothing drawn again');
-  host.receive({ type: 'hostChrome', items: { 't-a': { bar: 52 } } });
-  assert.deepEqual(Object.keys(host.hostChrome), ['t-a', 'm-page'], 'beside covers of its own');
   host.receive({ type: 'hostStrip', height: 9999 });
   assert.equal(host.hostChrome['m-page'].bar, 120, 'bounded');
   for (const height of [0, -4, 'x', null]) {

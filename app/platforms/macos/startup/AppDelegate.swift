@@ -22,9 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // The app, as AppKit's own main would start it (the storyboard makes this delegate).
     static func main() {
-        // (Started by Margin to take leftover full-screen Spaces over: that alone, then it exits. SpaceSweep.swift.)
-        SpaceSweep.runIfAsked()
-        // (Started by Margin to give the Dock back should it end without its quit: that alone too. DesktopLook.swift.)
+        // (Started by Margin to give the Dock back should it end without its quit: that alone. DesktopLook.swift.)
         DockKeeper.runs()
         StartTrace.mark("Margin's own code runs")
         // LaunchServices can inherit the environment of the tool that opened

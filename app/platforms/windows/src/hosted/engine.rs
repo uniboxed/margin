@@ -15,7 +15,6 @@ use margin_core::host::driver::{Applied, Driver, HostAdapter};
 use margin_core::host::front::covers_sidebar;
 use margin_core::host::layout::{self, Placement};
 use margin_core::host::layout_run::{LayoutRun, LayoutStep};
-use margin_core::host::model::{BringIn, bring_in_start};
 use margin_core::host::show::{ShowFacts, ShowFail, ShowRun, ShowStep};
 use margin_core::host::waits::Waits;
 use serde_json::{Map, Value, json};
@@ -1295,10 +1294,9 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         if parked && self.parts.is_hosted(&host) {
             return Err(json!({ "parked": host }));
         }
-        // (Hosted already: shown again at once; its window gone while its app runs, the core's bring-in Start says to
-        // reopen it: its app's window asked for again by the open's own runs, the one found adopted onto this host.)
-        let reopen =
-            self.parts.is_hosted(&host) && bring_in_start(self.parts.hosting.window_gone(&host)) == BringIn::Reopen;
+        // (Hosted already: shown again at once; its window gone while its app runs: reopened, its app's window asked for
+        // again by the open's own runs, the one found adopted onto this host.)
+        let reopen = self.parts.is_hosted(&host) && self.parts.hosting.window_gone(&host);
         if reopen {
             self.parts.line(format!("host: {host}: its window gone, its app running: reopened"));
         } else if self.parts.is_hosted(&host) {
@@ -1486,10 +1484,9 @@ impl<O: WinOs, A: Apps> Engine<O, A> {
         if parked && self.parts.is_hosted(&host) {
             return Err(json!({ "parked": host }));
         }
-        // (Hosted already: shown again at once; its window gone while its app runs, the core's bring-in Start says to
-        // reopen it: its app's window asked for again by the open's own runs, the one found adopted onto this host.)
-        let reopen =
-            self.parts.is_hosted(&host) && bring_in_start(self.parts.hosting.window_gone(&host)) == BringIn::Reopen;
+        // (Hosted already: shown again at once; its window gone while its app runs: reopened, its app's window asked for
+        // again by the open's own runs, the one found adopted onto this host.)
+        let reopen = self.parts.is_hosted(&host) && self.parts.hosting.window_gone(&host);
         if reopen {
             self.parts.line(format!("host: {host}: its window gone, its app running: reopened"));
         } else if self.parts.is_hosted(&host) {

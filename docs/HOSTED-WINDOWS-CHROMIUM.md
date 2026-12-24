@@ -22,7 +22,7 @@ real window behind an item), **park** (a host out of sight, kept), **give back**
 | Library targets | Already browser-generic: `app/shared/library/library.ts` takes `browser` `safari`, `chrome`, `edge` on spaces and web targets, and `importValues` imports Chrome's and Edge's sets with their own targets. On the Mac the import runs **once** (`imports.done`): a Chrome profile first synced after it is never imported. |
 | The copy's helper | `hosted.ts` is written against a tabs API stand-in and uses only `tabs.get/query/create/update/move/remove/sendMessage/captureVisibleTab`, all of which Chromium has. It is wired for every engine (handlers.ts, `APP_REQUESTS` in link.ts): a linked Chrome copy already answers `hostShow`. |
 | Windows shell | The **old design**: margin-core's `shell` (overlay era) draws one overlay per Chrome/Edge window (`overlay.rs`, `planner.rs`, `binder.rs`, `passthrough.rs`), each profile's copy owning its own spaces. `hosting.rs` (2026-11-18) is margin-core's driver with window-mode calls, compile- and unit-checked, not wired. |
-| margin-core `host` | Layout, kinds, choice, reconciler, guard, causes, routes, schedule, front, driver (`HostAdapter`), the JSON API. OS-neutral, tested. The Mac's session (`HostedSession.swift`: library item ↔ hosted windows, layouts and splits, the card, page states, holes, pass-through) is still Swift; it is being moved into margin-core now (the parent work, its steps 2–3). |
+| margin-core `host` | Layout, kinds, choice, reconciler, guard, routes, front, driver (`HostAdapter`), the JSON API. OS-neutral, tested. The Mac's session (`HostedSession.swift`: library item ↔ hosted windows, layouts and splits, the card, page states, holes, pass-through) is still Swift; it is being moved into margin-core now (the parent work, its steps 2–3). |
 
 **Found broken (not fixed here, listed for whoever picks it up):**
 - The Windows shell speaks protocol the extension and page dropped on 2026-11-17 (DECISIONS.md "Hosted only: the
@@ -355,8 +355,8 @@ trait of Win32 calls (`WinOs`) so its logic is tested on any OS against a simula
 - `SetWinEventHook` out of context, per hosted process (`idProcess`): `EVENT_OBJECT_LOCATIONCHANGE` (its
   `OBJID_WINDOW` only), `SHOW`, `HIDE`, `DESTROY`, `NAMECHANGE` (the mark), `REORDER`, `CLOAKED`/`UNCLOAKED`,
   `MINIMIZESTART`/`END`; and one global `EVENT_SYSTEM_FOREGROUND`. Each event is coalesced (one read per 16 ms at most,
-  `READ_GAP`) into one look of the reconciler. Nothing is polled at rest: margin-core's scheduler is told the events
-  are complete on Windows (§10 item 6), so with nothing changing nothing wakes.
+  `READ_GAP`) into one look of the reconciler. Nothing is polled at rest: with nothing changing
+  nothing wakes.
 - Waits are evidence with deadlines (a timer only while something waits, killed when it's answered).
 
 ## 5. Efficiency: the budgets and how each is measured

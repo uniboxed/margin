@@ -282,11 +282,6 @@ final class SetupModel: ObservableObject {
         }
     }
 
-    // System Settings at Full Disk Access (its public URL).
-    func openFullDiskAccess() {
-        NSWorkspace.shared.open(SafariFiles.fullDiskAccessURL)
-    }
-
     // Safari's folder picked once (SafariFolderGrant): the profiles' names readable without Full Disk Access.
     @Published var folderSaid: String?
     func allowSafariFolder() {

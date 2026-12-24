@@ -223,8 +223,7 @@ pub unsafe extern "C" fn margin_keys_held(
 }
 
 /// The hosted gates at once: bit 1 Margin's keys held ([`shortcuts::hosted_active`]), bit 2 the quit guard, bit 4
-/// the hosted app's keys, bit 8 a hosted Safari window's print and save keys (`front_safari`: the host in front is a
-/// Safari window). `front_pid` -1: unread.
+/// the hosted app's keys. `front_pid` -1: unread.
 #[unsafe(no_mangle)]
 #[allow(clippy::too_many_arguments)]
 pub extern "C" fn margin_keys_gate(
@@ -235,7 +234,6 @@ pub extern "C" fn margin_keys_gate(
     on_current_space: bool,
     asks: bool,
     quitting: bool,
-    front_safari: bool,
 ) -> u8 {
     let f = Front {
         pid: u32::try_from(front_pid).ok(),
@@ -247,7 +245,6 @@ pub extern "C" fn margin_keys_gate(
     u8::from(shortcuts::hosted_active(f))
         | (u8::from(shortcuts::guards_quit(f, asks, quitting)) << 1)
         | (u8::from(shortcuts::guards_app_keys(f, quitting)) << 2)
-        | (u8::from(shortcuts::guards_safari_keys(f, quitting, front_safari)) << 3)
 }
 
 /// Whether Open in ⟨space⟩'s key is Margin's: a quick window of Margin's has the keys ([`shortcuts::guards_quick_keys`]).
@@ -299,7 +296,7 @@ pub unsafe extern "C" fn margin_keys_constants(out_len: *mut usize) -> *mut u8 {
             |c: Combo| json!({ "keyCode": c.mac_key_code(), "modifiers": c.modifiers().carbon(), "text": c.text() });
         let value = json!({
             "commands": AppCommand::ALL.iter().map(|c| c.name()).collect::<Vec<_>>(),
-            "appKeys": AppKey::ALL.iter().map(|k| { let mut v = mac(k.combo()); v["name"] = json!(k.name()); v["safariOnly"] = json!(k.safari_only()); v }).collect::<Vec<_>>(),
+            "appKeys": AppKey::ALL.iter().map(|k| { let mut v = mac(k.combo()); v["name"] = json!(k.name()); v }).collect::<Vec<_>>(),
             "quit": QUIT_KEYS.iter().filter_map(|(t, keep)| Combo::parse(t).map(|c| { let mut v = mac(c); v["keepWindows"] = json!(keep); v })).collect::<Vec<_>>(),
             "minDelay": AppShortcuts::MIN_DELAY,
             "minInterval": AppShortcuts::MIN_INTERVAL,
@@ -411,25 +408,6 @@ pub unsafe extern "C" fn margin_keys_set_app_key_guard(
     unsafe {
         let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
         let taken = k.shortcuts.set_app_key_guard(&mut k.registrar, active);
-        answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
-    }
-}
-
-/// A hosted Safari window's print and save keys held or let go: `{ taken: [[keyCode, modifiers], …] }`.
-///
-/// # Safety
-/// `keys` null or from [`margin_keys_new`], not freed, one call at a time (the caller's thread); `out_len` null (no
-/// answer) or writable.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_keys_set_safari_key_guard(
-    keys: *mut MarginKeys,
-    active: bool,
-    out_len: *mut usize,
-) -> *mut u8 {
-    // SAFETY: the pointers as this function's contract above.
-    unsafe {
-        let Some(k) = holder(keys) else { return answer(&json!({ "taken": [] }), out_len) };
-        let taken = k.shortcuts.set_safari_key_guard(&mut k.registrar, active);
         answer(&json!({ "taken": taken.iter().map(combo_json).collect::<Vec<_>>() }), out_len)
     }
 }
@@ -595,18 +573,9 @@ mod tests {
             let held = take(margin_keys_held(d.as_ptr(), d.len(), false, false, 3, 5, &mut len), len);
             let names: Vec<&str> = held.as_array().into_iter().flatten().filter_map(|e| e[2].as_str()).collect();
             assert!(!names.contains(&"toggle-pin") && names.contains(&"space-3") && !names.contains(&"space-4"));
-            assert_eq!(margin_keys_gate(20, 1, true, true, true, true, false, false), 0b111);
-            assert_eq!(
-                margin_keys_gate(20, 1, true, true, true, true, false, true),
-                0b1111,
-                "a hosted Safari window in front"
-            );
-            assert_eq!(
-                margin_keys_gate(1, 1, false, true, true, false, false, true),
-                0b001,
-                "Margin in front, asking off"
-            );
-            assert_eq!(margin_keys_gate(-1, 1, false, true, true, true, false, true), 0);
+            assert_eq!(margin_keys_gate(20, 1, true, true, true, true, false), 0b111);
+            assert_eq!(margin_keys_gate(1, 1, false, true, true, false, false), 0b001, "Margin in front, asking off");
+            assert_eq!(margin_keys_gate(-1, 1, false, true, true, true, false), 0);
             assert!(margin_keys_quick_gate(true, false) && !margin_keys_quick_gate(false, false));
             let (chrome, linked) = ("com.google.Chrome.canary", r#"["com.apple.Safari"]"#);
             assert!(margin_keys_is_browser_app(chrome.as_ptr(), chrome.len(), linked.as_ptr(), linked.len()));
@@ -615,11 +584,6 @@ mod tests {
             let c = take(margin_keys_constants(&mut len), len);
             assert_eq!(c["commands"].as_array().map(Vec::len), Some(39));
             assert_eq!(c["appKeys"][0]["name"], json!("⌘W"));
-            assert_eq!(
-                (c["appKeys"][7]["name"].clone(), c["appKeys"][7]["safariOnly"].clone()),
-                (json!("⌘P"), json!(true))
-            );
-            assert_eq!(c["appKeys"][0]["safariOnly"], json!(false));
             assert_eq!(c["quit"][1]["keepWindows"], json!(true));
 
             let keys = margin_keys_new(std::ptr::null_mut(), reg, unreg);

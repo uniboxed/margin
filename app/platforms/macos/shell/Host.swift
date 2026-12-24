@@ -58,8 +58,6 @@ nonisolated enum SafariRole: Hashable, Sendable, CustomStringConvertible {
         }
     }
     var description: String { self == .main ? "main" : String(suffix.dropFirst()) }
-    // A split's pane window (docs/PEEK-SPLIT.md §4).
-    var isPane: Bool { if case .pane = self { return true }; return false }
     // From an id's suffix (`card`, `pane2`); nil: not a role.
     init?(suffix s: Substring) {
         if s == "card" { self = .card; return }
@@ -135,10 +133,6 @@ nonisolated enum HostStep: String, Sendable, Codable {
     case place
     case quit
     case superseded // its first open given up while its window was awaited: another item was picked in the meantime
-    // Its app has only minimized windows (Tirth, 2026-12-03): not shown; Margin's window says so (margin-core
-    // session/minimized.rs), with Show it here when Accessibility can bring the window back (`minimized`), else not.
-    case minimized
-    case minimizedFixed = "minimized, can't be restored"
     // Its app open outside Margin with a window of the person's own that the open would take (Tirth, 2026-12-07): asked
     // first, nothing taken; Margin's window says so, with Open in Margin (margin-core session/outside.rs).
     case outside

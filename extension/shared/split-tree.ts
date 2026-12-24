@@ -35,18 +35,6 @@ export function leavesOf(k: SplitKid): string[] {
   return isNode(k) ? k.kids.flatMap(leavesOf) : [k];
 }
 
-/** Each leaf's share of the whole (the ratios along its path multiplied), in order, normalized. */
-export function areaShares(node: SplitNode): number[] {
-  const out: number[] = [];
-  const walk = (k: SplitKid, share: number) => {
-    if (!isNode(k)) { out.push(share); return; }
-    const r = normalizeRatios(k.ratios, k.kids.length);
-    k.kids.forEach((kid, i) => walk(kid, share * r[i]));
-  };
-  walk(node, 1);
-  return normalizeRatios(out, out.length);
-}
-
 /**
  * The canonical form of `k`: a node of one kid is that kid (in its place, with its ratio), a node kid running the same
  * way as its parent is merged into it (its kids taking its ratio between them), every node's ratios normalized. Null:
@@ -103,18 +91,6 @@ export function treeOf(g: { axis?: unknown, panes: readonly string[], ratios?: u
   return storedTree(g.tree, g.panes) ?? { axis: g.axis === 'vertical' ? 'vertical' : 'horizontal', kids: [...g.panes], ratios: normalizeRatios(g.ratios, g.panes.length) };
 }
 
-/**
- * What a split stores for tree `k` (canonical first): flat, `{ axis, panes, ratios }` (no tree); nested, also `tree`
- * with `ratios` each pane's share of the area. Null: fewer than 2 panes.
- */
-export function storedOf(k: SplitKid | null): { axis: SplitAxis, panes: string[], ratios: number[], tree?: SplitNode } | null {
-  const c = canonical(k);
-  if (!isNode(c)) return null;
-  const panes = leavesOf(c);
-  if (!c.kids.some(isNode)) return { axis: c.axis, panes, ratios: c.ratios };
-  return { axis: c.axis, panes, ratios: areaShares(c), tree: c };
-}
-
 /** `k` with each leaf as `f` makes it (null: gone). */
 export function mapLeaves(k: SplitKid, f: (leaf: string) => SplitKid | null): SplitKid | null {
   if (!isNode(k)) return f(k);
@@ -161,64 +137,10 @@ export function besideLeaf(k: SplitNode, target: string, side: SplitSide, leaf: 
   return found ? out : null;
 }
 
-/** The node at `path` (each a kid's index from the root); null: not a node there. */
-export function nodeAt(k: SplitNode, path: readonly number[]): SplitNode | null {
-  let n: SplitKid = k;
-  for (const i of path) {
-    if (!isNode(n) || !Number.isInteger(i) || i < 0 || i >= n.kids.length) return null;
-    n = n.kids[i];
-  }
-  return isNode(n) ? n : null;
-}
-
-/** `k` with the node at `path` as `f` makes it; null: no node there. */
-export function withNodeAt(k: SplitNode, path: readonly number[], f: (n: SplitNode) => SplitNode): SplitNode | null {
-  if (!nodeAt(k, path)) return null;
-  const go = (n: SplitNode, depth: number): SplitNode => {
-    if (depth === path.length) return f(n);
-    const i = path[depth];
-    return { ...n, kids: n.kids.map((kid, j) => (j === i ? go(kid as SplitNode, depth + 1) : kid)) };
-  };
-  return go(k, 0);
-}
-
 /** `k` turned (every node's axis the other way): a node's turn, with all that's in it. */
 export function turned(k: SplitKid): SplitKid {
   if (!isNode(k)) return k;
   return { axis: k.axis === 'vertical' ? 'horizontal' : 'vertical', kids: k.kids.map(turned), ratios: k.ratios };
-}
-
-/** The layouts a split can be arranged in (docs/FLEX-SPLIT.md step 4). */
-export const SPLIT_PRESETS = Object.freeze(['columns', 'rows', 'grid', 'main'] as const);
-
-/**
- * A layout of `panes` (in order) as a tree: side by side (`columns`), stacked (`rows`), a `grid` (rows of as many
- * columns as the square root, rounded up, the last row taking what's left), or a `main` pane (`main` when it's one of
- * them, else the first) at 0.6 of the width beside the rest stacked. Canonical; null: fewer than 2 panes or not a
- * layout.
- */
-export function presetTree(panes: readonly string[], preset: unknown, main?: unknown): SplitNode | null {
-  const n = panes.length;
-  if (n < 2) return null;
-  const equal = (k: number) => Array.from({ length: k }, () => 1);
-  let node: SplitNode;
-  if (preset === 'columns') node = { axis: 'horizontal', kids: [...panes], ratios: equal(n) };
-  else if (preset === 'rows') node = { axis: 'vertical', kids: [...panes], ratios: equal(n) };
-  else if (preset === 'grid') {
-    const c = Math.ceil(Math.sqrt(n));
-    const rows: SplitKid[] = [];
-    for (let i = 0; i < n; i += c) {
-      const row = panes.slice(i, i + c);
-      rows.push(row.length === 1 ? row[0] : { axis: 'horizontal', kids: row, ratios: equal(row.length) });
-    }
-    node = { axis: 'vertical', kids: rows, ratios: equal(rows.length) };
-  } else if (preset === 'main') {
-    const m = typeof main === 'string' && panes.includes(main) ? main : panes[0];
-    const rest = panes.filter((p) => p !== m);
-    node = { axis: 'horizontal', kids: [m, rest.length === 1 ? rest[0] : { axis: 'vertical', kids: rest, ratios: equal(rest.length) }], ratios: [0.6, 0.4] };
-  } else return null;
-  const c = canonical(node);
-  return c && typeof c !== 'string' ? c : null;
 }
 
 /** A node path as a payload gives it: an array of whole numbers 0 or more; null: not one. */

@@ -856,7 +856,7 @@ func glueScenario() async {
   check("keys: ⌥⌘↓ then: the next one, Calculator again", back && shell.hostedKeysRun.last == "next-tab → \(c.id)", "\(String(describing: session.shown[c.id])) \(shell.hostedKeysRun)")
   // ---- a hosted app's own keys that would undo its hosting (2026-11-19): Margin's while it's in front ----
   check("app keys: a hosted app in front: its ⌘W, ⇧⌘W, ⌥⌘W, ⌘M, ⌘H, ⌥⌘H, ⌃⌘F are Margin's", shell.shortcuts.guardsAppKeys
-        && AppKey.allCases.filter { !$0.safariOnly }.allSatisfy { k in keys.held.values.contains(k.combo) }, "\(keys.held.values)")
+        && AppKey.allCases.allSatisfy { k in keys.held.values.contains(k.combo) }, "\(keys.held.values)")
   let appKeysBefore = shell.hostedKeysRun.count, callsThen = world.calls.count
   for k in ["Meta+KeyM", "Ctrl+Meta+KeyF", "Meta+KeyH"] { keys.press(k) }
   _ = await until(3) { shell.hostedKeysRun.count >= appKeysBefore + 3 }

@@ -6,20 +6,18 @@
 
 use std::ffi::c_void;
 
-use margin_core::host::layout::Size;
-use margin_core::host::model::Role;
 use margin_core::json::{self, Object};
 use margin_core::protocol::{MAX_PANES, PageLayout};
 use margin_core::session::card::{self, WebAddress};
-use margin_core::session::layout::{self, PaneRoom};
+use margin_core::session::layout;
 use margin_core::session::start::{self, Candidate};
 use margin_core::session::target::Target;
 use margin_core::session::window_source::{self, SetProfile, ThemePick};
 use margin_core::session::{choice, push, restored, ui};
 use serde_json::{Value, json};
 
+use crate::MarginRect;
 use crate::data::{answer, text};
-use crate::{MarginRect, MarginSize};
 
 fn strings(v: Option<&Value>) -> Vec<&str> {
     json::array(v).into_iter().flatten().filter_map(Value::as_str).collect()
@@ -29,7 +27,6 @@ fn rule(req: &Object) -> Value {
     match json::string(req.get("rule")).unwrap_or("") {
         "constants" => json!({
             "paneLeast": [layout::PANE_LEAST.width, layout::PANE_LEAST.height],
-            "noRoomReason": layout::NO_ROOM_REASON,
             "pushForwarded": push::FORWARDED.iter().map(|(k, _)| *k).collect::<Vec<_>>(),
             "pushStanding": push::STANDING,
             "imageLimit": push::IMAGE_LIMIT,
@@ -134,11 +131,6 @@ fn rule(req: &Object) -> Value {
         }
         "searchUrl" => {
             json!({ "url": ui::search_url(json::string(req.get("query")).unwrap_or(""), json::string(req.get("template"))) })
-        }
-        "dragLine" => {
-            let n = |k: &str| json::int(req.get(k)).unwrap_or(0);
-            let b = |k: &str| json::boolean(req.get(k)).unwrap_or(false);
-            json!({ "line": layout::drag_line(b("divider"), n("window"), b("following"), n("follow"), n("visible")) })
         }
         "pushEmpty" => json!({ "push": json::string(req.get("type")).and_then(push::empty) }),
         "drawn" => {
@@ -298,7 +290,7 @@ fn rule(req: &Object) -> Value {
 
 /// One of the session's rare rules: `{ rule, … }` → its answer (JSON, freed with `margin_buffer_free`): `constants`,
 /// `resolve { profile, linked }`, `loaderApp { target }`, `lastItem { items: [{ id, value, target }] }`, `searchUrl
-/// { query, template }`, `dragLine { divider, window, following, follow, visible }`, `pushEmpty { type }`, `target
+/// { query, template }`, `pushEmpty { type }`, `target
 /// { target }` (ItemTarget's JSON read with its rules, written back as it writes it, or null), `defaultBrowser
 /// { setting }`.
 ///
@@ -311,73 +303,6 @@ pub unsafe extern "C" fn margin_session_rule(request: *const u8, len: usize, out
     };
     let Some(o) = req.as_object() else { return answer(&json!({ "error": "bad request: not an object" }), out_len) };
     answer(&rule(o), out_len)
-}
-
-/// Whether a failure's words mean no room for a pane (session/layout.rs `is_no_room`). False: no text.
-///
-/// # Safety
-/// `why` points to `len` readable bytes.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_session_is_no_room(why: *const u8, len: usize) -> bool {
-    text(why, len).is_some_and(layout::is_no_room)
-}
-
-/// One pane of a split, as `margin_session_no_room` weighs it.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct MarginPaneRoom {
-    /// 0 main, 1 a pane, 2 a card.
-    pub role: u8,
-    pub has_rect: bool,
-    pub rect: MarginRect,
-    pub has_least: bool,
-    pub least: MarginSize,
-    /// In the split before.
-    pub had: bool,
-}
-
-/// Which of `n` panes leave a split laid out at their rects in `page` (session/layout.rs `no_room`): true, and
-/// `leave[i]` for each pane that does (in the panes' order); false: every pane fits (or no panes).
-///
-/// # Safety
-/// `panes` points to `n` readable panes, `leave` to `n` writable bools (both may be null when `n` is 0).
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn margin_session_no_room(
-    panes: *const MarginPaneRoom,
-    n: usize,
-    page: MarginRect,
-    leave: *mut bool,
-) -> bool {
-    if n == 0 || panes.is_null() || leave.is_null() {
-        return false;
-    }
-    // SAFETY: the caller's contract above.
-    let (panes, leave) = unsafe { (std::slice::from_raw_parts(panes, n), std::slice::from_raw_parts_mut(leave, n)) };
-    // (Items as their place in the list: the answer names them by it.)
-    let names: Vec<String> = (0..n).map(|i| i.to_string()).collect();
-    let rooms: Vec<PaneRoom<'_>> = panes
-        .iter()
-        .zip(&names)
-        .map(|(p, item)| PaneRoom {
-            item,
-            role: match p.role {
-                0 => Role::Main,
-                1 => Role::Pane,
-                _ => Role::Card,
-            },
-            rect: p.has_rect.then(|| p.rect.into()),
-            least: p.has_least.then(|| Size::from(p.least)),
-        })
-        .collect();
-    let had: Vec<&str> = panes.iter().zip(&names).filter(|(p, _)| p.had).map(|(_, n)| n.as_str()).collect();
-    leave.fill(false);
-    let Some(out) = layout::no_room(&rooms, page.into(), &had) else { return false };
-    for i in out.iter().filter_map(|s| s.parse::<usize>().ok()) {
-        if let Some(l) = leave.get_mut(i) {
-            *l = true;
-        }
-    }
-    true
 }
 
 /// Margin's default card rect in a page area (session/card.rs `default_card_rect`).
@@ -593,10 +518,6 @@ mod tests {
             call(json!({"rule":"searchUrl","query":"a b","template":"https://e/?q=%s"}))["url"],
             json!("https://e/?q=a%20b")
         );
-        assert_eq!(
-            call(json!({"rule":"dragLine","divider":true,"window":1,"following":true,"follow":2,"visible":2}))["line"],
-            json!("a split's divider dragged in Margin's window 1: 2 hosted windows follow it live")
-        );
         assert_eq!(call(json!({"rule":"pushEmpty","type":"media"}))["push"], json!({"type":"media","sources":[]}));
         assert!(call(json!({"rule":"nope"}))["error"].is_string());
         assert_eq!(call(json!({"rule":"constants"}))["pageOutAfter"], json!(30.0));
@@ -639,28 +560,6 @@ mod tests {
 
     #[test]
     fn typed_ones() {
-        let pane = |role, x: f64, w: f64, had| MarginPaneRoom {
-            role,
-            has_rect: true,
-            rect: MarginRect { x, y: 41.0, width: w, height: 933.0 },
-            has_least: true,
-            least: MarginSize { width: 220.0, height: 220.0 },
-            had,
-        };
-        let page = MarginRect { x: 240.0, y: 41.0, width: 1264.0, height: 933.0 };
-        let panes = [pane(0, 240.0, 836.0, true), pane(1, 1084.0, 200.0, true), pane(1, 1292.0, 212.0, false)];
-        let mut leave = [true; 3];
-        // SAFETY: three panes, three bools.
-        assert!(unsafe { margin_session_no_room(panes.as_ptr(), 3, page, leave.as_mut_ptr()) });
-        assert_eq!(leave, [false, false, true]);
-        let fits = [pane(0, 240.0, 628.0, true), pane(1, 876.0, 628.0, false)];
-        // SAFETY: two panes, two bools.
-        assert!(!unsafe { margin_session_no_room(fits.as_ptr(), 2, page, leave.as_mut_ptr()) });
-        // SAFETY: nothing given.
-        assert!(!unsafe { margin_session_no_room(std::ptr::null(), 0, page, std::ptr::null_mut()) });
-        let why = "below its window's minimum";
-        // SAFETY: the text's bytes.
-        assert!(unsafe { margin_session_is_no_room(why.as_ptr(), why.len()) });
         let card = margin_card_default_rect(MarginRect { x: 0.0, y: 0.0, width: 500.0, height: 400.0 });
         assert_eq!(card, MarginRect { x: 40.0, y: 66.0, width: 420.0, height: 320.0 });
         let (mut at, mut n) = (0, 0);

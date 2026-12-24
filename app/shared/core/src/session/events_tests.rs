@@ -179,30 +179,6 @@ fn the_engines_notices_go_to_the_window_hosting_or_being_prepared_or_in_front() 
     assert_eq!(notice(&s, "hosted")["refreshPanes"], json!(false), "only the minimum's");
 }
 
-#[test]
-fn a_hosted_apps_notes_named_as_margins_app_list_has_it_to_its_window() {
-    let (s, world, _lib) = session();
-    world.names.borrow_mut().insert("com.apple.Maps".into(), "Maps".into());
-    set(&s, json!({ "hostingWindow": { "put": [[1]] } }));
-    acts(&world);
-    let note = |kind: &str, host: &str, route: Option<&str>| {
-        let out = s.input(&json!({ "type": "hostNote", "kind": kind, "host": host, "route": route }));
-        pump(&s, &world, out, &mut usual);
-        named(&acts(&world), "push")
-            .into_iter()
-            .map(|p| (p[1].clone(), serde_json::from_str::<Value>(p[2].as_str().unwrap_or("")).unwrap_or_default()))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        note("route-simpler", "app:com.apple.Maps", Some("window")),
-        [(json!(1), json!({ "type": "hostNote", "kind": "route-simpler", "app": "Maps", "route": "window" }))]
-    );
-    assert_eq!(note("route-simpler", "safari:p", Some("covered"))[0].1["app"], json!("Safari"), "a web item's: Safari");
-    assert_eq!(note("route-simpler", "app:com.x", None)[0].1["app"], json!("com.x"), "not in the list: its bundle id");
-    assert!(note("app-asking", "app:com.apple.Maps", None).is_empty(), "gone: a close reveals its window instead");
-    assert!(note("nonsense", "app:com.apple.Maps", None).is_empty(), "no such note: nothing said");
-}
-
 fn keys(s: &Session, host: Option<&str>, keys: Option<&[&str]>) -> Value {
     let out = s.input(&json!({ "type": "keysHeld", "host": host, "bundle": "com.apple.Music", "keys": keys }));
     out.reply.unwrap_or(Value::Null)

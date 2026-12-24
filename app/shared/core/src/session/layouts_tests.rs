@@ -57,7 +57,7 @@ pub(super) fn laid_out<'a>(failing: &'a [(&'a str, &'a str)]) -> impl FnMut(&Com
                 .collect();
             json!({ "results": results })
         }
-        Command::Engine { op, .. } if op == "toolbarsRest" || op == "focusPages" => Value::Null,
+        Command::Engine { op, .. } if op == "focusPages" => Value::Null,
         c => usual(c),
     }
 }
@@ -602,7 +602,7 @@ fn a_drags_frame_only_the_layouts_panes_followed_a_panes_rect_kept_over_the_card
 }
 
 #[test]
-fn a_new_panes_loader_its_own_while_the_engine_lays_it_out_held_till_its_toolbar_rests() {
+fn a_new_panes_loader_its_own_while_the_engine_lays_it_out_held_till_its_page_has_the_keys() {
     let (s, world, lib) = session();
     world.profiles.borrow_mut().push("s-default".into());
     item(&lib, "w1", json!({ "target": { "kind": "web", "browser": "safari", "profile": null }, "url": "https://a/" }));
@@ -637,8 +637,8 @@ fn a_new_panes_loader_its_own_while_the_engine_lays_it_out_held_till_its_toolbar
         laying.map(|m| m.into_iter().collect::<Vec<_>>()),
         Some(vec![("safari:s-default#pane1".to_string(), "w2".to_string())])
     );
-    assert!(held, "its loader kept until its toolbar rests");
-    assert!(kinds(&seen).contains(&"engine toolbarsRest".to_string()));
+    assert!(held, "its loader kept until its page has the keys");
+    assert!(kinds(&seen).contains(&"engine focusPages".to_string()));
     assert!(s.core().read(|st| st.panes_laying.is_empty() && st.reveal_held.is_empty()), "both let go after");
 }
 
@@ -854,7 +854,7 @@ fn item_layout(s: &Session) -> impl FnMut(&Command) -> Value + '_ {
                 .collect();
             json!({ "results": results })
         }
-        Command::Engine { op, .. } if op == "toolbarsRest" || op == "focusPages" => Value::Null,
+        Command::Engine { op, .. } if op == "focusPages" => Value::Null,
         c => usual(c),
     }
 }

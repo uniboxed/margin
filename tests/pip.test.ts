@@ -8,7 +8,7 @@ import {
   PIP, clampWidth, createVelocity, defaultWidth, glide, inside, pinchAnchor, pinched, placeArea, placeFrom, placeOf, restAfterDrag, restAt, restFor,
   restPoint, screenOf, screensFrom, sizeAt, sizeClass, springAt, widthBounds,
 } from '../app/shared/ui/pip-motion.ts';
-import { PIP_CODEC, createPipSource, encodeSize, pickVideo, playsVideo } from '../extension/content/pip.ts';
+import { PIP_CODEC, createPipSource, encodeSize, pickVideo } from '../extension/content/pip.ts';
 import { createHostedTabs, pipFlow } from '../extension/background/hosted.ts';
 import { createMediaRegistry } from '../extension/background/media.ts';
 import { hoverMarks } from '../app/shared/ui/hover-marks.ts';
@@ -204,10 +204,7 @@ test('pip: the page\'s video: the largest playing one with a picture; worth one 
   const noPicture = fakeVideo({ videoWidth: 0, videoHeight: 0, getBoundingClientRect: () => ({ width: 3000, height: 2000 }) });
   const doc: any = { querySelectorAll: () => [small, paused, big, noPicture] };
   assert.equal(pickVideo(doc), big);
-  assert.equal(playsVideo(doc), true);
   assert.equal(pickVideo({ querySelectorAll: () => [paused] } as any), paused, 'none playing: the largest with a picture');
-  assert.equal(playsVideo({ querySelectorAll: () => [paused] } as any), false);
-  assert.equal(playsVideo({ querySelectorAll: () => [fakeVideo({ getBoundingClientRect: () => ({ width: 120, height: 80 }) })] } as any), false, 'a thumbnail');
   // A muted one larger than the one with sound (an ad's, a preview's): the one with sound.
   const film = fakeVideo({ getBoundingClientRect: () => ({ width: 640, height: 360 }) });
   const mutedAd = fakeVideo({ muted: true, getBoundingClientRect: () => ({ width: 1280, height: 720 }) });

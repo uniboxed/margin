@@ -1297,16 +1297,13 @@ const withRuntime = Object.assign(T, {
   // whether it says so, its words, its Try Again (its middle, inside the pane), its colours and whether it takes the
   // pointer.
   rtPanesUnopened(items: string[]) { Object.assign(rt.host, { panesUnopened: items }); rt.host.setState(rt.mock.state); },
-  // Margin's covers over Safari's own chrome (Margin.app's `hostChrome`, behaviors/chrome.ts), by item, and the host's
-  // `chromeAction` recorded as a request; what each `<m-chrome>` draws: its box, its parts, their words and colours,
-  // its buttons' middles.
-  rtHostChrome(map: Record<string, any>) {
-    const h = rt.host as any;
-    Object.assign(h, { hostChrome: map, chromeAction: (item: string, action: string, title?: string) => { h.sent.push({ type: 'chromeAction', payload: title == null ? { item, action } : { item, action, title } }); },
-      chromeDrawn: (item: string) => { h.sent.push({ type: 'chromeDrawn', payload: { item } }); } });
+  // Margin's bar over a hosted window's own top band (host-app.ts `withStrip`, behaviors/chrome.ts), by item; what each
+  // `<m-chrome>` draws: its box, its bar, its words and colours.
+  rtHostChrome(map: Record<string, { bar: number }>) {
+    Object.assign(rt.host as any, { hostChrome: map });
     rt.host.setState(rt.mock.state);
   },
-  // Each cover part's background and text colour as sRGB [r, g, b, a] (0-255, alpha 0-1, through a canvas: themes may
+  // The bar's background and text colour as sRGB [r, g, b, a] (0-255, alpha 0-1, through a canvas: themes may
   // use color-mix or oklch), for contrast checks.
   rtChromeColors() {
     const rgba = (c: string): number[] => {
@@ -1325,33 +1322,10 @@ const withRuntime = Object.assign(T, {
       const st = getComputedStyle(e);
       return { bg: rgba(st.backgroundColor), fg: rgba(st.color), font: st.fontFamily };
     };
-    return { bar: of('m-chrome-bar'), find: of('m-chrome-find'), field: of('m-chrome-field'), card: of('m-chrome-card'),
-      button: of('m-chrome-button:not([m-default])'), def: of('m-chrome-button[m-default]'), message: of('m-chrome-message'),
-      backdrop: of('m-chrome-backdrop') };
-  },
-  // Margin's backdrop over a sheet (`<m-chrome m-backdrop>` on the page area): the page area's box, the backdrop's box,
-  // whether it takes the pointer itself, its clip (the hole), and the shields around the hole that do.
-  rtDividers() {
-    return [...rt.target.querySelectorAll('m-page m-divider')].map((d) => {
-      const st = getComputedStyle(d);
-      const r = d.getBoundingClientRect();
-      return { visibility: st.visibility, pointer: st.pointerEvents, left: r.left, top: r.top, right: r.right, bottom: r.bottom };
-    });
-  },
-  rtChromeBackdrop() {
-    const page = rt.target.querySelector('m-page')!;
-    const pb = page.getBoundingClientRect();
-    const box = (r: DOMRect) => ({ left: r.left, top: r.top, width: r.width, height: r.height });
-    return [...page.querySelectorAll(':scope > m-chrome[m-backdrop]')].map((c) => {
-      const back = c.querySelector(':scope > m-chrome-backdrop');
-      const st = back ? getComputedStyle(back) : null;
-      return { item: c.getAttribute('m-item'), page: box(pb), backdrop: back ? box(back.getBoundingClientRect()) : null, pointer: st?.pointerEvents ?? null,
-        clip: st?.clipPath ?? null, hole: !!back?.hasAttribute('m-hole'), visible: st?.visibility === 'visible',
-        shields: [...c.querySelectorAll(':scope > m-chrome-shield')].map((x) => ({ ...box(x.getBoundingClientRect()), pointer: getComputedStyle(x).pointerEvents, side: x.getAttribute('m-side') })) };
-    });
+    return { bar: of('m-chrome-bar') };
   },
   rtChromeCovers() {
-    return [...rt.target.querySelectorAll('m-page m-chrome:not([m-backdrop])')].map((c) => {
+    return [...rt.target.querySelectorAll('m-page m-chrome')].map((c) => {
       const box = c.parentElement!;
       const bb = box.getBoundingClientRect();
       const part = (sel: string) => {
@@ -1362,15 +1336,8 @@ const withRuntime = Object.assign(T, {
           pointer: st.pointerEvents, background: st.backgroundColor, color: st.color, text: e.textContent,
           inside: b.left >= bb.left - 0.5 && b.right <= bb.right + 0.5 && b.top >= bb.top - 0.5 && b.bottom <= bb.bottom + 0.5 };
       };
-      const buttons = [...c.querySelectorAll('m-chrome-button')].map((b) => {
-        const r = b.getBoundingClientRect();
-        return { title: b.getAttribute('m-title'), find: b.getAttribute('m-find'), text: b.textContent, def: b.hasAttribute('m-default'), role: b.getAttribute('role'), x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      });
       return { item: c.getAttribute('m-item'), inPane: box.localName === 'm-pane', box: { left: bb.left, top: bb.top, width: bb.width, height: bb.height },
-        bar: part('m-chrome-bar'), find: part('m-chrome-find'), field: part('m-chrome-field'), dialog: part('m-chrome-dialog'), card: part('m-chrome-card'),
-        from: c.querySelector('m-chrome-from')?.textContent ?? null, message: c.querySelector('m-chrome-message')?.textContent ?? null,
-        title: c.querySelector('m-chrome-title')?.textContent ?? null, matches: c.querySelector('m-chrome-matches')?.textContent ?? null,
-        kind: c.querySelector('m-chrome-dialog')?.getAttribute('m-kind') ?? null, buttons };
+        bar: part('m-chrome-bar'), title: c.querySelector('m-chrome-title')?.textContent ?? null };
     });
   },
   rtPaneWords() {

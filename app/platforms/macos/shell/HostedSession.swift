@@ -57,8 +57,6 @@ protocol HostedEngine: AnyObject {
     func closeOutOfSight(_ id: HostID) async
     func pageRectChanged(_ placement: HostPlacement) async -> Bool
     func parkShown(why: String) async
-    // Its app's minimized window brought back (the minimized card's Show it here); why not, when it isn't.
-    func restoreMinimized(_ target: HostTarget) async -> (Bool, String)
     var shown: HostID? { get }
     var hasHosts: Bool { get }
     func isHosted(_ id: HostID) -> Bool
@@ -125,17 +123,10 @@ protocol HostedEngine: AnyObject {
     func liveFollowers() -> (follow: Int, visible: Int)
     // Every app's windows' known minimum by bundle id (HostEngine `knownAppMinimums`): told to the page for every pane.
     var knownAppMinimums: [String: CGSize] { get }
-    // A new pane's reveal: its own full-screen toolbar out over its page waited for until it rests (HostEngine
-    // `toolbarsRest`, bounded); nil: none was out.
-    func toolbarsRest(_ ids: [HostID]) async -> String?
     // New Safari windows' pages given their window's keys (out of the address field Safari leaves them in, which keeps
     // its full-screen toolbar down over the page), then the layout's focused host given the keys back (HostEngine
     // `focusPages`); nil: none was a Safari window.
     func focusPages(_ ids: [HostID]) async -> String?
-    // One of Margin's covers acted on: Safari's own control under it (HostEngine `chromeAct`). True: taken.
-    func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool
-    // Margin's page drew its backdrop over a host's sheet (HostEngine `chromeDrawn`).
-    func chromeDrawn(_ id: HostID)
     // The screen held from a pick until its show is over (margin-core session/screen.rs, HostEngine `holdPick`): its
     // token; nil: not held. Let go once Margin's page has drawn what it picked (`releasePick`).
     func holdPick() -> Int?
@@ -150,10 +141,6 @@ protocol HostedEngine: AnyObject {
     // The browser started hidden with no Dock icon behind Margin's window (margin-core session/start.rs
     // `start_browser_behind`): nil, not started (why said).
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String)
-}
-extension HostedEngine {
-    // (A stand-in that doesn't play it: never brought back.)
-    func restoreMinimized(_ target: HostTarget) async -> (Bool, String) { (false, "not played here") }
 }
 
 // The Safari running as the engine reads it: its process, whether it has Margin's hosting arguments, whether Margin
@@ -276,10 +263,7 @@ extension HostedEngine {
     func showsAlone(_ id: HostID) -> Bool { true }
     func liveFollowers() -> (follow: Int, visible: Int) { (shownFillsPage ? 1 : 0, shown == nil ? 0 : 1) }
     var knownAppMinimums: [String: CGSize] { [:] }
-    func toolbarsRest(_ ids: [HostID]) async -> String? { nil }
     func focusPages(_ ids: [HostID]) async -> String? { nil }
-    func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { false }
-    func chromeDrawn(_ id: HostID) {}
     func holdPick() -> Int? { nil }
     func releasePick(_ token: Int) async {}
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { nil }
@@ -813,16 +797,6 @@ final class HostedSession {
                     let focused = await self.engine.focus(host, fronted: fronted)
                     self.drive(self.core.answer(id, ["focused": focused]))
                 }
-            // (The minimized card's Show it here: its app's minimized window brought back, margin-core session/minimized.rs.)
-            case "restore":
-                guard let target = Self.hostTarget(args["target"]) else {
-                    drive(core.answer(id, ["restored": false, "why": "the core's restore wasn't one"]))
-                    return
-                }
-                startNow {
-                    let (restored, why) = await self.engine.restoreMinimized(target)
-                    self.drive(self.core.answer(id, ["restored": restored, "why": why]))
-                }
             case "parkShown":
                 let why = args["why"] as? String ?? ""
                 startNow {
@@ -870,10 +844,10 @@ final class HostedSession {
                     await self.engine.releasePick(token)
                     self.drive(self.core.answer(id, [:]))
                 }
-            case "focusPages", "toolbarsRest":
-                let hosts = (args["hosts"] as? [String] ?? []).map(HostID.init(raw:)), focus = c["name"] as? String == "focusPages"
+            case "focusPages":
+                let hosts = (args["hosts"] as? [String] ?? []).map(HostID.init(raw:))
                 startNow {
-                    _ = focus ? await self.engine.focusPages(hosts) : await self.engine.toolbarsRest(hosts)
+                    _ = await self.engine.focusPages(hosts)
                     self.drive(self.core.answer(id, [:]))
                 }
             case "pageRectChanged":
@@ -955,8 +929,6 @@ final class HostedSession {
 
     // The one timer, at the core's earliest deadline: slept with `sleep` (a test's own), then that deadline ticked.
     private var timerAt: Double?
-    /// The deadline the one timer is armed for, nil: none (read by the checks: nothing under way, nothing wakes).
-    var armedAt: Double? { timerAt }
     private var timerGen = 0
     private var timer: Task<Void, Never>?
     private func arm(_ at: Double?) {
@@ -1187,9 +1159,6 @@ final class HostedSession {
     private static func json(_ r: HostResult) -> JSONObject {
         switch r {
         case .shown(let id, let placed): return ["shown": id.raw, "placed": placed]
-        // (Its app with only minimized windows: the core's `minimized`, and whether its window can be brought back.)
-        case .failed(.minimized, let why): return ["failed": "minimized", "why": why, "restorable": true]
-        case .failed(.minimizedFixed, let why): return ["failed": "minimized", "why": why, "restorable": false]
         case .failed(let step, let why): return ["failed": step.rawValue, "why": why]
         }
     }
@@ -1310,22 +1279,6 @@ final class HostedSession {
         let n = (SessionRules.constants["paneLeast"] as? [NSNumber])?.map(\.doubleValue) ?? []
         return n.count == 2 ? CGSize(width: n[0], height: n[1]) : .zero
     }()
-
-    // Why a pane didn't come, as the toast says it, and whether a failure's words mean no room for it (the core's
-    // `NO_ROOM_REASON`, `is_no_room`; the tests read them).
-    static let noRoomReason = SessionRules.constants["noRoomReason"] as? String ?? ""
-    static func isNoRoom(_ why: String) -> Bool { KeysCore.bytes(why) { margin_session_is_no_room($0, $1) } }
-
-    // The panes that must leave a split laid out at these rects (nil: every pane fits): the core's `no_room`.
-    nonisolated static func noRoom(_ panes: [(item: String, role: HostRole, rect: CGRect?, least: CGSize?)], page: CGRect, had: Set<String>) -> [String]? {
-        let rooms = panes.map { p in
-            MarginPaneRoom(role: p.role == .main ? 0 : p.role == .pane ? 1 : 2, has_rect: p.rect != nil, rect: (p.rect ?? CGRect.zero).marginRect,
-                           has_least: p.least != nil, least: MarginSize(width: Double(p.least?.width ?? 0), height: Double(p.least?.height ?? 0)), had: had.contains(p.item))
-        }
-        var leave = [Bool](repeating: false, count: panes.count)
-        guard margin_session_no_room(rooms, rooms.count, page.marginRect, &leave) else { return nil }
-        return zip(panes, leave).filter(\.1).map(\.0.item)
-    }
 
     // A host gone, or parked with nothing in its place: out of every layout (the core's).
     private func forgetInLayouts(_ id: HostID) { drive(core.input(["type": "forgetInLayouts", "host": id.raw])) }
@@ -1582,9 +1535,6 @@ final class HostedSession {
         SessionRules.call(["rule": "loaderApp", "target": target.json])["app"] as? String
     }
 
-    // Margin's window hosts only while the engine shows something in it (the core's `settle_hosting`).
-    func settleHosting() { drive(core.settle()) }
-
     // ---- the launcher asked for ----
 
     // The palette's Settings or Archive in Margin's window (the UI's openLauncher): the core's (`open_launcher`).
@@ -1737,17 +1687,6 @@ final class HostedSession {
         if let keys, let w = int(r?["window"]).flatMap({ held($0) }) { w.setKeysHeld(keys, app: r?["app"] as? String) }
     }
 
-    // A cover acted on in Margin's page (its item, its action): Safari's own control under it, through the engine.
-    func chromeAction(item: String, _ action: HostChromeAction) {
-        guard let id = open[item]?.host else { return }
-        Task { _ = await engine.chromeAct(id, action) }
-    }
-    // Margin's page drew its backdrop over an item's sheet (behaviors/chrome.ts): the print or save key's freeze may end.
-    func chromeDrawn(item: String) {
-        guard let id = open[item]?.host else { return }
-        engine.chromeDrawn(id)
-    }
-
     // What the engine says happened outside Margin: an app or its window gone, its items have no page any more.
     func hostEvent(_ event: HostEvent) {
         // (What each means for the session is the core's: core/session/events.rs.)
@@ -1823,12 +1762,6 @@ final class HostedSession {
         var input: JSONObject = ["type": "sidebarResizing", "window": window.id, "on": on, "divider": divider]
         if let keep { input["keep"] = ["width": keep.width, "height": keep.height] }
         drive(core.input(input))
-    }
-
-    // A drag's line in the log: what's dragged (a split's divider, the sidebar's edge) and how many hosted windows follow
-    // it live, the others (plain members) placed again when it's let go.
-    static func dragLine(divider: Bool, window: Int, following: Bool, _ counts: (follow: Int, visible: Int)) -> String {
-        SessionRules.call(["rule": "dragLine", "divider": divider, "window": window, "following": following, "follow": counts.follow, "visible": counts.visible])["line"] as? String ?? ""
     }
 
     // ---- the palette ----
@@ -1972,21 +1905,9 @@ final class LibraryWindowSource: MarginWindowSource {
     // mapped back to its item, the settings' own, the pasteboard's, the session's flows, `addFavorite`'s scope from the
     // settings, ⌘W, the requests that need nothing): carried out here as it says.
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject? {
-        // (A cover over Safari's own chrome acted on, behaviors/chrome.ts: Safari's control under it, through the engine.)
-        if type == "chromeAction" {
-            guard let item = payload["item"] as? String, let action = HostChromeAction(page: payload) else { return ["ok": false, "error": "not a chrome action"] }
-            session.chromeAction(item: item, action)
-            return ["ok": true, "result": NSNull()]
-        }
         if type == "browser.fix" {
             guard let browser = payload["browser"] as? String, let action = payload["action"] as? String, let onBrowserFix else { return ["ok": false, "error": "not a browser fix"] }
             onBrowserFix(browser, action)
-            return ["ok": true, "result": NSNull()]
-        }
-        // (Its backdrop over a sheet drawn: the print or save key's run may release the screen.)
-        if type == "chromeDrawn" {
-            guard let item = payload["item"] as? String else { return ["ok": false, "error": "no item"] }
-            session.chromeDrawn(item: item)
             return ["ok": true, "result": NSNull()]
         }
         let reply = session.uiRequest(type, payload)

@@ -72,7 +72,7 @@ mod tests {
         assert_eq!(answer(&engine("setLayout")).0, json!({ "results": [] }));
         assert_eq!(answer(&engine("pageRectChanged")).0, json!({ "placed": false }));
         assert_eq!(answer(&engine("start")).0, json!({ "started": false }));
-        for op in ["close", "parkShown", "focusPages", "toolbarsRest"] {
+        for op in ["close", "parkShown", "focusPages"] {
             assert_eq!(answer(&engine(op)), (json!({}), None), "{op}");
         }
     }

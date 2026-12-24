@@ -129,7 +129,6 @@ const ICONS: Record<string, { fill?: boolean, d: string[] }> = {
   close: { d: ['M5.5 5.5l9 9M14.5 5.5l-9 9'] },
 };
 
-export type PickerPanel = ReturnType<typeof createPickerPanel>;
 
 export function createPickerPanel({ rt, state: start, point, events, scale = () => 1, pictures = null }: {
   rt: Rt, state: PickerState, point: { x: number, y: number }, events: PanelEvents,

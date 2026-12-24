@@ -40,13 +40,6 @@ pub fn normalize_ratios(ratios: &[f64], count: usize) -> Vec<f64> {
     normalize_split_ratios(Some(ratios), count)
 }
 
-/// `leavesOf(k)`: its leaves, in order.
-pub fn leaves_of(k: &SplitKid) -> Vec<Str> {
-    let mut out = Vec::new();
-    push_leaves(k, &mut out);
-    out
-}
-
 fn push_leaves(k: &SplitKid, out: &mut Vec<Str>) {
     match k {
         SplitKid::Leaf(s) => out.push(s.clone()),

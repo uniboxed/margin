@@ -59,7 +59,6 @@ fn the_pointers_calls_cost() {
     // SAFETY: a live page, valid buffers.
     unsafe {
         margin_page_set_pointer_every(page, 1.0 / 30.0);
-        margin_page_set_want(page, 1, 1, 24.0);
     }
     place(0.0);
     let at = |i: u32| MarginPoint { x: 10.0 + f64::from(i % 380) * 3.9, y: 40.0 + f64::from(i % 89) * 10.0 };

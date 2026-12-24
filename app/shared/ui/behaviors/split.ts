@@ -275,13 +275,6 @@ export const equalRatios = (n: number) => Array.from({ length: n }, () => 1 / n)
 
 /** A pane hosted in a Safari window: a web item's (not a Mac app's, nor one of Margin's own pages). */
 export const inSafari = (pane: { url?: string | null }) => { const u = String(pane?.url ?? ''); return u !== '' && !/^(app|margin):/i.test(u); };
-/** Each divider's size along the axis (px) of a flat split: stacked, the band above a pane in Safari (its toolbar's
- *  height, or the gap if that's more), else the gap. */
-export function dividerSizes(split: { axis: string, panes: { url?: string | null }[] }, gap = SPLIT_GAP, band = SAFARI_TOOLBAR): number[] {
-  const column = split.axis === 'vertical';
-  return split.panes.slice(1).map((p) => (column && inSafari(p) ? Math.max(gap, band) : gap));
-}
-
 /** The panes along a kid's top edge (a leaf itself; a row's every kid's; a column's first kid's). */
 export function topPanes(k: SplitKid): string[] {
   if (typeof k === 'string') return [k];

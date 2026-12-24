@@ -75,7 +75,7 @@ Each row was fixed where it hurt, and the next app found the next gap.
    | `main` in its own full-screen Space | place it from there (reserve, move, destroy) |
    | `main` full screen with no Space of its own | take it out, then ask again |
    | `main` not full screen and the app can go full screen | ask, from a Space where macOS takes it |
-   | `main` can't go full screen | check whether it needs its Dock icon in place or from launch (`host/docked.rs`). Use window mode inside the page for apps that still decline. |
+   | `main` can't go full screen | check whether it needs its Dock icon in place or from launch. Use window mode inside the page for apps that still decline. |
    | `main` in no Space / another Space while shown | put it back in Margin's Space (after macOS's transition is over) |
    | `main` in Margin's current Space but off screen | bring the app forward (activate, raise), then look again |
    | `main` replaced (a new `main`-kind window appeared, the old one went or is ordered out) | adopt the new one; never fight the app |
@@ -330,9 +330,8 @@ Not in scope here: the sidebar click's brief key flicker. (Live resize and the p
 
 ## Live resize: tiles in Margin's Space (design, 2026-11-17)
 
-(Removed on 2026-12-18 with the route before macOS 27, its "Anchors" with it: `decisions/2026-12-18-remove-route-before-27.md`. On macOS 27 a
-drag of the sidebar's edge moves the single Space's divider (`GroupCalls.swift`), and a window-mode window is framed by
-Accessibility. Kept here as that route's history, through "Not proven" below.)
+(Removed on 2026-12-18 with the route before macOS 27, its "Anchors" with it: `decisions/2026-12-18-remove-route-before-27.md`. Every
+hosted window is an ordinary one since 2026-12-23, framed by Accessibility: `decisions/2026-12-23-own-desktop.md`. Kept here as that route's history, through "Not proven" below.)
 
 Asked by Tirth on 2026-11-17, after the kit's second round (`/tmp/margin-toolbar-test/live-resize/opt4/FINDINGS.md`):
 the shown app follows a drag of the sidebar's edge live, every frame, "properly without causing any issues or errors

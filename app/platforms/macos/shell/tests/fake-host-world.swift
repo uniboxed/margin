@@ -662,8 +662,6 @@ final class FakeHostWorld: HostSystem, HostObservation {
     func commandKey(within seconds: Double) -> Bool { held.contains("command") || commandLetGo.map { clock - $0 < seconds } == true }
     func heldModifierKeys() -> [String] { held }
     func screenAway() -> Bool { away }
-    var keysPassed: [(pid: pid_t, key: UInt16, flags: CGEventFlags)] = []
-    func passKey(pid: pid_t, keyCode: UInt16, flags: CGEventFlags) -> Bool { keysPassed.append((pid, keyCode, flags)); return apps[pid] != nil }
 
     // What a red button does, by its app.
     fileprivate func presses(_ n: Int) {

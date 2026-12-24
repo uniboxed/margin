@@ -16,7 +16,7 @@ export type MotionNote = {
 };
 
 type Scope = { frames: boolean, hover: boolean, control: boolean, seen: Set<string> };
-const CONTROL = new Set(['button', 'a', 'input', 'select', 'textarea', 'summary', 'm-chrome-button', 'tab', 'row', 'menuitem', 'menu-item', 'option', 'data-highlight']);
+const CONTROL = new Set(['button', 'a', 'input', 'select', 'textarea', 'summary', 'tab', 'row', 'menuitem', 'menu-item', 'option', 'data-highlight']);
 const word = (token: Token) => token.t === 'ident' ? String(token.v).toLowerCase() : '';
 const time = (token: Token) => token.t === 'dim' && /^(ms|s)$/i.test(token.unit ?? '');
 

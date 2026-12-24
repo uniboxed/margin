@@ -62,11 +62,8 @@ Things to revisit. Remove an item once it's done.
   made it an item (decisions/2026-12-23-mac-chromium-popups.md). The page's window could be kept in front of it until then.
 - **A split with one slow app waits for it**: the ready half stays behind its loader too, up to 12 s.
 - **An app that quits within 1.5 s of the person going on to another app** brings them back to Margin's Desktop.
-- **Parts of the full-screen design that may be dead now**, each to be checked and removed by itself: `SpaceSweep.swift`
-  (nothing starts it any more: docs/PRIVATE-APIS.md, row 66), `GroupCalls.swift`, `HostedSession.dragLine`, `PassThrough.decide`, the core's
-  `sheetKey` and `route-simpler`, and 145 of the 339 functions the core gives the Mac app (app/platforms/macos/ffi/src/:
-  model.rs, visible.rs, live.rs, panes.rs, presentation.rs, watch.rs, close.rs and parts of lib.rs). The core's own reconciler,
-  window kinds and model stay: Margin for Windows runs on them.
+- **The lab for full-screen tiles could go** (`tools/hosting-lab/`), and with it `presentation.rs` and `margin_layout_group`,
+  which only it calls (decisions/2026-12-24-unused-code-removed.md).
 - **With public calls only** (`MarginPublicOnly`) a preview card over a page beside an app is behind that page for about 0.13 s.
 - **Split dividers could be resized live now.** They show a preview and place the windows on release by decision
   (decisions/2026-12-21-split-resize-preview.md), made because windows that followed the drag each showed another step of

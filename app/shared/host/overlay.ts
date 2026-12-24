@@ -1648,7 +1648,6 @@ function onMessage(msg: any) {
       return;
     // The app's own word about what it hosts: its notice, its names filled in.
     case 'hostNote':
-      if (msg.kind === 'route-simpler') notices.say(msg.kind, { app: msg.app });
       if (msg.kind === 'safari-profile') notices.say(msg.kind, { space: msg.space });
       // (A space's Chrome or Edge profile Margin couldn't start: margin-core session/hosting.rs browser_linked.)
       if (msg.kind === 'browser-profile' || msg.kind === 'browser-start') notices.say(msg.kind, { browser: msg.browser, space: msg.space });

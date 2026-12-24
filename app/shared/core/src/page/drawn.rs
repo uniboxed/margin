@@ -5,8 +5,8 @@
 //! frames, the page hosted or sliding, the panes' minimums, a pane's loader or failure) each carry a number, one more
 //! than the last (`tag`); the page, once the frame with the highest number it applied is on its way (two animation
 //! frames, host-app.ts `drawnAfter`), says that number (`said`), at most once a frame and only after such a push. A
-//! switch waits until the page's word reaches the last number given when it ends (`mark`, `through`), at most the
-//! host's `LAYOUT_DRAWN_WAIT` (host/layout_run.rs).
+//! switch waits until the page's word reaches the last number given when it ends (`mark`, `through`), at most as
+//! long as the shell waits for it.
 
 /// The numbers given to a window's layout pushes, and the last one its page said it drew.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

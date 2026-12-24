@@ -59,16 +59,6 @@ export const NOTICES: Readonly<Record<string, NoticeWords>> = Object.freeze({
     tab: false,
     local: true,
   },
-  // Margin.app's own (HostEngine stepDown, docs/ARCHITECTURE-PLAN.md "On failure"): a hosted app kept fighting the
-  // way Margin showed it (the loop guard stopped it, its full screen failed), so it's shown a safer way now, for that
-  // version of it. `{app}`: its name as Margin's app list has it (fillNotice), never a page's words.
-  'route-simpler': {
-    text: '{app} didn’t settle in Margin, so it’s shown a simpler way now. It may take a moment to resize. Margin tries again when {app} updates.',
-    actions: [{ id: 'ok', label: 'OK' }],
-    ms: 12000,
-    tab: false,
-    local: true,
-  },
   // Margin.app (HostedSession.swift `profileFallback`): a space's Safari profile couldn't be opened (Margin doesn't know
   // its name: Safari's profiles not readable), so its page opened in the default profile. `{space}`: the space's name
   // as the person typed it. Allow opens the picker on Safari's folder (SafariFolderGrant.swift).

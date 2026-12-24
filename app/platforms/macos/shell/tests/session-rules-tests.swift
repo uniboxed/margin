@@ -233,7 +233,7 @@ private func pageLayoutReportTests() {
     check("layout report: not a report: a negative size, insets that aren't numbers", layout(["container": ["width": -1, "height": 10]]) == nil && layout(["insets": ["left": "0", "top": 0, "right": 0, "bottom": 0]]) == nil)
 }
 
-// ---- what the page may ask of Safari's own controls (SafariChrome.swift, HostChromeAction) ----
+// ---- what the page may ask of Safari's own controls (SafariChrome.swift) ----
 
 private func safariControlTests() {
     func settings(_ title: String, on host: String) -> Bool { SafariTool.permissions.matches(menu: "Safari", title: title, host: host) }
@@ -245,9 +245,6 @@ private func safariControlTests() {
           && SafariTool("extension", id: "Reload") == nil && SafariTool("extension", id: "com.example.extension.action") == .button("com.example.extension.action"))
     check("Safari's controls: a picture that isn't one never gets to the clipboard",
           MarginWindowController.toolbarImage("data:image/jpeg;base64,QUJD") == nil && MarginWindowController.toolbarImage("https://example.org/") == nil)
-    check("Safari's controls: a dialog's button only by its title, nothing but the actions there are",
-          HostChromeAction(page: ["action": "press", "title": "OK"]) == .press("OK") && HostChromeAction(page: ["action": "findNext"]) == .findNext
-          && ([["action": "press"], ["action": "press", "title": ""], ["action": "click"], [:]] as [JSONObject]).allSatisfy { HostChromeAction(page: $0) == nil })
 }
 
 // ---- the keys Safari would read as it starts (HostedSession.keysHeld) ----

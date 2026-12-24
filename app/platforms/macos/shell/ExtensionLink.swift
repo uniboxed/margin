@@ -325,7 +325,6 @@ final class SocketLink {
     private let box = Box()
     fileprivate final class Box { weak var link: SocketLink? }
 
-    var connections: [LinkConnection] { links.values.sorted { $0.key < $1.key } }
     func connection(_ key: String) -> LinkConnection? { links[key] }
 
     init(dispatch: ExtensionDispatch = SafariDispatch(), safariSince: @escaping () -> Date? = safariRunningSince,

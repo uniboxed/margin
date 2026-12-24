@@ -23,7 +23,7 @@ use serde_json::{Value, json};
 
 use super::start::StartScreen;
 use crate::geometry::{Rect, cg};
-use crate::host::model::Role as HostRole;
+use crate::host::layout::Role as HostRole;
 use crate::hosted_browser::Role;
 use crate::json;
 
@@ -346,7 +346,7 @@ pub struct State {
     pub layouts: BTreeMap<i64, Layout>,
     /// The split's panes being laid out in each Margin window now, by their hosts (applyLayout, around the engine's
     /// setLayout), the pane whose slow step is under way (its window, its host), and the windows whose new pane keeps
-    /// its loader after the engine's slow step is over (until its tab is shown and its toolbar rests).
+    /// its loader after the engine's slow step is over (until its tab is shown and its page has the keys).
     pub panes_laying: BTreeMap<i64, BTreeMap<String, String>>,
     pub reveal_held: BTreeSet<i64>,
     pub pane_loading_at: Option<(i64, String)>,

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dividerSizes, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
 import type { SplitGroup, State } from '../types/margin';
@@ -247,16 +247,6 @@ test('split view, UI: a tree\'s least size, its bands, each pane\'s edges and ma
   assert.equal(maskClip({ top: true, right: true, bottom: true, left: false }), 'inset(0 round(up,50%,1px) 0 0)', 'the right pane: its left half');
   assert.match(maskClip(edges.get('b')!), /^polygon\(/, 'top right: all but its own corner');
   assert.equal(maskClip({ top: false, right: false, bottom: false, left: false }), 'inset(0)');
-});
-
-test('split view, UI: stacked, the gap above a Safari pane is a band its full-screen toolbar rests in (never over the pane above)', () => {
-  const web = (id: string) => ({ id, url: `https://${id}.example/` });
-  const app = (id: string) => ({ id, url: 'app://com.apple.Notes' });
-  assert.equal(SAFARI_TOOLBAR, 52, 'Safari\'s full-screen toolbar window: 52 pt, resting just above its window');
-  assert.deepEqual(dividerSizes({ axis: 'vertical', panes: [web('a'), web('b'), app('c')] }, 8), [52, 8], 'above a web pane the band, above an app the gap');
-  assert.deepEqual(dividerSizes({ axis: 'vertical', panes: [app('a'), web('b')] }, 60), [60], 'a theme\'s gap wider than the band: the gap');
-  assert.deepEqual(dividerSizes({ axis: 'horizontal', panes: [web('a'), web('b'), web('c')] }, 10), [10, 10], 'side by side: the toolbars rest under Margin\'s top frame, no band');
-  assert.deepEqual(dividerSizes({ axis: 'vertical', panes: [web('a'), { id: 'm', url: 'margin://settings' }] }, 8), [8], 'Margin\'s own page has no toolbar');
 });
 
 test('split view, UI: a stacked pane\'s own bar is as tall as the page toolbar (render.ts `--m-bar-height`)', () => {

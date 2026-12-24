@@ -64,12 +64,6 @@ export function showsVideo(v: HTMLVideoElement): boolean {
   return r.width >= 160 && r.height >= 90;
 }
 
-/** Whether a page plays a video worth a picture in picture (the one `pickVideo` takes). */
-export function playsVideo(doc: Document): boolean {
-  const v = pickVideo(doc);
-  return !!v && showsVideo(v);
-}
-
 /** An even size within the video's own and `PIP_MAX_SIDE`, of the video's shape, about `want` (Margin's pixels). */
 export function encodeSize(video: { videoWidth: number, videoHeight: number }, want: { width?: number, height?: number }): { width: number, height: number } {
   const vw = Math.max(2, video.videoWidth || 2), vh = Math.max(2, video.videoHeight || 2);

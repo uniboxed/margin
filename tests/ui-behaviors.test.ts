@@ -6,7 +6,7 @@
 // tests/theme/behaviors.test.ts.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dropAction, dropTarget, levelIds, moveIndex, stays, type Drag, type Over, type Target } from '../app/shared/ui/behaviors/drop-rules.ts';
+import { dropAction, dropTarget, levelIds, stays, type Drag, type Over, type Target } from '../app/shared/ui/behaviors/drop-rules.ts';
 import { CONFIRM_LABEL, SPACE_COLORS, menuItems, type MenuItem } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel, type UiState } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState } from '../app/shared/ui/actions.ts';
@@ -116,16 +116,6 @@ test('a drop\'s action: the background\'s message today\'s sidebar sends', () =>
     const { name, arg } = dropAction(drag, where);
     assert.equal(checkAction(name, arg, ctx).ok, true, name);
   }
-});
-
-test('reorder maths: where a tab moved next to another lands in the window (background moveTab)', () => {
-  // Above the other in the list: just after it in the window; below it: just before.
-  assert.equal(moveIndex(2, 5, 'before'), 5);
-  assert.equal(moveIndex(5, 2, 'before'), 3);
-  assert.equal(moveIndex(2, 5, 'after'), 4);
-  assert.equal(moveIndex(5, 2, 'after'), 2);
-  assert.equal(moveIndex(3, 4, 'after'), 3, 'next to its neighbour on that side: no move');
-  assert.equal(moveIndex(4, 3, 'before'), 4);
 });
 
 const labels = (items: MenuItem[]) => items.map((i) => (i.separator ? '—' : i.label));

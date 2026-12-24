@@ -15,10 +15,6 @@ struct DataProfile: Hashable, Comparable, CustomStringConvertible {
     static func < (a: DataProfile, b: DataProfile) -> Bool { a.key < b.key }
 }
 
-extension LinkMessage.Hello {
-    var dataProfile: DataProfile { DataProfile(browser: browser, profile: profile) }
-}
-
 // A name as the store writes it on disk (the core's rule: a–z, 0–9, _ and - as they are, the rest %XX).
 enum DataNames {
     static func fileName(_ name: String) -> String {

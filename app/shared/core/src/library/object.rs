@@ -587,11 +587,6 @@ impl Library {
         self.history.borrow_mut().counts(self.host.now())
     }
 
-    /// Waits until the history's file has everything handed to its writer (tests).
-    pub fn history_flush(&self) {
-        self.history.borrow_mut().flush();
-    }
-
     /// The command bar's learned picks as the store keeps them (tests, diagnostics: counts).
     pub fn learned_count(&self) -> usize {
         self.learned.borrow_mut().picks().len()

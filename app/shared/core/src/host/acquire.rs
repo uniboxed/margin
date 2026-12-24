@@ -363,15 +363,6 @@ impl AcquireRun {
     }
 }
 
-/// Whether an open asks the person before taking the window it found (Tirth, 2026-12-07): an app the person opened
-/// (`personal`), the window found theirs (no reopen of Margin's made it: `reopened`, the reopens sent, 0; an unhide
-/// only shows their own windows), this open asking first
-/// (`asks`: the session's own open of an item, until its card's Open in Margin is clicked; never a layout's pane).
-/// Then nothing of it is moved or changed, and Margin's window says the app is open outside Margin (session/outside.rs).
-pub fn asks_first(asks: bool, personal: bool, reopened: u32) -> bool {
-    asks && personal && reopened == 0
-}
-
 /// An open given up for another item: its app asked to quit (not waited for) when Margin started it and nothing of it
 /// is hosted (Tirth, 2026-11-20: an app only passed over holds no memory). The person's own is left as it is.
 pub fn quits_given_up(launched_by_margin: bool, pid_hosted: bool) -> bool {
@@ -381,69 +372,6 @@ pub fn quits_given_up(launched_by_margin: bool, pid_hosted: bool) -> bool {
 /// No window found: its app quit when this open started it, or when Margin started it and nothing of it is hosted.
 pub fn quits_no_window(started_now: bool, launched_by_margin: bool, is_app: bool, pid_hosted: bool) -> bool {
     started_now || (launched_by_margin && is_app && !pid_hosted)
-}
-
-/// The window a browser's copy made (the window server's, every desktop): a layer-0 window of its process, at least
-/// 200×200, that wasn't there before the ask and isn't hosted; of several, the one within 4 pt of the bounds the copy
-/// gave. (The window, how many new ones there were.)
-pub fn new_browser_window(
-    server: &[ServerWindow],
-    pid: u32,
-    before: &BTreeSet<i64>,
-    hosted: &BTreeSet<i64>,
-    near: Option<crate::geometry::Rect>,
-) -> (Option<i64>, usize) {
-    let fresh = fresh_browser_windows(server, pid, before, hosted);
-    if let Some(near) = near {
-        let at: Vec<&&ServerWindow> = fresh.iter().filter(|w| super::layout::near(&w.bounds, &near, 4.0)).collect();
-        if let [one] = at.as_slice() {
-            return (Some(one.number), fresh.len());
-        }
-    }
-    (if let [one] = fresh.as_slice() { Some(one.number) } else { None }, fresh.len())
-}
-
-/// The new windows `new_browser_window` chooses among.
-pub fn fresh_browser_windows<'a>(
-    server: &'a [ServerWindow],
-    pid: u32,
-    before: &BTreeSet<i64>,
-    hosted: &BTreeSet<i64>,
-) -> Vec<&'a ServerWindow> {
-    server
-        .iter()
-        .filter(|w| {
-            w.pid == pid
-                && w.layer == 0
-                && w.bounds.width >= 200.0
-                && w.bounds.height >= 200.0
-                && !before.contains(&w.number)
-                && !hosted.contains(&w.number)
-        })
-        .collect()
-}
-
-/// Where a browser's window is when its copy asks the browser to put it in full screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CopyAskFrom {
-    /// Where it is (on a Desktop, or already full screen in a full-screen Space it fills).
-    Here,
-    /// On its display's Desktop first (the Mac: out of sight, Margin's Space stays current), then asked.
-    Desktop,
-}
-
-/// Where a browser's window is asked into full screen from, by its copy (the Mac's Safari). macOS gives a normal window
-/// standing in a full-screen Space no full-screen Space of its own: asked there, nothing comes ("no full-screen Space of
-/// its own within 6 s"). Safari opens Margin's window in a full-screen Space when its key window is there: one of its
-/// own (a woken window's, current a moment: 2026-11-20 19:11:29), or Margin's, where its other window is a member or
-/// where it restored one (2026-12-05 17:18:11, a profile on the members route: every open failed). Such a window is
-/// asked from its display's Desktop. `member`: a full-screen member of Margin's Space (never asked again); `in_margin`:
-/// it's in Margin's Space; `in_other`: it's in another full-screen Space, `fills` whether it fills it (`None`: unread).
-pub fn copy_ask_from(member: bool, in_margin: bool, in_other: bool, fills: Option<bool>) -> CopyAskFrom {
-    if member {
-        return CopyAskFrom::Here;
-    }
-    if in_margin || (in_other && fills == Some(false)) { CopyAskFrom::Desktop } else { CopyAskFrom::Here }
 }
 
 #[cfg(test)]
@@ -469,14 +397,6 @@ mod tests {
         AcquireFor { is_app: true, personal: false, checks_wanted: true, reopen_starts_again: false };
     fn facts(now: f64) -> AcquireFacts {
         AcquireFacts { now, wanted: true, runs: true, ..AcquireFacts::default() }
-    }
-
-    #[test]
-    fn the_persons_own_window_asked_for_first_unless_a_reopen_of_margins_made_it() {
-        assert!(asks_first(true, true, 0), "the person's window found by an item's own open: asked first");
-        assert!(!asks_first(false, true, 0), "Open in Margin clicked, or a layout's pane: taken");
-        assert!(!asks_first(true, false, 0), "an app Margin started: its window is Margin's");
-        assert!(!asks_first(true, true, 1), "running with none, the window a reopen of Margin's made: taken");
     }
 
     #[test]
@@ -672,49 +592,6 @@ mod tests {
             r.next(&AcquireFacts { listed: Some(vec![]), ..facts(12.0) }),
             AcquireStep::NoWindow { minimized_only: false }
         );
-    }
-
-    #[test]
-    fn a_browsers_new_window_the_one_not_there_before_told_apart_by_its_bounds() {
-        let w = |n: i64, x: f64, size: f64, layer: i32| ServerWindow {
-            number: n,
-            pid: 9,
-            layer,
-            bounds: Rect::new(x, 0.0, size, size),
-            on_screen: true,
-            alpha: 1.0,
-            order: 0,
-        };
-        let none = BTreeSet::new();
-        let before: BTreeSet<i64> = [1].into_iter().collect();
-        let server = vec![w(1, 0.0, 500.0, 0), w(2, 100.0, 500.0, 0), w(3, 0.0, 150.0, 0), w(4, 0.0, 500.0, 3)];
-        assert_eq!(new_browser_window(&server, 9, &before, &none, None), (Some(2), 1), "new, big enough, layer 0");
-        let two = vec![w(2, 100.0, 500.0, 0), w(5, 300.0, 500.0, 0)];
-        assert_eq!(new_browser_window(&two, 9, &none, &none, None), (None, 2), "two: none told apart");
-        let near = Some(Rect::new(302.0, 0.0, 500.0, 500.0));
-        assert_eq!(new_browser_window(&two, 9, &none, &none, near), (Some(5), 2), "by the copy's bounds");
-        let hosted: BTreeSet<i64> = [5].into_iter().collect();
-        assert_eq!(new_browser_window(&two, 9, &none, &hosted, None), (Some(2), 1), "a hosted one isn't new");
-        assert_eq!(new_browser_window(&two, 8, &none, &none, None), (None, 0), "another process's");
-    }
-
-    #[test]
-    fn a_browser_window_standing_in_a_full_screen_space_is_asked_from_its_desktop() {
-        // (On a Desktop: asked where it is.)
-        assert_eq!(copy_ask_from(false, false, false, None), CopyAskFrom::Here);
-        // (In Margin's Space, a normal window there: Safari opened it beside its member, 2026-12-05 17:18:11.)
-        assert_eq!(copy_ask_from(false, true, false, None), CopyAskFrom::Desktop);
-        assert_eq!(
-            copy_ask_from(false, true, false, Some(true)),
-            CopyAskFrom::Desktop,
-            "Margin's Space is never its own"
-        );
-        // (A member of Margin's Space: full screen already, never moved for an ask.)
-        assert_eq!(copy_ask_from(true, true, false, None), CopyAskFrom::Here);
-        // (In another full-screen Space: one it doesn't fill isn't its full screen; one it fills, or unread, is taken.)
-        assert_eq!(copy_ask_from(false, false, true, Some(false)), CopyAskFrom::Desktop);
-        assert_eq!(copy_ask_from(false, false, true, Some(true)), CopyAskFrom::Here);
-        assert_eq!(copy_ask_from(false, false, true, None), CopyAskFrom::Here);
     }
 
     #[test]

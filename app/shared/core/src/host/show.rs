@@ -142,13 +142,6 @@ pub fn show_previous_after_open(superseded: bool, previous_ready: bool, minimize
     !superseded && !minimized && previous_ready
 }
 
-/// A full screen that failed (or its window didn't take the page area's size that way): shown in window mode instead
-/// for an app's window; never while made ready out of sight, never a browser's window (its full screen is Margin's
-/// own): those give up.
-pub fn falls_back_to_window(is_app: bool, preparing: bool) -> bool {
-    is_app && !preparing
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,13 +213,10 @@ mod tests {
     }
 
     #[test]
-    fn after_a_failed_open_and_who_falls_back_to_a_window() {
+    fn after_a_failed_open() {
         assert!(show_previous_after_open(false, true, false));
         assert!(!show_previous_after_open(true, true, false), "given up for another item: that one's next");
         assert!(!show_previous_after_open(false, false, false));
         assert!(!show_previous_after_open(false, true, true), "its app has only minimized windows: its card instead");
-        assert!(falls_back_to_window(true, false));
-        assert!(!falls_back_to_window(true, true), "made ready out of sight: never shown as a window");
-        assert!(!falls_back_to_window(false, false), "a browser's window: its full screen is Margin's");
     }
 }

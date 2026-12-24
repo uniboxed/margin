@@ -236,14 +236,3 @@ export function dropAction(drag: Drag, where: Target): { name: string, arg: any 
   if (folder != null) return { name: 'folder.nest', arg: { folder: String(drag.id), parent: folder, before } };
   return { name: 'folder.move', arg: { folder: String(drag.id), before } };
 }
-
-/**
- * Where a tab dragged next to another lands in the window's own order
- * (background/handlers.ts moveTab). The sidebar lists tabs newest first, the
- * reverse of the window's order: above `other` in the list ('before') is
- * just after it in the window, below it ('after') just before. The index is
- * the one tabs.move takes: the tab's own place counts until it moves.
- * @param from the dragged tab's index @param to the other tab's index */
-export function moveIndex(from: number, to: number, side: 'before' | 'after') {
-  return side === 'before' ? (from < to ? to : to + 1) : (from < to ? to - 1 : to);
-}

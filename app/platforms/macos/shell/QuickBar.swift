@@ -185,7 +185,6 @@ private final class QuickBarFollow: @unchecked Sendable {
     var lastComposed: CGAffineTransform?
     var settle = 0
     var lastDrawn: CGRect?
-    var stableReads = 0
     var hiddenWhy: String?
     func with<T>(_ fn: (QuickBarFollow) -> T) -> T { lock.lock(); defer { lock.unlock() }; return fn(self) }
 }
@@ -710,13 +709,5 @@ final class QuickBars {
         }
         // (Which window has the keys may have changed without an app's activation: ⌘O's hold looked at again.)
         onWindows?(windows)
-    }
-
-    func stopAll() {
-        for bar in bars.values { bar.stop() }
-        bars = [:]
-        pending = [:]
-        unwatch()
-        onWindows?([])
     }
 }

@@ -25,8 +25,8 @@
 //!   layout not the split's yet: none at all, the ground opaque over the page area).
 //! - **A pane's loader goes only once its hole is open** (`loading`): the ground's hole first, then the page told
 //!   (`panesCover`, the panes still loading), so the window is never seen before it's there, nor the ground's colour
-//!   where its loader was. A pane `hold`: kept until the cover ends (a Safari pane's window made now: its toolbar rests
-//!   and its tab is shown after its layout, layouts.rs `revealHeld`).
+//!   where its loader was. A pane `hold`: kept until the cover ends (a Safari pane's window made now: its tab is
+//!   shown after its layout, layouts.rs `revealHeld`).
 //! - **Over** when the session says so (the pick's show over: `after_pick`), the holes then the visible hosts' as before.
 //!
 //! The loaders' look is the theme's (`m-pane[m-loading]`, its `<m-pane-loader>`), opaque: nothing behind a pane still

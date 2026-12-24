@@ -221,7 +221,6 @@ extension OverlayPageOwner {
 // The pages' messages, for every overlay's page (one configuration), each to its own overlay.
 final class OverlayBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var owners: [ObjectIdentifier: () -> OverlayPageOwner?] = [:]
-    var registrationCount: Int { owners.count }
 
     func register(_ webView: WKWebView, _ owner: OverlayPageOwner) {
         owners[ObjectIdentifier(webView)] = { [weak owner] in owner }

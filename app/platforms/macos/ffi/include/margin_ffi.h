@@ -14,11 +14,6 @@ typedef struct MarginRect {
     double height;
 } MarginRect;
 
-typedef struct MarginSize {
-    double width;
-    double height;
-} MarginSize;
-
 typedef struct MarginEdges {
     double left;
     double right;
@@ -45,7 +40,7 @@ typedef struct MarginHostCore MarginHostCore;
 MarginHostCore *margin_host_new(void);
 void margin_host_free(MarginHostCore *core);
 
-// Optional cross-window observer. One coordinator per shell process.
+// Optional cross-window observer (only tools/hosting-lab's). One coordinator per shell process.
 // All calls serialized. Zero lifetime or request means refused.
 typedef struct MarginPresentations MarginPresentations;
 typedef struct { uint64_t lifetime; uint32_t pane; } MarginDestination;
@@ -78,192 +73,10 @@ bool margin_presentations_retire(MarginPresentations *core, MarginDestination at
 uint8_t *margin_host_call(MarginHostCore *core, const uint8_t *request, size_t len, size_t *out_len);
 void margin_buffer_free(uint8_t *ptr, size_t len);
 
-// The layout (host/layout.rs), typed: no JSON, no allocation.
-bool margin_layout_plan(const MarginPlacement *placement, MarginEdges *out);
+// A full-screen group's layout (host/layout.rs), typed: only tools/hosting-lab's. False: refused, nothing written.
 bool margin_layout_group(const MarginPlacement *placement, uint32_t guests, double base, MarginGroupLayout *out);
-// One of a split's panes as a tile of the group: `pane` its tile's rect, the placement's page the split's (host/layout.rs
-// `group_pane`). False: refused, nothing written.
-bool margin_layout_group_pane(const MarginPlacement *placement, MarginRect pane, uint32_t guests, double base, MarginGroupLayout *out);
-// Whether a pane's reservation is written before its gap, from the layout written now (null: none yet).
-bool margin_layout_group_reservation_first(const MarginGroupLayout *now, const MarginGroupLayout *next, uint32_t guests);
-bool margin_layout_tile(const MarginPlacement *placement, MarginRect home, MarginRect *out);
-MarginRect margin_layout_fit(MarginRect page, double min_width, double min_height, MarginRect area);
-MarginRect margin_layout_cut(MarginRect pane, double min_width, double min_height, MarginRect area, MarginRect page, int8_t end_x, int8_t end_y);
-MarginRect margin_layout_within(MarginRect frame, MarginRect area);
-bool margin_layout_home(const MarginPlacement *placement, MarginRect *out);
-
-// Each of x, y, width and height within `within` points, the edge included; the toolbar's room above a full-screen
-// window (host/layout.rs).
-bool margin_layout_near(MarginRect a, MarginRect b, double within);
-double margin_layout_toolbar_room(void);
-
-// Whether a window of these bounds is a full-screen window's strip for this placement; a full-screen window's own
-// toolbar strip at its top edge, its height not asked (host/kinds.rs).
-bool margin_kinds_is_strip(MarginRect bounds, const MarginPlacement *placement);
-bool margin_kinds_toolbar_of(MarginRect bounds, MarginRect window);
-
-// Whether a window covers at least `share` of Margin's sidebar (host/front.rs).
-bool margin_front_covers_sidebar(MarginRect bounds, const MarginPlacement *placement, double share);
-
-// Whether an open asks the person before taking the window it found (host/acquire.rs `asks_first`).
-bool margin_acquire_asks_first(bool asks, bool personal, uint32_t reopened);
-
-// Whether the person's own open of an app Margin hosts takes them to Margin, to its item (host/gone.rs `to_margin`).
-bool margin_host_to_margin(bool is_app, bool was_parked, bool parked, bool front, bool visible, bool outside);
-
-// When the engine looks again (host/schedule.rs): a wake for something heard (`last` -infinity: none yet); the poll's
-// Accessibility read of Safari's chrome (the same, `moved` Margin's page's last motion); seconds until the next look
-// (`active_for` NaN: no activity yet; less than zero: none until an event).
-bool margin_schedule_wake_due(double now, double last, bool live_on);
-bool margin_schedule_chrome_look_due(double now, double last, bool wanted, double moved);
-double margin_schedule_next_poll(bool hosting, bool links, bool pending, double active_for);
-
 // Whether a running app is the launch known (host/exits.rs): launch times in seconds, NaN not known.
 bool margin_exits_same_launch(double then, double now);
-
-// The hosts' model on a hosting core (host/model.rs, ffi model.rs): a host by its handle, its fields by number
-// (host/model.rs `Field`: 0-31 whole numbers and flags, 32-63 times and lengths with NaN none, 64-95 rects, 96-127
-// lists of times). Typed, nothing allocated but an add. One thread at a time per core, as margin_host_call.
-#define MARGIN_MODEL_NONE UINT32_MAX
-uint32_t margin_model_add(MarginHostCore *core, const uint8_t *id, size_t id_len, const uint8_t *app, size_t app_len, int64_t window, int64_t pid);
-void margin_model_remove(MarginHostCore *core, uint32_t handle);
-int64_t margin_model_get(MarginHostCore *core, uint32_t handle, uint32_t field);
-void margin_model_set(MarginHostCore *core, uint32_t handle, uint32_t field, int64_t value);
-double margin_model_get_real(MarginHostCore *core, uint32_t handle, uint32_t field);
-void margin_model_set_real(MarginHostCore *core, uint32_t handle, uint32_t field, double value);
-bool margin_model_get_rect(MarginHostCore *core, uint32_t handle, uint32_t field, MarginRect *out);
-void margin_model_set_rect(MarginHostCore *core, uint32_t handle, uint32_t field, const MarginRect *value); // NULL: none
-size_t margin_model_times(MarginHostCore *core, uint32_t handle, uint32_t field, double *out, size_t cap);   // the count; `cap` written at most
-void margin_model_set_times(MarginHostCore *core, uint32_t handle, uint32_t field, const double *values, size_t len);
-
-// Each app's windows' minimum, kept per version (host/minimums.rs: minimums.json, its bytes read and written by the
-// shell through the loadMinimums/saveMinimums calls), and each host's own. A host's minimum: `of` 0 a pane's (its own,
-// else its app's kept one), 1 a target's known one (none in window mode); answers 0 none, 1 known, 2 its app's kept
-// one with its process's version not read yet (read it, set it, ask again; unreadable, `out` holds).
-void margin_model_set_version(MarginHostCore *core, uint32_t handle, const uint8_t *version, size_t len);
-uint8_t margin_model_minimum(MarginHostCore *core, uint32_t handle, uint8_t of, MarginSize *out);
-uint8_t margin_model_learn_min(MarginHostCore *core, uint32_t handle, const MarginSize *read); // NULL: said none. 0 same, 1 its own now, 2 say the unread one kept
-bool margin_model_remember_min(MarginHostCore *core, uint32_t handle, const uint8_t *version, size_t len); // NULL: unread ("?"). True: new, save it
-void margin_model_held(MarginHostCore *core, uint32_t handle, double width);
-double margin_model_learn_from_leaving(MarginHostCore *core, uint32_t handle); // the width taken; NaN none
-// The budgets of Margin's own corrections (host/model/budget.rs): kind 0 a stray's returns, 1 a re-entry into full
-// screen, 2 off screen in place, 3 off screen elsewhere, 4 a cut pane's repair. 0 go, 1 spent (say it), 2 spent
-// (said already), 3 spent (say it: its streak), 4 held by the loop guard's per-second hold (`guarded`), nothing spent,
-// `until` when it lapses; `count` NULL or the budget's entries. The full-screen ladder per host.
-uint8_t margin_budget_spend(MarginHostCore *core, uint32_t handle, uint8_t kind, double now, bool guarded, uint32_t *count, double *until);
-uint32_t margin_budget_repair_took(MarginHostCore *core, uint32_t handle, bool took); // the ones in a row that didn't take
-void margin_budget_cut_order_right(MarginHostCore *core, uint32_t handle);
-bool margin_model_full_screen_failed(MarginHostCore *core, uint32_t handle); // true: tried again at its next show
-bool margin_model_adopted(MarginHostCore *core, uint32_t handle, bool can_full_screen, bool full_screen); // true: hosted in full screen
-void margin_model_moved_to_window(MarginHostCore *core, uint32_t handle);
-double margin_guard_held_until(MarginHostCore *core, double now); // the loop guard's hold in force ends then; NaN: none
-// The poll and its looks (host/model/watch.rs), per host: a place is 0 unread, 1 in no Space, 2 in Margin's Space
-// alone, 3 elsewhere. poll_read: read 0 closed by its app, 1 unread, 2 read -> 0 gone, 1 skip, 2 read. poll_gone: runs
-// -1 not read -> 0 read it and ask again, 1 nothing, 2 reopen at its next show, 3 the one shown's, 4 gone as any.
-// stray: 0 nothing, 1 park, 2 park alone (count), 3 bring back. off_screen: 0 in place, 1/2 in place spent (say/said),
-// 4/5 given up (say/said, count), 6 held (until), 8 + 1 make Margin's Space current + 2 move its window in.
-uint8_t margin_watch_poll_read(MarginHostCore *core, uint32_t handle, uint8_t read);
-uint8_t margin_watch_poll_gone(MarginHostCore *core, uint32_t handle, double now, int8_t runs, bool parked_own);
-bool margin_watch_gone_while_placed(MarginHostCore *core, uint32_t handle, double now, uint8_t read, bool runs); // a placing's step failed, its window read: true, the person's close of one shown this show (marked gone)
-bool margin_watch_poll_place(MarginHostCore *core, uint32_t handle, uint8_t place, bool margin_here);
-uint8_t margin_watch_stray(MarginHostCore *core, uint32_t handle, double now, uint8_t place, bool margin_here, bool margin_now, uint32_t *count);
-bool margin_watch_still_off(bool margin_on, bool host_on, int8_t own_on); // own_on -1: not read yet
-uint8_t margin_watch_off_screen(MarginHostCore *core, uint32_t handle, double now, bool margin_on, bool host_on, bool current_is_margin, uint8_t place, bool guarded, uint32_t *count, double *until);
-// A host's close (host/close.rs): one decision by point with the host's facts as bits (host/close.rs `Facts`, in
-// order), exit 0 waited 1 watched 2 at quit, quits, and the point's own flag (closed: 5, 6, 8; in Margin's Space: 7, 10).
-// Points: 0 revealed, 1 freeze, 2 give back (0 nothing, 1 frame, 2 out of full screen), 3 quits, 4 close button
-// asked, 5 home after, 6 before the quit matters, 7 before the quit (0, 1 home, 2 out of sight), 8 a copy's window to
-// the Desktop, 9 left to the person, 10 the marker keeps it (0, 1, 2 as a member), 11 a window left to the person
-// gone since: its app asked to quit (flag: another window of its app open). The apps a row's close asked to
-// quit (host/exits.rs): their reads typed, their changes JSON.
-uint8_t margin_close_decide(uint8_t point, uint8_t exit, uint32_t facts, bool quits, bool flag);
-bool margin_exits_asked(MarginHostCore *core, int64_t pid, const uint8_t *bundle, size_t bundle_len, double launched_at, const uint8_t *id, size_t id_len, double at); // launched_at NaN: unknown
-bool margin_exits_exited(MarginHostCore *core, int64_t pid); // false: none asked
-uint8_t margin_exits_take_back(MarginHostCore *core, int64_t pid, bool running, const uint8_t *bundle, size_t len, double launched_at); // 0 none, 1 exited unheard, 2 back
-bool margin_exits_has(MarginHostCore *core, int64_t pid);
-size_t margin_exits_count(MarginHostCore *core);
-double margin_exits_asked_at(MarginHostCore *core, int64_t pid); // NaN: none
-double margin_exits_launched_at(MarginHostCore *core, int64_t pid); // NaN: none, or unknown
-size_t margin_exits_overdue(MarginHostCore *core, double now, double quit_wait, int64_t *out, size_t cap);
-bool margin_minimums_has(MarginHostCore *core, const uint8_t *app, size_t len);
-bool margin_minimums_known(MarginHostCore *core, const uint8_t *app, size_t app_len, const uint8_t *version, size_t version_len, MarginSize *out); // version NULL: not known
-
-// The layout of Margin's page area and its decisions (host/model/visible.rs, ffi visible.rs): typed (read dozens of
-// times an operation and every poll); ids as UTF-8 bytes (NULL: none), hosts by handle (MARGIN_MODEL_NONE: none).
-// A layout's start and its refusals are JSON (margin_host_call: layoutRefuse, layoutBegin; `layout`, `configure`).
-// A decision on the one shown answers -2 leave it, -1 none shown, else the host to show (through the shell's setter).
-typedef struct MarginVisible {
-    MarginRect rect;
-    bool has_rect; // false: the page area
-    uint8_t role;  // 0 main, 1 pane, 2 card
-    int64_t z;     // back to front, 0 the backmost
-} MarginVisible;
-void margin_model_list(MarginHostCore *core, const uint8_t *id, size_t len, uint32_t handle); // the engine holds it as `id` (NONE: none)
-bool margin_model_layout_get(MarginHostCore *core, const uint8_t *id, size_t len, MarginVisible *out);
-void margin_model_layout_set(MarginHostCore *core, const uint8_t *id, size_t len, const MarginVisible *v); // NULL: out of it
-size_t margin_model_layout_count(MarginHostCore *core);
-uint64_t margin_model_generation(MarginHostCore *core); // counts the layout's changes
-void margin_model_layout_move(MarginHostCore *core, const uint8_t *id, size_t len, MarginRect rect);
-void margin_model_set_shown(MarginHostCore *core, const uint8_t *id, size_t len, double now); // the layout follows
-double margin_model_shown_at(MarginHostCore *core);
-void margin_model_set_focus(MarginHostCore *core, const uint8_t *id, size_t len);
-void margin_model_placement(MarginHostCore *core, MarginPlacement *out);
-void margin_model_set_placement(MarginHostCore *core, const MarginPlacement *p);
-bool margin_model_applying(MarginHostCore *core);
-bool margin_model_is_visible(MarginHostCore *core, const uint8_t *id, size_t len);
-bool margin_model_speaks(MarginHostCore *core, const uint8_t *id, size_t len); // for its app's leftovers and strips (one host per app)
-size_t margin_model_visible(MarginHostCore *core, uint32_t *out, size_t cap); // back to front; the count, `cap` written at most
-uint32_t margin_model_main_host(MarginHostCore *core);
-bool margin_model_alone(MarginHostCore *core, const uint8_t *id, size_t len);
-void margin_model_page_of(MarginHostCore *core, uint32_t handle, MarginRect *out);
-void margin_model_placement_for(MarginHostCore *core, uint32_t handle, MarginPlacement *out);
-uint8_t margin_model_rank(MarginHostCore *core, const uint8_t *id, size_t len); // 0 shown, 1 visible, 2 the rest
-uint32_t margin_model_before(MarginHostCore *core, const uint8_t *id, size_t len);
-uint8_t margin_model_below_minimum(MarginHostCore *core, uint32_t handle, const MarginRect *rect); // bit 0 below, bit 1 its version wanted
-double margin_model_shown_min_width(MarginHostCore *core); // NaN: none
-int64_t margin_model_settle_begin(MarginHostCore *core); // -2 nothing settled (a layout applied), -1 none to show, else the host
-uint32_t margin_model_settle_focus(MarginHostCore *core);
-bool margin_model_hold(MarginHostCore *core, const uint8_t *id, size_t len, uint8_t kind); // 0 one host's placing, 1 a page area's change
-int64_t margin_model_release(MarginHostCore *core);
-size_t margin_model_layout_relay_held(MarginHostCore *core, uint32_t *out, size_t cap);
-uint32_t margin_model_layout_end_alone(MarginHostCore *core);
-int64_t margin_model_layout_focus(MarginHostCore *core, const uint8_t *focused, size_t focused_len, const uint8_t *main, size_t main_len);
-// bringIn's decision at `point` (0 start, 1 take, 2 route, 3 placed), the shell's facts as bits (1 new, 2 an app's,
-// 4 taken, 8 retrying, 16 made ready out of sight): 0 go on, 1 reopen, 2 take, 3 full screen again, 4 window mode,
-// 5 placed again, 6 its tile sized first, 7 switched in, 8 placed for another page area, 9 placed full screen.
-uint8_t margin_model_bring_in(MarginHostCore *core, uint32_t handle, uint8_t point, uint32_t facts);
-// A window-mode window's frame (host/layout.rs): centred at whole points; its frame from where it is (false: there
-// already); where it should be.
-MarginRect margin_layout_inside(MarginRect page, double width, double height);
-// `has_own`/`own_for`: the page area the window keeps a frame of its own in (`learn_own_frame`: FaceTime's aspect
-// ratio), centred there within OWN_FRAME_SLACK, never sized again there.
-bool margin_layout_window_frame(MarginRect page, MarginRect now, bool resizable, bool has_own, MarginRect own_for, bool placed_before, double tolerance, MarginRect *out);
-bool margin_layout_at_page_area(MarginRect bounds, MarginRect area, bool has_own, MarginRect own_for, double tolerance);
-bool margin_layout_learn_own_frame(bool has_before, MarginRect before, MarginRect page, MarginSize want, MarginSize got, double tolerance, MarginRect *out);
-// A window-mode window's floor in a split's pane (host/layout.rs `window_floor`: a fixed size's own, a resizable one's
-// learnt minimum; false: none), and a resizable one's minimum learnt from a placing (`learn_window_min`; false: none).
-bool margin_layout_window_floor(bool resizable, MarginSize size, bool has_learnt, MarginSize learnt, MarginSize *out);
-bool margin_layout_learn_window_min(bool has_learnt, MarginSize learnt, MarginSize want, MarginSize got, double tolerance, MarginSize *out);
-
-// Where each visible host's window goes and cut panes (host/model/panes.rs, ffi panes.rs): typed (`frame` per follower
-// per frame of a drag). A placement NULL: the host's own. Each reading call notes the hosts whose minimum it read as
-// their app's kept one with their process's version unread (margin_model_versions_wanted, right after it: read each
-// one's version, set it, ask again).
-void margin_model_set_live_page(MarginHostCore *core, const MarginRect *page); // a drag's page area; NULL: none (the drag's own: margin_live_follow)
-size_t margin_model_versions_wanted(MarginHostCore *core, uint32_t *out, size_t cap);
-void margin_model_frame(MarginHostCore *core, uint32_t handle, const MarginPlacement *p, MarginRect *out);
-void margin_model_fitted(MarginHostCore *core, uint32_t handle, const MarginPlacement *p, bool entry, MarginPlacement *out); // entry: as its own Space reserves it
-bool margin_model_tile_rect(MarginHostCore *core, uint32_t handle, const MarginPlacement *p, MarginRect home, MarginRect *out);
-bool margin_model_is_cut(MarginHostCore *core, uint32_t handle);
-size_t margin_model_lying_under(MarginHostCore *core, uint32_t handle, const MarginRect *at, uint32_t *out, size_t cap); // at NULL: its frame
-bool margin_model_tucked(MarginHostCore *core, uint32_t handle, const MarginRect *at);
-bool margin_model_over_under(MarginHostCore *core, uint32_t handle, const int64_t *front_to_back, size_t n);
-// The visible windows' order (host/model/order.rs, ffi order.rs): the plan JSON (margin_host_call: frontPlan, once a
-// fronting); the order wanted, the window server's order of those windows and the focused one's check while it's
-// waited for, typed. Window numbers back to front as wanted; on-screen lists front to back (NULL: unread).
-size_t margin_model_front_wanted(MarginHostCore *core, uint32_t *out, size_t cap);
-int64_t margin_order_server(const int64_t *windows, size_t n, const int64_t *screen, size_t m, int64_t *out, size_t cap); // -1: unread
-bool margin_order_top_behind(const int64_t *windows, size_t n, const uint32_t *below, size_t k, const int64_t *screen, size_t m);
 
 // Margin's own window's page (core/page/, passthrough.rs PagePointer, ffi page.rs; docs/CORE-REFACTOR.md step 3 parts
 // 11-12): one object per Margin window, the main thread's. Its pointer: the slot and catch region (placed from its own
@@ -321,7 +134,6 @@ void margin_page_set_pointer_every(MarginPage *page, double every);
 bool margin_page_slot(const MarginPage *page, MarginSlotView *out); // false: none
 void margin_page_catch(const MarginPage *page, MarginCatchView *out);
 void margin_page_set_buttons(MarginPage *page, const MarginRect *controls, bool full_screen); // controls in the content, NULL: none
-void margin_page_set_want(MarginPage *page, uint8_t mode, uint8_t edges, double zone); // mode 0 none, 1 edges, 2 all; edges' bits 1 left, 2 right, 4 top, 8 bottom
 void margin_page_pointer(MarginPage *page, MarginPoint at, MarginRect content, bool buttons_down, double now, MarginPointer *out);
 bool margin_page_pointer_again(MarginPage *page, MarginPoint at, MarginRect content);
 bool margin_page_gets(const MarginPage *page, MarginPoint at);
@@ -336,70 +148,9 @@ bool margin_pass_page_gets(MarginPoint at, const MarginSlotView *slot); // slot 
 bool margin_page_field_keys(const MarginPage *page);
 bool margin_page_keys_stay(const MarginPage *page);
 uint8_t margin_press_way(MarginPoint at, MarginRect content, const MarginSlotView *slot, const MarginRect *controls, bool full_screen, bool keys_stay);
-bool margin_pass_decide(MarginPoint at, const MarginSlotView *slot, bool buttons_down, bool ignoring);
 MarginRect margin_pass_slot(MarginRect frame, MarginInsets layout, const MarginRect *hits, size_t hits_len, MarginRect *hits_out);
 void margin_pass_catch(MarginRect frame, const MarginSlotView *slot, MarginRect *hits_out, MarginRect *holes_out, MarginCatchView *out); // room for the slot's counts
 bool margin_pass_catch_contains(const MarginCatchView *region, MarginPoint p, double width, double height);
-bool margin_pass_wants(uint8_t mode, uint8_t edges, double zone, MarginPoint p, double width, double height);
-
-// The live-resize pump's scheduling (host/model/live.rs, ffi live.rs): a drag's start and end, each page frame (its
-// page area the drag's, for `frame`), each tick of the pump (the flights' landings read first: margin_live_reads),
-// each send (asked again after a version is read, as the calls above) and the tick's end; typed, nothing allocated.
-// Lists hold MARGIN_LIVE_ROOM (the most hosts a drag moves: host/model/live.rs LIVE_ROOM, twice the most panes). The
-// engine keeps every write, read and sleep, and the drag's numbers.
-#define MARGIN_LIVE_ROOM 32
-typedef struct MarginLiveTiming {
-    double frame;     // at most one change a host this often (liveFrame)
-    double wait;      // a change not landed after this long given up (liveWait)
-    double tolerance; // landed this near its rect
-} MarginLiveTiming;
-typedef struct MarginLiveRead {
-    uint32_t host;
-    int64_t window;
-} MarginLiveRead;
-typedef struct MarginLiveBounds {
-    uint32_t host;
-    bool read; // false: unread
-    MarginRect bounds;
-} MarginLiveBounds;
-typedef struct MarginLiveEvent {
-    uint32_t host;
-    bool landed;    // false: given up after the wait
-    double elapsed; // landed: since it was sent
-} MarginLiveEvent;
-typedef struct MarginLiveTick {
-    bool go;         // false: nothing sent (held: a frame owed; stop: the pump ends, else it sleeps a frame)
-    bool held;
-    bool stop;
-    bool owed_empty; // go: every follower sent the frame
-    uint32_t shown;  // go: the one shown
-    MarginPlacement frame; // go: the frame sent
-    size_t events;
-    size_t sends;
-} MarginLiveTick;
-typedef struct MarginLiveSend {
-    uint8_t kind; // 0 nothing, 1 its tile's rect (its window lands at page), 2 its window's frame page
-    bool centred; // kind 2: a fixed-size window centred in it at its own size
-    MarginRect rect;
-    MarginRect page;
-} MarginLiveSend;
-bool margin_live_on(MarginHostCore *core);
-int32_t margin_live_start(MarginHostCore *core, double now, bool quitting, uint32_t *others, size_t cap); // -1: not followed
-bool margin_live_end(MarginHostCore *core);
-bool margin_live_follow(MarginHostCore *core, double now, const MarginPlacement *p);
-void margin_live_hold(MarginHostCore *core);
-bool margin_live_forgotten(MarginHostCore *core, double now, double forget);
-size_t margin_live_followers(MarginHostCore *core, size_t *visible);
-void margin_live_pump_begin(MarginHostCore *core);
-size_t margin_live_reads(MarginHostCore *core, MarginLiveRead *out, size_t cap);
-void margin_live_tick(MarginHostCore *core, double now, const MarginLiveTiming *timing, const MarginLiveBounds *reads, size_t n, bool busy, bool quitting, MarginLiveEvent *events, size_t events_cap, uint32_t *sends, size_t sends_cap, MarginLiveTick *out);
-void margin_live_send(MarginHostCore *core, uint32_t handle, const MarginPlacement *p, const MarginRect *given, const MarginRect *home, MarginLiveSend *out);
-// Whether that tile rect resizes its window from its size as the drag began (`began` null: unread): Margin's Space
-// told a live resize only then (host/model/live.rs `live_resizes`).
-bool margin_live_resizes(const MarginRect *began, MarginRect rect);
-void margin_live_writing(MarginHostCore *core, uint32_t handle, bool writing);
-void margin_live_sent(MarginHostCore *core, uint32_t handle, double at, MarginRect want);
-bool margin_live_done(MarginHostCore *core);
 
 // Margin's keys (shortcuts.rs, ffi keys.rs): combinations as the Mac's Carbon key code and modifier bits. The JSON
 // answers are freed with margin_buffer_free; a press, a release and a repeat's tick are typed.
@@ -424,7 +175,7 @@ uint8_t *margin_keys_describe(uint16_t key_code, uint32_t modifiers, size_t *out
 uint8_t *margin_keys_bindings(const uint8_t *keys_json, size_t len, size_t *out_len);
 uint8_t *margin_keys_settings_bindings(const uint8_t *settings_json, size_t len, size_t *out_len);
 uint8_t *margin_keys_held(const uint8_t *bindings_json, size_t len, bool margin_in_front, bool browser, int32_t spaces, int32_t items, size_t *out_len);
-uint8_t margin_keys_gate(int64_t front_pid, int64_t own_pid, bool front_hosted, bool window_open, bool on_current_space, bool asks, bool quitting, bool front_safari);
+uint8_t margin_keys_gate(int64_t front_pid, int64_t own_pid, bool front_hosted, bool window_open, bool on_current_space, bool asks, bool quitting);
 // Whether Open in ⟨space⟩'s key (⌘O) is Margin's: a quick window of Margin's has the keys.
 bool margin_keys_quick_gate(bool front_quick, bool quitting);
 bool margin_keys_is_browser_app(const uint8_t *bundle, size_t len, const uint8_t *linked_json, size_t linked_len);
@@ -436,7 +187,6 @@ uint8_t *margin_keys_rebind(MarginKeys *keys, const uint8_t *bindings_json, size
 uint8_t *margin_keys_set_active(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_quit_guard(MarginKeys *keys, bool active, size_t *out_len);
 uint8_t *margin_keys_set_app_key_guard(MarginKeys *keys, bool active, size_t *out_len);
-uint8_t *margin_keys_set_safari_key_guard(MarginKeys *keys, bool active, size_t *out_len);
 // Open in ⟨space⟩'s key in a quick window held or let go: { taken }.
 uint8_t *margin_keys_set_quick_key_guard(MarginKeys *keys, bool active, size_t *out_len);
 MarginKeyHit margin_keys_press(MarginKeys *keys, uint32_t id, double now, double delay, double interval);
@@ -643,18 +393,10 @@ bool margin_session_ready(const MarginSession *session);
 uint8_t *margin_session_settle(const MarginSession *session, MarginSessionStatus *status, size_t *out_len);
 
 // The session's pure rules (margin-core's session: ffi session_rules.rs), no object: the rare ones by one JSON call
-// (`{ rule, … }`: constants, resolve, loaderApp, lastItem, searchUrl, dragLine, pushEmpty), a split's room, the card's
+// (`{ rule, … }`: constants, resolve, loaderApp, lastItem, searchUrl, pushEmpty), the card's
 // rect and a web address typed (a web address: 0 no, 1 yes, 2 yes if the OS's IDNA makes a valid name of its host,
 // those bytes), a push for the page (the UI's numbers asked through `tab`, negative: none), the page's layout report
 // (typed, its texts in the caller's buffer). Answers freed with margin_buffer_free.
-typedef struct MarginPaneRoom {
-    uint8_t role; // 0 main, 1 a pane, 2 a card
-    bool has_rect;
-    MarginRect rect;
-    bool has_least;
-    MarginSize least;
-    bool had;
-} MarginPaneRoom;
 typedef int64_t (*MarginPushTab)(void *ctx, const uint8_t *entry, size_t len);
 typedef struct MarginText {
     size_t at; // its bytes in the caller's buffer
@@ -676,8 +418,6 @@ typedef struct MarginPageLayout {
 } MarginPageLayout;
 
 uint8_t *margin_session_rule(const uint8_t *request, size_t len, size_t *out_len);
-bool margin_session_is_no_room(const uint8_t *why, size_t len);
-bool margin_session_no_room(const MarginPaneRoom *panes, size_t n, MarginRect page, bool *leave);
 MarginRect margin_card_default_rect(MarginRect page);
 uint8_t margin_web_address(const uint8_t *s, size_t len, size_t *host_at, size_t *host_len);
 uint8_t *margin_push_page(const uint8_t *msg, size_t len, void *ctx, MarginPushTab tab, size_t *out_len);
@@ -728,9 +468,6 @@ typedef struct MarginSettled {
     double deadline;
     bool changed, shown;    // else applied: its page told, shown
 } MarginSettled;
-typedef struct MarginFrontCounts {
-    uint64_t level_sets, front_orders, yield_orders, front_restores, level_probes, level_backs;
-} MarginFrontCounts;
 typedef struct MarginPageRead {
     uint8_t state;
     bool hosting;
@@ -751,7 +488,6 @@ typedef struct MarginPageRead {
     int64_t covering;
     bool has_grace;
     double grace_until;
-    MarginFrontCounts counts;
 } MarginPageRead;
 typedef struct MarginKeepFront {
     uint8_t level; // 0 none, 1 normal, 2 raised; then ordered above, then below (in this order)
@@ -760,21 +496,12 @@ typedef struct MarginKeepFront {
     bool has_below;
     int64_t below;
 } MarginKeepFront;
-typedef struct MarginFrontOp {
-    uint8_t kind; // 1 normal level, 2 raised level, 3 above arg; said: 4 hosted above it (arg its mechanism), 5 held, 6 by its order (arg ms), 7 by its level again
-    int64_t arg;
-} MarginFrontOp;
-typedef struct MarginFrontOps {
-    MarginFrontOp ops[8];
-    uint8_t len;
-} MarginFrontOps;
 typedef struct MarginPagePanes {
     MarginText split; // texts in the caller's buffer
     uint8_t count;
     MarginText items[16]; // margin-core's protocol.rs MAX_PANES
     MarginRect rects[16];
 } MarginPagePanes;
-typedef double (*MarginClock)(void *ctx);
 void margin_page_configure(MarginPage *page, double grace, double switch_grace, const uint8_t *label, size_t len, bool order, int64_t raised, int64_t normal); // graces in seconds, negative: the core's own
 uint8_t margin_page_set_layout(MarginPage *page, const uint8_t *bytes, size_t len); // bits: 1 taken, 2 a split's panes changed
 ptrdiff_t margin_page_layout_get(const MarginPage *page, MarginPageLayout *out, uint8_t *text, size_t cap); // -1: none
@@ -786,7 +513,6 @@ bool margin_page_idle_placement(const MarginPage *page, MarginRect content, Marg
 ptrdiff_t margin_page_panes(const MarginPage *page, MarginRect content, MarginPagePanes *out, uint8_t *text, size_t cap); // -1: none
 void margin_page_set_hosts_windowed(MarginPage *page, bool on);
 uint8_t margin_page_set_hosting(MarginPage *page, bool on); // 0 no change; bits 1 changed, 2 several were visible
-void margin_page_set_hosted_tile(MarginPage *page, bool on); // the hosted window in a tile of Margin's Space
 uint8_t margin_page_slides_change(MarginPage *page); // pageSlides: 0 no change, 1 now no, 2 now yes
 bool margin_page_set_loading(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
 bool margin_page_set_showing(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app, uint8_t pace); // pace: 0 usual, 1 a quick switch, 2 slow
@@ -795,9 +521,6 @@ bool margin_page_set_minimized(MarginPage *page, const uint8_t *label, size_t la
 bool margin_page_set_outside(MarginPage *page, const uint8_t *label, size_t label_len, bool has_label, const uint8_t *app, size_t app_len, bool has_app);
 bool margin_page_set_stuck(MarginPage *page, const uint8_t *why, size_t len, bool has);
 bool margin_page_set_copy_slow(MarginPage *page, bool on); // the browser's copy slow for the item shown, or no longer
-bool margin_page_copy_slow(const MarginPage *page); // the loader says so
-bool margin_page_set_band(MarginPage *page, double band, bool has); // the covered route's band (Safari's toolbar under Margin's window over a pane; has false: none); true: its strip changed
-double margin_page_strip(const MarginPage *page); // the strip its page draws at the page area's top for it; 0: none
 uint8_t margin_page_set_hosted(MarginPage *page, bool has, int64_t number); // 0 the same none, 1 the same window, 2 another
 bool margin_page_hosted_closed(MarginPage *page, int64_t number); // its row's close took it out of sight: no hole of it; true: place the holes again
 bool margin_page_set_panes_cover(MarginPage *page, const uint8_t *json, size_t len); // a split's panes covered by their own loaders ([{ item, label, app, hold }]; []: over); true: changed
@@ -843,19 +566,14 @@ uint8_t *margin_page_margin_page_message(const uint8_t *page, size_t len, size_t
 uint8_t *margin_page_windows_list(int64_t window, bool full_screen, bool focused, size_t *out_len); // freed with margin_buffer_free
 uint8_t *margin_page_push_message(uint8_t kind, bool on, double x, double y, size_t *out_len); // 0 pageHosted, 1 pageSlides, 2 pointer, 3 pointerLeft, 4 hoverAt (x NaN: none), 5 pressOutside
 uint8_t *margin_page_hosted_frames_text(const MarginPage *page, uint8_t which, MarginRect content, size_t *out_len); // 0 hostedFrame's rect, 1 hostedFrames' list
-void margin_page_pointer_want(const uint8_t *body, size_t len, uint8_t *mode, uint8_t *bits, double *zone); // mode 0 none, 1 edges, 2 all
 size_t margin_page_holes(const MarginPage *page, MarginRect *out, size_t cap);
 size_t margin_page_pane_holes(const MarginPage *page, MarginPaneHole *out, size_t cap);
 bool margin_page_frame(const MarginPage *page, int64_t window, MarginRect *out);
 bool margin_page_set_yielding(MarginPage *page, bool has, int64_t number);
 bool margin_page_set_covering(MarginPage *page, bool has, int64_t number);
-void margin_page_space_changed(MarginPage *page, double now);
-void margin_page_keep_front(MarginPage *page, int64_t level, void *ctx, MarginClock now, MarginKeepFront *out);
-bool margin_page_front_reads(const MarginPage *page, int64_t hosted);
-void margin_page_front_read(MarginPage *page, int64_t hosted, int64_t layer, bool above, int64_t level, void *ctx, MarginClock now, MarginFrontOps *out);
+void margin_page_keep_front(MarginPage *page, int64_t level, MarginKeepFront *out);
 bool margin_page_rect(MarginInsets insets, double width, double height, MarginRect content, MarginRect *out);
 bool margin_page_measured_at(double width, double height, MarginRect content);
-bool margin_page_narrowed(bool full_screen, MarginRect content, const MarginRect *display); // display NULL: none
 bool margin_page_fill_color(const uint8_t *css, size_t len, MarginRgba *out);
 bool margin_page_fill_common(const MarginRgba *list, size_t len, MarginRgba *out);
 size_t margin_page_subtract(MarginRect r, MarginRect cut, MarginRect *out); // room for 4

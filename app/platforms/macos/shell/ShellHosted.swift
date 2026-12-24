@@ -266,7 +266,7 @@ extension Shell {
         if let marginWindows { return marginWindows }
         StartTrace.mark("Margin's windows being made")
         var o = windowOptions ?? MarginWindows.Options()
-        o.singleSpace = GroupCalls.requested && !options.harness && options.privateResolver != nil || PublicOnly.on
+        o.singleSpace = HostDestination.singleSpace && !options.harness && options.privateResolver != nil || PublicOnly.on
         o.harness = o.harness || options.harness
         // (Every app and page an ordinary window on a Desktop of Margin's own: decisions/2026-12-23-own-desktop.md. Where
         // nothing is hosted, macOS before 27, its window is in a full screen of its own.)

@@ -89,7 +89,6 @@ final class FakeRegistrar: HotKeyRegistrar {
     shortcuts()
     pushedNotes()
     geometry()
-    pointerWant()
     dataSets() // data-tests.swift (the files themselves: margin-core's tests)
     libraryTests() // library-tests.swift: the app's own spaces, margin-core's library object
     libraryVectorsTests() // library-vectors-tests.swift: the Mac's outcome of a decided change (the cut through an emoji)
@@ -207,16 +206,6 @@ final class FakeRegistrar: HotKeyRegistrar {
     check("nothing over 1 MB goes from the app", AppMessage.resync(epoch: big).encode() == nil)
     let almost = String(repeating: "x", count: LinkProtocol.maxAppMessage - 200)
     check("just under 1 MB goes", AppMessage.resync(epoch: almost).encode() != nil)
-    let state = HandoffRequest.setWindowState(windowId: 90, state: .fullscreen, focused: true, notAfter: 1_800_000_002_000.4)
-    check("setWindowState: the copy's window, full screen, focused, its notAfter, answered once asked (land: false)", state.type == "setWindowState"
-          && same(state.payload, ["windowId": 90, "state": "fullscreen", "focused": true, "notAfter": 1_800_000_002_000, "land": false]), "\(state.payload)")
-    check("setWindowState out: never focused", same(HandoffRequest.setWindowState(windowId: 90, state: .normal, notAfter: 5).payload, ["windowId": 90, "state": "normal", "notAfter": 5, "land": false]))
-    check("a windows call's answers", WindowCallAnswer(["windowId": 90, "state": "fullscreen", "asked": true]) == .asked(windowId: 90, state: "fullscreen")
-          && WindowCallAnswer(["busy": true]) == .busy && !WindowCallAnswer(["busy": true]).called && WindowCallAnswer(["refused": "late", "pastMs": 3]) == .refused(why: "late", pastMs: 3)
-          && WindowCallAnswer([:]) == .done(state: nil) && WindowCallAnswer(["windowId": 4, "state": "normal", "landedAt": 9]) == .landed(windowId: 4, state: "normal", at: 9))
-    check("newWindow's answer: the window and its bounds", SpaceWindowAnswer(["windowId": 5, "bounds": ["left": 1, "top": 2, "width": 3, "height": 4]]) == SpaceWindowAnswer(["windowId": 5, "bounds": ["left": 1, "top": 2, "width": 3, "height": 4]])
-          && SpaceWindowAnswer(["windowId": 5, "bounds": ["left": 1, "top": 2, "width": 3, "height": 4]])?.bounds == CGRect(x: 1, y: 2, width: 3, height: 4)
-          && SpaceWindowAnswer(["windowId": 5])?.bounds == nil && SpaceWindowAnswer(["state": "normal"]) == nil)
   }
 
   // What the core says a state message did (link_hub.rs StateApplied, as ffi/link.rs writes it), read for the app; the
@@ -280,9 +269,6 @@ final class FakeRegistrar: HotKeyRegistrar {
     var all = slot
     all.captureAll = true
     check("too much over the page to list: Margin's everywhere", !PassThrough.pageGets(CGPoint(x: 800, y: 400), all))
-    check("a button held keeps what it was: a drag from the page stays the page's", PassThrough.decide(CGPoint(x: 200, y: 400), slot, buttonsDown: true, ignoring: true))
-    check("a drag from Margin stays Margin's", !PassThrough.decide(CGPoint(x: 800, y: 400), slot, buttonsDown: true, ignoring: false))
-    check("let go: decided again", PassThrough.decide(CGPoint(x: 800, y: 400), slot, buttonsDown: false, ignoring: false))
     // What the overlay's fill and its catcher take whatever the pointer-following says (CatchRegion): exactly what isn't the page's.
     let region = CatchRegion.of(frame: frame, slot: slot)
     let local = { (p: CGPoint) in CGPoint(x: p.x - frame.minX, y: p.y - frame.minY) }
@@ -601,24 +587,6 @@ final class FakeRegistrar: HotKeyRegistrar {
     if let w { fake.onHit?(w) }
     check("app keys: let go, they're the front app's again", fake.held.isEmpty && appKeyHits.count == 2)
 
-    // A hosted Safari window's ⌘P and ⌘S (Tirth, 2026-11-30): Margin's only while the host in front is a Safari window,
-    // held apart from the others; each press says which, for the engine to pass on under its backdrop.
-    func safariKeys(front: pid_t? = 20, safari: Bool = true, quitting: Bool = false) -> Bool {
-        ShortcutSet.guardsSafariKeys(quitting: quitting, frontPid: front, ownPid: 1, hostedPids: [20, 21], marginWindowOpen: true, marginOnCurrentSpace: true, frontSafari: safari)
-    }
-    check("safari keys: held with a hosted Safari window in front; never another hosted app, Margin, another app, or quitting",
-          safariKeys() && !safariKeys(safari: false) && !safariKeys(front: 1) && !safariKeys(front: 30) && !safariKeys(quitting: true))
-    check("safari keys: ⌘P and ⌘S alone, not among the hosted app's other keys",
-          AppShortcuts.safariKeyCombos.map(\.combo) == ["Meta+KeyP", "Meta+KeyS"].compactMap(Combo.parse) && AppShortcuts.safariKeyCombos.map(\.key) == [.print, .save]
-            && !AppShortcuts.appKeyCombos.contains { $0.key.safariOnly } && Combo.parse("Meta+KeyP")?.eventFlags == .maskCommand)
-    keys.setSafariKeyGuard(active: true)
-    let p = fake.held.first { $0.value == Combo.parse("Meta+KeyP") }?.key, sk = fake.held.first { $0.value == Combo.parse("Meta+KeyS") }?.key
-    if let p, let sk { fake.onHit?(p); fake.onHit?(sk) }
-    check("safari keys: both held alone, each press says which", fake.held.count == 2 && appKeyHits.suffix(2) == [.print, .save], "\(appKeyHits)")
-    keys.setSafariKeyGuard(active: false)
-    if let p { fake.onHit?(p) }
-    check("safari keys: let go, Safari's own again", fake.held.isEmpty && appKeyHits.count == 4)
-
     // A held key repeats at the Mac's repeat (a test clock), until let go.
     var waits: [(TimeInterval, () -> Void)] = []
     var mods = true
@@ -769,15 +737,6 @@ final class FakeRegistrar: HotKeyRegistrar {
     let watch = BundleWatch(read: { FileIdentity.of(exe) }, quit: { quit += 1 })
     try? fm.removeItem(at: dir.appendingPathComponent("Margin.app.old"))
     check("its own build in place: no quit", !watch.check("test") && quit == 0)
-  }
-
-  static func pointerWant() {
-    let size = CGSize(width: 1280, height: 800)
-    let edges = PointerWant(["mode": "edges", "edges": ["left"], "zone": 24])
-    check("pointer: the reveal zone only while hidden", edges.wants(CGPoint(x: 3, y: 400), in: size) && edges.wants(CGPoint(x: 24, y: 400), in: size) && !edges.wants(CGPoint(x: 25, y: 400), in: size) && !edges.wants(CGPoint(x: 1279, y: 400), in: size))
-    check("a right-hand theme's", PointerWant(["mode": "edges", "edges": ["right"], "zone": 10]).wants(CGPoint(x: 1275, y: 1), in: size))
-    check("none while docked", !PointerWant(["mode": "none"]).wants(CGPoint(x: 0, y: 0), in: size))
-    check("all while out, and before the page says", PointerWant(["mode": "all"]).wants(CGPoint(x: 600, y: 400), in: size) && PointerWant([:]).mode == .all)
   }
 }
 

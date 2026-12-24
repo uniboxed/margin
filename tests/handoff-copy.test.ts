@@ -148,7 +148,7 @@ type Refused = { refused?: string, pastMs?: number, busy?: boolean };
 type Landed = { windowId: number, state: string | null, landedAt?: number, timedOut?: boolean };
 await untilOr(() => store.isSynced(), { timeout: 1000, interval: 10 });
 assert.ok(store.isSynced(), 'synced');
-setHandoffTiming({ pollMs: 10, landMs: 300, focusOwnMs: 150 });
+setHandoffTiming({ pollMs: 10, landMs: 300 });
 
 // The link's word, as the background's link object would have it: its notes and its window list sent now.
 const said = { notes: [] as string[], windowsNow: 0 };

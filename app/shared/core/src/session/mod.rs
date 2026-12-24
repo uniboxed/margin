@@ -341,8 +341,8 @@ pub enum Command {
     /// An engine operation (`open` `{ target, placement, space, window, item }` → `{ shown, placed }` or
     /// `{ failed, why }`, `parkShown` `{ why }`, `close` `{ host }`, `show` `{ host }` → a result as `open`'s,
     /// `setLayout` `{ main, mainRect, extras: [{ target, role, rect }], focused, placement, window, space }` →
-    /// `{ results: [[host, result, said]] }` (`said`: the result as the Swift writes it), `focusPages` and
-    /// `toolbarsRest` `{ hosts }`, `pageRectChanged` `{ placement, rects? }` → `{ placed }`, `start` `{ bundle }` → `{ started }`,
+    /// `{ results: [[host, result, said]] }` (`said`: the result as the Swift writes it), `focusPages`
+    /// `{ hosts }`, `pageRectChanged` `{ placement, rects? }` → `{ placed }`, `start` `{ bundle }` → `{ started }`,
     /// `prepare` `{ target, window, space }` → as `open`'s, at that window's launcher's page area): answered when it's
     /// over.
     Engine { op: String, args: Object },
@@ -769,12 +769,6 @@ pub enum Input {
     Notice {
         kind: String,
     },
-    /// A hosted app's note (events.rs `host_note`).
-    HostNote {
-        kind: String,
-        host: String,
-        route: Option<String>,
-    },
     /// A profile's split-pane window given back (events.rs `close_pane_window`).
     ClosePaneWindow {
         profile: String,
@@ -944,11 +938,6 @@ impl Input {
                     .get("keys")
                     .and_then(Value::as_array)
                     .map(|l| l.iter().filter_map(Value::as_str).map(str::to_string).collect()),
-            }),
-            "hostNote" => Ok(Input::HostNote {
-                kind: s("kind").ok_or("no kind")?.to_string(),
-                host: s("host").ok_or("no host")?.to_string(),
-                route: s("route").map(str::to_string),
             }),
             "closePaneWindow" => Ok(Input::ClosePaneWindow {
                 profile: s("profile").ok_or("no profile")?.to_string(),
@@ -1527,7 +1516,6 @@ impl Core {
             Input::KeysHeld { host, bundle, keys } => {
                 return (Some(self.keys_held(host.as_deref(), &bundle, keys)), None);
             }
-            Input::HostNote { kind, host, route } => self.host_note(&kind, &host, route.as_deref()),
             Input::ClosePaneWindow { profile, role } => match state::role_named(&role) {
                 Some(r @ crate::hosted_browser::Role::Pane(_)) => self.close_pane_window(&profile, r),
                 _ => self.refused("closePaneWindow", &format!("not a pane's role: {role:?}")),

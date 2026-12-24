@@ -70,12 +70,6 @@ enum PassThrough {
         return slot.withView { margin_pass_page_gets(point.margin, $0) }
     }
 
-    // What the overlay should do now: `ignoring` is what it does; a held button keeps it.
-    static func decide(_ point: CGPoint, _ slot: Slot?, buttonsDown: Bool, ignoring: Bool) -> Bool {
-        guard let slot else { return margin_pass_decide(point.margin, nil, buttonsDown, ignoring) }
-        return slot.withView { margin_pass_decide(point.margin, $0, buttonsDown, ignoring) }
-    }
-
     // The way of a press at `point` on a Margin window whose content is at `content` (core/page/press.rs `press_way`):
     // outside it, through to what it hosts (or the window's own buttons under `controls` while windowed), Margin's UI
     // with the keyboard staying (`keysStay`: an app shown, no field of Margin's), or Margin's UI as before. The press
@@ -153,52 +147,12 @@ struct CatchRegion: Equatable {
     }
 }
 
-// Which pointer positions an overlay's page wants handed in (app/shared/host/overlay.ts
-// reportWant; only peek uses them): none while its sidebar is docked, those within
-// `zone` points of its peek edges while the sidebar is hidden, every one while it's
-// out over the page. Before 2026-11-05 every move over an overlay went in, at 30 a second.
-// (Read from the page's message here; which positions it wants is the core's.)
-struct PointerWant: Equatable {
-    enum Mode: String { case none, edges, all }
-    var mode: Mode
-    var edges: Set<String> = []
-    var zone: CGFloat = 24
-
-    static let all = PointerWant(mode: .all)
-
-    init(mode: Mode, edges: Set<String> = [], zone: CGFloat = 24) { (self.mode, self.edges, self.zone) = (mode, edges, zone) }
-
-    // The page's `pointerWant` message as the core reads it (core/page/said.rs `pointer_want`: the one reader).
-    init(_ body: JSONObject) {
-        var m: UInt8 = 2, bits: UInt8 = 0, z = 24.0
-        if let data = jsonText(SessionRules.json(body)) {
-            data.withUnsafeBytes { margin_page_pointer_want($0.bindMemory(to: UInt8.self).baseAddress, $0.count, &m, &bits, &z) }
-        }
-        mode = [Mode.none, .edges, .all][Int(min(m, 2))]
-        edges = Set([("left", 1), ("right", 2), ("top", 4), ("bottom", 8)].compactMap { bits & UInt8($0.1) != 0 ? $0.0 : nil })
-        zone = CGFloat(z)
-    }
-
-    // As the core has it: the mode's number, the edges' bits (1 left, 2 right, 4 top, 8 bottom).
-    var code: UInt8 { switch mode { case .none: 0; case .edges: 1; case .all: 2 } }
-    var bits: UInt8 {
-        [("left", 1), ("right", 2), ("top", 4), ("bottom", 8)].reduce(0) { $0 | (edges.contains($1.0) ? UInt8($1.1) : 0) }
-    }
-
-    // Whether a position (in the overlay, top left) is wanted.
-    func wants(_ p: CGPoint, in size: CGSize) -> Bool {
-        margin_pass_wants(code, bits, Double(zone), p.margin, Double(size.width), Double(size.height))
-    }
-}
-
 // The pointer, wherever it is (no Accessibility): every move and drag, and
 // each press (a press in the browser re-orders the overlays above it).
 final class PointerWatch {
     var onMove: ((CGPoint, Bool) -> Void)? // top-left coordinates, a button held
     var onPress: ((CGPoint, Int) -> Void)? // (and the press's event number: the window server's, its CGEvent's mouseEventNumber)
     private var monitors: [Any] = []
-
-    var isStarted: Bool { !monitors.isEmpty }
 
     // A drag delivered directly to the panel can have an empty window
     // server button mask. Its event type still records the held button.

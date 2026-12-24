@@ -95,14 +95,10 @@ impl Core {
     /// A hosted app's own window key (⌘W, ⌘M and the others the app-key guard holds) in the window of its that has
     /// the keys: `{ do: "closeTab", window }` (Margin's Close Tab in the window hosting, else the one in front),
     /// `{ do: "closeOther" | "minimizeOther", number }` (that window of the app's, through the OS), or `{ done }`
-    /// (nothing, or the preview card closed here), its words for the log. A hosted Safari window's ⌘P or ⌘S (held only
-    /// then): `{ do: "sheetKey", host }` in the window Margin hosts (host/sheet.rs: passed on under Margin's backdrop),
-    /// else `{ do: "passKey" }` (passed on to its app as pressed): never swallowed.
+    /// (nothing, or the preview card closed here), its words for the log.
     pub(crate) fn app_key(&self, key: AppKey, at: &KeyWindow) -> Value {
         let w = self.key_window();
         match (key, at) {
-            (AppKey::Print | AppKey::Save, KeyWindow::Hosted(id)) => json!({ "do": "sheetKey", "host": id }),
-            (AppKey::Print | AppKey::Save, _) => json!({ "do": "passKey" }),
             // (The preview card has the keys: the card closes, never the item under it.)
             (AppKey::CloseTab, KeyWindow::Hosted(id)) if id.ends_with("#card") => {
                 let closed = self.close_card_for_key(w);

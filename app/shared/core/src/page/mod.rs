@@ -40,7 +40,7 @@ use crate::host::layout::{self, Placement};
 use crate::passthrough::{Cg, Edges, Holes, PagePointer, Placed};
 use crate::protocol::{PageLayout, PagePane};
 use fill::Rgba;
-use front::{Front, FrontOps, KeepFront, Mechanism};
+use front::{Front, KeepFront, Mechanism};
 use holes::Piece;
 
 /// The loader's grace for a show (seconds): what's drawn stays this long before the loader comes, so a quick show is
@@ -206,8 +206,6 @@ pub struct Page {
     /// A hosted window its row's close took out of sight (`hosted_closed`): no hole of it is kept or opened, the grace's
     /// hole kept from before neither, until a window is said hosted or it is said visible again.
     closed: Option<i64>,
-    /// The hosted window lies in a tile of Margin's Space (the engine's word): it can be placed past the window's edge.
-    hosted_tile: bool,
     /// What the page was last told of `page_slides` (the hello's, then each `pageSlides`): a change said once.
     slides_said: std::cell::Cell<bool>,
     /// A field of Margin's wants the keys (the page's `focus`: press.rs).
@@ -314,7 +312,6 @@ impl Page {
             hosting: false,
             hosted: None,
             closed: None,
-            hosted_tile: false,
             slides_said: std::cell::Cell::new(true),
             field_keys: false,
             hosted_frame: None,
@@ -673,7 +670,6 @@ impl Page {
         if !on {
             self.hosted = None;
             self.closed = None;
-            self.hosted_tile = false;
             self.hosted_frame = None;
             had = !self.visible.is_empty();
             if had {
@@ -825,17 +821,11 @@ impl Page {
         self.closed
     }
 
-    /// Whether the hosted window lies in a tile of Margin's Space (the engine's word, with each window it says).
-    pub fn set_hosted_tile(&mut self, on: bool) {
-        self.hosted_tile = on;
-    }
-
     /// Whether the page area may be placed past the window's edge (a theme's Library slides the page then, its width
-    /// kept, rather than making room: `m-page-slides`): Margin's own page (nothing hosted, or nothing shown yet), or a
-    /// hosted window in a tile of Margin's Space, which macOS keeps past the display's edge. Not a window placed by
-    /// its own Space's reservation (the tiles off), which can't pass it: made room for instead.
+    /// kept, rather than making room: `m-page-slides`): Margin's own page (nothing hosted, or nothing shown yet). Not a
+    /// hosted window's, which can't pass it: made room for instead.
     pub fn page_slides(&self) -> bool {
-        !self.hosting || self.hosted.is_none() || self.hosted_tile
+        !self.hosting || self.hosted.is_none()
     }
 
     /// `page_slides` when it differs from what the page was last told (then told: said once). None: no change.
@@ -1260,28 +1250,9 @@ impl Page {
     }
 
     /// `keepFront` (the caller checked its window is open and on the current Space): the window's level `level` now.
-    pub fn keep_front(&mut self, level: i64, now: &mut dyn FnMut() -> f64) -> KeepFront {
+    pub fn keep_front(&mut self, level: i64) -> KeepFront {
         let target = self.front_target();
-        self.front.keep(self.full_screen, level, target, now)
-    }
-
-    /// Whether the poll's read of `hosted` is this window's (in full screen, nothing let in front, its hosted window
-    /// or a visible host's).
-    pub fn front_reads(&self, hosted: i64) -> bool {
-        let ours = self.hosted == Some(hosted) || self.visible.iter().any(|v| v.window == hosted);
-        self.front.reads(self.full_screen, ours)
-    }
-
-    /// `frontRead` (the caller checked `front_reads`, its window open and on the current Space).
-    pub fn front_read(
-        &mut self,
-        hosted: i64,
-        layer: i64,
-        above: bool,
-        level: i64,
-        now: &mut dyn FnMut() -> f64,
-    ) -> FrontOps {
-        self.front.read(hosted, layer, above, level, now)
+        self.front.keep(self.full_screen, level, target)
     }
 }
 

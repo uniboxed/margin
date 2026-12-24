@@ -293,7 +293,6 @@ export class StaleError extends Error {
   }
 }
 
-export const newId = () => crypto.randomUUID().slice(0, 8);
 export const now = () => Date.now();
 
 // A browser restart gives every tab and window a new id. storage.session is

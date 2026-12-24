@@ -172,10 +172,7 @@ final class LateHostEngine: HostedEngine {
     func startBehind(bundleId: String) async -> (app: HostApp?, why: String) { await resolve()?.startBehind(bundleId: bundleId) ?? (nil, "the host engine is off") }
     func liveFollowers() -> (follow: Int, visible: Int) { resolve()?.liveFollowers() ?? (0, 0) }
     var knownAppMinimums: [String: CGSize] { resolve()?.knownAppMinimums ?? [:] }
-    func toolbarsRest(_ ids: [HostID]) async -> String? { await resolve()?.toolbarsRest(ids) }
     func focusPages(_ ids: [HostID]) async -> String? { await resolve()?.focusPages(ids) }
-    func chromeAct(_ id: HostID, _ action: HostChromeAction) async -> Bool { await resolve()?.chromeAct(id, action) ?? false }
-    func chromeDrawn(_ id: HostID) { resolve()?.chromeDrawn(id) }
     func copyWindowByPlace(_ id: HostID, profile: String) -> Int? { resolve()?.copyWindowByPlace(id, profile: profile) }
     func holdPick() -> Int? { resolve()?.holdPick() }
     func releasePick(_ token: Int) async { await resolve()?.releasePick(token) }

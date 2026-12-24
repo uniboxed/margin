@@ -359,10 +359,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // answers its own. Whether its window is on the current Space, and the clock (a test's stand-ins for both).
     // (The core's: core/page/front.rs.)
     var mechanism: FrontMechanism { core.read.mechanism == 1 ? .order : .level }
-    var yieldingTo: Int? { let r = core.read; return r.has_yielding ? Int(r.yielding) : nil }
-    var levelSets: Int { Int(core.read.counts.level_sets) }
-    var frontOrders: Int { Int(core.read.counts.front_orders) }
-    var yieldOrders: Int { Int(core.read.counts.yield_orders) }
     var serverLevel: (Int) -> Int? = { MarginWindowController.serverLayer($0) }
     lazy var onCurrentSpace: () -> Bool = { [weak self] in
         guard let self else { return false }
@@ -1373,7 +1369,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func keepFront() {
         guard !isClosed, onCurrentSpace() else { return }
         if options.onDesktop { stand(); return }
-        let k = core.keepFront(level: window.level.rawValue, now: now)
+        let k = core.keepFront(level: window.level.rawValue)
         if k.level != 0 { setLevel(k.level == 2 ? FrontMechanism.raised : .normal) }
         if k.has_above { orderAbove(Int(k.above)) }
         if k.has_below {
@@ -1863,7 +1859,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
 
     // Margin's start held up (HostedSession `holdStartup`): what's wrong, on the start screen with its two choices.
-    var startupStuck: String? { core.text(.stuck) }
     func setStartupStuck(_ why: String?) {
         guard core.setStuck(why) else { return }
         Diagnostics.note("Margin's window \(id): the start screen \(why == nil ? "no longer held up" : "held up: what's wrong said, Try again and Continue without Safari")")
@@ -3127,7 +3122,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func spaceChanged() {
         // (Its page out and its Space the current one: back in at once, then out again later only if it stays hidden.)
         if pageOut, onCurrentSpace() { pageIn("its Space current"); visibilityChanged("its Space current") }
-        core.spaceChanged(now: now())
         tryFullScreen("the Space changed")
         if isFullScreen, !options.harness, window.isOnActiveSpace {
             if options.onDesktop, !isClosed { fillDisplay() } // (made while another app's full screen was shown, it couldn't tell the menu bar's height)
@@ -4221,8 +4215,6 @@ final class MarginWindows {
         paneTap?.stop()
         for o in frontObservers { workspaceEvents.removeObserver(o) }
     }
-
-    var anyVisible: Bool { controllers.contains { $0.window.isVisible } }
 
     // (Only the displays themselves: macOS says it for the Dock's strip too, as Margin has it given up on the way to its Desktop.)
     private var screens: [CGRect] = []

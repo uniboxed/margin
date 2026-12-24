@@ -107,7 +107,7 @@ for (const [name, engine] of ENGINES) {
         await checkCards('side by side');
 
         // Margin's strip along the top panes (12 pt, Arcadia's): each bar down past it, the strip's own cover under it.
-        const strip = (h: number) => ev((m) => T.rtHostChrome(m), Object.fromEntries(s.panes.map((p) => [p.id!, { bar: h, dialog: null, find: null }])));
+        const strip = (h: number) => ev((m) => T.rtHostChrome(m), Object.fromEntries(s.panes.map((p) => [p.id!, { bar: h }])));
         await strip(12);
         await frames(page);
         s = await read();

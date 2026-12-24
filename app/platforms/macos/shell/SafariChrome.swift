@@ -9,32 +9,6 @@
 import AppKit
 import ApplicationServices
 
-
-// One of Margin's covers acted on: Safari's own control under it pressed or given the keys.
-nonisolated enum HostChromeAction: Equatable, Sendable {
-    case press(String) // a page dialog's button, by its title
-    case focusField // a prompt's text field given the keys
-    case findPrevious, findNext, findDone
-    case focusFind // the find field given the keys
-}
-
-extension HostChromeAction {
-    // As the page asks it (behaviors/chrome.ts: `{ item, action, title }`), nil: not one.
-    init?(page payload: [String: Any]) {
-        switch payload["action"] as? String {
-        case "press":
-            guard let title = payload["title"] as? String, !title.isEmpty, title.count <= 64 else { return nil }
-            self = .press(title)
-        case "focusField": self = .focusField
-        case "findPrevious": self = .findPrevious
-        case "findNext": self = .findNext
-        case "findDone": self = .findDone
-        case "focusFind": self = .focusFind
-        default: return nil
-        }
-    }
-}
-
 nonisolated final class SafariChromeAX: @unchecked Sendable {
     private let acts = DispatchQueue(label: "margin.host.chrome.acts", qos: .userInteractive)
     let refuses = PrivateCalls.inTests

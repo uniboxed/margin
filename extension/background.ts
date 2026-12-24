@@ -20,7 +20,6 @@ import { handlers, hostedTabs, mediaHub, newTabHandOff, quickWindows } from './b
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
 import { appLink, marginWindow } from './background/app-link.ts';
-import * as handoff from './background/handoff.ts';
 import * as pageLoads from './background/page-loads.ts';
 import { linkedAgain } from './background/notices.ts';
 
@@ -277,8 +276,6 @@ api.tabs.onActivated.addListener(() => appLink.tabActivated());
 // Safari's events come on time while a slowed background's timers don't: each one heard runs the link's waits that are
 // due (docs/LINK-RESILIENCE.md §2 rule 5; the windows events above and a page's message below do too).
 api.tabs.onUpdated.addListener(() => appLink.due());
-// A window closed: what the copy kept of its own windows calls for it goes (background/handoff.ts).
-api.windows?.onRemoved?.addListener((windowId) => handoff.windowClosed(windowId));
 // What's loading in each window, for its overlay (background/page-loads.ts):
 // a tab gone or moved, and every window again when the link comes.
 api.tabs.onRemoved.addListener((tabId) => pageLoads.tabMoved(tabId));

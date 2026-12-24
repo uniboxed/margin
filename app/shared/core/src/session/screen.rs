@@ -19,7 +19,7 @@
 //!   loads the split view"): the split drawn at once, each pane its own loader (its name and icon, the theme's look),
 //!   each pane's window let through once it's in place (core page/cover.rs: the windows of the layout before never, the
 //!   loader gone only after its hole is open). A Safari pane whose window is made now keeps its loader until the show's
-//!   end (its toolbar rests, its tab is shown after its layout). Where something is hosted, the screen is held a moment
+//!   end (its tab is shown after its layout). Where something is hosted, the screen is held a moment
 //!   first (`hold_screen`) and let go once the page has drawn the covered split (`releaseScreen`'s drawn wait), so the
 //!   first frame after the pick is the new split with its loaders or the frozen frame before: the hold never waits for
 //!   a window (the engine lets go of every pick's hold before it opens one). Over when the pick's show is (`after_pick`).

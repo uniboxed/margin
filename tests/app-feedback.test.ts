@@ -134,7 +134,7 @@ const kinds = (kind: string) => pushed.filter((p) => p.msg.type === 'notice' && 
 // ---- the words ------------------------------------------------------------------
 
 test('notices: Margin\'s words, each kind\'s buttons; a switch that didn\'t happen gets the notice for why', () => {
-  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-profile', 'browser-start', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'route-simpler', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
+  assert.deepEqual(Object.keys(words.NOTICES).sort(), ['browser-profile', 'browser-start', 'default-browser', 'link-routed', 'new-tab-setting', 'no-answer', 'not-responding', 'not-shown', 'safari-profile', 'safari-restart', 'tab-gone', 'theme-failed', 'updated-while-open']);
   // Links from other apps (margin-core session/links.rs): a rule's link said with its space and rule, Open Here Instead;
   // the one question about the default browser, answered once whatever the answer.
   assert.equal(words.fillNotice(words.NOTICES['link-routed'].text, { space: 'Work', rule: 'github.com' }), 'Opened in Work: a link rule sends github.com there.');
@@ -524,13 +524,7 @@ test('loads: the page being left told at once, taken back when it stays; a slow 
   assert.equal(said.length, before, 'not drawn by the app: nothing');
 });
 
-test('Margin.app\'s own notice: a hosted app moved to a simpler way, its name filled in as plain text; never the copy\'s', () => {
-  const shown: AppNotice[] = [];
-  const n = createAppNotices({ show: (v) => shown.push(v), send: () => {}, setTimer: () => 0, clearTimer: () => {} });
-  assert.equal(n.push({ type: 'notice', kind: 'route-simpler', app: 'Weather' }), false, 'not the copy\'s to say');
-  assert.equal(n.say('route-simpler', { app: 'Weather' }), true);
-  assert.equal(shown.at(-1)!.text, 'Weather didn’t settle in Margin, so it’s shown a simpler way now. It may take a moment to resize. Margin tries again when Weather updates.');
-  assert.deepEqual(shown.at(-1)!.actions.map((a) => a.label), ['OK']);
+test('a notice\'s values: filled in as plain text, bounded; one missing still reads whole', () => {
   assert.equal(words.fillNotice('{app} x', { app: 'A\u0007pp\n' + 'b'.repeat(80) }).length, 62, 'control characters out, 60 characters at most');
   assert.equal(words.fillNotice('{app} x', {}), 'An app x', 'no name: words still whole');
   assert.equal(words.fillNotice('{app} x', { app: 42 }), 'An app x', 'only a string');

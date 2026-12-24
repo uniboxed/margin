@@ -141,17 +141,6 @@ impl LoopGuard {
     pub fn stopped(&self, host: &str) -> Option<&Stopped> {
         self.stopped.get(host)
     }
-
-    /// The earliest time a count lapses (none: nothing to wake for): the guard itself never needs a timer, but a
-    /// caller that sleeps until the next event can use it.
-    pub fn next_wake(&self) -> Option<f64> {
-        let mut out: Option<f64> = self.held_until;
-        for t in self.counts.values().filter_map(|v| v.front()) {
-            let at = t + WITHIN;
-            out = Some(out.map_or(at, |o| o.min(at)));
-        }
-        out
-    }
 }
 
 #[cfg(test)]
@@ -257,6 +246,5 @@ mod tests {
         assert_eq!(v, Verdict::Hold { until: 1.5 });
         assert_eq!(g.react(1.0, "other", "k"), Verdict::Hold { until: 1.5 });
         assert_eq!(g.react(1.6, "other", "k"), Verdict::Go);
-        assert!(g.next_wake().is_some());
     }
 }

@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use super::hosting::HostTarget;
 use super::state::role_name;
 use super::target::Target;
-use super::{Core, Field, SAFARI_BUNDLE};
+use super::{Core, Field};
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::hosted_browser::Role;
 use crate::page::Pace;
@@ -114,8 +114,8 @@ impl Core {
 
     /// Which Margin window an engine notice goes to (None: none, dropped): what it shows and whether it's in front
     /// (`hosted`, `hostedTile`, `hostedWindows`, `minimum`, `front`, `drawn`, `coverDrawn`) to the window hosting; a window not shown yet to
-    /// cover (`cover`) to the window hosting or being prepared; another app's window let in front and a hosted app's
-    /// notes (`others`, `routeChanged`) to that window, else the one in front.
+    /// cover (`cover`) to the window hosting or being prepared; another app's window let in front (`others`) to that
+    /// window, else the one in front.
     pub(crate) fn notice_window(&self, kind: &str) -> Option<i64> {
         let hosting = self.hosting();
         let preparing = self.read(|s| s.preparing_window);
@@ -126,7 +126,7 @@ impl Core {
             // (Margin's keys while hosting, and the rows its numbered keys count: app_keys.rs `key_window`.)
             "keys" => self.key_window(),
             "cover" => hosting.or(preparing),
-            "others" | "routeChanged" => hosting.or(preparing).or_else(|| self.ports.window(None)),
+            "others" => hosting.or(preparing).or_else(|| self.ports.window(None)),
             _ => None,
         }
     }
@@ -251,29 +251,6 @@ impl Core {
                     o.remove(h);
                 }
             }
-        }
-    }
-
-    /// A hosted app's note to its Margin window's notice (shared/notices.ts): moved to a safer way of hosting
-    /// (`route-simpler`, its route); the app's name as Margin's list has it (a web item's host: Safari). (No
-    /// `app-asking` any more: a row's close of an app asking something reveals its window, host/closing.rs `Reveal`.)
-    pub(crate) fn host_note(&self, kind: &str, host: &str, route: Option<&str>) {
-        let (window, note) = match kind {
-            "route-simpler" => {
-                let bundle = host.strip_prefix("app:").unwrap_or(SAFARI_BUNDLE);
-                let name = self
-                    .ports
-                    .app_name(bundle)
-                    .unwrap_or_else(|| if bundle == SAFARI_BUNDLE { "Safari".to_string() } else { bundle.to_string() });
-                (
-                    self.notice_window("routeChanged"),
-                    json!({ "type": "hostNote", "kind": kind, "app": name, "route": route.unwrap_or("") }),
-                )
-            }
-            _ => return self.refused("hostNote", &format!("no such note: {kind:?}")),
-        };
-        if let Some(w) = window {
-            self.ports.push(w, &note.to_string());
         }
     }
 

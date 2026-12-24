@@ -9,6 +9,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::geometry::Rect;
 
+/// A visible host's role in Margin's page area (docs/PEEK-SPLIT.md "Words").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Role {
+    #[default]
+    Main,
+    Pane,
+    Card,
+}
+
 /// A size in points (a window's minimum, a tile's `SizeConstraints`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Size {
@@ -58,9 +67,6 @@ pub struct Edges {
 impl Edges {
     pub const ZERO: Edges = Edges { left: 0.0, right: 0.0, top: 0.0, bottom: 0.0 };
 
-    pub fn is_zero(&self) -> bool {
-        self.left == 0.0 && self.right == 0.0 && self.top == 0.0 && self.bottom == 0.0
-    }
     /// Whole points: a fractional reservation makes AppKit leave full screen. (Swift's `rounded()`: half away from
     /// zero, as Rust's `round`.)
     pub fn whole(&self) -> Edges {
@@ -177,49 +183,6 @@ pub fn group(p: &Placement, guests: u32, base: f64) -> Option<GroupLayout> {
         return None;
     }
     Some(GroupLayout { reserved, spacing, base_first_x, guest_first_x })
-}
-
-/// One of a split's panes as a tile of the group (decisions/2026-12-19-split-panes-as-tiles.md): `pane` its tile's rect
-/// (its pane's frame), `p.page` the split's page, which keeps the divider where the page alone puts it, so the base's
-/// width never changes. macOS lays out only the base and the tile after it, every other tile keeping the rect it had
-/// there; the room it shares out is the layout's width less the gap once per gap between tiles (`guests` of them). So
-/// the pane's left comes from the gap after the base (`spacing`, any sign), and the right reservation gives back what
-/// the gap takes from every other gap: the pane's distance from the area's right less `spacing` per tile behind it
-/// (negative past the display's edge). Its top and bottom are the pane's own. For the page itself (`pane` = `p.page`, a
-/// page from the area's left on) it's `group`'s layout.
-///
-/// Measured in the lab (26C62, a 1400 × 900 display): three and four panes side by side, two stacked, exact to the
-/// point, the base's width unchanged throughout.
-pub fn group_pane(p: &Placement, pane: &Rect, guests: u32, base: f64) -> Option<GroupLayout> {
-    let page = group(p, guests, base)?;
-    let behind = f64::from(guests.checked_sub(1)?);
-    if !across(pane, &p.area) || pane.width < 1.0 || pane.height < 1.0 {
-        return None;
-    }
-    let edges = edges_of(&Placement { page: *pane, ..*p });
-    let at = edges.inset(&p.area);
-    let spacing = at.min_x() - page.base_first_x;
-    let right = edges.right - spacing * behind;
-    if ![spacing, right].iter().all(|v| v.is_finite())
-        || ![edges.top, edges.bottom].iter().all(|v| v.is_finite() && *v >= 0.0)
-        || at.width < 1.0
-        || at.height < 1.0
-    {
-        return None;
-    }
-    let reserved = Edges { left: page.reserved.left, right, top: edges.top, bottom: edges.bottom };
-    Some(GroupLayout { reserved, spacing, base_first_x: page.base_first_x, guest_first_x: at.max_x() })
-}
-
-/// Which of a pane's two writes goes first (`group_pane`), from the layout written now (`now`, None: none written
-/// yet, the reservation first): the reservation when that leaves the tile after the base more room in between than the
-/// gap would, else the gap. With the gap first the room is the layout's width less the new gap per tile (every tile
-/// counted, the base too: `guests` gaps); with the reservation first, the new reservation and the old gap. Never a
-/// moment's room below what either end leaves: no tile asked below its minimum on the way (WindowServer takes one out).
-pub fn group_reservation_first(now: Option<&GroupLayout>, next: &GroupLayout, guests: u32) -> bool {
-    let Some(now) = now else { return true };
-    let gaps = f64::from(guests);
-    (next.spacing - now.spacing) * gaps >= next.reserved.right - now.reserved.right
 }
 
 /// A hosted window's tile rect in Margin's Space that puts its full-screen window at the page area: `home` (Margin's
@@ -342,106 +305,6 @@ pub fn inside(page: &Rect, size: Size) -> Rect {
     )
 }
 
-/// How far off its page area's centre (pt, along each axis) a window that keeps a frame of its own may sit and still be
-/// in its place. FaceTime (a UIKit app keeping its video's aspect ratio, the real Mac 2026-12-07): asked for its page
-/// area 1254×933 it took 1253×783 centred, then nudged itself to 1250×781 two points off; at 1 pt that was "not at its
-/// page area", the page area was asked again, it fitted itself again (animated), and the two went on for seconds.
-pub const OWN_FRAME_SLACK: f64 = 6.0;
-
-/// Whether a resizable window keeps a frame of its own in `page`: learnt there (`own_for`, `learn_own_frame`; another
-/// page area since: asked again), within it and centred within `OWN_FRAME_SLACK`.
-fn own_frame_holds(b: &Rect, page: &Rect, own_for: Option<&Rect>, tolerance: f64) -> bool {
-    own_for.is_some_and(|o| near(o, page, tolerance))
-        && b.width <= page.width + tolerance
-        && b.height <= page.height + tolerance
-        && (b.mid_x() - page.mid_x()).abs() <= OWN_FRAME_SLACK
-        && (b.mid_y() - page.mid_y()).abs() <= OWN_FRAME_SLACK
-}
-
-/// A resizable window asked for its page area (`page`, `want` its size) that settled at `got`: it keeps a frame of its
-/// own there (Some(page)) when it took less than asked along an axis (past `tolerance`) and more along none (an aspect
-/// ratio, a maximum: its own size, never asked of it again in that page area); took it as asked: none. Anything else
-/// (a minimum along an axis, `learn_window_min`'s; another ask than the page area's): what was learnt before.
-pub fn learn_own_frame(before: Option<Rect>, page: &Rect, want: Size, got: Size, tolerance: f64) -> Option<Rect> {
-    if (want.width - page.width).abs() > tolerance || (want.height - page.height).abs() > tolerance {
-        return before;
-    }
-    let less = got.width < want.width - tolerance || got.height < want.height - tolerance;
-    let more = got.width > want.width + tolerance || got.height > want.height + tolerance;
-    match (less, more) {
-        (true, false) => Some(*page),
-        (false, false) => None,
-        _ => before,
-    }
-}
-
-/// A window-mode window's frame in its page area, from where it is now (`now`): resizable, the page area; a fixed
-/// size, its own centred. None: it's there already, or (placed by Margin before, `placed_before`) at its own limits
-/// centred within it (a switch to it sets nothing). A resizable one that keeps a frame of its own there (`own_for`):
-/// within the page area and centred within `OWN_FRAME_SLACK`, nothing; else its own size centred (moved, never sized).
-pub fn window_frame(
-    page: &Rect,
-    now: &Rect,
-    resizable: bool,
-    own_for: Option<&Rect>,
-    placed_before: bool,
-    tolerance: f64,
-) -> Option<Rect> {
-    let size = Size::new(now.width, now.height);
-    if resizable
-        && own_for.is_some_and(|o| near(o, page, tolerance))
-        && now.width <= page.width + tolerance
-        && now.height <= page.height + tolerance
-    {
-        return (!own_frame_holds(now, page, own_for, tolerance)).then(|| inside(page, size));
-    }
-    let want = if resizable { *page } else { inside(page, size) };
-    if near(now, &want, tolerance) {
-        return None;
-    }
-    if placed_before
-        && now.width <= page.width + tolerance
-        && now.height <= page.height + tolerance
-        && near(now, &inside(page, size), tolerance)
-    {
-        return None;
-    }
-    Some(want)
-}
-
-/// A window-mode window's floor in a split's pane (docs/PEEK-SPLIT.md §4c): the least its pane is laid out at. Its
-/// window can't be made smaller than this, so a narrower pane would cut it, and a window-mode window doesn't lie under
-/// the next pane as a full-screen one does (it's drawn over it, or past the display's edge). A fixed-size window: its
-/// size now (`size`). A resizable one: its own minimum as learnt (`learnt`, `learn_window_min`); none learnt: none
-/// (it takes any pane's size). Whole points, rounded up; a size not read (zero, not finite): none.
-pub fn window_floor(resizable: bool, size: Size, learnt: Option<Size>) -> Option<Size> {
-    let m = if resizable { learnt? } else { size };
-    let ok = |v: f64| v.is_finite() && v > 0.0;
-    (ok(m.width) || ok(m.height)).then(|| {
-        Size::new(if ok(m.width) { m.width.ceil() } else { 0.0 }, if ok(m.height) { m.height.ceil() } else { 0.0 })
-    })
-}
-
-/// A resizable window-mode window's own minimum as learnt from one placing: asked for `want`, it took `got`. Along each
-/// axis it took more than asked (past `tolerance`): that's its minimum there; else what was learnt before is kept (a
-/// size it took as asked says nothing of its minimum). None: nothing learnt yet.
-pub fn learn_window_min(learnt: Option<Size>, want: Size, got: Size, tolerance: f64) -> Option<Size> {
-    let before = learnt.unwrap_or_default();
-    let width = if got.width > want.width + tolerance { got.width.ceil() } else { before.width };
-    let height = if got.height > want.height + tolerance { got.height.ceil() } else { before.height };
-    (width > 0.0 || height > 0.0).then(|| Size::new(width, height))
-}
-
-/// Whether a window-mode window (its bounds `b`) is where `window_frame` puts it: within its page area, at it or
-/// its own size centred in it; one that keeps a frame of its own there (`own_for`), centred within `OWN_FRAME_SLACK`.
-pub fn at_page_area(b: &Rect, area: &Rect, own_for: Option<&Rect>, tolerance: f64) -> bool {
-    b.width <= area.width + tolerance
-        && b.height <= area.height + tolerance
-        && (near(b, area, tolerance)
-            || near(b, &inside(area, Size::new(b.width, b.height)), tolerance)
-            || own_frame_holds(b, area, own_for, tolerance))
-}
-
 /// The covered route (docs/HOSTED-WINDOWS-CHROMIUM.md §4.4, Windows' Chrome and Edge): a window whose own top band (its
 /// tab strip and toolbar; a popup's title and address) lies under Margin's window, above its page area, its web page
 /// in the page area. The room above the page area in Margin's window is its top inset (`room`); a band taller than
@@ -507,95 +370,6 @@ mod tests {
     // The lab's split (decisions/2026-12-19-split-panes-as-tiles.md): a 1400 × 900 display at -1400, the page 260 from
     // its left, 42 from its top, 8 from its right and bottom, a 1 pt base, five guests. Tile 1's room, as WindowServer
     // shares it out: the layout's width less the gap per tile after the base, less the base's own width.
-    fn lab() -> Placement {
-        let area = Rect::new(-1400.0, 0.0, 1400.0, 900.0);
-        Placement { area, display: area, page: Rect::new(-1140.0, 42.0, 1132.0, 850.0) }
-    }
-    fn laid(p: &Placement, g: &GroupLayout, guests: u32) -> Rect {
-        let width = p.area.width - g.reserved.right - g.reserved.left.min(0.0);
-        let base = g.base_first_x - p.area.min_x();
-        let room = width - g.spacing * f64::from(guests) - base;
-        Rect::new(
-            g.base_first_x + g.spacing,
-            p.area.min_y() + g.reserved.top,
-            room,
-            p.area.height - g.reserved.top - g.reserved.bottom,
-        )
-    }
-
-    #[test]
-    fn a_pane_is_laid_at_its_rect_with_the_base_kept_whatever_its_place() {
-        let p = lab();
-        let w3 = ((1132.0f64 - 16.0) / 3.0).floor();
-        let panes = [
-            Rect::new(-1140.0, 42.0, w3, 850.0),
-            Rect::new(-1140.0 + w3 + 8.0, 42.0, w3, 850.0),
-            Rect::new(-1140.0 + 2.0 * (w3 + 8.0), 42.0, 1132.0 - 2.0 * (w3 + 8.0), 850.0),
-            Rect::new(-1140.0, 42.0, 1132.0, 421.0),
-            Rect::new(-1140.0, 471.0, 1132.0, 421.0),
-            Rect::new(-500.0, 42.0, 1132.0, 850.0),
-        ];
-        let page = group(&p, 5, 1.0).unwrap();
-        for pane in panes {
-            let g = group_pane(&p, &pane, 5, 1.0).unwrap();
-            assert_eq!(g.base_first_x, page.base_first_x, "the divider the page's");
-            assert_eq!(laid(&p, &g, 5), pane, "{pane:?}");
-            assert_eq!(g.guest_first_x, pane.max_x());
-        }
-        // (The middle of three panes, 372 wide at -760: the gap from the base's first point, the right reservation its
-        // 388 from the area's right less that gap for each of the four tiles behind it.)
-        let middle = group_pane(&p, &panes[1], 5, 1.0).unwrap();
-        assert_eq!(middle.spacing, -760.0 - (-1139.0));
-        assert_eq!(middle.reserved.right, (0.0 - (-388.0)) - middle.spacing * 4.0);
-    }
-
-    #[test]
-    fn the_page_as_its_own_pane_is_the_group_layout() {
-        let area = Rect::new(0.0, 34.0, 1710.0, 1073.0);
-        let past = Placement { area, display: area, page: Rect::new(437.0, 42.0, 1420.0, 1055.0) };
-        for p in [lab(), past] {
-            for guests in 1..=5 {
-                assert_eq!(group_pane(&p, &p.page, guests, 1.0), group(&p, guests, 1.0));
-            }
-        }
-    }
-
-    #[test]
-    fn a_pane_off_the_area_or_past_its_top_or_bottom_is_refused() {
-        let p = lab();
-        for pane in [
-            Rect::new(-1140.0, 41.0 - 42.0, 500.0, 850.0),
-            Rect::new(-1140.0, 42.0, 500.0, 900.0),
-            Rect::new(0.0, 42.0, 500.0, 850.0),
-            Rect::new(-1140.0, 42.0, 0.5, 850.0),
-            Rect::new(f64::NAN, 42.0, 500.0, 850.0),
-        ] {
-            assert!(group_pane(&p, &pane, 5, 1.0).is_none(), "{pane:?}");
-        }
-        assert!(group_pane(&p, &p.page, 0, 1.0).is_none());
-    }
-
-    #[test]
-    fn the_write_that_leaves_more_room_goes_first() {
-        let p = lab();
-        let full = group(&p, 5, 1.0).unwrap();
-        let right = group_pane(&p, &Rect::new(-570.0, 42.0, 562.0, 850.0), 5, 1.0).unwrap();
-        // (From the whole page to the right half: the gap grows by 569, four times over the reservation's change.)
-        assert!(group_reservation_first(None, &right, 5));
-        let first = group_reservation_first(Some(&full), &right, 5);
-        let next = |a: &GroupLayout, b: &GroupLayout, reservation: bool| {
-            let mid = if reservation {
-                GroupLayout { reserved: b.reserved, ..*a }
-            } else {
-                GroupLayout { spacing: b.spacing, ..*a }
-            };
-            laid(&p, &mid, 5).width
-        };
-        assert!(next(&full, &right, first) >= next(&full, &right, !first));
-        let back = group_reservation_first(Some(&right), &full, 5);
-        assert!(next(&right, &full, back) >= next(&right, &full, !back));
-        assert!(next(&right, &full, back) >= 562.0, "never below either end");
-    }
 
     #[test]
     fn a_page_past_the_right_edge_keeps_its_width_by_a_negative_right_reservation() {
@@ -646,43 +420,6 @@ mod tests {
     }
 
     #[test]
-    fn a_window_mode_windows_floor_in_a_pane() {
-        // A fixed size: its size now, whole points (VoiceOver Utility, 2026-12-06: 857×553 in a pane of 665).
-        assert_eq!(window_floor(false, Size::new(857.0, 552.4), None), Some(Size::new(857.0, 553.0)));
-        assert_eq!(
-            window_floor(false, Size::new(857.0, 553.0), Some(Size::new(1.0, 1.0))),
-            Some(Size::new(857.0, 553.0)),
-            "its size, never a learnt one"
-        );
-        assert_eq!(window_floor(false, Size::new(0.0, 0.0), None), None, "not read");
-        assert_eq!(window_floor(false, Size::new(f64::NAN, 400.0), None), Some(Size::new(0.0, 400.0)));
-        // Resizable: its own minimum as learnt; none learnt: none.
-        assert_eq!(window_floor(true, Size::new(900.0, 700.0), None), None);
-        assert_eq!(
-            window_floor(true, Size::new(900.0, 700.0), Some(Size::new(640.0, 0.0))),
-            Some(Size::new(640.0, 0.0))
-        );
-        // Learnt: an axis it took more of than asked; the rest kept.
-        let want = Size::new(500.0, 900.0);
-        assert_eq!(
-            learn_window_min(None, want, Size::new(500.0, 900.0), 1.0),
-            None,
-            "took what was asked: nothing learnt"
-        );
-        assert_eq!(learn_window_min(None, want, Size::new(640.4, 900.0), 1.0), Some(Size::new(641.0, 0.0)));
-        assert_eq!(
-            learn_window_min(Some(Size::new(641.0, 0.0)), Size::new(800.0, 300.0), Size::new(800.0, 420.0), 1.0),
-            Some(Size::new(641.0, 420.0)),
-            "the width kept, the height learnt"
-        );
-        assert_eq!(
-            learn_window_min(Some(Size::new(641.0, 420.0)), want, Size::new(500.5, 900.0), 1.0),
-            Some(Size::new(641.0, 420.0)),
-            "within the tolerance: kept"
-        );
-    }
-
-    #[test]
     fn a_window_in_its_page_area() {
         let page = Rect::new(240.0, 41.0, 1264.0, 933.0);
         // Centred at whole points (half away from zero), never past the page's top left.
@@ -690,94 +427,9 @@ mod tests {
         assert_eq!(inside(&page, Size::new(601.0, 401.0)), Rect::new(572.0, 307.0, 601.0, 401.0), "571.5 → 572, 307.0");
         assert_eq!(inside(&page, Size::new(2000.0, 1000.0)), Rect::new(240.0, 41.0, 2000.0, 1000.0));
         assert_eq!(inside(&Rect::ZERO, Size::new(0.0, 0.0)), Rect::ZERO);
-        // Resizable: the page area; a fixed size: its own, centred; there already: nothing to set.
-        let off = Rect::new(10.0, 10.0, 800.0, 600.0);
-        assert_eq!(window_frame(&page, &off, true, None, false, 1.0), Some(page));
-        assert_eq!(window_frame(&page, &off, false, None, false, 1.0), Some(inside(&page, Size::new(800.0, 600.0))));
-        assert_eq!(
-            window_frame(&page, &Rect::new(241.0, 40.0, 1263.0, 934.0), true, None, false, 1.0),
-            None,
-            "within 1"
-        );
-        assert!(window_frame(&page, &Rect::new(241.5, 41.0, 1264.0, 933.0), true, None, false, 1.0).is_some());
-        // At its own limits centred, placed before: left so; never placed: the page area asked.
-        let limits = inside(&page, Size::new(1000.0, 700.0));
-        assert_eq!(window_frame(&page, &limits, true, None, true, 1.0), None);
-        assert_eq!(window_frame(&page, &limits, true, None, false, 1.0), Some(page));
-        let big = inside(&page, Size::new(1266.0, 700.0));
-        assert_eq!(
-            window_frame(&page, &big, true, None, true, 1.0),
-            Some(page),
-            "wider than the page: not at its limits"
-        );
-        assert!(at_page_area(&page, &page, None, 1.0) && at_page_area(&limits, &page, None, 1.0));
-        assert!(!at_page_area(&big, &page, None, 1.0) && !at_page_area(&off, &page, None, 1.0));
-        assert!(at_page_area(&Rect::new(240.0, 41.0, 1265.0, 934.0), &page, None, 1.0), "the edge itself");
         assert!(below(&Rect::new(0.0, 0.0, 698.9, 400.0), Size::new(700.0, 400.0), 1.0));
         assert!(!below(&Rect::new(0.0, 0.0, 699.0, 399.0), Size::new(700.0, 400.0), 1.0), "within 1");
         assert!(!below(&Rect::ZERO, Size::new(0.0, 0.0), 1.0));
-    }
-
-    #[test]
-    fn a_window_that_keeps_a_frame_of_its_own_is_never_asked_its_page_area_again_there() {
-        // FaceTime, the real Mac 2026-12-07 01:14:43: its page area 250,41 1254×933; asked for it, it took 1253×783
-        // (its video's aspect ratio) centred at 251,116, then nudged itself to 254,118 1250×781.
-        let page = Rect::new(250.0, 41.0, 1254.0, 933.0);
-        let want = Size::new(page.width, page.height);
-        let own = learn_own_frame(None, &page, want, Size::new(1253.0, 783.0), 1.0);
-        assert_eq!(own, Some(page), "less than asked along an axis, more along none: a frame of its own");
-        let nudged = Rect::new(254.0, 118.0, 1250.0, 781.0);
-        // Before: not at its page area at 1 pt, the page area asked again (the fight).
-        assert!(!at_page_area(&nudged, &page, None, 1.0));
-        assert_eq!(window_frame(&page, &nudged, true, None, true, 1.0), Some(page));
-        // Learnt: in its place, nothing asked.
-        assert!(at_page_area(&nudged, &page, own.as_ref(), 1.0));
-        assert_eq!(window_frame(&page, &nudged, true, own.as_ref(), true, 1.0), None);
-        // Moved off its centre past the slack (a drag): centred again at its own size, never sized.
-        let dragged = Rect::new(150.0, 60.0, 1100.0, 688.0);
-        assert!(!at_page_area(&dragged, &page, own.as_ref(), 1.0));
-        assert_eq!(
-            window_frame(&page, &dragged, true, own.as_ref(), true, 1.0),
-            Some(inside(&page, Size::new(1100.0, 688.0)))
-        );
-        // Bigger than its page area: the page area asked again.
-        let big = Rect::new(240.0, 30.0, 1300.0, 813.0);
-        assert_eq!(window_frame(&page, &big, true, own.as_ref(), true, 1.0), Some(page));
-        // Another page area (the sidebar hidden, a split): asked again there.
-        let wider = Rect::new(8.0, 41.0, 1496.0, 933.0);
-        assert_eq!(window_frame(&wider, &nudged, true, own.as_ref(), true, 1.0), Some(wider));
-        // A fixed-size window: as before.
-        assert_eq!(
-            window_frame(&page, &nudged, false, own.as_ref(), true, 1.0),
-            Some(inside(&page, Size::new(1250.0, 781.0)))
-        );
-    }
-
-    #[test]
-    fn a_frame_of_its_own_learnt_only_from_a_page_area_ask() {
-        let page = Rect::new(250.0, 41.0, 1254.0, 933.0);
-        let want = Size::new(page.width, page.height);
-        assert_eq!(
-            learn_own_frame(Some(page), &page, want, Size::new(1254.0, 933.0), 1.0),
-            None,
-            "took it as asked: none"
-        );
-        assert_eq!(learn_own_frame(None, &page, want, Size::new(1253.5, 932.5), 1.0), None, "within the tolerance");
-        assert_eq!(
-            learn_own_frame(None, &page, want, Size::new(1300.0, 700.0), 1.0),
-            None,
-            "a minimum along one axis: not learnt"
-        );
-        assert_eq!(
-            learn_own_frame(Some(page), &page, want, Size::new(1300.0, 700.0), 1.0),
-            Some(page),
-            "...what was learnt kept"
-        );
-        assert_eq!(
-            learn_own_frame(None, &page, Size::new(1000.0, 700.0), Size::new(900.0, 700.0), 1.0),
-            None,
-            "a position-only placing (its own size asked) teaches nothing"
-        );
     }
 
     fn kit() -> Placement {

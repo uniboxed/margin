@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../extension/state/model.ts';
-import { isAuthFlowUrl, isPeekableUrl, peekCardRect, shouldAutoPeek, siteDomain } from '../extension/shared/peek.ts';
+import { isAuthFlowUrl, isPeekableUrl, shouldAutoPeek, siteDomain } from '../extension/shared/peek.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
 import { checkAction, contextFromState } from '../app/shared/ui/actions.ts';
 import { sanitizeTemplate } from '../app/shared/ui/sanitize.ts';
@@ -56,16 +56,6 @@ test('M2.5 Preview: external-domain auto-peek triggers on pinned/favorite tabs a
     assert.equal(isAuthFlowUrl(authUrl), true, authUrl);
     assert.equal(shouldAutoPeek({ href: authUrl, currentUrl: 'https://notion.so/page', fromPinnedOrFav: true, autoPeekEnabled: true }), false, authUrl);
   }
-});
-
-test('M2.5 Preview: centered modal card geometry reserves 44px chrome header and clamps cleanly', () => {
-  const { card, content, headerHeight } = peekCardRect({ x: 260, y: 0, width: 1200, height: 900 });
-  assert.equal(headerHeight, 44);
-  assert.ok(card.width > 900 && card.width <= 1200);
-  assert.ok(card.height > 700 && card.height <= 900);
-  assert.equal(content.x, card.x);
-  assert.equal(content.y, card.y + 44);
-  assert.equal(content.height, card.height - 44);
 });
 
 test('M2.5 Preview: <m-preview> slot and preview part are guarded; view model exposes labels and actions validate', () => {

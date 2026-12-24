@@ -26,8 +26,8 @@ use super::target::Target;
 use super::{Core, Field, OpenItem, SAFARI_BUNDLE, object, swift_int};
 use crate::data::profiles::DEFAULT_PROFILE;
 use crate::geometry::{Rect, cg};
+use crate::host::layout::Role as HostRole;
 use crate::host::layout::{Placement, Size};
-use crate::host::model::Role as HostRole;
 use crate::hosted_browser::Role;
 use crate::json;
 
@@ -744,8 +744,8 @@ impl Core {
             laying = true;
         }
         after.laying = true;
-        // (A pane whose window is made now: its loader kept over its box until its tab is in and its window's own
-        // full-screen toolbar rests: `revealHeld`.)
+        // (A pane whose window is made now: its loader kept over its box until its tab is in and its page has the
+        // keys: `revealHeld`.)
         let made: Vec<String> = if !laying {
             Vec::new()
         } else {
@@ -806,10 +806,8 @@ impl Core {
                 .iter()
                 .filter(|id| parts.iter().any(|p| &p.target.id() == *id && shown_items.contains(&p.item)))
                 .collect();
-            // (Its page given the keys first, under its loader: a window Safari made keeps them in its address field
-            // and its toolbar down over the page whatever made it.)
+            // (Its page given the keys first, under its loader: a window Safari made keeps them in its address field.)
             self.engine("focusPages", json!({ "hosts": new })).await;
-            self.engine("toolbarsRest", json!({ "hosts": new })).await;
             self.release_reveal(w);
         }
         let main_failed_why = results.get(&first.target.id()).filter(|r| !r.shown).and_then(|r| r.why.clone());

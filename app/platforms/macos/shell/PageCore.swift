@@ -311,7 +311,6 @@ final class PageCore {
     }
     func setStuck(_ why: String?) -> Bool { withText(why) { margin_page_set_stuck(page, $0, $1, $2) } }
     func setCopySlow(_ on: Bool) -> Bool { margin_page_set_copy_slow(page, on) }
-    var copySlow: Bool { margin_page_copy_slow(page) }
     // A field of Margin's wants the keys (its page's `focus`, kept as it's read), and whether a press on Margin's UI
     // leaves the keyboard where it is now (an app shown, no field of Margin's: core/page/press.rs).
     var fieldKeys: Bool { margin_page_field_keys(page) }
@@ -458,18 +457,10 @@ final class PageCore {
 
     func setYielding(_ number: Int?) -> Bool { margin_page_set_yielding(page, number != nil, Int64(number ?? 0)) }
     func setCovering(_ number: Int?) -> Bool { margin_page_set_covering(page, number != nil, Int64(number ?? 0)) }
-    func spaceChanged(now: Double) { margin_page_space_changed(page, now) }
 
-    // The caller's clock for the length of a call, read where the core reads it.
-    private struct Clock { let now: () -> Double }
-    private static let tick: MarginClock = { ctx in ctx?.assumingMemoryBound(to: Clock.self).pointee.now() ?? 0 }
-
-    func keepFront(level: Int, now: () -> Double) -> MarginKeepFront {
+    func keepFront(level: Int) -> MarginKeepFront {
         var out = MarginKeepFront()
-        withoutActuallyEscaping(now) { now in
-            var clock = Clock(now: now)
-            withUnsafeMutablePointer(to: &clock) { margin_page_keep_front(page, Int64(level), $0, Self.tick, &out) }
-        }
+        margin_page_keep_front(page, Int64(level), &out)
         return out
     }
 
@@ -489,8 +480,6 @@ final class PageCore {
         guard var c = controls?.raw else { return margin_page_set_buttons(page, nil, fullScreen) }
         margin_page_set_buttons(page, &c, fullScreen)
     }
-
-    func setWant(_ want: PointerWant) { margin_page_set_want(page, want.code, want.bits, Double(want.zone)) }
 
     // What a pointer event decided: its way (`pass`: the panel lets it through), whether it's over the content, the
     // position its page is told.

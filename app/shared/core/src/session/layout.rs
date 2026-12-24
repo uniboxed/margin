@@ -3,8 +3,8 @@
 
 use super::unicode::contains_characters;
 use crate::geometry::{Rect, cg};
+use crate::host::layout::Role;
 use crate::host::layout::Size;
-use crate::host::model::Role;
 
 /// A pane's least size, Arc's (its split view's `minimumPaneWidth`, 220 pt, also the least height of stacked panes:
 /// read from Arc 1.174.0's binary, 2026-11-21). A pane's window may be wider: it's shown cut (docs/PEEK-SPLIT.md §4b).

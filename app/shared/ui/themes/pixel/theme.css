@@ -675,33 +675,12 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
 .prompt-title { font-family: 'Press Start 2P', monospace; font-size: 9px; line-height: 1.6; color: var(--panel-ink); text-transform: uppercase; }
 .prompt-text { color: var(--panel-ink); }
 
-/* Margin's covers over Safari's own chrome (behaviors/chrome.ts), in this theme's parts: the bar over Safari's toolbar
-   band is the preview card's bar (a panel, a line under it); the find bar is the palette's field row; a page's alert,
-   confirm, prompt or leave is the notched text box (.prompt) with its hard shadow, its buttons the small press buttons
-   (.small, the default .primary). Square, no blur, light or dark with the system. Margin places and sizes every one:
-   only looks here. */
+/* Margin's bar over a hosted window's own top band (behaviors/chrome.ts), as the preview card's bar (a panel, a line under
+   it). Square, no blur, light or dark with the system. Margin places and sizes it: only looks here. */
 .pixel m-chrome { color-scheme: light dark; font: 400 14px/1.35 'Pixelify Sans', ui-monospace, monospace; color: var(--panel-ink); }
 .pixel m-chrome-bar { gap: 12px; padding: 0 14px; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 -2px 0 var(--line); }
-/* A sheet up: the panel over the whole page area, square. */
-.pixel m-chrome-backdrop { background: var(--panel); }
 .pixel m-chrome-title { font-weight: 500; font-size: 14px; color: var(--panel-ink); }
 .pixel m-chrome-host { opacity: 1; font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 7px; line-height: 1.5; text-transform: uppercase; color: var(--panel-muted); }
-.pixel m-chrome-find { gap: 8px; padding: 0 10px; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 -2px 0 var(--line); }
-.pixel m-chrome-field { height: 28px; padding: 0 10px; border-radius: 0; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 2px var(--line); clip-path: var(--notch); font-size: 14px; }
-.pixel m-chrome-caret { width: 7px; height: 13px; margin-left: 2px; background: var(--green); animation: none; } /* (the address's block cursor, still as Pixel's cursors are) */
-.pixel m-chrome-matches { opacity: 1; font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 7px; color: var(--panel-muted); }
-.pixel m-chrome-button { display: flex; align-items: center; justify-content: center; height: 28px; margin: 0; padding: 0 12px; box-sizing: border-box; border-radius: 0; background: var(--panel); color: var(--panel-ink); box-shadow: inset 0 0 0 2px var(--line), inset 0 -4px 0 var(--wash-2); clip-path: var(--notch); font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 7px; line-height: 1; text-transform: uppercase; white-space: nowrap; cursor: pointer; transition: transform var(--step); }
-.pixel m-chrome-button:hover { background: var(--well); }
-.pixel m-chrome-button:active { background: var(--well); transform: translateY(1px); }
-.pixel m-chrome-button:is([m-find="previous"], [m-find="next"]) { width: 28px; padding: 0; font-size: 9px; }
-.pixel m-chrome-button[m-default] { background: var(--go); color: var(--on-go); box-shadow: inset 0 -4px 0 rgba(0, 0, 0, .2); }
-.pixel m-chrome-button[m-default]:is(:hover, :active) { background: var(--go); filter: brightness(1.08); }
-.pixel m-chrome-dialog[m-kind=leave] { background: var(--scrim); }
-.pixel m-chrome-card { gap: 12px; padding: 18px 20px 20px; border-radius: 0; background: var(--panel); color: var(--panel-ink); box-shadow: 0 -2px 0 var(--edge), 0 2px 0 var(--edge), -2px 0 0 var(--edge), 2px 0 0 var(--edge), 4px 2px 0 var(--shadow), 4px 6px 0 var(--shadow), 2px 4px 0 var(--shadow), 6px 4px 0 var(--shadow); line-height: 1.4; }
-.pixel m-chrome-from { opacity: 1; font-family: 'Press Start 2P', ui-monospace, monospace; font-size: 7px; line-height: 1.6; text-transform: uppercase; color: var(--panel-muted); }
-.pixel m-chrome-message { font-size: 15px; color: var(--panel-ink); scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.pixel m-chrome-card > m-chrome-field { height: 32px; font-size: 15px; }
-.pixel m-chrome-buttons { flex-wrap: wrap; gap: 8px; padding-top: 6px; }
 
 /* Margin's new-tab page: a title screen in the page card, and Settings. */
 .launcher-slot { position: absolute; top: var(--frame-top); right: var(--page-right); bottom: var(--frame); left: var(--page-left); overflow: hidden; z-index: 2; }
@@ -771,7 +750,7 @@ m-page-toolbar button:enabled:hover { color: var(--panel); background: var(--pan
   .opening-glass, .pixel[m-starting] .today::before { animation: none; }
   .pixel .page-loader { transition: none; }
   /* No slides or hops: what moves stands where it lands. */
-  .row, .hl, .cursor .pix, .arrow, .chip, .swatch, .tile, .x, .clear, .small, .menu-item, .menu-item .pix, .picker button, .settings-category, .pixel m-chrome-button { transition: none; }
+  .row, .hl, .cursor .pix, .arrow, .chip, .swatch, .tile, .x, .clear, .small, .menu-item, .menu-item .pix, .picker button, .settings-category { transition: none; }
   .chip:hover, .swatch:hover, .tile:hover { transform: none; }
 }
 
