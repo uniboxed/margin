@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { checkAction, contextFromState, requestFor } from '../app/shared/ui/actions.ts';
 import { menuItems } from '../app/shared/ui/behaviors/menu-items.ts';
 import { buildViewModel } from '../app/shared/ui/view-model.ts';
-import { appKeyOf, dragRatios, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
+import { appKeyOf, dragRatios, floorsWithin, dropPlace, equalRatios, expandSizes, maskClip, nextSplitPane, nodeDividers, paneEdges, paneToward, topPanes, treeMin, placedIn, PAGE_BAR, SAFARI_TOOLBAR, developerSite, pageBarHeight, SNAP, SNAP_HAPTIC_SPEED } from '../app/shared/ui/behaviors/split.ts';
 import { createHostedTabs } from '../extension/background/hosted.ts';
 import type { SplitNode } from '../extension/shared/split-tree.ts';
 import type { SplitGroup, State } from '../types/margin';
@@ -137,6 +137,8 @@ test('split view, UI: a divider moves the two panes beside it, each stopping at 
   assert.deepEqual(dragRatios([600, 600], [500, 220], 0, -400).map((v) => Math.round(v * 1200)), [500, 700], 'stops at the left one\'s floor');
   assert.deepEqual(dragRatios([600, 600], [220, 450], 0, 400).map((v) => Math.round(v * 1200)), [750, 450], 'stops at the right one\'s');
   assert.deepEqual(dragRatios([400, 400, 400], [220, 220, 220], 1, 100).map((v) => Math.round(v * 1200)), [400, 500, 300], 'only the two beside it');
+  assert.deepEqual(dragRatios([800, 400], [800, 220], 0, -400, SNAP).map((v) => Math.round(v * 1200)), [800, 400], 'a floor past the middle holds too (it slid to it, over its own window)');
+  assert.deepEqual(dragRatios([600, 600], [900, 700], 0, -400).map((v) => Math.round(v * 1200)), [600, 600], 'no room for both: neither past the middle');
   // The snap (Arc's 14 pt): within it of an even split of the two beside the divider, even; past it, where the pointer is.
   assert.equal(SNAP, 14);
   assert.equal(SNAP_HAPTIC_SPEED, 120);
@@ -146,6 +148,25 @@ test('split view, UI: a divider moves the two panes beside it, each stopping at 
   assert.deepEqual(dragRatios([400, 400, 400], [220, 220, 220], 1, 5, SNAP).map((v) => Math.round(v * 1200)), [400, 400, 400], 'even of the two beside it, the others as they are');
   assert.deepEqual(dragRatios([500, 700], [220, 220], 0, 90).map((v) => Math.round(v * 1200)), [590, 610], 'no snap asked (keys, Home/End): where it moved');
   assert.deepEqual(equalRatios(3).map((v) => Math.round(v * 300)), [100, 100, 100]);
+});
+
+test('split view, UI: the panes\' own floors, as many as fit: what\'s missing off the last one, never all given up', () => {
+  const least = { width: 220, height: 220 }, room = { width: 1442, height: 1025 };
+  const flat = (...kids: string[]) => ({ axis: 'horizontal' as const, kids, ratios: kids.map(() => 1 / kids.length) });
+  const at = (tree: Parameters<typeof floorsWithin>[0], own: Record<string, [number, number]>, r = room) => { const f = floorsWithin(tree, (id) => own[id] ?? null, least, r); return (id: string) => f(id) ?? null; };
+  // HostsMachine (1012) beside an app with no smallest size, then beside one that takes no less than 600 (2026-12-24).
+  assert.deepEqual(at(flat('hosts', 'warp'), { hosts: [1012, 0] })('hosts'), [1012, 0]);
+  const both = at(flat('hosts', 'wide'), { hosts: [1012, 0], wide: [600, 300] });
+  assert.deepEqual([both('hosts'), both('wide')], [[1012, 0], [422, 300]], 'the second as wide as there\'s left');
+  // The other way round: the last one's again, its window past the page's end.
+  const turned = at(flat('wide', 'hosts'), { hosts: [1012, 0], wide: [600, 300] });
+  assert.deepEqual([turned('wide'), turned('hosts')], [[600, 300], [834, 0]]);
+  // Too much for that alone: the last at its least, the one before it takes the rest.
+  const much = at(flat('a', 'b'), { a: [1400, 0], b: [500, 0] });
+  assert.deepEqual([much('a'), much('b')], [[1214, 0], [220, 0]]);
+  // Down a column its own height, and one whose floor isn't what's too wide keeps it.
+  const nested = at({ axis: 'horizontal', kids: ['a', { axis: 'vertical', kids: ['b', 'c'], ratios: [0.5, 0.5] }], ratios: [0.5, 0.5] }, { a: [700, 0], b: [800, 600], c: [300, 500] });
+  assert.deepEqual([nested('a'), nested('b'), nested('c')], [[700, 0], [734, 600], [300, 417]]);
 });
 
 test('split view, UI: a pane opened to fit its app (docs/FLEX-SPLIT.md step 1): its minimum, the others just narrower, none below its floor', () => {

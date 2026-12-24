@@ -390,11 +390,16 @@ impl Core {
     }
 
     /// An app's known minimum changed (the engine's `onAppMinimums`): told to the Margin window hosting (none: the
-    /// front one, as `window(nil)` is).
+    /// front one, as `window(nil)` is), with its split's panes' floors: an app may say its smallest size only after the
+    /// split is laid out (HostsMachine's, 2026-12-24). A split still being laid out says them itself once it is.
     pub(crate) fn app_minimums_changed(&self) {
         if let Some(w) = self.ports.window(self.hosting()) {
             let m = self.page_app_minimums();
             self.ports.set_app_minimums(w, &m);
+            let laying = self.read(|s| s.panes_laying.contains_key(&w));
+            if !laying && self.layout_of(w).is_some_and(|l| l.split.is_some()) {
+                self.refresh_pane_minimums(w);
+            }
         }
     }
 

@@ -253,8 +253,13 @@ out its 1.5 s for windows that couldn't be in place.
   `sayMinimum`), and so when a visible window-mode window's bounds change (the poll's `lookAtShownBounds`).
 - **Laid out:** split.ts's `treeMin` takes each pane's floor where it's more than the least, so the pane's CSS minimum,
   a divider's drag and keys, the sidebar's edge (`floor()`) and the room check of an add, a drop or a turn all keep it.
-  Only while every floor fits the page area with the rest at their least: else none (a window that came bigger than
-  what's left, its floor unknown when it was added, is shown cut, below, rather than the panes past the page card).
+  As far as they fit the page area with the rest at their least (`floorsWithin`, since 2026-12-24): what's missing is taken
+  off the last pane's floor, then the one before it, so the panes never go past the page card, and a window larger than its
+  pane is cut at the page's end, over no other pane. (Before, one floor too many dropped them all, and a window lay over
+  half of the next pane.)
+- **Learnt from what an app does, not how soon** (the engine's `learnFloor`, `learnLater`, 2026-12-24): some answer a size at
+  once and take it 40 to 160 ms later. A window that still has the size it was asked to leave says nothing of its least yet:
+  it's looked at for 0.6 s more. A floor learnt with the split shown is told to the page at once (`app_minimums_changed`).
 - **Cut when its floor doesn't hold** (macOS 27, 2026-12-18, decisions/2026-12-18-route27-panes.md: every pane but a
   group member's is window mode there): as a tile's (§4b), at its window's minimum (a resizable one's learnt from its
   placing and kept as its app's in `minimums.json`, as a tile's was; a fixed size's its size, never its app's), its

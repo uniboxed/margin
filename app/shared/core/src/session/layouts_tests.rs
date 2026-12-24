@@ -79,6 +79,16 @@ fn a_window_mode_panes_floor_told_to_its_page_with_the_minimums() {
         [json!(["setPaneMinimums", 1, []])],
         "a window-mode pane: no minimum of a tile's"
     );
+    // Its app's smallest size known better only later (it lays itself out after it answers: HostsMachine, 2026-12-24): told.
+    world.floors.borrow_mut().insert("app:com.b".into(), Size::new(700.0, 0.0));
+    let told = named(&acts(&world), "setPaneFloors").len();
+    let out = s.input(&json!({ "type": "appMinimumsChanged" }));
+    pump(&s, &world, out, &mut usual);
+    assert_eq!(
+        named(&acts(&world), "setPaneFloors")[told..],
+        [json!(["setPaneFloors", 1, [["a2", 700.0, 0.0]]])],
+        "the split shown laid out by it"
+    );
 }
 
 #[test]
