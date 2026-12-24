@@ -1002,10 +1002,32 @@ final class RealHostSystem: HostSystem {
         NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) ?? embeddedApp?(bundleId)
     }
 
-    // Defaults on argv are an AppKit convention. Other runtimes can reject them or open them as
-    // document names. Use them only for apps on the system volume. The browser has its own contract.
+    // Defaults on argv are an AppKit convention. Other runtimes can reject them or open them as document names. So only for
+    // macOS's own apps and for a sandboxed one that carries none of those runtimes: a sandboxed app has no command line of its
+    // own (a terminal, an editor started from one). The browser has its own contract.
     nonisolated static func acceptsDefaults(_ url: URL) -> Bool {
-        url.resolvingSymlinksInPath().path.hasPrefix("/System/Applications/")
+        let path = url.resolvingSymlinksInPath().path
+        if path.hasPrefix("/System/") { return true }
+        return argued.withLock { known in
+            if let its = known[path] { return its }
+            let its = sandboxed(path) && !carriesRuntime(path)
+            known[path] = its
+            return its
+        }
+    }
+    private nonisolated static let argued = OSAllocatedUnfairLock<[String: Bool]>(initialState: [:])
+    private nonisolated static func sandboxed(_ path: String) -> Bool {
+        var code: SecStaticCode?, info: CFDictionary?
+        guard SecStaticCodeCreateWithPath(URL(fileURLWithPath: path) as CFURL, [], &code) == errSecSuccess, let code,
+              SecCodeCopySigningInformation(code, SecCSFlags(rawValue: kSecCSRequirementInformation), &info) == errSecSuccess else { return false }
+        return ((info as? [String: Any])?[kSecCodeInfoEntitlementsDict as String] as? [String: Any])?["com.apple.security.app-sandbox"] as? Bool == true
+    }
+    // Electron, a Chromium or Firefox of its own, Qt, Java, Flutter, Unity.
+    nonisolated static func carriesRuntime(_ path: String) -> Bool {
+        let its = (try? FileManager.default.contentsOfDirectory(atPath: path + "/Contents/Frameworks")) ?? []
+        let runs = ["Electron Framework", "Chromium Embedded", "QtCore", "FlutterMacOS", "UnityPlayer", "libjvm", "nwjs"]
+        return its.contains { f in runs.contains { f.hasPrefix($0) } || f.hasSuffix(" Framework.framework") }
+            || ["Contents/MacOS/XUL", "Contents/runtime", "Contents/jre", "Contents/Resources/app.asar"].contains { FileManager.default.fileExists(atPath: path + "/" + $0) }
     }
 
     // (Chrome's and Edge's own: their command line, `--no-startup-window`, HostEngine `chromiumArguments`.)

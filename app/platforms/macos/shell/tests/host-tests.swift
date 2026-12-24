@@ -71,6 +71,16 @@ private func hostChoiceTests() {
               !RealHostSystem.acceptsDefaults(URL(fileURLWithPath: "/Applications/Editor.app"))
               && !RealHostSystem.acceptsDefaults(URL(fileURLWithPath: "/System/Applications/../../Applications/Editor.app"))
               && RealHostSystem.acceptsDefaults(URL(fileURLWithPath: "/System/Applications/TextEdit.app")))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("margin-runtime-\(getpid())")
+        defer { try? FileManager.default.removeItem(at: root) }
+        func app(_ name: String, _ its: [String]) -> String {
+            for f in its { try? FileManager.default.createDirectory(at: root.appendingPathComponent("\(name).app/Contents/\(f)"), withIntermediateDirectories: true) }
+            return root.appendingPathComponent("\(name).app").path
+        }
+        check("launch: an app with a runtime of its own (Electron, a Chromium, Qt, Java) gets none either, one with plain frameworks isn't taken for it",
+              RealHostSystem.carriesRuntime(app("Electron", ["Frameworks/Electron Framework.framework"])) && RealHostSystem.carriesRuntime(app("Browser", ["Frameworks/Some Browser Framework.framework"]))
+              && RealHostSystem.carriesRuntime(app("Qt", ["Frameworks/QtCore.framework"])) && RealHostSystem.carriesRuntime(app("Java", ["runtime"]))
+              && !RealHostSystem.carriesRuntime(app("Plain", ["Frameworks/Sparkle.framework"])) && !RealHostSystem.carriesRuntime(app("None", ["MacOS"])))
         let ended = HostApp(pid: 41, bundleId: "com.apple.weather", launchedAt: 1), live = HostApp(pid: 42, bundleId: "com.apple.weather", launchedAt: 2)
         check("launch: an instance still listed whose process ended doesn't stop a new launch; a live one does; none listed: nothing stops it",
               !RealHostSystem.blocksLaunch([ended], runs: { $0 == 42 }) && RealHostSystem.blocksLaunch([ended, live], runs: { $0 == 42 }) && !RealHostSystem.blocksLaunch([], runs: { _ in true }))
