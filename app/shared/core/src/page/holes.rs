@@ -34,6 +34,17 @@ pub fn window_corners(out: &mut [f64; 4], hole: &Rect, window: &Rect, corners: &
     }
 }
 
+/// A hole's corners that lie inside `over` made square: what's over it there is open too.
+pub fn under(corners: &mut [f64; 4], hole: &Rect, over: &Rect) {
+    let (h, o) = (Cg::standard(hole), Cg::standard(over));
+    let at = [(h.min_x(), h.min_y()), (h.max_x(), h.min_y()), (h.max_x(), h.max_y()), (h.min_x(), h.max_y())];
+    for (corner, (x, y)) in corners.iter_mut().zip(at) {
+        if x > o.min_x() && x < o.max_x() && y > o.min_y() && y < o.max_y() {
+            *corner = 0.0;
+        }
+    }
+}
+
 /// `r` less `cut` (`subtract`): the parts above, below, left and right of what they share, each kept only if it's more
 /// than half a point both ways; `r` itself when they share nothing with a size. Added to `out`.
 pub fn subtract(r: &Rect, cut: &Rect, out: &mut Vec<Rect>) {
@@ -256,6 +267,16 @@ mod tests {
         assert_eq!(p[1], Piece { rect: right, from: 1, whole: true });
         assert!(p[2..].iter().all(|q| q.from == 2 && !q.whole));
         assert!(pieces(&[card, left]).iter().any(|q| q.from == 1 && !q.whole));
+    }
+
+    #[test]
+    fn a_corner_under_a_card_is_square() {
+        let (pane, card) = (Rect::new(0.0, 0.0, 100.0, 100.0), Rect::new(50.0, 50.0, 100.0, 100.0));
+        let mut corners = [8.0; 4];
+        under(&mut corners, &pane, &card);
+        assert_eq!(corners, [8.0, 8.0, 0.0, 8.0]);
+        under(&mut corners, &card, &card);
+        assert_eq!(corners, [8.0, 8.0, 0.0, 8.0], "one at its edge stays round");
     }
 
     #[test]

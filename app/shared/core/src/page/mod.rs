@@ -1202,9 +1202,18 @@ impl Page {
             holes::ground_holes(&self.rects, &mut self.pieces, &mut self.scratch);
             let radii = self.layout.as_ref().map_or(&[][..], |l| &l.radii[..]);
             for p in &self.pieces {
-                let whole = p.whole.then(|| {
+                let mut whole = p.whole.then(|| {
                     self.cut_radii[p.from].unwrap_or_else(|| holes::hole_radii(&self.cuts[p.from].0, &page, radii))
                 });
+                // (A pane's corner under a preview's card: the card is open there too, and a speck of the ground stood on
+                // its page.)
+                if let Some(corners) = whole.as_mut() {
+                    for (r, i) in &self.cuts {
+                        if self.visible[*i].role == role::CARD {
+                            holes::under(corners, &self.cuts[p.from].0, r);
+                        }
+                    }
+                }
                 self.ground_holes.push(GroundHole {
                     rect: p.rect,
                     radii: whole.unwrap_or_default(),

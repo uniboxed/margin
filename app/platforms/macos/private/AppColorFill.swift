@@ -238,7 +238,7 @@ final class AppColorPatch: NSView {
         }
     }
     private let shape = CAShapeLayer(), fills: [Fill], reach: CALayer
-    private var shown: ([CGRect], CGRect?, CGRect?, Moving) = ([], nil, nil, .no)
+    private var shown: ([CGRect], CGRect?, CGRect?, Moving) = ([], nil, nil, .no), over: CGRect?
 
     static func make() -> AppColorPatch? {
         let group = "margin.buttons." + UUID().uuidString
@@ -264,8 +264,8 @@ final class AppColorPatch: NSView {
     // `moving`: they're the places of a window on the move, where it was and where it goes, and it's at one of them. From
     // below alone then: at the other place their left side can lie outside the window and their upper one on its round
     // corner, and what's behind the window was drawn across the title bar. Up or down, each row from its own (`rows`).
-    // `from`: the part they may be filled from (nil: that one).
-    func cover(_ buttons: [CGRect], within: CGRect? = nil, from: CGRect? = nil, moving: Moving = .no) {
+    // `from`: the part they may be filled from (nil: that one). `but`: what lies over the window (a preview's card).
+    func cover(_ buttons: [CGRect], within: CGRect? = nil, from: CGRect? = nil, but: CGRect? = nil, moving: Moving = .no) {
         guard let part = Self.part(buttons) else { isHidden = true; return }
         for f in fills where f.side != .below && f.layer.isHidden != (moving != .no) { f.layer.isHidden = moving != .no }
         isHidden = false
@@ -275,12 +275,14 @@ final class AppColorPatch: NSView {
         let far = Self.grow + Self.gap
         func cut(_ r: CGRect?) -> CGRect? { r.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }.flatMap { w in local.allSatisfy { w.contains($0.insetBy(dx: -far, dy: -far)) } ? nil : w } }
         let clip = cut(within), read = cut(from ?? within)
-        guard local != shown.0 || clip != shown.1 || read != shown.2 || moving != shown.3 else { return }
-        shown = (local, clip, read, moving)
+        let card = but.map { $0.offsetBy(dx: -part.minX, dy: -part.minY) }.flatMap { $0.intersects(bounds) ? $0 : nil }
+        guard local != shown.0 || clip != shown.1 || read != shown.2 || moving != shown.3 || card != over else { return }
+        (shown, over) = ((local, clip, read, moving), card)
         let path = CGMutablePath()
         for b in local { path.addEllipse(in: b.insetBy(dx: -Self.grow, dy: -Self.grow)) }
         shape.frame = bounds
-        shape.path = clip.map { path.intersection(CGPath(rect: $0, transform: nil)) } ?? path
+        let seen = clip.map { path.intersection(CGPath(rect: $0, transform: nil)) } ?? path
+        shape.path = card.map { seen.subtracting(CGPath(rect: $0, transform: nil)) } ?? seen
         reach.frame = bounds
         let rows = moving == .upOrDown ? Self.rows(local, within: read) : []
         for f in fills { f.show(local, in: bounds, within: read, rows: f.side == .below ? rows : []) }

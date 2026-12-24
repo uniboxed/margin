@@ -2353,7 +2353,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The corners where an app's window is rounder than its page, filled (`appCorners`): once the page's holes are where those
     // windows are. `cornered`: each window, its bounds, and its hole in the content's points.
     private var cornered: [(number: Int, frame: CGRect, opening: CGRect)] = []
-    private func fillCorners() { appCorners.show(cornered.flatMap { cornersToFill($0.number, $0.frame, $0.opening) }) }
+    // (None under a preview's card: its page is seen there.)
+    private func fillCorners() {
+        let card = cardHole?.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
+        appCorners.show(cornered.flatMap { cornersToFill($0.number, $0.frame, $0.opening) }.filter { card?.contains($0.at) != true })
+    }
     // (Never a page's of Safari: HostEngine `side` and `low` keep its corners out of sight.)
     private func cornersToFill(_ number: Int, _ frame: CGRect, _ opening: CGRect) -> [AppColorCorner] {
         guard owner?.windowedApp?(number) != nil else { return [] }
@@ -2383,6 +2387,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         var shown = Set<Int>()
         var next: [CGRect] = []
         cornered = []
+        let card = cardHole
+        func inContent(_ r: CGRect) -> CGRect { CGRect(x: r.minX - contentFrame.minX, y: contentFrame.height - (r.maxY - contentFrame.minY), width: r.width, height: r.height) }
         for (number, part) in panes {
             // (Covered wherever in the page area it's seen, not in its own pane alone: as a split's panes are placed again, one
             // window can stand in the other's for some frames. What they're filled from is in its own.)
@@ -2416,11 +2422,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let inView = right ? own : clip
             let areas = ats.map { area.offsetBy(dx: $0.x, dy: $0.y).intersection(inView) }.filter { !$0.isEmpty }
             let view = cover.view
-            guard !areas.isEmpty else { cover.remove(); continue }
+            // (A preview's card lies over the panes, its page too: nothing of theirs is painted there. Smudges stood on it, 2026-12-24.)
+            guard !areas.isEmpty, !areas.allSatisfy({ card?.contains($0) == true }) else { cover.remove(); continue }
             if view.superview == nil {
                 content.addSubview(view, positioned: .below, relativeTo: webView)
             }
-            func inContent(_ r: CGRect) -> CGRect { CGRect(x: r.minX - contentFrame.minX, y: contentFrame.height - (r.maxY - contentFrame.minY), width: r.width, height: r.height) }
             let over = inContent(areas.reduce(CGRect.null) { $0.union($1) })
             if view.frame != over { view.frame = over }
             // (What they're filled from may lie under Margin's own: it's still that window's.)
@@ -2448,7 +2454,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         for p in painted {
             guard let patch = p.cover.patch else { continue }
             if patch.superview == nil { content.addSubview(patch, positioned: .above, relativeTo: p.cover.view) }
-            patch.cover(p.buttons, within: p.within, from: p.from, moving: p.moving)
+            patch.cover(p.buttons, within: p.within, from: p.from, but: card.map(inContent), moving: p.moving)
         }
         for number in buttonCovers.keys where !shown.contains(number) {
             buttonCovers.removeValue(forKey: number)?.remove()

@@ -159,6 +159,10 @@ test('background: a split pane\'s window rounded where its pane is, but on the p
   // A window outside every pane: kept as said.
   assert.deepEqual(roundAtPanes([{ left: 100, top: 100, width: 100, height: 100, radii: [16, 16, 16, 16] }], panes)[0].radii, [16, 16, 16, 16]);
   assert.deepEqual(roundAtPanes([{ left: 0, top: 0, width: 300, height: 100, radii: [0, 0, 0, 0] }], panes)[0].radii, [0, 0, 0, 0], 'a hole mostly outside the panes: as said');
+  // A preview's card over the panes, in pieces in the gap and under the first one: that one's corner in it stays square.
+  const card = [{ left: holes[0].left + 50, top: holes[0].top + holes[0].height, width: holes[0].width + 200, height: 40, radii: [0, 0, 0, 0] as [number, number, number, number] },
+    { left: holes[0].left + holes[0].width, top: holes[0].top + 50, width: holes[1].left - holes[0].left - holes[0].width, height: holes[0].height - 50, radii: [0, 0, 0, 0] as [number, number, number, number] }];
+  assert.deepEqual(roundAtPanes([...holes, ...card], panes).slice(0, 1).map((h) => h.radii), [[10, 8, 0, 10]], 'a corner in the middle of a card: square');
   assert.deepEqual(roundAtPanes(holes, []).map((h) => h.radii), holes.map((h) => h.radii), 'no split: as said');
   // The holes said are never changed.
   assert.deepEqual(holes[0].radii, [10, 0, 0, 10]);

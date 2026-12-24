@@ -205,13 +205,15 @@ export type PaneCorners = PageBox & { tools: boolean };
  * space's background shows, that colour is off (ui/render.ts) and the layer rounds them itself, so the background's
  * colour, grain and picture show there as in the gaps. A hole is a pane's when that pane covers most of it (a window
  * that lags a drag by a frame is still its pane's); each corner the core left square takes the pane's radius, but for
- * the upper ones under the pane's own bar (its card goes on up). A hole no pane covers keeps its corners.
+ * the upper ones under the pane's own bar (its card goes on up). A hole no pane covers keeps its corners: a preview's card,
+ * in pieces round the panes under it. A pane's corner in the middle of one stays square (a speck of the background stood on
+ * the card's page, 2026-12-24).
  */
 export function roundAtPanes(holes: readonly PageBox[], panes: readonly PaneCorners[]): PageBox[] {
   if (!panes.length) return holes.map((h) => ({ ...h, radii: [...h.radii] }));
   const overlap = (a: PageBox, b: PageBox) => Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left))
     * Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
-  return holes.map((h) => {
+  const its = holes.map((h) => {
     const area = h.width * h.height;
     let best: PaneCorners | null = null;
     let most = 0;
@@ -219,12 +221,20 @@ export function roundAtPanes(holes: readonly PageBox[], panes: readonly PaneCorn
       const o = overlap(h, p);
       if (o > most) { most = o; best = p; }
     }
-    if (!best || !(area > 0) || most < area / 2) return { ...h, radii: [...h.radii] };
-    const pane = best;
+    return best && area > 0 && most >= area / 2 ? best : null;
+  });
+  const rest = holes.filter((_, k) => !its[k]);
+  const open = (x: number, y: number) => rest.some((r) => x > r.left && x < r.left + r.width && y > r.top && y < r.top + r.height);
+  return holes.map((h, k) => {
+    const pane = its[k];
+    if (!pane) return { ...h, radii: [...h.radii] };
     const radii = [0, 1, 2, 3].map((i) => {
       const own = h.radii?.[i] ?? 0;
       if (own > 0) return own;
       if (pane.tools && i < 2) return 0;
+      const right = i === 1 || i === 2, foot = i > 1;
+      const x = right ? h.left + h.width : h.left, y = foot ? h.top + h.height : h.top, dx = right ? 1 : -1, dy = foot ? 1 : -1;
+      if (rest.length && open(x + dx, y + dy) && open(x + dx, y - dy) && open(x - dx, y + dy)) return 0;
       return Math.max(0, pane.radii[i] ?? 0);
     });
     return { ...h, radii };
