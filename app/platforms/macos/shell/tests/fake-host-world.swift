@@ -413,7 +413,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
         return ServerWindow(number: n, pid: w.pid, layer: w.layer, bounds: zoom == 1 ? drawn : drawn.applying(.init(scaleX: zoom, y: zoom)), onScreen: inView(n), alpha: w.alpha, order: at)
     }
     var zoom: CGFloat = 1 // Mission Control draws all of a Desktop small as it's picked there
-    func order() -> [Int] { stack.filter(inView) }
+    func order() -> [Int] { defer { onOrder?() }; return stack.filter(inView) }
+    var onOrder: (() -> Void)? // (something that changes right after it was read)
     func serverWindows(pid: pid_t) -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { wins[$1]!.pid == pid }.map { listed($0, $1) } }
     var lingers: Set<Int> = [] // said to be on the screen with another Desktop shown (System Settings' sheets, 27.3)
     func onScreenWindows() -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { inView($1) || lingers.contains($1) }.map { listed($0, $1) } }

@@ -710,6 +710,26 @@ private func underTests() {
         r.pass(1)
         lies("under: ...a swipe away and back, macOS has the one on top in front: the keys back", r, "TextEdit", over: "Big", keys: "Big")
     }
+    // Put right between two looks at the order (a raise on its way): nothing left to raise, and no crash (2026-12-24).
+    do {
+        let r = big(CGSize(width: 900, height: 600))
+        r.split(["Notes", "Big", "TextEdit"], focused: "Big")
+        r.pass(1)
+        let low = r.window("Big"), high = r.window("TextEdit")
+        for read in 1...10 {
+            r.world.personClicks(low)
+            var left = read
+            r.world.onOrder = {
+                guard let a = r.world.stack.firstIndex(of: low), let b = r.world.stack.firstIndex(of: high), a < b else { return }
+                left -= 1
+                if left == 0 { r.world.puts(high, over: low) }
+            }
+            r.pass(1)
+            r.world.onOrder = nil
+            r.pass(6)
+        }
+        lies("under: put right by another as it was looked at", r, "TextEdit", over: "Big", keys: "Big")
+    }
     // Two pages of Safari's, one app: the one with the keys under the other.
     do {
         let r = HostRig()

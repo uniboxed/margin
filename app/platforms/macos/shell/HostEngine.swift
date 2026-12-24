@@ -1058,6 +1058,8 @@ final class HostEngine {
                 while case let more = Set(pairs.filter { up.contains($0.low) }.map(\.high)).subtracting(up), !more.isEmpty { up.formUnion(more) }
                 list = full.filter { up.contains($0.window) }
             }
+            // (Right by this second look: the last raise landed between the two. It crashed there, 2026-12-24.)
+            if list.isEmpty { list = [full[0]] }
             for h in list + [last] { fronted[h.pid] = t0 }
             // The top one in front: enough when only that was wrong. (The ones under it raised as well, each app does that a
             // moment after it answers, by then for the front app or not: in the wrong place again, 3 times over, 2026-12-24.)
