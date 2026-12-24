@@ -90,7 +90,15 @@ extension Shell {
         engine.stays = { [weak engine, weak desktop, weak windows] in
             guard let engine, let desktop else { return }
             desktop.stage.update(engine.marked, base: windows?.front?.window.windowNumber)
+            desktop.swipe?.listen(engine.hearsSwipes, on: desktop.home() ?? .null)
         }
+        if let desktop {
+            let ties = desktop.stage.ties
+            desktop.swipe = SwipeTap(begins: { ties.tie() }, heard: { [weak engine] begun, givenUp in
+                DispatchQueue.main.async { MainActor.assumeIsolated { begun ? engine?.swipeBegan() : engine?.swipeEnded(givenUp: givenUp) } }
+            }, said: { line in DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note(line) } } })
+        }
+        engine.fills = { [weak windows] in for c in windows?.controllers ?? [] { c.empty($0) } }
         engine.pageRadius = { [weak windows] in // (its lower corners; the upper ones are square under Margin's toolbar)
             guard let r = windows?.front?.layout?.radii, r.count == 4 else { return 0 }
             return CGFloat(min(r[2], r[3]))

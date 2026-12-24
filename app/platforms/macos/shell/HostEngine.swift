@@ -60,6 +60,8 @@ final class HostEngine {
         var small = false // it kept a size of its own, smaller than its page: in the middle of it, and a drag isn't followed
         var kept: (want: CGRect, got: CGRect, at: Double)? // where it ended the last time, not filling the place asked for
         var refused = 0 // frames in a row its app answered with an error
+        var before: (want: CGRect, size: CGSize?)? // the size it had as its place was first asked for
+        var later: Task<Void, Never>?
         var quiet = 0.0 // its own moves heard before this are Margin's asks landing
         var sizing = 0.0 // its app is sizing it until then
         var ownSizes: [Double] = [] // times it changed its own size lately
@@ -133,7 +135,19 @@ final class HostEngine {
     private(set) var visible: [HostID: HostVisible] = [:]
     private(set) var shown: HostID?
     private(set) var marginWindow = 0
-    private(set) var placement = HostPlacement.zero
+    // What's parked in a part of the page keeps to that part, whoever says where the page is now. (A pick set the page without
+    // it, and a page made ahead came out 74 points too wide after a few, 2026-12-24.)
+    private(set) var placement = HostPlacement.zero {
+        didSet {
+            let was = oldValue.page, now = placement.page
+            guard was != now, was.width > 0, was.height > 0 else { return }
+            for h in hosts.values where h.phase == .parked {
+                guard let r = h.rect else { continue }
+                h.rect = CGRect(x: now.minX + (r.minX - was.minX) * now.width / was.width, y: now.minY + (r.minY - was.minY) * now.height / was.height,
+                                width: r.width * now.width / was.width, height: r.height * now.height / was.height)
+            }
+        }
+    }
     private(set) var quitting = false
     var launched: [pid_t: HostApp] = [:]
     var starting: [pid_t: HostID] = [:] // started, its window not found yet
@@ -563,7 +577,7 @@ final class HostEngine {
         let want = aim(h), last = h.kept
         guard want.width > 40, want.height > 40 else { return false }
         defer { if h.isPage, h.asked == want { short(h, want) } }
-        if near(sys.bounds(window: h.window), want, exactly ? 0.4 : 1) { (h.asked, h.small, h.kept, h.refused) = (want, false, nil, 0); return true }
+        if near(sys.bounds(window: h.window), want, exactly ? 0.4 : 1) { (h.asked, h.small, h.kept, h.refused) = (want, false, nil, 0); learnFloor(h, want.size, want); return true }
         // (It ended short of this very place before, and is there still. Asked again each time, a switch to it took 0.1 s
         // more, and one a few points short of its page, a terminal's, went to the page's corner and back.)
         if let k = last, k.want == want, sys.now() - k.at < 300, near(sys.bounds(window: h.window), k.got, exactly ? 0.4 : 1) {
@@ -572,6 +586,7 @@ final class HostEngine {
         }
         h.kept = nil
         h.asked = want
+        if h.before?.want != want { h.before = (want, sys.bounds(window: h.window)?.size) }
         h.quiet = sys.now() + 1.5
         defer { h.quiet = sys.now() + 0.12 }
         // (Smaller than its page the last time: in the middle at once, and asked there whether it takes the page's size now.
@@ -610,7 +625,7 @@ final class HostEngine {
                 }
                 guard sys.bounds(window: h.window) != nil else { return false } // (it quit meanwhile, or closed it)
                 if e == .invalidUIElement || e == .cannotComplete { _ = await h.ax.refresh(pid: h.pid, window: h.window) }
-                if await settled(h, want) { (h.small, h.refused) = (false, 0); return h.asked == want }
+                if await settled(h, want) { (h.small, h.refused) = (false, 0); learnFloor(h, want.size, want); return h.asked == want }
                 if attempt == 0, took { break }
                 await sys.sleep(0.1)
             }
@@ -625,11 +640,7 @@ final class HostEngine {
         // It keeps a size of its own: in the middle of its page, or from the page's corner when it's the larger.
         guard let got = sys.bounds(window: h.window), h.asked == want else { return false }
         if h.resizable, !keepsSize { h.small = !h.isPage && isSmall(got.size, want) }
-        if h.resizable, !keepsSize, got.width > want.width + 1 || got.height > want.height + 1 {
-            let page = h.rect ?? placement.page // (what the window has beyond its page, as `aim` has it)
-            let floor = CGSize(width: got.width > want.width + 1 ? got.width - (want.width - page.width) : 0, height: got.height > want.height + 1 ? got.height - (want.height - page.height) : 0)
-            if h.floor != floor { h.floor = floor; onAppMinimums?() }
-        }
+        if h.resizable, !keepsSize { if fits(got.size, want) || h.before?.size != got.size { learnFloor(h, got.size, want) } else { learnLater(h, got.size, want) } }
         // (A page always from the top: its title bar is under Margin's toolbar there, in view anywhere else.)
         let to = CGRect(origin: h.isPage ? want.origin : middle(got.size, want), size: got.size)
         if !near(got, to) {
@@ -638,6 +649,29 @@ final class HostEngine {
         }
         if !h.isPage, !keepsSize, h.asked == want, let b = sys.bounds(window: h.window), near(b, to) { h.kept = (want, b, sys.now()) }
         return fits(got.size, want)
+    }
+    // The smallest its app takes, by what it kept when asked for less; one that takes less by now has none known there.
+    private func learnFloor(_ h: Host, _ got: CGSize, _ want: CGRect) {
+        let page = (h.rect ?? placement.page).size, was = h.floor ?? .zero // (what the window has beyond its page, as `aim` has it)
+        func least(_ got: CGFloat, _ want: CGFloat, _ page: CGFloat, _ was: CGFloat) -> CGFloat { got > want + 1 ? got - (want - page) : was <= page + 1 ? was : 0 }
+        let floor = CGSize(width: least(got.width, want.width, page.width, was.width), height: least(got.height, want.height, page.height, was.height))
+        guard floor != was else { return }
+        h.floor = floor == .zero ? nil : floor
+        onAppMinimums?()
+    }
+    // A window still as large as before it was asked says nothing yet: many an app answers first and lays itself out after
+    // (HostsMachine's 40 ms on, over 100 beside another app's start: its whole page was learnt as the smallest it takes, no
+    // split had room for that, and its window lay over the other half, 2026-12-24). So it's known once it has held a while.
+    private func learnLater(_ h: Host, _ got: CGSize, _ want: CGRect) {
+        h.later?.cancel()
+        h.later = Task {
+            let t0 = sys.now()
+            while sys.now() - t0 < options.windowPlaceWait, sys.bounds(window: h.window)?.size == got { await sys.sleep(0.03) }
+            guard !Task.isCancelled, hosts[h.id] === h, h.asked == want, !following, !quitting, let now = sys.bounds(window: h.window)?.size else { return }
+            if now == got { return learnFloor(h, got, want) }
+            await serial { if h.asked == want { await place(h) } }
+            if visible[h.id] != nil, visible.count > 1 { hostedWindows?(shownList()) }
+        }
     }
     private func fits(_ s: CGSize, _ want: CGRect) -> Bool { s.width <= want.width + 1 && s.height <= want.height + 1 }
     private func middle(_ s: CGSize, _ want: CGRect) -> CGPoint {
@@ -936,7 +970,7 @@ final class HostEngine {
         for i in items { (i.host.rect, i.host.role) = (i.rect, i.role) }
         together(Set(items.map(\.host.id)))
         for i in items { comesHere(i.host) }
-        mark(items.map(\.host))
+        mark(items.map(\.host), focused: focused)
         remember(besides: Set(items.map(\.host.id)))
         // (The ones out of sight set in place there; one that's seen already only once the page has its new holes.)
         let staying = items.map(\.host).filter { visible[$0.id] != nil }, before = (visible, shown)
@@ -975,7 +1009,7 @@ final class HostEngine {
         let unseen = Set(items.filter { sys.isHidden(pid: $0.host.pid) == true || sys.orderedIn(window: $0.host.window) == false }.map(\.host.pid))
         if gone {
             // (That one's window over Margin: on every stage first, `holdsItsStage`.)
-            if hides, sys.marksStages, !elsewhere, case let its = unseen.filter(staged), !its.isEmpty { beside.formUnion(its); stays?() }
+            if hides, sys.marksStages, !parted, case let its = unseen.filter(staged), !its.isEmpty { beside.formUnion(its); stays?() }
             if !unseen.isEmpty || !sys.marksStages && hides { await hide(false, sys.marksStages ? unseen : Set(items.map(\.host.pid))) }
         } else if hides { await inPlaceOf(items.map(\.host), focused: focused) } else if !unseen.isEmpty { await hide(false, unseen) }
         if gone {
@@ -1070,14 +1104,29 @@ final class HostEngine {
     // icon has no stage, and is left be. (With public calls only macOS isn't asked which is which: every one of them.)
     var hides: Bool { sys.stageManager }
     func staged(_ pid: pid_t) -> Bool { !sys.marksStages || sys.policy(pid: pid) == .regular }
-    // Two such side by side: Stage Manager takes one off for the other, unless they're on every Desktop (StageStay). Taken off
-    // it again, one of the two goes to the strip, the front one too: so it stays there until it's out of sight.
+    // Two such side by side: Stage Manager takes one off for the other, unless that's on every Desktop, and so on every stage
+    // (StageStay). One of them has the stage itself, as an app alone has: the one there already, or the one that comes in front
+    // as they come. The others are `beside` it. Taken off again, one goes to the strip: so it stays there until it's out of sight.
+    // (All of them on every stage, it was nobody's: put back on Margin's Desktop at a swipe, the front one went to the strip
+    // with the others, 2026-12-24.)
     private(set) var beside: Set<pid_t> = []
     func onEveryStage(_ pid: pid_t) { if sys.marksStages, hides { beside.insert(pid); stays?() } }
-    private func mark(_ its: [Host]) {
-        let some = Set(its.filter { sys.marksStages && sys.policy(pid: $0.pid) == .regular }.map(\.pid))
-        guard some.count > 1, !some.isSubset(of: beside) else { return }
-        beside.formUnion(some)
+    private func mark(_ its: [Host], focused: HostID) {
+        let some = Set(its.map(\.pid).filter { sys.marksStages && staged($0) }), seen = seenStaged
+        guard some.count > 1 else { return }
+        let away = Set(its.filter { sys.isHidden(pid: $0.pid) == true || inStrip($0) }.map(\.pid))
+        let there = some.first { seen.contains($0) && !beside.contains($0) && !away.contains($0) }
+        let has = there ?? hosts[focused].flatMap { some.contains($0.pid) && away.contains($0.pid) ? $0.pid : nil }
+        let next = beside.union(some).subtracting(has.map { [$0] } ?? [])
+        guard next != beside else { return }
+        beside = next
+        stays?()
+    }
+    private var seenStaged: Set<pid_t> { Set(visible.keys.compactMap { hosts[$0]?.pid }.filter(staged)) }
+    // Some of several about to come out of hiding with none made the front one: on every stage first, or it lands in the strip.
+    private func stand(_ its: Set<pid_t>) {
+        guard sys.marksStages, hides, case let seen = seenStaged, seen.count > 1, !seen.intersection(its).isSubset(of: beside) else { return }
+        beside.formUnion(seen.intersection(its))
         stays?()
     }
     // Just started: hidden first (Margin's loader is over it still), as it comes in like any other then.
@@ -1094,20 +1143,108 @@ final class HostEngine {
     // Another Space shown, or Margin's again. What's on every Desktop would be seen on another one too: hidden there. (Never
     // seen in another app's full screen: it stays as it is.)
     private var elsewhere = false, tucked: Set<pid_t> = []
-    var marked: Set<pid_t> { quitting || elsewhere ? [] : beside }
+    var marked: Set<pid_t> { quitting || parted ? [] : beside }
+    // From a swipe's first moment (SwipeTap, which has put them back on Margin's Desktop by then) until the person is here
+    // again, or it's given up. Off every stage, two of them can't both stay: the one in front has it from then on, and slides
+    // away with its Desktop as any window does; the others are hidden at once, their panes filled (`fills`, PaneFill). With none
+    // of them in front, or the stage nobody's, Stage Manager puts them all in its strip: all hidden then.
+    private var swiped = false, swipes = 0, isHere = true
+    private var parted: Bool { elsewhere || swiped }
+    var hearsSwipes: Bool { isHere && !quitting && !hidden && !beside.isEmpty && hides }
+    var fills: ((Set<Int>) -> Void)?
+    func swipeBegan() {
+        swipes += 1
+        guard hearsSwipes else { return }
+        // (Its end never heard: not left so.)
+        let mine = swipes
+        Task { await sys.sleep(5); if mine == swipes { swipeEnded(givenUp: true) } }
+        guard !swiped else { return }
+        swiped = true
+        stays?()
+        let seen = seenStaged, front = seen.isSubset(of: beside) ? nil : inFront.flatMap { seen.contains($0) ? $0 : nil }
+        var its = beside.filter { pids.contains($0) && starting[$0] == nil && (seen.contains($0) || sys.isHidden(pid: $0) == false) }
+        if seen.count > 1 { its.formUnion(seen) }
+        if let front { its.remove(front); beside.remove(front); beside.formUnion(its.intersection(seen)) }
+        guard !its.isEmpty else { return }
+        tucked = its
+        fills?(Set(visible.keys.compactMap { hosts[$0] }.filter { its.contains($0.pid) }.map(\.window)))
+        Task { await serial { if parted { await hide(true, its) } } }
+    }
+    // The fingers are off. A swipe that goes through changes the Desktop half a second later; one given up is back by then.
+    func swipeEnded(givenUp: Bool) {
+        guard swiped else { return }
+        let mine = swipes
+        Task {
+            await sys.sleep(givenUp ? 0.35 : 0.7)
+            guard mine == swipes, swiped, !quitting, !desktopAway else { return }
+            swiped = false
+            untuck()
+        }
+    }
+    // What was hidden as the person left, in its place again. (Hidden by Margin itself: nothing to wait for. Another app's
+    // window over Margin stays in front.)
+    private func untuck() {
+        let its = tucked.intersection(visible.keys.compactMap { hosts[$0]?.pid }), mine = swipes, over = !its.isEmpty && foreignOver
+        tucked = []
+        if over { stand(its) } else if let id = shown, !its.isEmpty { mark(visible.keys.compactMap { hosts[$0] }, focused: id) }
+        stays?()
+        guard !its.isEmpty else { fills?([]); return }
+        if !over { comeBack(looked: true) }
+        // (Out of hiding they're over all of that level, Margin's page too while another app is in front: under it again.)
+        let back = over ? Task { await serial { await hide(false, its) }; restack?() } : returning
+        Task {
+            await back?.value
+            await backThere(its, mine)
+            if mine == swipes { fills?([]) }
+        }
+    }
+    // Each of them in its place again, its pane filled until it is. What nothing came of (a switch was on its way) is asked
+    // for again, and so is one Stage Manager has in its strip, the one in front too: once in thirty times it put half a split
+    // there as the Desktop was picked in Mission Control, the pane plain from then on (2026-12-24).
+    private func backThere(_ its: Set<pid_t>, _ mine: Int) async {
+        var from = sys.now(), well: Double?, tries = 0
+        func away() -> [Host] {
+            visible.keys.compactMap { hosts[$0] }.filter { its.contains($0.pid) && (sys.isHidden(pid: $0.pid) == true || sys.orderedIn(window: $0.window) == false) || offStage($0, by: 0.99) }
+        }
+        func still() -> Bool { mine == swipes && !parted && !hidden && !quitting && !desktopAway }
+        while still(), case let left = away(), case let now = sys.now() {
+            fills?(Set(left.map(\.window)))
+            if left.isEmpty {
+                well = well ?? now
+                if now - well! > 0.25 { return }
+            } else {
+                well = nil
+                // (One still hidden at once; one drawn small may be on its way back by itself.)
+                if tries < 3, now - from > 0.35 || tries == 0 && left.contains(where: { sys.isHidden(pid: $0.pid) == true }) {
+                    tries += 1
+                    let strip = Set(left.filter { sys.isHidden(pid: $0.pid) != true }.map(\.pid)), all = Set(left.map(\.pid)), over = foreignOver
+                    if !strip.isEmpty { count("back from the strip"); note("in Stage Manager's strip on the way back: \(left.map(\.id)), asked for again") }
+                    await serial {
+                        guard still() else { return }
+                        // (Out of the strip it flies: hidden first.)
+                        if !strip.isEmpty { await hide(true, strip) }
+                        for p in strip where beside.contains(p) { hasWindow?(p) }
+                        if strip.isEmpty || over { stand(all) }
+                        stays?()
+                        if strip.isEmpty || over { await hide(false, all) }
+                    }
+                    if !strip.isEmpty, !over, still() { comeBack(looked: true); await returning?.value }
+                    restack?()
+                    from = sys.now()
+                } else if tries == 3, now - from > 0.35 { return }
+            }
+            await sys.sleep(0.016)
+        }
+    }
     func onSpace(here: Bool) {
         let there = here ? nil : sys.spaces(window: marginWindow)?.first.flatMap { sys.currentSpace(onDisplayOf: $0) }
         elsewhere = !quitting && there.flatMap { sys.spaceType($0) } == 0
-        if elsewhere, !hidden, tucked.isEmpty, case let its = beside.filter({ pids.contains($0) && starting[$0] == nil && sys.isHidden(pid: $0) == false }), !its.isEmpty {
+        isHere = here
+        if here { swiped = false }
+        if elsewhere, hides, !hidden, !swiped, tucked.isEmpty, case let its = beside.filter({ pids.contains($0) && starting[$0] == nil && sys.isHidden(pid: $0) == false }), !its.isEmpty {
             tucked = its
             Task { await serial { if elsewhere { await hide(true, its) } }; stays?() }
-        } else if here, !tucked.isEmpty {
-            let its = tucked.intersection(visible.keys.compactMap { hosts[$0]?.pid })
-            tucked = []
-            stays?()
-            // (Hidden by Margin itself: nothing to wait for. Another app's window over Margin stays in front.)
-            if foreignOver { Task { await serial { await hide(false, its) } } } else { comeBack(looked: true) }
-        } else { stays?() }
+        } else if here { untuck() } else { stays?() }
         if here, let f = sys.frontApp(), f != own, !pids.contains(f) { holdsItsStage() }
         if here, let id = pickedAway, let h = hosts[id], visible[id] == nil, isFront(h.pid) { note("\(id): picked on another Desktop"); emit(.broughtForward(id)) }
         if here { pickedAway = nil }
@@ -1119,7 +1256,7 @@ final class HostEngine {
         await dockAway()
         for wait in [0.05, 0.3] {
             await sys.sleep(wait)
-            guard !elsewhere, !hidden, !quitting, !held, !switching, !desktopAway else { return }
+            guard !parted, !hidden, !quitting, !held, !switching, !desktopAway else { return }
             _ = await serial { await placeAll(visible.keys.compactMap { hosts[$0] }) }
         }
     }
@@ -1127,7 +1264,11 @@ final class HostEngine {
     // Another app's window over Margin's base, on its own Desktop.
     private var foreignOver: Bool {
         guard let list = sys.onScreenWindows(), let base = list.first(where: { $0.number == marginWindow })?.bounds else { return false }
-        return list.prefix { $0.number != marginWindow }.contains { $0.isWindow && $0.pid != own && !pids.contains($0.pid) && $0.bounds.intersects(base) }
+        // (On this Desktop. System Settings' sheets are said to be on the screen on whichever is shown, once the person has been
+        // on theirs: Margin wasn't brought back to the front as it was swiped to, macOS 27.3.)
+        let here = sys.spaces(window: marginWindow)?.first
+        func isThere(_ n: Int) -> Bool { here.flatMap { here in sys.spaces(window: n).map { $0.isEmpty || $0.contains(here) } } ?? true }
+        return list.prefix { $0.number != marginWindow }.contains { $0.isWindow && $0.pid != own && !pids.contains($0.pid) && $0.bounds.intersects(base) && isThere($0.number) }
     }
     private func dockAway() async {
         let t0 = sys.now()
@@ -1135,8 +1276,11 @@ final class HostEngine {
     }
     // Drawn smaller than it is: on its way to Stage Manager's strip; far smaller, in it.
     private func offStage(_ h: Host, by part: Double) -> Bool {
-        guard hides, staged(h.pid), let real = sys.bounds(window: h.window), let seen = sys.onScreenWindows()?.first(where: { $0.number == h.window }) else { return false }
-        return seen.bounds.width < real.width * part
+        guard hides, staged(h.pid), let real = sys.bounds(window: h.window), let list = sys.onScreenWindows(), let seen = list.first(where: { $0.number == h.window }) else { return false }
+        // (Against Margin's own: Mission Control draws all of the Desktop small, less than half its size as it's picked there.)
+        let base = list.first { $0.number == marginWindow }?.bounds.width, whole = sys.bounds(window: marginWindow)?.width
+        let scale = base.flatMap { b in whole.map { $0 > 0 ? min(b / $0, 1) : 1 } } ?? 1
+        return seen.bounds.width < real.width * scale * part
     }
     private func inStrip(_ h: Host) -> Bool { offStage(h, by: 0.7) }
     // Out of the strip an app flies in: hidden there first, it's back in its place at once.
@@ -1144,6 +1288,7 @@ final class HostEngine {
         let strip = Set(its.filter(inStrip).map(\.pid))
         guard !strip.isEmpty || its.contains(where: { sys.isHidden(pid: $0.pid) == true }) else { return }
         if !strip.isEmpty { await hide(true, strip) }
+        mark(its, focused: focused)
         if hides { await inPlaceOf(its, focused: focused) } else { await hide(false, Set(its.map(\.pid))) }
     }
     // Another app's window in front on Margin's own Desktop: Stage Manager takes an app with a Dock icon that's shown off its
@@ -1155,7 +1300,7 @@ final class HostEngine {
         guard hides, sys.marksStages, !visible.isEmpty else { return }
         stageWatch += 1
         let mine = stageWatch, t0 = sys.now()
-        func still() -> Bool { mine == stageWatch && !quitting && !hidden && !elsewhere && sys.frontApp().map { $0 != own && !pids.contains($0) } == true && !desktopAway }
+        func still() -> Bool { mine == stageWatch && !quitting && !hidden && !parted && sys.frontApp().map { $0 != own && !pids.contains($0) } == true && !desktopAway }
         Task {
             // (Its window can come a good while after the app is in front.)
             while case let t = sys.now() - t0, t < 300, still() {
@@ -1179,7 +1324,7 @@ final class HostEngine {
         guard beside.contains(pid), starting[pid] == nil else { return }
         Task {
             await sys.sleep(0.5)
-            guard beside.contains(pid), isFront(pid), !held, !switching, !quitting, !hidden, !elsewhere,
+            guard beside.contains(pid), isFront(pid), !held, !switching, !quitting, !hidden, !parted,
                   Set(visible.keys.compactMap { hosts[$0]?.pid }.filter(staged)) == [pid] else { return }
             beside.remove(pid)
             stays?()
@@ -1462,7 +1607,9 @@ final class HostEngine {
         // (Not in view: hidden just now by its own menu, and Margin in front only for that. Its own word comes first, `hid`.)
         if !looked, sys.orderedIn(window: h.window) == false { Task { await sys.sleep(0.05); comeBack(looked: true) }; return }
         // (There already: a click on the Dock's icon says so twice, as Margin becomes active and up to 0.3 s after.)
-        if let f = visible.keys.compactMap({ hosts[$0]?.pid }).first(where: isFront), !covered() { Task { await sys.sleep(0.03); await rekey(f); look() }; return }
+        // (Not with one of them hidden or in the strip still: the other half of a split as a swipe began, `swipeBegan`.)
+        let whole = !hides || !visible.keys.compactMap({ hosts[$0] }).contains { staged($0.pid) && (sys.isHidden(pid: $0.pid) == true || inStrip($0)) }
+        if whole, let f = visible.keys.compactMap({ hosts[$0]?.pid }).first(where: isFront), !covered() { Task { await sys.sleep(0.03); await rekey(f); look() }; return }
         let items = visible.compactMap { k, v in hosts[k].map { Item(host: $0, rect: nil, role: .main, z: v.z) } }
         let one = Set(items.map(\.host.pid)).count == 1
         var own = ownOver()
@@ -1596,14 +1743,6 @@ final class HostEngine {
         }
     }
     private func take(_ p: HostPlacement, _ rects: [HostID: CGRect]) {
-        let was = placement.page, now = p.page
-        if was != now, was.width > 0, was.height > 0 {
-            for h in hosts.values where h.phase == .parked {
-                guard let r = h.rect else { continue }
-                h.rect = CGRect(x: now.minX + (r.minX - was.minX) * now.width / was.width, y: now.minY + (r.minY - was.minY) * now.height / was.height,
-                                width: r.width * now.width / was.width, height: r.height * now.height / was.height)
-            }
-        }
         placement = p
         for (id, rect) in rects where visible[id] != nil { visible[id]?.rect = rect; hosts[id]?.rect = rect }
     }
@@ -1702,6 +1841,7 @@ final class HostEngine {
     }
     private func forget(_ h: Host) {
         h.looking?.cancel()
+        h.later?.cancel()
         guard safari?.app.pid != h.pid, !hosts.values.contains(where: { $0.pid == h.pid }) else { return } // (another window of its app's)
         unwatch(h.pid)
     }
@@ -1953,7 +2093,7 @@ final class HostEngine {
     // ---- Margin hidden (its menu, ⌘H, another app's Hide Others): all it holds with it ----
 
     // (Meanwhile nothing is looked at: their windows are gone from the screen, not closed.)
-    private(set) var hidden = false
+    private(set) var hidden = false { didSet { if hidden != oldValue { stays?() } } } // (no swipe is listened for: `hearsSwipes`)
     // (By their windows: macOS says of an app with no Dock icon that it isn't hidden, however it is.)
     private func inView(_ its: Set<pid_t>) -> Set<pid_t> { Set((sys.onScreenWindows() ?? []).filter { $0.isWindow && its.contains($0.pid) }.map(\.pid)) }
     private func hide(_ on: Bool, _ its: Set<pid_t>) async {
@@ -2002,7 +2142,7 @@ final class HostEngine {
     func showAll() async {
         guard hidden else { return }
         let seen = Set(visible.keys.compactMap { hosts[$0]?.pid }), mine = hidings
-        await serial { await hide(false, seen) }
+        await serial { stand(seen); await hide(false, seen) }
         guard mine == hidings else { return } // (hidden again meanwhile: that comes after this one, and it stays so)
         (hidden, shownAt) = (false, sys.now())
         wakeSleepers()
@@ -2046,7 +2186,7 @@ final class HostEngine {
     private func hid(_ pid: pid_t) {
         // (Some say so late. And Margin hides some by itself, never the person: with Stage Manager on the one before at a switch,
         // `inPlaceOf`, and two side by side while another Desktop is shown, `onSpace`.)
-        guard !hidden, !quitting, !switching, !elsewhere, sys.now() - max(shownAt, changedAt, hidAt) > 1 else { return }
+        guard !hidden, !quitting, !switching, !parted, sys.now() - max(shownAt, changedAt, hidAt) > 1 else { return }
         let its = hosts.values.filter { $0.pid == pid && visible[$0.id] != nil }
         guard !its.isEmpty else { // (out of sight: out of hiding there, or as it's picked. Never one kept hidden there, nor Safari, which starts so.)
             if !(hides && staged(pid)), hosts.values.contains(where: { $0.pid == pid && !$0.isSafari }) { asleep.insert(pid) }
@@ -2087,7 +2227,7 @@ final class HostEngine {
             if led, left(since: nil) { return goes() }
             count("hidden from outside: back")
             note("pid \(pid) hidden from outside while shown: back in its place")
-            await serial { if !hidden { await hide(false, [pid]) } }
+            await serial { if !hidden { stand([pid]); await hide(false, [pid]) } }
             if isFront(own) { comeBack(looked: true) } else { raiseShown() }
             await returning?.value
             restack?()
@@ -2097,7 +2237,7 @@ final class HostEngine {
     // (Show All: one out of sight comes right under the front app's window. Under what's shown again: by `look` while that or
     // Margin is in front, else here, just after Margin came back with it too.)
     private func unhid(_ pid: pid_t) {
-        guard !hidden, !quitting, !switching, !elsewhere else { return }
+        guard !hidden, !quitting, !switching, !parted else { return }
         asleep.remove(pid)
         look()
         lookSoon()
@@ -2388,12 +2528,12 @@ final class HostEngine {
     private var out: Set<Int> = []
     private func missing(_ its: [Host]) {
         out.formIntersection(its.map(\.window))
-        guard !switching, !elsewhere else { return }
+        guard !switching, !parted else { return }
         for h in its where out.insert(h.window).inserted {
             let n = h.window
             Task {
                 await sys.sleep(0.6)
-                @MainActor func still() -> Bool { out.contains(n) && hosts[h.id] === h && h.window == n && visible[h.id] != nil && sys.orderedIn(window: n) == false && !hidden && !quitting && !elsewhere && !desktopAway }
+                @MainActor func still() -> Bool { out.contains(n) && hosts[h.id] === h && h.window == n && visible[h.id] != nil && sys.orderedIn(window: n) == false && !hidden && !quitting && !parted && !desktopAway }
                 while still(), switching || h.looking != nil { await sys.sleep(0.1) }
                 guard still() else { out.remove(n); return }
                 count("a window taken off the screen")

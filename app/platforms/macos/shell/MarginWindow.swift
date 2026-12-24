@@ -81,7 +81,9 @@ final class MarginWindow: NSWindow {
         if onDesktop {
             self.onDesktop = true
             // (Stage Manager leaves it where it is; macOS's own ⌘` never turns to it, over the app shown.)
-            collectionBehavior = [.canJoinAllApplications, .fullScreenNone, .ignoresCycle]
+            // (Transient: Mission Control leaves it out. It had it as a window of its own beside Margin's panel, a dark ghost of
+            // it 30 pt down, 2026-12-24. What's seen through the panel's holes there: PaneFill.)
+            collectionBehavior = [.canJoinAllApplications, .fullScreenNone, .ignoresCycle, .transient]
             isOpaque = true
             backgroundColor = .windowBackgroundColor
             isMovable = false

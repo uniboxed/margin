@@ -45,9 +45,11 @@ Things to revisit. Remove an item once it's done.
 - **A crash or a power cut leaves Margin's Desktop** (decisions/2026-12-23-own-desktop.md): nobody takes it away until
   Margin is opened again, which uses it, and removes it as it closes. (The Dock is given back at once, by a second process:
   `DockKeeper`; not after a power cut, until Margin's next start.) That process could remove the Desktop too.
-- **An app kept on every stage stays on the screen for the length of a swipe away** (Stage Manager on, `StageStay`): two apps
-  with a Dock icon side by side, or one shown with another app's window over Margin, stand still while Margin slides off
-  under them, and are let go only once the other Desktop is shown.
+- **Of two apps side by side one is seen on the way to another Desktop by ⌃← or ⌃→, ⌘Tab or a click** (Stage Manager on,
+  decisions/2026-12-24-swipes-splits-and-mission-control.md): the one beside the stage's holder is on every Desktop until the
+  other one is shown, about half a second. A trackpad's swipe says so as it begins (`SwipeTap`); these don't.
+- **Mission Control opened by its key, with an app shown,** has Margin's plain ground behind the windows for its first 0.3 s,
+  then the desktop picture at once: macOS takes a transient window away only then. With the fingers it fades.
 - **⌘` between two Margin windows** shows the other one's page about 0.12 s before the sidebar's highlight is on its row.
 - **A hosted app that shows its own toolbar shows its three buttons for about 85 ms** (five frames), until they're read at
   their new place and painted over (decisions/2026-12-23-buttons-and-corners-covered.md "Left").

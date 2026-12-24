@@ -47,6 +47,8 @@ private func gestureRecord(kind: Int64, step: Double, phase: Int64) -> CGEvent? 
 
 private func pipGestureDecision() {
     let m = PipGesture.magnify, r = PipGesture.rotate
+    check("swipe tap: the Dock's own, sideways alone: on its way, ended, given up", DockSwipe.step(kind: 23, motion: 1, phase: 1) == .moves && DockSwipe.step(kind: 23, motion: 1, phase: 2) == .moves && DockSwipe.step(kind: 23, motion: 1, phase: 4) == .ends(givenUp: false)
+          && DockSwipe.step(kind: 23, motion: 1, phase: 8) == .ends(givenUp: true) && DockSwipe.step(kind: 23, motion: 1, phase: 128) == nil && DockSwipe.step(kind: 23, motion: 2, phase: 1) == nil && DockSwipe.step(kind: 8, motion: 1, phase: 1) == nil)
     check("pip pinch tap: a magnify that begins over it is its own", PipGesture.take(kind: m, phase: 1, over: true, pinching: false) == (true, true))
     check("pip pinch tap: one that begins elsewhere goes on to the app in front", PipGesture.take(kind: m, phase: 1, over: false, pinching: false) == (false, false))
     check("pip pinch tap: its own until it ends, the fingers off it or not", PipGesture.take(kind: m, phase: 2, over: false, pinching: true) == (true, true)

@@ -17,7 +17,7 @@ full screen of its own.
 | `MarginPanel` | 1 | Margin's UI, see-through where the page is. Level 0 while another app is in front, or another window of an app shown is let in over the page (its settings, a dialog) |
 | the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 2 pt at its sides (`side`), below as far as the page area's own corner asks (`low`), and its title bar above. A preview card's window isn't larger |
 | two `TurnStop`s | 0 | empty windows that ⌘\` stops at, in place of what lies behind Margin |
-| `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys |
+| `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys. Mission Control leaves it out (`.transient`), and the panel's panes are filled meanwhile (`PaneFill`) |
 | the apps and pages not shown | 0 | where they were, under the base. With Stage Manager on, those with a Dock icon are hidden instead |
 | the third `TurnStop` | 0 | behind everything, for ⇧⌘\` |
 
@@ -42,7 +42,9 @@ Margin's toolbar off, a page's own title bar is therefore in view over the page,
 | Margin's Desktop: made, shown, left, removed | `shell/OwnDesktop.swift`, `private/DesktopCalls.swift` |
 | Its name in Mission Control | `shell/DesktopName.swift` |
 | The Dock, the menu bar, the strip at the top | `shell/DesktopLook.swift` |
-| Stage Manager | `shell/StageStay.swift`, and in the engine `beside`, `inPlaceOf`, `holdsItsStage` |
+| Stage Manager | `shell/StageStay.swift`, and in the engine `beside`, `mark`, `inPlaceOf`, `holdsItsStage` |
+| Two apps side by side as the person swipes to another Desktop | `shell/SwipeTap.swift`, `StageStay.Ties`, and in the engine `swipeBegan`, `swipeEnded`, `untuck` |
+| A pane whose app's window can't be seen in it | `shell/PaneFill.swift` |
 | Presses: a first click in the other pane, windows that can't be dragged | `shell/PaneClickTap.swift`, `shell/StayPut.swift` |
 | When a click ended and ⌘ was let go, to tell a person's step from an app's own | `shell/InputTimes.swift` |
 | The three buttons and the corners painted over in the app's own colours | `private/AppColorFill.swift`, `private/AppColorCorners.swift` |
@@ -87,7 +89,8 @@ Desktop stays until then.
 2. It's told to keep to Margin's Desktop, several times over its first seconds, since an app that has just started doesn't
    always hear it.
 3. Its window is found through Accessibility and placed. An app that can't be resized to the page stays its own size in the
-   middle (`isSmall`, `keepsSize`).
+   middle (`isSmall`, `keepsSize`). The least size it takes (`learnFloor`, what a split makes room for) is known only once its
+   window has held it for a while: many an app answers first and lays itself out after (`learnLater`).
 4. It's raised, and the loader goes once it's in front (`present`, `bring`). Margin's page draws the holes for a split first
    (`Coming` says what lies behind them meanwhile).
 5. The screen is held still, so that nobody sees half of a change: while a split comes in or goes, from the pick on when every

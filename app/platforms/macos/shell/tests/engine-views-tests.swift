@@ -529,6 +529,48 @@ private func dragTests() {
         r.shows("page moved: ...the parts laid by that: both in theirs", "Big", "Notes")
         check("page moved: ...neither over the other", r.at("Big") == "286,70 900×1033", r.at("Big"))
     }
+    // Such an app that answers first and takes its new size after Margin looked (HostsMachine, 2026-12-24): its whole page isn't
+    // learnt as the smallest it takes, its own is, a moment later.
+    for late in [0.05, 0.16, 0.4] {
+        let r = HostRig()
+        r.world.minSize["test.Big"] = CGSize(width: 900, height: 600)
+        r.has(["Big", "Notes"])
+        r.world.sizesLate["test.Big"] = late
+        r.split(["Big", "Notes"])
+        let first = r.engine.minimum(of: r.id("Big"))
+        r.pass(1.5)
+        let least = r.engine.minimum(of: r.id("Big"))
+        check("page moved: an app wider than its half, there \(late) s after it answered: its least size right",
+              first?.width ?? 892 == 892 && least == CGSize(width: 892, height: 0), "\(String(describing: first)), then \(String(describing: least))")
+        r.pageGoes(HostRig.page, panes: ["Big": CGRect(x: 290, y: 74, width: 892, height: 1025), "Notes": CGRect(x: 1190, y: 74, width: 512, height: 1025)])
+        r.pass(1)
+        r.shows("page moved: ...the parts laid by that: both in theirs", "Big", "Notes")
+    }
+    // One that takes any size, late too: none learnt. And one whose smallest grows less again: not held to what it was.
+    do {
+        let r = HostRig()
+        r.has(["Slow", "Notes"])
+        r.world.sizesLate["test.Slow"] = 0.3
+        r.split(["Slow", "Notes"])
+        r.pass(1.5)
+        check("page moved: an app that takes its half late: no least size of its own", r.engine.minimum(of: r.id("Slow")) == nil, "\(String(describing: r.engine.minimum(of: r.id("Slow"))))")
+        r.shows("page moved: ...both in theirs", "Slow", "Notes")
+    }
+    // A page made ahead for a split's other half stays that half as the page area goes, its picks too (it drifted wider at each).
+    do {
+        let r = HostRig(), wide = CGRect(x: 90, y: 74, width: 1612, height: 1025)
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.open("Mail")
+        let half = r.engine.hosts[r.id("Notes")]?.rect
+        for _ in 0..<4 {
+            r.placement = HostPlacement(page: wide, area: r.placement.area, display: r.placement.display)
+            r.open("Mail")
+            r.placement = HostPlacement(page: HostRig.page, area: r.placement.area, display: r.placement.display)
+            r.pageGoes(HostRig.page)
+        }
+        check("page moved: a part out of sight, the page set by picks and by itself: where it was", half.map { r.engine.near(r.engine.hosts[r.id("Notes")]?.rect, $0) } == true, "\(r.engine.r(half)), then \(r.engine.r(r.engine.hosts[r.id("Notes")]?.rect))")
+    }
 }
 
 // ---- what comes in front, and goes again ----
@@ -813,7 +855,7 @@ private func stageTests() {
         r.split(["Notes", "TextEdit"])
         r.shows("Stage Manager: two apps side by side", "Notes", "TextEdit")
         r.pass(1)
-        check("Stage Manager: ...both kept on its stage, the one before hidden", r.world.everywhere == two && r.world.hidden == [r.pid("Mail")], "\(r.world.everywhere) \(r.world.hidden)")
+        check("Stage Manager: ...the stage is the front one's, the other on every one; the one before hidden", r.world.everywhere == [r.pid("TextEdit")] && r.world.hidden == [r.pid("Mail")], "\(r.world.everywhere) \(r.world.hidden)")
         r.focus("TextEdit")
         r.shows("Stage Manager: ...the other half focused", "TextEdit", "Notes")
         r.world.personSwipes(to: FakeHostWorld.desktop)
@@ -827,6 +869,145 @@ private func stageTests() {
         r.shows("Stage Manager: ...another app picked", "Mail")
         check("Stage Manager: ...both hidden, on Margin's Desktop alone, none in the strip",
               r.world.hidden == two && r.world.everywhere.isEmpty && r.world.strip.isEmpty, "\(r.world.hidden) \(r.world.everywhere) \(r.world.strip)")
+    }
+    // A swipe with two side by side: the one in front stays and slides away with its Desktop, the other is hidden at once with
+    // its pane filled, neither ever on the next Desktop (both were seen there for half a second, 2026-12-24). Both there again
+    // as the person is back, or as the swipe is given up. With neither in front both are hidden.
+    for (what, front) in [("goes through", true), ("is given up", true), ("ends where it began", true), ("goes through, Margin in front", false), ("is given up, Margin in front", false)] {
+        let r = HostRig(stageManager: true)
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit", "Mail"])
+        r.split(["Notes", "TextEdit"])
+        r.focus("TextEdit")
+        r.later(2)
+        if !front { r.margin.wantsKeys = true; r.world.comesFront(FakeHostWorld.own); r.pass(1) }
+        let notes = r.pid("Notes"), text = r.pid("TextEdit"), mail = r.pid("Mail"), both: Set = [notes, text]
+        r.margin.swipeBegins()
+        r.pass(0.1)
+        check("a swipe that \(what): \(front ? "the one in front there, the other hidden" : "both hidden"), its pane filled",
+              r.world.hidden == (front ? [notes, mail] : [notes, text, mail]) && r.world.strip.isEmpty && r.world.everywhere.isEmpty
+              && r.margin.filled == Set(both.filter { !front || $0 == notes }.flatMap { r.world.windows(of: $0) }), "\(r.world.hidden) \(r.world.strip) \(r.world.everywhere) \(r.margin.filled)")
+        if what.hasPrefix("goes through") {
+            r.engine.swipeEnded(givenUp: false)
+            r.pass(0.5)
+            r.world.personSwipes(to: FakeHostWorld.desktop)
+            r.pass(0.02)
+            check("a swipe that \(what): ...nothing of them on the next Desktop as it's there", r.inView.isEmpty, r.order)
+            r.pass(3)
+            check("a swipe that \(what): ...nor later, the one in front left as it is", r.inView.isEmpty && r.world.hidden.contains(text) == !front, "\(r.order) \(r.world.hidden)")
+            r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        } else { r.engine.swipeEnded(givenUp: what.hasPrefix("is given up")) }
+        r.pass(1.5)
+        r.shows("a swipe that \(what): ...both there again", "TextEdit", "Notes")
+        check("a swipe that \(what): ...the stage is the front one's, the other on every one, no pane filled", r.world.everywhere == [notes] && r.world.strip.isEmpty && r.margin.filled.isEmpty, "\(r.world.everywhere) \(r.world.strip) \(r.margin.filled)")
+    }
+    // One begun as the one before is given up, and one with a single app shown, which slides as any window does.
+    do {
+        let r = HostRig(stageManager: true)
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit"])
+        check("a swipe with one app shown: not listened for", !r.engine.hearsSwipes)
+        r.split(["Notes", "TextEdit"])
+        r.later(2)
+        check("a swipe with two side by side: listened for", r.engine.hearsSwipes)
+        r.margin.swipeBegins()
+        r.pass(0.1)
+        r.engine.swipeEnded(givenUp: true)
+        r.pass(0.2)
+        r.margin.swipeBegins()
+        r.pass(0.3)
+        check("a swipe begun as the last is given up: still hidden", r.world.everywhere.isEmpty && !r.margin.filled.isEmpty, "\(r.world.everywhere) \(r.margin.filled)")
+        r.engine.swipeEnded(givenUp: true)
+        r.pass(1.5)
+        r.shows("a swipe begun as the last is given up: ...both there again", "Notes", "TextEdit")
+        r.margin.hide()
+        r.pass(1)
+        check("Margin hidden: no swipe listened for", !r.engine.hearsSwipes)
+        r.margin.back()
+        r.pass(2)
+        r.shows("Margin shown again after it: both there", "Notes", "TextEdit")
+        check("Margin shown again after it: none in the strip", r.world.strip.isEmpty, "\(r.world.strip) \(r.world.everywhere)")
+        // (The stage nobody's now: put back at a swipe both go, so both are hidden.)
+        r.margin.swipeBegins()
+        r.pass(0.1)
+        check("a swipe with the stage nobody's: both hidden, both panes filled", r.world.hidden == [r.pid("Notes"), r.pid("TextEdit")] && r.margin.filled.count == 2 && r.world.strip.isEmpty, "\(r.world.hidden) \(r.margin.filled) \(r.world.strip)")
+        r.engine.swipeEnded(givenUp: true)
+        r.pass(1.5)
+        r.shows("a swipe with the stage nobody's: ...both there again", "Notes", "TextEdit")
+        check("a swipe with the stage nobody's: ...the front one's since", r.world.everywhere == [r.pid("TextEdit")] && r.world.strip.isEmpty, "\(r.world.everywhere) \(r.world.strip)")
+    }
+    // Another app in front on Margin's Desktop as the person swipes away: on the way back it's in front still, the two behind it
+    // and under Margin's page. One whose window is on the person's own Desktop is over nothing here, whatever's said of it.
+    for own in [false, true] {
+        let r = HostRig(stageManager: true), what = own ? "one from the person's Desktop said to be there" : "another app over it"
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.focus("TextEdit")
+        let files = r.world.start("test.Files", in: own ? FakeHostWorld.desktop : FakeHostWorld.marginSpace), its = r.world.windows(of: files)
+        if own { r.world.lingers = Set(its); for n in its { r.world.puts(n, over: FakeHostWorld.marginWindow) } } else { r.world.comesFront(files) }
+        r.pass(1)
+        r.margin.swipeBegins()
+        r.pass(0.1)
+        r.engine.swipeEnded(givenUp: false)
+        r.pass(0.5)
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.pass(1)
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        let settle = r.engine.restack
+        var settled = 0
+        r.engine.restack = { settled += 1; settle?() }
+        r.pass(1.5)
+        if own { r.shows("a swipe and back, \(what): both there, in front", "TextEdit", "Notes") } else {
+            check("a swipe and back, \(what): that in front still, both behind it", r.keys == "Files" && r.inView.first == "Files" && Set(r.inView.prefix(3)) == ["Files", "Notes", "TextEdit"], "\(r.order) | \(r.keys)")
+            check("a swipe and back, \(what): ...and Margin's page looked at after", settled > 0)
+        }
+        check("a swipe and back, \(what): ...neither in the strip, no pane filled", r.world.strip.subtracting([files]).isEmpty && r.margin.filled.isEmpty, "\(r.world.strip) \(r.margin.filled)")
+    }
+    // Margin's Desktop picked in Mission Control: all of it is drawn small for a moment as it comes, and none is taken for one
+    // in the strip. One Stage Manager does put there then, the half that was hidden or the one in front, is asked for again
+    // with its pane filled till it's back.
+    for (what, goes) in [("", nil), (", the hidden half put in the strip", "Notes"), (", the one in front put in the strip", "TextEdit")] as [(String, String?)] {
+        let r = HostRig(stageManager: true)
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.focus("TextEdit")
+        r.later(2)
+        r.margin.swipeBegins()
+        r.pass(0.1)
+        r.engine.swipeEnded(givenUp: false)
+        r.pass(0.5)
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.pass(1)
+        let text = r.pid("TextEdit")
+        r.world.zoom = 0.43
+        var gone = false
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        for _ in 0..<20 { r.pass(0.01); gone = gone || r.world.hidden.contains(text) }
+        r.world.zoom = 1
+        check("picked in Mission Control\(what): the one in front never hidden for being drawn small", !gone)
+        r.pass(0.1)
+        if let goes {
+            r.world.strip.insert(r.pid(goes))
+            r.pass(0.1)
+            check("picked in Mission Control\(what): its pane filled", r.margin.filled == Set(r.world.windows(of: r.pid(goes))), "\(r.margin.filled)")
+        }
+        r.pass(1)
+        r.shows("picked in Mission Control\(what): both there", "TextEdit", "Notes")
+        check("picked in Mission Control\(what): ...none in the strip, no pane filled", r.world.strip.isEmpty && r.margin.filled.isEmpty, "\(r.world.strip) \(r.margin.filled)")
+    }
+    // With Stage Manager off nothing of it is needed: no swipe is listened for, and none is hidden as the person goes.
+    do {
+        let r = HostRig()
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.later(2)
+        check("Stage Manager off: two side by side: no swipe listened for", !r.engine.hearsSwipes)
+        let did = r.during { r.world.personSwipes(to: FakeHostWorld.desktop); r.pass(1); r.world.personSwipes(to: FakeHostWorld.marginSpace); r.pass(1) }
+        check("Stage Manager off: ...none hidden on the way there and back", !did.calls.contains { $0.hasPrefix("hide") }, "\(did.calls)")
+        r.shows("Stage Manager off: ...both there", "Notes", "TextEdit")
     }
     // Another app's window in front of Margin (a file opened from it): the app shown stays in its place behind that, not in the
     // strip (it flew in again as Margin came back, 0.4 s, 2026-12-23). In front again, and alone, it's on Margin's Desktop only:

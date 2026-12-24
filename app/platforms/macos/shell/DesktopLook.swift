@@ -47,6 +47,7 @@ final class DesktopLook {
     // Margin's window on the Space shown, or another Space (another app's full screen, another Desktop): the Dock back there.
     private(set) var here = true
     let stage = StageStay()
+    var swipe: SwipeTap?
     var stays: (Bool) -> Void = { _ in }
     func onSpace(_ shown: Bool) {
         guard shown != here else { if !shown { stays(false) }; return dock() } // (in another app's full screen the Dock takes no such ask: asked again at the next Space)

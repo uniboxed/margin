@@ -379,11 +379,14 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // (One in Stage Manager's strip: drawn small there, and listed so.)
     private func listed(_ at: Int, _ n: Int) -> ServerWindow {
         let w = wins[n]!, small = strip.contains(w.pid) && w.layer == 0
-        return ServerWindow(number: n, pid: w.pid, layer: w.layer, bounds: small ? CGRect(x: 8, y: 300, width: w.frame.width / 6, height: w.frame.height / 6) : w.frame, onScreen: inView(n), alpha: w.alpha, order: at)
+        let drawn = small ? CGRect(x: 8, y: 300, width: w.frame.width / 6, height: w.frame.height / 6) : w.frame
+        return ServerWindow(number: n, pid: w.pid, layer: w.layer, bounds: zoom == 1 ? drawn : drawn.applying(.init(scaleX: zoom, y: zoom)), onScreen: inView(n), alpha: w.alpha, order: at)
     }
+    var zoom: CGFloat = 1 // Mission Control draws all of a Desktop small as it's picked there
     func order() -> [Int] { stack.filter(inView) }
     func serverWindows(pid: pid_t) -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { wins[$1]!.pid == pid }.map { listed($0, $1) } }
-    func onScreenWindows() -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { inView($1) }.map { listed($0, $1) } }
+    var lingers: Set<Int> = [] // said to be on the screen with another Desktop shown (System Settings' sheets, 27.3)
+    func onScreenWindows() -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { inView($1) || lingers.contains($1) }.map { listed($0, $1) } }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? { wins[number].map { (inView(number), $0.alpha) } }
     func orderedIn(window: Int) -> Bool? { wins[window].map { !$0.out && !$0.minimized && !hidden.contains($0.pid) } }
     func bounds(window: Int) -> CGRect? { wins[window]?.frame }
@@ -447,7 +450,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     func comesFront(_ pid: pid_t, windows all: Bool = true) {
         guard processRuns(pid: pid) else { return }
         comesOut(pid)
-        if staged(pid) { for p in apps.keys where p != pid && !hidden.contains(p) && windows(of: p).contains(where: inView) { toStrip(p) } }
+        if staged(pid), !everywhere.contains(pid) { for p in apps.keys where p != pid && !hidden.contains(p) && windows(of: p).contains(where: inView) { toStrip(p) } }
         strip.remove(pid)
         front = pid
         if all { for n in windows(of: pid).filter({ $0 != main[pid] }).reversed() + [main[pid]].compactMap({ $0 }) where wins[n] != nil { lift(n) } }
@@ -533,7 +536,10 @@ final class FakeHostWorld: HostSystem, HostObservation {
         for (child, its) in attachments where its.to == n { wins[child]?.frame = wins[child]!.frame.offsetBy(dx: to.x - w.frame.minX, dy: to.y - w.frame.minY) }
         note(.moved, w.pid, n)
     }
-    fileprivate func sizes(_ n: Int, to s: CGSize) {
+    // Apps that answer first and take their new size that much later (HostsMachine, a SwiftUI one).
+    var sizesLate: [String: Double] = [:]
+    fileprivate func sizes(_ n: Int, to s: CGSize, late: Bool = false) {
+        if !late, let w = wins[n], let by = apps[w.pid].flatMap({ sizesLate[$0.bundle] }) { return after(by) { [self] in sizes(n, to: s, late: true) } }
         guard let w = wins[n], case let to = takes(n, s, at: w.frame.origin), to != w.frame.size else { return }
         wins[n]?.frame.size = to
         note(.resized, w.pid, n)
@@ -694,18 +700,22 @@ final class FakeHostWorld: HostSystem, HostObservation {
 
     // On, it has one app with a Dock icon on its stage at a time: as one comes in front the others lie in its strip, drawn
     // small there, and so does one that opens a window or comes out of hiding behind. Not one that's hidden, nor one on every
-    // Desktop (`everywhere`, StageStay's; one taken off that goes to the strip, the front one too unless it has the stage to
-    // itself). One with no Dock icon has no stage, and Margin's own windows are on every one.
+    // Desktop (`everywhere`, StageStay's), which takes no other off as it comes in front. One taken off that goes to the strip;
+    // the front one takes the stage from the app that has it instead, or keeps it with nobody else there. (Two on every one and
+    // the stage nobody's: both go. All measured, 2026-12-24.) One with no Dock icon has no stage, and Margin's own windows are
+    // on every one.
     var stageManager = false, marksStages = true
     var strip: Set<pid_t> = []
     var everywhere: Set<pid_t> = [] {
         didSet {
             for p in everywhere.subtracting(oldValue) { strip.remove(p); for n in windows(of: p) { wins[n]?.spaces = desktops } }
             let onStage = apps.keys.filter { staged($0) && !strip.contains($0) && windows(of: $0).contains(where: inView) }
+            let has = onStage.first { !oldValue.contains($0) }
+            if let front, let has, has != front, oldValue.contains(front), !everywhere.contains(front), !hidden.contains(front) { toStrip(has) }
             for p in oldValue.subtracting(everywhere) where apps[p] != nil {
                 assigned[p] = wins[Self.marginWindow]?.spaces.first
                 for n in windows(of: p) { wins[n]?.spaces = [assigned[p] ?? Self.desktop] }
-                if !hidden.contains(p), p != front || onStage.contains(where: { $0 != p }) { toStrip(p) }
+                if !hidden.contains(p), p != front || has == nil && onStage.contains(where: { $0 != p }) { toStrip(p) }
             }
         }
     }
@@ -1022,6 +1032,7 @@ final class FakeMargin {
     // What the engine said: every event; the window shown and the split's, each time; how often the page's least size changed;
     // the window let in front of Margin; what's seen through it.
     private(set) var events: [HostEvent] = []
+    var filled: Set<Int> = [] // the panes drawn over with their app out of view
     var hosted: [Int?] = [], several: [[HostShownWindow]] = [], minimums = 0, letIn: Int?, through: [CGRect] = []
     private var coming = HostEngine.Coming.no, expected: [Int] = [], settling = 0, backUntil = -1.0, looks = 0
     // `desktop`: on a Desktop of its own (Settings), the person's beside it.
@@ -1052,6 +1063,7 @@ final class FakeMargin {
         engine.unhides = { [weak self] in if self?.hidden == true { self?.back(active: false) } }
         engine.stays = { [weak self] in if let self, self.world.stageManager, self.world.marksStages, self.world.everywhere != self.engine.marked { self.world.everywhere = self.engine.marked } }
         engine.hasWindow = { [world] in if world.everywhere.contains($0) { world.strip.remove($0) } }
+        engine.fills = { [weak self] in self?.filled = $0 }
         engine.ownDesktop = { desktop ? FakeHostWorld.marginSpace : 0 }
         engine.homeDesktop = { FakeHostWorld.desktop }
         world.onFrontApp = { [weak self] in self?.front($0) }
@@ -1073,6 +1085,12 @@ final class FakeMargin {
         // (By its Dock icon or ⌘-Tab: what's shown in front again, with its keys unless a field of Margin's wants them.)
         if pid == FakeHostWorld.own, !hidden { settle(); wantsKeys ? engine.raiseShown() : engine.comeBack() }
         engine.frontChanged(pid)
+    }
+    // The fingers on the trackpad, a swipe to another Desktop begun: SwipeTap's part first, the engine's a moment later.
+    func swipeBegins() {
+        guard engine.hearsSwipes else { return }
+        world.everywhere = []
+        world.after(0.003) { [weak self] in self?.engine.swipeBegan() }
     }
     // The shell's regular look (Shell `track`): at once after what an app or the engine did, then as often as the engine says.
     func soon() {

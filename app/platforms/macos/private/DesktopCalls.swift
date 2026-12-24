@@ -302,11 +302,13 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             guard foot <= row.maxY + 1, foot > row.minY + 20, x > row.minX, x < row.maxX else { return nil }
             (self.name, middle, room, opened) = (name, CGPoint(x: x, y: foot - 11.7), button.width, row.height > button.height)
         }
-        // What the name laid over it takes: the number's own width and that of the light round it as it's the Desktop
-        // shown, and in an opened row less high, clear of the picture above.
+        // How the row draws its names, measured on 27.3: at 14 points in a closed one and 12 in an opened one, on this line.
+        var size: CGFloat { opened ? 12 : 14 }
+        var baseline: CGFloat { middle.y + (opened ? 4.6 : 6.1) }
+        // What the name laid over it takes: the number's own width, and the height of its letters. (Its soft edges go on past it.)
         func cover(_ own: CGFloat, number: CGFloat) -> CGRect {
-            let w = min((max(own, number) + 26).rounded(.up), room), h: CGFloat = opened ? 18 : 24
-            return CGRect(x: (middle.x - w / 2).rounded(), y: (middle.y - h / 2 + (opened ? 1.5 : 0)).rounded(), width: w, height: h)
+            let w = min((max(own, number) + 6).rounded(.up), room), top = (baseline - 0.85 * size).rounded(.down), foot = (baseline + 0.3 * size).rounded(.up)
+            return CGRect(x: (middle.x - w / 2).rounded(), y: top, width: w, height: foot - top)
         }
     }
     final class PlateReader: @unchecked Sendable { // (one queue's)

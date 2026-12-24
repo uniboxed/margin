@@ -192,6 +192,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private let pages: OverlayPages
     private let options: Options
     private let catcher = CatchView(frame: .zero)
+    let paneFill = PaneFill(frame: .zero) // (the tests read it)
     let appCorners = AppColorCorners(frame: .zero) // the page's corners a shown app's window is too round for (the tests read it)
     // The old theme's picture over its page while a switch draws another theme (ThemeCover.swift; its page's `cover`).
     private(set) lazy var cover = ThemeCover(say: { [weak self] text in
@@ -445,6 +446,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         ground.frame = content.bounds
         ground.autoresizingMask = [.width, .height]
         content.addSubview(ground)
+        paneFill.frame = content.bounds
+        paneFill.autoresizingMask = [.width, .height]
+        content.addSubview(paneFill)
         webView.frame = content.bounds
         webView.autoresizingMask = [.width, .height]
         content.addSubview(webView)
@@ -2432,9 +2436,34 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             fillCorners()
         }
         if changed { pointerAgain() }
+        fillPanes()
         sayGroundHoles()
         sayPanesCover()
         owner?.paneSceneChanged()
+    }
+    // The panes whose app's window can't be seen in them (PaneFill): every one while Mission Control is open, else those said
+    // (`emptied`: HostEngine `fills`). At once where one goes; as Mission Control opens and closes they fade.
+    private var emptied: Set<Int> = []
+    func empty(_ windows: Set<Int>) {
+        guard windows != emptied else { return }
+        emptied = windows
+        fillPanes()
+    }
+    func fillPanes(fade: Double = 0) {
+        let all = owner?.overview == true
+        guard all || !emptied.isEmpty || !paneFill.panes.isEmpty, options.onDesktop else { return }
+        var its: [PaneFill.Pane] = []
+        if ground.isShown, let first = ground.hole {
+            for h in [WindowGroundView.Hole(rect: first, radii: ground.radii)] + ground.extras {
+                let middle = CGPoint(x: h.rect.midX + contentFrame.minX, y: h.rect.midY + contentFrame.minY)
+                guard let number = visibleHosts.count > 1 ? paneHoles.first(where: { $0.rect.contains(middle) })?.window : hosted, all || emptied.contains(number) else { continue }
+                its.append(.init(window: number, rect: h.rect, radii: h.radii) { [weak self] in self?.hostedPid(number).flatMap { NSRunningApplication(processIdentifier: $0)?.icon } })
+            }
+        }
+        // (The base's colour, in the base's light or dark.)
+        var color = window.backgroundColor.cgColor
+        window.effectiveAppearance.performAsCurrentDrawingAppearance { color = window.backgroundColor.cgColor }
+        paneFill.show(its, color: color, fade: fade)
     }
     private func placeHole() -> Bool {
         // (A follow: the hosted window's bounds read again at each placing, the hole where it is, a frame or more behind
@@ -4084,10 +4113,13 @@ final class MarginWindows {
     private(set) var desktop: DesktopLook?
     var own: OwnDesktop? { didSet { // its own Desktop
         ownName = own.map { DesktopName($0) }
+        ownName?.overview = { [weak self] in self?.overview = $0 }
         ownName?.closed = { [weak self] in self?.placed() }
         own?.near = { [weak self] in self?.desktop?.enter() }
     } }
     private var ownName: DesktopName? // and that one's name in Mission Control
+    // Mission Control is open. (Closed by going to Margin's Desktop, macOS takes its picture of that right away: filled no more.)
+    private(set) var overview = false { didSet { for c in controllers { c.fillPanes(fade: overview || desktop?.here != false ? 0.15 : 0) } } }
     var heldWindows: () -> [Int] = { [] }
     var secondWindows: () -> Set<Int> = { [] } // the shown apps' other windows (HostEngine `seconds`)
     var smallWindows: () -> Set<Int> = { [] } // and those too small to be one (HostEngine `small`)

@@ -441,6 +441,22 @@ func marginWindowTests() {
         check("windowed app: a sliver is left as it is", rimless(tiny, [], tiny, own) == .init(rect: tiny, radii: []))
     }
 
+    // ---- a pane whose app can't be seen in it (PaneFill): Mission Control, a swipe with two side by side ----
+    do {
+        let fill = PaneFill(frame: NSRect(x: 0, y: 0, width: 1512, height: 949))
+        check("pane fill: hidden, nothing in it, till it's needed; no press lands on it", fill.isHidden && fill.panes.isEmpty && fill.hitTest(NSPoint(x: 700, y: 400)) == nil)
+        func pane(_ n: Int, _ r: CGRect) -> PaneFill.Pane { .init(window: n, rect: r, radii: [10, 10, 10, 10]) { NSImage(size: NSSize(width: 32, height: 32)) } }
+        let left = CGRect(x: 260, y: 8, width: 600, height: 900), right = CGRect(x: 868, y: 8, width: 636, height: 900)
+        fill.show([pane(7, left), pane(8, right)], color: .black, fade: 0)
+        check("pane fill: each pane in its place, its icon in the middle", !fill.isHidden && fill.panes[7]?.frame == CGRect(x: 260, y: 41, width: 600, height: 900) && fill.panes[8]?.sublayers?.first?.frame == CGRect(x: 270, y: 402, width: 96, height: 96),
+              "\(String(describing: fill.panes[7]?.frame)) \(String(describing: fill.panes[8]?.sublayers?.first?.frame))")
+        check("pane fill: ...no press lands on it", fill.hitTest(NSPoint(x: 700, y: 400)) == nil)
+        fill.show([pane(8, right)], color: .black, fade: 0)
+        check("pane fill: one back: the other's alone", Array(fill.panes.keys) == [8] && !fill.isHidden)
+        fill.show([], color: .black, fade: 0)
+        check("pane fill: none left: hidden, nothing kept", fill.panes.isEmpty && fill.isHidden && fill.layer?.sublayers?.isEmpty != false)
+    }
+
     // ---- the window's ground with the page area cut out of it (WindowGroundView): Margin's window in front of what it hosts ----
     do {
         let ground = WindowGroundView(frame: NSRect(x: 0, y: 0, width: 1512, height: 949))

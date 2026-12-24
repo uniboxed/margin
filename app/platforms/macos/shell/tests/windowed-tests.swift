@@ -89,8 +89,16 @@ func windowedTests() {
           && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 2400, y: 40, width: 120, height: 60)) == nil)
     if let closed {
         let c = closed.cover(40, number: 58)
-        check("own Desktop: the name covers the number and its light, never more than the button", c.width == 84 && abs(c.midX - 900) <= 0.5 && c.height == 24 && closed.cover(400, number: 58).width == 166, "\(c)")
+        check("own Desktop: the name covers the number, never more than the button", c.width == 64 && abs(c.midX - 900) <= 0.5 && c.minY < closed.baseline - 11 && c.maxY > closed.baseline + 4 && c.maxY < 108 && closed.cover(400, number: 58).width == 166, "\(c)")
+        let o = corner?.cover(40, number: 58) ?? .zero
+        check("own Desktop: ...in an opened row too, clear of the picture above it", o.width == 64 && abs(o.midX - 920) <= 0.5 && o.minY > 171 && o.minY < 173 && o.maxY > 186, "\(o)")
     }
+
+    if let m = DesktopName.softEdges(CGSize(width: 92, height: 26), .init(side: 14, top: 3, foot: 5), scale: 2) {
+        let r = NSBitmapImageRep(cgImage: m)
+        func at(_ x: Int, _ y: Int) -> CGFloat { r.colorAt(x: x, y: y)?.alphaComponent ?? -1 } // (from the top)
+        check("own Desktop: the name's ground: whole over the number, nothing at its edges", at(30, 20) > 0.99 && at(92, 8) > 0.99 && at(0, 26) < 0.02 && at(183, 26) < 0.02 && at(92, 0) < 0.03 && at(92, 51) < 0.02, "\(at(30, 20)) \(at(92, 8)) \(at(0, 26)) \(at(183, 26)) \(at(92, 0)) \(at(92, 51))")
+    } else { check("own Desktop: the name's ground made", false) }
 
     // A page's card 800 × 600 and its window: reaching it all round, nothing to fill; short of it on a side, that side.
     let card = CGSize(width: 800, height: 600)
