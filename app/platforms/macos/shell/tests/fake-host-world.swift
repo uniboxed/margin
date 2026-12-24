@@ -498,6 +498,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
         return true
     }
     var goesAlong = false // macOS goes to the Desktop of a window whose app comes in front
+    var goesToWindows: Bool { goesAlong }
     func allFront(pid: pid_t) -> Bool {
         guard frontsAtOnce else { return false }
         calls.append("all front \(pid)")

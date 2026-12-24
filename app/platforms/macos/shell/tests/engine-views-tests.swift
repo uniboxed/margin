@@ -184,6 +184,18 @@ private func sideBySideTests() {
             check("\(what): ...asked for again, and ten seconds on: nothing asked of its apps", did.isEmpty, "\(did)")
         }
     }
+    // One of a split slow to start: the others in their parts meanwhile, to be used; then all of it, the keys where the person is.
+    for moves in [false, true] {
+        let r = HostRig()
+        r.world.startTakes["test.Slow"] = 5
+        var early: [String] = [], keys = ""
+        let watch = Task { await r.world.sleep(2.5); early = r.inView; if moves { _ = await r.engine.focus(r.id("TextEdit")) }; await r.world.sleep(0.5); keys = r.keys }
+        r.split(["Slow", "Notes", "TextEdit"])
+        _ = watch
+        check("split: one slow to start: the others there meanwhile\(moves ? ", used" : "")", early.contains("Notes") && early.contains("TextEdit") && !early.contains("Slow") && keys == (moves ? "TextEdit" : "Notes"), "\(early) \(keys)")
+        r.pass(1)
+        check("split: ...then all three, the keys \(moves ? "where the person is" : "as picked")", ["Slow", "Notes", "TextEdit"].allSatisfy { r.inView.contains($0) } && r.keys == (moves ? "TextEdit" : "Slow"), "\(r.inView) \(r.keys) \(r.told.suffix(4))")
+    }
     // An app that isn't there yet beside the one shown: that one goes to its part at once and stays, a loader over the rest.
     do {
         let r = HostRig(), halves = r.panes(2)
@@ -1345,6 +1357,25 @@ private func stageTests() {
         r.pass(1)
         r.shows("picked in Mission Control\(what): both there", "TextEdit", "Notes")
         check("picked in Mission Control\(what): ...none in the strip, no pane filled", r.world.strip.isEmpty && r.margin.filled.isEmpty, "\(r.world.strip) \(r.margin.filled)")
+    }
+    // Another app picked by ⌘Tab or its Dock icon, on another Desktop: hidden as macOS sets out, not once it's there. (Not for
+    // one with a window here too, nor where macOS doesn't go; one it didn't go to after all: both back.)
+    for (what, goes, comes) in [("goes", true, true), ("doesn't go to in the end", true, false), ("never goes to", false, false)] {
+        let r = HostRig(stageManager: true)
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.later(2)
+        r.world.goesAlong = goes
+        let files = r.world.start("test.Files")
+        r.world.comesFront(files, windows: false)
+        r.pass(0.1)
+        let gone = !r.inView.contains("Notes") && !r.inView.contains("TextEdit")
+        check("another app picked that macOS \(what): \(goes ? "none of the two seen as it sets out" : "both stay")", gone == goes, r.order)
+        if comes { r.world.personSwipes(to: FakeHostWorld.desktop); r.pass(1); r.world.personSwipes(to: FakeHostWorld.marginSpace) }
+        r.pass(3)
+        if goes { r.shows("another app picked that macOS \(what): ...both there again", all: ["Notes", "TextEdit"]) }
+        check("another app picked that macOS \(what): ...in view", r.inView.contains("Notes") && r.inView.contains("TextEdit"), r.order)
     }
     // With Stage Manager off nothing of it is needed: no swipe is listened for, and none is hidden as the person goes.
     do {

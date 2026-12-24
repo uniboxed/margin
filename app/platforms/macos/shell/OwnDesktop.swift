@@ -221,6 +221,7 @@ final class OwnDesktop {
 
     // ---- shown, hidden, another Space ----
 
+    static var goesToWindows: Bool { CFPreferencesCopyValue("AppleSpacesSwitchOnActivate" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? Bool ?? true }
     // Margin shown again: macOS goes to its Desktop by itself, as for any app whose windows are on another one, however long that
     // takes a busy Mac. Where the person has that off, or it didn't come to it: asked for. `over`: whether it's there or not.
     func comesUp(_ still: @escaping () -> Bool, over: @escaping () -> Void = {}) {
@@ -228,7 +229,7 @@ final class OwnDesktop {
         // (Hidden just before, and on its way to the person's Desktop: not there any more, and looked at again after.)
         if let homeward, homeward === work { homeward.callOff(); return asks { [self] in comesUp(still, over: over) } }
         guard !isShown else { return over() }
-        let goes = CFPreferencesCopyValue("AppleSpacesSwitchOnActivate" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? Bool ?? true
+        let goes = Self.goesToWindows
         DispatchQueue.main.asyncAfter(deadline: .now() + (goes ? 1.5 : 0.05)) { [self] in
             if !still() || isShown || !show(own: true, over: over) { over() }
         }

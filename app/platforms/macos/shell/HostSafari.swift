@@ -345,7 +345,12 @@ extension HostEngine {
             let last = l.tries >= 5
             Task {
                 let closed = await closeSafariWindow?(l.profile, l.copy) == true
-                if !closed, last { note("a page's window (its copy's \(l.copy)) wasn't closed after 6 asks: left") }
+                if !closed, last {
+                    // (Its copy has numbered its windows anew, or doesn't answer: by its own close button, as a popup's.)
+                    var byHand = false
+                    if let n = l.window, sys.bounds(window: n) != nil, !hosts.values.contains(where: { $0.window == n }) { byHand = await sys.accessibility().close(pid: l.pid, window: n) == .success }
+                    note("a page's window (its copy's \(l.copy)) wasn't closed after 6 asks: \(byHand ? "closed by its button" : "left")")
+                }
                 if closed || last { leaving.removeAll { $0.pid == l.pid && $0.copy == l.copy } }
             }
         }

@@ -706,6 +706,20 @@ func windowedEngineTests() {
         r.shows("windowed: an app that quits by itself: nothing shown, the keys Margin's")
         check("windowed: ...told", r.told.last == "quit Notes" && r.engine.hosts.isEmpty, "\(r.told)")
     }
+    // One that ends just after the person went on to another app: they stay there.
+    for split in [false, true] {
+        let r = HostRig()
+        for n in ["TextEdit", "Notes"] { r.open(n) }
+        if split { r.split(["Notes", "TextEdit"], focused: "Notes") }
+        r.pass(2)
+        _ = r.world.start("test.Else")
+        r.pass(0.5)
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        let there = r.world.front
+        r.pass(0.4)
+        let did = r.during { r.world.personQuits(r.pid("Notes")); r.pass(3) }
+        check("windowed: \(split ? "one of a split's apps" : "an app") that quits just after the person went to another Desktop: they stay there", r.world.current == FakeHostWorld.desktop && r.world.front == there && there != nil && !did.calls.contains { $0.hasPrefix("front") }, "\(r.world.current) \(r.world.front ?? 0) \(there ?? 0) \(did.calls)")
+    }
     // All of Margin hidden and back: what it holds goes with it, and is back as it was.
     do {
         let r = HostRig()

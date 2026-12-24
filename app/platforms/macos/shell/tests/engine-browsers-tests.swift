@@ -588,6 +588,21 @@ private func nobodysWindows() {
         r.waits(1)
         check("copy anew: ...and closed by its new number", r.copy.closed == [7914], "\(r.copy.closed)")
     }
+    // One its copy can't close, its number lost: by its own button after the last ask, never one that's held.
+    do {
+        let r = HostRig()
+        r.open("page Work")
+        r.open("Notes")
+        r.waits(1)
+        let n = r.window("page Work")
+        r.copy.closes = false
+        r.close("page Work")
+        r.waits(6)
+        let kept = r.world.wins[n] != nil
+        r.waits(12)
+        check("copy lost: a page's window it can't close goes by its own button in the end", kept && r.world.wins[n] == nil && r.world.calls.contains("close \(n)") && !r.engine.hasLeftSafariWindows, "\(kept) \(r.copy.closed)")
+        r.shows("copy lost: ...what's shown stays", "Notes")
+    }
     // Margin hidden and shown again since, over an app: Safari stays hidden a while then, though macOS says it isn't, and a page
     // whose old number the new list lacks was taken for one the person closed.
     for over in [["Notes"], ["Calculator"], ["Notes", "Mail"]] {

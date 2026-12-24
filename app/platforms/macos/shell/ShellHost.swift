@@ -91,7 +91,7 @@ extension Shell {
         engine.stays = { [weak engine, weak desktop, weak windows] in
             guard let engine, let desktop else { return }
             desktop.stage.update(engine.marked, base: windows?.front?.window.windowNumber)
-            desktop.swipe?.listen(engine.hearsSwipes, on: desktop.home() ?? .null)
+            desktop.swipe?.listen(engine.hearsSwipes, on: desktop.home() ?? .null, keys: { let b = engine.besides; return DesktopKey.now(left: b.left, right: b.right) }())
         }
         if let desktop {
             let ties = desktop.stage.ties

@@ -9,6 +9,8 @@
 // And the swipe up into Mission Control and down out of it, how far along it is: macOS has no other word of it until it has
 // settled, half a second later, and until then its own number for Margin's Desktop could be read (DesktopName.swift).
 //
+// The keyboard's way there as well (⌃← and ⌃→, or what the person has set for them): no fingers, and no end that's told.
+//
 // Records of the Dock's swipe only (CGEventType 30, the window server's; its fields as in PipGestureTap.swift): while two
 // such apps are shown or Margin has a Desktop of its own, nothing at all otherwise. Every one of them goes on untouched. Its own thread and run loop, never the main thread's: a main thread at work
 // held the swipe.
@@ -41,8 +43,30 @@ nonisolated final class Fingers: @unchecked Sendable {
     }
 }
 
+// The keys that go one Desktop on, as System Settings has them (Keyboard Shortcuts › Mission Control), those with a Desktop there.
+nonisolated struct DesktopKey: Hashable, Sendable {
+    static let flags: UInt64 = 0x9e0000 // ⇧ ⌃ ⌥ ⌘ and fn, which an arrow key always has
+    var code: Int64, flags: UInt64
+    // `saved`: com.apple.symbolichotkeys' AppleSymbolicHotKeys. One that isn't there, or without its keys, is as macOS came.
+    static func all(saved: [String: Any]?, left: Bool, right: Bool) -> Set<DesktopKey> {
+        func key(_ number: String, _ code: Int64) -> DesktopKey? {
+            let its = saved?[number] as? [String: Any]
+            guard (its?["enabled"] as? NSNumber)?.boolValue != false else { return nil }
+            guard let p = (its?["value"] as? [String: Any])?["parameters"] as? [NSNumber], p.count == 3 else { return DesktopKey(code: code, flags: 0x840000) }
+            return DesktopKey(code: p[1].int64Value, flags: p[2].uint64Value & flags)
+        }
+        return Set([left ? key("79", 123) : nil, right ? key("81", 124) : nil].compactMap { $0 })
+    }
+    static func now(left: Bool, right: Bool) -> Set<DesktopKey> {
+        all(saved: CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, "com.apple.symbolichotkeys" as CFString) as? [String: Any], left: left, right: right)
+    }
+}
+
 nonisolated final class SwipeTap: @unchecked Sendable {
+    // A Desktop has changed by then, if it does.
+    static let keyTakes = 0.9
     private let lock = NSLock()
+    private var keys: Set<DesktopKey> = [], keyPort: CFMachPort?
     private var on = false, upright = false, display = CGRect.null, going = false, crossing = false, made = false
     private var rises: (@Sendable (DockSwipe.Heard) -> Void)?
     let fingers = Fingers()
@@ -56,10 +80,13 @@ nonisolated final class SwipeTap: @unchecked Sendable {
     }
 
     // `display`: Margin's, from the main one's top left. A swipe with the pointer on another one changes that one's Desktop.
-    func listen(_ on: Bool, on display: CGRect) {
+    func listen(_ on: Bool, on display: CGRect, keys: @autoclosure () -> Set<DesktopKey> = []) {
+        let its = on ? keys() : []
         lock.lock()
         defer { lock.unlock() }
         self.display = display
+        self.keys = its
+        if let keyPort { CGEvent.tapEnable(tap: keyPort, enable: !its.isEmpty) }
         guard on != self.on else { return }
         self.on = on
         if !on { going = false }
@@ -95,12 +122,35 @@ nonisolated final class SwipeTap: @unchecked Sendable {
             return said("swipes between Desktops: not heard as they begin (Accessibility refused the tap)")
         }
         CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, new, 0), .commonModes)
+        // (A tap of its own: no key passes here but while two such apps are shown.)
+        let typed = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: CGEventMask(1) << CGEventMask(CGEventType.keyDown.rawValue), callback: { _, type, event, info in
+            if let info { Unmanaged<SwipeTap>.fromOpaque(info).takeUnretainedValue().pressed(type, event) }
+            return Unmanaged.passUnretained(event)
+        }, userInfo: Unmanaged.passUnretained(self).toOpaque())
+        if let typed { CFRunLoopAddSource(CFRunLoopGetCurrent(), CFMachPortCreateRunLoopSource(nil, typed, 0), .commonModes) }
         lock.lock()
         port = new
+        keyPort = typed
+        if let typed { CGEvent.tapEnable(tap: typed, enable: on && !keys.isEmpty) }
         CGEvent.tapEnable(tap: new, enable: on || upright)
         lock.unlock()
         said("the trackpad's swipes: heard as they begin (into Mission Control; between Desktops while two apps with a Dock icon are side by side)")
         withExtendedLifetime(self) { CFRunLoopRun() }
+    }
+
+    private func pressed(_ type: CGEventType, _ event: CGEvent) {
+        lock.lock()
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if !keys.isEmpty, let keyPort { CGEvent.tapEnable(tap: keyPort, enable: true) }
+            return lock.unlock()
+        }
+        let its = on && !going && type == .keyDown && event.getIntegerValueField(.keyboardEventAutorepeat) == 0
+            && keys.contains(DesktopKey(code: event.getIntegerValueField(.keyboardEventKeycode), flags: event.flags.rawValue & DesktopKey.flags))
+        lock.unlock()
+        guard its else { return }
+        begins()
+        heard(true, false)
+        DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + Self.keyTakes) { [heard] in heard(false, true) }
     }
 
     private func came(_ type: CGEventType, _ event: CGEvent) {

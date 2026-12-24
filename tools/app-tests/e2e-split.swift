@@ -147,14 +147,18 @@ func glueSplitScenario() async {
   c.followsPage(true)
   c.setVisibleHosts(moved)
   let covered = moved.compactMap { h in live[h.window].map { $0.intersection(h.rect) } }
+  // (Drawn once for all that's told within half a frame: `holeSoon`.)
+  _ = await until(1) { c.holes == covered }
   check("a pointer step reveals only the part already covered by each app",
         covered.count == 2 && c.holes == covered && c.slot?.holes == covered, "\(covered) \(c.holes)")
   if let first = moved.first {
     live[first.window] = nil
     c.followedFrame(first.window)
+    _ = await until(1) { c.holes.count == 1 }
     check("an unreadable pane is closed to pixels and clicks", c.holes == Array(covered.dropFirst()) && c.slot?.holes == c.holes)
     for h in moved { live[h.window] = h.rect }
     c.followedFrame(first.window)
+    _ = await until(1) { c.holes == moved.map(\.rect) }
     check("both apps landed without another pointer event, the openings and hit regions follow",
           c.holes == moved.map(\.rect) && c.slot?.holes == c.holes)
   }

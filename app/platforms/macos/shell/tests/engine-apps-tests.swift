@@ -984,12 +984,12 @@ private func foundHere() {
     }
     // Nothing took in what an app started itself: "Restart to update" in it, or an updater of the same name that starts first.
     // Its window lay over Margin's then, at its own place, and its row said it's open outside Margin.
-    for (when, seconds) in [("while shown", 2.0), ("as it starts", 0.2)] {
+    for (when, seconds, front) in [("while shown", 2.0, true), ("as it starts", 0.2, true), ("while shown, not in front", 2.0, false)] {
         let r = HostRig("Notes")
         r.pick("Mail")
         r.waits(seconds)
         r.world.quitNow(r.pid("Mail"))
-        r.world.after(0.3) { r.world.start(mail, in: FakeHostWorld.marginSpace, front: true, ago: 0) }
+        r.world.after(0.3) { r.world.start(mail, in: FakeHostWorld.marginSpace, front: front, ago: 0) }
         r.waits(4)
         r.shows("found: an app that starts itself anew \(when): its new one in its place, its row as it was", "Mail")
     }

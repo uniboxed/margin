@@ -34,20 +34,15 @@ Things to revisit. Remove an item once it's done.
 - **A Chromium profile per space on the Mac** (decisions/2026-12-18-browser-settings.md): spaces name none, so every
   Chrome item opens in the first copy linked. Windows learns each copy's folder (host/browser_start.rs); the Mac could
   too, and the space editor could offer the browser's profiles.
-- **A Safari main window given up as lost** (decisions/2026-12-20-safari-main-window-relearn.md): its copy can't close
-  it by its dead id. Since 2026-12-23 the engine finds a page's window by its place too (`copyWindowByPlace`), and one that's
-  left is asked for a few times, then stays on Margin's Desktop under its window, with its tabs, until that Safari quits
-  (`hasLeftSafariWindows`). The engine could close it by its window-server number instead. A split's show (`layouts.rs`
-  `show_tab`) doesn't make a lost main window again yet. Check on the real screen: a moved main page found again by
-  elimination after the copy restarts.
+- **A Safari main window given up as lost** (decisions/2026-12-20-safari-main-window-relearn.md): its copy can't close it by
+  its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show (`layouts.rs` `show_tab`)
+  doesn't make a lost main window again yet. Check on the real screen: a moved main page found again by elimination after the
+  copy restarts.
 - **HostsMachine doesn't quit when asked** (it answers "User canceled"): after Margin quits it stays open on the person's
   Desktop. It stays Margin's in the marker file (`quitAsked`), so its next open should work; not checked since 2026-12-23.
 - **A crash or a power cut leaves Margin's Desktop** (decisions/2026-12-23-own-desktop.md): nobody takes it away until
   Margin is opened again, which uses it, and removes it as it closes. (The Dock is given back at once, by a second process:
   `DockKeeper`; not after a power cut, until Margin's next start.) That process could remove the Desktop too.
-- **Of two apps side by side one is seen on the way to another Desktop by ⌃← or ⌃→, ⌘Tab or a click** (Stage Manager on,
-  decisions/2026-12-24-swipes-splits-and-mission-control.md): the one beside the stage's holder is on every Desktop until the
-  other one is shown, about half a second. A trackpad's swipe says so as it begins (`SwipeTap`); these don't.
 - **A System Settings dialog left open flashes over a split** for about 70 ms at the end of a swipe back to Margin
   (2026-12-24): once its Desktop was seen, macOS 27.3 has such a sheet on whichever Desktop is shown, over Margin's page until the
   split is brought in front.
@@ -57,22 +52,16 @@ Things to revisit. Remove an item once it's done.
   a swipe from Desktop to Desktop inside it for as long as that takes (decisions/2026-12-24-margins-name-follows-the-row.md): macOS
   tells of the first only once the row is at rest, and during the second every window goes along with its Desktop.
 - **⌘` between two Margin windows** shows the other one's page about 0.12 s before the sidebar's highlight is on its row.
-- **A hosted app that shows its own toolbar shows its three buttons for about 85 ms** (five frames), until they're read at
-  their new place and painted over (decisions/2026-12-23-buttons-and-corners-covered.md "Left").
-- **An app that restarts itself after an update** is Margin's again (for 60 s its new process is taken for its own) and shown by
-  itself if it comes up in front; one that doesn't rests until its row is picked: `endedByItself` could pass `shown`, as a window
-  that comes late does. On a slow restart it comes up with a Dock icon.
+- **A hosted app that puts in its own toolbar** has its three buttons seen until they're read at their new place: about two frames
+  after a press since 2026-12-24 (decisions/2026-12-24-small-leftovers.md), up to 1.5 s after a key or a menu does it.
 - **The buttons' cover takes the mouse, not the keys** (decisions/2026-12-23-buttons-and-corners-covered.md): Full Keyboard
   Access can still reach a hosted app's three buttons under it.
 - **A colour patch goes while a preview card is open** over a split of a page and an app smaller than its pane: round the app
   the plain ground is seen until the card is closed.
 - **A link that opens a new tab in a Chrome or Edge page** shows that browser's own window for about 0.2 s before Margin has
   made it an item (decisions/2026-12-23-mac-chromium-popups.md). The page's window could be kept in front of it until then.
-- **A split with one slow app waits for it**: the ready half stays behind its loader too, up to 12 s.
-- **An app that quits within 1.5 s of the person going on to another app** brings them back to Margin's Desktop.
-- **Panes of a split throw a shadow on the ones beside them** (measured 2026-12-24): the window with the keys 25 points soft, the
-  others 10. It falls on the panes lower in order, over what the gap leaves of it. The window with the keys kept lowest would take
-  the larger one away; macOS raises a window as it's clicked, so its order would have to be put back at each click.
+- **The pane with the keys throws a shadow on a pane lower in order** (measured 2026-12-24: 13 % darker at that pane's edge,
+  gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md.
 - **A page keeps its keys only by taking them back** as the last of a split's apps hides (Stage Manager on, apps with a Dock icon,
   decisions/2026-12-24-a-splits-apps-hide-in-turn.md): they're away for about 50 ms, 0.45 s after the switch.
 - **Not tried yet, of 2026-12-24's changes:** a click on a real notification from Margin's Desktop.

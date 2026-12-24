@@ -109,6 +109,8 @@ protocol HostSystem: AnyObject {
     func spaceType(_ space: UInt64) -> Int?
     func spaceExists(_ space: UInt64) -> Bool? // listed by the managed displays (what Mission Control shows)
     func currentSpace(onDisplayOf space: UInt64) -> UInt64?
+    var goesToWindows: Bool { get } // macOS goes to the Desktop of an app that comes in front (System Settings › Desktop & Dock)
+    func besides(space: UInt64) -> (left: Bool, right: Bool)? // another one on either side of it on its display
 
     // ---- process placement ----
     func assign(_ app: HostApp, to space: UInt64) -> Bool
@@ -177,6 +179,8 @@ extension HostSystem {
     var stageManager: Bool { false }
     var marksStages: Bool { true }
     func screens() -> [HostScreen] { [] }
+    func besides(space: UInt64) -> (left: Bool, right: Bool)? { nil }
+    var goesToWindows: Bool { false }
     var typing: Bool { false }
     func clicked(within seconds: Double) -> CGPoint? { nil }
     func order() -> [Int] { (onScreenWindows() ?? []).map(\.number) }
@@ -1258,6 +1262,11 @@ final class RealHostSystem: HostSystem {
     }
     func spaceType(_ space: UInt64) -> Int? { calls.spaceType(space) ?? display(of: space)?.spaces.first { $0.id == space }?.type }
 
+    var goesToWindows: Bool { OwnDesktop.goesToWindows }
+    func besides(space: UInt64) -> (left: Bool, right: Bool)? {
+        guard let all = display(of: space)?.spaces, let at = all.firstIndex(where: { $0.id == space }) else { return nil }
+        return (at > 0, at < all.count - 1)
+    }
     private func display(of space: UInt64) -> DisplaySpaces? {
         readDisplays()?.first { $0.spaces.contains { $0.id == space } }
     }

@@ -28,6 +28,7 @@ final class HostEngine {
         var quitWait = HostCore.wait("quitWait", 6.0)
         var lookEvery = 0.05
         var launchWait = HostCore.wait("launchWait", 10.0)
+        var togetherWait = 1.5 // a split's windows are shown together for so long, then those that are there
         var frontWait = 1.5 // a window asked to the front is there by then
         var nextWindowWait = 3.0 // a window gone while its app starts (a splash): its next one by then
         var safariBundle = safariIdentifier
@@ -327,9 +328,9 @@ final class HostEngine {
             if late[bundle] === l { late[bundle] = nil }
         }
     }
-    private func endedByItself(_ id: HostID, _ bundle: String) {
+    private func endedByItself(_ id: HostID, _ bundle: String, shown: Bool = false) {
         guard !quitting, closing[bundle] == nil else { return }
-        awaitsLate(id, bundle, askedAt: Date().timeIntervalSince1970, anew: true)
+        awaitsLate(id, bundle, askedAt: Date().timeIntervalSince1970, anew: true, shown: shown)
     }
     private func comesLate(_ id: HostID, _ bundle: String, _ l: Late, while waits: () -> Bool) async {
         while waits() {
@@ -1452,6 +1453,8 @@ final class HostEngine {
     private var swiped = false, swipes = 0, isHere = true
     private var parted: Bool { elsewhere || swiped }
     var hearsSwipes: Bool { isHere && !quitting && !hidden && !beside.isEmpty && hides }
+    // Whether there's another Desktop on either side of Margin's.
+    var besides: (left: Bool, right: Bool) { sys.spaces(window: marginWindow)?.first.flatMap { sys.besides(space: $0) } ?? (false, false) }
     var fills: ((Set<Int>) -> Void)?
     func swipeBegan() {
         swipes += 1
@@ -1475,6 +1478,12 @@ final class HostEngine {
         tucked = its
         fills?(Set(visible.keys.compactMap { hosts[$0] }.filter { its.contains($0.pid) }.map(\.window)))
         Task { await serial { if parted { await hide(true, its) } } }
+    }
+    // An app in front with windows on another Desktop only (⌘Tab, its Dock icon): macOS goes there now, as at a swipe.
+    private func goesAway(to pid: pid_t) -> Bool {
+        guard hearsSwipes, !swiped, sys.goesToWindows, let here = sys.spaces(window: marginWindow)?.first else { return false }
+        let its = (sys.serverWindows(pid: pid) ?? []).filter(\.isWindow).compactMap { sys.spaces(window: $0.number) }.filter { !$0.isEmpty }
+        return !its.isEmpty && !its.contains { $0.contains(here) }
     }
     // The fingers are off. A swipe that goes through changes the Desktop half a second later; one given up is back by then.
     func swipeEnded(givenUp: Bool) {
@@ -1837,6 +1846,7 @@ final class HostEngine {
         }
         if first != nil { await letGoLoading(held) }
         defer { if first != nil { loading?(nil) } }
+        let early = await showsReady(asked, opens, focused: focused, from: from, since: t0, wanted: wanted)
         var out: [HostID: HostResult] = [:], items: [Item] = []
         for (z, a) in asked.enumerated() {
             guard let o = await outcome(opens[z], wanted: wanted, again: { ready(a.0, rect: a.1, takeOutside: true) }) else {
@@ -1848,7 +1858,8 @@ final class HostEngine {
             }
         }
         guard !items.isEmpty else { await keysSeen(); return out }
-        let keys = items.contains { $0.host.id == focused } ? focused! : items[0].host.id
+        // (A pane the person went to meanwhile keeps them.)
+        let mine = early != nil && shown != nil && shown != early ? shown : focused, keys = items.contains { $0.host.id == mine } ? mine! : items[0].host.id
         if first != nil { await makeBare(items.map(\.host)) }
         var bad = await shownInTurn(items, focused: keys, covered: first != nil, from: from, wanted: wanted)
         // (One whose app doesn't answer: the rest all the same, each in its own part, and that one's box says so, as for one that
@@ -1867,6 +1878,31 @@ final class HostEngine {
             note("\(items.count) laid out: \(ms(t0)) ms")
         }
         return out
+    }
+
+    // A split with a slow one: the others in their panes meanwhile, each to be used, a loader where it's still to come. (All of
+    // them waited behind theirs for it, up to 12 s.) Not at once: those that come together are seen together. Which of them
+    // was given the keys; nil: none was shown.
+    private func showsReady(_ asked: [(HostTarget, CGRect?, HostRole)], _ opens: [Opening], focused: HostID?, from: pid_t?, since t0: Double, wanted: (@MainActor () -> Bool)?) async -> HostID? {
+        guard asked.count > 1 else { return nil }
+        func waits() -> Bool { !quitting && wanted?() != false && opens.contains { $0.outcome == nil } }
+        var keys: HostID?
+        while waits() {
+            await sys.sleep(0.02)
+            guard waits(), sys.now() - t0 > options.togetherWait else { continue }
+            let its = zip(asked, opens).enumerated().compactMap { z, a -> Item? in
+                guard case .ready(let h)? = a.1.outcome, live(h.id) != nil else { return nil }
+                return Item(host: h, rect: a.0.1, role: a.0.2, z: z)
+            }
+            guard its.contains(where: { visible[$0.host.id] == nil }) else { continue }
+            let to = [keys == nil ? focused : shown, shown, its[0].host.id].compactMap { $0 }.first { id in its.contains { $0.host.id == id } } ?? its[0].host.id
+            await makeBare(its.map(\.host))
+            guard await shownInTurn(its, focused: to, covered: true, from: from, wanted: wanted) == nil else { return keys }
+            keys = to
+            count("a split's ready ones first")
+            note("\(its.count) of \(asked.count) shown, the rest still on their way: \(ms(t0)) ms")
+        }
+        return keys
     }
 
     func show(_ id: HostID) async -> HostResult {
@@ -2449,7 +2485,7 @@ final class HostEngine {
                 let quit = !sys.processRuns(pid: h.pid)
                 let front = sys.frontApp() == h.pid, wasShown = shown == h.id && !byHand
                 drop(h)
-                if quit { launched[h.pid] = nil; saveMarker(); anew(h) } else { runsOn(h, shown: wasShown) }
+                if quit { launched[h.pid] = nil; saveMarker(); anew(h, shown: wasShown) } else { runsOn(h, shown: wasShown) }
                 note("\(h.id): \(quit ? "quit" : "its window closed")")
                 emit(quit ? .quitByUser(h.id) : .windowClosed(h.id))
                 if front || quit && here(asEnded: h.pid) { await afterLoss() }
@@ -2659,18 +2695,18 @@ final class HostEngine {
             if launched[pid] != nil, closing.isEmpty { launched[pid] = nil; saveMarker() }
             return
         }
-        let wasShown = its.contains { visible[$0.id] != nil }
+        let wasShown = its.contains { visible[$0.id] != nil }, shownAlone = visible.count == 1 ? shown : nil
         for h in its { drop(h) }
         launched[pid] = nil
         saveMarker()
         for h in its {
             note("\(h.id): quit")
             emit(.quitByUser(h.id))
-            anew(h)
+            anew(h, shown: shownAlone == h.id)
         }
         if wasShown, here(asEnded: pid) { Task { await afterLoss() } }
     }
-    private func anew(_ h: Host) { if h.byMargin, case .app(let bundle) = h.target { endedByItself(h.id, bundle) } }
+    private func anew(_ h: Host, shown: Bool = false) { if h.byMargin, case .app(let bundle) = h.target { endedByItself(h.id, bundle, shown: shown) } }
 
     // An app came in front. One under Margin's base: the person opened it from outside (its row then), or it did so by
     // itself (what's shown again).
@@ -2700,7 +2736,7 @@ final class HostEngine {
             return
         }
         look()
-        if pid != own, !itsApps.contains(pid) { outsideFront(pid) }
+        if pid != own, !itsApps.contains(pid) { outsideFront(pid); if goesAway(to: pid) { swipeBegan(); Task { await sys.sleep(SwipeTap.keyTakes); swipeEnded(givenUp: true) } } }
         if pids.contains(pid) { ownStage(pid) } else if pid != own { holdsItsStage() }
         // (Back by one app of a split: macOS brings that one's window alone.)
         let seen = visible.keys.contains { hosts[$0]?.pid == pid }
@@ -3253,7 +3289,16 @@ final class HostEngine {
         if !h.isPage { minds(h, for: 0.6) }
         pressed?.cancel()
         // (Nothing says that a popover opened, a page's own among them.)
-        pressed = Task { for wait in [0.12, 0.13, 0.15, 0.3, 0.4] { await sys.sleep(wait); if Task.isCancelled { return }; if !h.isPage { readsButtons?(window) }; look() } }
+        pressed = Task {
+            // (Its buttons right away as well: a toolbar it puts in has them at a new place at once.)
+            for (n, wait) in [0.02, 0.025, 0.035, 0.04, 0.13, 0.15, 0.3, 0.4].enumerated() {
+                if h.isPage, n < 3 { continue }
+                await sys.sleep(h.isPage && n == 3 ? 0.12 : wait)
+                if Task.isCancelled { return }
+                if !h.isPage { readsButtons?(window) }
+                if n > 2 { look() }
+            }
+        }
     }
     private var pressed: Task<Void, Never>?
 }

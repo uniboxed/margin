@@ -45,7 +45,7 @@ Margin's toolbar off, a page's own title bar is therefore in view over the page,
 | The Dock, the menu bar, the strip at the top | `shell/DesktopLook.swift` |
 | Stage Manager | `shell/StageStay.swift`, and in the engine `beside`, `mark`, `inPlaceOf`, `holdsItsStage` |
 | Other apps opened from Margin's Desktop: on the person's | `shell/HostOutside.swift` |
-| Two apps side by side as the person swipes to another Desktop | `shell/SwipeTap.swift`, `StageStay.Ties`, and in the engine `swipeBegan`, `swipeEnded`, `untuck` |
+| Two apps side by side as the person goes to another Desktop (a swipe, its keys, another app) | `shell/SwipeTap.swift`, `StageStay.Ties`, and in the engine `swipeBegan`, `swipeEnded`, `untuck` |
 | A pane whose app's window can't be seen in it | `shell/PaneFill.swift` |
 | Presses: a first click in the other pane, windows that can't be dragged | `shell/PaneClickTap.swift`, `shell/StayPut.swift` |
 | When a click ended and ⌘ was let go, to tell a person's step from an app's own | `shell/InputTimes.swift` |
@@ -99,7 +99,8 @@ Desktop stays until then.
    middle (`isSmall`, `keepsSize`). The least size it takes (`learnFloor`, what a split makes room for) is known only once its
    window has held it for a while: many an app answers first and lays itself out after (`learnLater`).
 4. It's raised, and the loader goes once it's in front (`present`, `bring`). Margin's page draws the holes for a split first
-   (`Coming` says what lies behind them meanwhile).
+   (`Coming` says what lies behind them meanwhile). With one of a split still to come after 1.5 s the others are shown, a loader
+   in its place (`showsReady`).
 5. The screen is held still, so that nobody sees half of a change: while a split comes in or goes, from the pick on when every
    window it needs is there already (`holdPick`; margin-core session/screen.rs decides), and while a small app comes or goes,
    since the page round it is open. Let go once all of it is in front and Margin's page has drawn its part, usually after 0.1
@@ -131,7 +132,8 @@ A pane goes down to Margin's own least size (220 pt), whatever its app takes, bo
   and putting that right brings another app in front, which closes the menu.
 - **Out of hiding** macOS has a window whole on the display: put back past its edge before it's seen (`rights`).
 - **A swipe to another Desktop** with the keys in one that's under: the one on top has Stage Manager's stage, so that one is made
-  the front app and stays, and the others are hidden (`swipeBegan`).
+  the front app and stays, and the others are hidden (`swipeBegan`). The keys for the next Desktop and an app in front whose
+  windows are elsewhere count as a swipe begun (`DesktopKey`, `goesAway`).
 - **Two pages of one browser:** the one on top is made that app's main window as Margin's Desktop is left (`topIsMain`), since macOS puts
   the main one on top as it comes back; the pane in use has its keys again after (`keysToUnder`).
 - With public calls only (`MarginPublicOnly`), or with one of the calls gone, a pane stops at its app's least size as before.
