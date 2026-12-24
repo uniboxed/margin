@@ -355,6 +355,9 @@ extension HostEngine {
     // Safari itself, and its saved toolbars as the person has them. (Kept open, it would have none: it quits as well.)
     func quitSafari(_ run: SafariRun, keeping: Bool) async {
         let t0 = sys.now(), pid = run.app.pid
+        // (A page still being made is seen to its end first: its window closed just as Safari was asked to quit, and Safari
+        // stayed in its quit for good, with no window left, 2026-12-24.)
+        while run.asks.held, sys.now() - t0 < 2 { await sys.sleep(0.01) }
         let its = hosts.values.filter { $0.pid == pid }
         let pages = its.compactMap { h in h.copy.map { (h.target.copyWindow?.profile, $0) } } + leaving.filter { $0.pid == pid }.map { ($0.profile, $0.copy) }
         for h in its { h.looking?.cancel(); hosts[h.id] = nil }

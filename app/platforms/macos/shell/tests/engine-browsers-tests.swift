@@ -1005,6 +1005,23 @@ private func marginQuits() {
         let close = w.calls.firstIndex(of: "close \(popup)") ?? .max, quit = w.calls.firstIndex(of: "terminate \(pid)") ?? -1
         check("Margin quits: a page's popup closed before Safari quits", close < quit && !w.processRuns(pid: pid), "\(w.calls.suffix(5))")
     }
+    // A page still being made as Margin quits: its window is closed before Safari is asked to quit. Closed meanwhile, Safari
+    // never got to the end of its quit, with no window left, and its extension started Margin again (2026-12-24).
+    for since in [0.02, 0.2, 0.3] {
+        let r = HostRig(), w = r.world, copy = r.copy
+        r.open("page")
+        r.open("Notes")
+        r.waits(1)
+        r.engine.closeSafariWindow = { _, id in let done = await copy.close(id); w.calls.append("closed \(id)"); return done }
+        (copy.takes, copy.bounds) = (0.25, CGRect(x: 120, y: 120, width: 100, height: 100)) // (not one it takes for a page's: looked for still)
+        let pid = r.its, asked = copy.asked.count
+        r.pick("page Work")
+        while copy.asked.count == asked { r.pass(0.005) }
+        r.pass(since)
+        r.quit()
+        let quit = w.calls.firstIndex(of: "terminate \(pid)") ?? -1, closed = w.calls.indices.filter { w.calls[$0].hasPrefix("closed ") || w.calls[$0].hasPrefix("copy close") }
+        check("Margin quits: a page asked for \(since) s before: its window closed, then Safari quits", Set(copy.closed) == [7914, 7915] && closed.allSatisfy { $0 < quit } && !w.processRuns(pid: pid), "\(copy.closed) \(w.calls.suffix(8))")
+    }
     // A Safari that never quits doesn't keep Margin.
     do {
         let r = HostRig(), w = r.world
