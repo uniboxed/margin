@@ -75,8 +75,7 @@ Things to revisit. Remove an item once it's done.
   the larger one away; macOS raises a window as it's clicked, so its order would have to be put back at each click.
 - **A page keeps its keys only by taking them back** as the last of a split's apps hides (Stage Manager on, apps with a Dock icon,
   decisions/2026-12-24-a-splits-apps-hide-in-turn.md): they're away for about 50 ms, 0.45 s after the switch.
-- **Not tried yet, of 2026-12-24's changes:** a click on a real notification from Margin's Desktop, and Mission Control with panes
-  smaller than their apps' least size.
+- **Not tried yet, of 2026-12-24's changes:** a click on a real notification from Margin's Desktop.
 - **With public calls only** (`MarginPublicOnly`) a preview card over a page beside an app is behind that page for about 0.13 s.
 - **Split dividers could be resized live now.** They show a preview and place the windows on release by decision
   (decisions/2026-12-21-split-resize-preview.md), made because windows that followed the drag each showed another step of
