@@ -11,7 +11,7 @@ display goes there with its window (`HostOutside.swift`).
   person's Desktop from then on (the call Margin keeps its own apps with, `docs/PRIVATE-APIS.md` row 56), its first window comes up
   there in 0.1 to 0.2 s and macOS slides to it by itself. Half a second after, the app is free again, kept to no Desktop.
 - **One that runs already** and opens a window over Margin (Finder's icon, a notification) is told as its window is seen, and made the
-  front app with it. If macOS doesn't go there within 0.6 s, Mission Control does.
+  front app with it. If macOS isn't on its way there within 0.4 s (it never is from a web page), Mission Control does.
 - **Where its other windows are**, if they're all on one other Desktop, else on the one the person came from. With windows on two or
   more Desktops none is moved.
 - **The person asked for it** (a click by the Dock or on a notification): the display goes even if macOS has made Margin the front app

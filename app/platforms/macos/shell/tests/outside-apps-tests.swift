@@ -27,6 +27,13 @@ private let theirs = FakeHostWorld.desktop, here = FakeHostWorld.marginSpace, ot
         check("outside: ...kept to no Desktop after", r.world.assigned[pid] == nil && r.engine.outsiders.isEmpty, "\(r.world.assigned)")
         check("outside: ...what Margin holds stays where it is", spaces(r, r.pid("Notes")) == [[here]], "\(spaces(r, r.pid("Notes")))")
     }
+    // Said to start before the list of apps has it, and in front by then, the front taken back at once.
+    do {
+        let r = rig(), pid = r.world.personOpens(other, listed: 0.12)
+        r.world.after(0.125) { r.world.comesFront(FakeHostWorld.own, windows: false) }
+        r.pass(2)
+        check("outside: one the list of apps has late: there all the same", spaces(r, pid) == [[theirs]] && r.world.current == theirs, "\(spaces(r, pid)) \(r.world.current)")
+    }
     // One that's slow: told again and again until its window is there.
     do {
         let r = rig(), pid = r.world.personOpens(other, takes: 8)

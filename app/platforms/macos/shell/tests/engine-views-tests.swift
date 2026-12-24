@@ -1075,6 +1075,24 @@ private func stageTests() {
         r.open("Notes")
         r.shows("\(what): ...and an app again", "Notes")
     }
+    // Left for a page: the apps hidden one after the other, the one that had the stage last. None of them comes in front as another goes.
+    do {
+        let r = HostRig(stageManager: true)
+        r.has(["page", "Notes", "TextEdit", "Mail"])
+        for n in ["Notes", "TextEdit", "Mail"] { r.world.apps[r.pid(n)]?.policy = .regular } // (the person's own; Safari has no Dock icon)
+        r.split(["Notes", "TextEdit", "Mail"])
+        for n in ["Mail", "TextEdit", "Notes"] {
+            r.focus(n)
+            r.pass(0.6)
+            var came = Set<pid_t>()
+            r.open("page")
+            r.world.onClock = { if let f = r.world.front, f != r.pid("page"), f != FakeHostWorld.own { came.insert(f) } }
+            r.pass(1.5)
+            r.world.onClock = nil
+            check("Stage Manager: a split left for a page, \(n) in front before: the page stays in front, the apps hidden", came.isEmpty && r.world.hidden == [r.pid("Notes"), r.pid("TextEdit"), r.pid("Mail")], "\(came) \(r.world.hidden)")
+            r.split(["Notes", "TextEdit", "Mail"])
+        }
+    }
     // Two side by side: both on its stage for as long as they're seen, none in its strip or on another Desktop; then hidden.
     do {
         let r = HostRig(stageManager: true)

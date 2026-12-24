@@ -165,6 +165,7 @@ final class HostEngine {
     var closing: [String: Task<Void, Never>] = [:]
     var openedOutside: [pid_t: Double] = [:]
     var outsiders: [pid_t: Outside] = [:] // apps not Margin's, on their way to the person's Desktop (HostOutside.swift)
+    var outsideFronted: pid_t? // the last of them that came in front
     var outsideSeen: Set<Int> = [] // their windows over Margin that were looked at
     var goesHomeWith: (() -> Void)? // the person's Desktop shown, where macOS didn't go to it by itself
     // Safari (HostSafari.swift): the one Margin started, its start under way, its windows still to be closed by their
@@ -1630,7 +1631,7 @@ final class HostEngine {
             await sys.sleep(0.4)
             // (Not in the middle of a change: a slow app was hidden just as it came, and what was shown while a split was waited for.)
             while held, mine == turn { await sys.sleep(0.02) }
-            if mine == turn, !quitting, hides, !visible.isEmpty { hideOthers(than: Set(visible.keys.compactMap { hosts[$0]?.pid })) }
+            if mine == turn, !quitting, hides, !visible.isEmpty { await hideOthers(than: Set(visible.keys.compactMap { hosts[$0]?.pid })) { mine == self.turn && !self.quitting } }
             await sys.sleep(0.1)
             if mine == turn { unmark() }
         }
@@ -1640,11 +1641,19 @@ final class HostEngine {
         let shown = Set(visible.keys.compactMap { hosts[$0]?.pid })
         return Set(hosts.values.filter { opening[$0.id] == nil }.map(\.pid)).filter { !kept.contains($0) && staged($0) && (shown.contains($0) || sys.isHidden(pid: $0) != true) }
     }
-    private func hideOthers(than kept: Set<pid_t>) {
-        for h in hosts.values where !kept.contains(h.pid) && staged(h.pid) && opening[h.id] == nil && sys.isHidden(pid: h.pid) == false { sys.hide(pid: h.pid) }
+    // (The one that was in front last goes last: as it goes macOS makes the next one of its stage the front app, and with a page
+    // shown each of a split's came over it in turn, 2026-12-24.)
+    private func hideOthers(than kept: Set<pid_t>, _ still: () -> Bool = { true }) async {
+        let its = Set(hosts.values.filter { !kept.contains($0.pid) && staged($0.pid) && opening[$0.id] == nil && sys.isHidden(pid: $0.pid) == false }.map(\.pid))
+        let last = its.max { (frontAt[$0] ?? -10, $0) < (frontAt[$1] ?? -10, $1) }
+        for pid in its where pid != last { sys.hide(pid: pid) }
+        let t0 = sys.now()
+        while its.contains(where: { $0 != last && sys.isHidden(pid: $0) == false }), sys.now() - t0 < 0.3 { await sys.sleep(0.008) }
+        if let last, still(), !visible.keys.contains(where: { hosts[$0]?.pid == last }) { sys.hide(pid: last) }
     }
     // When Margin last asked an app to the front: in front without it, the person opened it (its Dock icon, ⌘-Tab).
     private var fronted: [pid_t: Double] = [:]
+    private var frontAt: [pid_t: Double] = [:] // when each was heard to be the front app
     // The split each was last shown in: out of sight, it keeps its part's size until it's shown otherwise (made as large
     // as the page meanwhile, a split took 300 ms to come back, not 90; 2026-12-23). A page's window that's only ever a part of
     // a split keeps it for good: its page laid itself out again for the half as it came, 66 ms of the wide one seen.
@@ -1687,12 +1696,12 @@ final class HostEngine {
         Task {
             await sys.sleep(0.3)
             if !switching { await keysSeen() }
-            if shown == nil, !quitting, hides, !sys.marksStages { hideOthers(than: []) }
+            if shown == nil, !quitting, hides, !sys.marksStages { await hideOthers(than: []) }
             // (One that failed or was given up for a page of Margin's own took none.)
             var idle = 0
             while shown == nil, !quitting, idle < 2 { await sys.sleep(0.1); idle = switching ? 0 : idle + 1 }
             await keysSeen()
-            if shown == nil, !quitting, !hidden, hides { hideOthers(than: []); await sys.sleep(0.1); unmark() }
+            if shown == nil, !quitting, !hidden, hides { await hideOthers(than: []); await sys.sleep(0.1); unmark() }
         }
     }
 
@@ -2597,6 +2606,7 @@ final class HostEngine {
     func frontChanged(_ pid: pid_t?) {
         guard let pid, !quitting else { return }
         if pid != fronts.pid { fronts = (pid, fronts.pid, sys.now()); leftTo = nil }
+        frontAt[pid] = sys.now()
         if let run = safari, run.app.pid == pid, run.asksNow { return } // (its question is on the screen, for the person to answer)
         guard !hidden else {
             // (One of its apps opened with Margin hidden, by its Dock icon or ⌘Tab: never there without Margin. One that comes
@@ -3136,7 +3146,8 @@ final class HostEngine {
     var heldWindows: [Int] { hosts.values.map(\.window) + leaving.compactMap(\.window) + (woken?.windows.map(\.number) ?? []) + (safari?.others ?? []) + popupsAway + hosts.values.flatMap(\.over) }
     func readShown() -> String {
         let c = counts.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
-        return "\(shown.map { "\($0) \(r(shownWindow.flatMap { sys.bounds(window: $0) }))" } ?? "nothing"), order \(order()), Margin \(marginWindow), page \(r(placement.page)), \(hosts.count) held; \(c)"
+        let its = visible.keys.compactMap { hosts[$0] }.map { "\($0.window) \($0.id) in \(r($0.asked)), at \(r(sys.bounds(window: $0.window)))" }.joined(separator: "; ")
+        return "\(shown.map { "\($0) \(r(shownWindow.flatMap { sys.bounds(window: $0) }))" } ?? "nothing"), panes [\(its)], order \(order()), Margin \(marginWindow), page \(r(placement.page)), \(hosts.count) held; \(c)"
     }
 
     // ---- an app's other windows ----

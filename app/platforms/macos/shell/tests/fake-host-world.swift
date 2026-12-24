@@ -280,10 +280,11 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // It answers nothing for so long. What's asked of it meanwhile waits in its queue, and is done once it goes on.
     private var silent: [pid_t: Double] = [:]
     // Opened by the person, a Dock icon of one that doesn't run: in front before it has a window.
-    @discardableResult func personOpens(_ bundle: String, takes: Double = 0.2, front brings: Bool = true, ago: Double = 0) -> pid_t {
+    @discardableResult func personOpens(_ bundle: String, takes: Double = 0.2, front brings: Bool = true, listed: Double = 0) -> pid_t {
         let pid = nextPid
         nextPid += 1
-        apps[pid] = App(pid: pid, bundle: bundle, launchedAt: Date().timeIntervalSince1970 - ago, policy: .regular)
+        apps[pid] = App(pid: pid, bundle: bundle, launchedAt: Date().timeIntervalSince1970, policy: .regular)
+        if listed > 0 { lsGone.insert(pid); after(listed) { [self] in lsGone.remove(pid) } }
         onWillLaunch?(pid)
         if brings { after(takes / 2) { [self] in comesFront(pid, windows: false) } }
         after(takes) { [self] in newWindow(of: pid) }
@@ -546,7 +547,10 @@ final class FakeHostWorld: HostSystem, HostObservation {
         if asStarted { startedHidden.insert(pid) }
         strip.remove(pid)
         note(.hidden, pid, nil)
-        if front == pid { front = next() }
+        // (With Stage Manager on the one that had the stage takes the next one on it to the front, over an app with no Dock icon
+        // too, measured 2026-12-24.)
+        let others = active.filter { staged($0) && $0 != Self.own && !hidden.contains($0) && !strip.contains($0) && processRuns(pid: $0) }
+        if front == pid { front = next() } else if let f = front, f != Self.own, !staged(f), staged(pid), let n = others.first, (active.firstIndex(of: pid) ?? 99) < active.firstIndex(of: n)! { comesFront(n) }
     }
     func comesOut(_ pid: pid_t) {
         guard hidden.remove(pid) != nil else { return }
@@ -561,7 +565,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var onUnhide: (() -> Void)? // (as the workspace says so)
     // (NSRunningApplication's word: never of one with no Dock icon.)
     func isHidden(pid: pid_t) -> Bool? { apps[pid].map { $0.policy == .regular && hidden.contains(pid) } }
-    func hide(pid: pid_t) { calls.append("hide \(pid)"); after(max(0, silence(pid)) + 0.012) { [self] in hides(pid) } }
+    func hide(pid: pid_t) { calls.append("hide \(pid)"); after(max(0, silence(pid)) + 0.012 + Double(pid % 4) * 0.009) { [self] in hides(pid) } }
     func unhide(pid: pid_t) -> Bool {
         calls.append("show \(pid)")
         after(max(0, silence(pid)) + 0.04) { [self] in comesOut(pid) }

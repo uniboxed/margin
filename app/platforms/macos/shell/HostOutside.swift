@@ -18,6 +18,7 @@ extension HostEngine {
     func outsideStarts(_ pid: pid_t) { outside(pid, starts: true) }
     // In front, and none of Margin's.
     func outsideFront(_ pid: pid_t) {
+        outsideFronted = pid
         outside(pid, starts: false)
         outsiders[pid]?.wasFront = true
     }
@@ -30,10 +31,17 @@ extension HostEngine {
         outside(w.pid, starts: false)
     }
 
-    private func outside(_ pid: pid_t, starts: Bool) {
-        guard !quitting, !hidden, pid != own, outsiders[pid] == nil, ownShown != nil, let bundle = sys.app(pid: pid)?.bundleId, !DesktopLook.system.contains(bundle), !isMargins(pid, bundle), !(sys.keepsDesktop(bundle: bundle)) else { return }
+    private func outside(_ pid: pid_t, starts: Bool, tries: Int = 30) {
+        guard !quitting, !hidden, pid != own, outsiders[pid] == nil, ownShown != nil else { return }
+        guard let app = sys.app(pid: pid) else {
+            // (Said to start before the list of apps has it: it was in front by then, and taken for one that ran before, 2026-12-24.)
+            if starts, tries > 0 { Task { await sys.sleep(0.01); outside(pid, starts: true, tries: tries - 1) } }
+            return
+        }
+        let bundle = app.bundleId, starts = starts || app.launchedAt.map { Date().timeIntervalSince1970 - $0 < 3 } == true
+        guard !DesktopLook.system.contains(bundle), !isMargins(pid, bundle), !(sys.keepsDesktop(bundle: bundle)) else { return }
         guard starts || sys.policy(pid: pid) == .regular else { return }
-        outsiders[pid] = Outside(app: HostApp(pid: pid, bundleId: bundle, launchedAt: nil))
+        outsiders[pid] = Outside(app: HostApp(pid: pid, bundleId: bundle, launchedAt: nil), wasFront: starts && outsideFronted == pid)
         Task { await goesOut(pid, starts: starts) }
     }
     // Margin's Desktop, while it's the one shown.
@@ -85,7 +93,9 @@ extension HostEngine {
                 guard ownShown != nil, let since, isFront(pid) || byPerson && outsiders[pid]?.wasFront == true && sys.clicked(within: sys.now() - t0 - 0.05) == nil else { break }
                 // macOS goes there by itself, or once it's said again (one that was minimized, with Stage Manager on).
                 if !asked, !starts || sys.now() - since > 0.1 { asked = true; _ = sys.becomesFront(pid: pid, window: first.number) }
-                if sys.now() - since > 0.6 { note("\(app.bundleId): macOS didn't go to it"); goesHomeWith?(); break }
+                // (On its way there its window is on the screen at once, sliding in with its Desktop.)
+                let goes = sys.onScreenWindows()?.contains { $0.number == first.number } ?? false
+                if sys.now() - since > (goes ? 0.8 : 0.4) { note("\(app.bundleId): macOS didn't go to it"); goesHomeWith?(); break }
             }
             await sys.sleep(Self.every)
         }
