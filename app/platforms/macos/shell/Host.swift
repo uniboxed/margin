@@ -124,6 +124,7 @@ nonisolated struct HostShownWindow: Equatable, Sendable {
     var focused: Bool
     // Its window's frame: wider or taller than `rect` for a cut pane (docs/PEEK-SPLIT.md §4b); `rect` otherwise.
     var frame: CGRect = .zero
+    var under = false // it's larger than its pane and lies partly under another's window there
 }
 
 nonisolated enum HostStep: String, Sendable, Codable {

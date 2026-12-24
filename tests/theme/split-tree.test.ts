@@ -92,7 +92,7 @@ for (const [name, engine] of ENGINES) {
         });
         assert.ok(near((await ev(() => T.rtSplitTree())).panes[0].width, pa.width, 1), 'the pane beside the column as it was');
 
-        // b, taller than its half, has its arrow on its top edge (not at the page's bottom: cut before it); pressed, it
+        // b, taller than its half, has its arrow on its bottom edge (a window's top stays in view); pressed, it
         // opens to fit its app along the column, c just shorter (nothing folded); a as it was.
         const before = await ev(() => T.rtPaneArrows());
         const hb = before.find((x) => x.id === b)!.height, hc = before.find((x) => x.id === c)!.height;
@@ -101,7 +101,7 @@ for (const [name, engine] of ENGINES) {
         const arrow = await eventually(async () => {
           const f = await ev(() => T.rtPaneArrows());
           const ab = f.find((x) => x.id === b)!.arrow;
-          assert.ok(ab && ab.edge === 'top' && !ab.opened && f.filter((x) => x.arrow).length === 1, `b's arrow on its top edge only: ${JSON.stringify(f)}`);
+          assert.ok(ab && ab.edge === 'bottom' && !ab.opened && f.filter((x) => x.arrow).length === 1, `b's arrow on its bottom edge only: ${JSON.stringify(f)}`);
           return ab;
         });
         await page.mouse.move(arrow.x, arrow.y);

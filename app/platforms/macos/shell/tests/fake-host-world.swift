@@ -31,7 +31,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
 
     // What's asked of the system and of the apps, as each gets it, before it's done: "launch <bundle>", "launch docked
     // <bundle>", "terminate <pid>", "reopen <pid>", "front <pid> <window>" (its process in front, no window moved), "all front
-    // <pid>", "frontmost <pid>" (Accessibility's), "raise <window>", "main <window>", "keys <pid> <window>", "frame <window>
+    // <pid>", "frontmost <pid>" (Accessibility's), "raise <window>", "main <window>", "keys <pid> <window>", "keys only <pid> <window>", "frame <window>
     // <x>,<y> <w>×<h>", "hide <pid>", "show <pid>", "in place <pids> front <pid> out <pids>", "close <window>", "restore
     // <window>", "fullScreen <on> <window>", "assign <pid> <space>", "freeze", "reveal", "rebuild <pid>", "focus page <window>",
     // "copy close <id>". Reads aren't in it.
@@ -202,7 +202,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
             nextPid += 1
             apps[pid] = App(pid: pid, bundle: bundle, launchedAt: Date().timeIntervalSince1970, policy: policy, arguments: arguments)
             began[pid] = clock
-            if startsHidden { hidden.insert(pid) }
+            if startsHidden { hidden.insert(pid); if policy == .accessory { startedHidden.insert(pid) } }
             if arguments.contains(where: { $0.hasPrefix("-NSToolbar Configuration") }) { bare.insert(pid) }
             if let s = hangsAtStart[bundle] { hangs(pid, for: s) }
             onLaunch?(pid)
@@ -212,6 +212,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
         }
         return true
     }
+    private var startedHidden: Set<pid_t> = []
     private var comingUp: Set<pid_t> = [] // (its own first windows on their way: a click on its icon waits for them, and finds them)
     private func firstWindows(_ pid: pid_t) {
         guard let bundle = apps[pid]?.bundle else { return }
@@ -289,6 +290,12 @@ final class FakeHostWorld: HostSystem, HostObservation {
         let q = n.map { attach(.sheet(at), to: $0, at) } ?? newWindow(of: pid, at) { $0.layer = 8; $0.axRole = "AXWindow/AXDialog"; $0.canFullScreen = false; $0.resizable = false }
         questions[pid] = (q, n)
         return q
+    }
+    // A menu opened in that window (measured 2026-12-24: macOS attaches it, and the window comes over the other apps' with it).
+    @discardableResult func opensMenu(in n: Int) -> Int {
+        let w = wins[n]!, m = newWindow(of: w.pid, CGRect(x: w.frame.midX, y: w.frame.midY, width: 200, height: 200), in: w.spaces.first, quietly: true) { $0.layer = 101; $0.axRole = "AXMenu"; $0.canFullScreen = false; $0.resizable = false }
+        lift(n)
+        return m
     }
     func answers(_ pid: pid_t, quits: Bool = false) {
         guard let q = questions.removeValue(forKey: pid) else { return }
@@ -396,7 +403,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var lingers: Set<Int> = [] // said to be on the screen with another Desktop shown (System Settings' sheets, 27.3)
     func onScreenWindows() -> [ServerWindow]? { fail.contains("server") ? nil : stack.enumerated().filter { inView($1) || lingers.contains($1) }.map { listed($0, $1) } }
     func windowOnScreen(_ number: Int) -> (onScreen: Bool, alpha: Double)? { wins[number].map { (inView(number), $0.alpha) } }
-    func orderedIn(window: Int) -> Bool? { wins[window].map { !$0.out && !$0.minimized && !hidden.contains($0.pid) } }
+    // (Said still of an app started hidden with no Dock icon, till it's out of hiding once: Safari, 2026-12-24.)
+    func orderedIn(window: Int) -> Bool? { wins[window].map { !$0.out && !$0.minimized && (!hidden.contains($0.pid) || startedHidden.contains($0.pid)) } }
     func bounds(window: Int) -> CGRect? { wins[window]?.frame }
     // (Read off the main thread: a moment even for a window that's gone.)
     func changed(window: Int, from seen: CGRect?, within seconds: Double) async -> CGRect? {
@@ -477,12 +485,21 @@ final class FakeHostWorld: HostSystem, HostObservation {
         comesFront(pid)
         return processRuns(pid: pid)
     }
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool {
+        guard frontsAtOnce else { return false }
+        calls.append("keys only \(pid) \(window)")
+        guard processRuns(pid: pid), wins[window]?.pid == pid else { return false }
+        comesFront(pid, windows: false)
+        becomesMain(window)
+        return true
+    }
     func takesKeys(pid: pid_t, window: Int) { calls.append("keys \(pid) \(window)"); if wins[window]?.pid == pid { becomesMain(window) } }
     fileprivate func becomesMain(_ n: Int) {
         guard let pid = wins[n]?.pid else { return }
         if main[pid] != n { main[pid] = n; note(.main, pid, n) }
         if focused[pid] != n { focused[pid] = n; note(.focused, pid, n) }
     }
+    var unmovable: Set<Int> = [] // ...or where they were put by their app
     var unraisable: Set<Int> = [] // windows that stay where they are, whatever is asked
     fileprivate func raises(_ n: Int) -> Bool {
         guard wins[n]?.out == false else { return false }
@@ -507,14 +524,16 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // A hidden app's windows leave the screen, their bounds still known; the app active before it is in front. Shown again they
     // come right under the front app's front window.
     var hidden: Set<pid_t> = []
-    func hides(_ pid: pid_t) {
+    func hides(_ pid: pid_t, asStarted: Bool = false) {
         guard processRuns(pid: pid), hidden.insert(pid).inserted else { return }
+        if asStarted { startedHidden.insert(pid) }
         strip.remove(pid)
         note(.hidden, pid, nil)
         if front == pid { front = next() }
     }
     func comesOut(_ pid: pid_t) {
         guard hidden.remove(pid) != nil else { return }
+        startedHidden.remove(pid)
         // (With Stage Manager on macOS has each whole on the display then, one that was past its edge: measured 2026-12-24.)
         if staged(pid) { for n in windows(of: pid) where wins[n]!.frame.width <= Self.screen.width { wins[n]!.frame.origin.x = min(wins[n]!.frame.minX, Self.screen.maxX - wins[n]!.frame.width) } }
         for n in windows(of: pid).reversed() { lift(n) }
@@ -539,6 +558,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // display's edges (at the Dock's strip while it keeps one: `dock`) from where the window is.
     var dock: CGFloat = 0
     fileprivate func puts(_ n: Int, at p: CGPoint) {
+        guard !unmovable.contains(n) else { return }
         guard let w = wins[n] else { return }
         let to = CGPoint(x: p.x, y: w.layer == 0 && w.pid != Self.own ? max(p.y, Self.bar) : p.y)
         guard to != w.frame.origin else { return }
@@ -637,7 +657,10 @@ final class FakeHostWorld: HostSystem, HostObservation {
 
     // ⌘-Tab. And a click on its Dock icon, or an open from Spotlight (`openFromOutside`): LaunchServices says so of a running
     // app (its code 659), and that it has a Dock icon from then on (561), if it was started with none (2026-11-15).
+    var typing = false
     func personTabs(to pid: pid_t) { comesFront(pid) }
+    // (By its Dock icon: its windows on top up to 50 ms after it's the front app.)
+    func personPicksInDock(_ pid: pid_t) { comesFront(pid, windows: false); after(0.045) { [self] in comesFront(pid) } }
     func openFromOutside(_ pid: pid_t) {
         listeners[pid]?(659)
         apps[pid]?.policy = .regular

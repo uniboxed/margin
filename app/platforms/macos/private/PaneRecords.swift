@@ -20,7 +20,7 @@ nonisolated enum PaneRecords {
     nonisolated(unsafe) static var length = 0xf8
     static var size: Int { length + 8 } // allocated, zeroed
     static let lengthAt = 0x04, typeAt = 0x08, locationAt = 0x20, flagsAt = 0x3a, windowAt = 0x3c, subtypeAt = 0x8a, data1At = 0x8c, data2At = 0x90
-    static let appKitDefined: UInt8 = 13, activated: UInt8 = 1
+    static let appKitDefined: UInt8 = 13, activated: UInt8 = 1, deactivated: UInt8 = 2
     static let mouseDown: UInt8 = 1, mouseUp: UInt8 = 2, makeKeyFlag: UInt8 = 0x10
 
     private static func blank(type: UInt8, window: Int) -> [UInt8] {
@@ -37,6 +37,26 @@ nonisolated enum PaneRecords {
         var b = blank(type: down ? mouseDown : mouseUp, window: window)
         b[flagsAt] = makeKeyFlag
         for i in locationAt..<(locationAt + 16) { b[i] = 0xff }
+        return b
+    }
+
+    // `window` told that it has the keys no more, or has them, its app the front one all along (as yabai does between two windows
+    // of one app: the make-key pair alone leaves them where they are then).
+    static func active(window: Int, _ on: Bool) -> [UInt8] {
+        var b = blank(type: appKitDefined, window: window)
+        b[subtypeAt] = on ? activated : deactivated
+        return b
+    }
+
+    // A mouse event's own record (`own`) for `window`, at `local` in it (from its top left): given to that window's app as it
+    // is, the window server never routes it, and so never raises the window. Nil: too short to be one.
+    static func delivered(_ own: [UInt8], window: Int, local: CGPoint) -> [UInt8]? {
+        guard own.count >= length, let n = Int32(exactly: window), local.x.isFinite, local.y.isFinite else { return nil }
+        var b = own + [UInt8](repeating: 0, count: max(0, size - own.count))
+        func put(_ bytes: UnsafeRawBufferPointer, _ at: Int) { for (i, v) in bytes.enumerated() { b[at + i] = v } }
+        withUnsafeBytes(of: n.littleEndian) { put($0, windowAt) }
+        withUnsafeBytes(of: Double(local.x).bitPattern.littleEndian) { put($0, locationAt) }
+        withUnsafeBytes(of: Double(local.y).bitPattern.littleEndian) { put($0, locationAt + 8) }
         return b
     }
 

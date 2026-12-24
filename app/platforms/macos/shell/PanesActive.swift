@@ -39,6 +39,27 @@ nonisolated final class PaneActivator: @unchecked Sendable {
         _ = send(PaneRecords.makeKey(window: window, down: false), to: pid)
     }
 
+    // The app in front with `window` its key one, and none of its windows moved: that one stays under what lies over it (a
+    // split's window larger than its pane, HostEngine `piles`). An ordinary activation, a raise or a routed click all put it on top.
+    // `from`: that app's own windows that may have them now. With their app in front already, Safari's two pages of a split, nothing
+    // else took them from the one: a press given to the other was only the click that made it key, 2026-12-24.
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool {
+        if !refused, !from.isEmpty, frontProcess() == pid {
+            for n in from { _ = send(PaneRecords.active(window: n, false), to: pid) }
+            _ = send(PaneRecords.active(window: window, true), to: pid)
+        }
+        guard !refused, calls.setFront(pid: pid, window: window, options: HostPrivate.noWindows) else { return false }
+        takesKeys(pid: pid, window: window)
+        return !refused
+    }
+    // A mouse event given to `window`, whose upper left is at `origin`, as its own record: not routed, so nothing is raised.
+    func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool {
+        let p = event.location
+        guard !refused, let own = calls.record(of: event),
+              let record = PaneRecords.delivered(own, window: window, local: CGPoint(x: p.x - origin.x, y: p.y - origin.y)) else { return false }
+        return send(record, to: pid)
+    }
+
     // (Nil: not sent, its process gone. A code: refused by the window server: said once, off for the run.)
     private func send(_ record: [UInt8], to pid: pid_t) -> Bool {
         guard let code = calls.post(record, to: pid) else { return false }

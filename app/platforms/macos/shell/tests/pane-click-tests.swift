@@ -61,14 +61,15 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
         onPanelHit?(point, panel) == true
     }
     func warm(_ panes: [PaneClickScene.Pane]) { warmed.append(panes.map(\.window)) }
-    // A cut pane's (docs/PEEK-SPLIT.md §4b): focus without a raise (its window key `keyAfter` later, as a focus), each
+    // A window that lies under another pane's (docs/PEEK-SPLIT.md §4b): the keys without a raise (its window key `keyAfter` later, as a focus), each
     // event delivered as a record (`delivers` false: no records, routed as before), the window's top left.
     var delivers = true
     var origins: [Int: CGPoint] = [:]
     var hit: Bool? // what the pointer really goes to at a press, under a window listed over the whole pane (nil: no answer)
     func paneHit(at point: CGPoint, window: Int, own: [Int]) -> Bool? { hit }
-    func focusWithoutRaise(pid: pid_t, window: Int) -> Bool {
-        log.append("focusWithoutRaise \(window)")
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool {
+        guard delivers else { return false }
+        log.append("keys only \(window)")
         asked = (clock, pid, window)
         clock += 0.0003
         return true
@@ -78,7 +79,7 @@ final class FakePaneFocus: PaneFocusing, @unchecked Sendable {
         log.append("deliver \(event.type.rawValue) to \(window) at \(Int(event.location.x - origin.x)),\(Int(event.location.y - origin.y))")
         return true
     }
-    func windowOrigin(_ window: Int) -> CGPoint? { origins[window] }
+    func windowBounds(_ window: Int) -> CGRect? { origins[window].map { CGRect(origin: $0, size: CGSize(width: 900, height: 940)) } }
     // A press on Margin's own panel (panel-press-tests.swift): an event made afresh (`PanelEvents.make`, checked made),
     // logged at its point in the panel (top left); `panelDelivers` false: refused.
     var panelDelivers = true
@@ -99,6 +100,7 @@ func paneClickTests() {
     panelPressTests() // panel-press-tests.swift: a press on Margin's own panel never takes the keyboard (docs/SIDEBAR-PRESS.md)
     paneClickDecisionTests()
     paneClickHoldTests()
+    paneClickUnderTests()
     paneClickFrontTests()
     paneClickEngineTests()
 }
@@ -178,6 +180,59 @@ private func paneClickDecisionTests() {
     var cardFocused = withCard
     cardFocused.focused = 30
     check("pane click: …the card with the keys: passes", decide(CGPoint(x: 900, y: 500), cardFocused) == .pass(.focused))
+}
+
+// A pane whose window lies partly under the one beside it (`Pane.under`): macOS raises a window at any press it routes to it, so
+// each press there is given to that window as its own record, with its drags and its release, and not passed on.
+private func paneClickUnderTests() {
+    func event(_ t: CGEventType, _ p: CGPoint, number: Int = 0) -> CGEvent {
+        let right = [CGEventType.rightMouseDown, .rightMouseUp, .rightMouseDragged].contains(t)
+        let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: right ? .right : .left)!
+        e.setIntegerValueField(.mouseEventNumber, value: Int64(number))
+        return e
+    }
+    func rig(focused: Int = 10, field: Bool = false) -> (PaneClickCore, FakePaneFocus, PaneBox<[PaneClickResult]>, PaneBox<[CGPoint]>) {
+        let f = FakePaneFocus(), said = PaneBox<[PaneClickResult]>([]), gave = PaneBox<[CGPoint]>([])
+        f.origins = [20: CGPoint(x: 604, y: 37)]
+        let c = PaneClickCore(focuser: f, report: { r in said.value.append(r) })
+        c.gave = { p, _ in gave.value.append(p) }
+        c.buttonHeld = { _ in true }
+        var s = scene(rightPid: 502, focused: focused, field: field)
+        s.panes[1].under = true
+        c.update(s)
+        return (c, f, said, gave)
+    }
+    do {
+        let (c, f, said, gave) = rig()
+        let taken = [c.event(.leftMouseDown, event(.leftMouseDown, inRight, number: 5)), c.event(.leftMouseDragged, event(.leftMouseDragged, inLeft)), c.event(.leftMouseUp, event(.leftMouseUp, inLeft))]
+        check("pane click under: a press there: its window has the keys with nothing raised, then the press, its drags and its release, each at its place in that window; none passed on",
+              taken == [true, true, true] && f.log == ["keys only 20", "deliver 1 to 20 at 596,463", "deliver 6 to 20 at -104,463", "deliver 2 to 20 at -104,463"], "\(taken) \(f.log)")
+        check("pane click under: ...said once to Margin, which never hears it otherwise, and claimed",
+              said.value.map(\.outcome) == [.delivered(already: false)] && said.value.first?.crossApp == true && gave.value == [inRight] && c.claimed(number: 5, at: .zero), "\(said.value) \(gave.value)")
+        f.log = []
+        _ = c.event(.leftMouseDown, event(.leftMouseDown, inRight, number: 6))
+        _ = c.event(.leftMouseUp, event(.leftMouseUp, inRight))
+        check("pane click under: the next one: its keys are there, no word of it", f.log == ["deliver 1 to 20 at 596,463", "deliver 2 to 20 at 596,463"] && said.value.count == 1 && gave.value.count == 2, "\(f.log)")
+        f.log = []
+        let menu = [c.event(.rightMouseDown, event(.rightMouseDown, inRight)), c.event(.rightMouseUp, event(.rightMouseUp, inRight))]
+        check("pane click under: a right click too", menu == [true, true] && f.log == ["deliver 3 to 20 at 596,463", "deliver 4 to 20 at 596,463"], "\(f.log)")
+        f.log = []
+        check("pane click under: a release after it's over goes on as it came", !c.event(.leftMouseUp, event(.leftMouseUp, inRight)) && f.log.isEmpty, "\(f.log)")
+    }
+    // The pane beside it as before; a menu over it there; the palette open; no records.
+    do {
+        let (c, f, _, gave) = rig(focused: 20)
+        check("pane click under: a press in the pane beside it, which lies over it: held and passed on as any",
+              !c.event(.leftMouseDown, event(.leftMouseDown, inLeft)) && f.log == [] && gave.value.isEmpty || f.log == ["focus 10"], "\(f.log)")
+        let (c2, f2, said2, _) = rig()
+        f2.cover = PaneClickCover(window: 77, pid: 502, layer: 101)
+        check("pane click under: a menu over it at the point: that one's, passed on", !c2.event(.leftMouseDown, event(.leftMouseDown, inRight)) && !f2.log.contains { $0.hasPrefix("deliver") } && said2.value.count == 1, "\(f2.log)")
+        let (c3, f3, _, _) = rig(field: true)
+        check("pane click under: a field of Margin's with the keys: passed on, its panel closes by it", !c3.event(.leftMouseDown, event(.leftMouseDown, inRight)) && f3.log.isEmpty, "\(f3.log)")
+        let (c4, f4, _, gave4) = rig()
+        f4.delivers = false
+        check("pane click under: the records not there: passed on", !c4.event(.leftMouseDown, event(.leftMouseDown, inRight)) && gave4.value.isEmpty && !f4.log.contains { $0.hasPrefix("deliver") }, "\(f4.log)")
+    }
 }
 
 private func paneClickHoldTests() {

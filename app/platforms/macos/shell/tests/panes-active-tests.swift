@@ -69,6 +69,9 @@ private func panesActiveRecordTests() {
     let made = PaneRecords.makeKey(window: 77, down: true)
     PaneRecords.length = 0xf8
     check("keys' record: made as long as this Mac's say", made.count == 0x128 && made[4] == 0x20 && made[5] == 0x01 && made[8] == 1 && made[0x3a] == 0x10)
+    let off = PaneRecords.active(window: 77, false), on = PaneRecords.active(window: 0x1_2345, true)
+    check("keys' record: between two windows of one app: AppKit's own, off for the one, on for the other",
+          off[8] == 13 && off[0x8a] == 2 && off[0x3c] == 77 && on[0x8a] == 1 && Array(on[0x3c..<0x40]) == [0x45, 0x23, 0x01, 0])
     check("keys' record: one is read as long as it says, never past a length known",
           longer(press).withUnsafeBytes { PaneRecords.copy($0.baseAddress!) }.count == 0x120 && press.withUnsafeBytes { PaneRecords.copy($0.baseAddress!) }.count == 0xf8)
     check("keys' record: launch check: never the real reader under the tests", HostCalls.recordsProblem(HostFakeResolver()) == "SLEventRecordPointer missing")

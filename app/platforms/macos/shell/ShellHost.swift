@@ -26,6 +26,7 @@ extension Shell {
         let privateHost = HostPrivate(resolver: resolver, availability: calls)
         let system = RealHostSystem(calls: privateHost, sky: sky, spaces: spaces, freezer: freezer, sidebarMenu: { [weak self] in self?.sidebarMenu })
         system.embeddedApp = { [weak self] in self?.appCatalog?.embeddedURL($0) }
+        paneActivator = system.activator
         system.screenHeld = { [weak self] in self?.marginWindows?.screenHeld($0) }
         let engine = HostEngine(system: system, marker: hostMarkerURL, observation: RealHostObservation())
         Diagnostics.note("host: every app an ordinary window on Margin's Desktop")

@@ -87,6 +87,7 @@ final class Shell: ExtensionLinkDelegate {
         if options.harness { pages.markFailed = { _ in } }
         return pages
     }()
+    var paneActivator: PaneActivator? // the window server's records (HostSystem's), for the press tap
     var marginWindows: MarginWindows? // made the first time one is opened
     var hostedSettings: DataSetWindowSource? // the settings Margin's windows draw and change (ShellHostedGlue makeHostedSource)
     // (A harness's: its page folder's, when it gives one (dist/app has every built-in's package); none otherwise.)

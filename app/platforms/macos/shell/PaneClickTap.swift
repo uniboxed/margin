@@ -67,6 +67,9 @@ nonisolated struct PaneClickScene: Equatable, Sendable {
         var pid: pid_t
         var window: Int // the window server's number
         var card = false // the preview card's: while one is open only its page counts
+        // Its window is larger than it and lies partly under another pane's (HostEngine `piles`): a press there is given to that
+        // window as the press's own record, never routed. macOS raises a window at any routed press, over the pane beside it.
+        var under = false
     }
     var panes: [Pane] = [] // back to front
     var focused: Int? // the window with the keys, as Margin has it (the engine's focused host)
@@ -142,6 +145,7 @@ nonisolated enum PaneClick {
         case pass(Pass)
         case covered(PaneClickScene.Pane, PaneClickCover) // another window over the pane there: as before
         case hold(PaneClickScene.Pane) // its window made key, then the press goes on
+        case give(PaneClickScene.Pane) // ...and the press given to it, not passed on (`under`)
     }
 
     // What a left press at `point` (top left) does. `focused`: the window with the keys as the tap knows it (Margin's, or
@@ -157,6 +161,8 @@ nonisolated enum PaneClick {
         // (A card open: its page alone, whatever else is listed.)
         let panes = scene.panes.contains { $0.card } ? scene.panes.filter(\.card) : scene.panes
         guard let pane = panes.last(where: { $0.rect.contains(point) }), pane.pid > 0, pane.window > 0 else { return .pass(.margin) }
+        // (Whatever is held with it, and with its keys there already.)
+        if pane.under, !pane.card { return cover(pane).map { .covered(pane, $0) } ?? .give(pane) }
         if !flags.intersection([.maskCommand, .maskControl]).isEmpty { return .pass(.modifier) }
         if pane.window == focused { return .pass(.focused) }
         if let c = cover(pane) { return .covered(pane, c) }
@@ -200,6 +206,10 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
     // whose content is at `content` (top left), posted to that process (`PanelEvents`); never the window server's own
     // record of it. True: posted.
     func deliverToPanel(_ event: CGEvent, pid: pid_t, window: Int, content: CGRect) -> Bool
+    // One that lies under another pane's (`Pane.under`): the front app and its key window with nothing raised; a mouse event
+    // given to it, its upper left at `origin`. False: neither is there, and the press goes on as it came.
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool
+    func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool
     // A window that stays put (StayPut.swift): its bounds now; what lies at a press in it, asked beside the press; its app
     // asked anything at all, for when it answers; and its frame given back to it, nobody waiting.
     func windowBounds(_ window: Int) -> CGRect?
@@ -209,6 +219,8 @@ nonisolated protocol PaneFocusing: AnyObject, Sendable {
 }
 
 extension PaneFocusing {
+    nonisolated func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
+    nonisolated func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool { false }
     nonisolated func windowBounds(_ window: Int) -> CGRect? { nil }
     nonisolated func look(at point: CGPoint, _ its: PaneClickScene.Stay, top: CGFloat) -> GroundLook? { nil }
     nonisolated func asks(pid: pid_t) -> AppAnswer? { nil }
@@ -286,9 +298,12 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         var buttons: Set<Int64>
         var content: CGRect // the panel's content, top left
     }
+    // A press given to a pane's window that lies under another's: its button's drags and its release are that window's too.
+    private var gift: (pid: pid_t, window: Int, origin: CGPoint, button: Int64)? // (on the tap's thread)
     // A window moved by a drag of its own (its app, its number), its place to be put right.
     var moved: (@Sendable (pid_t, Int) -> Void)?
     var onPress: (@Sendable (Int) -> Void)? // a left press on its way to a hosted window
+    var gave: (@Sendable (CGPoint, Int) -> Void)? // a press given to a window: Margin's own monitor of presses never hears it
     var zoomed: (@Sendable (Int) -> Void)? // ...the second one in its title bar, passed on all the same: it may zoom
 
     // ---- a hosted window stays put (StayPut.swift; all of it on the tap's thread) ----
@@ -448,6 +463,13 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         let button = e.getIntegerValueField(.mouseEventButtonNumber)
         let down = type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown
         let up = type == .leftMouseUp || type == .rightMouseUp || type == .otherMouseUp
+        if let g = gift {
+            // (Pressed again, or let go unheard: that one's over. A button of another kind goes its own way.)
+            if down { if g.button == button || !buttonHeld(g.button) { gift = nil } } else if g.button == button {
+                if up { gift = nil }
+                return focuser.deliver(e, pid: g.pid, window: g.window, origin: g.origin)
+            }
+        }
         switch type {
         case .leftMouseDown: (grip, dropping) = (nil, false) // (a press whose release was never heard is over)
         case .leftMouseDragged:
@@ -518,10 +540,41 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
             }
             return false
         }
+        if gives(p, e, button) { return true }
         guard type == .leftMouseDown else { return false }
         if holds(p, clicks: Int(e.getIntegerValueField(.mouseEventClickState)), now) { return true }
         pressed(p)
         return false
+    }
+
+    // A press of any button in a pane whose window lies under another's: that window has the keys first, if it hasn't, and then
+    // the press itself. True: not passed on.
+    private func gives(_ p: Press, _ e: CGEvent, _ button: Int64) -> Bool {
+        let t0 = focuser.now()
+        lock.lock()
+        let scene = self.scene
+        lock.unlock()
+        guard scene?.panes.contains(where: \.under) == true else { return false }
+        let except = scene?.marginWindows ?? []
+        guard case .give(let pane) = PaneClick.decide(p.point, flags: p.flags, otherButtons: p.otherButtons, scene: scene, focused: nil, cover: { self.cover(p.point, $0, except) }),
+              let origin = focuser.windowBounds(pane.window)?.origin else { return false }
+        let until = t0 + cap
+        func has() -> Bool { focuser.keyState(pid: pane.pid, until: until).map { $0.front && $0.window == pane.window } ?? false }
+        let already = has()
+        if !already {
+            guard focuser.keysOnly(pid: pane.pid, window: pane.window, from: scene?.panes.filter { $0.pid == pane.pid && $0.window != pane.window }.map(\.window) ?? []) else { return false }
+            while focuser.now() < until, !has() { focuser.pause(min(every, max(0, until - focuser.now()))) }
+        }
+        guard focuser.deliver(e, pid: pane.pid, window: pane.window, origin: origin) else { return false }
+        gift = (pane.pid, pane.window, origin, button)
+        if button == 0 { onPress?(pane.window) }
+        // (Said when it's news: its pane had the keys already at most of them.)
+        lock.lock()
+        let news = !already || (self.given?.window ?? scene?.focused) != pane.window
+        lock.unlock()
+        _ = given(pane, p, t0, already: already, crossApp: !already, says: news)
+        gave?(p.point, p.number)
+        return true
     }
 
     // Another window over `pane` at a press. One listed over the whole pane can let the pointer through all of it but a
@@ -548,7 +601,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
             self.cover(p.point, pane, except)
         }
         switch decision {
-        case .pass:
+        case .pass, .give: // (given above, or with no records for it: as it came)
             return nil
         case .covered(let pane, let c):
             return said(PaneClickResult(window: pane.window, pid: pane.pid, outcome: .covered(c), ms: ms(since: t0), number: p.number))
@@ -577,7 +630,7 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         return r
     }
 
-    private func given(_ pane: PaneClickScene.Pane, _ p: Press, _ t0: Double, already: Bool, crossApp: Bool) -> PaneClickResult {
+    private func given(_ pane: PaneClickScene.Pane, _ p: Press, _ t0: Double, already: Bool, crossApp: Bool, says: Bool = true) -> PaneClickResult {
         let now = focuser.now()
         lock.lock()
         given = (pane.window, now)
@@ -585,7 +638,8 @@ nonisolated final class PaneClickCore: @unchecked Sendable {
         claims.append((p.number, p.point, now))
         if claims.count > 8 { claims.removeFirst(claims.count - 8) }
         lock.unlock()
-        return said(PaneClickResult(window: pane.window, pid: pane.pid, outcome: .delivered(already: already), ms: ms(since: t0), crossApp: crossApp, number: p.number))
+        let r = PaneClickResult(window: pane.window, pid: pane.pid, outcome: .delivered(already: already), ms: ms(since: t0), crossApp: crossApp, number: p.number)
+        return says ? said(r) : r
     }
 
     // On the main thread, for each release of a press in Margin's panel (MarginWindowController `pressEnded`): whether

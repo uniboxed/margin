@@ -475,6 +475,29 @@ private func foundHere() {
         r.split(["Notes", "page"])
         check("found: a split's page, the first of its Safari's: in at once", r.engine.counts["a split raised one by one"] == nil, "\(r.engine.counts)")
     }
+    // ...and picked away from before it was out of hiding: not found hidden at the next picks, it never came (2026-12-24).
+    for stage in [false, true] {
+        let r = HostRig(stageManager: stage)
+        r.open("TextEdit")
+        r.pass(2)
+        _ = r.pick("page")
+        while r.world.running(bundleId: FakeHostWorld.safari).isEmpty { r.pass(0.02) }
+        _ = r.pick("TextEdit")
+        r.pass(1)
+        let got = r.open("page")
+        r.pass(1)
+        check("found: a page picked away from as Safari started\(stage ? ", Stage Manager on" : ""): there at the next pick", got == .shown(r.id("page"), placed: true) && !r.world.hidden.contains(r.pid("page")), "\(got) \(r.world.hidden)")
+        r.shows("found: ...in front, with the keys", "page")
+        let s = HostRig(stageManager: stage)
+        s.open("page")
+        s.pass(1)
+        s.open("TextEdit")
+        s.pass(1)
+        s.world.hides(s.pid("page"), asStarted: true)
+        s.split(["TextEdit", "page"])
+        s.pass(1)
+        check("found: a split with a Safari hidden as it started\(stage ? ", Stage Manager on" : ""): both there, asked for once", s.world.seen.contains("Safari") && s.world.seen.contains("TextEdit") && s.engine.counts["a split raised one by one"] == nil, "\(s.world.seen) \(s.engine.counts)")
+    }
     // `focusPages` gave each new page its window's keys, and the last one's were kept: the focused one was in front already, and let be.
     do {
         let r = HostRig()

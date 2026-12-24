@@ -11,6 +11,7 @@ func engineViewsTests() {
     paneTests()
     cardTests()
     dragTests()
+    underTests()
     frontTests()
     awayTests()
     attachedTests()
@@ -51,6 +52,12 @@ private extension HostRig {
     func later(_ seconds: Double) { let world = world; run { await world.sleep(seconds) } }
     // Several opened one after the other, the last one shown, and a second later.
     func has(_ names: [String]) { for n in names { open(n) }; later(1) }
+    // Both in their parts, the first with the keys, whichever of the two lies over the other: one was too large for its part before.
+    func inTheirs(_ label: String, _ first: String, _ second: String) {
+        let fit = [first, second].allSatisfy { n in engine.visible[id(n)]?.rect.map { fits(n, $0) } == true }
+        check(label, fit && Set(inView.prefix(2)) == [first, second] && keys == first && front == first && !world.frozen, "\(at(first)) \(at(second)) | \(order) | \(front) | \(keys)")
+    }
+    func comesBack() { engine.comeBack(); later(0.6) }
     func frames(_ calls: [String], of name: String) -> Int { calls.filter { $0.hasPrefix("frame \(window(name)) ") }.count }
 }
 
@@ -526,7 +533,7 @@ private func dragTests() {
         check("page moved: an app wider than its half: its least size told once",
               least == CGSize(width: 892, height: 0) && r.margin.minimums == 1 && r.engine.minimum(of: r.id("Notes")) == nil, "\(String(describing: least)) \(r.margin.minimums)")
         r.pageGoes(HostRig.page, panes: ["Big": CGRect(x: 290, y: 74, width: 892, height: 1025), "Notes": CGRect(x: 1190, y: 74, width: 512, height: 1025)])
-        r.shows("page moved: ...the parts laid by that: both in theirs", "Big", "Notes")
+        r.inTheirs("page moved: ...the parts laid by that: both in theirs", "Big", "Notes")
         check("page moved: ...neither over the other", r.at("Big") == "286,70 900×1033", r.at("Big"))
     }
     // Such an app that answers first and takes its new size after Margin looked (HostsMachine, 2026-12-24): its whole page isn't
@@ -544,7 +551,7 @@ private func dragTests() {
               first?.width ?? 892 == 892 && least == CGSize(width: 892, height: 0), "\(String(describing: first)), then \(String(describing: least))")
         r.pageGoes(HostRig.page, panes: ["Big": CGRect(x: 290, y: 74, width: 892, height: 1025), "Notes": CGRect(x: 1190, y: 74, width: 512, height: 1025)])
         r.pass(1)
-        r.shows("page moved: ...the parts laid by that: both in theirs", "Big", "Notes")
+        r.inTheirs("page moved: ...the parts laid by that: both in theirs", "Big", "Notes")
     }
     // One that takes any size, late too: none learnt. And one whose smallest grows less again: not held to what it was.
     do {
@@ -554,7 +561,7 @@ private func dragTests() {
         r.split(["Slow", "Notes"])
         r.pass(1.5)
         check("page moved: an app that takes its half late: no least size of its own", r.engine.minimum(of: r.id("Slow")) == nil, "\(String(describing: r.engine.minimum(of: r.id("Slow"))))")
-        r.shows("page moved: ...both in theirs", "Slow", "Notes")
+        r.inTheirs("page moved: ...both in theirs", "Slow", "Notes")
     }
     // A page made ahead for a split's other half stays that half as the page area goes, its picks too (it drifted wider at each).
     do {
@@ -570,6 +577,186 @@ private func dragTests() {
             r.pageGoes(HostRig.page)
         }
         check("page moved: a part out of sight, the page set by picks and by itself: where it was", half.map { r.engine.near(r.engine.hosts[r.id("Notes")]?.rect, $0) } == true, "\(r.engine.r(half)), then \(r.engine.r(r.engine.hosts[r.id("Notes")]?.rect))")
+    }
+}
+
+// ---- a pane smaller than its app goes ----
+
+// What of an app's window is too much for its pane lies out of sight: past the display, under the sidebar, or under the window
+// beside it, which stays over it whoever has the keys (HostEngine `piles`).
+private func underTests() {
+    let p = HostRig.page
+    func side(_ n: CGFloat, of all: CGFloat) -> CGRect { let w = ((p.width - 8 * (all - 1)) / all).rounded(.down); return CGRect(x: p.minX + n * (w + 8), y: p.minY, width: w, height: p.height) }
+    func big(_ size: CGSize, publicOnly: Bool = false) -> HostRig { let r = HostRig(publicOnly: publicOnly); r.world.minSize["test.Big"] = size; r.has(["Big", "Notes", "TextEdit"]); return r }
+    // `low` under `high`, both over Margin's base, the front app, the keys.
+    func lies(_ label: String, _ r: HostRig, _ high: String, over low: String, keys: String) {
+        let v = r.inView, base = v.firstIndex(of: "Margin") ?? 0
+        check(label, (v.firstIndex(of: high) ?? 99) < (v.firstIndex(of: low) ?? -1) && (v.firstIndex(of: low) ?? 99) < base && r.keys == keys && r.front == keys && !r.world.frozen, "\(r.order) | \(r.front) | \(r.keys)")
+    }
+    // From its pane's corner: past the display's edge at the page's end, under the one beside it from any other.
+    do {
+        let r = big(CGSize(width: 900, height: 600))
+        r.split(["Notes", "Big"])
+        let last = r.frame("Big")!
+        r.split(["Big", "Notes"])
+        let first = r.frame("Big")!
+        check("under: from its pane's corner, as wide as it goes no smaller than", first.width == 900 && first.minX == p.minX - 4 && last.width == 900 && last.minX == side(1, of: 2).minX - 4, "\(r.engine.r(first)) \(r.engine.r(last))")
+        check("under: ...how wide it has to be is told, and its pane goes as small as any", r.engine.minimum(of: r.id("Big"))?.width == 892 && r.engine.floor(of: r.id("Big")) == nil)
+        lies("under: ...under the one beside it, with the keys", r, "Notes", over: "Big", keys: "Big")
+        r.pass(2)
+        check("under: ...and nothing more is asked of it", r.during { r.pass(5) }.calls.isEmpty)
+    }
+    // Out of hiding with Stage Manager on macOS has it whole on the display: the last of four stood 660 points too far left,
+    // over the two before it, and stayed (2026-12-24). And moved with no word of it: back at the next look.
+    do {
+        let r = HostRig(stageManager: true)
+        r.world.minSize["test.Big"] = CGSize(width: 1020, height: 600)
+        r.has(["Big", "Notes", "TextEdit", "Mail"])
+        r.split(["Notes", "TextEdit", "Mail", "Big"], focused: "Big")
+        check("under: the last of four, out of hiding: in its pane, past the display's end", r.frame("Big")?.minX == side(3, of: 4).minX - 4, "\(r.at("Big")), its pane \(side(3, of: 4))")
+        r.pass(1)
+        r.world.wins[r.window("Big")]!.frame.origin.x = 690
+        r.engine.poll()
+        r.pass(1)
+        check("under: ...moved with no word of it: back at the next look", r.frame("Big")?.minX == side(3, of: 4).minX - 4, r.at("Big"))
+        check("under: ...once for a place it can't be moved from", { r.world.unmovable.insert(r.window("Big")); r.world.wins[r.window("Big")]!.frame.origin.x = 690; r.engine.poll(); r.pass(1); return r.during { for _ in 0..<4 { r.engine.poll(); r.pass(1) } }.calls.filter { $0.hasPrefix("frame") }.isEmpty }())
+    }
+    // A swipe with the keys in the one under: the one over it has the stage, so that stays, the front app as well. (The other hidden
+    // as the front app, macOS made this one it and went back to Margin's Desktop, 2026-12-24.)
+    do {
+        let r = HostRig(stageManager: true)
+        r.engine.hidesFromDock = { false }
+        r.world.minSize["test.Big"] = CGSize(width: 900, height: 600)
+        r.has(["Big", "Notes"])
+        r.split(["Big", "Notes"], focused: "Notes")
+        r.later(1)
+        r.focus("Big")
+        r.later(1)
+        r.margin.swipeBegins()
+        r.pass(0.6)
+        check("under: a swipe with the keys in the one under: the one over it stays, in front, the other hidden for good", r.world.hidden == [r.pid("Big")] && r.world.front == r.pid("Notes"), "\(r.world.hidden) \(r.world.front ?? 0) \(r.order)")
+        r.engine.swipeEnded(givenUp: true)
+        r.pass(2)
+        lies("under: ...given up: both there, its keys back", r, "Notes", over: "Big", keys: "Big")
+    }
+    // Its keys come and go: nothing is raised for them. Put on top by its app, or by macOS: under again.
+    do {
+        let r = big(CGSize(width: 900, height: 600))
+        r.split(["Notes", "Big", "TextEdit"])
+        lies("under: in the middle: under the one after it", r, "TextEdit", over: "Big", keys: "Notes")
+        r.pass(1)
+        let did = r.during { r.focus("Big") }
+        lies("under: ...given the keys: under it still", r, "TextEdit", over: "Big", keys: "Big")
+        check("under: ...nothing raised for it", !did.calls.contains { $0.hasPrefix("raise") }, "\(did.calls)")
+        r.focus("Notes")
+        lies("under: ...another one has them", r, "TextEdit", over: "Big", keys: "Notes")
+        r.focus("Big")
+        r.pass(1)
+        r.world.personClicks(r.window("Big"))
+        r.pass(0.3)
+        lies("under: ...on top by a click macOS routed: under it again", r, "TextEdit", over: "Big", keys: "Big")
+        r.pass(6)
+        r.focus("Notes")
+        r.pass(1.5)
+        r.world.personTabs(to: r.pid("Big"))
+        r.pass(0.5)
+        lies("under: ...in front by ⌘Tab: under it again", r, "TextEdit", over: "Big", keys: "Big")
+        r.pass(6)
+        r.focus("Notes")
+        r.pass(1.5)
+        r.world.personPicksInDock(r.pid("Big"))
+        r.pass(0.2)
+        lies("under: ...by its Dock icon, its window on top a moment later: under it again at once", r, "TextEdit", over: "Big", keys: "Big")
+        r.pass(6)
+        let menu = r.world.opensMenu(in: r.window("Big"))
+        let open = r.during { r.pass(4) }
+        check("under: ...on top with a menu open in it: left so, or the menu would close", open.calls.isEmpty && r.keys == "Big", "\(open.calls)")
+        r.world.closeWindow(menu)
+        r.world.typing = true
+        check("under: ...nor while one types: a key would be another app's", r.during { r.pass(3) }.calls.isEmpty)
+        r.world.typing = false
+        r.pass(0.4)
+        lies("under: ...and under it again as that's closed", r, "TextEdit", over: "Big", keys: "Big")
+        r.open("Mail")
+        r.pass(1)
+        r.split(["Notes", "Big", "TextEdit"], focused: "Big")
+        lies("under: ...gone from view and back with the keys", r, "TextEdit", over: "Big", keys: "Big")
+        r.pass(1)
+        r.world.comesFront(FakeHostWorld.own)
+        r.pass(0.5)
+        r.comesBack()
+        lies("under: ...Margin's Dock icon clicked", r, "TextEdit", over: "Big", keys: "Big")
+        r.pass(3)
+        check("under: ...and it rests then", r.during { r.pass(5) }.calls.isEmpty)
+    }
+    // Two pages of Safari's, one app: the one with the keys under the other.
+    do {
+        let r = HostRig()
+        r.has(["Notes"])
+        r.split(["page", "page#pane1"])
+        r.world.wins[r.window("page")]?.minSize = CGSize(width: 900, height: 500)
+        let w: CGFloat = 500, first = CGRect(x: p.minX, y: p.minY, width: w, height: p.height), rest = CGRect(x: p.minX + w + 8, y: p.minY, width: p.width - w - 8, height: p.height)
+        r.pageGoes(p, panes: ["page": first, "page#pane1": rest])
+        r.pass(1)
+        check("under: two pages of one browser: the first under the second, with the keys", r.inView.prefix(2) == ["page#pane1", "page"] && r.keys == "page", "\(r.order) | \(r.keys)")
+        r.focus("page#pane1")
+        r.focus("page")
+        r.pass(6)
+        let menu = r.world.opensMenu(in: r.window("page"))
+        let open = r.during { r.pass(2) }
+        check("under: ...with a menu open in it: the other over it at once, the app in front as it was", r.inView.filter { $0.hasPrefix("page") }.prefix(2) == ["page#pane1", "page"] && !open.calls.contains { $0.hasPrefix("front") }, "\(r.order) \(open.calls)")
+        r.world.closeWindow(menu)
+        r.pass(1)
+        check("under: ...and after they went to and fro", r.inView.prefix(2) == ["page#pane1", "page"] && r.keys == "page", "\(r.order) | \(r.keys)")
+    }
+    // One over the other: the upper one's rest goes under the lower one, its top in view.
+    do {
+        let r = big(CGSize(width: 500, height: 800))
+        let h = ((p.height - 8) / 2).rounded(.down), up = CGRect(x: p.minX, y: p.minY, width: p.width, height: h), down = CGRect(x: p.minX, y: p.minY + h + 8, width: p.width, height: h)
+        r.lays([("Big", .main, up), ("Notes", .pane, down)], focused: "Big")
+        let f = r.frame("Big")!
+        check("under: above another: its top where it was, its rest past its pane", f.minY == p.minY - 4 && f.height == 800, r.engine.r(f))
+        lies("under: above another: under that one, with the keys", r, "Notes", over: "Big", keys: "Big")
+        r.focus("Notes")
+        lies("under: ...and without", r, "Notes", over: "Big", keys: "Notes")
+        r.lays([("Notes", .main, up), ("Big", .pane, down)], focused: "Big")
+        check("under: the lower one: past the display's edge, under none", r.frame("Big")!.minY == down.minY - 4 && r.order.hasPrefix("Big, Notes"), "\(r.at("Big")) \(r.order)")
+    }
+    // Dragged past what it takes and back: its end stays at its pane's.
+    do {
+        let r = big(CGSize(width: 900, height: 600))
+        r.split(["Big", "Notes"])
+        r.pageGoes(p, panes: ["Big": CGRect(x: p.minX, y: p.minY, width: 1000, height: p.height), "Notes": CGRect(x: p.minX + 1008, y: p.minY, width: p.width - 1008, height: p.height)])
+        r.pass(1)
+        check("under: with room for it again: in its pane", r.at("Big") == "\(Int(p.minX - 4)),\(Int(p.minY - 4)) 1008×\(Int(p.height + 8))", r.at("Big"))
+        // (Seen in the other's pane it would lie over it.)
+        var over = 0.0, last = r.world.clock
+        r.world.onClock = {
+            defer { last = r.world.clock }
+            guard let f = r.frame("Big"), let pane = r.engine.visible[r.id("Notes")]?.rect, f.maxX > pane.minX + 30, r.inView.first == "Big" else { return }
+            over += r.world.clock - last
+        }
+        let widths: [Int] = Array(stride(from: 1000, through: 400, by: -20)) + Array(repeating: 400, count: 20) + Array(stride(from: 400, through: 1000, by: 20))
+        r.drags(widths.map { _ in p }, panes: widths.map { w in ["Big": CGRect(x: p.minX, y: p.minY, width: CGFloat(w), height: p.height), "Notes": CGRect(x: p.minX + CGFloat(w) + 8, y: p.minY, width: p.width - CGFloat(w) - 8, height: p.height)] })
+        r.world.onClock = nil
+        r.pass(1)
+        check("under: a divider past what it takes and back: never over the pane beside it, whole again at the end",
+              over < 0.06 && r.at("Big") == "\(Int(p.minX - 4)),\(Int(p.minY - 4)) 1008×\(Int(p.height + 8))", "\(over) \(r.at("Big"))")
+    }
+    // One of a fixed size in a smaller pane; its least known.
+    do {
+        let r = HostRig()
+        r.world.fixedSize["test.Fixed"] = CGSize(width: 857, height: 553)
+        r.has(["Fixed", "Notes"])
+        r.split(["Notes", "Fixed"])
+        check("under: of a fixed size, larger than its pane: from its pane's start, its size told", r.frame("Fixed")?.minX == side(1, of: 2).minX - 4 && r.engine.minimum(of: r.id("Fixed"))?.width == 849,
+              "\(r.at("Fixed")) \(String(describing: r.engine.minimum(of: r.id("Fixed"))))")
+    }
+    // With public calls only nothing can be kept under another with the keys: a pane stops at its app's own least size.
+    do {
+        let r = big(CGSize(width: 900, height: 600), publicOnly: true)
+        r.split(["Big", "Notes"])
+        check("under: public calls only: its pane stops there", r.engine.floor(of: r.id("Big"))?.width == 892)
     }
 }
 

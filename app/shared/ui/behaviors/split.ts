@@ -50,8 +50,8 @@
 //   again under its own loader. The other panes stay at their boxes, shown and usable.
 // - A pane narrower or lower than its app (its window at its own minimum, the rest past the display's edge, under the
 //   sidebar or under the pane before it, docs/PEEK-SPLIT.md §4b) has Margin's arrow on the edge it's cut at
-//   (`<m-pane-open m-edge>`: left, right, top or bottom, by one rule: a pane at the page's end is cut past
-//   it, any other before it), pointing out; it takes the pointer (`hitRects`). Pressed, the pane opens to fit its app
+//   (`<m-pane-open m-edge>`: across, right for a pane at the page's end and left for any other; down, always the bottom),
+//   pointing out; it takes the pointer (`hitRects`). Pressed, the pane opens to fit its app
 //   (docs/FLEX-SPLIT.md step 1, Tirth 2026-11-28: never by itself, no hover, no folding): in each node on its way from
 //   the root its kid gets its app's minimum along that node's axis (`expandSizes`), the others just narrower, none
 //   below its own floor, moving there over EXPAND_TIME through the drag's own path (`split.resizing`). Its arrow then
@@ -671,7 +671,7 @@ export function installSplit(rt: Rt) {
     if (!o) opened = null;
     return o;
   }
-  // Opens `item` (null: the split back at its ratios), moving there over EXPAND_TIME, the windows following each frame.
+  // Opens `item` (null: the split back at its ratios), moving there over EXPAND_TIME, the windows following each frame (or at once).
   function openPane(item: string | null, edge: SplitSide = 'right') {
     const split = shown();
     if (!split || !page() || drag) return;
@@ -695,11 +695,14 @@ export function installSplit(rt: Rt) {
     opened = item ? { split: split.id, item, need: m ? [m[0], m[1]] : null, edge } : null;
     if (motion) { rt.win.cancelAnimationFrame(motion.frame); rt.cancel(motion.timer); }
     const told = !!motion;
-    motion = { split: split.id, from, to, t0: clock(), frame: 0, timer: null };
-    if (!told) tell(true);
+    // (Margin.app on the Mac: at once. Other apps' windows can't keep up with a slide: strips of them where the others
+    // had left, 0.35 s, 2026-12-24. A divider's release is one step too.)
+    const atOnce = !!host().paneTiles;
+    if (!atOnce) motion = { split: split.id, from, to, t0: clock(), frame: 0, timer: null };
+    if (!atOnce && !told) tell(true);
     const said = [...to.entries()].map(([key, t]) => `${key || 'root'} ${(from.get(key) ?? []).map(Math.round).join('/')} → ${t.map(Math.round).join('/')}`).join('; ');
     host().note?.(`split: ${item ? `${item} opened to fit its app` : 'back at its sizes'} (${said})`);
-    step();
+    if (atOnce) { sync(rt.vm); view.flushLayout?.(); arrows(); } else step();
   }
   // One frame of the move: drawn and measured (the windows follow it); its last puts the windows in place.
   function step() {
@@ -720,16 +723,17 @@ export function installSplit(rt: Rt) {
     m.frame = rt.win.requestAnimationFrame(step);
     m.timer = rt.later(step, 50);
   }
-  // The edge a pane's arrow is on (that rule along the axis it opens on first: a pane at the page's end is
-  // cut past it, any other before it; a tile across, its rest always past its end, margin-core `pane_frame`).
+  // The edge a pane's arrow is on, where its window is cut (along the axis it opens on first): across, a pane at the page's
+  // end is cut past it, any other before it (a tile always past its end); down, always below: a window's top stays in view.
   function edgeOf(item: string, axis: Axis): SplitSide {
-    if (axis === 'horizontal' && host().paneTiles) return 'right';
+    if (axis === 'vertical') return 'bottom';
+    if (host().paneTiles) return 'right';
     const el = page();
     const p = paneEl(item)?.getBoundingClientRect();
     // (At the page's end: no pane past it along that axis. The page's own box has the theme's border and padding.)
-    const past = (q: DOMRect) => (axis === 'horizontal' ? q.left >= p!.right - 1 : q.top >= p!.bottom - 1);
+    const past = (q: DOMRect) => q.left >= p!.right - 1;
     const atEnd = !!p && !!el && !allPanes(el).some((q) => q.getAttribute('m-pane-id') !== item && past(q.getBoundingClientRect()));
-    return axis === 'horizontal' ? (atEnd ? 'right' : 'left') : (atEnd ? 'bottom' : 'top');
+    return atEnd ? 'right' : 'left';
   }
   // Each pane's arrow as it is now: on a pane that opening would widen (or lengthen), on its cut edge; on the one opened,
   // on the edge it was on, pointing back. Read again after each layout (the panes' sizes are the page's), each frame of

@@ -100,6 +100,7 @@ protocol HostSystem: AnyObject {
     var stageManager: Bool { get }
     var marksStages: Bool { get }
     func screens() -> [HostScreen] // the main one first
+    var typing: Bool { get } // keys pressed until just now (not with ⌘: a ⌘-Tab)
     func clicked(within seconds: Double) -> CGPoint? // where the pointer's button was let go that lately (nil: it wasn't)
     func commandKey(within seconds: Double) -> Bool // ⌘ is held, or was let go that lately (⌘-Tab)
     func order() -> [Int] // the numbers of the windows on the screen, front to back
@@ -129,6 +130,7 @@ protocol HostSystem: AnyObject {
     func becomesFront(pid: pid_t, window: Int) -> Bool
     func allFront(pid: pid_t) -> Bool // the app in front with every window it has, in their order
     func takesKeys(pid: pid_t, window: Int) // its key window, once it's raised
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool // the front app and its key window, every window left where it lies (`from`: its others that may have them)
     var frontsAtOnce: Bool { get } // both are there
 }
 
@@ -173,6 +175,7 @@ extension HostSystem {
     var stageManager: Bool { false }
     var marksStages: Bool { true }
     func screens() -> [HostScreen] { [] }
+    var typing: Bool { false }
     func clicked(within seconds: Double) -> CGPoint? { nil }
     func order() -> [Int] { (onScreenWindows() ?? []).map(\.number) }
     var buttonsDown: Bool { false }
@@ -182,6 +185,7 @@ extension HostSystem {
     func becomesFront(pid: pid_t, window: Int) -> Bool { false }
     func allFront(pid: pid_t) -> Bool { false }
     func takesKeys(pid: pid_t, window: Int) {}
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { false }
     var frontsAtOnce: Bool { false }
 }
 
@@ -663,6 +667,14 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
     private var elements: [Int: (pid: pid_t, element: AXUIElement)] = [:]
     private let warmQueue = DispatchQueue(label: "margin.pane-click.warm", qos: .utility)
     let refuses = PrivateCalls.inTests
+    private let activator: PaneActivator?
+    init(activator: PaneActivator? = nil) { self.activator = activator }
+
+    // A press in a split's window that lies under the one beside it: its keys and the press itself, with nothing raised.
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { !refuses && activator?.keysOnly(pid: pid, window: window, from: from) == true }
+    func deliver(_ event: CGEvent, pid: pid_t, window: Int, origin: CGPoint) -> Bool {
+        !refuses && activator?.deliver(event, pid: pid, window: window, origin: origin) == true
+    }
 
     // A press on Margin's own panel: an event made afresh, put in AppKit's own queue in Margin (public calls only: no
     // records, nothing to another app, the window server never told).
@@ -926,7 +938,7 @@ final class RealHostSystem: HostSystem {
     private var quitObserver: NSObjectProtocol?
     var onAppQuit: ((pid_t) -> Void)?
     // The front app changed in one step (PanesActive.swift): made when its calls passed.
-    private let activator: PaneActivator?
+    let activator: PaneActivator?
 
     // The screen held still by a freeze (true) and shown again (false), as the freezer reports each (a reveal of Margin's
     // or its watchdog's): Margin's own windows' theme covers hold their reveal meanwhile (ShellHost).
@@ -1076,6 +1088,8 @@ final class RealHostSystem: HostSystem {
     func commandKey(within seconds: Double) -> Bool {
         CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) || heard().command(within: seconds)
     }
+    // (Its count is brought up to date once a second only.)
+    var typing: Bool { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 1.1 && !commandKey(within: 1.5) }
     func order() -> [Int] { MarginWindowController.serverOrder() }
     var buttonsDown: Bool { PointerWatch.buttonsDown }
     var trusted: Bool { SafariAX.trusted }
@@ -1122,6 +1136,7 @@ final class RealHostSystem: HostSystem {
     func becomesFront(pid: pid_t, window: Int) -> Bool { activator?.becomesFront(pid: pid, window: window) ?? false }
     func allFront(pid: pid_t) -> Bool { activator?.allFront(pid: pid) ?? false }
     func takesKeys(pid: pid_t, window: Int) { activator?.takesKeys(pid: pid, window: window) }
+    func keysOnly(pid: pid_t, window: Int, from: [Int]) -> Bool { activator?.keysOnly(pid: pid, window: window, from: from) ?? false }
     var frontsAtOnce: Bool { activator?.refused == false }
 
     func heldModifierKeys() -> [String] {

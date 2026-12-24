@@ -360,6 +360,7 @@ extension Shell {
         }
         windows.onEnteredFullScreen = { [weak session] controller in session?.enteredFullScreen(controller) }
         windows.onPagePress = { [weak session] controller, at in session?.pagePressed(controller, at: at) }
+        windows.paneActivator = { [weak self] in self?.paneActivator }
         windows.onPaneClick = { [weak session] controller, result in session?.paneClicked(controller, result) }
         windows.onWindowPressed = { [weak self] window in self?.host?.windowPressed(window) }
         windows.onWindowZoomed = { [weak self] window in self?.host?.windowZoomed(window) }
@@ -367,6 +368,7 @@ extension Shell {
         windows.onWindowMoved = { [weak self] pid, window in self?.host?.windowDragged(pid: pid, window: window, ended: true) }
         windows.onCaughtPress = { [weak session] controller, at in session?.caughtPress(controller, at: at) }
         windows.onCardRect = { [weak session] controller in session?.cardRectChanged(controller) }
+        windows.onPanesMove = { [weak self] in self?.host?.panesMove() }
         windows.onPanes = { [weak session] controller in session?.pageRectChanged(controller) }
         windows.onFieldClosed = { [weak session] controller in session?.fieldClosed(controller) }
         windows.onOpen = { [weak session] controller in session?.resumeLast(controller) }

@@ -102,6 +102,24 @@ Desktop stays until then.
 A pick given up leaves its app to finish in the background, for its next pick. Each app is asked through its own queue, so a
 busy one never holds up the others.
 
+## A pane smaller than its app takes
+
+A pane goes down to Margin's own least size (220 pt), whatever its app takes, both ways (since 2026-12-24,
+`decisions/2026-12-24-panes-past-their-apps-least.md`).
+
+- **Its window** keeps its app's least size and lies from its pane's top left corner (`lies`, `size`). The rest goes past the
+  page's end and the display's, or under the windows of the panes beside it and below it (`pairs`: which lies under which).
+- **That order holds whoever has the keys** (`stacked`, `pile`). Any ordinary way to give an app the keys puts its window on top,
+  so the one under others gets them alone (`keysOnly`), and a press in it is given to it as the press's own record
+  (`PaneClickTap` `gives`), with its drags and its release. Two pages of one browser: the one before is told that it has them no more.
+- **Out of order** (⌘Tab, its Dock icon, an app that raises itself): seen within 50 ms, and only the windows that go over it are
+  raised (`mend`). Not under an open menu, a held button or while typing (`mendsLater`): macOS lifts a window as a menu opens in it,
+  and putting that right brings another app in front, which closes the menu.
+- **Out of hiding** macOS has a window whole on the display: put back past its edge before it's seen (`rights`).
+- **A swipe to another Desktop** with the keys in one that's under: the one on top has Stage Manager's stage, so that one is made
+  the front app and stays, and the others are hidden (`swipeBegan`).
+- With public calls only (`MarginPublicOnly`), or with one of the calls gone, a pane stops at its app's least size as before.
+
 ## What an app does by itself
 
 - **Its window goes off the screen without being closed** (many apps' ⌘W, a chooser that makes way for its project): its next

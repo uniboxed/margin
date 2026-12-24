@@ -22,6 +22,9 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
   click in the other half works there and gives it the keys. ⌘W closes the focused one only.
 - [ ] **The divider.** Dragged: a preview and "Release to resize", the windows still; let go: each placed once. Escape
   while dragging leaves all as it was, a double-click makes equal sizes.
+- [ ] **A pane smaller than its app.** Drag a divider past where the app stops getting smaller, sideways and up and down, also in
+  a grid of four: the pane goes on to Margin's least size, the app cut at its right or its bottom, an arrow there. Click, type,
+  open a menu and select text in it: nothing of it comes over the pane beside it. The arrow opens it to fit, and back.
 - [ ] **The sidebar's edge.** Dragged slowly, quickly, back and forth: the windows follow; beside them only Margin's own
   ground, never another window, never their buttons.
 - [ ] **Pulling a window.** By its title bar, an empty place in its toolbar, its background: it stays put. Sliders, tabs,

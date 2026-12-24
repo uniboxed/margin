@@ -151,6 +151,7 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     // pointers given that it never writes: a callee taking fewer ignores them; one taking more never writes past them)
     // and set (window, options), a pid's serial number and back.
     typealias PostRecord = @convention(c) (UnsafePointer<ProcessSerialNumber>, UnsafePointer<UInt8>) -> Int32
+    typealias RecordPointer = @convention(c) (CGEvent) -> UnsafeRawPointer?
     typealias GetFrontProcess = @convention(c) (UnsafeMutablePointer<ProcessSerialNumber>, UnsafeMutableRawPointer, UnsafeMutableRawPointer) -> Int32
     typealias SetFrontProcess = @convention(c) (UnsafePointer<ProcessSerialNumber>, UInt32, UInt32) -> Int32
     typealias ProcessForPID = @convention(c) (pid_t, UnsafeMutablePointer<ProcessSerialNumber>) -> Int32
@@ -159,6 +160,8 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     static let userGenerated: UInt32 = 0x200
     // kCPSAllWindows: all its windows in front of the other apps', in the order they have, in one step (25 ms after, 2026-12-23).
     static let allWindows: UInt32 = 0x100
+    // kCPSNoWindows: the app made the front one, its windows left where they lie (a split's window under the one beside it).
+    static let noWindows: UInt32 = 0x400
 
     let refuses: Bool
     private var mainConnectionID: MainConnectionID?
@@ -169,6 +172,7 @@ nonisolated struct HostPrivate: @unchecked Sendable {
     private var modify: ModifyNotification?
     private var asnCreate: ASNCreateWithPid?
     private var postRecord: PostRecord?
+    private var recordPointer: RecordPointer?
     private var getFrontProcess: GetFrontProcess?
     private var setFrontProcess: SetFrontProcess?
     private var processForPID: ProcessForPID?
@@ -190,6 +194,7 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         }
         if availability.panesActive {
             postRecord = fn("SLPSPostEventRecordTo", .skyLight, PostRecord.self)
+            recordPointer = fn("SLEventRecordPointer", .skyLight, RecordPointer.self)
             getFrontProcess = fn("SLPSGetFrontProcess", .skyLight, GetFrontProcess.self)
             setFrontProcess = fn("_SLPSSetFrontProcessWithOptions", .skyLight, SetFrontProcess.self)
             processForPID = fn("GetProcessForPID", .hiServices, ProcessForPID.self)
@@ -227,6 +232,9 @@ nonisolated struct HostPrivate: @unchecked Sendable {
         guard record.count >= PaneRecords.size, let postRecord, var psn = serialNumber(pid) else { return nil }
         return record.withUnsafeBufferPointer { postRecord(&psn, $0.baseAddress!) }
     }
+
+    // A mouse event's own record, the window server's (nil: unread).
+    func record(of event: CGEvent) -> [UInt8]? { refuses ? nil : recordPointer?(event).map(PaneRecords.copy) }
 
     // The window server's front process (the keyboard's, the menu bar's): its pid; nil: unread.
     func frontProcess() -> pid_t? {

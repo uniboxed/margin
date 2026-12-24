@@ -52,6 +52,9 @@ attributes and Margin's own elements, styled by CSS.
 
 ### The motion
 
+**In Margin.app since 2026-12-24 it opens in one step**, the windows placed behind the held screen: they can't follow frame by frame.
+Its arrow is on the right or the bottom, where the window is cut now (`docs/WINDOWED-HOSTING.md`). What follows holds elsewhere.
+
 The split moves from its sizes to the new ones over `EXPAND_TIME` (0.2 s, eased out), one frame each, through the
 divider drag's own path: `split.resizing` on, the page measured each frame, the windows following live, then off.
 The opened pane's window was cut at its minimum and now gets its box; the others' windows are cut at their minimums

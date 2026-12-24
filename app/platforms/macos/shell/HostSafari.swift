@@ -432,6 +432,9 @@ extension HostEngine {
         run.out = true
         return true
     }
+    // Of an app with no Dock icon macOS says that it isn't hidden, however it is, and of a Safari started hidden not even that its
+    // windows are ordered out: only that none is on the screen. (A page picked before that was out never came, 2026-12-24.)
+    func unseenDockless(_ pid: pid_t, _ window: Int) -> Bool { sys.policy(pid: pid) != .regular && sys.windowOnScreen(window)?.onScreen == false }
     private func out(_ run: SafariRun) async {
         guard await sys.setHidden(false, for: run.app) else { run.out = false; return }
         Task { for wait in [0, 0.05, 0.15, 0.4] { await sys.sleep(wait); look(); restack?() } }
@@ -605,14 +608,14 @@ extension HostEngine {
         guard let w = woken else { return (0, 0) }
         let its = w.windows.filter { $0.profile == profile }.map(\.number)
         await aimAhead()
-        if let run = safari, run.app.pid == w.pid, its.contains(where: { sys.orderedIn(window: $0) == false }), comesOut(run) { await out(run) }
+        if let run = safari, run.app.pid == w.pid, its.contains(where: { sys.orderedIn(window: $0) == false || unseenDockless(w.pid, $0) }), comesOut(run) { await out(run) }
         var closed = 0, left = 0
         for n in its {
             if !hosts.values.contains(where: { $0.window == n }), sys.bounds(window: n) != nil {
-                let seen = sys.orderedIn(window: n) != false
+                let seen = sys.orderedIn(window: n) != false && !unseenDockless(w.pid, n)
                 let took = await (safari?.ax ?? sys.accessibility()).close(pid: w.pid, window: n) == .success
                 let t0 = sys.now()
-                while sys.orderedIn(window: n) == true, sys.now() - t0 < 1 { await sys.sleep(0.02) }
+                while seen || took, sys.orderedIn(window: n) == true, sys.now() - t0 < 1 { await sys.sleep(0.02) }
                 guard sys.bounds(window: n) == nil || sys.orderedIn(window: n) != true && (seen || took) else { left += 1; continue }
             }
             closed += 1

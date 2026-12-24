@@ -1202,7 +1202,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         for h in paneHoles {
             guard let pid = paneOwners[h.window] ?? hostedPid(h.window) else { continue }
             paneOwners[h.window] = pid
-            panes.append(PaneClickScene.Pane(rect: h.rect, pid: pid, window: h.window, card: h.card))
+            panes.append(PaneClickScene.Pane(rect: h.rect, pid: pid, window: h.window, card: h.card, under: visibleHosts.contains { $0.window == h.window && $0.under }))
         }
         if paneOwners.count > 8 { paneOwners = paneOwners.filter { k, _ in paneHoles.contains { $0.window == k } } }
         guard !panes.isEmpty else { return nil }
@@ -3814,6 +3814,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             return
         }
         guard body["json"] != nil else { clearDividerPreview(); return }
+        owner?.onPanesMove?()
         // Accept the measurement while the live-follow path is gated. Only
         // release queues placement. A cancelled gesture never starts a resize.
         sidebarResizing(true, divider: true)
@@ -3892,6 +3893,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if keysHeld != nil { push(keysHeldJSON) }
         case .layout(let taken, let panesChanged):
             guard taken else { return }
+            if hosting, panesChanged, !pageResizing { owner?.onPanesMove?() }
             if enteringFirst { prepareFirstFrame() }
             // (Not each frame of a drag of the sidebar's edge: its last layout, once it's let go.)
             if hosting, !pageResizing, let layout {
@@ -4083,6 +4085,7 @@ final class MarginWindows {
     var onPagePress: ((MarginWindowController, CGPoint) -> Void)? // a press in its page area around a window-mode host's window
     var onCaughtPress: ((MarginWindowController, CGPoint) -> Void)? // a card open: a press on the page area around its content (docs/PEEK-SPLIT.md §2)
     var onCardRect: ((MarginWindowController) -> Void)? // its page's <m-preview-page> moved, came or went (`cardRect`)
+    var onPanesMove: (() -> Void)? // ...before Margin's page area shows it
     var onPanes: ((MarginWindowController) -> Void)? // a split's panes laid out again by its page (docs/PEEK-SPLIT.md §4)
     // A window closing while it hosts: what it shows parked, then the closure called (it closes then).
     var onClosing: ((MarginWindowController, @escaping () -> Void) -> Void)?
@@ -4760,18 +4763,20 @@ final class MarginWindows {
     // it held comes back on the main thread (`onPaneClick`), its own lines into the log.
     lazy var makePaneTap: (_ report: @escaping @Sendable (PaneClickResult) -> Void, _ said: @escaping @Sendable (String) -> Void) -> PaneClickTapping? = { [weak self] report, said in
         guard !PrivateCalls.inTests else { return nil }
-        let core = PaneClickCore(focuser: AXPaneFocus(), report: report)
+        let core = PaneClickCore(focuser: AXPaneFocus(activator: self?.paneActivator()), report: report)
         core.said = said
         core.moved = { pid, window in DispatchQueue.main.async { MainActor.assumeIsolated { self?.onWindowMoved?(pid, window) } } }
         core.onPress = { window in DispatchQueue.main.async { MainActor.assumeIsolated {
             for c in self?.controllers ?? [] { c.windowPressed(window) }
             self?.onWindowPressed?(window)
         } } }
+        core.gave = { at, number in DispatchQueue.main.async { MainActor.assumeIsolated { for c in self?.controllers ?? [] { c.pressed(at, number: number) } } } }
         core.zoomed = { window in DispatchQueue.main.async { MainActor.assumeIsolated { self?.onWindowZoomed?(window) } } }
         core.habits = WindowHabits(UserDefaults.standard.dictionary(forKey: WindowHabits.key) as? [String: [String]] ?? [:])
         core.habits.saved = { all in DispatchQueue.main.async { UserDefaults.standard.set(all, forKey: WindowHabits.key) } }
         return PaneClickTap(core: core, said: said)
     }
+    var paneActivator: () -> PaneActivator? = { nil } // (the window server's records, for a split's window under another)
     // A press on Margin's own panel through the same tap (docs/SIDEBAR-PRESS.md): wanted while a Margin window on the
     // current Space hosts and the part isn't off (`defaults write com.unibox.margin MarginSidebarTap -bool NO`: today's
     // hand-back after a routed press). Its delivery is public calls only (PaneClickTap.swift `PanelEvents`): no records
