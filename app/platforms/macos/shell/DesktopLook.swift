@@ -311,6 +311,9 @@ final class DesktopLook {
     // Quitting: back before the app goes, however long the rest took.
     func giveBackNow() {
         on = false
+        // (What was asked just before goes first: a hiding still in the line came after this, and the Dock stayed hidden once
+        // Margin was gone, 2026-12-24.)
+        if !PublicOnly.on { Self.line.sync {} }
         let until = Date() + 1
         while UserDefaults.standard.bool(forKey: Self.held), let get, let set {
             guard get().boolValue else { return UserDefaults.standard.removeObject(forKey: Self.held) }

@@ -21,4 +21,6 @@ its new Desktop first, macOS went back there after them, or left the page's wind
 - a window that's on Margin's Desktop and not on the screen after 0.7 s of asking is hidden and shown once (`offStage`).
 
 **Measured** with the Dock stopped for 8 s: Margin's window after 1.5 s (15 s before), its Desktop 0.3 s after the Dock went on, no
-Mission Control left open. Quitting still asks the Dock on the main thread: Margin mustn't be gone before the Dock is given back.
+Mission Control left open. Quitting still asks the Dock on the main thread: Margin mustn't be gone before the Dock is given back. It waits for what was
+asked off it first: a hiding still in that line came after the Dock was given back, and it stayed hidden with Margin gone (once,
+in Margin Trial). Quit 12 times as its Desktop came in, the Dock was back each time.
