@@ -796,6 +796,26 @@ fn a_splits_app_that_quits_leaves_its_pane_unopened_and_the_other_in_front() {
 }
 
 #[test]
+fn a_splits_main_that_didnt_open_picked_itself_the_rest_laid_out_all_the_same() {
+    // (2026-12-24 05:39, Margin's start: the split seen last, its main picked and that app open outside Margin. Laid out
+    // again with the other pane as main, the first was taken for an item picked since: "nothing moved", the other's window
+    // over a page that said nothing was shown.)
+    let (s, world, lib) = session();
+    two_pane_split(&s, &world, &lib);
+    let show = s.input(
+        &json!({ "type": "library", "request": { "type": "showSplit", "splitId": "sp", "item": "w1", "windowId": 1 } }),
+    );
+    let seen = pump(&s, &world, show, &mut laid_out(&[("safari:s-default", "open outside Margin")]));
+    assert!(!s.done().iter().any(|l| l.contains("picked since")), "{:?}", s.done());
+    let l = s.core().layout_of(1).expect("the split this window's layout");
+    assert_eq!((l.main.as_str(), l.focused.as_str(), l.split.as_deref()), ("a2", "a2", Some("sp")));
+    assert_eq!(l.main_rect, Some(Rect::new(886.0, 8.0, 618.0, 933.0)), "at its own pane's rect");
+    assert_eq!(s.core().shown_in(1).as_deref(), Some("a2"));
+    assert_eq!(named(&acts(&world), "setPanesUnopened").last(), Some(&json!(["setPanesUnopened", 1, ["w1"]])));
+    assert!(!kinds(&seen).contains(&"engine open".to_string()), "{:?}", kinds(&seen));
+}
+
+#[test]
 fn a_split_none_of_whose_panes_opened_ends_never_a_pane_alone() {
     let (s, world, lib) = session();
     two_pane_split(&s, &world, &lib);

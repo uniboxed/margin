@@ -14,6 +14,16 @@ cut at the page's end and lies over no other pane (`floorsWithin`, `docs/PEEK-SP
 before. What waits out of sight in a part of the page keeps to that part, whoever says where the page is now (a page made ahead
 came out 74 points too wide after a few).
 
+## A split with an app that's open outside Margin
+
+HostsMachine was open before Margin and runs on after it. At Margin's next start its split came up with Warp alone, over a page
+that said nothing was shown. Two things:
+
+- The windowed engine left such an app where it was in a split too, and Try Again in its box as well. A pane has no card to ask on,
+  so it's taken in, as decided in `2026-12-07-outside-apps.md`; as Margin quits it's the person's again, at its place and size.
+- A split whose main doesn't open is laid out again with the next pane as main. With the first one still the one picked, that was
+  given up as if another item had been picked since, half done (`apply_layout_in`: the panes kept in their boxes count too).
+
 ## A swipe to another Desktop
 
 Stage Manager keeps one app with a Dock icon on its stage, so of two side by side Margin puts one on every stage, and that is every

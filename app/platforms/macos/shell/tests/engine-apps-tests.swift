@@ -736,6 +736,17 @@ private func personsOwn() {
         r.shows("the person's own: \(what), asked for: over the page, with the keys", "Mail")
         check("the person's own: ...\(what): the same one", r.pid("Mail") == pid && r.count("launch") == 0)
     }
+    // Beside another in a split there's no card to ask on: taken in at once, and theirs again as Margin quits.
+    do {
+        let r = HostRig(marker: marker), pid = r.world.start(r.bundle("Mail")), n = r.world.windows(of: pid)[0]
+        r.split(["Mail", "Notes"])
+        r.waits(1)
+        r.shows("the person's own, in a split: both there", "Mail", "Notes")
+        check("the person's own, in a split: the same one", r.pid("Mail") == pid)
+        r.quit()
+        check("the person's own, in a split: Margin quits: it runs on at its place and size, the other one quits",
+              r.world.processRuns(pid: pid) && r.world.bounds(window: n) == FakeHostWorld.defaultFrame && r.count("terminate \(pid)") == 0 && !r.runs("Notes"), "\(r.at("Mail"))")
+    }
     // Its row closed: it's theirs again, as it was, and never asked to quit. Its later windows come up wherever they are.
     for seen in [true, false] {
         let r = HostRig(marker: marker)

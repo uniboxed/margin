@@ -1467,7 +1467,9 @@ final class HostEngine {
         (placement, marginWindow) = (p, w)
         let missing = asked.filter { live($0.0.id)?.bare != true }.map(\.0), first = missing.first?.id
         if let first { loading?(first) }
-        let opens = asked.map { ready($0.0, rect: $0.1, takeOutside: false) }
+        // (An app the person has open is taken in: there's no card in a pane to ask on, decisions/2026-12-07-outside-apps.md. Not
+        // taken, its split came up without it after each start, its box's Try Again as well, 2026-12-24.)
+        let opens = asked.map { ready($0.0, rect: $0.1, takeOutside: true) }
         // (Each waited for from now on: with its turn after a slow app's, a page was given up as one nobody waits for.)
         for o in opens { o.picks += 1; o.wanted = wanted }
         defer { for o in opens { o.picks -= 1 } }
@@ -1483,7 +1485,7 @@ final class HostEngine {
         defer { if first != nil { loading?(nil) } }
         var out: [HostID: HostResult] = [:], items: [Item] = []
         for (z, a) in asked.enumerated() {
-            guard let o = await outcome(opens[z], wanted: wanted, again: { ready(a.0, rect: a.1, takeOutside: false) }) else {
+            guard let o = await outcome(opens[z], wanted: wanted, again: { ready(a.0, rect: a.1, takeOutside: true) }) else {
                 return Dictionary(asked.map { ($0.0.id, HostResult.failed(.superseded, "another item was picked")) }, uniquingKeysWith: { a, _ in a })
             }
             switch o {

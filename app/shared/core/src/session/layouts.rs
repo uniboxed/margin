@@ -596,7 +596,9 @@ impl Core {
             return Laid::Before;
         }
         let mut tabbed: BTreeSet<String> = BTreeSet::new();
-        let items: Vec<String> = parts.iter().map(|p| p.item.clone()).collect();
+        // (With the split's panes whose window didn't open: picked still, one of those isn't another item picked since. The
+        // rest was left where it lay, no split said, after each start with the pane used last not to be had, 2026-12-24.)
+        let items: Vec<String> = parts.iter().map(|p| p.item.clone()).chain(kept.iter().cloned()).collect();
         for part in parts.clone() {
             if part.profile.is_some() && self.ports.is_hosted(&part.target.id()) {
                 // (A pick holding the screen: the tab before the windows move, or the page area's loader once it's
