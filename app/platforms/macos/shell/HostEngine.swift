@@ -1005,10 +1005,19 @@ final class HostEngine {
     }
     // Away from Margin's Desktop: of two pages of one app the one on top is that app's main one. As the Desktop comes again macOS
     // puts the main one over the other: the rest of a pane's window lay over the pane beside it for 50 ms, 2026-12-24.
+    // With the Dock up macOS cuts a window above it as it becomes the main one: the Dock comes back after (`madeMain`).
     private func topIsMain() {
         let its = visible.keys.compactMap { hosts[$0] }, pairs = pairs(its)
         guard !pairs.isEmpty else { return }
-        for (pid, all) in Dictionary(grouping: stacked(its, pairs, focused: shown), by: \.pid) where all.count > 1 { Task { await all[0].ax.makeMain(pid: pid, window: all[0].window) } }
+        for (pid, all) in Dictionary(grouping: stacked(its, pairs, focused: shown), by: \.pid) where all.count > 1 {
+            making += 1
+            Task { await all[0].ax.makeMain(pid: pid, window: all[0].window); making -= 1 }
+        }
+    }
+    private var making = 0
+    func madeMain() async {
+        let t0 = sys.now()
+        while making > 0, sys.now() - t0 < 0.1 { await sys.sleep(0.004) }
     }
     private func isUnder(_ window: Int) -> Bool { visible.count > 1 && pairs(visible.keys.compactMap { hosts[$0] }).contains { $0.low == window } }
     private static func lie(_ pairs: [Pair], _ order: [Int]) -> Bool {
@@ -2304,7 +2313,8 @@ final class HostEngine {
         h.looking = Task {
             defer { if !Task.isCancelled { h.looking = nil } }
             repeat { await sys.sleep(0.15) } while !Task.isCancelled && (sys.buttonsDown || sys.now() < h.sizing)
-            guard !Task.isCancelled, hosts[h.id] === h, h.phase == .shown, !following else { return }
+            // (Not while another Desktop is shown: with the Dock up there macOS cuts it above that, and it's put right on the way back, `straighten`.)
+            guard !Task.isCancelled, hosts[h.id] === h, h.phase == .shown, !following, !desktopAway else { return }
             let now = sys.now()
             var keeps = false
             if let b = sys.bounds(window: h.window), let a = h.asked, abs(b.width - a.width) > 1 || abs(b.height - a.height) > 1 {
@@ -2872,13 +2882,14 @@ final class HostEngine {
             if !sys.processRuns(pid: h.pid) { appQuit(h.pid) } else if h.looking == nil || h.looking?.isCancelled == true, isGone(h) { lost(h) }
         }
         // (Cut as it was placed, whatever kept the strip: at 1.5 s, then less often.)
-        for (n, at) in deaf where !following && !busy && sys.now() - at > 2 {
+        let away = desktopAway // (`putBack`)
+        for (n, at) in deaf where !away && !following && !busy && sys.now() - at > 2 {
             deaf[n] = nil
             if let h = hosts.values.first(where: { $0.window == n }) { Task { await place(h) } }
         }
-        for h in hosts.values where h.cut > 0 && h.cut < 8 && !busy && !following && clear?() != false && sys.now() - h.cutAt > min(60, 1.4 * Double(h.cut * h.cut)) { Task { await place(h) } }
+        for h in hosts.values where h.cut > 0 && h.cut < 8 && !away && !busy && !following && clear?() != false && sys.now() - h.cutAt > min(60, 1.4 * Double(h.cut * h.cut)) { Task { await place(h) } }
         // (Moved while Margin didn't listen, right after it was placed: said once, and never heard. Once for each place it stands at.)
-        if !following, !busy, !switching, !sys.buttonsDown {
+        if !away, !following, !busy, !switching, !sys.buttonsDown {
             for h in visible.keys.compactMap({ hosts[$0] }) where sys.now() > h.quiet && (h.looking == nil || h.looking?.isCancelled == true) {
                 guard let b = isOff(h) else { h.off = nil; continue }
                 guard h.off != b, deaf[h.window] == nil else { continue }

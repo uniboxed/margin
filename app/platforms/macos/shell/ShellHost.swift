@@ -139,6 +139,7 @@ extension Shell {
         engine.goesHomeWith = { [weak windows] in _ = windows?.own?.show(own: false) }
         windows.onAppStarts = { [weak engine] in engine?.outsideStarts($0) }
         desktop?.stays = { [weak engine] in engine?.onSpace(here: $0) }
+        desktop?.beforeDock = { [weak engine] in await engine?.madeMain() }
         desktop?.floats = { [weak windows] shown, small in for c in windows?.controllers ?? [] { c.floats(shown: shown, small: small) } }
         engine.smallChanged = { [weak desktop] in desktop?.smallChanged() }
         engine.toolbarsMade = { [weak windows] in windows?.quickBars.readsAgain() }

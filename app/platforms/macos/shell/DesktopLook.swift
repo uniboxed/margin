@@ -233,11 +233,17 @@ final class DesktopLook {
     // Margin quit (2026-12-23). So asked again until it's so, and its hiding is taken for the person's own only when
     // there's no such note.
     private var asking = 0
+    var beforeDock: () async -> Void = {} // what's still to be done on Margin's Desktop before the Dock is back (`HostEngine.madeMain`)
     private func dock(tries: Int = 12) {
         guard let get, let set else { return }
         asking += 1
+        if tries == 12, on, !here, !coming, get().boolValue {
+            let mine = asking
+            Task { await beforeDock(); if asking == mine { dock(tries: 11) } }
+            return forgetsPointer(after: 0.1)
+        }
         let mine = asking, wanted = on && (here || coming), held = UserDefaults.standard.bool(forKey: Self.held), hidden = get().boolValue
-        if tries == 12 { wanted ? looksForDock() : forgetsPointer(after: 0.1) }
+        if wanted, tries == 12 { looksForDock() } else if tries == 12 { forgetsPointer(after: 0.1) }
         if wanted {
             guard !hidden || held else { return } // (the person's own)
             if !held { UserDefaults.standard.set(true, forKey: Self.held) }

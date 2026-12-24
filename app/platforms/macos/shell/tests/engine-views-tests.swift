@@ -639,6 +639,21 @@ private func underTests() {
         r.pass(2)
         lies("under: ...given up: both there, its keys back", r, "Notes", over: "Big", keys: "Big")
     }
+    // Cut by macOS while another Desktop is shown, the Dock up there: nothing is asked of it until the person is back.
+    do {
+        let r = HostRig()
+        r.has(["Notes"])
+        r.split(["page", "page#pane1"])
+        r.world.start("test.Else")
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.pass(1)
+        let n = r.window("page"), whole = r.world.wins[n]!.frame
+        let away = r.during { r.world.moves(n, to: CGRect(origin: whole.origin, size: CGSize(width: whole.width, height: whole.height - 70))); for _ in 0..<6 { r.engine.poll(); r.pass(1) } }
+        check("under: a window cut on another Desktop: left so there", !away.calls.contains { $0.hasPrefix("frame") }, "\(away.calls.suffix(4))")
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        r.pass(1)
+        check("under: ...whole again on Margin's", r.world.wins[n]!.frame == whole, "\(r.world.wins[n]!.frame)")
+    }
     // Its keys come and go: nothing is raised for them. Put on top by its app, or by macOS: under again.
     do {
         let r = big(CGSize(width: 900, height: 600))
