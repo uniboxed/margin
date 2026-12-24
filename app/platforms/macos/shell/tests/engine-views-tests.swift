@@ -1113,6 +1113,45 @@ private func stageTests() {
             r.split(["Notes", "TextEdit", "Mail"])
         }
     }
+    // ...and macOS makes an app of the person's the front one as the last of them goes: the page's keys back. Not from one they clicked.
+    for clicked in [false, true] {
+        let r = HostRig(stageManager: true), all = ["Notes", "TextEdit", "Mail"], finder = r.world.start("test.Finder", in: FakeHostWorld.desktop)
+        r.has(["page"] + all)
+        for n in all { r.world.apps[r.pid(n)]?.policy = .regular }
+        r.split(all)
+        r.pass(1.2)
+        r.open("page")
+        var once = false
+        r.world.onClock = {
+            guard !once, r.world.hidden == Set(all.map(r.pid)) else { return }
+            once = true
+            if clicked { (r.world.pointerAt, r.world.clickedAt) = (CGPoint(x: 800, y: 1090), r.world.clock) }
+            r.world.comesFront(finder, windows: false)
+        }
+        r.pass(0.7)
+        r.world.onClock = nil
+        check("Stage Manager: an app of the person's in front as the last of a split's hides\(clicked ? ", clicked: left to them" : ": the page has the keys again")",
+              once && r.world.front == (clicked ? finder : r.pid("page")), "\(once) \(r.world.front ?? 0), page \(r.pid("page")), Finder \(finder)")
+    }
+    // ...and picked again just as they're being hidden: shown first, they hid then, and their panes stayed empty.
+    do {
+        let r = HostRig(stageManager: true), all = ["Notes", "TextEdit", "Mail"]
+        r.has(["page"] + all)
+        for n in all { r.world.apps[r.pid(n)]?.policy = .regular }
+        r.world.hideTakes = 0.12
+        var lost: [String] = []
+        for after in stride(from: 0.38, through: 0.5, by: 0.004) {
+            r.split(all)
+            r.pass(1.2)
+            r.open("page")
+            r.pass(after)
+            r.split(all)
+            r.pass(1)
+            let gone = all.filter { !r.world.inView(r.window($0)) }
+            if !gone.isEmpty { lost.append("\(Int(after * 1000)) ms: \(gone.joined(separator: ", "))") }
+        }
+        check("Stage Manager: a split picked again as its apps are being hidden: all of them there", lost.isEmpty, "\(lost)")
+    }
     // Two side by side: both on its stage for as long as they're seen, none in its strip or on another Desktop; then hidden.
     do {
         let r = HostRig(stageManager: true)

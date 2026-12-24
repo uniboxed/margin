@@ -568,7 +568,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var onUnhide: (() -> Void)? // (as the workspace says so)
     // (NSRunningApplication's word: never of one with no Dock icon.)
     func isHidden(pid: pid_t) -> Bool? { apps[pid].map { $0.policy == .regular && hidden.contains(pid) } }
-    func hide(pid: pid_t) { calls.append("hide \(pid)"); after(max(0, silence(pid)) + 0.012 + Double(pid % 4) * 0.009) { [self] in hides(pid) } }
+    var hideTakes = 0.0 // (longer than usual: a busy one)
+    func hide(pid: pid_t) { calls.append("hide \(pid)"); after(max(0, silence(pid)) + hideTakes + 0.012 + Double(pid % 4) * 0.009) { [self] in hides(pid) } }
     func unhide(pid: pid_t) -> Bool {
         calls.append("show \(pid)")
         after(max(0, silence(pid)) + 0.04) { [self] in comesOut(pid) }

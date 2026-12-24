@@ -1279,6 +1279,7 @@ final class HostEngine {
         if room, !still, sys.frontsAtOnce, visible.count == 1 { how = .no }
         if case .keep(let olds) = how { expects?(news + olds.filter { !news.contains($0) }) } else { expects?(news) }
         if how != .no { coming?(how); take(items, focused); if !still, before.0.count > 1 || items.count == 1 { await drawn() } }
+        await haveHid(Set(items.map(\.host.pid)))
         // (The person in another app by now: it takes its place in Margin, and theirs stays in front with its keys.)
         let gone = left(since: from)
         let unseen = Set(items.filter { let h = $0.host; return sys.isHidden(pid: h.pid) == true || sys.orderedIn(window: h.window) == false || unseenDockless(h.pid, h.window) }.map(\.host.pid))
@@ -1666,10 +1667,35 @@ final class HostEngine {
     private func hideOthers(than kept: Set<pid_t>, _ still: () -> Bool = { true }) async {
         let its = Set(hosts.values.filter { !kept.contains($0.pid) && staged($0.pid) && opening[$0.id] == nil && sys.isHidden(pid: $0.pid) == false }.map(\.pid))
         let last = its.max { (frontAt[$0] ?? -10, $0) < (frontAt[$1] ?? -10, $1) }
-        for pid in its where pid != last { sys.hide(pid: pid) }
+        func hides(_ some: Set<pid_t>) async {
+            hiding.formUnion(some)
+            tidiedAt = sys.now()
+            for pid in some { sys.hide(pid: pid) }
+            let t0 = sys.now()
+            while case let left = some.intersection(hiding), !left.isEmpty, sys.now() - t0 < 0.3 {
+                hiding.subtract(left.filter { sys.isHidden(pid: $0) != false })
+                await sys.sleep(0.008)
+            }
+            hiding.subtract(some)
+        }
+        await hides(its.filter { $0 != last })
+        if let last, still(), !visible.keys.contains(where: { hosts[$0]?.pid == last }) { await hides([last]) }
+    }
+    // Asked to hide and not gone yet. Picked again in that moment, a split's apps were shown first and hid then, and three of
+    // its four panes stayed empty (2026-12-24): they're let go first.
+    private var hiding: Set<pid_t> = []
+    private var tidiedAt = -10.0
+    // One of those was macOS's front app still, however the page shown had the keys: as it went, macOS made another app the front
+    // one, Finder with no window there, and the keys were gone from the page (once in some 150 switches, 2026-12-24). Not the
+    // person's doing: no click and no ⌘-Tab since.
+    private func byTidying(_ pid: pid_t) -> Bool {
+        let since = sys.now() - tidiedAt
+        return since < 0.3 && pid != own && !itsApps.contains(pid) && outsiders[pid] == nil && !desktopAway && sys.now() - (openedOutside[pid] ?? -10) > 2
+            && visible.keys.contains { hosts[$0]?.pid == fronts.was } && sys.clicked(within: since + 0.1) == nil && !sys.commandKey(within: since + 0.1)
+    }
+    private func haveHid(_ its: Set<pid_t>) async {
         let t0 = sys.now()
-        while its.contains(where: { $0 != last && sys.isHidden(pid: $0) == false }), sys.now() - t0 < 0.3 { await sys.sleep(0.008) }
-        if let last, still(), !visible.keys.contains(where: { hosts[$0]?.pid == last }) { sys.hide(pid: last) }
+        while !hiding.isDisjoint(with: its), sys.now() - t0 < 0.35 { await sys.sleep(0.004) }
     }
     // When Margin last asked an app to the front: in front without it, the person opened it (its Dock icon, ⌘-Tab).
     private var fronted: [pid_t: Double] = [:]
@@ -2640,6 +2666,12 @@ final class HostEngine {
             count("in front again after a window minimized")
             note("a window of its own minimized by its button: what's shown in front again")
             Task { _ = await serial { visible[id] != nil ? await bring(h) : true } }
+            return
+        }
+        if byTidying(pid) {
+            count("in front again after the others hid")
+            note("pid \(pid) in front as an app out of sight hid: what's shown in front again")
+            Task { await afterLoss() }
             return
         }
         look()
