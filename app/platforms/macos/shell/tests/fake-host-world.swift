@@ -508,6 +508,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     }
     func comesOut(_ pid: pid_t) {
         guard hidden.remove(pid) != nil else { return }
+        // (With Stage Manager on macOS has each whole on the display then, one that was past its edge: measured 2026-12-24.)
+        if staged(pid) { for n in windows(of: pid) where wins[n]!.frame.width <= Self.screen.width { wins[n]!.frame.origin.x = min(wins[n]!.frame.minX, Self.screen.maxX - wins[n]!.frame.width) } }
         for n in windows(of: pid).reversed() { lift(n) }
         if front != pid { toStrip(pid) }
         note(.shown, pid, nil)

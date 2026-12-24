@@ -50,7 +50,11 @@ macOS says that it's another one only at the end: they were seen there for half 
   purpose, it's asked for again and back within half a second. (All of a Desktop is drawn small as it's picked, less than half its
   size: an app is taken for one in the strip only against Margin's own window, `offStage`.)
 
-Filmed in Margin Trial, away, back and given up, with either half in front: nothing of the split on the person's Desktop.
+- **One cut at the page's end** (HostsMachine takes 1020 points at least and Warp 480, more than the page has): out of hiding macOS
+  has it whole on the display, 46 points too far in. It's put back at once and its pane filled until it is (`moved`), 20 ms; it
+  stood so for 0.4 s, and after a swipe given up till the next look.
+
+Filmed in Margin Trial and with HostsMachine and Warp, away, back and given up, with either half in front: nothing of the split on the person's Desktop.
 
 ## Mission Control
 

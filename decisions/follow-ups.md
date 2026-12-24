@@ -48,6 +48,9 @@ Things to revisit. Remove an item once it's done.
 - **Of two apps side by side one is seen on the way to another Desktop by ⌃← or ⌃→, ⌘Tab or a click** (Stage Manager on,
   decisions/2026-12-24-swipes-splits-and-mission-control.md): the one beside the stage's holder is on every Desktop until the
   other one is shown, about half a second. A trackpad's swipe says so as it begins (`SwipeTap`); these don't.
+- **A System Settings dialog left open flashes over a split** for about 70 ms at the end of a swipe back to Margin
+  (2026-12-24): once its Desktop was seen, macOS 27.3 has such a sheet on whichever Desktop is shown, over Margin's page until the
+  split is brought in front.
 - **Mission Control opened by its key, with an app shown,** has Margin's plain ground behind the windows for its first 0.3 s,
   then the desktop picture at once: macOS takes a transient window away only then. With the fingers it fades.
 - **⌘` between two Margin windows** shows the other one's page about 0.12 s before the sidebar's highlight is on its row.

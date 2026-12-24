@@ -1208,14 +1208,29 @@ final class HostEngine {
     // for again, and so is one Stage Manager has in its strip, the one in front too: once in thirty times it put half a split
     // there as the Desktop was picked in Mission Control, the pane plain from then on (2026-12-24).
     private func backThere(_ its: Set<pid_t>, _ mine: Int) async {
-        var from = sys.now(), well: Double?, tries = 0
+        var from = sys.now(), well: Double?, tries = 0, righted: Double?
         func away() -> [Host] {
             visible.keys.compactMap { hosts[$0] }.filter { its.contains($0.pid) && (sys.isHidden(pid: $0.pid) == true || sys.orderedIn(window: $0.window) == false) || offStage($0, by: 0.99) }
         }
+        // (Out of hiding macOS has a window whole on its display: one cut at the page's end, with no room for the least each
+        // takes, stood that much too far in till the next look, 46 points for 0.4 s, 2026-12-24.)
+        func moved() -> [Host] {
+            visible.keys.compactMap { hosts[$0] }.filter { h in
+                guard its.contains(h.pid), let b = sys.bounds(window: h.window), let a = h.asked else { return false }
+                return !near(b, a) && h.kept.map { !near(b, $0.got) } ?? true
+            }
+        }
         func still() -> Bool { mine == swipes && !parted && !hidden && !quitting && !desktopAway }
         while still(), case let left = away(), case let now = sys.now() {
-            fills?(Set(left.map(\.window)))
-            if left.isEmpty {
+            let off = left.isEmpty && now - (righted ?? now) < 0.4 ? moved() : []
+            fills?(Set((left + off).map(\.window)))
+            if !off.isEmpty {
+                well = nil
+                if righted == nil {
+                    righted = now
+                    _ = await serial { still() ? await placeAll(off) : true }
+                }
+            } else if left.isEmpty {
                 well = well ?? now
                 if now - well! > 0.25 { return }
             } else {

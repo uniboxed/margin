@@ -901,6 +901,39 @@ private func stageTests() {
         r.shows("a swipe that \(what): ...both there again", "TextEdit", "Notes")
         check("a swipe that \(what): ...the stage is the front one's, the other on every one, no pane filled", r.world.everywhere == [notes] && r.world.strip.isEmpty && r.margin.filled.isEmpty, "\(r.world.everywhere) \(r.world.strip) \(r.margin.filled)")
     }
+    // No room for the least each takes: the last one is cut at the page's end. Out of hiding macOS has it whole on the display,
+    // too far in: its pane is filled until it's in its place, and that's at once (0.4 s, 2026-12-24).
+    for givenUp in [false, true] {
+        let r = HostRig(stageManager: true), what = givenUp ? "given up" : "and back"
+        r.engine.hidesFromDock = { false }
+        r.world.minSize[r.bundle("Notes")] = CGSize(width: 1020, height: 600)
+        r.world.minSize[r.bundle("TextEdit")] = CGSize(width: 480, height: 600)
+        r.has(["Notes", "TextEdit"])
+        let page = r.placement.page
+        r.lays([("Notes", .main, CGRect(x: page.minX, y: page.minY, width: 1012, height: page.height)), ("TextEdit", .pane, CGRect(x: page.minX + 1020, y: page.minY, width: 472, height: page.height))])
+        r.later(2)
+        let n = r.window("TextEdit"), place = r.world.bounds(window: n) ?? .zero
+        check("a swipe \(what), one cut at the page's end: past the display's edge", place.maxX > FakeHostWorld.screen.maxX + 20, "\(place)")
+        r.margin.swipeBegins()
+        r.pass(0.1)
+        r.engine.swipeEnded(givenUp: givenUp)
+        if !givenUp {
+            r.pass(0.5)
+            r.world.personSwipes(to: FakeHostWorld.desktop)
+            r.pass(1)
+            r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        }
+        var bare = 0, there: Double?
+        for i in 0..<400 {
+            r.pass(0.005)
+            let right = r.world.inView(n) && r.engine.near(r.world.bounds(window: n), place), filled = r.margin.filled.contains(n)
+            if r.world.inView(n), !right, !filled { bare += 1 }
+            if right, !filled, there == nil { there = Double(i) * 0.005 }
+        }
+        check("a swipe \(what), one cut at the page's end: never seen out of its place", bare == 0, "\(bare) looks")
+        check("a swipe \(what), one cut at the page's end: ...there soon, and it stays", there.map { $0 < (givenUp ? 0.7 : 0.35) } == true && r.engine.near(r.world.bounds(window: n), place) && r.margin.filled.isEmpty,
+              "\(String(describing: there)) \(r.at("TextEdit")) \(r.margin.filled)")
+    }
     // One begun as the one before is given up, and one with a single app shown, which slides as any window does.
     do {
         let r = HostRig(stageManager: true)
