@@ -128,7 +128,7 @@ extension Shell {
         engine.readsButtons = { [weak windows] n in for c in windows?.controllers ?? [] { c.refreshWindowControls(anew: n) } }
         engine.buttonsRead = { [weak windows] n, pid, listed, size in for c in windows?.controllers ?? [] { c.knowButtons(n, pid: pid, listed, size: size) } }
         engine.hasWindow = { [weak desktop] in desktop?.stage.again($0) }
-        engine.ownDesktop = { [weak windows] in windows?.own?.id ?? 0 }
+        engine.ownDesktop = { [weak windows] in windows?.own.map { $0.id == 0 ? $0.heading : $0.id } ?? 0 }
         windows.own?.came = { [weak engine] in engine?.stayHere() }
         windows.own?.lost = { [weak engine] in engine?.letGoOfDesktop() }
         // (With what the last run left, whichever read it: this one's own recovery may be through with its record by now.)

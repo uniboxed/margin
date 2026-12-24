@@ -405,7 +405,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     }
 
     // On the screen: its app not hidden, its Space shown.
-    func inView(_ n: Int) -> Bool { wins[n].map { !$0.out && !$0.minimized && !hidden.contains($0.pid) && $0.spaces.contains { $0 == current || elsewhere.contains($0) } } ?? false }
+    func inView(_ n: Int) -> Bool { wins[n].map { !$0.out && !$0.minimized && !hidden.contains($0.pid) && !offStage.contains($0.pid) && $0.spaces.contains { $0 == current || elsewhere.contains($0) } } ?? false }
+    var offStage: Set<pid_t> = [] // on this Desktop, ordered in and on no stage of it, till it's hidden and shown (27.3, 2026-12-24)
     // (One in Stage Manager's strip: drawn small there, and listed so.)
     private func listed(_ at: Int, _ n: Int) -> ServerWindow {
         let w = wins[n]!, small = strip.contains(w.pid) && w.layer == 0
@@ -556,6 +557,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     func comesOut(_ pid: pid_t) {
         guard hidden.remove(pid) != nil else { return }
         startedHidden.remove(pid)
+        offStage.remove(pid)
         // (With Stage Manager on macOS has each whole on the display then, one that was past its edge: measured 2026-12-24.)
         if staged(pid) { for n in windows(of: pid) where wins[n]!.frame.width <= Self.screen.width { wins[n]!.frame.origin.x = min(wins[n]!.frame.minX, Self.screen.maxX - wins[n]!.frame.width) } }
         for n in windows(of: pid).reversed() { lift(n) }

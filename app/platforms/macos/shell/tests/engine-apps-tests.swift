@@ -952,6 +952,17 @@ private func foundHere() {
         r.open("Mail")
         r.shows("found: after a crash, one that won't quit, on another Desktop: here at its pick", "Mail")
     }
+    // Margin's Desktop made with its window open already: what it shows was on it by the window server's word, its app in front,
+    // and on no stage. Asked for the front five times and left so, the page empty.
+    do {
+        let r = HostRig("Notes", "Mail")
+        r.waits(30)
+        r.world.offStage = [r.pid("Mail")]
+        r.run { await r.engine.afterLoss() }
+        r.waits(1)
+        r.shows("found: what's shown is on no stage of Margin's Desktop: hidden and shown, it's there", "Mail")
+        check("found: ...and Margin isn't taken for hidden by it", !r.margin.hidden)
+    }
     // `bring` looked for its window among those on the screen, where it isn't once the person went to another Desktop: asked for
     // 1.5 s, given up, and what was shown before put in front (else Margin), the keys gone from the app they went to. The longer
     // an app takes to come in front, the easier it was met (one busy for 0.3 s here).

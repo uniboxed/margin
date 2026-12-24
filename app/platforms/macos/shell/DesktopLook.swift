@@ -248,7 +248,11 @@ final class DesktopLook {
         let from = ProcessInfo.processInfo.systemUptime
         asks(Calls(get: get, set: set)) { [weak self] _ in
             let now = ProcessInfo.processInfo.systemUptime
-            guard now - from > 0.5 else { if hung { then() }; return }
+            guard now - from > 0.5 else {
+                // (macOS's own way to another Space waited too, and goes first: the two at once left the person in the app they came from.)
+                if hung { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { then() } }
+                return
+            }
             if now - since < 60 { self?.afterHang(then, hung: true, since: since) }
         }
     }

@@ -13,5 +13,12 @@ its line and all came once it went on, and the last one left Mission Control ope
 - It gets its own Desktop as soon as the Dock answers again (`afterHang`, a minute at most) if the person is still in Margin, or as
   Margin's icon is clicked (`missed`).
 
+**Over an app's full screen** (a link opened from one, as that morning) Margin's windows are on that app's Space until then. Shown
+its new Desktop first, macOS went back there after them, or left the page's window on no stage, not to be seen. So:
+
+- what's open goes on the new Desktop before that is shown (`sends`, `heading`), a second after the Dock answers: macOS's own way
+  to another Space waited in its line too;
+- a window that's on Margin's Desktop and not on the screen after 0.7 s of asking is hidden and shown once (`offStage`).
+
 **Measured** with the Dock stopped for 8 s: Margin's window after 1.5 s (15 s before), its Desktop 0.3 s after the Dock went on, no
 Mission Control left open. Quitting still asks the Dock on the main thread: Margin mustn't be gone before the Dock is given back.

@@ -29,6 +29,8 @@ final class OwnDesktop {
     private var hung = false // ...or not that far, since the Dock hung
     private var refused = false // none, for want of the permission
     private(set) var missed = false // ...or it didn't come: again as Margin's icon is clicked
+    private var afterAll = false // Margin's window is open already as it's made
+    private(set) var heading: UInt64 = 0 // ...then the new one's, till it's shown
     private var entering = false
     private var next: [() -> Void] = [] // asked meanwhile, in that order
     private var quitting = false
@@ -59,7 +61,7 @@ final class OwnDesktop {
         if arriving { waiting.append(body) } else { body() }
     }
     private func arrived() {
-        (arriving, entering) = (false, false)
+        (arriving, entering, afterAll) = (false, false, false)
         let all = waiting
         waiting = []
         for f in all { f() }
@@ -68,8 +70,21 @@ final class OwnDesktop {
     // Margin's window opened without one, the permission not given yet, and it is by now. True: on its way.
     func entersAfterAll() -> Bool {
         guard id == 0, refused || missed, DesktopCalls.allowed, !isAtWork, !quitting else { return false }
+        afterAll = true
         enter()
         return true
+    }
+    // What's open already goes on the new Desktop before that's shown. (It was on an app's full screen, Margin opened over that
+    // while the Dock hung: shown first, macOS went back there after Margin's own windows, 2026-12-24.) Waited for a moment, on
+    // the queue that asks.
+    private nonisolated func sends(to space: UInt64) {
+        let sent = DispatchSemaphore(value: 0)
+        DispatchQueue.main.async { MainActor.assumeIsolated {
+            if !self.quitting { self.heading = space; self.came(); self.calls?.keep(on: space) }
+            sent.signal()
+        } }
+        _ = sent.wait(timeout: .now() + 0.3)
+        usleep(50_000)
     }
     // Under the cover, which stays (`uncover`). None to be had: the one shown.
     func enter() {
@@ -123,6 +138,8 @@ final class OwnDesktop {
         }, over: { [self] in
             if id == 0, again, !hung, !quitting, work == nil, DesktopCalls.now - t0 < Self.atMost - 1 { return arrive(goal, on: screen, since: t0, again: false) }
             missed = id == 0
+            if id == 0, heading != 0, !quitting { heading = 0; lost(); calls?.keep(on: 0) }
+            heading = 0
             if !quitting, asked { Self.tried(id != 0) }
             if id != 0, !quitting {
                 calls?.put(id, after: home, on: screen)
@@ -277,7 +294,7 @@ final class OwnDesktop {
     private func go(_ goal: DesktopCalls.Goal, on display: CGDirectDisplayID, within seconds: Double = atMost, wanted: @escaping () -> Bool = { true }, ready: @escaping () -> Bool = { true },
                     covered: @escaping () -> Void = {}, reached: @escaping (UInt64?) -> Void = { _ in }, over: @escaping () -> Void) {
         guard let calls else { covered(); return over() }
-        let its = DesktopCalls.Work(seconds), t0 = DesktopCalls.now, key = Self.key
+        let its = DesktopCalls.Work(seconds), t0 = DesktopCalls.now, key = Self.key, ahead = afterAll
         (work, holds) = (its, true)
         cover()
         var ended = false
@@ -305,7 +322,10 @@ final class OwnDesktop {
             }
             if !wanted() { its.callOff() }
             queue.async {
-                calls.ask(goal, on: display, its, made: { if !$0.isEmpty { UserDefaults.standard.set($0, forKey: key) } }) { got in
+                calls.ask(goal, on: display, its, made: { space in
+                    if !space.uuid.isEmpty { UserDefaults.standard.set(space.uuid, forKey: key) }
+                    if ahead { self.sends(to: space.id) }
+                }) { got in
                     DispatchQueue.main.async { MainActor.assumeIsolated { tells(got) } }
                 }
                 DispatchQueue.main.async { MainActor.assumeIsolated { finished() } }

@@ -226,9 +226,9 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     // `home`: where the display goes should the Desktop shown not be let go as it is.
     enum Goal { case make, show(UInt64), remove(UInt64, home: UInt64) }
 
-    // `made`: a new Desktop's lasting name, as soon as there is one. `reached`: as soon as it's so, the Space it's about (nil: it
+    // `made`: the new Desktop, as soon as there is one and before it's shown. `reached`: as soon as it's so, the Space it's about (nil: it
     // didn't come to that in time). Returns once Mission Control is gone again, and with it what was made for nothing.
-    func ask(_ goal: Goal, on id: CGDirectDisplayID, _ work: Work, made: (String) -> Void, reached: (UInt64?) -> Void) {
+    func ask(_ goal: Goal, on id: CGDirectDisplayID, _ work: Work, made: (Space) -> Void, reached: (UInt64?) -> Void) {
         // (The person's in it, or just leaving it.)
         guard Self.wait(1.5, work, until: { !Self.isOpen }) else { work.say("not asked"); return reached(nil) }
         // (The Dock hung, as a display went: each ask waited in its line, and all of them came once it went on, Mission Control
@@ -258,7 +258,7 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             if there { close(id, byItself: false, work) }
         }
     }
-    private func make(_ before: Display, on id: CGDirectDisplayID, _ work: Work, made: (String) -> Void, reached: (UInt64?) -> Void) {
+    private func make(_ before: Display, on id: CGDirectDisplayID, _ work: Work, made: (Space) -> Void, reached: (UInt64?) -> Void) {
         let all = displays(), one = all.count == 1, names = Set(all.map(\.name)), known = Set(all.flatMap(\.spaces).map(\.id))
         func new() -> [Space] { display(id)?.desktops.filter { !known.contains($0.id) } ?? [] }
         // (Both lists as long before anything's pressed: else the new one's button couldn't be told, to go there or to remove it.)
@@ -282,7 +282,7 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
         let its = Set(displays().map(\.name)) == names ? new().first : nil
         work.say("\(presses) pressed, \(its == nil ? "none" : "made")")
         guard let its else { reached(nil); return close(id, byItself: false, work) }
-        made(its.uuid)
+        made(its)
         let there = go(to: its.id, on: id, work), good = there && work.done()
         work.say(there ? "shown" : "not shown")
         reached(good ? its.id : nil)

@@ -881,7 +881,7 @@ final class HostEngine {
         // (A dialog of its own there: every window it has at once, or it stood without it for a frame or two.)
         let step = !h.isPage && h.over.contains { sys.orderedIn(window: $0) == true } && sys.allFront(pid: pid) || fronts(pid, window, ax)
         if !step { ask() }
-        var asked = step ? t0 - 0.34 : t0
+        var asked = step ? t0 - 0.34 : t0, anew = false
         while sys.now() - t0 < (within ?? options.frontWait), sys.processRuns(pid: pid) {
             if hidden { last.off = true; return true }
             // (The person went to another Desktop meanwhile, and none of Margin's is on the screen: nothing more is asked, or
@@ -891,11 +891,29 @@ final class HostEngine {
             if sys.now() - t0 > 0.4 { letGo() } // (the screen, a small app's switch, `present`: not held any longer for it)
             // (Another app's window that stays over it whatever is asked: not waited for long.)
             if order().first == window, sys.now() - t0 > 0.3 || !covered([window]) { last.off = true; return true }
-            if sys.now() - asked > 0.4 { asked = sys.now(); count("asked to the front again"); ask() }
+            if sys.now() - asked > 0.4 {
+                if !anew, sys.now() - t0 > 0.7 { anew = true; await offStage(h) }
+                asked = sys.now()
+                count("asked to the front again")
+                ask()
+            }
             await sys.sleep(0.004)
         }
         (last.off, last.over) = (true, true)
         return false
+    }
+
+    // On Margin's Desktop by the window server's word and still not on the screen, its app in front and not hidden: Stage Manager
+    // has it on no stage there, where Margin went from an app's full screen to a Desktop of its own with the window shown already
+    // (2026-12-24), and asking for the front changed nothing. Hidden and shown once, it's there.
+    private func offStage(_ h: Host) async {
+        guard let space = ownDesktop?(), space != 0, !desktopAway, !hidden, isFront(h.pid), !order().contains(h.window),
+              sys.spaces(window: h.window)?.contains(space) == true, sys.isHidden(pid: h.pid) == false else { return }
+        count("hidden and shown to be on the stage")
+        note("\(h.id): on this Desktop, not on the screen: hidden and shown")
+        hidAt = sys.now()
+        _ = await h.ax.setHidden(true, for: h.app)
+        _ = await h.ax.setHidden(false, for: h.app)
     }
 
     // A split's: the focused one's app in front, then the others' windows raised only: macOS puts those of an app that isn't
