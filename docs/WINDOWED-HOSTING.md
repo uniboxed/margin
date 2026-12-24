@@ -66,6 +66,8 @@ anything fails, Margin opens on the Desktop shown.
 - **Not made** (`whyNot`, said in the log): two displays that share their Desktops, 16 Desktops already, another person's
   screen, Mission Control not among the apps Margin may use (a per-app choice from macOS 27.3), or two starts in a row
   without one (not tried again for a day). While the screen is locked it waits.
+- **Later** (`missed`): with macOS's Dock hung as Margin opens, its window is on the Desktop shown first and goes to its own once the
+  Dock answers, or as Margin's icon is clicked (`decisions/2026-12-24-a-hung-dock-doesnt-hold-margin-up.md`).
 - **Kept to it:** Margin's own process and every app it holds are assigned to that Space (`keep(on:)`, `HostSystem.assign`).
   If a window of Margin's is found on another one, the assignment is lifted and set again, which brings all of them back.
 - **The Dock** hides as Margin's Desktop slides into view, and is back as another one is shown. It's made to forget a pointer that was in

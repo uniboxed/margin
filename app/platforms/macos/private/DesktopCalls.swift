@@ -137,6 +137,7 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
         private let lock = NSLock(), ends: Double
         private var state = State.waiting
         private(set) var said: [String] = [] // how it went, for the log (the queue's, read once it's over)
+        fileprivate(set) var hung = false // nothing asked, the Dock doesn't answer (as `said`)
         private let began = DesktopCalls.now
         init(_ seconds: Double) { ends = DesktopCalls.now + seconds }
         private var opened = false
@@ -167,6 +168,11 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             usleep(3000)
         }
         return true
+    }
+    private static var dockAnswers: Bool {
+        guard let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first else { return false }
+        var v: AnyObject?
+        return AXUIElementCopyAttributeValue(limited(AXUIElementCreateApplication(dock.processIdentifier)), kAXRoleAttribute as CFString, &v) != .cannotComplete
     }
     private func toggle() { _ = notify("com.apple.expose.awake" as CFString, 0) } // (opens it, and closes it when it's open)
 
@@ -224,7 +230,11 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
     // didn't come to that in time). Returns once Mission Control is gone again, and with it what was made for nothing.
     func ask(_ goal: Goal, on id: CGDirectDisplayID, _ work: Work, made: (String) -> Void, reached: (UInt64?) -> Void) {
         // (The person's in it, or just leaving it.)
-        guard Self.wait(1.5, work, until: { !Self.isOpen }), let before = display(id), work.starts() else { work.say("not asked"); return reached(nil) }
+        guard Self.wait(1.5, work, until: { !Self.isOpen }) else { work.say("not asked"); return reached(nil) }
+        // (The Dock hung, as a display went: each ask waited in its line, and all of them came once it went on, Mission Control
+        // left open by the last, 2026-12-24.)
+        guard Self.wait(0.8, work, until: { Self.dockAnswers }) else { work.say("the Dock hangs"); work.hung = true; return reached(nil) }
+        guard let before = display(id), work.starts() else { work.say("not asked"); return reached(nil) }
         guard open(id, work) else { close(id, byItself: false, work); return reached(nil) }
         switch goal {
         case .make: make(before, on: id, work, made: made, reached: reached)

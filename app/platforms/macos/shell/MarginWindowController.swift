@@ -4581,18 +4581,21 @@ final class MarginWindows {
         guard !quitting else { return }
         // (The person's own doing, whoever was in front before: `picked`.)
         (unlessOne, before) = (nil, nil)
-        // (Allowed since its window opened: a Desktop of its own after all.)
-        if let own, !controllers.isEmpty, !hidden, own.entersAfterAll() {
-            return own.whenThere { [weak self] in
-                guard let self, !hidden else { return own.uncover() }
-                NSApp.activate()
-                front?.show()
-                opensUnder(own)
-            }
-        }
+        // (Allowed since its window opened, or it didn't come then: a Desktop of its own after all.)
+        if entersAfterAll() { return }
         if let front, !front.closeHeld { return front.show() }
         if let other = controllers.last(where: { !$0.closeHeld }) { return other.show() }
         if !lastCloses({ $0.opens() }) { opens() }
+    }
+    private func entersAfterAll() -> Bool {
+        guard let own, !controllers.isEmpty, !hidden, own.entersAfterAll() else { return false }
+        own.whenThere { [weak self] in
+            guard let self, !hidden else { return own.uncover() }
+            NSApp.activate()
+            front?.show()
+            opensUnder(own)
+        }
+        return true
     }
     // Its last window on its way out: what's asked for comes once that's gone. (Shown again meanwhile it closed all the same, and
     // Margin was left without one.)
@@ -4614,6 +4617,13 @@ final class MarginWindows {
             guard let self else { return }
             if !hidden { NSApp.activate() } // (hidden meanwhile: not back by itself)
             if let own { opensUnder(own) }
+            // (macOS's Dock hung just then, as a display goes, 2026-12-24: its own Desktop once that's over, the person in Margin still.)
+            if own?.missed == true {
+                desktop?.afterHang { [weak self] in
+                    guard let self, !quitting, desktop?.away == false else { return }
+                    if entersAfterAll() { Diagnostics.note("own Desktop: the Dock answers again: made after all") }
+                }
+            }
         }
         return c
     }

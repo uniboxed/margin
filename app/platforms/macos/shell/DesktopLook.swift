@@ -234,16 +234,40 @@ final class DesktopLook {
     // there's no such note.
     private var asking = 0
     var beforeDock: () async -> Void = {} // what's still to be done on Margin's Desktop before the Dock is back (`HostEngine.madeMain`)
+    // The Dock is asked off the main thread: with macOS's Dock hung (a display just gone, 2026-12-24) each of its two calls takes
+    // 6 s to give up, and Margin's window waited for both as it opened. (Its public stand-ins need the main thread.)
+    private static let line = DispatchQueue(label: "margin.dock", qos: .userInteractive)
+    private struct Calls: @unchecked Sendable { let get: () -> DarwinBoolean, set: (DarwinBoolean) -> Void }
+    private func asks(_ calls: Calls, then: @escaping @MainActor (Bool) -> Void) {
+        if PublicOnly.on { return then(calls.get().boolValue) }
+        Self.line.async { let hidden = calls.get().boolValue; DispatchQueue.main.async { MainActor.assumeIsolated { then(hidden) } } }
+    }
+    // Once the Dock answers, if it hung until now (a minute at most).
+    func afterHang(_ then: @escaping @MainActor () -> Void, hung: Bool = false, since: Double = ProcessInfo.processInfo.systemUptime) {
+        guard let get, let set, !PublicOnly.on else { return }
+        let from = ProcessInfo.processInfo.systemUptime
+        asks(Calls(get: get, set: set)) { [weak self] _ in
+            let now = ProcessInfo.processInfo.systemUptime
+            guard now - from > 0.5 else { if hung { then() }; return }
+            if now - since < 60 { self?.afterHang(then, hung: true, since: since) }
+        }
+    }
     private func dock(tries: Int = 12) {
         guard let get, let set else { return }
         asking += 1
-        if tries == 12, on, !here, !coming, get().boolValue {
-            let mine = asking
-            Task { await beforeDock(); if asking == mine { dock(tries: 11) } }
-            return forgetsPointer(after: 0.1)
+        let mine = asking, calls = Calls(get: get, set: set)
+        asks(calls) { [weak self] hidden in if let self, asking == mine { dock(hidden, calls, tries: tries) } }
+    }
+    private func dock(_ hidden: Bool, _ calls: Calls, tries: Int) {
+        let mine = asking, wanted = on && (here || coming), held = UserDefaults.standard.bool(forKey: Self.held)
+        func set(_ hides: Bool) { if PublicOnly.on { calls.set(DarwinBoolean(hides)) } else { Self.line.async { calls.set(DarwinBoolean(hides)) } } }
+        if tries == 12 {
+            if wanted { looksForDock(calls) } else { forgetsPointer(after: 0.1) }
+            if on, !wanted, hidden {
+                Task { await beforeDock(); if asking == mine { dock(tries: 11) } }
+                return
+            }
         }
-        let mine = asking, wanted = on && (here || coming), held = UserDefaults.standard.bool(forKey: Self.held), hidden = get().boolValue
-        if wanted, tries == 12 { looksForDock() } else if tries == 12 { forgetsPointer(after: 0.1) }
         if wanted {
             guard !hidden || held else { return } // (the person's own)
             if !held { UserDefaults.standard.set(true, forKey: Self.held) }
@@ -275,9 +299,10 @@ final class DesktopLook {
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in if let self, !here { DockList.forgetsPointer(ifUp: false) } }
     }
     // Still up a while after it was to go, and nobody at it.
-    private func looksForDock() {
-        let mine = asking
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in if let self, on, here, asking >= mine, get?().boolValue == true { DockList.forgetsPointer(ifUp: true) } }
+    private func looksForDock(_ calls: Calls) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            if let self, on, here { asks(calls) { [weak self] hidden in if hidden, self?.here == true { DockList.forgetsPointer(ifUp: true) } } }
+        }
     }
     // Quitting: back before the app goes, however long the rest took.
     func giveBackNow() {

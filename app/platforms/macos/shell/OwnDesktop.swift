@@ -26,7 +26,9 @@ final class OwnDesktop {
 
     private var work: DesktopCalls.Work? // under way
     private var asked = false // the last one came as far as asking for Mission Control (else the person was in it)
+    private var hung = false // ...or not that far, since the Dock hung
     private var refused = false // none, for want of the permission
+    private(set) var missed = false // ...or it didn't come: again as Margin's icon is clicked
     private var entering = false
     private var next: [() -> Void] = [] // asked meanwhile, in that order
     private var quitting = false
@@ -65,7 +67,7 @@ final class OwnDesktop {
     }
     // Margin's window opened without one, the permission not given yet, and it is by now. True: on its way.
     func entersAfterAll() -> Bool {
-        guard id == 0, refused, DesktopCalls.allowed, !isAtWork, !quitting else { return false }
+        guard id == 0, refused || missed, DesktopCalls.allowed, !isAtWork, !quitting else { return false }
         enter()
         return true
     }
@@ -119,7 +121,8 @@ final class OwnDesktop {
             id = got ?? 0
             if id != 0, !quitting { near() }
         }, over: { [self] in
-            if id == 0, again, !quitting, work == nil, DesktopCalls.now - t0 < Self.atMost - 1 { return arrive(goal, on: screen, since: t0, again: false) }
+            if id == 0, again, !hung, !quitting, work == nil, DesktopCalls.now - t0 < Self.atMost - 1 { return arrive(goal, on: screen, since: t0, again: false) }
+            missed = id == 0
             if !quitting, asked { Self.tried(id != 0) }
             if id != 0, !quitting {
                 calls?.put(id, after: home, on: screen)
@@ -291,7 +294,7 @@ final class OwnDesktop {
             let took = DesktopCalls.now - t0
             if its.said.count > 1 || took > 1.5 { Diagnostics.note("own Desktop: \(its.said.joined(separator: ", ")), over \(Int(took * 1000)) ms") }
             if work === its { work = nil }
-            asked = its.wasAsked
+            (asked, hung) = (its.wasAsked, its.hung)
             ends()
             goesOn()
         }

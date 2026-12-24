@@ -1,0 +1,17 @@
+# A hung Dock doesn't hold Margin's window up (`feat/windowed-trial`, 2026-12-24)
+
+**Found** in Tirth's log of 07:25:54: Margin's window took 15 s to come. A display had just gone, and macOS's Dock hung as it
+went. Margin asked it two things as it opened (whether it hides, and to hide), and each call waited 6 s on the main thread before
+it gave up. Played again with the Dock stopped (`SIGSTOP`) for 8 s. The asks for Mission Control go to the Dock too: they waited in
+its line and all came once it went on, and the last one left Mission Control open.
+
+**Decided:**
+
+- The Dock's two calls are asked off the main thread (`DesktopLook.line`). Their public stand-ins need the main thread and stay there.
+- Mission Control isn't asked for while the Dock doesn't answer (`DesktopCalls.dockAnswers`, 0.8 s at most, by Accessibility).
+  Margin's window then opens on the Desktop shown, and no failed try is counted.
+- It gets its own Desktop as soon as the Dock answers again (`afterHang`, a minute at most) if the person is still in Margin, or as
+  Margin's icon is clicked (`missed`).
+
+**Measured** with the Dock stopped for 8 s: Margin's window after 1.5 s (15 s before), its Desktop 0.3 s after the Dock went on, no
+Mission Control left open. Quitting still asks the Dock on the main thread: Margin mustn't be gone before the Dock is given back.
