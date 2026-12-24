@@ -1686,8 +1686,8 @@ final class HostEngine {
     private var hiding: Set<pid_t> = []
     private var tidiedAt = -10.0
     // One of those was macOS's front app still, however the page shown had the keys: as it went, macOS made another app the front
-    // one, Finder with no window there, and the keys were gone from the page (once in some 150 switches, 2026-12-24). Not the
-    // person's doing: no click and no ⌘-Tab since.
+    // one, Finder with no window there, and the keys were gone from the page (at every such switch after a visit to the person's
+    // Desktop, 2026-12-24). Not the person's doing: no click and no ⌘-Tab since.
     private func byTidying(_ pid: pid_t) -> Bool {
         let since = sys.now() - tidiedAt
         return since < 0.3 && pid != own && !itsApps.contains(pid) && outsiders[pid] == nil && !desktopAway && sys.now() - (openedOutside[pid] ?? -10) > 2
