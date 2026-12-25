@@ -497,6 +497,10 @@ final class FakeHostWorld: HostSystem, HostObservation {
         if goesAlong, !inView(window), let its = wins[window]?.spaces.first { after(0.25) { [self] in if front == pid { current = its } } }
         return true
     }
+    private func along(_ pid: pid_t) {
+        guard goesAlong, let n = main[pid] ?? (pid == Self.own ? Self.marginWindow : nil), !inView(n), let its = wins[n]?.spaces.first else { return }
+        after(0.25) { [self] in if front == pid { current = its } }
+    }
     var goesAlong = false // macOS goes to the Desktop of a window whose app comes in front
     var goesToWindows: Bool { goesAlong }
     func allFront(pid: pid_t) -> Bool {
@@ -659,14 +663,14 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var fullScreenTakes = 0.5
     @discardableResult func applyFullScreen(pid: pid_t, window: Int, _ on: Bool, slides: Bool = true) -> Bool {
         guard let w = wins[window], w.pid == pid, w.canFullScreen || !on else { return false }
-        guard w.fullScreen != on else { return true }
+        guard w.fullScreen != on, on || questions[pid]?.over != window else { return true } // (a sheet on it: macOS says yes, and it stays)
         let was = w.spaces.first ?? Self.desktop, seen = slides && inView(window)
         wins[window]?.fullScreen = on
         if on {
             nextSpace += 1
             spaceTypes[nextSpace] = 4
             before[window] = (was, w.frame)
-            wins[window]?.spaces = [nextSpace]
+            for n in [window] + attachments.filter({ $0.value.to == window }).keys { wins[n]?.spaces = [nextSpace] }
             wins[window]?.frame = Self.screen
             if seen { current = nextSpace; front = pid }
         } else {
@@ -896,7 +900,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
             add { [self] in if allowed(), finds(pid, n) { _ = await answer(pid, takes: world.raiseTakes, fails: false) { $0.raises(n) } } }
         }
         func frontmost(_ pid: pid_t, _ allowed: @escaping () -> Bool) async -> Bool {
-            await queue { [self] in allowed() ? await answer(pid, takes: pid == FakeHostWorld.own ? 0.002 : 0.015, fails: false) { w in w.calls.append("frontmost \(pid)"); w.comesFront(pid); return w.processRuns(pid: pid) } : false }
+            await queue { [self] in allowed() ? await answer(pid, takes: pid == FakeHostWorld.own ? 0.002 : 0.015, fails: false) { w in w.calls.append("frontmost \(pid)"); w.comesFront(pid); w.along(pid); return w.processRuns(pid: pid) } : false }
         }
         // As HostAX has it (`FrameTarget`): its place, then its size and its place again; one that grows to the left sized
         // first, moved, and sized again. `placed`: as soon as its place is asked for.
@@ -963,6 +967,9 @@ final class FakeHostWorld: HostSystem, HostObservation {
         func asking(_ pid: pid_t, _ n: Int) async -> Bool? {
             await ask(pid, limit: 0.25, fails: nil) { w in w.apps[pid] == nil ? nil : w.questions[pid].map { $0.over == nil || n != 0 } ?? false }
         }
+        func questions(_ pid: pid_t) async -> [CGRect]? {
+            await ask(pid, limit: 0.25, fails: nil) { w in w.apps[pid] == nil ? nil : w.questions[pid].flatMap { w.wins[$0.window].map { [$0.frame] } } ?? [] }
+        }
         func titleButtons(_ pid: pid_t, _ n: Int) async -> [CGRect]? {
             await ask(pid, fails: nil) { [self] w in finds(pid, n) ? w.buttons[n] ?? [9, 32, 55].map { CGRect(x: $0, y: 9, width: 14, height: 14) } : nil }
         }
@@ -1027,6 +1034,7 @@ nonisolated final class FakeHostAX: HostAX, @unchecked Sendable {
     override func inPlace(_ now: [pid_t], front: pid_t, out: [pid_t]) async -> Bool { await line.inPlace(now, front, out) }
     override func close(pid: pid_t, window: Int) async -> AXError { await line.close(pid, window) }
     override func asking(pid: pid_t, window: Int) async -> Bool? { await line.asking(pid, window) }
+    override func questions(pid: pid_t) async -> [CGRect]? { await line.questions(pid) }
     override func restore(pid: pid_t, window: Int) async -> Bool { await line.restore(pid, window) }
 }
 

@@ -15,6 +15,9 @@ enum AttachedWindow: Equatable { case popover, sheet(CGRect?), other }
 // menu bar is.
 struct HostScreen: Equatable { let all: CGRect, free: CGRect, bar: CGFloat }
 
+// Margin's picture over the screen as an app leaves a full screen of its own (HostEngine `veil`), but for these places (top left).
+enum HostVeil: Equatable { case up(through: [CGRect]), down }
+
 protocol HostSystem: AnyObject {
     // ---- time ----
     func now() -> Double // seconds, monotonic
@@ -647,6 +650,42 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
                 }
                 // (One on another Desktop, or of an app that's hidden, isn't listed: as it's known here.)
                 c.resume(returning: window != 0 && self.elements.contains { $0.value.pid == pid && !listed.contains($0.key) && hasSheet($0.value.element) })
+            }
+        }
+    }
+
+    private func frame(of e: AXUIElement) -> CGRect? {
+        var size = CGSize.zero
+        guard let p = point(e, kAXPositionAttribute), let s = attr(e, kAXSizeAttribute), CFGetTypeID(s) == AXValueGetTypeID(), AXValueGetValue(s as! AXValue, .cgSize, &size) else { return nil }
+        return CGRect(origin: p, size: size)
+    }
+    // What its app asks, and where (top left): the sheets on its windows (one on another's too), and its modal windows. Nil:
+    // the app doesn't answer. (An AXSheet's frame is the sheet as drawn, its window's is larger.)
+    func questions(pid: pid_t) async -> [CGRect]? {
+        guard !refuses, AXIsProcessTrusted() else { return nil }
+        return await withCheckedContinuation { c in
+            queue.async {
+                let app = AXUIElementCreateApplication(pid)
+                AXUIElementSetMessagingTimeout(app, 0.25)
+                guard let list = self.attr(app, kAXWindowsAttribute) as? [AXUIElement] else { return c.resume(returning: nil) }
+                var all: [CGRect] = []
+                func sheets(on w: AXUIElement, _ depth: Int = 0) {
+                    AXUIElementSetMessagingTimeout(w, 0.25)
+                    for e in (self.attr(w, kAXChildrenAttribute) as? [AXUIElement]) ?? [] where (self.attr(e, kAXRoleAttribute) as? String) == kAXSheetRole {
+                        if let f = self.frame(of: e) { all.append(f) }
+                        if depth < 3 { sheets(on: e, depth + 1) }
+                    }
+                }
+                var listed = Set<Int>()
+                for w in list {
+                    var n: CGWindowID = 0
+                    if windowNumber(w, &n) == .success { listed.insert(Int(n)) }
+                    sheets(on: w)
+                    if (self.attr(w, "AXModal") as? Bool) == true, let f = self.frame(of: w) { all.append(f) }
+                }
+                // (One on another Desktop isn't listed: as it's known here.)
+                for (n, e) in self.elements where e.pid == pid && !listed.contains(n) { sheets(on: e.element) }
+                c.resume(returning: all)
             }
         }
     }

@@ -4875,6 +4875,35 @@ final class MarginWindows {
         if let own { own.quits(covered: { [weak self] in for c in self?.controllers ?? [] { c.vanish() } }, then: then) } else { then() }
     }
 
+    // Its picture for a veil, before one may be needed: taken as macOS slides already, it's cut at the slide's edge. (A few ms and
+    // the size of the screen, kept for as long as an app just started may go into its full screen: HostEngine `leavesFull`.)
+    private var veilPictures: [(image: CGImage, frame: CGRect)]?, veilTaken = 0
+    func veilNears() {
+        guard own != nil, !hidden, !quitting else { return }
+        veilPictures = pictures()
+        veilTaken += 1
+        let mine = veilTaken
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { [weak self] in if self?.veilTaken == mine { self?.veilPictures = nil } }
+    }
+    private func pictures() -> [(image: CGImage, frame: CGRect)] {
+        controllers.compactMap { c in ThemeCover.windowPicture(of: c.webView).map { ($0, c.panel.convertToScreen(c.webView.convert(c.webView.bounds, to: nil))) } }
+    }
+    // Margin's picture over the screen, or away again (HostEngine `veil`). A press on it goes to the window it's the picture
+    // of: a row picked there is picked.
+    func veil(_ v: HostVeil) {
+        guard let own else { return }
+        guard case .up(let through) = v else { return own.uncover() }
+        guard !hidden, !quitting else { return }
+        own.veil({ [self] in veilPictures ?? pictures() }, through: through) { [weak self] e in
+            let at = NSEvent.mouseLocation
+            guard let c = self?.controllers.first(where: { $0.panel.frame.contains(at) }) else { return }
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let press = NSEvent.mouseEvent(with: type, location: c.panel.convertPoint(fromScreen: at), modifierFlags: e.modifierFlags, timestamp: e.timestamp, windowNumber: c.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+                c.webView.window?.sendEvent(press)
+            }
+        }
+    }
+
     // The cover over its opening away once its page is drawn.
     private func opensUnder(_ own: OwnDesktop, since: Double = ProcessInfo.processInfo.systemUptime) {
         guard front?.isShownAndDrawn != true, ProcessInfo.processInfo.systemUptime - since < 2.5 else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { own.uncover() } }

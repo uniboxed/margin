@@ -391,8 +391,9 @@ final class OwnDesktop {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade) { then() }
         return true
     }
-    // `picture`: of Margin's own windows, on their display.
-    func cover(at once: Bool = false, _ picture: (CGImage, NSScreen)? = nil) {
+    // `pictures`: of Margin's own windows, each where it is (AppKit's coordinates).
+    func cover(at once: Bool = false, _ pictures: [(image: CGImage, frame: CGRect)] = []) {
+        saidAt = DesktopCalls.now
         guard covers.isEmpty else { return }
         whole = DesktopCalls.now + (once ? 0 : Self.fade)
         let c = (UserDefaults.standard.array(forKey: Self.ground) as? [Double]).flatMap { $0.count == 3 ? $0 : nil } ?? [0.12, 0.12, 0.13]
@@ -407,12 +408,15 @@ final class OwnDesktop {
             let view = ScreenCoverView(frame: NSRect(origin: .zero, size: s.frame.size)) // (takes the presses: none for Mission Control)
             view.wantsLayer = true
             view.layer?.backgroundColor = CGColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
-            if let picture, picture.1 == s { view.layer?.contents = picture.0; view.layer?.contentsGravity = .resize }
-            else { // (black over Margin's window, as there: DesktopLook `Band`)
-                let strip = CALayer(), top = DesktopLook.top(of: s)
-                strip.frame = CGRect(x: 0, y: s.frame.height - top, width: s.frame.width, height: top)
-                strip.backgroundColor = .black
-                view.layer?.addSublayer(strip)
+            // (Black over Margin's window, as there: DesktopLook `Band`.)
+            let strip = CALayer(), top = DesktopLook.top(of: s)
+            strip.frame = CGRect(x: 0, y: s.frame.height - top, width: s.frame.width, height: top)
+            strip.backgroundColor = .black
+            view.layer?.addSublayer(strip)
+            for p in pictures where p.frame.intersects(s.frame) {
+                let its = CALayer()
+                (its.frame, its.contents, its.contentsGravity) = (p.frame.offsetBy(dx: -s.frame.minX, dy: -s.frame.minY), p.image, .resize)
+                view.layer?.addSublayer(its)
             }
             p.contentView = view
             p.setFrame(s.frame, display: true)
@@ -421,13 +425,31 @@ final class OwnDesktop {
             covers.append(p)
         }
         CATransaction.flush()
-        // (Whatever becomes of it: nobody is left with it.)
-        let first = covers.first
-        DispatchQueue.main.asyncAfter(deadline: .now() + 10) { [weak self] in
-            guard let self, let first, covers.first === first else { return }
+        if let first = covers.first { endsUnsaid(first) }
+    }
+    // (Whatever becomes of it: nobody is left with it. 10 s after it was last asked for.)
+    private var saidAt = 0.0
+    private func endsUnsaid(_ first: NSPanel) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(0.1, saidAt + 10 - DesktopCalls.now)) { [weak self] in
+            guard let self, covers.first === first else { return }
+            guard DesktopCalls.now - saidAt >= 9.99 else { return endsUnsaid(first) }
             Diagnostics.warn("own Desktop: its cover still up after 10 s: away")
             holds = false
             uncover()
+        }
+    }
+    // Margin's picture over the screen, still while macOS slides under it (HostEngine `veil`), but for the places `through`
+    // (top left), where what's under it is seen and pressed. (Menus opened from there come over it: below them, and below the Dock,
+    // for as long.) `pressed`: a press on the picture.
+    func veil(_ pictures: () -> [(image: CGImage, frame: CGRect)], through: [CGRect], pressed: @escaping (NSEvent) -> Void) {
+        guard !quitting else { return }
+        cover(at: true, covers.isEmpty ? pictures() : [])
+        let level = through.isEmpty ? Self.level : NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
+        for p in covers {
+            guard let view = p.contentView as? ScreenCoverView else { continue }
+            view.pressed = through.isEmpty ? nil : pressed
+            view.cut(through.map { ScreenGeometry.appKitRect($0).offsetBy(dx: -p.frame.minX, dy: -p.frame.minY) })
+            if p.level != level { p.level = level }
         }
     }
     // (Not as the window's own alpha: at a quit AppKit runs its loop in a mode where no animation of its own ends.)

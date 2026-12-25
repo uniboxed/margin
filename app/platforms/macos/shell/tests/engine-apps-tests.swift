@@ -43,6 +43,7 @@ func engineAppsTests() {
     neverInFront()
     ownSizes()
     ownStates()
+    fullAtStart()
     windowsClosed()
     rowsClosed()
     ending()
@@ -246,6 +247,125 @@ private func ownSizes() {
     do {
         let r = HostRig("Mail", sets: { $0.minSize[mail] = size(1500, 600) })
         check("its own size: a smallest one is known to the page", r.engine.minimum(of: r.id("Mail"))?.width == 1492 && r.margin.minimums > 0, "\(String(describing: r.engine.minimum(of: r.id("Mail"))))")
+    }
+}
+
+// ---- into a full screen by itself as it starts (Apple TV, 2026-12-25) ----
+
+private func fullAtStart() {
+    // `asks`: with a sheet on it 0.3 s later.
+    func rig(asks: Bool, known: Bool = false, after wait: Double = 0) -> (HostRig, () -> [HostVeil]) {
+        let r = HostRig("Notes")
+        var veils: [HostVeil] = []
+        r.world.goesAlong = true
+        r.engine.goesFull = { _ in known }
+        r.engine.veilChanged = { if veils.last != $0 { veils.append($0) } }
+        r.world.onStartedWindow = { [weak r] n in
+            guard let w = r?.world, let pid = w.wins[n]?.pid, w.apps[pid]?.bundle == mail else { return }
+            func goes() { w.applyFullScreen(pid: pid, window: n, true) }
+            if wait == 0 { goes() } else { w.after(wait) { goes() } }
+            if asks { w.after(wait + 0.3) { w.asks(pid, over: n) } }
+        }
+        return (r, { veils })
+    }
+    func gone(_ r: HostRig, _ veils: [HostVeil]) -> Bool { veils.last == .down && !r.world.frozen && r.world.wins[r.window("Mail")]?.fullScreen == false && r.world.current == FakeHostWorld.marginSpace }
+    // (Its window there before it goes: found as an ordinary one, being put in place, or shown already.)
+    for wait in [0.05, 0.12, 0.3, 0.8, 1.5] { for asks in [false, true] {
+        let (r, veils) = rig(asks: asks, after: wait)
+        r.pick("Mail")
+        r.pass(5)
+        if asks { r.world.answers(r.pid("Mail")); r.pass(4) }
+        r.shows("full screen \(wait) s after its window\(asks ? ", a question on it" : ""): over the page, with the keys", "Mail")
+        check("full screen \(wait) s after its window\(asks ? ", a question on it" : ""): the veil gone", gone(r, veils()), "\(veils()) \(r.world.frozen)")
+    } }
+    do { // (Later than that it's the person's: a film's own button.)
+        let (r, veils) = rig(asks: false, after: 5)
+        r.open("Mail")
+        r.pass(8)
+        check("full screen long after its start: left in it", r.world.wins[r.window("Mail")]?.fullScreen == true && veils().isEmpty, "\(veils())")
+    }
+    for known in [false, true] {
+        let (r, veils) = rig(asks: false, known: known)
+        var told: [Bool] = [], loose = 0
+        r.engine.wentFull = { _, full in told.append(full) }
+        // (Out of it only with Margin's Desktop in view, or its way out is seen over everything.)
+        r.world.onClock = { [weak r] in
+            guard let w = r?.world, let n = w.main[r?.pid("Mail") ?? 0], w.wins[n]?.fullScreen == false, veils().last == .down, w.wins[n]?.frame == FakeHostWorld.defaultFrame, w.inView(n) else { return }
+            loose += 1
+        }
+        r.open("Mail")
+        r.world.onClock = nil
+        r.shows("full screen at its start\(known ? ", known to" : ""): it comes up over the page, with the keys", "Mail")
+        r.waits(1)
+        check("full screen at its start\(known ? ", known to" : ""): under Margin's veil, which is gone after, and told", gone(r, veils()) && veils().first == .up(through: []) && told == [true] && loose == 0, "\(veils()) \(told) \(loose)")
+    }
+    do { // known to, and it comes up as an ordinary window
+        let r = HostRig("Notes")
+        var told: [Bool] = [], veils: [HostVeil] = []
+        r.engine.goesFull = { _ in true }
+        r.engine.wentFull = { _, full in told.append(full) }
+        r.engine.veilChanged = { if veils.last != $0 { veils.append($0) } }
+        r.open("Mail")
+        r.shows("full screen at its start: no longer: over the page all the same", "Mail")
+        r.waits(1)
+        check("full screen at its start: no longer: told, the veil gone", told == [false] && veils.last == .down && !r.world.frozen, "\(told) \(veils)")
+    }
+    do { // it asks something: as long as the person takes, seen where it is
+        let (r, veils) = rig(asks: true)
+        let files = r.world.start("test.Files", in: FakeHostWorld.desktop)
+        let p = r.pick("Mail")
+        r.pass(12)
+        let pid = r.pid("Mail"), at = r.world.questions[pid].flatMap { r.world.wins[$0.window]?.frame }
+        check("a question in its full screen: waited for, seen through the veil, the keys its own", p.result == nil && at != nil && veils().last == .up(through: [at ?? .zero]) && r.world.front == pid && !r.world.frozen, "\(veils()) \(String(describing: p.result))")
+        r.world.answers(pid)
+        r.world.after(0.4) { [weak r] in r?.world.comesFront(files) } // (macOS puts another in front as its full screen goes)
+        r.pass(4)
+        r.shows("a question in its full screen: answered: over the page, with the keys", "Mail")
+        check("a question in its full screen: answered: the veil gone", gone(r, veils()), "\(veils())")
+    }
+    do { // another item picked meanwhile, then this one again
+        let (r, veils) = rig(asks: true)
+        r.pick("Mail")
+        r.pass(3)
+        r.pick("Notes")
+        r.pass(3)
+        r.shows("a question in its full screen: another item picked: that one", "Notes")
+        check("a question in its full screen: another item picked: Margin's Desktop, no veil", veils().last == .down && r.world.current == FakeHostWorld.marginSpace && !r.world.frozen, "\(veils())")
+        r.pick("Mail")
+        r.pass(3)
+        check("a question in its full screen: picked again: the question again", veils().last.map { if case .up(let t) = $0 { !t.isEmpty } else { false } } == true && r.world.front == r.pid("Mail"), "\(veils())")
+        r.world.answers(r.pid("Mail"))
+        r.pass(4)
+        r.shows("a question in its full screen: picked again and answered: over the page", "Mail")
+        check("a question in its full screen: ...the veil gone", gone(r, veils()), "\(veils())")
+    }
+    do { // the person goes to another app meanwhile, and comes back
+        let (r, veils) = rig(asks: true)
+        let files = r.world.start("test.Files", in: FakeHostWorld.desktop)
+        r.pick("Mail")
+        r.pass(3)
+        r.world.personTabs(to: files)
+        r.world.current = FakeHostWorld.desktop
+        r.pass(0.3)
+        check("a question in its full screen: another app picked: the veil gone at once, that app left in front", veils().last == .down && r.world.front == files && !r.world.frozen, "\(veils())")
+        r.pass(3)
+        check("a question in its full screen: ...and it stays so", veils().last == .down && r.world.front == files && r.world.current == FakeHostWorld.desktop, "\(veils())")
+        r.world.current = FakeHostWorld.marginSpace
+        r.world.comesFront(FakeHostWorld.own)
+        r.pass(3)
+        check("a question in its full screen: ...back in Margin: the question again", veils().last.map { if case .up(let t) = $0 { !t.isEmpty } else { false } } == true && r.world.front == r.pid("Mail"), "\(veils())")
+        r.world.answers(r.pid("Mail"))
+        r.pass(4)
+        r.shows("a question in its full screen: ...answered: over the page", "Mail")
+        check("a question in its full screen: ...no veil left", gone(r, veils()), "\(veils())")
+    }
+    do { // it quits while it asks
+        let (r, veils) = rig(asks: true)
+        r.pick("Mail")
+        r.pass(3)
+        r.world.answers(r.pid("Mail"), quits: true)
+        r.pass(4)
+        check("a question in its full screen: it quits: the veil gone, Margin's Desktop", veils().last == .down && !r.world.frozen && r.world.current == FakeHostWorld.marginSpace, "\(veils())")
     }
 }
 

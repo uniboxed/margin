@@ -99,7 +99,14 @@ Desktop stays until then.
 ## Opening an app
 
 1. The app is started with no Dock icon ("Hide apps from the Dock" off: with one), or taken from the person's Desktop if they
-   said so ("Open in Margin"). One that comes up in a full screen of its own is taken out of it.
+   said so ("Open in Margin"). One that goes into a full screen of its own by itself as it starts (Apple TV) is taken out of
+   it (`outOfFullScreen`). macOS draws the way in and out of a full screen, and the slide to it, over every window, so none of it
+   can be covered: the screen is held still for the slides (`keepsStill`), Margin's own picture lies over the rest (`veil`), and the
+   window leaves only once Margin's Desktop is in view again, which macOS does at once and draws nothing for. With a sheet up a
+   window can't leave at all: the sheet is seen and answered through the picture, and a press beside it goes to Margin's window, so
+   another row can be picked meanwhile. Which apps do so is remembered (`MarginFullScreenAtStart`, Apple TV from the start): their
+   way in is held too. One that does it for the first time is seen going in, once. More than 2 s after its start it's the person's
+   doing, and stays.
 2. It's told to keep to Margin's Desktop, several times over its first seconds, since an app that has just started doesn't
    always hear it.
 3. Its window is found through Accessibility and placed. An app that can't be resized to the page stays its own size in the

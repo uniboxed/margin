@@ -58,6 +58,7 @@ final class HostEngine {
         let byMargin: Bool // started by this Margin (quit with it); else the person's own, given back as it was
         let ax: HostAX
         var window: Int
+        var leaves: Task<Void, Never>? // watched for a full screen of its own, just started, and taken out of it (`leavesFull`)
         var resizable: Bool
         var phase: Phase = .parked
         var rect: CGRect? // its pane (nil: the page area)
@@ -296,6 +297,7 @@ final class HostEngine {
             }
             opening[id] = nil
             o.outcome = outcome
+            if o.picks == 0 { unveil() } // (else once it's in, `open`)
             // (Its row closed as it started: nothing had closed the app, and it ran on with no row and no Dock icon.)
             if o.closes, o.picks == 0 { return await closeLate(target, outcome) }
             guard o.picks == 0, !o.ahead, case .ready(let h) = outcome else { return }
@@ -442,10 +444,11 @@ final class HostEngine {
         defer { starting[pid] = nil }
         hearsOpens(pid)
         ax.launching(pid: pid, for: options.windowWait)
-        let found = await findWindow(pid, ax: ax, byMargin: byMargin, for: byMargin ? options.windowWait : options.personWindowWait + 3, reopenAfter: ran ? 0.1 : nil) { [self] in
+        let found = await findWindow(pid, ax: ax, opens: id, starts: !ran && !desktopAway, goes: !ran && !desktopAway && goesFull?(bundle) == true, byMargin: byMargin, for: byMargin ? options.windowWait : options.personWindowWait + 3, reopenAfter: ran ? 0.1 : nil) { [self] in
             !hidden && (opening[id]?.picks ?? 0) > 0 && !left(since: was)
         }
         ax.launching(pid: pid, for: 0)
+        moves()
         guard let found else {
             let marked = beside.remove(pid) != nil
             if marked { stays?() }
@@ -481,6 +484,7 @@ final class HostEngine {
         await readButtons(h)
         await offStages(pid)
         guard hosts[id] === h else { return .failed(.launch, "quit while it was starting") }
+        if !ran { leavesFull(h, within: 2) }
         count("opened")
         emit(.opened(id, ms: ms(t0)))
         note("\(id): open: process \(launchedIn) ms, window \(found.number) \(foundIn) ms, in place \(ms(t0)) ms (\(r(sys.bounds(window: h.window)))\(placed ? "" : ", its own size"))\(byMargin ? "" : ", the person's own"), type \(sys.policy(pid: pid).map { "\($0)" } ?? "?")")
@@ -490,15 +494,17 @@ final class HostEngine {
     // The window an app is used through: Accessibility's main one, else what the hosting core's rules choose.
     // `front`: whether it may be made the front app for it (never over what the person went on to). `reopenAfter`: how long
     // one with no window is waited for before that's asked of it (one that ran already has none on its way).
-    private func findWindow(_ pid: pid_t, ax: HostAX, byMargin: Bool, except gone: Set<Int> = [], for seconds: Double, reopens: Bool = true, reopenAfter: Double? = nil, front: () -> Bool) async -> HostWindow? {
+    private func findWindow(_ pid: pid_t, ax: HostAX, opens id: HostID? = nil, starts: Bool = false, goes: Bool = false, byMargin: Bool, except gone: Set<Int> = [], for seconds: Double, reopens: Bool = true, reopenAfter: Double? = nil, front: () -> Bool) async -> HostWindow? {
         let t0 = sys.now()
         let except = gone.union(hosts.values.filter { $0.pid == pid }.map(\.window))
-        var reopened = -10.0, fronted = false
+        var reopened = -10.0, fronted = false, near = false
         while sys.now() - t0 < seconds, sys.processRuns(pid: pid), !quitting {
             let been = sys.now() - t0
             let list = HostWindowChoice.candidates(sys.serverWindows(pid: pid) ?? [], pid: pid, excluded: { except.contains($0) || quickWindows.contains($0) },
                                                    orderedIn: { sys.orderedIn(window: $0) }, inSpace: { !(sys.spaces(window: $0) ?? []).isEmpty }, hidden: sys.isHidden(pid: pid))
             var none = list.isEmpty
+            if !none, starts, !near { near = true; veilNears?() }
+            if goes, !none, veiled == nil { keepsStill(); veil(pid) }
             if !none {
                 let listed = await ax.windows(pid: pid) ?? []
                 var main = await ax.mainWindow(pid: pid)
@@ -507,7 +513,13 @@ final class HostEngine {
                 if let c = HostWindowChoice.choose(candidates: list, inSpace: { !(sys.spaces(window: $0) ?? []).isEmpty }, main: main, focused: nil, standard: standard, serverAllowed: been > options.serverAfter) {
                     var w = listed.first { $0.number == c.number }
                     if w == nil { w = await ax.window(pid: pid, number: c.number) }
-                    if let w { return await outOfFullScreen(pid, w.number, ax) ? await ax.window(pid: pid, number: w.number) ?? w : w }
+                    if let w {
+                        let from = sys.now()
+                        while goes, sys.now() - from < 0.8, sys.processRuns(pid: pid), await ax.isFullScreen(pid: pid, window: w.number) != true { await sys.sleep(options.every) }
+                        let full = await outOfFullScreen(pid, w.number, ax, asked: waited(id))
+                        if full || goes, let bundle = id.flatMap({ $0.raw.hasPrefix("app:") ? String($0.raw.dropFirst(4)) : nil }) { wentFull?(bundle, full) }
+                        return full ? await ax.window(pid: pid, number: w.number) ?? w : w
+                    }
                 }
                 // (On screen before Accessibility lists it, up to ~2 s: asked again. All of them off it, and none listed: none
                 // yet, an app that put its window away and keeps one it never showed, HostsMachine 2026-12-24.)
@@ -527,27 +539,163 @@ final class HostEngine {
         return nil
     }
 
-    // Restored in a full screen of its own (how a Margin of before left it, or its own button's): out of it, and on the
-    // Desktop again. Says whether it was in it.
-    private func outOfFullScreen(_ pid: pid_t, _ window: Int, _ ax: HostAX) async -> Bool {
-        guard await ax.isFullScreen(pid: pid, window: window) == true else { return false }
+    // In a full screen of its own (Apple TV goes into one by itself as it starts; how a Margin of before left it; its own
+    // button's): out of it, and on the Desktop again. Says whether it was in it.
+    // macOS draws the way in and out of one, and the slide to it, over everything, whatever lies in front (27.3, 2026-12-25). But
+    // one out of view leaves at once, behind what's shown: so Margin's Desktop is shown first, the slide there behind a held
+    // screen, and the window leaves behind Margin's veil.
+    // It can't leave while it asks something with a sheet: macOS says yes and nothing comes of it. `asked`: whether
+    // what it's opened for is still waited for (nil: over with, its row closed): that question is then the person's to answer,
+    // seen through the veil, for as long as they take.
+    private func outOfFullScreen(_ pid: pid_t, _ window: Int, _ ax: HostAX, asked wants: (() -> Bool?)? = nil) async -> Bool {
+        // (One at a time: the other one waits for the person's answer, say.)
+        guard !goesOut.contains(pid), await ax.isFullScreen(pid: pid, window: window) == true, goesOut.insert(pid).inserted else { return false }
         let t0 = sys.now()
         count("taken out of full screen")
-        var asked = -10.0
-        while sys.now() - t0 < 6, sys.processRuns(pid: pid) {
+        defer { goesOut.remove(pid) }
+        func shows() -> Bool { sys.serverWindows(pid: pid)?.first { $0.number == window }?.onScreen == true }
+        if shows() || !desktopAway { veil(pid) }
+        var tried = 0.0, last = t0, asked = -10.0, home: Double?
+        var question: (rects: [CGRect], since: Double)?, seen: Double?, unseen: Double?, unpicked: Double?, back: Double?, fronted = false, keyed = false
+        while tried < 6, sys.processRuns(pid: pid), !quitting, wants.map({ $0() != nil }) != false {
             if await ax.isFullScreen(pid: pid, window: window) != true { break }
-            if sys.now() - asked > 1.5 { asked = sys.now(); _ = await ax.setFullScreen(pid: pid, window: window, false) }
-            await sys.sleep(0.05)
+            let its = wants == nil ? [] : await ax.questions(pid: pid) ?? [], now = sys.now(), there = shows()
+            if there { (seen, unseen) = (seen ?? now, nil) } else { (seen, unseen) = (nil, unseen ?? now) }
+            if its.isEmpty {
+                question = nil
+                tried += now - last
+                if veiled == pid || there { veil(pid) }
+                // (Its way in over before Margin's Desktop is asked for: 0.65 s. One that doesn't come leaves in view.)
+                if let since = seen, now - (home ?? now) < 1.2 {
+                    if home == nil, now - since > 0.65 {
+                        if veiled == pid, still == nil { CATransaction.flush(); await sys.sleep(0.035); keepsStill() }
+                        home = sys.now()
+                        await keysHome()
+                    }
+                } else if now - asked > 0.3 { asked = now; _ = await ax.setFullScreen(pid: pid, window: window, false) }
+            } else {
+                if question == nil { count("asked something in its full screen"); note("window \(window) of pid \(pid): asks something in its full screen: the person's to answer") }
+                if question?.rects != its { question = (its, now) }
+                home = nil
+                unpicked = wants?() == true ? nil : unpicked ?? now
+                if let since = unpicked {
+                    // (Another item picked meanwhile, not this one once more: Margin's Desktop for that one, the question there
+                    // whenever this one is picked again.)
+                    if now - since > 0.15, veiled == pid || fronted {
+                        fronted = false
+                        if veiled == pid { veil(pid); if desktopAway { await keysHome() }; unveil(anyway: true) }
+                    }
+                } else if !fronted {
+                    if there || now - (unseen ?? now) > 0.2 {
+                        (fronted, keyed) = (true, false)
+                        keepsStill()
+                        veil(pid)
+                        if !there || !isFront(pid) { _ = await ax.frontmost(pid: pid) { true } }
+                    }
+                } else if let seen {
+                    // (Where it stays, and once the slide there is over.)
+                    let rests = now - seen > 0.6 && now - (question?.since ?? now) > 0.15
+                    veil(pid, rests ? its : [])
+                    // (Margin made itself the front app as it opened: Return is the question's.)
+                    if rests, !keyed { keyed = true; if isFront(own) { _ = await ax.frontmost(pid: pid) { true } } }
+                    if rests, still != nil { CATransaction.flush(); await sys.sleep(0.035); moves() }
+                } else if veiled == pid {
+                    // (The person went to another app, or another Desktop: at once.)
+                    if inFront.map({ $0 != pid && $0 != own }) == true || now - (unseen ?? now) > 0.8 { (veiled, back) = (nil, nil); moves(); veilChanged?(.down) }
+                } else if !desktopAway, isFront(own) {
+                    // (Back in Margin, where this item is still the one picked: its question again.)
+                    back = back ?? now
+                    if let since = back, now - since > 0.3 { fronted = false }
+                } else { back = nil }
+            }
+            last = now
+            await sys.sleep(its.isEmpty ? 0.03 : 0.1)
         }
         // (Its attribute says so before its slide back is over: until its window keeps still on the Space shown.)
-        var last = sys.bounds(window: window), still = sys.now()
-        while sys.now() - t0 < 6, sys.now() - still < 0.25 || sys.orderedIn(window: window) != true {
+        let from = sys.now()
+        var bounds = sys.bounds(window: window), rests = sys.now()
+        while sys.now() - from < 3, sys.now() - rests < 0.25 || sys.orderedIn(window: window) != true {
             await sys.sleep(0.03)
             let b = sys.bounds(window: window)
-            if b != last { last = b; still = sys.now() }
+            if b != bounds { bounds = b; rests = sys.now() }
+            if home.map({ sys.now() - $0 > 0.6 }) != false, !desktopAway { moves() } // (the slide home over)
         }
+        moves()
         note("window \(window) of pid \(pid): was in a full screen of its own: out of it in \(ms(t0)) ms")
         return true
+    }
+    private func waited(_ id: HostID?) -> (() -> Bool?)? {
+        guard let id, let o = opening[id] else { return nil }
+        return { o.closes ? nil : o.picks > 0 }
+    }
+    // One just started that goes into a full screen a moment after its window was found (later than that it's the person's
+    // doing, a film's own button: left alone).
+    private func leavesFull(_ h: Host, within seconds: Double? = nil) {
+        guard h.leaves == nil else { return }
+        h.leaves = Task {
+            defer { h.leaves = nil }
+            let t0 = sys.now()
+            while let seconds, sys.spaces(window: h.window)?.first.flatMap({ sys.spaceType($0) }) != ManagedSpace.fullScreenType {
+                guard sys.now() - t0 < seconds, hosts[h.id] === h, !quitting else { return }
+                await sys.sleep(0.05)
+            }
+            guard hosts[h.id] === h, await outOfFullScreen(h.pid, h.window, h.ax, asked: { [self] in
+                guard hosts[h.id] === h else { return nil }
+                return visible[h.id] != nil || held || (opening[h.id]?.picks ?? 0) > 0
+            }) else { return unveil() }
+            if seconds != nil, case .app(let bundle) = h.target { wentFull?(bundle, true) }
+            await serial {
+                guard hosts[h.id] === h else { return }
+                comesHere(h)
+                await place(h)
+                guard visible[h.id] != nil else { return }
+                h.buttonsKnown = false // (its title bar is another one by now)
+                await readButtons(h)
+                expects?(visible.keys.compactMap { hosts[$0]?.window })
+                if shown == h.id, !left(since: h.pid) { _ = await bring(h) }
+                say(several: visible.count > 1)
+                hostedWindow?(shownWindow)
+            }
+            unveil()
+        }
+    }
+    // The screen held still while macOS slides (1.7 s at most, its freezer's own limit), whatever else lets go of its hold.
+    private var still: Int?
+    private func keepsStill() { if still == nil { still = hold() } }
+    private func moves() { if let its = still { still = nil; letGo(its) } }
+    // The apps that go into a full screen by themselves as they start (`wentFull` tells of each, and of one that no longer
+    // does): the screen is held from their window on, and nothing of their way in is seen.
+    var goesFull: ((String) -> Bool)?
+    var wentFull: ((String, Bool) -> Void)?
+    // Margin's own picture over the screen while an app leaves its full screen (OwnDesktop `veil`): macOS slides there and
+    // back, and the app's window comes back loose over Margin, all of which the person saw. `through`: what they see and press
+    // of the app meanwhile. Away once what was asked for is there (`unveil`).
+    var veilChanged: ((HostVeil) -> Void)?
+    var veilNears: (() -> Void)? // an app just started has its first window: it may go into a full screen now
+    private var veiled: pid_t?, veiledAt = 0.0, goesOut: Set<pid_t> = []
+    private func veil(_ pid: pid_t, _ through: [CGRect] = []) {
+        if veiled == nil { veiledAt = sys.now(); count("veiled") }
+        veiled = pid
+        veilChanged?(.up(through: through))
+    }
+    // (Not while an app is on its way out of it still, nor before the item waited for is in.)
+    private func unveil(anyway: Bool = false) {
+        guard veiled != nil, anyway || goesOut.isEmpty && !switching else { return }
+        veiled = nil
+        Task {
+            let t0 = sys.now()
+            while desktopAway, veiled == nil, sys.now() - t0 < 1.5 { await sys.sleep(0.02) }
+            if sys.now() - t0 > 0.01 { await sys.sleep(0.15) }
+            if veiled == nil { moves(); veilChanged?(.down) }
+        }
+    }
+    // Another item picked while an app asks something in its full screen: the slide back to Margin's Desktop is behind it all.
+    private func closesVeil(besides ids: [HostID]) async {
+        guard let pid = veiled, !goesOut.isEmpty, still == nil, let id = starting[pid], !ids.contains(id) else { return }
+        veil(pid)
+        CATransaction.flush()
+        await sys.sleep(0.035)
+        keepsStill()
     }
 
     // ---- where a window goes ----
@@ -653,7 +801,12 @@ final class HostEngine {
             // (Its app doesn't answer: one wait is enough to know, not a second one for its frame.)
             let first = sys.now(), full = await h.ax.isFullScreen(pid: h.pid, window: h.window)
             if full == nil, sys.now() - first > 0.8 * Double(HostAX.answers) { deaf[h.window] = sys.now(); return false }
-            if full == true, await outOfFullScreen(h.pid, h.window, h.ax) { h.asked = want }
+            if full == true {
+                // (One that's shown, or was just started: by itself, however long its question takes, not with all else waiting for it.)
+                if h.leaves != nil || visible[h.id] != nil { leavesFull(h); return false }
+                if await outOfFullScreen(h.pid, h.window, h.ax, asked: starting[h.pid] == h.id ? waited(h.id) : nil) { h.asked = want; comesHere(h) }
+            }
+            defer { if full == true { unveil() } }
             // (Known to go no smaller: there with that size, asked for less all the same: it may by now.)
             var took = false
             let its = size(h, want), goal = goal(h, want), cut = CGRect(origin: goal.origin, size: its)
@@ -1286,8 +1439,8 @@ final class HostEngine {
     }
     // (All of them: something's to be seen now.)
     private func letGo() {
-        holds = []
-        if sys.freezeLive { sys.reveal() }
+        holds = still.map { [$0] } ?? []
+        if holds.isEmpty, sys.freezeLive { sys.reveal() }
     }
     private func letGo(_ token: Int) { if holds.remove(token) != nil, holds.isEmpty { letGo() } }
     // Margin's own last changes in, and a frame for all of it to be drawn behind the hold. (Let go in the same moment, a split
@@ -1913,7 +2066,9 @@ final class HostEngine {
     func open(app target: HostTarget, in p: HostPlacement, marginWindow w: Int, marginSpace: UInt64, asksFirst: Bool = false, takeOutside: Bool = false,
               wanted: (@MainActor () -> Bool)? = nil) async -> HostResult {
         let id = target.id, t0 = sys.now(), from = inFront, held = holds
+        defer { unveil() }
         guard !quitting else { return .failed(.superseded, "Margin is quitting") }
+        await closesVeil(besides: [target.id])
         (placement, marginWindow) = (p, w)
         // (A web page's window still with Safari's toolbar is made ready as one that's not there yet.)
         let first = live(id)?.bare != true
@@ -1935,7 +2090,12 @@ final class HostEngine {
             return step == .superseded ? .failed(step, why) : fail(id, step, why)
         case .ready(let h):
             if first { await makeBare([h]) }
-            if let bad = await shownInTurn([Item(host: h, rect: nil, role: .main, z: 0)], focused: id, covered: first, from: from, wanted: wanted) {
+            var bad = await shownInTurn([Item(host: h, rect: nil, role: .main, z: 0)], focused: id, covered: first, from: from, wanted: wanted)
+            if bad?.step == .place, goesOut.contains(h.pid), let leaves = h.leaves {
+                await leaves.value
+                bad = await shownInTurn([Item(host: h, rect: nil, role: .main, z: 0)], focused: id, covered: first, from: from, wanted: wanted)
+            }
+            if let bad {
                 if bad.step != .superseded { await keysSeen() }
                 return bad.step == .superseded ? .failed(bad.step, bad.why) : fail(id, bad.step, bad.why)
             }
@@ -1952,11 +2112,13 @@ final class HostEngine {
                    wanted: (@MainActor () -> Bool)? = nil) async -> [HostID: HostResult] {
         let t0 = sys.now(), from = inFront, held = holds
         let asked = [(main, mainRect, HostRole.main)] + extras.map { ($0.target, Optional($0.rect), $0.role) }
+        defer { unveil() }
         // (An arrow's press in a pane without the keys: laid out with those, its order and all, behind the same hold. Let go as
         // that began, each app was seen on its way to its place, 0.2 s, 2026-12-24. One to be opened has its loader seen.)
         let moved = relaying ?? (asked.allSatisfy { visible[$0.0.id] != nil } ? joinHold() : nil)
         relaying = nil
         defer { if let moved { Task { await releasePick(moved) } } }
+        await closesVeil(besides: asked.map(\.0.id))
         guard !quitting else { return Dictionary(asked.map { ($0.0.id, HostResult.failed(.superseded, "Margin is quitting")) }, uniquingKeysWith: { a, _ in a }) }
         (placement, marginWindow) = (p, w)
         let missing = asked.filter { live($0.0.id)?.bare != true }.map(\.0), first = missing.first?.id
@@ -2056,7 +2218,11 @@ final class HostEngine {
     private func wakeSleepers() { let all = sleepers; sleepers = []; for s in all { s.resume() } }
     private var inFront: pid_t? { sys.frontProcess() ?? sys.frontApp() }
     // The person went to another app since a pick (`from`: the front one then): neither Margin's nor one it holds.
-    private func left(since from: pid_t?) -> Bool { inFront.map { $0 != from && $0 != own && !pids.contains($0) } ?? false }
+    // (Under the veil it's macOS that puts another in front, as a full screen goes; the person's own ⌘-Tab apart.)
+    private func left(since from: pid_t?) -> Bool {
+        if veiled != nil, !sys.commandKey(within: sys.now() - veiledAt) { return false }
+        return inFront.map { $0 != from && $0 != own && !pids.contains($0) } ?? false
+    }
     // Nothing came of an open: the keys never with an app that's out of sight by now.
     private func keysSeen() async { if shown == nil, !hidden, !quitting, let f = inFront, pids.contains(f) { await keysHome() } }
     // A split opening beside what's seen: that one goes to its own part at once and stays, the others' loaders beside it
