@@ -95,6 +95,7 @@ func windowedTests() {
     check("own Desktop: no name, a button not drawn yet or outside the row: none", DesktopCalls.Plate(name: "", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 44, width: 166, height: 127)) == nil
           && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 900, y: 70, width: 10, height: 10)) == nil
           && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 34, width: 1710, height: 73.5), button: CGRect(x: 2400, y: 40, width: 120, height: 60)) == nil)
+    check("own Desktop: an opened row's place isn't kept", corner?.kept == nil && closed?.kept != nil)
     if let closed {
         let c = closed.cover(40, number: 58)
         check("own Desktop: the name covers the number, never more than the button", c.width == 64 && abs(c.midX - 900) <= 0.5 && c.minY < closed.baseline - 11 && c.maxY > closed.baseline + 4 && c.maxY < 108 && closed.cover(400, number: 58).width == 166, "\(c)")
@@ -109,6 +110,15 @@ func windowedTests() {
           && DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 0, width: 1710, height: 165.5), button: CGRect(x: 279, y: 97, width: 169, height: 129), ends: (CGRect(x: 108, y: 97, width: 169, height: 129), CGRect(x: 1521, y: 97, width: 169, height: 129)))?.aside == 0
           && closed?.aside == 0, "\(String(describing: open))")
     if let lit = DesktopCalls.Plate(name: "Desktop 2", row: CGRect(x: 0, y: 0, width: 1710, height: 73.5), button: CGRect(x: 803, y: 9, width: 87, height: 127), lit: true) {
+        // Kept for the next opening, whichever Desktop is shown by then.
+        let kept = lit.kept, again = kept.flatMap { DesktopCalls.Plate(kept: $0, lit: true) }, other = kept.flatMap { DesktopCalls.Plate(kept: $0, lit: false) }
+        check("own Desktop's name: a closed row's place kept and read again", again == lit && other?.lit == false && other?.middle == lit.middle && other?.room == lit.room, "\(String(describing: again))")
+        check("own Desktop's name: what's kept but not as it should be is none", DesktopCalls.Plate(kept: [:], lit: true) == nil && DesktopCalls.Plate(kept: ["name": "Desktop 2", "at": [1.0, 2.0]], lit: true) == nil
+              && DesktopCalls.Plate(kept: ["name": "", "at": [803.0, 53.0, 169.0, 0.0, 73.5]], lit: true) == nil && DesktopCalls.Plate(kept: ["name": "Desktop 2", "at": [803.0, .nan, 169.0, 0.0, 73.5]], lit: true) == nil)
+        let glides = CoverShape(lit, own: 46, number: 67, pill: false, still: false, turns: false, glides: true), way = CoverShape(lit, own: 46, number: 67, pill: false, still: false, turns: false)
+        check("own Desktop's name: on its way by itself it covers a frame's worth more above and below", glides.whole.minY < way.whole.minY && glides.whole.maxY > way.whole.maxY && glides.whole.width == way.whole.width)
+        let pill = CoverShape(lit, own: 46, number: 67, pill: true, still: false, turns: false, glides: true), slow = CoverShape(lit, own: 46, number: 67, pill: true, still: false, turns: false)
+        check("own Desktop's name: the pill's number is covered further up and down on its way by itself", pill.whole == slow.whole && slow.past.isNull && pill.part(803, 39) == 1 && pill.part(803, 83) == 1 && pill.part(760, 43) == 0 && pill.part(803, 33) == 0 && slow.part(803, 43) == 0, "\(pill)")
         check("own Desktop: the shown one's number has its pill", lit.lit && lit.pill(number: 67) == CGRect(x: 759.5, y: 49, width: 87, height: 24) && lit.rise == 77.5, "\(lit.pill(number: 67))")
         let on = CoverShape(lit, own: 46, number: 67, pill: true, still: true, turns: false)
         check("own Desktop: the name's ground: all of the pill, nothing past it, its corners as round", on.part(760.2, 62) == 1 && on.part(803, 49.5) == 1 && on.part(803, 72.5) == 1 && on.part(758.5, 62) == 0 && on.part(803, 74) == 0 && on.part(760, 49.5) < 0.1, "\(on)")
@@ -142,6 +152,22 @@ func windowedTests() {
     slides(&slow, 0.1, nil, open: true, by: 1 / 60)
     slides(&fast, 0.1, nil, open: true, by: 1 / 120)
     check("Mission Control's row: the same at any display's pace", abs(slow.up - fast.up) < 0.001, "\(slow.up) \(fast.up)")
+
+    // By itself, opened or closed by a key: when it set off, by how far it has come.
+    let gone = Slide(opens: false, for: 0.05), come = Slide(opens: true, for: 0.05)
+    check("Mission Control's row: by itself, as far open as closed", abs(gone.up + come.up - 1) < 0.001 && gone.up > 0.3 && gone.up < 0.4 && Slide(opens: true, for: -1).up == 1, "\(gone.up) \(come.up)")
+    let again = Slide.since(gone.up), further = Slide(opens: false, for: 0.05 + 1 / 60.0)
+    check("Mission Control's row: ...when it set off, by how far it is", again.map { abs($0 - 0.05) < 0.001 } == true && Slide.since(0) == nil && Slide.since(0.99) == nil, "\(String(describing: again))")
+    let byTwo = Slide.since(ratio: further.up / gone.up, after: 1 / 60.0)
+    check("Mission Control's row: ...or by two steps", byTwo.map { abs($0 - 0.05 - 1 / 60.0) < 0.002 } == true && Slide.since(ratio: 1, after: 0.016) == nil && Slide.since(ratio: 2, after: 0) == nil, "\(String(describing: byTwo))")
+
+    // One Desktop to the next in there: the Dock's steps from where it's let go (measured on 27.3, a frame apart).
+    var course = SlideAlong.Course(at: -998, speed: -2398, way: 1774, back: false), steps: [Double] = []
+    for _ in 0..<12 { course = course.after(1 / 60.0); steps.append(course.at) }
+    check("Mission Control's Desktops: on to the next as the Dock goes", course.to == -1774 && zip(steps, [-1051, -1113, -1177, -1242, -1305, -1364, -1419, -1469, -1514, -1554, -1589, -1619]).allSatisfy { abs($0 - $1) < 7 }, "\(steps)")
+    check("Mission Control's Desktops: back, given up or let go near", SlideAlong.Course(at: 300, speed: 900, way: 1774, back: true).to == 0 && SlideAlong.Course(at: 300, speed: 900, way: 1774, back: false).to == 1774 && SlideAlong.Course(at: -300, speed: 0, way: 1774, back: false).to == -1774)
+    let seen = SlideAlong.Course(from: steps[1], to: steps[2], way: 1774, frame: 1 / 60.0)
+    check("Mission Control's Desktops: its course by two steps of it", seen.map { $0.to == -1774 && abs($0.after(1 / 60.0).at - steps[3]) < 1 } == true && SlideAlong.Course(from: 5, to: 5, way: 1774, frame: 1 / 60.0) == nil, "\(String(describing: seen))")
 
     // The strip at the menu bar: black, whatever Margin's ground is; the ground over the window's first points.
     do {

@@ -42,6 +42,7 @@ Margin's toolbar off, a page's own title bar is therefore in view over the page,
 | Margin's own windows: their order, the page's holes, the ⌘\` stops | `shell/MarginWindowController.swift`, `shell/MarginWindow.swift` |
 | Margin's Desktop: made, shown, left, removed | `shell/OwnDesktop.swift`, `private/DesktopCalls.swift` |
 | Its name in Mission Control | `shell/DesktopName.swift` |
+| Nothing of Margin's moved while Mission Control is open, and the panes filled till all is back | `shell/MarginWindowController.swift` (`isHeld`, `misses`, `lands`, `clears`), in the engine `overview`, `landed` |
 | The Dock, the menu bar, the strip at the top | `shell/DesktopLook.swift` |
 | Stage Manager | `shell/StageStay.swift`, and in the engine `beside`, `mark`, `inPlaceOf`, `holdsItsStage` |
 | Other apps opened from Margin's Desktop: on the person's | `shell/HostOutside.swift` |

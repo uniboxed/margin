@@ -1468,9 +1468,30 @@ final class HostEngine {
     // Whether there's another Desktop on either side of Margin's.
     var besides: (left: Bool, right: Bool) { sys.spaces(window: marginWindow)?.first.flatMap { sys.besides(space: $0) } ?? (false, false) }
     var fills: ((Set<Int>) -> Void)?
+    var overview: () -> Bool = { false } // Mission Control is open (MarginWindows `isHeld`)
+    var landing: () -> Bool = { false } // closed on Margin's Desktop, the windows still on their way back (MarginWindows `isLanding`)
+    // All that's shown at its own size and place again, as the window server draws it.
+    func landed() -> Bool {
+        guard let list = sys.onScreenWindows() else { return true }
+        func there(_ n: Int) -> Bool {
+            guard let real = sys.bounds(window: n) else { return true } // (gone)
+            guard let seen = list.first(where: { $0.number == n })?.bounds else { return false }
+            return abs(seen.width - real.width) < 4 && abs(seen.minX - real.minX) < 4 && abs(seen.minY - real.minY) < 4
+        }
+        return there(marginWindow) && visible.keys.compactMap { hosts[$0] }.allSatisfy { there($0.window) }
+    }
+    // It's closed, on whichever Desktop.
+    func overviewOver() { if swiped, tucked.isEmpty { onSpace(here: isHere) } }
     func swipeBegan() {
         swipes += 1
         guard hearsSwipes else { return }
+        // (Inside Mission Control: on Margin's Desktop alone, and nothing else till it's closed, `overviewOver`.)
+        if overview() {
+            guard !swiped else { return }
+            swiped = true
+            stays?()
+            return
+        }
         // (Its end never heard: not left so.)
         let mine = swipes
         Task { await sys.sleep(5); if mine == swipes { swipeEnded(givenUp: true) } }
@@ -1499,11 +1520,11 @@ final class HostEngine {
     }
     // The fingers are off. A swipe that goes through changes the Desktop half a second later; one given up is back by then.
     func swipeEnded(givenUp: Bool) {
-        guard swiped else { return }
+        guard swiped, !overview() else { return }
         let mine = swipes
         Task {
             await sys.sleep(givenUp ? 0.35 : 0.7)
-            guard mine == swipes, swiped, !quitting, !desktopAway else { return }
+            guard mine == swipes, swiped, !quitting, !desktopAway, !overview() else { return }
             swiped = false
             untuck()
         }
@@ -1553,6 +1574,7 @@ final class HostEngine {
                 if now - well! > 0.25 { return }
             } else {
                 well = nil
+                if landing() { from = now }
                 // (One still hidden at once; one drawn small may be on its way back by itself.)
                 if tries < 3, now - from > 0.35 || tries == 0 && left.contains(where: { sys.isHidden(pid: $0.pid) == true }) {
                     tries += 1
@@ -1579,6 +1601,11 @@ final class HostEngine {
         let there = here ? nil : sys.spaces(window: marginWindow)?.first.flatMap { sys.currentSpace(onDisplayOf: $0) }
         elsewhere = !quitting && there.flatMap { sys.spaceType($0) } == 0
         isHere = here
+        // (Swiped away from and back in Mission Control: off the stage since, and hidden by nobody.)
+        if swiped, tucked.isEmpty {
+            swiped = false
+            if here { tucked = beside.intersection(visible.keys.compactMap { hosts[$0]?.pid }) }
+        }
         if here { swiped = false }
         if elsewhere, hides, !hidden, !swiped, tucked.isEmpty, case let its = beside.filter({ pids.contains($0) && starting[$0] == nil && sys.isHidden(pid: $0) == false }), !its.isEmpty {
             tucked = its
@@ -1616,7 +1643,7 @@ final class HostEngine {
     }
     // Drawn smaller than it is: on its way to Stage Manager's strip; far smaller, in it.
     private func offStage(_ h: Host, by part: Double) -> Bool {
-        guard hides, staged(h.pid), let real = sys.bounds(window: h.window), let list = sys.onScreenWindows(), let seen = list.first(where: { $0.number == h.window }) else { return false }
+        guard hides, staged(h.pid), !landing(), let real = sys.bounds(window: h.window), let list = sys.onScreenWindows(), let seen = list.first(where: { $0.number == h.window }) else { return false }
         // (Against Margin's own: Mission Control draws all of the Desktop small, less than half its size as it's picked there.)
         let base = list.first { $0.number == marginWindow }?.bounds.width, whole = sys.bounds(window: marginWindow)?.width
         let scale = base.flatMap { b in whole.map { $0 > 0 ? min(b / $0, 1) : 1 } } ?? 1
@@ -2988,10 +3015,19 @@ final class HostEngine {
         letInFront(left == now ? nil : extra)
         if loose { restack?() }
         if let stray { strayed(stray) }
+        // (Mission Control's own while it's open and till all have landed: a window raised in there and all of them jump. Looked at again then.)
+        let still = !parted && !overview() && !landing()
         if visible.count > 1, case let pairs = pairs(seen) {
             if Set(pairs.map(\.low)) != unders, !following { hostedWindows?(shownList()) }
-            if !parted, !Self.lie(pairs, list.map(\.number)), !mendsLater(list, its, pairs) { mend() }
+            if still, !Self.lie(pairs, list.map(\.number)), !mendsLater(list, its, pairs) { mend() }
             if !pairs.isEmpty { repiled?() }
+        }
+        // (Under Margin's base: another app's window was over them as Mission Control closed, macOS had raised just one of a split's, and
+        // its other parts stood empty for good, 2026-12-25.)
+        if still, !following, !switching, case let sunk = left.intersection(list.map(\.number)), !sunk.isEmpty, !mendsLater(list, its, []) {
+            let before = mends.tries
+            mend()
+            if mends.tries != before { note("windows \(sunk.sorted()) under Margin's own: in front again") }
         }
     }
     // A window shown that its app took off the screen and didn't close (a chooser as its project comes, a chat's at Close): nothing

@@ -100,6 +100,11 @@ extension Shell {
             }, said: { line in DispatchQueue.main.async { MainActor.assumeIsolated { Diagnostics.note(line) } } })
             windows.hearsRow()
         }
+        engine.overview = { [weak windows] in windows?.isHeld == true }
+        engine.landing = { [weak windows] in windows?.isLanding == true }
+        windows.landed = { [weak engine] in engine?.landed() != false }
+        windows.hasLanded = { [weak engine] in engine?.look() }
+        windows.overviewOver = { [weak engine] in engine?.overviewOver() }
         engine.fills = { [weak windows] in for c in windows?.controllers ?? [] { c.empty($0) } }
         engine.pageRadius = { [weak windows] in // (its lower corners; the upper ones are square under Margin's toolbar)
             guard let r = windows?.front?.layout?.radii, r.count == 4 else { return 0 }

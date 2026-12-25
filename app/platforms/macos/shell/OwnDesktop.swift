@@ -48,6 +48,30 @@ final class OwnDesktop {
     var isShown: Bool { its.map { $0.display.current == id } ?? false }
     var isGone: Bool { id != 0 && work == nil && !quitting && !there } // taken away, and not looked at yet (`spaceChanged`)
     // Where Mission Control has its number (DesktopName). Nil: it has none.
+    // What its row is made of: with the same ones and the same one shown, a name is where it was.
+    var row: [UInt64] { its.map { $0.display.spaces.map(\.id) + [$0.display.current] } ?? [] }
+    // ...in short, for the next time Margin runs, when they have other numbers: a Desktop, a full-screen app, and Margin's.
+    var kinds: String { its.map { $0.display.spaces.map { $0.id == id ? "M" : $0.isDesktop ? "D" : "F" }.joined() } ?? "" }
+    // The Space shown is a full-screen app's: whether there's a window of another app's on every other Desktop there. (For a queue
+    // of its own: each window is asked for.) Nil: it's a Desktop.
+    func besideFull() -> (@Sendable () -> Bool)? {
+        guard let calls, let d = its?.display, d.spaces.contains(where: { $0.id == d.current && !$0.isDesktop }) else { return nil }
+        let (others, ours) = (d.desktops.map(\.id).filter { $0 != id }, held())
+        return { others.allSatisfy { calls.isUsed($0, but: ours, awake: true) } }
+    }
+    // Every other Desktop there with a window of another app's to be seen on it, as it was last shown, and still there (for a queue
+    // too): with a window of Margin's on all of them macOS doesn't take Margin for the app in front on an empty one. (One that's
+    // minimised is said to be on its Desktop as the others are: so it's looked at while it's shown.) Nil: not all of them, or not known.
+    private var filled: [UInt64: Bool] = [:]
+    func looks() {
+        guard calls != nil, let its, case let d = its.display, d.current != id, d.spaces.contains(where: { $0.id == d.current && $0.isDesktop }) else { return }
+        filled[d.current] = DesktopCalls.isUsedNow(on: its.on, but: held())
+    }
+    func beside() -> (@Sendable () -> Bool)? {
+        guard let calls, let d = its?.display, case let others = d.desktops.map(\.id).filter({ $0 != id }), others.allSatisfy({ filled[$0] == true }) else { return nil }
+        let ours = held()
+        return { others.allSatisfy { calls.isUsed($0, but: ours, awake: true) } }
+    }
     func plate() -> DesktopCalls.PlateReader? { calls.flatMap { calls in its.map { DesktopCalls.PlateReader(calls, id, $0.on) } } }
 
     // ---- Margin opens ----
@@ -92,7 +116,7 @@ final class OwnDesktop {
         arriving = true
         asks { [self] in entering = true; enters() }
     }
-    private func enters(waited: Double = 0) {
+    private func enters(waited: Double = 0, sure: Bool = false) {
         guard !quitting else { return arrived() }
         // (The screen locked: nobody sees anything of it. Once they're back.)
         if Self.locked, waited < 600 { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in enters(waited: waited + 0.5) } }
@@ -110,7 +134,17 @@ final class OwnDesktop {
         }
         let own = left == nil ? 0 : old, here = left?.on == screen, t0 = DesktopCalls.now
         home = d.home(last: d.current, beside: d.current, own: own) ?? 0
-        if here, own == d.current { id = own; came(); calls.keep(on: id); return arrived() }
+        // (For the first swipe back to it: `beside`.)
+        if d.current != own, d.desktops.contains(where: { $0.id == d.current }) { filled[d.current] = DesktopCalls.isUsedNow(on: screen, but: held()) }
+        if here, own == d.current {
+            // (Margin quit and opened again at once: macOS can still be on its way off it, and says so a moment later.)
+            guard sure else { return DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [self] in enters(waited: waited, sure: true) } }
+            Diagnostics.note("own Desktop: the one left, shown already")
+            id = own
+            came()
+            calls.keep(on: id)
+            return arrived()
+        }
         func goes() {
             guard let left, !here else { return arrive(own == 0 ? .make : .show(own), on: screen, since: t0, again: true) }
             // (On another display: away with it first, under the same cover.)

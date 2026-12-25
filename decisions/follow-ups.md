@@ -47,9 +47,9 @@ Things to revisit. Remove an item once it's done.
   split is brought in front.
 - **Mission Control opened by its key, with an app shown,** has Margin's plain ground behind the windows for its first 0.3 s,
   then the desktop picture at once: macOS takes a transient window away only then. With the fingers it fades.
-- **Mission Control opened by its key, a corner of the screen or the Dock** shows macOS's number for Margin's Desktop for 0.3 s, and
-  a swipe from Desktop to Desktop inside it for as long as that takes (decisions/2026-12-24-margins-name-follows-the-row.md): macOS
-  tells of the first only once the row is at rest, and during the second every window goes along with its Desktop.
+- **macOS's number for Margin's Desktop** is still seen in Mission Control for two or three frames as the gap between two Desktops
+  passes the name, and 0.3 s when it's opened by a corner of the screen or its icon
+  (decisions/2026-12-24-mission-control-at-rest.md).
 - **⌘` between two Margin windows** shows the other one's page about 0.12 s before the sidebar's highlight is on its row.
 - **A hosted app that puts in its own toolbar** has its three buttons seen until they're read at their new place: about two frames
   after a press since 2026-12-24 (decisions/2026-12-24-small-leftovers.md), up to 1.5 s after a key or a menu does it.

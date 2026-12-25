@@ -86,14 +86,23 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
         return ids.prefix(Int(count)).first { Self.name($0) == name } ?? CGMainDisplayID()
     }
     // Whether the person has it for their own by now: a window of another app's on that Desktop alone. `ours`: Margin and what it
-    // holds.
-    func isUsed(_ space: UInt64, but ours: Set<pid_t>) -> Bool {
+    // holds. `awake`: not a hidden app's alone.
+    func isUsed(_ space: UInt64, but ours: Set<pid_t>, awake: Bool = false) -> Bool {
         guard let spacesOf else { return true }
         return ((CGWindowListCopyWindowInfo([.excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).contains { w in
             guard w[kCGWindowLayer as String] as? Int == 0, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0, let n = w[kCGWindowNumber as String] as? Int,
                   let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), !ours.contains(pid), w[kCGWindowOwnerName as String] as? String != "WindowManager",
-                  let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0 as CFDictionary) }), b.width >= 100, b.height >= 60 else { return false }
+                  let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0 as CFDictionary) }), b.width >= 100, b.height >= 60, !awake || NSRunningApplication(processIdentifier: pid)?.isHidden != true else { return false }
             return (spacesOf(connection, 7, [NSNumber(value: n)] as CFArray)?.takeRetainedValue() as? [NSNumber])?.map(\.uint64Value) == [space]
+        }
+    }
+    // ...and whether one is to be seen on the Space shown.
+    static func isUsedNow(on display: CGDirectDisplayID, but ours: Set<pid_t>) -> Bool {
+        let frame = CGDisplayBounds(display)
+        return ((CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]) ?? []).contains { w in
+            guard w[kCGWindowLayer as String] as? Int == 0, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0, let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != getpid(), !ours.contains(pid),
+                  w[kCGWindowOwnerName as String] as? String != "WindowManager", let b = (w[kCGWindowBounds as String] as? NSDictionary).flatMap({ CGRect(dictionaryRepresentation: $0 as CFDictionary) }) else { return false }
+            return b.width >= 100 && b.height >= 60 && b.intersects(frame)
         }
     }
     func put(_ space: UInt64, after other: UInt64, on id: CGDirectDisplayID) {
@@ -318,6 +327,12 @@ nonisolated final class DesktopCalls: @unchecked Sendable {
             let off = ends.map { row.midX - (middles ? $0.first.minX + $0.last.minX : $0.first.midX + $0.last.midX) / 2 } ?? 0
             aside = opened && off > 0 && ends.map { $0.last.midX - $0.first.midX < row.width - 3 * button.width } == true ? off : 0
         }
+        // A closed row's, kept: the same place whichever Desktop is shown.
+        init?(kept: [String: Any], lit: Bool) {
+            guard let name = kept["name"] as? String, !name.isEmpty, let v = kept["at"] as? [Double], v.count == 5, v.allSatisfy(\.isFinite), v[2] > 40, v[4] > 20 else { return nil }
+            (self.name, middle, room, opened, top, row, self.lit, aside) = (name, CGPoint(x: v[0], y: v[1]), v[2], false, v[3], v[4], lit, 0)
+        }
+        var kept: [String: Any]? { opened ? nil : ["name": name, "at": [middle.x, middle.y, room, top, row].map(Double.init)] }
         // How the row draws its names, measured on 27.3: at 14 points in a closed one and 12 in an opened one, on this line.
         var size: CGFloat { opened ? 12 : 14 }
         var baseline: CGFloat { middle.y + (opened ? 4.6 : 6.1) }

@@ -998,6 +998,24 @@ private func frontTests() {
         r.pass(1)
         r.shows("a window from under the page comes over it: what's shown again", all: shown)
     }
+    // Mission Control closed with one of a split's under Margin's base (macOS had raised the other alone): in front again, once all have landed.
+    do {
+        let r = HostRig(), names = ["TextEdit", "Notes"]
+        r.has(names)
+        r.split(names)
+        r.later(1)
+        var landing = true
+        r.engine.landing = { landing }
+        r.world.puts(FakeHostWorld.marginWindow, over: r.window("Notes"))
+        let was = r.order
+        r.engine.look()
+        r.pass(0.3)
+        check("a split's window under Margin's base as Mission Control closes: left till all have landed", r.order == was && was == "TextEdit, Margin, Notes", "\(was) | \(r.order)")
+        landing = false
+        r.engine.look()
+        r.pass(1)
+        r.shows("...in front again then", all: names)
+    }
     // An app that's out of sight here, worked in with a window of its own on another display: left to it.
     do {
         let r = HostRig()

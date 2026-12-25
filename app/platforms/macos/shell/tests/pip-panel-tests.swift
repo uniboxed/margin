@@ -52,6 +52,8 @@ private func pipGestureDecision() {
     let left = DesktopKey(code: 123, flags: 0x840000), right = DesktopKey(code: 124, flags: 0x840000)
     check("swipe tap: the keys to the next Desktop: as macOS has them, only where there is one", DesktopKey.all(saved: nil, left: true, right: true) == [left, right] && DesktopKey.all(saved: ["79": ["enabled": true]], left: true, right: false) == [left] && DesktopKey.all(saved: nil, left: false, right: false).isEmpty)
     check("swipe tap: ...turned off, or others set", DesktopKey.all(saved: ["79": ["enabled": false], "81": ["enabled": 1, "value": ["type": "standard", "parameters": [65535, 124, 0x980000]] as [String: Any]]], left: true, right: true) == [DesktopKey(code: 124, flags: 0x980000)])
+    check("swipe tap: Mission Control's own key, turned off or another", DesktopKey.row(saved: nil) == [DesktopKey(code: 126, flags: 0x840000)] && DesktopKey.row(saved: ["32": ["enabled": false]]).isEmpty
+          && DesktopKey.row(saved: ["32": ["enabled": 1, "value": ["type": "standard", "parameters": [65535, 46, 0x100000]] as [String: Any]]]) == [DesktopKey(code: 46, flags: 0x100000)])
     check("swipe tap: into Mission Control: up and down alone", DockSwipe.step(kind: 23, motion: 2, phase: 2, along: DockSwipe.upright) == .moves && DockSwipe.step(kind: 23, motion: 1, phase: 2, along: DockSwipe.upright) == nil)
     let fingers = Fingers()
     check("swipe tap: the fingers: how far they are while they're down, their first moment told once", fingers.now == nil && fingers.at(.moves, 0) && fingers.now == 0 && !fingers.at(.moves, -0.4) && fingers.now == -0.4

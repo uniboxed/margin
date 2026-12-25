@@ -19,6 +19,4 @@ was at rest, half a second late, and on glass a little darker than the row.
 
 ## Left
 
-- Opened by its key, a corner of the screen or the Dock, macOS tells nobody until the row is at rest: the number is seen for 0.3 s.
-- A swipe from one Desktop to another inside Mission Control takes every window along with its Desktop while the row stands still.
-  The name is put away for it and is back once it has landed, 0.4 s later.
+What was left here (its keys, a swipe from Desktop to Desktop in there) is done: [2026-12-24-mission-control-at-rest.md](2026-12-24-mission-control-at-rest.md).
