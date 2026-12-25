@@ -663,8 +663,8 @@ final class HostEngine {
     private var still: Int?
     private func keepsStill() { if still == nil { still = hold() } }
     private func moves() { if let its = still { still = nil; letGo(its) } }
-    // The apps that go into a full screen by themselves as they start (`wentFull` tells of each, and of one that no longer
-    // does): the screen is held from their window on, and nothing of their way in is seen.
+    // The apps that go into a full screen by themselves as they start (`wentFull` tells of each, and of one that didn't this
+    // time; `FullAtStart`): the screen is held from their window on, and nothing of their way in is seen.
     var goesFull: ((String) -> Bool)?
     var wentFull: ((String, Bool) -> Void)?
     // Margin's own picture over the screen while an app leaves its full screen (OwnDesktop `veil`): macOS slides there and

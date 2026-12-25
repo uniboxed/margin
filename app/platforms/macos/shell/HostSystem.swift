@@ -18,6 +18,14 @@ struct HostScreen: Equatable { let all: CGRect, free: CGRect, bar: CGFloat }
 // Margin's picture over the screen as an app leaves a full screen of its own (HostEngine `veil`), but for these places (top left).
 enum HostVeil: Equatable { case up(through: [CGRect]), down }
 
+// Which apps go into a full screen by themselves as they start, kept as the ordinary starts left until one is forgotten. Not
+// at the first: Apple TV did at one start and not at the next (2026-12-25), so that one always counts.
+enum FullAtStart {
+    static let key = "MarginFullScreenAtStart", ordinary = 5
+    static func goes(_ bundle: String, _ left: Int?) -> Bool { bundle == "com.apple.TV" || (left ?? 0) > 0 }
+    static func after(_ left: Int?, full: Bool) -> Int { full ? ordinary : max(0, (left ?? 0) - 1) }
+}
+
 protocol HostSystem: AnyObject {
     // ---- time ----
     func now() -> Double // seconds, monotonic

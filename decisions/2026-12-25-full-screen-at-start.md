@@ -16,10 +16,11 @@ full screen itself as it makes its window and puts a sheet on it. Margin's log a
   comes out cut at the slide's edge.
 - **The keys.** macOS puts another app in front as a full screen goes. That counted as the person having gone there, so Apple TV came up
   without the keyboard. Under the picture it no longer does, unless ⌘ was used.
-- **Remembered.** The way in starts before Margin can know of it, so the apps that do this are remembered, and Apple TV is known from the
-  start. Any other app is seen going into its full screen the first time, for about half a second, and never again. One that no
-  longer does it is forgotten.
+- **Remembered.** The way in starts before Margin can know of it, so the apps that do this are remembered. Any other app is seen going
+  into its full screen the first time, for about half a second, and not after that. Forgotten only after five ordinary starts in a row:
+  the real Apple TV did it at one start and not at the next. It always counts as one, at up to 0.8 s more behind the loader.
 - **Left alone:** an app that goes into a full screen later than 2 s after its start. That's the person's, a film's own button.
 - **On the real screen** (the stand-in, filmed): loader, sheet over Margin, loader, the app in its place, no slide in any frame; without
-  the sheet 1.9 s from the click, of which the app's own way in is 0.7. Also tried: a second sheet once it's in, another row picked and back, another
-  app and back, Margin quit and opened with the question up. Not tried: Apple TV itself (the person's own account is in it), a second display.
+  the sheet 1.9 s from the click, of which the app's own way in is 0.7. Also tried: a second sheet once it's in, another row
+  picked and back, another app and back, Margin quit and opened with the question up. The real Apple TV came up in its place
+  in 1.7 s, that time without a full screen. Not tried: Apple TV's own sheet again, a second display.

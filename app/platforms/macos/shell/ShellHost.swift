@@ -145,12 +145,13 @@ extension Shell {
         let left = windows.own?.held() ?? []
         windows.own?.held = { [weak engine] in left.union(engine?.itsApps ?? []) }
         engine.stayHere() // (there before the engine)
-        engine.goesFull = { (UserDefaults.standard.dictionary(forKey: Self.fullAtStart)?[$0] as? Bool) ?? ($0 == "com.apple.TV") }
+        engine.goesFull = { FullAtStart.goes($0, UserDefaults.standard.dictionary(forKey: FullAtStart.key)?[$0] as? Int) }
         engine.wentFull = { bundle, full in
-            var all = UserDefaults.standard.dictionary(forKey: Self.fullAtStart) ?? [:]
-            guard all[bundle] as? Bool != full else { return }
-            all[bundle] = full
-            UserDefaults.standard.set(all, forKey: Self.fullAtStart)
+            var all = UserDefaults.standard.dictionary(forKey: FullAtStart.key) ?? [:]
+            let before = all[bundle] as? Int, now = FullAtStart.after(before, full: full)
+            guard now != before else { return }
+            all[bundle] = now
+            UserDefaults.standard.set(all, forKey: FullAtStart.key)
         }
         engine.veilNears = { [weak windows] in windows?.veilNears() }
         engine.veilChanged = { [weak windows] v in windows?.veil(v) }
@@ -188,7 +189,6 @@ extension Shell {
     // `hostQuitAtMost`: past it Margin quits anyway, what isn't given back yet left in the marker for the next launch's
     // recovery (2026-11-26: the quit hung until Margin was force quit, which leaves the same and says nothing).
     static let hostQuitAtMost = 20.0
-    static let fullAtStart = "MarginFullScreenAtStart" // the apps that go into a full screen as they start, or no longer do
     func stopHost(_ then: @escaping () -> Void) {
         guard let host else { return then() }
         hostQuitting = true

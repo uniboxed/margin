@@ -104,7 +104,7 @@ Desktop stays until then.
    can be covered: the screen is held still for the slides (`keepsStill`), Margin's own picture lies over the rest (`veil`), and the
    window leaves only once Margin's Desktop is in view again, which macOS does at once and draws nothing for. With a sheet up a
    window can't leave at all: the sheet is seen and answered through the picture, and a press beside it goes to Margin's window, so
-   another row can be picked meanwhile. Which apps do so is remembered (`MarginFullScreenAtStart`, Apple TV from the start): their
+   another row can be picked meanwhile. Which apps do so is remembered (`FullAtStart`, Apple TV always): their
    way in is held too. One that does it for the first time is seen going in, once. More than 2 s after its start it's the person's
    doing, and stays.
 2. It's told to keep to Margin's Desktop, several times over its first seconds, since an app that has just started doesn't

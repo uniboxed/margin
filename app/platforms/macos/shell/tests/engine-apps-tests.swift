@@ -310,6 +310,12 @@ private func fullAtStart() {
         r.waits(1)
         check("full screen at its start: no longer: told, the veil gone", told == [false] && veils.last == .down && !r.world.frozen, "\(told) \(veils)")
     }
+    do { // remembered, and not forgotten at the first ordinary start
+        var left: Int? = FullAtStart.after(nil, full: true), starts = 0
+        while FullAtStart.goes("com.example.films", left), starts < 20 { left = FullAtStart.after(left, full: false); starts += 1 }
+        check("full screen at its start: forgotten after five ordinary ones in a row", starts == 5 && FullAtStart.after(1, full: true) == 5, "\(starts)")
+        check("full screen at its start: Apple TV always counts, an unknown app doesn't", FullAtStart.goes("com.apple.TV", 0) && !FullAtStart.goes("com.example.films", nil))
+    }
     do { // it asks something: as long as the person takes, seen where it is
         let (r, veils) = rig(asks: true)
         let files = r.world.start("test.Files", in: FakeHostWorld.desktop)
