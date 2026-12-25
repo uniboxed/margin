@@ -1064,6 +1064,32 @@ private func frontTests() {
         r.pass(1)
         r.shows("a window from under the page comes over it: what's shown again", all: shown)
     }
+    // The page beside an app in front, all its browser's windows a moment after it: the one made ready ahead lies over the app's
+    // pane, and is out of it at once, not at the next look (up to 2 s of black, 2026-12-25).
+    do {
+        let r = HostRig(), names = ["page", "Notes"]
+        r.has(["page#pane1"] + names)
+        r.split(names)
+        // (How long it stood there went by when the next look came: so several times over.)
+        var stood: [Double] = []
+        func clicked(_ name: String) {
+            r.world.comesFront(r.pid(name), windows: false)
+            r.run { _ = await r.engine.focus(r.id(name), fronted: true) }
+        }
+        for since in [1.2, 2, 2.4, 0.3, 0.3, 0.3, 0.3, 3.1] {
+            clicked("Notes")
+            r.later(since)
+            clicked("page")
+            r.pass(0.04)
+            r.world.puts(r.window("page#pane1"), over: r.window("Notes"))
+            var t = 0.0
+            while t < 3, r.world.order().firstIndex(of: r.window("Notes"))! > r.world.order().firstIndex(of: r.window("page#pane1"))! { r.pass(0.01); t += 0.01 }
+            stood.append(t)
+        }
+        check("a page made ready ahead over a split's app as its browser comes in front: under it again within 0.15 s, each of several times", stood.allSatisfy { $0 < 0.15 }, "\(stood)")
+        r.pass(1)
+        r.shows("...and out of view a moment after", all: names)
+    }
     // Mission Control closed with one of a split's under Margin's base (macOS had raised the other alone): in front again, once all have landed.
     do {
         let r = HostRig(), names = ["TextEdit", "Notes"]

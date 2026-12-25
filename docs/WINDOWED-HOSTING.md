@@ -171,7 +171,9 @@ A pane goes down to Margin's own least size (220 pt), whatever its app takes, bo
 
 Margin starts a Safari of its own, hidden and with no Dock icon, with its toolbars switched off at the start. A new window
 still draws one until View › Tab Layout has been switched away and back, which the engine does while none of its pages is
-seen. Windows are made ahead so that a new page doesn't wait for one. Safari restores its last session's windows by itself:
+seen. Windows are made ahead so that a new page doesn't wait for one. They lie under Margin's base, where the page will be:
+whatever makes the browser the front app brings the one window meant, never all of them, and one that comes over a split all the
+same is put back at once. Safari restores its last session's windows by itself:
 those are closed again (`SafariWaker`).
 
 A link from another app opens in a small window where the person is, unless Margin's Desktop is the one shown:

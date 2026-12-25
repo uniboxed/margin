@@ -2093,6 +2093,7 @@ final class HostEngine {
     private var pressedOwn: (host: HostID?, at: Double) = (nil, -10)
     @discardableResult func focus(_ id: HostID) async -> Bool { await focus(id, fronted: false) }
     @discardableResult func focus(_ id: HostID, fronted: Bool) async -> Bool {
+        strays.tries = 0
         guard visible[id] != nil, let h = hosts[id] else { return false }
         // (A window of its own pressed: in front by that, its page not over it.)
         let own = pressedOwn.host == id && sys.now() - pressedOwn.at < 0.5
@@ -2975,8 +2976,9 @@ final class HostEngine {
         if !held, !seen, let h = hosts.values.first(where: { $0.pid == pid && !$0.isPage }) { expects?(visible.keys.compactMap { hosts[$0]?.window } + [h.window]) }
         if visible.count > 1, seen {
             uncover()
-            // (Its window comes on top up to 50 ms after it's the front app: under the panes beside it again, not at the next look.)
-            if !unders.isEmpty { Task { for wait in [0.03, 0.03, 0.06, 0.1] { await sys.sleep(wait); if !quitting, inFront == pid { look() } } } }
+            // (Its windows come on top up to 50 ms after it's the front app: under the panes beside it again, not at the next look, and
+            // one of its that isn't shown out of the other pane, where it stood for up to 2 s, 2026-12-25.)
+            if !unders.isEmpty || !unseen.isEmpty { Task { for wait in [0.03, 0.03, 0.06, 0.1] { await sys.sleep(wait); if !quitting, inFront == pid { look() } } } }
         }
         // (A split's other app picked by its Dock icon or ⌘-Tab: its pane is the one in use.)
         if visible.count > 1, !held, let h = visible.keys.compactMap({ hosts[$0] }).first(where: { $0.pid == pid && !$0.isPage }), h.id != shown, hosts[shown ?? h.id]?.pid != pid,
@@ -3225,7 +3227,8 @@ final class HostEngine {
         }
     }
     // (While Margin or an app shown is in front: else `frontChanged` says whose turn it is. Asked a few times only: one
-    // that keeps coming back is left.)
+    // that keeps coming back is left. Counted anew at each pick of the person's, `focus`: a few clicks to and fro between a page
+    // and an app used them up, and the page made ready ahead stood over the app, black, till five seconds were over, 2026-12-25.)
     private var strays = (window: 0, tries: 0, at: -10.0)
     private func strayed(_ w: ServerWindow) {
         guard !quitting, !held, !following, let f = sys.frontApp(), f == own || f == leftTo || visible.keys.contains(where: { hosts[$0]?.pid == f }) else { return }

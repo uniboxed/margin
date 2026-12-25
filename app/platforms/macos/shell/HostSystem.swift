@@ -665,7 +665,8 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
 }
 
 // The quick focus of the pane click tap (PaneClickTap.swift), on the tap's own thread while a press waits: a pane's
-// window made key through Accessibility, never a click: its app made the front app (AXFrontmost) when it isn't, the
+// window made key through Accessibility, never a click: its app made the front app when it isn't (with that window alone,
+// PanesActive.swift; AXFrontmost where that can't be), the
 // window its app's main one (AXMain) and raised (AXRaise); key once its app is the front one with that window focused
 // (both read from the app itself, every 1 ms by the tap). Only ever the pane's own window, found by its number: never
 // a full-screen Safari window's toolbar, which is a window of its own. Each call bounded by the press's time left
@@ -840,12 +841,17 @@ nonisolated final class AXPaneFocus: PaneFocusing, @unchecked Sendable {
 
     func focus(pid: pid_t, window: Int, frontmost: Bool, until: Double) -> Bool {
         guard !refuses else { return false }
-        var asked = false
-        if frontmost, let t = timeout(until) {
+        // (That window alone, as at a switch: Accessibility's way brings every window of its app, and a page made ready ahead for
+        // the other half came over the app there, black, at each click in the page beside it, 2026-12-25.)
+        let alone = frontmost && activator?.becomesFront(pid: pid, window: window) == true
+        var asked = alone
+        if frontmost, !alone, let t = timeout(until) {
             let app = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(app, t)
             asked = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue) == .success
         }
+        // (Its app the front one by then with no key window yet: that one has the keys, its element found or not.)
+        defer { if alone { activator?.takesKeys(pid: pid, window: window) } }
         guard let w = element(pid: pid, window: window, until: until) else { return asked }
         if let t = timeout(until) {
             AXUIElementSetMessagingTimeout(w, t)

@@ -236,6 +236,11 @@ private func paneClickUnderTests() {
 }
 
 private func paneClickHoldTests() {
+    // ---- Margin's base (5) behind the panes: by a window no press moves, where there's one between ----
+    func at(_ list: [Int], last: Int) -> String { MarginWindowController.behind(list, base: 5, last: last).map { "\($0.over ? "over" : "under") \($0.window)" } ?? "there" }
+    check("pane click base: right behind the panes: left; another app's windows between: over the first of them, never said by a pane",
+          at([10, 20, 5, 77], last: 20) == "there" && at([10, 20, 77, 78, 5], last: 20) == "over 77")
+    check("pane click base: over a pane, or not listed: under the last pane", at([10, 5, 20], last: 20) == "under 20" && at([10, 20], last: 20) == "under 20")
     func core(_ f: FakePaneFocus, _ said: PaneBox<[PaneClickResult]>) -> PaneClickCore {
         let c = PaneClickCore(focuser: f, report: { r in said.value.append(r) })
         c.update(scene())

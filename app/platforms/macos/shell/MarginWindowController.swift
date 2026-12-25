@@ -987,6 +987,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // A press on its way to a shown window, another app or a window of its own in front till now: this window's panel over it
     // already, not once macOS has said whose turn it is (it had come in front of the panel for some frames).
     func windowPressed(_ number: Int) {
+        if number == hosted || visibleHosts.contains(where: { $0.window == number }) { pressedAt = ProcessInfo.processInfo.systemUptime }
         guard !options.harness, !isClosed, isShown, inView, panel.level == .normal, number == hosted || visibleHosts.contains(where: { $0.window == number }), owner?.over(self) == nil,
               landsHere(ScreenGeometry.topLeftPoint(NSEvent.mouseLocation), only: number) else { return } // (what lies over it isn't what's pressed)
         panel.level = FrontMechanism.raised
@@ -1442,6 +1443,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         let mine = settling
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             guard let self, mine == settling, !isClosed, stops.count == 3, coming == .no, owner?.hidden != true, owner?.desktop?.away == false, owner?.over(self) == nil, inView else { return }
+            guard ProcessInfo.processInfo.systemUptime - pressedAt >= 0.12 else { return tellOrder(after: 0.15) } // (`stand`'s `under`: here it's said by the ones shown)
             let list = Self.serverOrder(), front = stops.dropLast().map(\.windowNumber), base = list.firstIndex(of: window.windowNumber) ?? 0
             guard base > front.count, Array(list[(base - front.count)..<base]) == front else { return }
             tellings += 1
@@ -1502,6 +1504,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         return nil
     }
     private var refused = (window: 0, times: 0)
+    private var pressedAt = -1.0 // a hosted window pressed: raised within the press tap's 120 ms at most
+    // Where the base goes to be right behind `last`: under it, or over the one that's between; nil: it's there.
+    nonisolated static func behind(_ list: [Int], base: Int, last: Int) -> (window: Int, over: Bool)? {
+        guard let l = list.firstIndex(of: last), let b = list.firstIndex(of: base), b > l else { return (last, false) }
+        return b == l + 1 ? nil : (list[l + 1], true)
+    }
     // Says whether all of it was so already.
     @discardableResult private func stand() -> Bool {
         guard !options.harness, isShown || !enteringFirst, owner?.hidden != true else { return false }
@@ -1520,7 +1528,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if let seconds = owner?.secondWindows(), !seconds.isEmpty { while let b = back, at[b]! + 1 < list.count, seconds.contains(list[at[b]! + 1]) { back = list[at[b]! + 1] } }
         let up = !away && letIn == nil
         var right = true
-        func under(_ n: Int) { if at[base].map({ $0 != at[n]! + 1 }) ?? true { window.order(.below, relativeTo: n); right = false } }
+        // (Behind all of it already, with another window between: over that one. "Under the last of them", said just as a press
+        // brought that one in front, was over the other: a frame or two of plain page there, 2026-12-25.)
+        func under(_ n: Int) {
+            guard let to = Self.behind(list, base: base, last: n) else { return }
+            window.order(to.over ? .above : .below, relativeTo: to.window)
+            right = false
+        }
         // (At another level it's behind all of that one: its place there right after, not a look later. The base was over it for a
         // frame each time another app's window came in front, 2026-12-23.)
         let moved = panel.level != (up ? FrontMechanism.raised : .normal)
