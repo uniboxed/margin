@@ -330,6 +330,30 @@ dropped); Arc's catalogue images played only as references. Nothing of Arc's goe
 - **Not done**: Arc's speaker (a tab playing sound: none on the real Mac at the time), the `+` menu's pictures, the
   pinned tab's "back to its URL" icon, Tidy.
 
+## The icons, matched again (2026-12-25, `feat/windowed-trial`)
+
+Tirth: Arcadia's icons and their animations still weren't Arc's. Arc itself no longer opens (its makers switched it off), so
+these come from Arc's own demo videos (1.875 px a point), its catalogue images and numbers read from its code (1.174 to 1.178).
+Where they differ from the two sections above, these hold. Every shape is still Margin's own drawing.
+- **Folders**: two flat 16 pt panels (the front 12 pt tall, a 1.5 pt line, corners 2), hinged at their bottom left corner. Open, 3 pt
+  to the right, the back turned 32° across and 28° down, the front 32° and −30°, seen from 343.3 pt; the shades over them come in.
+  Both ways .25 s, `ease`. Colours by luminance, the space's hue kept: the dark shade at .1, the middle between .306 and .495, the pale one at .856 or more;
+  the line dark and the front pale, the other way round in dark. A mark sits on the front panel.
+- **The Library button**: box 12 × 9, star, dot and triangle posed about the button's middle. Under the pointer one critically damped spring
+  (14.5 a second) moves them, both ways; at .14 s the triangle is swapped for one coming in at 1.4×, the dot is gone until .3 s. In
+  dark a light fans up out of the box. It plays over the whole button, not the icon alone.
+- **Presses**: a button's fill draws in to .93 (150 ms); Back and Forward go 2.8 pt their way and spring back, Reload turns 90° on
+  a spring. The `+` turns into × past its end and back. Copy URL: the link shrinks away, a checkmark draws itself, holds, and
+  the link springs back (1.9 s; the runtime marks the button `m-copied` once the address is on its way to the clipboard).
+- **While the page loads, Reload is Stop**: the one goes to .7 and out as the other comes in, 85 ms. It stops the load
+  (`nav.reloadOrStop`, `nav.stop`; the copy's `stop` runs the page's `window.stop`).
+- **An open pin put back**: its row jumps to .9 and comes back on a critically damped spring (14 a second), no overshoot.
+- **A tab's ×** in a 24 pt box, corners 6, 6.5 pt from the fill's right. **The speaker** between the icon and the title: a click mutes.
+- **The Library's rail**: icons 28 pt (were 32), 4 pt over the label; the outline the space's dark shade (the pale one in dark) at 70%, the one shown whole
+  over the other of the two; the fill the text's colour at 10%, 5% under the pointer; pressed, the fill alone draws in by 2 pt. Labels at 70% and 100%.
+- **The command bar**: a new tab's empty field keeps the magnifier, 11.9 pt with a short handle, in the text's colour; the rows' arrow
+  12.6 pt (was 8.5).
+
 ## The space's colour in a switch (measured 2026-11-25, `feat/space-color-blend`)
 
 Read from the first session's two recordings of a dock click (Work → Personal and back, 60 fps, lossless; the mean

@@ -245,7 +245,7 @@ impl Core {
             "historyVisit" | "siteIconSeen" | "copySetImport" => {
                 return json!({ "route": "answer", "value": { "ok": false, "error": "not the page's" } });
             }
-            "goBack" | "goForward" | "reload" => {
+            "goBack" | "goForward" | "reload" | "stop" => {
                 self.navigate(kind, window);
                 return none();
             }

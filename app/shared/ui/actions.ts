@@ -103,6 +103,9 @@ export const ACTIONS = Object.freeze({
   'nav.back': 'none',
   'nav.forward': 'none',
   'nav.reload': 'none',
+  // The load under way stopped; and the one button for both (Arc's): Stop while the tab in front loads, else Reload.
+  'nav.stop': 'none',
+  'nav.reloadOrStop': 'none',
   'palette.open': 'none',
   'palette.close': 'none',
   'palette.run': 'row',
@@ -432,6 +435,8 @@ export function contextFromState(state: any, paletteIds: Iterable<string> = [], 
 // | space.delete       | space id          | deleteSpace                   | { spaceId }                             |
 // | today.clear        | none              | clearToday                    | { windowId }                            |
 // | nav.back, .forward, .reload | none     | host, else goBack, goForward, reload | { windowId }                     |
+// | nav.stop           | none              | host, else stop               | { windowId }                            |
+// | nav.reloadOrStop   | none              | nav.stop while the tab in front loads (runtime.ts), else nav.reload     |
 // | palette.open, .close | none            | local                         |                                         |
 // | palette.run        | row id            | the row's own request         | shared/search.ts rankPalette's action:  |
 // |                    |                   |                               | activateTab, openPin, restoreArchive,   |
@@ -491,7 +496,7 @@ const LOCAL = new Set(['media.dismiss', 'tab.markdown', 'tab.preview', 'tab.ease
   // (The quick window's bar: its own panel's page runs them, ui/quick-bar.ts; never Margin's window's.)
   'quickBar.close', 'quickBar.minimize', 'quickBar.zoom', 'quickBar.copy', 'quickBar.open', 'quickBar.menu', 'quickBar.openIn',
   'pins.toggle', 'activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'preview.openIn', 'library.open', 'library.close', 'library.section', 'newSpace.open', 'newSpace.cancel', 'newSpace.create', 'newSpace.theme', 'newSpace.profile']);
-const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload' };
+const NAV = { 'nav.back': 'goBack', 'nav.forward': 'goForward', 'nav.reload': 'reload', 'nav.stop': 'stop' };
 
 /**
  * A palette row's request for a way other than `plain` (extension/shared/palette-ways.ts), null: the row has none of
@@ -597,7 +602,8 @@ export function requestFor(name: string, arg: any, { state, ui, row, way = 'plai
     case 'space.setBackground': return send('renameSpace', { spaceId: arg.space, background: arg.background === null ? null : backgroundOf(arg.background), ...(typeof arg.color === 'string' ? { color: arg.color } : {}) });
     case 'space.delete': return send('deleteSpace', { spaceId: arg });
     case 'today.clear': return send('clearToday', { windowId });
-    case 'nav.back': case 'nav.forward': case 'nav.reload':
+    case 'nav.reloadOrStop': return { kind: 'host', name: 'nav.reload', fallback: { type: 'reload', payload: { windowId } } };
+    case 'nav.back': case 'nav.forward': case 'nav.reload': case 'nav.stop':
       return { kind: 'host', name, fallback: { type: NAV[name], payload: { windowId } } };
     case 'window.new': return send('newWindow', { windowId, fromWindowId: windowId });
     case 'window.close': case 'window.minimise': case 'window.fullscreen':

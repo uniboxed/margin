@@ -378,6 +378,8 @@ export type ViewModel = {
   window: {
     id: number | null, mode: WindowMode, focused: boolean, sidebar: SidebarState,
     sidebarOpen: boolean, peek: boolean, pinnedOpen: boolean, pageOutside: boolean, frameWhenHidden: boolean, side: 'left' | 'right',
+    /** What `nav.reloadOrStop` does now, said on its button. */
+    reloadLabel: 'Reload' | 'Stop',
   },
   space: SpaceView,
   spaces: SpaceChip[],
@@ -630,6 +632,7 @@ function fresh(input: ViewModelInput): ViewModel {
     frameWhenHidden: state?.settings?.frameWhenHidden !== false,
     // Which side the sidebar is on (the runtime's: the person's choice where the theme draws it there; ui/sidebar-side.ts).
     side: ui.sidebarSide === 'right' ? 'right' as const : 'left' as const,
+    reloadLabel: 'Reload' as const,
   };
   const paletteUi = ui.palette ?? {};
   const editing = ui.editing ? { kind: ui.editing.kind, id: ui.editing.id } : null;
@@ -1123,7 +1126,7 @@ function fresh(input: ViewModelInput): ViewModel {
   return {
     version: VM_VERSION,
     ready: true,
-    window: win,
+    window: tab?.loading ? { ...win, reloadLabel: 'Stop' } : win,
     space,
     spaces,
     favorites,
@@ -1509,7 +1512,7 @@ function paletteView(state: State, ui: UiState, platform: ViewModelInput['platfo
         isHistory: item.kind === 'history', deletable: item.kind === 'history' && typeof item.forget === 'string',
       };
     });
-    if (at >= 0) ({ selected, completion, fieldIcon } = paletteField(rows[at]));
+    if (at >= 0) ({ selected, completion, fieldIcon } = paletteField(rows[at], !!paletteUi.newTab && !paletteUi.query));
   }
   const scope = siteOf(paletteUi, spaceColor);
   return {
@@ -1528,8 +1531,9 @@ export function updatePalette(vm: ViewModel, raw: ViewModelInput['state'], ui: U
   return palette === vm.palette ? vm : Object.freeze({ ...vm, palette });
 }
 
-function paletteField(row: PaletteRow) {
-  const fieldIcon = row.isCommand || row.isOpen || row.isSearch ? null : row.icon;
+/** (`fresh`: a new tab's bar with nothing typed, which keeps the magnifier, as Arc's.) */
+function paletteField(row: PaletteRow, fresh: boolean) {
+  const fieldIcon = fresh || row.isCommand || row.isOpen || row.isSearch ? null : row.icon;
   return { selected: row.id, completion: row.completion, fieldIcon };
 }
 
@@ -1541,5 +1545,5 @@ export function selectPaletteRow(vm: ViewModel, index: number): ViewModel {
   const pick = palette.rows[index];
   if (!palette.open || !pick || pick.selected) return vm;
   const rows = palette.rows.map((r) => r === pick || r.selected ? { ...r, selected: r === pick } : r);
-  return Object.freeze({ ...vm, palette: share({ ...palette, rows, ...paletteField(pick) }, palette, new Map()) });
+  return Object.freeze({ ...vm, palette: share({ ...palette, rows, ...paletteField(pick, palette.newTab && !palette.query) }, palette, new Map()) });
 }

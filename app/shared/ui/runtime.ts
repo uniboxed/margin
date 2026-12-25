@@ -14,6 +14,7 @@
 // or space renamed, Keep open turned on or off, a space switched to, a
 // sidebar width being dragged. Each lasts until the state agrees, or a few
 // seconds (the request failed: back to what the state says).
+import { markCopied } from './copied-mark.ts';
 import { spaceThemeId, spaceThemesOn, themeChoices } from './space-theme.ts';
 import { PACKAGE_THEMES } from './themes/packages.ts';
 import { knowsGround, themeGround, type ThemeGround } from './theme-grounds.ts';
@@ -1667,6 +1668,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
   // True or false (ran, or not), a request's answer to come (tab.move), or a behavior's own.
   function dispatch(name: string, arg: any, origin: 'theme' | 'behavior' | 'menu' = 'theme', info: any = null): unknown {
     if (destroyed) return false;
+    // (One button for both: what it shows is what it does.)
+    if (name === 'nav.reloadOrStop' && vm?.tab?.loading) name = 'nav.stop';
     if (origin === 'theme' && BEHAVIOR_ONLY.has(name)) return refuse(name, arg, `${name}: only Margin's behaviors and menus run it`);
     const state = host.getState();
     const now = fullUi();
@@ -2102,7 +2105,8 @@ export function createRuntime({ host, theme, container, ui: start = {}, onWarn, 
     if (behaviors.selection.press(name, arg, info.element, event as MouseEvent, false)) return;
     if ((event as MouseEvent)?.ctrlKey && ROW_ACTIONS.has(name)) return;
     if (name === 'folder.toggle' && (event as MouseEvent)?.detail > 1) return;
-    dispatch(name, arg, 'theme', info);
+    const done = dispatch(name, arg, 'theme', info);
+    if (name === 'tab.copyUrl' && done) markCopied(info?.element);
   }
 
   // The palette's key (Margin.app's ⌘T and the palette's own key, app/shared/host/overlay.ts `command palette`): in

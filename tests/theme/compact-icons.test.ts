@@ -116,9 +116,10 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
           rt.mock.state = { ...rt.mock.state, folders: rt.mock.state.folders.map((f: { id: string }) =>
             f.id === id ? { ...f, open: false, emoji: '🐟' } : f) };
           rt.host.setState(rt.mock.state);
-          return el.querySelector('.folder-icon')!.getAnimations({ subtree: true }).map(a => (a as CSSAnimation).animationName);
+          return el.querySelector('.folder-icon')!.getAnimations({ subtree: true })
+            .map(a => ((a.effect as KeyframeEffect).target as Element).className + ' ' + (a as CSSTransition).transitionProperty);
         });
-        assert.ok(layers.includes('fold-close-bo') && layers.includes('fold-close-op'), container + ' folder pieces');
+        assert.ok(layers.includes('fold-back transform') && layers.includes('fold-front transform'), container + ' folder panels ' + layers);
         assert.deepEqual(await mark.evaluate(el => [el.textContent, getComputedStyle(el).clipPath, getComputedStyle(el).fontSize]),
           ['🐟', 'none', '9px'], 'non-preset symbols still render');
         const button = page.locator('.bar-button.archive');
@@ -127,18 +128,43 @@ for (const [name, engine] of enginesInScope([['webkit', webkit], ['chromium', ch
         const start = await star.evaluate(async el => {
           const rotation = el.getAnimations().find(a => (a as CSSTransition).transitionProperty === 'rotate')!;
           rotation.pause();
-          rotation.currentTime = 232;
+          rotation.currentTime = 120;
           await new Promise(requestAnimationFrame);
           return parseFloat(getComputedStyle(el).rotate);
         });
-        assert.ok(start > 65 && start < 82, container + ' halfway through the turn ' + start);
+        assert.ok(start > 35 && start < 65, container + ' halfway through the turn ' + start);
         await page.mouse.move(401, 401);
         const end = await star.evaluate(el => {
           const rotation = el.getAnimations().find(a => (a as CSSTransition).transitionProperty === 'rotate')!;
           const [first, last] = (rotation.effect as KeyframeEffect).getKeyframes();
           return [parseFloat(String(first.rotate)), parseFloat(String(last.rotate))];
         });
-        assert.ok(Math.abs(end[0] - start) < 2 && Math.abs(end[1]) < 1, container + ' reverses without a jump ' + end);
+        assert.ok(Math.abs(end[0] - start) < 2 && Math.abs(end[1] + 8) < 1, container + ' reverses without a jump ' + end);
+        // Copied: the link goes and a checkmark draws itself. The page loading: Stop in Reload's place, and what it does.
+        // An open pin put back: its row from 0.9.
+        const names = (selector: string) => page.locator(selector).first().evaluate(el => el.getAnimations({ subtree: true })
+          .map(a => (a as CSSAnimation).animationName ?? (a as CSSTransition).transitionProperty));
+        await page.locator('.address').hover();
+        const copy = page.locator('.address-tool:has(.copy-check)');
+        await copy.click();
+        await page.locator('.address-tool[m-copied]').waitFor();
+        assert.ok((await copy.evaluate(el => el.getAnimations({ subtree: true }).map(a => (a as CSSAnimation).animationName))).includes('copy-check'), container + ' checkmark');
+        const load = (status: string) => page.evaluate(status => {
+          const rt = (window as any).__rt, tabs = { ...rt.mock.state.tabs };
+          for (const id in tabs) if (tabs[id].active) tabs[id] = { ...tabs[id], status };
+          rt.mock.state = { ...rt.mock.state, tabs };
+          rt.host.setState(rt.mock.state);
+        }, status);
+        const reload = page.locator('.bar-button:has(.nav-reload)');
+        assert.equal(await reload.getAttribute('aria-label'), 'Reload');
+        await load('loading');
+        assert.deepEqual([await reload.getAttribute('aria-label'), await reload.getAttribute('data-help')], ['Stop', 'Stop']);
+        assert.ok((await names('.nav-stop')).includes('scale'), container + ' one into the other');
+        await reload.click();
+        await load('complete');
+        await reload.click();
+        assert.deepEqual((await page.evaluate(() => T.rtPerformed())).slice(-2), ['nav.stop', 'nav.reload']);
+        await button.locator('.archive-icon').evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {}))).then(() => {}));
         await page.emulateMedia({ reducedMotion: 'reduce' });
         await button.hover();
         assert.equal(await button.locator('.archive-icon').evaluate(el => el.getAnimations({ subtree: true }).length), 0);

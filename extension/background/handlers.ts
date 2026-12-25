@@ -204,7 +204,7 @@ export const handlers = {
   async owner() {
     return true;
   },
-  // Back, forward and reload for the tab in front of a window (or `tabId`):
+  // Back, forward, reload and stop for the tab in front of a window (or `tabId`):
   // the runtime's nav.* actions when its host can't do them itself (Margin.app).
   async goBack({ windowId, tabId }: { windowId?: number, tabId?: number }, sender: BrowserMessageSender) {
     const id = await frontTab(tabId, windowId, sender);
@@ -220,6 +220,12 @@ export const handlers = {
     const id = await frontTab(tabId, windowId, sender);
     if (id == null) return false;
     return api.tabs.reload(id).then(() => true, () => false);
+  },
+  // The page's load stopped, as the browser's own Stop does (no extension call for it: the page's `window.stop`).
+  async stop({ windowId, tabId }: { windowId?: number, tabId?: number }, sender: BrowserMessageSender) {
+    const id = await frontTab(tabId, windowId, sender);
+    if (id == null || !api.scripting?.executeScript) return false;
+    return api.scripting.executeScript({ target: { tabId: id }, func: () => window.stop() }).then(() => true, () => false);
   },
   // A page's icon link (content/core.ts, Safari's: the browser gives extensions no favIconUrl): for a page in a window
   // Margin.app hosts only, said to the app (background/site-icons.ts sayIcon), whose library keeps the site icons. Any

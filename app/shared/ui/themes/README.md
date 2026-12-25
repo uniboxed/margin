@@ -731,7 +731,8 @@ else is ignored and logged.
   `profile` (its profiles' menu); its fields are `<input m-input="new-space-name">` and
   `<input m-input="new-space-emoji">` (Enter creates, Escape cancels). Nothing is made until `newSpace.create` or
   `newSpace.theme`.
-- The rest: `sidebar.toggle`, `nav.back`, `nav.forward`, `nav.reload`,
+- The rest: `sidebar.toggle`, `nav.back`, `nav.forward`, `nav.reload`, `nav.stop`, `nav.reloadOrStop` (one button for
+  both: Stop while `tab.loading`, else Reload; `window.reloadLabel` names it),
   `archive.open`, `archive.restore` (an archived entry), `settings.open`
   (opens or closes the launcher's Settings; on a web page, Margin's start
   page with them open; in Margin.app, its Settings tab), `settings.run` (a

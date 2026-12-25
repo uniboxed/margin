@@ -123,6 +123,8 @@ test('the mapping: each action becomes the request the background handles', () =
   assert.deepEqual(req('nav.back'), { kind: 'host', name: 'nav.back', fallback: { type: 'goBack', payload: { windowId: W } } });
   assert.deepEqual(req('nav.forward'), { kind: 'host', name: 'nav.forward', fallback: { type: 'goForward', payload: { windowId: W } } });
   assert.deepEqual(req('nav.reload'), { kind: 'host', name: 'nav.reload', fallback: { type: 'reload', payload: { windowId: W } } });
+  assert.deepEqual(req('nav.stop'), { kind: 'host', name: 'nav.stop', fallback: { type: 'stop', payload: { windowId: W } } });
+  assert.deepEqual(req('nav.reloadOrStop'), req('nav.reload'), 'nothing loading (the runtime makes it nav.stop while something is)');
   for (const name of ['window.close', 'window.minimise', 'window.fullscreen']) assert.deepEqual(req(name), { kind: 'host', name });
   assert.deepEqual(req('window.new'), send('newWindow', { windowId: W, fromWindowId: W }), 'the command bar\'s New Window: as ⌘N');
   assert.deepEqual(req('palette.open'), { kind: 'local', name: 'palette.open' });

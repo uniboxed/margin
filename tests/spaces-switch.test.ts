@@ -149,6 +149,9 @@ test('goBack, goForward, reload: the tab in front of the window (the app\'s nav 
   assert.equal(await handlers.goBack({}, { tab: { id: 4, windowId: 1 } as BrowserTab }), true, 'a page\'s own window');
   assert.deepEqual(fake.history, [['back', 1], ['forward', 5], ['reload', 2], ['back', 1]]);
   assert.equal(await handlers.goBack({}, {}), false, 'no window, no tab');
+  // Stop: the page's own (no extension call stops a load).
+  assert.equal(await handlers.stop({ tabId: 2 }, {}), true);
+  assert.equal(await handlers.stop({}, {}), false);
 });
 
 test('updateThemeSettings: a package theme\'s settings (built in, or imported), plain values only', async () => {

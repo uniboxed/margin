@@ -121,7 +121,7 @@ test('link: helpers — the keys from Settings, the theme in checked pieces, wha
   assert.ok(pageKeysAside({ state: 'off', drawn: {} }, 8) && pageKeysAside(null, 8) && pageKeysAside(undefined, 8), 'no app linked, or not known yet: aside');
   assert.ok(pageKeysAside(owns, 8), 'where the app holds them itself: aside');
   assert.ok(STATE_KEYS.includes('openTabs') && !STATE_KEYS.includes('uiTheme'));
-  for (const type of ['goBack', 'goForward', 'reload', 'importSet', 'pageSettings']) assert.ok(APP_REQUESTS.has(type), type);
+  for (const type of ['goBack', 'goForward', 'reload', 'stop', 'importSet', 'pageSettings']) assert.ok(APP_REQUESTS.has(type), type);
   for (const type of ['hello', 'reloadForUpdate', 'getZoom', 'injectPage', 'fetchStyle']) assert.ok(!APP_REQUESTS.has(type), type);
   // The copy's own spaces' requests: the library's (margin-core), never the copy's (the TS copy's retirement, step f).
   for (const type of ['activateTab', 'openHere', 'search', 'newTab', 'closeTab', 'pinTab', 'createSpace', 'setSpace', 'navigate', 'restoreArchive', 'clearToday', 'wakeSleeping']) assert.ok(!APP_REQUESTS.has(type), type);

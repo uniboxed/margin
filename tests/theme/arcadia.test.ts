@@ -1157,9 +1157,9 @@ for (const [engineName, engine] of ENGINES) {
         await page.mouse.move(row.x, row.y);
         await page.waitForTimeout(30);
         assert.equal(await ev(() => getComputedStyle(document.querySelectorAll('.pin.nested')[1]).backgroundColor), 'rgba(0, 0, 0, 0.05)');
-        // Its ×: Arc's 26 pt, 4.5 pt in from the fill's right; the title ending before it.
+        // Its ×: Arc's 24 pt, 6.5 pt in from the fill's right; the title ending before it.
         const x = await ev(() => { const p = document.querySelectorAll('.pin.nested')[1]; const r = p.getBoundingClientRect(), i = p.querySelector('.icon')!.getBoundingClientRect(), t = p.querySelector('.title')!.getBoundingClientRect(); return { w: i.width, inset: Math.round((r.right - i.right) * 10) / 10, mid: Math.round((i.top + i.height / 2 - r.top) * 10) / 10, before: t.right <= i.left }; });
-        assert.deepEqual(x, { w: 26, inset: 4.5, mid: 18, before: true }, 'the ×');
+        assert.deepEqual(x, { w: 24, inset: 6.5, mid: 18, before: true }, 'the ×');
         // Dark (Arc's, measured in a dark space): white at 10%.
         await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
         await page.waitForTimeout(30);
@@ -2844,7 +2844,7 @@ for (const [engineName, engine] of ENGINES) {
         const e = await read();
         assert.deepEqual([e.empty, e.placeholder, e.rows.length], [null, null, 0]);
         assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
-        // Arc's words for each (read from its app), its icons: the one shown filled white, darker.
+        // Arc's words for each (read from its app), its icons: the one shown whole, over the space's palest shade.
         await page.locator('.lib-section').nth(1).click();
         await page.locator('[data-activity]').waitFor({ state: 'attached' });
         await page.keyboard.press('Escape');
@@ -2852,7 +2852,7 @@ for (const [engineName, engine] of ENGINES) {
         await page.locator('.lib-section[data-icon="boosts"]').click();
         assert.ok(await page.locator('[data-library-content=boosts]').isVisible());
         const fills = await ev(() => [...document.querySelectorAll('.lib-section:not(:has(.lib-symbol))')].map((b) => getComputedStyle(b.querySelector('.li:not([style*="none"]) .s, .li .s')!).fill));
-        assert.ok(fills[3] !== fills[0] && /255, 255, 255|#fff/.test(fills[3]), `the one shown filled white (${fills.join(' / ')})`);
+        assert.ok(fills[3] !== fills[0] && /^color\(srgb 1 0\.9/.test(fills[3]), `the one shown filled with the space's palest shade (${fills.join(' / ')})`);
         // Spaces: Arc's space manager across the window, a card per space as its sidebar has it.
         await page.locator('.lib-section[data-icon="spaces"]').click();
         assert.equal((await read()).placeholder, null, 'Spaces: no search, as Arc\'s');

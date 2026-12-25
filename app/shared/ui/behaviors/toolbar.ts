@@ -15,6 +15,7 @@ import { baseSheet } from '../render.ts';
 import { checkCssValue } from '../sanitize.ts';
 import { toolbarInk } from '../toolbar-tint.ts';
 import { drawGlyph, toolGlyphs } from '../compact-glyphs.ts';
+import { markCopied } from '../copied-mark.ts';
 
 type Destination = {
   theme: LoadedTheme, space: SpaceChip, appearance: 'light' | 'dark' | null, palette: Record<string, string> | null,
@@ -248,6 +249,14 @@ export function installToolbar(rt: Rt) {
       if (outline) path.setAttribute('d', outline);
       else drawGlyph(path, toolGlyphs[icon]);
       svg.append(path);
+      // (The checkmark a theme can draw in the link's place once it's copied, `m-copied`; unseen without one.)
+      if (icon === 'copy') {
+        const check = doc.createElementNS(ns, 'path');
+        check.setAttribute('d', 'M6 13.1 9.6 18 18 6');
+        check.setAttribute('pathLength', '1');
+        check.setAttribute('opacity', '0');
+        svg.append(check);
+      }
       return svg;
     };
     const help = (el: HTMLElement, label: string) => {
@@ -309,7 +318,7 @@ export function installToolbar(rt: Rt) {
       page.append(slot);
     };
 
-    const dispatch = (name: string, arg?: number | string) => { close(); rt.dispatch(name, arg, 'behavior'); };
+    const dispatch = (name: string, arg?: number | string) => { close(); return rt.dispatch(name, arg, 'behavior'); };
     let url: URL | null = null;
     if (web && tab) {
       try { url = new URL(tab.url); } catch { /* Show the generic search action. */ }
@@ -322,7 +331,7 @@ export function installToolbar(rt: Rt) {
       label.className = 'm-tool-url m-tool-title';
       label.dir = 'ltr';
       help(label, localTitle + ' — Search or enter address');
-      const middle = vm.localAddress ? [button('Copy URL', 'copy', () => dispatch('tab.copyUrl')), label] : [label];
+      const middle = vm.localAddress ? [button('Copy URL', 'copy', el => { if (dispatch('tab.copyUrl')) markCopied(el); }), label] : [label];
       showBar(false, [], middle, []);
       return;
     }
@@ -381,7 +390,7 @@ export function installToolbar(rt: Rt) {
     }
     const pinButton = (pin: Pin) => button(pin.name, null, () => void perform('extension', pin.id), Array.from(pin.name)[0]?.toUpperCase());
     const camera = () => void perform('screenshot');
-    const copy = () => dispatch('tab.copyUrl');
+    const copy = (el?: HTMLButtonElement) => { if (dispatch('tab.copyUrl')) markCopied(el); };
     const navigation = () => (['back', 'forward', 'reload'] as const).map(name =>
       button(name[0].toUpperCase() + name.slice(1), name, () => dispatch('nav.' + name)));
     const placeholder = (label: string, icon: ToolIcon) => {

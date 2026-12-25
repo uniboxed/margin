@@ -149,7 +149,7 @@ export const STATE_KEYS = ['openTabs', 'spaces', 'pins', 'favorites', 'airTraffi
 // none of their requests is the copy's now.
 export const APP_REQUESTS = new Set([
   // A web item's history (margin-core session/navigate.rs; the card's Back and Forward, card.rs).
-  'goBack', 'goForward', 'reload',
+  'goBack', 'goForward', 'reload', 'stop',
   // A window of this profile Margin.app makes (session/hosting.rs). (Margin's own full screen is the app's: its
   // window's `toggleFullscreen` is never asked of the copy.)
   'newWindow',

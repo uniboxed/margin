@@ -1,5 +1,5 @@
 //! A web item's history in its Safari window (HostedSession `navigate`, HS:2378-2385): the copy's `goBack`,
-//! `goForward` or `reload` for its tab, the tab found first by `hostShow` in its profile's window. The step-3
+//! `goForward`, `reload` or `stop` for its tab, the tab found first by `hostShow` in its profile's window. The step-3
 //! skeleton's first flow.
 
 use serde_json::json;
