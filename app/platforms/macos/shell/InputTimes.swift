@@ -10,6 +10,7 @@ final class InputTimes {
     private var held: Double? // ⌘ held since then, as far as Margin has heard
     private var command: Double? // ⌘ let go
     private var monitors: [Any] = []
+    var commandChanged: ((Bool) -> Void)? // ⌘ down, or let go
     var listens: Bool { !monitors.isEmpty }
 
     static var now: Double { ProcessInfo.processInfo.systemUptime } // (an event's own clock)
@@ -25,7 +26,10 @@ final class InputTimes {
     }
 
     func took(_ type: NSEvent.EventType, command down: Bool, at: Double, point: CGPoint) {
-        if type == .leftMouseUp { clicked = (at, point) } else if down { held = held ?? at } else if held != nil { (held, command) = (nil, at) }
+        if type == .leftMouseUp { clicked = (at, point); return }
+        guard down != (held != nil) else { return }
+        if down { held = at } else { (held, command) = (nil, at) }
+        commandChanged?(down)
     }
 
     func clicked(within seconds: Double, now: Double = InputTimes.now) -> CGPoint? { clicked.flatMap { now - $0.at < seconds ? $0.point : nil } }

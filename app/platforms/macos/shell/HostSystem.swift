@@ -100,8 +100,10 @@ protocol HostSystem: AnyObject {
     var stageManager: Bool { get }
     var marksStages: Bool { get }
     func screens() -> [HostScreen] // the main one first
+    var spansDisplays: Bool { get } // one Desktop over all of them ("Displays have separate Spaces" off)
     var typing: Bool { get } // keys pressed until just now (not with ⌘: a ⌘-Tab)
     func clicked(within seconds: Double) -> CGPoint? // where the pointer's button was let go that lately (nil: it wasn't)
+    func hearsCommand(_ then: @escaping @MainActor (Bool) -> Void) // told when ⌘ goes down and up, from now on
     func commandKey(within seconds: Double) -> Bool // ⌘ is held, or was let go that lately (⌘-Tab)
     func order() -> [Int] // the numbers of the windows on the screen, front to back
     var buttonsDown: Bool { get } // a mouse button is held
@@ -179,10 +181,12 @@ extension HostSystem {
     var stageManager: Bool { false }
     var marksStages: Bool { true }
     func screens() -> [HostScreen] { [] }
+    var spansDisplays: Bool { false }
     func besides(space: UInt64) -> (left: Bool, right: Bool)? { nil }
     var goesToWindows: Bool { false }
     var typing: Bool { false }
     func clicked(within seconds: Double) -> CGPoint? { nil }
+    func hearsCommand(_ then: @escaping @MainActor (Bool) -> Void) {}
     func order() -> [Int] { (onScreenWindows() ?? []).map(\.number) }
     var buttonsDown: Bool { false }
     var trusted: Bool { true }
@@ -1108,11 +1112,13 @@ final class RealHostSystem: HostSystem {
     func bundleURL(pid: pid_t) -> URL? { NSRunningApplication(processIdentifier: pid)?.bundleURL }
     var stageManager: Bool { StageStay.stageManager }
     var marksStages: Bool { StageStay.allowed }
+    var spansDisplays: Bool { !NSScreen.screensHaveSeparateSpaces }
     func screens() -> [HostScreen] { NSScreen.screens.map { HostScreen(all: ScreenGeometry.appKitRect($0.frame), free: ScreenGeometry.appKitRect($0.visibleFrame), bar: DesktopLook.top(of: $0)) } }
     // (Only with Accessibility on: without it no key is heard, and macOS could ask the person for one more permission. Given
     // while Margin runs, it listens from the next question on.)
     private func heard() -> InputTimes { if !input.listens, trusted { input.start() }; return input }
     func clicked(within seconds: Double) -> CGPoint? { heard().clicked(within: seconds) }
+    func hearsCommand(_ then: @escaping @MainActor (Bool) -> Void) { heard().commandChanged = { down in MainActor.assumeIsolated { then(down) } } }
     func commandKey(within seconds: Double) -> Bool {
         CGEventSource.flagsState(.combinedSessionState).contains(.maskCommand) || heard().command(within: seconds)
     }

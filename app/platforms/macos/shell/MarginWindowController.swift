@@ -80,7 +80,7 @@ struct LibraryPresentation {
     }
 }
 
-// Where Margin's windows get their spaces (the library's, LibraryWindowSource). `stateText()`: the whole state as
+// Where Margin's windows get their spaces (the library's, LibraryWindowSource). `stateText(window:)`: the whole state as
 // its JSON text, in the shape pages draw (types/margin.d.ts State, as shared/stored.ts fromStorage gives it), pushed as
 // it is; `spaceTheme(window:)`: the theme of the space that window shows (nil: none of its own); `spaceAppearance(window:)`:
 // that space's own light or dark (its background's; nil: the system's); `perform`: a request
@@ -88,7 +88,7 @@ struct LibraryPresentation {
 // `windowId`, answered as the page's request is (`{ ok, result }` or `{ ok: false, error }`; nil: done,
 // `{ ok: true, result: true }`); `onChange`: the state changed.
 protocol MarginWindowSource: AnyObject {
-    func stateText() -> String
+    func stateText(window: Int?) -> String
     func spaceTheme(window: Int) -> String?
     func spaceAppearance(window: Int) -> SpaceAppearance?
     @discardableResult func perform(_ type: String, _ payload: JSONObject) -> JSONObject?
@@ -313,9 +313,19 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (The core's: core/page/front.rs.)
     var mechanism: FrontMechanism { core.read.mechanism == 1 ? .order : .level }
     var serverLevel: (Int) -> Int? = { MarginWindowController.serverLayer($0) }
+    // The window server's word, else AppKit's. (Its base alone on the Desktop shown was taken along there, `floats`: Margin came back in
+    // front of the person's own Desktop, 2026-12-25. The panel, always its own Desktop's, tells.)
+    var isSeen: Bool {
+        guard options.onDesktop, !options.harness, let own = owner?.own, own.there, panel.isVisible else { return sees(window) }
+        return own.isShown ? sees(window) || sees(panel) : sees(window) && sees(panel)
+    }
+    private func sees(_ w: NSWindow) -> Bool {
+        guard options.onDesktop, !options.harness, let its = owner?.isShown(w.windowNumber) else { return w.isOnActiveSpace }
+        return its
+    }
     lazy var onCurrentSpace: () -> Bool = { [weak self] in
         guard let self else { return false }
-        return self.options.harness || self.window.isOnActiveSpace
+        return self.options.harness || self.isSeen
     }
     var now: () -> Double = { Diagnostics.now() }
     // The keys (takeKeys, keysBack): whether Margin is the active app (a test's stand-in answers its own), each time
@@ -486,7 +496,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // may be on their way back to that page: made the active app once more, Margin took them from it again.)
         if options.onDesktop, again, hosted != nil, pageState == .shown { return cameBack(asked: true) }
         if options.onDesktop {
-            if again, !window.isOnActiveSpace { owner?.comesUp() }
+            if again, !isSeen { owner?.comesUp() }
             owner?.uses(self)
         }
         orderIn()
@@ -1386,7 +1396,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // (Nor while Mission Control is open.)
     private var inView: Bool {
         if owner?.isHeld == true { owner?.misses(); return false }
-        return !window.isVisible || window.isOnActiveSpace
+        return !window.isVisible || isSeen
     }
     func coverBar(slowly: Bool = false) {
         // (Its Space there again, and the look not told of it yet, 40 ms: the strip off for a frame or two at a swipe back, the
@@ -1462,14 +1472,20 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // nobody's, the stops in their places again.)
         DispatchQueue.main.async { [weak self] in
             guard let self, !isClosed, stopIsKey else { return }
-            if owner?.turns(from: self) == true { return }
+            if owner?.turns(from: self) == true { return owner?.front?.stopsLetGo() ?? () }
             if hosted != nil, pageState == .shown { return owner?.desktop?.turnOn(Self.serverOrder()) ?? () }
-            stopsOpen(false)
-            if pageWantsKeyboard { panel.makeKey() }
-            stops.filter(\.isKeyWindow).forEach { $0.orderOut(nil) }
-            stopsOpen(true)
-            settle()
+            stopsLetGo()
         }
+    }
+    // (Kept by a stop as the next Margin window came in front with nothing to show, its next ⌘` went from there: nowhere, then to
+    // a window that waits behind it, 2026-12-25. One whose app is on its way gives them to that.)
+    private func stopsLetGo() {
+        guard stopIsKey, !waits, hosted == nil || pageState != .shown else { return }
+        stopsOpen(false)
+        if pageWantsKeyboard { panel.makeKey() }
+        stops.filter(\.isKeyWindow).forEach { $0.orderOut(nil) }
+        stopsOpen(true)
+        settle()
     }
 
     // On the way back from hiding: an app comes out of it under the windows of the one that was in front. The base stays over
@@ -1581,6 +1597,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if plate.frame != frame { plate.setFrame(frame, display: true) }
             guard plates[h.window] == nil else { continue }
             plates[h.window] = plate
+            own()
             if inView { orderPlates(Self.serverOrder()) }
         }
     }
@@ -1642,7 +1659,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if stop < shown && shown < base || stopIsKey {
             turn = nil
             settle()
-            if owner?.turns(from: self) == true { return }
+            if owner?.turns(from: self) == true { return owner?.front?.stopsLetGo() ?? () }
             owner?.desktop?.turnOn(t.from)
             returnKeys(looks: [0.15, 0.5])
         } else if base < shown || Date().timeIntervalSince(t.since) > 0.1 {
@@ -1657,7 +1674,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private func cameBack(asked: Bool = false) {
         guard owner?.over(self) == nil else { return settle() }
         // (A link clicked in another app can open where the person is.)
-        if !asked, options.onDesktop, !options.harness, !window.isOnActiveSpace, let owner, owner.picked {
+        if !asked, options.onDesktop, !options.harness, !isSeen || personBeside, let owner, owner.picked {
             return owner.unlessLink { [weak self] in if let self, !isClosed { cameBack(asked: true) } }
         }
         if pickedElsewhere() { return }
@@ -1665,11 +1682,13 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if returnsKeys { letGoKeys(); owner?.desktop?.comeBack() } else if hosted != nil { owner?.desktop?.raiseShown() }
         returnKeys(looks: [0.15, 0.5])
     }
+    // The pointer is on another display than Margin's.
+    private var personBeside: Bool { NSScreen.screens.count > 1 && window.screen.map { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } == false }
     // Picked while another Desktop is shown: the app it shows is made the active one at once, and macOS goes to its windows as
     // it does for any app. Left to Margin the slide began a third of a second later, and with Margin the active app as its
     // Desktop arrived, macOS took its panel and the strip over the menu bar out and faded them in again (2026-12-23).
     private func pickedElsewhere() -> Bool {
-        guard options.onDesktop, !options.harness, !window.isOnActiveSpace, owner?.picked == true else { return false }
+        guard options.onDesktop, !options.harness, !isSeen, owner?.picked == true else { return false }
         owner?.comesUp()
         guard hosted != nil, pageState == .shown, !pageWantsKeyboard, NSApp.modalWindow == nil else { return false }
         letGoKeys()
@@ -1698,18 +1717,22 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     func own() {
         let its = stays && owner?.desktop?.lifted != true && owner?.isHeld != true
         for w in band?.both ?? [] where w.collectionBehavior.contains(.managed) != its { w.collectionBehavior.formSymmetricDifference(.managed) }
+        // (The base and the plates, which Mission Control leaves out: they float over the Spaces too, 2026-12-25.)
+        for w in [window] + Array(plates.values) where options.onDesktop && !options.harness && w.collectionBehavior.contains(.managed) != its {
+            w.collectionBehavior = w.collectionBehavior.symmetricDifference([.managed, .transient])
+        }
     }
     // (Taken along all the same, by whatever window of Margin's there: back. One made its Desktop's own over there came back to
     // that one from then on, and Margin's was without its sidebar.)
     private func bringsHome(_ shown: Bool) {
-        guard !isClosed, owner?.hidden != true, window.isVisible, window.isOnActiveSpace == shown else { return }
-        let strays = ([panel] + (band?.both ?? [])).filter { $0.isVisible && $0.isOnActiveSpace != shown }
+        guard !isClosed, owner?.hidden != true, window.isVisible, isSeen == shown else { return }
+        let strays = ([window, panel] + (band?.both ?? [])).filter { $0.isVisible && sees($0) != shown }
         guard !strays.isEmpty else { return }
         Diagnostics.warn("Margin's window \(id): \(strays.count) of its windows \(shown ? "left on another Desktop" : "taken along to this one"): brought back")
         guard owner?.own?.takesBack() != true, shown else { return }
         for w in strays {
             w.collectionBehavior.insert(.moveToActiveSpace)
-            w.orderFront(nil)
+            if w === window { w.orderBack(nil) } else { w.orderFront(nil) }
             w.collectionBehavior.remove(.moveToActiveSpace)
         }
         settle()
@@ -1729,7 +1752,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 if !away { tellOrder(after: 0.08); tellOrder(after: 0.4) }
                 if firm < 3 {
                     let l = Self.serverOrder(), i = l.firstIndex(of: window.windowNumber), h = hosted.flatMap { l.firstIndex(of: $0) }
-                    Diagnostics.warn("Margin's window \(id): not settled: the base at \(i ?? -1), the app shown at \(h ?? -1), on this Space \(window.isOnActiveSpace), active \(NSApp.isActive), away \(owner?.desktop?.away == true)")
+                    Diagnostics.warn("Margin's window \(id): not settled: the base at \(i ?? -1), the app shown at \(h ?? -1), on this Space \(isSeen), active \(NSApp.isActive), away \(owner?.desktop?.away == true)")
                 }
                 return
             }
@@ -3321,7 +3344,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     }
     private var returnsKeys: Bool {
         let key = NSApp.keyWindow
-        return Self.handsBackOnReturn(onActiveSpace: options.harness || window.isOnActiveSpace, fullScreen: isFullScreen,
+        return Self.handsBackOnReturn(onActiveSpace: options.harness || isSeen, fullScreen: isFullScreen,
                                       appShown: hosted != nil && pageState == .shown,
                                       marginFront: appActive() || owner?.desktop?.marginFront() == true,
                                       fieldWantsKeys: pageWantsKeyboard, otherWindowKey: key != nil && key !== window && key !== panel && !(key is TurnStop),
@@ -3358,7 +3381,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // macOS ignores the toggle for a window of an app that isn't active, or one not on the current Space (seen
         // 2026-11-15 when Margin was opened from behind another app's full screen): Margin forward and its window key
         // first, then the toggle a moment later.
-        if !NSApp.isActive || !window.isKeyWindow || !window.isOnActiveSpace {
+        if !NSApp.isActive || !window.isKeyWindow || !isSeen {
             activate("its full screen asked (macOS takes the toggle only for the active app)")
             orderIn()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.window.toggleFullScreen(nil) }
@@ -3369,7 +3392,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
 
     // For the log when it doesn't happen (numbers only).
     var fullScreenState: String {
-        "active \(NSApp.isActive), key \(window.isKeyWindow), on the current Space \(window.isOnActiveSpace), visible \(window.isVisible), full screen \(isFullScreen)"
+        "active \(NSApp.isActive), key \(window.isKeyWindow), on the current Space \(isSeen), visible \(window.isVisible), full screen \(isFullScreen)"
     }
 
     // Its display changed (a monitor connected or gone, the lid closed, another resolution; or its window moved to another
@@ -3512,7 +3535,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // On the Space shown as its close began (its Space can be gone by the time it closes): `MarginWindows.closed`.
     private(set) var closedWhereLooked = false
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        if !closeHeld { closedWhereLooked = window.isOnActiveSpace }
+        if !closeHeld { closedWhereLooked = isSeen }
         // (The last one on the Desktop: all Margin holds goes first, never seen there without it.)
         let last = owner?.holdsAway(self) == true
         guard hosting || last, let hold = owner?.onClosing else { return true }
@@ -3633,7 +3656,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         guard asked, let owner else { return }
         followAppearance()
         saySystemAppearance()
-        let state = owner.source.stateText()
+        let state = owner.source.stateText(window: id)
         // (Numbered as a layout push: it draws the row in front and the layout of what's picked, which a pick's hold of
         // the screen waits for, margin-core session/screen.rs.)
         push(#"{"seq":"# + String(core.drawnTag()) + #","type":"state","state":"# + state + #","windows":"# + windowsJSON + "}")
@@ -3669,7 +3692,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         followAppearance() // (before the page draws anything: its first frame is in the space's light or dark)
         // (The facts this window reads, in the order the Swift read them; the hello itself the core's: its fields, their
         // order, the card's state and words, core/page/hello.rs.)
-        let state = owner.source.stateText()
+        let state = owner.source.stateText(window: id)
         let windows = windowsJSON, themes = owner.themes(), apps = owner.apps()
         let theme = owner.theme(id, owner.source.spaceTheme(window: id))
         themeSent = theme
@@ -4074,6 +4097,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             sidebarResizing(on, divider: divider, keep: keep)
         case .haptic(let level):
             hapticTick(level: level)
+        case .ask("window.close", _): DispatchQueue.main.async { [weak self] in self?.closeByPerson() } // (the command bar's Close Window)
         case .ask(let name, let arg):
             ask(name, arg)
         case .log(let warn, let text):
@@ -4205,6 +4229,7 @@ final class MarginWindows {
     var onFieldClosed: ((MarginWindowController) -> Void)?
     var onOpen: ((MarginWindowController) -> Void)? // a window made, before its page loads (the session: the item it showed last)
     var onSidebarResizing: ((MarginWindowController, Bool, Bool, CGSize?) -> Void)? // a change of its sidebar's width (or a split's divider: true) began (a drag), or is over; the size its follow keeps, if any
+    var pressedBeside: (() -> Void)? // a press anywhere, with more than one display
     var onCounts: ((MarginWindowController) -> Void)? // its sidebar's spaces or numbered rows changed in number (its rowCounts)
     var browser = "safari" // the engine hosted pages are in (Settings offers its features)
     // The quick windows' bars (QuickBar.swift): the core's pushes for them from any window go there.
@@ -4342,7 +4367,7 @@ final class MarginWindows {
             }
         }
         if !options.harness { startKeyRelay(); startWheelPhases(); startPointers() }
-        pointer.onPress = { [weak self] at, number in if self?.isHeld == true { return }; for c in self?.controllers ?? [] { c.pressed(at, number: number) } }
+        pointer.onPress = { [weak self] at, number in if self?.isHeld == true { return }; if NSScreen.screens.count > 1 { self?.pressedBeside?() }; for c in self?.controllers ?? [] { c.pressed(at, number: number) } }
         // Margin activated (its Dock icon, ⌘-Tab): each window in front of what it hosts (the `order` mechanism orders
         // it there again), and one still not in full screen, its toggle ignored while Margin wasn't active, asked again.
         activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -4466,9 +4491,10 @@ final class MarginWindows {
         let now = NSScreen.screens.map(\.frame)
         guard now != screens else { return }
         screens = now
+        desktop?.displaysChanged()
         placed()
         // (A display's Desktops come back to it a moment after it does.)
-        for wait in [1.0, 3] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in for c in self?.controllers ?? [] { c.staysOnDisplay() } } }
+        for wait in [1.0, 3] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in for c in self?.controllers ?? [] { c.staysOnDisplay() }; self?.desktop?.displaysChanged() } }
     }
     // Where Margin's Desktop is by now, and whether it's the one shown: after any change of Space, of the displays, as
     // Mission Control closes (one taken away there that isn't shown changes no Space), and as a window of Margin's is seen
@@ -4477,7 +4503,7 @@ final class MarginWindows {
         guard desktop != nil, !quitting else { return }
         own?.spaceChanged()
         guard !isHeld else { return misses() }
-        desktop?.onSpace(own?.arriving == true || !hidden && controllers.contains { $0.window.isOnActiveSpace })
+        desktop?.onSpace(own?.arriving == true || !hidden && controllers.contains(where: \.isSeen))
     }
 
     // ---- hidden, and shown again ----
@@ -4503,6 +4529,8 @@ final class MarginWindows {
         unlessOne = then
         if first { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in let then = self?.unlessOne; self?.unlessOne = nil; then?() } }
     }
+    // Whether a window's Desktop is one that's shown (nil: not known).
+    var isShown: (Int) -> Bool? = { _ in nil }
     // Where the person is, for a link handed over just now. `margin`: on a display Margin is seen on. (All of it is Margin's, a
     // window of another app over it or not.) `own`: Margin's window has to come for it, none there, hidden or on its way.
     // `elsewhere`: anywhere else.
@@ -4515,9 +4543,9 @@ final class MarginWindows {
         return ProcessInfo.processInfo.systemUptime < comesBy ? .own : .elsewhere
     }
     // (Nor where one of its windows is seen as it is: on every Desktop, or put on this one by the person.)
-    private var goesThere: Bool { !hidden && !NSApp.isHidden && desktop?.here == true && !controllers.contains { $0.window.isOnActiveSpace } }
+    private var goesThere: Bool { !hidden && !NSApp.isHidden && desktop?.here == true && !controllers.contains(where: \.isSeen) }
     // (It didn't come to it: the Dock is the person's again there.)
-    private func whereShown() { if !hidden, own?.there == true { desktop?.onSpace(controllers.contains { $0.window.isOnActiveSpace }) } }
+    private func whereShown() { if !hidden, own?.there == true { desktop?.onSpace(controllers.contains(where: \.isSeen)) } }
     // Everything Margin holds goes with it, the Dock is back, and nothing of Margin's is ordered in until it's shown again
     // (its base and its panel came straight back by themselves, the page with them, another app in front: 2026-12-23).
     private(set) var hidden = false
@@ -4610,7 +4638,7 @@ final class MarginWindows {
         }
         // (On its way to its own Desktop: the Dock gives up its strip there now, before the apps' windows come back, or macOS cuts
         // them to the height above it.)
-        desktop?.onSpace(!on && (own?.there == true || controllers.contains { $0.window.isOnActiveSpace }))
+        desktop?.onSpace(!on && (own?.there == true || controllers.contains(where: \.isSeen)))
         guard !on else { return }
         hidden = false
         for c in controllers {
@@ -4918,7 +4946,7 @@ final class MarginWindows {
     }
 
     func closed(_ controller: MarginWindowController) {
-        let looked = !closingAll && !options.harness && (controller.closedWhereLooked || controller.window.isOnActiveSpace)
+        let looked = !closingAll && !options.harness && (controller.closedWhereLooked || controller.isSeen)
         controllers.removeAll { $0 === controller }
         if lastKey === controller { lastKey = nil }
         controller.teardown() // (closing already)
@@ -4942,7 +4970,7 @@ final class MarginWindows {
             return
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self, weak next] in
-            guard let self, let next, !next.isClosed, !self.controllers.contains(where: { $0.window.isOnActiveSpace }) else { return }
+            guard let self, let next, !next.isClosed, !self.controllers.contains(where: \.isSeen) else { return }
             let front = self.takeFront(next.window.windowNumber)
             if !front { NSApp.activate(ignoringOtherApps: true) }
             next.window.makeKeyAndOrderFront(nil)

@@ -564,3 +564,50 @@ fn a_show_refused_with_its_copys_windows_unknown_makes_no_window() {
     assert!(!kinds(&seen).contains(&"engine close".to_string()), "{:?}", kinds(&seen));
     assert!(s.done().iter().any(|l| l.starts_with("a: its tab wasn't shown (Invalid call")), "{:?}", s.done());
 }
+
+/// The same in a split: its lost main window given up, a new one made as the split is laid out, both its pages there.
+#[test]
+fn a_split_shown_with_its_main_window_lost_for_good_makes_a_new_one() {
+    let (s, world, lib) = session();
+    split_whose_main_page_moved(&s, &world, &lib);
+    let (mut listed, mut laid) = (moved_page_listed(true), super::layouts_tests::laid_out(&[]));
+    let mut shows: Vec<Value> = Vec::new();
+    let extras = json!([["b", "pane", 900, 8, 300, 933]]);
+    let out = s.input(&json!({ "type": "call", "id": 1, "flow": "applyLayout", "args": { "window": 1, "main": "a", "mainRect": null, "extras": extras, "focused": null, "split": null } }));
+    let seen = pump(&s, &world, out, &mut |c| {
+        if let Some(v) = listed(c) {
+            return v;
+        }
+        match c {
+            Command::Ask { kind, payload, .. } if kind == "hostShow" => {
+                let w = payload.get("windowId").cloned().unwrap_or_default();
+                shows.push(w.clone());
+                if w == json!(90) {
+                    json!({ "error": "Invalid call to tabs.create(). Window not found." })
+                } else {
+                    json!({ "result": { "tabId": 7, "created": true } })
+                }
+            }
+            Command::Engine { op, args } if op == "close" => {
+                let host = args["host"].as_str().unwrap_or("").to_string();
+                world.hosted.borrow_mut().retain(|h| *h != host);
+                json!({})
+            }
+            Command::Engine { op, .. } if op == "setLayout" => {
+                super::set(&s, json!({ "safariWindows": { "put": [["p", "main", 700]] } }));
+                world.hosted.borrow_mut().push("safari:p".into());
+                laid(c)
+            }
+            c => laid(c),
+        }
+    });
+    let k = kinds(&seen);
+    assert!(k.iter().position(|x| x == "engine close") < k.iter().position(|x| x == "engine setLayout"), "{k:?}");
+    assert!(
+        shows.contains(&json!(90)) && shows.contains(&json!(700)) && shows.contains(&json!(508)),
+        "{shows:?} {k:?}"
+    );
+    assert_eq!(s.core().layout_of(1).map(|l| l.main), Some("a".into()), "{:?}", s.done());
+    assert_eq!(s.core().read(|x| x.safari_tabs.get("a").copied()), Some(7));
+    assert!(!s.core().window_lost("p", 90));
+}

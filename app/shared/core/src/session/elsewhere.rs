@@ -103,7 +103,7 @@ impl Core {
 
     /// A Margin window brought in front: its item from another window shown here again.
     pub(crate) fn focused(&self, window: i64) {
-        let Some(item) = self.elsewhere_in(window) else { return };
+        let Some(item) = self.elsewhere_in(window) else { return self.nothing_here(window) };
         if self.hosting() == Some(window) {
             return;
         }
@@ -154,13 +154,45 @@ impl Core {
         });
     }
 
+    /// A Margin window brought in front with nothing of its own to show (a new one, the start page, Settings): the one that
+    /// hosts is left for it, its item on its card, and nothing is shown. (Still the one shown to the engine, its apps lay under
+    /// this window and were put back over it at each look, and one of them that came in front had the keys unseen, 2026-12-25.)
+    fn nothing_here(&self, window: i64) {
+        let left = move |c: &Core| {
+            c.hosting().filter(|o| {
+                *o != window
+                    && c.ports.window(Some(*o)).is_some()
+                    && c.ports.window(None) == Some(window)
+                    && c.requested_in(window).is_none()
+                    && c.elsewhere_in(window).is_none()
+            })
+        };
+        if !self.options.borrow().ready_ahead || left(self).is_none() {
+            return;
+        }
+        let Some(c) = self.rc() else { return };
+        self.exec.enqueue(async move {
+            let Some(other) = left(&c) else { return };
+            c.leaves(other);
+            c.set_hosting(None);
+            c.engine("parkShown", json!({ "why": "the Margin window in use shows nothing" })).await;
+            if let Some(o) = c.left.take() {
+                c.card_left(o);
+            }
+            c.ports.changed();
+        });
+    }
+
     /// An engine that puts one window in another's place in one step (`ready_ahead`): Margin's window `other` left for the
     /// one about to host. Nothing parked, no picture asked. Its item is its card's from here on (taken back when it's in use
     /// again: `focused`); its page stays as it is, its app in view, until the show is over (`arrived`).
     pub(crate) fn leaves(&self, other: i64) {
         if let Some(item) = self.shown_in(other) {
             self.edit(Field::Shown, |s| s.shown.remove(&other));
-            self.set_elsewhere_item(other, Some(&item));
+            // (One picked there since, its show given up for the window in use: that one, `left_since`.)
+            if self.elsewhere_in(other).is_none() {
+                self.set_elsewhere_item(other, Some(&item));
+            }
         }
         if let Some(before) = self.left.replace(Some(other)).filter(|b| *b != other) {
             self.card_left(before);

@@ -182,6 +182,7 @@ test('every command the core has maps to the UI\'s actions, each one a request t
   // (A state where the fixture's items, spaces, folders, split and row 7 exist.)
   const anything = { hasTab: () => true, hasSpace: () => true, hasFolder: () => true, hasPin: () => true, hasFavorite: () => true, hasSplit: () => true, hasRule: () => true, hasArchived: () => true, hasPaletteRow: () => true };
   const LOCAL_RUN = new Set(['activity.media', 'activity.downloads', 'boost.gallery', 'boost.open', 'easel.new', 'easel.open', 'split.new', 'tab.rename', 'pin.rename', 'favorite.rename', 'tab.copyUrl', 'quickTab.open', 'pip.open', 'newSpace.open', 'library.open', 'library.section', 'settings.category']);
+  const HOST_RUN = new Set(['window.close']);
   for (const name of written) {
     assert.ok(Object.hasOwn(ACTIONS, name), `${name}: one of the UI's actions`);
     const step = said.flatMap((c) => c.run).find(([n]) => n === name);
@@ -189,6 +190,7 @@ test('every command the core has maps to the UI\'s actions, each one a request t
     if (step) assert.equal(checkAction(name, arg, anything).ok, true, `${name} ${JSON.stringify(arg)}: its argument as the action takes it`);
     const r = requestFor(name, arg, { state, ui: { windowId: W } }) as Req;
     if (r.kind === 'send') assert.ok(LIBRARY_ACTIONS.has(r.type) || SESSION_REQUESTS.has(r.type), `${name} → ${r.type}: the core takes it`);
+    else if (r.kind === 'host') assert.ok(HOST_RUN.has(name), `${name}: the app's window does it`);
     else assert.ok(r.kind === 'local' && LOCAL_RUN.has(name), `${name}: ${JSON.stringify(r)}`);
   }
 });

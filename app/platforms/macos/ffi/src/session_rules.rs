@@ -526,9 +526,9 @@ mod tests {
         let m = call(json!({"rule":"minimums","minimums":{"b":[220.2,300],"a":[1,2]}}));
         assert_eq!(m["json"], json!(r#"{"a":[1,2],"b":[221,300]}"#));
         assert_eq!(m["rounded"]["b"], json!([221.0, 300.0]));
-        // (A split's panes': a floor `[w,h,1]`, over a minimum of the same pane.)
+        // (A split's panes': its app's least and the floor it has there.)
         let p = call(json!({"rule":"minimums","minimums":{"a":[300,200],"b":[574,220]},"floors":{"b":[856.4,553]}}));
-        assert_eq!(p["json"], json!(r#"{"a":[300,200],"b":[857,553,1]}"#));
+        assert_eq!(p["json"], json!(r#"{"a":[300,200],"b":[574,220,857,553]}"#));
         assert_eq!(
             (p["rounded"]["b"].clone(), p["floors"]["b"].clone()),
             (json!([574.0, 220.0]), json!([857.0, 553.0]))

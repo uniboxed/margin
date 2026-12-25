@@ -35,8 +35,8 @@ Things to revisit. Remove an item once it's done.
   Chrome item opens in the first copy linked. Windows learns each copy's folder (host/browser_start.rs); the Mac could
   too, and the space editor could offer the browser's profiles.
 - **A Safari main window given up as lost** (decisions/2026-12-20-safari-main-window-relearn.md): its copy can't close it by
-  its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show (`layouts.rs` `show_tab`)
-  doesn't make a lost main window again yet. Check on the real screen: a moved main page found again by elimination after the
+  its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show makes a lost window again
+  too (2026-12-25). Check on the real screen: a moved main page found again by elimination after the
   copy restarts.
 - **A crash or a power cut leaves Margin's Desktop** (decisions/2026-12-23-own-desktop.md): nobody takes it away until
   Margin is opened again, which uses it, and removes it as it closes. (The Dock is given back at once, by a second process:
@@ -50,7 +50,6 @@ Things to revisit. Remove an item once it's done.
 - **macOS's number for Margin's Desktop** is still seen in Mission Control for two or three frames as the gap between two Desktops
   passes the name, and 0.3 s when it's opened by a corner of the screen or its icon
   (decisions/2026-12-24-mission-control-at-rest.md).
-- **⌘` between two Margin windows** shows the other one's page about 0.12 s before the sidebar's highlight is on its row.
 - **A hosted app that puts in its own toolbar** has its three buttons seen until they're read at their new place: about two frames
   after a press since 2026-12-24 (decisions/2026-12-24-small-leftovers.md), up to 1.5 s after a key or a menu does it.
 - **The buttons' cover takes the mouse, not the keys** (decisions/2026-12-23-buttons-and-corners-covered.md): Full Keyboard
@@ -68,3 +67,7 @@ Things to revisit. Remove an item once it's done.
   Spaces, tiles and parked Spaces that aren't there any more, so a red run says nothing of the windowed design (`ordersOut-after`
   even expects the opposite of what's decided now). Until it's brought over, TESTING.md "Windows on Margin's own Desktop" is
   the check by hand.
+- **A link's small window is dragged by the bar around its field only** (seen 2026-12-25): the field is nearly as wide as the bar, and a
+  press on it copies the link. It could drag too, once moved a few points.
+- **With public calls only, Margin opened over another app's full screen** had its base on the person's Desktop and its panel not
+  (once, 2026-12-25; nothing of the system's says there which Desktop a window is on). Left there: that mode stands in for calls macOS still has.

@@ -121,6 +121,9 @@ extension Shell {
         }
         engine.itemOpen = { [weak self] item in self?.hosted.map { $0.open[item] != nil } ?? true }
         engine.onTurn = { [weak self] id in if let w = self?.marginWindows?.front { self?.hosted?.pressedHost(id, in: w, fronted: true) } }
+        engine.inUse = { [weak windows, weak engine] in windows?.front.map { $0.window.windowNumber == engine?.marginWindow } ?? true }
+        engine.turnsTo = { [weak self] id in if let w = self?.marginWindows?.front { self?.hosted?.pressedHost(id, in: w) } }
+        engine.turnsOut = { [weak windows] in windows.flatMap { w in w.front.map { w.turns(from: $0) } } ?? false }
         engine.askedFor = { [weak self] in Set(self?.hosted?.requested.values.map { $0 } ?? []) }
         engine.expects = { [weak windows] in windows?.front?.expect($0); windows?.leaving?.expect($0) } // (the one still in view too: its hole is the one the new app comes under)
         engine.coming = { [weak windows] c in for w in windows?.controllers ?? [] where c == .no || w === windows?.front { w.coming(c) } } // (over: told whichever it began in, another one in use by now)
@@ -157,6 +160,7 @@ extension Shell {
             if windows?.controllers.first.map({ windows?.takeFront($0.panel.windowNumber) == true }) != true { NSApp.activate() }
         }
         desktop?.keysBack = { [weak windows] in windows?.front?.returnKeys() }
+        desktop?.displaysChanged = { [weak engine] in engine?.displaysChanged() }
         desktop?.raiseShown = { [weak engine] in engine?.raiseShown() }
         desktop?.comeBack = { [weak engine] in engine?.comeBack() }
         windows.hideHeld = { [weak engine] in await engine?.hideAll() }

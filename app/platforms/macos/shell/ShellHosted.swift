@@ -296,6 +296,13 @@ extension Shell {
         hostedSettings?.onHighlights = { [weak bars] in bars?.highlightsChanged() }
         bars.sky = { [weak self] in self?.skyLight }
         bars.excluded = { [weak self] in Set(self?.host?.hosts.values.map(\.window) ?? []) }
+        bars.unseen = { [weak self] in self?.host?.unseen ?? [] }
+        bars.spaces = { [weak self] n in self?.host?.sys.spaces(window: n) }
+        windows.isShown = { [weak self] n in
+            guard let sys = self?.host?.sys, let its = sys.spaces(window: n), let first = its.first, let shown = sys.currentSpace(onDisplayOf: first) else { return nil }
+            return its.contains(shown)
+        }
+        bars.isShown = { [weak windows] n in windows?.isShown(n) }
         bars.theme = { [weak windows] in
             guard let windows, let c = windows.front ?? windows.controllers.first else { return nil }
             return windows.theme(c.id, windows.source.spaceTheme(window: c.id))
@@ -306,7 +313,7 @@ extension Shell {
             self?.host?.quickWindows = numbers
             self?.updateHostedKeys()
         }
-        bars.onGone = { [weak self] id, window, pid in self?.quickWindowClosed(id, window, of: pid) }
+        bars.onGone = { [weak self] id, window, pid, frame in self?.quickWindowClosed(id, window, of: pid, at: frame) }
         if o.onDesktop, !o.harness {
             // (What the last run left there is no sign that its Desktop is the person's by now, one of their own apps it had
             // taken in neither: read before its recovery is through with them.)
@@ -346,14 +353,18 @@ extension Shell {
     // (`MarginWindows.linkCame`); and the display area they're on.
     func linkFacts() -> LinkFacts {
         let onScreen = marginWindows?.controllers.contains { $0.window.isVisible && $0.onCurrentSpace() } ?? false
-        let shown = Set((host?.visible.keys).map { keys in keys.compactMap { host?.hosts[$0]?.pid } } ?? [])
-        let front = linkFront.front(marginOnScreen: onScreen, shownApps: shown), area = LinkFront.area()
+        let front = linkFront.front(marginOnScreen: onScreen, shownApps: linkFront.shown()), area = LinkFront.area()
+        linkFront.area = area
         guard let windows = marginWindows, windows.desktop != nil else { return LinkFacts(front: front, area: area) }
         switch windows.linkCame() {
         case .own: return LinkFacts()
         case .margin: return LinkFacts(front: "margin", area: area)
         case .elsewhere: return LinkFacts(front: front, area: area)
         }
+    }
+    func hearsFronts() {
+        linkFront.shown = { [weak self] in Set((self?.host?.visible.keys).map { keys in keys.compactMap { self?.host?.hosts[$0]?.pid } } ?? []) }
+        linkFront.start()
     }
 
     // A quick window its browser made (docs/LINK-ROUTING.md): its bar made over it (QuickBar.swift; its window never the
@@ -366,17 +377,30 @@ extension Shell {
 
     func frontQuickWindow(_ frame: CGRect, quickId: String?, known: @escaping @MainActor () -> Void = {}) {
         let bundle = host?.options.safariBundle ?? LinkBrowser.safari
-        let before = linkFront.frontApp()
+        let before = linkFront.cameFrom ?? linkFront.frontApp()
         if let quickId { quickFrom[quickId] = before }
         // (Its bar made as its window is found by its number, the host told it's never its own: until then the host
         // adopts no window (HostEngine.quickPending). A new window of an app that isn't active is ordered in only as it's
         // brought in front, so it's brought in front at once and looked for meanwhile.)
-        if let quickId, let bars = marginWindows?.quickBars { bars.made(quickId, frame: frame, bundle: bundle) { _ in known() } } else { known() }
-        LinkFront.front(bundle: bundle, frame: frame) { said in
+        let number = LinkFront.WindowNumber()
+        if let quickId { marginWindows?.quickBars.numbers[quickId] = number }
+        if let quickId, let bars = marginWindows?.quickBars { bars.made(quickId, frame: frame, bundle: bundle) { number.value = $0; known() } } else { known() }
+        LinkFront.front(bundle: bundle, frame: frame, area: linkFront.area, number: number,
+                        alone: NSScreen.screens.count > 1 ? { [weak self] in self?.host?.givesFront(to: $0, $1) == true } : nil) { [weak self] said in
             Diagnostics.note("link: the quick window \(said)")
+            if let quickId { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { MainActor.assumeIsolated { self?.marginWindows?.quickBars.numbers[quickId] = nil } } }
+            // (Only the active app may make another one that. Margin isn't always: its window in view on another display, it gave the
+            // keys to the app shown there.)
+            if said == "in front", let its = QuickBars.running(bundle)?.processIdentifier {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+                    let now = NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
+                    if now == ProcessInfo.processInfo.processIdentifier || self?.linkFront.shown().contains(now) == true, let host = self?.host, !host.givesFront(to: its, number.value) { host.givesFront(to: its) }
+                }
+            }
             // (Not brought in front: the app the person was in given back the front the link's open took from it, so
             // nothing of theirs changes but the new window.)
-            guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier, NSApp.isActive else { return }
+            guard said != "in front", let before, before != ProcessInfo.processInfo.processIdentifier,
+                  NSApp.isActive || self?.linkFront.shown().contains(NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0) == true else { return }
             NSRunningApplication(processIdentifier: before)?.activate()
         }
     }
@@ -384,13 +408,16 @@ extension Shell {
     // A small window closed (⌘W, its button): the app the link came from is in front again, as what's behind any window that
     // closes. Left to macOS its browser stayed the front app with no window there, all its others Margin's pages on another
     // Desktop (2026-12-23). (One opened in Margin goes only once Margin is in front.)
-    private func quickWindowClosed(_ quickId: String, _ window: Int, of browser: pid_t, looks: Int = 60) {
+    private func quickWindowClosed(_ quickId: String, _ window: Int, of browser: pid_t, at frame: CGRect, looks: Int = 60) {
         let list = CGWindowSource().onScreen() ?? []
         if looks > 0, list.contains(where: { $0.number == window }) {
-            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.quickWindowClosed(quickId, window, of: browser, looks: looks - 1) }
+            return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.quickWindowClosed(quickId, window, of: browser, at: frame, looks: looks - 1) }
         }
         let from = quickFrom.removeValue(forKey: quickId)
-        guard let host, let desktop = marginWindows?.desktop, !desktop.here, host.isFront(browser), !list.contains(where: { $0.pid == browser && $0.isWindow }) else { return }
+        guard let host, let desktop = marginWindows?.desktop, host.isFront(browser) else { return }
+        // (Margin in view too, on another display: its pages there are none of the person's.)
+        let mine = desktop.here ? Set(host.hosts.values.map(\.window)) : []
+        guard !desktop.here || !host.placement.display.contains(CGPoint(x: frame.midX, y: frame.midY)), !list.contains(where: { $0.pid == browser && $0.isWindow && !mine.contains($0.number) }) else { return }
         let others = list.filter { w in
             w.isWindow && w.pid != getpid() && !host.pids.contains(w.pid) && NSRunningApplication(processIdentifier: w.pid)?.activationPolicy == .regular
         }

@@ -117,6 +117,7 @@ pub const CATALOGUE: &[Spec] = &[
         Some("toggle-sidebar"),
     ),
     spec("new-window", "New Window", &["Open New Window", "Window", "New Margin Window"], "window", Some("new-window")),
+    spec("close-window", "Close Window", &["Close This Window", "Close Margin Window"], "close", None),
     spec(
         "quick-tab",
         "New Quick Tab",
@@ -575,6 +576,7 @@ pub fn commands(s: &LibState, w: Window<'_>) -> Vec<Command> {
     // Margin's window, sidebar, spaces, Library and Settings.
     out.push(plain("toggle-sidebar", true, vec![("sidebar.toggle", Value::Null)]));
     out.push(plain("new-window", w.new_windows, vec![("window.new", Value::Null)]));
+    out.push(plain("close-window", w.new_windows, vec![("window.close", Value::Null)]));
     out.push(plain("recent-media", true, vec![("activity.media", Value::Null)]));
     out.push(plain("recent-downloads", true, vec![("activity.downloads", Value::Null)]));
     out.push(plain("boost-gallery", true, vec![("boost.gallery", Value::Null)]));

@@ -504,14 +504,14 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // A split's panes' windows' own minimums (item id: [width, height], Margin's points): its page never lays a pane below
   // its own and its divider stops there (behaviors/split.ts). At most 4, each a sane size.
   // A pane's `[w, h, 1]` is its floor instead (docs/PEEK-SPLIT.md §4c: a window-mode window's own size, which its pane is
-  // never laid out below): `floors` true reads those alone, else the rest.
+  // never laid out below), `[w, h, fw, fh]` both: `floors` true reads those alone, else the minimums.
   const paneMinOf = (v: unknown, most = 8, floors = false): Record<string, [number, number]> => {
     if (!appWindow || !v || typeof v !== 'object' || Array.isArray(v)) return {};
     const out: Record<string, [number, number]> = {};
     for (const [k, m] of Object.entries(v as Record<string, unknown>).slice(0, most)) {
-      if (!/^[A-Za-z0-9_.:-]{1,256}$/.test(k) || !Array.isArray(m) || (m.length !== 2 && m.length !== 3)) continue;
-      if ((m.length === 3 && m[2] !== 1) || (m.length === 3) !== floors) continue;
-      const [w, h] = m.slice(0, 2).map((x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 20000 ? Math.ceil(x) : 0));
+      if (!/^[A-Za-z0-9_.:-]{1,256}$/.test(k) || !Array.isArray(m) || m.length < 2 || m.length > 4) continue;
+      if (m.length === 3 && m[2] !== 1 || m.length < 4 && (m.length === 3) !== floors) continue;
+      const [w, h] = m.slice(m.length === 4 && floors ? 2 : 0).slice(0, 2).map((x) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x < 20000 ? Math.ceil(x) : 0));
       out[k] = [w, h];
     }
     return out;
@@ -1060,6 +1060,10 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
           void send('openHere', { tabId: page.id, url: arg.url });
           return true;
         }
+        case 'window.close':
+          if (!appWindow) return false;
+          void post('perform', { name, arg: null }).catch(() => {});
+          return true;
         case 'window.fullscreen':
           void post('perform', { name, arg: arg ?? null }).catch(() => {});
           return true;

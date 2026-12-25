@@ -606,6 +606,13 @@ impl Core {
                 let label = self.title_of(&part.item).unwrap_or_else(|| "Safari".into());
                 if self.tab_under_hold(w, &label, &items, self.show_tab(&part, w, &items)).await {
                     tabbed.insert(part.item.clone());
+                } else if let (Some(p), HostTarget::Safari(_, role)) = (&part.profile, &part.target)
+                    && let Some(old) = self.safari_window(p, *role).filter(|n| self.window_lost(p, *n))
+                    && self.layout_wanted(w, &items)
+                {
+                    // (Its window's id gone for good, every show there refused: given up, and hosted below as one that
+                    // isn't there yet, as `show_web` does for a page alone.)
+                    self.give_up_window(p, *role, old, &part.target, &part.item).await;
                 }
             }
         }

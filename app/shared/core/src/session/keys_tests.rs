@@ -86,6 +86,13 @@ fn a_hosted_apps_window_keys_by_which_of_its_windows_has_them() {
         app(&s, AppKey::Hide, json!({ "kind": "other", "number": 5 }))["done"],
         json!("in its window 5: nothing (it would take it out of Margin)")
     );
+    // ⇧⌘W: nothing in the only Margin window, that window closed when it's one of several.
+    assert!(app(&s, AppKey::CloseWindow, hosted("app:com.x"))["done"].is_string());
+    let was = world.windows.borrow().clone();
+    world.windows.borrow_mut().push(9);
+    assert_eq!(app(&s, AppKey::CloseWindow, hosted("app:com.x")), json!({ "do": "closeWindow", "window": 1 }));
+    assert!(app(&s, AppKey::CloseWindow, json!({ "kind": "other", "number": 5 }))["done"].is_string());
+    *world.windows.borrow_mut() = was;
     assert_eq!(app(&s, AppKey::CloseTab, json!(null))["done"], json!("the window with its keys unread: nothing"));
     // The preview card's window has the keys: the card, never the item under it (no card open here: nothing).
     assert_eq!(

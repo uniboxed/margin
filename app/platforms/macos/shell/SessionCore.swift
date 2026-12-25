@@ -224,11 +224,11 @@ final class SessionCore {
 
     // What a Margin window draws (one call a draw): the library's snapshot with the items open here as its tabs, `tail`
     // (the profile's `"settings":…,"favicons":…`) spliced in; the core's text as it is (nothing parsed).
-    func state(tail: String) -> String {
+    func state(tail: String, window: Int?) -> String {
         var tail = tail
         return tail.withUTF8 { t in
             var len = 0
-            guard let out = margin_session_state(core, t.baseAddress, t.count, &len) else { return "null" }
+            guard let out = margin_session_state(core, Int64(window ?? 0), t.baseAddress, t.count, &len) else { return "null" }
             defer { margin_buffer_free(out, len) }
             return String(decoding: UnsafeBufferPointer(start: out, count: len), as: UTF8.self)
         }

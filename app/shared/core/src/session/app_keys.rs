@@ -94,6 +94,7 @@ impl Core {
 
     /// A hosted app's own window key (⌘W, ⌘M and the others the app-key guard holds) in the window of its that has
     /// the keys: `{ do: "closeTab", window }` (Margin's Close Tab in the window hosting, else the one in front),
+    /// `{ do: "closeWindow", window }` (that Margin window, one of several),
     /// `{ do: "closeOther" | "minimizeOther", number }` (that window of the app's, through the OS), or `{ done }`
     /// (nothing, or the preview card closed here), its words for the log.
     pub(crate) fn app_key(&self, key: AppKey, at: &KeyWindow) -> Value {
@@ -115,6 +116,11 @@ impl Core {
             },
             (AppKey::CloseTab, KeyWindow::Other(n)) => json!({ "do": "closeOther", "number": n }),
             (AppKey::Minimize, KeyWindow::Other(n)) => json!({ "do": "minimizeOther", "number": n }),
+            // (An app fills the page, no button of Margin's window in sight and the menu bar the app's: the only key there is
+            // to close one of several. The only one stays, as an app's own window does in it.)
+            (AppKey::CloseWindow, KeyWindow::Hosted(_)) if w.is_some() && self.ports.window_ids().len() > 1 => {
+                json!({ "do": "closeWindow", "window": w })
+            }
             (_, KeyWindow::Unread) => json!({ "done": "the window with its keys unread: nothing" }),
             (_, KeyWindow::Hosted(_)) => {
                 json!({ "done": "in the window Margin hosts: nothing (it would take it out of Margin)" })

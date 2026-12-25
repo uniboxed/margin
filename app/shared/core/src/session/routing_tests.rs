@@ -527,7 +527,7 @@ fn the_rows_the_ui_draws_numbered_in_order_of_first_use() {
     let layout = json!({ "layouts": { "put": [[2, "c", null, [["b", "pane", [0, 0, 10, 10]], ["z", "pane", [0, 0, 10, 10]]], "c", null]] } });
     set(&s, layout);
     let _ = &world;
-    let (w, rows) = s.live_plan(&mut |i| i != "m").unwrap_or_default();
+    let (w, rows) = s.live_plan(None, &mut |i| i != "m").unwrap_or_default();
     assert_eq!(w, 2);
     let got: Vec<(String, i64, i64, bool, bool, bool, bool)> =
         rows.iter().map(|r| (r.item.clone(), r.number, r.index, r.active, r.visible, r.audible, r.muted)).collect();
@@ -543,8 +543,31 @@ fn the_rows_the_ui_draws_numbered_in_order_of_first_use() {
     assert_eq!(s.item_of_tab(3).as_deref(), Some("c"));
     // Nothing open: nothing asked, nothing numbered.
     let (s, world, _) = session();
-    assert_eq!(s.live_plan(&mut |_| panic!("not asked")), None);
+    assert_eq!(s.live_plan(None, &mut |_| panic!("not asked")), None);
     assert!(acts(&world).is_empty());
+}
+
+// Two Margin windows, the item of the one behind on its card: its page was told nothing was in front, so its split was laid
+// out only 3 s after it was in use again, and not shown (the real Mac, 2026-12-25).
+#[test]
+fn each_margin_window_draws_its_own_item_in_front() {
+    let (s, _world, _) = session();
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[2]] }, "shown": { "put": [[2, "c"]] }, "elsewhere": { "put": [[1, "a"]] },
+                "open": { "put": [["a", "app:com.a", null], ["c", "app:com.c", null]] } }),
+    );
+    let front = |of: Option<i64>| {
+        let (w, rows) = s.live_plan(of, &mut |_| true).unwrap_or_default();
+        (w, rows.into_iter().filter(|r| r.active).map(|r| r.item).collect::<Vec<_>>())
+    };
+    assert_eq!(front(Some(1)), (1, vec!["a".to_string()]), "its card's, kept in front");
+    assert_eq!(front(Some(2)), (2, vec!["c".to_string()]));
+    assert_eq!(front(Some(3)), (3, vec![]), "one with nothing of its own");
+    assert_eq!(front(None), (2, vec!["c".to_string()]), "the one hosting");
+    // In front again: asked for there, and still the other's till it's left.
+    set(&s, json!({ "requested": { "put": [[1, "a"]] } }));
+    assert_eq!((front(Some(1)).1, front(Some(2)).1), (vec!["a".to_string()], vec!["c".to_string()]));
 }
 
 #[test]
@@ -562,7 +585,7 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
     let picks = crate::library::picks::text(&lib.lib.state(), lib.lib.compare());
     let commands = crate::library::commands::text(&lib.lib.state(), None, &[]);
     assert_eq!(
-        s.state_text(&lib.lib, ""),
+        s.state_text(&lib.lib, "", None),
         format!("{},{picks},{commands}}}", &text[..text.len() - 1]),
         "nothing open: the snapshot as it is, the items the actions would pick and the command bar's commands after it"
     );
@@ -574,7 +597,8 @@ fn what_a_window_draws_is_the_librarys_snapshot_with_the_open_items_as_tabs() {
     );
     // (An edit first: this draw is the first to make the new revision's snapshot.)
     lib.put("tabs", "t-e", json!({ "url": "https://t-e.example/", "title": "t-e", "spaceId": "home", "order": 2 }));
-    let drawn: Value = serde_json::from_str(&s.state_text(&lib.lib, r#""settings":{"a":1},"favicons":{}"#)).unwrap();
+    let drawn: Value =
+        serde_json::from_str(&s.state_text(&lib.lib, r#""settings":{"a":1},"favicons":{}"#, None)).unwrap();
     let open = &drawn["openTabs"];
     let numbers: Vec<i64> = ["t-a", "t-b", "t-c"].iter().map(|i| s.number(i)).collect();
     assert_eq!(open["tabs"].as_object().map(|t| t.len()), Some(3), "{open}");
@@ -686,7 +710,7 @@ fn the_palettes_engine_and_suggestions() {
 fn new_window_greyed_where_the_platform_has_one_margin_window() {
     let (s, _, lib) = session();
     let new_window = |s: &Session| {
-        let v: Value = serde_json::from_str(&s.state_text(&lib.lib, "")).unwrap();
+        let v: Value = serde_json::from_str(&s.state_text(&lib.lib, "", None)).unwrap();
         v["commands"]["list"].as_array().unwrap().iter().find(|c| c["id"] == "new-window").map(|c| c["on"].clone())
     };
     assert_eq!(new_window(&s), Some(json!(true)), "the Mac's: ⌘N's window");
@@ -865,7 +889,7 @@ fn a_page_loaded_in_a_hosted_tab_is_margins_history() {
     // Never in the library's set (only the item's own page is: it follows its page), nor a window's state; the log
     // says counts only.
     assert!(lib.lib.values().keys().all(|c| !c.contains("history")));
-    let state = s.state_text(&lib.lib, "");
+    let state = s.state_text(&lib.lib, "", None);
     assert!(!state.contains("docs.example") && !state.contains("API reference"));
     let log: Vec<String> = lib.lib.take_log().into_iter().map(|n| n.text).collect();
     assert!(log.iter().all(|l| !l.contains("example") && !l.contains("Guide")), "{log:?}");

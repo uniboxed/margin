@@ -99,7 +99,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         StartTrace.mark("AppKit's launch: did finish")
-        shell.linkFront.start() // (where the person is as a link from another app comes)
+        shell.hearsFronts() // (where the person is as a link from another app comes)
         findOthers()
         bundle = BundleWatch(quit: { RunLoop.main.perform { NSApp.terminate(nil) } })
         registration.heal("launch", force: false)

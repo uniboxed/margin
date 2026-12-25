@@ -18,7 +18,7 @@ full screen of its own.
 | the apps and pages shown | 0 | each placed over its page and a little larger, so its edge, corners and shadow are under the panel: an app's 4 pt on every side (`HostEngine.crop`), a page's 1 pt at its sides and below (`line`: the browser is started with square corners, `squareArguments`), and its title bar above. Where macOS doesn't take that, 2 pt at the sides (`side`) and below as far as the page area's own corner asks (`low`). A preview card's window isn't larger |
 | a `Plate` under each pane that lies over the rest of another's window | 0 | the page's ground: that window isn't seen through a see-through app (`placePlates`) |
 | two `TurnStop`s | 0 | empty windows that ⌘\` stops at, in place of what lies behind Margin |
-| `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys. Mission Control leaves it out (`.transient`), and the panel's panes are filled meanwhile (`PaneFill`) |
+| `MarginWindow`, the base | 0 | opaque: the page's ground. It never has the keys. Mission Control leaves it out (`.transient`), and the panel's panes are filled meanwhile (`PaneFill`). Its Desktop's own (`.managed`) while a link's small window is open: a transient one is taken along to that window's Desktop (`own`) |
 | the apps and pages not shown | 0 | where they were, under the base. With Stage Manager on, those with a Dock icon are hidden instead |
 | the third `TurnStop` | 0 | behind everything, for ⇧⌘\` |
 
@@ -80,8 +80,14 @@ anything fails, Margin opens on the Desktop shown.
   as Margin quits, through Mission Control. macOS then shows the one beside it, and
   Margin goes on to the one the person was on, if that's another.
 - **Its display** is the one that Desktop is on (`OwnDisplay`). Unplugged, macOS moves the Desktop to another one, and back once
-  it's plugged in again: Margin's windows go with it, looked at again 1 and 3 s after such a change. Without a Desktop of its
+  it's plugged in again: Margin's windows go with it, looked at again 1 and 3 s after such a change. The person can drag it to
+  another one in Mission Control: every app is placed anew there (`onDisplay`). Without a Desktop of its
   own, Margin goes back to its display by itself.
+- **Another display beside or below it** (`HostEngine` `beyond`, `decisions/2026-12-25-two-displays.md`): macOS gives a window whose
+  centre is past the edge to the display there. An app wider than its pane at that edge keeps its centre on Margin's (`inside`),
+  and its pane a floor of half its size: four fifths where Margin isn't on the display with the menu bar, as macOS puts nothing there
+  with a fifth of its width or height past the edge to a neighbour. An app in front with a window in view over there leaves Margin's as it is (`goesAway`),
+  and has its own keys (`besidePid`). A link clicked over there opens over there (`LinkFront.place`).
 - **Taken away by the person** in Mission Control: Margin goes on where macOS put its windows, and makes a new one the next
   time its first window opens.
 

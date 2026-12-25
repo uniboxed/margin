@@ -215,14 +215,14 @@ fn the_library_object_through_the_ffi_called_back_into() {
     let tail = r#""settings":{"theme":"pixel"},"favicons":{}"#;
     let mut n = 0;
     // SAFETY: the live session; the tail's bytes.
-    let drawn = read(unsafe { crate::margin_session_state(session, tail.as_ptr(), tail.len(), &mut n) }, n);
+    let drawn = read(unsafe { crate::margin_session_state(session, 0, tail.as_ptr(), tail.len(), &mut n) }, n);
     assert_eq!(
         drawn["openTabs"]["keptTabs"], snap["openTabs"]["keptTabs"],
         "nothing open in the session: the snapshot's"
     );
     assert_eq!((drawn["settings"].clone(), drawn["favicons"].clone()), (json!({ "theme": "pixel" }), json!({})));
     // SAFETY: as above, no tail.
-    let mut plain = read(unsafe { crate::margin_session_state(session, std::ptr::null(), 0, &mut n) }, n);
+    let mut plain = read(unsafe { crate::margin_session_state(session, 0, std::ptr::null(), 0, &mut n) }, n);
     // (What the library's actions would pick, said after the snapshot: margin-core library/picks.rs.)
     let picks = plain.as_object_mut().and_then(|o| o.remove("picks"));
     assert_eq!(picks.as_ref().map(|p| p["afterClose"].is_object()), Some(true), "the picks: {picks:?}");
@@ -235,7 +235,7 @@ fn the_library_object_through_the_ffi_called_back_into() {
     assert_eq!(commands.as_ref().map(|c| c["list"].is_array()), Some(true), "the commands: {commands:?}");
     assert_eq!(plain, snap, "no tail: the snapshot itself, the picks and the commands");
     // SAFETY: a null session.
-    assert!(unsafe { crate::margin_session_state(std::ptr::null(), std::ptr::null(), 0, &mut n) }.is_null());
+    assert!(unsafe { crate::margin_session_state(std::ptr::null(), 0, std::ptr::null(), 0, &mut n) }.is_null());
     let theme = |l: *const MarginLibrary, w: i64| {
         let mut buf = [0u8; 64];
         // SAFETY: l null or live; the buffer's 64 bytes.

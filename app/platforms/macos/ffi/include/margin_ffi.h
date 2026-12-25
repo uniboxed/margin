@@ -334,14 +334,14 @@ uint8_t *margin_session_peek_open(const MarginSession *session, MarginBytes prof
 // as `input` does take a status. `copy_message`: a copy's push as its JSON's bytes, routed by the core (the loading
 // bar's, the preview card's, the UI's, a hosted item's sound). `number` gives an item its UI number if it has none; `open_row` INT64_MIN: none; `item_of_tab` its length (-1: none; over `cap`: ask again).
 // `state`: what a Margin window draws, one call a draw (the library's kept snapshot with the session's open items as
-// tabs, `tail`, the profile's `"settings":…,"favicons":…`, before the last brace; `null` with no library).
+// tabs, `tail`, the profile's `"settings":…,"favicons":…`, before the last brace; `null` with no library), its own item in front (`window` 0: the hosting one's).
 uint8_t *margin_session_loading(const MarginSession *session, const uint8_t *host, size_t len, MarginSessionStatus *status, size_t *out_len);
 uint8_t *margin_session_refresh_loading(const MarginSession *session, MarginSessionStatus *status, size_t *out_len);
 uint8_t *margin_session_copy_message(const MarginSession *session, MarginBytes browser, MarginBytes profile, bool has_window, int64_t window, const uint8_t *msg, size_t len, MarginSessionStatus *status, size_t *out_len);
 int64_t margin_session_number(const MarginSession *session, const uint8_t *item, size_t len);
 int64_t margin_session_open_row(const MarginSession *session, const uint8_t *item, size_t len);
 ptrdiff_t margin_session_item_of_tab(const MarginSession *session, int64_t n, uint8_t *buf, size_t cap);
-uint8_t *margin_session_state(const MarginSession *session, const uint8_t *tail, size_t tail_len, size_t *out_len);
+uint8_t *margin_session_state(const MarginSession *session, int64_t window, const uint8_t *tail, size_t tail_len, size_t *out_len);
 size_t margin_session_drawn_windows(const MarginSession *session, MarginBytes browser, MarginBytes profile, int64_t *out, size_t cap);
 bool margin_session_prepare_wanted(const MarginSession *session);
 bool margin_session_start_screen(const MarginSession *session);

@@ -1277,15 +1277,16 @@ impl Session {
     }
 
     /// The open items the UI draws (`kept`: the library's snapshot keeps it as a tab in a space).
-    pub fn live_plan(&self, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
-        self.0.live_plan(kept)
+    pub fn live_plan(&self, of: Option<i64>, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
+        self.0.live_plan(of, kept)
     }
 
     /// What a Margin window draws (step 4 part 6, one call a draw): `library`'s kept snapshot with the items this
     /// session has open as the window's open tabs (`live_plan`), `tail` (the profile's `"settings":…,"favicons":…`)
     /// spliced in. Nothing of the library is parsed or written again.
-    pub fn state_text(&self, library: &crate::library::Library, tail: &str) -> String {
-        let plan = self.0.live_plan(&mut |item| library.keeps(item));
+    /// `window`: the one that draws it (its own item in front); None: the one hosting.
+    pub fn state_text(&self, library: &crate::library::Library, tail: &str, window: Option<i64>) -> String {
+        let plan = self.0.live_plan(window, &mut |item| library.keeps(item));
         let new_windows = self.0.options.borrow().new_windows;
         library.state_text_for(plan.as_ref().map(|(w, rows)| (*w, rows.as_slice())), tail, new_windows)
     }

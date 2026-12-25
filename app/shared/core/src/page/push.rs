@@ -123,25 +123,26 @@ pub fn minimums_json(minimums: &std::collections::BTreeMap<String, (f64, f64)>) 
 
 /// A split's panes' minimums and floors as its page reads them (`paneMin`'s `items`, the hello's `paneMin`): a pane's
 /// window's minimum `[w,h]` (the arrow that opens its pane to fit), its floor `[w,h,1]` (docs/PEEK-SPLIT.md §4c: a
-/// window-mode window's own size, its pane never laid out below it), a floor over a minimum of the same pane. In key
-/// order, whole points.
+/// window-mode window's own size, its pane never laid out below it), both `[w,h,floor w,floor h]`. In key order, whole
+/// points.
 pub fn pane_minimums_json(
     minimums: &std::collections::BTreeMap<String, (f64, f64)>,
     floors: &std::collections::BTreeMap<String, (f64, f64)>,
 ) -> String {
-    let mut all: std::collections::BTreeMap<&String, ((f64, f64), bool)> =
-        minimums.iter().map(|(k, m)| (k, (*m, false))).collect();
-    for (k, f) in floors {
-        all.insert(k, (*f, true));
-    }
+    let all: std::collections::BTreeSet<&String> = minimums.keys().chain(floors.keys()).collect();
     let mut o = String::with_capacity(2 + all.len() * 26);
     o.push('{');
-    for (i, (k, ((w, h), floor))) in all.iter().enumerate() {
+    for (i, k) in all.into_iter().enumerate() {
         if i > 0 {
             o.push(',');
         }
         ns_string(&mut o, k);
-        o.push_str(&format!(":[{},{}{}]", *w as i64, *h as i64, if *floor { ",1" } else { "" }));
+        let whole = |(w, h): &(f64, f64)| format!("{},{}", *w as i64, *h as i64);
+        o.push_str(&match (minimums.get(k), floors.get(k)) {
+            (Some(m), Some(f)) => format!(":[{},{}]", whole(m), whole(f)),
+            (Some(m), None) => format!(":[{}]", whole(m)),
+            (None, f) => format!(":[{},1]", whole(f.unwrap_or(&(0.0, 0.0)))),
+        });
     }
     o.push('}');
     o
@@ -439,8 +440,8 @@ mod minimums_tests {
         let f = BTreeMap::from([("b".to_string(), (857.0, 553.0)), ("c".to_string(), (640.0, 0.0))]);
         assert_eq!(
             pane_minimums_json(&m, &f),
-            r#"{"a\/\"x":[500,400],"b":[857,553,1],"c":[640,0,1]}"#,
-            "a floor over a minimum of the same pane"
+            r#"{"a\/\"x":[500,400],"b":[221,300,857,553],"c":[640,0,1]}"#,
+            "a minimum and a floor of the same pane"
         );
         assert_eq!(pane_minimums_json(&m, &BTreeMap::new()), minimums_json(&m));
     }

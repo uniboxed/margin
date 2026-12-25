@@ -423,6 +423,9 @@ fn new_window_where_the_platform_opens_one() {
     );
     assert_eq!(mac.words, ["new window", "open new window", "window", "new margin window"]);
     let list = commands(&s, Window { id: Some(1), front: None, rows: &[], new_windows: false });
+    let close = find(&seen(&s, None), "close-window").clone();
+    assert_eq!((close.on, close.run), (true, vec![("window.close", Value::Null)]));
+    assert!(!find(&list, "close-window").on);
     let win = find(&list, "new-window");
     assert_eq!((win.on, win.run.is_empty()), (false, true));
     let text: Value = serde_json::from_str(&format!("{{{}}}", text_for(&s, Some(1), &[], false))).unwrap();

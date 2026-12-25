@@ -633,6 +633,72 @@ private func underTests() {
         check("under: ...moved with no word of it: back at the next look", r.frame("Big")?.minX == side(3, of: 4).minX - 4, r.at("Big"))
         check("under: ...once for a place it can't be moved from", { r.world.unmovable.insert(r.window("Big")); r.world.wins[r.window("Big")]!.frame.origin.x = 690; r.engine.poll(); r.pass(1); return r.during { for _ in 0..<4 { r.engine.poll(); r.pass(1) } }.calls.filter { $0.hasPrefix("frame") }.isEmpty }())
     }
+    // With another display at that edge, macOS has a window that's more than half past it on that one, and it jumps there
+    // (2026-12-25): its pane keeps room for half of it, and with less it lies further left, under the pane beside it.
+    do {
+        let r = HostRig(), end = FakeHostWorld.screen.maxX
+        r.world.minSize["test.Big"] = CGSize(width: 1020, height: 600)
+        r.has(["Big", "Notes", "TextEdit", "Mail"])
+        r.split(["Notes", "TextEdit", "Mail", "Big"], focused: "Big")
+        check("beside a display: none there, past the edge by most of it", r.frame("Big").map { $0.midX > end } == true && r.engine.floor(of: r.id("Big")) == nil, r.at("Big"))
+        r.world.otherScreens = [HostScreen(all: CGRect(x: end, y: 0, width: 1920, height: 1080), free: CGRect(x: end, y: 25, width: 1920, height: 1055), bar: 25)]
+        r.engine.displaysChanged()
+        r.pass(1)
+        check("beside a display: one connected: more than half of it on Margin's", r.frame("Big").map { $0.midX < end && $0.midX > end - 8 } == true, r.at("Big"))
+        lies("beside a display: ...under the pane beside it", r, "Mail", over: "Big", keys: "Big")
+        check("beside a display: ...and its pane goes no smaller than half of it", r.engine.floor(of: r.id("Big")).map { (500...520).contains($0.width) && $0.height == 0 } == true && r.engine.floor(of: r.id("Mail")) == nil, "\(String(describing: r.engine.floor(of: r.id("Big"))))")
+        check("beside a display: ...nothing more is asked of it", r.during { r.pass(5) }.calls.isEmpty)
+        r.split(["Notes", "Big"])
+        check("beside a display: a wide pane: from its corner, as ever", r.frame("Big")?.minX == side(1, of: 2).minX - 4, r.at("Big"))
+        r.world.otherScreens = []
+        r.engine.displaysChanged()
+        check("beside a display: gone: as small as any again", r.engine.floor(of: r.id("Big")) == nil)
+    }
+    // Margin's Desktop moved over to another display: a window that didn't take its new size there, still at its old one.
+    do {
+        let r = HostRig()
+        r.has(["TextEdit", "Notes"])
+        r.shows("before its display changes", all: ["Notes"])
+        let there = CGRect(x: 1710, y: 0, width: 1920, height: 1080), page = CGRect(x: 1986, y: 70, width: 1632, height: 1000), was = r.frame("Notes")!
+        r.world.otherScreens = [HostScreen(all: there, free: there.insetBy(dx: 0, dy: 25), bar: 25)]
+        r.placement = HostPlacement(page: page, area: there, display: there)
+        r.engine.follow(r.placement)
+        r.pass(0.1)
+        r.world.wins[r.window("Notes")]!.frame = CGRect(x: page.midX - was.width / 2, y: page.minY, width: was.width, height: was.height)
+        r.pass(2)
+        check("another display: placed again once it's over there", r.frame("Notes").map { abs($0.width - page.width - 8) <= 1 && abs($0.minX - page.minX + 4) <= 1 } == true, r.at("Notes"))
+    }
+    // ...and opened only a while after.
+    do {
+        let r = HostRig()
+        r.has(["TextEdit", "Notes"])
+        r.shows("before its display changes, another Desktop shown", all: ["Notes"])
+        r.world.start("test.Files")
+        r.world.personSwipes(to: FakeHostWorld.desktop)
+        r.pass(1)
+        let there = CGRect(x: 1710, y: 0, width: 1920, height: 1080), page = CGRect(x: 1986, y: 70, width: 1632, height: 1000), was = r.frame("Notes")!
+        r.world.otherScreens = [HostScreen(all: there, free: there.insetBy(dx: 0, dy: 25), bar: 25)]
+        r.placement = HostPlacement(page: page, area: there, display: there)
+        r.engine.follow(r.placement)
+        r.pass(0.1)
+        r.world.wins[r.window("Notes")]!.frame = CGRect(x: page.midX - was.width / 2, y: page.minY, width: was.width, height: was.height)
+        r.pass(8)
+        r.world.personSwipes(to: FakeHostWorld.marginSpace)
+        r.pass(1.5)
+        check("another display: opened a while after: placed again then", r.frame("Notes").map { abs($0.width - page.width - 8) <= 1 && abs($0.minX - page.minX + 4) <= 1 } == true, r.at("Notes"))
+    }
+    // On a second display with the main one to its right: macOS leaves a window where it was that would be a fifth over the edge.
+    do {
+        let r = HostRig(), there = CGRect(x: -1920, y: 0, width: 1920, height: 1080), page = CGRect(x: -1440, y: 70, width: 1432, height: 1002)
+        r.world.minSize["test.Big"] = CGSize(width: 1020, height: 600)
+        r.world.otherScreens = [HostScreen(all: there, free: there.insetBy(dx: 0, dy: 25), bar: 25)]
+        r.placement = HostPlacement(page: page, area: there, display: there)
+        r.has(["Big", "Notes", "TextEdit", "Mail"])
+        r.split(["Notes", "TextEdit", "Mail", "Big"], focused: "Big")
+        r.pass(1)
+        check("on a second display, the main one beside it: four fifths of it on Margin's", r.frame("Big").map { $0.maxX > 0 && $0.maxX < 1020 * 0.2 && $0.maxX > 1020 * 0.2 - 8 } == true, r.at("Big"))
+        check("on a second display, the main one beside it: ...as its pane's floor has it", r.engine.floor(of: r.id("Big")).map { (806...830).contains($0.width) } == true, "\(String(describing: r.engine.floor(of: r.id("Big"))))")
+    }
     // A swipe with the keys in the one under: the one over it has the stage, so that stays, the front app as well. (The other hidden
     // as the front app, macOS made this one it and went back to Margin's Desktop, 2026-12-24.)
     do {
@@ -1016,6 +1082,18 @@ private func frontTests() {
         r.pass(1)
         r.shows("...in front again then", all: names)
     }
+    // macOS deaf to it for half a second (its Desktop just opened on another display): asked again soon, not five seconds on.
+    do {
+        let r = HostRig(), names = ["TextEdit", "Notes"]
+        r.has(names)
+        r.split(names)
+        r.later(1)
+        r.world.puts(FakeHostWorld.marginWindow, over: r.window("Notes"))
+        r.world.raiseDeaf = r.world.clock + 0.5
+        r.engine.look()
+        r.pass(1.2)
+        r.shows("a split's window under Margin's base, none raised for half a second: in front again", all: names)
+    }
     // An app that's out of sight here, worked in with a window of its own on another display: left to it.
     do {
         let r = HostRig()
@@ -1027,6 +1105,14 @@ private func frontTests() {
         r.pass(1)
         check("a window of an app of Margin's on another display clicked: it keeps the keys, what's shown stays",
               r.keys == "Mail 2" && r.engine.shown == r.id("Notes") && r.order == "Mail 2, Notes, Margin, Mail", "\(r.order) | \(r.keys)")
+        // All its windows brought in front (an activation does that), Margin's own one of them over what's shown.
+        r.world.personClicks(r.window("Notes"))
+        r.later(6)
+        r.world.comesFront(r.pid("Mail"))
+        r.pass(1)
+        check("a window of an app of Margin's on another display, all of the app in front: what's shown over Margin's one again",
+              r.keys == "Mail 2" && r.engine.shown == r.id("Notes") && r.world.order().firstIndex(of: r.window("Notes"))! < r.world.order().firstIndex(of: r.window("Mail"))!, "\(r.order) | \(r.keys)")
+        check("a window of an app of Margin's on another display: Margin's own of that app never taken for the one with the keys", r.engine.unseen == [r.window("Mail")], "\(r.engine.unseen)")
     }
 }
 
@@ -1218,8 +1304,9 @@ private func stageTests() {
             r.split(["Notes", "TextEdit", "Mail"])
         }
     }
-    // ...and macOS makes an app of the person's the front one as the last of them goes: the page's keys back. Not from one they clicked.
-    for clicked in [false, true] {
+    // ...and macOS makes an app of the person's the front one as the last of them goes, or Margin with several windows of its: the
+    // page's keys back. Not from one they clicked.
+    for (clicked, margins) in [(false, false), (true, false), (false, true)] {
         let r = HostRig(stageManager: true), all = ["Notes", "TextEdit", "Mail"], finder = r.world.start("test.Finder", in: FakeHostWorld.desktop)
         r.has(["page"] + all)
         for n in all { r.world.apps[r.pid(n)]?.policy = .regular }
@@ -1231,11 +1318,11 @@ private func stageTests() {
             guard !once, r.world.hidden == Set(all.map(r.pid)) else { return }
             once = true
             if clicked { (r.world.pointerAt, r.world.clickedAt) = (CGPoint(x: 800, y: 1090), r.world.clock) }
-            r.world.comesFront(finder, windows: false)
+            r.world.comesFront(margins ? FakeHostWorld.own : finder, windows: false)
         }
         r.pass(0.7)
         r.world.onClock = nil
-        check("Stage Manager: an app of the person's in front as the last of a split's hides\(clicked ? ", clicked: left to them" : ": the page has the keys again")",
+        check("Stage Manager: \(margins ? "Margin" : "an app of the person's") in front as the last of a split's hides\(clicked ? ", clicked: left to them" : ": the page has the keys again")",
               once && r.world.front == (clicked ? finder : r.pid("page")), "\(once) \(r.world.front ?? 0), page \(r.pid("page")), Finder \(finder)")
     }
     // ...and picked again just as they're being hidden: shown first, they hid then, and their panes stayed empty.
@@ -1460,6 +1547,21 @@ private func stageTests() {
         if goes { r.shows("another app picked that macOS \(what): ...both there again", all: ["Notes", "TextEdit"]) }
         check("another app picked that macOS \(what): ...in view", r.inView.contains("Notes") && r.inView.contains("TextEdit"), r.order)
     }
+    // One seen on another display clicked: macOS goes nowhere, so nothing is hidden, nor taken in front again.
+    do {
+        let r = HostRig(stageManager: true), there: UInt64 = 77
+        r.world.otherScreens = [HostScreen(all: CGRect(x: 1710, y: 0, width: 1920, height: 1080), free: CGRect(x: 1710, y: 25, width: 1920, height: 1055), bar: 25)]
+        (r.world.goesAlong, r.world.elsewhere) = (true, [there])
+        r.engine.hidesFromDock = { false }
+        r.has(["Notes", "TextEdit"])
+        r.split(["Notes", "TextEdit"])
+        r.later(2)
+        let files = r.world.start("test.Files", windows: 0)
+        let its = r.world.newWindow(of: files, CGRect(x: 2000, y: 200, width: 700, height: 500), in: there)
+        r.world.strip.remove(files) // (on that display's own stage)
+        let did = r.during { r.world.personClicks(its); r.pass(4) }
+        check("an app clicked on another display: it keeps the keys, the two stay", r.keys == "Files" && r.inView.contains("Notes") && r.inView.contains("TextEdit") && !did.calls.contains { $0.hasPrefix("hide") }, "\(r.order) | \(r.keys) | \(did.calls)")
+    }
     // With Stage Manager off nothing of it is needed: no swipe is listened for, and none is hidden as the person goes.
     do {
         let r = HostRig()
@@ -1571,5 +1673,57 @@ private func foundHere() {
         r.keysTurn(to: "page")
         r.later(2)
         check("found: ⌘` with a card over its page: the card still seen in its place", r.inView.first == "page#card", r.order)
+    }
+    // ⌘` in three apps, one of them on top because the others go no smaller than over it: macOS's next one is always the second in
+    // its order, which with that one on top is the one that has the keys (2026-12-25: press after press, nothing).
+    do {
+        let r = HostRig()
+        var out = 0, more = false
+        r.engine.turnsTo = { id in Task { await r.engine.focus(id) } }
+        r.engine.onTurn = { id in Task { await r.engine.focus(id, fronted: true) } }
+        r.engine.turnsOut = { out += 1; return more }
+        for n in ["test.Big", "test.Mid"] { r.world.minSize[n] = CGSize(width: 600, height: 500) }
+        let half = r.panes(2), top = half.map { CGRect(x: $0.minX, y: $0.minY, width: $0.width, height: 200) }
+        let low = CGRect(x: half[0].minX, y: half[0].minY + 210, width: half[1].maxX - half[0].minX, height: half[0].height - 210)
+        r.has(["Big", "Mid", "Notes"])
+        r.lays([("Big", .main, top[0]), ("Mid", .pane, top[1]), ("Notes", .pane, low)], focused: "Notes")
+        r.later(1)
+        // (As macOS turns: the second in the order in front of all, with its app.)
+        func press() -> String {
+            r.world.command(true)
+            let n = r.world.order().filter { n in ["Big", "Mid", "Notes"].contains { r.window($0) == n } }[1]
+            let pid = r.pid(r.name(ofWindow: n))
+            _ = r.world.becomesFront(pid: pid, window: n)
+            r.world.puts(n, over: r.world.order().first { $0 != FakeHostWorld.marginPanel }!)
+            r.later(0.2)
+            r.world.command(false)
+            r.later(1.5)
+            return r.front
+        }
+        let seen = (0..<6).map { _ in press() }
+        check("⌘` in three apps that lie over one another: every one of them has its turn, and never nothing",
+              Set(seen.prefix(3)).count >= 2 && Set(seen) == ["Big", "Mid", "Notes"] && zip(["Notes"] + seen, seen).allSatisfy { $0 != $1 }, "\(seen)")
+        check("⌘` ...what has to be on top is there after each", r.inView.first == "Notes", r.order)
+        (more, out) = (true, 0)
+        for _ in 0..<4 { _ = press() }
+        check("⌘` ...past the last of them: the next Margin window asked for", out > 0, "\(out)")
+        // An app that raises its window by itself, no ⌘ held: put right as before, the keys where they are.
+        let had = r.front, asked = out
+        r.world.commandLetGo = nil
+        r.later(6)
+        r.world.puts(r.window("Big"), over: r.window("Notes"))
+        r.pass(3)
+        check("⌘` ...none pressed: no turn", r.front == had && out == asked && r.inView.first == "Notes", "\(r.front) \(r.order)")
+    }
+    // Under another Margin window, in use now: not raised over that one's page (2026-12-25).
+    do {
+        let r = HostRig()
+        r.has(["Notes"])
+        r.later(1)
+        r.engine.inUse = { false }
+        r.world.puts(FakeHostWorld.marginWindow, over: r.window("Notes"))
+        let from = r.world.calls.count
+        r.pass(4)
+        check("several windows: what's under the one in use isn't raised over it", !r.world.calls.dropFirst(from).contains { $0.hasPrefix("raise") }, "\(r.world.calls.dropFirst(from))")
     }
 }

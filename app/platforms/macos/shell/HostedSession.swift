@@ -1837,7 +1837,8 @@ final class HostedSession {
     // hosting them, the one shown active there (which, their numbers, in front, visible, their sound: `live_plan`; each
     // its tab as the UI takes it, state/model.ts tabRecord's shape: its page, the pin or favorite it's the tab of and
     // the name the person gave it, only with a value), and `tail` (the profile's settings and site icons) spliced in.
-    func stateText(tail: String = "") -> String { core.state(tail: tail) }
+    // `window`: the Margin window that draws it, its own item in front (also while another hosts); nil: the hosting one's.
+    func stateText(tail: String = "", window: Int? = nil) -> String { core.state(tail: tail, window: window) }
 
     // ---- helpers ----
 
@@ -1891,7 +1892,7 @@ final class LibraryWindowSource: MarginWindowSource {
         profileSource.onSettings = { [weak session] in session?.settingsChanged() }
     }
 
-    func stateText() -> String { session.stateText(tail: profileSource.drawnText()) }
+    func stateText(window: Int? = nil) -> String { session.stateText(tail: profileSource.drawnText(), window: window) }
     func spaceTheme(window: Int) -> String? { library.spaceTheme(window: window) }
     func spaceAppearance(window: Int) -> SpaceAppearance? { library.spaceAppearance(window: window) }
 

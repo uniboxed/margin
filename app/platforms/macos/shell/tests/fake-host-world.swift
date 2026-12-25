@@ -525,7 +525,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     fileprivate func raises(_ n: Int) -> Bool {
         guard wins[n]?.out == false else { return false }
         calls.append("raise \(n)")
-        if !unraisable.contains(n) { lift(n) }
+        if !unraisable.contains(n), clock >= raiseDeaf { lift(n) }
         return true
     }
     // In front of its app's others, where they lie.
@@ -533,7 +533,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
         guard let w = wins[n] else { return }
         calls.append("main \(n)")
         let its = group(n)
-        if let first = stack.first(where: { wins[$0]?.pid == w.pid && level($0) == w.layer }), !its.contains(first), !unraisable.contains(n) {
+        if let first = stack.first(where: { wins[$0]?.pid == w.pid && level($0) == w.layer }), !its.contains(first), !unraisable.contains(n), clock >= raiseDeaf {
             stack.removeAll(where: its.contains)
             stack.insert(contentsOf: its, at: stack.firstIndex(of: first)!)
         }
@@ -603,7 +603,8 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // The size its window has once `s` is asked of it there.
     func takes(_ n: Int, _ s: CGSize, at p: CGPoint) -> CGSize {
         guard let w = wins[n], w.resizable else { return wins[n]?.frame.size ?? .zero }
-        var to = CGSize(width: min(s.width, Self.screen.maxX - p.x), height: min(s.height, Self.screen.maxY - dock - p.y))
+        let there = otherScreens.first { $0.all.contains(p) }?.all
+        var to = CGSize(width: min(s.width, (there ?? Self.screen).maxX - p.x), height: min(s.height, there.map { $0.maxY - p.y } ?? Self.screen.maxY - dock - p.y))
         if let shape = apps[w.pid].flatMap({ aspect[$0.bundle] }) { to = to.width / to.height > shape ? CGSize(width: (to.height * shape).rounded(), height: to.height) : CGSize(width: to.width, height: (to.width / shape).rounded()) }
         if let most = w.maxSize { to = CGSize(width: min(to.width, most.width), height: min(to.height, most.height)) }
         if let least = w.minSize { to = CGSize(width: max(to.width, least.width), height: max(to.height, least.height)) }
@@ -726,6 +727,9 @@ final class FakeHostWorld: HostSystem, HostObservation {
     var pointerAt: CGPoint?, clickedAt: Double?, commandLetGo: Double?, buttonsDown = false, held: [String] = [], away = false, trusted = true
     func pointer() -> CGPoint? { pointerAt }
     func clicked(within seconds: Double) -> CGPoint? { clickedAt.map { clock - $0 < seconds } == true ? pointerAt : nil }
+    private var commandHeard: (@MainActor (Bool) -> Void)?
+    func hearsCommand(_ then: @escaping @MainActor (Bool) -> Void) { commandHeard = then }
+    func command(_ down: Bool) { held = down ? ["command"] : []; if !down { commandLetGo = clock }; commandHeard?(down) }
     func commandKey(within seconds: Double) -> Bool { held.contains("command") || commandLetGo.map { clock - $0 < seconds } == true }
     func heldModifierKeys() -> [String] { held }
     func screenAway() -> Bool { away }
@@ -812,6 +816,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
     // ---- Accessibility ----
 
     var raiseTakes = 0.02 // (14 to 30 ms)
+    var raiseDeaf = -1.0 // till when macOS raises nothing asked for
     var buttons: [Int: [CGRect]] = [:] // a window's three, where they aren't AppKit's own ([]: it has none)
     func accessibility() -> HostAX { FakeHostAX(Line(self)) }
     private var shared: FakeHostAX { FakeHostAX(Line(self)) } // (what's asked of the system itself, on no app's queue)

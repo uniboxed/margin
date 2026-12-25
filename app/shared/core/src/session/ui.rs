@@ -418,12 +418,14 @@ impl Core {
     /// Margin's own pages shown, and the one in front (asked for and not shown yet, else the one whose card the window
     /// draws: outside.rs `card_item`, else the one shown), by their ids;
     /// of them each the library keeps as a tab in a space (`kept`, the Mac's snapshot's), numbered then. The window
-    /// they're drawn in, and its rows; None: none listed (the snapshot drawn as it is).
-    pub(crate) fn live_plan(&self, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
+    /// they're drawn in, and its rows; None: none listed (the snapshot drawn as it is). Each Margin window draws the one
+    /// list as its own (`of`: that window, its own item in front, kept on its card while another hosts too: so its row stays
+    /// highlighted, its split laid out, ready for when it's in front again); without one, the window hosting.
+    pub(crate) fn live_plan(&self, of: Option<i64>, kept: &mut dyn FnMut(&str) -> bool) -> Option<(i64, Vec<LiveRow>)> {
         let carded: Option<i64> = self.outside.borrow().keys().chain(self.minimized.borrow().keys()).min().copied();
         let (window, front, mut listed) = self.read(|s| {
-            let window = s
-                .hosting_window
+            let window = of
+                .or(s.hosting_window)
                 .or_else(|| s.shown.keys().next().copied())
                 .or_else(|| s.requested.keys().next().copied())
                 .or(carded)
@@ -434,7 +436,10 @@ impl Core {
         });
         // (A card is what its window draws: anything shown since takes it off, host.rs `host` and requests.rs `show_in`;
         // what's shown there before it stays parked under it.)
-        let front = front.or_else(|| self.card_item(window)).or_else(|| self.shown_in(window));
+        let front = front
+            .or_else(|| self.card_item(window))
+            .or_else(|| self.elsewhere_in(window))
+            .or_else(|| self.shown_in(window));
         listed.extend(front.iter().cloned());
         if listed.is_empty() {
             return None;

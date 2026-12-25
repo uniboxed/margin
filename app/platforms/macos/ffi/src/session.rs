@@ -1328,7 +1328,8 @@ pub unsafe extern "C" fn margin_session_item_of_tab(
 /// What a Margin window draws (step 4 part 6, one call a draw, no JSON in): the session's library's kept snapshot
 /// with the items the session has open as tabs (session/ui.rs `live_plan`), and `tail` (`tail_len` bytes: the
 /// profile's `"settings":…,"favicons":…`; empty or null: none) before the last brace. Its text, freed with
-/// `margin_buffer_free`; `null` with no library. Null: a null session or `out_len`.
+/// `margin_buffer_free`; `null` with no library. `window`: the Margin window that draws it (its own item in front); 0:
+/// the one hosting. Null: a null session or `out_len`.
 ///
 /// # Safety
 /// `s` from [`margin_session_new`] (or null), not freed, its library alive; `tail` `tail_len` readable bytes (or
@@ -1336,6 +1337,7 @@ pub unsafe extern "C" fn margin_session_item_of_tab(
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn margin_session_state(
     s: *const MarginSession,
+    window: i64,
     tail: *const u8,
     tail_len: usize,
     out_len: *mut usize,
@@ -1344,7 +1346,7 @@ pub unsafe extern "C" fn margin_session_state(
     let Some(m) = (unsafe { s.as_ref() }) else { return std::ptr::null_mut() };
     let tail = text(tail, tail_len).unwrap_or("");
     let state = match crate::data::library(m.library) {
-        Some(l) => m.session.state_text(l, tail),
+        Some(l) => m.session.state_text(l, tail, (window != 0).then_some(window)),
         None => "null".to_string(),
     };
     crate::data::bytes(state, out_len)

@@ -12,6 +12,7 @@ func linkAnswersTests() {
     linkAnswers()
     linkSmallWindow()
     linkBeforeMargin()
+    linkFromBeside()
 }
 
 // The display's part without the menu bar, where a small window may go.
@@ -171,4 +172,26 @@ private func linkBeforeMargin() {
     hostRun { shell.opens(["https://three.example/"]) { shows += 1 }; for _ in 0..<200 where ways.isEmpty { await Task.yield() } }
     check("a link, the person elsewhere, no small window for it: Margin's own window shown instead, nothing left waiting for one", facts?.front == "elsewhere" && facts?.area != nil && pending == 1
           && ways == ["kept"] && shows == 1 && shell.host?.quickPending == 0, "\(String(describing: facts)) \(pending) \(ways) \(shows) \(shell.host?.quickPending ?? -1)")
+}
+
+// ---- from an app on another display, Margin in view on its own ----
+
+// Margin comes in front for the link and gives its app the keys before it's handed over: the person is where they were.
+@MainActor private func linkFromBeside() {
+    let guest: pid_t = 9, margin: pid_t = 1, notes: pid_t = 2, its: Set<pid_t> = [margin, notes]
+    func left(_ fronts: [(pid_t, Double)], pressed: Double = -1) -> pid_t? {
+        LinkFront.left(fronts.map { (pid: $0.0, since: $0.1) }, front: fronts.last?.0 ?? 0, margins: its, pressed: pressed, now: 10)
+    }
+    check("a link from beside Margin: its app in front for a moment: the person is still in the other", left([(guest, 1), (margin, 9.9), (notes, 9.95)]) == guest)
+    check("a link from beside Margin: ...in Margin for longer: in Margin", left([(guest, 1), (margin, 5), (notes, 5.05)]) == nil)
+    check("a link from beside Margin: ...pressed in Margin meanwhile: in Margin", left([(guest, 1), (margin, 9.5)], pressed: 9.7) == nil)
+    check("a link from beside Margin: ...the other one in front: that one", left([(notes, 5), (guest, 9.9)]) == nil && left([(notes, 5)]) == nil)
+
+    // Safari opens it on the display its own window in front is on: a page Margin shows, on the other one.
+    let laptop = CGRect(x: 0, y: 0, width: 1710, height: 1107), other = CGRect(x: 1710, y: 0, width: 1920, height: 1080), free = CGRect(x: 0, y: 34, width: 1710, height: 1073)
+    func place(_ x: Double, _ y: Double, _ w: Double = 1340, _ h: Double = 926, in area: CGRect = free) -> CGPoint? { LinkFront.place(CGRect(x: x, y: y, width: w, height: h), in: area, [laptop, other]) }
+    check("a small window opened on Margin's display: to the person's, the same place there", place(1827, 40) == CGPoint(x: 117, y: 74))
+    check("a small window opened on Margin's display: ...whole on it", place(2200, 150) == CGPoint(x: 370, y: 181), "\(String(describing: place(2200, 150)))")
+    check("a small window opened on Margin's display: ...as far as it fits", place(1800, 40, 1800, 1050) == CGPoint(x: 0, y: 57), "\(String(describing: place(1800, 40, 1800, 1050)))")
+    check("a small window on the person's display: left there", place(117, 57) == nil && place(1944, 57, in: other) == nil)
 }

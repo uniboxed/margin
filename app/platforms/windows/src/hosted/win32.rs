@@ -1535,8 +1535,8 @@ impl Runner {
     fn draw(&self) {
         self.desk.dirty.set(false);
         let tail = self.tail();
-        let state = self.session().state_text(&self.library, &tail);
         for w in self.desk.windows.borrow().clone() {
+            let state = self.session().state_text(&self.library, &tail, Some(w.id));
             let theme = self.theme_of(w.id);
             w.draw(&state, theme.as_deref());
         }
@@ -1915,7 +1915,7 @@ impl Runner {
 
     fn hello(&self, w: &MarginWindow<WinSurface>) -> String {
         let (tail, theme) = self.drawn(w.id);
-        let state = self.session().state_text(&self.library, &tail);
+        let state = self.session().state_text(&self.library, &tail, Some(w.id));
         let themes = self.source.borrow().themes_list();
         let apps = self.apps.borrow();
         w.hello(&Facts { state: &state, themes: &themes, apps: &apps, theme: theme.as_deref(), browser: "" })

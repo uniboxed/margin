@@ -383,6 +383,10 @@ extension Shell {
         windows.hostedBounds = { [weak self] window in self?.skyLight?.modelBounds(of: window) ?? MarginWindowController.serverBounds(window) }
         windows.onSidebarResizing = { [weak session] controller, on, divider, keep in session?.sidebarResizing(controller, on, divider: divider, keep: keep) }
         windows.onCounts = { [weak self] _ in self?.updateHostedKeys() }
+        // (From one window of an app to another of its, on another display: the same app is in front.)
+        windows.pressedBeside = { [weak self] in
+            for wait in [0.05, 0.3] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { MainActor.assumeIsolated { self?.updateHostedKeys() } } }
+        }
         windows.apps = { [weak self] in self?.appsJSON ?? "null" }
         windows.holdsMenu = { [weak session] in session?.startupShown == true }
         windows.takeFront = { [weak self] window in self?.host?.makeMarginFront(window: window) ?? false }
@@ -402,7 +406,7 @@ extension Shell {
     func updateHostedKeys() {
         let own = ProcessInfo.processInfo.processIdentifier
         let windows = marginWindows?.controllers ?? []
-        let hostedPids = host?.pids ?? [] // (its Safari's too, with no page of its own shown yet)
+        let hostedPids = (host?.pids ?? []).subtracting(besidePid.map { [$0] } ?? []) // (its Safari's too, with no page of its own shown yet)
         let here = options.harness ? !windows.isEmpty : windows.contains { $0.window.isVisible && $0.onCurrentSpace() }
         let active = ShortcutSet.hostedActive(frontPid: apps.frontPid, ownPid: own, hostedPids: hostedPids, marginWindowOpen: !windows.isEmpty, marginOnCurrentSpace: here)
         if active { rebindHostedKeys() }
@@ -430,6 +434,14 @@ extension Shell {
         reportPresence(windows: windows, hostedPids: hostedPids)
     }
 
+    // An app Margin hosts is in front with a window that isn't Margin's, on another display than its Desktop: a link's small one,
+    // or one of its own the person has there. The keys are that window's, as they are with Margin's Desktop out of sight.
+    private var besidePid: pid_t? {
+        guard !options.harness, NSScreen.screens.count > 1, marginWindows?.desktop != nil, let host, let pid = apps.frontPid, host.pids.contains(pid), case let unseen = host.unseen,
+              let front = CGWindowSource().onScreen()?.first(where: { $0.pid == pid && $0.isWindow && !unseen.contains($0.number) }), !host.hosts.values.contains(where: { $0.window == front.number }) else { return nil }
+        return host.placement.display.contains(CGPoint(x: front.bounds.midX, y: front.bounds.midY)) ? nil : pid
+    }
+
     // ---- whether the person sees Margin's windows (picture in picture's start as they leave: the core's pip.rs) ----
 
     // The facts only, said to the core on each change (the rule, a window seen or not, is the core's `Presence::seen`):
@@ -454,6 +466,7 @@ extension Shell {
             case .browserWindow: if let b = h.target.chromium?.bundle { bundles.insert(b) }
             }
         }
+        if host?.pids.contains(pid) == true, !hostedPids.contains(pid) { bundles = [] } // (`besidePid`)
         let front = Self.presenceFront(frontPid: pid, ownPid: ProcessInfo.processInfo.processIdentifier, hostedPids: hostedPids, hostedBundles: bundles,
                                        bundle: app?.bundleIdentifier, regular: app?.activationPolicy == .regular)
         let shown = NSApp.isHidden ? [] : windows.filter { $0.window.isVisible && !$0.window.isMiniaturized && $0.onCurrentSpace() }.map(\.id)
@@ -525,6 +538,10 @@ extension Shell {
             case "closeTab":
                 let w = int(r["window"]).flatMap { n in self.marginWindows?.controllers.first { $0.id == n } }
                 if let w { w.run(.closeTab); done = "Close Tab in Margin's window \(w.id) (\(at["host"] as? String ?? ""))" } else { done = "no Margin window: nothing" }
+            case "closeWindow":
+                let w = int(r["window"]).flatMap { n in self.marginWindows?.controllers.first { $0.id == n } }
+                w?.closeByPerson()
+                done = w.map { "Margin's window \($0.id) closed" } ?? "no Margin window: nothing"
             case "closeOther":
                 let n = int(r["number"]) ?? 0
                 done = await host.closeOther(pid: pid, window: n) ? "its window \(n) closed (its close button)" : "its window \(n) has no close button Accessibility can press: nothing"

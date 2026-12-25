@@ -248,8 +248,9 @@ out its 1.5 s for windows that couldn't be in place.
   What a resizable one learns is its minimum too (the engine's `learnWindowMinimum`: the core's `learn_min`, told to
   the page with the panes' minimums, kept as its app's).
 - **Told** with the panes' minimums (the session's `refresh_pane_minimums`, ports `floor` and `set_pane_floors`,
-  defaults none for a platform whose splits don't host window mode): the page's `paneMin` gives a floor as `[w,h,1]`
-  (host-app.ts `paneFloors`). Asked again whenever Margin's window is told the hosted window (`announceHosted`'s
+  defaults none for a platform whose splits don't host window mode): the page's `paneMin` gives a floor as `[w,h,1]`,
+  or `[w,h,floor w,floor h]` with an app's least size beside it (host-app.ts `paneMinOf`; a second display:
+  decisions/2026-12-25-two-displays.md). Asked again whenever Margin's window is told the hosted window (`announceHosted`'s
   `sayMinimum`), and so when a visible window-mode window's bounds change (the poll's `lookAtShownBounds`).
 - **Laid out:** split.ts's `treeMin` takes each pane's floor where it's more than the least, so the pane's CSS minimum,
   a divider's drag and keys, the sidebar's edge (`floor()`) and the room check of an add, a drop or a turn all keep it.

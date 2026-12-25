@@ -756,6 +756,29 @@
       ]
     },
     {
+      "id": "close-window",
+      "command": "close-window",
+      "title": [
+        {
+          "text": "Close Window"
+        }
+      ],
+      "words": [
+        "close window",
+        "close this window",
+        "close margin window"
+      ],
+      "icon": "close",
+      "key": null,
+      "on": true,
+      "run": [
+        [
+          "window.close",
+          null
+        ]
+      ]
+    },
+    {
       "id": "recent-media",
       "command": "recent-media",
       "title": [

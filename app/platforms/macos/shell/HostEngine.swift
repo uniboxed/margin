@@ -146,12 +146,19 @@ final class HostEngine {
     private let observation: HostObservation?
     var hosts: [HostID: Host] = [:]
     private(set) var visible: [HostID: HostVisible] = [:]
-    private(set) var shown: HostID?
+    private(set) var shown: HostID? {
+        didSet {
+            guard shown != oldValue, visible.count > 1 || !round.isEmpty else { return }
+            if visible.count > 1, roundOf == marginWindow, let old = oldValue, let h = hosts[old], visible[old] != nil, sys.commandKey(within: 0.5) { round.append(h.window) } else { round = [] }
+            roundOf = marginWindow
+        }
+    }
     private(set) var marginWindow = 0
     // What's parked in a part of the page keeps to that part, whoever says where the page is now. (A pick set the page without
     // it, and a page made ahead came out 74 points too wide after a few, 2026-12-24.)
     private(set) var placement = HostPlacement.zero {
         didSet {
+            if placement.display != oldValue.display { onDisplay(from: oldValue.display) }
             let was = oldValue.page, now = placement.page
             guard was != now, was.width > 0, was.height > 0 else { return }
             for h in hosts.values where h.phase == .parked {
@@ -218,6 +225,13 @@ final class HostEngine {
     var quickPending = 0 { didSet { if quickPending > oldValue { quickAt = sys.now() }; roam(); smallChanged() } }
     var smallChanged: () -> Void = {}
     var toolbarsMade: () -> Void = {} // Safari's, in every window of its (`makeBare`)
+    // (With that window alone, already raised, where there's a call for it: AppKit and Accessibility bring all of its app's, a page made
+    // ready ahead over what Margin shows on another display, 2026-12-25.)
+    func givesFront(to pid: pid_t, _ window: Int?) -> Bool {
+        guard let window, sys.becomesFront(pid: pid, window: window) else { return false }
+        sys.takesKeys(pid: pid, window: window)
+        return true
+    }
     func givesFront(to pid: pid_t) { Task { _ = await sys.accessibility().frontmost(pid: pid) { true } } }
     var quickComes: Bool { quickPending > 0 && sys.now() - quickAt < 15 }
     private var quickAt = 0.0
@@ -632,7 +646,8 @@ final class HostEngine {
             if !near(sys.bounds(window: h.window), CGRect(origin: at, size: its)) { _ = await put(h, CGRect(origin: at, size: its), size: false) }
             let all = CGRect(origin: at, size: want.size)
             _ = await put(h, all, size: true)
-            whole = await settled(h, all) || sys.bounds(window: h.window).map { !isSmall($0.size, want) } ?? true
+            // (Larger than it was, cut at the display's edge from there: from the corner then, not a step more at each switch.)
+            whole = await settled(h, all) || sys.bounds(window: h.window).map { !isSmall($0.size, want) || $0.width > its.width + 1 || $0.height > its.height + 1 } ?? true
         }
         if whole {
             // (Its app doesn't answer: one wait is enough to know, not a second one for its frame.)
@@ -641,9 +656,9 @@ final class HostEngine {
             if full == true, await outOfFullScreen(h.pid, h.window, h.ax) { h.asked = want }
             // (Known to go no smaller: there with that size, asked for less all the same: it may by now.)
             var took = false
-            let its = size(h, want), cut = CGRect(origin: want.origin, size: its)
+            let its = size(h, want), goal = goal(h, want), cut = CGRect(origin: goal.origin, size: its)
             for attempt in 0..<2 {
-                let asked = sys.now(), e = await put(h, want, size: true)
+                let asked = sys.now(), e = await put(h, goal, size: true)
                 took = e == .success
                 // (Its app doesn't answer: nothing more is waited for here, and it's asked again once it may, `poll`.)
                 if e == .cannotComplete, sys.now() - asked > 0.8 * Double(HostAX.answers) {
@@ -718,9 +733,65 @@ final class HostEngine {
     // Margin's toolbar there, in view anywhere else). Larger, its app going no smaller (docs/PEEK-SPLIT.md §4b): from its corner
     // too, the rest of it out of sight past the page's end and the display's, or under the panes beside and below it (`pairs`).
     private func lies(_ h: Host, _ s: CGSize, _ want: CGRect) -> CGPoint {
-        CGPoint(x: h.isPage || s.width > want.width ? want.minX : (want.midX - s.width / 2).rounded(),
-                y: h.isPage || s.height > want.height ? want.minY : (want.midY - s.height / 2).rounded())
+        inside(CGPoint(x: h.isPage || s.width > want.width ? want.minX : (want.midX - s.width / 2).rounded(),
+                       y: h.isPage || s.height > want.height ? want.minY : (want.midY - s.height / 2).rounded()), s, want)
     }
+    // Another display to the right of Margin's, or below it: a window that has more than half of itself past the edge is that
+    // one's to macOS, and jumps over to it (measured on 27.3, 2026-12-25; with one Desktop over all displays what's past the
+    // edge is simply seen there). So its pane keeps room for that much of it (`floor(of:)`), and where there's none for all of
+    // them the window goes further left, or up, under the pane beside it.
+    private var beyond: (right: Bool, below: Bool) = (false, false)
+    func displaysChanged() {
+        let was = beyond, mine = placement.display
+        let all = mine.isEmpty ? [] : sys.screens().map(\.all)
+        beyond = (all.contains { $0.minX >= mine.maxX - 1 && $0.minY < mine.maxY && $0.maxY > mine.minY }, all.contains { $0.minY >= mine.maxY - 1 && $0.minX < mine.maxX && $0.maxX > mine.minX })
+        guard beyond != was, !hosts.isEmpty else { return }
+        for h in hosts.values { h.kept = nil }
+        onAppMinimums?()
+        guard visible.count > 1, !following, !quitting else { return }
+        Task { _ = await serial { await placeAll(visible.keys.compactMap { hosts[$0] }) }; hostedWindows?(shownList()); look() }
+    }
+    // Margin on another display, or its own at another size: what a window did on the one before says nothing of this one. And one
+    // asked while macOS still had it on the other didn't take its new size, and stood in the middle at its old one until the
+    // third switch to it (its Desktop moved over in Mission Control, 2026-12-25): looked at again once all is over there.
+    private var overThere: Task<Void, Never>?
+    private func onDisplay(from: CGRect) {
+        displaysChanged()
+        guard !from.isEmpty else { return }
+        for h in hosts.values { (h.kept, h.small) = (nil, false) }
+        settlesThere(0.5)
+    }
+    // (Its Desktop not in view by then: from when it is, `look`. Opened ten seconds after it was moved, an app kept its old width.)
+    private var unsettled = false
+    private func settlesThere(_ first: Double) {
+        unsettled = false
+        overThere?.cancel()
+        overThere = Task {
+            for wait in [first, 1, 2] {
+                await sys.sleep(wait)
+                guard !Task.isCancelled, !quitting else { return }
+                guard sys.onScreenWindows()?.contains(where: { $0.number == marginWindow }) != false else { unsettled = true; return }
+                guard !following, !switching, !hidden else { continue }
+                let off = visible.keys.compactMap { hosts[$0] }.filter { h in h.resizable && !near(sys.bounds(window: h.window), aim(h)) }
+                guard !off.isEmpty else { continue }
+                for h in off { (h.kept, h.small) = (nil, false) }
+                _ = await serial { await placeAll(off.filter { visible[$0.id] != nil }) }
+                hostedWindows?(shownList())
+                look()
+            }
+        }
+    }
+    // How much of a window has to stay on Margin's. On any but the display with the menu bar macOS leaves a window where it was that
+    // would have a fifth of its width, or height, or more over the edge (27.3).
+    private var part: CGFloat { sys.spansDisplays ? 1 : placement.display.origin == .zero ? 0.5 : 0.8 }
+    private func inside(_ at: CGPoint, _ s: CGSize, _ want: CGRect) -> CGPoint {
+        guard beyond.right || beyond.below else { return at }
+        let d = placement.display
+        return CGPoint(x: beyond.right && s.width > want.width + 1 ? min(at.x, (d.maxX - s.width * part).rounded(.down) - 4) : at.x,
+                       y: beyond.below && s.height > want.height + 1 ? min(at.y, (d.maxY - s.height * part).rounded(.down) - 4) : at.y)
+    }
+    // What its app is asked for: its place, from where a window that goes no smaller has to lie.
+    private func goal(_ h: Host, _ want: CGRect) -> CGRect { CGRect(origin: inside(want.origin, size(h, want), want), size: want.size) }
     // The size its window has there, by what's known of it.
     private func size(_ h: Host, _ want: CGRect) -> CGSize {
         if let k = h.kept, k.want == want { return k.got.size }
@@ -992,7 +1063,8 @@ final class HostEngine {
             guard !fits(s, want) else { return [] }
             // (Never left of its pane, nor over it: followed, its place is the pane it had a moment ago. A slow app's, as large as
             // it was, went over the one beside it by that, each of the two under the other: raised in turn for 0.3 s, 2026-12-24.)
-            let at = lies(h, s, want), f = CGRect(x: max(at.x, pane.minX - Self.crop), y: pane.minY, width: s.width, height: at.y + s.height - pane.minY)
+            let at = lies(h, s, want), left = min(0, at.x - want.minX), up = min(0, at.y - want.minY) // (`inside`)
+            let f = CGRect(x: max(at.x - left, pane.minX - Self.crop) + left, y: pane.minY + up, width: s.width, height: at.y - up + s.height - pane.minY)
             return its.filter { $0 !== h && ($0.rect ?? page).insetBy(dx: Self.crop + 2, dy: Self.crop + 2).intersects(f) }.map { (h.window, $0.window) }
         }
         // (A preview's card over all of it.)
@@ -1145,13 +1217,23 @@ final class HostEngine {
             for h in stacked(its, pairs, focused: shown).reversed() { h.ax.raiseNow(pid: h.pid, window: h.window) { true } }
         }
     }
-    // Out of that order (an app that raised its window, ⌘Tab to it, its Dock icon): put right, a few times only.
-    private var mends = (tries: 0, from: -10.0)
+    // Out of that order (an app that raised its window, ⌘Tab to it, its Dock icon): put right, a few times only: six at once, then
+    // three more with time between. (Its Desktop just opened on another display, macOS took none of the six within 0.2 s, and a
+    // pane stood empty for the 5 s till the next, 2026-12-25.)
+    private var mends = (tries: 0, from: -10.0, last: -10.0), mendAgain: Task<Void, Never>?
     private func mend() {
         guard !quitting, !held, !switching, !parted, let f = sys.frontApp(), f == own || visible.keys.contains(where: { hosts[$0]?.pid == f }) else { return }
-        if sys.now() - mends.from > 5 { mends = (0, sys.now()) }
-        guard mends.tries < 6 else { return }
-        mends.tries += 1
+        if sys.now() - mends.from > 5 { mends = (0, sys.now(), sys.now()) }
+        guard mends.tries < 6 || mends.tries < 9 && sys.now() - mends.last >= 0.3 else {
+            guard mends.tries < 9, mendAgain == nil else { return }
+            mendAgain = Task {
+                await sys.sleep(max(0, 0.31 - (sys.now() - mends.last)))
+                mendAgain = nil
+                if !quitting { look() }
+            }
+            return
+        }
+        (mends.tries, mends.last) = (mends.tries + 1, sys.now())
         count("a split's windows piled again")
         raiseShown()
         lookSoon()
@@ -1516,7 +1598,10 @@ final class HostEngine {
     private func goesAway(to pid: pid_t) -> Bool {
         guard hearsSwipes, !swiped, sys.goesToWindows, let here = sys.spaces(window: marginWindow)?.first else { return false }
         let its = (sys.serverWindows(pid: pid) ?? []).filter(\.isWindow).compactMap { sys.spaces(window: $0.number) }.filter { !$0.isEmpty }
-        return !its.isEmpty && !its.contains { $0.contains(here) }
+        // (One of them in view, on another display: macOS goes nowhere. A split came back in front a second after the click over there, 2026-12-25.)
+        guard !its.isEmpty, !its.contains(where: { $0.contains(here) }) else { return false }
+        let mine = placement.display
+        return sys.onScreenWindows()?.contains { $0.pid == pid && $0.isWindow && !mine.contains(CGPoint(x: $0.bounds.midX, y: $0.bounds.midY)) } != true
     }
     // The fingers are off. A swipe that goes through changes the Desktop half a second later; one given up is back by then.
     func swipeEnded(givenUp: Bool) {
@@ -1754,10 +1839,11 @@ final class HostEngine {
     private var tidiedAt = -10.0
     // One of those was macOS's front app still, however the page shown had the keys: as it went, macOS made another app the front
     // one, Finder with no window there, and the keys were gone from the page (at every such switch after a visit to the person's
-    // Desktop, 2026-12-24). Not the person's doing: no click and no ⌘-Tab since.
+    // Desktop, 2026-12-24); or Margin itself, with several windows of its (2026-12-25). Not the person's doing: no click and no
+    // ⌘-Tab since.
     private func byTidying(_ pid: pid_t) -> Bool {
         let since = sys.now() - tidiedAt
-        return since < 0.3 && pid != own && !itsApps.contains(pid) && outsiders[pid] == nil && !desktopAway && sys.now() - (openedOutside[pid] ?? -10) > 2
+        return since < 0.3 && !itsApps.contains(pid) && outsiders[pid] == nil && !desktopAway && sys.now() - (openedOutside[pid] ?? -10) > 2
             && visible.keys.contains { hosts[$0]?.pid == fronts.was } && sys.clicked(within: since + 0.1) == nil && !sys.commandKey(within: since + 0.1)
     }
     private func haveHid(_ its: Set<pid_t>) async {
@@ -1787,6 +1873,7 @@ final class HostEngine {
     private var unders: Set<Int> = [] // as last told
     private func shownList() -> [HostShownWindow] {
         unders = Set(pairs(visible.keys.compactMap { hosts[$0] }).map(\.low))
+        if !unders.isEmpty { sys.hearsCommand { [weak self] in self?.command($0) } }
         return visible.sorted { $0.value.z < $1.value.z }.compactMap { id, v in
             guard let h = hosts[id] else { return nil }
             return HostShownWindow(window: h.window, rect: v.rect ?? placement.page, role: v.role, z: v.z, focused: id == shown, frame: sys.bounds(window: h.window) ?? v.rect ?? placement.page, under: unders.contains(h.window))
@@ -2141,6 +2228,85 @@ final class HostEngine {
             look()
         }
     }
+    // A split's windows that lie over one another: the one that has to be on top is put back there each time, so it's the first
+    // of macOS's order whichever has the keys, and ⌘` in the one after it came to that one itself, press after press (three
+    // apps, 2026-12-25). Then it's on from there to the furthest back that hasn't had its turn, and after all of them to the
+    // next Margin window, else to the first again.
+    private var round: [Int] = [], roundOf = 0, selfTurnAt = -10.0 // those ⌘` went from since the keys last came to one another way
+    private func turnsOnItself(_ list: [ServerWindow], _ pairs: [Pair]) -> Bool {
+        guard let id = shown, let h = hosts[id], !held, isFront(h.pid), sys.now() - max(fronts.at, changedAt, shownAt, selfTurnAt) > 0.3, !sys.buttonsDown,
+              sys.commandKey(within: 0.5), !visible.values.contains(where: { $0.role == .card }),
+              pairs.contains(where: { $0.low == h.window && !Self.lie([$0], list.map(\.number)) }),
+              list.first(where: { $0.isWindow && $0.pid != own })?.number == h.window else { return false }
+        selfTurnAt = sys.now()
+        count("turned to the pane that had the keys")
+        let its = visible.keys.compactMap { hosts[$0] }
+        if let next = list.reversed().lazy.compactMap({ w in its.first { $0.window == w.number } }).first(where: { $0 !== h && !self.round.contains($0.window) }) {
+            turnTo(next)
+        } else {
+            let first = round.first
+            round = []
+            if turnsOut?() == true { keysAgree() } else if let next = its.first(where: { $0.window == first && $0 !== h }) ?? its.first(where: { $0 !== h }) { turnTo(next) }
+        }
+        return true
+    }
+    // (Nothing says that it did: looked at while ⌘ is held, and a moment after.)
+    private var commandWatch: Task<Void, Never>?
+    private func command(_ down: Bool) {
+        commandWatch?.cancel()
+        guard !unders.isEmpty, !desktopAway, !hidden, !quitting else { return }
+        commandWatch = Task {
+            for i in 0..<(down ? 400 : 4) {
+                await sys.sleep(0.05)
+                guard !Task.isCancelled, !unders.isEmpty, !quitting else { return }
+                if let h = shown.flatMap({ hosts[$0] }), unders.contains(h.window), sys.order().first(where: { n in visible.keys.contains { hosts[$0]?.window == n } }) == h.window { look() }
+                if down, i > 10, !sys.commandKey(within: 0) { return }
+            }
+        }
+    }
+    // macOS turned to one that had its turn: on to one that hasn't, after all of them to the next Margin window. False: that
+    // one it is (the one the round began with, and there's no other Margin window).
+    private func turnsPast(_ h: Host) -> Bool {
+        guard round.contains(h.window) else { return false }
+        if let next = visible.keys.compactMap({ hosts[$0] }).first(where: { $0.id != shown && !self.round.contains($0.window) }) { turnTo(next); return true }
+        let first = visible.keys.first { hosts[$0]?.window == round.first }
+        round = []
+        if turnsOut?() == true { keysAgree(); return true }
+        guard let first, first != h.id, first != shown, let next = hosts[first] else { return false }
+        turnTo(next)
+        return true
+    }
+    // (macOS's own turn can land after it: the keys were that one's again, another pane drawn as the one in use.)
+    private func turnTo(_ h: Host) {
+        turnsTo?(h.id)
+        Task {
+            for wait in [0.12, 0.12, 0.16] {
+                await sys.sleep(wait)
+                guard !quitting, !hidden, !held, !desktopAway, !sys.buttonsDown, visible[h.id] != nil, shown == h.id else { return }
+                if !isFront(h.pid), visible.keys.contains(where: { hosts[$0].map { isFront($0.pid) } == true }) {
+                    count("turned to again")
+                    fronted[h.pid] = sys.now()
+                    _ = keysOnly(h.pid, h.window)
+                }
+            }
+        }
+    }
+    // The next Margin window shows the same split, or one with that app in it: macOS's own turn landed after what's in use
+    // there was in front, that pane without the keys and ⌘` coming to the same one from then on (2026-12-25).
+    private var agreeing: Task<Void, Never>?
+    private func keysAgree() {
+        agreeing?.cancel()
+        agreeing = Task {
+            for _ in 0..<8 {
+                await sys.sleep(0.12)
+                guard !Task.isCancelled, !quitting, !hidden, !desktopAway, !sys.buttonsDown else { return }
+                guard !held, !switching, let h = shown.flatMap({ hosts[$0] }), !isFront(h.pid), visible.keys.contains(where: { hosts[$0].map { isFront($0.pid) } == true }) else { continue }
+                count("the pane in use given its keys")
+                fronted[h.pid] = sys.now()
+                if isUnder(h.window) { _ = keysOnly(h.pid, h.window) } else { _ = await serial { visible[h.id] != nil ? await bring(h, wanted: { !self.changes.waits }) : true } }
+            }
+        }
+    }
     // Just turned on to: that window in front again, whatever else was to be. False: none was.
     private func backToTurned() -> Bool {
         guard sys.now() - turned.at < 0.5, let ax = hosts.values.first(where: { $0.pid == turned.pid })?.ax else { return false }
@@ -2163,6 +2329,7 @@ final class HostEngine {
                 _ = await serial { visible[id] != nil ? await bring(card) : true }
                 return look()
             }
+            if turnsPast(h) { return }
             count("a pane focused by its window's keys")
             onTurn?(h.id)
         }
@@ -2261,7 +2428,7 @@ final class HostEngine {
     private var settling: Task<Void, Never>?
     private func writeAll() {
         let its = visible.keys.compactMap { hosts[$0] }.filter { !$0.small && ($0.resizable || !fits(size($0, aim($0)), aim($0))) }
-        if following { going?(its.map { ($0.window, aim($0)) }) }
+        if following { going?(its.map { ($0.window, goal($0, aim($0))) }) }
         // (Two windows of one app move one after the other: the one that lies over the other first (`pileAhead`), or a strip of it
         // was seen beside the divider, where the other one was open already, 2026-12-24.)
         for h in its.sorted(by: { aim($0).minX + aim($0).minY > aim($1).minX + aim($1).minY }) { write(h) }
@@ -2276,7 +2443,7 @@ final class HostEngine {
                 let want = aim(h)
                 h.asked = want
                 h.quiet = sys.now() + 1
-                _ = await put(h, want, size: h.resizable, live: true)
+                _ = await put(h, goal(h, want), size: h.resizable, live: true)
                 // (It goes no smaller, or its app is slow: under the pane beside it either way, `mend`.)
                 if visible.count > 1, let got = sys.bounds(window: h.window)?.size {
                     let least = CGSize(width: got.width > want.width + 1 ? got.width : 0, height: got.height > want.height + 1 ? got.height : 0)
@@ -2814,8 +2981,8 @@ final class HostEngine {
         // (A split's other app picked by its Dock icon or ⌘-Tab: its pane is the one in use.)
         if visible.count > 1, !held, let h = visible.keys.compactMap({ hosts[$0] }).first(where: { $0.pid == pid && !$0.isPage }), h.id != shown, hosts[shown ?? h.id]?.pid != pid,
            sys.now() - (openedOutside[pid] ?? -10) < 2 || sys.now() - changedAt > 1 && sys.commandKey(within: 0.5) {
-            openedOutside[pid] = nil
-            onTurn?(h.id)
+            let known = openedOutside.removeValue(forKey: pid) != nil
+            if known || !turnsPast(h) { onTurn?(h.id) }
         }
         // (One still starting that nobody waits for any more: what was picked since has the keys. Its window isn't held yet.)
         if !held, !seen, let id = starting[pid], hosts[id] == nil, opening[id]?.picks == 0, !switching, sys.now() - (openedOutside[pid] ?? -10) > 2 { Task { await afterLoss() }; return }
@@ -2824,6 +2991,7 @@ final class HostEngine {
         if h.isPage || sys.now() - (openedOutside[pid] ?? -10) > 2, worksBeside(pid) {
             leftTo = pid
             expectShown()
+            lookSoon() // (all its windows come forward with it, a page made ready ahead over what's shown too, 2026-12-25)
             return note("pid \(pid) in front by a window of its own on another display or Space: left to it")
         }
         // (On another Desktop: macOS picked it by itself, an app there quit, and that's no reason to go to Margin's. Or the
@@ -2850,10 +3018,13 @@ final class HostEngine {
     // another Space. (Its first one, or the one under the pointer: a click can say so before that window is raised. Never one
     // Margin has it make, `passing`. `gone`: one just closed, listed a while yet.)
     private var leftTo: pid_t?
+    // What Margin holds out of sight: never the window with the keys, wherever in its app's order. (A page made ready ahead came
+    // before the small window in front on another display, and ⌘W there closed Margin's tab, 2026-12-25.)
+    var unseen: Set<Int> { Set(hosts.values.filter { visible[$0.id] == nil }.map(\.window) + leaving.compactMap(\.window) + (safari?.others ?? []) + popupsAway) }
     private func worksBeside(_ pid: pid_t, gone: Int? = nil) -> Bool {
         guard let list = sys.onScreenWindows() else { return false }
-        let base = list.first { $0.number == marginWindow }?.bounds ?? .null, mine = Set(hosts.values.map(\.window)), at = sys.pointer()
-        return list.filter { $0.pid == pid && $0.isWindow && $0.number != gone && !passing($0) }.enumerated().contains { i, w in
+        let base = list.first { $0.number == marginWindow }?.bounds ?? .null, mine = Set(hosts.values.map(\.window)), at = sys.pointer(), unseen = unseen
+        return list.filter { $0.pid == pid && $0.isWindow && $0.number != gone && !unseen.contains($0.number) && !passing($0) }.enumerated().contains { i, w in
             (i == 0 || at.map { w.bounds.contains($0) } == true) && !mine.contains(w.number) && !w.bounds.intersects(base)
         }
     }
@@ -2989,6 +3160,7 @@ final class HostEngine {
         // (Another Desktop shown, or another app's full screen: none of it is there to look at. The windows gone from view
         // were taken for minimized ones, and Margin came back by itself each time it was left.)
         guard let base = list.first(where: { $0.number == marginWindow })?.bounds else { (seconds, small) = ([], []); letThrough([]); return letInFront(nil) }
+        if unsettled { settlesThere(0.1) }
         let now = Set(seen.map(\.window)), its = Set(seen.map(\.pid)), all = pids, under = Set(heldWindows).subtracting(now)
         let before = seconds
         seconds = Set(list.filter { $0.isWindow && its.contains($0.pid) && !now.contains($0.number) && !under.contains($0.number) }.map(\.number))
@@ -3019,12 +3191,13 @@ final class HostEngine {
         let still = !parted && !overview() && !landing()
         if visible.count > 1, case let pairs = pairs(seen) {
             if Set(pairs.map(\.low)) != unders, !following { hostedWindows?(shownList()) }
-            if still, !Self.lie(pairs, list.map(\.number)), !mendsLater(list, its, pairs) { mend() }
+            if still, !Self.lie(pairs, list.map(\.number)), !turnsOnItself(list, pairs), !mendsLater(list, its, pairs) { mend() }
             if !pairs.isEmpty { repiled?() }
         }
         // (Under Margin's base: another app's window was over them as Mission Control closed, macOS had raised just one of a split's, and
         // its other parts stood empty for good, 2026-12-25.)
-        if still, !following, !switching, case let sunk = left.intersection(list.map(\.number)), !sunk.isEmpty, !mendsLater(list, its, []) {
+        // (Under another Margin window, in use now: right, till what that one shows comes, or this lot is put away.)
+        if still, !following, !switching, inUse?() != false, case let sunk = left.intersection(list.map(\.number)), !sunk.isEmpty, !mendsLater(list, its, []) {
             let before = mends.tries
             mend()
             if mends.tries != before { note("windows \(sunk.sorted()) under Margin's own: in front again") }
@@ -3055,8 +3228,8 @@ final class HostEngine {
     // that keeps coming back is left.)
     private var strays = (window: 0, tries: 0, at: -10.0)
     private func strayed(_ w: ServerWindow) {
-        guard !quitting, !held, !following, let f = sys.frontApp(), f == own || visible.keys.contains(where: { hosts[$0]?.pid == f }) else { return }
-        if strays.window != w.number || sys.now() - strays.at > 5 { strays = (w.number, 0, sys.now()) }
+        guard !quitting, !held, !following, let f = sys.frontApp(), f == own || f == leftTo || visible.keys.contains(where: { hosts[$0]?.pid == f }) else { return }
+        if strays.window != w.number || sys.now() - strays.at > (f == leftTo ? 60 : 5) { strays = (w.number, 0, sys.now()) }
         guard strays.tries < 6 else { return }
         strays.tries += 1
         count("a window from under the page")
@@ -3244,7 +3417,15 @@ final class HostEngine {
     func minimum(of id: HostID) -> CGSize? { hosts[id]?.floor }
     // (None where a window can lie under another's: its pane then goes as small as any, and the arrow that opens it to fit its
     // app is its minimum's.)
-    func floor(of id: HostID) -> CGSize? { sys.frontsAtOnce ? nil : hosts[id]?.floor }
+    // (With another display beside Margin's: as much of a pane at that edge as keeps its window on this one, `inside`.)
+    func floor(of id: HostID) -> CGSize? {
+        guard sys.frontsAtOnce else { return hosts[id]?.floor }
+        guard beyond.right || beyond.below, let h = hosts[id], let f = h.floor, visible.count > 1, visible[id] != nil else { return nil }
+        let page = placement.page, pane = h.rect ?? page, d = placement.display
+        func least(_ on: Bool, _ last: Bool, _ size: CGFloat, _ past: CGFloat) -> CGFloat { on && last && size > 0 ? max(0, (size * part).rounded(.up) + 12 - past) : 0 }
+        let its = CGSize(width: least(beyond.right, pane.maxX > page.maxX - 2, f.width, d.maxX - pane.maxX), height: least(beyond.below, pane.maxY > page.maxY - 2, f.height, d.maxY - pane.maxY))
+        return its == .zero ? nil : its
+    }
     var knownAppMinimums: [String: CGSize] { Dictionary(hosts.values.compactMap { h in h.floor.map { (h.app.bundleId, $0) } }, uniquingKeysWith: { a, _ in a }) }
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? { 1 }
     func launchedPid(bundleId: String) -> pid_t? { launched.values.first { $0.bundleId == bundleId && sys.processRuns(pid: $0.pid) }?.pid }
@@ -3279,6 +3460,9 @@ final class HostEngine {
     // its row was left to rest, so only where the page is still the empty one that left (false: it isn't).
     var comesBack: ((_ bundle: String, _ late: Bool) async -> Bool)?
     var onTurn: ((HostID) -> Void)? // ⌘` to another page of a split: its pane the focused one
+    var inUse: (() -> Bool)? // the Margin window all this is shown in is the one in use
+    var turnsTo: ((HostID) -> Void)? // ⌘` came to nothing new: on to this pane
+    var turnsOut: (() -> Bool)? // past the last one: the next Margin window in front (false: there's none)
     var expects: (([Int]) -> Void)? // the windows about to be brought in front (their buttons covered first)
     var coming: ((Coming) -> Void)?
     var restack: (() -> Void)? // Margin's base over everything it holds again

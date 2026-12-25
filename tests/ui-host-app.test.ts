@@ -555,8 +555,8 @@ test("the app host in Margin's own window: a split's panes' minimums and floors 
   host.receive({ type: 'paneMin', items: { 't-1': [574, 220] } });
   assert.deepEqual(host.paneFloors, {}, 'its floor gone');
   assert.equal(emits, 2);
-  host.receive({ type: 'paneMin', items: { a: [1, 2, 3], b: [1, 2, 3, 4], c: [5, 6, 1] } });
-  assert.deepEqual([host.paneMinimums, host.paneFloors], [{}, { c: [5, 6] }], 'a third number but 1, or a fourth: dropped');
+  host.receive({ type: 'paneMin', items: { a: [1, 2, 3], b: [7, 8, 3, 4], c: [5, 6, 1], d: [1, 2, 3, 4, 5] } });
+  assert.deepEqual([host.paneMinimums, host.paneFloors], [{ b: [7, 8] }, { b: [3, 4], c: [5, 6] }], 'four: both; a third number but 1, or a fifth: dropped');
   const again = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen', paneMin: { 'app-2': [857, 553, 1] } }), post: b.post });
   assert.deepEqual([again.paneMinimums, again.paneFloors], [{}, { 'app-2': [857, 553] }], 'a page loaded again: its hello has them');
   const over = createAppHost({ hello: hello(), post: b.post });

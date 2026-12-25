@@ -313,9 +313,18 @@ impl Core {
         }
     }
 
-    /// Another item asked for in `w` since `item`'s show began (a pick while it was on its way).
+    /// Another item asked for in `w` since `item`'s show began (a pick while it was on its way), or `w` left for another
+    /// Margin window that waits for its own (`left_since`).
     pub(crate) fn superseded(&self, w: i64, item: &str) -> bool {
-        self.read(|s| s.requested.get(&w).is_some_and(|next| next != item))
+        self.read(|s| s.requested.get(&w).is_some_and(|next| next != item)) || self.left_since(w)
+    }
+
+    /// Another Margin window is in use now and has asked for its item: what `w` still waits for is given up, on its card until
+    /// `w` is in front again (`ready_ahead`, where the window left keeps what it shows until then). (An app that never
+    /// started held the window gone back to for the 10 s its start is waited for, 2026-12-25.)
+    pub(crate) fn left_since(&self, w: i64) -> bool {
+        self.options.borrow().ready_ahead
+            && self.ports.window(None).is_some_and(|o| o != w && self.requested_in(o).is_some())
     }
 
     async fn handle(&self, r: Request) {
@@ -562,6 +571,11 @@ impl Core {
             // 2026-12-03: picked from the palette, it kept hosting and the card was never drawn.)
             if self.shown_in(w).as_deref() != Some(item) {
                 self.settle_hosting();
+                // (Given up for the window in use now: asked for again once this one is in front.)
+                if self.left_since(w) && self.card_item(w).is_none() && self.ports.window(Some(w)).is_some() {
+                    self.showing(w, None, None, Pace::Usual);
+                    self.show_elsewhere(item, w, None);
+                }
             }
             if !drawn.get() {
                 self.ports.changed();
@@ -870,9 +884,19 @@ impl Core {
     /// split's panes let go (events.rs `host_gone`). Then hosted again, which asks its copy for a new window (`newWindow`,
     /// at the item's address: `request_window`). True: a main window of `p`'s is hosted again, by another id.
     async fn main_window_again(&self, p: &str, old: i64, target: &HostTarget, w: i64, item: &str) -> bool {
+        self.give_up_window(p, Role::Main, old, target, item).await;
+        if self.show_overtaken(w, item).is_some() || !self.host(target, w, item).await {
+            return false;
+        }
+        self.safari_window(p, Role::Main).is_some_and(|n| n != old)
+    }
+
+    /// `p`'s window of that role, its id gone for good, given up as a closed one is.
+    pub(crate) async fn give_up_window(&self, p: &str, role: Role, old: i64, target: &HostTarget, item: &str) {
         let host = target.id();
         self.note(format!(
-            "Safari window of {p}'s main: its id {old} gone and not found again among its copy's windows: given up, a new one made for {item}"
+            "Safari window of {p}'s {}: its id {old} gone and not found again among its copy's windows: given up, a new one made for {item}",
+            super::state::role_name(role)
         ));
         self.windows_lost.borrow_mut().remove(&(p.to_string(), old));
         if self.ports.is_hosted(&host) {
@@ -880,10 +904,6 @@ impl Core {
         }
         // (As the engine's word of its close would: said or not, it's gone for Margin now.)
         self.host_gone(&host);
-        if self.show_overtaken(w, item).is_some() || !self.host(target, w, item).await {
-            return false;
-        }
-        self.safari_window(p, Role::Main).is_some_and(|n| n != old)
     }
 
     /// A web item's show in a window of its own (a browser with a window per item, `Options::item_windows`): its window

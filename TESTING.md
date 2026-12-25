@@ -52,9 +52,13 @@ Light and in Dark, with Stage Manager off first. Known costs are in `decisions/f
   the app's question is shown, and Mission Control has no Desktop of Margin's. Closing the last window takes it away too.
 - [ ] **A crash.** Margin ended by Force Quit: the Dock comes back by itself. Margin opened again uses the same Desktop and
   quits the apps the last one left. An app of yours it had taken in is back where it was, at its own size.
-- [ ] **A second display** (only simulated so far). Margin on each; "Displays have separate Spaces" on, then off (off: no
-  Desktop of its own, `own Desktop: none: …` says why); a link clicked on the other display; the display unplugged with
-  Margin on it, then plugged in again (Margin goes back to it).
+- [ ] **A second display** (a simulated one, 2026-12-25; no real one yet). Margin on each (its Desktop dragged over in Mission
+  Control); "Displays have separate Spaces" on, then off (off: no Desktop of its own, `own Desktop: none: …` says why, only by
+  the tests so far); an app on the other display clicked: it stays in front; a link clicked over there: its small window, with its bar,
+  opens there, ⌘W closes it and the app it came from is in front; a split's divider dragged toward the other display; the display
+  unplugged with Margin on it, then plugged in again (Margin goes back to it).
+- [ ] **Several Margin windows.** ⌘N, an app in each, ⌘` round all of them and their panes; ⇧⌘W or the palette's Close Window closes
+  the one in front.
 - [ ] **The other ways.** `defaults write com.unibox.margin MarginNoOwnDesktop -bool YES`, Margin opened again: it works on
   the Desktop shown. The same with `MarginPublicOnly` (what's lost: docs/PRIVATE-APIS.md "Public calls only"). Then
   `defaults delete com.unibox.margin` each.

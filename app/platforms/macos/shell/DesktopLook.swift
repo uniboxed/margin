@@ -15,6 +15,7 @@ final class DesktopLook {
     var ours: (pid_t) -> Bool = { $0 == ProcessInfo.processInfo.processIdentifier }
     var changed: () -> Void = {}
     var raiseShown: () -> Void = {}
+    var displaysChanged: () -> Void = {}
     var marginFront: () -> Bool = { false } // by the window server: the workspace's word can be a few ms late
     var comeBack: () -> Void = {} // raised, with the keys: Margin's Dock icon clicked, or ⌘Tab
     var heldFront: () -> Bool = { false } // an app Margin holds is the front one, by the window server
