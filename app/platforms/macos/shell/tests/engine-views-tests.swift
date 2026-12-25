@@ -870,6 +870,28 @@ private func underTests() {
         r.world.onClock = nil
         check("under: a divider past what it takes for the first time, \(keys) with the keys: never over the pane below", over == 0 && r.keys == keys && r.front == keys, "\(over) \(r.keys) \(r.front) \(r.order)")
     }
+    // A slow app beside one that goes no smaller, their divider dragged there and back: each of the two was under the other, and
+    // both were raised in turn as it was let go (2026-12-24). In order at each moment, nothing raised.
+    for by in [0.04, 0.12, 0.3] {
+        let r = big(CGSize(width: 700, height: 600))
+        r.world.sizesLate["com.apple.Notes"] = by
+        func halves(_ w: CGFloat) -> [String: CGRect] { ["Big": CGRect(x: p.minX, y: p.minY, width: w, height: p.height), "Notes": CGRect(x: p.minX + w + 8, y: p.minY, width: p.width - w - 8, height: p.height)] }
+        r.lays([("Big", .main, halves(640)["Big"]), ("Notes", .pane, halves(640)["Notes"])], focused: "Notes")
+        r.later(2)
+        var over = 0, told = 0
+        r.engine.repiled = { told += 1 }
+        r.world.onClock = { if r.inView.first != "Notes" { over += 1 } }
+        r.world.calls = []
+        let there = Array(stride(from: 640, through: 400, by: -24)), back = Array(stride(from: 400, through: 640, by: 24))
+        for widths in [there, back, there + back] {
+            r.drags(widths.map { _ in p }, panes: widths.map { halves(CGFloat($0)) }, every: 0.008, held: true)
+            r.later(1)
+        }
+        r.world.onClock = nil
+        check("under: an app \(by) s late beside one that goes no smaller, their divider dragged: in order at each moment, none raised",
+              over == 0 && r.engine.counts["a pile made one by one"] == nil && r.engine.counts["a split's windows piled again"] == nil && !r.world.calls.contains { $0.hasPrefix("raise") } && r.keys == "Notes", "\(over) \(r.engine.counts) \(r.world.calls.filter { $0.hasPrefix("raise") }.prefix(6)) \(r.keys) \(r.order)")
+        check("under: ...what lies between the two put right after it", told > 0, "\(told)")
+    }
     // One of a fixed size in a smaller pane; its least known.
     do {
         let r = HostRig()

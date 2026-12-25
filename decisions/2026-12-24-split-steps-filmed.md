@@ -30,4 +30,13 @@ Later the same day, more films, and four smaller things:
 - **A line under a pane's title bar, and three dots in the app's own** through a sideways drag: the gap is wide there, so the
   upper edge was taken for the window's own (`rimless`). It's told by the pane's edge as well now.
 
+And one seen in a real split, HostsMachine beside Warp, which is slow to take a size and see-through:
+
+- **The window beside a slow app flashed over it as the divider was let go, and was then seen through it for good.** While a
+  drag is followed a window's place is the pane it had a frame or two ago, and a slow app is still as large as it was: by both,
+  it lay over the pane beside it, so each of the two was to be under the other. They were raised in turn for 0.3 s, and the
+  window that hides what's behind a see-through one (`Plate`) stayed below both. A window counts as never left of its own pane
+  now (`pairs`), so nothing is raised at all; and wherever a split's windows are put in order, or found in another one, what
+  lies between them is put right with them (`repiled`).
+
 What's left: about one frame in twenty of a fast drag, a strip a few points wide where an app hasn't drawn its new part yet.

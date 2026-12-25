@@ -121,6 +121,7 @@ extension Shell {
         engine.coming = { [weak windows] c in for w in windows?.controllers ?? [] where c == .no || w === windows?.front { w.coming(c) } } // (over: told whichever it began in, another one in use by now)
         engine.opened = { [weak windows] in windows?.front?.appOpened() }
         engine.restack = { [weak windows] in for c in windows?.controllers ?? [] { c.settle() } }
+        engine.repiled = { [weak windows] in for c in windows?.controllers ?? [] { c.repiled() } }
         engine.clear = { [weak desktop] in desktop?.clear ?? true }
         engine.moving = { [weak windows] n, frame in for c in windows?.controllers ?? [] { c.windowGoes(n, to: frame) } }
         engine.going = { [weak windows] list in for c in windows?.controllers ?? [] { c.windowsGo(list) } }

@@ -990,7 +990,9 @@ final class HostEngine {
             var s = size(h, want)
             if asPlaced, h.asked == want, let now = sys.bounds(window: h.window)?.size { s = CGSize(width: max(s.width, now.width), height: max(s.height, now.height)) } // (its least not known yet)
             guard !fits(s, want) else { return [] }
-            let at = lies(h, s, want), f = CGRect(x: at.x, y: pane.minY, width: s.width, height: at.y + s.height - pane.minY)
+            // (Never left of its pane, nor over it: followed, its place is the pane it had a moment ago. A slow app's, as large as
+            // it was, went over the one beside it by that, each of the two under the other: raised in turn for 0.3 s, 2026-12-24.)
+            let at = lies(h, s, want), f = CGRect(x: max(at.x, pane.minX - Self.crop), y: pane.minY, width: s.width, height: at.y + s.height - pane.minY)
             return its.filter { $0 !== h && ($0.rect ?? page).insetBy(dx: Self.crop + 2, dy: Self.crop + 2).intersects(f) }.map { (h.window, $0.window) }
         }
         // (A preview's card over all of it.)
@@ -1061,6 +1063,7 @@ final class HostEngine {
         guard !hidden else { return true }
         let all = Set(its.map(\.window)), t0 = sys.now(), full = stacked(its, pairs, focused: last.id), off = LastAsk()
         func lie() -> Bool { let o = order(); return Set(o.prefix(all.count)) == all && Self.lie(pairs, o) && !covered(all) }
+        defer { repiled?() }
         func until(_ seconds: Double, _ so: () -> Bool) async -> Bool {
             let from = sys.now()
             while !so() { if sys.now() - from > seconds || quitting || hidden || desktopAway { return false }; await sys.sleep(0.004) }
@@ -1071,6 +1074,7 @@ final class HostEngine {
             var done = false
             Task { _ = await h.ax.raise(pid: h.pid, window: h.window) { !off.off }; done = true }
             _ = await until(again ? 0.6 : 0.15) { done }
+            repiled?()
         }
         if !lie() {
             // (All in front, one of them over what it has to be under: only what goes over that one is raised. All four raised for
@@ -2987,6 +2991,7 @@ final class HostEngine {
         if visible.count > 1, case let pairs = pairs(seen) {
             if Set(pairs.map(\.low)) != unders, !following { hostedWindows?(shownList()) }
             if !parted, !Self.lie(pairs, list.map(\.number)), !mendsLater(list, its, pairs) { mend() }
+            if !pairs.isEmpty { repiled?() }
         }
     }
     // A window shown that its app took off the screen and didn't close (a chooser as its project comes, a chat's at Close): nothing
@@ -3233,6 +3238,7 @@ final class HostEngine {
     var expects: (([Int]) -> Void)? // the windows about to be brought in front (their buttons covered first)
     var coming: ((Coming) -> Void)?
     var restack: (() -> Void)? // Margin's base over everything it holds again
+    var repiled: (() -> Void)? // a split's windows ordered among themselves: what lies between them (`MarginWindowController.orderPlates`) again
     var opened: (() -> Void)? // an app's first window here is in
     var clear: (() -> Bool)? // the Dock out of the way (DesktopLook)
     var buttonsRead: ((Int, pid_t, [CGRect], CGSize) -> Void)?

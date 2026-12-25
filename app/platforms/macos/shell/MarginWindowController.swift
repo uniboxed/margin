@@ -1575,6 +1575,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             if inView { orderPlates(Self.serverOrder()) }
         }
     }
+    // The windows shown ordered among themselves: a window raised from under another came between that one and its plate, and
+    // was seen through it, for good after a drag (2026-12-24).
+    func repiled() { if !plates.isEmpty, inView, owner?.hidden != true { orderPlates(Self.serverOrder()) } }
     // Whether each was right under its window already.
     @discardableResult private func orderPlates(_ list: [Int]) -> Bool {
         var right = true

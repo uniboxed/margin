@@ -122,14 +122,17 @@ final class HostRig {
         }
     }
     // The page area at another place (`panes`: a split's parts with it): there at once; or dragged there, a frame at each of
-    // these, and let go at the last.
+    // these (`every`: s from one to the next; `held`: the mouse button down, and up while the last three are still on their
+    // way), and let go at the last.
     func pageGoes(_ page: CGRect, panes: [String: CGRect] = [:]) { hostRun { [self] in await lands(page, panes) } }
-    func drags(_ pages: [CGRect], panes: [[String: CGRect]] = []) {
+    func drags(_ pages: [CGRect], panes: [[String: CGRect]] = [], every: Double = 1.0 / 60, held: Bool = false) {
         hostRun { [self] in
+            if held { world.buttonsDown = true }
             engine.dragging(true)
             for (i, p) in pages.enumerated() {
+                if held, i == pages.count - 3 { world.buttonsDown = false }
                 engine.follow(goes(p), rects: rects(panes.isEmpty ? [:] : panes[i]))
-                await world.sleep(1.0 / 60)
+                await world.sleep(every)
             }
             engine.dragging(false)
             await lands(pages.last ?? placement.page, panes.last ?? [:])
