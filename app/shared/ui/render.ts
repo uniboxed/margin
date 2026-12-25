@@ -1749,10 +1749,18 @@ export class View {
     const left = px(cs.borderLeftWidth) + px(cs.paddingLeft), top = px(cs.borderTopWidth) + px(cs.paddingTop);
     const right = px(cs.borderRightWidth) + px(cs.paddingRight), bottom = px(cs.borderBottomWidth) + px(cs.paddingBottom);
     const round = (v: number) => Math.round(v * 100) / 100;
+    // (The card rounds what it draws there, not the window behind it: its lower corners are the page's where it ends at them.)
+    const card = el.closest('[m-preview-card]') as HTMLElement | null;
+    let clipped = 0;
+    if (card && card !== el && el.offsetParent === card && el.offsetLeft <= 0.5
+      && Math.abs(card.clientWidth - el.offsetLeft - el.offsetWidth) <= 1 && Math.abs(card.clientHeight - el.offsetTop - el.offsetHeight) <= 1) {
+      const its = win.getComputedStyle(card);
+      if (its.overflowX !== 'visible') clipped = px(String(its.borderBottomLeftRadius).split(' ')[0]) - Math.max(px(its.borderBottomWidth), px(its.borderLeftWidth));
+    }
     return {
       x: round(x - c.left + left), y: round(y - c.top + top),
       width: round(Math.max(0, el.offsetWidth - left - right)), height: round(Math.max(0, el.offsetHeight - top - bottom)),
-      radius: round(Math.max(0, px(String(cs.borderBottomLeftRadius).split(' ')[0]) - Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth)))),
+      radius: round(Math.max(0, clipped, px(String(cs.borderBottomLeftRadius).split(' ')[0]) - Math.max(px(cs.borderTopWidth), px(cs.borderLeftWidth)))),
     };
   }
 

@@ -10,4 +10,4 @@ A link's card opened over four apps showed a few things of what's under it, on i
 - **A light line** along its right and lower edge: the card stood at parts of a pixel, its window can't. It's laid out on
   whole ones (`round(down, …, 1px)` in the themes and Margin's default card).
 
-Left: the page's lower corners stay square behind the card's round ones, as its window is.
+The page's lower corners, square behind the card's round ones, are filled since: `2026-12-24-last-small-things.md`.

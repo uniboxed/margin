@@ -82,7 +82,7 @@ final class PageCore {
         case none, ready, want, fullScreen
         case haptic(level: Bool)
         case layout(taken: Bool, panesChanged: Bool)
-        case peekRect(CGRect?)
+        case peekRect(CGRect?, radius: CGFloat) // its lower corners' radius, as the theme's card draws them
         case hits([CGRect], all: Bool)
         case chrome(controls: CGRect?, drags: [CGRect])
         case focus(Bool, was: Bool) // a field of Margin's wants the keys (kept by the core), and whether one did before
@@ -114,7 +114,7 @@ final class PageCore {
         case 2:
             if out.flag { layoutRev += 1 }
             return .layout(taken: out.flag, panesChanged: out.flag2)
-        case 3: return .peekRect(rect)
+        case 3: return .peekRect(rect, radius: CGFloat(out.a) / 100)
         case 4: return .hits(listed(), all: out.flag)
         case 5: return .chrome(controls: rect, drags: listed())
         case 6: return .focus(out.flag, was: out.flag2)

@@ -138,9 +138,10 @@ final class AppColorFill {
 
     // `frame` in its superlayer; the window within it, y from the bottom.
     // (`above`: a page whose window's title bar lies over it: that strip alone. `beside`: such a one's sides and what's under it.)
-    func show(frame: CGRect, window: CGRect, sizing: Bool = false, above: Bool = false, beside: Bool = false) {
+    // (`but`: what lies over the window, a preview's card.)
+    func show(frame: CGRect, window: CGRect, sizing: Bool = false, above: Bool = false, beside: Bool = false, but: CGRect? = nil) {
         if layer.frame != frame { layer.frame = frame }
-        let next = above ? Self.above(window, in: frame.size) : beside ? Self.beside(window, in: frame.size) : Self.around(window, in: frame.size, sizing: sizing)
+        let next = above ? Self.above(window, in: frame.size) : beside ? Self.beside(window, in: frame.size) : Self.around(window, in: frame.size, sizing: sizing, but: but)
         guard next != shown else { return }
         shown = next
         for l in [first, second, third, lowFirst, lowSecond].map(\.layer) + [low] + reaches { l.isHidden = next == nil }
@@ -180,7 +181,9 @@ final class AppColorFill {
                       CGRect(x: 0, y: 0, width: size.width, height: p.minY + 1)].filter { $0.width > 1.25 && $0.height > 1.25 }
         return plan.parts.isEmpty ? nil : plan
     }
-    nonisolated static func around(_ window: CGRect, in size: CGSize, sizing: Bool = false) -> Plan? {
+    // (`but`: what lies over the window. A spot under it is read elsewhere: another of the corners, or a middle of an edge. None
+    // clear of it, the window isn't seen: nil.)
+    nonisolated static func around(_ window: CGRect, in size: CGSize, sizing: Bool = false, but: CGRect? = nil) -> Plan? {
         let corner: CGFloat = 10, spot = CGSize(width: 20, height: 6)
         let page = CGRect(origin: .zero, size: size), w = window.intersection(page)
         guard w.width > 3 * spot.width, w.height > 4 * corner else { return nil }
@@ -190,7 +193,14 @@ final class AppColorFill {
         // (Each a point over the next: an edge is drawn softened, and two that only meet let what's under them through.)
         // (Sized, the upper one in the middle: with its title bar's and one over a line of text, two of three were dark, and so was
         // the strip beside a window that came late, 2026-12-24.)
-        return Plan(spots: [at(right, w.minY + spot.height), at(within, sizing ? w.midY : w.maxY - spot.height), at(left, w.minY + spot.height)],
+        var spots = [at(right, w.minY + spot.height), at(within, sizing ? w.midY : w.maxY - spot.height), at(left, w.minY + spot.height)]
+        if let over = but?.insetBy(dx: -8, dy: -8), spots.contains(where: over.intersects) {
+            let (low, high) = (w.minY + spot.height, w.maxY - spot.height), (first, last) = (w.minX + spot.width, w.maxX - spot.width)
+            let clear = (spots + [at(last, high), at(first, high), at(w.midX, low), at(last, w.midY), at(first, w.midY), at(w.midX, high)]).filter { !over.intersects($0) }
+            guard !clear.isEmpty else { return nil }
+            spots = (0..<3).map { clear[min($0, clear.count - 1)] }
+        }
+        return Plan(spots: spots,
                     parts: [CGRect(x: 0, y: 0, width: size.width, height: inner.minY + 1),
                             CGRect(x: 0, y: inner.maxY - 1, width: size.width, height: size.height - inner.maxY + 1),
                             CGRect(x: 0, y: inner.minY, width: inner.minX, height: inner.height),

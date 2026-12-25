@@ -206,8 +206,8 @@ export type PaneCorners = PageBox & { tools: boolean };
  * colour, grain and picture show there as in the gaps. A hole is a pane's when that pane covers most of it (a window
  * that lags a drag by a frame is still its pane's); each corner the core left square takes the pane's radius, but for
  * the upper ones under the pane's own bar (its card goes on up). A hole no pane covers keeps its corners: a preview's card,
- * in pieces round the panes under it. A pane's corner in the middle of one stays square (a speck of the background stood on
- * the card's page, 2026-12-24).
+ * in pieces round the panes under it. A piece's corner is square where the next piece of its pane goes on, or the card: only
+ * a pane's own is round (specks of the background stood on the card's page, and at each piece's corner, 2026-12-24).
  */
 export function roundAtPanes(holes: readonly PageBox[], panes: readonly PaneCorners[]): PageBox[] {
   if (!panes.length) return holes.map((h) => ({ ...h, radii: [...h.radii] }));
@@ -221,10 +221,13 @@ export function roundAtPanes(holes: readonly PageBox[], panes: readonly PaneCorn
       const o = overlap(h, p);
       if (o > most) { most = o; best = p; }
     }
-    return best && area > 0 && most >= area / 2 ? best : null;
+    // (One that reaches well into a second pane is no pane's window: a preview's card.)
+    const into = panes.filter((p) => Math.min(h.left + h.width, p.left + p.width) - Math.max(h.left, p.left) > 40
+      && Math.min(h.top + h.height, p.top + p.height) - Math.max(h.top, p.top) > 40).length;
+    return best && area > 0 && most >= area / 2 && into < 2 ? best : null;
   });
-  const rest = holes.filter((_, k) => !its[k]);
-  const open = (x: number, y: number) => rest.some((r) => x > r.left && x < r.left + r.width && y > r.top && y < r.top + r.height);
+  const open = (k: number, x: number, y: number) => holes.some((r, i) => i !== k && (!its[i] || its[i] === its[k])
+    && x > r.left && x < r.left + r.width && y > r.top && y < r.top + r.height);
   return holes.map((h, k) => {
     const pane = its[k];
     if (!pane) return { ...h, radii: [...h.radii] };
@@ -234,7 +237,8 @@ export function roundAtPanes(holes: readonly PageBox[], panes: readonly PaneCorn
       if (pane.tools && i < 2) return 0;
       const right = i === 1 || i === 2, foot = i > 1;
       const x = right ? h.left + h.width : h.left, y = foot ? h.top + h.height : h.top, dx = right ? 1 : -1, dy = foot ? 1 : -1;
-      if (rest.length && open(x + dx, y + dy) && open(x + dx, y - dy) && open(x - dx, y + dy)) return 0;
+      // (Where it goes on past that corner, along either edge: into another piece of this pane, or the card.)
+      if (open(k, x + dx, y - dy) || open(k, x - dx, y + dy)) return 0;
       return Math.max(0, pane.radii[i] ?? 0);
     });
     return { ...h, radii };

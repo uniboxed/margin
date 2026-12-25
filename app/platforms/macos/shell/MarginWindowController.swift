@@ -136,6 +136,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private let catcher = CatchView(frame: .zero)
     let paneFill = PaneFill(frame: .zero) // (the tests read it)
     let appCorners = AppColorCorners(frame: .zero) // the page's corners a shown app's window is too round for (the tests read it)
+    let cardCorners = CardCorners(frame: .zero) // a preview card's lower corners, its window square there (the tests read it)
     // The old theme's picture over its page while a switch draws another theme (ThemeCover.swift; its page's `cover`).
     private(set) lazy var cover = ThemeCover(say: { [weak self] text in
         guard let self else { return }
@@ -202,6 +203,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     private var hostedFrame: CGRect? { let r = core.read; return r.has_frame ? CGRect(r.frame) : nil }
     // The preview card page as its page draws it (the theme's <m-preview-page>, top-left screen points), nil: none drawn.
     private(set) var cardRect: CGRect?
+    private var cardRadius: CGFloat = 0 // how round the theme's card draws that page's lower corners
     // The engine's slow step (a first open, a placing again): the app's name; an item the session is showing that
     // isn't ready yet: its name. Either: the page card is `loading` (the second only after `loaderGrace`). Each with the
     // app whose icon the loader shows (a bundle id: the page looks it up in its list of installed apps), and whether the
@@ -398,6 +400,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         paneFill.frame = content.bounds
         paneFill.autoresizingMask = [.width, .height]
         content.addSubview(paneFill)
+        cardCorners.frame = content.bounds
+        cardCorners.autoresizingMask = [.width, .height]
+        content.addSubview(cardCorners)
         webView.frame = content.bounds
         webView.autoresizingMask = [.width, .height]
         content.addSubview(webView)
@@ -2035,16 +2040,45 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             view.show(color: .windowBackgroundColor, hole: under, radii: [])
             view.tone(under, above: true)
         }
-        // A preview's card over the page: the page goes on behind it as it was.
+        func message(_ byApps: Bool) -> String {
+            let parts = cuts.map { cut -> String in
+                let r = cut.rect
+                let box = [r.minX, r.minY, r.width, r.height]
+                let radii = cut.radii.count == 4 ? cut.radii : [0, 0, 0, 0]
+                return #"{"rect":\#(box),"radii":\#(radii)}"#
+            }
+            return #"{"type":"groundHoles","holes":[\#(parts.joined(separator: ","))]\#(byApps ? #","filled":true"# : "")}"#
+        }
+        // Round an app smaller than its part of the page (`card`), with a preview's card (`over`) lying over some of it.
+        func surround(_ number: Int, _ card: CGRect, _ opening: CGRect, _ over: CGRect) {
+            guard !card.isEmpty, card != opening, card.contains(opening) else { return }
+            if windowAppCorners[number] == nil { windowAppCorners[number] = hostedCorners(number) }
+            keep.insert(number)
+            filled.insert(number)
+            let view = appGround(number, in: content), rect = ScreenGeometry.appKitRect(card, mainHeight: contentFrame.height)
+            if view.frame != rect { view.frame = rect }
+            let hole = Self.rimless(opening, radii: [0, 0, 0, 0], card: card, window: boundsNow(number).map(local), corners: windowAppCorners[number])
+            view.show(color: .windowBackgroundColor, hole: hole.rect.offsetBy(dx: -card.minX, dy: -card.minY), radii: hole.radii)
+            let inner = over.offsetBy(dx: -card.minX, dy: -card.minY)
+            view.tone(opening.offsetBy(dx: -card.minX, dy: -card.minY), but: inner)
+            view.cut(inner)
+            // (What's open for the window already, and the card, taken out: no two of them may overlap.)
+            cuts += cuts.map(\.rect).reduce([card]) { left, r in left.flatMap { Self.subtract($0, r) } }.map { .init(rect: $0, radii: []) }
+        }
+        // A preview's card over the page: the page goes on behind it as it was, round a small app too (the card left out of
+        // that; the plain ground was there till it closed, 2026-12-24).
         if cardHole != nil || visibleHosts.contains(where: { $0.role == .card }) {
             let behind = visibleHosts.isEmpty ? hosted.map { [($0, page)] } ?? [] : visibleHosts.filter { $0.role != .card }.map { ($0.window, $0.rect) }
             for (number, rect) in behind {
-                guard let its = boundsNow(number)?.intersection(rect).intersection(page), !its.isEmpty, case let opening = local(its), let title = titleShown(number, opening.minY) else { continue }
-                pageTop(number, opening, title, opening == local(page) ? corners(opening) : pageCorners[number] ?? [0, 0, 0, 0])
+                guard let its = boundsNow(number)?.intersection(rect).intersection(page), !its.isEmpty, case let opening = local(its) else { continue }
+                if let title = titleShown(number, opening.minY) {
+                    pageTop(number, opening, title, opening == local(page) ? corners(opening) : pageCorners[number] ?? [0, 0, 0, 0])
+                } else if let over = cardHole.map(local) { surround(number, local(rect.intersection(page)), opening, over) }
             }
             for n in windowAppGrounds.keys where !keep.contains(n) { windowAppGrounds.removeValue(forKey: n)?.removeFromSuperview() }
-            windowAppCorners.removeAll()
+            for (n, view) in windowAppGrounds where owner?.titleInView?(n) != nil { view.cut(nil) }
             windowAppGroundMessage = nil
+            if !filled.isEmpty { windowAppGroundMessage = message(false) }
             return
         }
         func surround(_ number: Int, _ area: CGRect, _ opening: CGRect) {
@@ -2067,12 +2101,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             filled.insert(number)
             guard card != opening || windowAppCorners[number]?.contains(where: { $0 > 0 }) == true else { return }
             keep.insert(number)
-            let view = windowAppGrounds[number] ?? WindowGroundView(frame: .zero)
-            if view.superview == nil {
-                windowAppGrounds[number] = view
-                view.layer?.masksToBounds = true
-                content.addSubview(view, positioned: .above, relativeTo: ground)
-            }
+            let view = appGround(number, in: content)
+            view.cut(nil)
             let rect = ScreenGeometry.appKitRect(card, mainHeight: contentFrame.height)
             if view.frame != rect { view.frame = rect }
             // (A window that fills its card: the ground's own hole there, its corners kept; only the rim is drawn over.)
@@ -2118,14 +2148,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if follows, !byApps { for (i, card) in drawn { cuts[i] = .init(rect: card.intersection(local(page)), radii: corners(card)) } }
         guard byApps || !keep.isEmpty else { windowAppGroundMessage = nil; return }
         if let followMessage { windowAppGroundMessage = followMessage; return }
-        let parts = cuts.map { cut -> String in
-            let r = cut.rect
-            let box = [r.minX, r.minY, r.width, r.height]
-            let radii = cut.radii.count == 4 ? cut.radii : [0, 0, 0, 0]
-            return #"{"rect":\#(box),"radii":\#(radii)}"#
-        }
-        windowAppGroundMessage = #"{"type":"groundHoles","holes":[\#(parts.joined(separator: ","))]\#(byApps ? #","filled":true"# : "")}"#
+        windowAppGroundMessage = message(byApps)
         if byApps { followMessage = windowAppGroundMessage }
+    }
+    private func appGround(_ number: Int, in content: NSView) -> WindowGroundView {
+        let view = windowAppGrounds[number] ?? WindowGroundView(frame: .zero)
+        if view.superview == nil {
+            windowAppGrounds[number] = view
+            view.layer?.masksToBounds = true
+            content.addSubview(view, positioned: .above, relativeTo: ground)
+        }
+        return view
     }
     private var followMessage: String? // the one said as a drag began, till it's over
     private var pageCorners: [Int: [CGFloat]] = [:] // each page's hole's, by its window: kept for a preview over it
@@ -2356,10 +2389,11 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
     // The corners where an app's window is rounder than its page, filled (`appCorners`): once the page's holes are where those
     // windows are. `cornered`: each window, its bounds, and its hole in the content's points.
     private var cornered: [(number: Int, frame: CGRect, opening: CGRect)] = []
-    // (None under a preview's card: its page is seen there.)
+    // (None under a preview's card: its page is seen there, and its own lower ones filled from what's beside it.)
     private func fillCorners() {
         let card = cardHole?.offsetBy(dx: -contentFrame.minX, dy: -contentFrame.minY)
         appCorners.show(cornered.flatMap { cornersToFill($0.number, $0.frame, $0.opening) }.filter { card?.contains($0.at) != true })
+        cardCorners.show(card, radius: cardRadius)
     }
     // (Never a page's of Safari: HostEngine `side` and `low` keep its corners out of sight.)
     private func cornersToFill(_ number: Int, _ frame: CGRect, _ opening: CGRect) -> [AppColorCorner] {
@@ -3964,7 +3998,8 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             // (A split's panes laid out again with the page area where it was: a divider dragged, the axis or the order
             // changed. The session places the panes' windows, docs/PEEK-SPLIT.md §4.)
             if hosting, panesChanged { owner?.onPanes?(self) }
-        case .peekRect(let next):
+        case .peekRect(let next, let radius):
+            if radius != cardRadius { cardRadius = radius; if cardHole != nil { fillCorners() } }
             // Where the theme draws the preview card page (overlay.ts reportPeekPage), in the window: the card's window goes there.
             guard next != cardRect else { return }
             cardRect = next

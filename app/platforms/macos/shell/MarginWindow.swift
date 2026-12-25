@@ -529,10 +529,12 @@ final class WindowGroundView: NSView {
     // The page around `window` in its own background colour (nil: the plain fill). `sizing`: its app is sizing it now.
     // `above`: only the strip above it, a page's title bar, in the colour of the page's top edge (and beside it, where it
     // doesn't reach the sides, in the page's own).
-    private var sizing = false, above = false
-    func tone(_ window: CGRect?, sizing: Bool = false, above: Bool = false) {
-        guard window != toned || sizing != self.sizing || above != self.above || (window != nil && tones == nil) else { return }
+    // `but`: what lies over that window (a preview's card): none of its colours are read there.
+    private var sizing = false, above = false, but: CGRect?
+    func tone(_ window: CGRect?, sizing: Bool = false, above: Bool = false, but: CGRect? = nil) {
+        guard window != toned || sizing != self.sizing || above != self.above || but != self.but || (window != nil && tones == nil) else { return }
         toned = window
+        self.but = but
         self.sizing = sizing
         self.above = above
         defer { if !isHidden { draw() } }
@@ -562,15 +564,33 @@ final class WindowGroundView: NSView {
         tones.under.path = shape.path
         tones.under.fillColor = plain
         // (The layer's y from the bottom.)
-        let up = CGRect(x: window.minX, y: bounds.height - window.maxY, width: window.width, height: window.height)
-        tones.fill.show(frame: bounds, window: up, sizing: sizing, above: above)
+        func up(_ r: CGRect) -> CGRect { CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height) }
+        let over = but.map(up), up = up(window)
+        tones.fill.show(frame: bounds, window: up, sizing: sizing, above: above, but: over)
         let short = above && (up.minX > 0.25 || up.maxX < bounds.width - 0.25 || up.minY > 0.25)
         if short, sides == nil, let more = AppColorFill() { sides = more; tones.holder.addSublayer(more.layer) }
         sides?.layer.isHidden = !short
         if short { sides?.show(frame: bounds, window: up, beside: true) }
     }
 
+    // Nothing of it drawn there (from the top left): a preview's card lies over it.
+    private(set) var cutOut: CGRect?
+    func cut(_ r: CGRect?) {
+        guard r != cutOut || (r != nil && layer?.mask?.frame != bounds) else { return }
+        cutOut = r
+        guard let r else { layer?.mask = nil; return }
+        let mask = layer?.mask as? CAShapeLayer ?? CAShapeLayer(), path = CGMutablePath()
+        mask.actions = ["path": NSNull(), "bounds": NSNull(), "position": NSNull()]
+        mask.fillRule = .evenOdd
+        mask.frame = bounds
+        path.addRect(bounds)
+        path.addRect(CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height).intersection(bounds))
+        mask.path = path
+        layer?.mask = mask
+    }
+
     func clear() {
+        cut(nil)
         guard !isHidden else { return }
         isHidden = true
         toned = nil
@@ -633,7 +653,7 @@ final class WindowGroundView: NSView {
 
     // Whether a point of the content (top left) is the ground's (the tests read it).
     func fills(_ p: CGPoint) -> Bool {
-        guard !isHidden, bounds.contains(p) else { return false }
+        guard !isHidden, bounds.contains(p), cutOut?.contains(p) != true else { return false }
         guard let hole else { return true }
         if extras.contains(where: { Self.outline($0.rect, radii: $0.radii).contains(p) }) { return false }
         return !Self.outline(hole, radii: radii).contains(p)

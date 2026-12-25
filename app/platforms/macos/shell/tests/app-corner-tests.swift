@@ -153,4 +153,20 @@ func appCornerTests() {
     check("windowed app: two in one place, one taking the other's: one corner, as round as the rounder", view.corners.map(\.radius) == [20, 16, 20, 16], "\(view.corners.map(\.radius))")
     view.show([])
     check("windowed app: gone with it", view.isHidden && view.corners.isEmpty)
+
+    // A preview card's lower corners: each row past the curve from what's beside the card, never from the card's page or the
+    // dark line round its window.
+    let r: CGFloat = 12, cells = CardCorners.cells(r)
+    check("preview card: its curve starts at its radius' height and ends that far in",
+          CardCorners.curve(r, r) == 0 && CardCorners.curve(0, r) == r && abs(CardCorners.curve(r * (1 - 0.5.squareRoot()), r) - r * (1 - 0.5.squareRoot())) < 0.001)
+    let outside = stride(from: 0.25, to: 12, by: 0.5).flatMap { y in stride(from: 0.25, to: 12, by: 0.5).map { CGPoint(x: $0, y: y) } }.filter { $0.x < CardCorners.curve($0.y, r) }
+    check("preview card: all that's past its curve is drawn, from beside it at that height",
+          !outside.isEmpty && outside.allSatisfy { p in cells.dropFirst().contains { $0.to.contains(p) && abs($0.from.midY - p.y) <= 1.5 } }
+              && cells.dropFirst().allSatisfy { $0.from.maxX <= -2 && cells[0].to.contains($0.from) } && cells[0].from == cells[0].to, "\(cells)")
+    let card = CardCorners(frame: NSRect(x: 0, y: 0, width: 1280, height: 800))
+    card.show(CGRect(x: 300, y: 100, width: 700, height: 500), radius: r)
+    check("preview card: without its layers its corners stay as its window is, nothing drawn, the pointer never taken",
+          card.isHidden && card.card != nil && card.radius == r && card.hitTest(NSPoint(x: 301, y: 201)) == nil)
+    card.show(nil, radius: r)
+    check("preview card: closed: gone", card.isHidden && card.card == nil)
 }

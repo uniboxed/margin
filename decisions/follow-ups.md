@@ -38,11 +38,10 @@ Things to revisit. Remove an item once it's done.
   its dead id, so after six asks the engine presses its own close button (2026-12-24). A split's show (`layouts.rs` `show_tab`)
   doesn't make a lost main window again yet. Check on the real screen: a moved main page found again by elimination after the
   copy restarts.
-- **HostsMachine doesn't quit when asked** (it answers "User canceled"): after Margin quits it stays open on the person's
-  Desktop. It stays Margin's in the marker file (`quitAsked`), so its next open should work; not checked since 2026-12-23.
 - **A crash or a power cut leaves Margin's Desktop** (decisions/2026-12-23-own-desktop.md): nobody takes it away until
   Margin is opened again, which uses it, and removes it as it closes. (The Dock is given back at once, by a second process:
-  `DockKeeper`; not after a power cut, until Margin's next start.) That process could remove the Desktop too.
+  `DockKeeper`; not after a power cut, until Margin's next start.) Why that process
+  leaves the Desktop: decisions/2026-12-24-last-small-things.md.
 - **A System Settings dialog left open flashes over a split** for about 70 ms at the end of a swipe back to Margin
   (2026-12-24): once its Desktop was seen, macOS 27.3 has such a sheet on whichever Desktop is shown, over Margin's page until the
   split is brought in front.
@@ -56,12 +55,11 @@ Things to revisit. Remove an item once it's done.
   after a press since 2026-12-24 (decisions/2026-12-24-small-leftovers.md), up to 1.5 s after a key or a menu does it.
 - **The buttons' cover takes the mouse, not the keys** (decisions/2026-12-23-buttons-and-corners-covered.md): Full Keyboard
   Access can still reach a hosted app's three buttons under it.
-- **A colour patch goes while a preview card is open** over a split of a page and an app smaller than its pane: round the app
-  the plain ground is seen until the card is closed.
 - **A link that opens a new tab in a Chrome or Edge page** shows that browser's own window for about 0.2 s before Margin has
   made it an item (decisions/2026-12-23-mac-chromium-popups.md). The page's window could be kept in front of it until then.
 - **The pane with the keys throws a shadow on a pane lower in order** (measured 2026-12-24: 13 % darker at that pane's edge,
-  gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md.
+  gone 35 points in; the panes without the keys: none to be seen). Why it's left: decisions/2026-12-24-small-leftovers.md
+  and decisions/2026-12-24-last-small-things.md.
 - **A page keeps its keys only by taking them back** as the last of a split's apps hides (Stage Manager on, apps with a Dock icon,
   decisions/2026-12-24-a-splits-apps-hide-in-turn.md): they're away for about 50 ms, 0.45 s after the switch.
 - **Not tried yet, of 2026-12-24's changes:** a click on a real notification from Margin's Desktop.

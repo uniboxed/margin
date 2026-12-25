@@ -3109,10 +3109,11 @@ final class HostEngine {
         let mine = launched.values.filter { !keeping.contains($0.pid) && $0.pid != safari?.app.pid && sys.processRuns(pid: $0.pid) }
         for a in alsoQuitting { _ = sys.terminate(pid: a.pid) }
         // (Each by the queue that knows its windows: one that's hidden lists none but the front one.)
-        func asks(_ a: HostApp) async -> Bool {
+        func asking(_ a: HostApp) async -> Bool? { // (nil: stuck, it doesn't say)
             let h = hosts.values.first { $0.pid == a.pid }
-            return await (h?.ax ?? sys.accessibility()).asking(pid: a.pid, window: h?.window ?? HostAX.anyWindow) == true
+            return await (h?.ax ?? sys.accessibility()).asking(pid: a.pid, window: h?.window ?? HostAX.anyWindow)
         }
+        func asks(_ a: HostApp) async -> Bool { await asking(a) == true }
         let t0 = sys.now(), ends = mine.map { a in
             Task {
                 if HostTarget.isChromium(bundle: a.bundleId) { await pages.value } // (else it opens them again at its next start)
@@ -3123,6 +3124,13 @@ final class HostEngine {
             let (a, gone) = await e.value, ax = sys.accessibility()
             guard !gone else { continue }
             note("quit: \(a.bundleId) runs on after \(ms(t0)) ms")
+            // (Asking nothing, it lives on in the menu bar: HostsMachine answers "canceled", and its window stood on the person's
+            // Desktop from then on. So its windows are closed, as by their own red buttons; one can ask something then.)
+            if await asking(a) == false {
+                var closed = 0
+                for w in sys.serverWindows(pid: a.pid) ?? [] where w.isWindow { if await ax.close(pid: a.pid, window: w.number) == .success { closed += 1 } }
+                if closed > 0 { note("quit: \(a.bundleId): asks nothing: \(closed) of its windows closed"); await sys.sleep(0.3) }
+            }
             // (Its question seen: hidden, and with no Dock icon, nobody would find it.)
             if await asks(a) { _ = await ax.setHidden(false, for: a); _ = await ax.frontmost(pid: a.pid) { true } }
         }

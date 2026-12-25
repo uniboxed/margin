@@ -22,8 +22,9 @@ pub enum Said {
     Ready,
     /// Its layout report, kept (`set_layout_bytes`).
     Layout(LayoutSaid),
-    /// Where the theme draws the preview card's page, in the window (rounded to whole points); None: none.
-    PeekRect(Option<Rect>),
+    /// Where the theme draws the preview card's page, in the window (rounded to whole points), and how round its card draws
+    /// that page's lower corners; None: none.
+    PeekRect(Option<Rect>, f64),
     /// What the theme draws over the page area that takes the pointer, kept (`set_hits`; the rects in `rects`).
     Hits { all: bool },
     /// The theme's window controls (None: none) and its drag regions (in `rects`).
@@ -127,7 +128,7 @@ impl Page {
         match op {
             "ready" => Said::Ready,
             "peekRect" => {
-                Said::PeekRect(body.get("rect").and_then(rect).filter(|r| r.width >= 1.0 && r.height >= 1.0).map(|r| {
+                let its = body.get("rect").and_then(rect).filter(|r| r.width >= 1.0 && r.height >= 1.0).map(|r| {
                     let (cx, cy) =
                         (content.x.min(content.x + content.width), content.y.min(content.y + content.height));
                     Rect {
@@ -136,7 +137,9 @@ impl Page {
                         width: r.width.round(),
                         height: r.height.round(),
                     }
-                }))
+                });
+                let radius = body.get("radius").and_then(Value::as_f64).filter(|r| (0.0..=200.0).contains(r));
+                Said::PeekRect(its, its.and(radius).unwrap_or(0.0))
             }
             "hits" => {
                 let mut list = std::mem::take(&mut self.said_rects);
@@ -219,13 +222,13 @@ mod tests {
         assert_eq!(said(&mut p, "ready", json!({})), Said::Ready);
         assert_eq!(
             said(&mut p, "peekRect", json!({ "rect": [10.4, 20.5, 300.5, 200], "radius": 8 })),
-            Said::PeekRect(Some(Rect { x: 110.0, y: 71.0, width: 301.0, height: 200.0 }))
+            Said::PeekRect(Some(Rect { x: 110.0, y: 71.0, width: 301.0, height: 200.0 }), 8.0)
         );
-        assert_eq!(said(&mut p, "peekRect", json!({ "rect": [1, 2, 0.5, 9] })), Said::PeekRect(None));
-        assert_eq!(said(&mut p, "peekRect", json!({ "rect": null })), Said::PeekRect(None));
+        assert_eq!(said(&mut p, "peekRect", json!({ "rect": [1, 2, 0.5, 9], "radius": 8 })), Said::PeekRect(None, 0.0));
+        assert_eq!(said(&mut p, "peekRect", json!({ "rect": null })), Said::PeekRect(None, 0.0));
         assert_eq!(
             said(&mut p, "peekRect", json!({ "rect": [1, "x", 2, true, 3, 4] })),
-            Said::PeekRect(Some(Rect { x: 101.0, y: 52.0, width: 3.0, height: 4.0 })),
+            Said::PeekRect(Some(Rect { x: 101.0, y: 52.0, width: 3.0, height: 4.0 }), 0.0),
             "anything but numbers left out of a rect's list"
         );
         let many: Vec<Value> = (0..70).map(|i| json!([i, 0, 1, 1])).collect();

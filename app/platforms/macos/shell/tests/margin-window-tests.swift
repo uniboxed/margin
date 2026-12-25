@@ -487,6 +487,12 @@ func marginWindowTests() {
         check("ground: the hole's corners rounded as the page card's: outside the curve is the ground's, inside it the hosted window's",
               ground.fills(CGPoint(x: 261, y: 9)) && ground.fills(CGPoint(x: 1503, y: 9)) && ground.fills(CGPoint(x: 1503, y: 940)) && ground.fills(CGPoint(x: 261, y: 940))
               && !ground.fills(CGPoint(x: 264, y: 12)) && !ground.fills(CGPoint(x: 1500, y: 937)))
+        // (A preview's card over a small app: the ground round that app stays, but for the card.)
+        ground.cut(CGRect(x: 100, y: 300, width: 600, height: 400))
+        check("ground: nothing of it where a preview's card lies, the rest as it was",
+              !ground.fills(CGPoint(x: 250, y: 400)) && ground.fills(CGPoint(x: 250, y: 200)) && ground.fills(CGPoint(x: 1508, y: 400)) && !ground.fills(CGPoint(x: 900, y: 200)) && ground.layer?.mask != nil)
+        ground.cut(nil)
+        check("ground: ...whole again once it's closed", ground.fills(CGPoint(x: 250, y: 400)) && ground.layer?.mask == nil)
         let draws = ground.draws
         ground.show(color: .gray, hole: hosted, radii: [10, 10, 10, 10])
         check("ground: shown as it is already: not drawn again", ground.draws == draws)

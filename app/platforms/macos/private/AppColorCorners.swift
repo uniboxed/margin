@@ -162,3 +162,76 @@ final class AppColorCorners: NSView {
         colour()
     }
 }
+
+// A preview card's lower corners. The theme draws its card round; the card's page is a window of its own behind it, square
+// there, so a bit of the page stood past each curve. Each row of that bit is drawn from what lies right beside the card: the
+// page behind it, which Margin's page then dims with the rest of it. Without its layers: square, as the window is.
+final class CardCorners: NSView {
+    private(set) var card: CGRect? // the card's page, from the top left
+    private(set) var radius: CGFloat = 0
+    private let shape = CAShapeLayer(), group = "margin.card." + UUID().uuidString
+    private var live: [(sheet: AppColorSheet, reach: CALayer)] = []
+    private var drawn: (CGRect?, CGFloat, CGSize) = (nil, 0, .zero)
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        isHidden = true
+        shape.actions = AppColorSheet.still
+        layer?.mask = shape
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    override var isOpaque: Bool { false }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func show(_ card: CGRect?, radius: CGFloat) {
+        (self.card, self.radius) = (card, radius)
+        draw()
+    }
+    override func layout() {
+        super.layout()
+        draw()
+    }
+
+    nonisolated static let beside: CGFloat = 3 // what's read lies this far from the card, clear of its window's own light edge
+    // How far in the curve is in the row `y` above the card's foot.
+    nonisolated static func curve(_ y: CGFloat, _ r: CGFloat) -> CGFloat { y >= r ? 0 : r - (r * r - (r - y) * (r - y)).squareRoot() }
+    // One corner, `x` from the card's side inwards and `y` from its foot up: each row, a point high, drawn from beside the card;
+    // and what's read drawn where it is, out of sight (a layer reads only within what it draws).
+    nonisolated static func cells(_ r: CGFloat) -> [AppColorSheet.Cell] {
+        [.init(from: CGRect(x: -beside - 1, y: -1, width: 2, height: r + 2), to: CGRect(x: -beside - 1, y: -1, width: 2, height: r + 2))]
+            + stride(from: CGFloat(0), to: r, by: 1).map { y in
+                .init(from: CGRect(x: -beside - 0.25, y: y + 0.45, width: 0.5, height: 0.1), to: CGRect(x: -2, y: y - 1.5, width: curve(y, r) + 3.5, height: 3))
+            }
+    }
+
+    private func draw() {
+        let on = card != nil && radius > 0.5 && AppColorSheet.available && bounds.width > 0
+        isHidden = !on
+        guard on, let card, drawn != (card, radius, bounds.size) else { return }
+        drawn = (card, radius, bounds.size)
+        while live.count < 2, let sheet = AppColorSheet(group: group), let reach = AppColorReach.layer() {
+            layer?.addSublayer(sheet.layer)
+            layer?.addSublayer(reach)
+            live.append((sheet, reach))
+        }
+        let foot = bounds.height - card.maxY, r = min(radius, card.width / 2, card.height / 2), path = CGMutablePath(), cells = Self.cells(r)
+        let whole = cells.reduce(CGRect.null) { $0.union($1.to) }.insetBy(dx: -AppColorSheet.margin, dy: -AppColorSheet.margin)
+        for (i, l) in live.enumerated() {
+            let right = i == 1
+            func place(_ c: CGRect) -> CGRect { CGRect(x: right ? card.maxX - c.maxX : card.minX + c.minX, y: foot + c.minY, width: c.width, height: c.height) }
+            let box = place(whole)
+            func own(_ c: CGRect) -> CGRect { place(c).offsetBy(dx: -box.minX, dy: -box.minY) }
+            l.sheet.show(frame: box, cells: cells.map { .init(from: own($0.from), to: own($0.to)) })
+            l.reach.frame = box
+            // (What's outside the curve, to the card's own corner, and the dark hairline macOS draws round the window there.)
+            let x = right ? card.maxX : card.minX, dx: CGFloat = right ? -1 : 1
+            path.move(to: CGPoint(x: x, y: foot + r))
+            path.addArc(tangent1End: CGPoint(x: x, y: foot), tangent2End: CGPoint(x: x + dx * r, y: foot), radius: r)
+            for p in [CGPoint(x: x + dx * r, y: foot - 1), CGPoint(x: x - dx, y: foot - 1), CGPoint(x: x - dx, y: foot + r)] { path.addLine(to: p) }
+            path.closeSubpath()
+        }
+        shape.frame = bounds
+        shape.path = path
+    }
+}

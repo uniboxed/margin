@@ -1700,9 +1700,10 @@ pub unsafe extern "C" fn margin_page_said(
             (out.flag, out.flag2) = (l.taken, l.panes_changed);
             2
         }
-        Said::PeekRect(r) => {
+        Said::PeekRect(r, radius) => {
             if let Some(r) = r {
-                (out.has_rect, out.rect) = (true, r.into());
+                // (`a`: its lower corners' radius, in hundredths of a point.)
+                (out.has_rect, out.rect, out.a) = (true, r.into(), (radius * 100.0).round() as i64);
             }
             3
         }

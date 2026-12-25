@@ -163,6 +163,14 @@ test('background: a split pane\'s window rounded where its pane is, but on the p
   const card = [{ left: holes[0].left + 50, top: holes[0].top + holes[0].height, width: holes[0].width + 200, height: 40, radii: [0, 0, 0, 0] as [number, number, number, number] },
     { left: holes[0].left + holes[0].width, top: holes[0].top + 50, width: holes[1].left - holes[0].left - holes[0].width, height: holes[0].height - 50, radii: [0, 0, 0, 0] as [number, number, number, number] }];
   assert.deepEqual(roundAtPanes([...holes, ...card], panes).slice(0, 1).map((h) => h.radii), [[10, 8, 0, 10]], 'a corner in the middle of a card: square');
+  // A pane in pieces (a small app's, a card over part of it): only the pane's own corners round, none where a piece meets the next, or the card.
+  const none = [0, 0, 0, 0] as [number, number, number, number], [p] = panes;
+  const pieces = [
+    { left: p.left, top: p.top, width: p.width, height: 100, radii: none }, // above the card, as wide as the pane
+    { left: p.left, top: p.top + 100, width: 100, height: p.height - 100, radii: none }, // left of it
+    { left: p.left + 100, top: p.top + 100, width: p.width + 100, height: p.height, radii: none }, // the card, past the pane's side and foot
+  ];
+  assert.deepEqual(roundAtPanes(pieces, [p]).map((h) => h.radii), [[8, 8, 0, 0], [0, 0, 0, 8], none], 'pieces: the pane\'s own corners alone');
   assert.deepEqual(roundAtPanes(holes, []).map((h) => h.radii), holes.map((h) => h.radii), 'no split: as said');
   // The holes said are never changed.
   assert.deepEqual(holes[0].radii, [10, 0, 0, 10]);

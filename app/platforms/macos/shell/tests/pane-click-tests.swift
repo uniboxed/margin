@@ -488,6 +488,14 @@ private func paneClickColourTests() {
           AppColorFill.around(CGRect(x: 100, y: 50, width: 450, height: 408), in: size, sizing: true).map { p in p.spots.allSatisfy { late.contains($0) } && p.spots.count == 3 } == true)
     check("windowed app: one that fills its page but for a strip below: only that strip and its rim drawn",
           AppColorFill.around(CGRect(x: 0, y: 83, width: 1392, height: 942), in: CGSize(width: 1392, height: 1025)).map { $0.parts.reduce(0) { $0 + $1.width * $1.height } < 0.15 * 1392 * 1025 } == true)
+    // (A preview's card over some of it.)
+    func clear(_ over: CGRect) -> [CGPoint]? { AppColorFill.around(win, in: size, but: over).map { $0.spots.map { CGPoint(x: $0.midX, y: $0.midY) } } }
+    let low = CGRect(x: 60, y: 0, width: 600, height: 300), most = CGRect(x: 60, y: 90, width: 600, height: 500)
+    check("windowed app: a preview's card over some of it: read where it's seen, the same parts drawn",
+          [low, most].allSatisfy { o in clear(o)?.count == 3 && clear(o)?.allSatisfy { win.contains($0) && !o.insetBy(dx: -7, dy: -7).contains($0) } == true }
+              && AppColorFill.around(win, in: size, but: low)?.parts == plan.parts, "\(String(describing: clear(low))) \(String(describing: clear(most)))")
+    check("windowed app: ...as ever with the card clear of its spots, and none with all of it under the card",
+          AppColorFill.around(win, in: size, but: CGRect(x: 500, y: 0, width: 200, height: 600)) == plan && clear(page) == nil)
     check("windowed app: too small a window: none", AppColorFill.around(CGRect(x: 0, y: 0, width: 30, height: 30), in: size) == nil)
     // Its buttons: each filled from the lines right round it, never from a button.
     let lights = [19.0, 42, 65].map { CGRect(x: $0, y: 19, width: 14, height: 14) }

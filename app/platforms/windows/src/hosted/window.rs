@@ -220,7 +220,7 @@ impl<S: Surface> MarginWindow<S> {
             }
             Said::Log { warn, text } => Heard::Log { warn, text },
             // (The card's page box: kept for the session (`card_rect`), a change told.)
-            Said::PeekRect(r) => {
+            Said::PeekRect(r, _) => {
                 if self.card_rect.replace(r) != r && r.is_some() {
                     Heard::CardRect
                 } else {

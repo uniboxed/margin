@@ -561,7 +561,8 @@ private func marginQuits() {
         ("they quit", { _ in }, true, 0...0.2),
         ("one takes 2 s", { $0.quitTakes[mail] = 2 }, true, 2...2.1),
         ("one is stuck", { $0.hangs($0.pid(mail), for: 60) }, false, 3...4),
-        ("one lives on", { $0.runsOn = [mail] }, false, 3...3.1),
+        ("one lives on", { $0.runsOn = [mail] }, false, 3...3.5),
+        ("one lives on, its window kept", { ($0.runsOn, $0.keepsClosed) = ([mail], [mail]) }, false, 3...3.5),
         ("one asks, in a window of its own", { ($0.asksAtQuit, $0.asksByAlert) = ([mail], [mail]) }, false, 0.5...0.7),
     ]
     for (what, sets, gone, takes) in ways {
@@ -574,6 +575,8 @@ private func marginQuits() {
               isMarked().map(\.pid) == (gone ? [] : [pid]) && isMarked().allSatisfy { $0.quitAsked == true }, "\(isMarked())")
         guard !gone else { continue }
         check("Margin quits: ...\(what): on no Desktop in particular any more", r.world.assigned.isEmpty, "\(r.world.assigned)")
+        // (HostsMachine, that answers its quit with "canceled": its window was left on the person's Desktop till 2026-12-24.)
+        if what.hasPrefix("one lives on") { check("Margin quits: ...\(what): none of its windows left in view", !r.world.wins.contains { $0.value.pid == pid && r.world.orderedIn(window: $0.key) == true }, r.order) }
         guard let q = r.world.questions[pid] else { continue }
         check("Margin quits: ...\(what): its question in front", r.front == "Mail" && r.keys == r.world.name(q.window) && r.world.hidden.isEmpty, "\(r.order), keys \(r.keys)")
     }
