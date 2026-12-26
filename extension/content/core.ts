@@ -184,7 +184,7 @@ export function startCore() {
     applyBoost(active() && marginHere() ? state?.settings?.siteBoosts : undefined);
   }
   const updateTint = capabilities?.name === 'safari'
-    ? watchToolbarTint(marginHere, (url, color, spot) => send('toolbarTint', { url, color, ...(spot ? { spot } : {}) })) : null;
+    ? watchToolbarTint(marginHere, (url, color, spot, pictured) => send('toolbarTint', { url, color, ...(spot ? { spot } : {}), ...(pictured ? { pictured } : {}) })) : null;
   // (Its place in the tab's history, whether or not the app shows it yet: a tab's first pages count too.)
   const updateHistory = watchTabHistory((seen) => send('pageHistory', seen, false));
   function setAppLink(next: any) { // (storage's appLink: shared/app-link.ts)

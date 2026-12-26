@@ -20,9 +20,10 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 // This engine's own modules, or null where a feature belongs to another engine.
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
-import { createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
+import { CARD_ITEM, createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
 import { colorAt, createDrawnColors } from './drawn-colors.ts';
 import { createTabHistories } from './tab-history.ts';
+import { createSilentPages } from './silent-pages.ts';
 import type { HistorySeen } from '../shared/tab-history.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
 import { appLog } from './switch-log.ts';
@@ -163,14 +164,27 @@ export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTa
   return result && typeof result === 'object' ? result : null;
 });
 // The toolbar's colour as Safari draws the page (its own dark mode for light pages): background/drawn-colors.ts.
+const PAINTS_DARK = 'safariPaintsDark'; // (storage.local: whether it was seen at work)
 export const drawnColors = createDrawnColors<NonNullable<BrowserMessageSender['tab']>>({
   push: (tab, url, color) => hostedTabs.toolbarTint(tab, url, color),
   tab: (id) => api.tabs.get(id),
   capture: (windowId) => api.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 90 }),
   read: colorAt,
+  remembered: async () => { const was = (await api.storage.local.get(PAINTS_DARK))?.[PAINTS_DARK]; return typeof was === 'boolean' ? was : null; },
+  remember: (on) => { void api.storage.local.set({ [PAINTS_DARK]: on }).catch(() => {}); },
 });
 // Whether each tab can go back and forward (the toolbar's buttons): background/tab-history.ts.
 export const tabHistories = createTabHistories<NonNullable<BrowserMessageSender['tab']>>((tab, url, ends) => hostedTabs.pageHistory(tab, url, ends));
+// Safari's own pages, where no script of Margin's runs (its warnings and errors): background/silent-pages.ts.
+export const silentPages = createSilentPages<NonNullable<BrowserMessageSender['tab']>>({
+  ours: (tab) => tab.id != null && (hostedTabs.itemOf(tab.id) ?? CARD_ITEM) !== CARD_ITEM,
+  tab: (id) => api.tabs.get(id),
+  capture: (windowId) => api.tabs.captureVisibleTab(windowId, { format: 'jpeg', quality: 90 }),
+  read: colorAt,
+  color: (tab, url, color) => hostedTabs.toolbarTint(tab, url, color),
+  history: (tab, url, ends) => hostedTabs.pageHistory(tab, url, ends),
+  spokeBefore: (id) => tabHistories.has(id),
+});
 // The quick windows of links from other apps (background/quick.ts, margin-core session/quick.rs).
 export const quickWindows = createQuickWindows({
   focusWindow: (id) => api.windows.update(id, { focused: true }),
@@ -435,7 +449,10 @@ export const handlers = {
     const { color } = shown as { color?: string };
     if (color && message.url) (shown as { color?: string }).color = drawnColors.drawn(message.url, color); // (its loader's too)
     // (After the app has the answer: it takes only its item's own tab.)
-    setTimeout(() => tabHistories.shown({ id: shown.tabId, windowId: message.windowId } as NonNullable<BrowserMessageSender['tab']>));
+    setTimeout(() => {
+      tabHistories.shown({ id: shown.tabId, windowId: message.windowId } as NonNullable<BrowserMessageSender['tab']>);
+      if (shown.tabId != null) void api.tabs.get(shown.tabId).then((tab) => { if (tab?.status === 'complete') silentPages.there(tab); }, () => {});
+    });
     return shown;
   },
   // Margin's own page-feature settings (margin-core session/page_settings.rs: told at the link and when they change),
@@ -575,14 +592,17 @@ export const handlers = {
     if (sender?.app || !tab || !Number.isInteger(tab.id)) return false;
     return hostedTabs.pageColor(tab.id as number, color);
   },
-  async toolbarTint({ color, url, spot }: { color?: string | null, url?: string, spot?: [number, number] }, sender: BrowserMessageSender) {
+  async toolbarTint({ color, url, spot, pictured }: { color?: string | null, url?: string, spot?: [number, number], pictured?: boolean }, sender: BrowserMessageSender) {
     const tab = sender.tab;
     if (sender.app || sender.frameId || !tab || url !== (tab.url ?? sender.url)) return false;
-    return drawnColors.said(tab, url, color, spot);
+    silentPages.spoke(tab, url);
+    if (spot) await drawnColors.ready;
+    return drawnColors.said(tab, url, color, spot, pictured);
   },
   // A page's place in its tab's history (content/tab-history.ts), kept for every tab and said to the app for one it shows.
   async pageHistory({ url, ...seen }: Partial<HistorySeen> & { url?: string }, sender: BrowserMessageSender) {
     if (sender.app || sender.frameId || !sender.tab) return false;
+    silentPages.spoke(sender.tab, url);
     return tabHistories.said(sender.tab, url, seen);
   },
   // What a page plays (content/media.ts): the mini player's sources (background/media.ts).

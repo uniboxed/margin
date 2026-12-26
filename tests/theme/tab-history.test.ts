@@ -46,6 +46,13 @@ for (const [name, engine] of ENGINES) {
       await is('/four true false');
       await page.evaluate(() => history.back());
       await is('/three true true');
+      // (As many entries as before: the later one gone. Then two at once, one of them put right at once, as many sites do.)
+      await page.evaluate(() => history.pushState(null, '', '/other'));
+      await is('/other true false');
+      await page.evaluate(() => { history.pushState(null, '', '/x'); history.replaceState(null, '', '/y'); });
+      await is('/y true false');
+      await page.evaluate(() => history.go(-2));
+      await is('/three true true');
       await page.goBack();
       await is('/two true true');
       await page.goBack();

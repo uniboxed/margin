@@ -74,10 +74,16 @@ function bareCorner(doc: Document, win: Window) {
     return !/^(IMG|VIDEO|CANVAS|IFRAME|SVG|OBJECT|EMBED)$/i.test(el.tagName) && rgb(style.backgroundColor) === null && style.backgroundImage === 'none';
   });
 }
+/** A page that says itself how it goes with a dark Mac: Safari never paints it dark (each way measured, 27.3). */
+function ownScheme(doc: Document, win: Window) {
+  const said = [doc.head?.querySelector<HTMLMetaElement>('meta[name="color-scheme" i]')?.content,
+    ...[doc.documentElement, doc.body].map((el) => el && win.getComputedStyle(el).colorScheme)];
+  return said.some((s) => /\b(dark|only)\b/i.test(s ?? ''));
+}
 const isLight = (color: string) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16)); return r * 0.299 + g * 0.587 + b * 0.114 > 100; };
 
 /** Listen only while the hosted document is visible. No scroll tracking or polling. */
-export function watchToolbarTint(active: () => boolean, report: (url: string, color: string | null, spot?: [number, number]) => Promise<unknown>) {
+export function watchToolbarTint(active: () => boolean, report: (url: string, color: string | null, spot?: [number, number], pictured?: boolean) => Promise<unknown>) {
   const scheme = matchMedia('(prefers-color-scheme: dark)');
   const navigation = (window as Window & { navigation?: EventTarget }).navigation;
   const attributeFilter = ['class', 'style', 'dark', 'data-theme', 'data-color-mode', 'data-bs-theme', 'data-color-scheme'];
@@ -117,14 +123,17 @@ export function watchToolbarTint(active: () => boolean, report: (url: string, co
     // long after load. Observe just that first container until it fills.
     const shell = body?.firstElementChild;
     if (shell && !shell.firstChild) band.observe(shell, { childList: true, attributeFilter });
-    if (!color && (!body || (document.readyState === 'loading' && !shell))) return;
+    // (No colour yet is no word of one while the page still comes: the bar stays as an empty page's till then.)
+    if (!color && (!body || document.readyState === 'loading')) return;
     // (A light colour while the Mac is dark: Safari may be painting the page dark, and no style says so. The background
     // looks at the spot itself: background/drawn-colors.ts.)
-    const spot = scheme.matches && (color ? isLight(color) : document.readyState !== 'loading' && bareCorner(document, window)) ? [(window.innerWidth - 8) / window.innerWidth, 6 / window.innerHeight] as [number, number] : undefined;
-    const key = url + '\n' + color + '\n' + !!spot;
+    // (A picture or a gradient there, whatever the Mac's look: no style says its colour at all.)
+    const bare = !color && bareCorner(document, window), pictured = !color && !bare;
+    const spot = pictured || (scheme.matches && (color ? isLight(color) : bare) && !ownScheme(document, window)) ? [(window.innerWidth - 8) / window.innerWidth, 6 / window.innerHeight] as [number, number] : undefined;
+    const key = url + '\n' + color + '\n' + !!spot + pictured;
     if (key === last) return;
     last = key;
-    void report(url, color, spot).then(ok => {
+    void report(url, color, spot, pictured).then(ok => {
       if (ok || last !== key) return;
       last = '';
       // A first sample can beat the hosted tab binding or a URL change.

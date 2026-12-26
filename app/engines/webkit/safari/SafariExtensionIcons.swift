@@ -33,19 +33,23 @@ nonisolated enum SafariExtensionIcons {
 
     /// The icon for one identifier. `app`: where the app with a bundle id is; `folders`: the ones read.
     static func icon(_ identifier: String, folders: [URL], app: (String) -> URL?) -> Icon? {
-        guard let id = bundleId(identifier) else { return nil }
+        guard let id = bundleId(identifier), let its = place(id, folders: folders, app: app) else { return nil }
+        if let bundle = its.bundle, let file = toolbarPicture(in: bundle), let image = NSImage(contentsOf: file), let made = render(image) { return made }
+        return render(NSWorkspace.shared.icon(forFile: its.app.path)).map { Icon(png: $0.png, plain: false) }
+    }
+
+    /// The app an extension came with, and the extension inside it (nil: an app outside the folders read).
+    static func place(_ id: String, folders: [URL], app: (String) -> URL?) -> (app: URL, bundle: URL?)? {
         for appId in appIds(id) {
             guard let url = app(appId)?.resolvingSymlinksInPath() else { continue }
-            if folders.contains(where: { url.path.hasPrefix($0.path.hasSuffix("/") ? $0.path : $0.path + "/") }) {
-                guard let bundle = plugIn(id, in: url) else { continue } // (another app of the same maker)
-                if let file = toolbarPicture(in: bundle), let image = NSImage(contentsOf: file), let made = render(image) { return made }
-            }
-            return render(NSWorkspace.shared.icon(forFile: url.path)).map { Icon(png: $0.png, plain: false) }
+            guard folders.contains(where: { url.path.hasPrefix($0.path.hasSuffix("/") ? $0.path : $0.path + "/") }) else { return (url, nil) }
+            guard let bundle = plugIn(id, in: url) else { continue } // (another app of the same maker)
+            return (url, bundle)
         }
         return nil
     }
 
-    private static func plist(_ bundle: URL) -> [String: Any]? {
+    fileprivate static func plist(_ bundle: URL) -> [String: Any]? {
         guard let data = read(bundle.appendingPathComponent("Contents/Info.plist"), most: maxManifest) else { return nil }
         return (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any]
     }
@@ -60,8 +64,7 @@ nonisolated enum SafariExtensionIcons {
     /// `page_action`, else its `icons`), a Safari app extension's in its Info.plist.
     static func toolbarPicture(in bundle: URL) -> URL? {
         let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true)
-        if let data = read(resources.appendingPathComponent("manifest.json"), most: maxManifest),
-           let manifest = (try? JSONSerialization.jsonObject(with: data, options: [.json5Allowed])) as? [String: Any] {
+        if let manifest = json(resources.appendingPathComponent("manifest.json")) {
             let given = ["action", "browser_action", "page_action"].compactMap { (manifest[$0] as? [String: Any])?["default_icon"] } + [manifest["icons"] as Any]
             for one in given { if let path = best(one), let file = inside(resources, path) { return file } }
             return nil
@@ -87,7 +90,11 @@ nonisolated enum SafariExtensionIcons {
         return file
     }
 
-    private static func read(_ file: URL, most: Int) -> Data? {
+    fileprivate static func json(_ file: URL) -> [String: Any]? {
+        read(file, most: maxManifest).flatMap { try? JSONSerialization.jsonObject(with: $0, options: [.json5Allowed]) } as? [String: Any]
+    }
+
+    fileprivate static func read(_ file: URL, most: Int) -> Data? {
         guard let size = (try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize, size <= most else { return nil }
         return try? Data(contentsOf: file)
     }
@@ -135,5 +142,43 @@ nonisolated enum SafariExtensionIcons {
             if let icon = icon(id, folders: folders, app: app) { out[id] = ["src": AppIconCache.url(icon.png), "plain": icon.plain] }
         }
         return out
+    }
+}
+
+// The extensions turned on in one of Safari's profiles, as Safari keeps them (Full Disk Access; read only): what its toolbar
+// would have a button for, where Margin hides that. Named as Safari names a button: `WebExtension-<bundle id> (<team id>)`.
+nonisolated enum SafariExtensions {
+    struct Button: Equatable, Sendable { let id: String; let name: String }
+
+    /// `own`: Safari's id for the profile. Nil: not readable. Margin's own is left out: its
+    /// button does nothing.
+    static func enabled(_ folder: URL, profile own: String, folders: [URL], app: (String) -> URL?) -> [Button]? {
+        guard own == SafariProfiles.defaultServerId || !own.isEmpty && own.count <= 64 && own.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" }) else { return nil }
+        let root = own == SafariProfiles.defaultServerId ? folder : folder.appendingPathComponent("Profiles/" + own, isDirectory: true)
+        guard let data = SafariExtensionIcons.read(root.appendingPathComponent("WebExtensions/Extensions.plist"), most: SafariExtensionIcons.maxFile),
+              let states = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else { return nil }
+        return states.compactMap { key, value in
+            guard let state = value as? [String: Any], state["Enabled"] as? Bool == true, state["RemovedDate"] == nil,
+                  let id = SafariExtensionIcons.bundleId(key), id != SafariProfiles.marginExtension,
+                  let bundle = SafariExtensionIcons.place(id, folders: folders, app: app)?.bundle, let name = name(bundle) else { return nil }
+            return Button(id: "WebExtension-" + key, name: name)
+        }.sorted { ($0.name.lowercased(), $0.id) < ($1.name.lowercased(), $1.id) }
+    }
+
+    /// Its manifest's name, in its own language where it's kept apart (`__MSG_name__`), else its bundle's.
+    static func name(_ bundle: URL) -> String? {
+        let resources = bundle.appendingPathComponent("Contents/Resources", isDirectory: true), manifest = SafariExtensionIcons.json(resources.appendingPathComponent("manifest.json"))
+        var name = manifest?["name"] as? String
+        if let its = name, its.hasPrefix("__MSG_"), its.hasSuffix("__") {
+            name = nil
+            if let locale = manifest?["default_locale"] as? String, locale.count <= 16, locale.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) {
+                let key = its.dropFirst(6).dropLast(2).lowercased()
+                let texts = SafariExtensionIcons.json(resources.appendingPathComponent("_locales/\(locale)/messages.json"))
+                name = (texts?.first { $0.key.lowercased() == key }?.value as? [String: Any])?["message"] as? String
+            }
+        }
+        let info = name == nil ? SafariExtensionIcons.plist(bundle) : nil
+        let text = (name ?? info?["CFBundleDisplayName"] as? String ?? info?["CFBundleName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.flatMap { $0.isEmpty ? nil : String($0.prefix(48)) }
     }
 }

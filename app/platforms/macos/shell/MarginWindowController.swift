@@ -2085,6 +2085,7 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             let under = CGRect(x: opening.minX - card.minX, y: title - card.minY, width: opening.width, height: opening.maxY - title)
             view.show(color: .windowBackgroundColor, hole: under, radii: [])
             view.tone(under, above: true)
+            view.cut(owner?.hungOver?(number).map { local($0).offsetBy(dx: -card.minX, dy: -card.minY) }, radius: 12)
         }
         func message(_ byApps: Bool) -> String {
             let parts = cuts.map { cut -> String in
@@ -2122,7 +2123,6 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
                 } else if let over = cardHole.map(local) { surround(number, local(rect.intersection(page)), opening, over) }
             }
             for n in windowAppGrounds.keys where !keep.contains(n) { windowAppGrounds.removeValue(forKey: n)?.removeFromSuperview() }
-            for (n, view) in windowAppGrounds where owner?.titleInView?(n) != nil { view.cut(nil) }
             windowAppGroundMessage = nil
             if !filled.isEmpty { windowAppGroundMessage = message(false) }
             return
@@ -3772,14 +3772,29 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
             pasteboard.clearContents()
             return ["ok": true, "result": pasteboard.writeObjects([image])]
         }
-        // (Safari's windows with no toolbar (SafariBare.swift): no extension button to list or press, and reading the
-        // hidden toolbar by Accessibility made Safari save it hidden into the person's own settings (the real Mac
-        // 2026-12-20 00:59:10). The menu bar's tools still work.)
         guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests else { return unavailable }
-        if owner?.safariBare == true, tool.onToolbar { return ["ok": true, "result": "no toolbar"] }
-        guard
-              let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari",
-              let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
+        // (Safari's windows with no toolbar (SafariBare.swift): which extensions there are is read from its files, never from
+        // the hidden toolbar: reading that by Accessibility made Safari save it hidden into the person's own settings, the real
+        // Mac 2026-12-20 00:59:10.)
+        let bare = owner?.safariBare == true
+        if bare, tool == .extensions {
+            let folder = SafariProfiles.safariFolder, server = profile == BrowserProfiles.defaultProfile ? SafariProfiles.defaultServerId : session.links.browserServerId("safari", profile) ?? ""
+            let found = await Task.detached(priority: .userInitiated) {
+                SafariExtensions.enabled(folder, profile: server, folders: AppCatalog.folders(home: FileManager.default.homeDirectoryForCurrentUser)) {
+                    NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
+                }
+            }.value
+            return ["ok": true, "result": found.map { $0.map { ["id": $0.id, "name": $0.name] } as Any } ?? "no toolbar"]
+        }
+        guard let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari" else { return unavailable }
+        if bare, tool.needsToolbar {
+            let done = await session.engine.overToolbar(number) {
+                guard current() else { return false }
+                return await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool) != nil
+            }
+            return ["ok": true, "result": done.map { $0 as Any } ?? "no toolbar"]
+        }
+        guard let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
         if tool == .extensions {
             return ["ok": true, "result": buttons.map { ["id": $0.id, "name": $0.name] }]
         }
@@ -3866,6 +3881,12 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if type == "media" { return ["ok": true, "result": await workspace.media(payload)] }
         if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
         if type == "pageTool" { return await pageTool(payload) }
+        // (Asked by the toolbar while a page of Safari's loads: ui/own-warnings.ts.)
+        if type == "pageWarns" {
+            guard let session = (owner?.source as? LibraryWindowSource)?.session, let tab = int(payload["tabId"]), let item = session.item(ofTab: tab),
+                  let host = session.open[item]?.host, host.raw.hasPrefix("safari:"), !PrivateCalls.inTests else { return ["ok": true, "result": false] }
+            return ["ok": true, "result": await session.engine.warns(host)]
+        }
         if type == "extensionIcons" {
             // (Files read and drawn off the main thread; never in tests, which have no apps of their own.)
             guard !PrivateCalls.inTests, let ids = payload["ids"] as? [String] else { return ["ok": true, "result": JSONObject()] }
@@ -4187,6 +4208,7 @@ final class MarginWindows {
     // that waits for nothing of Margin's drawing), given to each window opened; nil: CGWindowList's (`serverBounds`).
     var windowedApp: ((Int) -> pid_t?)?
     var buttonsOf: ((Int) -> pid_t?)? // the windows whose buttons are painted out (HostEngine `buttonsPid`)
+    var hungOver: ((Int) -> CGRect?)? // what hangs from a page's window over that bar, on screen (Safari's popover)
     var titleInView: ((Int) -> CGFloat?)? // a page's window whose title bar lies over the page: how tall it is
     var staysPut: ((Int) -> (pid: pid_t, app: String, asked: CGRect?, sizes: Bool, asks: Bool, page: Bool)?)? // a hosted window (HostEngine `staysPut`)
     var windowSizesItself: ((Int) -> Bool)? // its app is sizing it right now (HostEngine `sizesItself`)

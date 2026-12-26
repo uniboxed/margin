@@ -351,7 +351,8 @@ on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
 - **Loading**: ↻ is ✕ once half a second has passed.
 - **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40.
 - **← and → with nowhere to go** are at about a third of the others' strength (measured on the same picture), and can't be pressed.
-- **Pinned extensions** are their own icons, 16 square. On a Mac where Margin hides Safari's toolbar there are none (decisions/2026-12-25-toolbar-history-icons-ink.md).
+- **Pinned extensions** are their own icons, 16 square. On a Mac where Margin hides Safari's toolbar it's
+  brought in for a moment, under Margin's own bar, to read and open them (decisions/2026-12-25-safari-toolbar-for-a-moment.md).
 
 ## The icons, matched again (2026-12-25, `feat/windowed-trial`)
 

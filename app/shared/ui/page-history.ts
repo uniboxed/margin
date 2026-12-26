@@ -14,6 +14,8 @@ export function createPageHistory() {
       if (known?.url === url) return { back: known.back, forward: known.forward };
       return { back: true, forward: known?.forward ?? true };
     },
+    /** A page of that tab's has said where it can go. */
+    has: (id: number) => tabs.has(id),
     receive({ tabId, url, back, forward }: { tabId?: unknown, url?: unknown, back?: unknown, forward?: unknown }) {
       if (!Number.isSafeInteger(tabId) || typeof url !== 'string' || url.length > 8192 || !/^https?:\/\//i.test(url)
         || typeof back !== 'boolean' || typeof forward !== 'boolean') return;

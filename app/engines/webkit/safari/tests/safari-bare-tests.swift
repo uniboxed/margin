@@ -20,10 +20,21 @@ func safariBareTests() {
     var pairs: [String: String] = [:]
     for i in stride(from: 0, to: args.count - 1, by: 2) { pairs[args[i]] = args[i + 1] }
     check("safari bare: pairs only", args.count % 2 == 0 && pairs.count * 2 == args.count, "\(args.count)")
-    check("safari bare: every identifier of 27.3's, the default profile's and private browsing's, and the other profile's three",
-          pairs.count == 9 && SafariBare.identifiers.allSatisfy { pairs["-NSToolbar Configuration " + $0] != nil }
-              && SafariBare.profileIdentifiers("A8C3B0E9-7380-47F2-B49C-8AEF2960A155").allSatisfy { pairs["-NSToolbar Configuration " + $0] != nil },
+    check("safari bare: every identifier of 27.3's but the lent layout's, the default profile's and private browsing's, and the other profile's",
+          pairs.count == 6 && (SafariBare.identifiers + SafariBare.profileIdentifiers("A8C3B0E9-7380-47F2-B49C-8AEF2960A155"))
+              .allSatisfy { (pairs["-NSToolbar Configuration " + $0] == nil) == $0.contains("Standalone") },
           "\(pairs.keys.sorted())")
+    // (Compact is this person's layout, 1: Separate's toolbar is left as it is, for what opens only from a toolbar. With
+    // another one it's Compact's; with none saved every one is hidden.)
+    func left(_ style: Int?) -> [String] {
+        var its = saved
+        its["TabBarStyle"] = style
+        let made = SafariBare.arguments(saved: its, profiles: ["A8C3"])
+        return (SafariBare.identifiers + SafariBare.profileIdentifiers("A8C3")).filter { !made.contains("-NSToolbar Configuration " + $0) }
+    }
+    check("safari bare: the layout a rebuild goes by keeps its toolbar, never the person's own", left(1).count == 3 && left(1).allSatisfy { $0.contains("Standalone") }
+          && [0, 2].allSatisfy { left($0) == ["BrowserToolbarIdentifier-v6", "PrivateBrowsingCompactTabBarBrowserToolbarIdentifier-v3", "ProfileCompactTabBarBrowserToolbarIdentifier-v3-A8C3"] }
+          && left(nil).isEmpty, "\(left(1)) \(left(0)) \(left(2)) \(left(nil))")
     check("safari bare: an older version's identifier isn't passed", pairs["-NSToolbar Configuration BrowserToolbarIdentifier-v5"] == nil)
     check("safari bare: a profile id that isn't one is left out", !args.contains { $0.contains("bad id") })
 
@@ -36,7 +47,7 @@ func safariBareTests() {
     check("safari bare: the saved configuration hidden", (compact?["TB Is Shown"] as? String) == "0", "\(compact ?? [:])")
     check("safari bare: the person's items kept, in order", (compact?["TB Item Identifiers"] as? [String]) == items, "\(compact?["TB Item Identifiers"] ?? "none")")
     check("safari bare: its other settings kept", (compact?["TB Display Mode"] as? String) == "2" && (compact?["TB Size Mode"] as? String) == "1")
-    let none = read("BrowserStandaloneTabBarToolbarIdentifier-v4")
+    let none = read("BrowserVerticalTabBarToolbarIdentifier-v2")
     check("safari bare: none saved: hidden alone", none?.count == 1 && (none?["TB Is Shown"] as? String) == "0", "\(none ?? [:])")
     let profile = read("ProfileCompactTabBarBrowserToolbarIdentifier-v3-A8C3B0E9-7380-47F2-B49C-8AEF2960A155")
     check("safari bare: a value it can't write (a date) left out, the rest kept", profile?.count == 1 && (profile?["TB Is Shown"] as? String) == "0", "\(profile ?? [:])")
@@ -132,7 +143,7 @@ func safariBareTests() {
         check("safari bare: a defaults suite for the marker's tests", false)
     }
     check("safari bare: the identifiers an argument list pins",
-          SafariBare.pinnedIdentifiers(arguments: ["-NSMenuEnableMenuBarAgent", "NO"] + args) == SafariBare.pinnedIdentifiers(profiles: ["A8C3B0E9-7380-47F2-B49C-8AEF2960A155"])
+          SafariBare.pinnedIdentifiers(arguments: ["-NSMenuEnableMenuBarAgent", "NO"] + args) == SafariBare.pinnedIdentifiers(profiles: ["A8C3B0E9-7380-47F2-B49C-8AEF2960A155"]).filter { !$0.contains("Standalone") }
           && SafariBare.pinnedIdentifiers(arguments: ["-NSToolbar Configuration bad id", "{}"]).isEmpty,
           "\(SafariBare.pinnedIdentifiers(arguments: args))")
     check("safari bare: nothing repaired under the tests", SafariBare.repair(ids: ["BrowserToolbarIdentifier-v6"], final: true).isEmpty

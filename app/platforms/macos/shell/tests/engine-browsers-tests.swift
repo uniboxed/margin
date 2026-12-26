@@ -260,9 +260,87 @@ private func pageWindows() {
     }
 }
 
+// ---- Safari's toolbar for a moment (`overToolbar`) ----
+
+private func toolbarForAMoment() {
+    // What's pressed there opens over the page: the toolbar is in, drawn over, until that has closed.
+    let cases: [(what: String, press: Bool, opens: Bool, noLent: Bool, answer: Bool?)] = [
+        ("an extension with a popover", true, true, false, true),
+        ("a button that only does something", true, false, false, true),
+        ("no such button", false, false, false, false),
+        ("a Safari with every layout's toolbar hidden", true, true, true, nil),
+    ]
+    for c in cases {
+        let r = HostRig(), w = r.world
+        r.open("page")
+        r.waits(1)
+        let n = r.window("page"), was = r.frame("page"), top = r.engine.titleInView(n)
+        w.noLent = c.noLent
+        var answer: Bool??, popover: Int?, during: (toolbar: Bool, top: CGFloat?) = (false, nil), drawnBefore: CGFloat?
+        w.onCall = { if $0 == "toolbars in" { drawnBefore = r.engine.titleInView(n) } }
+        Task {
+            answer = .some(await r.engine.overToolbar(n) {
+                during = (w.toolbars.contains(n), r.engine.titleInView(n))
+                if c.opens { popover = w.attach(.popover, to: n, CGRect(x: 700, y: 60, width: 300, height: 400)) }
+                return c.press
+            })
+        }
+        r.waits(c.noLent ? 1.5 : 0.5)
+        check("toolbar for a moment: \(c.what): \(c.answer.map { $0 ? "pressed" : "not there" } ?? "none came")", answer == .some(c.answer), "\(String(describing: answer))")
+        check("toolbar for a moment: \(c.what): drawn over before it's there", (drawnBefore ?? 0) > (top ?? 0), "\(drawnBefore ?? 0)")
+        if c.answer != nil { check("...pressed once it's there, all of it drawn over", during.toolbar && during.top == 85, "\(during)") }
+        if c.opens, !c.noLent {
+            r.waits(5)
+            check("toolbar for a moment: ...there as long as what it opened is", w.toolbars.contains(n) && r.times("toolbars out") == 0)
+            if let popover {
+                check("toolbar for a moment: ...open to it over the toolbar, its arrow and shadow left out", r.engine.hungOver(n) == CGRect(x: 713, y: 73, width: 274, height: 374), "\(String(describing: r.engine.hungOver(n)))")
+                w.wins[popover]?.alpha = 0.7
+                r.waits(0.05)
+                check("toolbar for a moment: ...shut as it fades, the toolbar still there", r.engine.hungOver(n) == nil && w.toolbars.contains(n))
+                w.closeWindow(popover)
+            }
+        }
+        r.waits(2)
+        check("toolbar for a moment: ...then out again, the page as it was", !w.toolbars.contains(n) && r.times("toolbars out") == 1 && r.engine.titleInView(n) == top && r.frame("page") == was,
+              "\(w.toolbars) \(r.at("page")) \(String(describing: r.engine.titleInView(n)))")
+        r.shows("toolbar for a moment: ...the page shown", "page")
+    }
+    // Safari's own warning over a page: only a page shown is looked at.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("Notes")
+        r.open("page")
+        r.waits(1)
+        w.warned = [r.window("page")]
+        func warns(_ id: String) -> Bool? { var said: Bool?; Task { said = await r.engine.warns(r.target(id).id) }; r.waits(0.1); return said }
+        check("a warning of Safari's own: over the page shown", warns("page") == true)
+        r.open("Notes")
+        r.waits(1)
+        check("a warning of Safari's own: not looked for behind an app, nor in one", warns("page") == false && warns("Notes") == false)
+    }
+    // Something else picked with it open: that comes as ever, and the toolbar goes at once.
+    do {
+        let r = HostRig(), w = r.world
+        r.open("Notes")
+        r.open("page")
+        r.waits(1)
+        let n = r.window("page")
+        Task { _ = await r.engine.overToolbar(n) { _ = w.attach(.popover, to: n, CGRect(x: 700, y: 60, width: 300, height: 400)); return true } }
+        r.waits(1)
+        r.open("Notes")
+        r.waits(1)
+        r.shows("toolbar for a moment: an app picked meanwhile", "Notes")
+        check("toolbar for a moment: ...out at once", !w.toolbars.contains(n) && r.times("toolbars out") == 1)
+        r.open("page")
+        r.shows("toolbar for a moment: ...the page back as it was", "page")
+        check("toolbar for a moment: ...a new page meanwhile isn't held up", { r.open("page Work"); return r.inView.first == "page Work" }(), "\(r.order)")
+    }
+}
+
 // ---- Safari's toolbars ----
 
 private func safariToolbars() {
+    toolbarForAMoment()
     // It can leave them at first (its menus not up yet), or for good: tried again, and the page shown in any case.
     let cases: [(what: String, breaks: (FakeHostWorld) -> Void, stays: Bool)] = [
         ("once", { $0.keepToolbars = 1 }, false),

@@ -32,11 +32,13 @@
 import { isNewTabPage } from '../shared/view.ts';
 import { appLog } from './switch-log.ts';
 
-type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, active?: boolean, mutedInfo?: { muted: boolean } };
+type Tab = { id?: number, windowId?: number, url?: string, pendingUrl?: string, active?: boolean, status?: string, mutedInfo?: { muted: boolean } };
 /** The mini player's buttons on a hosted item's page (`hostMedia`; content/media.ts). */
 const MEDIA_COMMANDS = new Set(['toggle', 'prev', 'next', 'mute']);
 /** Picture in picture's commands for an item's page (`hostPip`; content/pip.ts). */
 const PIP_COMMANDS = new Set(['start', 'stop', 'toggle', 'play', 'pause', 'seek', 'skip', 'mute', 'rate', 'keyframe', 'size']);
+/** When a tab sent somewhere from under Safari's warning is looked at: back at the page under it within about 150 ms. */
+const BACK_UNDER_MS = [120, 120, 160];
 /** What of the browser's tabs API this uses (the extension's `api.tabs`, a test's stand-in). */
 export type HostedTabsApi = {
   get(id: number): Promise<Tab>,
@@ -235,6 +237,22 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
     const p = placed.get(itemId);
     return p && p.windowId === win && byItem.get(itemId) === p.tabId ? p.tabId : null;
   };
+  // A tab sent to an address. Under Safari's own warning ("This Connection Is Not Secure": its tab only goes on loading),
+  // Safari spends that on closing the warning and stays at the page under it, done at once (27.3, 2026-12-25): sent again.
+  // (`tab`, as read just before.) A page merely slow to come isn't done that soon.
+  async function goTo(tab: Tab, url: string, t = tabs) {
+    await t().update(tab.id!, { url, active: true });
+    if (tab.status === 'loading') void (async () => {
+      for (const ms of BACK_UNDER_MS) {
+        await new Promise((r) => { setTimeout(r, ms); });
+        const now = await tabs().get(tab.id!).catch(() => null);
+        if (!now) return;
+        if (now.status !== 'complete') continue;
+        if (plain(now.url || now.pendingUrl) !== plain(url)) await tabs().update(tab.id!, { url }).catch(() => null);
+        return;
+      }
+    })();
+  }
   // The item's tagged tab `tab` (read by the caller), in another of those windows, moved into `win` (keeps its page:
   // logins, scroll, history). A tab alone in its window gets a blank one left behind first (a window with no tab
   // closes, and it's Margin's).
@@ -517,7 +535,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
         const out = await this.showIn(win, itemId, url, tabsNow);
         if (fresh === true && !out.created) {
           const t = await tabsNow().get(out.tabId).catch(() => null);
-          if (t && plain(t.url || t.pendingUrl) !== plain(url)) await tabsNow().update(out.tabId, { url, active: true });
+          if (t && (t.status === 'loading' || plain(t.url || t.pendingUrl) !== plain(url))) await goTo(t, url, tabsNow);
         }
         tellPage(out.tabId, true);
         return out;
@@ -850,7 +868,7 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (typeof url !== 'string' || !SHOWN.test(url)) throw new Error('not an address');
       const tab = await own(itemId, null);
       if (tab?.id == null) return { ok: false };
-      await tabs().update(tab.id, { url, active: true });
+      await goTo(tab, url);
       return { ok: true, tabId: tab.id };
     },
     /** Promote a preview / Quick Tab Safari tab into the main hosted Space window (preserving logins, cookies, scroll). */

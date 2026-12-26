@@ -59,4 +59,24 @@ func extensionIconTests() {
     let many = SafariExtensionIcons.answer(["com.example.plain.safari", "org.none.app.x"], folders: [apps]) { where_[$0] }
     check("extension icons: several at once, those with none left out", Set(many.keys) == ["com.example.plain.safari"] && many["com.example.plain.safari"]?["plain"] as? Bool == true
           && (many["com.example.plain.safari"]?["src"] as? String)?.hasPrefix("data:image/png;base64,") == true)
+
+    // The ones turned on, from Safari's own file: each profile's, as their buttons are named, Margin's own left out.
+    func states(_ on: [String: Any]) -> Data { try! PropertyListSerialization.data(fromPropertyList: on, format: .binary, options: 0) }
+    let safari = root.appendingPathComponent("Safari", isDirectory: true), server = "A8C3B0E9-7380-47F2-B49C-8AEF2960A155"
+    write(apps.appendingPathComponent("Pale.app/Contents/PlugIns/Pale Extension.appex/Contents/Resources/manifest.json"), Data(#"{"name":"__MSG_appName__","default_locale":"en"}"#.utf8))
+    write(apps.appendingPathComponent("Pale.app/Contents/PlugIns/Pale Extension.appex/Contents/Resources/_locales/en/messages.json"), Data(#"{"appname":{"message":"Pale for Safari"}}"#.utf8))
+    write(apps.appendingPathComponent("Plain.app/Contents/PlugIns/Plain Extension.appex/Contents/Resources/manifest.json"), Data(#"{"name":"A Plain One"}"#.utf8))
+    write(safari.appendingPathComponent("WebExtensions/Extensions.plist"), states([
+        "com.example.pale.ext (ABCDE12345)": ["Enabled": true], "com.example.plain.safari (ABCDE12345)": ["Enabled": true],
+        "com.example.reader.Extension (ABCDE12345)": ["Enabled": false], "com.example.logo.ext (ABCDE12345)": [String: Any](),
+        "com.example.old.Extension (ABCDE12345)": ["Enabled": true, "RemovedDate": Date()], "org.none.app.Extension (X)": ["Enabled": true],
+        SafariProfiles.marginExtension + " (ABCDE12345)": ["Enabled": true],
+    ]))
+    write(safari.appendingPathComponent("Profiles/\(server)/WebExtensions/Extensions.plist"), states(["com.example.plain.safari (ABCDE12345)": ["Enabled": true]]))
+    func on(_ profile: String) -> [SafariExtensions.Button]? { SafariExtensions.enabled(safari, profile: profile, folders: [apps]) { where_[$0] } }
+    check("extensions: the ones turned on, by name", on("DefaultProfile") == [.init(id: "WebExtension-com.example.plain.safari (ABCDE12345)", name: "A Plain One"),
+                                                                          .init(id: "WebExtension-com.example.pale.ext (ABCDE12345)", name: "Pale for Safari")], "\(on("DefaultProfile") ?? [])")
+    check("extensions: another profile's its own", on(server)?.map(\.name) == ["A Plain One"])
+    check("extensions: none known for a profile with no file, or no id of one", on("B1") == nil && on("") == nil && on("../..") == nil)
+    check("extensions: each one's id is a button's", on("DefaultProfile")?.allSatisfy { SafariTool.extensionID($0.id) } == true)
 }

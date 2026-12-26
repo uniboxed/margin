@@ -25,6 +25,9 @@ final class ShellHostedLinks: HostedLinks {
         guard let shell else { return [] }
         return Set(shell.links.values.filter { $0.connection.isUp && $0.connection.hello.browser == browser }.map(\.connection.hello.profile)).sorted()
     }
+    func browserServerId(_ browser: String, _ profile: String) -> String? {
+        shell?.browserProfiles[browser]?.browserRead?.first { $0.margin == profile }?.serverId
+    }
     // A profile's link (its key `<browser>:<profile>`): Safari's as before, else Chrome's or Edge's copy of that id (a
     // copy's own id, never shared between browsers), a live one first.
     private func entry(_ profile: String) -> Shell.Link? {
@@ -128,6 +131,8 @@ final class LateHostEngine: HostedEngine {
     var shown: HostID? { engine.shown }
     var hasHosts: Bool { engine.hasHosts }
     func isHosted(_ id: HostID) -> Bool { engine.isHosted(id) }
+    func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? { await engine.overToolbar(window, press) }
+    func warns(_ id: HostID) async -> Bool { await engine.warns(id) }
     var shownWindow: Int? { engine.shownWindow }
     func activateShown(at point: CGPoint?) async { await engine.activateShown(at: point) }
     func hostingSpace(ofWindow number: Int, allowDesktop: Bool) -> UInt64? {
@@ -377,6 +382,7 @@ extension Shell {
         for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("MarginWindowColors.") { UserDefaults.standard.removeObject(forKey: key) }
         windows.windowedApp = { [weak self] number in self?.host?.windowedAppPID(number) }
         windows.buttonsOf = { [weak self] number in self?.host?.buttonsPid(number) }
+        windows.hungOver = { [weak self] number in self?.host?.hungOver(number) }
         windows.titleInView = { [weak self] number in self?.host?.titleInView(number) }
         windows.staysPut = { [weak self] number in self?.host?.staysPut(number) }
         windows.windowSizesItself = { [weak self] number in self?.host?.sizesItself(number) == true }

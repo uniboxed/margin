@@ -175,6 +175,9 @@ for (const [name, engine] of ENGINES) {
       const bar = page.locator('m-page-toolbar');
       const background = () => bar.evaluate(el => getComputedStyle(el).backgroundColor);
       const say = (color: string | null) => page.evaluate(({ url, color }) => T.rtToolbarTint(1000, url, color), { url, color });
+      // (Each page has said it has none: till then the bar is as dark as Safari's empty page on a dark Mac.)
+      await say(null);
+      await page.evaluate(() => { const { url } = T.rtState().tabs[1001]; T.rtToolbarTint(1001, url, null); });
       const light = await background();
       await page.emulateMedia({ colorScheme: 'dark' });
       await frames(page);

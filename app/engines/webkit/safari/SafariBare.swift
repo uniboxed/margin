@@ -12,6 +12,7 @@
 // - A rebuild (SafariAX `rebuildToolbars`, HostEngine's bare sweep): Safari makes a new toolbar for a window only when
 //   View › Tab Layout changes. Switched to another layout and back through Accessibility, every window's toolbar is made
 //   again from the saved configuration, hidden, and nothing in Safari shows it again.
+//   (The other layout's isn't hidden, `lent`: an extension's button is pressed there, HostSafari `overToolbar`.)
 //
 // - Safari writes a pinned window's live toolbar back into the person's own settings at times, hidden (the real Mac
 //   2026-12-20: once Margin's site controls read the hidden toolbar by Accessibility, `TB Is Shown` false saved for
@@ -58,7 +59,7 @@ nonisolated enum SafariBare {
     // default one. Each a pair: `-NSToolbar Configuration <identifier>`, then its value as an old-style property list.
     static func arguments(saved: [String: Any], profiles: [String]) -> [String] {
         var out: [String] = []
-        for id in pinnedIdentifiers(profiles: profiles) {
+        for id in pinnedIdentifiers(profiles: profiles) where !lent(id, saved) {
             let key = configurationPrefix + id
             var config: [String: Any] = [:]
             for (k, v) in saved[key] as? [String: Any] ?? [:] where plistText(v) != nil { config[k] = v }
@@ -67,6 +68,16 @@ nonisolated enum SafariBare {
             out += ["-" + key, text]
         }
         return out
+    }
+
+    // The one Tab Layout whose toolbar is left as the person has it: the one a rebuild switches to and back from (Separate
+    // for a person's Compact, else Compact: SafariAX `layoutAway`). Never what Safari's windows have but for a moment, when
+    // something that's only on Safari's toolbar is opened (HostSafari `overToolbar`). The person's own layout is in Safari's
+    // `TabBarStyle` (1: Compact, 27.3). With none saved it isn't known, and every layout's is hidden: the first rebuild has
+    // Safari save it, so it's known at the next start.
+    static func lent(_ id: String, _ saved: [String: Any]) -> Bool {
+        guard let style = saved[layoutKeys[0]] as? NSNumber else { return false }
+        return id.contains(style.intValue == 1 ? "StandaloneTabBar" : "CompactTabBar") || style.intValue != 1 && id == identifiers[0]
     }
 
     // The identifiers pinned for these profiles (the default profile's and private browsing's, then each other one's).
@@ -266,7 +277,7 @@ nonisolated enum SafariBare {
         let ids = pinnedIdentifiers(profiles: profiles)
         let saved = current(file: file, ids: ids, preferences: daemon())
         let list = arguments(saved: saved, profiles: profiles)
-        if !list.isEmpty { setMarker(marker(saved: saved, ids: ids, earlier: marker(in: record), at: Date()), in: record) }
+        if !list.isEmpty { setMarker(marker(saved: saved, ids: ids.filter { !lent($0, saved) }, earlier: marker(in: record), at: Date()), in: record) }
         return (list, "\(list.count / 2) toolbar configurations, \(profiles.filter { $0 != SafariProfiles.defaultServerId }.count) other profiles")
     }
     // Safari's saved preferences with each pinned configuration as the preferences daemon has it (what a repair just
@@ -277,7 +288,7 @@ nonisolated enum SafariBare {
             let key = configurationPrefix + id
             if let v = preferences.read(key) as? [String: Any] { out[key] = v }
         }
-        if let frame = preferences.read(frameKey) as? String { out[frameKey] = frame }
+        for k in [frameKey, layoutKeys[0]] { if let v = preferences.read(k) { out[k] = v } }
         return out
     }
 

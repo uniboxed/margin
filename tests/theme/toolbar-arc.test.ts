@@ -43,6 +43,40 @@ const bars = (page: Page) => page.locator('m-page-toolbar').evaluateAll((all) =>
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 0.6, `${what}: ${a}, Arc's ${b}`);
 
 for (const [name, engine] of ENGINES) {
+  test('Safari\'s own warning over a page: the bar in the warning\'s colour, only the page under it to go back to, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [scheme, color] of [['dark', '#1e1e1e'], ['light', '#f6f6f6']] as const) {
+        const page = await browser.newPage({ viewport: { width: 1200, height: 600 }, colorScheme: scheme });
+        await mount(page, 1200, SITE, { pageWarns: true });
+        const look = () => page.evaluate(() => {
+          const bar = document.querySelector<HTMLElement>('m-page-toolbar')!;
+          return [bar.style.getPropertyValue('--m-tab-color'), ...['back', 'forward'].map((t) => bar.querySelector<HTMLButtonElement>(`[data-tool=${t}]`)!.disabled)];
+        });
+        await page.waitForFunction(() => document.querySelector<HTMLButtonElement>('m-page-toolbar [data-tool=back]')!.disabled);
+        assert.deepEqual(await look(), [color, true, true], scheme + ': a tab that had no page');
+        await page.evaluate((url) => T.rtPageHistory(1000, url, false, true), SITE);
+        assert.deepEqual(await look(), [color, false, true], scheme + ': back to the page under it');
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
+  test('a page that hasn\'t said its colour yet: as dark as Safari\'s empty page on a dark Mac, the theme\'s own on a light one, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      for (const [scheme, color] of [['dark', '#1e1e1e'], ['light', '']] as const) {
+        const page = await browser.newPage({ viewport: { width: 1200, height: 600 }, colorScheme: scheme });
+        await mount(page, 1200);
+        const look = () => page.evaluate(() => document.querySelector<HTMLElement>('m-page-toolbar')!.style.getPropertyValue('--m-tab-color'));
+        assert.equal(await look(), color, scheme);
+        await page.evaluate((url) => T.rtPageHistory(1000, url, false, false), SITE);
+        assert.equal(await look(), color, scheme + ': a page that hasn\'t said its colour yet');
+        await page.evaluate((url) => T.rtToolbarTint(1000, url, null), SITE);
+        assert.equal(await look(), '', scheme + ': a page there that says no colour');
+        await page.close();
+      }
+    } finally { await browser.close(); }
+  });
   test('Back and Forward fade and stop with nowhere to go, in the bar, the panel and the sidebar, in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {
@@ -101,7 +135,7 @@ for (const [name, engine] of ENGINES) {
       const asked = await page.evaluate(() => T.rtSent().filter(([k]) => k === 'extensionIcons').map(([, p]) => p.ids));
       assert.deepEqual(asked, [['a', 'b', 'c', 'd']]);
       await page.locator('m-page-toolbar [data-tool=extensions]').click();
-      await page.locator('m-site-panel small', { hasText: 'Margin hides Safari’s toolbar on this Mac' }).waitFor();
+      await page.locator('m-site-panel small', { hasText: 'Margin couldn’t read which extensions are on' }).waitFor();
     } finally { await browser.close(); }
   });
 
@@ -146,6 +180,7 @@ for (const [name, engine] of ENGINES) {
       assert.deepEqual((await bars(page))[0].tools, ['copy', 'address', 'panes']);
       // Its bar is light or dark as the app is (the system's), whatever the Space's own look; a page's keeps the Space's.
       const ground = () => page.locator('m-page-toolbar').evaluate((el) => getComputedStyle(el).backgroundColor);
+      await page.evaluate((url) => T.rtToolbarTint(1000, url, null), SITE);
       for (const [dark, own] of [[true, 'light'], [false, 'dark']] as const) {
         await page.evaluate(([dark, appearance]) => {
           (window as any).__systemDark = dark;
@@ -246,11 +281,13 @@ for (const [name, engine] of ENGINES) {
     const browser = await engine.launch({ headless: true });
     try {
       for (const [scheme, body, want] of [['dark', 'background:#fff', ['#ffffff', true]], ['dark', '', [null, true]], ['dark', 'background:#222', ['#222222', false]],
-        ['light', 'background:#fff', ['#ffffff', false]], ['dark', 'background:linear-gradient(red,blue)', [null, false]]] as const) {
+        ['light', 'background:#fff', ['#ffffff', false]], ['dark', 'background:linear-gradient(red,blue)', [null, true, true]], ['light', 'background:linear-gradient(red,blue)', [null, true, true]],
+        // (A page that says how it goes with a dark Mac: Safari leaves it as it is.)
+        ['dark', 'background:#fff;color-scheme:light dark', ['#ffffff', false]], ['dark', 'background:#fff;color-scheme:only light', ['#ffffff', false]], ['dark', 'background:#fff;color-scheme:light', ['#ffffff', true]]] as const) {
         const page = await browser.newPage({ viewport: { width: 800, height: 400 }, colorScheme: scheme });
         await page.setContent(`<!doctype html><body style="${body}"><p>words</p></body>`);
         await page.addScriptTag({ content: tintScript });
-        const got = await page.evaluate(() => new Promise<unknown>((done) => { tint.watchToolbarTint(() => true, async (_url, color, spot) => { done([color, spot ? spot[0] > 0.98 && spot[1] < 0.02 : false]); return true; })(); }));
+        const got = await page.evaluate(() => new Promise<unknown>((done) => { tint.watchToolbarTint(() => true, async (_url, color, spot, pictured) => { done([color, spot ? spot[0] > 0.98 && spot[1] < 0.02 : false, ...(pictured ? [true] : [])]); return true; })(); }));
         assert.deepEqual(got, want, `${scheme} ${body}`);
         await page.close();
       }

@@ -38,6 +38,8 @@ export function createToolbarTints() {
       }
       return null;
     },
+    /** That page has said its colour, or that it has none. */
+    said: (id: number, url: string) => pages.has(id + '\n' + url),
     receive({ tabId, url, color }: { tabId: number, url: string, color: string | null }) {
       if (!Number.isSafeInteger(tabId) || typeof url !== 'string' || url.length > 8192 || !/^https?:\/\//i.test(url)
         || (color !== null && color !== '' && !hexToRgb(color))) return;

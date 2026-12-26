@@ -575,7 +575,7 @@ final class WindowGroundView: NSView {
 
     // Nothing of it drawn there (from the top left): a preview's card lies over it.
     private(set) var cutOut: CGRect?
-    func cut(_ r: CGRect?) {
+    func cut(_ r: CGRect?, radius: CGFloat = 0) {
         guard r != cutOut || (r != nil && layer?.mask?.frame != bounds) else { return }
         cutOut = r
         guard let r else { layer?.mask = nil; return }
@@ -584,7 +584,8 @@ final class WindowGroundView: NSView {
         mask.fillRule = .evenOdd
         mask.frame = bounds
         path.addRect(bounds)
-        path.addRect(CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height).intersection(bounds))
+        let open = CGRect(x: r.minX, y: bounds.height - r.maxY, width: r.width, height: r.height).intersection(bounds)
+        if radius > 0, min(open.width, open.height) > 2 * radius { path.addRoundedRect(in: open, cornerWidth: radius, cornerHeight: radius) } else if !open.isEmpty { path.addRect(open) }
         mask.path = path
         layer?.mask = mask
     }

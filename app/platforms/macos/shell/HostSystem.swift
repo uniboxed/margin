@@ -61,6 +61,9 @@ protocol HostSystem: AnyObject {
     // Every Safari window's toolbar made again from its saved configuration (View › Tab Layout switched away and back,
     // SafariAX; SafariBare.swift): whether it was, the person's layout back, and what was done or why not (the log's).
     func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String)
+    // The other layout alone, with Safari's toolbars in its windows, and the person's back, without them.
+    func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String)
+    func hideSafariToolbars(pid: pid_t) async -> (done: Bool, said: String)
     // The arguments a process was started with (its own, after its executable's path); nil: unread.
     func processArguments(pid: pid_t) -> [String]?
     // The front app's pid now (NSWorkspace's), for the log; nil: unread.
@@ -162,6 +165,8 @@ extension HostSystem {
     func frontApp() -> pid_t? { nil }
     // (A stand-in that doesn't play Safari's toolbars: not made again, unread.)
     func rebuildSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) { (false, "not played") }
+    func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) { (false, "not played") }
+    func hideSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) { (false, "not played") }
     func processArguments(pid: pid_t) -> [String]? { nil }
     // (A stand-in that doesn't play the keyboard: nothing held.)
     func heldModifierKeys() -> [String] { [] }
@@ -371,6 +376,33 @@ nonisolated class HostAX: @unchecked Sendable { // (a stand-in's plays its own w
                 // (The page found first: the toolbar, a child of the window, may not have been reached.)
                 if !toolbar, page != nil { toolbar = kids.contains { (self.attr($0, kAXRoleAttribute) as? String) == "AXToolbar" } }
                 c.resume(returning: (toolbar, page))
+            }
+        }
+    }
+    // Whether Safari shows a warning of its own over that window's page ("This Connection Is Not Secure"): nothing is said
+    // of one anywhere, the tab only goes on loading. Its words and buttons are then straight in the page's place (window →
+    // split group → tab group → groups), with no scroll area or page beside them. (A PDF's is a group of its own.)
+    func safariWarns(pid: pid_t, window: Int) async -> Bool {
+        guard !refuses, AXIsProcessTrusted() else { return false }
+        return await withCheckedContinuation { c in
+            queue.async {
+                guard let w = self.element(pid, window) else { return c.resume(returning: false) }
+                let until = Date() + 1
+                func kids(_ e: AXUIElement) -> [(AXUIElement, String)] {
+                    ((self.attr(e, kAXChildrenAttribute) as? [AXUIElement]) ?? []).prefix(12).map { k in
+                        AXUIElementSetMessagingTimeout(k, Self.answers)
+                        return (k, Date() < until ? self.attr(k, kAXRoleAttribute) as? String ?? "" : "")
+                    }
+                }
+                var at = kids(w).first { $0.1 == "AXSplitGroup" }?.0
+                at = at.flatMap { kids($0).first { $0.1 == "AXTabGroup" }?.0 }
+                for _ in 0..<4 {
+                    guard let e = at, Date() < until else { break }
+                    let own = kids(e), roles = Set(own.map(\.1))
+                    if roles.contains("AXButton"), roles.contains("AXStaticText") { return c.resume(returning: roles.isDisjoint(with: ["AXScrollArea", "AXWebArea"])) }
+                    at = own.count == 1 && own[0].1 == "AXGroup" ? own[0].0 : nil
+                }
+                c.resume(returning: false)
             }
         }
     }
@@ -1238,6 +1270,14 @@ final class RealHostSystem: HostSystem {
         guard let menu = sidebarMenu() else { return (false, "Safari's menus aren't pressed here") }
         guard NSRunningApplication(processIdentifier: pid).map({ !$0.isTerminated }) == true else { return (false, "Safari isn't running") }
         return await withCheckedContinuation { c in menu.rebuildToolbars(pid: pid) { c.resume(returning: ($0, $1)) } }
+    }
+    func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        guard let menu = sidebarMenu() else { return (false, "Safari's menus aren't pressed here") }
+        return await withCheckedContinuation { c in menu.showToolbars(pid: pid) { c.resume(returning: ($0, $1)) } }
+    }
+    func hideSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        guard let menu = sidebarMenu() else { return (false, "Safari's menus aren't pressed here") }
+        return await withCheckedContinuation { c in menu.hideToolbars { c.resume(returning: ($0, $1)) } }
     }
     // KERN_PROCARGS2: its argument count, its executable's path, then each argument, NUL-ended (a process of the same
     // user's: no permission).

@@ -57,10 +57,11 @@ nonisolated enum SafariTool: Equatable, Sendable {
         }
     }
 
-    // Read from or pressed on the window's toolbar (its extension buttons), not the menu bar.
-    var onToolbar: Bool {
+    // What opens from the window's toolbar: its extension buttons, and a site's settings, whose popover hangs from it (the
+    // menu's own press does nothing in a window without one).
+    var needsToolbar: Bool {
         switch self {
-        case .extensions, .button: return true
+        case .extensions, .button, .permissions: return true
         default: return false
         }
     }

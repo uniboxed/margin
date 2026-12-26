@@ -593,7 +593,7 @@ final class FakeHostWorld: HostSystem, HostObservation {
         let to = CGPoint(x: p.x, y: w.layer == 0 && w.pid != Self.own ? max(p.y, Self.bar) : p.y)
         guard to != w.frame.origin else { return }
         wins[n]?.frame.origin = to
-        for (child, its) in attachments where its.to == n { wins[child]?.frame = wins[child]!.frame.offsetBy(dx: to.x - w.frame.minX, dy: to.y - w.frame.minY) }
+        for (child, its) in attachments where its.to == n { if let was = wins[child]?.frame { wins[child]?.frame = was.offsetBy(dx: to.x - w.frame.minX, dy: to.y - w.frame.minY) } }
         note(.moved, w.pid, n)
     }
     // Apps that answer first and take their new size that much later (HostsMachine, a SwiftUI one).
@@ -763,6 +763,25 @@ final class FakeHostWorld: HostSystem, HostObservation {
         if keepToolbars > 0 { keepToolbars -= 1 } else if bare.contains(pid) { after(busy + rebuildTakes) { [self] in toolbars.subtract(its) } }
         await sleep(busy + min(0.12, rebuildTakes))
         return (true, "made again")
+    }
+
+    // The other layout, every window of its with its toolbar, and the person's back. (`noLent`: started with that one's
+    // hidden too.)
+    var noLent = false
+    var warned: Set<Int> = [] // Safari's own warning over the page of these
+    func showSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        calls.append("toolbars in")
+        guard apps[pid] != nil, !fail.contains("rebuild") else { return (false, "refused") }
+        after(0.06) { [self] in if !noLent { toolbars.formUnion(windows(of: pid)) } }
+        await sleep(0.01)
+        return (true, "the other")
+    }
+    func hideSafariToolbars(pid: pid_t) async -> (done: Bool, said: String) {
+        calls.append("toolbars out")
+        guard apps[pid] != nil else { return (false, "gone") }
+        after(0.05) { [self] in toolbars.subtract(windows(of: pid)) }
+        await sleep(0.01)
+        return (true, "the person's")
     }
 
     // ---- Stage Manager ----
@@ -1013,6 +1032,7 @@ nonisolated final class FakeHostAX: HostAX, @unchecked Sendable {
     override func window(pid: pid_t, number: Int) async -> HostWindow? { await line.window(pid, number) }
     override func windows(pid: pid_t) async -> [HostWindow]? { await line.windows(pid) }
     override func focusPage(pid: pid_t, window: Int) async -> Bool { await line.focusPage(pid, window) }
+    override func safariWarns(pid: pid_t, window: Int) async -> Bool { await line.ask(pid, fails: false) { $0.warned.contains(window) } }
     override func safariHead(pid: pid_t, window: Int) async -> (toolbar: Bool, page: CGFloat?)? { await line.safariHead(pid, window) }
     override func setFullScreen(pid: pid_t, window: Int, _ on: Bool) async -> Bool { await line.setFullScreen(pid, window, on) }
     override func isFullScreen(pid: pid_t, window: Int) async -> Bool? { await line.ask(pid, fails: nil) { w in w.wins[window].flatMap { $0.pid == pid ? $0.fullScreen : nil } } }

@@ -14,6 +14,7 @@ import type { LoadedTheme } from '../theme-loader.ts';
 import { baseSheet } from '../render.ts';
 import { checkCssValue } from '../sanitize.ts';
 import { toolbarInk } from '../toolbar-tint.ts';
+import { createOwnWarnings, warningColor } from '../own-warnings.ts';
 import { drawGlyph, toolGlyphs } from '../compact-glyphs.ts';
 import { markCopied } from '../copied-mark.ts';
 
@@ -104,6 +105,8 @@ const PANE_TOOLS_MIN = 28;
 
 type Pin = { id: string, name: string, profile?: string };
 type ExtIcon = { src: string, plain: boolean };
+// (Safari opens these only from its toolbar, which Margin brings in for a moment: not one started before Margin could.)
+const TOOLBAR_LATER = 'Quit and reopen Margin once to use this.';
 function validPin(p: any): p is Pin {
   return typeof p?.id === 'string' && p.id.length > 0 && p.id.length <= 200 && typeof p.name === 'string' && !!p.name && p.name.length <= 96;
 }
@@ -115,9 +118,27 @@ export function installToolbar(rt: Rt) {
   let slot: HTMLElement | null = null;
   let tintTab: { id: number, url: string, loading: boolean } | null = null;
   const strongInk = () => !!rt.win.matchMedia?.('(prefers-contrast: more)').matches;
+  // (Safari's own warning over a page has its own colour, and nothing to go forward to: only the page it's over, if any.)
+  const warnings = createOwnWarnings({
+    ask: (tabId) => Promise.resolve(rt.send('pageWarns', { tabId })),
+    changed(id) {
+      if (rt.destroyed) return;
+      if (id === tintTab?.id) paintTint();
+      if (id === historyTab?.id) paintHistory();
+      for (const f of faces.values()) if (f.tab === id) { paintFace(f.el, id, f.url); paintFaceHistory(f.el, id, f.url); }
+    },
+  });
+  const warned = (id: number) => warnings.has(id) ? warningColor(dark()) : null;
+  // A page that hasn't said its colour yet: on a dark Mac Safari's page is empty and as dark as its warnings till then, never
+  // the theme's white.
+  const empty = (id: number, url: string) => dark() && (rt.state?.spaces?.[lastSpace]?.browser || 'safari') === 'safari'
+    && !host.toolbarTints?.said(id, url) ? warningColor(true) : null;
+  let lastSpace = -1;
+  const endsOf = (id: number, url: string, loading?: boolean) => warnings.has(id)
+    ? { back: !!host.pageHistory?.has(id), forward: false } : host.pageHistory?.get(id, url, loading);
   function paintTint() {
     if (!bar || slot?.inert || !tintTab) return;
-    const color = host.toolbarTints?.get(tintTab.id, tintTab.url, tintTab.loading);
+    const color = warned(tintTab.id) ?? host.toolbarTints?.get(tintTab.id, tintTab.url, tintTab.loading) ?? empty(tintTab.id, tintTab.url);
     bar.style.setProperty('--m-tab-color', color ?? '');
     bar.style.setProperty('--m-tab-ink', color ? toolbarInk(color, strongInk()) : '');
   }
@@ -134,7 +155,7 @@ export function installToolbar(rt: Rt) {
   // (The sidebar's, hidden while there's a toolbar: found once, and again when the theme draws them anew.)
   let sideNav: { root: Element, back: Element[], forward: Element[] } | null = null;
   function paintHistory() {
-    const at = historyTab && host.pageHistory?.get(historyTab.id, historyTab.url, historyTab.loading);
+    const at = historyTab && endsOf(historyTab.id, historyTab.url, historyTab.loading);
     const root = view.rootElement();
     if (root && !root.hasAttribute('m-page-toolbar') && (sideNav?.root !== root || [...sideNav.back, ...sideNav.forward].some((el) => !el.isConnected))) {
       sideNav = { root, back: view.actionElements('nav.back', root), forward: view.actionElements('nav.forward', root) };
@@ -150,7 +171,7 @@ export function installToolbar(rt: Rt) {
     for (const f of faces.values()) if (f.tab === id) paintFaceHistory(f.el, id, f.url);
   });
   function paintFaceHistory(el: HTMLElement, id: number | null, url: string) {
-    const at = id == null ? null : host.pageHistory?.get(id, url);
+    const at = id == null ? null : endsOf(id, url);
     for (const name of ['back', 'forward'] as const) offWhen(el.querySelectorAll(`[data-tool=${name}]`), !!at && !at[name]);
   }
   // Stop in Reload's place, as Arc's, once a load has gone on for half a second (the drawing's wait is the theme's: a quick
@@ -209,11 +230,12 @@ export function installToolbar(rt: Rt) {
     });
   }
   const offTint = host.toolbarTints?.onChange((id, url) => {
+    warnings.said(id);
     if (id === tintTab?.id && url === tintTab.url) paintTint();
     for (const f of faces.values()) if (f.tab === id && f.url === url) paintFace(f.el, id, url);
   });
   function paintFace(el: HTMLElement, id: number | null, url: string) {
-    const color = id == null ? null : host.toolbarTints?.get(id, url, false);
+    const color = id == null ? null : warned(id) ?? host.toolbarTints?.get(id, url, false) ?? empty(id, url);
     el.style.setProperty('--m-tab-color', color ?? '');
     el.style.setProperty('--m-tab-ink', color ? toolbarInk(color, strongInk()) : '');
   }
@@ -312,12 +334,21 @@ export function installToolbar(rt: Rt) {
     const tab = vm.tab, settings = rt.state?.settings;
     const web = tab && webPage(vm);
     const loading = host.pageState === 'loading' || !!tab?.loading;
+    if (!next) {
+      const silent = (id: number, url: string) => host.toolbarTints?.get(id, url) == null;
+      const pages = web ? [{ id: tab.id, url: tab.url, loading: !!tab.loading, silent: silent(tab.id, tab.url) }] : [];
+      for (const { tabId: id, url } of vm.split?.panes ?? []) {
+        if (typeof id === 'number' && id !== tab?.id && /^https?:/i.test(url)) pages.push({ id, url, loading: !!(rt.state?.tabs?.[id] as { loading?: boolean } | undefined)?.loading, silent: silent(id, url) });
+      }
+      warnings.show(wantsBar(vm) ? pages : []);
+    }
     historyTab = web ? { id: tab.id, url: tab.url, loading } : null;
     const paneId = vm.split && vm.split.panes.length > 1 ? vm.split.panes.find((p) => p.active)?.tabId ?? null : null;
     const addsSplit = host.platform.features?.newSplit === true && paneId == null && !!tab && (!vm.localAddress || vm.localAddress.startsWith('app://'));
     const compact = (next?.theme.id ?? rt.themeInfo.id) === 'arcadia';
     const shown = next?.space ?? vm.space;
     const space = rt.state?.spaces?.[shown.index];
+    lastSpace = shown.index;
     const profile = space?.profile || host.platform.features?.profileNames?.fallback?.safari || '';
     // (A split with the toolbar on: the focused pane's own bar, where its pane has room for one. Off: the sidebar's.)
     const bars = settings?.pageToolbar === true ? splitBars(vm) : null;
@@ -493,9 +524,9 @@ export function installToolbar(rt: Rt) {
       } else rt.showToast(({
         inspector: 'Enable web developer features in Safari Settings › Advanced.',
         console: 'Enable web developer features in Safari Settings › Advanced.',
-        permissions: 'Use Safari Settings › Websites to manage permissions.',
+        permissions: ok === 'no toolbar' ? TOOLBAR_LATER : 'Use Safari Settings › Websites to manage permissions.',
         settings: 'Open Safari Settings › Extensions to manage extensions.',
-        extension: ok === 'no toolbar' ? 'Safari opens an extension only from its toolbar, which Margin hides on this Mac.' : 'This button is unavailable in Safari’s current toolbar.',
+        extension: ok === 'no toolbar' ? TOOLBAR_LATER : 'This button is unavailable in Safari’s current toolbar.',
         screenshot: 'Couldn’t copy a screenshot of this tab.',
       } as Record<string, string>)[action] ?? 'Unavailable on this page', 4000);
     }
@@ -676,7 +707,7 @@ export function installToolbar(rt: Rt) {
           }
           const note = doc.createElement('small');
           note.textContent = items == null ? 'Checking Safari’s toolbar…' : bare
-            ? 'Margin hides Safari’s toolbar on this Mac, and Safari opens an extension only from there.' : items.length
+            ? 'Margin couldn’t read which extensions are on. Check Safari Settings › Extensions.' : items.length
             ? 'Pin a button to this profile’s toolbar.' : 'No extension buttons available. Check Safari Settings › Extensions and Safari’s toolbar.';
           list.append(note);
         }
@@ -1083,7 +1114,7 @@ export function installToolbar(rt: Rt) {
   }
 
   return { beforeLayout, afterRender, wantsBar, hold, close, busy: () => !!panel, destroy() {
-    offTint?.(); offHistory?.(); close(); unplace(); watcher = null;
+    offTint?.(); offHistory?.(); warnings.stop(); close(); unplace(); watcher = null;
     lookWatch = null;
     darkQuery?.removeEventListener?.('change', lookChanged);
     darkQuery = null;

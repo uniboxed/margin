@@ -15,7 +15,7 @@ import { capabilities } from './shared/capabilities.ts';
 import { api, decided, freshSession, isOwner, isStale, load, markSynced, recheck, recheckSoon, StaleError } from './background/store.ts';
 import { ensureCurrent, forgetCurrent, handingOff, injectIntoOpenTabs, keepHandedOff, pageChanged, setActivationHook, shownAt, tabClosed, tabLeft, tabShown } from './background/tabs.ts';
 import { switchLog, switchLogTo } from './background/switch-log.ts';
-import { handlers, hostedTabs, mediaHub, newTabHandOff, quickWindows, tabHistories } from './background/handlers.ts';
+import { handlers, hostedTabs, mediaHub, newTabHandOff, quickWindows, silentPages, tabHistories } from './background/handlers.ts';
 // This engine's own modules (Safari's set-up messages and new-tab note, Chromium's full screen), or null.
 import { engine } from '#engine';
 import { storeActiveTheme } from './background/theme-package.ts';
@@ -103,6 +103,7 @@ api.permissions?.onRemoved?.addListener(owned(() => void engine.onboarding?.repo
 api.tabs.onCreated.addListener(owned(async (tab) => {
   // A new tab in Margin.app's preview card window: the card's page now (background/hosted.ts).
   void hostedTabs.tabCreated(tab);
+  silentPages.made(tab);
   if (!api.webNavigation?.onCreatedNavigationTarget) void hostedTabs.createdTarget(tab, api.windows);
   // ...or in a quick window: its page now (background/quick.ts).
   void quickWindows.tabCreated(tab);
@@ -133,6 +134,8 @@ api.tabs.onUpdated.addListener(owned((tabId, change, tab) => {
   void quickWindows.tabUpdated(tabId, change, tab);
   // Loading or done, for Margin.app's sidebar (background/page-loads.ts: not stored).
   if (change.status) pageLoads.statusChanged(tab, change.status);
+  if (change.status === 'loading') silentPages.loads(tabId);
+  else if (change.status === 'complete') silentPages.there(tab);
   if (change.url) void engine.newTabHint?.tabAddress(tabId, change.url);
   if (change.status === 'complete') engine.newTabHint?.tabLoaded(tabId);
   // Safari reloading a tab as it's shown: it had unloaded it (diagnostics).
@@ -282,7 +285,7 @@ api.tabs.onRemoved.addListener((tabId) => pageLoads.tabMoved(tabId));
 // The background mini player's sources (background/media.ts): a tab closed, or its page left (a new document in its
 // main frame), goes at once; Safari's `audible` and mute for a tab, as they change. (In memory only: no storage.)
 api.tabs.onRemoved.addListener((tabId) => mediaHub.remove(tabId));
-api.tabs.onRemoved.addListener((tabId) => tabHistories.removed(tabId));
+api.tabs.onRemoved.addListener((tabId) => { tabHistories.removed(tabId); silentPages.removed(tabId); });
 api.webNavigation?.onCommitted.addListener((details) => { if (details.frameId === 0) mediaHub.remove(details.tabId); });
 // A new tab a page opened (a target=_blank link, window.open, a middle or Ctrl click): one from a Margin item's page in a
 // window the app hosts said to the app, which makes it an item of its own (background/hosted.ts navigationTarget).

@@ -21,6 +21,8 @@ export function createTabHistories<T extends { id?: number }>(push: (tab: T, url
       const known = tab.id == null ? null : tabs.get(tab.id);
       return known ? push(tab, known.url, known) : false;
     },
+    /** One of its pages has said its place. */
+    has: (tabId: number) => tabs.has(tabId),
     removed(tabId: number) { tabs.delete(tabId); },
   };
 }

@@ -965,3 +965,24 @@ test('toolbar screenshot keeps the visible page at capture size and rejects stal
   duringCapture = () => { f.tabs.get(100)!.url = 'https://other.org/'; };
   assert.deepEqual(await h.picture(request), { data: null });
 });
+
+// (Safari 27.3, 2026-12-25: a link opened over "This Connection Is Not Secure" only closed the warning.)
+test('a tab sent on from under Safari\'s own warning: sent again once the warning has taken the first, a slow page left alone', async () => {
+  const under = 'https://under.example/', wanted = 'https://next.example/';
+  for (const [what, status, after, times] of [
+    ['the warning took it', 'loading', { url: under, status: 'complete' }, 2],
+    ['the page came', 'loading', { url: wanted, status: 'complete' }, 1],
+    ['the page is slow', 'loading', { url: under, status: 'loading' }, 1],
+    ['no warning', 'complete', { url: under, status: 'complete' }, 1],
+  ] as const) {
+    const f = fakeTabs([{ id: 1, windowId: 9, url: under, active: true }]);
+    Object.assign(f.tabs.get(1)!, { status });
+    const h = createHostedTabs(() => f.api);
+    h.madeAtPage(9, under);
+    await h.show({ windowId: 9, itemId: 't-aaaa', url: under });
+    await h.navigate({ itemId: 't-aaaa', url: wanted });
+    Object.assign(f.tabs.get(1)!, after);
+    await new Promise((r) => { setTimeout(r, 520); });
+    assert.equal(f.calls.filter((c) => c.includes(wanted)).length, times, what);
+  }
+});

@@ -35,7 +35,8 @@ Tirth, of the three things the toolbar still did differently from Arc (2026-12-2
   None found: its letter.
 - An icon an extension changes as it runs (a count, a site's state) isn't seen.
 - **With Safari's toolbar hidden (Full Disk Access: 2026-12-20-safari-bare-built.md) no extension can be listed or opened from Margin**, as before:
-  Safari opens one only from its toolbar. The panel says so now, where it told people to look in Safari's settings.
+  Safari opens one only from its toolbar. The panel says so now, where it told people to look in Safari's settings. (Ended the same day:
+  2026-12-25-safari-toolbar-for-a-moment.md, which also has the pages that say nothing and a page's first moment.)
 - An identifier with its team's id after it (`WebExtension-… (TEAMID)`) was turned down for its space. Taken now.
 
 ## The ink

@@ -20,6 +20,8 @@ extension HostEngine {
         var others: Set<Int> = [] // its windows that aren't pages' (the one it starts with): under Margin's base
         var popups: [Int: (host: HostID, item: String?)] = [:] // the ones a page opened: over that page, shown with it
         var out = false // on screen, under Margin's base
+        var lends = false // its toolbars are in its windows for a moment (`overToolbar`)
+        var hung: (window: Int, rect: CGRect)? // ...and what hangs from one of them meanwhile
         var asksNow = false // it asks something as it starts, in front for that
         var repairAt: Double
         init(app: HostApp, ax: HostAX, pinned: Bool, repairAt: Double) { (self.app, self.ax, self.pinned, self.repairAt) = (app, ax, pinned, repairAt) }
@@ -276,6 +278,7 @@ extension HostEngine {
     // A page's window read once more after its first show: one with a toolbar all the same is made again as soon as no page
     // is seen (`makeAhead`).
     func checkBare(_ list: [Host]) async {
+        guard safari?.lends != true else { return }
         for h in list where hosts[h.id] === h && h.bare && safari?.pinned == true {
             if await h.ax.safariHead(pid: h.pid, window: h.window)?.toolbar == true { h.bare = false; count("a toolbar came back"); note("\(h.id): has Safari's toolbar: out of it once it's out of sight") }
         }
@@ -285,6 +288,102 @@ extension HostEngine {
             h.top = top
             if visible[h.id] != nil { _ = await serial { await place(h) } }
         }
+    }
+
+    // ---- Safari's toolbar, for a moment ----
+
+    // An extension opens from its button on Safari's toolbar and nowhere else, and a site's settings hang from it too: with
+    // it hidden, the menu's own press for those did nothing (27.3, 2026-12-25). So the toolbar is there for as long as what
+    // `press` opened is: the other Tab Layout, whose toolbar isn't hidden (SafariBare `lent`), then the person's again.
+    // Margin draws over it as over the title bar (`titleInView`): from before it's there until after it's gone. Its page
+    // starts lower meanwhile, as macOS lets no window lie higher. Nil: no toolbar came (a Safari started by an older Margin).
+    func overToolbar(_ window: Int, _ press: @escaping () async -> Bool) async -> Bool? {
+        guard let run = safari, run.pinned, let h = hosts.values.first(where: { $0.window == window && $0.isSafari }) else { return nil }
+        return await withCheckedContinuation { c in
+            Task {
+                await run.presses.take {
+                    guard safari === run, visible[h.id] != nil, !quitting else { return c.resume(returning: false) }
+                    let t0 = sys.now(), pid = run.app.pid
+                    run.lends = true
+                    defer { run.lends = false }
+                    // (As tall as it can be, its row of tabs too: which it is can't be known before.)
+                    tops(run, Self.lentTop)
+                    let (asked, said) = await sys.showSafariToolbars(pid: pid)
+                    var there = false
+                    while asked, !there, sys.now() - t0 < 1, sys.processRuns(pid: pid) {
+                        there = await h.ax.safariHead(pid: pid, window: window)?.toolbar == true
+                        if !there { await sys.sleep(0.01) }
+                    }
+                    if there {
+                        await readTops(run, until: { $0 > run.title + 1 }, else: Self.lentTop)
+                        // (A switch under way places its windows itself, and may be waiting for this turn.)
+                        if !busy { await placePages(run) }
+                        let pressed = await press(), t1 = sys.now()
+                        note("\(h.id): Safari's toolbar in for \(pressed ? "a press" : "a press that wasn't taken") in \(ms(t0)) ms, \(Int(h.top)) pt above the page")
+                        c.resume(returning: pressed)
+                        // (Nothing says that it closed. One that opens nothing, a button that just does something, is waited for once.)
+                        var opened = false, alpha = 0.0
+                        while pressed, safari === run, visible[h.id] != nil, !quitting, sys.processRuns(pid: pid) {
+                            let its = hangs(from: window, of: pid), up = its != nil
+                            if up, !opened { opened = true; look() }
+                            // (Fading as it closes: shut before it's gone, or the toolbar is seen there.)
+                            let open = its.flatMap { $0.alpha < alpha - 0.01 ? nil : $0.bounds }
+                            alpha = max(alpha, its?.alpha ?? 0)
+                            if run.hung?.rect != open { run.hung = open.map { (window, $0) }; boundsChanged?(window) }
+                            if !up, opened || sys.now() - t1 > 1.2 { break }
+                            await sys.sleep(0.03)
+                        }
+                    }
+                    if run.hung != nil { run.hung = nil; boundsChanged?(window) }
+                    let t2 = sys.now(), (gone, how) = asked ? await sys.hideSafariToolbars(pid: pid) : (true, said)
+                    if gone, there {
+                        while sys.now() - t2 < 1, sys.processRuns(pid: pid), await h.ax.safariHead(pid: pid, window: window)?.toolbar == true { await sys.sleep(0.01) }
+                    }
+                    if gone { tops(run, run.title) } else { count("a toolbar kept"); for h in hosts.values where h.isSafari { h.bare = false } }
+                    note("\(h.id): Safari's toolbar \(there ? "out again in \(ms(t2)) ms" : "didn't come") (\(how))")
+                    if !there { c.resume(returning: nil) }
+                }
+                await placePages(run)
+            }
+        }
+    }
+    // Safari's own warning over the page of an item shown now (HostAX `safariWarns`).
+    func warns(_ id: HostID) async -> Bool {
+        guard let run = safari, let h = hosts[id], h.isSafari, h.pid == run.app.pid, visible[id] != nil else { return false }
+        return await h.ax.safariWarns(pid: h.pid, window: h.window)
+    }
+    private func pagesSeen(_ run: SafariRun) -> [Host] { visible.keys.compactMap { hosts[$0] }.filter { $0.isSafari && $0.pid == run.app.pid } }
+    private func tops(_ run: SafariRun, _ top: CGFloat) {
+        for h in hosts.values where h.isSafari && h.pid == run.app.pid && h.top != top { h.top = top; if visible[h.id] != nil { boundsChanged?(h.window) } }
+    }
+    private func readTops(_ run: SafariRun, until good: (CGFloat) -> Bool, else other: CGFloat) async {
+        for h in pagesSeen(run) {
+            let t0 = sys.now()
+            var top = other
+            // (A warning of Safari's own has no page to read.)
+            while sys.now() - t0 < 0.15 {
+                if let read = await h.ax.safariHead(pid: h.pid, window: h.window)?.page, read < 200, good(read) { top = read; break }
+                await sys.sleep(0.01)
+            }
+            if h.top != top { h.top = top; boundsChanged?(h.window) }
+        }
+    }
+    private func placePages(_ run: SafariRun) async {
+        _ = await serial { for h in pagesSeen(run) { await place(h) } }
+    }
+    // Something of Safari's hangs from that window: a popover, a menu's window aside (and the line with a link's address).
+    private func hangs(from window: Int, of pid: pid_t) -> ServerWindow? {
+        let own = Set(heldWindows)
+        return (sys.serverWindows(pid: pid) ?? []).first { w in
+            w.onScreen && w.alpha > 0 && w.number != window && !own.contains(w.number) && w.bounds.width >= 80 && w.bounds.height >= 40
+                && sys.associatedWindows(w.number).map { $0.contains(window) } ?? true
+        }
+    }
+    private static let lentTop: CGFloat = 90
+    // That popover without its arrow and the room for its shadow: Margin's cover over the toolbar is open there.
+    func hungOver(_ window: Int) -> CGRect? {
+        guard let hung = safari?.hung, hung.window == window else { return nil }
+        return hung.rect.insetBy(dx: 13, dy: 13)
     }
 
     // New pages given their windows' keys (a new window has them in its address field), then the focused one in front again.
