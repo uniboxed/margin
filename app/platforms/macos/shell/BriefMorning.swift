@@ -46,7 +46,7 @@ final class BriefMorning {
 
     private func schedule(_ shell: Shell) {
         stop()
-        guard space != nil else { return }
+        guard space != nil, shell.smartEnabled("smartMorning") else { return }
         let timer = Timer(timeInterval: 300, repeats: true) { [weak shell] _ in
             MainActor.assumeIsolated {
                 if let shell { shell.briefSettings.morning.tick(shell) }
@@ -69,6 +69,7 @@ final class BriefMorning {
     }
 
     func tick(_ shell: Shell) {
+        guard shell.smartEnabled("smartMorning") else { return } // Morning updates off: never run on the timer.
         guard let space, !running, let controller = shell.marginWindows?.controllers.first(where: {
             shell.briefSpace($0.id) == space
         }) else { return }
@@ -139,11 +140,12 @@ extension Shell {
         guard controller.marginPage == "brief", let request = payload["request"] as? Int,
               let space = payload["space"] as? String, space == briefSpace(window) else { return }
         if name == "brief.activity" {
-            guard let action = payload["action"] as? String else { return }
+            guard smartEnabled("smartApps"), let action = payload["action"] as? String else { return } // App activity off.
             briefSettings.morning.changeActivity(self, window: window, request: request, space: space, action: action)
             return
         }
         if name == "brief.calendar" {
+            guard smartEnabled("smartCalendar") else { return } // Calendar off.
             Task { [weak self, weak controller] in
                 guard let self else { return }
                 let answer = await briefSettings.readCalendar()
@@ -154,6 +156,7 @@ extension Shell {
             }
             return
         }
+        if name == "brief.morning", !smartEnabled("smartMorning") { return } // Morning updates off: can't enroll a space.
         briefSettings.morning.show(self, window: window, request: request, current: space,
                                    enable: name == "brief.morning" ? payload["enable"] as? Bool : nil)
     }

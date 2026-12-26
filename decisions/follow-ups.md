@@ -56,3 +56,7 @@ Things to revisit. Remove an item once it's done.
   the Desktop made current while a profile's window was still being opened, the open failed after 13.6 s ("2 new
   Safari windows within 12 s, none told apart by the copy's bounds": a woken window and the asked one) and its window
   showed on the Desktop for ~80 ms as its copy closed it. Seen only with the Space changed in the middle of an open.
+- **Smart Intelligence's switches: two small ends** (decisions/2026-12-26-smart-intelligence-switches.md). A Swift unit
+  test for the gates is still to write (it needs a `library.settings()` stand-in; the switches themselves are covered by
+  tests/brief-settings.test.ts). And turning `smartMorning` back on while no Brief page is open re-arms the morning timer
+  only at the next open or launch — the `BriefMorning.tick` guard already blocks any run while off, so this is cosmetic.

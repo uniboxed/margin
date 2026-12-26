@@ -24,8 +24,31 @@ const BRIEF_FIELDS = new Set(['briefMemoryGroup', 'briefMemory', 'briefRelatedGr
 const BRIEF_PREFIXES = [BRIEF_TAB, 'briefRelated:', 'briefSaved:', 'briefTopic:', 'briefStory:', 'briefEvent:', BRIEF_CHOOSE, BRIEF_MODEL, BRIEF_PORT, BRIEF_TEST, BRIEF_KEY, BRIEF_FORGET];
 export const NOT_CHOSEN = 'none';
 
+// The on/off switches (docs/BRIEF.md §7): a master for all of Smart Intelligence, then one per feature. Each is a plain
+// kept setting — settings-form.ts saves a toggle as `{ [id]: boolean }` and app_settings.rs keeps it; absent means on,
+// so what the app does by default stays on until the person turns it off. The app reads the same keys on the Mac
+// (ShellBrief.swift, BriefMorning.swift, SmartChat.swift) to refuse a feature that's off; here they decide which rows to
+// draw. The master off hides every other row and, in the app, stops all of it.
+export const SMART_ON = 'smartIntelligence';
+export const SMART_ASK = 'smartAsk';
+export const SMART_LOCAL = 'smartLocal';
+export const SMART_MORNING = 'smartMorning';
+export const SMART_APPS = 'smartApps';
+export const SMART_CALENDAR = 'smartCalendar';
+export const SMART_TOGGLES = Object.freeze([SMART_ON, SMART_ASK, SMART_LOCAL, SMART_MORNING, SMART_APPS, SMART_CALENDAR] as const);
+const SMART_SET = new Set<string>([...SMART_TOGGLES, 'smartFeaturesGroup', 'smartOff']);
+
+export type SmartState = { on: boolean, ask: boolean, local: boolean, morning: boolean, apps: boolean, calendar: boolean };
+
+/** The switches as the kept settings hold them: a missing one is on (the app's default). */
+export function smartState(settings: unknown): SmartState {
+  const s = settings && typeof settings === 'object' ? settings as Record<string, unknown> : {};
+  const on = (key: string) => s[key] !== false;
+  return { on: on(SMART_ON), ask: on(SMART_ASK), local: on(SMART_LOCAL), morning: on(SMART_MORNING), apps: on(SMART_APPS), calendar: on(SMART_CALENDAR) };
+}
+
 /** Whether a Settings field is Settings › Smart Intelligence's. */
-export const isBriefField = (id: string) => BRIEF_FIELDS.has(id) || BRIEF_PREFIXES.some((p) => id.startsWith(p));
+export const isBriefField = (id: string) => BRIEF_FIELDS.has(id) || SMART_SET.has(id) || BRIEF_PREFIXES.some((p) => id.startsWith(p));
 
 const BACKEND_ID = /^[a-z][a-z-]{1,19}$/;
 const MODEL = /^[A-Za-z0-9._:/@-]{1,100}$/;
@@ -166,45 +189,67 @@ export function previewReply(current: BriefPreview | null | undefined, msg: any)
 }
 
 type Status = Record<string, { text: string, error?: boolean } | undefined>;
-type Make = (f: { id: string, kind: 'choice' | 'button' | 'info' | 'group', label: string, help?: string, value?: string, options?: { id: string, label: string, selected: boolean }[], status?: string, error?: boolean }) => any;
+type Make = (f: { id: string, kind: 'choice' | 'button' | 'info' | 'group' | 'toggle', label: string, help?: string, value?: string, checked?: boolean, options?: { id: string, label: string, selected: boolean }[], status?: string, error?: boolean }) => any;
 
-/** Settings › Smart Intelligence's fields (`features.briefAi`: what the app said; `make`: the form's field). */
-export function briefFields(briefAi: unknown, status: Status, make: Make, preview?: BriefPreview | null, page?: BriefPage | null) {
+/**
+ * Settings › Smart Intelligence's fields (`features.briefAi`: what the app said; `smart`: the on/off switches as the
+ * kept settings hold them, smartState(); `make`: the form's field). The category draws the switches and, with the
+ * master on, the rows for the features still switched on; the Brief page (`page`) draws no switches but honors them. The
+ * master off leaves only the master switch — and the app stops every feature regardless (ShellBrief.swift).
+ */
+export function briefFields(briefAi: unknown, smart: SmartState, status: Status, make: Make, preview?: BriefPreview | null, page?: BriefPage | null) {
   if (!briefAi) return [];
+  // The switches, in the category only (the Brief page shows none). The master off draws just itself.
+  const head: any[] = [];
+  if (!page) {
+    head.push(make({ id: SMART_ON, kind: 'toggle', label: 'Smart Intelligence', checked: smart.on,
+      help: 'Ask about a tab or app, review your Brief and choose AI providers. Everything runs on this Mac. Turn this off to switch all of it off.' }));
+    if (!smart.on) return [...head, make({ id: 'smartOff', kind: 'info', label: 'Smart Intelligence is off. Turn it on to use Ask, your Brief, morning updates and Calendar — all on this Mac.' })];
+    head.push(
+      make({ id: 'smartFeaturesGroup', kind: 'group', label: 'Features' }),
+      make({ id: SMART_ASK, kind: 'toggle', label: 'Ask', checked: smart.ask, help: 'Right-click a tab or app to ask about it. Chat stays on this Mac.' }),
+      make({ id: SMART_LOCAL, kind: 'toggle', label: 'Local Brief', checked: smart.local, help: 'Group recent tabs and write a cited Brief of your activity, on this Mac.' }),
+      make({ id: SMART_MORNING, kind: 'toggle', label: 'Morning updates', checked: smart.morning, help: 'Prepare your Brief automatically each morning, for one space you choose.' }),
+      make({ id: SMART_APPS, kind: 'toggle', label: 'App activity', checked: smart.apps, help: 'Include the names of apps shown in a space, and when, in your Brief. No window contents are read.' }),
+      make({ id: SMART_CALENDAR, kind: 'toggle', label: 'Calendar', checked: smart.calendar, help: 'Show today’s and tomorrow’s events in your Brief. Titles and times stay on this Mac.' }),
+    );
+  } else if (!smart.on) return [];
   const st = briefState(briefAi);
   const line = (id: string, fallback = '') => ({ status: status[id]?.text ?? fallback, error: !!status[id]?.error });
   const out = [
     make({ id: 'briefAiGroup', kind: 'group', label: 'AI' }),
     make({ id: 'briefAiAbout', kind: 'info', label: 'Choose and test an AI for each task. Test sends a sample question with no browsing data. Your provider may charge for the request. Local Briefs always use this Mac, regardless of these choices.' }),
   ];
-  if (!st.loaded) return [...out, make({ id: 'briefAiLoading', kind: 'info', label: 'Asking Margin what’s on this Mac…' })];
+  if (!st.loaded) return [...head, ...out, make({ id: 'briefAiLoading', kind: 'info', label: 'Asking Margin what’s on this Mac…' })];
   const local = [
-    ...(page ? [] : [
+    ...(page || !smart.ask ? [] : [
       make({ id: 'briefChatGroup', kind: 'group', label: 'Ask Smart Intelligence' }),
       make({ id: 'briefChatHelp', kind: 'info', label: st.onDevice
         ? 'Right-click the active tab or app to ask a question. Only its title is included until you attach text. Chat stays on this Mac.'
         : 'Chat requires Apple Intelligence on macOS 26 or later. Check Apple Intelligence in System Settings.' }),
     ]),
-    make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' }),
+    // The Brief page opens from here; its own features (morning, calendar, app activity) have their switches above, so
+    // Open Brief stays even with Local Brief off. On the page, the local-Brief rows appear only with it on.
+    ...(page && !smart.local ? [] : [make({ id: 'briefPreviewGroup', kind: 'group', label: 'Local Brief' })]),
     ...(page ? [] : [make({ id: 'briefOpen', kind: 'button', label: 'Open Brief', status: 'See saved summaries, include app activity and set up morning updates.' })]),
-    make({ id: 'briefDigest', kind: 'button', label: page && preview ? 'Refresh Brief' : 'Create a local Brief',
+    ...(smart.local ? [make({ id: 'briefDigest', kind: 'button', label: page && preview ? 'Refresh Brief' : 'Create a local Brief',
       status: preview?.digest ? DIGEST_LINES[preview.mode]
         : 'Uses up to 10 pages from this space’s tabs and Margin history over the last 72 hours. '
           + (st.onDevice ? 'Only titles go to Apple’s model on this Mac.' : 'Shows activity on this Mac without AI grouping.'),
-      error: preview?.digest && preview.mode === 'error' }),
+      error: preview?.digest && preview.mode === 'error' })] : []),
   ];
-  if (!page && st.onDevice) local.push(make({ id: 'briefPreview', kind: 'button', label: 'Group recent tabs on this Mac',
+  if (!page && smart.local && st.onDevice) local.push(make({ id: 'briefPreview', kind: 'button', label: 'Group recent tabs on this Mac',
     status: preview && !preview.digest ? PREVIEW_LINES[preview.mode] : 'Apple’s on-device model uses only the titles of up to 10 web tabs used in this space in the last 72 hours.',
     error: !preview?.digest && (preview?.mode === 'error' || preview?.mode === 'failed') }));
-  if (preview?.digest && preview.groups.length) local.push(make({ id: 'briefSummary', kind: 'info', label: recap(preview) }));
+  if (smart.local && preview?.digest && preview.groups.length) local.push(make({ id: 'briefSummary', kind: 'info', label: recap(preview) }));
   let index = 0;
-  for (const [i, group] of (preview?.groups ?? []).entries()) {
+  if (smart.local) for (const [i, group] of (preview?.groups ?? []).entries()) {
     local.push(make({ id: `briefTopic:${i}`, kind: 'group', label: group.topic }));
     if (group.summary) local.push(make({ id: `briefStory:${i}`, kind: 'info', label: group.summary }));
     for (const [j, tab] of group.tabs.entries()) local.push(make({ id: preview?.digest ? sourceButton(preview.request, index++) : BRIEF_TAB + tab.id, kind: 'button', label: tab.title,
       status: tab.activity ? (group.citations?.includes(j + 1) ? 'Cited · ' : '') + sourceLine(tab.activity) : '' }));
   }
-  if (page) return [...local, ...pageControls(page, make, preview)];
+  if (page) return [...local, ...pageControls(page, smart, make, preview)];
   out.unshift(...local);
   for (const tier of BRIEF_TIERS) {
     const c = st.settings[tier];
@@ -235,7 +280,7 @@ export function briefFields(briefAi: unknown, status: Status, make: Make, previe
       if (kept) out.push(make({ id: `${BRIEF_FORGET}${b.id}`, kind: 'button', label: `Remove your ${b.label} key` }));
     }
   }
-  return out;
+  return [...head, ...out];
 }
 
 /** A Settings line an answer of the app's may go to. */
@@ -367,9 +412,9 @@ function relatedActivity(page: BriefPage, preview?: BriefPreview | null): string
   return [...topics];
 }
 
-function pageControls(page: BriefPage, make: Make, preview?: BriefPreview | null) {
+function pageControls(page: BriefPage, smart: SmartState, make: Make, preview?: BriefPreview | null) {
   const activity = page.activity;
-  const related = relatedActivity(page, preview);
+  const related = smart.local ? relatedActivity(page, preview) : [];
   const recent = activity?.apps ?? [];
   const saved = activity?.summaries ?? [];
   const cal = page.calendar;
@@ -395,12 +440,14 @@ function pageControls(page: BriefPage, make: Make, preview?: BriefPreview | null
       ...saved.map((label, i) => make({ id: 'briefSaved:' + i, kind: 'info', label })),
       make({ id: 'briefClearSaved', kind: 'button', label: 'Clear saved summaries', status: 'Removes all saved summaries in this space.' }),
     ] : []),
-    make({ id: 'briefActivityGroup', kind: 'group', label: 'Apps in this space' }),
-    ...(activity?.enabled ? [make({ id: 'briefAppRecap', kind: 'info', label: recent.length
-      ? 'Recently shown in Margin, most recent first — ' + recent.join(', ') + '.'
-      : 'No apps shown yet. Open an app in this space to see it here.' })] : []),
-    make({ id: 'briefApps', kind: 'button', label: activity?.enabled ? 'Stop and clear app activity' : 'Include app activity',
-      status: 'Include app names and when they were last shown in this space. No window contents are read.' }),
+    ...(smart.apps ? [
+      make({ id: 'briefActivityGroup', kind: 'group', label: 'Apps in this space' }),
+      ...(activity?.enabled ? [make({ id: 'briefAppRecap', kind: 'info', label: recent.length
+        ? 'Recently shown in Margin, most recent first — ' + recent.join(', ') + '.'
+        : 'No apps shown yet. Open an app in this space to see it here.' })] : []),
+      make({ id: 'briefApps', kind: 'button', label: activity?.enabled ? 'Stop and clear app activity' : 'Include app activity',
+        status: 'Include app names and when they were last shown in this space. No window contents are read.' }),
+    ] : []),
     make({ id: 'briefMemoryGroup', kind: 'group', label: 'Memory in this space' }),
     activity?.unreadable ? make({ id: 'briefMemory', kind: 'info', label: 'Couldn’t read saved activity. The original file is unchanged. Using session-only memory until you restart Margin.' })
       : make({ id: 'briefMemory', kind: 'button', label: activity?.storageError ? 'Retry memory update' : activity?.remembered ? 'Keep only until quit' : 'Remember for 7 days',
@@ -408,10 +455,14 @@ function pageControls(page: BriefPage, make: Make, preview?: BriefPreview | null
         : activity?.remembered ? 'Removes the disk copy now. Saved summaries and app activity will clear when you quit.'
         : 'By default, quitting clears this data. Save current and future summaries and optional app activity on this Mac for up to 7 days. App activity stays enabled across restarts if selected.',
       error: activity?.storageError }),
-    make({ id: 'briefCalendarGroup', kind: 'group', label: 'Calendar' }),
-    make({ id: 'briefCalendar', kind: 'button', label: visible ? 'Hide calendar' : 'Show calendar', status }),
-    ...(cal?.events ?? []).map((label, i) => make({ id: 'briefEvent:' + i, kind: 'info', label })),
-    make({ id: 'briefScheduleGroup', kind: 'group', label: 'Morning updates' }),
-    make({ id: 'briefMorning', kind: 'button', label: page.enabled ? 'Turn off morning updates' : 'Enable morning updates', status: morning }),
+    ...(smart.calendar ? [
+      make({ id: 'briefCalendarGroup', kind: 'group', label: 'Calendar' }),
+      make({ id: 'briefCalendar', kind: 'button', label: visible ? 'Hide calendar' : 'Show calendar', status }),
+      ...(cal?.events ?? []).map((label, i) => make({ id: 'briefEvent:' + i, kind: 'info', label })),
+    ] : []),
+    ...(smart.morning ? [
+      make({ id: 'briefScheduleGroup', kind: 'group', label: 'Morning updates' }),
+      make({ id: 'briefMorning', kind: 'button', label: page.enabled ? 'Turn off morning updates' : 'Enable morning updates', status: morning }),
+    ] : []),
   ];
 }

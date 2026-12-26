@@ -507,12 +507,14 @@ extension Shell {
     }
 
     func showChat(_ controller: MarginWindowController, tab: Int?) {
+        guard smartEnabled("smartAsk") else { return } // Ask off (or Smart Intelligence off): the panel never opens.
         guard let source = chatSource(controller), tab == nil || tab.flatMap({ hosted?.item(ofTab: $0) }) == source.item else { return }
         if let panel = chatPanel, panel.source == source { panel.makeKeyAndOrderFront(nil); return }
         chatPanel?.close()
         let model = SmartChat(source: source, available: briefSettings.onDevice(), current: { [weak self, weak controller] in
-            guard let controller else { return false }
-            return self?.chatSource(controller) == source
+            // Ask switched off mid-conversation closes the panel (SmartChat clears when current() goes false).
+            guard let self, let controller, self.smartEnabled("smartAsk") else { return false }
+            return self.chatSource(controller) == source
         }, read: { [weak self] excerpt in
             if let profile = source.profile {
                 let result = await self?.hosted?.links.request(profile: profile, "hostChatText", ["itemId": source.item, "page": excerpt])
@@ -520,11 +522,14 @@ extension Shell {
             }
             return await HostAX().chatSample(pid: source.pid, window: source.number, excerpt: excerpt)?.text
         }, run: briefSettings.ai.perform)
-        model.brief = { [weak self] in
-            guard let self, self.briefSpace(source.window) == source.space else { return "" }
-            let digest = self.library.briefPreview(window: source.window, space: source.space,
-                                                   at: self.library.now(), digest: true, onDevice: false)
-            return self.briefSettings.activity.passage(space: source.space, digest: digest)
+        // Attach-the-Brief in chat reuses the local Brief, so it follows the Local Brief switch (left nil when off).
+        if smartEnabled("smartLocal") {
+            model.brief = { [weak self] in
+                guard let self, self.briefSpace(source.window) == source.space else { return "" }
+                let digest = self.library.briefPreview(window: source.window, space: source.space,
+                                                       at: self.library.now(), digest: true, onDevice: false)
+                return self.briefSettings.activity.passage(space: source.space, digest: digest)
+            }
         }
         model.sample = { [weak self] mode, expected in
             if let profile = source.profile {

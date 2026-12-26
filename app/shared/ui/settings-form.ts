@@ -18,7 +18,7 @@ import { settingValueOk, themeOwnSettings, SIDEBAR_WIDTH } from './theme-schema.
 import { SETTINGS_CATEGORY_IDS } from './actions.ts';
 import { FEEDBACK_NAMES, FEEDBACK_SETTINGS, feedbackSetting } from './picker/feedback.ts';
 import { TRANSITION_NAMES, TRANSITION_SETTINGS, transitionSetting } from './space-transitions.ts';
-import { type BriefPreview, type BriefPage, briefFields, isBriefField } from './brief-settings.ts';
+import { type BriefPreview, type BriefPage, briefFields, isBriefField, smartState } from './brief-settings.ts';
 
 /**
  * A field of the form. `kind` and one `is…` flag (a theme's m-if tests
@@ -154,7 +154,7 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
   const s = settings ?? {};
   const f = features ?? {};
   const status = ui.status ?? {};
-  if (ui.briefSession && f.briefAi) return briefFields(f.briefAi, status, field, ui.briefPreview, ui.briefSession);
+  if (ui.briefSession && f.briefAi) return briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview, ui.briefSession);
   const list: SettingsField[] = [];
   // What Margin looks like: the built-in themes, then the ones imported (Margin.app's: `features.userThemes`). With a
   // space shown (`spaceTheme`: the theme it's drawn with, ui/space-theme.ts), its theme: each space has its own
@@ -185,8 +185,8 @@ export function settingsFields(settings: any, features: any = {}, ui: { os?: str
     value: sideShown,
     options: SIDES.map((id) => ({ id, label: id === 'left' ? 'Left' : 'Right', selected: id === sideShown })),
   }));
-  // The Brief's AI (Margin.app on the Mac: ui/brief-settings.ts), in its own category.
-  list.push(...briefFields(f.briefAi, status, field, ui.briefPreview));
+  // The Brief's AI (Margin.app on the Mac: ui/brief-settings.ts), in its own category, with its on/off switches.
+  list.push(...briefFields(f.briefAi, smartState(s), status, field, ui.briefPreview));
   if (f.pageToolbar) {
     list.push(field({
       id: 'pageToolbar', kind: 'toggle', label: 'Show toolbar above the page',

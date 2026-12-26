@@ -21,17 +21,61 @@ const BACKENDS = [
 ];
 const said = (settings: Record<string, unknown>, keys: Record<string, boolean> = {}, onDevice = true) => ({ type: 'briefAi', backends: BACKENDS, settings, keys, onDevice });
 const ids = (fields: { id: string }[]) => fields.map((f) => f.id);
-const fieldsOf = (briefAi: unknown, status = {}) => fieldsIn(settingsFields({}, { briefAi }, { status }), 'brief');
+// The on/off switches drawn at the top of the category, master on (brief-settings.ts SMART_TOGGLES + the Features heading).
+const HEAD = ['smartIntelligence', 'smartFeaturesGroup', 'smartAsk', 'smartLocal', 'smartMorning', 'smartApps', 'smartCalendar'];
+const fieldsOf = (briefAi: unknown, status = {}, settings: Record<string, unknown> = {}) => fieldsIn(settingsFields(settings, { briefAi }, { status }), 'brief');
 
 test('Settings › Smart Intelligence: nothing heard yet, it says it asks; nothing offered, no fields', () => {
-  assert.deepEqual(ids(fieldsOf({})), ['briefAiGroup', 'briefAiAbout', 'briefAiLoading']);
+  assert.deepEqual(ids(fieldsOf({})), [...HEAD, 'briefAiGroup', 'briefAiAbout', 'briefAiLoading']);
   assert.deepEqual(ids(fieldsOf(false)), []);
   assert.deepEqual(ids(fieldsOf(undefined)), []);
 });
 
+test('Settings › Smart Intelligence: the master switch off leaves only itself; every switch lives in this category', () => {
+  const st = briefState(said({ small: { backend: 'anthropic' }, large: null }));
+  // Master off: just the switch and a line, whatever the app offered.
+  const off = fieldsOf(st, {}, { smartIntelligence: false });
+  assert.deepEqual(ids(off), ['smartIntelligence', 'smartOff']);
+  assert.equal(off.find((f) => f.id === 'smartIntelligence')!.checked, false);
+  // Master on by default: it's checked, the Features heading and each switch follow, every switch on.
+  const on = fieldsOf(st);
+  assert.deepEqual(ids(on).slice(0, HEAD.length), HEAD);
+  assert.ok(on.filter((f) => HEAD.includes(f.id)).every((f) => f.kind === 'group' || f.checked));
+  // A switch reads false when the setting is off, true otherwise (absent is on).
+  assert.equal(fieldsOf(st, {}, { smartCalendar: false }).find((f) => f.id === 'smartCalendar')!.checked, false);
+  // Each switch is a Smart Intelligence field: a theme draws it here and its change is saved under this category.
+  for (const id of [...HEAD, 'smartOff']) assert.equal(categoryOf(id), 'brief', id);
+  assert.ok(isBriefField('smartIntelligence') && isBriefField('smartCalendar') && !isBriefField('theme'));
+});
+
+test('Settings › Smart Intelligence: a feature switched off drops its rows, in the category and the Brief page', () => {
+  const st = briefState(said({ small: { backend: 'anthropic' }, large: null }));
+  const has = (fields: { id: string }[], id: string) => fields.some((f) => f.id === id);
+  // Ask off: no chat rows. Local Brief off: Open Brief stays (the page holds the other features), Create/Group go.
+  const noAsk = fieldsOf(st, {}, { smartAsk: false });
+  assert.ok(!has(noAsk, 'briefChatGroup') && !has(noAsk, 'briefChatHelp'));
+  assert.ok(has(noAsk, 'briefPreviewGroup') && has(noAsk, 'briefOpen') && has(noAsk, 'briefDigest'));
+  const noLocal = fieldsOf(st, {}, { smartLocal: false });
+  assert.ok(has(noLocal, 'briefPreviewGroup') && has(noLocal, 'briefOpen'));
+  assert.ok(!has(noLocal, 'briefDigest') && !has(noLocal, 'briefPreview'));
+  assert.ok(has(noLocal, 'briefAiGroup'), 'AI providers still configurable');
+  // The Brief page: each feature drops when switched off; the master off empties it; it shows no switches of its own.
+  const at = 1790000000000;
+  const activity = briefActivity({ enabled: true, apps: [{ name: 'Editor', at }], summaries: [] });
+  const page = { space: 'work', request: 7, activity, calendar: { request: 7, status: 'ready', events: ['Mon · Lunch'] } };
+  const pageFields = (settings: Record<string, unknown>) => settingsFields(settings, { briefAi: said({}) }, { briefSession: page });
+  const all = pageFields({});
+  assert.ok(has(all, 'briefActivityGroup') && has(all, 'briefCalendarGroup') && has(all, 'briefScheduleGroup'));
+  assert.ok(!all.some((f) => HEAD.includes(f.id)), 'the page draws no switches');
+  assert.ok(!has(pageFields({ smartApps: false }), 'briefActivityGroup'));
+  assert.ok(!has(pageFields({ smartCalendar: false }), 'briefCalendarGroup'));
+  assert.ok(!has(pageFields({ smartMorning: false }), 'briefScheduleGroup'));
+  assert.deepEqual(pageFields({ smartIntelligence: false }), []);
+});
+
 test('Settings › Smart Intelligence: each tier its choice; a chosen one its model, Test, and the key it needs', () => {
   const none = fieldsOf(briefState(said({ small: null, large: null })));
-  assert.deepEqual(ids(none), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(none), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   assert.match(none.find((f) => f.id === 'briefChatHelp')!.label, /Right-click the active tab or app/);
   assert.match(none.find((f) => f.id === 'briefAiAbout')!.label, /sample question with no browsing data/);
   const small = none.find((f) => f.id === 'briefAi:small')!;
@@ -41,7 +85,7 @@ test('Settings › Smart Intelligence: each tier its choice; a chosen one its mo
 
   const st = briefState(said({ small: { backend: 'anthropic' }, large: { backend: 'local', model: 'qwen3:32b', port: 1234 } }));
   const fields = fieldsOf(st);
-  assert.deepEqual(ids(fields), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
+  assert.deepEqual(ids(fields), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAiModel:small', 'briefAiTest:small',
     'briefAi:large', 'briefAiModel:large', 'briefAiPort:large', 'briefAiTest:large', 'briefAiKeys', 'briefAiKey:anthropic']);
   const f = (id: string) => fields.find((x) => x.id === id)!;
   assert.equal(f('briefAi:small').status, 'Model: claude-haiku-5-5, the default.');
@@ -114,7 +158,7 @@ test('the Settings page: Brief is a category only in Margin.app\'s own window on
   assert.deepEqual(app.settingsTab!.categories.map((c) => c.id), ['appearance', 'tabs', 'browsing', 'brief', 'keyboard']);
   assert.equal(app.settingsTab!.current.id, 'brief');
   assert.ok(app.settingsTab!.current.isBrief);
-  assert.deepEqual(ids(app.settingsForm!.fields), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
+  assert.deepEqual(ids(app.settingsForm!.fields), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefAiGroup', 'briefAiAbout', 'briefAi:small', 'briefAi:large']);
   const safari = vm({ settingsCategory: 'brief' }, { briefAi: false });
   assert.ok(!safari.settingsTab!.categories.some((c) => c.id === 'brief'));
   assert.equal(safari.settingsTab!.current.id, 'appearance');
@@ -171,7 +215,7 @@ test('a preview belongs to one space and accepts only the matching pending reply
   const done = previewReply(pending, reply)!;
   assert.equal(previewReply(done, reply), null);
   const fields = fieldsIn(settingsFields({}, { briefAi: said({}) }, { briefPreview: done }), 'brief');
-  assert.deepEqual(ids(fields).slice(0, 10), ['briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
+  assert.deepEqual(ids(fields).slice(0, HEAD.length + 10), [...HEAD, 'briefChatGroup', 'briefChatHelp', 'briefPreviewGroup', 'briefOpen', 'briefDigest', 'briefPreview', 'briefTopic:0', 'briefTab:t-a', 'briefTab:t-b', 'briefAiGroup']);
   assert.equal(fields.find((x) => x.id === 'briefTopic:0')!.label, 'Orchard');
   assert.equal(fields.find((x) => x.id === 'briefTab:t-a')!.label, 'Harvest');
   assert.equal(previewReply(pending, { ...reply, mode: 'unexpected' })!.mode, 'error');

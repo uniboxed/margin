@@ -214,6 +214,7 @@ final class BriefActivity {
     // Coalesce host events outside the session's core callback. No polling, background
     // Accessibility reads, or model requests. Ignore transient switches and failed shows.
     func changed(_ shell: Shell) {
+        guard shell.smartEnabled("smartApps") else { return } // App activity off (or Smart Intelligence off): record nothing new.
         guard !enabled.isEmpty, pending == nil else { return }
         pending = Task { [weak self, weak shell] in
             guard !Task.isCancelled, let self else { return }

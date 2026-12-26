@@ -238,14 +238,27 @@ enum BriefPrompt {
 }
 
 extension Shell {
+    // The on/off switches the person sets in Settings › Smart Intelligence (app/shared/ui/brief-settings.ts, the same
+    // keys): a missing key is on, so a feature keeps working until it's turned off. The master, `smartIntelligence`, off
+    // switches every feature off here, whatever the per-feature keys say. Read from the kept settings each time, so a
+    // change takes effect at once and in every window.
+    func smartEnabled(_ feature: String? = nil) -> Bool {
+        let s = library.settings()
+        if s["smartIntelligence"] as? Bool == false { return false }
+        guard let feature else { return true }
+        return s[feature] as? Bool != false
+    }
+
     // Settings are shared. Keep other windows in sync on edits, including clearing the affected Test
     // lines. A provider's answer or error goes only to the window that pressed Test.
     func briefAsked(_ name: String, _ payload: JSONObject, window: Int?) {
+        guard smartEnabled() else { return } // Smart Intelligence off: nothing responds, including provider setup.
         if ["brief.open", "brief.page", "brief.activity", "brief.morning", "brief.calendar"].contains(name) {
             guard let window, let controller = marginWindows?.controllers.first(where: { $0.id == window }) else { return }
             return briefPageAsked(name, payload, controller)
         }
         if name == "brief.preview" || name == "brief.digest" || name == "brief.source" {
+            guard smartEnabled("smartLocal") else { return } // Local Brief off: no preview, digest or source open.
             guard let window, let controller = marginWindows?.controllers.first(where: { $0.id == window }),
                   let request = payload["request"] as? Int, let space = payload["space"] as? String else { return }
             if name == "brief.source" {

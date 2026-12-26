@@ -201,9 +201,17 @@ The Brief is a themed part, as Settings and the preview card are (`app/shared/ui
 
 ## 7. Settings › Smart Intelligence
 
-A new category (`isBrief`): on or off; when (the morning time, refresh); **Sources** (each: on or off, its state,
-what it reads, connect or sign in); **AI** (backend per tier, model, "Test"); **Privacy** (on-device only, which
-spaces and channels to leave out, Clear Brief data). Margin's words, guarded like the rest of Settings.
+The category (`isBrief`) opens with its **switches**: a master, **Smart Intelligence**, then one per feature — **Ask**,
+**Local Brief**, **Morning updates**, **App activity** and **Calendar**. Each is a kept setting (`smartIntelligence`,
+`smartAsk`, `smartLocal`, `smartMorning`, `smartApps`, `smartCalendar`, saved like any Settings toggle); a missing one is
+on, so what the app does by default stays on until the person turns it off. The master off leaves only itself and
+switches all of it off; a feature off hides its rows here and, in the app, refuses that feature at its entry point — the
+Mac reads the same keys (`Shell.smartEnabled`, used in `ShellBrief.swift`, `BriefMorning.swift` and `SmartChat.swift`), so
+a change takes effect at once and in every window. The core stays unaware of them (`session/app_settings.rs`): the app,
+not the core's rules, enforces the person's choice. Below the switches, with the master on: **AI** (backend per tier,
+model, "Test"), the **Ask** help, and **Local Brief**; **Open Brief** leads to the per-space page with saved summaries,
+app activity, Calendar and morning updates, each drawn only while its switch is on. Everything runs on this Mac. Margin's
+words, guarded like the rest of Settings.
 
 ### Asking about the current app or tab
 
