@@ -6,6 +6,7 @@ What [2026-12-26-page-held-under-a-toolbar.md](2026-12-26-page-held-under-a-tool
 
 It's made longer by as much as the toolbar takes (`min-height` on `<html>`, its scroll bar out of sight), scrolled by that, and put back as it was once the panel's gone. Only where that's sure to be
 seen nowhere: nothing on the page scrolls, no picture behind it, its foot plain, and something in the page's middle keeps its place and height. If it doesn't hold, it's undone in the same frame.
+In Safari the window goes up again a little just after its toolbar is in: the page is made longer anew at each such step.
 
 ## The plain colour as a panel opens and closes
 
@@ -34,6 +35,7 @@ none, and Margin gave them back to the page (`rekey`, for an app whose dialog cl
 
 A Margin of its own with Chrome for Testing 159 and Edge 159, an empty profile each, macOS 27.3; Margin's toolbar on and off; a short page, one that fills the window, a sign-in page in the middle: 0.0 points
 off with a panel open and after it; panes of 30 and 50 % beside and above each other, panels and side panels.
+Safari 27.3 with a site's settings: a short page, a long one and a split, 0.0 points off as well.
 
 ## Left
 

@@ -58,8 +58,9 @@ export function holdInPage(on: boolean, ms: number, panels = false): boolean {
       }
     }
   }
+  const none = !!mark && !root!.hasAttribute('style'); // (as it was: once taken away, Safari says there's an empty one)
   const grow = (by: number) => {
-    const style = (root as HTMLElement).style, was = [style.getPropertyValue('min-height'), style.getPropertyPriority('min-height')] as const, none = !root!.hasAttribute('style');
+    const style = (root as HTMLElement).style, was = [style.getPropertyValue('min-height'), style.getPropertyPriority('min-height')] as const;
     // (Its scroll bar, always there with a mouse, would make it narrower.)
     const bar = style.getPropertyValue('scrollbar-width');
     style.setProperty('min-height', `${innerHeight + by}px`, 'important');
@@ -85,9 +86,12 @@ export function holdInPage(on: boolean, ms: number, panels = false): boolean {
     // tall it was in between, a side panel's frame there and gone.)
     let want = on ? (lower > 0 && lower <= 200 ? Math.max(0, lower + top() - from) : 0) : Math.min(had, Math.max(0, had + lower), Math.max(0, held.tall - innerHeight));
     if (mark && want > 0) {
-      const now = mark.its.getBoundingClientRect(), its = lower + now.top - mark.top + held.by;
+      // (Taller again than at the last change, Safari's window gone up a little: the browser has scrolled some of it back itself.)
+      const now = mark.its.getBoundingClientRect(), its = lower + now.top - mark.top + box.scrollTop;
       want = Math.abs(now.height - mark.tall) > 1 ? 0 : Math.round(2 * Math.min(lower, Math.max(0, its))) / 2;
-      if (want > held.by) { held.shrink?.(); grow(want); }
+      held.shrink?.();
+      if (want) grow(want);
+      last = held.by = box.scrollTop;
     }
     if (Math.abs(want - held.by) >= 0.5) {
       box.scrollTo({ top: last + want - held.by, behavior: 'instant' as ScrollBehavior });

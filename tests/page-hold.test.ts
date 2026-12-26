@@ -126,6 +126,23 @@ over('a page that snaps as it scrolls is left alone', { snap: 'y mandatory' }, (
   assert.equal(p.listens, 0);
 });
 
+// (Safari's window: 66 points lower with its toolbar in, 14 of them back a moment later. Its text hangs from the height, 25vh.)
+over('a short page whose window grows a little again after the toolbar came: still where it was, and back', { tall: 0, at: 0, mark: (high) => ({ top: high / 4 + 100, height: 40 }) }, (p) => {
+  const was = p.seen;
+  p.hold(true, false);
+  p.size(934);
+  assert.ok(Math.abs(p.seen - was) <= 0.5, `${p.seen} ${was}`);
+  p.size(940);
+  p.size(948);
+  assert.ok(Math.abs(p.seen - was) <= 0.5, `${p.seen} ${was}`);
+  assert.equal(p.at, 39);
+  p.late();
+  p.hold(false, false);
+  p.size(1000);
+  p.late();
+  assert.deepEqual([p.seen, p.at, p.least], [was, 0, '']);
+});
+
 test('hold: a page no script may run in, or too busy to hear it: not waited for', async () => {
   assert.equal(await holdPage(undefined, 1, true), false);
   assert.equal(await holdPage({ executeScript: async () => { throw new Error('Cannot access'); } }, 1, true), false);
