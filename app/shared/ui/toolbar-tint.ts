@@ -1,17 +1,20 @@
 import { contrast, hexToRgb, over, rgbToHex } from './color.ts';
 
-// Soften the controls on very light and dark sites, keeping at least 4.5:1
-// even on a middle grey. Compare the actual rounded bytes we will paint.
-export function toolbarInk(color: string) {
+// The bar's ink, Arc's: black at 60% on a light bar, white at 85% on a dark one, whichever of the two reads better there.
+// `strong` (the Mac's Increase Contrast): as much more of it as 4.5:1 takes.
+const BLACK = { r: 0, g: 0, b: 0 }, WHITE = { r: 1, g: 1, b: 1 };
+export function toolbarInk(color: string, strong = false) {
   const bg = hexToRgb(color);
   if (!bg) return null;
-  const black = { r: 0, g: 0, b: 0 }, white = { r: 1, g: 1, b: 1 };
-  const ink = contrast(bg, black) > contrast(bg, white) ? black : white;
-  // (Arc's: black at 60% on a light bar, white at 85% on a dark one.)
-  for (let i = ink === black ? 60 : 85; i < 100; i += 4) {
-    const softened = rgbToHex(over(ink, i / 100, bg));
-    if (contrast(bg, hexToRgb(softened)!) >= 4.5) return softened;
+  const at = (ink: typeof BLACK, share: number) => rgbToHex(over(ink, share / 100, bg));
+  const reads = (hex: string) => contrast(bg, hexToRgb(hex)!);
+  if (!strong) {
+    const dark = at(BLACK, 60), light = at(WHITE, 85);
+    return reads(dark) > reads(light) ? dark : light;
   }
+  const ink = contrast(bg, BLACK) > contrast(bg, WHITE) ? BLACK : WHITE;
+  // (The rounded bytes that are painted, compared.)
+  for (let i = ink === BLACK ? 60 : 85; i < 100; i += 4) if (reads(at(ink, i)) >= 4.5) return at(ink, i);
   return rgbToHex(ink);
 }
 

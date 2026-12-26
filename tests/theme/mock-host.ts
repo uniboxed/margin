@@ -2,6 +2,7 @@
 // by hand, every request, layout and host action recorded.
 import type { Geometry } from '../../app/shared/ui/host.ts';
 import { createToolbarTints } from '../../app/shared/ui/toolbar-tint.ts';
+import { createPageHistory } from '../../app/shared/ui/page-history.ts';
 
 /**
  * @param options `replies`: what a request of each type answers
@@ -17,6 +18,7 @@ export function createMockHost({ state = null, windowId = 1, tabId = null, platf
   const listeners = new Set<any>();
   const host = {
     toolbarTints: createToolbarTints(),
+    pageHistory: createPageHistory(),
     sent: [] as { type: string, payload: any }[],
     layouts: [] as Geometry[],
     performed: [] as { name: string, arg: any }[],

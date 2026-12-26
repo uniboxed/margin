@@ -50,6 +50,11 @@ pub const FORWARDED: &[(&str, &[(&str, Field)])] = &[
     // The background mini player's sources for one of the copy's windows (background/media.ts, M2.4).
     ("media", &[("sources", Field::List(8, SOURCE))]),
     ("toolbarTint", &[("tabId", Field::Tab), ("url", Field::Text(8192)), ("color", Field::Text(7))]),
+    // Whether a page can go back and forward (the toolbar's buttons).
+    (
+        "pageHistory",
+        &[("tabId", Field::Tab), ("url", Field::Text(8192)), ("back", Field::Flag), ("forward", Field::Flag)],
+    ),
     // A word of Margin's in the theme's toast (overlay.ts `toast`).
     ("toast", &[("text", Field::Text(140))]),
 ];

@@ -302,7 +302,7 @@ m-page-toolbar:not([m-loading]) .m-tool-stop, m-page-toolbar[m-loading] svg:has(
   .margin-sidebar .mini-btn:enabled:active svg { transform: scale(.88); transition: none; }
   m-site-tools button, .margin-sidebar .address-tool { transition: transform 150ms ease-out, background-color 150ms cubic-bezier(0.62, 0, 0.82, 1); }
   :is(m-site-tools button, .margin-sidebar .address-tool):enabled:active { transform: scale(.93); }
-  m-page-toolbar button { transition: background-color 150ms ease-out; }
+  m-page-toolbar button { transition: background-color 150ms ease-out, opacity 150ms ease-out; }
   m-page-toolbar button[data-tool=reload] svg { transform-origin: 50% 57.5%; transition: transform 150ms ease-in-out, opacity 85ms ease-in-out, scale 85ms ease-in-out; }
   m-page-toolbar[m-loading] [data-tool=reload] svg { transition-delay: 0s, .5s, .5s; }
   m-page-toolbar:not([m-loading]) button[data-tool=reload]:enabled:active svg { transform: rotate(90deg); }
@@ -1374,6 +1374,7 @@ m-menu[m-creation][m-closing] .tab-menu { animation: arcadia-pop-shrink 70ms var
 .arcadia .site-card .site-manage { grid-column: 1/-1; }
 .arcadia .site-tiles > div { position: relative; }
 .arcadia .site-card .site-pin { font-size: 16px; font-weight: 650; color: var(--surface-link); }
+.arcadia .site-card .site-pin m-ext-icon { width: 20px; height: 20px; }
 .arcadia .site-tiles button[data-tool=pin] {
   position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px;
   border-radius: 50%; background: var(--badge); color: white;

@@ -21,6 +21,8 @@ import { THEMES } from '../../app/shared/ui/themes/index.ts';
 import { engine } from '#engine';
 import { appLink } from './app-link.ts';
 import { createHostedTabs, pipFlow, type HostedTabsApi } from './hosted.ts';
+import { createTabHistories } from './tab-history.ts';
+import type { HistorySeen } from '../shared/tab-history.ts';
 import { createQuickWindows, type Kept } from './quick.ts';
 import { appLog } from './switch-log.ts';
 // Where the quick windows are kept through this copy's background starting again (background/quick.ts).
@@ -159,6 +161,8 @@ export const hostedTabs = createHostedTabs(() => api.tabs as unknown as HostedTa
   const result = Array.isArray(rows) && !rows[0]?.error ? rows[0]?.result : null;
   return result && typeof result === 'object' ? result : null;
 });
+// Whether each tab can go back and forward (the toolbar's buttons): background/tab-history.ts.
+export const tabHistories = createTabHistories<NonNullable<BrowserMessageSender['tab']>>((tab, url, ends) => hostedTabs.pageHistory(tab, url, ends));
 // The quick windows of links from other apps (background/quick.ts, margin-core session/quick.rs).
 export const quickWindows = createQuickWindows({
   focusWindow: (id) => api.windows.update(id, { focused: true }),
@@ -419,7 +423,10 @@ export const handlers = {
   async hostShow(message: { windowId?: number, itemId?: string, url?: string }, sender: BrowserMessageSender & { stopped?: () => boolean }) {
     if (!sender?.app) throw new Error('the app\'s request only');
     appLink.hosting(); // (the app hosts this copy's windows: background/link.ts `hosts`)
-    return hostedTabs.show(engine.hostedNavigation?.(message) ?? message, sender.stopped);
+    const shown = await hostedTabs.show(engine.hostedNavigation?.(message) ?? message, sender.stopped);
+    // (After the app has the answer: it takes only its item's own tab.)
+    setTimeout(() => tabHistories.shown({ id: shown.tabId, windowId: message.windowId } as NonNullable<BrowserMessageSender['tab']>));
+    return shown;
   },
   // Margin's own page-feature settings (margin-core session/page_settings.rs: told at the link and when they change),
   // kept in this copy's settings, where its pages read them (the trackpad's gestures, full-screen-only, auto-preview,
@@ -562,6 +569,11 @@ export const handlers = {
     const tab = sender.tab;
     if (sender.app || sender.frameId || !tab || url !== (tab.url ?? sender.url)) return false;
     return hostedTabs.toolbarTint(tab, url, color);
+  },
+  // A page's place in its tab's history (content/tab-history.ts), kept for every tab and said to the app for one it shows.
+  async pageHistory({ url, ...seen }: Partial<HistorySeen> & { url?: string }, sender: BrowserMessageSender) {
+    if (sender.app || sender.frameId || !sender.tab) return false;
+    return tabHistories.said(sender.tab, url, seen);
   },
   // What a page plays (content/media.ts): the mini player's sources (background/media.ts).
   async downloadRequested(_message: object, sender: BrowserMessageSender) {

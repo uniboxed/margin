@@ -3775,8 +3775,9 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         // (Safari's windows with no toolbar (SafariBare.swift): no extension button to list or press, and reading the
         // hidden toolbar by Accessibility made Safari save it hidden into the person's own settings (the real Mac
         // 2026-12-20 00:59:10). The menu bar's tools still work.)
-        guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests,
-              !(owner?.safariBare == true && tool.onToolbar),
+        guard let tool = SafariTool(action, id: payload["id"] as? String), !PrivateCalls.inTests else { return unavailable }
+        if owner?.safariBare == true, tool.onToolbar { return ["ok": true, "result": "no toolbar"] }
+        guard
               let pid = hostedPid(number), NSRunningApplication(processIdentifier: pid)?.bundleIdentifier == "com.apple.Safari",
               let buttons = await Self.toolbarAX.toolbar(pid: pid, window: number, host: host, tool: tool), current() else { return unavailable }
         if tool == .extensions {
@@ -3865,6 +3866,17 @@ final class MarginWindowController: NSObject, OverlayPageOwner, NSWindowDelegate
         if type == "media" { return ["ok": true, "result": await workspace.media(payload)] }
         if type == "easel.picture" || type == "easel.export" { return try await easelFile(type, payload) }
         if type == "pageTool" { return await pageTool(payload) }
+        if type == "extensionIcons" {
+            // (Files read and drawn off the main thread; never in tests, which have no apps of their own.)
+            guard !PrivateCalls.inTests, let ids = payload["ids"] as? [String] else { return ["ok": true, "result": JSONObject()] }
+            let text = await Task.detached(priority: .userInitiated) {
+                let found = SafariExtensionIcons.answer(ids, folders: AppCatalog.folders(home: FileManager.default.homeDirectoryForCurrentUser)) {
+                    NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0)
+                }
+                return (try? JSONSerialization.data(withJSONObject: found)) ?? Data("{}".utf8)
+            }.value
+            return ["ok": true, "result": (try? JSONSerialization.jsonObject(with: text)) as? JSONObject ?? [:]]
+        }
         // The window's own full screen (ui/actions.ts window.fullscreen's request), not the source's.
         if type == "toggleFullscreen" {
             toggleFullScreen()

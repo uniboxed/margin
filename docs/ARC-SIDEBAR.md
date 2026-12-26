@@ -350,7 +350,8 @@ on Arc 1.170 to 1.178. All in points; every shape is Margin's own drawing.
 - **Narrow**: ↻ goes under about 375, site controls and Copy URL under about 308.
 - **Loading**: ↻ is ✕ once half a second has passed.
 - **Developer Mode**: 40 tall, boxes of 28 edge to edge, rules between the groups (28, 17 and 17 apart), the lock 14, the address from 40.
-- **Not Margin's**: ← and → don't dim with nowhere to go (Safari doesn't say), and pinned extensions are letters (nor does it give their icons).
+- **← and → with nowhere to go** are at about a third of the others' strength (measured on the same picture), and can't be pressed.
+- **Pinned extensions** are their own icons, 16 square. On a Mac where Margin hides Safari's toolbar there are none (decisions/2026-12-25-toolbar-history-icons-ink.md).
 
 ## The icons, matched again (2026-12-25, `feat/windowed-trial`)
 

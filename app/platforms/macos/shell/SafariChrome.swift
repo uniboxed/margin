@@ -68,8 +68,10 @@ nonisolated enum SafariTool: Equatable, Sendable {
     static func extensionID(_ id: String) -> Bool {
         // AX identifiers vary between Safari versions. An unidentified toolbar button (even one
         // whose label is an extension's name) must never turn into a shortcut.
-        guard (1...200).contains(id.utf8.count), !id.contains(where: { $0.isWhitespace }) else { return false }
-        let lower = id.lowercased()
+        // (Its team's id may follow it: `WebExtension-com.example.app.Extension (TEAMID)`.)
+        let name = id.hasSuffix(")") ? id.range(of: " (", options: .backwards).map { id[..<$0.lowerBound] } ?? id[...] : id[...]
+        guard (1...200).contains(id.utf8.count), !name.contains(where: { $0.isWhitespace }) else { return false }
+        let lower = name.lowercased()
         return lower.contains("extension") && (lower.contains(".") || lower.contains(":"))
     }
 

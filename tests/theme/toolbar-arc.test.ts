@@ -17,14 +17,14 @@ const tintScript = buildSync({ entryPoints: ['extension/content/toolbar-tint.ts'
 const ENGINES = enginesInScope([['webkit', webkit], ['chromium', chromium]] as const);
 const SITE = 'https://www.example.org/a';
 
-async function mount(page: Page, width: number, url = SITE) {
+async function mount(page: Page, width: number, url = SITE, replies: Record<string, unknown> = {}) {
   await page.route('**/*', (route) => route.abort());
   await page.setContent('<!doctype html><body style="margin:0"></body>');
   await page.addScriptTag({ content: script });
   await page.evaluate((pkg) => T.loadBuiltin(pkg, 'arcadia'), themeForPage(ARCADIA));
-  await page.evaluate(({ width, url }) => T.mountRuntime({ width, height: 600, container: 'document', hosted: true, appWindow: true, mode: 'fullscreen',
+  await page.evaluate(({ width, url, replies }) => T.mountRuntime({ width, replies, height: 600, container: 'document', hosted: true, appWindow: true, mode: 'fullscreen',
     platform: { browser: 'safari', os: 'mac', app: true, features: { newSplit: true } }, settings: { pageToolbar: true, sidebarPinnedOpen: true },
-    prepare(mock) { mock.state.tabs[1000].url = url; } }), { width, url });
+    prepare(mock) { mock.state.tabs[1000].url = url; } }), { width, url, replies });
   await page.locator('m-page-toolbar').first().waitFor();
 }
 // Each bar's seen buttons: their middles from its left edge, and from its right one.
@@ -43,6 +43,68 @@ const bars = (page: Page) => page.locator('m-page-toolbar').evaluateAll((all) =>
 const near = (a: number, b: number, what: string) => assert.ok(Math.abs(a - b) <= 0.6, `${what}: ${a}, Arc's ${b}`);
 
 for (const [name, engine] of ENGINES) {
+  test('Back and Forward fade and stop with nowhere to go, in the bar, the panel and the sidebar, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
+      await mount(page, 1200);
+      const look = () => page.evaluate(() => ['back', 'forward', 'reload'].map((t) => {
+        const b = document.querySelector<HTMLButtonElement>(`m-page-toolbar [data-tool=${t}]`)!;
+        return [b.disabled, b.hasAttribute('m-nowhere')].join();
+      }));
+      const lit = 'false,false', off = 'true,true';
+      const say = (id: number, back: boolean, forward: boolean, url = SITE) => page.evaluate(([id, url, back, forward]) => T.rtPageHistory(id as number, url as string, back as boolean, forward as boolean), [id, url, back, forward]);
+      assert.deepEqual(await look(), [lit, lit, lit], 'a page that says nothing');
+      await say(1001, false, false);
+      assert.deepEqual(await look(), [lit, lit, lit], 'another tab\'s');
+      const kept = await page.locator('m-page-toolbar').elementHandle();
+      await say(1000, false, false);
+      assert.deepEqual(await look(), [off, off, lit]);
+      await page.waitForTimeout(250);
+      const opacity = await page.evaluate(() => getComputedStyle(document.querySelector('m-page-toolbar [data-tool=back]')!).opacity);
+      assert.equal(opacity, '0.38');
+      await page.mouse.click(...await page.locator('m-page-toolbar [data-tool=back]').evaluate((b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] as [number, number]; }));
+      const went = () => page.evaluate(() => [...T.rtPerformed(), ...T.rtSent().map(([k]) => k)].filter((k) => /^(nav\.|go)/.test(k)));
+      assert.deepEqual(await went(), []);
+      await say(1000, true, false);
+      assert.deepEqual(await look(), [lit, off, lit]);
+      await page.locator('m-page-toolbar [data-tool=back]').click();
+      assert.equal((await went()).length, 1);
+      assert.ok(await kept!.evaluate((b) => b.isConnected), 'the bar never drawn again for it');
+      // The toolbar off: the sidebar's own.
+      await page.evaluate(() => T.rtSettings({ pageToolbar: false }));
+      const side = () => page.evaluate(() => ['Back', 'Forward'].map((l) => document.querySelector<HTMLButtonElement>(`.margin-sidebar .nav[aria-label=${l}]`)!.disabled));
+      assert.deepEqual(await side(), [false, true]);
+      await say(1000, false, true);
+      assert.deepEqual(await side(), [true, false]);
+    } finally { await browser.close(); }
+  });
+
+  test('a pinned extension has its own icon, a plain one in the bar\'s ink, or its letter, in ' + name, { skip: absent(engine) }, async () => {
+    const browser = await engine.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1200, height: 600 } });
+      const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+      await mount(page, 1200, SITE, { extensionIcons: { a: { src: png, plain: false }, b: { src: png, plain: true }, c: { src: 'https://example.org/x.png' } }, pageTool: 'no toolbar' });
+      await page.evaluate(() => T.rtSettings({ toolbarPins: ['a', 'b', 'c', 'd'].map((id) => JSON.stringify({ id, name: 'pin ' + id, profile: '' })) }));
+      await page.waitForFunction(() => document.querySelector('m-page-toolbar m-ext-icon[data-ext=d]')?.textContent === 'P');
+      const marks = () => page.locator('m-page-toolbar m-ext-icon').evaluateAll((all) => all.map((el) => {
+        const s = getComputedStyle(el), r = el.getBoundingClientRect(), has = (v: string) => v.startsWith('url("data:image/png');
+        return [r.width, r.height, has(s.backgroundImage), has(s.maskImage), s.backgroundColor === s.color, el.textContent].join();
+      }));
+      const want = ['16,16,true,false,false,', '16,16,false,true,true,', '16,16,false,false,false,P', '16,16,false,false,false,P'];
+      assert.deepEqual(await marks(), want);
+      assert.equal(await page.locator('m-page-toolbar button[aria-label="pin a"]').count(), 1);
+      // Drawn again: known at once, never asked again.
+      await page.evaluate(() => T.rtSettings({ developerSites: ['www.example.org'] }));
+      assert.deepEqual(await marks(), want);
+      const asked = await page.evaluate(() => T.rtSent().filter(([k]) => k === 'extensionIcons').map(([, p]) => p.ids));
+      assert.deepEqual(asked, [['a', 'b', 'c', 'd']]);
+      await page.locator('m-page-toolbar [data-tool=extensions]').click();
+      await page.locator('m-site-panel small', { hasText: 'Margin hides Safari’s toolbar on this Mac' }).waitFor();
+    } finally { await browser.close(); }
+  });
+
   test('the page toolbar sits as Arc\'s, whatever is pinned and however narrow, in ' + name, { skip: absent(engine) }, async () => {
     const browser = await engine.launch({ headless: true });
     try {

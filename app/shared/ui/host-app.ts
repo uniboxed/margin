@@ -74,6 +74,7 @@ import { USER_THEME_ID } from './themes/packages.ts';
 import { REPORT_REASONS, keyDefaultsOf, CLEAR_HISTORY_PROMPT, HISTORY_RANGES, clearedText } from './settings-form.ts';
 import type { FeedbackDevice } from './picker/feedback.ts';
 import { createToolbarTints } from './toolbar-tint.ts';
+import { createPageHistory } from './page-history.ts';
 
 // The engine as the app names it: `{ id, name }` (short words), else null.
 function engineOf(v: any): { id: string, name: string } | null {
@@ -610,6 +611,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
   // a page drawn again meanwhile shows the loader.
   let pageQuiet: PageQuiet | null = null;
   const toolbarTints = createToolbarTints();
+  const pageHistory = createPageHistory();
   // Installed apps, as the app read them (null: none read yet).
   let apps = appsOf(hello?.apps);
   // The palette's search (core/session/suggest.rs): the engine macOS names and its suggestions for what was typed
@@ -960,6 +962,7 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
     /** The quiet loader's fills (Margin's own window; null: none). */
     get pageQuiet() { return appWindow ? pageQuiet : null; },
     toolbarTints,
+    pageHistory,
     /**
      * The sidebar kept docked whatever its setting: only beside another app's window (`pageOutside`: Margin's window is
      * the sidebar alone then). An app's window in the page area (`pageHosted`) leaves it as the person keeps it: hidden,
@@ -1367,6 +1370,9 @@ export function createAppHost({ hello, post, onMessage = () => {}, onNotice = ()
         }
         case 'toolbarTint':
           if (appWindow) toolbarTints.receive(msg);
+          return;
+        case 'pageHistory':
+          if (appWindow) pageHistory.receive(msg);
           return;
         case 'pageQuiet': {
           if (!appWindow) return;

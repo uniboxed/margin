@@ -134,6 +134,31 @@ fn toolbar_colour_is_only_for_the_named_hosted_tab() {
 }
 
 #[test]
+fn where_a_page_can_go_is_only_for_the_named_hosted_tab() {
+    let (s, world, lib) = session();
+    item(&lib, "a", json!({ "url": "https://a.example/", "spaceId": "home" }));
+    set(
+        &s,
+        json!({ "hostingWindow": { "put": [[1]] }, "open": { "put": [["a", "safari:s-default", "s-default"]] },
+                "safariWindows": { "put": [["s-default", "main", 90]] }, "safariTabs": { "put": [["a", 500]] } }),
+    );
+    let said = |tab: i64, url: &str| json!({"type":"pageHistory", "tabId":tab, "itemId":"a", "url":url, "back":true, "forward":false, "keys":["x"]});
+    message(&s, "s-default", Some(90), said(501, "https://a.example/"));
+    message(&s, "s-default", Some(90), said(500, "file:///a"));
+    message(&s, "s-work", Some(90), said(500, "https://a.example/"));
+    message(&s, "s-default", Some(91), said(500, "https://a.example/"));
+    assert!(named(&acts(&world), "push").is_empty());
+    message(&s, "s-default", Some(90), said(500, "https://a.example/"));
+    let pushed = named(&acts(&world), "push");
+    assert_eq!(pushed.len(), 1);
+    let page: Value = serde_json::from_str(pushed[0][2].as_str().unwrap_or("")).unwrap_or_default();
+    assert_eq!(
+        page,
+        json!({"type":"pageHistory","tabId":s.number("a"),"url":"https://a.example/","back":true,"forward":false})
+    );
+}
+
+#[test]
 fn the_mini_players_window_and_its_standing_push_taken_back() {
     let (s, world, lib) = session();
     world.windows.borrow_mut().push(2);

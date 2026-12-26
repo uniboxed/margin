@@ -157,14 +157,16 @@ impl Core {
         if !ours {
             return;
         }
-        // A late colour must never reassign a tab by its address (two items may show the same page).
-        let tint_item = if kind == "toolbarTint" {
+        // A late word of a page must never reassign a tab by its address (two items may show the same page).
+        let page_item = if matches!(kind, "toolbarTint" | "pageHistory") {
             let Some(item) = json::string(msg.get("itemId")) else { return };
             let Some(tab) = swift_int(msg.get("tabId")) else { return };
             let Some(url) = json::string(msg.get("url")) else { return };
             if url.len() > 8192
                 || !(url.starts_with("https://") || url.starts_with("http://"))
-                || (msg.get("color") != Some(&Value::Null) && super::quiet_loader::color(msg.get("color")).is_none())
+                || (kind == "toolbarTint"
+                    && msg.get("color") != Some(&Value::Null)
+                    && super::quiet_loader::color(msg.get("color")).is_none())
                 || !self.read(|s| {
                     s.open.get(item).is_some_and(|o| o.profile.as_deref() == Some(profile))
                         && s.safari_tabs.get(item) == Some(&tab)
@@ -180,7 +182,7 @@ impl Core {
         let mut playing: Vec<String> = Vec::new();
         let mut videos: Vec<(String, Option<i64>)> = Vec::new();
         let Some(page) = push::page(msg, &mut |entry| {
-            if let Some(item) = tint_item {
+            if let Some(item) = page_item {
                 items.push(item.to_string());
                 return Some(self.number(item));
             }

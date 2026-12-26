@@ -108,6 +108,8 @@ m-divider[m-tools-over]::before,m-divider[m-tools-over]::after,m-divider[m-tools
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:enabled:active{background:color-mix(in srgb,currentColor 18%,transparent)}
 :is(m-page-toolbar,m-site-tools,m-site-panel) button:focus-visible{outline:2px solid Highlight;outline-offset:-2px}
 :is(m-page-toolbar,m-site-tools,m-site-panel) svg{flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+:is(m-page-toolbar,m-site-tools,m-site-panel) m-ext-icon{flex:none;display:grid;place-items:center;width:16px;height:16px;background:center/contain no-repeat;mask:center/contain no-repeat;font-weight:600;pointer-events:none}
+button[m-nowhere]{opacity:.38;pointer-events:none}
 :is(m-page-toolbar,m-site-tools,m-site-panel) span,m-site-panel strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 m-page-toolbar .m-tool-url{flex:1;justify-content:flex-start;padding:0 10px;background:color-mix(in srgb,currentColor 6%,transparent)}
 m-page-toolbar[m-developer] .m-tool-url{font:12px ui-monospace,monospace;box-shadow:inset 0 -2px var(--accent,#4384ee)}

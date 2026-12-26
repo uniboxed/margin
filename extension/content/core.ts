@@ -20,6 +20,7 @@ import { startMedia } from './media.ts';
 import { createPipSource } from './pip.ts';
 import { readPageColor } from './page-color.ts';
 import { watchToolbarTint } from './toolbar-tint.ts';
+import { watchTabHistory } from './tab-history.ts';
 import { PEEK_ANSWER_MS, startCardKeys, startPeek, startQuickKeys } from './peek.ts';
 import { startKeepFullscreen } from './keep-fullscreen.ts';
 import { fromStorage, MOUSE_WHEEL, onlyMark, openTabsCurrent, readForPage, takesChanges, withChanges } from '../shared/stored.ts';
@@ -184,6 +185,8 @@ export function startCore() {
   }
   const updateTint = capabilities?.name === 'safari'
     ? watchToolbarTint(marginHere, (url, color) => send('toolbarTint', { url, color })) : null;
+  // (Its place in the tab's history, whether or not the app shows it yet: a tab's first pages count too.)
+  const updateHistory = watchTabHistory((seen) => send('pageHistory', seen, false));
   function setAppLink(next: any) { // (storage's appLink: shared/app-link.ts)
     const value = next && typeof next === 'object' ? next : { state: 'off' };
     if (value.state === 'linked' && value.epoch != null && value.epoch !== linkedEpoch) {
@@ -197,6 +200,7 @@ export function startCore() {
     sayApp();
     updateBoost();
     updateTint?.();
+    updateHistory();
     trackpad.update(); // (the gestures follow whether Margin acts here: marginHere)
   }
   Margin.content.appDraws = () => appUi();

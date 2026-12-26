@@ -442,6 +442,13 @@ export function createHostedTabs(tabs: () => HostedTabsApi, shrink: Shrink = asy
       if (!itemId || itemId === CARD_ITEM) return false;
       return !!push(tab.windowId, { type: 'toolbarTint', itemId, tabId: tab.id, url, color });
     },
+    /** Whether an item's page can go back and forward (background/tab-history.ts), said to the app; not known: it can. */
+    pageHistory(tab: Tab & { incognito?: boolean }, url: string, { back, forward }: { back: boolean | null, forward: boolean | null }) {
+      if (tab.incognito || tab.id == null || tab.windowId == null || !hostedWindow(tab.windowId) || url.length > 8192 || !/^https?:\/\//i.test(url)) return false;
+      const itemId = this.itemOf(tab.id);
+      if (!itemId || itemId === CARD_ITEM) return false;
+      return !!push(tab.windowId, { type: 'pageHistory', itemId, tabId: tab.id, url, back: back !== false, forward: forward !== false });
+    },
     activity(tab: { id?: number, windowId?: number, incognito?: boolean, url?: string, status?: string }, activity: Activity) {
       if (tab.incognito || tab.id == null || tab.windowId == null || !hostedItemTab(tab.id, tab.windowId)) return;
       const url = tab.url;

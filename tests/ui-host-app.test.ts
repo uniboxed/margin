@@ -1460,12 +1460,36 @@ test('toolbar reports are local to this window, tab and URL and never redraw its
   for (let id = 1000; id < 1130; id++) host.receive({ ...msg, tabId: id });
   assert.equal(tint.get(123, msg.url), null, 'old tabs age out');
 });
-test('toolbar text keeps contrast over site colours, including middle greys', () => {
+test('where a tab can go: as its page said, as it was while it loads, and never off for a page that said nothing', () => {
+  const host = createAppHost({ hello: hello({ host: 'app-window', mode: 'fullscreen' }), post: bridge().post });
+  const at = host.pageHistory!, url = 'https://site.example/', lit = { back: true, forward: true }, off = { back: false, forward: false };
+  const changes: number[] = [];
+  let renders = 0;
+  host.onState(() => { renders++; });
+  const stop = at.onChange((id) => changes.push(id));
+  assert.deepEqual([at.get(5, url), at.get(5, url, true), at.get(null, url)], [lit, off, lit]);
+  const msg = { type: 'pageHistory', tabId: 5, url, back: false, forward: false };
+  host.receive(msg);
+  host.receive(msg);
+  for (const bad of [{ back: 1 }, { url: 'file:///x' }, { tabId: 'x' }, { forward: undefined }]) host.receive({ ...msg, ...bad });
+  assert.deepEqual([at.get(5, url), at.get(6, url)], [off, lit]);
+  assert.deepEqual(at.get(5, url + 'a.pdf'), { back: true, forward: false }, 'gone on to a page that says nothing');
+  assert.deepEqual(at.get(5, url + 'a.pdf', true), off, 'on its way there: as it was');
+  host.receive({ ...msg, back: true });
+  assert.deepEqual(at.get(5, url), { back: true, forward: false });
+  stop();
+  host.receive(msg);
+  assert.deepEqual([changes, renders], [[5, 5], 0]);
+});
+test('toolbar ink: black at 60% or white at 85%, the one that reads better', () => {
+  for (const [bg, ink] of [['#ffffff', '#666666'], ['#000000', '#d9d9d9'], ['#242426', '#dedede'], ['#cc0033', '#f7d9e0'], ['#808080', '#ececec'], ['#f6d32d', '#625412']]) assert.equal(toolbarInk(bg), ink, bg);
+});
+test('toolbar text with more contrast asked for keeps 4.5:1 over site colours, including middle greys', () => {
   assert.equal(toolbarInk('var(--invalid)'), null);
   for (let i = 0; i <= 255; i++) {
     const c = i.toString(16).padStart(2, '0');
     for (const bg of ['#' + c.repeat(3), '#' + c + '0033', '#00' + c + 'ff']) {
-      assert.ok(contrast(hexToRgb(bg)!, hexToRgb(toolbarInk(bg)!)!) >= 4.5, bg);
+      assert.ok(contrast(hexToRgb(bg)!, hexToRgb(toolbarInk(bg, true)!)!) >= 4.5, bg);
     }
   }
 });

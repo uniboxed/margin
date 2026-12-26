@@ -242,7 +242,8 @@ private func safariControlTests() {
           && SafariTool.console.matches(menu: "Develop", title: "Show JavaScript Console", host: "example.org")
           && !SafariTool.inspector.matches(menu: "History", title: "Show Web Inspector", host: "example.org"))
     check("Safari's controls: only the ones there are, an extension's button only by its whole id", SafariTool("permissions", id: nil) == .permissions && SafariTool("press", id: nil) == nil
-          && SafariTool("extension", id: "Reload") == nil && SafariTool("extension", id: "com.example.extension.action") == .button("com.example.extension.action"))
+          && SafariTool("extension", id: "Reload") == nil && SafariTool("extension", id: "com.example.extension.action") == .button("com.example.extension.action")
+          && SafariTool.extensionID("WebExtension-com.example.app.Extension (ABCDE12345)") && !SafariTool.extensionID("My extension v1.0 (Beta)"))
     check("Safari's controls: a picture that isn't one never gets to the clipboard",
           MarginWindowController.toolbarImage("data:image/jpeg;base64,QUJD") == nil && MarginWindowController.toolbarImage("https://example.org/") == nil)
 }
